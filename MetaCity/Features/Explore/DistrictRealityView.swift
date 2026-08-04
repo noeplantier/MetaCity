@@ -27,6 +27,13 @@ struct DistrictRealityView: UIViewRepresentable {
     /// Called when the user taps a POI beacon sphere. Argument is the POI id string
     /// (the `"poi:<id>"` entity name with the prefix stripped).
     var onPOISelected: ((String) -> Void)? = nil
+    /// Called in HUMAN mode when the player taps a POI to trigger the in-world mini-game.
+    var onPOIInteract: ((String) -> Void)? = nil
+    /// Published at ~5 fps in DRONE mode: (altitudeMetres, headingDegrees, speedMs).
+    var onDroneTelemetry: ((Float, Float, Float) -> Void)? = nil
+    /// Fires true when drone is within 12 m of a building wall, false when clear.
+    /// Caller can display a red border / alarm in the cockpit overlay.
+    var onDroneCollisionWarning: ((Bool) -> Void)? = nil
     /// POI id to fly the camera to. Non-nil → compute approach position from the POI's
     /// lat/lon + approachBearing and call flyCamera. Nil → return to default orbit.
     var venueTargetPOIId: String? = nil
@@ -41,7 +48,7 @@ struct DistrictRealityView: UIViewRepresentable {
     /// The currently selected building — mirrored from DiscoverViewModel so the coordinator
     /// can access it when `viewFocusToken` fires without storing state across sessions.
     var selectedBuilding: BuildingFootprint? = nil
-    /// Current camera preset — used by the coordinator to choose OVERVIEW / CLOSE DISTRICT / POI.
+    /// Current camera preset — used by the coordinator to choose OVERVIEW / POI / DRONE / HUMAN.
     var activeViewPreset: ViewPreset = .overview
     /// Day/night mode toggle. When changed, the coordinator discards and rebuilds the district
     /// entity with the appropriate emissive/roughness materials and lighting rig.
@@ -65,6 +72,9 @@ struct DistrictRealityView: UIViewRepresentable {
         context.coordinator.onZoomBack = onZoomBack
         context.coordinator.onBuildingSelected = onBuildingSelected
         context.coordinator.onPOISelected = onPOISelected
+        context.coordinator.onPOIInteract = onPOIInteract
+        context.coordinator.onDroneTelemetry = onDroneTelemetry
+        context.coordinator.onDroneCollisionWarning = onDroneCollisionWarning
         context.coordinator.setUp(
             in: arView,
             districtName: districtName,
@@ -106,6 +116,9 @@ struct DistrictRealityView: UIViewRepresentable {
         context.coordinator.onZoomBack = onZoomBack
         context.coordinator.onBuildingSelected = onBuildingSelected
         context.coordinator.onPOISelected = onPOISelected
+        context.coordinator.onPOIInteract = onPOIInteract
+        context.coordinator.onDroneTelemetry = onDroneTelemetry
+        context.coordinator.onDroneCollisionWarning = onDroneCollisionWarning
         context.coordinator.update(
             isAutoRotating: isAutoRotating,
             rotationSpeed: rotationSpeed,
@@ -190,9 +203,84 @@ struct DistrictRealityView: UIViewRepresentable {
 
         private var currentIsNight: Bool = false
 
+        // MARK: - DRONE mode state
+        private var droneSubscription: Cancellable?
+        private var droneYaw: Float = 0          // heading in radians
+        private var droneAltitude: Float = 30    // scene metres AGL
+        private var droneForwardSpeed: Float = 10 // m/s cruise — overridden per-district in enterDroneMode
+        var onDroneTelemetry: ((Float, Float, Float) -> Void)? = nil  // (alt, hdg°, spd)
+        var onDroneCollisionWarning: ((Bool) -> Void)? = nil
+        /// Flat list of (cx, cz, maxHeight) for every building — pre-computed once after load.
+        /// Used by drone collision check per frame to avoid re-reducing polygon arrays.
+        private var buildingCentroids: [(cx: Float, cz: Float, maxH: Float)] = []
+        private var droneInCollisionWarning: Bool = false
+        // Enhanced drone physics
+        private var droneVerticalSpeed: Float = 0       // vertical velocity m/s (+up, decays with drag)
+        private var droneForwardThrottle: Float = 1.0   // speed multiplier 0.3–2.5 (pinch to control)
+        private var droneCameraPitch: Float = 0          // camera pitch radians, smoothed per-frame
+        private var displayAltitude: Float = 0           // lerped altitude for smooth telemetry display
+
+        // MARK: - HUMAN mode state (3rd-person)
+        private var humanNearbySubscription: Cancellable?
+        private var humanFollowSubscription: Cancellable?
+        private var characterEntity: Entity?
+        private var humanCharacterPos: SIMD3<Float> = .zero
+        private var humanCharacterAzimuth: Float = 0
+        private var activeMiniGameEntities: [Entity] = []
+        private var miniGameHits: Int = 0
+        private var miniGameTotal: Int = 0
+        private var activeMiniGamePOIId: String? = nil
+        private var humanBoostEntity: Entity? = nil
+        private var humanNearPOIId: String? = nil
+        // Enhanced human interaction
+        private var nearestPedestrianIdx: Int? = nil     // index in pedestrians array within 8m
+        private var pedestrianReactionEntity: Entity? = nil  // speech-bubble sphere above ped
+        private var humanArmRaiseTimer: Float = 0        // countdown for greeting arm-raise anim (1.2s)
+        /// Pre-computed per-building XZ exclusion circles for HUMAN mode wall-clamping.
+        private var humanBuildingExclusions: [(cx: Float, cz: Float, r: Float)] = []
+
+        // MARK: - Living ecosystem state
+        private var ecosystemSubscription: Cancellable?
+        private struct TrafficCar {
+            let entity: Entity
+            let path: [SIMD3<Float>]
+            let pathLength: Float
+            let speed: Float
+            let phase: Float
+        }
+        private struct PedestrianWalker {
+            let entity: Entity
+            let path: [SIMD3<Float>]
+            let pathLength: Float
+            let speed: Float
+            let phase: Float
+            weak var lArm: Entity?; weak var rArm: Entity?
+            weak var lLeg: Entity?; weak var rLeg: Entity?
+        }
+        private struct StratBird {
+            let entity: Entity
+            let cx: Float; let cz: Float
+            let radius: Float; let altitude: Float
+            let angularSpeed: Float; let phase: Float
+        }
+        private struct StratPet {
+            let entity: Entity
+            let path: [SIMD3<Float>]
+            let pathLength: Float
+            let speed: Float
+            let phase: Float
+        }
+        private var trafficCars: [TrafficCar] = []
+        private var pedestrians: [PedestrianWalker] = []
+        private var scramblePedestrians: [PedestrianWalker] = []
+        private var stratBirds: [StratBird] = []
+        private var petAnimals: [StratPet] = []
+        private var ecosystemStartTime: Double = 0
+
         var onZoomBack: (() -> Void)? = nil
         var onBuildingSelected: ((BuildingFootprint) -> Void)? = nil
         var onPOISelected: ((String) -> Void)? = nil
+        var onPOIInteract: ((String) -> Void)? = nil
 
         func setUp(in arView: ARView, districtName: String, mood: DistrictRealityScene.Mood,
                    isAutoRotating: Bool, rotationSpeed: Double, isNight: Bool = false,
@@ -235,10 +323,6 @@ struct DistrictRealityView: UIViewRepresentable {
 
             // Initial camera position respects the active preset.
             switch currentViewPreset {
-            case .closeDistrict:
-                // CLOSE DISTRICT: tighter district framing, 50% horizontal, 90% height.
-                distance = districtExtent * 0.50
-                height   = districtExtent * 0.90
             case .overview:
                 // OVERVIEW: bird's-eye ~61° elevation.
                 distance = districtDistance * 0.60
@@ -271,16 +355,28 @@ struct DistrictRealityView: UIViewRepresentable {
             if let poiId = venueTargetPOIId { lastFocusedPOIId = poiId }
 
             self.rotationSpeed = rotationSpeed
+            let prevPreset = currentViewPreset
             currentViewPreset = activeViewPreset
 
-            // Night mode toggle — rebuild entity and lighting when the mode changes.
-            if isNight != currentIsNight {
-                currentIsNight = isNight
-                if let anchor = districtAnchor {
-                    DistrictRealityScene.installLighting(in: arView, anchor: anchor, mood: mood,
-                                                          extent: districtExtent, isNight: isNight)
-                    loadModel(named: districtName, into: anchor)
-                }
+            // DRONE mode transition
+            if prevPreset != .drone && activeViewPreset == .drone {
+                enterDroneMode(scene: arView.scene)
+            } else if prevPreset == .drone && activeViewPreset != .drone {
+                exitDroneMode()
+            }
+
+            // HUMAN mode transition
+            if prevPreset != .human && activeViewPreset == .human {
+                enterHumanMode(scene: arView.scene)
+            } else if prevPreset == .human && activeViewPreset != .human {
+                exitHumanMode()
+            }
+
+            // POI beacons: visible only in .focus — show on entry, remove on exit
+            if prevPreset != .focus && activeViewPreset == .focus {
+                if let anchor = districtAnchor { showPOIBeacons(anchor: anchor, scene: arView.scene) }
+            } else if prevPreset == .focus && activeViewPreset != .focus {
+                hidePOIBeacons()
             }
 
             if isAutoRotating != currentIsAutoRotating {
@@ -383,6 +479,44 @@ struct DistrictRealityView: UIViewRepresentable {
             flyCamera(to: overviewPos, lookAt: lookTarget, scene: scene)
         }
 
+        // MARK: - POI visitable camera API
+
+        /// Fly the camera to an approach position in front of `poi` (street-level, looking at the
+        /// building face), then call `completion`. Pairs with `exitPOI` to restore the orbit.
+        /// The approach position is derived from the POI's lat/lon + a 12 m forward offset so the
+        /// camera stands on the "street" side rather than inside the geometry.
+        func enterPOI(_ poi: CangguPOI, completion: @escaping () -> Void) {
+            guard let arView, let districtEntry = CityManifest.shared.district(id: districtName)
+            else { completion(); return }
+            let offset = GeoCoord(latitude: poi.latitude, longitude: poi.longitude)
+                .sceneOffset(from: districtEntry.anchor)
+            let approachZ  = offset.z + 12      // 12 m in front (south side)
+            let eyeHeight: Float = 1.8          // eye level
+            let eyePos   = SIMD3<Float>(offset.x, eyeHeight, approachZ)
+            let lookPos  = SIMD3<Float>(offset.x, eyeHeight + 1.0, offset.z)
+            orbitSubscription?.cancel()
+            orbitSubscription = nil
+            flyCamera(to: eyePos, lookAt: lookPos, scene: arView.scene) { [weak self] in
+                guard let self else { return }
+                self.startVenueLOD(scene: arView.scene)
+                completion()
+            }
+        }
+
+        /// Restore the orbit camera after a POI visit.
+        func exitPOI(completion: @escaping () -> Void) {
+            guard let arView else { completion(); return }
+            if let anchor = districtAnchor {
+                DistrictRealityKit.restoreGroundColor(in: anchor, mood: mood)
+            }
+            applyOrbitLOD()
+            flyCamera(to: SIMD3(center.x, currentElevation, center.z + currentDistance),
+                      lookAt: center, scene: arView.scene) { [weak self] in
+                self?.restartOrbit(isAutoRotating: self?.currentIsAutoRotating ?? false)
+                completion()
+            }
+        }
+
         /// Returns the building whose polygon centroid is closest to `target` within `maxMeters`.
         private func nearestBuilding(to target: SIMD3<Float>,
                                      in buildings: [BuildingFootprint],
@@ -405,6 +539,46 @@ struct DistrictRealityView: UIViewRepresentable {
         @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
             guard let arView else { return }
 
+            // DRONE mode: horizontal = yaw turn, vertical = vertical thrust
+            if currentViewPreset == .drone {
+                let delta = gesture.translation(in: arView)
+                gesture.setTranslation(.zero, in: arView)
+                // Yaw: viewport-relative, 3× less sensitive than before
+                let viewW = max(Float(arView.bounds.width), 1)
+                droneYaw += Float(delta.x) / viewW * .pi * 0.55
+                // Vertical: accumulate speed (inverted Y: swipe up → ascend)
+                // Clamped velocity, decays naturally via drag in startDroneFlight
+                droneVerticalSpeed = simd_clamp(
+                    droneVerticalSpeed + Float(-delta.y) * 0.07,
+                    -20.0, 30.0
+                )
+                return
+            }
+
+            // HUMAN mode 3P: horizontal pan turns character, vertical pan walks forward/back
+            if currentViewPreset == .human {
+                let delta = gesture.translation(in: arView)
+                gesture.setTranslation(.zero, in: arView)
+                let viewW = max(Float(arView.bounds.width), 1)
+                humanCharacterAzimuth += Float(delta.x) / viewW * 0.90
+                let fwd = SIMD3<Float>(-sin(humanCharacterAzimuth), 0, -cos(humanCharacterAzimuth))
+                humanCharacterPos += fwd * Float(-delta.y) * 0.12
+                // Boundary clamp: push character out of building footprints.
+                for excl in humanBuildingExclusions {
+                    let dx = humanCharacterPos.x - excl.cx
+                    let dz = humanCharacterPos.z - excl.cz
+                    let distSq = dx * dx + dz * dz
+                    if distSq < excl.r * excl.r, distSq > 0.0001 {
+                        let d = sqrt(distSq)
+                        humanCharacterPos.x = excl.cx + dx / d * excl.r
+                        humanCharacterPos.z = excl.cz + dz / d * excl.r
+                    }
+                }
+                characterEntity?.position = SIMD3<Float>(humanCharacterPos.x, 0.94, humanCharacterPos.z)
+                characterEntity?.orientation = simd_quatf(angle: humanCharacterAzimuth, axis: SIMD3(0, 1, 0))
+                return
+            }
+
             // Cancel any in-flight camera animation when the user starts dragging.
             // Both orbitSubscription AND flySubscription/cinematicSubscription can be active
             // simultaneously — without cancelling all three, the fly animation and the pan
@@ -416,14 +590,15 @@ struct DistrictRealityView: UIViewRepresentable {
                 flySubscription = nil
                 cinematicSubscription?.cancel()
                 cinematicSubscription = nil
-                // Capture initial velocity for momentum/inertia
-                panVelocity = gesture.velocity(in: arView)
+                panVelocity = .zero
             }
 
             let delta = gesture.translation(in: arView)
             gesture.setTranslation(.zero, in: arView)
 
-            azimuth += Float(delta.x) * 0.005
+            // Viewport-relative: ~70° of arc per full-width swipe (was 286° with * 0.005)
+            let viewW = max(Float(arView.bounds.width), 1)
+            azimuth += Float(delta.x) / viewW * 1.22
             // Allow descending to near-ground-level (2 m floor) so the user can look at
             // building walls and window grids, not just rooftops, at close zoom.
             let minElev = max(2.0, height * 0.02)
@@ -431,7 +606,7 @@ struct DistrictRealityView: UIViewRepresentable {
             // Scale elevation sensitivity proportionally to distance so close-up dragging
             // is precise and wide-orbit dragging isn't too sluggish.
             let distRatio = currentDistance / max(districtExtent, 1)
-            let elevStep = Float(delta.y) * 0.004 * max(distRatio, 0.2)
+            let elevStep = Float(delta.y) * 0.0022 * max(distRatio, 0.15)
             currentElevation = min(max(currentElevation + elevStep, minElev), maxElev)
 
             updateCameraPosition()
@@ -460,6 +635,12 @@ struct DistrictRealityView: UIViewRepresentable {
             let rawScale = Float(gesture.scale)
             gesture.scale = 1.0
             guard rawScale > 0, rawScale != 1.0 else { return }
+
+            // DRONE mode: pinch controls forward speed (throttle)
+            if currentViewPreset == .drone {
+                droneForwardThrottle = simd_clamp(droneForwardThrottle * rawScale, 0.3, 2.5)
+                return
+            }
 
             let minDist = max(6.0, districtExtent * 0.010)
             let maxDist = districtExtent * 5.0
@@ -507,72 +688,109 @@ struct DistrictRealityView: UIViewRepresentable {
         private var panVelocity: CGPoint = .zero
         private var momentumSubscription: Cancellable?
         
-        /// Applies momentum/inertia to the camera after a pan gesture ends.
-        /// The camera continues moving with decreasing velocity until it naturally stops.
+        /// Time-based momentum: `panVelocity` from UIKit is in pt/s; multiply by `dt` each frame
+        /// so 30-turn overspin at 60fps is impossible — total arc ≤ v × azRad / decayPerSec.
         private func applyPanMomentum(in scene: RealityKit.Scene) {
-            guard let arView else { return }
-            
             let velocity = panVelocity
             guard velocity != .zero else { return }
-            
-            // Decay factor: controls how quickly momentum fades
-            // Higher = longer momentum (0.92 = ~2 seconds of noticeable movement)
-            let decay: Float = 0.92
-            let minVelocity: Float = 0.5  // Stop when velocity drops below this
-            
-            // Scale velocity to reasonable camera movement speeds
-            // 5-10 m/s as specified in requirements
-            let azimuthSpeed: Float = 0.003
-            let elevationSpeed: Float = 0.002
-            
-            var currentVelocity = SIMD2<Float>(Float(velocity.x), Float(velocity.y))
-            
+
+            // pt/s → rad/s: 500pt/s fast swipe ≈ 45° total arc (reasonable feel)
+            let azRadPerPtSec: Float   = 0.00155
+            let elevRadPerPtSec: Float = 0.00090
+            // Velocity decays to ~0 in ≈ 0.25 s  (decayPerSec = 5 → half-life ~0.14 s)
+            let decayPerSec: Float     = 5.0
+
+            var vel = SIMD2<Float>(Float(velocity.x), Float(velocity.y))
             momentumSubscription?.cancel()
-            momentumSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
+            momentumSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
                 guard let self else { return }
-                
-                // Apply velocity
-                self.azimuth += currentVelocity.x * azimuthSpeed
-                let elevDelta = currentVelocity.y * elevationSpeed
+                let dt = Float(event.deltaTime)
+
+                // Per-second movement (velocity in pt/s × dt = angular change this frame)
+                self.azimuth += vel.x * azRadPerPtSec * dt
                 let minElev = max(2.0, self.height * 0.02)
                 let maxElev = self.height * 2.5
+                let elevDelta = vel.y * elevRadPerPtSec * dt
                 self.currentElevation = min(max(self.currentElevation + elevDelta, minElev), maxElev)
-                
                 self.updateCameraPosition()
-                
-                // Decay velocity
-                currentVelocity *= decay
-                
-                // Stop when velocity is negligible
-                if length(currentVelocity) < minVelocity {
+
+                // Frame-rate-independent exponential decay
+                vel *= max(1.0 - decayPerSec * dt, 0)
+
+                if simd_length(vel) < 1.0 {
                     self.momentumSubscription?.cancel()
                     self.momentumSubscription = nil
-                    
-                    // Resume orbit if auto-rotate is enabled
                     if self.currentIsAutoRotating {
                         let orbitCenter = self.inspectedBuildingCentroid ?? self.center
                         self.startBuildingOrbit360(center: orbitCenter,
-                                                  orbDist: self.currentDistance,
-                                                  orbH: self.currentElevation,
-                                                  scene: scene)
+                                                   orbDist: self.currentDistance,
+                                                   orbH: self.currentElevation,
+                                                   scene: scene)
                     }
                 }
             }
         }
 
         /// Single-tap handler. Priority order:
-        /// 1. POI beacon hit (works in any camera mode) — exact entity hit-test.
-        /// 2. Building selection (only in buildings mode) — geometric ray-cast.
+        /// 1. Mini-game target hit (HUMAN mode) — exact entity hit-test.
+        /// 2. POI beacon hit — traverse ancestors for "poi:" name.
+        /// 3. Building selection — geometric ray-cast.
         @objc func handleSingleTap(_ gesture: UITapGestureRecognizer) {
             guard let arView else { return }
             let loc = gesture.location(in: arView)
 
-            // POI beacon tap — traverse hit entity and its ancestors for a "poi:" name.
-            if let hit = arView.entity(at: loc) {
+            // Mini-game target hit (HUMAN mode)
+            if currentViewPreset == .human, let hit = arView.entity(at: loc) {
+                var cursor: Entity? = hit
+                while let e = cursor {
+                    if e.name.hasPrefix("_minigame_") {
+                        scoreMiniGameHit(e)
+                        return
+                    }
+                    cursor = e.parent
+                }
+            }
+
+            // Pedestrian greeting tap (HUMAN mode): tap near the nearest ped → arm-raise
+            if currentViewPreset == .human,
+               let pedIdx = nearestPedestrianIdx, pedIdx < pedestrians.count {
+                if let hit = arView.entity(at: loc) {
+                    var cursor: Entity? = hit
+                    var hitPed = false
+                    while let e = cursor {
+                        if e === pedestrians[pedIdx].entity { hitPed = true; break }
+                        cursor = e.parent
+                    }
+                    if hitPed { humanArmRaiseTimer = 1.2; return }
+                }
+            }
+
+            // POI beacon tap — only active in modes where beacons are visible.
+            // In OVERVIEW / DRONE the collision spheres don't exist, so entity(at:) won't
+            // find them. This guard prevents a stale poiBeaconsEntity from being found and
+            // firing an unexpected navigation if beacons somehow linger across a mode switch.
+            if (currentViewPreset == .focus || currentViewPreset == .human),
+               let hit = arView.entity(at: loc) {
                 var cursor: Entity? = hit
                 while let e = cursor {
                     if e.name.hasPrefix("poi:") {
-                        onPOISelected?(String(e.name.dropFirst(4)))
+                        let poiId = String(e.name.dropFirst(4))
+                        onPOISelected?(poiId)
+                        // In HUMAN mode: spawn mini-game at the POI's world position
+                        if currentViewPreset == .human {
+                            onPOIInteract?(poiId)
+                            if let spec = miniGameSpec(for: poiId) {
+                                var spawnPos = humanCharacterPos
+                                if let distEntry = CityManifest.shared.district(id: districtName),
+                                   let collection = CangguPOICollection.load(for: districtName),
+                                   let poi = collection.pois.first(where: { $0.id == poiId }) {
+                                    let off = GeoCoord(latitude: poi.latitude, longitude: poi.longitude)
+                                        .sceneOffset(from: distEntry.anchor)
+                                    spawnPos = SIMD3<Float>(off.x, 0, off.z)
+                                }
+                                startMiniGame(poiId: poiId, spec: spec, at: spawnPos, scene: arView.scene)
+                            }
+                        }
                         return
                     }
                     cursor = e.parent
@@ -631,17 +849,7 @@ struct DistrictRealityView: UIViewRepresentable {
             facadeDetailEnabled = false
             guard let arView else { return }
 
-            if currentViewPreset == .closeDistrict {
-                // CLOSE DISTRICT: tighter district framing.
-                let closeDist = districtExtent * 0.50
-                let closeH    = districtExtent * 0.90
-                currentDistance  = closeDist
-                currentElevation = closeH
-                flyCamera(to: SIMD3(center.x, closeH, center.z + closeDist),
-                          lookAt: center, scene: arView.scene)
-                orbitSubscription?.cancel()
-                orbitSubscription = nil
-            } else if currentViewPreset == .overview {
+            if currentViewPreset == .overview {
                 // OVERVIEW: bird's-eye ~61°.
                 let overviewDist = districtDistance * 0.60
                 let overviewH    = overviewDist * 1.10
@@ -663,137 +871,711 @@ struct DistrictRealityView: UIViewRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                 shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
         
-        #if os(macOS)
-        // MARK: - macOS Trackpad Support
-        
-        /// Adds native macOS trackpad gesture recognizers to the ARView.
-        /// Supports: pinch-to-zoom, drag-to-rotate, swipe-to-pan, force-touch reset.
-        func addMacOSGestureRecognizers(to arView: ARView) {
-            // Pinch → zoom (native trackpad pinch)
-            let pinch = NSPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleMacOSPinch(_:)))
-            pinch.delegate = context.coordinator
-            arView.addGestureRecognizer(pinch)
-            
-            // Drag → rotation (trackpad drag or mouse drag)
-            let drag = NSPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleMacOSDrag(_:)))
-            drag.delegate = context.coordinator
-            arView.addGestureRecognizer(drag)
-            
-            // Swipe (2 fingers) → pan
-            let swipe = NSSwipeGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleMacOSSwipe(_:)))
-            swipe.direction = .left  // Will be handled in both directions
-            swipe.numberOfTouchesRequired = 2
-            swipe.delegate = context.coordinator
-            arView.addGestureRecognizer(swipe)
-            
-            // Force touch → reset view (optional, requires compatible hardware)
-            if #available(macOS 10.12.2, *) {
-                let forceTouch = NSForceTouchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleMacOSForceTouch(_:)))
-                forceTouch.delegate = context.coordinator
-                arView.addGestureRecognizer(forceTouch)
+        // macOS trackpad support removed — iOS only target.
+
+        // MARK: - HUMAN mode
+
+        /// Enter HUMAN mode: spawn 3rd-person character, position follow-cam behind them.
+        private func enterHumanMode(scene: RealityKit.Scene) {
+            orbitSubscription?.cancel(); orbitSubscription = nil
+            flySubscription?.cancel();   flySubscription = nil
+            cinematicSubscription?.cancel(); cinematicSubscription = nil
+
+            // Character spawns at district center facing north
+            humanCharacterPos = SIMD3<Float>(districtCenter.x, 0, districtCenter.z)
+            humanCharacterAzimuth = 0
+
+            let char = makeCharacterEntity()
+            char.position = SIMD3<Float>(humanCharacterPos.x, 0.75, humanCharacterPos.z)
+            districtAnchor?.addChild(char)
+            characterEntity = char
+
+            // Camera: 5 m behind character, 2.5 m above ground
+            let camPos = SIMD3<Float>(humanCharacterPos.x, 2.5, humanCharacterPos.z + 5.0)
+            let lookAt  = SIMD3<Float>(humanCharacterPos.x, 0.9, humanCharacterPos.z)
+            cameraEntity?.position = camPos
+            cameraEntity?.look(at: lookAt, from: camPos, relativeTo: nil)
+
+            // Widen FOV for immersive 3P feel
+            if var cam = cameraEntity?.components[PerspectiveCameraComponent.self] {
+                cam.fieldOfViewInDegrees = mood.humanModeFOV
+                cameraEntity?.components[PerspectiveCameraComponent.self] = cam
+            }
+            // Boost fill lights
+            if let anch = districtAnchor {
+                DistrictRealityScene.applyHumanModeLighting(anchor: anch, mood: mood, isHuman: true)
+            }
+
+            startHumanFollowCamera(scene: scene)
+            startHumanNearbyCheck(scene: scene)
+            if districtName == "Shibuya" { startShibuyaSideQuests(scene: scene) }
+        }
+
+        /// Spawns 5 Shibuya side-quest waypoints at iconic real-world locations.
+        /// Each waypoint is a neon-magenta floating marker with a CollisionComponent
+        /// so `handleSingleTap` can detect them like mini-game targets.
+        private func startShibuyaSideQuests(scene: RealityKit.Scene) {
+            guard let anch = districtAnchor else { return }
+            // (x, z) offsets in scene-metres from the district anchor, hand-tuned to the
+            // Shibuya OSM tile: Scramble Crossing centre is near (0, 0) for this district.
+            let waypoints: [(name: String, x: Float, z: Float)] = [
+                ("_sq_scramble",   0.0,  0.0),   // Shibuya Scramble Crossing
+                ("_sq_hachiko",  -18.0,  12.0),  // Hachiko statue plaza
+                ("_sq_tsutaya",    8.0, -22.0),  // Tsutaya Books / 109 tower
+                ("_sq_stream",   -35.0,  28.0),  // Shibuya Stream riverside
+                ("_sq_meijiDori", 55.0,  18.0),  // Meiji Dori fashion strip
+            ]
+            let magenta = UIColor(red: 1.00, green: 0.10, blue: 0.72, alpha: 1)
+            let mat = [UnlitMaterial(color: magenta)]
+            for wp in waypoints {
+                let marker = Entity()
+                marker.name = wp.name
+                // Thin vertical pole
+                let pole = ModelEntity(
+                    mesh: .generateBox(size: SIMD3<Float>(0.18, 3.5, 0.18)),
+                    materials: mat
+                )
+                // Wide horizontal cap (≈ street sign shape)
+                let cap = ModelEntity(
+                    mesh: .generateBox(size: SIMD3<Float>(1.8, 0.28, 0.18)),
+                    materials: mat
+                )
+                cap.position = SIMD3(0, 1.95, 0)
+                pole.addChild(cap)
+                marker.addChild(pole)
+                marker.position = SIMD3<Float>(wp.x, 0, wp.z)
+                marker.components.set(CollisionComponent(shapes: [.generateSphere(radius: 3.0)]))
+                anch.addChild(marker)
             }
         }
-        
-        @objc func handleMacOSPinch(_ gesture: NSPinchGestureRecognizer) {
-            // Reuse the same pinch logic as iOS
-            let scale = Float(gesture.scale)
-            let pinchGesture = UIPinchGestureRecognizer()
-            pinchGesture.scale = CGFloat(scale)
-            
-            // Manually set state based on macOS gesture phase
-            switch gesture.state {
-            case .began: pinchGesture.state = .began
-            case .changed: pinchGesture.state = .changed
-            case .ended, .cancelled: pinchGesture.state = .ended
-            default: pinchGesture.state = .possible
+
+        /// Exit HUMAN mode: remove character + accessories, cancel subscriptions, restore FOV + lights.
+        private func exitHumanMode() {
+            humanFollowSubscription?.cancel(); humanFollowSubscription = nil
+            humanNearbySubscription?.cancel(); humanNearbySubscription = nil
+            endActiveMiniGame()
+            characterEntity?.removeFromParent(); characterEntity = nil
+            humanBoostEntity?.removeFromParent(); humanBoostEntity = nil
+            pedestrianReactionEntity?.removeFromParent(); pedestrianReactionEntity = nil
+            humanNearPOIId = nil
+            nearestPedestrianIdx = nil
+            humanArmRaiseTimer = 0
+            if var cam = cameraEntity?.components[PerspectiveCameraComponent.self] {
+                cam.fieldOfViewInDegrees = mood.fieldOfViewDegrees
+                cameraEntity?.components[PerspectiveCameraComponent.self] = cam
             }
-            
-            handlePinch(pinchGesture)
+            if let anch = districtAnchor {
+                DistrictRealityScene.applyHumanModeLighting(anchor: anch, mood: mood, isHuman: false)
+            }
         }
-        
-        @objc func handleMacOSDrag(_ gesture: NSPanGestureRecognizer) {
-            guard let arView else { return }
-            
-            if gesture.state == .began {
-                orbitSubscription?.cancel()
-                orbitSubscription = nil
-                flySubscription?.cancel()
-                flySubscription = nil
-                cinematicSubscription?.cancel()
-                cinematicSubscription = nil
-                panVelocity = CGPoint(x: gesture.velocity(in: arView).x, y: gesture.velocity(in: arView).y)
+
+        /// Full humanoid avatar with accessories: jacket + backpack + cap + sneakers + watch + neon accent.
+        private func makeCharacterEntity() -> Entity {
+            let jacketMat   = [UnlitMaterial(color: UIColor(red: 0.06, green: 0.10, blue: 0.22, alpha: 1))]  // dark navy
+            let pantsMat    = [UnlitMaterial(color: UIColor(red: 0.13, green: 0.13, blue: 0.15, alpha: 1))]  // charcoal
+            let skinMat     = [UnlitMaterial(color: UIColor(red: 0.92, green: 0.78, blue: 0.63, alpha: 1))]  // warm skin
+            let shoeMat     = [UnlitMaterial(color: UIColor(red: 0.94, green: 0.92, blue: 0.90, alpha: 1))]  // white sneakers
+            let hatMat      = [UnlitMaterial(color: UIColor(red: 0.08, green: 0.08, blue: 0.10, alpha: 1))]  // black cap
+            let cyanMat     = [UnlitMaterial(color: UIColor(red: 0.04, green: 0.86, blue: 0.98, alpha: 1))]  // neon cyan accent
+            let backpackMat = [UnlitMaterial(color: UIColor(red: 0.22, green: 0.18, blue: 0.44, alpha: 1))]  // purple-black backpack
+            let watchMat    = [UnlitMaterial(color: UIColor(red: 0.84, green: 0.64, blue: 0.08, alpha: 1))]  // gold watch
+            let eyeMat      = [UnlitMaterial(color: UIColor(red: 0.05, green: 0.05, blue: 0.08, alpha: 1))]  // dark eyes
+
+            // === TORSO (jacket) ===
+            let torso = ModelEntity(mesh: .generateBox(size: SIMD3(0.45, 0.58, 0.24)), materials: jacketMat)
+            torso.name = "_humanCharacter"
+
+            // === NECK ===
+            let neck = ModelEntity(mesh: .generateBox(size: SIMD3(0.09, 0.11, 0.09)), materials: skinMat)
+            neck.position = SIMD3(0, 0.38, 0)
+
+            // === HEAD ===
+            let head = ModelEntity(mesh: .generateSphere(radius: 0.185), materials: skinMat)
+            head.position = SIMD3(0, 0.25, 0)
+            // Eyes
+            let lEye = ModelEntity(mesh: .generateBox(size: SIMD3(0.046, 0.030, 0.022)), materials: eyeMat)
+            lEye.position = SIMD3(-0.068, 0.27, -0.165)
+            let rEye = ModelEntity(mesh: .generateBox(size: SIMD3(0.046, 0.030, 0.022)), materials: eyeMat)
+            rEye.position = SIMD3( 0.068, 0.27, -0.165)
+            neck.addChild(lEye); neck.addChild(rEye)
+            neck.addChild(head)
+
+            // === CAP (dome + brim) ===
+            let hatDome = ModelEntity(mesh: .generateBox(size: SIMD3(0.37, 0.16, 0.35)), materials: hatMat)
+            hatDome.position = SIMD3(0, 0.47, 0)
+            let hatBrim = ModelEntity(mesh: .generateBox(size: SIMD3(0.45, 0.035, 0.18)), materials: hatMat)
+            hatBrim.position = SIMD3(0, 0.43, -0.21)
+            // Cyan cap logo band
+            let hatBand = ModelEntity(mesh: .generateBox(size: SIMD3(0.36, 0.038, 0.36)), materials: cyanMat)
+            hatBand.position = SIMD3(0, 0.395, 0)
+            neck.addChild(hatDome); neck.addChild(hatBrim); neck.addChild(hatBand)
+
+            // === LEFT ARM (jacket sleeve + skin forearm) ===
+            let lUpper = ModelEntity(mesh: .generateBox(size: SIMD3(0.105, 0.29, 0.105)), materials: jacketMat)
+            lUpper.position = SIMD3(-0.28, 0.12, 0)
+            lUpper.name = "_lArm"
+            let lFore = ModelEntity(mesh: .generateBox(size: SIMD3(0.092, 0.24, 0.092)), materials: skinMat)
+            lFore.position = SIMD3(0, -0.28, 0)
+            // Gold watch on left wrist
+            let watch = ModelEntity(mesh: .generateBox(size: SIMD3(0.075, 0.038, 0.092)), materials: watchMat)
+            watch.position = SIMD3(0, -0.08, 0)
+            lFore.addChild(watch)
+            lUpper.addChild(lFore)
+
+            // === RIGHT ARM ===
+            let rUpper = ModelEntity(mesh: .generateBox(size: SIMD3(0.105, 0.29, 0.105)), materials: jacketMat)
+            rUpper.position = SIMD3(0.28, 0.12, 0)
+            rUpper.name = "_rArm"
+            let rFore = ModelEntity(mesh: .generateBox(size: SIMD3(0.092, 0.24, 0.092)), materials: skinMat)
+            rFore.position = SIMD3(0, -0.28, 0)
+            rUpper.addChild(rFore)
+
+            // === BACKPACK (behind torso) ===
+            let backpack = ModelEntity(mesh: .generateBox(size: SIMD3(0.30, 0.40, 0.13)), materials: backpackMat)
+            backpack.position = SIMD3(0, 0.06, 0.20)
+            // Shoulder straps (neon cyan)
+            let lStrap = ModelEntity(mesh: .generateBox(size: SIMD3(0.038, 0.38, 0.038)), materials: cyanMat)
+            lStrap.position = SIMD3(-0.10, 0.06, 0.155)
+            let rStrap = ModelEntity(mesh: .generateBox(size: SIMD3(0.038, 0.38, 0.038)), materials: cyanMat)
+            rStrap.position = SIMD3( 0.10, 0.06, 0.155)
+            // Chest strap horizontal
+            let chestStrap = ModelEntity(mesh: .generateBox(size: SIMD3(0.22, 0.032, 0.038)), materials: cyanMat)
+            chestStrap.position = SIMD3(0, 0.10, 0.155)
+            torso.addChild(backpack); torso.addChild(lStrap); torso.addChild(rStrap); torso.addChild(chestStrap)
+
+            // === LEFT LEG ===
+            let lThigh = ModelEntity(mesh: .generateBox(size: SIMD3(0.145, 0.36, 0.145)), materials: pantsMat)
+            lThigh.position = SIMD3(-0.13, -0.47, 0)
+            lThigh.name = "_lLeg"
+            let lShin = ModelEntity(mesh: .generateBox(size: SIMD3(0.120, 0.30, 0.120)), materials: pantsMat)
+            lShin.position = SIMD3(0, -0.35, 0)
+            let lShoe = ModelEntity(mesh: .generateBox(size: SIMD3(0.145, 0.072, 0.230)), materials: shoeMat)
+            lShoe.position = SIMD3(0, -0.172, -0.042)
+            lShin.addChild(lShoe); lThigh.addChild(lShin)
+
+            // === RIGHT LEG ===
+            let rThigh = ModelEntity(mesh: .generateBox(size: SIMD3(0.145, 0.36, 0.145)), materials: pantsMat)
+            rThigh.position = SIMD3(0.13, -0.47, 0)
+            rThigh.name = "_rLeg"
+            let rShin = ModelEntity(mesh: .generateBox(size: SIMD3(0.120, 0.30, 0.120)), materials: pantsMat)
+            rShin.position = SIMD3(0, -0.35, 0)
+            let rShoe = ModelEntity(mesh: .generateBox(size: SIMD3(0.145, 0.072, 0.230)), materials: shoeMat)
+            rShoe.position = SIMD3(0, -0.172, -0.042)
+            rShin.addChild(rShoe); rThigh.addChild(rShin)
+
+            // === NEON GROUND-GLOW (crossed bars at feet) ===
+            let ringA = ModelEntity(mesh: .generateBox(size: SIMD3(0.78, 0.022, 0.10)), materials: cyanMat)
+            let ringB = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.022, 0.78)), materials: cyanMat)
+            ringA.position = SIMD3(0, -0.945, 0)
+            ringB.position = SIMD3(0, -0.945, 0)
+
+            // === ASSEMBLE ===
+            torso.addChild(neck)
+            torso.addChild(lUpper); torso.addChild(rUpper)
+            torso.addChild(lThigh); torso.addChild(rThigh)
+            torso.addChild(ringA);  torso.addChild(ringB)
+            torso.components.set(CollisionComponent(shapes: [.generateBox(size: SIMD3(0.45, 1.90, 0.24))]))
+            return torso
+        }
+
+        /// Finds named limb sub-entities in the character for walk animation.
+        private func characterLimbs() -> (lArm: Entity?, rArm: Entity?, lLeg: Entity?, rLeg: Entity?) {
+            guard let c = characterEntity else { return (nil, nil, nil, nil) }
+            return (
+                lArm: c.findEntity(named: "_lArm"),
+                rArm: c.findEntity(named: "_rArm"),
+                lLeg: c.findEntity(named: "_lLeg"),
+                rLeg: c.findEntity(named: "_rLeg")
+            )
+        }
+
+        /// Spring-follow camera + walk animation + arm-raise greeting + pedestrian bubble tracking.
+        private func startHumanFollowCamera(scene: RealityKit.Scene) {
+            humanFollowSubscription?.cancel()
+            let limbs = characterLimbs()
+            humanFollowSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+                guard let self, let cam = self.cameraEntity else { return }
+                let dt   = Float(event.deltaTime)
+                let t    = Float(Date().timeIntervalSince1970)
+                let walkFreq: Float = 2.4
+                let walkAmp: Float  = 0.34
+                let swing = sin(t * walkFreq * .pi * 2) * walkAmp
+
+                // Arm-raise greeting animation (1.2 s, smooth arc)
+                if self.humanArmRaiseTimer > 0 {
+                    self.humanArmRaiseTimer = max(0, self.humanArmRaiseTimer - dt)
+                    let phase = 1.0 - self.humanArmRaiseTimer / 1.2
+                    let raiseAngle = -.pi * 0.68 * Float(sin(Double(phase) * .pi))
+                    limbs.lArm?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+                    limbs.rArm?.orientation = simd_quatf(angle: raiseAngle, axis: SIMD3(1, 0, 0))
+                } else {
+                    limbs.lArm?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+                    limbs.rArm?.orientation = simd_quatf(angle: -swing, axis: SIMD3(1, 0, 0))
+                }
+                limbs.lLeg?.orientation = simd_quatf(angle: -swing, axis: SIMD3(1, 0, 0))
+                limbs.rLeg?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+
+                // Body bob
+                let bob = abs(sin(t * walkFreq * .pi * 2)) * 0.055
+                self.characterEntity?.position = SIMD3<Float>(
+                    self.humanCharacterPos.x, 0.94 + bob, self.humanCharacterPos.z
+                )
+
+                // Pedestrian reaction bubble follows nearest ped (pulsing scale)
+                if let bubble = self.pedestrianReactionEntity,
+                   let pedIdx = self.nearestPedestrianIdx,
+                   pedIdx < self.pedestrians.count {
+                    let pedPos = self.pedestrians[pedIdx].entity.position
+                    let pulse: Float = 0.90 + 0.10 * sin(t * 5.0 * .pi)
+                    bubble.position = SIMD3(pedPos.x, 2.3, pedPos.z)
+                    bubble.scale    = SIMD3(repeating: pulse)
+                }
+
+                // Frame-rate-independent spring follow (k=9: snappy 3P feel)
+                // α = 1 − e^(−k·dt) → at 60fps, α ≈ 0.14 per frame
+                let behindX = Float(sin(Double(self.humanCharacterAzimuth))) * 5.5
+                let behindZ = Float(cos(Double(self.humanCharacterAzimuth))) * 5.5
+                let targetPos = SIMD3<Float>(
+                    self.humanCharacterPos.x + behindX,
+                    3.2,
+                    self.humanCharacterPos.z + behindZ
+                )
+                let lookTarget = SIMD3<Float>(self.humanCharacterPos.x, 1.1, self.humanCharacterPos.z)
+                let alpha = 1.0 - exp(-9.0 * dt)
+                let newPos = cam.position + (targetPos - cam.position) * alpha
+                cam.position = newPos
+                cam.look(at: lookTarget, from: newPos, relativeTo: nil)
             }
-            
-            let translation = gesture.translation(in: arView)
-            let delta = CGPoint(x: translation.x, y: translation.y)
-            
-            azimuth += Float(delta.x) * 0.005
-            let minElev = max(2.0, height * 0.02)
-            let maxElev = height * 2.5
-            let distRatio = currentDistance / max(districtExtent, 1)
-            let elevStep = Float(delta.y) * 0.004 * max(distRatio, 0.2)
-            currentElevation = min(max(currentElevation + elevStep, minElev), maxElev)
-            
-            updateCameraPosition()
-            
-            if gesture.state == .changed {
-                panVelocity = gesture.velocity(in: arView)
-            }
-            
-            if gesture.state == .ended || gesture.state == .cancelled {
-                applyPanMomentum(in: arView.scene)
-                
-                if currentIsAutoRotating {
-                    let orbitCenter = inspectedBuildingCentroid ?? center
-                    startBuildingOrbit360(center: orbitCenter,
-                                          orbDist: currentDistance,
-                                          orbH: currentElevation,
-                                          scene: arView.scene)
+        }
+
+        /// Per-frame proximity check — POI zones + nearest pedestrian interaction.
+        private func startHumanNearbyCheck(scene: RealityKit.Scene) {
+            humanNearbySubscription?.cancel()
+            var pfCount = 0
+            humanNearbySubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
+                guard let self else { return }
+                pfCount += 1
+                guard pfCount & 3 == 0 else { return }  // 15fps: skip 3 of 4 frames
+                let charPos = self.humanCharacterPos
+
+                // --- POI proximity ---
+                if let collection = CangguPOICollection.load(for: self.districtName),
+                   let distEntry = CityManifest.shared.district(id: self.districtName) {
+                    var nearestId: String? = nil
+                    var nearestDist: Float = .greatestFiniteMagnitude
+                    for poi in collection.pois {
+                        let off = GeoCoord(latitude: poi.latitude, longitude: poi.longitude)
+                            .sceneOffset(from: distEntry.anchor)
+                        let dx = charPos.x - off.x, dz = charPos.z - off.z
+                        let d = sqrt(dx*dx + dz*dz)
+                        if d < nearestDist { nearestDist = d; nearestId = poi.id }
+                    }
+                    let enterThresh: Float = 12
+                    let exitThresh: Float  = 15
+                    if nearestDist < enterThresh, let id = nearestId, id != self.humanNearPOIId {
+                        self.humanNearPOIId = id
+                        self.boostNearbyPortal(poiId: id, scene: scene)
+                        // Greet the place with a brief arm-raise
+                        if self.humanArmRaiseTimer <= 0 { self.humanArmRaiseTimer = 1.2 }
+                    } else if nearestDist > exitThresh, self.humanNearPOIId != nil {
+                        self.humanNearPOIId = nil
+                        self.humanBoostEntity?.removeFromParent(); self.humanBoostEntity = nil
+                    }
+                }
+
+                // --- Pedestrian proximity: nearest walker within 8 m ---
+                var nearPedDist: Float = .greatestFiniteMagnitude
+                var nearPedIdx: Int?   = nil
+                for (idx, ped) in self.pedestrians.enumerated() {
+                    let p = ped.entity.position
+                    let dx = charPos.x - p.x, dz = charPos.z - p.z
+                    let d  = sqrt(dx*dx + dz*dz)
+                    if d < nearPedDist { nearPedDist = d; nearPedIdx = idx }
+                }
+                let prevPedIdx = self.nearestPedestrianIdx
+                if nearPedDist < 8.0 {
+                    self.nearestPedestrianIdx = nearPedIdx
+                    if prevPedIdx != nearPedIdx {
+                        self.updatePedestrianReaction(idx: nearPedIdx, show: true)
+                        // Mutual greeting: player raises arm on first contact
+                        if self.humanArmRaiseTimer <= 0 { self.humanArmRaiseTimer = 1.2 }
+                    }
+                } else if self.nearestPedestrianIdx != nil {
+                    self.nearestPedestrianIdx = nil
+                    self.updatePedestrianReaction(idx: prevPedIdx, show: false)
                 }
             }
         }
-        
-        @objc func handleMacOSSwipe(_ gesture: NSSwipeGestureRecognizer) {
-            guard let arView else { return }
-            
-            // Swipe 2 fingers horizontally → pan camera laterally
-            // Velocity: 5-10 m/s as specified
-            let swipeVelocity: Float = 7.5  // Midpoint of 5-10 m/s range
-            
-            if gesture.state == .began || gesture.state == .changed {
-                // Determine swipe direction from velocity
-                let velocity = gesture.velocity(in: arView)
-                let direction: Float = velocity.x > 0 ? 1.0 : -1.0
-                
-                // Apply lateral pan (perpendicular to current azimuth)
-                let lateralPan = direction * swipeVelocity * 0.1
-                center.x += lateralPan * cos(azimuth)
-                center.z += lateralPan * sin(azimuth)
-                
-                // Clamp to frustum bounds (prevent camera from leaving district)
-                clampCameraToDistrictBounds()
-                updateCameraPosition()
+
+        /// Shows/hides a yellow speech-bubble indicator above the nearest pedestrian.
+        private func updatePedestrianReaction(idx: Int?, show: Bool) {
+            pedestrianReactionEntity?.removeFromParent()
+            pedestrianReactionEntity = nil
+            guard show, let idx, idx < pedestrians.count, let anch = districtAnchor else { return }
+            let pedPos = pedestrians[idx].entity.position
+            let bubble = ModelEntity(
+                mesh: .generateSphere(radius: 0.20),
+                materials: [UnlitMaterial(color: UIColor(red: 1.0, green: 0.88, blue: 0.08, alpha: 1))]
+            )
+            bubble.name = "_pedReaction"
+            bubble.position = SIMD3(pedPos.x, 2.35, pedPos.z)
+            anch.addChild(bubble)
+            pedestrianReactionEntity = bubble
+        }
+
+        /// Spawns a color-coded proximity sphere above the portal when player enters 12m.
+        private func boostNearbyPortal(poiId: String, scene: RealityKit.Scene) {
+            humanBoostEntity?.removeFromParent()
+            guard let anch = districtAnchor,
+                  let collection = CangguPOICollection.load(for: districtName),
+                  let poi = collection.pois.first(where: { $0.id == poiId }),
+                  let distEntry = CityManifest.shared.district(id: districtName) else { return }
+
+            let off = GeoCoord(latitude: poi.latitude, longitude: poi.longitude)
+                .sceneOffset(from: distEntry.anchor)
+
+            let color = portalColor(for: poi)
+            let sphere = ModelEntity(
+                mesh: .generateSphere(radius: 0.35),
+                materials: [UnlitMaterial(color: color.withAlphaComponent(0.92))]
+            )
+            sphere.position = SIMD3<Float>(off.x, 2.5, off.z)
+            sphere.name = "_humanPrompt_\(poiId)"
+            anch.addChild(sphere)
+            humanBoostEntity = sphere
+        }
+
+        /// Category-aware portal color for the proximity sphere.
+        private func portalColor(for poi: CangguPOI) -> UIColor {
+            switch poi.category {
+            case .shop:                    return UIColor(red: 1.00, green: 0.18, blue: 0.62, alpha: 1)
+            case .restaurant, .cafe:       return UIColor(red: 1.00, green: 0.60, blue: 0.08, alpha: 1)
+            case .temple:                  return UIColor(red: 0.95, green: 0.22, blue: 0.12, alpha: 1)
+            case .beach, .surf:            return UIColor(red: 0.18, green: 0.95, blue: 0.38, alpha: 1)
+            case .nightlife:               return UIColor(red: 0.75, green: 0.10, blue: 1.00, alpha: 1)
+            default:                       return UIColor(red: 0.00, green: 0.92, blue: 1.00, alpha: 1)
             }
         }
-        
-        @objc func handleMacOSForceTouch(_ gesture: NSForceTouchGestureRecognizer) {
-            guard gesture.state == .began else { return }
-            // Force touch resets view to default position
-            resetToDefaultPosition()
+
+        // MARK: - Mini-game
+
+        private struct MiniGameSpec {
+            let color: UIColor
+            let count: Int
         }
-        
-        /// Clamps the camera target (center) to stay within district bounds
-        private func clampCameraToDistrictBounds() {
-            let margin: Float = districtExtent * 0.1  // 10% margin from edges
-            let minX = districtCenter.x - districtExtent * 0.5 + margin
-            let maxX = districtCenter.x + districtExtent * 0.5 - margin
-            let minZ = districtCenter.z - districtExtent * 0.5 + margin
-            let maxZ = districtCenter.z + districtExtent * 0.5 - margin
-            
-            center.x = min(max(center.x, minX), maxX)
-            center.z = min(max(center.z, minZ), maxZ)
+
+        private func miniGameSpec(for poiId: String) -> MiniGameSpec? {
+            guard let collection = CangguPOICollection.load(for: districtName),
+                  let poi = collection.pois.first(where: { $0.id == poiId }) else { return nil }
+            return MiniGameSpec(color: portalColor(for: poi), count: 5)
         }
-        #endif
+
+        private func startMiniGame(poiId: String, spec: MiniGameSpec, at pos: SIMD3<Float>, scene: RealityKit.Scene) {
+            endActiveMiniGame()
+            activeMiniGamePOIId = poiId
+            miniGameHits = 0
+            miniGameTotal = spec.count
+            guard let anch = districtAnchor else { return }
+            for i in 0..<spec.count {
+                // Scatter in a ring around the POI at chest/eye height
+                let angle = Float(i) / Float(spec.count) * .pi * 2 + Float.random(in: -0.4...0.4)
+                let radii: Float = Float.random(in: 2.5...5.5)
+                let rx = cos(angle) * radii
+                let rz = sin(angle) * radii
+                let ry = Float.random(in: 1.2...2.8)
+                let target = DistrictRealityKit.makeMiniGameTarget(poiId: poiId, index: i, color: spec.color)
+                target.position = SIMD3<Float>(pos.x + rx, pos.y + ry, pos.z + rz)
+                // Orient ring to face the player's start position
+                let toPlayer = SIMD3<Float>(-rx, 0, -rz)
+                if simd_length(toPlayer) > 0.1 {
+                    let norm = simd_normalize(toPlayer)
+                    target.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: norm)
+                }
+                anch.addChild(target)
+                activeMiniGameEntities.append(target)
+            }
+            // Animate targets: slow pulse + rotation via SceneEvents.Update
+            startMiniGameAnimation(scene: scene)
+        }
+
+        private var miniGameAnimSubscription: Cancellable?
+        private func startMiniGameAnimation(scene: RealityKit.Scene) {
+            miniGameAnimSubscription?.cancel()
+            miniGameAnimSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
+                guard let self, !self.activeMiniGameEntities.isEmpty else { return }
+                let t = Float(Date().timeIntervalSince1970)
+                for (i, e) in self.activeMiniGameEntities.enumerated() {
+                    let phase = Float(i) * 0.4
+                    // Pulsing scale
+                    let s = 1.0 + sin(t * 3.0 + phase) * 0.12
+                    e.scale = SIMD3(s, s, s)
+                    // Slow Y-axis spin
+                    e.orientation = simd_quatf(angle: t * 0.8 + phase, axis: SIMD3(0, 1, 0))
+                }
+            }
+        }
+
+        private func endActiveMiniGame() {
+            miniGameAnimSubscription?.cancel(); miniGameAnimSubscription = nil
+            activeMiniGameEntities.forEach { $0.removeFromParent() }
+            activeMiniGameEntities.removeAll()
+            activeMiniGamePOIId = nil
+            miniGameHits = 0
+        }
+
+        private func scoreMiniGameHit(_ entity: Entity) {
+            entity.removeFromParent()
+            activeMiniGameEntities.removeAll { $0 === entity }
+            miniGameHits += 1
+            if activeMiniGameEntities.isEmpty { endActiveMiniGame() }
+        }
+
+        // MARK: - Living ecosystem
+
+        private func pathLength(_ pts: [SIMD3<Float>]) -> Float {
+            var total: Float = 0
+            for i in 1..<pts.count {
+                total += simd_length(pts[i] - pts[i-1])
+            }
+            return max(total, 0.01)
+        }
+
+        private func interpolateAlongPath(_ pts: [SIMD3<Float>], t: Float) -> (pos: SIMD3<Float>, dir: SIMD3<Float>) {
+            var remaining = t
+            for i in 1..<pts.count {
+                let seg = pts[i] - pts[i-1]
+                let len = simd_length(seg)
+                if remaining <= len || i == pts.count - 1 {
+                    let frac = len > 0 ? remaining / len : 0
+                    let pos = pts[i-1] + seg * frac
+                    let dir = len > 0 ? simd_normalize(seg) : SIMD3(0, 0, 1)
+                    return (pos, dir)
+                }
+                remaining -= len
+            }
+            return (pts.last ?? .zero, SIMD3(0, 0, 1))
+        }
+
+        /// Spawns traffic, pedestrians, strategic birds, and ground animals, then drives them each frame.
+        private func setupEcosystem(district: District, anchor: AnchorEntity, scene: RealityKit.Scene) {
+            ecosystemSubscription?.cancel(); ecosystemSubscription = nil
+            trafficCars.removeAll(); pedestrians.removeAll(); scramblePedestrians.removeAll()
+            stratBirds.removeAll(); petAnimals.removeAll()
+            ecosystemStartTime = Date().timeIntervalSince1970
+
+            // --- Traffic cars ---
+            let rawCars = DistrictRealityKit.makeTrafficCarData(from: district, maxCars: 48)
+            for d in rawCars {
+                anchor.addChild(d.entity)
+                trafficCars.append(TrafficCar(
+                    entity: d.entity,
+                    path: d.path,
+                    pathLength: pathLength(d.path),
+                    speed: d.speed,
+                    phase: d.phase
+                ))
+            }
+
+            // --- Pedestrians ---
+            let maxPeds: Int
+            switch districtName {
+            case "Shibuya":  maxPeds = 64
+            case "Shinjuku": maxPeds = 48
+            case "Ueno":     maxPeds = 32
+            default:         maxPeds = 24
+            }
+            let rawPeds = DistrictRealityKit.makeStreetPedestrianData(from: district, maxPeds: maxPeds)
+            for d in rawPeds {
+                anchor.addChild(d.entity)
+                let la = d.entity.findEntity(named: "_lArm")
+                let ra = d.entity.findEntity(named: "_rArm")
+                let ll = d.entity.findEntity(named: "_lLeg")
+                let rl = d.entity.findEntity(named: "_rLeg")
+                pedestrians.append(PedestrianWalker(
+                    entity: d.entity,
+                    path: d.path,
+                    pathLength: pathLength(d.path),
+                    speed: d.speed,
+                    phase: d.phase,
+                    lArm: la, rArm: ra, lLeg: ll, rLeg: rl
+                ))
+            }
+
+            // --- District crowd overlays: Shibuya scramble, Shinjuku west plaza, Ueno museum ---
+            let distCenter = SIMD3<Float>(district.buildingCentroid.x, 0, district.buildingCentroid.z)
+            let crowdRaw: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)]
+            if districtName == "Shibuya" {
+                crowdRaw = DistrictRealityKit.makeShibuyaScrambleCrowd(count: 60, center: distCenter)
+            } else if districtName == "Shinjuku" {
+                crowdRaw = DistrictRealityKit.makeShinjukuCrowdData(count: 32, center: distCenter)
+            } else if districtName == "Ueno" {
+                crowdRaw = DistrictRealityKit.makeUenoCrowdData(count: 24, center: distCenter)
+            } else if districtName == "Akihabara" {
+                crowdRaw = DistrictRealityKit.makeAkihabaraCrowdData(count: 40, center: distCenter)
+            } else if districtName == "Asakusa" {
+                crowdRaw = DistrictRealityKit.makeAsakusaCrowdData(count: 20, center: distCenter)
+            } else {
+                crowdRaw = []
+            }
+            for d in crowdRaw {
+                anchor.addChild(d.entity)
+                scramblePedestrians.append(PedestrianWalker(
+                    entity: d.entity,
+                    path: d.path,
+                    pathLength: pathLength(d.path),
+                    speed: d.speed,
+                    phase: d.phase,
+                    lArm: d.entity.findEntity(named: "_lArm"),
+                    rArm: d.entity.findEntity(named: "_rArm"),
+                    lLeg: d.entity.findEntity(named: "_lLeg"),
+                    rLeg: d.entity.findEntity(named: "_rLeg")
+                ))
+            }
+
+            // --- Metro entrances (Tokyo districts) ---
+            let metroEntrances = DistrictRealityKit.makeMetroEntranceEntities(districtName: districtName)
+            for e in metroEntrances { anchor.addChild(e) }
+
+            // --- Birds ---
+            let birdData = DistrictRealityKit.makeBirdEntityData(
+                extent: district.extent,
+                center: (x: district.buildingCentroid.x, z: district.buildingCentroid.z),
+                count: 10
+            )
+            for d in birdData {
+                anchor.addChild(d.entity)
+                stratBirds.append(StratBird(
+                    entity: d.entity,
+                    cx: d.cx, cz: d.cz,
+                    radius: d.radius, altitude: d.altitude,
+                    angularSpeed: d.angularSpeed, phase: d.phase
+                ))
+            }
+
+            // --- Dogs & cats (footway-following ground animals) ---
+            let petData = DistrictRealityKit.makeDogCatEntityData(from: district, maxPets: 8)
+            for d in petData {
+                anchor.addChild(d.entity)
+                petAnimals.append(StratPet(
+                    entity: d.entity,
+                    path: d.path,
+                    pathLength: pathLength(d.path),
+                    speed: d.speed,
+                    phase: d.phase
+                ))
+            }
+
+            guard !trafficCars.isEmpty || !pedestrians.isEmpty || !stratBirds.isEmpty || !petAnimals.isEmpty || !scramblePedestrians.isEmpty else { return }
+
+            ecosystemSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
+                guard let self else { return }
+                let t = Float(Date().timeIntervalSince1970 - self.ecosystemStartTime)
+                // Skip ground-level actors when camera is high (overview/aérien) — saves ~30% GPU at altitude
+                let highAlt = (self.cameraEntity?.position.y ?? 0) > self.districtExtent * 0.32
+                if !highAlt {
+                    self.tickTrafficCars(t: t)
+                    self.tickPedestrians(t: t)
+                    self.tickPets(t: t)
+                }
+                self.tickBirds(t: t)  // birds always visible — they orbit at 400–700m AGL
+            }
+        }
+
+        private func tickTrafficCars(t: Float) {
+            for car in trafficCars {
+                let raw = fmodf(t * car.speed + car.phase * car.pathLength, car.pathLength)
+                let (pos, dir) = interpolateAlongPath(car.path, t: raw)
+                car.entity.position = SIMD3<Float>(pos.x, 0, pos.z)
+                if simd_length(dir) > 0.01 {
+                    car.entity.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: dir)
+                }
+            }
+        }
+
+        private func tickPedestrians(t: Float) {
+            let walkFreq: Float = 3.0
+            let walkAmp: Float  = 0.28
+            for (i, ped) in pedestrians.enumerated() {
+                let cycleLen = ped.pathLength * 2
+                let raw = fmodf(t * ped.speed + ped.phase * ped.pathLength, cycleLen)
+                let forward = raw < ped.pathLength
+                let dist = forward ? raw : cycleLen - raw
+                let (pos, dir) = interpolateAlongPath(ped.path, t: dist)
+                ped.entity.position = SIMD3<Float>(pos.x, 0.60, pos.z)
+
+                // Nearest pedestrian in HUMAN mode turns to face the player
+                if currentViewPreset == .human, nearestPedestrianIdx == i {
+                    let toPlayer = SIMD3<Float>(humanCharacterPos.x - pos.x, 0,
+                                               humanCharacterPos.z - pos.z)
+                    if simd_length(toPlayer) > 0.1 {
+                        ped.entity.orientation = simd_quatf(from: SIMD3(0, 0, 1),
+                                                            to: simd_normalize(toPlayer))
+                    }
+                    // Idle arm-wave instead of walk swing when facing player
+                    let wave = sin(t * 3.8 * .pi) * 0.52
+                    ped.lArm?.orientation = simd_quatf(angle:  wave, axis: SIMD3(1, 0, 0))
+                    ped.rArm?.orientation = simd_quatf(angle: -wave * 0.4, axis: SIMD3(1, 0, 0))
+                    ped.lLeg?.orientation = simd_quatf(angle: 0, axis: SIMD3(1, 0, 0))
+                    ped.rLeg?.orientation = simd_quatf(angle: 0, axis: SIMD3(1, 0, 0))
+                } else {
+                    let fwd: SIMD3<Float> = forward ? dir : -dir
+                    if simd_length(fwd) > 0.01 {
+                        ped.entity.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: fwd)
+                    }
+                    let swing = sin(t * walkFreq * .pi * 2 + ped.phase * .pi * 2) * walkAmp
+                    ped.lArm?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+                    ped.rArm?.orientation = simd_quatf(angle: -swing, axis: SIMD3(1, 0, 0))
+                    ped.lLeg?.orientation = simd_quatf(angle: -swing, axis: SIMD3(1, 0, 0))
+                    ped.rLeg?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+                }
+            }
+
+            // Scramble Crossing crowd: one-way radial walks, no interaction logic needed
+            for ped in scramblePedestrians {
+                let raw = fmodf(t * ped.speed + ped.phase * ped.pathLength, ped.pathLength)
+                let (pos, dir) = interpolateAlongPath(ped.path, t: raw)
+                ped.entity.position = SIMD3<Float>(pos.x, 0.60, pos.z)
+                if simd_length(dir) > 0.01 {
+                    ped.entity.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: dir)
+                }
+                let swing = sin(t * walkFreq * .pi * 2 + ped.phase * .pi * 2) * walkAmp
+                ped.lArm?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+                ped.rArm?.orientation = simd_quatf(angle: -swing, axis: SIMD3(1, 0, 0))
+                ped.lLeg?.orientation = simd_quatf(angle: -swing, axis: SIMD3(1, 0, 0))
+                ped.rLeg?.orientation = simd_quatf(angle:  swing, axis: SIMD3(1, 0, 0))
+            }
+        }
+
+        private func tickBirds(t: Float) {
+            for bird in stratBirds {
+                let angle = t * bird.angularSpeed + bird.phase
+                let x = bird.cx + cos(angle) * bird.radius
+                let z = bird.cz + sin(angle) * bird.radius
+                bird.entity.position = SIMD3<Float>(x, bird.altitude, z)
+                let heading = angle + .pi / 2
+                let bankAmt = simd_clamp(bird.angularSpeed * 6, -0.35, 0.35)
+                let yaw  = simd_quatf(angle: heading, axis: SIMD3(0, 1, 0))
+                let bank = simd_quatf(angle: bankAmt,  axis: SIMD3(0, 0, 1))
+                bird.entity.orientation = yaw * bank
+            }
+        }
+
+        /// Animates dogs and cats along footway segments (bounce-free path following).
+        private func tickPets(t: Float) {
+            for pet in petAnimals {
+                let cycleLen = pet.pathLength * 2
+                let raw = fmodf(t * pet.speed + pet.phase * pet.pathLength, cycleLen)
+                let forward = raw < pet.pathLength
+                let dist = forward ? raw : cycleLen - raw
+                let (pos, dir) = interpolateAlongPath(pet.path, t: dist)
+                // Ground level — pets hug the pavement
+                pet.entity.position = SIMD3<Float>(pos.x, 0.10, pos.z)
+                let fwd: SIMD3<Float> = forward ? dir : -dir
+                if simd_length(fwd) > 0.01 {
+                    pet.entity.orientation = simd_quatf(from: SIMD3(0, 0, 1), to: fwd)
+                }
+            }
+        }
 
         // MARK: - Model loading
 
@@ -807,6 +1589,14 @@ struct DistrictRealityView: UIViewRepresentable {
                 else { return }
                 guard let self, self.loadGeneration == generation else { return }
                 anchor.children.first(where: { $0.name == "districtModel" })?.removeFromParent()
+                // Clear old ecosystem entities (named _traffic_*, _ped_*, _bird_*)
+                self.ecosystemSubscription?.cancel(); self.ecosystemSubscription = nil
+                anchor.children.filter { e in
+                    e.name.hasPrefix("_traffic_") || e.name.hasPrefix("_ped_") || e.name.hasPrefix("_bird_")
+                    || e.name.hasPrefix("_metro_") || e.name.hasPrefix("_neon_") || e.name.hasPrefix("_sq_")
+                    || e.name.hasPrefix("_scramble_") || e.name.hasPrefix("_shinjuku_crowd_") || e.name.hasPrefix("_ueno_crowd_")
+                    || e.name.hasPrefix("_akihabara_crowd_") || e.name.hasPrefix("_asakusa_crowd_")
+                }.forEach { $0.removeFromParent() }
                 entity.name = "districtModel"
                 anchor.addChild(entity)
                 self.extractQuadrantLOD(from: entity)
@@ -820,7 +1610,33 @@ struct DistrictRealityView: UIViewRepresentable {
                 if self.currentVenueTargetPOIId == nil {
                     self.applyOrbitLOD()
                 }
-                // (POI beacons removed — no pulse subscription needed)
+                // Pre-compute building centroids for O(1)-per-building drone collision checks.
+                if let dist = self.cachedDistrict {
+                    self.buildingCentroids = dist.buildings.compactMap { b -> (Float, Float, Float)? in
+                        guard !b.polygon.isEmpty else { return nil }
+                        let n = Float(b.polygon.count)
+                        let cx = b.polygon.map(\.x).reduce(0, +) / n
+                        let cz = b.polygon.map(\.z).reduce(0, +) / n
+                        return (cx, cz, b.heightMeters)
+                    }
+                    // Pre-compute building exclusion zones for HUMAN mode wall-clamping.
+                    self.humanBuildingExclusions = dist.buildings.compactMap { b -> (Float, Float, Float)? in
+                        guard !b.polygon.isEmpty else { return nil }
+                        let n = Float(b.polygon.count)
+                        let cx = b.polygon.map(\.x).reduce(0, +) / n
+                        let cz = b.polygon.map(\.z).reduce(0, +) / n
+                        let minX = b.polygon.map(\.x).min()!, maxX = b.polygon.map(\.x).max()!
+                        let minZ = b.polygon.map(\.z).min()!, maxZ = b.polygon.map(\.z).max()!
+                        let r = max((maxX - minX) * 0.5, (maxZ - minZ) * 0.5) + 0.8
+                        return (cx, cz, r)
+                    }
+                }
+                // Spawn living ecosystem (traffic, pedestrians, birds, dogs/cats).
+                if let dist = self.cachedDistrict, let scene = self.arView?.scene {
+                    self.setupEcosystem(district: dist, anchor: anchor, scene: scene)
+                }
+                // POI beacons are shown only in .focus mode (wired via showPOIBeacons/hidePOIBeacons
+                // in update()). Not placed here to avoid polluting OVERVIEW/DRONE with collision geometry.
             }
         }
 
@@ -882,6 +1698,150 @@ struct DistrictRealityView: UIViewRepresentable {
             for e in facadeDetailEntities { e.isEnabled = enabled }
         }
 
+        // MARK: - DRONE mode
+
+        private func enterDroneMode(scene: RealityKit.Scene) {
+            orbitSubscription?.cancel(); orbitSubscription = nil
+            flySubscription?.cancel();   flySubscription = nil
+            cinematicSubscription?.cancel(); cinematicSubscription = nil
+
+            // Reset all drone physics state
+            droneYaw            = 0
+            droneVerticalSpeed  = 0
+            droneForwardThrottle = 1.0
+            droneCameraPitch    = 0
+            droneInCollisionWarning = false
+            // Per-district cruise speed: tighter canyons → slower for controllability
+            droneForwardSpeed = districtName == "Shibuya"   ? 8.0  :
+                                 districtName == "Shinjuku"  ? 12.0 :
+                                 districtName == "Ueno"      ? 9.0  :
+                                 districtName == "Akihabara" ? 8.0  :
+                                 districtName == "Asakusa"   ? 9.0  : 10.0
+            droneAltitude = max(20, districtExtent * 0.06)
+            let startPos = SIMD3<Float>(
+                districtCenter.x,
+                droneAltitude,
+                districtCenter.z + districtDistance * 0.45
+            )
+            if var cam = cameraEntity?.components[PerspectiveCameraComponent.self] {
+                cam.fieldOfViewInDegrees = 58
+                cameraEntity?.components[PerspectiveCameraComponent.self] = cam
+            }
+            cameraEntity?.position = startPos
+            let lookFwd = SIMD3<Float>(districtCenter.x, droneAltitude * 0.6, districtCenter.z)
+            cameraEntity?.look(at: lookFwd, from: startPos, relativeTo: nil)
+            startDroneFlight(scene: scene)
+        }
+
+        private func exitDroneMode() {
+            droneSubscription?.cancel(); droneSubscription = nil
+            droneVerticalSpeed   = 0
+            droneForwardThrottle = 1.0
+            droneCameraPitch     = 0
+            droneInCollisionWarning = false
+            if var cam = cameraEntity?.components[PerspectiveCameraComponent.self] {
+                cam.fieldOfViewInDegrees = mood.fieldOfViewDegrees
+                cameraEntity?.components[PerspectiveCameraComponent.self] = cam
+            }
+            resetToDefaultPosition()
+        }
+
+        private func startDroneFlight(scene: RealityKit.Scene) {
+            droneSubscription?.cancel()
+            var telemetryAccum: Double = 0
+            // Collision avoidance thresholds
+            let warnDist: Float   = 12.0   // metres — alarm + evasion
+            let clearDist: Float  = 18.0   // must clear this to cancel alarm
+            let warnDistSq        = warnDist * warnDist
+            let coarseSq: Float   = 900.0  // 30m coarse cull (centroid)
+
+            droneSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+                guard let self, let cam = self.cameraEntity else { return }
+                let dt = Float(event.deltaTime)
+
+                // Forward movement: variable speed via throttle (pinch to accelerate/brake)
+                let effectiveSpeed = self.droneForwardSpeed * self.droneForwardThrottle
+                let fwd = SIMD3<Float>(-sin(self.droneYaw), 0, -cos(self.droneYaw))
+                cam.position += fwd * effectiveSpeed * dt
+
+                // Vertical physics: droneVerticalSpeed decays with air drag each frame
+                self.droneVerticalSpeed *= max(1.0 - 3.8 * dt, 0)
+                self.droneAltitude = max(5, min(self.districtExtent * 0.40,
+                                               self.droneAltitude + self.droneVerticalSpeed * dt))
+                cam.position.y = self.droneAltitude
+                // Smooth display altitude — eliminates telemetry jumps on rapid vertical changes
+                self.displayAltitude += (self.droneAltitude - self.displayAltitude) * min(0.15, 1.0)
+
+                // --- Collision avoidance (O(n) over pre-computed centroids) ---
+                let px = cam.position.x, pz = cam.position.z
+                var nearestSq: Float = .greatestFiniteMagnitude
+                var hitWall = false
+                for c in self.buildingCentroids {
+                    let dx = px - c.cx, dz = pz - c.cz
+                    let horizSq = dx * dx + dz * dz
+                    guard horizSq < coarseSq else { continue }
+                    guard self.droneAltitude < c.maxH + 4 else { continue }
+                    if horizSq < nearestSq { nearestSq = horizSq }
+                    if horizSq < warnDistSq { hitWall = true; break }
+                }
+
+                if hitWall {
+                    // Evasion: hard yaw 90° to the right + climb
+                    self.droneYaw += (.pi * 0.5) * dt * 6.0
+                    self.droneAltitude = min(self.districtExtent * 0.35,
+                                            self.droneAltitude + 22.0 * dt)
+                    if !self.droneInCollisionWarning {
+                        self.droneInCollisionWarning = true
+                        self.onDroneCollisionWarning?(true)
+                    }
+                } else if self.droneInCollisionWarning && nearestSq > clearDist * clearDist {
+                    self.droneInCollisionWarning = false
+                    self.onDroneCollisionWarning?(false)
+                }
+
+                // Camera pitch: tilt down when descending fast, level at cruise, slightly up when climbing
+                // pitchTarget negative = looking slightly down (realistic drone horizon)
+                let pitchTarget = simd_clamp(-self.droneVerticalSpeed * 0.009, -.pi * 0.14, .pi * 0.05)
+                self.droneCameraPitch += (pitchTarget - self.droneCameraPitch) * min(7.0 * dt, 1.0)
+
+                let recalcFwd = SIMD3<Float>(-sin(self.droneYaw), 0, -cos(self.droneYaw))
+                // Blend forward direction with pitch (Y component = sin of pitch angle)
+                let lookDir = SIMD3<Float>(recalcFwd.x, sin(self.droneCameraPitch), recalcFwd.z)
+                let lookTarget = cam.position + lookDir * 14.0
+                cam.look(at: lookTarget, from: cam.position, relativeTo: nil)
+
+                // Telemetry callback at ~5 fps
+                telemetryAccum += Double(event.deltaTime)
+                if telemetryAccum >= 0.20 {
+                    telemetryAccum = 0
+                    let hdg = (self.droneYaw * 180 / .pi).truncatingRemainder(dividingBy: 360)
+                    let hdgPositive = hdg < 0 ? hdg + 360 : hdg
+                    self.onDroneTelemetry?(self.displayAltitude, hdgPositive, effectiveSpeed)
+                }
+            }
+        }
+
+        // MARK: - POI beacons (focus mode only)
+
+        private func showPOIBeacons(anchor: AnchorEntity, scene: RealityKit.Scene) {
+            anchor.children.first(where: { $0.name == "poiBeacons" })?.removeFromParent()
+            guard let distEntry = CityManifest.shared.district(id: districtName),
+                  let dist = cachedDistrict,
+                  let beacons = DistrictRealityKit.makePOIBeaconEntities(
+                      districtName: districtName,
+                      districtAnchor: distEntry.anchor,
+                      districtExtent: dist.extent) else { return }
+            anchor.addChild(beacons)
+            poiBeaconsEntity = beacons
+            startPOIPulse(scene: scene)
+        }
+
+        private func hidePOIBeacons() {
+            poiPulseSubscription?.cancel(); poiPulseSubscription = nil
+            poiBeaconsEntity?.removeFromParent()
+            poiBeaconsEntity = nil
+        }
+
         /// Pulses the cyan neon featured POI beacons at 1.5 Hz (scale 0.92–1.08).
         /// Throttled to 30 fps (every-other-frame guard, same as orbit camera).
         /// Pre-caches the featured-sphere entity array so the per-frame closure does
@@ -906,43 +1866,73 @@ struct DistrictRealityView: UIViewRepresentable {
             }
         }
 
-        /// Orbit mode: every quadrant at full quality, but palms hidden.
-        ///
-        /// Palm trunk geometry (4-sided prisms 0.17–0.28 m wide, 6.5–11.5 m tall) is sub-pixel at
-        /// typical orbit camera distances yet still present in the near mesh batch → they appear as
-        /// a forest of thin coloured spikes across the skyline. Hiding them in orbit mode costs
-        /// nothing visually (sub-pixel = invisible) and eliminates the noise.  They reappear
-        /// automatically when venue mode activates (camera drops to ~8m height / 40m forward).
+        /// Orbit mode: per-quadrant quality based on camera altitude.
+        /// - Very high (>40% extent): far-only AABB boxes (lowest GPU cost)
+        /// - Normal orbit: near containers, palms hidden (sub-pixel at orbit distance)
         private func applyOrbitLOD() {
             lodSubscription?.cancel()
             lodSubscription = nil
+            let camY = cameraEntity?.position.y ?? 0
+            let highAlt = camY > districtExtent * 0.40
             for node in quadrantLOD {
-                node.near.isEnabled = true
-                node.far.isEnabled  = false
-                setPalmsEnabled(false, in: node.near)
+                if highAlt {
+                    node.near.isEnabled = false
+                    node.far.isEnabled  = true
+                } else {
+                    node.near.isEnabled = true
+                    node.far.isEnabled  = false
+                    setPalmsEnabled(false, in: node.near)
+                }
             }
             setFacadeDetailEnabled(false)
             facadeDetailEnabled = false
         }
 
-        /// Venue mode: per-frame camera-proximity check. Quadrants within
-        /// `districtExtent × 0.5` show full quality (palms included); farther ones use AABB boxes.
+        /// Venue mode: per-frame camera-proximity check. Quadrants within the threshold show full
+        /// quality (palms included); farther ones use AABB boxes. Tokyo's high-density districts
+        /// (Shibuya 3,271 bldgs, Asakusa 3,928) use 35% instead of 50% to reduce GPU overdraw.
+        private static let tokyoDenseDistricts: Set<String> = [
+            "Shibuya", "Ginza", "Asakusa", "Shinjuku", "Harajuku",
+            "Roppongi", "Akihabara", "Ikebukuro", "Ueno", "Odaiba"
+        ]
         private func startVenueLOD(scene: RealityKit.Scene) {
             lodSubscription?.cancel()
-            let threshold = districtExtent * 0.5
-            let thresholdSq = threshold * threshold  // avoid sqrt per frame per quadrant
+            let fraction: Float = Self.tokyoDenseDistricts.contains(districtName) ? 0.35 : 0.50
+            let threshold    = districtExtent * fraction
+            let thresholdSq  = threshold * threshold
+            // Facade detail: Tokyo dense districts use 15% (Shibuya/Shinjuku), others 18%
+            let facadeBase   = districtExtent * (["Shibuya", "Shinjuku"].contains(districtName) ? 0.15 : 0.18)
+            let facadeBaseSq = facadeBase * facadeBase
+
             lodSubscription = scene.subscribe(to: SceneEvents.Update.self) { [weak self] _ in
                 guard let self, let cam = self.cameraEntity else { return }
-                let camX = cam.position.x, camZ = cam.position.z
+                let camX = cam.position.x, camY = cam.position.y, camZ = cam.position.z
+
+                // --- Quadrant near/far switching ---
                 for node in self.quadrantLOD {
                     let dx = camX - node.center.x, dz = camZ - node.center.z
-                    let isNear = dx * dx + dz * dz <= thresholdSq
+                    let isNear  = dx * dx + dz * dz <= thresholdSq
                     let wasNear = node.near.isEnabled
                     node.near.isEnabled = isNear
                     node.far.isEnabled  = !isNear
-                    // Sync palm visibility: show when near, hide when far.
-                    if isNear != wasNear {
-                        self.setPalmsEnabled(isNear, in: node.near)
+                    if isNear != wasNear { self.setPalmsEnabled(isNear, in: node.near) }
+                }
+
+                // --- Auto facade detail: altitude-weighted XZ distance ---
+                // Higher camera → effective threshold shrinks (far-above = less detail needed)
+                if self.inspectedBuildingCentroid == nil {
+                    var nearestQuadSq: Float = .greatestFiniteMagnitude
+                    for node in self.quadrantLOD {
+                        let dx = camX - node.center.x, dz = camZ - node.center.z
+                        nearestQuadSq = min(nearestQuadSq, dx*dx + dz*dz)
+                    }
+                    // Altitude penalty: at camY = facadeBase the threshold halves
+                    let altFactor = max(0.1, 1.0 - camY / max(self.districtExtent * 0.22, 1))
+                    let effectiveSq = facadeBaseSq * altFactor * altFactor
+                    let showFacade  = nearestQuadSq < effectiveSq
+                    if showFacade != self.facadeDetailEnabled {
+                        self.facadeDetailEnabled = showFacade
+                        self.setFacadeDetailEnabled(showFacade)
                     }
                 }
             }
@@ -1034,10 +2024,11 @@ struct DistrictRealityView: UIViewRepresentable {
         /// Smoothly flies the camera from its current position to `target`, looking at `lookAt`,
         /// with a cubic-Hermite ease. Duration scales with travel distance (0.6–1.4s) so close
         /// taps feel snappy and long cross-district flies feel deliberate.
-        private func flyCamera(to target: SIMD3<Float>, lookAt: SIMD3<Float>, scene: RealityKit.Scene) {
+        private func flyCamera(to target: SIMD3<Float>, lookAt: SIMD3<Float>, scene: RealityKit.Scene,
+                                completion: (() -> Void)? = nil) {
             cinematicSubscription?.cancel()
             cinematicSubscription = nil
-            guard let camera = cameraEntity else { return }
+            guard let camera = cameraEntity else { completion?(); return }
             let startPos = camera.position
             // 0.6s for a 0-distance no-op; scales linearly with travel until capped at 1.4s.
             let travelDist = simd_length(target - startPos)
@@ -1064,6 +2055,7 @@ struct DistrictRealityView: UIViewRepresentable {
                 if t >= 1.0 {
                     self.flySubscription?.cancel()
                     self.flySubscription = nil
+                    completion?()
                 }
             }
         }
@@ -1100,7 +2092,6 @@ struct DistrictRealityView: UIViewRepresentable {
         /// `currentDistance`, and `currentElevation` as side effects so post-fly pan/orbit resume
         /// from the landed position.
         private func flyToBuildingWithFraming(_ building: BuildingFootprint, scene: RealityKit.Scene) {
-            lastFocusedBuilding = building
             let pts = building.polygon
             guard !pts.isEmpty else { return }
 

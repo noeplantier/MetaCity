@@ -17,26 +17,22 @@ struct DiscoverView: View {
             Color.black.ignoresSafeArea()
             mapLayer
             sceneLayer
-            // Travel flash overlay — fades in then out on map→district transitions
+            // Travel flash overlay — brief white-flash (not black) on map→district transitions
+            // Softer than the previous 0.82 black: a near-instant 0.22 opacity dip reads as
+            // a "warp" cut without obscuring the 3D scene for a distracting half-second.
             Color.black
                 .opacity(transitionFlash)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
-                .animation(.easeOut(duration: 0.28), value: transitionFlash)
+                .animation(.easeOut(duration: 0.18), value: transitionFlash)
             overlayLayer
-            // First-entry district reveal — above all other overlays
-            if let ctx = viewModel.districtRevealContext {
-                DistrictRevealOverlay(context: ctx, onDismiss: viewModel.dismissDistrictReveal)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .zIndex(100)
-            }
         }
         .onChange(of: viewModel.showingMap) { _, isNowShowingMap in
             if !isNowShowingMap {
-                // Transitioning into district — brief black flash, then clear
-                transitionFlash = 0.82
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                    withAnimation(.easeOut(duration: 0.32)) { transitionFlash = 0 }
+                // Soft warp flash — 0.22 opacity (down from 0.82), clears in 0.18s
+                transitionFlash = 0.22
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+                    withAnimation(.easeOut(duration: 0.18)) { transitionFlash = 0 }
                 }
             }
         }
@@ -99,13 +95,18 @@ struct DiscoverView: View {
                 onZoomBack: { viewModel.back() },
                 onBuildingSelected: { viewModel.selectBuilding($0) },
                 onPOISelected: { viewModel.selectPOIById($0, districtId: district.id) },
+                onDroneTelemetry: { alt, hdg, spd in
+                    viewModel.droneAltitude = alt
+                    viewModel.droneHeading  = hdg
+                    viewModel.droneSpeed    = spd
+                },
                 venueTargetPOIId: viewModel.venueTargetPOIId,
                 searchFlyToken: viewModel.searchFlyToken,
                 searchFlyCentroid: viewModel.searchFlyCentroid,
                 poiFocusToken: viewModel.poiFocusToken,
                 selectedBuilding: viewModel.selectedBuilding,
                 activeViewPreset: viewModel.activeViewPreset,
-                isNight: viewModel.isNightMode
+                isNight: false
             )
             .id(district.id)    // forces coordinator recreation when district changes
             .ignoresSafeArea()
@@ -296,65 +297,73 @@ struct DiscoverView: View {
     // MARK: - districtExplore overlay
 
     private func districtExploreOverlay(city: CityEntry, district: DistrictEntry) -> some View {
-        VStack(spacing: 0) {
-            // Unified nav row: back | search bar | night toggle | globe
-            HStack(spacing: Spacing.sm) {
-                backButton
-                DistrictSearchBar(query: $viewModel.districtSearchQuery)
-                Button(action: { viewModel.isNightMode.toggle() }) {
-                    Image(systemName: viewModel.isNightMode ? "moon.fill" : "sun.max.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(viewModel.isNightMode ? Color.metacityNeonCyan : Color.metacityTextPrimary)
-                        .frame(width: 36, height: 36)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .accessibilityLabel(viewModel.isNightMode ? "Day mode" : "Night mode")
-                EarthGlobeButton(onTap: { viewModel.resetToWorldMap() })
-            }
-            .padding(.horizontal, Spacing.lg)
-            .padding(.top, Spacing.md)
-            .padding(.bottom, Spacing.sm)
-            .background(.ultraThinMaterial)
-            .overlay(alignment: .bottom) { ScanLineView() }
-
-            // Autocomplete dropdown
-            let results = viewModel.searchResults(in: district)
-            if !viewModel.districtSearchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
-                DistrictSearchDropdown(results: results) { result in
-                    viewModel.selectSearchResult(result)
-                }
-                .padding(.horizontal, Spacing.lg)
-                .padding(.top, 4)
-            }
-
-            Spacer()
-
-            // Floating mini-map — hidden when a venue card is open
-            let hasCard = viewModel.selectedVenuePOI != nil
-            if !hasCard {
-                HStack {
-                    Spacer()
-                    DistrictMiniMapView(
-                        district: district,
-                        activePreset: viewModel.activeViewPreset,
-                        onPresetChange: { viewModel.setViewPreset($0) }
-                    )
-                    .padding(.trailing, Spacing.lg)
+        ZStack {
+            Color.clear // anchor ZStack to full parent frame
+            // DRONE mode: full-screen cockpit HUD (hides normal chrome)
+            if viewModel.activeViewPreset == .drone {
+                DroneCockpitOverlay(
+                    altitude: viewModel.droneAltitude,
+                    heading: viewModel.droneHeading,
+                    speed: viewModel.droneSpeed,
+                    onExit: { viewModel.setViewPreset(.overview) }
+                )
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.25), value: viewModel.activeViewPreset == .drone)
+            } else {
+                VStack(spacing: 0) {
+                    // Unified nav row: back | search bar | globe
+                    HStack(spacing: Spacing.sm) {
+                        backButton
+                        DistrictSearchBar(query: $viewModel.districtSearchQuery)
+                        EarthGlobeButton(onTap: { viewModel.resetToWorldMap() })
+                    }
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.top, Spacing.md)
                     .padding(.bottom, Spacing.sm)
+                    .background(.ultraThinMaterial)
+                    .overlay(alignment: .bottom) { ScanLineView() }
+
+                    // Autocomplete dropdown
+                    let results = viewModel.searchResults(in: district)
+                    if !viewModel.districtSearchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                        DistrictSearchDropdown(results: results) { result in
+                            viewModel.selectSearchResult(result)
+                        }
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.top, 4)
+                    }
+
+                    Spacer()
+
+                    // Floating mini-map — hidden when a venue card is open
+                    let hasCard = viewModel.selectedVenuePOI != nil
+                    if !hasCard {
+                        HStack {
+                            Spacer()
+                            DistrictMiniMapView(
+                                district: district,
+                                activePreset: viewModel.activeViewPreset,
+                                onPresetChange: { viewModel.setViewPreset($0) },
+                                onPOISelected: { viewModel.selectPOIById($0, districtId: district.id) }
+                            )
+                            .padding(.trailing, Spacing.lg)
+                            .padding(.bottom, Spacing.sm)
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                        .animation(.easeInOut(duration: 0.22), value: hasCard)
+                    }
+
+                    // VenueCard
+                    if let poi = viewModel.selectedVenuePOI {
+                        HUDVenueCard(poi: poi, onDismiss: { viewModel.dismissVenue() })
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.bottom, Spacing.sm)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                .animation(.easeInOut(duration: 0.22), value: hasCard)
             }
-
-            // VenueCard
-            if let poi = viewModel.selectedVenuePOI {
-                HUDVenueCard(poi: poi, onDismiss: { viewModel.dismissVenue() })
-                .padding(.horizontal, Spacing.lg)
-                .padding(.bottom, Spacing.sm)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-
         }
+        .animation(.easeInOut(duration: 0.3), value: viewModel.activeViewPreset)
     }
 
     // MARK: - Helpers
@@ -1584,17 +1593,20 @@ private struct DistrictMiniMapView: View {
     let district: DistrictEntry
     var activePreset: ViewPreset = .overview
     var onPresetChange: ((ViewPreset) -> Void)? = nil
+    var onPOISelected: ((String) -> Void)? = nil
 
     @State private var camera: MapCameraPosition
     @State private var pulse: CGFloat = 0
-    @State private var isExpanded: Bool = false
+    @State private var isExpanded: Bool = true   // open by default so presets are immediately visible
 
     init(district: DistrictEntry,
          activePreset: ViewPreset = .overview,
-         onPresetChange: ((ViewPreset) -> Void)? = nil) {
+         onPresetChange: ((ViewPreset) -> Void)? = nil,
+         onPOISelected: ((String) -> Void)? = nil) {
         self.district = district
         self.activePreset = activePreset
         self.onPresetChange = onPresetChange
+        self.onPOISelected = onPOISelected
         let b = district.boundingBox
         let latSpan = b.north - b.south
         let lonSpan = b.east  - b.west
@@ -1640,59 +1652,69 @@ private struct DistrictMiniMapView: View {
                 }
             }
 
-            // Map body with animated pulse dot — touch disabled so taps reach the header
-            Map(position: $camera) {
-                Annotation("", coordinate: district.anchor.clLocationCoordinate, anchor: .center) {
-                    ZStack {
-                        Circle()
-                            .stroke(accentColor.opacity(0.35 * (1 - pulse)), lineWidth: 1.5)
-                            .frame(width: 22 + pulse * 14, height: 22 + pulse * 14)
-                        Circle()
-                            .fill(accentColor.opacity(0.20))
-                            .frame(width: 18, height: 18)
-                        Circle()
-                            .fill(accentColor)
-                            .frame(width: 7, height: 7)
-                            .shadow(color: accentColor, radius: 5)
+            // Body: POI list in POI mode, satellite map otherwise
+            if activePreset == .focus {
+                MiniPOIListView(
+                    districtId: district.id,
+                    accentColor: accentColor,
+                    onPOISelected: onPOISelected
+                )
+                .frame(height: isExpanded ? 210 : 155)
+            } else {
+                Map(position: $camera) {
+                    Annotation("", coordinate: district.anchor.clLocationCoordinate, anchor: .center) {
+                        ZStack {
+                            Circle()
+                                .stroke(accentColor.opacity(0.35 * (1 - pulse)), lineWidth: 1.5)
+                                .frame(width: 22 + pulse * 14, height: 22 + pulse * 14)
+                            Circle()
+                                .fill(accentColor.opacity(0.20))
+                                .frame(width: 18, height: 18)
+                            Circle()
+                                .fill(accentColor)
+                                .frame(width: 7, height: 7)
+                                .shadow(color: accentColor, radius: 5)
+                        }
                     }
                 }
+                .mapStyle(.hybrid(elevation: .flat, pointsOfInterest: .excludingAll))
+                .frame(height: isExpanded ? 210 : 155)
+                .disabled(true)
             }
-            .mapStyle(.hybrid(elevation: .flat, pointsOfInterest: .excludingAll))
-            .frame(height: isExpanded ? 182 : 130)
-            .disabled(true)     // let taps pass through to the header toggle
 
-            // View preset chips — visible when expanded
-            if isExpanded {
-                HStack(spacing: 6) {
-                    ForEach(ViewPreset.allCases, id: \.self) { preset in
-                        let isActive = preset == activePreset
-                        Button {
-                            onPresetChange?(preset)
-                        } label: {
+            // View preset chips — always visible (no expand required)
+            HStack(spacing: 6) {
+                ForEach(ViewPreset.allCases, id: \.self) { preset in
+                    let isActive = preset == activePreset
+                    Button {
+                        onPresetChange?(preset)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: preset.icon)
+                                .font(.system(size: 6, weight: .semibold))
                             Text(preset.label)
                                 .font(.system(size: 7, weight: .bold, design: .monospaced))
-                                .tracking(0.8)
-                                .foregroundStyle(isActive ? Color.black : accentColor.opacity(0.70))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3.5)
-                                .background(
-                                    Capsule()
-                                        .fill(isActive ? accentColor : accentColor.opacity(0.12))
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(accentColor.opacity(isActive ? 0 : 0.30), lineWidth: 0.8)
-                                )
+                                .tracking(0.6)
                         }
-                        .buttonStyle(.plain)
+                        .foregroundStyle(isActive ? Color.black : accentColor.opacity(0.70))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            Capsule()
+                                .fill(isActive ? accentColor : accentColor.opacity(0.12))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(accentColor.opacity(isActive ? 0 : 0.30), lineWidth: 0.8)
+                        )
                     }
-                    Spacer()
+                    .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-                .background(Color.black.opacity(0.82))
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                Spacer()
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Color.black.opacity(0.82))
 
             // Bottom GPS bar
             VStack(spacing: 2) {
@@ -1719,22 +1741,20 @@ private struct DistrictMiniMapView: View {
             .padding(.vertical, 5)
             .background(Color.black.opacity(0.78))
         }
-        .frame(width: isExpanded ? 214 : 160)
+        .frame(width: 256)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(
                     LinearGradient(
-                        colors: [accentColor.opacity(isExpanded ? 0.80 : 0.65),
-                                 accentColor.opacity(isExpanded ? 0.30 : 0.20)],
+                        colors: [accentColor.opacity(0.80), accentColor.opacity(0.30)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     ),
-                    lineWidth: isExpanded ? 1.2 : 1
+                    lineWidth: 1.2
                 )
         }
-        .shadow(color: accentColor.opacity(isExpanded ? 0.38 : 0.22), radius: isExpanded ? 20 : 14, y: 5)
+        .shadow(color: accentColor.opacity(0.38), radius: 20, y: 5)
         .shadow(color: .black.opacity(0.55), radius: 18, y: 7)
-        .animation(.spring(response: 0.35, dampingFraction: 0.70), value: isExpanded)
         .onAppear {
             withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) {
                 pulse = 1.0
@@ -1789,6 +1809,162 @@ private struct DistrictMiniMapView: View {
         case "colonialSquare":     return Color(red: 0.90, green: 0.74, blue: 0.42)
         default:                   return Color.metacityNeonCyan
         }
+    }
+}
+
+// MARK: - Mini POI list (shown inside the mini-map widget when POI preset is active)
+
+/// Compact scrollable list of district POIs shown in place of the satellite map when the user
+/// activates the POI preset. Tapping a row calls `onPOISelected` → camera fly + HUDVenueCard.
+private struct MiniPOIListView: View {
+    let districtId: String
+    let accentColor: Color
+    var onPOISelected: ((String) -> Void)?
+
+    private var pois: [CangguPOI] {
+        CangguPOICollection.load(for: districtId)?.pois ?? []
+    }
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            LazyVStack(spacing: 0) {
+                ForEach(pois) { poi in
+                    Button {
+                        onPOISelected?(poi.id)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: poi.tier == .featured
+                                  ? "mappin.circle.fill" : "mappin.circle")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(poi.tier == .featured
+                                                 ? accentColor : accentColor.opacity(0.52))
+                                .frame(width: 20)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(poi.name)
+                                    .font(.system(size: 9, weight: .semibold, design: .default))
+                                    .foregroundStyle(Color.white.opacity(0.92))
+                                    .lineLimit(1)
+                                Text(poi.category.displayName.uppercased())
+                                    .font(.system(size: 7, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(accentColor.opacity(0.56))
+                                    .tracking(0.5)
+                            }
+
+                            Spacer(minLength: 0)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 7, weight: .semibold))
+                                .foregroundStyle(accentColor.opacity(0.35))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(0.03))
+                    }
+                    .buttonStyle(.plain)
+
+                    if poi.id != pois.last?.id {
+                        Divider()
+                            .background(accentColor.opacity(0.10))
+                            .padding(.horizontal, 10)
+                    }
+                }
+            }
+        }
+        .background(Color.black.opacity(0.70))
+        .overlay(alignment: .top) {
+            if pois.isEmpty {
+                Text("Aucun POI disponible")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Color.white.opacity(0.35))
+                    .padding(.top, 20)
+            }
+        }
+    }
+}
+
+// MARK: - Drone cockpit overlay
+
+/// Full-screen heads-up display shown while `activeViewPreset == .drone`.
+/// Hides when any other preset is active. Shows ALT / HDG / SPD telemetry and a back button.
+private struct DroneCockpitOverlay: View {
+    let altitude: Float
+    let heading: Float
+    let speed: Float
+    let onExit: () -> Void
+
+    var body: some View {
+        // Transparent VStack — only the individual HUD chips have material backgrounds.
+        // The 3D scene is fully visible through the Spacer in the middle.
+        VStack(spacing: 0) {
+            // ── Top row: back button + DRONE badge ──────────────────────────
+            HStack {
+                Button(action: onExit) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.left")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("OVERVIEW")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .tracking(1.2)
+                    }
+                    .foregroundStyle(Color.metacityPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.metacityPrimary.opacity(0.35), lineWidth: 0.5))
+                }
+                Spacer()
+                Text("◈ DRONE")
+                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                    .tracking(2)
+                    .foregroundStyle(Color.metacityPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color.metacityPrimary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.metacityPrimary.opacity(0.5), lineWidth: 0.5))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 56)
+
+            Spacer() // 3D scene fully visible through here
+
+            // ── Bottom telemetry strip ───────────────────────────────────────
+            HStack(spacing: 0) {
+                telemetryCell(label: "ALT", value: String(format: "%.0f m", altitude))
+                divider
+                telemetryCell(label: "HDG", value: String(format: "%03.0f°", heading))
+                divider
+                telemetryCell(label: "SPD", value: String(format: "%.0f m/s", speed))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 320)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.metacityPrimary.opacity(0.35), lineWidth: 0.5))
+            .padding(.bottom, 52)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func telemetryCell(label: String, value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(label)
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                .tracking(1.4)
+                .foregroundStyle(Color.metacityPrimary.opacity(0.65))
+            Text(value)
+                .font(.system(size: 18, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.metacityPrimary)
+                .contentTransition(.numericText())
+                .animation(.easeOut(duration: 0.15), value: value)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Color.metacityPrimary.opacity(0.2))
+            .frame(width: 0.5, height: 32)
     }
 }
 

@@ -136,9 +136,27 @@ struct DistrictRenderProfile {
         // Tokyo Ginza — luxury retail + glass towers, near-pristine facades
         case "Ginza":
             return .init(nightWindowDensityBoost: 1.30, facadeDepthScale: 1.0, weatheringIntensity: 0.05)
-        // Tokyo Asakusa — traditional colonial fabric, moderate Edo-period weathering
+        // Tokyo Asakusa — traditional Edo fabric, red-lantern glow + moderate temple weathering
         case "Asakusa":
             return .init(nightWindowDensityBoost: 1.10, facadeDepthScale: 1.0, weatheringIntensity: 0.35)
+        // Tokyo Akihabara — densest neon/LED in Asia: anime signs, electronics towers, identical to Shibuya density
+        case "Akihabara":
+            return .init(nightWindowDensityBoost: 1.40, facadeDepthScale: 1.0, weatheringIntensity: 0.08)
+        // Tokyo Roppongi — luxury nightlife + art galleries + Mori Tower, pristine glass facades
+        case "Roppongi":
+            return .init(nightWindowDensityBoost: 1.40, facadeDepthScale: 1.0, weatheringIntensity: 0.06)
+        // Tokyo Odaiba — waterfront futuristic complex: TeamLab, Big Sight, Gundam statue
+        case "Odaiba":
+            return .init(nightWindowDensityBoost: 1.35, facadeDepthScale: 1.0, weatheringIntensity: 0.05)
+        // Tokyo Harajuku — Omotesando luxury corridor + Meiji Shrine forest + youth fashion district
+        case "Harajuku":
+            return .init(nightWindowDensityBoost: 1.25, facadeDepthScale: 1.05, weatheringIntensity: 0.08)
+        // Tokyo Ikebukuro — twin of Shinjuku: department stores, Sunshine 60 skyline, dense retail
+        case "Ikebukuro":
+            return .init(nightWindowDensityBoost: 1.38, facadeDepthScale: 1.0, weatheringIntensity: 0.09)
+        // Tokyo Ueno — park + museum campus + Ameya-Yokocho: low commercial density, soft lighting
+        case "Ueno":
+            return .init(nightWindowDensityBoost: 1.10, facadeDepthScale: 1.0, weatheringIntensity: 0.28)
         default:
             return .default
         }
@@ -214,8 +232,21 @@ enum DistrictRealityKit {
         currentWarmthBias             = mood.warmthBias
         currentDistrictProfile        = DistrictRenderProfile.preset(for: name)
         currentWeatheringIntensity    = currentDistrictProfile.weatheringIntensity
-        guard let district = District.load(named: name) else {
-            throw LoadError.districtNotFound(name)
+        #if DEBUG
+        let debugPath = Bundle.main.path(forResource: name, ofType: "json", inDirectory: "Districts")
+        print("[DistrictKit] '\(name)' → \(debugPath != nil ? "found" : "NOT FOUND in Districts/")")
+        #endif
+        let district: District
+        if let loaded = District.load(named: name) {
+            district = loaded
+        } else {
+            #if DEBUG
+            print("[DistrictKit] WARN '\(name)' missing — falling back to Shibuya")
+            #endif
+            guard let fallback = District.load(named: "Shibuya") else {
+                throw LoadError.districtNotFound(name)
+            }
+            district = fallback
         }
 
         let root = Entity()
@@ -237,6 +268,11 @@ enum DistrictRealityKit {
 
         if let markings = try makeRoadMarkingEntity(from: district) {
             root.addChild(markings)
+        }
+
+        // Zebra crossings at footway/drivable junctions
+        if let crosswalks = try makeCrosswalkEntities(from: district) {
+            root.addChild(crosswalks)
         }
 
         // Split buildings into 4 spatial quadrants (NW/NE/SW/SE relative to buildingCentroid).
@@ -297,6 +333,9 @@ enum DistrictRealityKit {
                 nearContainer.addChild(entity)
             }
             for entity in makePalmEntities(positions: palmsByQuadrant[i], isNight: isNight, quadrantIndex: i) {
+                nearContainer.addChild(entity)
+            }
+            for entity in makeNeonSignageEntities(buildings: qBuildings, districtName: name, quadrantIndex: i) {
                 nearContainer.addChild(entity)
             }
             if let farEntity = makeFarTierEntity(buildings: qBuildings, isNight: isNight, quadrantIndex: i) {
@@ -1484,6 +1523,45 @@ enum DistrictRealityKit {
             default:
                 mat.baseColor = .init(tint: UIColor(red: 0.22, green: 0.21, blue: 0.22, alpha: 1))
             }
+        case .shibuyaNeon:
+            // Tokyo commercial districts — near-black wet asphalt with cool indigo cast from neon reflections.
+            // Pedestrian/footway: lighter polished concrete (Shibuya scramble, Ginza omotenashi).
+            switch kind {
+            case "pedestrian", "footway", "path", "steps", "cycleway":
+                mat.baseColor = .init(tint: UIColor(red: 0.30, green: 0.30, blue: 0.34, alpha: 1))
+            case "primary", "primary_link", "trunk", "trunk_link":
+                mat.baseColor = .init(tint: UIColor(red: 0.13, green: 0.13, blue: 0.18, alpha: 1))
+            case "secondary", "secondary_link":
+                mat.baseColor = .init(tint: UIColor(red: 0.16, green: 0.16, blue: 0.21, alpha: 1))
+            case "tertiary", "tertiary_link", "residential":
+                mat.baseColor = .init(tint: UIColor(red: 0.19, green: 0.19, blue: 0.23, alpha: 1))
+            default:
+                mat.baseColor = .init(tint: UIColor(red: 0.17, green: 0.17, blue: 0.22, alpha: 1))
+            }
+        case .shinjukuNight:
+            // Shinjuku — broader streets, slightly lighter asphalt than Shibuya, strong blue-grey cast.
+            switch kind {
+            case "pedestrian", "footway", "path", "steps", "cycleway":
+                mat.baseColor = .init(tint: UIColor(red: 0.28, green: 0.28, blue: 0.32, alpha: 1))
+            case "primary", "primary_link", "trunk", "trunk_link":
+                mat.baseColor = .init(tint: UIColor(red: 0.12, green: 0.12, blue: 0.17, alpha: 1))
+            case "secondary", "secondary_link":
+                mat.baseColor = .init(tint: UIColor(red: 0.15, green: 0.15, blue: 0.20, alpha: 1))
+            default:
+                mat.baseColor = .init(tint: UIColor(red: 0.18, green: 0.18, blue: 0.23, alpha: 1))
+            }
+        case .uenoMorning:
+            // Ueno — park paths are warm gravel/compacted earth, streets are standard grey asphalt.
+            switch kind {
+            case "pedestrian", "footway", "path", "steps", "cycleway":
+                mat.baseColor = .init(tint: UIColor(red: 0.56, green: 0.52, blue: 0.42, alpha: 1))  // warm gravel
+            case "primary", "primary_link", "trunk", "trunk_link":
+                mat.baseColor = .init(tint: UIColor(red: 0.22, green: 0.21, blue: 0.20, alpha: 1))  // medium grey
+            case "secondary", "secondary_link":
+                mat.baseColor = .init(tint: UIColor(red: 0.27, green: 0.26, blue: 0.24, alpha: 1))
+            default:
+                mat.baseColor = .init(tint: UIColor(red: 0.30, green: 0.28, blue: 0.25, alpha: 1))
+            }
         default:
             // Jakarta / Bandung / Yogya: dark asphalt, graded by road class.
             switch kind {
@@ -1563,6 +1641,94 @@ enum DistrictRealityKit {
         return entity
     }
 
+    // MARK: - Crosswalk geometry
+
+    /// Zebra-crossing stripes at footway/pedestrian endpoints that abut a drivable road.
+    /// 7 stripes per crossing, oriented perpendicular to the footway direction, y=0.025m
+    /// (same level as road markings). Returns nil if no qualifying junctions found.
+    private static func makeCrosswalkEntities(from district: District) throws -> ModelEntity? {
+        let drivable: Set<String> = ["primary", "secondary", "tertiary", "residential",
+                                     "trunk", "motorway", "service", "unclassified", "_default"]
+        let walkable: Set<String> = ["footway", "pedestrian", "path", "steps", "living_street", "crossing"]
+
+        // Build a flat list of drivable road points for proximity search
+        var drivablePts: [LocalPoint] = []
+        for r in district.roads {
+            guard drivable.contains(r.kind ?? "_default") else { continue }
+            drivablePts.append(contentsOf: r.points)
+        }
+        guard !drivablePts.isEmpty else { return nil }
+
+        let stripeW:    Float = 3.0    // metres across the road
+        let stripeD:    Float = 0.55   // depth of each stripe
+        let stripeGap:  Float = 0.45   // gap between stripes
+        let stripeH:    Float = 0.025  // flush with road markings
+        let nStripes    = 7
+        let junctionR:  Float = 7.0    // search radius — footway endpoint near drivable road
+
+        var pos:  [SIMD3<Float>] = []
+        var norm: [SIMD3<Float>] = []
+        var idx:  [UInt32]       = []
+        let up = SIMD3<Float>(0, 1, 0)
+
+        for road in district.roads {
+            guard walkable.contains(road.kind ?? "") else { continue }
+            let pts = road.points
+            guard pts.count >= 2 else { continue }
+
+            // Check both endpoints of the footway segment
+            for (isFirstPt, endPt) in [(true, pts.first!), (false, pts.last!)] {
+                // Nearest drivable point
+                var minDSq = junctionR * junctionR
+                for dp in drivablePts {
+                    let ddx = endPt.x - dp.x, ddz = endPt.z - dp.z
+                    let dsq = ddx*ddx + ddz*ddz
+                    if dsq < minDSq { minDSq = dsq }
+                }
+                guard minDSq < junctionR * junctionR else { continue }
+
+                // Footway direction at this endpoint (index-based, LocalPoint is a struct)
+                let other = isFirstPt ? pts[1] : pts[pts.count - 2]
+                let fdx = endPt.x - other.x, fdz = endPt.z - other.z
+                let fLen = sqrt(fdx*fdx + fdz*fdz)
+                guard fLen > 0.01 else { continue }
+                let fu = SIMD3<Float>(fdx / fLen, 0, fdz / fLen)  // along footway
+                let pu = SIMD3<Float>(-fu.z, 0, fu.x)              // perpendicular (across road)
+
+                // Emit nStripes zebra stripes starting at the endpoint
+                for s in 0..<nStripes {
+                    let offset = Float(s) * (stripeD + stripeGap)
+                    let cx = endPt.x + fu.x * offset
+                    let cz = endPt.z + fu.z * offset
+                    // 4 corners of one stripe quad
+                    let hw = stripeW * 0.5
+                    let hd = stripeD * 0.5
+                    let base = UInt32(pos.count)
+                    pos += [
+                        SIMD3(cx + pu.x * hw - fu.x * hd, stripeH, cz + pu.z * hw - fu.z * hd),
+                        SIMD3(cx + pu.x * hw + fu.x * hd, stripeH, cz + pu.z * hw + fu.z * hd),
+                        SIMD3(cx - pu.x * hw + fu.x * hd, stripeH, cz - pu.z * hw + fu.z * hd),
+                        SIMD3(cx - pu.x * hw - fu.x * hd, stripeH, cz - pu.z * hw - fu.z * hd),
+                    ]
+                    norm += [up, up, up, up]
+                    idx  += [base, base+1, base+2,  base, base+2, base+3]
+                }
+            }
+        }
+
+        guard !pos.isEmpty else { return nil }
+        var desc = MeshDescriptor(name: "crosswalks")
+        desc.positions  = MeshBuffer(pos)
+        desc.normals    = MeshBuffer(norm)
+        desc.primitives = .triangles(idx)
+        let mesh = try MeshResource.generate(from: [desc])
+        var mat = UnlitMaterial()
+        mat.color = .init(tint: UIColor(white: 0.88, alpha: 1.0))
+        let entity = ModelEntity(mesh: mesh, materials: [mat])
+        entity.name = "crosswalks"
+        return entity
+    }
+
     // MARK: - Ground + green zones
 
     @MainActor
@@ -1621,6 +1787,8 @@ enum DistrictRealityKit {
             case .nycDusk:            fallback = UIColor(red: 0.12, green: 0.11, blue: 0.12, alpha: 1)  // near-black NYC asphalt at dusk
             case .shibuyaNeon:        fallback = UIColor(red: 0.10, green: 0.10, blue: 0.14, alpha: 1)  // near-black Tokyo wet asphalt with neon-indigo tint
             case .laSunset:           fallback = UIColor(red: 0.56, green: 0.48, blue: 0.36, alpha: 1)  // bleached LA concrete, warm amber cast
+            case .shinjukuNight:      fallback = UIColor(red: 0.11, green: 0.11, blue: 0.16, alpha: 1)  // dark Shinjuku asphalt — slightly bluer than Shibuya
+            case .uenoMorning:        fallback = UIColor(red: 0.30, green: 0.34, blue: 0.26, alpha: 1)  // Ueno park path — green-grey gravel/tarmac
             }
             umat.color = .init(tint: fallback)
         }
@@ -2003,8 +2171,6 @@ enum DistrictRealityKit {
 
                 case .laSunset:
                     // Los Angeles DTLA — bleached sun-baked concrete/asphalt, warm sandy cast.
-                    // LA streets are wider and lighter than NYC: heat-bleached California concrete,
-                    // faint warm amber cast from the Pacific golden-hour orange bounce.
                     if isJoint {
                         r = 82; g = 72; b = 56
                     } else {
@@ -2014,6 +2180,24 @@ enum DistrictRealityKit {
                         r = UInt8(clamping: br + noise / 3)
                         g = UInt8(clamping: bg + noise / 4)
                         b = UInt8(clamping: bb + noise / 5)
+                    }
+
+                case .shinjukuNight:
+                    // Shinjuku — dark blue-grey asphalt, slightly lighter than Shibuya with broader streets
+                    let base = blockParity ? 32 : 26
+                    r = UInt8(clamping: base + noise / 9)
+                    g = UInt8(clamping: base + noise / 9)
+                    b = UInt8(clamping: base + 10 + noise / 5)  // cool blue cast from glass towers
+
+                case .uenoMorning:
+                    // Ueno park — green-grey gravel paths and light concrete museum plazas
+                    if isJoint {
+                        r = 56; g = 62; b = 50
+                    } else {
+                        let base = blockParity ? 100 : 90
+                        r = UInt8(clamping: base + noise / 6)
+                        g = UInt8(clamping: base + 8 + noise / 5)  // slightly green (park)
+                        b = UInt8(clamping: base - 4 + noise / 7)
                     }
                 }
 
@@ -3289,7 +3473,7 @@ enum DistrictRealityKit {
     /// Consecutive featured POIs connected by semi-transparent cyan flat quads.
     /// Named "poi:<id>" / "poi_label:<id>" / "poiPaths" for hit-testing + pulse animation.
     @MainActor
-    private static func makePOIBeaconEntities(
+    static func makePOIBeaconEntities(
         districtName: String,
         districtAnchor: GeoCoord,
         districtExtent: Float
@@ -3299,23 +3483,17 @@ enum DistrictRealityKit {
 
         let root = Entity()
         root.name = "poiBeacons"
-        let beaconY: Float = districtExtent * 0.008
-        let featuredPOIs = collection.pois.filter(\.isFeatured)
-
-        // Thin flat quads connecting consecutive featured POIs
-        if featuredPOIs.count >= 2,
-           let paths = makePOIPathLines(between: featuredPOIs, anchor: districtAnchor,
-                                        y: beaconY, extent: districtExtent) {
-            root.addChild(paths)
-        }
+        // Beacon height: 1.2% of extent — sits above tallest buildings without dominating skyline
+        let beaconY: Float = districtExtent * 0.012
 
         for poi in collection.pois {
             let offset = GeoCoord(latitude: poi.latitude, longitude: poi.longitude)
                 .sceneOffset(from: districtAnchor)
-            let radius: Float = poi.isFeatured ? districtExtent * 0.006 : districtExtent * 0.003
+            // Radii are small by design — these are tap targets, not visual landmarks.
+            // Featured = 0.25% extent (a ~2.5m sphere for a 1km district), standard = 0.12%.
+            let radius: Float = poi.isFeatured ? districtExtent * 0.0025 : districtExtent * 0.0012
 
             if poi.isFeatured {
-                // Cyan neon: PBR with high-intensity emissive glow
                 var mat = PhysicallyBasedMaterial()
                 mat.baseColor = .init(tint: UIColor(red: 0.20, green: 0.85, blue: 1.0, alpha: 1))
                 mat.emissiveColor = .init(color: UIColor(red: 0.35, green: 0.95, blue: 1.0, alpha: 1))
@@ -3328,30 +3506,16 @@ enum DistrictRealityKit {
                 )
                 sphere.name = "poi:\(poi.id)"
                 sphere.position = SIMD3(offset.x, beaconY, offset.z)
-
-                // Floating text label: same font approach as makeFocusBeacon
-                let fontSize = CGFloat(districtExtent * 0.014)
-                let labelMesh = MeshResource.generateText(
-                    poi.name,
-                    extrusionDepth: 0.05,
-                    font: .systemFont(ofSize: fontSize, weight: .semibold)
-                )
-                let label = ModelEntity(mesh: labelMesh,
-                    materials: [UnlitMaterial(color: UIColor(red: 0.35, green: 0.95, blue: 1.0, alpha: 0.92))])
-                label.position = SIMD3(offset.x, beaconY + radius * 2.8, offset.z)
-                // No BillboardComponent (iOS 18+ only) — orient toward +Z at creation
-                label.look(at: label.position + SIMD3(0, 0, 1), from: label.position, relativeTo: nil)
-                label.name = "poi_label:\(poi.id)"
-
+                sphere.components.set(CollisionComponent(shapes: [.generateSphere(radius: radius)]))
                 root.addChild(sphere)
-                root.addChild(label)
             } else {
                 let sphere = ModelEntity(
                     mesh: MeshResource.generateSphere(radius: radius),
-                    materials: [UnlitMaterial(color: UIColor(white: 0.65, alpha: 0.55))]
+                    materials: [UnlitMaterial(color: UIColor(red: 0.45, green: 0.45, blue: 0.55, alpha: 0.50))]
                 )
                 sphere.name = "poi:\(poi.id)"
                 sphere.position = SIMD3(offset.x, beaconY, offset.z)
+                sphere.components.set(CollisionComponent(shapes: [.generateSphere(radius: radius)]))
                 root.addChild(sphere)
             }
         }
@@ -4931,6 +5095,114 @@ enum DistrictRealityKit {
         return area * 0.5
     }
 
+    // MARK: - Neon signage (Tokyo dense commercial districts)
+
+    /// Districts that get procedural neon billboard overlays on commercial facades.
+    private static let neonSignageDistricts: Set<String> = [
+        "Shibuya", "Akihabara", "Shinjuku", "Roppongi", "Ikebukuro", "Harajuku", "Ginza", "Ueno"
+    ]
+
+    /// Places neon billboard panels on commercial buildings in Tokyo-density districts.
+    /// Uses a deterministic hash on `building.osmID` so the same buildings always get the same
+    /// billboard colors across reloads — no random flickering between sessions.
+    /// Returns [] for non-neon districts (no per-district check needed at call site).
+    @MainActor
+    private static func makeNeonSignageEntities(
+        buildings: [BuildingFootprint],
+        districtName: String,
+        quadrantIndex: Int
+    ) -> [ModelEntity] {
+        guard neonSignageDistricts.contains(districtName) else { return [] }
+
+        var results: [ModelEntity] = []
+
+        for (i, b) in buildings.enumerated() {
+            guard !b.polygon.isEmpty else { continue }
+            // Only commercial height range (6–45m)
+            guard b.heightMeters >= 6.0 && b.heightMeters <= 45.0 else { continue }
+            // Thin out by district — commercial density varies: Shibuya/Akihabara ~50%, others ~33%
+            let denseMod = (districtName == "Shibuya" || districtName == "Akihabara") ? 2 : 3
+            guard (i + quadrantIndex * 17) % denseMod == 0 else { continue }
+
+            let n  = Float(b.polygon.count)
+            let cx = b.polygon.map(\.x).reduce(0, +) / n
+            let cz = b.polygon.map(\.z).reduce(0, +) / n
+
+            // 2–3 billboard panels per qualifying building, stacked at different heights
+            let panelCount = b.heightMeters > 20 ? 3 : 2
+            let seed = Int(b.osmID) ?? i
+
+            // Ueno gets traditional red lantern panels instead of neon horizontal billboards
+            if districtName == "Ueno" {
+                let uenoPalette: [UIColor] = [
+                    UIColor(red: 0.88, green: 0.08, blue: 0.08, alpha: 1),  // classic Ueno red
+                    UIColor(red: 0.92, green: 0.52, blue: 0.06, alpha: 1),  // warm amber
+                ]
+                let lColorIdx = (seed + i * 3 + quadrantIndex) % uenoPalette.count
+                var lMat = UnlitMaterial()
+                lMat.color = .init(tint: uenoPalette[lColorIdx])
+                let bMinZ = b.polygon.map(\.z).min()!
+                let bMaxZ = b.polygon.map(\.z).max()!
+                let bHalfZ = (bMaxZ - bMinZ) * 0.5
+                let lHeights: [Float] = [4.5, 9.0, 14.0]
+                let lY = lHeights[i % lHeights.count]
+                let lantern = ModelEntity(
+                    mesh: .generateBox(size: SIMD3<Float>(0.28, 2.6, 0.14)),
+                    materials: [lMat]
+                )
+                lantern.position = SIMD3<Float>(cx, lY, cz + bHalfZ + 0.12)
+                lantern.name = "_neon_lantern_\(quadrantIndex)_\(i)"
+                results.append(lantern)
+                continue  // no horizontal neon for Ueno — lanterns are the visual language here
+            }
+
+            for p in 0..<panelCount {
+                let colorIdx = (seed + p * 7 + i * 3 + quadrantIndex) % neonBillboardColors.count
+                var mat = UnlitMaterial()
+                mat.color = .init(tint: neonBillboardColors[colorIdx])
+
+                // Width proportional to building footprint but capped
+                let minX = b.polygon.map(\.x).min()!, maxX = b.polygon.map(\.x).max()!
+                let minZ = b.polygon.map(\.z).min()!, maxZ = b.polygon.map(\.z).max()!
+                let footW = max(maxX - minX, maxZ - minZ)
+                let panelW = min(max(footW * 0.55, 2.5), 7.0)
+                let panelH = 1.5 + deterministicVariation(seed: b.osmID + "_nh\(p)") * 1.3
+
+                let yHeights: [Float] = [5.0, 11.5, 19.0]
+                let y = yHeights[p % yHeights.count]
+
+                let panel = ModelEntity(
+                    mesh: .generateBox(size: SIMD3<Float>(panelW, panelH, 0.30)),
+                    materials: [mat]
+                )
+                // Offset slightly from centroid toward building face (south z-face by default)
+                let halfZ = (maxZ - minZ) * 0.5
+                panel.position = SIMD3<Float>(cx, y, cz + halfZ + 0.20)
+                panel.name = "_neon_\(quadrantIndex)_\(i)_\(p)"
+                results.append(panel)
+            }
+            // Vertical kanji-style sign — Shibuya + Shinjuku (densest vertical neon districts in Tokyo)
+            if (districtName == "Shibuya" || districtName == "Shinjuku") && (i + quadrantIndex) % 2 == 0 {
+                let vColorIdx = (seed + 11 + i * 5 + quadrantIndex * 3) % neonBillboardColors.count
+                var vMat = UnlitMaterial()
+                vMat.color = .init(tint: neonBillboardColors[vColorIdx])
+                let bMinX = b.polygon.map(\.x).min()!
+                let bMaxX = b.polygon.map(\.x).max()!
+                let bHalfX = (bMaxX - bMinX) * 0.5
+                let vHeights: [Float] = [8.0, 14.0, 21.0]
+                let vY = vHeights[i % vHeights.count]
+                let vPanel = ModelEntity(
+                    mesh: .generateBox(size: SIMD3<Float>(0.42, 2.8, 0.22)),
+                    materials: [vMat]
+                )
+                vPanel.position = SIMD3<Float>(cx + bHalfX + 0.25, vY, cz)
+                vPanel.name = "_neon_v_\(quadrantIndex)_\(i)"
+                results.append(vPanel)
+            }
+        }
+        return results
+    }
+
     // MARK: - Holographic scanner rings
 
     /// Amber holographic scanner shown beneath the tapped building: two concentric arc-segment rings
@@ -5043,5 +5315,749 @@ enum DistrictRealityKit {
     @MainActor
     static func clearSelectionRing(in anchor: AnchorEntity) {
         anchor.children.first(where: { $0.name == "selectionRing" })?.removeFromParent()
+    }
+
+    // MARK: - Living ecosystem
+
+    /// Seven-shade car palette — keeps the palette city-realistic (not toy-bright).
+    private static let carPalette: [UIColor] = [
+        UIColor(red: 0.86, green: 0.86, blue: 0.86, alpha: 1), // silver
+        UIColor(red: 0.12, green: 0.12, blue: 0.14, alpha: 1), // near-black
+        UIColor(red: 0.78, green: 0.14, blue: 0.10, alpha: 1), // city red
+        UIColor(red: 0.10, green: 0.28, blue: 0.60, alpha: 1), // navy
+        UIColor(red: 0.92, green: 0.86, blue: 0.64, alpha: 1), // cab yellow
+        UIColor(red: 0.46, green: 0.58, blue: 0.42, alpha: 1), // muted green
+        UIColor(red: 0.68, green: 0.60, blue: 0.52, alpha: 1), // warm beige
+    ]
+
+    /// Eight-shade pedestrian skin/jacket palette.
+    private static let pedPalette: [UIColor] = [
+        UIColor(red: 0.88, green: 0.62, blue: 0.52, alpha: 1), // sakura
+        UIColor(red: 0.12, green: 0.18, blue: 0.38, alpha: 1), // navy
+        UIColor(red: 0.52, green: 0.52, blue: 0.54, alpha: 1), // urban grey
+        UIColor(red: 0.46, green: 0.72, blue: 0.86, alpha: 1), // sky blue
+        UIColor(red: 0.18, green: 0.18, blue: 0.18, alpha: 1), // charcoal
+        UIColor(red: 0.88, green: 0.80, blue: 0.68, alpha: 1), // beige
+        UIColor(red: 0.80, green: 0.16, blue: 0.14, alpha: 1), // crimson
+        UIColor(red: 0.14, green: 0.38, blue: 0.20, alpha: 1), // forest
+    ]
+
+    /// Neon billboard colors for Tokyo districts — vivid emissive UnlitMaterial palette.
+    private static let neonBillboardColors: [UIColor] = [
+        UIColor(red: 1.00, green: 0.08, blue: 0.22, alpha: 1),  // neon red
+        UIColor(red: 0.05, green: 0.50, blue: 1.00, alpha: 1),  // neon blue
+        UIColor(red: 0.08, green: 1.00, blue: 0.30, alpha: 1),  // neon green
+        UIColor(red: 1.00, green: 0.90, blue: 0.00, alpha: 1),  // neon yellow
+        UIColor(red: 1.00, green: 0.08, blue: 0.80, alpha: 1),  // neon magenta
+        UIColor(red: 0.00, green: 0.95, blue: 1.00, alpha: 1),  // neon cyan
+    ]
+
+    /// Creates up to `maxCars` vehicles with realistic variety: sedans, SUVs, vans, trucks, scooters.
+    /// Entities are placed at the segment start; the Coordinator animates them along their path.
+    @MainActor
+    static func makeTrafficCarData(
+        from district: District, maxCars: Int = 48
+    ) -> [(entity: ModelEntity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+
+        let drivable: Set<String> = ["primary", "secondary", "tertiary", "residential",
+                                     "unclassified", "trunk", "motorway", "service", "_default"]
+        let segs = district.roads.filter { r in
+            let k = r.kind ?? "_default"
+            return drivable.contains(k) && r.points.count >= 2
+        }
+        guard !segs.isEmpty else { return [] }
+
+        // Scooter accent color — vivid orange, common in Tokyo/SE Asia
+        let scooterColors: [UIColor] = [
+            UIColor(red: 1.00, green: 0.42, blue: 0.05, alpha: 1),
+            UIColor(red: 0.12, green: 0.12, blue: 0.14, alpha: 1),
+            UIColor(red: 0.92, green: 0.86, blue: 0.64, alpha: 1),
+        ]
+
+        var results: [(entity: ModelEntity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+        var idx = 0
+
+        for seg in segs {
+            if results.count >= maxCars { break }
+            guard seg.points.count >= 2 else { continue }
+            let yRide: Float
+            let mesh: MeshResource
+            let color: UIColor
+            let speed: Float
+
+            // Vehicle archetype: 0=sedan 1=SUV 2=van 3=truck 4=scooter 5=Tokyo taxi
+            switch idx % 6 {
+            case 1:   // SUV — taller, wider
+                mesh = MeshResource.generateBox(size: SIMD3<Float>(2.0, 0.85, 4.2))
+                color = carPalette[idx % carPalette.count]
+                yRide = 0.60; speed = Float.random(in: 6...12)
+            case 2:   // Van / Kei truck
+                mesh = MeshResource.generateBox(size: SIMD3<Float>(2.0, 1.05, 5.0))
+                color = carPalette[(idx + 2) % carPalette.count]
+                yRide = 0.70; speed = Float.random(in: 5...10)
+            case 3:   // Heavy truck + trailer approximation (single long box)
+                mesh = MeshResource.generateBox(size: SIMD3<Float>(2.4, 1.25, 8.5))
+                color = carPalette[(idx + 4) % carPalette.count]
+                yRide = 0.80; speed = Float.random(in: 4...8)
+            case 4:   // Scooter / motorbike — narrow and nimble
+                mesh = MeshResource.generateBox(size: SIMD3<Float>(0.65, 0.90, 1.6))
+                color = scooterColors[idx % scooterColors.count]
+                yRide = 0.55; speed = Float.random(in: 8...18)
+            case 5:   // Tokyo black taxi — Crown-class sedan
+                mesh = MeshResource.generateBox(size: SIMD3<Float>(1.75, 0.65, 4.2))
+                color = UIColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1)
+                yRide = 0.55; speed = Float.random(in: 5...10)
+            default:  // Sedan (case 0)
+                mesh = MeshResource.generateBox(size: SIMD3<Float>(1.8, 0.60, 3.8))
+                color = carPalette[idx % carPalette.count]
+                yRide = 0.55; speed = Float.random(in: 6...14)
+            }
+
+            let path = seg.points.map { SIMD3<Float>($0.x, yRide, $0.z) }
+            let car = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: color)])
+            car.name = "_traffic_\(idx)"
+            car.position = path[0]
+
+            // Green roof lantern for Tokyo taxis — highly recognizable
+            if idx % 6 == 5 {
+                let signMat = UnlitMaterial(color: UIColor(red: 0.04, green: 0.62, blue: 0.28, alpha: 1))
+                let sign = ModelEntity(mesh: .generateBox(size: SIMD3<Float>(0.60, 0.22, 0.32)),
+                                       materials: [signMat])
+                sign.position = SIMD3<Float>(0, 0.44, -0.40)
+                car.addChild(sign)
+            }
+
+            let phase = Float.random(in: 0...1)
+            results.append((entity: car, path: path, speed: speed, phase: phase))
+            idx += 1
+
+            // Opposing lane: reverse path offset 2m perpendicular — creates bidirectional roads
+            if results.count < maxCars && seg.points.count >= 3 {
+                let p0 = seg.points[0], p1 = seg.points[1]
+                let dx = p1.x - p0.x, dz = p1.z - p0.z
+                let segLen = sqrt(dx*dx + dz*dz)
+                if segLen > 0.01 {
+                    let perpX = -dz / segLen * 2.0  // 2m left-lane offset perpendicular to travel
+                    let perpZ =  dx / segLen * 2.0
+                    let revPath = seg.points.reversed().map { pt in
+                        SIMD3<Float>(pt.x + perpX, yRide, pt.z + perpZ)
+                    }
+                    let revColor = carPalette[(idx + 1) % carPalette.count]
+                    let revCar = ModelEntity(
+                        mesh: MeshResource.generateBox(size: SIMD3<Float>(1.8, 0.60, 3.8)),
+                        materials: [UnlitMaterial(color: revColor)]
+                    )
+                    revCar.name = "_traffic_\(idx)"
+                    revCar.position = revPath[0]
+                    results.append((entity: revCar, path: revPath,
+                                    speed: Float.random(in: 5...13),
+                                    phase: Float.random(in: 0...1)))
+                    idx += 1
+                }
+            }
+        }
+        return results
+    }
+
+    /// Creates a multi-segment humanoid pedestrian figure (body + head + 2 arms + 2 legs).
+    /// Returns `(entity, path, speed, phase)` — path is along a footway/pedestrian segment.
+    @MainActor
+    static func makeStreetPedestrianData(
+        from district: District, maxPeds: Int = 24
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+
+        let walkable: Set<String> = ["footway", "pedestrian", "path", "steps", "living_street"]
+        let segs = district.roads.filter { r in
+            walkable.contains(r.kind ?? "") && r.points.count >= 2
+        }
+        guard !segs.isEmpty else { return [] }
+
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        for (i, seg) in segs.prefix(maxPeds).enumerated() {
+            guard seg.points.count >= 2 else { continue }
+            let path = seg.points.map { SIMD3<Float>($0.x, 0, $0.z) }
+
+            let color = pedPalette[i % pedPalette.count]
+            let mat = [UnlitMaterial(color: color)]
+            let headMat = [UnlitMaterial(color: UIColor(red: 0.88, green: 0.76, blue: 0.64, alpha: 1))]
+
+            // Body
+            let body = ModelEntity(mesh: .generateBox(size: SIMD3(0.28, 0.50, 0.16)), materials: mat)
+            // Head
+            let head = ModelEntity(mesh: .generateSphere(radius: 0.14), materials: headMat)
+            head.position = SIMD3(0, 0.36, 0)
+            // Left arm
+            let lArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.09, 0.38, 0.09)), materials: mat)
+            lArm.position = SIMD3(-0.20, 0.06, 0)
+            lArm.name = "_lArm"
+            // Right arm
+            let rArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.09, 0.38, 0.09)), materials: mat)
+            rArm.position = SIMD3(0.20, 0.06, 0)
+            rArm.name = "_rArm"
+            // Left leg
+            let lLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.11, 0.44, 0.11)),
+                                   materials: [UnlitMaterial(color: UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1))])
+            lLeg.position = SIMD3(-0.09, -0.47, 0)
+            lLeg.name = "_lLeg"
+            // Right leg
+            let rLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.11, 0.44, 0.11)),
+                                   materials: [UnlitMaterial(color: UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1))])
+            rLeg.position = SIMD3(0.09, -0.47, 0)
+            rLeg.name = "_rLeg"
+
+            let root = Entity()
+            root.name = "_ped_\(i)"
+            root.position = path[0]
+            root.addChild(body)
+            body.addChild(head)
+            body.addChild(lArm)
+            body.addChild(rArm)
+            body.addChild(lLeg)
+            body.addChild(rLeg)
+
+            let speed = Float.random(in: 1.0...2.2)
+            let phase = Float.random(in: 0...1)
+            results.append((entity: root, path: path, speed: speed, phase: phase))
+        }
+        return results
+    }
+
+    /// Creates `count` bird entities at altitude 120–280m, each with a distinct radius/phase.
+    /// The Coordinator drives their circular paths each frame.
+    @MainActor
+    static func makeBirdEntityData(
+        extent: Float, center: (x: Float, z: Float), count: Int = 10
+    ) -> [(entity: ModelEntity, cx: Float, cz: Float, radius: Float, altitude: Float, angularSpeed: Float, phase: Float)] {
+
+        var results: [(entity: ModelEntity, cx: Float, cz: Float, radius: Float, altitude: Float, angularSpeed: Float, phase: Float)] = []
+        let birdMat = UnlitMaterial(color: UIColor(red: 0.92, green: 0.90, blue: 0.84, alpha: 1))
+
+        for i in 0..<count {
+            // Wing-spread plane: wide flat box mimicking an outstretched gull silhouette
+            let wingspan: Float = (i % 2 == 0) ? 28 : 18
+            let bird = ModelEntity(
+                mesh: .generateBox(size: SIMD3<Float>(wingspan, 0.8, 7.0)),
+                materials: [birdMat]
+            )
+            bird.name = "_bird_\(i)"
+
+            let radius   = min(extent * Float.random(in: 0.18...0.42), 200)
+            let altitude = Float.random(in: 60...180)
+            let speed    = Float.random(in: 0.06...0.14) * (i % 2 == 0 ? 1 : -1)
+            let phase    = Float(i) / Float(count) * .pi * 2
+
+            let jitter = min(extent * 0.10, 80.0)
+            let cx = center.x + Float.random(in: -jitter...jitter)
+            let cz = center.z + Float.random(in: -jitter...jitter)
+
+            bird.position = SIMD3<Float>(cx + cos(phase) * radius, altitude, cz + sin(phase) * radius)
+            results.append((entity: bird, cx: cx, cz: cz, radius: radius,
+                             altitude: altitude, angularSpeed: speed, phase: phase))
+        }
+        return results
+    }
+
+    /// Creates up to `maxPets` dog and cat entities walking along footway segments.
+    /// Dogs are slightly larger (0.60×0.30×0.80m), cats smaller (0.30×0.22×0.48m).
+    /// Named `_pet_dog_N` / `_pet_cat_N`. Coordinator animates them via `tickPets`.
+    @MainActor
+    static func makeDogCatEntityData(
+        from district: District, maxPets: Int = 8
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+
+        let walkable: Set<String> = ["footway", "pedestrian", "path", "steps", "living_street"]
+        let segs = district.roads.filter { r in
+            walkable.contains(r.kind ?? "") && r.points.count >= 2
+        }
+        guard !segs.isEmpty else { return [] }
+
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        let dogColors: [UIColor] = [
+            UIColor(red: 0.55, green: 0.38, blue: 0.22, alpha: 1),  // tan
+            UIColor(red: 0.20, green: 0.18, blue: 0.16, alpha: 1),  // near-black
+            UIColor(red: 0.78, green: 0.72, blue: 0.62, alpha: 1),  // cream
+        ]
+        let catColors: [UIColor] = [
+            UIColor(red: 0.82, green: 0.78, blue: 0.72, alpha: 1),  // white-grey
+            UIColor(red: 0.30, green: 0.24, blue: 0.18, alpha: 1),  // tabby dark
+            UIColor(red: 0.62, green: 0.48, blue: 0.30, alpha: 1),  // calico orange
+        ]
+
+        for (i, seg) in segs.prefix(maxPets).enumerated() {
+            guard seg.points.count >= 2 else { continue }
+            let path = seg.points.map { SIMD3<Float>($0.x, 0, $0.z) }
+            let isDog = i % 3 != 2   // 2 dogs : 1 cat ratio
+
+            let color = isDog ? dogColors[i % dogColors.count] : catColors[i % catColors.count]
+            let mat = [UnlitMaterial(color: color)]
+            let darkMat = [UnlitMaterial(color: UIColor(red: 0.08, green: 0.06, blue: 0.04, alpha: 1))]
+
+            let root = Entity()
+
+            if isDog {
+                root.name = "_pet_dog_\(i)"
+                // Body
+                let body = ModelEntity(mesh: .generateBox(size: SIMD3(0.60, 0.30, 0.80)), materials: mat)
+                // Head
+                let head = ModelEntity(mesh: .generateBox(size: SIMD3(0.28, 0.24, 0.34)), materials: mat)
+                head.position = SIMD3(0, 0.10, 0.50)
+                // Snout
+                let snout = ModelEntity(mesh: .generateBox(size: SIMD3(0.16, 0.12, 0.22)), materials: darkMat)
+                snout.position = SIMD3(0, -0.04, 0.26)
+                head.addChild(snout)
+                // Legs (4 stubs)
+                let legSize = SIMD3<Float>(0.10, 0.22, 0.10)
+                for lx: Float in [-0.22, 0.22] {
+                    for lz: Float in [-0.28, 0.28] {
+                        let leg = ModelEntity(mesh: .generateBox(size: legSize), materials: mat)
+                        leg.position = SIMD3(lx, -0.26, lz)
+                        body.addChild(leg)
+                    }
+                }
+                // Tail
+                let tail = ModelEntity(mesh: .generateBox(size: SIMD3(0.06, 0.06, 0.42)), materials: mat)
+                tail.position = SIMD3(0, 0.18, -0.54)
+                body.addChild(head)
+                body.addChild(tail)
+                root.addChild(body)
+            } else {
+                root.name = "_pet_cat_\(i)"
+                // Body (smaller, sleeker)
+                let body = ModelEntity(mesh: .generateBox(size: SIMD3(0.30, 0.22, 0.48)), materials: mat)
+                // Head (rounder)
+                let head = ModelEntity(mesh: .generateSphere(radius: 0.13), materials: mat)
+                head.position = SIMD3(0, 0.08, 0.30)
+                // Ears
+                let earMat = [UnlitMaterial(color: color)]
+                for ex: Float in [-0.08, 0.08] {
+                    let ear = ModelEntity(mesh: .generateBox(size: SIMD3(0.05, 0.09, 0.04)), materials: earMat)
+                    ear.position = SIMD3(ex, 0.14, 0)
+                    head.addChild(ear)
+                }
+                // Tail (upright curve — approximate with angled box)
+                let tail = ModelEntity(mesh: .generateBox(size: SIMD3(0.04, 0.32, 0.04)), materials: mat)
+                tail.position = SIMD3(0, 0.18, -0.30)
+                body.addChild(head)
+                body.addChild(tail)
+                root.addChild(body)
+            }
+
+            root.position = path[0]
+            let speed: Float = isDog ? Float.random(in: 0.8...1.6) : Float.random(in: 0.4...1.0)
+            let phase = Float.random(in: 0...1)
+            results.append((entity: root, path: path, speed: speed, phase: phase))
+        }
+        return results
+    }
+
+    // MARK: - Shibuya Scramble Crossing crowd
+
+    /// 60 pedestrians spread across 8 radial arms emanating from the Scramble Crossing centre.
+    /// Each pedestrian walks from one edge of the crossing to the opposite edge (one-way, no bounce).
+    /// `center` should be `(district.buildingCentroid.x, 0, district.buildingCentroid.z)`.
+    @MainActor
+    static func makeShibuyaScrambleCrowd(
+        count: Int = 60,
+        center: SIMD3<Float>
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        let armAngles: [Float] = (0..<8).map { Float($0) * .pi / 4 }
+        let crossRadius: Float = 26.0
+
+        let outfitColors: [UIColor] = [
+            UIColor(red: 0.92, green: 0.74, blue: 0.58, alpha: 1),
+            UIColor(red: 0.12, green: 0.18, blue: 0.32, alpha: 1),
+            UIColor(red: 0.70, green: 0.12, blue: 0.12, alpha: 1),
+            UIColor(red: 0.24, green: 0.24, blue: 0.24, alpha: 1),
+            UIColor(red: 0.82, green: 0.78, blue: 0.72, alpha: 1),
+            UIColor(red: 0.10, green: 0.36, blue: 0.18, alpha: 1),
+        ]
+        let skinMat = [UnlitMaterial(color: UIColor(red: 0.88, green: 0.76, blue: 0.64, alpha: 1))]
+
+        let perArm = max(1, count / armAngles.count)
+
+        for (armIdx, angle) in armAngles.enumerated() {
+            let dx = cos(angle) * crossRadius
+            let dz = sin(angle) * crossRadius
+            let edgeA = SIMD3<Float>(center.x + dx, 0, center.z + dz)
+            let edgeB = SIMD3<Float>(center.x - dx, 0, center.z - dz)
+
+            for j in 0..<perArm {
+                let color = outfitColors[(armIdx * 3 + j * 7) % outfitColors.count]
+                let mat = [UnlitMaterial(color: color)]
+
+                let root = Entity()
+                root.name = "_scramble_\(armIdx)_\(j)"
+
+                let body = ModelEntity(mesh: .generateBox(size: SIMD3(0.26, 0.48, 0.14)), materials: mat)
+                let head = ModelEntity(mesh: .generateSphere(radius: 0.13), materials: skinMat)
+                head.position = SIMD3(0, 0.34, 0)
+
+                let lArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.36, 0.08)), materials: mat)
+                lArm.position = SIMD3(-0.18, 0.05, 0); lArm.name = "_lArm"
+                let rArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.36, 0.08)), materials: mat)
+                rArm.position = SIMD3(0.18, 0.05, 0); rArm.name = "_rArm"
+                let lLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.40, 0.10)), materials: mat)
+                lLeg.position = SIMD3(-0.08, -0.44, 0); lLeg.name = "_lLeg"
+                let rLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.40, 0.10)), materials: mat)
+                rLeg.position = SIMD3(0.08, -0.44, 0); rLeg.name = "_rLeg"
+
+                body.addChild(head); body.addChild(lArm); body.addChild(rArm)
+                body.addChild(lLeg); body.addChild(rLeg)
+                root.addChild(body)
+                root.position = edgeA
+
+                // Stagger phase so peds appear spread across the arm, not clumped at edges
+                let phase = (Float(j) / Float(perArm)) + Float(armIdx) * 0.04
+                let speed = Float(1.2 + Double(armIdx + j * 3 % 7) * 0.15)
+                results.append((entity: root, path: [edgeA, center, edgeB], speed: speed, phase: phase))
+            }
+        }
+        return results
+    }
+
+    // MARK: - Shinjuku west exit plaza crowd
+
+    /// 32 salaryman/commuter peds fanning out from Shinjuku west exit toward Omoide Yokocho.
+    /// Uses 4 converging lanes (NW, W, SW, S) typical of Tokyo station exit crush-flow.
+    @MainActor
+    static func makeShinjukuCrowdData(
+        count: Int = 32,
+        center: SIMD3<Float>
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        // Shinjuku west exit is approx (-22, 0, -8) from district centroid — station mouth
+        let exitOrigin = SIMD3<Float>(center.x - 22, 0, center.z - 8)
+        // 4 radial exit lanes toward west plazas / Omoide Yokocho / Takashimaya
+        let laneAngles: [Float] = [-.pi * 0.62, -.pi * 0.78, -.pi * 0.92, -.pi * 1.10]
+        let laneLength: Float = 38.0
+
+        let outfitColors: [UIColor] = [
+            UIColor(red: 0.08, green: 0.08, blue: 0.10, alpha: 1),   // black suit
+            UIColor(red: 0.22, green: 0.22, blue: 0.26, alpha: 1),   // charcoal
+            UIColor(red: 0.16, green: 0.24, blue: 0.42, alpha: 1),   // navy
+            UIColor(red: 0.80, green: 0.76, blue: 0.68, alpha: 1),   // beige
+            UIColor(red: 0.58, green: 0.12, blue: 0.14, alpha: 1),   // burgundy
+        ]
+        let skinMat = [UnlitMaterial(color: UIColor(red: 0.88, green: 0.76, blue: 0.64, alpha: 1))]
+        let perLane = max(1, count / laneAngles.count)
+
+        for (laneIdx, angle) in laneAngles.enumerated() {
+            let endX = exitOrigin.x + cos(angle) * laneLength
+            let endZ = exitOrigin.z + sin(angle) * laneLength
+            let endPt = SIMD3<Float>(endX, 0, endZ)
+
+            for j in 0..<perLane {
+                let color = outfitColors[(laneIdx * 2 + j * 5) % outfitColors.count]
+                let mat = [UnlitMaterial(color: color)]
+
+                let root = Entity()
+                root.name = "_shinjuku_crowd_\(laneIdx)_\(j)"
+
+                let body = ModelEntity(mesh: .generateBox(size: SIMD3(0.24, 0.46, 0.14)), materials: mat)
+                let head = ModelEntity(mesh: .generateSphere(radius: 0.13), materials: skinMat)
+                head.position = SIMD3(0, 0.33, 0)
+                let lArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.34, 0.08)), materials: mat)
+                lArm.position = SIMD3(-0.17, 0.05, 0); lArm.name = "_lArm"
+                let rArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.34, 0.08)), materials: mat)
+                rArm.position = SIMD3(0.17, 0.05, 0); rArm.name = "_rArm"
+                let lLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.38, 0.10)), materials: mat)
+                lLeg.position = SIMD3(-0.07, -0.43, 0); lLeg.name = "_lLeg"
+                let rLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.38, 0.10)), materials: mat)
+                rLeg.position = SIMD3(0.07, -0.43, 0); rLeg.name = "_rLeg"
+                body.addChild(head); body.addChild(lArm); body.addChild(rArm)
+                body.addChild(lLeg); body.addChild(rLeg)
+                root.addChild(body)
+                root.position = exitOrigin
+
+                // Phase spread: salarymen march at a brisk 1.5–2.0 m/s pace
+                let phase = Float(j) / Float(perLane) + Float(laneIdx) * 0.12
+                let speed = Float(1.55 + Double((laneIdx + j * 4) % 6) * 0.09)
+                results.append((entity: root, path: [exitOrigin, endPt], speed: speed, phase: phase))
+            }
+        }
+        return results
+    }
+
+    // MARK: - Ueno museum plaza crowd
+
+    /// 24 leisurely peds (tourists, students, families) on the Ueno museum approach path.
+    /// Slow-moving, scattered in loose clusters — contrasts with Shibuya/Shinjuku density.
+    @MainActor
+    static func makeUenoCrowdData(
+        count: Int = 24,
+        center: SIMD3<Float>
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        // Ueno museum path: from park south entrance toward Tokyo National Museum (north)
+        let pathStart = SIMD3<Float>(center.x + 4, 0, center.z + 28)
+        let pathMid   = SIMD3<Float>(center.x + 2, 0, center.z + 8)
+        let pathEnd   = SIMD3<Float>(center.x - 2, 0, center.z - 20)
+
+        // Side paths toward the zoo / fountain
+        let sidePaths: [[SIMD3<Float>]] = [
+            [SIMD3(center.x + 22, 0, center.z + 10), SIMD3(center.x + 8, 0, center.z + 0)],
+            [SIMD3(center.x - 18, 0, center.z + 14), SIMD3(center.x - 6, 0, center.z + 2)],
+        ]
+
+        let outfitColors: [UIColor] = [
+            UIColor(red: 0.72, green: 0.82, blue: 0.64, alpha: 1),   // sage green — casual
+            UIColor(red: 0.94, green: 0.88, blue: 0.76, alpha: 1),   // cream — tourist
+            UIColor(red: 0.30, green: 0.52, blue: 0.78, alpha: 1),   // sky blue
+            UIColor(red: 0.88, green: 0.42, blue: 0.22, alpha: 1),   // orange jacket
+            UIColor(red: 0.18, green: 0.18, blue: 0.22, alpha: 1),   // dark — student
+        ]
+        let skinMat = [UnlitMaterial(color: UIColor(red: 0.88, green: 0.76, blue: 0.64, alpha: 1))]
+
+        let mainPath = [pathStart, pathMid, pathEnd]
+        let allPaths = [mainPath] + sidePaths
+        let perPath  = max(1, count / allPaths.count)
+
+        for (pathIdx, path) in allPaths.enumerated() {
+            let startPt = path.first!
+            for j in 0..<perPath {
+                let color = outfitColors[(pathIdx * 3 + j * 7) % outfitColors.count]
+                let mat = [UnlitMaterial(color: color)]
+
+                let root = Entity()
+                root.name = "_ueno_crowd_\(pathIdx)_\(j)"
+
+                let body = ModelEntity(mesh: .generateBox(size: SIMD3(0.26, 0.46, 0.14)), materials: mat)
+                let head = ModelEntity(mesh: .generateSphere(radius: 0.135), materials: skinMat)
+                head.position = SIMD3(0, 0.33, 0)
+                let lArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.34, 0.08)), materials: mat)
+                lArm.position = SIMD3(-0.17, 0.05, 0); lArm.name = "_lArm"
+                let rArm = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.34, 0.08)), materials: mat)
+                rArm.position = SIMD3(0.17, 0.05, 0); rArm.name = "_rArm"
+                let lLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.38, 0.10)), materials: mat)
+                lLeg.position = SIMD3(-0.07, -0.43, 0); lLeg.name = "_lLeg"
+                let rLeg = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.38, 0.10)), materials: mat)
+                rLeg.position = SIMD3(0.07, -0.43, 0); rLeg.name = "_rLeg"
+                body.addChild(head); body.addChild(lArm); body.addChild(rArm)
+                body.addChild(lLeg); body.addChild(rLeg)
+                root.addChild(body)
+                root.position = startPt
+
+                // Leisurely pace: 0.85–1.1 m/s (strolling tourist speed)
+                let phase = Float(j) / Float(perPath) + Float(pathIdx) * 0.20
+                let speed = Float(0.88 + Double((pathIdx + j * 3) % 5) * 0.05)
+                results.append((entity: root, path: path, speed: speed, phase: phase))
+            }
+        }
+        return results
+    }
+
+    /// Creates `count` pedestrians along 3 Akihabara electronics/anime shopping paths.
+    /// Clothing is vivid streetwear; speed is browsing pace (1.1–1.7 m/s).
+    @MainActor
+    static func makeAkihabaraCrowdData(
+        count: Int = 40, center: SIMD3<Float>
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+        let paths: [[SIMD3<Float>]] = [
+            // Main Chuo-dori axis north→south
+            [center + SIMD3( 0, 0, -20), center + SIMD3( 0, 0,  -6),
+             center + SIMD3( 0, 0,   6), center + SIMD3( 0, 0,  20)],
+            // East side arcade
+            [center + SIMD3(-14, 0, -15), center + SIMD3(-14, 0,  -4),
+             center + SIMD3(-14, 0,   8), center + SIMD3(-14, 0,  18)],
+            // West electronics strip (reversed — opposing flow)
+            [center + SIMD3( 14, 0,  18), center + SIMD3( 14, 0,   5),
+             center + SIMD3( 14, 0,  -6), center + SIMD3( 14, 0, -17)],
+        ]
+        let clothingColors: [UIColor] = [
+            UIColor(red: 0.94, green: 0.12, blue: 0.36, alpha: 1), // hot pink
+            UIColor(red: 0.10, green: 0.22, blue: 0.80, alpha: 1), // royal blue
+            UIColor(red: 0.95, green: 0.82, blue: 0.08, alpha: 1), // bright yellow
+            UIColor(red: 0.96, green: 0.96, blue: 0.96, alpha: 1), // white
+            UIColor(red: 0.10, green: 0.10, blue: 0.12, alpha: 1), // black
+            UIColor(red: 0.04, green: 0.72, blue: 0.66, alpha: 1), // teal
+            UIColor(red: 0.92, green: 0.42, blue: 0.04, alpha: 1), // orange
+            UIColor(red: 0.56, green: 0.10, blue: 0.80, alpha: 1), // purple
+        ]
+        let skinMat = [UnlitMaterial(color: UIColor(red: 0.88, green: 0.74, blue: 0.62, alpha: 1))]
+        let darkLeg  = [UnlitMaterial(color: UIColor(red: 0.12, green: 0.12, blue: 0.14, alpha: 1))]
+        let perPath  = max(1, count / paths.count)
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        for (pathIdx, path) in paths.enumerated() {
+            for j in 0..<perPath {
+                let mat   = [UnlitMaterial(color: clothingColors[(pathIdx * perPath + j) % clothingColors.count])]
+                let root  = Entity()
+                root.name = "_akihabara_crowd_\(pathIdx)_\(j)"
+                let body  = ModelEntity(mesh: .generateBox(size: SIMD3(0.26, 0.48, 0.14)), materials: mat)
+                let head  = ModelEntity(mesh: .generateSphere(radius: 0.13), materials: skinMat)
+                head.position = SIMD3(0, 0.34, 0)
+                let lArm  = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.36, 0.08)), materials: mat)
+                lArm.position = SIMD3(-0.17, 0.06, 0); lArm.name = "_lArm"
+                let rArm  = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.36, 0.08)), materials: mat)
+                rArm.position = SIMD3( 0.17, 0.06, 0); rArm.name = "_rArm"
+                let lLeg  = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.40, 0.10)), materials: darkLeg)
+                lLeg.position = SIMD3(-0.07, -0.45, 0); lLeg.name = "_lLeg"
+                let rLeg  = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.40, 0.10)), materials: darkLeg)
+                rLeg.position = SIMD3( 0.07, -0.45, 0); rLeg.name = "_rLeg"
+                body.addChild(head); body.addChild(lArm); body.addChild(rArm)
+                body.addChild(lLeg); body.addChild(rLeg)
+                root.addChild(body)
+                root.position = path.first ?? center
+
+                let phase = Float(j) / Float(perPath) + Float(pathIdx) * 0.28
+                let speed = Float(1.15 + Double((pathIdx + j * 5) % 6) * 0.10)
+                results.append((entity: root, path: path, speed: speed, phase: phase))
+            }
+        }
+        return results
+    }
+
+    /// Creates `count` temple-visitor pedestrians along Nakamise-dori toward Senso-ji.
+    /// Tourist casual palette; leisurely pace (0.72–0.98 m/s).
+    @MainActor
+    static func makeAsakusaCrowdData(
+        count: Int = 20, center: SIMD3<Float>
+    ) -> [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] {
+        let paths: [[SIMD3<Float>]] = [
+            // Central Nakamise-dori: south gate → temple
+            [center + SIMD3( 0, 0, 22), center + SIMD3( 0, 0, 10),
+             center + SIMD3( 0, 0,  0), center + SIMD3( 0, 0, -14)],
+            // Left flank
+            [center + SIMD3(-7, 0, 20), center + SIMD3(-7, 0,  5),
+             center + SIMD3(-7, 0, -6), center + SIMD3(-7, 0, -16)],
+            // Right flank
+            [center + SIMD3( 7, 0, 21), center + SIMD3( 7, 0,  8),
+             center + SIMD3( 7, 0, -3), center + SIMD3( 7, 0, -15)],
+        ]
+        let clothingColors: [UIColor] = [
+            UIColor(red: 0.70, green: 0.62, blue: 0.50, alpha: 1), // khaki
+            UIColor(red: 0.50, green: 0.62, blue: 0.52, alpha: 1), // sage green
+            UIColor(red: 0.92, green: 0.88, blue: 0.80, alpha: 1), // cream
+            UIColor(red: 0.46, green: 0.66, blue: 0.82, alpha: 1), // light blue
+            UIColor(red: 0.78, green: 0.36, blue: 0.24, alpha: 1), // terracotta
+            UIColor(red: 0.84, green: 0.70, blue: 0.22, alpha: 1), // mustard
+            UIColor(red: 0.54, green: 0.52, blue: 0.52, alpha: 1), // warm grey
+            UIColor(red: 0.60, green: 0.12, blue: 0.16, alpha: 1), // traditional crimson
+        ]
+        let skinMat = [UnlitMaterial(color: UIColor(red: 0.86, green: 0.72, blue: 0.60, alpha: 1))]
+        let legMat  = [UnlitMaterial(color: UIColor(red: 0.14, green: 0.12, blue: 0.10, alpha: 1))]
+        let perPath = max(1, count / paths.count)
+        var results: [(entity: Entity, path: [SIMD3<Float>], speed: Float, phase: Float)] = []
+
+        for (pathIdx, path) in paths.enumerated() {
+            for j in 0..<perPath {
+                let mat   = [UnlitMaterial(color: clothingColors[(pathIdx * 7 + j) % clothingColors.count])]
+                let root  = Entity()
+                root.name = "_asakusa_crowd_\(pathIdx)_\(j)"
+                let body  = ModelEntity(mesh: .generateBox(size: SIMD3(0.26, 0.46, 0.14)), materials: mat)
+                let head  = ModelEntity(mesh: .generateSphere(radius: 0.13), materials: skinMat)
+                head.position = SIMD3(0, 0.33, 0)
+                let lArm  = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.34, 0.08)), materials: mat)
+                lArm.position = SIMD3(-0.17, 0.05, 0); lArm.name = "_lArm"
+                let rArm  = ModelEntity(mesh: .generateBox(size: SIMD3(0.08, 0.34, 0.08)), materials: mat)
+                rArm.position = SIMD3( 0.17, 0.05, 0); rArm.name = "_rArm"
+                let lLeg  = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.38, 0.10)), materials: legMat)
+                lLeg.position = SIMD3(-0.07, -0.43, 0); lLeg.name = "_lLeg"
+                let rLeg  = ModelEntity(mesh: .generateBox(size: SIMD3(0.10, 0.38, 0.10)), materials: legMat)
+                rLeg.position = SIMD3( 0.07, -0.43, 0); rLeg.name = "_rLeg"
+                body.addChild(head); body.addChild(lArm); body.addChild(rArm)
+                body.addChild(lLeg); body.addChild(rLeg)
+                root.addChild(body)
+                root.position = path.first ?? center
+
+                let phase = Float(j) / Float(perPath) + Float(pathIdx) * 0.33
+                let speed = Float(0.72 + Double((pathIdx + j * 4) % 7) * 0.04)
+                results.append((entity: root, path: path, speed: speed, phase: phase))
+            }
+        }
+        return results
+    }
+
+    // MARK: - Metro entrance signs
+
+    /// Green rectangular Tokyo Metro entrance signs (3 per district) for all Tokyo districts.
+    /// Returns [] for non-Tokyo cities.
+    @MainActor
+    static func makeMetroEntranceEntities(districtName: String) -> [ModelEntity] {
+        let tokyoDistricts: Set<String> = [
+            "Shibuya", "Shinjuku", "Ginza", "Asakusa", "Harajuku",
+            "Roppongi", "Ikebukuro", "Akihabara", "Ueno", "Hamacho"
+        ]
+        guard tokyoDistricts.contains(districtName) else { return [] }
+
+        let greenMat  = UnlitMaterial(color: UIColor(red: 0.04, green: 0.52, blue: 0.22, alpha: 1))
+        let whiteMat  = UnlitMaterial(color: UIColor(red: 0.96, green: 0.96, blue: 0.96, alpha: 1))
+
+        let offsets: [(Float, Float)] = [(-9, -14), (15, 7), (-4, 20)]
+        var results: [ModelEntity] = []
+
+        for (i, (ox, oz)) in offsets.enumerated() {
+            // Vertical post
+            let post = ModelEntity(
+                mesh: .generateBox(size: SIMD3<Float>(0.28, 3.6, 0.28)),
+                materials: [greenMat]
+            )
+            post.name = "_metro_\(districtName)_\(i)"
+            post.position = SIMD3<Float>(ox, 1.8, oz)
+
+            // Rectangular sign cap
+            let cap = ModelEntity(
+                mesh: .generateBox(size: SIMD3<Float>(1.5, 0.60, 0.20)),
+                materials: [greenMat]
+            )
+            cap.position = SIMD3<Float>(0, 1.9, 0)
+
+            // White 'M' strip
+            let mStrip = ModelEntity(
+                mesh: .generateBox(size: SIMD3<Float>(0.90, 0.30, 0.08)),
+                materials: [whiteMat]
+            )
+            mStrip.position = SIMD3<Float>(0, 0, 0.12)
+
+            cap.addChild(mStrip)
+            post.addChild(cap)
+            results.append(post)
+        }
+        return results
+    }
+
+    /// Ring-disc mini-game target: outer ring quad + glowing inner sphere.
+    /// Named `_minigame_<poiId>_<index>`.
+    @MainActor
+    static func makeMiniGameTarget(poiId: String, index: Int, color: UIColor) -> Entity {
+        let root = Entity()
+        root.name = "_minigame_\(poiId)_\(index)"
+
+        // Outer ring — approximated with 4 thin rectangular arcs
+        let ringMat = UnlitMaterial(color: color.withAlphaComponent(0.95))
+        let ringOuter: Float = 0.56
+        let ringInner: Float = 0.34
+        let barW = ringOuter - ringInner
+        let barH = ringOuter * 2
+
+        // Top bar
+        let top = ModelEntity(mesh: .generateBox(size: SIMD3(barH, barW, 0.06)), materials: [ringMat])
+        top.position = SIMD3(0, ringOuter - barW/2, 0)
+        // Bottom bar
+        let bot = ModelEntity(mesh: .generateBox(size: SIMD3(barH, barW, 0.06)), materials: [ringMat])
+        bot.position = SIMD3(0, -(ringOuter - barW/2), 0)
+        // Left bar
+        let lft = ModelEntity(mesh: .generateBox(size: SIMD3(barW, barH, 0.06)), materials: [ringMat])
+        lft.position = SIMD3(-(ringOuter - barW/2), 0, 0)
+        // Right bar
+        let rgt = ModelEntity(mesh: .generateBox(size: SIMD3(barW, barH, 0.06)), materials: [ringMat])
+        rgt.position = SIMD3(ringOuter - barW/2, 0, 0)
+
+        // Glowing core sphere
+        let coreMat = UnlitMaterial(color: color.withAlphaComponent(0.70))
+        let core = ModelEntity(mesh: .generateSphere(radius: 0.22), materials: [coreMat])
+
+        root.addChild(top); root.addChild(bot); root.addChild(lft); root.addChild(rgt)
+        root.addChild(core)
+
+        // Collision uses a sphere large enough to tolerate imprecise taps
+        root.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.70)]))
+        return root
     }
 }

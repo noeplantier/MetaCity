@@ -23,27 +23,30 @@ struct DistrictSearchResult: Identifiable {
     let localCentroid: SIMD3<Float>
 }
 
-/// 3-preset camera view selector — controls which camera mode the district 3D inspector is in.
-/// OVERVIEW is the default bird's-eye; CLOSE DISTRICT is a tighter framing of the district;
-/// POI is entered via POI tap and frames the selected point of interest.
+/// 4-preset camera view selector — controls which camera mode the district 3D inspector is in.
+/// OVERVIEW: default bird's-eye orbit; POI: points-of-interest panel in the mini-map;
+/// DRONE: FPV cockpit at low altitude; HUMAN: street-level walk at 1.7m AGL.
 enum ViewPreset: String, CaseIterable {
-    case overview     // OVERVIEW — bird's-eye at ~61°, districtDistance×0.60
-    case closeDistrict // CLOSE DISTRICT — tighter district framing, districtExtent×0.50 horiz, ×0.90 height
-    case poi          // POI — frames selected POI with context
+    case overview // OVERVIEW — bird's-eye at ~61°, districtDistance×0.60
+    case focus    // POI — reveals the district's landmark list; camera stays at overview
+    case drone    // DRONE — FPV cockpit, low altitude
+    case human    // HUMAN — 1.7m AGL street-level walk (GTA style)
 
     var label: String {
         switch self {
-        case .overview:      return "OVERVIEW"
-        case .closeDistrict: return "QUARTIER"
-        case .poi:           return "POI"
+        case .overview: return "OVERVIEW"
+        case .focus:    return "POI"
+        case .drone:    return "DRONE"
+        case .human:    return "HUMAN"
         }
     }
 
     var icon: String {
         switch self {
-        case .overview:      return "viewfinder"
-        case .closeDistrict: return "map.fill"
-        case .poi:           return "mappin.circle.fill"
+        case .overview: return "viewfinder"
+        case .focus:    return "mappin.and.ellipse"
+        case .drone:    return "airplane"
+        case .human:    return "figure.walk"
         }
     }
 }
@@ -121,9 +124,12 @@ final class DiscoverViewModel: ObservableObject {
     // District 3D inspector controls — owned here so the values survive
     // back-and-forth navigation without resetting every time.
     @Published var activeViewPreset: ViewPreset = .overview
+    // DRONE telemetry — updated at ~5 fps by DistrictRealityView coordinator
+    @Published var droneAltitude: Float = 30
+    @Published var droneHeading: Float = 0
+    @Published var droneSpeed: Float = 10
     @Published var isAutoRotating = false
     @Published var rotationSpeed: Double = 1.0
-    @Published var isNightMode: Bool = false
     /// Bumped by `resetCamera()`. `DistrictRealityView` observes changes and flies the
     /// camera back to the default orbit position without requiring a gesture.
     @Published private(set) var cameraResetToken: Int = 0
@@ -376,25 +382,21 @@ final class DiscoverViewModel: ObservableObject {
         cameraResetToken += 1
     }
 
-    /// Applies a named camera preset. OVERVIEW = bird's-eye ~61°;
-    /// CLOSE DISTRICT = tighter district framing; POI = fly to selected POI.
+    /// Applies a named camera preset. OVERVIEW = bird's-eye ~61°; POI = reveals the landmark list
+    /// in the mini-map widget and, if a building is already selected, flies the camera to it.
     func setViewPreset(_ preset: ViewPreset) {
         activeViewPreset = preset
         switch preset {
         case .overview:
             isAutoRotating = false
             cameraResetToken += 1
-        case .closeDistrict:
+        case .focus:
             isAutoRotating = false
-            cameraResetToken += 1
-        case .poi:
-            guard selectedVenuePOI != nil else {
-                activeViewPreset = .overview
-                isAutoRotating = false
-                cameraResetToken += 1
-                return
+            if selectedBuilding != nil {
+                poiFocusToken += 1
             }
-            poiFocusToken += 1
+        case .drone, .human:
+            isAutoRotating = false
         }
     }
 
@@ -424,7 +426,7 @@ final class DiscoverViewModel: ObservableObject {
         venueTargetPOIId = poiId
         // Auto-switch to POI preset when a POI is selected
         if selectedVenuePOI != nil {
-            activeViewPreset = .poi
+            activeViewPreset = .focus
             poiFocusToken += 1
         }
     }
@@ -537,7 +539,7 @@ final class DiscoverViewModel: ObservableObject {
             setViewPreset(.overview)
         case .poi(let poi, let district, let city):
             selectVenuePOI(poi, in: district, city: city)
-            setViewPreset(.poi)
+            setViewPreset(.focus)
         }
     }
 
@@ -642,7 +644,6 @@ final class DiscoverViewModel: ObservableObject {
     }
 
     func back() {
-        isNightMode = false   // reset night mode when leaving a district
         switch state {
         case .districtExplore(let c, _):
             withAnimation(.easeInOut(duration: 0.35)) { state = .cityFocused(c) }
