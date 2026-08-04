@@ -48,7 +48,7 @@ struct DistrictRealityView: UIViewRepresentable {
     /// The currently selected building — mirrored from DiscoverViewModel so the coordinator
     /// can access it when `viewFocusToken` fires without storing state across sessions.
     var selectedBuilding: BuildingFootprint? = nil
-    /// Current camera preset — used by the coordinator to choose OVERVIEW / POI.
+    /// Current camera preset — used by the coordinator to choose OVERVIEW / POI / DRONE / HUMAN.
     var activeViewPreset: ViewPreset = .overview
     /// Day/night mode toggle. When changed, the coordinator discards and rebuilds the district
     /// entity with the appropriate emissive/roughness materials and lighting rig.

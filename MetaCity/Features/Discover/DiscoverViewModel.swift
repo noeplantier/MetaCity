@@ -23,7 +23,9 @@ struct DistrictSearchResult: Identifiable {
     let localCentroid: SIMD3<Float>
 }
 
-/// Camera view presets for the district 3D view.
+/// 4-preset camera view selector — controls which camera mode the district 3D inspector is in.
+/// OVERVIEW: default bird's-eye orbit; POI: points-of-interest panel in the mini-map;
+/// DRONE: FPV cockpit at low altitude; HUMAN: street-level walk at 1.7m AGL.
 enum ViewPreset: String, CaseIterable {
     case overview // OVERVIEW — bird's-eye at ~61°, districtDistance×0.60
     case focus    // POI — reveals the district's landmark list; camera stays at overview
@@ -391,7 +393,7 @@ final class DiscoverViewModel: ObservableObject {
         case .focus:
             isAutoRotating = false
             if selectedBuilding != nil {
-                buildingOrbitToken += 1
+                poiFocusToken += 1
             }
         case .drone, .human:
             isAutoRotating = false
