@@ -286,54 +286,74 @@ private struct PlaceCard: View {
 
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: Spacing.md) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                        .fill(placeColor.opacity(0.18))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: place.type.icon)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(placeColor)
+            HStack(spacing: 0) {
+                // Featured accent stripe
+                if place.isFeatured && rank == nil {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color.metacityWarning)
+                        .frame(width: 3)
+                        .padding(.vertical, Spacing.sm)
+                        .padding(.leading, Spacing.sm)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(place.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.metacityTextPrimary)
-                        if let r = rank {
-                            Text("#\(r)")
-                                .font(.system(size: 9, weight: .black, design: .monospaced))
-                                .foregroundStyle(Color.metacityWarning)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(Color.metacityWarning.opacity(0.14), in: Capsule())
-                        } else if place.isFeatured {
-                            Image(systemName: "star.fill")
-                                .font(.system(size: 9))
-                                .foregroundStyle(Color.metacityWarning)
-                        }
-                        Spacer(minLength: 4)
-                        if place.districtId != nil {
-                            Label("3D", systemImage: "cube.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(Color.metacityPrimary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
-                        }
-                        FavoriteButton(id: place.id, kind: .place)
+                HStack(alignment: .top, spacing: Spacing.md) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                            .fill(placeColor.opacity(0.18))
+                            .frame(width: 44, height: 44)
+                        Image(systemName: place.type.icon)
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(placeColor)
                     }
-                    Text(place.type.displayName)
-                        .font(.caption)
-                        .foregroundStyle(Color.metacityTextTertiary)
-                    Text(place.description)
-                        .font(.footnote)
-                        .foregroundStyle(Color.metacityTextSecondary)
-                        .lineLimit(2)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(place.name)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(Color.metacityTextPrimary)
+                            if let r = rank {
+                                Text("#\(r)")
+                                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                                    .foregroundStyle(Color.metacityWarning)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Color.metacityWarning.opacity(0.14), in: Capsule())
+                            } else if place.isFeatured {
+                                Image(systemName: "star.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.metacityWarning)
+                            }
+                            Spacer(minLength: 4)
+                            // Price range badge
+                            if let pr = place.priceRange, !pr.isEmpty {
+                                Text(pr)
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Color.metacitySuccess)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Color.metacitySuccess.opacity(0.12), in: Capsule())
+                            }
+                            if place.districtId != nil {
+                                Label("3D", systemImage: "cube.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(Color.metacityPrimary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
+                            }
+                            FavoriteButton(id: place.id, kind: .place)
+                        }
+                        Text(place.type.displayName)
+                            .font(.caption)
+                            .foregroundStyle(Color.metacityTextTertiary)
+                        Text(place.description)
+                            .font(.footnote)
+                            .foregroundStyle(Color.metacityTextSecondary)
+                            .lineLimit(2)
+                    }
                 }
+                .padding(Spacing.md)
             }
-            .padding(Spacing.md)
             .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
