@@ -343,12 +343,40 @@ struct DiscoverView: View {
                     }
 
                     // District info badge (top-right, below nav bar)
-                    HStack {
-                        Spacer()
+                    HStack(alignment: .top) {
+                        // Neighboring districts strip (left side)
+                        let neighbors = city.districts.filter { $0.id != district.id }
+                        if !neighbors.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(neighbors.prefix(5)) { neighbor in
+                                        Button {
+                                            viewModel.selectDistrict(neighbor, in: city)
+                                        } label: {
+                                            Text(neighbor.displayName)
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundStyle(Color.white.opacity(0.85))
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 4)
+                                                .background(Color.black.opacity(0.45))
+                                                .clipShape(Capsule())
+                                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.leading, Spacing.lg)
+                                .padding(.vertical, 4)
+                            }
+                        } else {
+                            Spacer()
+                        }
+
                         DistrictInfoBadge(city: city, district: district)
                             .padding(.trailing, Spacing.lg)
-                            .padding(.top, 6)
+                            .padding(.top, 2)
                     }
+                    .padding(.top, 4)
 
                     Spacer()
 
