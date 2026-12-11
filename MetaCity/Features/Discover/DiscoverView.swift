@@ -997,6 +997,7 @@ private struct DistrictInfoBadge: View {
     let district: DistrictEntry
 
     @State private var districtData: District? = nil
+    @State private var poiCount: Int = 0
 
     var body: some View {
         HStack(spacing: 6) {
@@ -1030,6 +1031,17 @@ private struct DistrictInfoBadge: View {
                     .foregroundStyle(Color.metacityTextSecondary)
                 }
             }
+
+            if poiCount > 0 {
+                Divider().frame(height: 12).opacity(0.4)
+                HStack(spacing: 3) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 9))
+                    Text("\(poiCount) POI")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                }
+                .foregroundStyle(Color.metacityNeonCyan)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -1037,6 +1049,7 @@ private struct DistrictInfoBadge: View {
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .task(id: district.id) {
             districtData = District.load(named: district.id)
+            poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
         }
     }
 }
