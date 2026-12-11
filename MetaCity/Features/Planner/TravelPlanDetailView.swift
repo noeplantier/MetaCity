@@ -160,11 +160,28 @@ struct TravelPlanDetailView: View {
     private func daySection(day: TravelDay, plan: TravelPlan) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // Day header
-            HStack {
+            HStack(spacing: Spacing.sm) {
+                // Drag handle (visual cue)
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.metacityTextTertiary.opacity(0.50))
+                    .frame(width: 20)
+
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(day.label)
-                        .font(Font.metacityHeadline)
-                        .foregroundStyle(Color.metacityTextPrimary)
+                    HStack(spacing: 6) {
+                        Text(day.label)
+                            .font(Font.metacityHeadline)
+                            .foregroundStyle(Color.metacityTextPrimary)
+                        // Item count pill
+                        if !day.items.isEmpty {
+                            Text("\(day.items.count)")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityPrimary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.metacityPrimary.opacity(0.14), in: Capsule())
+                        }
+                    }
                     Text(day.date, style: .date)
                         .font(Font.metacityCaption)
                         .foregroundStyle(Color.metacityTextSecondary)
@@ -224,9 +241,18 @@ struct TravelPlanDetailView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Image(systemName: item.kind.icon)
-                        .font(.caption)
-                        .foregroundStyle(Color.metacityPrimary)
+                    // Kind badge chip
+                    HStack(spacing: 3) {
+                        Image(systemName: item.kind.icon)
+                            .font(.system(size: 9, weight: .semibold))
+                        Text(item.kind.label.uppercased())
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                    }
+                    .foregroundStyle(itemKindColor(item.kind))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(itemKindColor(item.kind).opacity(0.14), in: Capsule())
+
                     Text(item.name)
                         .font(Font.metacityHeadline)
                         .foregroundStyle(Color.metacityTextPrimary)
@@ -257,6 +283,16 @@ struct TravelPlanDetailView: View {
             } label: {
                 Label("Delete", systemImage: "trash")
             }
+        }
+    }
+
+    private func itemKindColor(_ kind: TravelItem.ItemKind) -> Color {
+        switch kind {
+        case .district:  return Color.metacityNeonCyan
+        case .place:     return Color(red: 0.95, green: 0.72, blue: 0.30)
+        case .activity:  return Color(red: 0.35, green: 0.90, blue: 0.55)
+        case .note:      return Color.metacityTextSecondary
+        case .transport: return Color(red: 0.55, green: 0.75, blue: 1.00)
         }
     }
 }
