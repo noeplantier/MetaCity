@@ -690,12 +690,31 @@ struct PlaceDetailView: View {
                             discoverViewModel.selectDistrict(district, in: city)
                             selectedTab = .discover
                         } label: {
-                            Label("Explore in 3D", systemImage: "cube.fill")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 48)
+                            ZStack {
+                                LinearGradient(
+                                    colors: district.dataBundled
+                                        ? [Color.metacityNeonCyan, Color.metacityPrimary]
+                                        : [Color.metacityPrimary, Color.metacityPrimary.opacity(0.70)],
+                                    startPoint: .leading, endPoint: .trailing
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                HStack(spacing: 8) {
+                                    Image(systemName: district.dataBundled ? "cube.fill" : "building.2.fill")
+                                        .font(.system(size: 14, weight: .semibold))
+                                    Text(district.dataBundled
+                                         ? "Explorer \(district.displayName) en 3D"
+                                         : "Voir \(district.displayName)")
+                                        .font(.system(size: 14, weight: .bold))
+                                    Image(systemName: "arrow.right")
+                                        .font(.system(size: 11, weight: .bold))
+                                }
+                                .foregroundStyle(Color.black.opacity(0.80))
+                                .padding(.vertical, 14)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 48)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.metacityPrimary)
+                        .buttonStyle(PressableScaleStyle())
                         .padding(.horizontal, Spacing.lg)
                     }
                 }
