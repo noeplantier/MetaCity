@@ -2070,15 +2070,22 @@ private struct DistrictSearchDropdown: View {
     var body: some View {
         VStack(spacing: 0) {
             if results.isEmpty {
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.35))
-                    Text("Aucun résultat")
-                        .font(.system(size: 13))
-                        .foregroundStyle(.white.opacity(0.45))
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.30))
+                        Text("Aucun résultat trouvé")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.45))
+                    }
+                    Text("Essayez Shibuya, Canggu, Ginza…")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.25))
+                        .tracking(0.3)
                 }
-                .padding(.vertical, Spacing.sm)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Spacing.md)
                 .padding(.horizontal, Spacing.md)
             } else {
                 ForEach(Array(results.enumerated()), id: \.element.id) { idx, result in
