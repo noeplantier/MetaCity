@@ -168,17 +168,25 @@ struct PlacesView: View {
     }
 
     private var typeFilterBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let allPlaces = viewModel.places
+        return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                PlaceTypeChip(label: "All", icon: "square.grid.2x2.fill", isSelected: viewModel.selectedType == nil) {
+                PlaceTypeChip(
+                    label: "Tout",
+                    icon: "square.grid.2x2.fill",
+                    isSelected: viewModel.selectedType == nil,
+                    count: allPlaces.count
+                ) {
                     viewModel.selectedType = nil
                 }
                 ForEach(viewModel.presentTypes) { type in
+                    let typeCount = allPlaces.filter { $0.type == type }.count
                     PlaceTypeChip(
                         label: type.displayName,
                         icon: type.icon,
                         isSelected: viewModel.selectedType == type,
-                        accent: placeTypeColor(type)
+                        accent: placeTypeColor(type),
+                        count: typeCount
                     ) {
                         viewModel.selectedType = (viewModel.selectedType == type) ? nil : type
                     }
@@ -280,6 +288,7 @@ private struct PlaceTypeChip: View {
     let icon: String
     let isSelected: Bool
     var accent: Color = Color.metacityPrimary
+    var count: Int = 0
     let action: () -> Void
 
     var body: some View {
@@ -287,9 +296,20 @@ private struct PlaceTypeChip: View {
             HStack(spacing: 5) {
                 Image(systemName: icon).font(.caption.weight(.semibold))
                 Text(label).font(.caption.weight(isSelected ? .semibold : .regular))
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.75) : Color.metacityTextTertiary)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(
+                            isSelected ? Color.white.opacity(0.20) : Color.metacitySurface,
+                            in: Capsule()
+                        )
+                }
             }
             .foregroundStyle(isSelected ? Color.white : Color.metacityTextSecondary)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(Capsule().fill(isSelected ? accent : Color.metacitySurface))
             .overlay(Capsule().strokeBorder(isSelected ? accent.opacity(0) : Color.metacityBorder, lineWidth: 1))
