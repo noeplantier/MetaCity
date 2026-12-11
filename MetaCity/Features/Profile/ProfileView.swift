@@ -35,6 +35,7 @@ struct ProfileView: View {
             VStack(spacing: 0) {
                 identityCard
                 kpiRow
+                badgesRow
                 travelSection
                 tripsSection
                 favoritesSection
@@ -172,6 +173,51 @@ struct ProfileView: View {
         }
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.md)
+        .padding(.bottom, Spacing.sm)
+    }
+
+    // MARK: - Achievement badges
+
+    private var badgesRow: some View {
+        let visitedCount = viewModel.preferences.visitedDistrictIds.count
+        let tripCount = planStore.plans.count
+        let favCount = favStore.placeIds.count + favStore.poiIds.count
+
+        let badges: [(icon: String, label: String, earned: Bool)] = [
+            ("mappin.circle.fill",        "Explorateur",    visitedCount >= 1),
+            ("building.2.fill",          "Urbaniste",      visitedCount >= 5),
+            ("globe.europe.africa.fill", "Voyageur",       visitedCount >= 10),
+            ("airplane.departure",       "Planificateur",  tripCount >= 1),
+            ("star.fill",                "Collectionneur", favCount >= 5),
+            ("crown.fill",               "Maître voyageur", visitedCount >= 20),
+        ]
+
+        let earned = badges.filter(\.earned)
+        let locked = badges.filter { !$0.earned }
+
+        return VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack {
+                Text("BADGES · \(earned.count)/\(badges.count)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextTertiary)
+                    .tracking(1.1)
+                Spacer()
+            }
+            .padding(.horizontal, Spacing.md)
+            .padding(.top, Spacing.sm)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Spacing.sm) {
+                    ForEach(earned, id: \.label) { badge in
+                        ProfileBadge(icon: badge.icon, label: badge.label, earned: true)
+                    }
+                    ForEach(locked.prefix(3), id: \.label) { badge in
+                        ProfileBadge(icon: badge.icon, label: badge.label, earned: false)
+                    }
+                }
+                .padding(.horizontal, Spacing.md)
+            }
+        }
         .padding(.bottom, Spacing.sm)
     }
 
@@ -1010,6 +1056,45 @@ private struct DistrictBadge: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
+    }
+}
+
+// MARK: - Profile badge chip
+
+private struct ProfileBadge: View {
+    let icon: String
+    let label: String
+    let earned: Bool
+
+    var body: some View {
+        VStack(spacing: 5) {
+            ZStack {
+                Circle()
+                    .fill(earned
+                          ? Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.16)
+                          : Color.metacitySurface)
+                    .frame(width: 48, height: 48)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                earned ? Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.50) : Color.metacityBorder,
+                                lineWidth: 1
+                            )
+                    )
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: earned ? .semibold : .light))
+                    .foregroundStyle(earned
+                                     ? Color(red: 1.0, green: 0.80, blue: 0.20)
+                                     : Color.metacityTextTertiary.opacity(0.40))
+            }
+            Text(label)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(earned ? Color.white.opacity(0.80) : Color.metacityTextTertiary.opacity(0.45))
+                .lineLimit(1)
+                .frame(width: 60)
+                .multilineTextAlignment(.center)
+        }
+        .opacity(earned ? 1 : 0.55)
     }
 }
 
