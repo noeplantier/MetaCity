@@ -178,6 +178,16 @@ struct DiscoverView: View {
                         onSelect: { viewModel.selectGlobalSearchResult($0) }
                     )
                     .padding(.top, Spacing.sm)
+
+                    // Featured POI quick-access strip for most-recent district
+                    if let firstId = viewModel.recentDistrictIds.first,
+                       let pois = CangguPOICollection.load(for: firstId)?.pois.filter({ $0.tier == .featured }),
+                       !pois.isEmpty {
+                        FeaturedPOIStrip(districtId: firstId, pois: Array(pois.prefix(4))) { poi in
+                            viewModel.selectPOIById(poi.id, districtId: firstId)
+                        }
+                        .padding(.top, Spacing.xs)
+                    }
                 } else {
                     // Vitrine cities quick-launch strip when no recents
                     VitrineCitiesStrip(
@@ -2867,6 +2877,65 @@ private struct GlobalSearchDropdown: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+    }
+}
+
+// MARK: - Featured POI quick-access strip
+
+private struct FeaturedPOIStrip: View {
+    let districtId: String
+    let pois: [CangguPOI]
+    let onSelect: (CangguPOI) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: "mappin.circle.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.metacityNeonCyan)
+                Text("POI RÉCENTS")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextSecondary)
+                    .tracking(1.0)
+            }
+            .padding(.horizontal, Spacing.lg)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(pois, id: \.id) { poi in
+                        Button { onSelect(poi) } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: poi.category.icon)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Color.metacityNeonCyan)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(poi.name)
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(Color.metacityTextPrimary)
+                                        .lineLimit(1)
+                                    Text(poi.category.displayName.uppercased())
+                                        .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(Color.metacityTextTertiary)
+                                        .tracking(0.4)
+                                }
+                                Image(systemName: "arrow.up.right")
+                                    .font(.system(size: 8))
+                                    .foregroundStyle(Color.metacityTextTertiary)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(Color.metacityNeonCyan.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.metacityNeonCyan.opacity(0.20), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(PressableScaleStyle())
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+            }
+        }
     }
 }
 
