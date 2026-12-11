@@ -41,7 +41,7 @@ final class ActivitiesViewModel: ObservableObject {
     /// Cleared by `clearPendingNavigation()` after the route is executed.
     @Published private(set) var pendingDistrictId: String? = nil
 
-    private var allActivities: [ActivityEntry] = []
+    var allActivities: [ActivityEntry] = []
 
     var filteredActivities: [ActivityEntry] {
         var result = allActivities

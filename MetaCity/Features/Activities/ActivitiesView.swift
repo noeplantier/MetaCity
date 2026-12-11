@@ -20,7 +20,7 @@ struct ActivitiesView: View {
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $viewModel.searchText, prompt: "Rechercher une activité…")
             .sheet(item: $selectedActivity) { activity in
-                ActivityDetailSheet(activity: activity) { districtId in
+                ActivityDetailSheet(activity: activity, allActivities: viewModel.allActivities) { districtId in
                     selectedActivity = nil
                     viewModel.requestNavigation(to: districtId)
                 }
@@ -314,7 +314,17 @@ private struct ActivityCard: View {
 
 private struct ActivityDetailSheet: View {
     let activity: ActivityEntry
+    let allActivities: [ActivityEntry]
     let onSeeIn3D: (String) -> Void
+
+    @State private var selectedSimilar: ActivityEntry? = nil
+
+    private var similarActivities: [ActivityEntry] {
+        allActivities
+            .filter { $0.category == activity.category && $0.id != activity.id }
+            .prefix(5)
+            .map { $0 }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -380,14 +390,70 @@ private struct ActivityDetailSheet: View {
 
             Divider().padding(.horizontal, Spacing.lg)
 
-            // Description
+            // Description + similar strip
             ScrollView {
-                Text(activity.description)
-                    .font(.metacityBody)
-                    .foregroundStyle(Color.metacityTextSecondary)
-                    .lineSpacing(4)
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.vertical, Spacing.md)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(activity.description)
+                        .font(.metacityBody)
+                        .foregroundStyle(Color.metacityTextSecondary)
+                        .lineSpacing(4)
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.vertical, Spacing.md)
+
+                    if !similarActivities.isEmpty {
+                        Divider().padding(.horizontal, Spacing.lg)
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            Text("ACTIVITÉS SIMILAIRES")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextTertiary)
+                                .tracking(1.0)
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.top, Spacing.md)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: Spacing.sm) {
+                                    ForEach(similarActivities) { sim in
+                                        Button { selectedSimilar = sim } label: {
+                                            VStack(alignment: .leading, spacing: 4) {
+                                                Text(sim.name)
+                                                    .font(.system(size: 12, weight: .semibold))
+                                                    .foregroundStyle(Color.metacityTextPrimary)
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                                HStack(spacing: 3) {
+                                                    Image(systemName: "mappin.circle")
+                                                        .font(.system(size: 9))
+                                                    Text(sim.area)
+                                                        .font(.system(size: 9))
+                                                }
+                                                .foregroundStyle(Color.metacityTextTertiary)
+                                                HStack(spacing: 3) {
+                                                    Image(systemName: "clock")
+                                                        .font(.system(size: 9))
+                                                    Text(sim.duration)
+                                                        .font(.system(size: 9))
+                                                }
+                                                .foregroundStyle(Color.metacityTextTertiary)
+                                            }
+                                            .frame(width: 130, alignment: .leading)
+                                            .padding(10)
+                                            .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.bottom, Spacing.md)
+                            }
+                        }
+                    }
+                }
+            }
+            .sheet(item: $selectedSimilar) { sim in
+                ActivityDetailSheet(activity: sim, allActivities: allActivities, onSeeIn3D: onSeeIn3D)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                    .presentationBackground(.ultraThinMaterial)
             }
 
             Spacer(minLength: 0)
