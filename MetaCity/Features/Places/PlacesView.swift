@@ -17,6 +17,10 @@ struct PlacesView: View {
                     if !viewModel.presentDistrictIds.isEmpty {
                         districtFilterBar
                     }
+                    if !viewModel.searchText.isEmpty || viewModel.selectedType != nil
+                        || viewModel.selectedDistrictId != nil {
+                        placesResultBar
+                    }
                     Divider().background(Color.metacityBorder)
                     if showMap {
                         placesMap
@@ -45,6 +49,7 @@ struct PlacesView: View {
                     selectedTab: $selectedTab
                 )
             }
+            .searchable(text: $viewModel.searchText, prompt: "Rechercher un lieu…")
             .task(id: discoverViewModel.focusedCity?.id) {
                 if let city = discoverViewModel.focusedCity {
                     await viewModel.refreshLivePlaces(for: city)
@@ -129,6 +134,37 @@ struct PlacesView: View {
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, 6)
         }
+    }
+
+    private var placesResultBar: some View {
+        HStack {
+            let count = viewModel.filteredPlaces.count
+            Text("\(count) lieu\(count == 1 ? "" : "x")")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color(red: 0.95, green: 0.72, blue: 0.30))
+            Spacer()
+            if !viewModel.searchText.isEmpty {
+                Button {
+                    viewModel.searchText = ""
+                    viewModel.selectedType = nil
+                    viewModel.selectedDistrictId = nil
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 10))
+                        Text("Effacer")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.metacityTextSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.metacitySurface, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, 5)
     }
 
     private var typeFilterBar: some View {

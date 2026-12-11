@@ -8,6 +8,7 @@ final class PlacesViewModel: ObservableObject {
     @Published private(set) var places: [PlaceEntry] = []
     @Published var selectedType: PlaceType? = nil
     @Published var selectedDistrictId: String? = nil
+    @Published var searchText: String = ""
     @Published private(set) var currentCityId: String = ""
 
     var featured: [PlaceEntry] { places.filter(\.isFeatured) }
@@ -16,6 +17,12 @@ final class PlacesViewModel: ObservableObject {
         var result = places
         if let t = selectedType { result = result.filter { $0.type == t } }
         if let d = selectedDistrictId { result = result.filter { $0.districtId == d } }
+        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        if !q.isEmpty {
+            result = result.filter {
+                $0.name.lowercased().contains(q) || $0.description.lowercased().contains(q)
+            }
+        }
         return result
     }
 
@@ -61,6 +68,7 @@ final class PlacesViewModel: ObservableObject {
         currentCityId = city.id
         selectedType = nil
         selectedDistrictId = nil
+        searchText = ""
         Task {
             let loaded = await CityPlaces.loadAsync(for: city.id)
             if self.currentCityId == city.id { self.places = loaded }
