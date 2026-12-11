@@ -339,15 +339,27 @@ private struct ActivityDetailSheet: View {
                         .foregroundStyle(Color.metacityTextPrimary)
                 }
                 Spacer()
-                if activity.tier == .premium {
-                    VStack(spacing: 2) {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(Color.metacityNeonCyan)
-                        Text("PREMIUM")
-                            .font(.system(size: 7, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.metacityNeonCyan.opacity(0.75))
-                            .tracking(0.8)
+                HStack(spacing: Spacing.sm) {
+                    ShareLink(
+                        item: "Check out \(activity.name) on MetaCity! metacityapp://activity/\(activity.id)",
+                        subject: Text(activity.name),
+                        message: Text(activity.description)
+                    ) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 16))
+                            .foregroundStyle(Color.metacityTextSecondary)
+                    }
+                    FavoriteButton(id: activity.id, kind: .activity)
+                    if activity.tier == .premium {
+                        VStack(spacing: 2) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(Color.metacityNeonCyan)
+                            Text("PREMIUM")
+                                .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityNeonCyan.opacity(0.75))
+                                .tracking(0.8)
+                        }
                     }
                 }
             }

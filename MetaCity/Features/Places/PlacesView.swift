@@ -295,9 +295,21 @@ struct PlaceDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.metacityPrimary)
+                    HStack(spacing: Spacing.md) {
+                        ShareLink(
+                            item: "Check out \(place.name) on MetaCity! metacityapp://place/\(place.id)",
+                            subject: Text(place.name),
+                            message: Text(place.description)
+                        ) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.metacityTextSecondary)
+                        }
+                        FavoriteButton(id: place.id, kind: .place)
+                        Button("Done") { dismiss() }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.metacityPrimary)
+                    }
                 }
             }
         }
