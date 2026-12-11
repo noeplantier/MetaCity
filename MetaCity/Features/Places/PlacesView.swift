@@ -112,17 +112,17 @@ struct PlacesView: View {
                     LazyVStack(spacing: Spacing.sm) {
                         let featured = viewModel.filteredPlaces.filter(\.isFeatured)
                         if !featured.isEmpty {
-                            sectionHeader("Featured")
-                            ForEach(featured) { place in
-                                PlaceCard(place: place) { selectedPlace = place }
+                            sectionHeader("INCONTOURNABLES · \(featured.count) lieux")
+                            ForEach(Array(featured.enumerated()), id: \.element.id) { idx, place in
+                                PlaceCard(place: place, rank: idx < 3 ? idx + 1 : nil) { selectedPlace = place }
                                     .padding(.horizontal, Spacing.lg)
                             }
                         }
                         let rest = viewModel.filteredPlaces.filter { !$0.isFeatured }
                         if !rest.isEmpty {
-                            sectionHeader(featured.isEmpty ? "Places" : "More Places")
+                            sectionHeader(featured.isEmpty ? "TOUS LES LIEUX · \(rest.count)" : "À EXPLORER · \(rest.count)")
                             ForEach(rest) { place in
-                                PlaceCard(place: place) { selectedPlace = place }
+                                PlaceCard(place: place, rank: nil) { selectedPlace = place }
                                     .padding(.horizontal, Spacing.lg)
                             }
                         }
@@ -192,6 +192,7 @@ private struct PlaceTypeChip: View {
 
 private struct PlaceCard: View {
     let place: PlaceEntry
+    var rank: Int? = nil
     let onTap: () -> Void
 
     var body: some View {
@@ -211,7 +212,14 @@ private struct PlaceCard: View {
                         Text(place.name)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.metacityTextPrimary)
-                        if place.isFeatured {
+                        if let r = rank {
+                            Text("#\(r)")
+                                .font(.system(size: 9, weight: .black, design: .monospaced))
+                                .foregroundStyle(Color.metacityWarning)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Color.metacityWarning.opacity(0.14), in: Capsule())
+                        } else if place.isFeatured {
                             Image(systemName: "star.fill")
                                 .font(.system(size: 9))
                                 .foregroundStyle(Color.metacityWarning)
@@ -240,7 +248,7 @@ private struct PlaceCard: View {
             .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .strokeBorder(Color.metacityBorder, lineWidth: 1)
+                    .strokeBorder(rank != nil ? Color.metacityWarning.opacity(0.25) : Color.metacityBorder, lineWidth: 1)
             )
         }
         .buttonStyle(PressableScaleStyle())
