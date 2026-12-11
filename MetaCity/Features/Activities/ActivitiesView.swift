@@ -289,6 +289,17 @@ private struct CategoryChip: View {
     var count: Int? = nil
     let action: () -> Void
 
+    private var accent: Color {
+        switch category {
+        case .panorama:             return Color.metacityNeonCyan
+        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
+        case .visiteGuidee:         return Color.metacityPrimary
+        case .immersionSensorielle: return Color.metacitySecondary
+        case .lifestyle:            return Color.metacitySuccess
+        default:                    return Color.metacityPrimary
+        }
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
@@ -296,25 +307,28 @@ private struct CategoryChip: View {
                     .font(.caption.weight(.semibold))
                 Text(category.displayName)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
-                if let n = count, !isSelected {
+                if let n = count {
                     Text("\(n)")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.metacityPrimary.opacity(0.15), in: Capsule())
-                        .foregroundStyle(Color.metacityPrimary)
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(
+                            isSelected ? Color.white.opacity(0.22) : accent.opacity(0.14),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.85) : accent)
                 }
             }
             .foregroundStyle(isSelected ? Color.white : Color.metacityTextSecondary)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 11)
             .padding(.vertical, 6)
             .background(
                 Capsule()
-                    .fill(isSelected ? Color.metacitySecondary : Color.metacitySurface)
+                    .fill(isSelected ? accent : Color.metacitySurface)
             )
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.metacityBorder, lineWidth: isSelected ? 0 : 1)
+                    .strokeBorder(isSelected ? accent.opacity(0) : Color.metacityBorder, lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
