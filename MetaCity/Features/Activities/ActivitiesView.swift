@@ -363,9 +363,38 @@ private struct ActivityCard: View {
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 0) {
-                // Illustration header
-                CityFragmentThumbnail(cityId: cityId)
+                // Category-colored gradient header
+                ZStack(alignment: .bottomLeading) {
+                    // Gradient slab
+                    LinearGradient(
+                        colors: [categoryAccent.opacity(0.55), categoryAccent.opacity(0.18)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
                     .frame(height: 72)
+
+                    // Large decorative icon
+                    Image(systemName: activity.category.icon)
+                        .font(.system(size: 36, weight: .thin))
+                        .foregroundStyle(Color.white.opacity(0.12))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.trailing, 10)
+
+                    // Premium badge overlaid top-left
+                    if activity.tier == .premium {
+                        HStack(spacing: 3) {
+                            Image(systemName: "sparkle")
+                                .font(.system(size: 7, weight: .bold))
+                            Text("PREMIUM")
+                                .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.35), in: Capsule())
+                        .padding(8)
+                    }
+                }
 
                 // Content body
                 VStack(alignment: .leading, spacing: 4) {
@@ -399,11 +428,6 @@ private struct ActivityCard: View {
                             .foregroundStyle(Color.metacityTextTertiary)
                         Spacer(minLength: 0)
                         FavoriteButton(id: activity.id, kind: .activity)
-                        if activity.tier == .premium {
-                            Image(systemName: "sparkle")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(Color.metacityNeonCyan)
-                        }
                     }
                     .padding(.bottom, 10)
                 }
