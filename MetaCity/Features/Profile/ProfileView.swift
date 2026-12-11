@@ -132,7 +132,9 @@ struct ProfileView: View {
     // MARK: - 4 KPI chips
 
     private var kpiRow: some View {
-        LazyVGrid(
+        let totalNights = planStore.plans.reduce(0) { $0 + $1.totalNights }
+        let citiesExplored = Set(planStore.plans.map(\.destinationId)).count
+        return LazyVGrid(
             columns: [
                 GridItem(.flexible(), spacing: Spacing.sm),
                 GridItem(.flexible(), spacing: Spacing.sm)
@@ -142,29 +144,29 @@ struct ProfileView: View {
             ProKPICard(
                 value: "\(viewModel.preferences.visitedDistrictIds.count)",
                 total: viewModel.districtCount,
-                label: "Quartiers explorés",
+                label: "Quartiers 3D",
                 icon: "building.2.fill",
                 accent: Color.metacityNeonCyan
             )
             ProKPICard(
-                value: "\(viewModel.preferences.visitedDistrictIds.count)",
+                value: "\(planStore.plans.count)",
                 total: nil,
-                label: "Sessions immersives",
-                icon: "arkit",
+                label: "Voyages planifiés",
+                icon: "airplane",
                 accent: Color(red: 0.35, green: 0.75, blue: 1.00)
             )
             ProKPICard(
-                value: "\(viewModel.virtualKm)",
+                value: "\(totalNights)",
                 total: nil,
-                label: "KM virtuels",
-                icon: "location.north.fill",
+                label: "Nuits prévues",
+                icon: "moon.stars.fill",
                 accent: Color.metacitySecondary
             )
             ProKPICard(
-                value: "\(viewModel.realBuildingCount)",
+                value: "\(max(citiesExplored, viewModel.preferences.visitedDistrictIds.isEmpty ? 0 : 1))",
                 total: nil,
-                label: "Bâtiments OSM",
-                icon: "square.3.layers.3d.down.right",
+                label: "Villes explorées",
+                icon: "globe.europe.africa",
                 accent: Color.metacitySuccess
             )
         }
@@ -442,6 +444,12 @@ struct ProfileView: View {
                 }
             }
             .padding(.horizontal, Spacing.md)
+
+            // Upcoming trip countdown card
+            if let next = planStore.plans.filter({ $0.isUpcoming || $0.isActive }).min(by: { $0.startDate < $1.startDate }) {
+                TripCountdownCard(plan: next)
+                    .padding(.horizontal, Spacing.md)
+            }
 
             if planStore.plans.isEmpty {
                 // Empty state CTA
@@ -894,6 +902,70 @@ private struct ProKPICard: View {
         .overlay(
             RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                 .strokeBorder(accent.opacity(0.20), lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - Trip countdown card
+
+private struct TripCountdownCard: View {
+    let plan: TravelPlan
+
+    private var daysUntil: Int {
+        Calendar.current.dateComponents([.day], from: Date(), to: plan.startDate).day ?? 0
+    }
+
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM"
+        f.locale = Locale(identifier: "fr_FR")
+        return f
+    }()
+
+    var body: some View {
+        HStack(spacing: Spacing.md) {
+            // Countdown lozenge
+            VStack(spacing: 0) {
+                if plan.isActive {
+                    Image(systemName: "airplane")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Color.metacityNeonCyan)
+                } else {
+                    Text("\(max(daysUntil, 0))")
+                        .font(.system(size: 26, weight: .black, design: .monospaced))
+                        .foregroundStyle(Color.metacityPrimary)
+                    Text("j")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                        .tracking(0.5)
+                }
+            }
+            .frame(width: 48)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(plan.isActive ? "EN COURS" : "PROCHAIN VOYAGE")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary)
+                    .tracking(1.2)
+                Text(plan.title)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Color.metacityTextPrimary)
+                    .lineLimit(1)
+                Text("\(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))  ·  \(plan.totalNights) nuits")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.metacityTextSecondary)
+            }
+
+            Spacer()
+        }
+        .padding(Spacing.md)
+        .background(
+            (plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.08),
+            in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder((plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.22), lineWidth: 1)
         )
     }
 }
