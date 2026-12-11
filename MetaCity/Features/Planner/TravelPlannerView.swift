@@ -169,6 +169,48 @@ struct TripCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Destination gradient header
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(
+                    colors: [statusColor.opacity(0.60), statusColor.opacity(0.18)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 64)
+
+                Image(systemName: plan.isActive ? "airplane" : "suitcase.fill")
+                    .font(.system(size: 48, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.07))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 12)
+
+                // Bottom content
+                HStack(alignment: .bottom, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        if let city = CityManifest.shared.city(id: plan.destinationId) {
+                            Text(city.displayName.uppercased())
+                                .font(.system(size: 11, weight: .black, design: .monospaced))
+                                .foregroundStyle(Color.white.opacity(0.90))
+                                .tracking(1.2)
+                        }
+                        Text(plan.title)
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.55))
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Text(statusLabel)
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(statusColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.black.opacity(0.30), in: Capsule())
+                }
+                .padding(.horizontal, Spacing.md)
+                .padding(.bottom, 8)
+            }
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.card, topTrailingRadius: Radius.card))
+
             HStack(spacing: Spacing.md) {
                 // Completion ring
                 ZStack {
@@ -185,29 +227,6 @@ struct TripCard: View {
                 .frame(width: 36, height: 36)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(plan.title)
-                            .font(Font.metacityHeadline)
-                            .foregroundStyle(Color.metacityTextPrimary)
-                        Spacer()
-                        Text(statusLabel)
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .foregroundStyle(statusColor)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(statusColor.opacity(0.12), in: Capsule())
-                    }
-                    // City destination chip
-                    if let city = CityManifest.shared.city(id: plan.destinationId) {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(statusColor)
-                                .frame(width: 5, height: 5)
-                            Text(city.displayName)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Color.metacityTextSecondary)
-                        }
-                    }
                     Text(dateRange)
                         .font(Font.metacityCaption)
                         .foregroundStyle(Color.metacityTextTertiary)
