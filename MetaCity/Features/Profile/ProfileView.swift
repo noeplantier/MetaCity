@@ -1106,50 +1106,92 @@ private struct TripCountdownCard: View {
         return f
     }()
 
+    private var accent: Color {
+        plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary
+    }
+
     var body: some View {
-        HStack(spacing: Spacing.md) {
-            // Countdown lozenge
-            VStack(spacing: 0) {
-                if plan.isActive {
-                    Image(systemName: "airplane")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Color.metacityNeonCyan)
-                } else {
-                    Text("\(max(daysUntil, 0))")
-                        .font(.system(size: 26, weight: .black, design: .monospaced))
-                        .foregroundStyle(Color.metacityPrimary)
-                    Text("j")
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Color.metacityTextTertiary)
-                        .tracking(0.5)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Spacing.md) {
+                // Countdown lozenge
+                VStack(spacing: 0) {
+                    if plan.isActive {
+                        Image(systemName: "airplane")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(accent)
+                    } else {
+                        Text("\(max(daysUntil, 0))")
+                            .font(.system(size: 26, weight: .black, design: .monospaced))
+                            .foregroundStyle(accent)
+                        Text("j")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextTertiary)
+                            .tracking(0.5)
+                    }
                 }
-            }
-            .frame(width: 48)
+                .frame(width: 48)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(plan.isActive ? "EN COURS" : "PROCHAIN VOYAGE")
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .foregroundStyle(plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary)
-                    .tracking(1.2)
-                Text(plan.title)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color.metacityTextPrimary)
-                    .lineLimit(1)
-                Text("\(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))  ·  \(plan.totalNights) nuits")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.metacityTextSecondary)
-            }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(plan.isActive ? "EN COURS" : "PROCHAIN VOYAGE")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                        .tracking(1.2)
+                    Text(plan.title)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color.metacityTextPrimary)
+                        .lineLimit(1)
+                    Text("\(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))  ·  \(plan.totalNights) nuits")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.metacityTextSecondary)
+                }
 
-            Spacer()
+                Spacer()
+
+                // Completion ring
+                ZStack {
+                    Circle()
+                        .stroke(accent.opacity(0.20), lineWidth: 2)
+                    Circle()
+                        .trim(from: 0, to: plan.completionFraction)
+                        .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int(plan.completionFraction * 100))%")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                }
+                .frame(width: 34, height: 34)
+            }
+            .padding(Spacing.md)
+
+            // District chips strip
+            if !plan.referencedDistrictIds.isEmpty {
+                let manifest = CityManifest.shared
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(plan.referencedDistrictIds.prefix(4), id: \.self) { id in
+                            if let district = manifest.district(id: id) {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "building.2")
+                                        .font(.system(size: 7, weight: .semibold))
+                                    Text(district.displayName)
+                                        .font(.system(size: 9, weight: .semibold))
+                                }
+                                .foregroundStyle(accent.opacity(0.80))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(accent.opacity(0.10), in: Capsule())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Spacing.md)
+                }
+                .padding(.bottom, Spacing.sm)
+            }
         }
-        .padding(Spacing.md)
-        .background(
-            (plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.08),
-            in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        )
+        .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder((plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.22), lineWidth: 1)
+                .strokeBorder(accent.opacity(0.22), lineWidth: 1)
         )
     }
 }
