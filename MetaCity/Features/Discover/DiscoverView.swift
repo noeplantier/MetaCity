@@ -170,6 +170,15 @@ struct DiscoverView: View {
                 .padding(.top, 4)
             }
 
+            if !viewModel.recentDistrictIds.isEmpty && !viewModel.isGlobalSearchActive {
+                RecentDistrictsStrip(
+                    ids: viewModel.recentDistrictIds,
+                    manifest: viewModel.manifest,
+                    onSelect: { viewModel.selectGlobalSearchResult($0) }
+                )
+                .padding(.top, Spacing.sm)
+            }
+
             Spacer()
         }
     }
@@ -944,6 +953,64 @@ private struct TopPlacesStrip: View {
 }
 
 // MARK: - City callout card
+
+// MARK: - Recently explored districts strip (world map)
+
+private struct RecentDistrictsStrip: View {
+    let ids: [String]
+    let manifest: CityManifest
+    let onSelect: (GlobalSearchResult) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("RÉCEMMENT EXPLORÉS")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.metacityTextTertiary)
+                .tracking(1.0)
+                .padding(.horizontal, Spacing.lg)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(ids, id: \.self) { id in
+                        if let district = manifest.district(id: id),
+                           let city = manifest.allCities.first(where: { $0.districts.contains(where: { $0.id == id }) }) {
+                            Button {
+                                onSelect(GlobalSearchResult(
+                                    id: district.id,
+                                    name: district.displayName,
+                                    subtitle: city.displayName,
+                                    icon: "building.2",
+                                    kind: .district(district, city)
+                                ))
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "building.2")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(Color.metacityPrimary)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(district.displayName)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(Color.metacityTextPrimary)
+                                        Text(city.displayName)
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(Color.metacityTextTertiary)
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(.ultraThinMaterial, in: Capsule())
+                                .overlay(Capsule().strokeBorder(Color.metacityPrimary.opacity(0.18), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, 2)
+            }
+        }
+    }
+}
 
 // MARK: - City trip banner
 

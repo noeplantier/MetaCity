@@ -160,6 +160,12 @@ final class DiscoverViewModel: ObservableObject {
     /// Last selected search result's model-local centroid (metres from district anchor).
     @Published private(set) var searchFlyCentroid: SIMD3<Float> = .zero
 
+    // MARK: - Exploration history
+    /// Ordered district IDs (most-recent first), capped at 8. Persisted across launches.
+    @Published private(set) var recentDistrictIds: [String] = {
+        (UserDefaults.standard.stringArray(forKey: "recent_districts") ?? [])
+    }()
+
     // MARK: - Global map search bar
     @Published var globalSearchQuery: String = ""
     @Published var isGlobalSearchActive: Bool = false
@@ -600,6 +606,7 @@ final class DiscoverViewModel: ObservableObject {
         withAnimation(.easeInOut(duration: 0.35)) {
             state = .districtExplore(city, district)
         }
+        recordDistrictVisit(district.id)
         // First-entry reveal: show once per district install-lifetime.
         let key = "reveal_\(district.id)"
         if !UserDefaults.standard.bool(forKey: key) {
@@ -670,5 +677,13 @@ final class DiscoverViewModel: ObservableObject {
             state = .worldMap
             cameraPosition = .camera(DiscoverViewModel.defaultCamera)
         }
+    }
+
+    private func recordDistrictVisit(_ id: String) {
+        var ids = recentDistrictIds.filter { $0 != id }
+        ids.insert(id, at: 0)
+        if ids.count > 8 { ids = Array(ids.prefix(8)) }
+        recentDistrictIds = ids
+        UserDefaults.standard.set(ids, forKey: "recent_districts")
     }
 }
