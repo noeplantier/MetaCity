@@ -354,6 +354,18 @@ private struct ActivitySpotlightCard: View {
         }
     }
 
+    private func spotlightChip(icon: String, text: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 8, weight: .semibold))
+            Text(text).font(.system(size: 9, weight: .medium, design: .monospaced))
+        }
+        .foregroundStyle(Color.white.opacity(0.85))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(Color.black.opacity(0.35), in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
+    }
+
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .bottomLeading) {
@@ -414,13 +426,13 @@ private struct ActivitySpotlightCard: View {
                         .lineLimit(2)
                         .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
 
-                    HStack(spacing: 12) {
-                        Label(activity.area, systemImage: "mappin.circle")
-                        Label(activity.duration, systemImage: "clock")
-                        Label(activity.priceRange, systemImage: "yensign.circle")
+                    HStack(spacing: 6) {
+                        spotlightChip(icon: "mappin.circle.fill", text: activity.area)
+                        spotlightChip(icon: "clock.fill", text: activity.duration)
+                        if !activity.priceRange.isEmpty {
+                            spotlightChip(icon: "yensign.circle.fill", text: activity.priceRange)
+                        }
                     }
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.72))
                 }
                 .padding(14)
             }
