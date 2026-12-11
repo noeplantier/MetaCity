@@ -6,6 +6,7 @@ struct PlacesView: View {
     @ObservedObject var discoverViewModel: DiscoverViewModel
     @Binding var selectedTab: AppTab
     @State private var selectedPlace: PlaceEntry? = nil
+    @State private var showMap = false
 
     var body: some View {
         NavigationStack {
@@ -14,11 +15,26 @@ struct PlacesView: View {
                 VStack(spacing: 0) {
                     typeFilterBar
                     Divider().background(Color.metacityBorder)
-                    placesList
+                    if showMap {
+                        placesMap
+                    } else {
+                        placesList
+                    }
                 }
             }
             .navigationTitle(discoverViewModel.focusedCity.map { "\($0.displayName)" } ?? "Places")
             .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showMap.toggle() }
+                    } label: {
+                        Image(systemName: showMap ? "list.bullet" : "map")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.metacityPrimary)
+                    }
+                }
+            }
             .sheet(item: $selectedPlace) { place in
                 PlaceDetailView(
                     place: place,
@@ -32,6 +48,42 @@ struct PlacesView: View {
                 }
             }
         }
+    }
+
+    // MARK: - Map view
+
+    private var placesMap: some View {
+        Map(initialPosition: mapPosition) {
+            ForEach(viewModel.filteredPlaces) { place in
+                Annotation(place.name, coordinate: place.coordinate.clLocationCoordinate) {
+                    Button { selectedPlace = place } label: {
+                        ZStack {
+                            Circle()
+                                .fill(place.isFeatured ? Color.metacityPrimary : Color.metacitySurface)
+                                .frame(width: 32, height: 32)
+                                .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
+                            Image(systemName: place.type.icon)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(place.isFeatured ? .white : Color.metacityTextSecondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .mapStyle(.imagery(elevation: .flat))
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private var mapPosition: MapCameraPosition {
+        if let city = discoverViewModel.focusedCity {
+            return .region(MKCoordinateRegion(
+                center: city.anchor.clLocationCoordinate,
+                latitudinalMeters: city.mapZoomRadius * 2,
+                longitudinalMeters: city.mapZoomRadius * 2
+            ))
+        }
+        return .automatic
     }
 
     private var typeFilterBar: some View {
