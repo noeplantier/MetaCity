@@ -2546,25 +2546,62 @@ private struct GlobalSearchDropdown: View {
 
     @ViewBuilder
     private func instantCityRow(_ result: GlobalSearchResult) -> some View {
+        let cityEntry = CityManifest.shared.city(id: result.id)
+        let districtCount = cityEntry?.districts.count ?? 0
+        let isFirst = result.id == instantCities.first?.id
+        let accentGreen = Color(red: 0.20, green: 0.82, blue: 0.65)
+
         HStack(spacing: 10) {
-            Image(systemName: result.icon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Color(red: 0.20, green: 0.82, blue: 0.65))
-                .frame(width: 22)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(result.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.95))
-                    .lineLimit(1)
-                Text(result.subtitle)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.white.opacity(0.40))
-                    .lineLimit(1)
+            ZStack {
+                Circle()
+                    .fill(accentGreen.opacity(0.14))
+                    .frame(width: 28, height: 28)
+                Image(systemName: result.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accentGreen)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(result.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.95))
+                        .lineLimit(1)
+                    if isFirst {
+                        HStack(spacing: 3) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 7, weight: .bold))
+                            Text("TENDANCE")
+                                .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                .tracking(0.5)
+                        }
+                        .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.20))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color(red: 1.0, green: 0.55, blue: 0.20).opacity(0.16), in: Capsule())
+                    }
+                }
+                HStack(spacing: 6) {
+                    Text(result.subtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.white.opacity(0.40))
+                        .lineLimit(1)
+                    if districtCount > 0 {
+                        Text("·")
+                            .foregroundStyle(Color.white.opacity(0.20))
+                        HStack(spacing: 2) {
+                            Image(systemName: "building.2")
+                                .font(.system(size: 8))
+                            Text("\(districtCount) quartiers")
+                                .font(.system(size: 9, design: .monospaced))
+                        }
+                        .foregroundStyle(accentGreen.opacity(0.70))
+                    }
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "arrow.right")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color(red: 0.20, green: 0.82, blue: 0.65).opacity(0.60))
+                .foregroundStyle(accentGreen.opacity(0.60))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
