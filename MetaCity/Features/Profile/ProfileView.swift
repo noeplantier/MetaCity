@@ -1248,32 +1248,57 @@ private struct TripCountdownCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Spacing.md) {
-                // Countdown lozenge
-                VStack(spacing: 0) {
+            // Gradient header slab
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(
+                    colors: [accent.opacity(0.72), accent.opacity(0.22)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(height: 56)
+
+                Image(systemName: plan.isActive ? "airplane" : "suitcase.fill")
+                    .font(.system(size: 42, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.08))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 12)
+
+                HStack(spacing: 8) {
                     if plan.isActive {
-                        Image(systemName: "airplane")
-                            .font(.system(size: 20, weight: .semibold))
-                            .foregroundStyle(accent)
+                        HStack(spacing: 4) {
+                            Circle().fill(Color.metacityNeonCyan).frame(width: 5, height: 5)
+                            Text("EN COURS")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityNeonCyan)
+                                .tracking(1.0)
+                        }
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                        .background(Color.black.opacity(0.30), in: Capsule())
                     } else {
-                        Text("\(max(daysUntil, 0))")
-                            .font(.system(size: 26, weight: .black, design: .monospaced))
-                            .foregroundStyle(accent)
-                        Text("j")
-                            .font(.system(size: 9, weight: .bold, design: .monospaced))
-                            .foregroundStyle(Color.metacityTextTertiary)
-                            .tracking(0.5)
+                        HStack(spacing: 3) {
+                            Text("\(max(daysUntil, 0))")
+                                .font(.system(size: 18, weight: .black, design: .monospaced))
+                                .foregroundStyle(.white)
+                            Text("j")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.white.opacity(0.70))
+                        }
+                    }
+                    if let city = CityManifest.shared.city(id: plan.destinationId) {
+                        Text(city.displayName.uppercased())
+                            .font(.system(size: 11, weight: .black, design: .monospaced))
+                            .foregroundStyle(.white)
+                            .tracking(0.6)
                     }
                 }
-                .frame(width: 48)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
+            }
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.card, topTrailingRadius: Radius.card))
 
+            HStack(spacing: Spacing.md) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(plan.isActive ? "EN COURS" : "PROCHAIN VOYAGE")
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .foregroundStyle(accent)
-                        .tracking(1.2)
                     Text(plan.title)
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color.metacityTextPrimary)
                         .lineLimit(1)
                     Text("\(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))  ·  \(plan.totalNights) nuits")
@@ -1286,16 +1311,16 @@ private struct TripCountdownCard: View {
                 // Completion ring
                 ZStack {
                     Circle()
-                        .stroke(accent.opacity(0.20), lineWidth: 2)
+                        .stroke(accent.opacity(0.20), lineWidth: 3)
                     Circle()
                         .trim(from: 0, to: plan.completionFraction)
-                        .stroke(accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Text("\(Int(plan.completionFraction * 100))%")
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .foregroundStyle(accent)
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
             }
             .padding(Spacing.md)
 
