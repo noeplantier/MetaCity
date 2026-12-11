@@ -279,6 +279,8 @@ struct PlaceDetailView: View {
     @Binding var selectedTab: AppTab
     @Environment(\.dismiss) private var dismiss
 
+    @State private var nearbyActivities: [ActivityEntry] = []
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -329,6 +331,52 @@ struct PlaceDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                     .padding(.horizontal, Spacing.lg)
 
+                    // Nearby activities (same district or same city)
+                    if !nearbyActivities.isEmpty {
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            Text("ACTIVITÉS À PROXIMITÉ")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .tracking(1.0)
+                                .foregroundStyle(Color.metacityTextTertiary)
+                                .padding(.horizontal, Spacing.lg)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: Spacing.sm) {
+                                    ForEach(nearbyActivities) { act in
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            HStack(spacing: 4) {
+                                                Image(systemName: act.category.icon)
+                                                    .font(.system(size: 9))
+                                                    .foregroundStyle(Color.metacityPrimary)
+                                                Text(act.category.displayName.uppercased())
+                                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                                    .foregroundStyle(Color.metacityPrimary)
+                                                    .tracking(0.6)
+                                            }
+                                            Text(act.name)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(Color.metacityTextPrimary)
+                                                .lineLimit(2)
+                                                .multilineTextAlignment(.leading)
+                                            HStack(spacing: 3) {
+                                                Image(systemName: "clock")
+                                                    .font(.system(size: 9))
+                                                Text(act.duration)
+                                                    .font(.system(size: 9))
+                                            }
+                                            .foregroundStyle(Color.metacityTextTertiary)
+                                        }
+                                        .frame(width: 130, alignment: .leading)
+                                        .padding(10)
+                                        .background(Color.metacitySurface,
+                                                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                                    }
+                                }
+                                .padding(.horizontal, Spacing.lg)
+                            }
+                        }
+                    }
+
                     // Explore in 3D
                     if let districtId = place.districtId,
                        let district = CityManifest.shared.district(id: districtId),
@@ -353,6 +401,22 @@ struct PlaceDetailView: View {
             .background(Color.metacityBackground.ignoresSafeArea())
             .navigationTitle(place.name)
             .navigationBarTitleDisplayMode(.inline)
+            .task {
+                // Load activities matching this place's district or the focused city
+                let distId = place.districtId
+                let cityId = discoverViewModel.focusedCity?.id
+                await Task.detached(priority: .userInitiated) {
+                    var acts: [ActivityEntry] = []
+                    if let d = distId {
+                        acts = CityActivities.load(for: d.lowercased())
+                    }
+                    if acts.isEmpty, let c = cityId {
+                        acts = CityActivities.load(for: c)
+                    }
+                    let result = Array(acts.prefix(5))
+                    await MainActor.run { nearbyActivities = result }
+                }.value
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     HStack(spacing: Spacing.md) {
