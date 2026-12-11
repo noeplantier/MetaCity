@@ -138,8 +138,10 @@ struct ProfileView: View {
     private var kpiRow: some View {
         let totalNights = planStore.plans.reduce(0) { $0 + $1.totalNights }
         let citiesExplored = Set(planStore.plans.map(\.destinationId)).count
+        let favStore = FavoritesStore.shared
         return LazyVGrid(
             columns: [
+                GridItem(.flexible(), spacing: Spacing.sm),
                 GridItem(.flexible(), spacing: Spacing.sm),
                 GridItem(.flexible(), spacing: Spacing.sm)
             ],
@@ -155,23 +157,37 @@ struct ProfileView: View {
             ProKPICard(
                 value: "\(planStore.plans.count)",
                 total: nil,
-                label: "Voyages planifiés",
+                label: "Voyages",
                 icon: "airplane",
                 accent: Color(red: 0.35, green: 0.75, blue: 1.00)
             )
             ProKPICard(
                 value: "\(totalNights)",
                 total: nil,
-                label: "Nuits prévues",
+                label: "Nuits",
                 icon: "moon.stars.fill",
                 accent: Color.metacitySecondary
             )
             ProKPICard(
                 value: "\(max(citiesExplored, viewModel.preferences.visitedDistrictIds.isEmpty ? 0 : 1))",
                 total: nil,
-                label: "Villes explorées",
+                label: "Villes",
                 icon: "globe.europe.africa",
                 accent: Color.metacitySuccess
+            )
+            ProKPICard(
+                value: "\(favStore.placeIds.count + favStore.activityIds.count)",
+                total: nil,
+                label: "Favoris",
+                icon: "heart.fill",
+                accent: Color(red: 0.95, green: 0.35, blue: 0.45)
+            )
+            ProKPICard(
+                value: "\(favStore.poiIds.count)",
+                total: nil,
+                label: "POIs sauvés",
+                icon: "mappin.and.ellipse",
+                accent: Color(red: 0.95, green: 0.72, blue: 0.30)
             )
         }
         .padding(.horizontal, Spacing.md)
