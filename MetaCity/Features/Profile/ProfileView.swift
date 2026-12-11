@@ -37,6 +37,7 @@ struct ProfileView: View {
                 identityCard
                 kpiRow
                 virtualKmBanner
+                districtHeatRow
                 lastExploredCard
                 badgesRow
                 travelSection
@@ -250,6 +251,47 @@ struct ProfileView: View {
         )
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.sm)
+    }
+
+    // MARK: - District heat row
+
+    private var districtHeatRow: some View {
+        let visitedIds = viewModel.preferences.visitedDistrictIds
+        let manifest = CityManifest.shared
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(manifest.allCities) { city in
+                    let explored = city.districts.filter { visitedIds.contains($0.id) }.count
+                    let total = city.districts.count
+                    guard total > 0 else { return AnyView(EmptyView()) }
+                    return AnyView(VStack(alignment: .leading, spacing: 4) {
+                        Text(city.displayName)
+                            .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextSecondary)
+                            .lineLimit(1)
+                        HStack(spacing: 3) {
+                            ForEach(0..<min(total, 10), id: \.self) { idx in
+                                let done = idx < explored
+                                Circle()
+                                    .fill(done ? Color.metacityNeonCyan : Color.metacityBorder)
+                                    .frame(width: 6, height: 6)
+                            }
+                            if total > 10 {
+                                Text("+\(total - 10)")
+                                    .font(.system(size: 7, design: .monospaced))
+                                    .foregroundStyle(Color.metacityTextTertiary)
+                            }
+                        }
+                        Text("\(explored)/\(total)")
+                            .font(.system(size: 7, design: .monospaced))
+                            .foregroundStyle(explored > 0 ? Color.metacityNeonCyan.opacity(0.70) : Color.metacityTextTertiary)
+                    })
+                }
+            }
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, Spacing.sm)
+        }
+        .padding(.top, Spacing.xs)
     }
 
     // MARK: - Last explored card
