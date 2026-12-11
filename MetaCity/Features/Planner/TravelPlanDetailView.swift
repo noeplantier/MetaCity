@@ -61,10 +61,71 @@ struct TravelPlanDetailView: View {
         }
     }
 
+    private static let headerFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM yyyy"
+        f.locale = Locale(identifier: "fr_FR")
+        return f
+    }()
+
     // MARK: - Trip header
 
     private func tripHeader(plan: TravelPlan) -> some View {
         VStack(spacing: Spacing.md) {
+            // Hero banner
+            ZStack(alignment: .bottomLeading) {
+                let accent: Color = plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary
+                LinearGradient(
+                    colors: [accent.opacity(0.72), accent.opacity(0.22)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 110)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                // Decorative icon
+                Image(systemName: plan.isActive ? "airplane" : "suitcase.fill")
+                    .font(.system(size: 72, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.07))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 16)
+
+                // Bottom fade
+                LinearGradient(
+                    colors: [Color.black.opacity(0), Color.black.opacity(0.45)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 110)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                // Content
+                VStack(alignment: .leading, spacing: 4) {
+                    if plan.isActive {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(Color.metacityNeonCyan)
+                                .frame(width: 5, height: 5)
+                            Text("EN COURS")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityNeonCyan)
+                                .tracking(1.0)
+                        }
+                    }
+                    if let city = CityManifest.shared.city(id: plan.destinationId) {
+                        Text(city.displayName)
+                            .font(.system(size: 22, weight: .black))
+                            .foregroundStyle(.white)
+                    }
+                    Text("\(Self.headerFormatter.string(from: plan.startDate)) → \(Self.headerFormatter.string(from: plan.endDate))")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.70))
+                }
+                .padding(16)
+            }
+            .padding(.horizontal, Spacing.lg)
+            .shadow(color: (plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.22), radius: 12, y: 4)
+            .shadow(color: .black.opacity(0.20), radius: 6, y: 2)
+
             // Stats row
             HStack(spacing: Spacing.xl) {
                 stat(value: "\(plan.totalNights)", label: "Nuits")
