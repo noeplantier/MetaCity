@@ -635,14 +635,19 @@ private struct ActivityDetailSheet: View {
 
             Divider().padding(.horizontal, Spacing.lg)
 
-            // Meta row
-            HStack(spacing: Spacing.xl) {
-                metaItem(icon: "mappin.circle.fill", text: activity.area)
-                metaItem(icon: "clock", text: activity.duration)
-                metaItem(icon: "yensign.circle", text: activity.priceRange)
+            // Meta chips row
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    metaChip(icon: "mappin.circle.fill", text: activity.area, accent: categoryAccent)
+                    metaChip(icon: "clock.fill", text: activity.duration, accent: Color(red: 0.55, green: 0.75, blue: 1.0))
+                    metaChip(icon: "yensign.circle.fill", text: activity.priceRange, accent: Color.metacitySuccess)
+                    if activity.tier == .premium {
+                        metaChip(icon: "sparkles", text: "Premium", accent: Color(red: 1.0, green: 0.80, blue: 0.20))
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.vertical, Spacing.md)
             }
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.md)
 
             Divider().padding(.horizontal, Spacing.lg)
 
@@ -777,6 +782,22 @@ private struct ActivityDetailSheet: View {
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(Color.metacityTextSecondary)
         }
+    }
+
+    private func metaChip(icon: String, text: String, accent: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(accent)
+            Text(text)
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(Color.metacityTextPrimary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .strokeBorder(accent.opacity(0.22), lineWidth: 1))
     }
 
     private var categoryAccent: Color {
