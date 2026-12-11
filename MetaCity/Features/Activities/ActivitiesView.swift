@@ -199,17 +199,45 @@ struct ActivitiesView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: Spacing.md) {
             Spacer()
-            Image(systemName: "map.fill")
-                .font(.system(size: 42))
-                .foregroundStyle(Color.metacityTextTertiary)
-            Text("Aucune activité")
-                .font(.headline)
-                .foregroundStyle(Color.metacityTextSecondary)
+            ZStack {
+                Circle()
+                    .fill(Color.metacityPrimary.opacity(0.08))
+                    .frame(width: 80, height: 80)
+                Image(systemName: viewModel.selectedCategory?.icon ?? "map.fill")
+                    .font(.system(size: 32, weight: .light))
+                    .foregroundStyle(Color.metacityPrimary.opacity(0.55))
+            }
+            VStack(spacing: 6) {
+                Text("Aucune activité trouvée")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.metacityTextSecondary)
+                Text("Essaie une autre catégorie ou destination.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color.metacityTextTertiary)
+                    .multilineTextAlignment(.center)
+            }
+            if viewModel.selectedCategory != nil || !viewModel.searchText.isEmpty {
+                Button {
+                    viewModel.selectedCategory = nil
+                    viewModel.searchText = ""
+                    viewModel.selectedDuration = nil
+                    viewModel.selectedPriceRange = nil
+                } label: {
+                    Text("Effacer les filtres")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.metacityPrimary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
             Spacer()
         }
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, Spacing.xl)
     }
 }
 
@@ -383,7 +411,7 @@ private struct ActivitySpotlightCard: View {
                 .padding(14)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableScaleStyle())
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: accent.opacity(0.30), radius: 14, y: 5)
         .shadow(color: Color.black.opacity(0.20), radius: 6, y: 2)
