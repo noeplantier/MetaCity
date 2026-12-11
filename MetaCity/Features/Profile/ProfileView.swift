@@ -120,6 +120,25 @@ struct ProfileView: View {
                         .tracking(0.8)
                         .multilineTextAlignment(.center)
 
+                    // Experience level badge
+                    let xpLevel = min(10, 1 + viewModel.preferences.visitedDistrictIds.count / 3)
+                    HStack(spacing: 4) {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 8, weight: .bold))
+                        Text("NIV. \(xpLevel)")
+                            .font(.system(size: 8, weight: .black, design: .monospaced))
+                            .tracking(0.8)
+                        Text("·")
+                            .foregroundStyle(Color.metacityPrimary.opacity(0.40))
+                        Text("\(viewModel.preferences.visitedDistrictIds.count) quartiers explorés")
+                            .font(.system(size: 8, design: .monospaced))
+                    }
+                    .foregroundStyle(Color.metacityPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.metacityPrimary.opacity(0.10), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.metacityPrimary.opacity(0.25), lineWidth: 1))
+
                     if !viewModel.preferences.bio.isEmpty {
                         Text(viewModel.preferences.bio)
                             .font(.metacityCaption)
