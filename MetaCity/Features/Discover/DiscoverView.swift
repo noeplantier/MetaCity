@@ -1568,7 +1568,9 @@ private struct HUDVenueCard: View {
     let onDismiss: () -> Void
 
     @StateObject private var planStore = TravelPlanStore.shared
+    @StateObject private var favStore = FavoritesStore.shared
     @State private var addedToTrip = false
+    @State private var savedPulse = false
 
     private var activePlan: TravelPlan? {
         planStore.plans.first(where: { $0.isActive || $0.isUpcoming })
@@ -1656,6 +1658,34 @@ private struct HUDVenueCard: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                // Save to favorites
+                let isFav = favStore.poiIds.contains(poi.id)
+                Button {
+                    withAnimation(.spring(response: 0.25)) {
+                        favStore.togglePOI(id: poi.id)
+                        if !isFav { savedPulse = true }
+                    }
+                    if !isFav {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            withAnimation { savedPulse = false }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: isFav ? "bookmark.fill" : "bookmark")
+                            .font(.system(size: 11))
+                            .scaleEffect(savedPulse ? 1.3 : 1.0)
+                        Text(isFav ? "SAUVÉ" : "SAUVER")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .tracking(0.5)
+                    }
+                    .foregroundStyle(isFav ? Color(red: 1.0, green: 0.80, blue: 0.20) : Color.white.opacity(0.70))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background((isFav ? Color(red: 1.0, green: 0.80, blue: 0.20) : Color.white).opacity(0.08))
+                }
+                .buttonStyle(.plain)
 
                 if let url = poi.partnerURL, let dest = URL(string: url) {
                     Link(destination: dest) {
