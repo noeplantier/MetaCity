@@ -219,54 +219,95 @@ struct ProfileView: View {
 
     private var virtualKmBanner: some View {
         let km = viewModel.virtualKm
-        return HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(Color.metacitySuccess.opacity(0.14))
-                    .frame(width: 36, height: 36)
-                Image(systemName: "figure.walk.motion")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.metacitySuccess)
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(km)")
-                        .font(.system(size: 22, weight: .black, design: .rounded))
-                        .foregroundStyle(Color.metacityTextPrimary)
-                    Text("km virtuels")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.metacityTextSecondary)
+        let visited = viewModel.preferences.visitedDistrictIds.count
+        let level = max(1, min(10, visited / 3 + 1))
+        let xpInLevel = visited % 3
+        let xpFraction = Double(xpInLevel) / 3.0
+        let cyan = Color.metacityNeonCyan
+
+        return VStack(spacing: 10) {
+            // Top row: km stat + level badge
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(cyan.opacity(0.14))
+                        .frame(width: 44, height: 44)
+                    Image(systemName: "figure.walk.motion")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(cyan)
                 }
-                Text("distances parcourues en 3D")
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundStyle(Color.metacityTextTertiary)
-                    .tracking(0.3)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(km)")
+                            .font(.system(size: 26, weight: .black, design: .rounded))
+                            .foregroundStyle(Color.metacityTextPrimary)
+                        Text("km")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(cyan.opacity(0.80))
+                    }
+                    Text("distances virtuelles explorées")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                        .tracking(0.3)
+                }
+                Spacer()
+                VStack(spacing: 3) {
+                    ZStack {
+                        Circle()
+                            .fill(cyan.opacity(0.18))
+                            .frame(width: 42, height: 42)
+                        Text("\(level)")
+                            .font(.system(size: 18, weight: .black, design: .rounded))
+                            .foregroundStyle(cyan)
+                    }
+                    Text("NIV.")
+                        .font(.system(size: 7, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                        .tracking(0.5)
+                }
             }
-            Spacer()
-            // Pulsing badge when km > 0
-            if km > 0 {
-                Image(systemName: "checkmark.seal.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Color.metacitySuccess)
-                    .symbolEffect(.pulse)
+
+            // XP progress bar
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("XP · \(visited) quartiers")
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                        .tracking(0.5)
+                    Spacer()
+                    Text("NIV. \(level + 1) dans \(3 - xpInLevel) quartiers")
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(cyan.opacity(0.55))
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.07))
+                            .frame(height: 5)
+                        Capsule()
+                            .fill(LinearGradient(colors: [cyan, Color.metacityPrimary], startPoint: .leading, endPoint: .trailing))
+                            .frame(width: geo.size.width * xpFraction, height: 5)
+                    }
+                }
+                .frame(height: 5)
             }
         }
         .padding(.horizontal, Spacing.md)
-        .padding(.vertical, 10)
+        .padding(.vertical, 14)
         .background(
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .fill(Color.metacitySurface)
                 .overlay(
                     LinearGradient(
-                        colors: [Color.metacitySuccess.opacity(0.07), Color.clear],
-                        startPoint: .leading, endPoint: .trailing
+                        colors: [cyan.opacity(0.06), Color.clear],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
                     )
                     .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 )
         )
         .overlay(
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .strokeBorder(Color.metacitySuccess.opacity(0.18), lineWidth: 1)
+                .strokeBorder(cyan.opacity(0.18), lineWidth: 1)
         )
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.sm)
