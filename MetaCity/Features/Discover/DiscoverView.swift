@@ -1854,6 +1854,9 @@ private struct MiniPOIListView: View {
 
                             Spacer(minLength: 0)
 
+                            FavoriteButton(id: poi.id, kind: .poi)
+                                .scaleEffect(0.82)
+
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 7, weight: .semibold))
                                 .foregroundStyle(accentColor.opacity(0.35))

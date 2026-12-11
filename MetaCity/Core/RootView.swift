@@ -14,6 +14,8 @@ struct RootView: View {
     @StateObject private var authViewModel: AuthViewModel
     let environment: AppEnvironment
 
+    @State private var showOnboarding: Bool = !UserDefaults.standard.bool(forKey: "metacityOnboardingDone")
+
     init(environment: AppEnvironment, session: SessionStore) {
         self.environment = environment
         self.session = session
@@ -24,6 +26,9 @@ struct RootView: View {
         Group {
             if session.currentUser != nil {
                 HomeTabView(environment: environment, session: session)
+                    .fullScreenCover(isPresented: $showOnboarding) {
+                        OnboardingView(isPresented: $showOnboarding)
+                    }
             } else {
                 AuthView(viewModel: authViewModel)
             }
