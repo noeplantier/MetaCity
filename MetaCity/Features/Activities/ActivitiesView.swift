@@ -851,32 +851,48 @@ private struct ActivityDetailSheet: View {
                     Button {
                         onSeeIn3D(districtId)
                     } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "cube.fill")
-                                .font(.system(size: 14, weight: .semibold))
-                            Text("Voir \(activity.area) en 3D")
-                                .font(.system(size: 15, weight: .semibold))
+                        ZStack {
+                            LinearGradient(
+                                colors: [Color.metacityNeonCyan, Color.metacityPrimary],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                            HStack(spacing: 8) {
+                                Image(systemName: "cube.fill")
+                                    .font(.system(size: 14, weight: .semibold))
+                                Text("Explorer \(district.displayName) en 3D")
+                                    .font(.system(size: 14, weight: .bold))
+                                Image(systemName: "arrow.right")
+                                    .font(.system(size: 11, weight: .bold))
+                            }
+                            .foregroundStyle(Color.black.opacity(0.80))
+                            .padding(.vertical, 14)
                         }
-                        .foregroundStyle(Color.metacityHUDBackground)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.metacityNeonCyan, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                        .frame(height: 48)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableScaleStyle())
                     .padding(.horizontal, Spacing.lg)
                 } else if activity.districtId != nil {
                     // District exists but no 3D data yet
-                    HStack(spacing: 8) {
-                        Image(systemName: "clock.badge.xmark")
-                            .font(.system(size: 13))
+                    HStack(spacing: 6) {
+                        Image(systemName: "cube")
+                            .font(.system(size: 12))
                             .foregroundStyle(Color.metacityTextTertiary)
-                        Text("3D disponible prochainement")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Color.metacityTextTertiary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Vue 3D bientôt disponible")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Color.metacityTextSecondary)
+                            Text("Ce quartier n'a pas encore de données 3D.")
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextTertiary)
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Spacing.lg)
+                    .padding(.vertical, 10)
                     .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.metacityBorder, lineWidth: 1))
                     .padding(.horizontal, Spacing.lg)
                 }
                 if let urlString = activity.officialURL, let url = URL(string: urlString) {
