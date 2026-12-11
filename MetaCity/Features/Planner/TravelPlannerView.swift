@@ -285,6 +285,20 @@ struct TripCard: View {
             .padding(.top, Spacing.md)
             .padding(.bottom, plan.referencedDistrictIds.isEmpty ? Spacing.md : Spacing.sm)
 
+            // Daily completion dot strip
+            if plan.days.count > 0 {
+                HStack(spacing: 3) {
+                    ForEach(plan.days) { day in
+                        let filled = !day.items.isEmpty
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(filled ? statusColor : statusColor.opacity(0.14))
+                            .frame(height: 4)
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.xs)
+            }
+
             // District chips strip
             if !plan.referencedDistrictIds.isEmpty {
                 let manifest = CityManifest.shared
