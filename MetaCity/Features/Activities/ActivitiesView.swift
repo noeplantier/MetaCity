@@ -606,6 +606,21 @@ private struct ActivityCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Spacer(minLength: 6)
 
+                    // District chip
+                    if let districtId = activity.districtId,
+                       let district = CityManifest.shared.district(id: districtId) {
+                        HStack(spacing: 3) {
+                            Image(systemName: district.dataBundled ? "cube.fill" : "building.fill")
+                                .font(.system(size: 7, weight: .bold))
+                            Text(district.displayName)
+                                .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        }
+                        .foregroundStyle(district.dataBundled ? Color.metacityNeonCyan.opacity(0.85) : Color.metacityPrimary.opacity(0.75))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background((district.dataBundled ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.10), in: Capsule())
+                    }
+
                     // Footer: duration + price + favorite
                     HStack(spacing: 4) {
                         Image(systemName: "clock")
