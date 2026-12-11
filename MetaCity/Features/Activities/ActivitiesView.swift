@@ -430,24 +430,40 @@ private struct ActivityCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 // Category-colored gradient header
                 ZStack(alignment: .bottomLeading) {
-                    // Gradient slab
                     LinearGradient(
-                        colors: [categoryAccent.opacity(0.55), categoryAccent.opacity(0.18)],
+                        colors: [categoryAccent.opacity(0.60), categoryAccent.opacity(0.18)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
                     )
-                    .frame(height: 72)
+                    .frame(height: 80)
 
-                    // Large decorative icon
                     Image(systemName: activity.category.icon)
-                        .font(.system(size: 36, weight: .thin))
-                        .foregroundStyle(Color.white.opacity(0.12))
+                        .font(.system(size: 42, weight: .ultraLight))
+                        .foregroundStyle(Color.white.opacity(0.10))
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .padding(.trailing, 10)
+                        .padding(.trailing, 8)
 
-                    // Premium badge overlaid top-left
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 3) {
+                            Image(systemName: activity.category.icon)
+                                .font(.system(size: 7, weight: .bold))
+                            Text(activity.category.displayName.uppercased())
+                                .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                .tracking(0.8)
+                        }
+                        .foregroundStyle(Color.white.opacity(0.65))
+
+                        Text(activity.name)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+
                     if activity.tier == .premium {
                         HStack(spacing: 3) {
-                            Image(systemName: "sparkle")
+                            Image(systemName: "sparkles")
                                 .font(.system(size: 7, weight: .bold))
                             Text("PREMIUM")
                                 .font(.system(size: 7, weight: .bold, design: .monospaced))
@@ -457,31 +473,14 @@ private struct ActivityCard: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                         .background(Color.black.opacity(0.35), in: Capsule())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .padding(8)
                     }
                 }
 
                 // Content body
                 VStack(alignment: .leading, spacing: 4) {
-                    // Category tag
-                    HStack(spacing: 4) {
-                        Image(systemName: activity.category.icon)
-                            .font(.system(size: 8, weight: .bold))
-                        Text(activity.category.displayName.uppercased())
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .tracking(0.8)
-                    }
-                    .foregroundStyle(categoryAccent)
-                    .padding(.top, 8)
-
-                    // Title
-                    Text(activity.name)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.metacityTextPrimary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    Spacer(minLength: 4)
+                    Spacer(minLength: 6)
 
                     // Footer: duration + price + favorite
                     HStack(spacing: 4) {
