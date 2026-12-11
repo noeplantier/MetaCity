@@ -652,14 +652,14 @@ struct ProfileView: View {
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack {
-                Text("SAVED")
+                Text("FAVORIS")
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .tracking(2)
                     .foregroundStyle(Color.metacityTextSecondary)
                 Spacer()
                 let total = favStore.totalCount
                 if total > 0 {
-                    Text("\(total) items")
+                    Text("\(total) sauvegardés")
                         .font(Font.metacityCaption)
                         .foregroundStyle(Color.metacityTextTertiary)
                 }
@@ -708,6 +708,55 @@ struct ProfileView: View {
                 .padding(.vertical, Spacing.md)
                 .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .padding(.horizontal, Spacing.md)
+
+                // Favorited districts preview
+                if !favStore.districtIds.isEmpty {
+                    let manifest = CityManifest.shared
+                    let favDistricts: [(DistrictEntry, CityEntry)] = Array(favStore.districtIds.prefix(4)).compactMap { id in
+                        for city in manifest.allCities {
+                            if let d = city.districts.first(where: { $0.id == id }) { return (d, city) }
+                        }
+                        return nil
+                    }
+                    if !favDistricts.isEmpty {
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            Text("QUARTIERS SAUVEGARDÉS")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextTertiary)
+                                .tracking(1.0)
+                                .padding(.horizontal, Spacing.md)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: Spacing.sm) {
+                                    ForEach(favDistricts, id: \.0.id) { pair in
+                                        HStack(spacing: 5) {
+                                            Image(systemName: "cube.fill")
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundStyle(Color.indigo)
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(pair.0.displayName)
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .foregroundStyle(Color.metacityTextPrimary)
+                                                Text(pair.1.displayName)
+                                                    .font(.system(size: 9))
+                                                    .foregroundStyle(Color.metacityTextSecondary)
+                                            }
+                                        }
+                                        .padding(.horizontal, Spacing.sm)
+                                        .padding(.vertical, 6)
+                                        .background(Color.metacitySurface,
+                                                    in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                                .strokeBorder(Color.metacityBorder, lineWidth: 1)
+                                        )
+                                    }
+                                }
+                                .padding(.horizontal, Spacing.md)
+                            }
+                        }
+                    }
+                }
             }
         }
         .padding(.top, Spacing.md)
