@@ -1059,9 +1059,23 @@ private struct DistrictInfoBadge: View {
 
     @State private var districtData: District? = nil
     @State private var poiCount: Int = 0
+    @State private var weather: WeatherData? = nil
 
     var body: some View {
         HStack(spacing: 6) {
+            // Weather chip
+            if let w = weather {
+                HStack(spacing: 3) {
+                    Image(systemName: w.sfSymbol)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color(UIColor(hex: w.accentColorHex) ?? .systemBlue))
+                    Text("\(Int(w.temperatureCelsius))°")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextPrimary)
+                }
+                Divider().frame(height: 12).opacity(0.4)
+            }
+
             ShareLink(
                 item: "Explore \(district.displayName) in MetaCity! metacityapp://district/\(district.id)",
                 subject: Text(district.displayName),
@@ -1082,15 +1096,6 @@ private struct DistrictInfoBadge: View {
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                 }
                 .foregroundStyle(Color.metacityTextSecondary)
-                if !d.roads.isEmpty {
-                    HStack(spacing: 3) {
-                        Image(systemName: "road.lanes")
-                            .font(.system(size: 9))
-                        Text("\(d.roads.count)")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    }
-                    .foregroundStyle(Color.metacityTextSecondary)
-                }
             }
 
             if poiCount > 0 {
@@ -1111,6 +1116,7 @@ private struct DistrictInfoBadge: View {
         .task(id: district.id) {
             districtData = District.load(named: district.id)
             poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
+            weather = await WeatherService.shared.weather(for: city)
         }
     }
 }
