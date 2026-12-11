@@ -2074,6 +2074,8 @@ private struct MiniPOIListView: View {
     let accentColor: Color
     var onPOISelected: ((String) -> Void)?
 
+    @State private var flashedId: String? = nil
+
     private var pois: [CangguPOI] {
         CangguPOICollection.load(for: districtId)?.pois ?? []
     }
@@ -2083,15 +2085,28 @@ private struct MiniPOIListView: View {
             LazyVStack(spacing: 0) {
                 ForEach(pois) { poi in
                     Button {
+                        withAnimation(.easeOut(duration: 0.12)) { flashedId = poi.id }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                            withAnimation(.easeOut(duration: 0.20)) { flashedId = nil }
+                        }
                         onPOISelected?(poi.id)
                     } label: {
                         HStack(spacing: 8) {
-                            Image(systemName: poi.tier == .featured
-                                  ? "mappin.circle.fill" : "mappin.circle")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(poi.tier == .featured
-                                                 ? accentColor : accentColor.opacity(0.52))
-                                .frame(width: 20)
+                            // Icon with tier indicator
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: poi.tier == .featured
+                                      ? "mappin.circle.fill" : "mappin.circle")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(poi.tier == .featured
+                                                     ? accentColor : accentColor.opacity(0.52))
+                                    .frame(width: 20)
+                                if poi.tier == .featured {
+                                    Image(systemName: "star.fill")
+                                        .font(.system(size: 5))
+                                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                                        .offset(x: 2, y: -2)
+                                }
+                            }
 
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(poi.name)
@@ -2115,7 +2130,11 @@ private struct MiniPOIListView: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.03))
+                        .background(
+                            flashedId == poi.id
+                                ? accentColor.opacity(0.18)
+                                : Color.white.opacity(0.03)
+                        )
                     }
                     .buttonStyle(.plain)
 
