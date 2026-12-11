@@ -612,66 +612,119 @@ private struct FeaturedPlaceHero: View {
     let place: PlaceEntry
     let onTap: () -> Void
 
+    private var typeAccent: Color {
+        switch place.type {
+        case .culinary:     return Color(red: 0.95, green: 0.42, blue: 0.22)
+        case .wellness:     return Color(red: 0.35, green: 0.78, blue: 0.65)
+        case .nightlife:    return Color(red: 0.70, green: 0.25, blue: 0.75)
+        case .shopping:     return Color(red: 0.90, green: 0.30, blue: 0.55)
+        case .cultural:     return Color(red: 0.60, green: 0.35, blue: 0.95)
+        case .heritage:     return Color(red: 0.80, green: 0.60, blue: 0.30)
+        case .nature:       return Color(red: 0.30, green: 0.80, blue: 0.40)
+        case .religious:    return Color(red: 0.85, green: 0.50, blue: 0.20)
+        case .beach:        return Color(red: 0.22, green: 0.72, blue: 0.90)
+        case .mountain:     return Color(red: 0.45, green: 0.60, blue: 0.80)
+        case .neighborhood: return Color.metacityPrimary
+        }
+    }
+
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .bottomLeading) {
-                // Background gradient slab
+                // Type-colored gradient slab
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [Color.metacityPrimary.opacity(0.70), Color.metacityBackground.opacity(0.90)],
-                            startPoint: .topTrailing, endPoint: .bottomLeading
+                            colors: [typeAccent.opacity(0.80), typeAccent.opacity(0.28)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )
-                    .frame(height: 170)
+                    .frame(height: 180)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(Color.metacityPrimary.opacity(0.30), lineWidth: 1)
+                            .strokeBorder(typeAccent.opacity(0.35), lineWidth: 1)
                     )
 
                 // Large type icon (decorative)
                 Image(systemName: place.type.icon)
-                    .font(.system(size: 72, weight: .thin))
+                    .font(.system(size: 88, weight: .ultraLight))
                     .foregroundStyle(Color.white.opacity(0.07))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .padding(.trailing, 24)
+                    .padding(.trailing, 20)
+
+                // Bottom fade
+                LinearGradient(
+                    colors: [Color.black.opacity(0), Color.black.opacity(0.55)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 180)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
                 // Content
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 8, weight: .bold))
-                        Text("COUP DE CŒUR")
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .tracking(1.0)
+                    HStack(spacing: 6) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 8, weight: .bold))
+                            Text("COUP DE CŒUR")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(1.0)
+                        }
+                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.16), in: Capsule())
+
+                        HStack(spacing: 3) {
+                            Image(systemName: place.type.icon)
+                                .font(.system(size: 8))
+                            Text(place.type.displayName.uppercased())
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(typeAccent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.30), in: Capsule())
                     }
-                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.16), in: Capsule())
 
                     Text(place.name)
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(Color.white)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
+                        .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
 
-                    HStack(spacing: 10) {
-                        Label(place.type.displayName, systemImage: place.type.icon)
-                        if let price = place.priceRange {
-                            Label(price, systemImage: "creditcard")
+                    // Highlights strip
+                    if !place.highlights.isEmpty {
+                        HStack(spacing: 5) {
+                            ForEach(place.highlights.prefix(3), id: \.self) { tag in
+                                Text(tag)
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(Color.white.opacity(0.85))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.white.opacity(0.12), in: Capsule())
+                            }
                         }
+                    } else {
+                        HStack(spacing: 10) {
+                            Label(place.type.displayName, systemImage: place.type.icon)
+                            if let price = place.priceRange {
+                                Label(price, systemImage: "creditcard")
+                            }
+                        }
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.65))
                     }
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.65))
                 }
                 .padding(16)
             }
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
         .buttonStyle(.plain)
-        .shadow(color: Color.metacityPrimary.opacity(0.18), radius: 12, y: 4)
-        .shadow(color: Color.black.opacity(0.25), radius: 8, y: 3)
+        .shadow(color: typeAccent.opacity(0.28), radius: 14, y: 5)
+        .shadow(color: Color.black.opacity(0.22), radius: 6, y: 2)
     }
 }
 
