@@ -127,16 +127,34 @@ struct TravelPlanDetailView: View {
             .shadow(color: .black.opacity(0.20), radius: 6, y: 2)
 
             // Stats row
-            HStack(spacing: Spacing.xl) {
+            HStack(spacing: 0) {
+                // Completion ring
+                ZStack {
+                    Circle()
+                        .stroke(Color.metacityPrimary.opacity(0.14), lineWidth: 5)
+                    Circle()
+                        .trim(from: 0, to: plan.completionFraction)
+                        .stroke(
+                            plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary,
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int(plan.completionFraction * 100))%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextPrimary)
+                }
+                .frame(width: 52, height: 52)
+                .padding(.leading, Spacing.lg)
+
+                Spacer()
                 stat(value: "\(plan.totalNights)", label: "Nuits")
                 Divider().frame(height: 32)
                 stat(value: "\(plan.days.count)", label: "Jours")
                 Divider().frame(height: 32)
                 stat(value: "\(plan.totalItems)", label: "Étapes")
-                Divider().frame(height: 32)
-                stat(value: "\(Int(plan.completionFraction * 100))%", label: "Planifié")
+                Spacer()
             }
-            .padding(Spacing.lg)
+            .padding(.vertical, Spacing.lg)
             .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.lg))
 
             // Progress bar
