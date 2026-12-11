@@ -32,6 +32,12 @@ struct TravelPlanDetailView: View {
         ScrollView {
             VStack(spacing: 0) {
                 tripHeader(plan: plan)
+                if plan.isActive, let nextBanner = nextStepBanner(plan: plan) {
+                    nextBanner
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.top, Spacing.md)
+                        .padding(.bottom, Spacing.xs)
+                }
                 dayTimeline(plan: plan)
             }
         }
@@ -59,6 +65,68 @@ struct TravelPlanDetailView: View {
                 AddItemSheet(planId: planId, dayId: dayId)
             }
         }
+    }
+
+    private func nextStepBanner(plan: TravelPlan) -> AnyView? {
+        let today = Date()
+        let upcoming = plan.days.filter { $0.date >= Calendar.current.startOfDay(for: today) }
+        guard let nextDay = upcoming.first(where: { !$0.items.isEmpty }),
+              let item = nextDay.items.first
+        else { return nil }
+        let dayLabel = nextDay.label
+        let accent = Color.metacityNeonCyan
+        return AnyView(HStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(accent.opacity(0.14))
+                    .frame(width: 36, height: 36)
+                Image(systemName: item.kind.icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text("PROCHAINE ÉTAPE")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent.opacity(0.70))
+                        .tracking(0.8)
+                    Text("·")
+                        .foregroundStyle(Color.metacityTextTertiary)
+                    Text(dayLabel)
+                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextSecondary)
+                }
+                Text(item.name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Color.metacityTextPrimary)
+                    .lineLimit(1)
+                let sub: String? = item.subtitle ?? (item.notes.isEmpty ? nil : item.notes)
+                if let sub {
+                    Text(sub)
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.metacityTextSecondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(accent.opacity(0.50))
+        }
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(Color.metacitySurface)
+                .overlay(
+                    LinearGradient(colors: [accent.opacity(0.08), Color.clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                )
+        )
+        .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            .strokeBorder(accent.opacity(0.22), lineWidth: 1))
+        )
     }
 
     private static let headerFormatter: DateFormatter = {
