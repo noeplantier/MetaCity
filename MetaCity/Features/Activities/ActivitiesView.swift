@@ -19,6 +19,9 @@ struct ActivitiesView: View {
                         searchResultBar
                     }
                     Divider().background(Color.metacityBorder)
+                    if viewModel.selectedCategory == nil && viewModel.searchText.isEmpty {
+                        featuredStrip
+                    }
                     activityGrid(sortByName: sortByName)
                 }
             }
@@ -35,6 +38,101 @@ struct ActivitiesView: View {
                 .presentationBackground(.ultraThinMaterial)
             }
         }
+    }
+
+    // MARK: - Featured strip
+
+    private var featuredStrip: some View {
+        let premiums = Array(viewModel.allActivities.filter { $0.tier == .premium }.prefix(5))
+        guard !premiums.isEmpty else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 5) {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                Text("À LA UNE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextSecondary)
+                    .tracking(1.2)
+                Text("\(premiums.count)")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.70))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.12), in: Capsule())
+            }
+            .padding(.horizontal, Spacing.lg)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(premiums, id: \.id) { activity in
+                        Button { selectedActivity = activity } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ZStack(alignment: .bottomLeading) {
+                                    let accent: Color = {
+                                        switch activity.category {
+                                        case .panorama: return .metacityNeonCyan
+                                        case .experienceRA: return Color(red: 0.35, green: 0.75, blue: 1.00)
+                                        default: return .metacityPrimary
+                                        }
+                                    }()
+                                    LinearGradient(
+                                        colors: [accent.opacity(0.70), accent.opacity(0.22)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                    )
+                                    .frame(height: 54)
+
+                                    Image(systemName: activity.category.icon)
+                                        .font(.system(size: 30, weight: .ultraLight))
+                                        .foregroundStyle(Color.white.opacity(0.08))
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                        .padding(.trailing, 6)
+
+                                    HStack(spacing: 2) {
+                                        Image(systemName: "star.fill")
+                                            .font(.system(size: 6))
+                                        Text("PREMIUM")
+                                            .font(.system(size: 6, weight: .black, design: .monospaced))
+                                    }
+                                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 2)
+                                    .background(Color.black.opacity(0.35), in: Capsule())
+                                    .padding(5)
+                                }
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control))
+
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(activity.name)
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(Color.metacityTextPrimary)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.leading)
+                                    Text(activity.area)
+                                        .font(.system(size: 8, design: .monospaced))
+                                        .foregroundStyle(Color.metacityTextTertiary)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 6)
+                            }
+                            .frame(width: 108)
+                            .background(Color.metacitySurface,
+                                        in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                    .strokeBorder(Color.metacityBorder, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(PressableScaleStyle())
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+            }
+        }
+        .padding(.top, Spacing.sm)
+        .padding(.bottom, Spacing.xs)
+        )
     }
 
     // MARK: - City picker
