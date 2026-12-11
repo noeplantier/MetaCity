@@ -21,7 +21,7 @@ struct HomeTabView: View {
                 .tag(AppTab.discover)
 
             ActivitiesView(viewModel: activitiesViewModel)
-                .tabItem { Label("Activités", systemImage: "ticket.fill") }
+                .tabItem { Label("Act", systemImage: "ticket.fill") }
                 .tag(AppTab.activities)
 
             PlacesView(

@@ -1,0 +1,304 @@
+import SwiftUI
+
+// MARK: - Root planner view
+
+struct TravelPlannerView: View {
+    @StateObject private var store = TravelPlanStore.shared
+    @State private var showCreate = false
+    @State private var selectedPlanId: UUID?
+    @State private var navigateToPlan = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.metacityBackground.ignoresSafeArea()
+                content
+            }
+            .navigationTitle("Travel Planner")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showCreate = true } label: {
+                        Image(systemName: "plus")
+                            .foregroundStyle(Color.metacityPrimary)
+                    }
+                }
+            }
+            .sheet(isPresented: $showCreate) {
+                CreateTripSheet { plan in
+                    store.save(plan)
+                }
+            }
+            .navigationDestination(isPresented: $navigateToPlan) {
+                if let id = selectedPlanId {
+                    TravelPlanDetailView(planId: id)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if store.plans.isEmpty {
+            emptyState
+        } else {
+            planList
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: Spacing.lg) {
+            Image(systemName: "map.fill")
+                .font(.system(size: 56, weight: .light))
+                .foregroundStyle(Color.metacityPrimary.opacity(0.6))
+            Text("No trips planned yet")
+                .font(Font.metacityTitle3)
+                .foregroundStyle(Color.metacityTextPrimary)
+            Text("Create your first trip to organize destinations,\nactivities and places by day.")
+                .font(Font.metacityBody)
+                .foregroundStyle(Color.metacityTextSecondary)
+                .multilineTextAlignment(.center)
+            Button {
+                showCreate = true
+            } label: {
+                Label("Plan a Trip", systemImage: "plus")
+                    .font(Font.metacityHeadline)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, Spacing.xl)
+                    .padding(.vertical, Spacing.md)
+                    .background(Color.metacityPrimary, in: Capsule())
+            }
+        }
+        .padding(Spacing.xl)
+    }
+
+    private var planList: some View {
+        ScrollView {
+            LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                if !store.active.isEmpty {
+                    Section {
+                        ForEach(store.active) { plan in
+                            TripCard(plan: plan)
+                                .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
+                        }
+                    } header: {
+                        sectionHeader("Active")
+                    }
+                }
+                if !store.upcoming.isEmpty {
+                    Section {
+                        ForEach(store.upcoming) { plan in
+                            TripCard(plan: plan)
+                                .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
+                        }
+                    } header: {
+                        sectionHeader("Upcoming")
+                    }
+                }
+                if !store.past.isEmpty {
+                    Section {
+                        ForEach(store.past) { plan in
+                            TripCard(plan: plan)
+                                .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
+                        }
+                    } header: {
+                        sectionHeader("Past")
+                    }
+                }
+            }
+            .padding(.vertical, Spacing.sm)
+        }
+    }
+
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(Font.metacityCaption.bold())
+            .foregroundStyle(Color.metacityTextSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.sm)
+            .background(Color.metacityBackground)
+    }
+}
+
+// MARK: - Trip card
+
+struct TripCard: View {
+    let plan: TravelPlan
+
+    private var dateRange: String {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .none
+        return "\(f.string(from: plan.startDate)) → \(f.string(from: plan.endDate))"
+    }
+
+    private var statusColor: Color {
+        if plan.isActive { return .metacitySuccess }
+        if plan.isUpcoming { return .metacityPrimary }
+        return .metacityTextTertiary
+    }
+
+    private var statusLabel: String {
+        if plan.isActive { return "NOW" }
+        let days = Calendar.current.dateComponents([.day], from: Date(), to: plan.startDate).day ?? 0
+        if days <= 30 { return "in \(days)d" }
+        return plan.isUpcoming ? "Upcoming" : "Past"
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.md) {
+            // Left accent bar
+            RoundedRectangle(cornerRadius: 2)
+                .fill(statusColor)
+                .frame(width: 3, height: 56)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(plan.title)
+                        .font(Font.metacityHeadline)
+                        .foregroundStyle(Color.metacityTextPrimary)
+                    Spacer()
+                    Text(statusLabel)
+                        .font(Font.metacityCaption.bold())
+                        .foregroundStyle(statusColor)
+                }
+                Text(dateRange)
+                    .font(Font.metacityCaption)
+                    .foregroundStyle(Color.metacityTextSecondary)
+                HStack(spacing: Spacing.sm) {
+                    Label("\(plan.totalNights) nights", systemImage: "moon.fill")
+                    Label("\(plan.totalItems) items", systemImage: "checkmark.circle")
+                }
+                .font(Font.metacityCaption)
+                .foregroundStyle(Color.metacityTextTertiary)
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(Color.metacityTextTertiary)
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.md)
+        .background(Color.metacitySurface)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Create trip sheet
+
+struct CreateTripSheet: View {
+    var onSave: (TravelPlan) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var title = ""
+    @State private var destinationId = ""
+    @State private var destinationName = ""
+    @State private var startDate = Date()
+    @State private var endDate = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
+    @State private var showCityPicker = false
+
+    private let cities = CityManifest.shared.allCities
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.metacityBackground.ignoresSafeArea()
+                Form {
+                    Section("Trip details") {
+                        TextField("Trip name", text: $title)
+                            .foregroundStyle(Color.metacityTextPrimary)
+                        Button {
+                            showCityPicker = true
+                        } label: {
+                            HStack {
+                                Text(destinationName.isEmpty ? "Choose destination" : destinationName)
+                                    .foregroundStyle(destinationName.isEmpty ? Color.metacityTextTertiary : Color.metacityTextPrimary)
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(Color.metacityTextTertiary)
+                            }
+                        }
+                    }
+                    Section("Dates") {
+                        DatePicker("Start", selection: $startDate, displayedComponents: .date)
+                        DatePicker("End", selection: $endDate, in: startDate..., displayedComponents: .date)
+                    }
+                }
+                .scrollContentBackground(.hidden)
+            }
+            .navigationTitle("New Trip")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        let name = title.isEmpty ? "\(destinationName) Trip" : title
+                        let plan = TravelPlan.makeNew(
+                            destination: destinationName.isEmpty ? "My Trip" : destinationName,
+                            destinationId: destinationId,
+                            start: startDate,
+                            end: endDate
+                        )
+                        var named = plan
+                        named.title = name
+                        onSave(named)
+                        dismiss()
+                    }
+                    .disabled(destinationName.isEmpty)
+                }
+            }
+            .sheet(isPresented: $showCityPicker) {
+                CityPickerSheet { city in
+                    destinationId = city.id
+                    destinationName = city.displayName
+                    if title.isEmpty { title = "\(city.displayName) Trip" }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - City picker
+
+struct CityPickerSheet: View {
+    var onSelect: (CityEntry) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    private var filtered: [CityEntry] {
+        let all = CityManifest.shared.allCities
+        guard !query.isEmpty else { return all }
+        return all.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.metacityBackground.ignoresSafeArea()
+                List(filtered) { city in
+                    Button {
+                        onSelect(city)
+                        dismiss()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(city.displayName)
+                                .font(Font.metacitySubheadline)
+                                .foregroundStyle(Color.metacityTextPrimary)
+                            Text("\(city.districts.count) districts")
+                                .font(Font.metacityCaption)
+                                .foregroundStyle(Color.metacityTextSecondary)
+                        }
+                    }
+                    .listRowBackground(Color.metacitySurface)
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+            }
+            .navigationTitle("Choose City")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, prompt: "Search cities…")
+        }
+    }
+}

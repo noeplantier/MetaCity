@@ -2,8 +2,10 @@ import SwiftUI
 
 struct ProfileView: View {
     @ObservedObject var viewModel: ProfileViewModel
+    @StateObject private var planStore = TravelPlanStore.shared
     @State private var isLoggingOut = false
     @State private var showSettings = false
+    @State private var showPlanner = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -33,6 +35,7 @@ struct ProfileView: View {
                 identityCard
                 kpiRow
                 travelSection
+                tripsSection
                 proLinks
                 if showSettings { settingsSection }
                 settingsToggle
@@ -416,6 +419,108 @@ struct ProfileView: View {
         .padding(.vertical, 9)
         .background(Color.metacitySurface,
                      in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    // MARK: - My Trips section
+
+    private var tripsSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack {
+                Text("MY TRIPS")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(2)
+                    .foregroundStyle(Color.metacityTextSecondary)
+                Spacer()
+                Button {
+                    showPlanner = true
+                } label: {
+                    Text("See all")
+                        .font(Font.metacityCaption.bold())
+                        .foregroundStyle(Color.metacityPrimary)
+                }
+            }
+            .padding(.horizontal, Spacing.md)
+
+            if planStore.plans.isEmpty {
+                // Empty state CTA
+                Button {
+                    showPlanner = true
+                } label: {
+                    HStack(spacing: Spacing.md) {
+                        Image(systemName: "map.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.metacityPrimary.opacity(0.7))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Plan your next trip")
+                                .font(Font.metacityHeadline)
+                                .foregroundStyle(Color.metacityTextPrimary)
+                            Text("Organize destinations, activities and places by day")
+                                .font(Font.metacityCaption)
+                                .foregroundStyle(Color.metacityTextSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(Color.metacityTextTertiary)
+                    }
+                    .padding(Spacing.md)
+                    .background(Color.metacitySurface,
+                                in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, Spacing.md)
+            } else {
+                // Show up to 3 trips
+                VStack(spacing: 0) {
+                    ForEach(Array((planStore.active + planStore.upcoming + planStore.past).prefix(3))) { plan in
+                        NavigationLink(destination: TravelPlanDetailView(planId: plan.id)) {
+                            HStack(spacing: Spacing.md) {
+                                Circle()
+                                    .fill(plan.isActive ? Color.metacitySuccess : (plan.isUpcoming ? Color.metacityPrimary : Color.metacityTextTertiary))
+                                    .frame(width: 6, height: 6)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(plan.title)
+                                        .font(Font.metacityCaption.bold())
+                                        .foregroundStyle(Color.metacityTextPrimary)
+                                    Text("\(plan.destination) · \(plan.totalNights) nights")
+                                        .font(Font.metacityCaption)
+                                        .foregroundStyle(Color.metacityTextSecondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.metacityTextTertiary)
+                            }
+                            .padding(.horizontal, Spacing.md)
+                            .padding(.vertical, Spacing.sm)
+                        }
+                        .buttonStyle(.plain)
+                        if plan.id != (planStore.active + planStore.upcoming + planStore.past).prefix(3).last?.id {
+                            Divider().padding(.leading, Spacing.md)
+                        }
+                    }
+                    if planStore.plans.count > 3 {
+                        Button {
+                            showPlanner = true
+                        } label: {
+                            Text("+ \(planStore.plans.count - 3) more trips")
+                                .font(Font.metacityCaption.bold())
+                                .foregroundStyle(Color.metacityPrimary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Spacing.sm)
+                        }
+                    }
+                }
+                .background(Color.metacitySurface,
+                            in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                .padding(.horizontal, Spacing.md)
+            }
+        }
+        .padding(.top, Spacing.md)
+        .padding(.bottom, Spacing.sm)
+        .sheet(isPresented: $showPlanner) {
+            TravelPlannerView()
+        }
     }
 
     // MARK: - Pro links section
