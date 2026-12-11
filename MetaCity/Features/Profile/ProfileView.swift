@@ -657,7 +657,6 @@ struct ProfileView: View {
     private func travelCityCard(city: CityEntry, visitedIds: Set<String>) -> some View {
         let count = city.districts.filter { visitedIds.contains($0.id) }.count
         let total = max(city.districts.count, 1)
-        let fraction = Double(count) / Double(total)
         return VStack(alignment: .leading, spacing: 0) {
             // Mini gradient header
             ZStack(alignment: .bottomLeading) {
@@ -680,22 +679,23 @@ struct ProfileView: View {
                     .foregroundStyle(Color.metacityTextPrimary)
                     .lineLimit(1)
 
-                // Progress bar
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(Color.metacityNeonCyan.opacity(0.14))
-                            .frame(height: 3)
-                        RoundedRectangle(cornerRadius: 1.5)
-                            .fill(Color.metacityNeonCyan)
-                            .frame(width: geo.size.width * fraction, height: 3)
+                // District dot strip
+                HStack(spacing: 3) {
+                    ForEach(0..<min(total, 8), id: \.self) { idx in
+                        Circle()
+                            .fill(idx < count ? Color.metacityNeonCyan : Color.metacityBorder)
+                            .frame(width: 5, height: 5)
+                    }
+                    if total > 8 {
+                        Text("+")
+                            .font(.system(size: 6, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextTertiary)
                     }
                 }
-                .frame(height: 3)
 
-                Text("\(count)/\(total) quartiers")
-                    .font(.system(size: 8, design: .monospaced))
-                    .foregroundStyle(Color.metacityTextTertiary)
+                Text("\(count)/\(total)")
+                    .font(.system(size: 7, weight: .bold, design: .monospaced))
+                    .foregroundStyle(count > 0 ? Color.metacityNeonCyan.opacity(0.70) : Color.metacityTextTertiary)
             }
             .padding(.horizontal, 8)
             .padding(.top, 6)
