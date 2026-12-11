@@ -394,14 +394,30 @@ struct DiscoverView: View {
                                         Button {
                                             viewModel.selectDistrict(neighbor, in: city)
                                         } label: {
-                                            Text(neighbor.displayName)
-                                                .font(.system(size: 9, weight: .semibold))
-                                                .foregroundStyle(Color.white.opacity(0.85))
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 4)
-                                                .background(Color.black.opacity(0.45))
-                                                .clipShape(Capsule())
-                                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
+                                            HStack(spacing: 4) {
+                                                if neighbor.dataBundled {
+                                                    Image(systemName: "cube.fill")
+                                                        .font(.system(size: 7, weight: .bold))
+                                                        .foregroundStyle(Color.metacityNeonCyan)
+                                                }
+                                                Text(neighbor.displayName)
+                                                    .font(.system(size: 9, weight: .semibold))
+                                                    .foregroundStyle(Color.white.opacity(0.90))
+                                            }
+                                            .padding(.horizontal, 9)
+                                            .padding(.vertical, 5)
+                                            .background(
+                                                neighbor.dataBundled
+                                                    ? Color.metacityPrimary.opacity(0.30)
+                                                    : Color.black.opacity(0.45)
+                                            )
+                                            .clipShape(Capsule())
+                                            .overlay(Capsule().strokeBorder(
+                                                neighbor.dataBundled
+                                                    ? Color.metacityPrimary.opacity(0.45)
+                                                    : Color.white.opacity(0.18),
+                                                lineWidth: 1
+                                            ))
                                         }
                                         .buttonStyle(.plain)
                                     }
