@@ -148,10 +148,19 @@ struct TripCard: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            // Left accent bar
-            RoundedRectangle(cornerRadius: 2)
-                .fill(statusColor)
-                .frame(width: 3, height: 56)
+            // Completion ring
+            ZStack {
+                Circle()
+                    .stroke(statusColor.opacity(0.18), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: plan.completionFraction)
+                    .stroke(statusColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int(plan.completionFraction * 100))%")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(statusColor)
+            }
+            .frame(width: 36, height: 36)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -160,15 +169,21 @@ struct TripCard: View {
                         .foregroundStyle(Color.metacityTextPrimary)
                     Spacer()
                     Text(statusLabel)
-                        .font(Font.metacityCaption.bold())
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(statusColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(statusColor.opacity(0.12), in: Capsule())
                 }
                 Text(dateRange)
                     .font(Font.metacityCaption)
                     .foregroundStyle(Color.metacityTextSecondary)
                 HStack(spacing: Spacing.sm) {
-                    Label("\(plan.totalNights) nights", systemImage: "moon.fill")
+                    Label("\(plan.totalNights)n", systemImage: "moon.fill")
                     Label("\(plan.totalItems) items", systemImage: "checkmark.circle")
+                    if !plan.referencedDistrictIds.isEmpty {
+                        Label("\(plan.referencedDistrictIds.count) quartiers", systemImage: "building.2")
+                    }
                 }
                 .font(Font.metacityCaption)
                 .foregroundStyle(Color.metacityTextTertiary)

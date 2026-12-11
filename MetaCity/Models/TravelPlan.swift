@@ -21,6 +21,18 @@ struct TravelPlan: Identifiable, Codable, Equatable {
         days.reduce(0) { $0 + $1.items.count }
     }
 
+    /// Fraction (0–1) of days that have at least one item scheduled.
+    var completionFraction: Double {
+        guard !days.isEmpty else { return 0 }
+        let filled = days.filter { !$0.items.isEmpty }.count
+        return Double(filled) / Double(days.count)
+    }
+
+    /// Unique district IDs referenced by any item in this plan.
+    var referencedDistrictIds: [String] {
+        Array(Set(days.flatMap(\.items).compactMap(\.districtId)))
+    }
+
     var isActive: Bool {
         let today = Date()
         return today >= startDate && today <= endDate

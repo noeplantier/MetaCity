@@ -65,15 +65,63 @@ struct TravelPlanDetailView: View {
 
     private func tripHeader(plan: TravelPlan) -> some View {
         VStack(spacing: Spacing.md) {
+            // Stats row
             HStack(spacing: Spacing.xl) {
-                stat(value: "\(plan.totalNights)", label: "Nights")
+                stat(value: "\(plan.totalNights)", label: "Nuits")
                 Divider().frame(height: 32)
-                stat(value: "\(plan.days.count)", label: "Days")
+                stat(value: "\(plan.days.count)", label: "Jours")
                 Divider().frame(height: 32)
-                stat(value: "\(plan.totalItems)", label: "Activities")
+                stat(value: "\(plan.totalItems)", label: "Étapes")
+                Divider().frame(height: 32)
+                stat(value: "\(Int(plan.completionFraction * 100))%", label: "Planifié")
             }
             .padding(Spacing.lg)
             .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.lg))
+
+            // Progress bar
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("PROGRESSION")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                        .tracking(0.8)
+                    Spacer()
+                    Text("\(plan.days.filter { !$0.items.isEmpty }.count) / \(plan.days.count) jours")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color.metacityPrimary.opacity(0.14))
+                            .frame(height: 4)
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(Color.metacityPrimary)
+                            .frame(width: geo.size.width * plan.completionFraction, height: 4)
+                    }
+                }
+                .frame(height: 4)
+            }
+            .padding(.horizontal, Spacing.lg)
+
+            // Referenced districts chips
+            if !plan.referencedDistrictIds.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(plan.referencedDistrictIds, id: \.self) { id in
+                            if let district = CityManifest.shared.district(id: id) {
+                                Label(district.displayName, systemImage: "building.2")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color.metacityPrimary)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 5)
+                                    .background(Color.metacityPrimary.opacity(0.10), in: Capsule())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Spacing.lg)
+                }
+            }
 
             if !plan.notes.isEmpty {
                 Text(plan.notes)
@@ -83,7 +131,6 @@ struct TravelPlanDetailView: View {
                     .padding(.horizontal, Spacing.lg)
             }
         }
-        .padding(.horizontal, Spacing.lg)
         .padding(.top, Spacing.lg)
     }
 
