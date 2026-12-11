@@ -207,28 +207,51 @@ struct ProfileView: View {
                     .padding(.top, Spacing.sm)
 
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: Spacing.sm) {
+                        HStack(spacing: 10) {
                             ForEach(recentDistricts, id: \.district.id) { pair in
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(pair.district.displayName)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(Color.metacityTextPrimary)
-                                        .lineLimit(1)
-                                    Text(pair.city.displayName)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(Color.metacityTextSecondary)
-                                        .lineLimit(1)
-                                    HStack(spacing: 3) {
-                                        Image(systemName: "cube.fill")
-                                            .font(.system(size: 8))
-                                        Text("3D")
-                                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                VStack(alignment: .leading, spacing: 0) {
+                                    // Mini gradient header
+                                    ZStack(alignment: .bottomLeading) {
+                                        LinearGradient(
+                                            colors: [Color.metacityPrimary.opacity(0.65), Color.metacityPrimary.opacity(0.20)],
+                                            startPoint: .topLeading, endPoint: .bottomTrailing
+                                        )
+                                        .frame(height: 56)
+
+                                        Image(systemName: "building.2.fill")
+                                            .font(.system(size: 32, weight: .ultraLight))
+                                            .foregroundStyle(Color.white.opacity(0.08))
+                                            .frame(maxWidth: .infinity, alignment: .trailing)
+                                            .padding(.trailing, 8)
+
+                                        HStack(spacing: 3) {
+                                            Image(systemName: "cube.fill")
+                                                .font(.system(size: 7, weight: .semibold))
+                                            Text("3D")
+                                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                        }
+                                        .foregroundStyle(Color.metacityNeonCyan)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 2)
+                                        .background(Color.black.opacity(0.35), in: Capsule())
+                                        .padding(6)
                                     }
-                                    .foregroundStyle(Color.metacityPrimary)
+                                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control))
+
+                                    // Text content
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(pair.district.displayName)
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(Color.metacityTextPrimary)
+                                            .lineLimit(1)
+                                        Text(pair.city.displayName)
+                                            .font(.system(size: 9))
+                                            .foregroundStyle(Color.metacityTextSecondary)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 7)
                                 }
-                                .padding(.horizontal, Spacing.sm)
-                                .padding(.vertical, Spacing.xs)
-                                .frame(width: 110)
+                                .frame(width: 100)
                                 .background(Color.metacitySurface,
                                             in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                                 .overlay(
