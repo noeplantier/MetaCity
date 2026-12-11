@@ -1033,6 +1033,7 @@ private struct CityCalloutCard: View {
                                 }
                             }
                             Spacer()
+                            FavoriteButton(id: district.id, kind: .district)
                             Image(systemName: "cube.fill")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color.metacityPrimary)
