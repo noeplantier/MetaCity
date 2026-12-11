@@ -390,16 +390,73 @@ struct PlaceDetailView: View {
 
     @State private var nearbyActivities: [ActivityEntry] = []
 
+    private var typeAccent: Color {
+        switch place.type {
+        case .beach:        return .teal
+        case .mountain:     return .blue
+        case .cultural:     return .purple
+        case .culinary:     return Color(red: 0.9, green: 0.5, blue: 0.1)
+        case .religious:    return .yellow
+        case .nature:       return .green
+        case .nightlife:    return .indigo
+        case .heritage:     return Color(red: 0.6, green: 0.4, blue: 0.2)
+        case .neighborhood: return Color.metacityPrimary
+        case .wellness:     return Color(red: 0.3, green: 0.8, blue: 0.6)
+        case .shopping:     return Color(red: 0.8, green: 0.3, blue: 0.7)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.lg) {
+                    // Hero banner
+                    ZStack(alignment: .bottomLeading) {
+                        LinearGradient(
+                            colors: [typeAccent.opacity(0.65), typeAccent.opacity(0.20)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        )
+                        .frame(height: 130)
+
+                        Image(systemName: place.type.icon)
+                            .font(.system(size: 64, weight: .ultraLight))
+                            .foregroundStyle(Color.white.opacity(0.10))
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.trailing, 16)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 4) {
+                                Image(systemName: place.type.icon)
+                                    .font(.system(size: 9, weight: .bold))
+                                Text(place.type.displayName.uppercased())
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .tracking(1.0)
+                            }
+                            .foregroundStyle(Color.white.opacity(0.70))
+                            Text(place.name)
+                                .font(.system(size: 22, weight: .bold))
+                                .foregroundStyle(Color.white)
+                                .lineLimit(2)
+                                .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+                            if place.isFeatured {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "star.fill")
+                                        .font(.system(size: 7, weight: .bold))
+                                    Text("COUP DE CŒUR")
+                                        .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                        .tracking(0.6)
+                                }
+                                .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(Color.black.opacity(0.30), in: Capsule())
+                            }
+                        }
+                        .padding(Spacing.md)
+                    }
+
                     // Description
                     VStack(alignment: .leading, spacing: Spacing.sm) {
-                        Text(place.type.displayName.uppercased())
-                            .font(.caption.weight(.bold))
-                            .tracking(1.2)
-                            .foregroundStyle(Color.metacityTextTertiary)
                         Text(place.description)
                             .font(.body)
                             .foregroundStyle(Color.metacityTextPrimary)
