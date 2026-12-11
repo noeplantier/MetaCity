@@ -1349,35 +1349,51 @@ private struct ProfileBadge: View {
     let label: String
     let earned: Bool
 
+    private let gold = Color(red: 1.0, green: 0.80, blue: 0.20)
+
     var body: some View {
         VStack(spacing: 5) {
             ZStack {
+                // Glow ring for earned badges
+                if earned {
+                    Circle()
+                        .fill(gold.opacity(0.22))
+                        .frame(width: 56, height: 56)
+                        .blur(radius: 6)
+                }
                 Circle()
-                    .fill(earned
-                          ? Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.16)
-                          : Color.metacitySurface)
+                    .fill(earned ? gold.opacity(0.16) : Color.metacitySurface)
                     .frame(width: 48, height: 48)
                     .overlay(
-                        Circle()
-                            .strokeBorder(
-                                earned ? Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.50) : Color.metacityBorder,
-                                lineWidth: 1
-                            )
+                        Circle().strokeBorder(
+                            earned ? gold.opacity(0.55) : Color.metacityBorder,
+                            lineWidth: earned ? 1.5 : 1
+                        )
                     )
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: earned ? .semibold : .light))
-                    .foregroundStyle(earned
-                                     ? Color(red: 1.0, green: 0.80, blue: 0.20)
-                                     : Color.metacityTextTertiary.opacity(0.40))
+                    .font(.system(size: 20, weight: earned ? .semibold : .thin))
+                    .foregroundStyle(earned ? gold : Color.metacityTextTertiary.opacity(0.30))
+                    .symbolEffect(.pulse, isActive: earned)
+
+                // Lock overlay for locked badges
+                if !earned {
+                    Circle()
+                        .fill(Color.black.opacity(0.30))
+                        .frame(width: 48, height: 48)
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                        .offset(x: 14, y: 14)
+                }
             }
             Text(label)
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(earned ? Color.white.opacity(0.80) : Color.metacityTextTertiary.opacity(0.45))
+                .font(.system(size: 9, weight: earned ? .semibold : .regular))
+                .foregroundStyle(earned ? Color.white.opacity(0.85) : Color.metacityTextTertiary.opacity(0.40))
                 .lineLimit(1)
-                .frame(width: 60)
+                .frame(width: 64)
                 .multilineTextAlignment(.center)
         }
-        .opacity(earned ? 1 : 0.55)
+        .opacity(earned ? 1.0 : 0.60)
     }
 }
 
