@@ -313,6 +313,7 @@ struct CityPickerSheet: View {
     var onSelect: (CityEntry) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var hovered: String? = nil
 
     private var filtered: [CityEntry] {
         let all = CityManifest.shared.allCities
@@ -320,32 +321,65 @@ struct CityPickerSheet: View {
         return all.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
     }
 
+    private let cols = [GridItem(.flexible()), GridItem(.flexible())]
+
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.metacityBackground.ignoresSafeArea()
-                List(filtered) { city in
-                    Button {
-                        onSelect(city)
-                        dismiss()
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(city.displayName)
-                                .font(Font.metacitySubheadline)
-                                .foregroundStyle(Color.metacityTextPrimary)
-                            Text("\(city.districts.count) districts")
-                                .font(Font.metacityCaption)
-                                .foregroundStyle(Color.metacityTextSecondary)
+                ScrollView {
+                    LazyVGrid(columns: cols, spacing: Spacing.md) {
+                        ForEach(filtered) { city in
+                            Button {
+                                onSelect(city)
+                                dismiss()
+                            } label: {
+                                ZStack(alignment: .bottomLeading) {
+                                    // Gradient slab
+                                    LinearGradient(
+                                        colors: [Color.metacityPrimary.opacity(0.55), Color.metacityPrimary.opacity(0.18)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                    )
+                                    .frame(height: 90)
+                                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+
+                                    // Large decorative globe icon
+                                    Image(systemName: "globe.europe.africa")
+                                        .font(.system(size: 42, weight: .ultraLight))
+                                        .foregroundStyle(Color.white.opacity(0.10))
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                        .padding(.trailing, 8)
+
+                                    // City name + district count
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(city.displayName)
+                                            .font(.system(size: 14, weight: .bold))
+                                            .foregroundStyle(Color.white)
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "building.2")
+                                                .font(.system(size: 8, weight: .semibold))
+                                            Text("\(city.districts.count) quartiers")
+                                                .font(.system(size: 9, design: .monospaced))
+                                        }
+                                        .foregroundStyle(Color.white.opacity(0.70))
+                                    }
+                                    .padding(10)
+                                }
+                            }
+                            .buttonStyle(PressableScaleStyle())
                         }
                     }
-                    .listRowBackground(Color.metacitySurface)
+                    .padding(Spacing.md)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
             }
-            .navigationTitle("Choose City")
+            .navigationTitle("Destination")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "Search cities…")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+            }
+            .searchable(text: $query, prompt: "Rechercher une ville…")
         }
     }
 }
