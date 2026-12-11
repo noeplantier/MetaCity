@@ -337,11 +337,35 @@ struct DiscoverView: View {
                 .animation(.easeInOut(duration: 0.25), value: viewModel.activeViewPreset == .drone)
             } else {
                 VStack(spacing: 0) {
-                    // Unified nav row: back | search bar | globe
-                    HStack(spacing: Spacing.sm) {
-                        backButton
+                    // Unified nav row: back | breadcrumb | globe
+                    VStack(spacing: 4) {
+                        HStack(spacing: Spacing.sm) {
+                            backButton
+
+                            // Breadcrumb pill: city → district
+                            Button { viewModel.back() } label: {
+                                HStack(spacing: 3) {
+                                    Text(city.displayName)
+                                        .foregroundStyle(Color.white.opacity(0.70))
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 8, weight: .bold))
+                                        .foregroundStyle(Color.white.opacity(0.40))
+                                    Text(district.displayName)
+                                        .foregroundStyle(Color.white.opacity(0.95))
+                                }
+                                .font(.system(size: 11, weight: .semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.black.opacity(0.30), in: Capsule())
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+
+                            Spacer(minLength: 0)
+                            EarthGlobeButton(onTap: { viewModel.resetToWorldMap() })
+                        }
                         DistrictSearchBar(query: $viewModel.districtSearchQuery)
-                        EarthGlobeButton(onTap: { viewModel.resetToWorldMap() })
+                            .padding(.horizontal, Spacing.xs)
                     }
                     .padding(.horizontal, Spacing.lg)
                     .padding(.top, Spacing.md)
