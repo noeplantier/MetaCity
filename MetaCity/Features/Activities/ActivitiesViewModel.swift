@@ -12,7 +12,29 @@ final class ActivitiesViewModel: ObservableObject {
 
     @Published var selectedCity: CityEntry
     @Published var selectedCategory: ActivityCategory?
+    @Published var selectedPriceRange: String?
+    @Published var selectedDuration: DurationFilter?
     @Published var searchText: String = ""
+
+    enum DurationFilter: String, CaseIterable, Identifiable {
+        var id: String { rawValue }
+        case short  = "< 1h"
+        case medium = "1–3h"
+        case halfDay = "Half day"
+        case fullDay = "Full day"
+
+        var label: String { rawValue }
+
+        func matches(_ duration: String) -> Bool {
+            let d = duration.lowercased()
+            switch self {
+            case .short:   return d.contains("15m") || d.contains("30m") || d.contains("45m") || d.contains("< 1") || d.contains("30 min")
+            case .medium:  return d.contains("1") || d.contains("2") || d.contains("3h")
+            case .halfDay: return d.contains("half") || d.contains("4h") || d.contains("3–4")
+            case .fullDay: return d.contains("full") || d.contains("day") || d.contains("all day")
+            }
+        }
+    }
 
     /// Set by `requestNavigation(to:)` when the user taps "Voir en 3D".
     /// `HomeTabView` observes this and routes to the Discover tab with the right district.
@@ -25,6 +47,12 @@ final class ActivitiesViewModel: ObservableObject {
         var result = allActivities
         if let category = selectedCategory {
             result = result.filter { $0.category == category }
+        }
+        if let price = selectedPriceRange {
+            result = result.filter { $0.priceRange == price }
+        }
+        if let dur = selectedDuration {
+            result = result.filter { dur.matches($0.duration) }
         }
         let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty {
@@ -39,6 +67,10 @@ final class ActivitiesViewModel: ObservableObject {
             if lhs.tier != .premium, rhs.tier == .premium { return false }
             return lhs.name < rhs.name
         }
+    }
+
+    var presentPriceRanges: [String] {
+        Array(Set(allActivities.map(\.priceRange))).sorted()
     }
 
     /// All categories that have at least one activity in the current city.
@@ -75,6 +107,8 @@ final class ActivitiesViewModel: ObservableObject {
         guard city.id != selectedCity.id else { return }
         selectedCity = city
         selectedCategory = nil
+        selectedPriceRange = nil
+        selectedDuration = nil
         searchText = ""
         loadActivities(for: city)
     }

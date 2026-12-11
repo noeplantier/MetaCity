@@ -11,6 +11,7 @@ struct ActivitiesView: View {
                 VStack(spacing: 0) {
                     cityPicker
                     categoryBar
+                    filterBar
                     Divider().background(Color.metacityBorder)
                     activityGrid
                 }
@@ -61,6 +62,56 @@ struct ActivitiesView: View {
             }
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, 10)
+        }
+    }
+
+    // MARK: - Price + duration filter bar
+
+    private var filterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                // Duration chips
+                ForEach(ActivitiesViewModel.DurationFilter.allCases) { dur in
+                    let active = viewModel.selectedDuration == dur
+                    Button { viewModel.selectedDuration = active ? nil : dur } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "clock")
+                                .font(.system(size: 9, weight: .bold))
+                            Text(dur.label)
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(active ? Color.metacityPrimary : Color.metacitySurface,
+                                    in: Capsule())
+                        .foregroundStyle(active ? .white : Color.metacityTextSecondary)
+                        .overlay(Capsule().strokeBorder(active ? Color.clear : Color.metacityBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .animation(.easeInOut(duration: 0.14), value: active)
+                }
+
+                Divider().frame(height: 16)
+
+                // Price chips
+                ForEach(viewModel.presentPriceRanges, id: \.self) { price in
+                    let active = viewModel.selectedPriceRange == price
+                    Button { viewModel.selectedPriceRange = active ? nil : price } label: {
+                        Text(price)
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(active ? Color.metacityPrimary : Color.metacitySurface,
+                                        in: Capsule())
+                            .foregroundStyle(active ? .white : Color.metacityTextSecondary)
+                            .overlay(Capsule().strokeBorder(active ? Color.clear : Color.metacityBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .animation(.easeInOut(duration: 0.14), value: active)
+                }
+            }
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, 6)
         }
     }
 
