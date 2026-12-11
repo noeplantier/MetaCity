@@ -301,47 +301,83 @@ private struct ActivitySpotlightCard: View {
     let cityId: String
     let onTap: () -> Void
 
+    private var accent: Color {
+        switch activity.category {
+        case .panorama:             return Color.metacityNeonCyan
+        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
+        case .visiteGuidee:         return Color.metacityPrimary
+        case .immersionSensorielle: return Color.metacitySecondary
+        case .lifestyle:            return Color.metacitySuccess
+        default:                    return Color.metacityTextSecondary
+        }
+    }
+
     var body: some View {
         Button(action: onTap) {
             ZStack(alignment: .bottomLeading) {
-                // Background thumbnail
-                CityFragmentThumbnail(cityId: cityId)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 160)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                // Gradient overlay
+                // Category-colored gradient background
                 LinearGradient(
-                    colors: [Color.black.opacity(0.0), Color.black.opacity(0.75)],
+                    colors: [accent.opacity(0.75), accent.opacity(0.28)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 170)
+
+                // Oversized decorative category icon
+                Image(systemName: activity.category.icon)
+                    .font(.system(size: 90, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.08))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 16)
+
+                // Bottom gradient fade
+                LinearGradient(
+                    colors: [Color.black.opacity(0.0), Color.black.opacity(0.60)],
                     startPoint: .top, endPoint: .bottom
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(height: 170)
 
                 // Content
-                VStack(alignment: .leading, spacing: 4) {
-                    // COUP DE COEUR label
-                    HStack(spacing: 4) {
-                        Image(systemName: "star.fill")
-                            .font(.system(size: 8, weight: .bold))
-                        Text("COUP DE CŒUR")
-                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                            .tracking(1.0)
+                VStack(alignment: .leading, spacing: 5) {
+                    // Top chips row
+                    HStack(spacing: 6) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 8, weight: .bold))
+                            Text("DÉCOUVERTE DU JOUR")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(1.0)
+                        }
+                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.18), in: Capsule())
+
+                        HStack(spacing: 3) {
+                            Image(systemName: activity.category.icon)
+                                .font(.system(size: 8, weight: .bold))
+                            Text(activity.category.displayName.uppercased())
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.30), in: Capsule())
                     }
-                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.18), in: Capsule())
 
                     Text(activity.name)
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(Color.white)
                         .lineLimit(2)
+                        .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
+                        Label(activity.area, systemImage: "mappin.circle")
                         Label(activity.duration, systemImage: "clock")
-                        Label(activity.priceRange, systemImage: "creditcard")
+                        Label(activity.priceRange, systemImage: "yensign.circle")
                     }
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.72))
                 }
                 .padding(14)
@@ -349,7 +385,8 @@ private struct ActivitySpotlightCard: View {
         }
         .buttonStyle(.plain)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: Color.black.opacity(0.25), radius: 10, y: 4)
+        .shadow(color: accent.opacity(0.30), radius: 14, y: 5)
+        .shadow(color: Color.black.opacity(0.20), radius: 6, y: 2)
     }
 }
 
