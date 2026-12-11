@@ -1089,18 +1089,69 @@ private struct DistrictInfoBadge: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            // District name + city
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(district.displayName)
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.metacityTextPrimary)
+                        .lineLimit(1)
+                    if district.dataBundled {
+                        HStack(spacing: 2) {
+                            Image(systemName: "cube.fill")
+                                .font(.system(size: 6, weight: .bold))
+                            Text("3D")
+                                .font(.system(size: 7, weight: .black, design: .monospaced))
+                        }
+                        .foregroundStyle(Color.metacityNeonCyan)
+                        .padding(.horizontal, 3)
+                        .padding(.vertical, 1)
+                        .background(Color.metacityNeonCyan.opacity(0.14), in: Capsule())
+                    }
+                }
+                Text(city.displayName)
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextTertiary)
+                    .lineLimit(1)
+            }
+
+            Divider().frame(height: 20).opacity(0.3)
+
             // Weather chip
             if let w = weather {
-                HStack(spacing: 3) {
+                VStack(spacing: 1) {
                     Image(systemName: w.sfSymbol)
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(Color(UIColor(hex: w.accentColorHex) ?? .systemBlue))
                     Text("\(Int(w.temperatureCelsius))°")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .foregroundStyle(Color.metacityTextPrimary)
                 }
-                Divider().frame(height: 12).opacity(0.4)
             }
+
+            if let d = districtData, d.buildings.count > 0 {
+                VStack(spacing: 1) {
+                    Image(systemName: "building.2")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.metacityTextSecondary)
+                    Text("\(d.buildings.count)")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityTextSecondary)
+                }
+            }
+
+            if poiCount > 0 {
+                VStack(spacing: 1) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.metacityNeonCyan)
+                    Text("\(poiCount)")
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Color.metacityNeonCyan)
+                }
+            }
+
+            Divider().frame(height: 20).opacity(0.3)
 
             ShareLink(
                 item: "Explore \(district.displayName) in MetaCity! metacityapp://district/\(district.id)",
@@ -1112,33 +1163,11 @@ private struct DistrictInfoBadge: View {
                     .foregroundStyle(Color.metacityTextSecondary)
             }
             .buttonStyle(.plain)
-
-            if let d = districtData {
-                Divider().frame(height: 12).opacity(0.4)
-                HStack(spacing: 3) {
-                    Image(systemName: "building.2")
-                        .font(.system(size: 9))
-                    Text("\(d.buildings.count)")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                }
-                .foregroundStyle(Color.metacityTextSecondary)
-            }
-
-            if poiCount > 0 {
-                Divider().frame(height: 12).opacity(0.4)
-                HStack(spacing: 3) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 9))
-                    Text("\(poiCount) POI")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                }
-                .foregroundStyle(Color.metacityNeonCyan)
-            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .task(id: district.id) {
             districtData = District.load(named: district.id)
             poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
