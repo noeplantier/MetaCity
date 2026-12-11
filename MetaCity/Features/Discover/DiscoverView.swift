@@ -1814,27 +1814,50 @@ private struct HUDVenueCard: View {
         VStack(alignment: .leading, spacing: 0) {
             // Tag strip
             HStack(spacing: 6) {
-                Image(systemName: poi.category.icon)
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(tierAccent)
-                Text(poi.category.displayName.uppercased())
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(tierAccent)
-                    .tracking(1.2)
-                if poi.tier == .featured {
-                    Text("·")
-                        .foregroundStyle(Color.white.opacity(0.30))
-                    Text("FEATURED")
+                // Category chip
+                HStack(spacing: 4) {
+                    Image(systemName: poi.category.icon)
+                        .font(.system(size: 8, weight: .bold))
+                    Text(poi.category.displayName.uppercased())
                         .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .foregroundStyle(tierAccent)
                         .tracking(1.0)
                 }
+                .foregroundStyle(tierAccent)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(tierAccent.opacity(0.14), in: Capsule())
+                .overlay(Capsule().strokeBorder(tierAccent.opacity(0.30), lineWidth: 1))
+
+                if poi.tier == .featured {
+                    HStack(spacing: 3) {
+                        Image(systemName: "mappin.circle.fill")
+                            .font(.system(size: 7))
+                        Text("FEATURED")
+                            .font(.system(size: 7, weight: .bold, design: .monospaced))
+                            .tracking(0.8)
+                    }
+                    .foregroundStyle(tierAccent.opacity(0.90))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(tierAccent.opacity(0.10), in: Capsule())
+                }
+
                 Spacer()
+
+                // Coordinate badge
+                HStack(spacing: 2) {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 7))
+                    Text(String(format: "%.3f°", poi.latitude))
+                        .font(.system(size: 7, design: .monospaced))
+                }
+                .foregroundStyle(Color.white.opacity(0.30))
+
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Color.metacityTextTertiary)
-                        .frame(width: 20, height: 20)
+                        .frame(width: 22, height: 22)
                         .background(Color.white.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
