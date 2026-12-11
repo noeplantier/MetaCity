@@ -2246,9 +2246,22 @@ private struct GlobalSearchDropdown: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 0) {
+            // Result count summary bar
+            let total = instantCities.count + districtResults.count + placeResults.count + worldSuggestions.count
+            if total > 0 {
+                HStack {
+                    Text("\(total) résultat\(total > 1 ? "s" : "")")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(Color.white.opacity(0.35))
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+            }
             // VILLES 3D — city results from first character, zero latency
             if !instantCities.isEmpty {
-                sectionHeader("VILLES 3D", icon: "globe.europe.africa.fill", accent: Color(red: 0.20, green: 0.82, blue: 0.65))
+                sectionHeader("VILLES 3D", icon: "globe.europe.africa.fill", accent: Color(red: 0.20, green: 0.82, blue: 0.65), count: instantCities.count)
                 ForEach(instantCities) { result in
                     Button { onSelect(result) } label: { instantCityRow(result) }
                         .buttonStyle(.plain)
@@ -2261,7 +2274,7 @@ private struct GlobalSearchDropdown: View {
 
             // QUARTIERS — district matches from first character
             if !districtResults.isEmpty {
-                sectionHeader("QUARTIERS", icon: "map.fill", accent: Color.metacityNeonCyan)
+                sectionHeader("QUARTIERS", icon: "map.fill", accent: Color.metacityNeonCyan, count: districtResults.count)
                 ForEach(districtResults) { result in
                     Button { onSelect(result) } label: { resultRow(result) }
                         .buttonStyle(.plain)
@@ -2272,7 +2285,7 @@ private struct GlobalSearchDropdown: View {
 
             // LIEUX — building + POI matches from 2+ characters
             if !placeResults.isEmpty {
-                sectionHeader("LIEUX", icon: "building.fill", accent: Color(red: 0.95, green: 0.72, blue: 0.30))
+                sectionHeader("LIEUX & POI", icon: "building.fill", accent: Color(red: 0.95, green: 0.72, blue: 0.30), count: placeResults.count)
                 ForEach(placeResults) { result in
                     Button { onSelect(result) } label: { resultRow(result) }
                         .buttonStyle(.plain)
@@ -2283,7 +2296,7 @@ private struct GlobalSearchDropdown: View {
 
             // VILLES DU MONDE — MKLocalSearchCompleter (2 chars + 180ms)
             if !worldSuggestions.isEmpty {
-                sectionHeader("VILLES DU MONDE", icon: "globe", accent: Color.metacityTextTertiary)
+                sectionHeader("VILLES DU MONDE", icon: "globe", accent: Color.metacityTextTertiary, count: worldSuggestions.count)
                 ForEach(worldSuggestions) { suggestion in
                     if suggestion.isVitrine {
                         Button { onSelectSuggestion(suggestion) } label: { worldSuggestionRow(suggestion) }
@@ -2390,7 +2403,7 @@ private struct GlobalSearchDropdown: View {
     }
 
     @ViewBuilder
-    private func sectionHeader(_ title: String, icon: String, accent: Color) -> some View {
+    private func sectionHeader(_ title: String, icon: String, accent: Color, count: Int? = nil) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 9, weight: .bold))
@@ -2400,6 +2413,14 @@ private struct GlobalSearchDropdown: View {
                 .foregroundStyle(accent.opacity(0.80))
                 .tracking(1.2)
             Spacer()
+            if let n = count {
+                Text("\(n)")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(accent.opacity(0.55))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(accent.opacity(0.12), in: Capsule())
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 5)
