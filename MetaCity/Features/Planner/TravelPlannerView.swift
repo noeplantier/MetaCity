@@ -103,7 +103,7 @@ struct TravelPlannerView: View {
                                 .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
                         }
                     } header: {
-                        sectionHeader("Active")
+                        sectionHeader("Active", count: store.active.count)
                     }
                 }
                 if !store.upcoming.isEmpty {
@@ -113,7 +113,7 @@ struct TravelPlannerView: View {
                                 .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
                         }
                     } header: {
-                        sectionHeader("Upcoming")
+                        sectionHeader("Upcoming", count: store.upcoming.count)
                     }
                 }
                 if !store.past.isEmpty {
@@ -123,7 +123,7 @@ struct TravelPlannerView: View {
                                 .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
                         }
                     } header: {
-                        sectionHeader("Past")
+                        sectionHeader("Past", count: store.past.count)
                     }
                 }
             }
@@ -131,14 +131,42 @@ struct TravelPlannerView: View {
         }
     }
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title.uppercased())
-            .font(Font.metacityCaption.bold())
-            .foregroundStyle(Color.metacityTextSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.sm)
-            .background(Color.metacityBackground)
+    private func sectionHeader(_ title: String, count: Int = 0) -> some View {
+        let (accent, icon): (Color, String) = {
+            switch title.lowercased() {
+            case "active":   return (.metacityNeonCyan, "airplane")
+            case "upcoming": return (.metacityPrimary, "calendar")
+            default:         return (.metacityTextTertiary, "checkmark.circle")
+            }
+        }()
+        return HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(accent)
+            Text(title.uppercased())
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(accent)
+                .tracking(1.2)
+            if count > 0 {
+                Text("\(count)")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(accent.opacity(0.70))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(accent.opacity(0.14), in: Capsule())
+            }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, Spacing.sm)
+        .background(Color.metacityBackground)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(accent.opacity(0.15))
+                .frame(height: 1)
+                .padding(.horizontal, Spacing.lg)
+        }
     }
 }
 
