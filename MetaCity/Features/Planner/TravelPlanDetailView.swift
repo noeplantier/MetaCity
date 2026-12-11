@@ -169,6 +169,11 @@ struct TravelPlanDetailView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
+                        // Completion dot: green when items ≥ 1, dim circle otherwise
+                        Circle()
+                            .fill(day.items.isEmpty ? Color.metacityTextTertiary.opacity(0.25) : Color.metacitySuccess)
+                            .frame(width: 7, height: 7)
+
                         Text(day.label)
                             .font(Font.metacityHeadline)
                             .foregroundStyle(Color.metacityTextPrimary)
@@ -200,11 +205,16 @@ struct TravelPlanDetailView: View {
             .padding(.vertical, Spacing.md)
 
             if day.items.isEmpty {
-                Text("Nothing planned yet — tap + to add")
-                    .font(Font.metacityCaption)
-                    .foregroundStyle(Color.metacityTextTertiary)
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.bottom, Spacing.md)
+                HStack(spacing: Spacing.sm) {
+                    Image(systemName: "plus.circle.dashed")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color.metacityTextTertiary.opacity(0.50))
+                    Text("Aucune étape — appuie sur + pour en ajouter")
+                        .font(Font.metacityCaption)
+                        .foregroundStyle(Color.metacityTextTertiary)
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, Spacing.md)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(day.items.enumerated()), id: \.element.id) { idx, item in
