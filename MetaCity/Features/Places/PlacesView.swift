@@ -452,6 +452,22 @@ struct PlaceDetailView: View {
         }
     }
 
+    private func placeMetaChip(icon: String, text: String, accent: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(accent)
+            Text(text)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.metacityTextPrimary)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .strokeBorder(accent.opacity(0.22), lineWidth: 1))
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -501,6 +517,21 @@ struct PlaceDetailView: View {
                         .padding(Spacing.md)
                     }
 
+                    // Meta chips
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            placeMetaChip(icon: place.type.icon, text: place.type.displayName, accent: typeAccent)
+                            if let price = place.priceRange, !price.isEmpty {
+                                placeMetaChip(icon: "yensign.circle.fill", text: price, accent: Color.metacitySuccess)
+                            }
+                            if let districtId = place.districtId,
+                               let district = CityManifest.shared.district(id: districtId) {
+                                placeMetaChip(icon: "cube.fill", text: district.displayName, accent: Color.metacityPrimary)
+                            }
+                        }
+                        .padding(.horizontal, Spacing.lg)
+                    }
+
                     // Description
                     VStack(alignment: .leading, spacing: Spacing.sm) {
                         Text(place.description)
@@ -509,21 +540,30 @@ struct PlaceDetailView: View {
                     }
                     .padding(.horizontal, Spacing.lg)
 
-                    // Highlights
+                    // Highlights — pill strip
                     if !place.highlights.isEmpty {
                         VStack(alignment: .leading, spacing: Spacing.sm) {
-                            Text("Why visit")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Color.metacityTextPrimary)
+                            Text("POINTS FORTS")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextTertiary)
+                                .tracking(1.0)
                                 .padding(.horizontal, Spacing.lg)
-                            ForEach(place.highlights, id: \.self) { highlight in
-                                HStack(alignment: .top, spacing: Spacing.sm) {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .font(.footnote)
-                                        .foregroundStyle(Color.metacityPrimary)
-                                    Text(highlight)
-                                        .font(.footnote)
-                                        .foregroundStyle(Color.metacityTextSecondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    ForEach(place.highlights, id: \.self) { highlight in
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundStyle(typeAccent)
+                                            Text(highlight)
+                                                .font(.system(size: 11, weight: .medium))
+                                                .foregroundStyle(Color.metacityTextPrimary)
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(typeAccent.opacity(0.10), in: Capsule())
+                                        .overlay(Capsule().strokeBorder(typeAccent.opacity(0.20), lineWidth: 1))
+                                    }
                                 }
                                 .padding(.horizontal, Spacing.lg)
                             }
