@@ -1293,6 +1293,9 @@ private struct CityCalloutCard: View {
     @State private var featuredActivities: [ActivityEntry] = []
     @State private var featuredPlaces: [PlaceEntry] = []
     @StateObject private var planStore = TravelPlanStore.shared
+    @StateObject private var favStore = FavoritesStore.shared
+
+    private var visitedDistrictIds: Set<String> { favStore.districtIds }
 
     private var cityPlan: TravelPlan? {
         planStore.plans.first(where: {
@@ -1331,10 +1334,16 @@ private struct CityCalloutCard: View {
             }
 
             // Quick stats bar
+            let visitedInCity = city.districts.filter { visitedDistrictIds.contains($0.id) }.count
             HStack(spacing: 0) {
                 cityStatPill(icon: "building.2", value: "\(city.districts.count)", label: "QUARTIERS", accent: Color.metacityNeonCyan)
                 Divider().frame(height: 24)
-                cityStatPill(icon: "figure.run", value: "\(featuredActivities.isEmpty ? "·" : "\(featuredActivities.count)+")", label: "ACTIVITÉS", accent: Color(red: 0.35, green: 0.90, blue: 0.55))
+                cityStatPill(
+                    icon: "checkmark.seal.fill",
+                    value: visitedInCity > 0 ? "\(visitedInCity)/\(city.districts.count)" : "0",
+                    label: "EXPLORÉS",
+                    accent: Color.metacitySuccess
+                )
                 Divider().frame(height: 24)
                 cityStatPill(icon: "mappin.circle.fill", value: "\(featuredPlaces.isEmpty ? "·" : "\(featuredPlaces.count)+")", label: "LIEUX", accent: Color(red: 0.95, green: 0.72, blue: 0.30))
             }
@@ -1407,6 +1416,15 @@ private struct CityCalloutCard: View {
                                 }
                             }
                             Spacer()
+                            if visitedDistrictIds.contains(district.id) {
+                                Text("VISITÉ")
+                                    .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Color.metacitySuccess)
+                                    .tracking(0.6)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(Color.metacitySuccess.opacity(0.14), in: Capsule())
+                            }
                             FavoriteButton(id: district.id, kind: .district)
                             Image(systemName: "cube.fill")
                                 .font(.system(size: 12))
