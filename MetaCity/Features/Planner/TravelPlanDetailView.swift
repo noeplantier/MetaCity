@@ -183,22 +183,82 @@ struct TravelPlanDetailView: View {
             }
             .padding(.horizontal, Spacing.lg)
 
-            // Referenced districts chips
+            // Referenced districts cards
             if !plan.referencedDistrictIds.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(plan.referencedDistrictIds, id: \.self) { id in
-                            if let district = CityManifest.shared.district(id: id) {
-                                Label(district.displayName, systemImage: "building.2")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Color.metacityPrimary)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 5)
-                                    .background(Color.metacityPrimary.opacity(0.10), in: Capsule())
-                            }
-                        }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "map.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color.metacityPrimary)
+                        Text("QUARTIERS DU VOYAGE")
+                            .font(.system(size: 9, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextSecondary)
+                            .tracking(1.0)
+                        Text("\(plan.referencedDistrictIds.count)")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.metacityPrimary.opacity(0.70))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
                     }
                     .padding(.horizontal, Spacing.lg)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(plan.referencedDistrictIds, id: \.self) { id in
+                                if let district = CityManifest.shared.district(id: id) {
+                                    let chipAccent: Color = district.dataBundled ? .metacityNeonCyan : .metacityPrimary
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        ZStack(alignment: .bottomLeading) {
+                                            LinearGradient(
+                                                colors: [chipAccent.opacity(0.65), chipAccent.opacity(0.20)],
+                                                startPoint: .topLeading, endPoint: .bottomTrailing
+                                            )
+                                            .frame(height: 44)
+
+                                            Image(systemName: "building.2.fill")
+                                                .font(.system(size: 24, weight: .ultraLight))
+                                                .foregroundStyle(Color.white.opacity(0.08))
+                                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                                .padding(.trailing, 5)
+
+                                            if district.dataBundled {
+                                                HStack(spacing: 2) {
+                                                    Image(systemName: "cube.fill")
+                                                        .font(.system(size: 5, weight: .bold))
+                                                    Text("3D")
+                                                        .font(.system(size: 6, weight: .black, design: .monospaced))
+                                                }
+                                                .foregroundStyle(Color.metacityNeonCyan)
+                                                .padding(.horizontal, 3)
+                                                .padding(.vertical, 1)
+                                                .background(Color.black.opacity(0.40), in: Capsule())
+                                                .padding(4)
+                                            }
+                                        }
+                                        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.sm, topTrailingRadius: Radius.sm))
+
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(district.displayName)
+                                                .font(.system(size: 10, weight: .bold))
+                                                .foregroundStyle(Color.metacityTextPrimary)
+                                                .lineLimit(1)
+                                        }
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 5)
+                                    }
+                                    .frame(width: 88)
+                                    .background(Color.metacitySurface,
+                                                in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                                            .strokeBorder(chipAccent.opacity(0.25), lineWidth: 1)
+                                    )
+                                }
+                            }
+                        }
+                        .padding(.horizontal, Spacing.lg)
+                    }
                 }
             }
 
