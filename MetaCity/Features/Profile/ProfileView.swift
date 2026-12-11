@@ -35,6 +35,7 @@ struct ProfileView: View {
             VStack(spacing: 0) {
                 identityCard
                 kpiRow
+                lastExploredCard
                 badgesRow
                 travelSection
                 tripsSection
@@ -174,6 +175,73 @@ struct ProfileView: View {
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.md)
         .padding(.bottom, Spacing.sm)
+    }
+
+    // MARK: - Last explored card
+
+    private var lastExploredCard: some View {
+        let recentIds = UserDefaults.standard.stringArray(forKey: "recent_districts") ?? []
+        let manifest = CityManifest.shared
+        let recentDistricts: [(district: DistrictEntry, city: CityEntry)] = recentIds.prefix(3).compactMap { id in
+            for city in manifest.allCities {
+                if let d = city.districts.first(where: { $0.id == id }) { return (d, city) }
+            }
+            return nil
+        }
+
+        return Group {
+            if !recentDistricts.isEmpty {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    HStack {
+                        Text("RÉCEMMENT EXPLORÉS")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextTertiary)
+                            .tracking(1.1)
+                        Spacer()
+                        Text("\(recentIds.count) au total")
+                            .font(.system(size: 9, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextTertiary.opacity(0.60))
+                    }
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.top, Spacing.sm)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: Spacing.sm) {
+                            ForEach(recentDistricts, id: \.district.id) { pair in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(pair.district.displayName)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Color.metacityTextPrimary)
+                                        .lineLimit(1)
+                                    Text(pair.city.displayName)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(Color.metacityTextSecondary)
+                                        .lineLimit(1)
+                                    HStack(spacing: 3) {
+                                        Image(systemName: "cube.fill")
+                                            .font(.system(size: 8))
+                                        Text("3D")
+                                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    }
+                                    .foregroundStyle(Color.metacityPrimary)
+                                }
+                                .padding(.horizontal, Spacing.sm)
+                                .padding(.vertical, Spacing.xs)
+                                .frame(width: 110)
+                                .background(Color.metacitySurface,
+                                            in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .strokeBorder(Color.metacityBorder, lineWidth: 1)
+                                )
+                            }
+                        }
+                        .padding(.horizontal, Spacing.md)
+                    }
+                }
+                .padding(.bottom, Spacing.sm)
+            }
+        }
     }
 
     // MARK: - Achievement badges
