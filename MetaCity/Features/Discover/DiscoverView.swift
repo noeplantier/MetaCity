@@ -1161,6 +1161,16 @@ private struct CityCalloutCard: View {
                 .padding(Spacing.md)
             }
 
+            // Quick stats bar
+            HStack(spacing: 0) {
+                cityStatPill(icon: "building.2", value: "\(city.districts.count)", label: "QUARTIERS", accent: Color.metacityNeonCyan)
+                Divider().frame(height: 24)
+                cityStatPill(icon: "figure.run", value: "\(featuredActivities.isEmpty ? "·" : "\(featuredActivities.count)+")", label: "ACTIVITÉS", accent: Color(red: 0.35, green: 0.90, blue: 0.55))
+                Divider().frame(height: 24)
+                cityStatPill(icon: "mappin.circle.fill", value: "\(featuredPlaces.isEmpty ? "·" : "\(featuredPlaces.count)+")", label: "LIEUX", accent: Color(red: 0.95, green: 0.72, blue: 0.30))
+            }
+            .padding(.vertical, 6)
+
             // Live weather strip
             CityWeatherWidget(city: city)
             Divider().padding(.horizontal, Spacing.md)
@@ -1271,6 +1281,23 @@ private struct CityCalloutCard: View {
             // Load top 3 featured places from static bundle (no network needed).
             featuredPlaces = Array(CityPlaces.load(for: city.id).filter(\.isFeatured).prefix(3))
         }
+    }
+
+    private func cityStatPill(icon: String, value: String, label: String, accent: Color) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(value)
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+            }
+            .foregroundStyle(accent)
+            Text(label)
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.metacityTextTertiary)
+                .tracking(0.8)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func moodColor(for district: DistrictEntry) -> Color {
