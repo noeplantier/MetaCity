@@ -1386,6 +1386,28 @@ private struct HUDVenueCard: View {
     let poi: CangguPOI
     let onDismiss: () -> Void
 
+    @StateObject private var planStore = TravelPlanStore.shared
+    @State private var addedToTrip = false
+
+    private var activePlan: TravelPlan? {
+        planStore.plans.first(where: { $0.isActive || $0.isUpcoming })
+    }
+
+    private func addToTrip() {
+        guard let plan = activePlan, let day = plan.days.first else { return }
+        let item = TravelItem(
+            kind: .place,
+            name: poi.name,
+            subtitle: poi.category.displayName,
+            placeId: poi.id
+        )
+        planStore.addItem(item, toPlanId: plan.id, dayId: day.id)
+        withAnimation(.spring(response: 0.3)) { addedToTrip = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            withAnimation { addedToTrip = false }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Tag strip
@@ -1435,21 +1457,41 @@ private struct HUDVenueCard: View {
                 .padding(.top, 4)
                 .padding(.bottom, 10)
 
-            if let url = poi.partnerURL, let dest = URL(string: url) {
-                Link(destination: dest) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "safari")
-                            .font(.system(size: 11))
-                        Text("SITE OFFICIEL")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
-                            .tracking(0.5)
+            // Add to trip + partner link
+            HStack(spacing: 0) {
+                if activePlan != nil {
+                    Button(action: addToTrip) {
+                        HStack(spacing: 5) {
+                            Image(systemName: addedToTrip ? "checkmark" : "plus.circle")
+                                .font(.system(size: 11))
+                            Text(addedToTrip ? "AJOUTÉ" : "TRIP")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .tracking(0.5)
+                        }
+                        .foregroundStyle(addedToTrip ? Color.metacityNeonCyan : Color.white.opacity(0.70))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background((addedToTrip ? Color.metacityNeonCyan : Color.white).opacity(0.08))
                     }
-                    .foregroundStyle(tierAccent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(tierAccent.opacity(0.10))
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+
+                if let url = poi.partnerURL, let dest = URL(string: url) {
+                    Link(destination: dest) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "safari")
+                                .font(.system(size: 11))
+                            Text("WEB")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .tracking(0.5)
+                        }
+                        .foregroundStyle(tierAccent)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(tierAccent.opacity(0.10))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
         .background {
