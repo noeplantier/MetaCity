@@ -483,14 +483,21 @@ private struct ActivityCard: View {
 
                     Spacer(minLength: 4)
 
-                    // Footer: duration + premium badge
+                    // Footer: duration + price + favorite
                     HStack(spacing: 4) {
                         Image(systemName: "clock")
                             .font(.system(size: 9))
                             .foregroundStyle(Color.metacityTextTertiary)
                         Text(activity.duration)
-                            .font(.system(size: 10, design: .monospaced))
+                            .font(.system(size: 9, design: .monospaced))
                             .foregroundStyle(Color.metacityTextTertiary)
+                        if !activity.priceRange.isEmpty {
+                            Text("·")
+                                .foregroundStyle(Color.metacityTextTertiary.opacity(0.40))
+                            Text(activity.priceRange)
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .foregroundStyle(Color.metacitySuccess)
+                        }
                         Spacer(minLength: 0)
                         FavoriteButton(id: activity.id, kind: .activity)
                     }
