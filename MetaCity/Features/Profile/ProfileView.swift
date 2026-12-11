@@ -7,6 +7,7 @@ struct ProfileView: View {
     @State private var isLoggingOut = false
     @State private var showSettings = false
     @State private var showPlanner = false
+    @State private var favoritesTab: String = "district"
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -671,7 +672,7 @@ struct ProfileView: View {
                     Image(systemName: "bookmark")
                         .font(.title3)
                         .foregroundStyle(Color.metacityTextTertiary.opacity(0.5))
-                    Text("Bookmark places and activities to find them here")
+                    Text("Sauvegarde des lieux et activités pour les retrouver ici.")
                         .font(Font.metacityBody)
                         .foregroundStyle(Color.metacityTextTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -681,82 +682,103 @@ struct ProfileView: View {
                 .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .padding(.horizontal, Spacing.md)
             } else {
-                HStack(spacing: 0) {
-                    ForEach([
-                        ("place",    "mappin.circle.fill",     favStore.placeIds.count,    Color.teal),
-                        ("act",      "figure.walk",            favStore.activityIds.count, Color.metacityPrimary),
-                        ("district", "cube.fill",              favStore.districtIds.count, Color.indigo),
-                        ("poi",      "mappin.and.ellipse",     favStore.poiIds.count,      Color.orange)
-                    ], id: \.0) { item in
-                        if item.2 > 0 {
-                            VStack(spacing: 4) {
-                                Image(systemName: item.1)
-                                    .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(item.3)
-                                Text("\(item.2)")
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(Color.metacityTextPrimary)
-                                Text(item.0.uppercased())
-                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                    .tracking(1)
-                                    .foregroundStyle(Color.metacityTextTertiary)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-                }
-                .padding(.vertical, Spacing.md)
-                .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                .padding(.horizontal, Spacing.md)
+                // Tab picker row
+                let tabs: [(id: String, icon: String, count: Int, accent: Color)] = [
+                    ("district", "cube.fill",          favStore.districtIds.count,  Color.indigo),
+                    ("poi",      "mappin.and.ellipse",  favStore.poiIds.count,       Color.orange),
+                    ("place",    "mappin.circle.fill",  favStore.placeIds.count,     Color.teal),
+                    ("act",      "figure.walk",         favStore.activityIds.count,  Color.metacityPrimary)
+                ].filter { $0.count > 0 }
 
-                // Favorited districts preview
-                if !favStore.districtIds.isEmpty {
-                    let manifest = CityManifest.shared
-                    let favDistricts: [(DistrictEntry, CityEntry)] = Array(favStore.districtIds.prefix(4)).compactMap { id in
-                        for city in manifest.allCities {
-                            if let d = city.districts.first(where: { $0.id == id }) { return (d, city) }
-                        }
-                        return nil
-                    }
-                    if !favDistricts.isEmpty {
-                        VStack(alignment: .leading, spacing: Spacing.xs) {
-                            Text("QUARTIERS SAUVEGARDÉS")
-                                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                .foregroundStyle(Color.metacityTextTertiary)
-                                .tracking(1.0)
-                                .padding(.horizontal, Spacing.md)
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: Spacing.sm) {
-                                    ForEach(favDistricts, id: \.0.id) { pair in
-                                        HStack(spacing: 5) {
-                                            Image(systemName: "cube.fill")
-                                                .font(.system(size: 9, weight: .semibold))
-                                                .foregroundStyle(Color.indigo)
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(pair.0.displayName)
-                                                    .font(.system(size: 11, weight: .semibold))
-                                                    .foregroundStyle(Color.metacityTextPrimary)
-                                                Text(pair.1.displayName)
-                                                    .font(.system(size: 9))
-                                                    .foregroundStyle(Color.metacityTextSecondary)
-                                            }
-                                        }
-                                        .padding(.horizontal, Spacing.sm)
-                                        .padding(.vertical, 6)
-                                        .background(Color.metacitySurface,
-                                                    in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                                .strokeBorder(Color.metacityBorder, lineWidth: 1)
-                                        )
-                                    }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.sm) {
+                        ForEach(tabs, id: \.id) { tab in
+                            let isActive = favoritesTab == tab.id
+                            Button { withAnimation(.easeInOut(duration: 0.14)) { favoritesTab = tab.id } } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: tab.icon)
+                                        .font(.system(size: 11, weight: .semibold))
+                                    Text("\(tab.count)")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 }
-                                .padding(.horizontal, Spacing.md)
+                                .foregroundStyle(isActive ? .white : tab.accent)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(isActive ? tab.accent : tab.accent.opacity(0.12), in: Capsule())
                             }
+                            .buttonStyle(.plain)
                         }
                     }
+                    .padding(.horizontal, Spacing.md)
                 }
+
+                // Content for active tab
+                Group {
+                    switch favoritesTab {
+                    case "district":
+                        let manifest = CityManifest.shared
+                        let favDistricts: [(DistrictEntry, CityEntry)] = Array(favStore.districtIds.prefix(6)).compactMap { id in
+                            for city in manifest.allCities {
+                                if let d = city.districts.first(where: { $0.id == id }) { return (d, city) }
+                            }
+                            return nil
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Spacing.sm) {
+                                ForEach(favDistricts, id: \.0.id) { pair in
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "cube.fill")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(Color.indigo)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(pair.0.displayName)
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(Color.metacityTextPrimary)
+                                            Text(pair.1.displayName)
+                                                .font(.system(size: 9))
+                                                .foregroundStyle(Color.metacityTextSecondary)
+                                        }
+                                    }
+                                    .padding(.horizontal, Spacing.sm)
+                                    .padding(.vertical, 7)
+                                    .background(Color.metacitySurface,
+                                                in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .strokeBorder(Color.indigo.opacity(0.25), lineWidth: 1))
+                                }
+                            }
+                            .padding(.horizontal, Spacing.md)
+                        }
+
+                    case "poi":
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: Spacing.sm) {
+                                ForEach(Array(favStore.poiIds.prefix(6)), id: \.self) { id in
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "mappin.and.ellipse")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(Color.orange)
+                                        Text(id)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(Color.metacityTextPrimary)
+                                            .lineLimit(1)
+                                    }
+                                    .padding(.horizontal, Spacing.sm)
+                                    .padding(.vertical, 7)
+                                    .background(Color.metacitySurface,
+                                                in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .strokeBorder(Color.orange.opacity(0.25), lineWidth: 1))
+                                }
+                            }
+                            .padding(.horizontal, Spacing.md)
+                        }
+
+                    default:
+                        EmptyView()
+                    }
+                }
+                .frame(height: 42)
             }
         }
         .padding(.top, Spacing.md)
