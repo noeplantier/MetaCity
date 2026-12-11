@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileView: View {
     @ObservedObject var viewModel: ProfileViewModel
     @StateObject private var planStore = TravelPlanStore.shared
+    @StateObject private var favStore = FavoritesStore.shared
     @State private var isLoggingOut = false
     @State private var showSettings = false
     @State private var showPlanner = false
@@ -36,6 +37,7 @@ struct ProfileView: View {
                 kpiRow
                 travelSection
                 tripsSection
+                favoritesSection
                 proLinks
                 if showSettings { settingsSection }
                 settingsToggle
@@ -521,6 +523,73 @@ struct ProfileView: View {
         .sheet(isPresented: $showPlanner) {
             TravelPlannerView()
         }
+    }
+
+    // MARK: - Favorites section
+
+    private var favoritesSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack {
+                Text("SAVED")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(2)
+                    .foregroundStyle(Color.metacityTextSecondary)
+                Spacer()
+                let total = favStore.totalCount
+                if total > 0 {
+                    Text("\(total) items")
+                        .font(Font.metacityCaption)
+                        .foregroundStyle(Color.metacityTextTertiary)
+                }
+            }
+            .padding(.horizontal, Spacing.md)
+
+            if favStore.totalCount == 0 {
+                HStack(spacing: Spacing.md) {
+                    Image(systemName: "bookmark")
+                        .font(.title3)
+                        .foregroundStyle(Color.metacityTextTertiary.opacity(0.5))
+                    Text("Bookmark places and activities to find them here")
+                        .font(Font.metacityBody)
+                        .foregroundStyle(Color.metacityTextTertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Spacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .padding(.horizontal, Spacing.md)
+            } else {
+                HStack(spacing: 0) {
+                    ForEach([
+                        ("place",    "mappin.circle.fill",     favStore.placeIds.count,    Color.teal),
+                        ("act",      "figure.walk",            favStore.activityIds.count, Color.metacityPrimary),
+                        ("district", "cube.fill",              favStore.districtIds.count, Color.indigo),
+                        ("poi",      "mappin.and.ellipse",     favStore.poiIds.count,      Color.orange)
+                    ], id: \.0) { item in
+                        if item.2 > 0 {
+                            VStack(spacing: 4) {
+                                Image(systemName: item.1)
+                                    .font(.system(size: 16, weight: .semibold))
+                                    .foregroundStyle(item.3)
+                                Text("\(item.2)")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(Color.metacityTextPrimary)
+                                Text(item.0.uppercased())
+                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    .tracking(1)
+                                    .foregroundStyle(Color.metacityTextTertiary)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .padding(.vertical, Spacing.md)
+                .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .padding(.horizontal, Spacing.md)
+            }
+        }
+        .padding(.top, Spacing.md)
+        .padding(.bottom, Spacing.sm)
     }
 
     // MARK: - Pro links section

@@ -52,7 +52,10 @@ final class PlacesViewModel: ObservableObject {
         guard city.id != currentCityId || places.isEmpty else { return }
         currentCityId = city.id
         selectedType = nil
-        places = CityPlaces.load(for: city.id)
+        Task {
+            let loaded = await CityPlaces.loadAsync(for: city.id)
+            if self.currentCityId == city.id { self.places = loaded }
+        }
     }
 
     func refreshLivePlaces(for city: CityEntry) async {

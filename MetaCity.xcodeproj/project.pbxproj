@@ -240,6 +240,7 @@
 		FB452BA75361C76B8BF43133 /* Malasana_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = 1BC73DAEBA0CCDD85F6D337D /* Malasana_authored.json */; };
 		FE5FDBE8844E617412BE8814 /* Asakusa_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = A703EDCAAC5D76F118C706C0 /* Asakusa_authored.json */; };
 		FF535E06AC8D6B9311171E3A /* activities_canggu.json in Resources */ = {isa = PBXBuildFile; fileRef = CDF57500080D7890532B69FB /* activities_canggu.json */; };
+		FF9801677C43D5E2FED2DFA6 /* FavoritesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51072BA320282AF39F7C3986 /* FavoritesStore.swift */; };
 		FF9E218B1A0CB1E98CFE5988 /* places_denpasar.json in Resources */ = {isa = PBXBuildFile; fileRef = A7399E94BC27CA77B7426D96 /* places_denpasar.json */; };
 /* End PBXBuildFile section */
 
@@ -337,6 +338,7 @@
 		500F75216361C4028DFE7FEC /* pois_ueno.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ueno.json; sourceTree = "<group>"; };
 		5054A14D4F034EC5C59CBB03 /* pois_ikebukuro.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ikebukuro.json; sourceTree = "<group>"; };
 		506225FA1D1F3C3D2A35DF0B /* LoginUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginUseCaseTests.swift; sourceTree = "<group>"; };
+		51072BA320282AF39F7C3986 /* FavoritesStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
 		5159AC407BABF544CD26F483 /* places_london.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_london.json; sourceTree = "<group>"; };
 		515AD9798760971FDADBC73A /* Malasana.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Malasana.json; sourceTree = "<group>"; };
 		528F1D80BA6478A7A3AC8AF1 /* activities_bandung.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activities_bandung.json; sourceTree = "<group>"; };
@@ -649,6 +651,7 @@
 				868894038C66E53357DA79EA /* UserLocationProvider.swift */,
 				13F2E2785A749F58E7198548 /* UserPreferencesStore.swift */,
 				FFC4530DBE40CE298D347DB1 /* TravelPlanStore.swift */,
+				51072BA320282AF39F7C3986 /* FavoritesStore.swift */,
 			);
 			path = Repositories;
 			sourceTree = "<group>";
@@ -1300,6 +1303,7 @@
 				EEB0FC62774E9096BCACF999 /* TravelPlanStore.swift in Sources */,
 				F157E544403846AEEECA7263 /* TravelPlannerView.swift in Sources */,
 				01A19C4A9329AE42F5E572AE /* TravelPlanDetailView.swift in Sources */,
+				FF9801677C43D5E2FED2DFA6 /* FavoritesStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -173,6 +173,7 @@ private struct PlaceCard: View {
                                 .padding(.vertical, 2)
                                 .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
                         }
+                        FavoriteButton(id: place.id, kind: .place)
                     }
                     Text(place.type.displayName)
                         .font(.caption)

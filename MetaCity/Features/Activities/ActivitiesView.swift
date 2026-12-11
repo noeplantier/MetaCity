@@ -226,6 +226,7 @@ private struct ActivityCard: View {
                             .font(.system(size: 10, design: .monospaced))
                             .foregroundStyle(Color.metacityTextTertiary)
                         Spacer(minLength: 0)
+                        FavoriteButton(id: activity.id, kind: .activity)
                         if activity.tier == .premium {
                             Image(systemName: "sparkle")
                                 .font(.system(size: 9, weight: .bold))

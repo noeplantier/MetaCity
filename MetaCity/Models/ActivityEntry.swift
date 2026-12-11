@@ -91,13 +91,19 @@ struct CityActivities: Codable {
     let cityId: String
     let activities: [ActivityEntry]
 
+    // Synchronous — only call from non-main threads or during cold launch.
     static func load(for cityId: String) -> [ActivityEntry] {
-        // Files are prefixed "activities_" to avoid collision with same-named district JSON.
-        // XcodeGen flattens all resources to the bundle root, so no subdirectory lookup.
         guard let url = Bundle.main.url(forResource: "activities_\(cityId)", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let bundle = try? JSONDecoder().decode(CityActivities.self, from: data)
         else { return [] }
         return bundle.activities
+    }
+
+    // Async — parses off the main thread, safe to await from @MainActor contexts.
+    static func loadAsync(for cityId: String) async -> [ActivityEntry] {
+        await Task.detached(priority: .userInitiated) {
+            CityActivities.load(for: cityId)
+        }.value
     }
 }

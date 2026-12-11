@@ -58,11 +58,19 @@ struct CityPlaces: Codable {
     let cityId: String
     let places: [PlaceEntry]
 
+    // Synchronous — only call from non-main threads or during cold launch.
     static func load(for cityId: String) -> [PlaceEntry] {
         guard let url = Bundle.main.url(forResource: "places_\(cityId)", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let bundle = try? JSONDecoder().decode(CityPlaces.self, from: data)
         else { return [] }
         return bundle.places
+    }
+
+    // Async — parses off the main thread, safe to await from @MainActor contexts.
+    static func loadAsync(for cityId: String) async -> [PlaceEntry] {
+        await Task.detached(priority: .userInitiated) {
+            CityPlaces.load(for: cityId)
+        }.value
     }
 }

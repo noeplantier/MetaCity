@@ -98,12 +98,20 @@ final class ActivitiesViewModel: ObservableObject {
     // MARK: - Data loading
 
     private func loadActivities(for city: CityEntry) {
-        var combined = CityActivities.load(for: city.id)
-        for district in city.districts {
-            let districtActivities = CityActivities.load(for: district.id.lowercased())
-            let existingIds = Set(combined.map(\.id))
-            combined += districtActivities.filter { !existingIds.contains($0.id) }
+        Task {
+            let cityId = city.id
+            let districtIds = city.districts.map { $0.id.lowercased() }
+            let loaded: [ActivityEntry] = await Task.detached(priority: .userInitiated) {
+                var combined = CityActivities.load(for: cityId)
+                for did in districtIds {
+                    let extra = CityActivities.load(for: did)
+                    let existing = Set(combined.map(\.id))
+                    combined += extra.filter { !existing.contains($0.id) }
+                }
+                return combined
+            }.value
+            // Guard against stale city switch
+            if self.selectedCity.id == cityId { self.allActivities = loaded }
         }
-        allActivities = combined
     }
 }
