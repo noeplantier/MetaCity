@@ -683,41 +683,74 @@ private struct ActivityDetailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Hero gradient banner
+            // Hero gradient banner — full-bleed 200pt
             ZStack(alignment: .bottomLeading) {
                 LinearGradient(
-                    colors: [categoryAccent.opacity(0.70), categoryAccent.opacity(0.22)],
+                    colors: [categoryAccent.opacity(0.80), categoryAccent.opacity(0.30), Color.metacityBackground.opacity(0.90)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 )
-                .frame(height: 110)
+                .frame(height: 200)
 
-                // Decorative icon
+                // Large decorative icon
                 Image(systemName: activity.category.icon)
-                    .font(.system(size: 72, weight: .ultraLight))
-                    .foregroundStyle(Color.white.opacity(0.08))
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, 16)
+                    .font(.system(size: 110, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.07))
+                    .frame(maxWidth: .infinity, maxHeight: 200, alignment: .trailing)
+                    .padding(.trailing, 20)
+
+                // Bottom fade
+                LinearGradient(
+                    colors: [Color.clear, Color.metacityBackground.opacity(0.85)],
+                    startPoint: .center, endPoint: .bottom
+                )
+                .frame(height: 200)
 
                 // Bottom-left labels
-                VStack(alignment: .leading, spacing: 4) {
-                    if activity.tier == .premium {
-                        HStack(spacing: 4) {
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 8, weight: .bold))
-                            Text("PREMIUM")
-                                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                .tracking(0.8)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        if activity.tier == .premium {
+                            HStack(spacing: 4) {
+                                Image(systemName: "sparkles")
+                                    .font(.system(size: 8, weight: .bold))
+                                Text("PREMIUM")
+                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    .tracking(0.8)
+                            }
+                            .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color.black.opacity(0.30), in: Capsule())
                         }
-                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                        HStack(spacing: 3) {
+                            Image(systemName: activity.category.icon)
+                                .font(.system(size: 8, weight: .bold))
+                            Text(activity.category.displayName.uppercased())
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(0.6)
+                        }
+                        .foregroundStyle(categoryAccent)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)
                         .background(Color.black.opacity(0.30), in: Capsule())
                     }
                     Text(activity.name)
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.system(size: 22, weight: .black))
                         .foregroundStyle(Color.white)
                         .lineLimit(2)
-                        .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+                        .shadow(color: .black.opacity(0.5), radius: 5, y: 2)
+                    if let districtId = activity.districtId,
+                       let district = CityManifest.shared.district(id: districtId) {
+                        HStack(spacing: 3) {
+                            Image(systemName: district.dataBundled ? "cube.fill" : "building.fill")
+                                .font(.system(size: 8, weight: .semibold))
+                            Text(district.displayName)
+                                .font(.system(size: 9, weight: .semibold))
+                        }
+                        .foregroundStyle(district.dataBundled ? Color.metacityNeonCyan : Color.white.opacity(0.70))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.30), in: Capsule())
+                    }
                 }
                 .padding(Spacing.md)
             }
