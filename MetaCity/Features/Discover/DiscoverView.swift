@@ -2214,6 +2214,30 @@ private struct DistrictMiniMapView: View {
                     .foregroundStyle(accentColor)
                     .tracking(1.0)
                     .lineLimit(1)
+                if district.dataBundled {
+                    HStack(spacing: 2) {
+                        Image(systemName: "cube.fill")
+                            .font(.system(size: 5.5, weight: .bold))
+                        Text("3D")
+                            .font(.system(size: 6, weight: .black, design: .monospaced))
+                    }
+                    .foregroundStyle(Color.metacityNeonCyan)
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .background(Color.metacityNeonCyan.opacity(0.15), in: Capsule())
+                }
+                if let poiCount = CangguPOICollection.load(for: district.id)?.pois.count, poiCount > 0 {
+                    HStack(spacing: 2) {
+                        Image(systemName: "mappin.circle.fill")
+                            .font(.system(size: 5.5))
+                        Text("\(poiCount)")
+                            .font(.system(size: 6, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+                }
                 Spacer()
                 Text(moodLabel)
                     .font(.system(size: 7, weight: .medium, design: .monospaced))
