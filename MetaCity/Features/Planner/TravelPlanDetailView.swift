@@ -339,6 +339,23 @@ struct TravelPlanDetailView: View {
                         .font(Font.metacityCaption)
                         .foregroundStyle(Color.metacityTextSecondary)
                 }
+
+                // District / place contextual chip
+                if let districtId = item.districtId,
+                   let district = CityManifest.shared.district(id: districtId) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "building.2.fill")
+                            .font(.system(size: 8, weight: .semibold))
+                        Text(district.displayName)
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                    .foregroundStyle(Color.metacityNeonCyan.opacity(0.80))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.metacityNeonCyan.opacity(0.10), in: Capsule())
+                    .padding(.top, 2)
+                }
+
                 if !item.notes.isEmpty {
                     Text(item.notes)
                         .font(Font.metacityCaption)

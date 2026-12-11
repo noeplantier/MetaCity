@@ -869,46 +869,66 @@ private struct CityWeatherWidget: View {
     @State private var weather: WeatherData? = nil
 
     var body: some View {
-        HStack(spacing: Spacing.sm) {
-            if let w = weather {
-                Image(systemName: w.sfSymbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(UIColor(hex: w.accentColorHex) ?? .systemBlue))
-                Text("\(Int(w.temperatureCelsius))°")
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
-                    .foregroundStyle(Color.metacityTextPrimary)
-                Text(w.conditionLabel)
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.metacityTextSecondary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Image(systemName: "wind")
-                    .font(.system(size: 9))
-                    .foregroundStyle(Color.metacityTextTertiary)
-                Text("\(Int(w.windSpeedKmh)) km/h")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(Color.metacityTextSecondary)
-                Text("·")
-                    .font(.system(size: 9))
-                    .foregroundStyle(Color.metacityTextTertiary.opacity(0.45))
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 9))
-                    .foregroundStyle(Color(red: 0.45, green: 0.70, blue: 1.0))
-                Text("\(w.humidity)%")
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(Color.metacityTextSecondary)
-            } else {
-                ProgressView()
-                    .controlSize(.mini)
-                    .tint(Color.metacityPrimary)
-                Text("Météo en cours…")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.metacityTextTertiary)
-                Spacer()
+        VStack(spacing: 0) {
+            HStack(spacing: Spacing.sm) {
+                if let w = weather {
+                    let accent = Color(UIColor(hex: w.accentColorHex) ?? .systemBlue)
+                    Image(systemName: w.sfSymbol)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(accent)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text("\(Int(w.temperatureCelsius))°")
+                                .font(.system(size: 15, weight: .black, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextPrimary)
+                            Text("·")
+                                .foregroundStyle(Color.metacityTextTertiary.opacity(0.40))
+                            Text("ressenti \(Int(w.apparentTemperatureCelsius))°")
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextSecondary)
+                        }
+                        Text(w.conditionLabel)
+                            .font(.system(size: 10))
+                            .foregroundStyle(Color.metacityTextTertiary)
+                    }
+                    Spacer(minLength: 4)
+                    HStack(spacing: 10) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "wind")
+                                .font(.system(size: 9))
+                            Text("\(Int(w.windSpeedKmh))km/h")
+                                .font(.system(size: 9, design: .monospaced))
+                        }
+                        .foregroundStyle(Color.metacityTextSecondary)
+                        HStack(spacing: 3) {
+                            Image(systemName: "drop.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(Color(red: 0.45, green: 0.70, blue: 1.0))
+                            Text("\(w.humidity)%")
+                                .font(.system(size: 9, design: .monospaced))
+                                .foregroundStyle(Color.metacityTextSecondary)
+                        }
+                        HStack(spacing: 3) {
+                            Image(systemName: "cloud.rain")
+                                .font(.system(size: 9))
+                            Text("\(w.precipitationMm, specifier: "%.0f")mm")
+                                .font(.system(size: 9, design: .monospaced))
+                        }
+                        .foregroundStyle(Color.metacityTextSecondary)
+                    }
+                } else {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .tint(Color.metacityPrimary)
+                    Text("Météo en cours…")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.metacityTextTertiary)
+                    Spacer()
+                }
             }
+            .padding(.horizontal, Spacing.md)
+            .padding(.vertical, 9)
         }
-        .padding(.horizontal, Spacing.md)
-        .padding(.vertical, 7)
         .background(Color.metacityPrimary.opacity(0.04))
         .task(id: city.id) {
             weather = await WeatherService.shared.weather(for: city)
