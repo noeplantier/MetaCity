@@ -447,6 +447,35 @@ struct DiscoverView: View {
 
                     Spacer()
 
+                    // Floating view-preset segmented pill
+                    HStack {
+                        HStack(spacing: 0) {
+                            ForEach(ViewPreset.allCases, id: \.self) { preset in
+                                let isActive = viewModel.activeViewPreset == preset
+                                Button { viewModel.setViewPreset(preset) } label: {
+                                    HStack(spacing: 3) {
+                                        Image(systemName: preset.icon)
+                                            .font(.system(size: 9, weight: .bold))
+                                        Text(preset.label)
+                                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                            .tracking(0.5)
+                                    }
+                                    .foregroundStyle(isActive ? Color.metacityHUDBackground : Color.white.opacity(0.65))
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
+                                    .background(isActive ? Color.metacityNeonCyan : Color.clear, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .animation(.easeInOut(duration: 0.14), value: isActive)
+                            }
+                        }
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                        .padding(.leading, Spacing.lg)
+                        Spacer()
+                    }
+                    .padding(.bottom, Spacing.xs)
+
                     // Floating mini-map — hidden when a venue card is open
                     let hasCard = viewModel.selectedVenuePOI != nil
                     if !hasCard {
