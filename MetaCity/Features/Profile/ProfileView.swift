@@ -410,13 +410,13 @@ struct ProfileView: View {
         let tripCount = planStore.plans.count
         let favCount = favStore.placeIds.count + favStore.poiIds.count
 
-        let badges: [(icon: String, label: String, earned: Bool)] = [
-            ("mappin.circle.fill",        "Explorateur",    visitedCount >= 1),
-            ("building.2.fill",          "Urbaniste",      visitedCount >= 5),
-            ("globe.europe.africa.fill", "Voyageur",       visitedCount >= 10),
-            ("airplane.departure",       "Planificateur",  tripCount >= 1),
-            ("star.fill",                "Collectionneur", favCount >= 5),
-            ("crown.fill",               "Maître voyageur", visitedCount >= 20),
+        let badges: [(icon: String, label: String, earned: Bool, progress: Double)] = [
+            ("mappin.circle.fill",        "Explorateur",    visitedCount >= 1,  min(1.0, Double(visitedCount) / 1.0)),
+            ("building.2.fill",          "Urbaniste",      visitedCount >= 5,  min(1.0, Double(visitedCount) / 5.0)),
+            ("globe.europe.africa.fill", "Voyageur",       visitedCount >= 10, min(1.0, Double(visitedCount) / 10.0)),
+            ("airplane.departure",       "Planificateur",  tripCount >= 1,     min(1.0, Double(tripCount) / 1.0)),
+            ("star.fill",                "Collectionneur", favCount >= 5,      min(1.0, Double(favCount) / 5.0)),
+            ("crown.fill",               "Maître voyageur", visitedCount >= 20, min(1.0, Double(visitedCount) / 20.0)),
         ]
 
         let earned = badges.filter(\.earned)
@@ -436,10 +436,10 @@ struct ProfileView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: Spacing.sm) {
                     ForEach(earned, id: \.label) { badge in
-                        ProfileBadge(icon: badge.icon, label: badge.label, earned: true)
+                        ProfileBadge(icon: badge.icon, label: badge.label, earned: true, progress: badge.progress)
                     }
                     ForEach(locked.prefix(3), id: \.label) { badge in
-                        ProfileBadge(icon: badge.icon, label: badge.label, earned: false)
+                        ProfileBadge(icon: badge.icon, label: badge.label, earned: false, progress: badge.progress)
                     }
                 }
                 .padding(.horizontal, Spacing.md)
@@ -1483,6 +1483,7 @@ private struct ProfileBadge: View {
     let icon: String
     let label: String
     let earned: Bool
+    var progress: Double = 1.0
 
     private let gold = Color(red: 1.0, green: 0.80, blue: 0.20)
 
@@ -1527,6 +1528,19 @@ private struct ProfileBadge: View {
                 .lineLimit(1)
                 .frame(width: 64)
                 .multilineTextAlignment(.center)
+
+            // XP micro progress bar
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.white.opacity(0.08))
+                        .frame(height: 3)
+                    Capsule()
+                        .fill(earned ? gold.opacity(0.80) : Color.metacityPrimary.opacity(0.55))
+                        .frame(width: geo.size.width * min(progress, 1.0), height: 3)
+                }
+            }
+            .frame(width: 48, height: 3)
         }
         .opacity(earned ? 1.0 : 0.60)
     }
