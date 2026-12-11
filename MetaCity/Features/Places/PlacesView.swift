@@ -404,15 +404,32 @@ private struct PlaceCard: View {
                         if let districtId = place.districtId,
                            let district = CityManifest.shared.district(id: districtId) {
                             HStack(spacing: 3) {
-                                Image(systemName: "cube.fill")
+                                Image(systemName: district.dataBundled ? "cube.fill" : "building.fill")
                                     .font(.system(size: 8, weight: .semibold))
                                 Text(district.displayName)
                                     .font(.system(size: 9, weight: .semibold))
+                                if district.dataBundled {
+                                    Text("3D")
+                                        .font(.system(size: 7, weight: .black, design: .monospaced))
+                                        .foregroundStyle(Color.metacityNeonCyan)
+                                        .padding(.horizontal, 3)
+                                        .padding(.vertical, 1)
+                                        .background(Color.metacityNeonCyan.opacity(0.15), in: Capsule())
+                                }
                             }
-                            .foregroundStyle(Color.metacityPrimary.opacity(0.80))
+                            .foregroundStyle(district.dataBundled ? Color.metacityNeonCyan.opacity(0.85) : Color.metacityPrimary.opacity(0.80))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(Color.metacityPrimary.opacity(0.10), in: Capsule())
+                            .background(
+                                (district.dataBundled ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.10),
+                                in: Capsule()
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    (district.dataBundled ? Color.metacityNeonCyan : Color.metacityBorder).opacity(0.30),
+                                    lineWidth: 1
+                                )
+                            )
                         }
                     }
                 }
