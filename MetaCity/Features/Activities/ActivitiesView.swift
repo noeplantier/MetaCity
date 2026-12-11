@@ -473,6 +473,45 @@ private struct ActivityDetailSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Hero gradient banner
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(
+                    colors: [categoryAccent.opacity(0.70), categoryAccent.opacity(0.22)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(height: 110)
+
+                // Decorative icon
+                Image(systemName: activity.category.icon)
+                    .font(.system(size: 72, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.08))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 16)
+
+                // Bottom-left labels
+                VStack(alignment: .leading, spacing: 4) {
+                    if activity.tier == .premium {
+                        HStack(spacing: 4) {
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 8, weight: .bold))
+                            Text("PREMIUM")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(0.8)
+                        }
+                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Color.black.opacity(0.30), in: Capsule())
+                    }
+                    Text(activity.name)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+                        .shadow(color: .black.opacity(0.4), radius: 4, y: 1)
+                }
+                .padding(Spacing.md)
+            }
+
             // Header
             HStack(spacing: Spacing.md) {
                 ZStack {
@@ -489,9 +528,9 @@ private struct ActivityDetailSheet: View {
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(categoryAccent)
                         .tracking(1.2)
-                    Text(activity.name)
-                        .font(.metacityTitle3)
-                        .foregroundStyle(Color.metacityTextPrimary)
+                    Text(activity.area)
+                        .font(Font.metacityCaption)
+                        .foregroundStyle(Color.metacityTextSecondary)
                 }
                 Spacer()
                 HStack(spacing: Spacing.sm) {
