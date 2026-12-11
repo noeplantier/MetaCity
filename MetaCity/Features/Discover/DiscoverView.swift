@@ -1203,45 +1203,58 @@ private struct VitrineCitiesStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(cities) { city in
+                        let bundledCount = city.districts.filter(\.dataBundled).count
                         Button { onSelect(city) } label: {
-                            VStack(spacing: 4) {
-                                // Mini gradient slab
-                                ZStack {
+                            VStack(alignment: .leading, spacing: 0) {
+                                // Gradient slab header
+                                ZStack(alignment: .bottomLeading) {
                                     LinearGradient(
-                                        colors: [Color.metacityPrimary.opacity(0.55), Color.metacityPrimary.opacity(0.18)],
+                                        colors: [Color.metacityPrimary.opacity(0.65), Color.metacityNeonCyan.opacity(0.20)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing
                                     )
-                                    .frame(width: 72, height: 46)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .frame(width: 86, height: 52)
 
                                     Image(systemName: "globe.asia.australia.fill")
-                                        .font(.system(size: 24, weight: .ultraLight))
-                                        .foregroundStyle(Color.white.opacity(0.15))
+                                        .font(.system(size: 32, weight: .ultraLight))
+                                        .foregroundStyle(Color.white.opacity(0.10))
+                                        .frame(width: 86, alignment: .trailing)
+                                        .padding(.trailing, 4)
 
-                                    if !city.districts.isEmpty {
-                                        VStack {
-                                            Spacer()
-                                            HStack {
-                                                Spacer()
-                                                Text("\(city.districts.count)")
-                                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                                    .foregroundStyle(Color.metacityNeonCyan)
-                                                    .padding(.horizontal, 4)
-                                                    .padding(.vertical, 2)
-                                                    .background(Color.black.opacity(0.45), in: Capsule())
-                                                    .padding(4)
-                                            }
+                                    if bundledCount > 0 {
+                                        HStack(spacing: 2) {
+                                            Image(systemName: "cube.fill")
+                                                .font(.system(size: 6, weight: .bold))
+                                            Text("3D")
+                                                .font(.system(size: 7, weight: .bold, design: .monospaced))
                                         }
-                                        .frame(width: 72, height: 46)
+                                        .foregroundStyle(Color.metacityNeonCyan)
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 2)
+                                        .background(Color.black.opacity(0.45), in: Capsule())
+                                        .padding(4)
                                     }
                                 }
+                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 10, topTrailingRadius: 10))
 
-                                Text(city.displayName)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Color.metacityTextPrimary)
-                                    .lineLimit(1)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(city.displayName)
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(Color.metacityTextPrimary)
+                                        .lineLimit(1)
+                                    if bundledCount > 0 {
+                                        Text("\(bundledCount) quartiers")
+                                            .font(.system(size: 8, design: .monospaced))
+                                            .foregroundStyle(Color.metacityTextTertiary)
+                                    }
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 5)
                             }
-                            .frame(width: 72)
+                            .frame(width: 86)
+                            .background(Color.metacitySurface,
+                                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.metacityPrimary.opacity(0.20), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
