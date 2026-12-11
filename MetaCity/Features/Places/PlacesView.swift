@@ -333,23 +333,47 @@ private struct PlaceCard: View {
                                     .padding(.vertical, 2)
                                     .background(Color.metacitySuccess.opacity(0.12), in: Capsule())
                             }
-                            if place.districtId != nil {
-                                Label("3D", systemImage: "cube.fill")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(Color.metacityPrimary)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
-                            }
                             FavoriteButton(id: place.id, kind: .place)
                         }
-                        Text(place.type.displayName)
-                            .font(.caption)
-                            .foregroundStyle(Color.metacityTextTertiary)
+                        // Subtitle: type + first highlight tag
+                        HStack(spacing: 6) {
+                            HStack(spacing: 3) {
+                                Image(systemName: place.type.icon)
+                                    .font(.system(size: 8))
+                                Text(place.type.displayName.uppercased())
+                                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                                    .tracking(0.4)
+                            }
+                            .foregroundStyle(placeColor.opacity(0.75))
+
+                            if let firstHighlight = place.highlights.first {
+                                Text("·")
+                                    .foregroundStyle(Color.metacityTextTertiary)
+                                Text(firstHighlight)
+                                    .font(.system(size: 9, weight: .semibold))
+                                    .foregroundStyle(Color.metacityTextSecondary)
+                            }
+                        }
+
                         Text(place.description)
                             .font(.footnote)
                             .foregroundStyle(Color.metacityTextSecondary)
                             .lineLimit(2)
+
+                        // District chip if available
+                        if let districtId = place.districtId,
+                           let district = CityManifest.shared.district(id: districtId) {
+                            HStack(spacing: 3) {
+                                Image(systemName: "cube.fill")
+                                    .font(.system(size: 8, weight: .semibold))
+                                Text(district.displayName)
+                                    .font(.system(size: 9, weight: .semibold))
+                            }
+                            .foregroundStyle(Color.metacityPrimary.opacity(0.80))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.metacityPrimary.opacity(0.10), in: Capsule())
+                        }
                     }
                 }
                 .padding(Spacing.md)
