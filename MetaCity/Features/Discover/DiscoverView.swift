@@ -137,14 +137,18 @@ struct DiscoverView: View {
     private var worldMapOverlay: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text("MetaCity")
                         .font(.metacityLargeTitle)
                         .foregroundStyle(Color.metacityTextPrimary)
-                    Text("\(viewModel.visibleCities.count) VILLES · \(viewModel.manifest.allDistricts.filter(\.dataBundled).count) QUARTIERS 3D")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Color.metacityPrimary.opacity(0.8))
-                        .tracking(0.8)
+                    HStack(spacing: 5) {
+                        statChip(icon: "building.2.fill",
+                                 text: "\(viewModel.visibleCities.count) VILLES",
+                                 color: Color.metacityPrimary)
+                        statChip(icon: "cube.fill",
+                                 text: "\(viewModel.manifest.allDistricts.filter(\.dataBundled).count) 3D",
+                                 color: Color.metacityNeonCyan)
+                    }
                 }
                 Spacer()
                 // Globe — returns to world map
@@ -524,6 +528,21 @@ struct DiscoverView: View {
                 .background(.ultraThinMaterial, in: Circle())
         }
         .accessibilityLabel("Back")
+    }
+
+    private func statChip(icon: String, text: String, color: Color) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 7, weight: .bold))
+            Text(text)
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .tracking(0.6)
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3)
+        .background(color.opacity(0.12), in: Capsule())
+        .overlay(Capsule().strokeBorder(color.opacity(0.25), lineWidth: 1))
     }
 }
 
