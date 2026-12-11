@@ -227,12 +227,20 @@ struct TripCard: View {
                             .lineLimit(1)
                     }
                     Spacer()
-                    Text(statusLabel)
-                        .font(.system(size: 8, weight: .bold, design: .monospaced))
-                        .foregroundStyle(statusColor)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.black.opacity(0.30), in: Capsule())
+                    HStack(spacing: 4) {
+                        if plan.isActive {
+                            Circle()
+                                .fill(Color.metacitySuccess)
+                                .frame(width: 5, height: 5)
+                                .symbolEffect(.pulse)
+                        }
+                        Text(statusLabel)
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .foregroundStyle(statusColor)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.black.opacity(0.30), in: Capsule())
                 }
                 .padding(.horizontal, Spacing.md)
                 .padding(.bottom, 8)
@@ -284,16 +292,25 @@ struct TripCard: View {
                     HStack(spacing: 5) {
                         ForEach(plan.referencedDistrictIds.prefix(5), id: \.self) { id in
                             if let district = manifest.district(id: id) {
+                                let chipAccent: Color = district.dataBundled ? .metacityNeonCyan : statusColor
                                 HStack(spacing: 3) {
-                                    Image(systemName: "building.2")
+                                    Image(systemName: district.dataBundled ? "cube.fill" : "building.2")
                                         .font(.system(size: 7, weight: .semibold))
                                     Text(district.displayName)
                                         .font(.system(size: 9, weight: .semibold))
+                                    if district.dataBundled {
+                                        Text("3D")
+                                            .font(.system(size: 6, weight: .black, design: .monospaced))
+                                            .padding(.horizontal, 2)
+                                            .padding(.vertical, 1)
+                                            .background(Color.metacityNeonCyan.opacity(0.20), in: Capsule())
+                                    }
                                 }
-                                .foregroundStyle(statusColor.opacity(0.80))
+                                .foregroundStyle(chipAccent.opacity(0.90))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 3)
-                                .background(statusColor.opacity(0.10), in: Capsule())
+                                .background(chipAccent.opacity(0.10), in: Capsule())
+                                .overlay(Capsule().strokeBorder(chipAccent.opacity(0.25), lineWidth: 1))
                             }
                         }
                     }
