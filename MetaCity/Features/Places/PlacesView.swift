@@ -309,22 +309,20 @@ private struct PlaceCard: View {
     var body: some View {
         Button(action: onTap) {
             HStack(spacing: 0) {
-                // Featured accent stripe
-                if place.isFeatured && rank == nil {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color.metacityWarning)
-                        .frame(width: 3)
-                        .padding(.vertical, Spacing.sm)
-                        .padding(.leading, Spacing.sm)
-                }
+                // Type-colored left accent stripe
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(rank != nil ? Color.metacityWarning : placeColor)
+                    .frame(width: 3)
+                    .padding(.vertical, Spacing.sm)
+                    .padding(.leading, Spacing.sm)
 
                 HStack(alignment: .top, spacing: Spacing.md) {
                     ZStack {
                         RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                            .fill(placeColor.opacity(0.18))
+                            .fill(placeColor.opacity(0.16))
                             .frame(width: 44, height: 44)
                         Image(systemName: place.type.icon)
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 20, weight: .semibold))
                             .foregroundStyle(placeColor)
                     }
 
@@ -380,7 +378,7 @@ private struct PlaceCard: View {
                         Text(place.description)
                             .font(.footnote)
                             .foregroundStyle(Color.metacityTextSecondary)
-                            .lineLimit(2)
+                            .lineLimit(1)
 
                         // District chip if available
                         if let districtId = place.districtId,
