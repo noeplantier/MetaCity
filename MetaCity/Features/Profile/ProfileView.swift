@@ -36,6 +36,7 @@ struct ProfileView: View {
             VStack(spacing: 0) {
                 identityCard
                 kpiRow
+                virtualKmBanner
                 lastExploredCard
                 badgesRow
                 travelSection
@@ -176,6 +177,63 @@ struct ProfileView: View {
         .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.md)
         .padding(.bottom, Spacing.sm)
+    }
+
+    // MARK: - Virtual km banner
+
+    private var virtualKmBanner: some View {
+        let km = viewModel.virtualKm
+        return HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(Color.metacitySuccess.opacity(0.14))
+                    .frame(width: 36, height: 36)
+                Image(systemName: "figure.walk.motion")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.metacitySuccess)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text("\(km)")
+                        .font(.system(size: 22, weight: .black, design: .rounded))
+                        .foregroundStyle(Color.metacityTextPrimary)
+                    Text("km virtuels")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.metacityTextSecondary)
+                }
+                Text("distances parcourues en 3D")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextTertiary)
+                    .tracking(0.3)
+            }
+            Spacer()
+            // Pulsing badge when km > 0
+            if km > 0 {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(Color.metacitySuccess)
+                    .symbolEffect(.pulse)
+            }
+        }
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .fill(Color.metacitySurface)
+                .overlay(
+                    LinearGradient(
+                        colors: [Color.metacitySuccess.opacity(0.07), Color.clear],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(Color.metacitySuccess.opacity(0.18), lineWidth: 1)
+        )
+        .padding(.horizontal, Spacing.md)
+        .padding(.top, Spacing.sm)
     }
 
     // MARK: - Last explored card
