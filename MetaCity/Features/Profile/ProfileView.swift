@@ -1027,9 +1027,14 @@ private struct ProKPICard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(accent)
+                ZStack {
+                    Circle()
+                        .fill(accent.opacity(0.14))
+                        .frame(width: 26, height: 26)
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(accent)
+                }
                 Spacer()
                 if let total {
                     Text("/ \(total)")
@@ -1047,6 +1052,22 @@ private struct ProKPICard: View {
                 .foregroundStyle(Color.metacityTextSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+
+            // Progress bar when total is set
+            if let total, total > 0, let intValue = Int(value) {
+                let fraction = min(Double(intValue) / Double(total), 1.0)
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(accent.opacity(0.14))
+                            .frame(height: 3)
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(accent)
+                            .frame(width: geo.size.width * fraction, height: 3)
+                    }
+                }
+                .frame(height: 3)
+            }
         }
         .padding(Spacing.md)
         .frame(maxWidth: .infinity, alignment: .leading)
