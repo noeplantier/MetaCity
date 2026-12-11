@@ -113,19 +113,29 @@ struct PlacesView: View {
 
                 ForEach(viewModel.presentDistrictIds, id: \.self) { districtId in
                     let isActive = viewModel.selectedDistrictId == districtId
-                    let name = CityManifest.shared.district(id: districtId)?.displayName ?? districtId
+                    let district = CityManifest.shared.district(id: districtId)
+                    let name = district?.displayName ?? districtId
+                    let is3D = district?.dataBundled == true
+                    let chipColor: Color = is3D ? Color.metacityNeonCyan : Color.metacityPrimary
                     Button { viewModel.selectedDistrictId = isActive ? nil : districtId } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "building.2")
+                            Image(systemName: is3D ? "cube.fill" : "building.2")
                                 .font(.system(size: 9, weight: .semibold))
                             Text(name)
                                 .font(.caption.weight(isActive ? .semibold : .regular))
+                            if is3D {
+                                Text("3D")
+                                    .font(.system(size: 6, weight: .black, design: .monospaced))
+                                    .padding(.horizontal, 3)
+                                    .padding(.vertical, 1)
+                                    .background(isActive ? Color.white.opacity(0.20) : chipColor.opacity(0.15), in: Capsule())
+                            }
                         }
-                        .foregroundStyle(isActive ? Color.white : Color.metacityTextSecondary)
+                        .foregroundStyle(isActive ? Color.black.opacity(0.85) : (is3D ? chipColor.opacity(0.85) : Color.metacityTextSecondary))
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5)
-                        .background(isActive ? Color.metacityPrimary : Color.metacitySurface, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.metacityBorder, lineWidth: isActive ? 0 : 1))
+                        .background(isActive ? chipColor : Color.metacitySurface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(isActive ? chipColor.opacity(0) : chipColor.opacity(0.28), lineWidth: 1))
                     }
                     .buttonStyle(.plain)
                     .animation(.easeInOut(duration: 0.14), value: isActive)
