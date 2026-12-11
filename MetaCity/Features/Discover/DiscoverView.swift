@@ -170,13 +170,30 @@ struct DiscoverView: View {
                 .padding(.top, 4)
             }
 
-            if !viewModel.recentDistrictIds.isEmpty && !viewModel.isGlobalSearchActive {
-                RecentDistrictsStrip(
-                    ids: viewModel.recentDistrictIds,
-                    manifest: viewModel.manifest,
-                    onSelect: { viewModel.selectGlobalSearchResult($0) }
-                )
-                .padding(.top, Spacing.sm)
+            if !viewModel.isGlobalSearchActive {
+                if !viewModel.recentDistrictIds.isEmpty {
+                    RecentDistrictsStrip(
+                        ids: viewModel.recentDistrictIds,
+                        manifest: viewModel.manifest,
+                        onSelect: { viewModel.selectGlobalSearchResult($0) }
+                    )
+                    .padding(.top, Spacing.sm)
+                } else {
+                    // Vitrine cities quick-launch strip when no recents
+                    VitrineCitiesStrip(
+                        cities: viewModel.visibleCities.filter { !$0.districts.isEmpty }.prefix(5).map { $0 },
+                        onSelect: { city in
+                            viewModel.selectGlobalSearchResult(GlobalSearchResult(
+                                id: city.id,
+                                name: city.displayName,
+                                subtitle: "\(city.districts.count) quartiers",
+                                icon: "globe",
+                                kind: .city(city)
+                            ))
+                        }
+                    )
+                    .padding(.top, Spacing.sm)
+                }
             }
 
             Spacer()
@@ -1103,6 +1120,73 @@ private struct RecentDistrictsStrip: View {
                             }
                             .buttonStyle(.plain)
                         }
+                    }
+                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.bottom, 2)
+            }
+        }
+    }
+}
+
+// MARK: - Vitrine cities quick-launch strip
+
+private struct VitrineCitiesStrip: View {
+    let cities: [CityEntry]
+    let onSelect: (CityEntry) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("VILLES VEDETTES")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.metacityTextTertiary)
+                .tracking(1.0)
+                .padding(.horizontal, Spacing.lg)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(cities) { city in
+                        Button { onSelect(city) } label: {
+                            VStack(spacing: 4) {
+                                // Mini gradient slab
+                                ZStack {
+                                    LinearGradient(
+                                        colors: [Color.metacityPrimary.opacity(0.55), Color.metacityPrimary.opacity(0.18)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                    )
+                                    .frame(width: 72, height: 46)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                                    Image(systemName: "globe.asia.australia.fill")
+                                        .font(.system(size: 24, weight: .ultraLight))
+                                        .foregroundStyle(Color.white.opacity(0.15))
+
+                                    if !city.districts.isEmpty {
+                                        VStack {
+                                            Spacer()
+                                            HStack {
+                                                Spacer()
+                                                Text("\(city.districts.count)")
+                                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                                    .foregroundStyle(Color.metacityNeonCyan)
+                                                    .padding(.horizontal, 4)
+                                                    .padding(.vertical, 2)
+                                                    .background(Color.black.opacity(0.45), in: Capsule())
+                                                    .padding(4)
+                                            }
+                                        }
+                                        .frame(width: 72, height: 46)
+                                    }
+                                }
+
+                                Text(city.displayName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(Color.metacityTextPrimary)
+                                    .lineLimit(1)
+                            }
+                            .frame(width: 72)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, Spacing.lg)
