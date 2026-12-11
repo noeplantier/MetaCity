@@ -174,13 +174,34 @@ struct PlacesView: View {
                     viewModel.selectedType = nil
                 }
                 ForEach(viewModel.presentTypes) { type in
-                    PlaceTypeChip(label: type.displayName, icon: type.icon, isSelected: viewModel.selectedType == type) {
+                    PlaceTypeChip(
+                        label: type.displayName,
+                        icon: type.icon,
+                        isSelected: viewModel.selectedType == type,
+                        accent: placeTypeColor(type)
+                    ) {
                         viewModel.selectedType = (viewModel.selectedType == type) ? nil : type
                     }
                 }
             }
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.sm)
+        }
+    }
+
+    private func placeTypeColor(_ type: PlaceType) -> Color {
+        switch type {
+        case .beach:        return .teal
+        case .mountain:     return .blue
+        case .cultural:     return .purple
+        case .culinary:     return Color(red: 0.9, green: 0.5, blue: 0.1)
+        case .religious:    return .yellow
+        case .nature:       return .green
+        case .nightlife:    return .indigo
+        case .heritage:     return Color(red: 0.6, green: 0.4, blue: 0.2)
+        case .neighborhood: return Color.metacityPrimary
+        case .wellness:     return Color(red: 0.3, green: 0.8, blue: 0.6)
+        case .shopping:     return Color(red: 0.8, green: 0.3, blue: 0.7)
         }
     }
 
@@ -258,6 +279,7 @@ private struct PlaceTypeChip: View {
     let label: String
     let icon: String
     let isSelected: Bool
+    var accent: Color = Color.metacityPrimary
     let action: () -> Void
 
     var body: some View {
@@ -269,8 +291,8 @@ private struct PlaceTypeChip: View {
             .foregroundStyle(isSelected ? Color.white : Color.metacityTextSecondary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Capsule().fill(isSelected ? Color.metacityPrimary : Color.metacitySurface))
-            .overlay(Capsule().strokeBorder(Color.metacityBorder, lineWidth: isSelected ? 0 : 1))
+            .background(Capsule().fill(isSelected ? accent : Color.metacitySurface))
+            .overlay(Capsule().strokeBorder(isSelected ? accent.opacity(0) : Color.metacityBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.18), value: isSelected)
