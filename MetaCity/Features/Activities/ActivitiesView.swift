@@ -56,7 +56,8 @@ struct ActivitiesView: View {
                 ForEach(viewModel.presentCategories) { category in
                     CategoryChip(
                         category: category,
-                        isSelected: viewModel.selectedCategory == category
+                        isSelected: viewModel.selectedCategory == category,
+                        count: viewModel.countPerCategory[category]
                     ) { viewModel.selectCategory(category) }
                 }
             }
@@ -123,23 +124,39 @@ struct ActivitiesView: View {
                 emptyState
             } else {
                 ScrollView {
-                    LazyVGrid(
-                        columns: [
-                            GridItem(.flexible(), spacing: Spacing.md),
-                            GridItem(.flexible(), spacing: Spacing.md)
-                        ],
-                        spacing: Spacing.md
-                    ) {
-                        ForEach(viewModel.filteredActivities) { activity in
-                            ActivityCard(
-                                activity: activity,
-                                cityId: viewModel.selectedCity.id
-                            ) { selectedActivity = activity }
+                    VStack(spacing: 0) {
+                        // Spotlight — top premium activity when no category filter is active
+                        if viewModel.selectedCategory == nil,
+                           let spotlight = viewModel.spotlightActivity {
+                            ActivitySpotlightCard(activity: spotlight, cityId: viewModel.selectedCity.id) {
+                                selectedActivity = spotlight
+                            }
+                            .padding(.horizontal, Spacing.lg)
+                            .padding(.top, Spacing.md)
+                            .padding(.bottom, Spacing.sm)
                         }
+                        // Grid
+                        let gridActivities = viewModel.selectedCategory == nil
+                            ? viewModel.filteredActivities.filter { $0.id != viewModel.spotlightActivity?.id }
+                            : viewModel.filteredActivities
+                        LazyVGrid(
+                            columns: [
+                                GridItem(.flexible(), spacing: Spacing.md),
+                                GridItem(.flexible(), spacing: Spacing.md)
+                            ],
+                            spacing: Spacing.md
+                        ) {
+                            ForEach(gridActivities) { activity in
+                                ActivityCard(
+                                    activity: activity,
+                                    cityId: viewModel.selectedCity.id
+                                ) { selectedActivity = activity }
+                            }
+                        }
+                        .padding(.horizontal, Spacing.lg)
+                        .padding(.top, viewModel.selectedCategory == nil && viewModel.spotlightActivity != nil ? 0 : Spacing.md)
+                        .padding(.bottom, Spacing.xl)
                     }
-                    .padding(.horizontal, Spacing.lg)
-                    .padding(.top, Spacing.md)
-                    .padding(.bottom, Spacing.xl)
                 }
             }
         }
@@ -205,6 +222,7 @@ private struct VitrineCityChip: View {
 private struct CategoryChip: View {
     let category: ActivityCategory
     let isSelected: Bool
+    var count: Int? = nil
     let action: () -> Void
 
     var body: some View {
@@ -214,6 +232,14 @@ private struct CategoryChip: View {
                     .font(.caption.weight(.semibold))
                 Text(category.displayName)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
+                if let n = count, !isSelected {
+                    Text("\(n)")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Color.metacityPrimary.opacity(0.15), in: Capsule())
+                        .foregroundStyle(Color.metacityPrimary)
+                }
             }
             .foregroundStyle(isSelected ? Color.white : Color.metacityTextSecondary)
             .padding(.horizontal, 12)
@@ -229,6 +255,65 @@ private struct CategoryChip: View {
         }
         .buttonStyle(.plain)
         .animation(.easeInOut(duration: 0.18), value: isSelected)
+    }
+}
+
+// MARK: - Spotlight card (full-width, premium activity)
+
+private struct ActivitySpotlightCard: View {
+    let activity: ActivityEntry
+    let cityId: String
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            ZStack(alignment: .bottomLeading) {
+                // Background thumbnail
+                CityFragmentThumbnail(cityId: cityId)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 160)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                // Gradient overlay
+                LinearGradient(
+                    colors: [Color.black.opacity(0.0), Color.black.opacity(0.75)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                // Content
+                VStack(alignment: .leading, spacing: 4) {
+                    // COUP DE COEUR label
+                    HStack(spacing: 4) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 8, weight: .bold))
+                        Text("COUP DE CŒUR")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .tracking(1.0)
+                    }
+                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.18), in: Capsule())
+
+                    Text(activity.name)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+
+                    HStack(spacing: 10) {
+                        Label(activity.duration, systemImage: "clock")
+                        Label(activity.priceRange, systemImage: "creditcard")
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.72))
+                }
+                .padding(14)
+            }
+        }
+        .buttonStyle(.plain)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: Color.black.opacity(0.25), radius: 10, y: 4)
     }
 }
 

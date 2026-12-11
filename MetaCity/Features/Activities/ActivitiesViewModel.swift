@@ -79,6 +79,16 @@ final class ActivitiesViewModel: ObservableObject {
         return ActivityCategory.allCases.filter { used.contains($0) }
     }
 
+    /// Count of all activities (unfiltered) per category.
+    var countPerCategory: [ActivityCategory: Int] {
+        Dictionary(grouping: allActivities, by: \.category).mapValues(\.count)
+    }
+
+    /// Top premium activity to spotlight at the top of the grid.
+    var spotlightActivity: ActivityEntry? {
+        allActivities.first(where: { $0.tier == .premium })
+    }
+
     // MARK: - Init
 
     init(preselectedCity: CityEntry? = nil) {
