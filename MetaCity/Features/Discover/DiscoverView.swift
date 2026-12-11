@@ -1144,23 +1144,36 @@ private struct RecentDistrictsStrip: View {
                                     kind: .district(district, city)
                                 ))
                             } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: "building.2")
-                                        .font(.system(size: 9, weight: .semibold))
-                                        .foregroundStyle(Color.metacityPrimary)
-                                    VStack(alignment: .leading, spacing: 0) {
+                                let poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "building.2.fill")
+                                            .font(.system(size: 9, weight: .semibold))
+                                            .foregroundStyle(Color.metacityPrimary)
                                         Text(district.displayName)
-                                            .font(.system(size: 11, weight: .semibold))
+                                            .font(.system(size: 11, weight: .bold))
                                             .foregroundStyle(Color.metacityTextPrimary)
+                                    }
+                                    HStack(spacing: 4) {
                                         Text(city.displayName)
                                             .font(.system(size: 9))
                                             .foregroundStyle(Color.metacityTextTertiary)
+                                        if poiCount > 0 {
+                                            HStack(spacing: 2) {
+                                                Image(systemName: "mappin.and.ellipse")
+                                                    .font(.system(size: 7))
+                                                Text("\(poiCount)")
+                                                    .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                                            }
+                                            .foregroundStyle(Color.metacityNeonCyan.opacity(0.80))
+                                        }
                                     }
                                 }
                                 .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(.ultraThinMaterial, in: Capsule())
-                                .overlay(Capsule().strokeBorder(Color.metacityPrimary.opacity(0.18), lineWidth: 1))
+                                .padding(.vertical, 8)
+                                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(Color.metacityPrimary.opacity(0.18), lineWidth: 1))
                             }
                             .buttonStyle(.plain)
                         }
