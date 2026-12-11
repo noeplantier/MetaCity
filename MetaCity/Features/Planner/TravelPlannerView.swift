@@ -168,67 +168,108 @@ struct TripCard: View {
     }
 
     var body: some View {
-        HStack(spacing: Spacing.md) {
-            // Completion ring
-            ZStack {
-                Circle()
-                    .stroke(statusColor.opacity(0.18), lineWidth: 3)
-                Circle()
-                    .trim(from: 0, to: plan.completionFraction)
-                    .stroke(statusColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Text("\(Int(plan.completionFraction * 100))%")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(statusColor)
-            }
-            .frame(width: 36, height: 36)
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(plan.title)
-                        .font(Font.metacityHeadline)
-                        .foregroundStyle(Color.metacityTextPrimary)
-                    Spacer()
-                    Text(statusLabel)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Spacing.md) {
+                // Completion ring
+                ZStack {
+                    Circle()
+                        .stroke(statusColor.opacity(0.18), lineWidth: 3)
+                    Circle()
+                        .trim(from: 0, to: plan.completionFraction)
+                        .stroke(statusColor, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Text("\(Int(plan.completionFraction * 100))%")
+                        .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .foregroundStyle(statusColor)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(statusColor.opacity(0.12), in: Capsule())
                 }
-                // City destination chip
-                if let city = CityManifest.shared.city(id: plan.destinationId) {
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(statusColor)
-                            .frame(width: 5, height: 5)
-                        Text(city.displayName)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.metacityTextSecondary)
-                    }
-                }
-                Text(dateRange)
-                    .font(Font.metacityCaption)
-                    .foregroundStyle(Color.metacityTextTertiary)
-                HStack(spacing: Spacing.sm) {
-                    Label("\(plan.totalNights)n", systemImage: "moon.fill")
-                    Label("\(plan.totalItems) items", systemImage: "checkmark.circle")
-                    if !plan.referencedDistrictIds.isEmpty {
-                        Label("\(plan.referencedDistrictIds.count) quartiers", systemImage: "building.2")
-                    }
-                }
-                .font(Font.metacityCaption)
-                .foregroundStyle(Color.metacityTextTertiary)
-            }
+                .frame(width: 36, height: 36)
 
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(Color.metacityTextTertiary)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(plan.title)
+                            .font(Font.metacityHeadline)
+                            .foregroundStyle(Color.metacityTextPrimary)
+                        Spacer()
+                        Text(statusLabel)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .foregroundStyle(statusColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(statusColor.opacity(0.12), in: Capsule())
+                    }
+                    // City destination chip
+                    if let city = CityManifest.shared.city(id: plan.destinationId) {
+                        HStack(spacing: 4) {
+                            Circle()
+                                .fill(statusColor)
+                                .frame(width: 5, height: 5)
+                            Text(city.displayName)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Color.metacityTextSecondary)
+                        }
+                    }
+                    Text(dateRange)
+                        .font(Font.metacityCaption)
+                        .foregroundStyle(Color.metacityTextTertiary)
+                    // Stats row
+                    HStack(spacing: 8) {
+                        statBadge(value: "\(plan.totalNights)", unit: "nuits", icon: "moon.fill")
+                        statBadge(value: "\(plan.totalItems)", unit: "étapes", icon: "checkmark.circle.fill")
+                        if !plan.referencedDistrictIds.isEmpty {
+                            statBadge(value: "\(plan.referencedDistrictIds.count)", unit: "quartiers", icon: "building.2.fill")
+                        }
+                    }
+                    .padding(.top, 2)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(Color.metacityTextTertiary)
+            }
+            .padding(.horizontal, Spacing.lg)
+            .padding(.top, Spacing.md)
+            .padding(.bottom, plan.referencedDistrictIds.isEmpty ? Spacing.md : Spacing.sm)
+
+            // District chips strip
+            if !plan.referencedDistrictIds.isEmpty {
+                let manifest = CityManifest.shared
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5) {
+                        ForEach(plan.referencedDistrictIds.prefix(5), id: \.self) { id in
+                            if let district = manifest.district(id: id) {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "building.2")
+                                        .font(.system(size: 7, weight: .semibold))
+                                    Text(district.displayName)
+                                        .font(.system(size: 9, weight: .semibold))
+                                }
+                                .foregroundStyle(statusColor.opacity(0.80))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(statusColor.opacity(0.10), in: Capsule())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Spacing.lg)
+                }
+                .padding(.bottom, Spacing.md)
+            }
         }
-        .padding(.horizontal, Spacing.lg)
-        .padding(.vertical, Spacing.md)
         .background(Color.metacitySurface)
         .contentShape(Rectangle())
+    }
+
+    private func statBadge(value: String, unit: String, icon: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 8, weight: .semibold))
+            Text("\(value) \(unit)")
+                .font(.system(size: 9, weight: .semibold, design: .monospaced))
+        }
+        .foregroundStyle(statusColor.opacity(0.70))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(statusColor.opacity(0.08), in: Capsule())
     }
 }
 
