@@ -253,12 +253,29 @@ struct PlacesView: View {
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Color.metacityTextSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Spacing.lg)
-            .padding(.top, Spacing.sm)
+        let isFeatured = title.hasPrefix("INCONTOURNABLES")
+        let isExplore = title.hasPrefix("À EXPLORER")
+        let accent: Color = isFeatured ? Color.metacityWarning : (isExplore ? Color.metacityPrimary : Color.metacityTextSecondary)
+        let icon: String = isFeatured ? "star.fill" : (isExplore ? "compass.drawing" : "list.bullet")
+        return HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(accent)
+            Text(title)
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(accent.opacity(0.85))
+                .tracking(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Spacing.lg)
+        .padding(.top, Spacing.md)
+        .padding(.bottom, Spacing.xs)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(accent.opacity(0.12))
+                .frame(height: 1)
+                .padding(.horizontal, Spacing.lg)
+        }
     }
 
     private var emptyState: some View {
