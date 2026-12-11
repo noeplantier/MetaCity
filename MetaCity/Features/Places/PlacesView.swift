@@ -14,6 +14,9 @@ struct PlacesView: View {
                 Color.metacityBackground.ignoresSafeArea()
                 VStack(spacing: 0) {
                     typeFilterBar
+                    if !viewModel.presentDistrictIds.isEmpty {
+                        districtFilterBar
+                    }
                     Divider().background(Color.metacityBorder)
                     if showMap {
                         placesMap
@@ -86,6 +89,48 @@ struct PlacesView: View {
         return .automatic
     }
 
+    private var districtFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                // "All" chip
+                let allActive = viewModel.selectedDistrictId == nil
+                Button { viewModel.selectedDistrictId = nil } label: {
+                    Text("Tous")
+                        .font(.caption.weight(allActive ? .semibold : .regular))
+                        .foregroundStyle(allActive ? Color.white : Color.metacityTextSecondary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .background(allActive ? Color.metacitySecondary : Color.metacitySurface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.metacityBorder, lineWidth: allActive ? 0 : 1))
+                }
+                .buttonStyle(.plain)
+                .animation(.easeInOut(duration: 0.14), value: allActive)
+
+                ForEach(viewModel.presentDistrictIds, id: \.self) { districtId in
+                    let isActive = viewModel.selectedDistrictId == districtId
+                    let name = CityManifest.shared.district(id: districtId)?.displayName ?? districtId
+                    Button { viewModel.selectedDistrictId = isActive ? nil : districtId } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "building.2")
+                                .font(.system(size: 9, weight: .semibold))
+                            Text(name)
+                                .font(.caption.weight(isActive ? .semibold : .regular))
+                        }
+                        .foregroundStyle(isActive ? Color.white : Color.metacityTextSecondary)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5)
+                        .background(isActive ? Color.metacityPrimary : Color.metacitySurface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.metacityBorder, lineWidth: isActive ? 0 : 1))
+                    }
+                    .buttonStyle(.plain)
+                    .animation(.easeInOut(duration: 0.14), value: isActive)
+                }
+            }
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, 6)
+        }
+    }
+
     private var typeFilterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -111,6 +156,14 @@ struct PlacesView: View {
                 ScrollView {
                     LazyVStack(spacing: Spacing.sm) {
                         let featured = viewModel.filteredPlaces.filter(\.isFeatured)
+                        // Hero banner — only the #1 featured place, no type/district filter active
+                        if viewModel.selectedType == nil && viewModel.selectedDistrictId == nil,
+                           let hero = featured.first {
+                            FeaturedPlaceHero(place: hero) { selectedPlace = hero }
+                                .padding(.horizontal, Spacing.lg)
+                                .padding(.top, Spacing.md)
+                                .padding(.bottom, Spacing.xs)
+                        }
                         if !featured.isEmpty {
                             sectionHeader("INCONTOURNABLES · \(featured.count) lieux")
                             ForEach(Array(featured.enumerated()), id: \.element.id) { idx, place in
@@ -437,6 +490,75 @@ struct PlaceDetailView: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Featured place hero banner
+
+private struct FeaturedPlaceHero: View {
+    let place: PlaceEntry
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            ZStack(alignment: .bottomLeading) {
+                // Background gradient slab
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.metacityPrimary.opacity(0.70), Color.metacityBackground.opacity(0.90)],
+                            startPoint: .topTrailing, endPoint: .bottomLeading
+                        )
+                    )
+                    .frame(height: 170)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(Color.metacityPrimary.opacity(0.30), lineWidth: 1)
+                    )
+
+                // Large type icon (decorative)
+                Image(systemName: place.type.icon)
+                    .font(.system(size: 72, weight: .thin))
+                    .foregroundStyle(Color.white.opacity(0.07))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 24)
+
+                // Content
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 8, weight: .bold))
+                        Text("COUP DE CŒUR")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .tracking(1.0)
+                    }
+                    .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(red: 1.0, green: 0.80, blue: 0.20).opacity(0.16), in: Capsule())
+
+                    Text(place.name)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+
+                    HStack(spacing: 10) {
+                        Label(place.type.displayName, systemImage: place.type.icon)
+                        if let price = place.priceRange {
+                            Label(price, systemImage: "creditcard")
+                        }
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.65))
+                }
+                .padding(16)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .shadow(color: Color.metacityPrimary.opacity(0.18), radius: 12, y: 4)
+        .shadow(color: Color.black.opacity(0.25), radius: 8, y: 3)
     }
 }
 

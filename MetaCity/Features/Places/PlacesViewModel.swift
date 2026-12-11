@@ -7,18 +7,26 @@ import Combine
 final class PlacesViewModel: ObservableObject {
     @Published private(set) var places: [PlaceEntry] = []
     @Published var selectedType: PlaceType? = nil
+    @Published var selectedDistrictId: String? = nil
     @Published private(set) var currentCityId: String = ""
 
     var featured: [PlaceEntry] { places.filter(\.isFeatured) }
 
     var filteredPlaces: [PlaceEntry] {
-        guard let t = selectedType else { return places }
-        return places.filter { $0.type == t }
+        var result = places
+        if let t = selectedType { result = result.filter { $0.type == t } }
+        if let d = selectedDistrictId { result = result.filter { $0.districtId == d } }
+        return result
     }
 
     var presentTypes: [PlaceType] {
         let used = Set(places.map(\.type))
         return PlaceType.allCases.filter { used.contains($0) }
+    }
+
+    /// Districts that have at least one place entry.
+    var presentDistrictIds: [String] {
+        Array(Set(places.compactMap(\.districtId))).sorted()
     }
 
     // Cities that deserve fresher data and broader search coverage.
@@ -52,6 +60,7 @@ final class PlacesViewModel: ObservableObject {
         guard city.id != currentCityId || places.isEmpty else { return }
         currentCityId = city.id
         selectedType = nil
+        selectedDistrictId = nil
         Task {
             let loaded = await CityPlaces.loadAsync(for: city.id)
             if self.currentCityId == city.id { self.places = loaded }
