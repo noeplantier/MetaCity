@@ -1216,11 +1216,22 @@ private struct VitrineCitiesStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("VILLES VEDETTES")
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .foregroundStyle(Color.metacityTextTertiary)
-                .tracking(1.0)
-                .padding(.horizontal, Spacing.lg)
+            HStack(spacing: 6) {
+                Image(systemName: "globe.europe.africa.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Color.metacityNeonCyan)
+                Text("VILLES VEDETTES")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextSecondary)
+                    .tracking(1.0)
+                Text("\(cities.count)")
+                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(Color.metacityNeonCyan.opacity(0.70))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Color.metacityNeonCyan.opacity(0.12), in: Capsule())
+            }
+            .padding(.horizontal, Spacing.lg)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
