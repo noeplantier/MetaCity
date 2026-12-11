@@ -47,27 +47,48 @@ struct TravelPlannerView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: Spacing.lg) {
-            Image(systemName: "map.fill")
-                .font(.system(size: 56, weight: .light))
-                .foregroundStyle(Color.metacityPrimary.opacity(0.6))
-            Text("No trips planned yet")
-                .font(Font.metacityTitle3)
-                .foregroundStyle(Color.metacityTextPrimary)
-            Text("Create your first trip to organize destinations,\nactivities and places by day.")
-                .font(Font.metacityBody)
-                .foregroundStyle(Color.metacityTextSecondary)
-                .multilineTextAlignment(.center)
+        VStack(spacing: Spacing.xl) {
+            Spacer()
+            // Illustrated icon stack
+            ZStack {
+                Circle()
+                    .fill(Color.metacityPrimary.opacity(0.08))
+                    .frame(width: 120, height: 120)
+                Circle()
+                    .strokeBorder(Color.metacityPrimary.opacity(0.18), lineWidth: 1)
+                    .frame(width: 120, height: 120)
+                VStack(spacing: 4) {
+                    Image(systemName: "airplane.departure")
+                        .font(.system(size: 32, weight: .light))
+                        .foregroundStyle(Color.metacityPrimary)
+                    Image(systemName: "mappin.and.ellipse")
+                        .font(.system(size: 14, weight: .light))
+                        .foregroundStyle(Color.metacityNeonCyan.opacity(0.70))
+                }
+            }
+
+            VStack(spacing: Spacing.sm) {
+                Text("Aucun voyage planifié")
+                    .font(Font.metacityTitle3)
+                    .foregroundStyle(Color.metacityTextPrimary)
+                Text("Crée ton premier voyage pour organiser\ntes destinations, activités et lieux par jour.")
+                    .font(Font.metacityBody)
+                    .foregroundStyle(Color.metacityTextSecondary)
+                    .multilineTextAlignment(.center)
+            }
+
             Button {
                 showCreate = true
             } label: {
-                Label("Plan a Trip", systemImage: "plus")
+                Label("Planifier un voyage", systemImage: "plus")
                     .font(Font.metacityHeadline)
                     .foregroundStyle(.white)
                     .padding(.horizontal, Spacing.xl)
                     .padding(.vertical, Spacing.md)
                     .background(Color.metacityPrimary, in: Capsule())
+                    .shadow(color: Color.metacityPrimary.opacity(0.35), radius: 10, y: 4)
             }
+            Spacer()
         }
         .padding(Spacing.xl)
     }
@@ -175,9 +196,20 @@ struct TripCard: View {
                         .padding(.vertical, 3)
                         .background(statusColor.opacity(0.12), in: Capsule())
                 }
+                // City destination chip
+                if let city = CityManifest.shared.city(id: plan.destinationId) {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(statusColor)
+                            .frame(width: 5, height: 5)
+                        Text(city.displayName)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.metacityTextSecondary)
+                    }
+                }
                 Text(dateRange)
                     .font(Font.metacityCaption)
-                    .foregroundStyle(Color.metacityTextSecondary)
+                    .foregroundStyle(Color.metacityTextTertiary)
                 HStack(spacing: Spacing.sm) {
                     Label("\(plan.totalNights)n", systemImage: "moon.fill")
                     Label("\(plan.totalItems) items", systemImage: "checkmark.circle")
