@@ -945,6 +945,50 @@ private struct TopPlacesStrip: View {
 
 // MARK: - City callout card
 
+// MARK: - City trip banner
+
+private struct CityTripBanner: View {
+    let plan: TravelPlan
+
+    private static let dateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "d MMM"
+        f.locale = Locale(identifier: "fr_FR")
+        return f
+    }()
+
+    var body: some View {
+        HStack(spacing: Spacing.sm) {
+            Image(systemName: plan.isActive ? "airplane" : "calendar")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary)
+                .frame(width: 20)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(plan.isActive ? "Voyage en cours" : "Prochain voyage")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary)
+                    .tracking(0.6)
+                Text("\(plan.title)  ·  \(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.metacityTextSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+
+            Text("\(plan.totalNights)n")
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.metacityTextTertiary)
+        }
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, 8)
+        .background((plan.isActive ? Color.metacityNeonCyan : Color.metacityPrimary).opacity(0.07))
+    }
+}
+
+// MARK: - City callout card (cityFocused — now shows district list inline)
+
 private struct CityCalloutCard: View {
     let city: CityEntry
     let onSelectDistrict: (DistrictEntry) -> Void
@@ -953,6 +997,13 @@ private struct CityCalloutCard: View {
 
     @State private var featuredActivities: [ActivityEntry] = []
     @State private var featuredPlaces: [PlaceEntry] = []
+    @StateObject private var planStore = TravelPlanStore.shared
+
+    private var cityPlan: TravelPlan? {
+        planStore.plans.first(where: {
+            $0.destinationId == city.id && ($0.isActive || $0.isUpcoming)
+        })
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -987,6 +1038,12 @@ private struct CityCalloutCard: View {
             // Live weather strip
             CityWeatherWidget(city: city)
             Divider().padding(.horizontal, Spacing.md)
+
+            // Active / upcoming trip banner
+            if let plan = cityPlan {
+                CityTripBanner(plan: plan)
+                Divider().padding(.horizontal, Spacing.md)
+            }
 
             // Featured activities strip (premium, up to 3)
             if !featuredActivities.isEmpty {
