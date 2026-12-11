@@ -312,40 +312,110 @@ struct AddItemSheet: View {
     @State private var hasTime = false
     @State private var startTime = Date()
 
+    private func kindColor(_ k: TravelItem.ItemKind) -> Color {
+        switch k {
+        case .district:  return Color.metacityNeonCyan
+        case .place:     return Color(red: 0.95, green: 0.72, blue: 0.30)
+        case .activity:  return Color(red: 0.35, green: 0.90, blue: 0.55)
+        case .note:      return Color.metacityTextSecondary
+        case .transport: return Color(red: 0.55, green: 0.75, blue: 1.00)
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
                 Color.metacityBackground.ignoresSafeArea()
                 Form {
-                    Section("Type") {
-                        Picker("Kind", selection: $kind) {
-                            ForEach(TravelItem.ItemKind.allCases, id: \.self) { k in
-                                Label(k.label, systemImage: k.icon).tag(k)
+                    // Live preview card
+                    if !name.isEmpty {
+                        Section {
+                            HStack(spacing: 10) {
+                                ZStack {
+                                    Circle()
+                                        .fill(kindColor(kind).opacity(0.15))
+                                        .frame(width: 36, height: 36)
+                                    Image(systemName: kind.icon)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(kindColor(kind))
+                                }
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(name.isEmpty ? "Nom de l'étape" : name)
+                                        .font(.headline)
+                                        .foregroundStyle(name.isEmpty ? Color.metacityTextTertiary : Color.metacityTextPrimary)
+                                    if !subtitle.isEmpty {
+                                        Text(subtitle)
+                                            .font(.caption)
+                                            .foregroundStyle(Color.metacityTextSecondary)
+                                    }
+                                    HStack(spacing: 5) {
+                                        Text(kind.label.uppercased())
+                                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                            .foregroundStyle(kindColor(kind))
+                                            .padding(.horizontal, 5).padding(.vertical, 2)
+                                            .background(kindColor(kind).opacity(0.12), in: Capsule())
+                                        if hasTime {
+                                            Text(startTime, style: .time)
+                                                .font(.system(size: 8, weight: .medium, design: .monospaced))
+                                                .foregroundStyle(Color.metacityTextTertiary)
+                                        }
+                                    }
+                                }
+                                Spacer()
                             }
-                        }
-                        .pickerStyle(.segmented)
+                            .padding(.vertical, 4)
+                        } header: { Text("Aperçu") }
                     }
-                    Section("Details") {
-                        TextField("Name", text: $name)
-                        TextField("Location / address (optional)", text: $subtitle)
-                        TextField("Notes (optional)", text: $notes, axis: .vertical)
+
+                    // Kind picker
+                    Section("Type") {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(TravelItem.ItemKind.allCases, id: \.self) { k in
+                                    let selected = kind == k
+                                    Button { withAnimation(.easeInOut(duration: 0.14)) { kind = k } } label: {
+                                        VStack(spacing: 4) {
+                                            ZStack {
+                                                Circle()
+                                                    .fill(selected ? kindColor(k) : kindColor(k).opacity(0.12))
+                                                    .frame(width: 38, height: 38)
+                                                Image(systemName: k.icon)
+                                                    .font(.system(size: 14, weight: .semibold))
+                                                    .foregroundStyle(selected ? Color.white : kindColor(k))
+                                            }
+                                            Text(k.label)
+                                                .font(.system(size: 9, weight: selected ? .bold : .medium))
+                                                .foregroundStyle(selected ? kindColor(k) : Color.metacityTextSecondary)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                    }
+
+                    Section("Détails") {
+                        TextField("Nom", text: $name)
+                        TextField("Lieu / adresse (optionnel)", text: $subtitle)
+                        TextField("Notes (optionnel)", text: $notes, axis: .vertical)
                             .lineLimit(3)
                     }
-                    Section("Time") {
-                        Toggle("Set a time", isOn: $hasTime)
+                    Section("Heure") {
+                        Toggle("Définir une heure", isOn: $hasTime)
                         if hasTime {
-                            DatePicker("Start", selection: $startTime, displayedComponents: .hourAndMinute)
+                            DatePicker("Début", selection: $startTime, displayedComponents: .hourAndMinute)
                         }
                     }
                 }
                 .scrollContentBackground(.hidden)
             }
-            .navigationTitle("Add to Itinerary")
+            .navigationTitle("Ajouter une étape")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
+                    Button("Ajouter") {
                         let item = TravelItem(
                             kind: kind,
                             name: name,
