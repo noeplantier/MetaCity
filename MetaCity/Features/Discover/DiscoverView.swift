@@ -1256,14 +1256,26 @@ private struct CityCalloutCard: View {
                             Circle()
                                 .fill(moodColor(for: district).opacity(0.80))
                                 .frame(width: 8, height: 8)
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(district.displayName)
                                     .font(.metacityHeadline)
                                     .foregroundStyle(Color.metacityTextPrimary)
-                                if let focus = district.focusBuildingName {
-                                    Text(focus)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(Color.metacityTextTertiary)
+                                HStack(spacing: 6) {
+                                    if let focus = district.focusBuildingName {
+                                        Text(focus)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Color.metacityTextTertiary)
+                                    }
+                                    let poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
+                                    if poiCount > 0 {
+                                        HStack(spacing: 2) {
+                                            Image(systemName: "mappin.and.ellipse")
+                                                .font(.system(size: 8))
+                                            Text("\(poiCount) POI")
+                                                .font(.system(size: 9, design: .monospaced))
+                                        }
+                                        .foregroundStyle(Color.metacityNeonCyan.opacity(0.70))
+                                    }
                                 }
                             }
                             Spacer()
