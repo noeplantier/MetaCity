@@ -2550,15 +2550,30 @@ private struct GlobalSearchDropdown: View {
     @ViewBuilder
     private func resultRow(_ result: GlobalSearchResult) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: result.icon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(iconColor(for: result))
-                .frame(width: 22)
+            ZStack {
+                Circle()
+                    .fill(iconColor(for: result).opacity(0.18))
+                    .frame(width: 28, height: 28)
+                Image(systemName: result.icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(iconColor(for: result))
+            }
             VStack(alignment: .leading, spacing: 1) {
-                Text(result.name)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.92))
-                    .lineLimit(1)
+                HStack(spacing: 5) {
+                    Text(result.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.92))
+                        .lineLimit(1)
+                    // 3D badge for district results
+                    if case .district(let d, _) = result.kind, d.dataBundled {
+                        Text("3D")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .foregroundStyle(Color.metacityNeonCyan)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 2)
+                            .background(Color.metacityNeonCyan.opacity(0.14), in: Capsule())
+                    }
+                }
                 Text(result.subtitle)
                     .font(.system(size: 10))
                     .foregroundStyle(Color.white.opacity(0.45))
@@ -2570,7 +2585,7 @@ private struct GlobalSearchDropdown: View {
                 .foregroundStyle(iconColor(for: result).opacity(0.60))
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.vertical, 8)
     }
 
     @ViewBuilder
