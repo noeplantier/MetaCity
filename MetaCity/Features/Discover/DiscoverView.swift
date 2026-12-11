@@ -342,6 +342,14 @@ struct DiscoverView: View {
                         .padding(.top, 4)
                     }
 
+                    // District info badge (top-right, below nav bar)
+                    HStack {
+                        Spacer()
+                        DistrictInfoBadge(city: city, district: district)
+                            .padding(.trailing, Spacing.lg)
+                            .padding(.top, 6)
+                    }
+
                     Spacer()
 
                     // Floating mini-map — hidden when a venue card is open
@@ -953,6 +961,57 @@ private struct TopPlacesStrip: View {
 }
 
 // MARK: - City callout card
+
+// MARK: - District info badge (districtExplore top-right)
+
+private struct DistrictInfoBadge: View {
+    let city: CityEntry
+    let district: DistrictEntry
+
+    @State private var districtData: District? = nil
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ShareLink(
+                item: "Explore \(district.displayName) in MetaCity! metacityapp://district/\(district.id)",
+                subject: Text(district.displayName),
+                message: Text("\(district.displayName) · \(city.displayName)")
+            ) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.metacityTextSecondary)
+            }
+            .buttonStyle(.plain)
+
+            if let d = districtData {
+                Divider().frame(height: 12).opacity(0.4)
+                HStack(spacing: 3) {
+                    Image(systemName: "building.2")
+                        .font(.system(size: 9))
+                    Text("\(d.buildings.count)")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                }
+                .foregroundStyle(Color.metacityTextSecondary)
+                if !d.roads.isEmpty {
+                    HStack(spacing: 3) {
+                        Image(systemName: "road.lanes")
+                            .font(.system(size: 9))
+                        Text("\(d.roads.count)")
+                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    }
+                    .foregroundStyle(Color.metacityTextSecondary)
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .task(id: district.id) {
+            districtData = District.load(named: district.id)
+        }
+    }
+}
 
 // MARK: - Recently explored districts strip (world map)
 
