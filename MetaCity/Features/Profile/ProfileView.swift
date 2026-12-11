@@ -579,24 +579,57 @@ struct ProfileView: View {
 
     private func travelCityCard(city: CityEntry, visitedIds: Set<String>) -> some View {
         let count = city.districts.filter { visitedIds.contains($0.id) }.count
-        return VStack(spacing: 5) {
-            Image(systemName: "building.2.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(Color.metacityNeonCyan)
-            Text(city.displayName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.metacityTextPrimary)
-                .lineLimit(1)
-            Text("\(count)/\(city.districts.count) quartiers")
-                .font(.system(size: 9, weight: .medium))
-                .foregroundStyle(Color.metacityTextTertiary)
+        let total = max(city.districts.count, 1)
+        let fraction = Double(count) / Double(total)
+        return VStack(alignment: .leading, spacing: 0) {
+            // Mini gradient header
+            ZStack(alignment: .bottomLeading) {
+                LinearGradient(
+                    colors: [Color.metacityNeonCyan.opacity(0.55), Color.metacityPrimary.opacity(0.25)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                .frame(height: 44)
+                Image(systemName: "building.2.fill")
+                    .font(.system(size: 24, weight: .ultraLight))
+                    .foregroundStyle(Color.white.opacity(0.10))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, 6)
+            }
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 12, topTrailingRadius: 12))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(city.displayName)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color.metacityTextPrimary)
+                    .lineLimit(1)
+
+                // Progress bar
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color.metacityNeonCyan.opacity(0.14))
+                            .frame(height: 3)
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(Color.metacityNeonCyan)
+                            .frame(width: geo.size.width * fraction, height: 3)
+                    }
+                }
+                .frame(height: 3)
+
+                Text("\(count)/\(total) quartiers")
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundStyle(Color.metacityTextTertiary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
         }
-        .frame(width: 88, height: 80)
+        .frame(width: 100)
         .background(Color.metacitySurface,
                      in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.metacityNeonCyan.opacity(0.30), lineWidth: 1)
+                .strokeBorder(Color.metacityNeonCyan.opacity(0.28), lineWidth: 1)
         )
     }
 
