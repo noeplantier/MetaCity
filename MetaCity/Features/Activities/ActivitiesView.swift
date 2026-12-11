@@ -3,6 +3,7 @@ import SwiftUI
 struct ActivitiesView: View {
     @ObservedObject var viewModel: ActivitiesViewModel
     @State private var selectedActivity: ActivityEntry? = nil
+    @State private var sortByName = false
 
     var body: some View {
         NavigationStack {
@@ -12,8 +13,13 @@ struct ActivitiesView: View {
                     cityPicker
                     categoryBar
                     filterBar
+                    // Result count + sort row
+                    if !viewModel.searchText.isEmpty || viewModel.selectedCategory != nil
+                        || viewModel.selectedDuration != nil || viewModel.selectedPriceRange != nil {
+                        searchResultBar
+                    }
                     Divider().background(Color.metacityBorder)
-                    activityGrid
+                    activityGrid(sortByName: sortByName)
                 }
             }
             .navigationTitle("Activités")
@@ -116,9 +122,38 @@ struct ActivitiesView: View {
         }
     }
 
+    // MARK: - Search result bar
+
+    private var searchResultBar: some View {
+        HStack {
+            let count = viewModel.filteredActivities.count
+            Text("\(count) résultat\(count == 1 ? "" : "s")")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(Color.metacityNeonCyan)
+            Spacer()
+            Button {
+                withAnimation(.easeInOut(duration: 0.14)) { sortByName.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: sortByName ? "textformat.abc" : "star.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                    Text(sortByName ? "A–Z" : "Premium d'abord")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(Color.metacityPrimary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(Color.metacityPrimary.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, Spacing.lg)
+        .padding(.vertical, 6)
+    }
+
     // MARK: - Card grid
 
-    private var activityGrid: some View {
+    private func activityGrid(sortByName: Bool) -> some View {
         Group {
             if viewModel.filteredActivities.isEmpty {
                 emptyState
@@ -136,9 +171,10 @@ struct ActivitiesView: View {
                             .padding(.bottom, Spacing.sm)
                         }
                         // Grid
-                        let gridActivities = viewModel.selectedCategory == nil
+                        let base = viewModel.selectedCategory == nil
                             ? viewModel.filteredActivities.filter { $0.id != viewModel.spotlightActivity?.id }
                             : viewModel.filteredActivities
+                        let gridActivities = sortByName ? base.sorted { $0.name < $1.name } : base
                         LazyVGrid(
                             columns: [
                                 GridItem(.flexible(), spacing: Spacing.md),
