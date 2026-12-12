@@ -365,51 +365,59 @@ struct TravelPlanDetailView: View {
     }
 
     private func daySection(day: TravelDay, plan: TravelPlan) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Day header
-            HStack(spacing: Spacing.sm) {
-                // Drag handle (visual cue)
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.metacityTextTertiary.opacity(0.50))
-                    .frame(width: 20)
+        let dayIndex = (plan.days.firstIndex(where: { $0.id == day.id }) ?? 0) + 1
+        let isDone = !day.items.isEmpty
+        let accentColor: Color = isDone ? Color.metacitySuccess : Color.metacityPrimary
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        // Completion dot: green when items ≥ 1, dim circle otherwise
+        return VStack(alignment: .leading, spacing: 0) {
+            // Gradient day header card
+            ZStack(alignment: .leading) {
+                LinearGradient(
+                    colors: [accentColor.opacity(0.14), Color.clear],
+                    startPoint: .leading, endPoint: .trailing
+                )
+                HStack(spacing: 12) {
+                    // Day number circle
+                    ZStack {
                         Circle()
-                            .fill(day.items.isEmpty ? Color.metacityTextTertiary.opacity(0.25) : Color.metacitySuccess)
-                            .frame(width: 7, height: 7)
-
-                        Text(day.label)
-                            .font(Font.metacityHeadline)
-                            .foregroundStyle(Color.metacityTextPrimary)
-                        // Item count pill
-                        if !day.items.isEmpty {
-                            Text("\(day.items.count)")
-                                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                .foregroundStyle(Color.metacityPrimary)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.metacityPrimary.opacity(0.14), in: Capsule())
-                        }
+                            .fill(accentColor.opacity(isDone ? 0.20 : 0.10))
+                            .frame(width: 36, height: 36)
+                        Text("\(dayIndex)")
+                            .font(.system(size: 14, weight: .black, design: .rounded))
+                            .foregroundStyle(accentColor)
                     }
-                    Text(day.date, style: .date)
-                        .font(Font.metacityCaption)
-                        .foregroundStyle(Color.metacityTextSecondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(day.label)
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(Color.metacityTextPrimary)
+                            if !day.items.isEmpty {
+                                Text("\(day.items.count) étapes")
+                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(accentColor)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(accentColor.opacity(0.14), in: Capsule())
+                            }
+                        }
+                        Text(day.date, style: .date)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(Color.metacityTextTertiary)
+                    }
+                    Spacer()
+                    Button {
+                        selectedDay = day.id
+                        showAddItem = true
+                    } label: {
+                        Image(systemName: "plus.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundStyle(Color.metacityPrimary)
+                    }
                 }
-                Spacer()
-                Button {
-                    selectedDay = day.id
-                    showAddItem = true
-                } label: {
-                    Image(systemName: "plus.circle")
-                        .foregroundStyle(Color.metacityPrimary)
-                        .font(.title3)
-                }
+                .padding(.horizontal, Spacing.lg)
+                .padding(.vertical, Spacing.sm)
             }
-            .padding(.horizontal, Spacing.lg)
-            .padding(.vertical, Spacing.md)
+            .padding(.bottom, Spacing.xs)
 
             if day.items.isEmpty {
                 HStack(spacing: Spacing.sm) {
