@@ -518,8 +518,8 @@ struct DiscoverView: View {
                     .animation(.easeInOut(duration: 0.14), value: isActive)
                 }
             }
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .hudGlass(in: Capsule(), tint: 0.60)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
             .padding(.leading, Spacing.lg)
             Spacer()
         }
@@ -1229,8 +1229,8 @@ private struct DistrictInfoBadge: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .hudGlass(in: RoundedRectangle(cornerRadius: 14, style: .continuous), tint: 0.55)
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
         .task(id: district.id) {
             districtData = District.load(named: district.id)
             poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
@@ -2628,6 +2628,22 @@ private struct MiniPOIListView: View {
     }
 }
 
+// MARK: - HUD glass
+
+private extension View {
+    /// Dark glass for HUD chips floating over the 3D scene. The scene is always daytime now, so a bare
+    /// `.ultraThinMaterial` blurs to a pale grey and the accent-blue / white HUD text drops to ~2:1
+    /// contrast. A navy tint under the blur keeps the chip dark whatever is behind it.
+    func hudGlass<S: InsettableShape>(in shape: S, tint: Double = 0.62) -> some View {
+        background {
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(Color.metacityHUDBackground.opacity(tint))
+            }
+        }
+    }
+}
+
 // MARK: - Drone cockpit overlay
 
 /// Full-screen heads-up display shown while `activeViewPreset == .drone`.
@@ -2655,8 +2671,8 @@ private struct DroneCockpitOverlay: View {
                     .foregroundStyle(Color.metacityPrimary)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.metacityPrimary.opacity(0.35), lineWidth: 0.5))
+                    .hudGlass(in: Capsule(), tint: 0.78)
+                    .overlay(Capsule().strokeBorder(Color.metacityPrimary.opacity(0.55), lineWidth: 0.75))
                 }
                 Spacer()
                 Text("◈ DRONE")
@@ -2665,8 +2681,8 @@ private struct DroneCockpitOverlay: View {
                     .foregroundStyle(Color.metacityPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(Color.metacityPrimary.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
-                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.metacityPrimary.opacity(0.5), lineWidth: 0.5))
+                    .hudGlass(in: RoundedRectangle(cornerRadius: 4), tint: 0.78)
+                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.metacityPrimary.opacity(0.65), lineWidth: 0.75))
             }
             .padding(.horizontal, 20)
             .padding(.top, 56)
@@ -2683,8 +2699,8 @@ private struct DroneCockpitOverlay: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 320)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.metacityPrimary.opacity(0.35), lineWidth: 0.5))
+            .hudGlass(in: RoundedRectangle(cornerRadius: 10), tint: 0.78)
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.metacityPrimary.opacity(0.55), lineWidth: 0.75))
             .padding(.bottom, 52)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -2695,7 +2711,7 @@ private struct DroneCockpitOverlay: View {
             Text(label)
                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
                 .tracking(1.4)
-                .foregroundStyle(Color.metacityPrimary.opacity(0.65))
+                .foregroundStyle(Color.white.opacity(0.62))
             Text(value)
                 .font(.system(size: 18, weight: .bold, design: .monospaced))
                 .foregroundStyle(Color.metacityPrimary)
