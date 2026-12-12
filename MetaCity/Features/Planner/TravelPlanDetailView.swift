@@ -233,7 +233,7 @@ struct TravelPlanDetailView: View {
                         .foregroundStyle(Color.metacityTextTertiary)
                         .tracking(0.8)
                     Spacer()
-                    Text("\(plan.days.filter { !$0.items.isEmpty }.count) / \(plan.days.count) jours")
+                    Text("\(plan.days.filter { !$0.items.isEmpty }.count) / \(plan.days.count) \(plan.days.count.frNoun("jour"))")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundStyle(Color.metacityTextTertiary)
                 }
@@ -392,7 +392,7 @@ struct TravelPlanDetailView: View {
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(Color.metacityTextPrimary)
                             if !day.items.isEmpty {
-                                Text("\(day.items.count) étape\(day.items.count > 1 ? "s" : "")")
+                                Text("\(day.items.count) \(day.items.count.frNoun("étape"))")
                                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                                     .foregroundStyle(accentColor)
                                     .padding(.horizontal, 6)

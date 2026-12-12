@@ -200,7 +200,7 @@ struct DiscoverView: View {
                             viewModel.selectGlobalSearchResult(GlobalSearchResult(
                                 id: city.id,
                                 name: city.displayName,
-                                subtitle: "\(city.districts.count) quartiers",
+                                subtitle: "\(city.districts.count) \(city.districts.count.frNoun("quartier"))",
                                 icon: "globe",
                                 kind: .city(city)
                             ))
@@ -1362,7 +1362,7 @@ private struct VitrineCitiesStrip: View {
                                         .foregroundStyle(Color.metacityTextPrimary)
                                         .lineLimit(1)
                                     if bundledCount > 0 {
-                                        Text("\(bundledCount) quartiers")
+                                        Text("\(bundledCount) \(bundledCount.frNoun("quartier"))")
                                             .font(.system(size: 8, design: .monospaced))
                                             .foregroundStyle(Color.metacityTextTertiary)
                                     }
@@ -1469,7 +1469,7 @@ private struct CityCalloutCard: View {
                             .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                         Text(city.districts.isEmpty
                              ? "Données 3D en préparation"
-                             : "\(city.districts.count) quartiers en 3D")
+                             : "\(city.districts.count) \(city.districts.count.frNoun("quartier")) en 3D")
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(city.districts.isEmpty
                                              ? .white.opacity(0.70)
@@ -2990,7 +2990,7 @@ private struct GlobalSearchDropdown: View {
                         HStack(spacing: 2) {
                             Image(systemName: "building.2")
                                 .font(.system(size: 8))
-                            Text("\(districtCount) quartiers")
+                            Text("\(districtCount) \(districtCount.frNoun("quartier"))")
                                 .font(.system(size: 9, design: .monospaced))
                         }
                         .foregroundStyle(accentGreen.opacity(0.70))

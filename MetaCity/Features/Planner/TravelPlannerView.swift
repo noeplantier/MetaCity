@@ -5,14 +5,28 @@ import SwiftUI
 struct TravelPlannerView: View {
     @StateObject private var store = TravelPlanStore.shared
     @State private var showCreate = false
-    @State private var selectedPlanId: UUID?
-    @State private var navigateToPlan = false
+    /// Plan ids pushed on the stack.
+    @State private var path: [UUID] = []
+    /// Trip to open as soon as the planner appears (deep link from Profile). Consumed once, so
+    /// popping back to the list doesn't push it again. A pre-populated `path` / pre-set
+    /// `navigationDestination(isPresented:)` were both ignored when presented inside a sheet.
+    @State private var pendingPlanId: UUID?
+
+    /// Pass a plan id to open the planner already pushed on that trip's detail screen.
+    init(initialPlanId: UUID? = nil) {
+        _pendingPlanId = State(initialValue: initialPlanId)
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ZStack {
                 Color.metacityBackground.ignoresSafeArea()
                 content
+            }
+            .task {
+                guard let id = pendingPlanId else { return }
+                pendingPlanId = nil
+                path.append(id)
             }
             .navigationTitle("Travel Planner")
             .navigationBarTitleDisplayMode(.large)
@@ -29,10 +43,8 @@ struct TravelPlannerView: View {
                     store.save(plan)
                 }
             }
-            .navigationDestination(isPresented: $navigateToPlan) {
-                if let id = selectedPlanId {
-                    TravelPlanDetailView(planId: id)
-                }
+            .navigationDestination(for: UUID.self) { planId in
+                TravelPlanDetailView(planId: planId)
             }
         }
     }
@@ -133,7 +145,7 @@ struct TravelPlannerView: View {
             .shadow(color: .black.opacity(0.10), radius: 4, y: 2)
             .padding(.horizontal, Spacing.lg)
             .padding(.vertical, Spacing.xs)
-            .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
+            .onTapGesture { path.append(plan.id) }
     }
 
     private var plannerSummary: some View {
@@ -240,10 +252,6 @@ struct TripCard: View {
         return days <= 30 ? "in \(days)d" : "Upcoming"
     }
 
-    private func plural(_ count: Int, _ word: String) -> String {
-        count > 1 ? word + "s" : word
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Destination gradient header
@@ -317,11 +325,11 @@ struct TripCard: View {
                         .foregroundStyle(Color.metacityTextTertiary)
                     // Stats row
                     HStack(spacing: 8) {
-                        statBadge(value: "\(plan.totalNights)", unit: plural(plan.totalNights, "nuit"), icon: "moon.fill")
-                        statBadge(value: "\(plan.totalItems)", unit: plural(plan.totalItems, "étape"), icon: "checkmark.circle.fill")
+                        statBadge(value: "\(plan.totalNights)", unit: plan.totalNights.frNoun("nuit"), icon: "moon.fill")
+                        statBadge(value: "\(plan.totalItems)", unit: plan.totalItems.frNoun("étape"), icon: "checkmark.circle.fill")
                         if !plan.referencedDistrictIds.isEmpty {
                             let districtCount = plan.referencedDistrictIds.count
-                            statBadge(value: "\(districtCount)", unit: plural(districtCount, "quartier"), icon: "building.2.fill")
+                            statBadge(value: "\(districtCount)", unit: districtCount.frNoun("quartier"), icon: "building.2.fill")
                         }
                     }
                     .padding(.top, 2)
@@ -527,7 +535,7 @@ struct CityPickerSheet: View {
                                         HStack(spacing: 4) {
                                             Image(systemName: "building.2")
                                                 .font(.system(size: 8, weight: .semibold))
-                                            Text("\(city.districts.count) quartiers")
+                                            Text("\(city.districts.count) \(city.districts.count.frNoun("quartier"))")
                                                 .font(.system(size: 9, design: .monospaced))
                                         }
                                         .foregroundStyle(Color.white.opacity(0.70))

@@ -179,6 +179,7 @@
 		A7568A5A284C40ABB84AA11A /* pois_vancouverdowntown.json in Resources */ = {isa = PBXBuildFile; fileRef = 9DB8D24D43354F34CD17BC21 /* pois_vancouverdowntown.json */; };
 		A7758E5733648012B750FDFC /* CoreLocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665400164743B7B91D83D477 /* CoreLocationProvider.swift */; };
 		AA11BB22CC33DD44EE55FF67 /* SafeRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF66 /* SafeRun.swift */; };
+		0BB3E57138E24B09A111F67F /* Pluralization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38AB50E04D144266AF8093BD /* Pluralization.swift */; };
 		ABAB57D5323A8FF94C4A3959 /* EuropeMapOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 383FFA7D36ED28878C62E015 /* EuropeMapOverlayView.swift */; };
 		AD1AAFF2C04093FCE72C35F5 /* Ancol.json in Resources */ = {isa = PBXBuildFile; fileRef = CEA8D8A6F27CA05D48676CB4 /* Ancol.json */; };
 		AF432D5322905DFD67E4ACF3 /* MockAuthRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6D606A8C23CD8C013B6B75 /* MockAuthRepository.swift */; };
@@ -412,6 +413,7 @@
 		A7C05DBB18308DAA377B23D0 /* SectionHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionHeader.swift; sourceTree = "<group>"; };
 		A9BAEDCE554E89DD2F2191FA /* pois_ancol.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ancol.json; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE55FF66 /* SafeRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeRun.swift; sourceTree = "<group>"; };
+		38AB50E04D144266AF8093BD /* Pluralization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pluralization.swift; sourceTree = "<group>"; };
 		AABE3124298B17E5F3D59722 /* contacts_jakarta.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = contacts_jakarta.json; sourceTree = "<group>"; };
 		AB903683595065C6147C0CAD /* SpeechSearchManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechSearchManager.swift; sourceTree = "<group>"; };
 		AD2A348602BB61D7BBCBD65E /* KotaTua.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = KotaTua.json; sourceTree = "<group>"; };
@@ -675,6 +677,7 @@
 				B7F3C8F8D70A5629CDBB4ABC /* AppEnvironment.swift */,
 				95E2C0F9A3366005DFDD86DD /* AppSelectionStore.swift */,
 				AA11BB22CC33DD44EE55FF66 /* SafeRun.swift */,
+				38AB50E04D144266AF8093BD /* Pluralization.swift */,
 				CEE34A87C75B80B4DFCCC6A5 /* AppTab.swift */,
 				903AC114C343A87391C0314C /* MetaCityApp.swift */,
 				80EED36066BFFA5B68D39266 /* RootView.swift */,
@@ -1246,6 +1249,7 @@
 				068432A4D04558889720E4A7 /* ActivityEntry.swift in Sources */,
 				6E5CD93BCE4E9610D180FEAB /* AppEnvironment.swift in Sources */,
 				AA11BB22CC33DD44EE55FF67 /* SafeRun.swift in Sources */,
+				0BB3E57138E24B09A111F67F /* Pluralization.swift in Sources */,
 				2F9470AA525583468A10C59E /* AppSelectionStore.swift in Sources */,
 				A116775CFDC8CB5E58FC9E59 /* AppTab.swift in Sources */,
 				0C6CB848A1A18C498656E639 /* AppTextFieldStyle.swift in Sources */,

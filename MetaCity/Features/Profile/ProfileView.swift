@@ -6,7 +6,13 @@ struct ProfileView: View {
     @StateObject private var favStore = FavoritesStore.shared
     @State private var isLoggingOut = false
     @State private var showSettings = false
-    @State private var showPlanner = false
+    /// What the planner sheet should open on. Carried by `sheet(item:)` so the trip id reaches the
+    /// sheet's content directly instead of being re-read from `@State` at presentation time.
+    private struct PlannerRoute: Identifiable {
+        let id = UUID()
+        let planId: UUID?
+    }
+    @State private var plannerRoute: PlannerRoute?
     @State private var favoritesTab: String = "district"
     @Environment(\.scenePhase) private var scenePhase
 
@@ -130,7 +136,8 @@ struct ProfileView: View {
                             .tracking(0.8)
                         Text("·")
                             .foregroundStyle(Color.metacityPrimary.opacity(0.40))
-                        Text("\(viewModel.preferences.visitedDistrictIds.count) quartiers explorés")
+                        let exploredCount = viewModel.preferences.visitedDistrictIds.count
+                        Text("\(exploredCount) \(exploredCount.frNoun("quartier")) \(exploredCount.frNoun("exploré"))")
                             .font(.system(size: 8, design: .monospaced))
                     }
                     .foregroundStyle(Color.metacityPrimary)
@@ -270,12 +277,12 @@ struct ProfileView: View {
             // XP progress bar
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("XP · \(visited) quartiers")
+                    Text("XP · \(visited) \(visited.frNoun("quartier"))")
                         .font(.system(size: 8, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color.metacityTextTertiary)
                         .tracking(0.5)
                     Spacer()
-                    Text("NIV. \(level + 1) dans \(3 - xpInLevel) quartiers")
+                    Text("NIV. \(level + 1) dans \(3 - xpInLevel) \((3 - xpInLevel).frNoun("quartier"))")
                         .font(.system(size: 8, weight: .semibold, design: .monospaced))
                         .foregroundStyle(cyan.opacity(0.55))
                 }
@@ -801,7 +808,7 @@ struct ProfileView: View {
                     .foregroundStyle(Color.metacityTextSecondary)
                 Spacer()
                 Button {
-                    showPlanner = true
+                    openPlanner()
                 } label: {
                     Text("See all")
                         .font(Font.metacityCaption.bold())
@@ -812,14 +819,17 @@ struct ProfileView: View {
 
             // Upcoming trip countdown card
             if let next = planStore.plans.filter({ $0.isUpcoming || $0.isActive }).min(by: { $0.startDate < $1.startDate }) {
-                TripCountdownCard(plan: next)
-                    .padding(.horizontal, Spacing.md)
+                Button { openPlanner(next.id) } label: {
+                    TripCountdownCard(plan: next)
+                }
+                .buttonStyle(PressableScaleStyle())
+                .padding(.horizontal, Spacing.md)
             }
 
             if planStore.plans.isEmpty {
                 // Empty state CTA
                 Button {
-                    showPlanner = true
+                    openPlanner()
                 } label: {
                     HStack(spacing: Spacing.md) {
                         Image(systemName: "map.fill")
@@ -848,7 +858,9 @@ struct ProfileView: View {
                 // Show up to 3 trips
                 VStack(spacing: 0) {
                     ForEach(Array((planStore.active + planStore.upcoming + planStore.past).prefix(3))) { plan in
-                        NavigationLink(destination: TravelPlanDetailView(planId: plan.id)) {
+                        // A NavigationLink here was inert: Profile has no NavigationStack.
+                        // Open the planner sheet deep-linked to this trip instead.
+                        Button { openPlanner(plan.id) } label: {
                             HStack(spacing: Spacing.md) {
                                 Circle()
                                     .fill(plan.isActive ? Color.metacitySuccess : (plan.isUpcoming ? Color.metacityPrimary : Color.metacityTextTertiary))
@@ -857,7 +869,7 @@ struct ProfileView: View {
                                     Text(plan.title)
                                         .font(Font.metacityCaption.bold())
                                         .foregroundStyle(Color.metacityTextPrimary)
-                                    Text("\(plan.destination) · \(plan.totalNights) nights")
+                                    Text("\(plan.destination) · \(plan.totalNights) \(plan.totalNights == 1 ? "night" : "nights")")
                                         .font(Font.metacityCaption)
                                         .foregroundStyle(Color.metacityTextSecondary)
                                 }
@@ -868,6 +880,7 @@ struct ProfileView: View {
                             }
                             .padding(.horizontal, Spacing.md)
                             .padding(.vertical, Spacing.sm)
+                            .contentShape(Rectangle())   // whole row is the hit area, not just the text
                         }
                         .buttonStyle(.plain)
                         if plan.id != (planStore.active + planStore.upcoming + planStore.past).prefix(3).last?.id {
@@ -876,7 +889,7 @@ struct ProfileView: View {
                     }
                     if planStore.plans.count > 3 {
                         Button {
-                            showPlanner = true
+                            openPlanner()
                         } label: {
                             Text("+ \(planStore.plans.count - 3) more trips")
                                 .font(Font.metacityCaption.bold())
@@ -893,9 +906,14 @@ struct ProfileView: View {
         }
         .padding(.top, Spacing.md)
         .padding(.bottom, Spacing.sm)
-        .sheet(isPresented: $showPlanner) {
-            TravelPlannerView()
+        .sheet(item: $plannerRoute) { route in
+            TravelPlannerView(initialPlanId: route.planId)
         }
+    }
+
+    /// Opens the planner sheet, optionally deep-linked to one trip's detail screen.
+    private func openPlanner(_ planId: UUID? = nil) {
+        plannerRoute = PlannerRoute(planId: planId)
     }
 
     // MARK: - Favorites section
@@ -1449,7 +1467,7 @@ private struct TripCountdownCard: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Color.metacityTextPrimary)
                         .lineLimit(1)
-                    Text("\(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))  ·  \(plan.totalNights) nuits")
+                    Text("\(Self.dateFormatter.string(from: plan.startDate)) – \(Self.dateFormatter.string(from: plan.endDate))  ·  \(plan.totalNights) \(plan.totalNights.frNoun("nuit"))")
                         .font(.system(size: 10))
                         .foregroundStyle(Color.metacityTextSecondary)
                 }

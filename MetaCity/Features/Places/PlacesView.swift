@@ -240,7 +240,7 @@ struct PlacesView: View {
                                 .padding(.bottom, Spacing.xs)
                         }
                         if !featured.isEmpty {
-                            sectionHeader("INCONTOURNABLES · \(featured.count) lieux")
+                            sectionHeader("INCONTOURNABLES · \(featured.count) \(featured.count.frNoun("lieu", plural: "lieux"))")
                             ForEach(Array(featured.enumerated()), id: \.element.id) { idx, place in
                                 PlaceCard(place: place, rank: idx < 3 ? idx + 1 : nil) { selectedPlace = place }
                                     .padding(.horizontal, Spacing.lg)
