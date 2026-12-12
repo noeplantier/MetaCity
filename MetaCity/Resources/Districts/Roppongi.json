@@ -77,7 +77,8 @@
         {"x": 120, "z": 0}
       ],
       "width": 15.0,
-      "kind": "main"
+      "kind": "main",
+      "osmID": "roppongi_road_1"
     },
     {
       "name": "Keyaki-zaka",
@@ -86,7 +87,8 @@
         {"x": 0, "z": 80}
       ],
       "width": 10.0,
-      "kind": "secondary"
+      "kind": "secondary",
+      "osmID": "roppongi_road_2"
     }
   ],
   "greenZones": [
@@ -97,7 +99,9 @@
         {"x": 55, "z": 20},
         {"x": 55, "z": 40},
         {"x": 35, "z": 40}
-      ]
+      ],
+      "osmID": "roppongi_green_1"
     }
-  ]
+  ],
+  "sourceAttribution": "MetaCity simplified placeholder footprints (hand-authored landmarks; not OpenStreetMap data)"
 }

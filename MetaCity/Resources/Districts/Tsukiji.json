@@ -117,7 +117,7 @@
         {"x": 55.34, "z": 15.23},
         {"x": 68.78, "z": 18.45},
         {"x": 75.23, "z": 16.56},
-        {"x": 78.90, "z": 10.23},
+        {"x": 78.9, "z": 10.23},
         {"x": 77.45, "z": 3.89},
         {"x": 70.12, "z": 1.34},
         {"x": 63.56, "z": 3.12},
@@ -192,7 +192,8 @@
         {"x": 60.0, "z": 65.0},
         {"x": 100.0, "z": 70.0},
         {"x": 140.0, "z": 75.0}
-      ]
+      ],
+      "osmID": "tsukiji_road_1"
     },
     {
       "kind": "secondary",
@@ -201,7 +202,8 @@
         {"x": 65.0, "z": 50.0},
         {"x": 70.0, "z": 70.0},
         {"x": 75.0, "z": 90.0}
-      ]
+      ],
+      "osmID": "tsukiji_road_2"
     },
     {
       "kind": "pedestrian",
@@ -209,7 +211,8 @@
         {"x": 40.0, "z": 40.0},
         {"x": 50.0, "z": 45.0},
         {"x": 60.0, "z": 50.0}
-      ]
+      ],
+      "osmID": "tsukiji_road_3"
     },
     {
       "kind": "footway",
@@ -217,7 +220,8 @@
         {"x": 80.0, "z": 20.0},
         {"x": 90.0, "z": 30.0},
         {"x": 100.0, "z": 40.0}
-      ]
+      ],
+      "osmID": "tsukiji_road_4"
     }
   ],
   "greenZones": [
@@ -228,10 +232,12 @@
         {"x": 155.0, "z": 45.0},
         {"x": 150.0, "z": 30.0},
         {"x": 120.0, "z": 32.0}
-      ]
+      ],
+      "osmID": "tsukiji_green_1"
     }
   ],
   "extent": 650.0,
   "center": {"x": 75.0, "z": 55.0},
-  "buildingCentroid": {"x": 72.34, "z": 52.67}
+  "buildingCentroid": {"x": 72.34, "z": 52.67},
+  "sourceAttribution": "MetaCity simplified placeholder footprints (hand-authored landmarks; not OpenStreetMap data)"
 }

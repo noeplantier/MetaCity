@@ -351,7 +351,7 @@
    ],
    "heightMeters": 8.0,
    "isHeightEstimated": false,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "91725747"
   },
   {
@@ -420,7 +420,7 @@
    ],
    "heightMeters": 4.0,
    "isHeightEstimated": false,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "91725751"
   },
   {
@@ -670,7 +670,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "138585452"
   },
   {
@@ -891,7 +891,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "144791572"
   },
   {
@@ -1724,7 +1724,7 @@
    ],
    "heightMeters": 8.0,
    "isHeightEstimated": false,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "144791600"
   },
   {
@@ -2593,7 +2593,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "145344085"
   },
   {
@@ -4117,7 +4117,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "145344195"
   },
   {
@@ -4297,7 +4297,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "145344201"
   },
   {
@@ -4848,7 +4848,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "146352413"
   },
   {
@@ -5539,7 +5539,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "153990150"
   },
   {
@@ -6093,7 +6093,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "158745640"
   },
   {
@@ -6374,7 +6374,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "158745679"
   },
   {
@@ -7247,7 +7247,7 @@
    ],
    "heightMeters": 12.0,
    "isHeightEstimated": false,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "158745904"
   },
   {
@@ -12909,7 +12909,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "170419734"
   },
   {
@@ -63601,7 +63601,7 @@
    ],
    "heightMeters": 20.0,
    "isHeightEstimated": false,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "203960901"
   },
   {
@@ -67100,7 +67100,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "209320842"
   },
   {
@@ -71256,7 +71256,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "220491267"
   },
   {
@@ -71417,7 +71417,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "220491278"
   },
   {
@@ -78746,7 +78746,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "229411831"
   },
   {
@@ -84668,7 +84668,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "229777304"
   },
   {
@@ -91080,7 +91080,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "231169877"
   },
   {
@@ -95322,7 +95322,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "231210481"
   },
   {
@@ -117413,7 +117413,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "231439502"
   },
   {
@@ -123560,7 +123560,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "506186606"
   },
   {
@@ -136653,7 +136653,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "564669934"
   },
   {
@@ -145264,7 +145264,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "769199763"
   },
   {
@@ -145317,7 +145317,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "769199764"
   },
   {
@@ -147054,7 +147054,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "821568880"
   },
   {
@@ -156416,7 +156416,7 @@
    ],
    "heightMeters": 18.0,
    "isHeightEstimated": true,
-   "style": "tokyoTemple",
+   "style": "religious",
    "osmID": "1269060311"
   },
   {
