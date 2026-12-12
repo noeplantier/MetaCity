@@ -1454,18 +1454,26 @@ private struct CityCalloutCard: View {
             // Satellite cover thumbnail
             ZStack(alignment: .bottomLeading) {
                 CityMapThumbnailView(city: city)
+                    .overlay(
+                        LinearGradient(
+                            colors: [Color.clear, Color.black.opacity(0.70)],
+                            startPoint: .center, endPoint: .bottom
+                        )
+                        .allowsHitTesting(false)
+                    )
                 HStack(alignment: .bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(city.displayName)
                             .font(.metacityTitle)
                             .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                         Text(city.districts.isEmpty
                              ? "Données 3D en préparation"
                              : "\(city.districts.count) quartiers en 3D")
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(city.districts.isEmpty
-                                             ? .white.opacity(0.55)
-                                             : Color.metacityPrimary)
+                                             ? .white.opacity(0.70)
+                                             : Color.metacityNeonCyan)
                             .tracking(0.5)
                     }
                     Spacer()
