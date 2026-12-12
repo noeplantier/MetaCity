@@ -847,11 +847,15 @@ private struct ActivityDetailSheet: View {
 
                                                 // Footer
                                                 VStack(alignment: .leading, spacing: 3) {
+                                                    // Two lines reserved: without an explicit height, SwiftUI measured this
+                                                    // Text for one line inside the nested scroll views and truncated
+                                                    // mid-word ("Panorama — Sacr…"). Also keeps all cards the same height.
                                                     Text(sim.name)
                                                         .font(.system(size: 11, weight: .bold))
                                                         .foregroundStyle(Color.metacityTextPrimary)
                                                         .lineLimit(2)
                                                         .multilineTextAlignment(.leading)
+                                                        .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
                                                     HStack(spacing: 4) {
                                                         Image(systemName: "clock")
                                                             .font(.system(size: 8))
