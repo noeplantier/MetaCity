@@ -881,17 +881,29 @@ struct DistrictRealityView: UIViewRepresentable {
             flySubscription?.cancel();   flySubscription = nil
             cinematicSubscription?.cancel(); cinematicSubscription = nil
 
-            // Character spawns at district center facing north
-            humanCharacterPos = SIMD3<Float>(districtCenter.x, 0, districtCenter.z)
-            humanCharacterAzimuth = 0
+            // Spawn on a street near the district centre, facing along it. The raw centre is inside
+            // a building footprint in ~40% of districts (Le Marais, Shibuya, Montmartre, ...), which
+            // put the follow camera inside a wall and rendered one flat colour. Falls back to the
+            // old behaviour (centre, facing north) if no usable street/ground is found.
+            if let dist = cachedDistrict,
+               let spawn = HumanSpawnFinder.find(in: dist, near: (districtCenter.x, districtCenter.z)) {
+                humanCharacterPos = SIMD3<Float>(spawn.x, 0, spawn.z)
+                humanCharacterAzimuth = spawn.azimuth
+            } else {
+                humanCharacterPos = SIMD3<Float>(districtCenter.x, 0, districtCenter.z)
+                humanCharacterAzimuth = 0
+            }
+            let behindX = sin(humanCharacterAzimuth), behindZ = cos(humanCharacterAzimuth)
 
             let char = makeCharacterEntity()
             char.position = SIMD3<Float>(humanCharacterPos.x, 0.75, humanCharacterPos.z)
+            char.orientation = simd_quatf(angle: humanCharacterAzimuth, axis: SIMD3<Float>(0, 1, 0))
             districtAnchor?.addChild(char)
             characterEntity = char
 
-            // Camera: 5 m behind character, 2.5 m above ground
-            let camPos = SIMD3<Float>(humanCharacterPos.x, 2.5, humanCharacterPos.z + 5.0)
+            // Camera: 5 m behind the character (along its heading), 2.5 m above ground
+            let camPos = SIMD3<Float>(humanCharacterPos.x + behindX * 5.0, 2.5,
+                                      humanCharacterPos.z + behindZ * 5.0)
             let lookAt  = SIMD3<Float>(humanCharacterPos.x, 0.9, humanCharacterPos.z)
             cameraEntity?.position = camPos
             cameraEntity?.look(at: lookAt, from: camPos, relativeTo: nil)

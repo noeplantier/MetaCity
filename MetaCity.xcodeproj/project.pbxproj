@@ -199,6 +199,7 @@
 		C650178FD8C0907A62582921 /* CentroStorico_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = 2E7F36CCF9EE5F838EB6988D /* CentroStorico_authored.json */; };
 		C70A7C169C6F32AC2E18B496 /* pois_malioboro.json in Resources */ = {isa = PBXBuildFile; fileRef = 478AF53AFCBE98F228EF71EE /* pois_malioboro.json */; };
 		CA03A9A37CA5ED7FD03F3FD0 /* DistrictRealityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2ABDEE1F7846CAA22879ECB /* DistrictRealityView.swift */; };
+		6D3A91F4C27B4E58A0B5E1C8 /* HumanSpawnFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E24B7D0A5C1438F8D62F3A1 /* HumanSpawnFinder.swift */; };
 		CAD7602DF8BF1D6F581C439C /* pois_kuta.json in Resources */ = {isa = PBXBuildFile; fileRef = BF90F8DCBB29742C089BD3AD /* pois_kuta.json */; };
 		CB8E6BC9A68134ED2C000B6D /* IconButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E53AA89831E8A89772D5FE1 /* IconButton.swift */; };
 		CD9DA4774A4D1BD778FB2D54 /* Canggu.json in Resources */ = {isa = PBXBuildFile; fileRef = F28B5EFF07A9D4B8A649C764 /* Canggu.json */; };
@@ -423,6 +424,7 @@
 		B107DC04384D94C318826BF9 /* LocalAuthenticationBiometricAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAuthenticationBiometricAuthenticator.swift; sourceTree = "<group>"; };
 		B14FD86A872F4C18A9D20B82 /* Roppongi.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Roppongi.json; sourceTree = "<group>"; };
 		B2ABDEE1F7846CAA22879ECB /* DistrictRealityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistrictRealityView.swift; sourceTree = "<group>"; };
+		9E24B7D0A5C1438F8D62F3A1 /* HumanSpawnFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumanSpawnFinder.swift; sourceTree = "<group>"; };
 		B33A8A20C1E5DC70D449AF43 /* Ikebukuro_authored.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Ikebukuro_authored.json; sourceTree = "<group>"; };
 		B7F3C8F8D70A5629CDBB4ABC /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		B8D6CC5B2DDC6CDE1D7245AE /* WeatherService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherService.swift; sourceTree = "<group>"; };
@@ -554,6 +556,7 @@
 				CB0F3ED9C94DD8AC94B5B085 /* DistrictRealityKit.swift */,
 				66C7DB44ACC0F8FFA1CEED02 /* DistrictRealityScene.swift */,
 				B2ABDEE1F7846CAA22879ECB /* DistrictRealityView.swift */,
+				9E24B7D0A5C1438F8D62F3A1 /* HumanSpawnFinder.swift */,
 			);
 			path = Explore;
 			sourceTree = "<group>";
@@ -1275,6 +1278,7 @@
 				CF8B788FD4537591805094B8 /* DistrictRealityKit.swift in Sources */,
 				C0ADD33E383E617A46AEAEF8 /* DistrictRealityScene.swift in Sources */,
 				CA03A9A37CA5ED7FD03F3FD0 /* DistrictRealityView.swift in Sources */,
+				6D3A91F4C27B4E58A0B5E1C8 /* HumanSpawnFinder.swift in Sources */,
 				97931E065A195A2C26718157 /* EarthGlobeView.swift in Sources */,
 				08230373213CCC693F88C8BD /* Elevation.swift in Sources */,
 				BDCBA8BE919AB5582EDE38BC /* EmptyStateView.swift in Sources */,

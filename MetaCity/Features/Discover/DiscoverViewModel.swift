@@ -598,6 +598,10 @@ final class DiscoverViewModel: ObservableObject {
 
     func selectDistrict(_ district: DistrictEntry, in city: CityEntry) {
         // Reset inspector controls to defaults on each new district open.
+        // A freshly built scene always starts in OVERVIEW. Keeping DRONE/HUMAN/POI across a district
+        // switch left the HUD claiming a mode the new scene never entered (no character, and the
+        // HUMAN/DRONE pan handlers hijacking the orbit gesture).
+        activeViewPreset = .overview
         isAutoRotating = false  // manual orbit — user pans to rotate
         rotationSpeed = 1.0
         selectedBuilding = nil
