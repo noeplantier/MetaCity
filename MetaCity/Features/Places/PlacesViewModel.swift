@@ -17,10 +17,10 @@ final class PlacesViewModel: ObservableObject {
         var result = places
         if let t = selectedType { result = result.filter { $0.type == t } }
         if let d = selectedDistrictId { result = result.filter { $0.districtId == d } }
-        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = searchText.searchKey
         if !q.isEmpty {
             result = result.filter {
-                $0.name.lowercased().contains(q) || $0.description.lowercased().contains(q)
+                $0.name.searchKey.contains(q) || $0.description.searchKey.contains(q)
             }
         }
         return result

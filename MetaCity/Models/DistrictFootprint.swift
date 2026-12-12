@@ -306,6 +306,18 @@ struct District: Codable {
         return result
     }
 
+    /// `searchKey` of every building's name (nil when it has none), in `buildings` order. Folding a
+    /// few thousand names costs tens of milliseconds, too much to repeat on each keystroke of the
+    /// building search; district data never changes at runtime, so compute it once.
+    private static var buildingNameKeyCache: [String: [String?]] = [:]
+
+    var buildingNameKeys: [String?] {
+        if let cached = District.buildingNameKeyCache[name] { return cached }
+        let keys = buildings.map { $0.name?.searchKey }
+        District.buildingNameKeyCache[name] = keys
+        return keys
+    }
+
     /// The longer side of the bounding box — the single number everything else scales from.
     var extent: Float {
         let bounds = boundingBox

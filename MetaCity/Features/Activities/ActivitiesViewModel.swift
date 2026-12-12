@@ -54,12 +54,12 @@ final class ActivitiesViewModel: ObservableObject {
         if let dur = selectedDuration {
             result = result.filter { dur.matches($0.duration) }
         }
-        let q = searchText.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = searchText.searchKey
         if !q.isEmpty {
             result = result.filter {
-                $0.name.lowercased().contains(q)
-                    || $0.description.lowercased().contains(q)
-                    || $0.area.lowercased().contains(q)
+                $0.name.searchKey.contains(q)
+                    || $0.description.searchKey.contains(q)
+                    || $0.area.searchKey.contains(q)
             }
         }
         return result.sorted { lhs, rhs in

@@ -495,8 +495,9 @@ struct CityPickerSheet: View {
 
     private var filtered: [CityEntry] {
         let all = CityManifest.shared.allCities
-        guard !query.isEmpty else { return all }
-        return all.filter { $0.displayName.localizedCaseInsensitiveContains(query) }
+        let key = query.searchKey
+        guard !key.isEmpty else { return all }
+        return all.filter { $0.displayName.searchKey.contains(key) }
     }
 
     private let cols = [GridItem(.flexible()), GridItem(.flexible())]

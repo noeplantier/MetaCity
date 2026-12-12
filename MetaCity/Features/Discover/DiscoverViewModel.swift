@@ -178,16 +178,16 @@ final class DiscoverViewModel: ObservableObject {
     /// Purely local — zero network, zero debounce. Used as the top "VILLES 3D" section of
     /// GlobalSearchDropdown so existing cities surface before MKLocalSearchCompleter fires.
     var instantCityResults: [GlobalSearchResult] {
-        let q = globalSearchQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = globalSearchQuery.searchKey
         guard !q.isEmpty else { return [] }
         return visibleCities
             .filter { city in
-                city.displayName.lowercased().contains(q) &&
+                city.displayName.searchKey.contains(q) &&
                 city.districts.contains(where: \.dataBundled)
             }
             .sorted { a, b in
-                let aP = a.displayName.lowercased().hasPrefix(q)
-                let bP = b.displayName.lowercased().hasPrefix(q)
+                let aP = a.displayName.searchKey.hasPrefix(q)
+                let bP = b.displayName.searchKey.hasPrefix(q)
                 if aP != bP { return aP }
                 return a.displayName < b.displayName
             }
@@ -254,11 +254,13 @@ final class DiscoverViewModel: ObservableObject {
             self.worldCitySuggestions = results.prefix(6).compactMap { completion in
                 let title = completion.title
                 let subtitle = completion.subtitle
+                // Accent-blind: Apple's completions spell "Málaga", our manifest may say "Malaga".
+                let titleKey = title.searchKey
                 let matched = allCities.first {
-                    title.localizedCaseInsensitiveContains($0.displayName)
+                    titleKey.contains($0.displayName.searchKey)
                 }
                 let isVitrine = Self.vitrineCityNames.contains(where: {
-                    title.localizedCaseInsensitiveContains($0)
+                    titleKey.contains($0.searchKey)
                 }) || matched != nil
                 return WorldCitySuggestion(
                     id: title + subtitle,
@@ -446,14 +448,14 @@ final class DiscoverViewModel: ObservableObject {
 
     /// District-only results from the first character typed — up to 5 matches across all cities.
     var globalDistrictResults: [GlobalSearchResult] {
-        let q = globalSearchQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = globalSearchQuery.searchKey
         guard !q.isEmpty else { return [] }
         var results: [GlobalSearchResult] = []
         outer: for island in manifest.islands {
             for city in island.cities {
                 for district in city.districts {
                     guard results.count < 5 else { break outer }
-                    if district.displayName.lowercased().contains(q) {
+                    if district.displayName.searchKey.contains(q) {
                         results.append(GlobalSearchResult(
                             id: "dist_\(district.id)", name: district.displayName,
                             subtitle: city.displayName, icon: "map.fill",
@@ -468,7 +470,7 @@ final class DiscoverViewModel: ObservableObject {
 
     /// Building + POI results — requires 2 characters, up to 8 matches across bundled districts.
     var globalPlaceResults: [GlobalSearchResult] {
-        let q = globalSearchQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = globalSearchQuery.searchKey
         guard q.count >= 2 else { return [] }
         var results: [GlobalSearchResult] = []
         outer: for island in manifest.islands {
@@ -477,10 +479,11 @@ final class DiscoverViewModel: ObservableObject {
                     guard results.count < 8 else { break outer }
                     guard district.dataBundled else { continue }
                     if let data = District.load(named: district.id) {
-                        for building in data.buildings {
+                        let keys = data.buildingNameKeys
+                        for (index, building) in data.buildings.enumerated() {
                             guard results.count < 8 else { break }
                             guard let name = building.name,
-                                  name.lowercased().contains(q) else { continue }
+                                  keys[index]?.contains(q) == true else { continue }
                             results.append(GlobalSearchResult(
                                 id: "b_\(building.osmID ?? name)_\(district.id)",
                                 name: name,
@@ -493,7 +496,7 @@ final class DiscoverViewModel: ObservableObject {
                     if let col = CangguPOICollection.load(for: district.id) {
                         for poi in col.pois {
                             guard results.count < 8 else { break }
-                            guard poi.name.lowercased().contains(q) else { continue }
+                            guard poi.name.searchKey.contains(q) else { continue }
                             results.append(GlobalSearchResult(
                                 id: "poi_\(poi.id)", name: poi.name,
                                 subtitle: "\(district.displayName), \(city.displayName)",
@@ -551,13 +554,14 @@ final class DiscoverViewModel: ObservableObject {
 
     /// Returns up to 8 named buildings + POIs in `district` whose name contains `districtSearchQuery`.
     func searchResults(in district: DistrictEntry) -> [DistrictSearchResult] {
-        let q = districtSearchQuery.trimmingCharacters(in: .whitespaces).lowercased()
+        let q = districtSearchQuery.searchKey
         guard q.count >= 2 else { return [] }
         var results: [DistrictSearchResult] = []
 
         if let data = District.load(named: district.id) {
-            let buildings: [DistrictSearchResult] = data.buildings.compactMap { b in
-                guard let name = b.name, name.lowercased().contains(q), !b.polygon.isEmpty else { return nil }
+            let keys = data.buildingNameKeys
+            let buildings: [DistrictSearchResult] = data.buildings.enumerated().compactMap { index, b in
+                guard let name = b.name, keys[index]?.contains(q) == true, !b.polygon.isEmpty else { return nil }
                 let cx = b.polygon.map(\.x).reduce(0, +) / Float(b.polygon.count)
                 let cz = b.polygon.map(\.z).reduce(0, +) / Float(b.polygon.count)
                 return DistrictSearchResult(
@@ -573,7 +577,7 @@ final class DiscoverViewModel: ObservableObject {
         if let col = CangguPOICollection.load(for: district.id),
            let entry = CityManifest.shared.district(id: district.id) {
             let pois: [DistrictSearchResult] = col.pois.compactMap { poi -> DistrictSearchResult? in
-                guard poi.name.lowercased().contains(q) else { return nil }
+                guard poi.name.searchKey.contains(q) else { return nil }
                 let offset = GeoCoord(latitude: poi.latitude, longitude: poi.longitude)
                     .sceneOffset(from: entry.anchor)
                 return DistrictSearchResult(

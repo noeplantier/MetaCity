@@ -24,6 +24,7 @@
 		C0CCFC3C73DBCEC4234D87E7 /* ContentIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */; };
 		24B0D7F1319B3DFE85808D59 /* HumanSpawnFinderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 739493337A9AE3793FD66698 /* HumanSpawnFinderTests.swift */; };
 		1B43E91D83EF0210907DDC9C /* SFSymbolNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B7EFB75A754B48782C2762 /* SFSymbolNamesTests.swift */; };
+		7CEBE18190FD909B75C8B21A /* SearchKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E482BCBF95538C8E42F5A904 /* SearchKeyTests.swift */; };
 		0C6CB848A1A18C498656E639 /* AppTextFieldStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9ADAD5F656151AA57120D /* AppTextFieldStyle.swift */; };
 		0CCEA46658D670BB5E05938F /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C57C08B885B4FB86D78DEC17 /* OnboardingView.swift */; };
 		0EF5644361672E572E7C0147 /* PlaceEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5343F99685D0291856F0817 /* PlaceEntry.swift */; };
@@ -189,6 +190,7 @@
 		A7758E5733648012B750FDFC /* CoreLocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665400164743B7B91D83D477 /* CoreLocationProvider.swift */; };
 		AA11BB22CC33DD44EE55FF67 /* SafeRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE55FF66 /* SafeRun.swift */; };
 		0BB3E57138E24B09A111F67F /* Pluralization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38AB50E04D144266AF8093BD /* Pluralization.swift */; };
+		B4031A8BA6F932F7BD57AAC6 /* SearchKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = D83E5274076AA279D188A131 /* SearchKey.swift */; };
 		ABAB57D5323A8FF94C4A3959 /* EuropeMapOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 383FFA7D36ED28878C62E015 /* EuropeMapOverlayView.swift */; };
 		AD1AAFF2C04093FCE72C35F5 /* Ancol.json in Resources */ = {isa = PBXBuildFile; fileRef = CEA8D8A6F27CA05D48676CB4 /* Ancol.json */; };
 		AF432D5322905DFD67E4ACF3 /* MockAuthRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6D606A8C23CD8C013B6B75 /* MockAuthRepository.swift */; };
@@ -354,6 +356,7 @@
 		D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentIntegrityTests.swift; sourceTree = "<group>"; };
 		739493337A9AE3793FD66698 /* HumanSpawnFinderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumanSpawnFinderTests.swift; sourceTree = "<group>"; };
 		F6B7EFB75A754B48782C2762 /* SFSymbolNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SFSymbolNamesTests.swift; sourceTree = "<group>"; };
+		E482BCBF95538C8E42F5A904 /* SearchKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchKeyTests.swift; sourceTree = "<group>"; };
 		51072BA320282AF39F7C3986 /* FavoritesStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
 		5159AC407BABF544CD26F483 /* places_london.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_london.json; sourceTree = "<group>"; };
 		515AD9798760971FDADBC73A /* Malasana.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Malasana.json; sourceTree = "<group>"; };
@@ -427,6 +430,7 @@
 		A9BAEDCE554E89DD2F2191FA /* pois_ancol.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ancol.json; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE55FF66 /* SafeRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafeRun.swift; sourceTree = "<group>"; };
 		38AB50E04D144266AF8093BD /* Pluralization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pluralization.swift; sourceTree = "<group>"; };
+		D83E5274076AA279D188A131 /* SearchKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchKey.swift; sourceTree = "<group>"; };
 		AABE3124298B17E5F3D59722 /* contacts_jakarta.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = contacts_jakarta.json; sourceTree = "<group>"; };
 		AB903683595065C6147C0CAD /* SpeechSearchManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechSearchManager.swift; sourceTree = "<group>"; };
 		AD2A348602BB61D7BBCBD65E /* KotaTua.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = KotaTua.json; sourceTree = "<group>"; };
@@ -690,6 +694,7 @@
 				D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */,
 				739493337A9AE3793FD66698 /* HumanSpawnFinderTests.swift */,
 				F6B7EFB75A754B48782C2762 /* SFSymbolNamesTests.swift */,
+				E482BCBF95538C8E42F5A904 /* SearchKeyTests.swift */,
 				506225FA1D1F3C3D2A35DF0B /* LoginUseCaseTests.swift */,
 			);
 			path = MetaCityTests;
@@ -702,6 +707,7 @@
 				95E2C0F9A3366005DFDD86DD /* AppSelectionStore.swift */,
 				AA11BB22CC33DD44EE55FF66 /* SafeRun.swift */,
 				38AB50E04D144266AF8093BD /* Pluralization.swift */,
+				D83E5274076AA279D188A131 /* SearchKey.swift */,
 				CEE34A87C75B80B4DFCCC6A5 /* AppTab.swift */,
 				903AC114C343A87391C0314C /* MetaCityApp.swift */,
 				80EED36066BFFA5B68D39266 /* RootView.swift */,
@@ -1286,6 +1292,7 @@
 				6E5CD93BCE4E9610D180FEAB /* AppEnvironment.swift in Sources */,
 				AA11BB22CC33DD44EE55FF67 /* SafeRun.swift in Sources */,
 				0BB3E57138E24B09A111F67F /* Pluralization.swift in Sources */,
+				B4031A8BA6F932F7BD57AAC6 /* SearchKey.swift in Sources */,
 				2F9470AA525583468A10C59E /* AppSelectionStore.swift in Sources */,
 				A116775CFDC8CB5E58FC9E59 /* AppTab.swift in Sources */,
 				0C6CB848A1A18C498656E639 /* AppTextFieldStyle.swift in Sources */,
@@ -1372,6 +1379,7 @@
 				C0CCFC3C73DBCEC4234D87E7 /* ContentIntegrityTests.swift in Sources */,
 				24B0D7F1319B3DFE85808D59 /* HumanSpawnFinderTests.swift in Sources */,
 				1B43E91D83EF0210907DDC9C /* SFSymbolNamesTests.swift in Sources */,
+				7CEBE18190FD909B75C8B21A /* SearchKeyTests.swift in Sources */,
 				E42C72FCDC3A1EEA3CB02A89 /* LoginUseCaseTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
