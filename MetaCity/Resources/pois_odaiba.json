@@ -3,12 +3,12 @@
   "pois": [
     {
       "id": "gundam_statue",
-      "name": "Unicorn Gundam Statue",
+      "name": "Unicorn Gundam",
       "category": "attraction",
       "tier": "featured",
       "latitude": 35.6244,
       "longitude": 139.7755,
-      "description": "The 18-metre tall RX-78-2 Gundam statue (2010) at DiverCity Tokyo Plaza — the full-scale mecha that defined the 1979 anime franchise. At 11am, 3pm, and 5pm daily, the statue 'transforms' with light shows and music from the series. A pilgrimage site for anime fans worldwide.",
+      "description": "The 19.7-metre Unicorn Gundam statue outside DiverCity Tokyo Plaza was taken down on 31 August 2026 after nine years. Since 21 November 2026 its head has been on show at the same spot for a limited time, so check before making the trip.",
       "partnerURL": null
     },
     {
@@ -18,7 +18,7 @@
       "tier": "featured",
       "latitude": 35.6494,
       "longitude": 139.7897,
-      "description": "An immersive digital art museum (2018) where visitors walk barefoot through water and crystal-light installations. The 'Borderless' successor features 4 massive works: 'Koi Fish Swimming in the Sea of Flowers', 'Infinite Crystal Universe', and two water-based environments. Time-slot reservations essential.",
+      "description": "An immersive digital art museum (2018) in Toyosu, across the water from Odaiba. You walk barefoot, at times wading, through rooms of light and reflection such as 'The Infinite Crystal Universe'. It is not teamLab Borderless, which left Odaiba in 2022 and reopened at Azabudai Hills in 2024. Book a time slot ahead.",
       "partnerURL": null
     },
     {
@@ -28,7 +28,7 @@
       "tier": "featured",
       "latitude": 35.6298,
       "longitude": 139.7940,
-      "description": "Japan's largest convention centre (1989) — the inverted-pyramid main hall with its 58m steel arch is an Odaiba icon. Hosts Comiket (anime fair, 500k+ visitors twice yearly), Tokyo Motor Show, and international exhibitions. The 3-conference-centre complex has 82,000 sqm of exhibition space.",
+      "description": "Japan's largest exhibition centre, opened in 1996 in neighbouring Ariake. Its landmark is the 58-metre Conference Tower, a set of four inverted pyramids. It hosts Comiket, the huge twice-yearly fan comic market, the Japan Mobility Show (formerly the Tokyo Motor Show) and international trade fairs.",
       "partnerURL": null
     },
     {
@@ -38,7 +38,7 @@
       "tier": "standard",
       "latitude": 35.6249,
       "longitude": 139.7799,
-      "description": "A waterfront entertainment complex (1999) featuring the 120m Ferris wheel (illuminated at night), the Toyota Mega Web car showroom, the Zepp Tokyo concert hall, and the VenusFort shopping mall with its faux-Italianate interior piazza. Undergoing redevelopment 2025-2027.",
+      "description": "Closed. This waterfront entertainment complex (1999), home to a giant Ferris wheel, Toyota's Mega Web showroom, the Zepp Tokyo concert hall and the VenusFort mall, shut down in 2021 and 2022. TOYOTA ARENA TOKYO, opened in autumn 2025, now stands on the redeveloped site.",
       "partnerURL": null
     },
     {
@@ -48,7 +48,7 @@
       "tier": "standard",
       "latitude": 35.6314,
       "longitude": 139.7761,
-      "description": "A 1.2km waterfront promenade with unobstructed views of Rainbow Bridge and the Tokyo skyline. Popular for jogging, picnics, and fireworks viewing (August's 'Kaitei' fireworks display). The beach area (artificial, opened 2023) offers swimming and paddleboarding with skyline views.",
+      "description": "A waterfront park with a man-made sandy beach facing Rainbow Bridge and the central Tokyo skyline. Popular for walks, picnics and water sports, especially towards dusk. Swimming is not allowed.",
       "partnerURL": null
     }
   ]

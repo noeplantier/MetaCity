@@ -268,6 +268,29 @@ final class ContentIntegrityTests: XCTestCase {
         XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
     }
 
+    /// A place's district decides its filter chip, the district named on its card and which 3D scene
+    /// "Explorer en 3D" opens. Places with no district nearby carry none: Nobu Malibu was filed under
+    /// Downtown LA, 40 km away, and teamLab Planets under Shibuya.
+    func test_everyPlaceIsNearTheDistrictItIsFiledUnder() {
+        var offenders: [String] = []
+        var checked = 0
+        for url in bundledFiles(where: { $0.hasPrefix("places_") }) {
+            guard let data = try? Data(contentsOf: url),
+                  let bundle = try? JSONDecoder().decode(CityPlaces.self, from: data) else { continue }
+            for place in bundle.places {
+                guard let id = place.districtId, let entry = CityManifest.shared.district(id: id) else { continue }
+                checked += 1
+                let offset = place.coordinate.sceneOffset(from: entry.anchor)
+                let metres = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+                if metres > 4_000 {
+                    offenders.append("\(url.lastPathComponent): '\(place.name)' is \(Int(metres.rounded())) m from \(id)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(checked, 50, "too few places checked for this test to mean anything")
+        XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
+    }
+
     func test_authoredOverrideDistrictIdMatchesFileName() {
         var mismatches: [String] = []
         for url in bundledFiles(where: { $0.hasSuffix("_authored.json") }) {

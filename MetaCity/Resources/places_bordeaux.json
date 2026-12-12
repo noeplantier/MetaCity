@@ -76,7 +76,7 @@
       "name": "Saint-Émilion Village",
       "type": "heritage",
       "cityId": "bordeaux",
-      "districtId": "VieuxBordeaux",
+      "districtId": null,
       "coordinate": { "latitude": 44.8941, "longitude": -0.1552 },
       "description": "Medieval hilltop wine village, 35min from Bordeaux. Entirely UNESCO-listed. Chateau Ausone, Château Pétrus. Underground monolithic church carved from limestone. Macarons invented here in 1620 by Ursuline nuns.",
       "highlights": ["Underground monolithic church — carved from rock", "Macaron invented by Ursuline nuns (1620)", "Château Ausone — Premier Grand Cru Classé A"],

@@ -104,7 +104,7 @@
       "name": "Smorgasburg Brooklyn",
       "type": "culinary",
       "cityId": "newyork",
-      "districtId": "LowerManhattan",
+      "districtId": null,
       "coordinate": { "latitude": 40.7228, "longitude": -73.9587 },
       "description": "America's largest weekly open-air food market: 100 vendors every Saturday in Williamsburg Waterfront. Ramen burgers, Halal Guys, Jamaican jerk, ice cream sandwiches.",
       "highlights": ["100 local food vendors every Saturday", "Williamsburg Bridge backdrop", "Birthplace of the ramen burger (2013)"],
