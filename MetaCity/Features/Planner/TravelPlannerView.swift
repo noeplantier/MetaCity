@@ -36,6 +36,7 @@ struct TravelPlannerView: View {
                         Image(systemName: "plus")
                             .foregroundStyle(Color.metacityPrimary)
                     }
+                    .accessibilityLabel("New trip")
                 }
             }
             .sheet(isPresented: $showCreate) {

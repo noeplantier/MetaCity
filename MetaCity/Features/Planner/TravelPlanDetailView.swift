@@ -57,6 +57,7 @@ struct TravelPlanDetailView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .foregroundStyle(Color.metacityPrimary)
+                        .accessibilityLabel("Trip options")
                 }
             }
         }
@@ -413,6 +414,7 @@ struct TravelPlanDetailView: View {
                             .font(.system(size: 20))
                             .foregroundStyle(Color.metacityPrimary)
                     }
+                    .accessibilityLabel("Add a stop")
                 }
                 .padding(.horizontal, Spacing.lg)
                 .padding(.vertical, Spacing.sm)

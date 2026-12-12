@@ -296,6 +296,7 @@ struct DiscoverView: View {
                         .foregroundStyle(Color.metacityTextTertiary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
             } else {
                 Button {
                     if viewModel.isListening {
@@ -316,6 +317,7 @@ struct DiscoverView: View {
                             : Color.metacityTextSecondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(viewModel.isListening ? "Stop voice search" : "Search by voice")
             }
         }
         .padding(.horizontal, 14)
@@ -724,6 +726,7 @@ private struct DistrictRevealOverlay: View {
                                 .frame(width: 28, height: 28)
                                 .background(Color.white.opacity(0.08), in: Circle())
                         }
+                        .accessibilityLabel("Close")
                     }
 
                     // Stats row with mood-accented stat values
@@ -1518,6 +1521,7 @@ private struct CityCalloutCard: View {
                             .foregroundStyle(.white.opacity(0.75))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
                 }
                 .padding(Spacing.md)
             }
@@ -1766,6 +1770,7 @@ private struct HUDBuildingCard: View {
                         .background(Color.white.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
             .padding(.horizontal, 14)
             .padding(.top, 10)
@@ -2020,6 +2025,7 @@ private struct HUDVenueCard: View {
                         .background(Color.white.opacity(0.08), in: Circle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Close")
             }
             .padding(.horizontal, 14)
             .padding(.top, 10)
@@ -2188,6 +2194,7 @@ private struct DistrictSearchBar: View {
                         .foregroundStyle(.white.opacity(0.55))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
                 .transition(.opacity.combined(with: .scale))
             }
         }

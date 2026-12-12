@@ -116,5 +116,6 @@ struct FavoriteButton: View {
                 .symbolEffect(.bounce, value: isFavorited)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(isFavorited ? "Remove from favorites" : "Add to favorites")
     }
 }

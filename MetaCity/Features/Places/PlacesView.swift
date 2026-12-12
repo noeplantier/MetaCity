@@ -40,6 +40,7 @@ struct PlacesView: View {
                             .font(.subheadline)
                             .foregroundStyle(Color.metacityPrimary)
                     }
+                    .accessibilityLabel(showMap ? "Show list" : "Show map")
                 }
             }
             .sheet(item: $selectedPlace) { place in
@@ -76,6 +77,7 @@ struct PlacesView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(place.name)
                 }
             }
         }

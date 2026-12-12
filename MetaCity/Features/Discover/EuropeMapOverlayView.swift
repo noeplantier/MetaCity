@@ -54,6 +54,7 @@ struct EuropeMapOverlayView: View {
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.20), lineWidth: 1))
             }
+            .accessibilityLabel("Close map")
             Spacer()
             VStack(spacing: 3) {
                 Text("EUROPE 3D")
