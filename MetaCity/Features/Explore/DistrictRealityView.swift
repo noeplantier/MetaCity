@@ -37,11 +37,11 @@ struct DistrictRealityView: UIViewRepresentable {
     /// POI id to fly the camera to. Non-nil → compute approach position from the POI's
     /// lat/lon + approachBearing and call flyCamera. Nil → return to default orbit.
     var venueTargetPOIId: String? = nil
-    /// Incremented by `DiscoverViewModel.selectSearchResult(_:)`. The coordinator detects the
-    /// token change in `update(...)` and flies to `searchFlyCentroid`.
+    /// Incremented on each search pick. The coordinator detects the token change in
+    /// `update(...)` and flies to `searchFlyTarget`.
     var searchFlyToken: Int = 0
-    /// Model-local camera target (metres from district anchor) for the most-recent search selection.
-    var searchFlyCentroid: SIMD3<Float> = .zero
+    /// The most recent search pick; points are model-local metres from the district anchor.
+    var searchFlyTarget: SearchFlyTarget? = nil
         /// Bumped by `DiscoverViewModel.setViewPreset(.poi)`. Re-triggers `flyToVenue`
         /// for the POI stored from the last selection.
         var poiFocusToken: Int = 0
@@ -127,7 +127,7 @@ struct DistrictRealityView: UIViewRepresentable {
             resetToken: cameraResetToken,
             buildingOrbitToken: buildingOrbitToken,
             searchFlyToken: searchFlyToken,
-            searchFlyCentroid: searchFlyCentroid,
+            searchFlyTarget: searchFlyTarget,
             poiFocusToken: poiFocusToken,
             selectedBuilding: selectedBuilding,
             activeViewPreset: activeViewPreset
@@ -347,7 +347,7 @@ struct DistrictRealityView: UIViewRepresentable {
 
         func update(isAutoRotating: Bool, rotationSpeed: Double, isNight: Bool = false,
                     venueTargetPOIId: String?, resetToken: Int, buildingOrbitToken: Int,
-                    searchFlyToken: Int, searchFlyCentroid: SIMD3<Float>,
+                    searchFlyToken: Int, searchFlyTarget: SearchFlyTarget?,
                     poiFocusToken: Int, selectedBuilding: BuildingFootprint?,
                     activeViewPreset: ViewPreset = .overview) {
             guard let arView else { return }
@@ -428,12 +428,20 @@ struct DistrictRealityView: UIViewRepresentable {
                 orbitSubscription = nil
                 cinematicSubscription?.cancel()
                 cinematicSubscription = nil
-                let eyePos = SIMD3<Float>(
-                    searchFlyCentroid.x,
-                    searchFlyCentroid.y + 20,
-                    searchFlyCentroid.z + Float(districtExtent) * 0.12
-                )
-                flyCamera(to: eyePos, lookAt: searchFlyCentroid, scene: arView.scene)
+                switch searchFlyTarget {
+                case .building(let building):
+                    flyToBuildingWithFraming(building, scene: arView.scene)
+                case .point(let point):
+                    // Orbit the spot from here on, so the first drag carries on from the landing.
+                    center = point
+                    azimuth = 0
+                    currentDistance = districtExtent * 0.12
+                    currentElevation = point.y + 20
+                    flyCamera(to: SIMD3(point.x, currentElevation, point.z + currentDistance),
+                              lookAt: point, scene: arView.scene)
+                case nil:
+                    break
+                }
             }
         }
 

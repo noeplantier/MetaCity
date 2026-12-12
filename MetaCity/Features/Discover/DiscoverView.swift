@@ -102,7 +102,7 @@ struct DiscoverView: View {
                 },
                 venueTargetPOIId: viewModel.venueTargetPOIId,
                 searchFlyToken: viewModel.searchFlyToken,
-                searchFlyCentroid: viewModel.searchFlyCentroid,
+                searchFlyTarget: viewModel.searchFlyTarget,
                 poiFocusToken: viewModel.poiFocusToken,
                 selectedBuilding: viewModel.selectedBuilding,
                 activeViewPreset: viewModel.activeViewPreset,
@@ -2278,6 +2278,7 @@ private struct DistrictSearchDropdown: View {
                         }
                         .padding(.vertical, 9)
                         .padding(.horizontal, Spacing.md)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(PressableScaleStyle())
                 }
@@ -2933,6 +2934,7 @@ private struct GlobalSearchDropdown: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -2966,6 +2968,7 @@ private struct GlobalSearchDropdown: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+        .contentShape(Rectangle())
     }
 
     private func iconColor(for result: GlobalSearchResult) -> Color {
@@ -3063,6 +3066,7 @@ private struct GlobalSearchDropdown: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+        .contentShape(Rectangle())
     }
 }
 

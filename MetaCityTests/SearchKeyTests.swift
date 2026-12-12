@@ -217,10 +217,34 @@ final class SearchKeyTests: XCTestCase {
             kind: .building(osmID: listed.osmID, shibuya, tokyo)))
         let building = try XCTUnwrap(vm.selectedBuilding)
         XCTAssertEqual(vm.searchFlyToken, 1, "the camera is not told to fly to the building")
-        XCTAssertEqual(vm.searchFlyCentroid.x, building.polygon.map(\.x).reduce(0, +) / Float(building.polygon.count), accuracy: 0.01)
+        guard case .building(let target) = vm.searchFlyTarget else { return XCTFail("the camera is not given the building") }
+        XCTAssertEqual(target.osmID, listed.osmID)
 
         vm.selectDistrict(ginza, in: tokyo)
         XCTAssertEqual(vm.searchFlyToken, 0, "Ginza's camera would fly to a point of Shibuya")
+    }
+
+    /// Picking a building in the district's own search bar works like tapping it, including from
+    /// street mode, where the walking camera would otherwise hide the fly-to.
+    @MainActor
+    func test_districtSearchPickSelectsTheBuildingAndLeavesStreetMode() throws {
+        let manifest = CityManifest.shared
+        let shibuya = try XCTUnwrap(manifest.district(id: "Shibuya"))
+        let tokyo = try XCTUnwrap(manifest.allCities.first { $0.districts.contains { $0.id == shibuya.id } })
+        let building = try XCTUnwrap(District.load(named: shibuya.id)?.buildings.first { $0.name != nil })
+        let defaults = UserDefaults.standard
+        let history = ["recent_districts", "reveal_\(shibuya.id)"].map { ($0, defaults.object(forKey: $0)) }
+        addTeardownBlock { history.forEach { defaults.set($0.1, forKey: $0.0) } }
+
+        let vm = DiscoverViewModel()
+        vm.selectDistrict(shibuya, in: tokyo)
+        vm.setViewPreset(.human)
+        vm.selectSearchResult(DistrictSearchResult(
+            id: "b", name: building.name ?? "", subtitle: nil, kind: .building(building), localCentroid: .zero))
+
+        XCTAssertEqual(vm.activeViewPreset, .overview)
+        XCTAssertEqual(vm.selectedBuilding?.osmID, building.osmID)
+        XCTAssertEqual(vm.searchFlyToken, 1)
     }
 
     @MainActor

@@ -23,6 +23,12 @@ struct DistrictSearchResult: Identifiable {
     let localCentroid: SIMD3<Float>
 }
 
+/// What a search pick asks the 3D camera to go to. A building is framed like a tapped one.
+enum SearchFlyTarget {
+    case building(BuildingFootprint)
+    case point(SIMD3<Float>)
+}
+
 /// 4-preset camera view selector — controls which camera mode the district 3D inspector is in.
 /// OVERVIEW: default bird's-eye orbit; POI: points-of-interest panel in the mini-map;
 /// DRONE: FPV cockpit at low altitude; HUMAN: street-level walk at 1.7m AGL.
@@ -167,11 +173,11 @@ final class DiscoverViewModel: ObservableObject {
     // MARK: - District search bar
     /// Live query text from the search bar overlay. Two characters minimum before results appear.
     @Published var districtSearchQuery: String = ""
-    /// Incremented on each `selectSearchResult(_:)` call so `DistrictRealityView` detects a
-    /// new fly-to request even when the target centroid coordinates are unchanged.
+    /// Incremented on each search pick so `DistrictRealityView` detects a new fly-to request even
+    /// when the target is unchanged.
     @Published private(set) var searchFlyToken: Int = 0
-    /// Last selected search result's model-local centroid (metres from district anchor).
-    @Published private(set) var searchFlyCentroid: SIMD3<Float> = .zero
+    /// Where the last search pick asked the camera to go.
+    @Published private(set) var searchFlyTarget: SearchFlyTarget?
 
     // MARK: - Exploration history
     /// Ordered district IDs (most-recent first), capped at 8. Persisted across launches.
@@ -559,8 +565,7 @@ final class DiscoverViewModel: ObservableObject {
             setViewPreset(.overview)
             // The only decode search needs: the district being opened.
             if let building = District.load(named: district.id)?.buildings.first(where: { $0.osmID == osmID }) {
-                selectBuilding(building)
-                fly(to: Self.flyTarget(for: building))
+                fly(to: .building(building))
             }
         case .poi(let poi, let district, let city):
             selectVenuePOI(poi, in: district, city: city)
@@ -609,12 +614,18 @@ final class DiscoverViewModel: ObservableObject {
 
     /// Flies the district 3D camera to `result` and clears the search query.
     func selectSearchResult(_ result: DistrictSearchResult) {
-        fly(to: result.localCentroid)
+        // Street and drone modes move the camera every frame, so a fly-to would never show.
+        if activeViewPreset == .human || activeViewPreset == .drone { setViewPreset(.overview) }
+        switch result.kind {
+        case .building(let building): fly(to: .building(building))
+        case .poi: fly(to: .point(result.localCentroid))
+        }
         districtSearchQuery = ""
     }
 
-    private func fly(to target: SIMD3<Float>) {
-        searchFlyCentroid = target
+    private func fly(to target: SearchFlyTarget) {
+        if case .building(let building) = target { selectBuilding(building) }
+        searchFlyTarget = target
         searchFlyToken += 1
     }
 
