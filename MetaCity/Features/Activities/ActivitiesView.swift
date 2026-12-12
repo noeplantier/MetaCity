@@ -69,13 +69,7 @@ struct ActivitiesView: View {
                         Button { selectedActivity = activity } label: {
                             VStack(alignment: .leading, spacing: 0) {
                                 ZStack(alignment: .bottomLeading) {
-                                    let accent: Color = {
-                                        switch activity.category {
-                                        case .panorama: return .metacityNeonCyan
-                                        case .experienceRA: return Color(red: 0.35, green: 0.75, blue: 1.00)
-                                        default: return .metacityPrimary
-                                        }
-                                    }()
+                                    let accent = activity.category.accentColor
                                     LinearGradient(
                                         colors: [accent.opacity(0.70), accent.opacity(0.22)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing
@@ -387,16 +381,7 @@ private struct CategoryChip: View {
     var count: Int? = nil
     let action: () -> Void
 
-    private var accent: Color {
-        switch category {
-        case .panorama:             return Color.metacityNeonCyan
-        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
-        case .visiteGuidee:         return Color.metacityPrimary
-        case .immersionSensorielle: return Color.metacitySecondary
-        case .lifestyle:            return Color.metacitySuccess
-        default:                    return Color.metacityPrimary
-        }
-    }
+    private var accent: Color { category.accentColor }
 
     var body: some View {
         Button(action: action) {
@@ -441,16 +426,7 @@ private struct ActivitySpotlightCard: View {
     let cityId: String
     let onTap: () -> Void
 
-    private var accent: Color {
-        switch activity.category {
-        case .panorama:             return Color.metacityNeonCyan
-        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
-        case .visiteGuidee:         return Color.metacityPrimary
-        case .immersionSensorielle: return Color.metacitySecondary
-        case .lifestyle:            return Color.metacitySuccess
-        default:                    return Color.metacityTextSecondary
-        }
-    }
+    private var accent: Color { activity.category.accentColor }
 
     private func spotlightChip(icon: String, text: String) -> some View {
         HStack(spacing: 3) {
@@ -653,16 +629,7 @@ private struct ActivityCard: View {
         .buttonStyle(PressableScaleStyle())
     }
 
-    private var categoryAccent: Color {
-        switch activity.category {
-        case .panorama:             return Color.metacityNeonCyan
-        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
-        case .visiteGuidee:         return Color.metacityPrimary
-        case .immersionSensorielle: return Color.metacitySecondary
-        case .lifestyle:            return Color.metacitySuccess
-        default:                    return Color.metacityTextSecondary
-        }
-    }
+    private var categoryAccent: Color { activity.category.accentColor }
 }
 
 // MARK: - Activity detail sheet
@@ -845,7 +812,7 @@ private struct ActivityDetailSheet: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: Spacing.sm) {
                                     ForEach(similarActivities) { sim in
-                                        let simAccent = simCategoryAccent(sim.category)
+                                        let simAccent = sim.category.accentColor
                                         Button { selectedSimilar = sim } label: {
                                             VStack(alignment: .leading, spacing: 0) {
                                                 // Gradient header
@@ -1016,27 +983,7 @@ private struct ActivityDetailSheet: View {
             .strokeBorder(accent.opacity(0.22), lineWidth: 1))
     }
 
-    private var categoryAccent: Color {
-        switch activity.category {
-        case .panorama:             return Color.metacityNeonCyan
-        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
-        case .visiteGuidee:         return Color.metacityPrimary
-        case .immersionSensorielle: return Color.metacitySecondary
-        case .lifestyle:            return Color.metacitySuccess
-        default:                    return Color.metacityPrimary
-        }
-    }
-
-    private func simCategoryAccent(_ cat: ActivityCategory) -> Color {
-        switch cat {
-        case .panorama:             return Color.metacityNeonCyan
-        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
-        case .visiteGuidee:         return Color.metacityPrimary
-        case .immersionSensorielle: return Color.metacitySecondary
-        case .lifestyle:            return Color.metacitySuccess
-        default:                    return Color.metacityPrimary
-        }
-    }
+    private var categoryAccent: Color { activity.category.accentColor }
 }
 
 #Preview {

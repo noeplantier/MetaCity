@@ -13,6 +13,7 @@
 		01A19C4A9329AE42F5E572AE /* TravelPlanDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CBF6AFFC1A0005523518C3 /* TravelPlanDetailView.swift */; };
 		01E85A7855D9626939F6D144 /* pois_westminster.json in Resources */ = {isa = PBXBuildFile; fileRef = 5BF0A4A2EEFCA03D706B8D05 /* pois_westminster.json */; };
 		04E269BB7504DAC2055A9DED /* PlaceCategory+Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8A7DF97CC89CCFF459829EB /* PlaceCategory+Style.swift */; };
+		582D2C1D3E8542A1B9D54E3F /* ActivityCategory+Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC287730646468AB0451BB3 /* ActivityCategory+Style.swift */; };
 		05FC897ADFECA031FDA0DA5D /* SecondaryButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C98A1DE348715CEEAC9DF8 /* SecondaryButton.swift */; };
 		068432A4D04558889720E4A7 /* ActivityEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C283A461112F20A88A2D82 /* ActivityEntry.swift */; };
 		08230373213CCC693F88C8BD /* Elevation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659ED1362E9EC00D6660B67F /* Elevation.swift */; };
@@ -472,6 +473,7 @@
 		E6DCACF1478054786022641F /* Typography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Typography.swift; sourceTree = "<group>"; };
 		E71D54083A960E1AE478A6D9 /* Malioboro.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Malioboro.json; sourceTree = "<group>"; };
 		E8A7DF97CC89CCFF459829EB /* PlaceCategory+Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaceCategory+Style.swift"; sourceTree = "<group>"; };
+		CBC287730646468AB0451BB3 /* ActivityCategory+Style.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ActivityCategory+Style.swift"; sourceTree = "<group>"; };
 		EA702444BE9ABB1324DA223E /* CityOverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityOverviewView.swift; sourceTree = "<group>"; };
 		EA87CAAB82609BD86BC5AA02 /* pois_seminyak.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_seminyak.json; sourceTree = "<group>"; };
 		EB5561A350401220A155135A /* IndonesianCity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IndonesianCity.swift; sourceTree = "<group>"; };
@@ -757,6 +759,7 @@
 				2E53AA89831E8A89772D5FE1 /* IconButton.swift */,
 				132A3D3CEF9F725FF9D2D330 /* LoadingStateView.swift */,
 				E8A7DF97CC89CCFF459829EB /* PlaceCategory+Style.swift */,
+				CBC287730646468AB0451BB3 /* ActivityCategory+Style.swift */,
 				0799F8AA687E7FFC33D725A6 /* PrimaryButton.swift */,
 				53C98A1DE348715CEEAC9DF8 /* SecondaryButton.swift */,
 				A7C05DBB18308DAA377B23D0 /* SectionHeader.swift */,
@@ -1287,6 +1290,7 @@
 				A4448BB8D1D7A3CFBDE5164E /* Motion.swift in Sources */,
 				624A55AE0FA231028E768958 /* PlaceAnnotationItem.swift in Sources */,
 				04E269BB7504DAC2055A9DED /* PlaceCategory+Style.swift in Sources */,
+				582D2C1D3E8542A1B9D54E3F /* ActivityCategory+Style.swift in Sources */,
 				0EF5644361672E572E7C0147 /* PlaceEntry.swift in Sources */,
 				8F7595532C0442CEB4B7A72B /* PlacesView.swift in Sources */,
 				552D4AFC323F5C73A6EA9927 /* PlacesViewModel.swift in Sources */,

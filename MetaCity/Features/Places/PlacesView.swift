@@ -514,17 +514,6 @@ struct PlaceDetailView: View {
         }
     }
 
-    private func activityAccent(_ category: ActivityCategory) -> Color {
-        switch category {
-        case .panorama:             return Color.metacityNeonCyan
-        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
-        case .visiteGuidee:         return Color.metacityPrimary
-        case .immersionSensorielle: return Color.metacitySecondary
-        case .lifestyle:            return Color.metacitySuccess
-        default:                    return Color.metacityPrimary
-        }
-    }
-
     private func placeMetaChip(icon: String, text: String, accent: Color) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon)
@@ -674,7 +663,7 @@ struct PlaceDetailView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: Spacing.sm) {
                                     ForEach(nearbyActivities) { act in
-                                        let accent = activityAccent(act.category)
+                                        let accent = act.category.accentColor
                                         VStack(alignment: .leading, spacing: 0) {
                                             ZStack(alignment: .bottomLeading) {
                                                 LinearGradient(
