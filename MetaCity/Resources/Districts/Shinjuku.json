@@ -36750,8 +36750,8 @@
      "z": 247.09
     }
    ],
-   "heightMeters": 0.0,
-   "isHeightEstimated": false,
+   "heightMeters": 3.0,
+   "isHeightEstimated": true,
    "style": "modernConcrete",
    "osmID": "155224442"
   },

@@ -121,6 +121,21 @@ final class ContentIntegrityTests: XCTestCase {
         )
     }
 
+    /// A building extruded to zero (or NaN) height is a flat polygon lying on the ground: it z-fights
+    /// with the road and ground meshes and shows up as shimmering noise. OSM occasionally carries
+    /// `height=0`; the curation script should estimate those instead (Shinjuku had one).
+    func test_everyBuildingInEvery3DDistrictHasAPositiveFiniteHeight() {
+        var offenders: [String] = []
+        for entry in CityManifest.shared.allDistricts where entry.dataBundled {
+            guard let district = District.load(named: entry.id) else { continue }
+            let bad = district.buildings.filter { !$0.heightMeters.isFinite || $0.heightMeters <= 0 }
+            if !bad.isEmpty {
+                offenders.append("\(entry.id): \(bad.count) building(s) with height <= 0, e.g. osmID \(bad[0].osmID)")
+            }
+        }
+        XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
+    }
+
     // MARK: - Cross references
 
     /// An activity or place that links to a district ("Voir en 3D") must point at one that exists.
