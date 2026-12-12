@@ -96,32 +96,24 @@ struct TravelPlannerView: View {
     private var planList: some View {
         ScrollView {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
+                plannerSummary
                 if !store.active.isEmpty {
                     Section {
-                        ForEach(store.active) { plan in
-                            TripCard(plan: plan)
-                                .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
-                        }
+                        ForEach(store.active) { plan in tripRow(plan) }
                     } header: {
                         sectionHeader("Active", count: store.active.count)
                     }
                 }
                 if !store.upcoming.isEmpty {
                     Section {
-                        ForEach(store.upcoming) { plan in
-                            TripCard(plan: plan)
-                                .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
-                        }
+                        ForEach(store.upcoming) { plan in tripRow(plan) }
                     } header: {
                         sectionHeader("Upcoming", count: store.upcoming.count)
                     }
                 }
                 if !store.past.isEmpty {
                     Section {
-                        ForEach(store.past) { plan in
-                            TripCard(plan: plan)
-                                .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
-                        }
+                        ForEach(store.past) { plan in tripRow(plan) }
                     } header: {
                         sectionHeader("Past", count: store.past.count)
                     }
@@ -129,6 +121,59 @@ struct TravelPlannerView: View {
             }
             .padding(.vertical, Spacing.sm)
         }
+    }
+
+    private func tripRow(_ plan: TravelPlan) -> some View {
+        TripCard(plan: plan)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                    .strokeBorder(Color.metacityBorder, lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.10), radius: 4, y: 2)
+            .padding(.horizontal, Spacing.lg)
+            .padding(.vertical, Spacing.xs)
+            .onTapGesture { selectedPlanId = plan.id; navigateToPlan = true }
+    }
+
+    private var plannerSummary: some View {
+        let nights = store.plans.reduce(0) { $0 + $1.totalNights }
+        let destinations = Set(store.plans.map(\.destinationId)).count
+        let items = store.plans.reduce(0) { $0 + $1.totalItems }
+        return HStack(spacing: 0) {
+            summaryTile(icon: "suitcase.fill", value: "\(store.plans.count)", label: "VOYAGES", accent: .metacityPrimary)
+            Divider().frame(height: 30)
+            summaryTile(icon: "moon.fill", value: "\(nights)", label: "NUITS", accent: .metacityNeonCyan)
+            Divider().frame(height: 30)
+            summaryTile(icon: "globe.europe.africa.fill", value: "\(destinations)", label: "VILLES", accent: .metacitySuccess)
+            Divider().frame(height: 30)
+            summaryTile(icon: "checkmark.circle.fill", value: "\(items)", label: "ÉTAPES", accent: .metacityWarning)
+        }
+        .padding(.vertical, Spacing.md)
+        .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(Color.metacityBorder, lineWidth: 1)
+        )
+        .padding(.horizontal, Spacing.lg)
+        .padding(.top, Spacing.xs)
+        .padding(.bottom, Spacing.sm)
+    }
+
+    private func summaryTile(icon: String, value: String, label: String, accent: Color) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(accent)
+            Text(value)
+                .font(.system(size: 17, weight: .black, design: .rounded))
+                .foregroundStyle(Color.metacityTextPrimary)
+            Text(label)
+                .font(.system(size: 7, weight: .bold, design: .monospaced))
+                .foregroundStyle(Color.metacityTextTertiary)
+                .tracking(0.6)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func sectionHeader(_ title: String, count: Int = 0) -> some View {
