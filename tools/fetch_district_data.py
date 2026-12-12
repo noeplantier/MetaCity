@@ -631,12 +631,15 @@ def apply_named_point_landmarks(elements, buildings, anchor_lat, anchor_lon):
         for building in buildings:
             poly = [(p["x"], p["z"]) for p in building["polygon"]]
             if point_in_polygon(point, poly):
-                building["name"] = name
-                if name in KNOWN_HEIGHTS_METERS:
-                    building["heightMeters"] = KNOWN_HEIGHTS_METERS[name]
-                    building["isHeightEstimated"] = False
-                building["style"] = _landmark_style_from_tags(tags)
-                matched += 1
+                # Only anonymous footprints: a museum node inside a named tower must not rename and
+                # restyle it (it turned Mori Tower into "森美術館" in civic stone).
+                if not building["name"]:
+                    building["name"] = name
+                    if name in KNOWN_HEIGHTS_METERS:
+                        building["heightMeters"] = KNOWN_HEIGHTS_METERS[name]
+                        building["isHeightEstimated"] = False
+                    building["style"] = _landmark_style_from_tags(tags)
+                    matched += 1
                 break
     if matched:
         print(f"Matched {matched} point-mapped landmark(s) to their building footprint", file=sys.stderr)
@@ -651,7 +654,9 @@ def preliminary_height(tags, name):
     levels = tags.get("building:levels")
     if levels:
         try:
-            return float(levels) * 4.0, False
+            # 0 or less is a tagging mistake; estimate rather than extrude a flat building.
+            if float(levels) > 0:
+                return float(levels) * 4.0, False
         except ValueError:
             pass
     return None, True
@@ -747,6 +752,16 @@ def estimate_height(height_hint, is_estimated, style):
     return base, True
 
 
+# The app has no Tokyo-specific BuildingStyle, and one unknown value makes a whole district fail to
+# load. These names only pick the height estimate; the file gets the closest real style.
+STYLE_WRITTEN_AS = {
+    "modernTokyo": "modernConcrete",
+    "tokyoMachiya": "colonial",
+    "tokyoTemple": "religious",
+    "tokyoGovernment": "government",
+}
+
+
 def process_buildings(elements, anchor_lat, anchor_lon, default_style="colonial"):
     out = []
     seen_ids = set()
@@ -774,7 +789,7 @@ def process_buildings(elements, anchor_lat, anchor_lon, default_style="colonial"
             "polygon": [{"x": round(x, 2), "z": round(z, 2)} for x, z in points],
             "heightMeters": round(height, 1),
             "isHeightEstimated": estimated,
-            "style": style,
+            "style": STYLE_WRITTEN_AS.get(style, style),
             "osmID": osm_id,
         })
     return out
@@ -856,8 +871,7 @@ def main():
         help="BuildingStyle applied to any building whose OSM tags and height both fail to determine a style. "
              "Valid values: 'colonial' (default, Jakarta/Bandung/Yogya), 'balinese' (Bali), "
              "'haussmannien' (Paris), 'bordelaisClassical' (Bordeaux — warm amber-gold limestone), "
-             "'medieval' (Vieux-Rennes, historic French towns), 'modernTokyo' (Tokyo contemporary), "
-             "'tokyoMachiya' (Tokyo historic), 'tokyoTemple' (Tokyo temples), 'tokyoGovernment' (Tokyo government)."
+             "'medieval' (Vieux-Rennes, historic French towns), 'modernConcrete' (Tokyo contemporary)."
     )
     args = parser.parse_args()
 

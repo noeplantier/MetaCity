@@ -38,7 +38,13 @@
       "heightMeters": 34.0
     },
     {
-      "nameMatch": "明治神宮",
+      "nameMatch": "明治神宮会館",
+      "style": "religious",
+      "roofType": "flat",
+      "heightMeters": 12.0
+    },
+    {
+      "nameMatch": "明治神宮ミュージアム",
       "style": "religious",
       "roofType": "flat",
       "heightMeters": 12.0
@@ -50,7 +56,7 @@
       "heightMeters": 12.0
     },
     {
-      "nameMatch": "代々木体育館",
+      "nameMatch": "代々木第一体育館",
       "style": "government",
       "roofType": "flat",
       "heightMeters": 42.0
