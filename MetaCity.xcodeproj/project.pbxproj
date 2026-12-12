@@ -37,6 +37,7 @@
 		15D805372B3E001ED0FA91CD /* activities_uluwatu.json in Resources */ = {isa = PBXBuildFile; fileRef = 93DE9663D0BD869B8745D574 /* activities_uluwatu.json */; };
 		16E21EB8A7D70893E05C534F /* pois_ueno.json in Resources */ = {isa = PBXBuildFile; fileRef = 500F75216361C4028DFE7FEC /* pois_ueno.json */; };
 		198945B44CED1D98793E6A65 /* CityManifest.json in Resources */ = {isa = PBXBuildFile; fileRef = C351AC70EFE2A872C05B3197 /* CityManifest.json */; };
+		5184DBE7798F61A89B8035F5 /* building_names.json in Resources */ = {isa = PBXBuildFile; fileRef = 2868AB00F758CF65E160F963 /* building_names.json */; };
 		1ADE3362FD67BE9406C4BBC2 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 3800E35D4C98E5131A479B90 /* FirebaseAuth */; };
 		1C8D1C2C9E549B55FF10EC5C /* BiometricAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5EC01BE3E217C6FA93DF8F /* BiometricAuthenticator.swift */; };
 		1CC00E69C8881ED29C9DB4A5 /* contacts_bandung.json in Resources */ = {isa = PBXBuildFile; fileRef = 57EF896D40047DA173FD37B7 /* contacts_bandung.json */; };
@@ -218,6 +219,7 @@
 		CF8F8CF823E1A1C35E025B09 /* places_tokyo.json in Resources */ = {isa = PBXBuildFile; fileRef = DB990A00900D190FBD56ABC2 /* places_tokyo.json */; };
 		CFC38D3D92223BA0A946EAEB /* pois_canggu.json in Resources */ = {isa = PBXBuildFile; fileRef = 369F222287B97D0AD3C62CC4 /* pois_canggu.json */; };
 		D08729754CB8707F5F19BFAF /* DistrictFootprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346FD19AFDE505CB617217E2 /* DistrictFootprint.swift */; };
+		ED368940CE6BEE78F2453809 /* BuildingNameIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3900009F320652F5DD20B48E /* BuildingNameIndex.swift */; };
 		D18B676D01DACD6160BDA05F /* activities_sanfrancisco.json in Resources */ = {isa = PBXBuildFile; fileRef = 4C5621F73E38DB0923A12F3A /* activities_sanfrancisco.json */; };
 		D361E9CA8C67F3A7D5EB9213 /* Seminyak_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = 3D1E2BD59771556239B9F053 /* Seminyak_authored.json */; };
 		D62477BD2D65D0DB63D55943 /* MetaCityApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 903AC114C343A87391C0314C /* MetaCityApp.swift */; };
@@ -320,6 +322,7 @@
 		332791237AD6CFDF44ADB694 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		3366A245CB28FE6B3A29BFFD /* SnackbarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnackbarView.swift; sourceTree = "<group>"; };
 		346FD19AFDE505CB617217E2 /* DistrictFootprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistrictFootprint.swift; sourceTree = "<group>"; };
+		3900009F320652F5DD20B48E /* BuildingNameIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildingNameIndex.swift; sourceTree = "<group>"; };
 		352692B41634E249693B5968 /* pois_kraton.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_kraton.json; sourceTree = "<group>"; };
 		3629BB2F55EE17FFD8510FFF /* places_bordeaux.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_bordeaux.json; sourceTree = "<group>"; };
 		369F222287B97D0AD3C62CC4 /* pois_canggu.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_canggu.json; sourceTree = "<group>"; };
@@ -463,6 +466,7 @@
 		2BE26A43F6A3AF2C02A34BED /* pois_leschartrons.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_leschartrons.json; sourceTree = "<group>"; };
 		C186C3368C60C006CF092293 /* Ueno_authored.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Ueno_authored.json; sourceTree = "<group>"; };
 		C351AC70EFE2A872C05B3197 /* CityManifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = CityManifest.json; sourceTree = "<group>"; };
+		2868AB00F758CF65E160F963 /* building_names.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = building_names.json; sourceTree = "<group>"; };
 		C3E5782BDA611DC4643796B8 /* places_sanfrancisco.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_sanfrancisco.json; sourceTree = "<group>"; };
 		C3F36562E1A797E50592A67F /* Harajuku_authored.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Harajuku_authored.json; sourceTree = "<group>"; };
 		C57C08B885B4FB86D78DEC17 /* OnboardingView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OnboardingView.swift; path = Onboarding/OnboardingView.swift; sourceTree = "<group>"; };
@@ -561,6 +565,7 @@
 				DB3B3F7D3924DEA1A3A5F5DB /* CityManifest.swift */,
 				FAA6BA55DBE052327B2A36CE /* Coordinate.swift */,
 				346FD19AFDE505CB617217E2 /* DistrictFootprint.swift */,
+				3900009F320652F5DD20B48E /* BuildingNameIndex.swift */,
 				EB5561A350401220A155135A /* IndonesianCity.swift */,
 				DFC84D9CE28625987F67CE00 /* PlaceAnnotationItem.swift */,
 				F5343F99685D0291856F0817 /* PlaceEntry.swift */,
@@ -923,6 +928,7 @@
 				FE12D2D6BAAC72EB857BD64B /* Canggu_authored.json */,
 				2E7F36CCF9EE5F838EB6988D /* CentroStorico_authored.json */,
 				C351AC70EFE2A872C05B3197 /* CityManifest.json */,
+				2868AB00F758CF65E160F963 /* building_names.json */,
 				49B8288432E8F9CA60C4B5DA /* CityOfLondon_authored.json */,
 				57EF896D40047DA173FD37B7 /* contacts_bandung.json */,
 				F656F40BDFFDCFC3FFC39691 /* contacts_denpasar.json */,
@@ -1131,6 +1137,7 @@
 				AF853EB5A285E189A66BC17C /* CentroStorico.json in Resources */,
 				C650178FD8C0907A62582921 /* CentroStorico_authored.json in Resources */,
 				198945B44CED1D98793E6A65 /* CityManifest.json in Resources */,
+				5184DBE7798F61A89B8035F5 /* building_names.json in Resources */,
 				9D879D39FC336290F6F79A30 /* CityOfLondon.json in Resources */,
 				3E5DF8019E4BCA61B7A58478 /* CityOfLondon_authored.json in Resources */,
 				DDD4011014CA037150850F1A /* Dago.json in Resources */,
@@ -1315,6 +1322,7 @@
 				44EE874222D91562FEA0DCC3 /* DiscoverView.swift in Sources */,
 				E74CCAB587805B6E6F841B98 /* DiscoverViewModel.swift in Sources */,
 				D08729754CB8707F5F19BFAF /* DistrictFootprint.swift in Sources */,
+				ED368940CE6BEE78F2453809 /* BuildingNameIndex.swift in Sources */,
 				CF8B788FD4537591805094B8 /* DistrictRealityKit.swift in Sources */,
 				C0ADD33E383E617A46AEAEF8 /* DistrictRealityScene.swift in Sources */,
 				CA03A9A37CA5ED7FD03F3FD0 /* DistrictRealityView.swift in Sources */,

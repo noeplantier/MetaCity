@@ -87,7 +87,8 @@ struct GlobalSearchResult: Identifiable {
     enum Kind {
         case city(CityEntry)
         case district(DistrictEntry, CityEntry)
-        case building(BuildingFootprint, DistrictEntry, CityEntry)
+        /// Carries the id only: the district is decoded when the result is tapped, not while typing.
+        case building(osmID: String, DistrictEntry, CityEntry)
         case poi(CangguPOI, DistrictEntry, CityEntry)
     }
     let id: String
@@ -478,20 +479,19 @@ final class DiscoverViewModel: ObservableObject {
                 for district in city.districts {
                     guard results.count < 8 else { break outer }
                     guard district.dataBundled else { continue }
-                    if let data = District.load(named: district.id) {
-                        let keys = data.buildingNameKeys
-                        for (index, building) in data.buildings.enumerated() {
-                            guard results.count < 8 else { break }
-                            guard let name = building.name,
-                                  keys[index]?.contains(q) == true else { continue }
-                            results.append(GlobalSearchResult(
-                                id: "b_\(building.osmID ?? name)_\(district.id)",
-                                name: name,
-                                subtitle: "\(district.displayName), \(city.displayName)",
-                                icon: "building.fill",
-                                kind: .building(building, district, city)
-                            ))
-                        }
+                    // Names come from the prebuilt index: this runs on every keystroke and must not
+                    // decode district files.
+                    let buildings = BuildingNameIndex.buildings[district.id] ?? []
+                    for (building, key) in zip(buildings, BuildingNameIndex.searchKeys(for: district.id)) {
+                        guard results.count < 8 else { break }
+                        guard key.contains(q) else { continue }
+                        results.append(GlobalSearchResult(
+                            id: "b_\(building.osmID)_\(district.id)",
+                            name: building.name,
+                            subtitle: "\(district.displayName), \(city.displayName)",
+                            icon: "building.fill",
+                            kind: .building(osmID: building.osmID, district, city)
+                        ))
                     }
                     if let col = CangguPOICollection.load(for: district.id) {
                         for poi in col.pois {
@@ -541,10 +541,13 @@ final class DiscoverViewModel: ObservableObject {
             }
         case .district(let district, let city):
             selectDistrict(district, in: city)
-        case .building(let building, let district, let city):
+        case .building(let osmID, let district, let city):
             // Navigate to district, then fly to the building in wide-framing BÂTIMENT view.
             selectDistrict(district, in: city)
-            selectBuilding(building)
+            // The only decode search needs: the district being opened.
+            if let building = District.load(named: district.id)?.buildings.first(where: { $0.osmID == osmID }) {
+                selectBuilding(building)
+            }
             setViewPreset(.overview)
         case .poi(let poi, let district, let city):
             selectVenuePOI(poi, in: district, city: city)

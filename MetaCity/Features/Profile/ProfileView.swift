@@ -1073,7 +1073,7 @@ struct ProfileView: View {
                 Divider().padding(.leading, 52)
                 proLinkRow(icon: "globe", label: "OpenStreetMap Data")
                 Divider().padding(.leading, 52)
-                proLinkRow(icon: "chart.bar.xaxis", label: "25 districts · 10 villes")
+                proLinkRow(icon: "chart.bar.xaxis", label: "\(viewModel.districtCount) districts · \(viewModel.cityCount) villes")
             }
             .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
             .padding(.horizontal, Spacing.md)

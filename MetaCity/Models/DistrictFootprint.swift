@@ -324,16 +324,8 @@ struct District: Codable {
         return max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ)
     }
 
-    /// Real building-footprint count across all bundled districts — used by Profile's summary
-    /// card so that number can't silently drift from whatever districts are actually shipped.
-    static var totalRealBuildingCount: Int {
-        CityManifest.shared.allDistricts.compactMap { District.load(named: $0.id)?.buildings.count }.reduce(0, +)
-    }
-
-    /// Real road-centerline count across all bundled districts. Unlike building heights (many
-    /// `isHeightEstimated`), road geometry has no estimated component — every segment traces a
-    /// real OSM `highway` way — so this is safe to present without a caveat.
-    static var totalRealRoadCount: Int {
-        CityManifest.shared.allDistricts.compactMap { District.load(named: $0.id)?.roads.count }.reduce(0, +)
-    }
+    /// Test hooks: which districts are decoded at the moment, and forgetting them, so that tests can
+    /// prove search decodes none while the user types.
+    static var cachedNames: Set<String> { Set(cache.keys) }
+    static func removeAllCached() { cache.removeAll() }
 }

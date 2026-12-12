@@ -139,6 +139,32 @@ final class ContentIntegrityTests: XCTestCase {
     // MARK: - Cross references
 
     /// An activity or place that links to a district ("Voir en 3D") must point at one that exists.
+    /// Global search reads `building_names.json` instead of the district files, so a file added or
+    /// edited without rebuilding the index would quietly go stale there.
+    func test_buildingNameIndexMatchesTheDistrictFiles() {
+        let indexed = BuildingNameIndex.buildings
+        XCTAssertGreaterThan(indexed.count, 40, "building_names.json is missing or unreadable")
+
+        var offenders: [String] = []
+        for entry in CityManifest.shared.allDistricts where entry.dataBundled && indexed[entry.id] == nil {
+            offenders.append("\(entry.id): not in the index")
+        }
+        for (id, listing) in indexed.sorted(by: { $0.key < $1.key }) {
+            guard let district = District.load(named: id) else {
+                offenders.append("\(id): in the index but \(id).json does not load")
+                continue
+            }
+            let named = district.buildings.filter { $0.name?.isEmpty == false }
+            if listing.map(\.osmID) != named.map(\.osmID) || listing.map(\.name) != named.compactMap(\.name) {
+                offenders.append("\(id): out of date")
+            }
+            if Set(named.map(\.osmID)).count != named.count {
+                offenders.append("\(id): two named buildings share an osmID, so a search result could open the wrong one")
+            }
+        }
+        XCTAssertTrue(offenders.isEmpty, "Rebuild with: python3 tools/build_building_name_index.py\n" + offenders.joined(separator: "\n"))
+    }
+
     func test_districtLinksInActivitiesAndPlacesResolve() {
         let manifest = CityManifest.shared
         var dangling: [String] = []

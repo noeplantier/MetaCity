@@ -12,14 +12,9 @@ final class ProfileViewModel: ObservableObject {
 
     let biometryDisplayName: String
     let isBiometricAvailable: Bool
-    /// Computed once here rather than as computed properties read directly from `ProfileView`'s
-    /// body — `District.totalRealBuildingCount`/`totalRealRoadCount` each sum across all 5
-    /// bundled districts, and the view's body re-evaluates on every preference change (e.g. every
-    /// bio keystroke), which was redoing that summation every time for a number that never
-    /// actually changes during the life of this screen.
+    /// Districts with a 3D view, and the cities that have at least one.
     let districtCount: Int
-    let realBuildingCount: Int
-    let realRoadCount: Int
+    let cityCount: Int
 
     private let authRepository: AuthRepository
     private let session: SessionStore
@@ -40,9 +35,8 @@ final class ProfileViewModel: ObservableObject {
         self.currentUser = session.currentUser
         self.biometryDisplayName = biometricAuthenticator.biometryDisplayName
         self.isBiometricAvailable = biometricAuthenticator.isAvailable
-        self.districtCount = CityManifest.shared.allDistricts.count
-        self.realBuildingCount = District.totalRealBuildingCount
-        self.realRoadCount = District.totalRealRoadCount
+        self.districtCount = CityManifest.shared.allDistricts.filter(\.dataBundled).count
+        self.cityCount = CityManifest.shared.allCities.filter { $0.districts.contains(where: \.dataBundled) }.count
 
         let loaded = session.currentUser.map { preferencesStore.load(for: $0.id) } ?? .default
         self.preferences = loaded

@@ -164,6 +164,40 @@ final class SearchKeyTests: XCTestCase {
         }
     }
 
+    /// Searching every district used to decode all of them on the main thread.
+    @MainActor
+    func test_globalSearchDecodesNoDistrictUntilAResultIsTapped() throws {
+        // A building of the district listed last, where the old scan did the most work.
+        let index = BuildingNameIndex.buildings
+        let district = try XCTUnwrap(CityManifest.shared.allDistricts.last { index[$0.id]?.isEmpty == false })
+        let target = try XCTUnwrap(index[district.id]?.max { $0.name.count < $1.name.count })
+
+        // Tapping a result records a visit: leave the simulator app's history as it was.
+        let defaults = UserDefaults.standard
+        let recents = defaults.stringArray(forKey: "recent_districts")
+        let reveal = defaults.object(forKey: "reveal_\(district.id)")
+        addTeardownBlock {
+            defaults.set(recents, forKey: "recent_districts")
+            defaults.set(reveal, forKey: "reveal_\(district.id)")
+        }
+
+        District.removeAllCached()
+        let vm = DiscoverViewModel()
+        vm.globalSearchQuery = target.name
+        let hit = vm.globalPlaceResults.first { result in
+            if case .building(target.osmID, _, _) = result.kind { return true }
+            return false
+        }
+        vm.globalSearchQuery = "qqzzxxqq"
+        XCTAssertTrue(vm.globalPlaceResults.isEmpty)
+        XCTAssertEqual(District.cachedNames, [], "typing decoded district files")
+
+        // Tapping the result decodes that one district and selects that building.
+        vm.selectGlobalSearchResult(try XCTUnwrap(hit, "'\(target.name)' of \(district.id) was not found"))
+        XCTAssertEqual(vm.selectedBuilding?.osmID, target.osmID)
+        XCTAssertEqual(District.cachedNames, [district.id])
+    }
+
     @MainActor
     func test_activitiesSearchIgnoresAccentsAndDashes() throws {
         let paris = try XCTUnwrap(CityManifest.shared.city(id: "paris"))
