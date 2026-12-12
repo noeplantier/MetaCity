@@ -235,9 +235,13 @@ struct TripCard: View {
 
     private var statusLabel: String {
         if plan.isActive { return "NOW" }
+        guard plan.isUpcoming else { return "Past" }
         let days = Calendar.current.dateComponents([.day], from: Date(), to: plan.startDate).day ?? 0
-        if days <= 30 { return "in \(days)d" }
-        return plan.isUpcoming ? "Upcoming" : "Past"
+        return days <= 30 ? "in \(days)d" : "Upcoming"
+    }
+
+    private func plural(_ count: Int, _ word: String) -> String {
+        count > 1 ? word + "s" : word
     }
 
     var body: some View {
@@ -313,10 +317,11 @@ struct TripCard: View {
                         .foregroundStyle(Color.metacityTextTertiary)
                     // Stats row
                     HStack(spacing: 8) {
-                        statBadge(value: "\(plan.totalNights)", unit: "nuits", icon: "moon.fill")
-                        statBadge(value: "\(plan.totalItems)", unit: "étapes", icon: "checkmark.circle.fill")
+                        statBadge(value: "\(plan.totalNights)", unit: plural(plan.totalNights, "nuit"), icon: "moon.fill")
+                        statBadge(value: "\(plan.totalItems)", unit: plural(plan.totalItems, "étape"), icon: "checkmark.circle.fill")
                         if !plan.referencedDistrictIds.isEmpty {
-                            statBadge(value: "\(plan.referencedDistrictIds.count)", unit: "quartiers", icon: "building.2.fill")
+                            let districtCount = plan.referencedDistrictIds.count
+                            statBadge(value: "\(districtCount)", unit: plural(districtCount, "quartier"), icon: "building.2.fill")
                         }
                     }
                     .padding(.top, 2)

@@ -392,7 +392,7 @@ struct TravelPlanDetailView: View {
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(Color.metacityTextPrimary)
                             if !day.items.isEmpty {
-                                Text("\(day.items.count) étapes")
+                                Text("\(day.items.count) étape\(day.items.count > 1 ? "s" : "")")
                                     .font(.system(size: 8, weight: .bold, design: .monospaced))
                                     .foregroundStyle(accentColor)
                                     .padding(.horizontal, 6)
