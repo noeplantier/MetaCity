@@ -4,7 +4,7 @@
     {
       "id": "jalan_braga",
       "name": "Jalan Braga",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.9204,
       "longitude": 107.6073,
@@ -14,7 +14,7 @@
     {
       "id": "gedung_merdeka",
       "name": "Gedung Merdeka",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.9173,
       "longitude": 107.6082,
@@ -24,7 +24,7 @@
     {
       "id": "gedung_sate",
       "name": "Gedung Sate",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.9023,
       "longitude": 107.6194,
@@ -34,7 +34,7 @@
     {
       "id": "braga_permai",
       "name": "Braga Permai Restaurant",
-      "category": "eat",
+      "category": "restaurant",
       "tier": "standard",
       "latitude": -6.9200,
       "longitude": 107.6071,
@@ -44,7 +44,7 @@
     {
       "id": "bank_indonesia_museum_bandung",
       "name": "Museum Bank Indonesia Bandung",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.9190,
       "longitude": 107.6080,

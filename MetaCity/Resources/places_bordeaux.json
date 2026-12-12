@@ -10,7 +10,7 @@
       "coordinate": { "latitude": 44.8414, "longitude": -0.5745 },
       "description": "Victor Louis's neoclassical masterpiece built 1780. 12 columns carrying Muses and Graces statues, one of France's finest opera house interiors. Grand Staircase was the direct model for Garnier's Paris Opéra.",
       "highlights": ["12-column Corinthian portico (1780)", "Staircase — Garnier's Paris Opéra inspiration", "Tour de la ville vantage over Place de la Comédie"],
-      "category": "heritage",
+      "category": "explore",
       "tags": ["theatre", "opera", "neoclassical", "victor louis"],
       "isFeatured": true,
       "priceRange": "€"
@@ -24,7 +24,7 @@
       "coordinate": { "latitude": 44.8636, "longitude": -0.5501 },
       "description": "The wine-world equivalent of a Guggenheim: a spiralling bronze-and-glass museum opened 2016. 19 permanent galleries on wine culture. Entry includes one glass of wine on the belvedere terrace, 35m above the Garonne.",
       "highlights": ["Belvedere at 35m — glass of wine included", "19 thematic galleries on world wine", "Designed by Anouk Legendre + Nicolas Desmazières"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["wine", "museum", "gastronomie", "garonne"],
       "isFeatured": true,
       "priceRange": "€€"
@@ -38,7 +38,7 @@
       "coordinate": { "latitude": 44.8390, "longitude": -0.5700 },
       "description": "The world's largest reflecting pool: 3,450m² of black granite, 2cm of water, misting every 15 minutes. Reflects the 18th-century Place de la Bourse. At dusk, the twin reflections of stone and sky are Bordeaux's most photographed image.",
       "highlights": ["3,450m² — world's largest reflecting pool", "Mist jets every 15 minutes", "At dusk: Place de la Bourse doubles in the water"],
-      "category": "nature",
+      "category": "explore",
       "tags": ["mirror", "fountain", "garonne", "landmark"],
       "isFeatured": true,
       "priceRange": null
@@ -52,7 +52,7 @@
       "coordinate": { "latitude": 44.8410, "longitude": -0.5527 },
       "description": "Former military barracks converted into an urban ecosystem: co-working, organic restaurant, skate park, climbing wall, Sunday market, vintage clothing. The coolest address on the Right Bank — everything that Bordeaux wine tourism isn't.",
       "highlights": ["Darwin bio restaurant with garden terrace", "Mega-ramp skate park (free spectating)", "Sunday organic market + food trucks"],
-      "category": "neighborhood",
+      "category": "explore",
       "tags": ["urban", "organic", "skate", "alternative"],
       "isFeatured": true,
       "priceRange": "$"
@@ -66,7 +66,7 @@
       "coordinate": { "latitude": 44.8364, "longitude": -0.5727 },
       "description": "4.5km of regenerated riverfront on the crescent Garonne bend. Péniches (barge bars), wine merchants, pop-up restaurants on summer pontoons. The quays best explain why Bordeaux earned its UNESCO World Heritage designation in 2007.",
       "highlights": ["4.5km pedestrian waterfront promenade", "Péniche bars moored permanently", "June Fête du Vin — 600 wines free tasting"],
-      "category": "neighborhood",
+      "category": "explore",
       "tags": ["riverfront", "wine", "barge bar", "promenade"],
       "isFeatured": false,
       "priceRange": null
@@ -80,7 +80,7 @@
       "coordinate": { "latitude": 44.8941, "longitude": -0.1552 },
       "description": "Medieval hilltop wine village, 35min from Bordeaux. Entirely UNESCO-listed. Chateau Ausone, Château Pétrus. Underground monolithic church carved from limestone. Macarons invented here in 1620 by Ursuline nuns.",
       "highlights": ["Underground monolithic church — carved from rock", "Macaron invented by Ursuline nuns (1620)", "Château Ausone — Premier Grand Cru Classé A"],
-      "category": "heritage",
+      "category": "explore",
       "tags": ["wine", "medieval", "saint-emilion", "unesco"],
       "isFeatured": false,
       "priceRange": "€€"

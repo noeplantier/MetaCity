@@ -14,7 +14,7 @@
     {
       "id": "tokyo_national_museum",
       "name": "Tokyo National Museum",
-      "category": "culture",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.7189,
       "longitude": 139.7767,
@@ -34,7 +34,7 @@
     {
       "id": "ueno_station",
       "name": "Ueno Station",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.7136,
       "longitude": 139.7770,

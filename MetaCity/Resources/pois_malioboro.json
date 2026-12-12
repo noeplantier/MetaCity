@@ -4,7 +4,7 @@
     {
       "id": "malioboro_street",
       "name": "Jalan Malioboro",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -7.7956,
       "longitude": 110.3659,
@@ -14,7 +14,7 @@
     {
       "id": "pasar_beringharjo",
       "name": "Pasar Beringharjo",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": -7.7985,
       "longitude": 110.3648,
@@ -24,7 +24,7 @@
     {
       "id": "benteng_vredeburg",
       "name": "Benteng Vredeburg",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -7.7998,
       "longitude": 110.3660,
@@ -34,7 +34,7 @@
     {
       "id": "kraton_entrance",
       "name": "Alun-Alun Utara",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -7.8020,
       "longitude": 110.3640,
@@ -44,10 +44,10 @@
     {
       "id": "warung_malioboro",
       "name": "Angkringan Row",
-      "category": "eat",
+      "category": "restaurant",
       "tier": "standard",
       "latitude": -7.7978,
-      "longitude": 106.3655,
+      "longitude": 110.3655,
       "description": "The famous angkringan cart-food stalls running the length of Malioboro — open from dusk until midnight, serving nasi kucing (cat rice), sate, tempe, and sweet Javanese kopi joss coffee poured over glowing charcoal.",
       "partnerURL": null
     }

@@ -4,7 +4,7 @@
     {
       "id": "museum_fatahillah",
       "name": "Museum Fatahillah",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1348,
       "longitude": 106.8131,
@@ -14,7 +14,7 @@
     {
       "id": "pelabuhan_sunda_kelapa",
       "name": "Pelabuhan Sunda Kelapa",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1217,
       "longitude": 106.8122,
@@ -24,7 +24,7 @@
     {
       "id": "museum_bank_indonesia",
       "name": "Museum Bank Indonesia",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1358,
       "longitude": 106.8128,
@@ -34,7 +34,7 @@
     {
       "id": "gereja_sion",
       "name": "Gereja Sion",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1369,
       "longitude": 106.8165,
@@ -44,7 +44,7 @@
     {
       "id": "cafe_batavia",
       "name": "Café Batavia",
-      "category": "eat",
+      "category": "cafe",
       "tier": "featured",
       "latitude": -6.1350,
       "longitude": 106.8128,
@@ -54,7 +54,7 @@
     {
       "id": "museum_wayang",
       "name": "Museum Wayang",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1345,
       "longitude": 106.8125,
@@ -64,7 +64,7 @@
     {
       "id": "museum_seni_rupa",
       "name": "Museum Seni Rupa dan Keramik",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1356,
       "longitude": 106.8139,
@@ -74,7 +74,7 @@
     {
       "id": "fatahillah_square",
       "name": "Taman Fatahillah",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1352,
       "longitude": 106.8132,

@@ -4,7 +4,7 @@
     {
       "id": "tokyo_metropolitan_gov",
       "name": "Tokyo Metropolitan Government Building",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6896,
       "longitude": 139.6922,
@@ -44,7 +44,7 @@
     {
       "id": "jr_shinjuku_station",
       "name": "JR Shinjuku Station",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6905,
       "longitude": 139.6995,

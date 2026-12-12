@@ -10,7 +10,7 @@
       "coordinate": { "latitude": 40.4138, "longitude": -3.6920 },
       "description": "Spain's national art gallery and one of the world's finest collections. Velázquez's Las Meninas, Goya's Black Paintings, Bosch's Garden of Earthly Delights. 8,000 works on permanent display.",
       "highlights": ["Velázquez — Las Meninas, room 12", "Goya's Black Paintings — Saturno devourando", "Free 6–8pm daily and all day Sunday"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["museum", "velazquez", "goya", "masterpiece"],
       "isFeatured": true,
       "priceRange": "€"
@@ -38,7 +38,7 @@
       "coordinate": { "latitude": 40.4152, "longitude": -3.6847 },
       "description": "125 hectares of former royal gardens in the heart of Madrid. Crystal Palace (Palacio de Cristal), rowing lake, Sunday flea market, and the world's only public monument to the Devil (Ángel Caído).",
       "highlights": ["Palacio de Cristal — temporary exhibitions", "Rowboats on the Estanque Grande", "Ángel Caído — world's only devil monument"],
-      "category": "nature",
+      "category": "explore",
       "tags": ["park", "gardens", "rowing", "royal"],
       "isFeatured": true,
       "priceRange": null
@@ -52,7 +52,7 @@
       "coordinate": { "latitude": 40.4083, "longitude": -3.6940 },
       "description": "Spain's national museum of modern art in a converted 18th-century hospital. Picasso's Guernica (room 206), Dalí, Miró, Juan Gris. Renzo Piano extension. Free after 7pm Monday to Saturday.",
       "highlights": ["Guernica — Picasso's monumental anti-war work", "Dalí and Miró on permanent display", "Free 7–9pm Monday–Saturday"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["museum", "picasso", "guernica", "modern"],
       "isFeatured": true,
       "priceRange": "€"
@@ -66,7 +66,7 @@
       "coordinate": { "latitude": 40.4083, "longitude": -3.7073 },
       "description": "Europe's largest outdoor flea market, held every Sunday in La Latina. 3,500 stalls of vintage clothing, prints, antiques, tools, vinyl. Pre-market vermut at Bar Santurce, post-market at El Retiro.",
       "highlights": ["3,500 stalls — largest outdoor flea in Europe", "Calle Ribera de Curtidores for antiques", "Vermouth bars in La Latina after browsing"],
-      "category": "neighborhood",
+      "category": "explore",
       "tags": ["flea market", "vintage", "sunday", "latina"],
       "isFeatured": false,
       "priceRange": null
@@ -80,7 +80,7 @@
       "coordinate": { "latitude": 40.4531, "longitude": -3.6883 },
       "description": "Real Madrid's renovated 81,000-seat cathedral, reopened 2023 with retractable grass pitch and 360° video ring. Museum tour includes 37 Champions League trophies and the original Bernabéu dressing room.",
       "highlights": ["37 Champions League trophies in the museum", "Retractable pitch — unique in Europe", "Tours year-round, match atmosphere on event days"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["football", "real madrid", "stadium", "trophy"],
       "isFeatured": false,
       "priceRange": "€€"
@@ -94,7 +94,7 @@
       "coordinate": { "latitude": 40.4200, "longitude": -3.7020 },
       "description": "Madrid's grand 1.3km boulevard: Edificio Metropolis (1911), Telefónica Building (1929, Spain's first skyscraper), Callao cinema façades, and neon-signed theatres. Best experienced in the golden hour.",
       "highlights": ["Edificio Metropolis — Art Nouveau dome", "Telefónica tower (1929) — Spain's first skyscraper", "Neon theatre marquees at dusk"],
-      "category": "heritage",
+      "category": "explore",
       "tags": ["art deco", "architecture", "boulevard", "neon"],
       "isFeatured": false,
       "priceRange": null

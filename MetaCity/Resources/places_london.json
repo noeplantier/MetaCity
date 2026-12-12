@@ -66,7 +66,7 @@
       "coordinate": { "latitude": 51.5076, "longitude": -0.0994 },
       "description": "World's most visited modern art museum in a converted Bankside Power Station. Turbine Hall installations, Picasso, Warhol, Rothko. Blavatnik Building extension with panoramic terrace.",
       "highlights": ["Turbine Hall — monumental temporary installations", "Blavatnik Building terrace: 360° London view", "Free permanent collection"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["art", "modern", "bankside", "free"],
       "isFeatured": false,
       "priceRange": null
@@ -80,7 +80,7 @@
       "coordinate": { "latitude": 51.5073, "longitude": -0.1657 },
       "description": "142 hectares of royal parkland at the heart of London. Serpentine lake, Speakers' Corner, Rose Garden and Diana Memorial Fountain. Winter Wonderland at Christmas.",
       "highlights": ["Serpentine lake boat hire", "Speakers' Corner — free speech since 1872", "Cycling around the 4km ring road"],
-      "category": "nature",
+      "category": "explore",
       "tags": ["park", "lake", "cycling", "royal"],
       "isFeatured": false,
       "priceRange": null
@@ -94,7 +94,7 @@
       "coordinate": { "latitude": 51.5244, "longitude": -0.0789 },
       "description": "East London's creative epicentre. Banksy murals, vintage shops, Bangladeshi curry houses on Brick Lane, and the Sunday Up Market. Gentrification meets Bengali heritage.",
       "highlights": ["Brick Lane Beigel Bake — open 24/7", "Sunday Up Market street food", "Living street art gallery"],
-      "category": "neighborhood",
+      "category": "explore",
       "tags": ["streetart", "vintage", "curry", "creative"],
       "isFeatured": true,
       "priceRange": "£"

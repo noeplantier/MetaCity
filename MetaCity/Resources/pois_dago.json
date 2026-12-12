@@ -4,7 +4,7 @@
     {
       "id": "dago_pakar",
       "name": "Kawasan Dago Pakar",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.8580,
       "longitude": 107.6268,
@@ -14,7 +14,7 @@
     {
       "id": "babakan_siliwangi",
       "name": "Babakan Siliwangi",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.8815,
       "longitude": 107.6167,
@@ -24,7 +24,7 @@
     {
       "id": "dago_culinary_street",
       "name": "Dago Café District",
-      "category": "eat",
+      "category": "cafe",
       "tier": "featured",
       "latitude": -6.8840,
       "longitude": 107.6148,
@@ -34,7 +34,7 @@
     {
       "id": "itb_campus",
       "name": "Institut Teknologi Bandung",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.8908,
       "longitude": 107.6102,

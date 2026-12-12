@@ -14,7 +14,7 @@
     {
       "id": "meiji_jingu",
       "name": "Meiji Jingu Shrine",
-      "category": "landmark",
+      "category": "temple",
       "tier": "featured",
       "latitude": 35.6763,
       "longitude": 139.6993,
@@ -34,7 +34,7 @@
     {
       "id": "omotesando",
       "name": "Omotesando",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6693,
       "longitude": 139.7079,
@@ -44,7 +44,7 @@
     {
       "id": "harajuku_station",
       "name": "Harajuku Station",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6702,
       "longitude": 139.7027,

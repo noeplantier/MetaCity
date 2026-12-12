@@ -4,7 +4,7 @@
     {
       "id": "akihabara_station",
       "name": "Akihabara Station",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6986,
       "longitude": 139.7731,
@@ -14,7 +14,7 @@
     {
       "id": "animate_akihabara",
       "name": "Animate Akihabara",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": 35.6982,
       "longitude": 139.7735,
@@ -24,7 +24,7 @@
     {
       "id": "yodobashi_camera",
       "name": "Yodobashi Camera Akiba",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": 35.6995,
       "longitude": 139.7741,
@@ -34,7 +34,7 @@
     {
       "id": "super_potato",
       "name": "Super Potato Retro Games",
-      "category": "shopping",
+      "category": "shop",
       "tier": "standard",
       "latitude": 35.6978,
       "longitude": 139.7728,
@@ -44,7 +44,7 @@
     {
       "id": "kanda_myojin",
       "name": "Kanda Myojin Shrine",
-      "category": "landmark",
+      "category": "temple",
       "tier": "standard",
       "latitude": 35.7020,
       "longitude": 139.7673,

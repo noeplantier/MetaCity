@@ -4,7 +4,7 @@
     {
       "id": "taman_suropati",
       "name": "Taman Suropati",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1985,
       "longitude": 106.8364,
@@ -14,7 +14,7 @@
     {
       "id": "rumah_proklamasi",
       "name": "Tugu Proklamasi",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.2100,
       "longitude": 106.8342,
@@ -24,7 +24,7 @@
     {
       "id": "museum_kebangkitan",
       "name": "Museum Kebangkitan Nasional",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1944,
       "longitude": 106.8341,
@@ -34,7 +34,7 @@
     {
       "id": "taman_menteng",
       "name": "Taman Menteng",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1954,
       "longitude": 106.8305,
@@ -44,7 +44,7 @@
     {
       "id": "jalan_diponegoro",
       "name": "Jalan Diponegoro",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.2045,
       "longitude": 106.8360,

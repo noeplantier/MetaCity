@@ -4,7 +4,7 @@
     {
       "id": "dufan",
       "name": "Dunia Fantasi (Dufan)",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1223,
       "longitude": 106.8412,
@@ -14,7 +14,7 @@
     {
       "id": "sea_world",
       "name": "Jakarta Aquarium Sea World",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1211,
       "longitude": 106.8430,
@@ -24,7 +24,7 @@
     {
       "id": "ancol_beach",
       "name": "Pantai Ancol",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1155,
       "longitude": 106.8350,
@@ -34,7 +34,7 @@
     {
       "id": "atlantis_water_adventure",
       "name": "Atlantis Water Adventure",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1228,
       "longitude": 106.8397,
@@ -44,7 +44,7 @@
     {
       "id": "pasar_seni_ancol",
       "name": "Pasar Seni Ancol",
-      "category": "shopping",
+      "category": "shop",
       "tier": "standard",
       "latitude": -6.1234,
       "longitude": 106.8367,

@@ -52,7 +52,7 @@
       "coordinate": { "latitude": 34.0544, "longitude": -118.2501 },
       "description": "Contemporary art museum opened 2015. Jeff Koons, Kara Walker, Jean-Michel Basquiat, Cindy Sherman. Infinite Mirror Rooms by Yayoi Kusama — book months in advance.",
       "highlights": ["Kusama Infinity Mirror Rooms — book early", "Jeff Koons balloon dogs permanent display", "Free Thursday evenings after 5pm"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["art", "contemporary", "kusama", "koons"],
       "isFeatured": true,
       "priceRange": "$$"
@@ -66,7 +66,7 @@
       "coordinate": { "latitude": 33.9850, "longitude": -118.4695 },
       "description": "Legendary 3.2km oceanfront promenade: Muscle Beach outdoor gym, street performers, skaters in the Bowl, drum circles at sunset. Los Angeles beach culture at its most uninhibited.",
       "highlights": ["Muscle Beach — outdoor gym since 1934", "Venice Skate Park Sunset sessions", "Sunday drum circle at the end of Windward"],
-      "category": "beach",
+      "category": "explore",
       "tags": ["beach", "boardwalk", "skate", "sunset"],
       "isFeatured": false,
       "priceRange": null
@@ -80,7 +80,7 @@
       "coordinate": { "latitude": 34.0639, "longitude": -118.3591 },
       "description": "Largest art museum in the western United States. 142,000 objects from antiquity to present. Chris Burden's Urban Light — 202 antique street lamps — is LA's most photographed artwork.",
       "highlights": ["Urban Light — 202 lamps, best at dusk", "Chagall, Kandinsky, Diego Rivera murals", "Film Noir Friday screenings (free)"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["museum", "art", "urban light", "lacma"],
       "isFeatured": false,
       "priceRange": "$$"
@@ -94,7 +94,7 @@
       "coordinate": { "latitude": 34.1022, "longitude": -118.3406 },
       "description": "Hollywood's most iconic cinema since 1927. Forecourt of Stars: 200 celebrity handprints and footprints in concrete. First cinema to host a Star Wars premiere.",
       "highlights": ["200+ celebrity hand/footprints in forecourt", "Still hosting blockbuster world premieres", "Chinese pagoda architecture, Hollywood Blvd"],
-      "category": "heritage",
+      "category": "explore",
       "tags": ["cinema", "hollywood", "celebrities", "icon"],
       "isFeatured": false,
       "priceRange": "$"

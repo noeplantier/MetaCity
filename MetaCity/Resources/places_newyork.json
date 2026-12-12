@@ -52,7 +52,7 @@
       "coordinate": { "latitude": 40.7480, "longitude": -74.0048 },
       "description": "2.4km elevated linear park on a disused 1930s freight rail. Hudson Yards on one end, Gansevoort on the other. Public art, food vendors, deck chairs over 10th Avenue.",
       "highlights": ["Walk 2.4km above Chelsea street level", "10th Avenue Square — traffic overhead glass floor", "Commissioned public art along the route"],
-      "category": "nature",
+      "category": "explore",
       "tags": ["park", "design", "chelsea", "urban"],
       "isFeatured": false,
       "priceRange": null
@@ -66,7 +66,7 @@
       "coordinate": { "latitude": 40.7536, "longitude": -74.0022 },
       "description": "Thomas Heatherwick's copper lattice structure of 154 interconnecting staircases at Hudson Yards. 16 stories of climbable steps and 80 landings. A public artwork you can inhabit.",
       "highlights": ["154 interconnected staircases", "16 stories, 696 steps to climb", "Views of Hudson River and Chelsea"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["architecture", "heatherwick", "hudson yards", "art"],
       "isFeatured": false,
       "priceRange": null
@@ -94,7 +94,7 @@
       "coordinate": { "latitude": 40.7614, "longitude": -73.9776 },
       "description": "Museum of Modern Art: Monet's Water Lilies, Picasso's Les Demoiselles d'Avignon, Warhol's Campbell's Soup Cans, Cindy Sherman. 200,000 works spanning 1880 to today.",
       "highlights": ["Warhol, Pollock, Rothko — 5th floor", "Film archive: 22,000 titles", "Abby Aldrich Rockefeller Sculpture Garden"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["art", "modern", "picasso", "warhol"],
       "isFeatured": false,
       "priceRange": "$$$"

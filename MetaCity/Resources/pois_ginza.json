@@ -4,7 +4,7 @@
     {
       "id": "wako_building",
       "name": "Wako Building",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6712,
       "longitude": 139.7645,
@@ -14,7 +14,7 @@
     {
       "id": "ginza_six",
       "name": "GINZA SIX",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": 35.6693,
       "longitude": 139.7652,
@@ -24,7 +24,7 @@
     {
       "id": "kabukiza_theatre",
       "name": "Kabuki-za Theatre",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6697,
       "longitude": 139.7682,
@@ -34,7 +34,7 @@
     {
       "id": "ginza_chuo_dori",
       "name": "Ginza Shopping Street",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6708,
       "longitude": 139.7650,
@@ -44,7 +44,7 @@
     {
       "id": "mitsukoshi_ginza",
       "name": "Mitsukoshi Ginza",
-      "category": "shopping",
+      "category": "shop",
       "tier": "standard",
       "latitude": 35.6718,
       "longitude": 139.7642,

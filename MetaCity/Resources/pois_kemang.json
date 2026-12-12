@@ -4,7 +4,7 @@
     {
       "id": "jalan_kemang_raya",
       "name": "Jalan Kemang Raya",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.2600,
       "longitude": 106.8147,
@@ -14,7 +14,7 @@
     {
       "id": "kemang_village",
       "name": "Kemang Village",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": -6.2644,
       "longitude": 106.8138,
@@ -24,7 +24,7 @@
     {
       "id": "kemang_art_row",
       "name": "Kemang Art Galleries",
-      "category": "explore",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.2580,
       "longitude": 106.8142,
@@ -34,7 +34,7 @@
     {
       "id": "kemang_food_street",
       "name": "Kemang Food Scene",
-      "category": "eat",
+      "category": "restaurant",
       "tier": "standard",
       "latitude": -6.2594,
       "longitude": 106.8133,

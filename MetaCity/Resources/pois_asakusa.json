@@ -4,7 +4,7 @@
     {
       "id": "sensoji_temple",
       "name": "Senso-ji Temple",
-      "category": "landmark",
+      "category": "temple",
       "tier": "featured",
       "latitude": 35.7147,
       "longitude": 139.7966,
@@ -14,7 +14,7 @@
     {
       "id": "kaminarimon",
       "name": "Kaminarimon Gate",
-      "category": "landmark",
+      "category": "temple",
       "tier": "featured",
       "latitude": 35.7108,
       "longitude": 139.7963,
@@ -24,7 +24,7 @@
     {
       "id": "nakamise_shopping",
       "name": "Nakamise Shopping Street",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": 35.7121,
       "longitude": 139.7964,
@@ -34,7 +34,7 @@
     {
       "id": "asakusa_shrine",
       "name": "Asakusa Shrine",
-      "category": "landmark",
+      "category": "temple",
       "tier": "standard",
       "latitude": 35.7150,
       "longitude": 139.7974,
@@ -44,7 +44,7 @@
     {
       "id": "sumida_park",
       "name": "Sumida Park",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.7178,
       "longitude": 139.8001,

@@ -1,0 +1,206 @@
+import XCTest
+@testable import MetaCity
+
+/// Bundled content is decoded with `try?` at runtime, so a schema or vocabulary mismatch never
+/// crashes — the screen just shows nothing. That once hid 36 broken files at the same time (19 POI
+/// sets, 11 cities' place lists, 6 Tokyo districts, one city's activities, 5 override files).
+///
+/// These tests decode every bundled file with the real models and fail with the exact file and
+/// coding path, so the next bad enum value or missing key is caught in CI instead of by a user
+/// opening an empty screen.
+final class ContentIntegrityTests: XCTestCase {
+
+    // MARK: - Helpers
+
+    private func bundledFiles(where matches: (String) -> Bool) -> [URL] {
+        (Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? [])
+            .filter { matches($0.lastPathComponent) }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    private static func describe(_ error: Error) -> String {
+        func path(_ context: DecodingError.Context) -> String {
+            context.codingPath
+                .map { $0.intValue.map { "[\($0)]" } ?? ".\($0.stringValue)" }
+                .joined()
+        }
+        switch error {
+        case DecodingError.keyNotFound(let key, let context):
+            return "missing key '\(key.stringValue)' at \(path(context))"
+        case DecodingError.typeMismatch(let type, let context):
+            return "type mismatch (\(type)) at \(path(context)): \(context.debugDescription)"
+        case DecodingError.valueNotFound(let type, let context):
+            return "null for non-optional \(type) at \(path(context))"
+        case DecodingError.dataCorrupted(let context):
+            return "invalid value at \(path(context)): \(context.debugDescription)"
+        default:
+            return "\(error)"
+        }
+    }
+
+    /// One human-readable line per file that does not decode as `T`.
+    private func decodeFailures<T: Decodable>(_ type: T.Type, in files: [URL]) -> [String] {
+        files.compactMap { url in
+            do {
+                _ = try JSONDecoder().decode(T.self, from: Data(contentsOf: url))
+                return nil
+            } catch {
+                return "\(url.lastPathComponent): \(Self.describe(error))"
+            }
+        }
+    }
+
+    private func assertAllDecode<T: Decodable>(
+        _ type: T.Type,
+        prefix: String? = nil,
+        suffix: String? = nil,
+        atLeast minimum: Int,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let files = bundledFiles { name in
+            (prefix == nil || name.hasPrefix(prefix!)) && (suffix == nil || name.hasSuffix(suffix!))
+        }
+        // Guards against a vacuous pass if the bundle lookup itself is broken.
+        XCTAssertGreaterThanOrEqual(
+            files.count, minimum,
+            "Expected at least \(minimum) matching files, found \(files.count) — is the bundle lookup broken?",
+            file: file, line: line
+        )
+        let failures = decodeFailures(type, in: files)
+        XCTAssertTrue(
+            failures.isEmpty,
+            "\(failures.count) of \(files.count) file(s) fail to decode:\n" + failures.joined(separator: "\n"),
+            file: file, line: line
+        )
+    }
+
+    // MARK: - Decoding
+
+    func test_poiFilesDecode() {
+        assertAllDecode(CangguPOICollection.self, prefix: "pois_", atLeast: 30)
+    }
+
+    func test_activityFilesDecode() {
+        assertAllDecode(CityActivities.self, prefix: "activities_", atLeast: 15)
+    }
+
+    func test_placeFilesDecode() {
+        assertAllDecode(CityPlaces.self, prefix: "places_", atLeast: 12)
+    }
+
+    func test_contactFilesDecode() {
+        assertAllDecode([TourismContact].self, prefix: "contacts_", atLeast: 3)
+    }
+
+    func test_authoredOverrideFilesDecode() {
+        assertAllDecode(DistrictAuthoredOverrides.self, suffix: "_authored.json", atLeast: 25)
+    }
+
+    /// Every district the manifest advertises with the "3D" badge must actually decode — otherwise
+    /// it opens an empty scene while still looking available.
+    func test_everyBundled3DDistrictDecodes() {
+        let entries = CityManifest.shared.allDistricts.filter(\.dataBundled)
+        XCTAssertGreaterThan(entries.count, 20, "Manifest lists suspiciously few 3D districts")
+
+        var failures: [String] = []
+        for entry in entries {
+            guard let url = Bundle.main.url(forResource: entry.id, withExtension: "json") else {
+                failures.append("\(entry.id): marked dataBundled but \(entry.id).json is not in the bundle")
+                continue
+            }
+            do {
+                _ = try JSONDecoder().decode(District.self, from: Data(contentsOf: url))
+            } catch {
+                failures.append("\(entry.id).json: \(Self.describe(error))")
+            }
+        }
+        XCTAssertTrue(
+            failures.isEmpty,
+            "\(failures.count) of \(entries.count) 3D districts fail to load:\n" + failures.joined(separator: "\n")
+        )
+    }
+
+    // MARK: - Cross references
+
+    /// An activity or place that links to a district ("Voir en 3D") must point at one that exists.
+    func test_districtLinksInActivitiesAndPlacesResolve() {
+        let manifest = CityManifest.shared
+        var dangling: [String] = []
+
+        for url in bundledFiles(where: { $0.hasPrefix("activities_") }) {
+            // Decode failures are reported by test_activityFilesDecode; skip them here.
+            guard let data = try? Data(contentsOf: url),
+                  let bundle = try? JSONDecoder().decode(CityActivities.self, from: data) else { continue }
+            for activity in bundle.activities {
+                if let id = activity.districtId, manifest.district(id: id) == nil {
+                    dangling.append("\(url.lastPathComponent): '\(activity.name)' → districtId '\(id)'")
+                }
+            }
+        }
+        for url in bundledFiles(where: { $0.hasPrefix("places_") }) {
+            guard let data = try? Data(contentsOf: url),
+                  let bundle = try? JSONDecoder().decode(CityPlaces.self, from: data) else { continue }
+            for place in bundle.places {
+                if let id = place.districtId, manifest.district(id: id) == nil {
+                    dangling.append("\(url.lastPathComponent): '\(place.name)' → districtId '\(id)'")
+                }
+            }
+        }
+        XCTAssertTrue(dangling.isEmpty, "Links to districts that are not in the manifest:\n" + dangling.joined(separator: "\n"))
+    }
+
+    /// POIs, search results, the mini-map and the fly-to camera all convert lat/lon to scene metres
+    /// relative to the *manifest* anchor, while the footprints are built relative to the anchor stored
+    /// in each district file. If the two differ, everything geographic lands that far from its
+    /// building. Menteng was 1 km off and Sudirman–Thamrin 500 m, so "Plaza Indonesia" framed empty
+    /// ground.
+    func test_manifestAnchorMatchesTheAnchorTheGeometryWasBuiltOn() {
+        var offenders: [String] = []
+        for entry in CityManifest.shared.allDistricts where entry.dataBundled {
+            guard let url = Bundle.main.url(forResource: entry.id, withExtension: "json"),
+                  let data = try? Data(contentsOf: url),
+                  let district = try? JSONDecoder().decode(District.self, from: data) else { continue }
+            let geometryAnchor = GeoCoord(latitude: district.anchorLatitude, longitude: district.anchorLongitude)
+            let offset = geometryAnchor.sceneOffset(from: entry.anchor)
+            let metres = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+            if metres > 3 {
+                offenders.append("\(entry.id): manifest anchor is \(Int(metres.rounded())) m away from the anchor its geometry is built on")
+            }
+        }
+        XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
+    }
+
+    /// A mistyped digit puts a POI hundreds of kilometres away — its beacon floats in the void and
+    /// "fly to venue" sends the camera there. (Two Yogyakarta POIs had longitude 106.36 instead of
+    /// 110.36, i.e. 441 km out.) A generous 4 km still allows POIs that sit just outside a district.
+    func test_everyPOIIsNearItsDistrict() {
+        var offenders: [String] = []
+        for url in bundledFiles(where: { $0.hasPrefix("pois_") }) {
+            guard let data = try? Data(contentsOf: url),
+                  let collection = try? JSONDecoder().decode(CangguPOICollection.self, from: data),
+                  let entry = CityManifest.shared.district(id: collection.districtId) else { continue }
+            for poi in collection.pois {
+                let offset = GeoCoord(latitude: poi.latitude, longitude: poi.longitude).sceneOffset(from: entry.anchor)
+                let metres = (offset.x * offset.x + offset.z * offset.z).squareRoot()
+                if metres > 4_000 {
+                    offenders.append("\(url.lastPathComponent): '\(poi.name)' is \(Int(metres.rounded())) m from \(entry.id)")
+                }
+            }
+        }
+        XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
+    }
+
+    func test_authoredOverrideDistrictIdMatchesFileName() {
+        var mismatches: [String] = []
+        for url in bundledFiles(where: { $0.hasSuffix("_authored.json") }) {
+            guard let data = try? Data(contentsOf: url),
+                  let overrides = try? JSONDecoder().decode(DistrictAuthoredOverrides.self, from: data) else { continue }
+            let expected = url.lastPathComponent.replacingOccurrences(of: "_authored.json", with: "")
+            if overrides.districtId != expected {
+                mismatches.append("\(url.lastPathComponent): districtId '\(overrides.districtId)', expected '\(expected)'")
+            }
+        }
+        XCTAssertTrue(mismatches.isEmpty, mismatches.joined(separator: "\n"))
+    }
+}

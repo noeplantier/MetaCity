@@ -4,7 +4,7 @@
     {
       "id": "bundaran_hi",
       "name": "Bundaran HI",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1944,
       "longitude": 106.8230,
@@ -14,7 +14,7 @@
     {
       "id": "wisma46",
       "name": "Wisma 46",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.2093,
       "longitude": 106.8198,
@@ -24,7 +24,7 @@
     {
       "id": "menara_bca",
       "name": "Menara BCA",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.2000,
       "longitude": 106.8190,
@@ -34,7 +34,7 @@
     {
       "id": "grand_indonesia",
       "name": "Grand Indonesia",
-      "category": "shopping",
+      "category": "shop",
       "tier": "featured",
       "latitude": -6.1975,
       "longitude": 106.8205,
@@ -44,7 +44,7 @@
     {
       "id": "masjid_istiqlal",
       "name": "Masjid Istiqlal",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": -6.1702,
       "longitude": 106.8320,
@@ -54,7 +54,7 @@
     {
       "id": "plaza_indonesia",
       "name": "Plaza Indonesia",
-      "category": "shopping",
+      "category": "shop",
       "tier": "standard",
       "latitude": -6.1930,
       "longitude": 106.8217,
@@ -64,7 +64,7 @@
     {
       "id": "katedral_jakarta",
       "name": "Katedral Jakarta",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1702,
       "longitude": 106.8312,
@@ -74,7 +74,7 @@
     {
       "id": "hotel_indonesia_roundabout",
       "name": "Monumen Selamat Datang",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": -6.1944,
       "longitude": 106.8231,

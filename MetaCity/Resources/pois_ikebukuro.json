@@ -4,7 +4,7 @@
     {
       "id": "sunshine_city_60",
       "name": "Sunshine 60",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.7293,
       "longitude": 139.7199,
@@ -14,7 +14,7 @@
     {
       "id": "ikebukuro_station",
       "name": "Ikebukuro Station",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.7300,
       "longitude": 139.7109,
@@ -34,7 +34,7 @@
     {
       "id": "otome_road",
       "name": "Otome Road",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.7303,
       "longitude": 139.7188,
@@ -44,7 +44,7 @@
     {
       "id": "animate_ikebukuro",
       "name": "Animate Ikebukuro",
-      "category": "shopping",
+      "category": "shop",
       "tier": "standard",
       "latitude": 35.7296,
       "longitude": 139.7183,

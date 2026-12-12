@@ -38,7 +38,7 @@
       "coordinate": { "latitude": 37.8267, "longitude": -122.4230 },
       "description": "Federal penitentiary 1934–1963, now a National Park. Night tours available in the cellhouse. Home of Al Capone and Robert Stroud 'Birdman.' Historic audio-guide narrated by former guards and inmates.",
       "highlights": ["Audio tour narrated by former inmates", "Night tour — cellhouse after dark", "Al Capone's cell, block D isolation"],
-      "category": "heritage",
+      "category": "explore",
       "tags": ["prison", "island", "alcatraz", "capone"],
       "isFeatured": true,
       "priceRange": "$$"
@@ -66,7 +66,7 @@
       "coordinate": { "latitude": 37.7942, "longitude": -122.4074 },
       "description": "Oldest Chinatown in North America (1848). Dragon's Gate on Bush Street, Fortune cookie factory (invented in SF, not China), Clarion Alley Dim Sum at City View. 24/7 produce markets and herb shops.",
       "highlights": ["Fortune Cookie Factory — watch the bending", "City View — best dim sum for groups", "Rose Pak Dragon Gate at Chinatown's southern edge"],
-      "category": "neighborhood",
+      "category": "explore",
       "tags": ["chinatown", "dim sum", "history", "fortune cookie"],
       "isFeatured": false,
       "priceRange": "$"
@@ -80,7 +80,7 @@
       "coordinate": { "latitude": 37.7692, "longitude": -122.4481 },
       "description": "Epicentre of the 1967 Summer of Love. Victorian painted ladies on Waller Street, Grateful Dead house at 710 Ashbury, Amoeba Records, Rasputin Music. Urban Outfitters-era Victorian houses alongside psychedelic murals.",
       "highlights": ["710 Ashbury — Grateful Dead house", "Amoeba Music — 100,000 used vinyl", "Summer of Love 1967 street signs"],
-      "category": "neighborhood",
+      "category": "explore",
       "tags": ["hippie", "vinyl", "summer of love", "victorian"],
       "isFeatured": false,
       "priceRange": "$"
@@ -94,7 +94,7 @@
       "coordinate": { "latitude": 37.7857, "longitude": -122.4011 },
       "description": "San Francisco Museum of Modern Art — 45,000 works over 7 floors after 2016 expansion. Matisse, Calder, Rauschenberg, Cindy Sherman, Garry Winogrand. Largest Dorothea Lange photography collection.",
       "highlights": ["Dorothea Lange — largest collection in the world", "Calder mobiles in the light-filled atrium", "Free Thursday evenings 1st Thursday of month"],
-      "category": "cultural",
+      "category": "explore",
       "tags": ["museum", "photography", "matisse", "modern art"],
       "isFeatured": false,
       "priceRange": "$$"

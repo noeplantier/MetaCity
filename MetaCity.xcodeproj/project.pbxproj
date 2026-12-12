@@ -21,6 +21,7 @@
 		0AFDF191591A1875B34AD1BC /* places_losangeles.json in Resources */ = {isa = PBXBuildFile; fileRef = C64A8C0F3C0D0C343042B732 /* places_losangeles.json */; };
 		0BA6FEE3C8038430338264F4 /* places_paris.json in Resources */ = {isa = PBXBuildFile; fileRef = 2AC7E659AA7A883EE1271D38 /* places_paris.json */; };
 		0C4C618D9AF9F07BD8623276 /* AuthViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D4DF3B4B556265B61A064EB /* AuthViewModelTests.swift */; };
+		C0CCFC3C73DBCEC4234D87E7 /* ContentIntegrityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */; };
 		0C6CB848A1A18C498656E639 /* AppTextFieldStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9ADAD5F656151AA57120D /* AppTextFieldStyle.swift */; };
 		0CCEA46658D670BB5E05938F /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C57C08B885B4FB86D78DEC17 /* OnboardingView.swift */; };
 		0EF5644361672E572E7C0147 /* PlaceEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5343F99685D0291856F0817 /* PlaceEntry.swift */; };
@@ -342,6 +343,7 @@
 		500F75216361C4028DFE7FEC /* pois_ueno.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ueno.json; sourceTree = "<group>"; };
 		5054A14D4F034EC5C59CBB03 /* pois_ikebukuro.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ikebukuro.json; sourceTree = "<group>"; };
 		506225FA1D1F3C3D2A35DF0B /* LoginUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginUseCaseTests.swift; sourceTree = "<group>"; };
+		D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentIntegrityTests.swift; sourceTree = "<group>"; };
 		51072BA320282AF39F7C3986 /* FavoritesStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
 		5159AC407BABF544CD26F483 /* places_london.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_london.json; sourceTree = "<group>"; };
 		515AD9798760971FDADBC73A /* Malasana.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Malasana.json; sourceTree = "<group>"; };
@@ -669,6 +671,7 @@
 			isa = PBXGroup;
 			children = (
 				7D4DF3B4B556265B61A064EB /* AuthViewModelTests.swift */,
+				D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */,
 				506225FA1D1F3C3D2A35DF0B /* LoginUseCaseTests.swift */,
 			);
 			path = MetaCityTests;
@@ -1336,6 +1339,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0C4C618D9AF9F07BD8623276 /* AuthViewModelTests.swift in Sources */,
+				C0CCFC3C73DBCEC4234D87E7 /* ContentIntegrityTests.swift in Sources */,
 				E42C72FCDC3A1EEA3CB02A89 /* LoginUseCaseTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

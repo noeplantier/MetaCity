@@ -4,7 +4,7 @@
     {
       "id": "gundam_statue",
       "name": "Unicorn Gundam Statue",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6185,
       "longitude": 139.7751,
@@ -14,7 +14,7 @@
     {
       "id": "teamlab_planets",
       "name": "teamLab Planets TOKYO",
-      "category": "culture",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6197,
       "longitude": 139.7836,
@@ -24,7 +24,7 @@
     {
       "id": "tokyo_big_sight",
       "name": "Tokyo Big Sight",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6156,
       "longitude": 139.7953,
@@ -34,7 +34,7 @@
     {
       "id": "palette_town",
       "name": "Palette Town",
-      "category": "shopping",
+      "category": "shop",
       "tier": "standard",
       "latitude": 35.6182,
       "longitude": 139.7756,
@@ -44,7 +44,7 @@
     {
       "id": "odaiba_seaside",
       "name": "Odaiba Seaside Park",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6170,
       "longitude": 139.7780,

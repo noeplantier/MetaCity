@@ -4,7 +4,7 @@
     {
       "id": "roppongi_hills",
       "name": "Roppongi Hills",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6604,
       "longitude": 139.7293,
@@ -14,7 +14,7 @@
     {
       "id": "mori_art_museum",
       "name": "Mori Art Museum",
-      "category": "culture",
+      "category": "attraction",
       "tier": "featured",
       "latitude": 35.6604,
       "longitude": 139.7297,
@@ -34,7 +34,7 @@
     {
       "id": "roppongi_station",
       "name": "Roppongi Station",
-      "category": "landmark",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6628,
       "longitude": 139.7319,
@@ -44,7 +44,7 @@
     {
       "id": "roppongi_nightlife",
       "name": "Roppongi Nightlife Zone",
-      "category": "explore",
+      "category": "attraction",
       "tier": "standard",
       "latitude": 35.6628,
       "longitude": 139.7312,
