@@ -1,0 +1,55 @@
+{
+  "districtId": "VieuxBordeaux",
+  "pois": [
+    {
+      "id": "place_de_la_bourse",
+      "name": "Place de la Bourse",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 44.8418,
+      "longitude": -0.5705,
+      "description": "18th-century riverfront square by the royal architects Jacques and Ange-Jacques Gabriel. The Miroir d'eau, a vast reflecting pool, mirrors the Palais de la Bourse.",
+      "partnerURL": null
+    },
+    {
+      "id": "grand_theatre_bordeaux",
+      "name": "Grand Théâtre",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 44.8426,
+      "longitude": -0.5734,
+      "description": "Victor Louis's neoclassical opera house, opened in 1780, with twelve statues of Muses and goddesses above its colonnade.",
+      "partnerURL": null
+    },
+    {
+      "id": "cathedrale_saint_andre",
+      "name": "Cathédrale Saint-André",
+      "category": "temple",
+      "tier": "featured",
+      "latitude": 44.8376,
+      "longitude": -0.578,
+      "description": "Gothic cathedral consecrated in 1096 and, in 1137, the setting of Eleanor of Aquitaine's wedding to Louis VII. A UNESCO World Heritage pilgrimage stop.",
+      "partnerURL": null
+    },
+    {
+      "id": "tour_pey_berland",
+      "name": "Tour Pey-Berland",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 44.8376,
+      "longitude": -0.5766,
+      "description": "The cathedral's detached 15th-century bell tower, topped by a gilded Notre-Dame d'Aquitaine, with a climb to a panoramic platform.",
+      "partnerURL": null
+    },
+    {
+      "id": "porte_cailhau",
+      "name": "Porte Cailhau",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 44.8388,
+      "longitude": -0.5685,
+      "description": "Late-15th-century gate on the old riverfront, built to celebrate Charles VIII's return from the Italian campaign.",
+      "partnerURL": null
+    }
+  ]
+}

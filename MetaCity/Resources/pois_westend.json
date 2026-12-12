@@ -1,0 +1,55 @@
+{
+  "districtId": "WestEnd",
+  "pois": [
+    {
+      "id": "english_bay_beach",
+      "name": "English Bay Beach",
+      "category": "beach",
+      "tier": "featured",
+      "latitude": 49.2866,
+      "longitude": -123.1435,
+      "description": "The West End's city beach, a crescent of sand facing the sunset over the bay. The stone Inukshuk on its shore is a local landmark.",
+      "partnerURL": null
+    },
+    {
+      "id": "davie_village",
+      "name": "Davie Village",
+      "category": "nightlife",
+      "tier": "featured",
+      "latitude": 49.281,
+      "longitude": -123.133,
+      "description": "The heart of Vancouver's LGBTQ+ community along Davie Street: rainbow crosswalks, cafés and late-night bars.",
+      "partnerURL": null
+    },
+    {
+      "id": "robson_street",
+      "name": "Robson Street",
+      "category": "shop",
+      "tier": "featured",
+      "latitude": 49.2848,
+      "longitude": -123.1232,
+      "description": "Vancouver's best-known shopping street, running from the downtown core towards Stanley Park.",
+      "partnerURL": null
+    },
+    {
+      "id": "christ_church_cathedral",
+      "name": "Christ Church Cathedral",
+      "category": "temple",
+      "tier": "standard",
+      "latitude": 49.2845,
+      "longitude": -123.1203,
+      "description": "1895 Gothic Revival Anglican cathedral, preserved beside the office tower of Cathedral Place.",
+      "partnerURL": null
+    },
+    {
+      "id": "olympic_cauldron",
+      "name": "Olympic Cauldron",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 49.2899,
+      "longitude": -123.1214,
+      "description": "The cauldron from the 2010 Winter Olympics, on the Jack Poole Plaza waterfront beside the convention centre.",
+      "partnerURL": null
+    }
+  ]
+}

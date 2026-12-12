@@ -1,0 +1,55 @@
+{
+  "districtId": "FishermansWharf",
+  "pois": [
+    {
+      "id": "pier_39",
+      "name": "Pier 39",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.8089,
+      "longitude": -122.4103,
+      "description": "Waterfront shops, restaurants and a carousel on a pier. California sea lions began hauling out on its K-Dock floats in 1990 and became its mascots.",
+      "partnerURL": null
+    },
+    {
+      "id": "musee_mecanique",
+      "name": "Musée Mécanique",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.8098,
+      "longitude": -122.4169,
+      "description": "One of the world's largest private collections of antique arcade machines and mechanical music, on Pier 45. Free to enter; the games take coins.",
+      "partnerURL": null
+    },
+    {
+      "id": "ghirardelli_square",
+      "name": "Ghirardelli Square",
+      "category": "shop",
+      "tier": "featured",
+      "latitude": 37.806,
+      "longitude": -122.4234,
+      "description": "The former chocolate factory turned landmark square, under its red Ghirardelli sign above the bay. Soda fountain and tasting counters.",
+      "partnerURL": null
+    },
+    {
+      "id": "boudin_bakery",
+      "name": "Boudin Bakery & Museum",
+      "category": "restaurant",
+      "tier": "standard",
+      "latitude": 37.8086,
+      "longitude": -122.4148,
+      "description": "San Francisco's sourdough institution, baking since 1849. A viewing gallery looks down onto the bakery floor.",
+      "partnerURL": null
+    },
+    {
+      "id": "maritime_national_historical_park",
+      "name": "Maritime National Historical Park",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 37.8064,
+      "longitude": -122.4239,
+      "description": "Historic ships at Hyde Street Pier and the streamline-moderne Aquatic Park Bathhouse, now a maritime museum on the waterfront.",
+      "partnerURL": null
+    }
+  ]
+}

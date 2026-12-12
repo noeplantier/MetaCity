@@ -1,0 +1,55 @@
+{
+  "districtId": "LesChartrons",
+  "pois": [
+    {
+      "id": "capc_musee_art_contemporain",
+      "name": "CAPC Musée d'art contemporain",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 44.8486,
+      "longitude": -0.5722,
+      "description": "Contemporary art museum in the Entrepôt Lainé, a 19th-century warehouse once used to store colonial goods on the Chartrons quays.",
+      "partnerURL": null
+    },
+    {
+      "id": "darwin_ecosysteme",
+      "name": "Darwin Écosystème",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 44.8499,
+      "longitude": -0.5606,
+      "description": "A former army barracks reinvented as an alternative eco-district on the right bank: organic grocery, skatepark, restaurants and urban gardens.",
+      "partnerURL": null
+    },
+    {
+      "id": "musee_du_vin_et_du_negoce",
+      "name": "Musée du Vin et du Négoce",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 44.8548,
+      "longitude": -0.5693,
+      "description": "Museum of the Bordeaux wine trade, set in the vaulted cellars of an 18th-century merchant's house on rue Borie.",
+      "partnerURL": null
+    },
+    {
+      "id": "halle_des_chartrons",
+      "name": "Halle des Chartrons",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 44.8523,
+      "longitude": -0.5725,
+      "description": "The covered market hall at the heart of the Chartrons neighbourhood; the Sunday market spreads along the quay nearby.",
+      "partnerURL": null
+    },
+    {
+      "id": "hangar_14",
+      "name": "Hangar 14",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 44.8546,
+      "longitude": -0.5646,
+      "description": "A former quayside port warehouse on the Garonne, now an exhibition and event space; Hangars 15 to 18 follow along the quay.",
+      "partnerURL": null
+    }
+  ]
+}

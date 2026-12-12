@@ -1,0 +1,55 @@
+{
+  "districtId": "Malasana",
+  "pois": [
+    {
+      "id": "plaza_dos_de_mayo",
+      "name": "Plaza del Dos de Mayo",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 40.4267,
+      "longitude": -3.7032,
+      "description": "The square at the heart of Malasaña, built around the arch of the old Monteleón artillery barracks, a stronghold of the 2 May 1808 uprising against Napoleon's troops.",
+      "partnerURL": null
+    },
+    {
+      "id": "cafe_comercial",
+      "name": "Café Comercial",
+      "category": "cafe",
+      "tier": "featured",
+      "latitude": 40.4287,
+      "longitude": -3.702,
+      "description": "Madrid's literary café on the Glorieta de Bilbao, open since 1887, with marble tables and mirrored walls.",
+      "partnerURL": null
+    },
+    {
+      "id": "palacio_de_liria",
+      "name": "Palacio de Liria",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 40.4277,
+      "longitude": -3.7125,
+      "description": "The Duke of Alba's 18th-century palace, still the family's Madrid home, holding works by Goya, Velázquez and Rubens. Open for guided visits.",
+      "partnerURL": null
+    },
+    {
+      "id": "mercado_san_ildefonso",
+      "name": "Mercado de San Ildefonso",
+      "category": "restaurant",
+      "tier": "standard",
+      "latitude": 40.4242,
+      "longitude": -3.7009,
+      "description": "Converted market on Calle Fuencarral: street-food stalls on the ground floor and a terrace above.",
+      "partnerURL": null
+    },
+    {
+      "id": "mercado_san_anton",
+      "name": "Mercado de San Antón",
+      "category": "restaurant",
+      "tier": "standard",
+      "latitude": 40.4219,
+      "longitude": -3.6977,
+      "description": "Three-floor covered market in Chueca: produce stalls below, tapas counters above and a rooftop restaurant.",
+      "partnerURL": null
+    }
+  ]
+}

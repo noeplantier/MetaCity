@@ -1,0 +1,55 @@
+{
+  "districtId": "Hollywood",
+  "pois": [
+    {
+      "id": "tcl_chinese_theatre",
+      "name": "TCL Chinese Theatre",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 34.1019,
+      "longitude": -118.3409,
+      "description": "Sid Grauman's 1927 pagoda-style movie palace on Hollywood Boulevard. Its forecourt is paved with the hand- and footprints of generations of stars.",
+      "partnerURL": null
+    },
+    {
+      "id": "capitol_records_building",
+      "name": "Capitol Records Building",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 34.1031,
+      "longitude": -118.3262,
+      "description": "The 1956 round tower often said to resemble a stack of records. The beacon on its spire blinks 'Hollywood' in Morse code.",
+      "partnerURL": null
+    },
+    {
+      "id": "egyptian_theatre",
+      "name": "Egyptian Theatre",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 34.1008,
+      "longitude": -118.3367,
+      "description": "Sid Grauman's 1922 Egyptian-revival movie palace, often called Hollywood's first, with a columned forecourt. Still screens classic film.",
+      "partnerURL": null
+    },
+    {
+      "id": "el_capitan_theatre",
+      "name": "El Capitan Theatre",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 34.1012,
+      "longitude": -118.3398,
+      "description": "1926 Spanish-Colonial theatre on Hollywood Boulevard, restored by Disney in 1991 and now the studio's premiere house.",
+      "partnerURL": null
+    },
+    {
+      "id": "hollywood_palladium",
+      "name": "Hollywood Palladium",
+      "category": "nightlife",
+      "tier": "standard",
+      "latitude": 34.0985,
+      "longitude": -118.3244,
+      "description": "Art Deco concert hall on Sunset Boulevard, opened in 1940 with Tommy Dorsey's orchestra and a young Frank Sinatra on the bill.",
+      "partnerURL": null
+    }
+  ]
+}

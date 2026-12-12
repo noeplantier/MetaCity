@@ -171,6 +171,42 @@ final class ContentIntegrityTests: XCTestCase {
         XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
     }
 
+    /// POI mode is one of the four camera presets, so a 3D district without POIs is a dead end:
+    /// the list just says "Aucun POI disponible". Six districts (Hollywood, Fisherman's Wharf,
+    /// West End, Malasaña, Vieux Bordeaux, Les Chartrons) shipped like that. Also proves each file is
+    /// actually copied into the app bundle, under the name the production loader derives from the id.
+    func test_every3DDistrictHasAtLeastThreePOIs() {
+        var offenders: [String] = []
+        for entry in CityManifest.shared.allDistricts where entry.dataBundled {
+            let name = "pois_\(entry.id.lowercased())"
+            guard let url = Bundle.main.url(forResource: name, withExtension: "json"),
+                  let data = try? Data(contentsOf: url),
+                  let collection = try? JSONDecoder().decode(CangguPOICollection.self, from: data) else {
+                offenders.append("\(entry.id): no readable \(name).json in the bundle")
+                continue
+            }
+            if collection.pois.count < 3 {
+                offenders.append("\(entry.id): only \(collection.pois.count) POI(s)")
+            }
+        }
+        XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
+    }
+
+    /// Selection, favourites and fly-to all look a POI up by id, so a repeated id inside one district
+    /// would make the second POI unreachable.
+    func test_poiIdsAreUniqueWithinEachDistrict() {
+        var offenders: [String] = []
+        for url in bundledFiles(where: { $0.hasPrefix("pois_") }) {
+            guard let data = try? Data(contentsOf: url),
+                  let collection = try? JSONDecoder().decode(CangguPOICollection.self, from: data) else { continue }
+            let repeated = Dictionary(grouping: collection.pois, by: \.id).filter { $0.value.count > 1 }.keys.sorted()
+            if !repeated.isEmpty {
+                offenders.append("\(url.lastPathComponent): repeated id(s) \(repeated.joined(separator: ", "))")
+            }
+        }
+        XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
+    }
+
     /// A mistyped digit puts a POI hundreds of kilometres away — its beacon floats in the void and
     /// "fly to venue" sends the camera there. (Two Yogyakarta POIs had longitude 106.36 instead of
     /// 110.36, i.e. 441 km out.) A generous 4 km still allows POIs that sit just outside a district.

@@ -133,6 +133,12 @@
 		86E6C1B7D0ED9F922798D58B /* Braga.json in Resources */ = {isa = PBXBuildFile; fileRef = F77C83FD645D60D1F8536782 /* Braga.json */; };
 		889425E7B08AB94632BC597D /* Seminyak.json in Resources */ = {isa = PBXBuildFile; fileRef = 3B11AB5FBE298C8253A39968 /* Seminyak.json */; };
 		895FFDDCB914F3E3C6A2BD57 /* pois_ginza.json in Resources */ = {isa = PBXBuildFile; fileRef = C0BC8B3D65C129D925C25117 /* pois_ginza.json */; };
+		405A4592CECC068F171400F8 /* pois_hollywood.json in Resources */ = {isa = PBXBuildFile; fileRef = 564F6A1B5511A282E34B44C2 /* pois_hollywood.json */; };
+		7CB9429C451D46DC7DE31FE1 /* pois_fishermanswharf.json in Resources */ = {isa = PBXBuildFile; fileRef = A015A4357EB897C59D7383A5 /* pois_fishermanswharf.json */; };
+		BE9CAE31B6FAC18046D87C01 /* pois_westend.json in Resources */ = {isa = PBXBuildFile; fileRef = 11FE497D7B2C869DD2BC95FB /* pois_westend.json */; };
+		B0A56D98EF7AABC9188FE7B5 /* pois_malasana.json in Resources */ = {isa = PBXBuildFile; fileRef = 5FE6FB870FBCC4E8E222CEFE /* pois_malasana.json */; };
+		3649DE1480F419DA7DA2CD6F /* pois_vieuxbordeaux.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E06D76827FB2A078FB97A9F /* pois_vieuxbordeaux.json */; };
+		7691F971181E2F102D6F2DBC /* pois_leschartrons.json in Resources */ = {isa = PBXBuildFile; fileRef = 2BE26A43F6A3AF2C02A34BED /* pois_leschartrons.json */; };
 		8AFA287F288253395555AB8D /* pois_braga.json in Resources */ = {isa = PBXBuildFile; fileRef = 470A00FB3F87B8331224B13E /* pois_braga.json */; };
 		8B5F060127C05619DDA50F19 /* Shinjuku_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = 588AD64178F1EF9DCBAC3414 /* Shinjuku_authored.json */; };
 		8C0E88A39281122E8964F807 /* pois_ladefense.json in Resources */ = {isa = PBXBuildFile; fileRef = E26081DD46A1580B6DEAC567 /* pois_ladefense.json */; };
@@ -441,6 +447,12 @@
 		BF90F8DCBB29742C089BD3AD /* pois_kuta.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_kuta.json; sourceTree = "<group>"; };
 		C000E7B700732A1E83EC7A92 /* pois_odaiba.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_odaiba.json; sourceTree = "<group>"; };
 		C0BC8B3D65C129D925C25117 /* pois_ginza.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ginza.json; sourceTree = "<group>"; };
+		564F6A1B5511A282E34B44C2 /* pois_hollywood.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_hollywood.json; sourceTree = "<group>"; };
+		A015A4357EB897C59D7383A5 /* pois_fishermanswharf.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_fishermanswharf.json; sourceTree = "<group>"; };
+		11FE497D7B2C869DD2BC95FB /* pois_westend.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_westend.json; sourceTree = "<group>"; };
+		5FE6FB870FBCC4E8E222CEFE /* pois_malasana.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_malasana.json; sourceTree = "<group>"; };
+		9E06D76827FB2A078FB97A9F /* pois_vieuxbordeaux.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_vieuxbordeaux.json; sourceTree = "<group>"; };
+		2BE26A43F6A3AF2C02A34BED /* pois_leschartrons.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_leschartrons.json; sourceTree = "<group>"; };
 		C186C3368C60C006CF092293 /* Ueno_authored.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Ueno_authored.json; sourceTree = "<group>"; };
 		C351AC70EFE2A872C05B3197 /* CityManifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = CityManifest.json; sourceTree = "<group>"; };
 		C3E5782BDA611DC4643796B8 /* places_sanfrancisco.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_sanfrancisco.json; sourceTree = "<group>"; };
@@ -946,6 +958,12 @@
 				0B4214CD2253810BAD19FE69 /* pois_dago.json */,
 				607001E880C3A8533713CC83 /* pois_downtownla.json */,
 				C0BC8B3D65C129D925C25117 /* pois_ginza.json */,
+				564F6A1B5511A282E34B44C2 /* pois_hollywood.json */,
+				A015A4357EB897C59D7383A5 /* pois_fishermanswharf.json */,
+				11FE497D7B2C869DD2BC95FB /* pois_westend.json */,
+				5FE6FB870FBCC4E8E222CEFE /* pois_malasana.json */,
+				9E06D76827FB2A078FB97A9F /* pois_vieuxbordeaux.json */,
+				2BE26A43F6A3AF2C02A34BED /* pois_leschartrons.json */,
 				3E055F579818B11F6E4D4FF0 /* pois_harajuku.json */,
 				5054A14D4F034EC5C59CBB03 /* pois_ikebukuro.json */,
 				7CC8414D50CB56981B367EE6 /* pois_kemang.json */,
@@ -1213,6 +1231,12 @@
 				D93C695A62CE8A94D2948F18 /* pois_dago.json in Resources */,
 				92E5514545EE4D6D007E4FA9 /* pois_downtownla.json in Resources */,
 				895FFDDCB914F3E3C6A2BD57 /* pois_ginza.json in Resources */,
+				405A4592CECC068F171400F8 /* pois_hollywood.json in Resources */,
+				7CB9429C451D46DC7DE31FE1 /* pois_fishermanswharf.json in Resources */,
+				BE9CAE31B6FAC18046D87C01 /* pois_westend.json in Resources */,
+				B0A56D98EF7AABC9188FE7B5 /* pois_malasana.json in Resources */,
+				3649DE1480F419DA7DA2CD6F /* pois_vieuxbordeaux.json in Resources */,
+				7691F971181E2F102D6F2DBC /* pois_leschartrons.json in Resources */,
 				3BD2DFA80A21FA438CCF2059 /* pois_harajuku.json in Resources */,
 				E80698DDBA5A452B3A7DD0C8 /* pois_ikebukuro.json in Resources */,
 				9A44DE06827FC6D615D617B8 /* pois_kemang.json in Resources */,
