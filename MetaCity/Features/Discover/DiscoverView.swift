@@ -443,45 +443,29 @@ struct DiscoverView: View {
                             Spacer()
                         }
 
+                        // Priority 1 (outermost, so the HStack reads it as this child's own priority):
+                        // the neighbours strip is greedy and used to squeeze the district name down
+                        // to "Le…". The strip scrolls, the name can't.
                         DistrictInfoBadge(city: city, district: district)
                             .padding(.trailing, Spacing.lg)
                             .padding(.top, 2)
+                            .layoutPriority(1)
                     }
                     .padding(.top, 4)
 
                     Spacer()
 
-                    // Floating view-preset segmented pill
-                    HStack {
-                        HStack(spacing: 0) {
-                            ForEach(ViewPreset.allCases, id: \.self) { preset in
-                                let isActive = viewModel.activeViewPreset == preset
-                                Button { viewModel.setViewPreset(preset) } label: {
-                                    HStack(spacing: 3) {
-                                        Image(systemName: preset.icon)
-                                            .font(.system(size: 9, weight: .bold))
-                                        Text(preset.label)
-                                            .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                            .tracking(0.5)
-                                    }
-                                    .foregroundStyle(isActive ? Color.metacityHUDBackground : Color.white.opacity(0.65))
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(isActive ? Color.metacityNeonCyan : Color.clear, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                                .animation(.easeInOut(duration: 0.14), value: isActive)
-                            }
-                        }
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-                        .padding(.leading, Spacing.lg)
-                        Spacer()
+                    let hasCard = viewModel.selectedVenuePOI != nil
+
+                    // Floating view-preset pill. The mini-map carries its own preset chips, so this
+                    // only shows while the mini-map is hidden (venue card open) — otherwise the same
+                    // control appeared twice, in two colours, on one screen.
+                    if hasCard {
+                        viewPresetPill
+                            .transition(.opacity)
                     }
-                    .padding(.bottom, Spacing.xs)
 
                     // Floating mini-map — hidden when a venue card is open
-                    let hasCard = viewModel.selectedVenuePOI != nil
                     if !hasCard {
                         HStack {
                             Spacer()
@@ -509,6 +493,37 @@ struct DiscoverView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: viewModel.activeViewPreset)
+    }
+
+    /// Segmented view-preset control (OVERVIEW / POI / DRONE / HUMAN) floating over the 3D scene.
+    private var viewPresetPill: some View {
+        HStack {
+            HStack(spacing: 0) {
+                ForEach(ViewPreset.allCases, id: \.self) { preset in
+                    let isActive = viewModel.activeViewPreset == preset
+                    Button { viewModel.setViewPreset(preset) } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: preset.icon)
+                                .font(.system(size: 9, weight: .bold))
+                            Text(preset.label)
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .tracking(0.5)
+                        }
+                        .foregroundStyle(isActive ? Color.metacityHUDBackground : Color.white.opacity(0.65))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(isActive ? Color.metacityNeonCyan : Color.clear, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .animation(.easeInOut(duration: 0.14), value: isActive)
+                }
+            }
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .padding(.leading, Spacing.lg)
+            Spacer()
+        }
+        .padding(.bottom, Spacing.xs)
     }
 
     // MARK: - Helpers
@@ -1159,7 +1174,7 @@ private struct DistrictInfoBadge: View {
                 }
                 Text(city.displayName)
                     .font(.system(size: 8, design: .monospaced))
-                    .foregroundStyle(Color.metacityTextTertiary)
+                    .foregroundStyle(Color.metacityTextSecondary)   // tertiary vanished on the bright 3D scene
                     .lineLimit(1)
             }
 
