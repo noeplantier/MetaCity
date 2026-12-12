@@ -1531,59 +1531,77 @@ private struct CityCalloutCard: View {
             } else {
                 // District tiles — tap any to jump straight to 3D
                 Divider().padding(.horizontal, Spacing.md)
-                ForEach(city.districts) { district in
-                    Button {
-                        onSelectDistrict(district)
-                    } label: {
-                        HStack(spacing: Spacing.sm) {
-                            Circle()
-                                .fill(moodColor(for: district).opacity(0.80))
-                                .frame(width: 8, height: 8)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(district.displayName)
-                                    .font(.metacityHeadline)
-                                    .foregroundStyle(Color.metacityTextPrimary)
-                                HStack(spacing: 6) {
-                                    if let focus = district.focusBuildingName {
-                                        Text(focus)
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(Color.metacityTextTertiary)
-                                    }
-                                    let poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
-                                    if poiCount > 0 {
-                                        HStack(spacing: 2) {
-                                            Image(systemName: "mappin.and.ellipse")
-                                                .font(.system(size: 8))
-                                            Text("\(poiCount) POI")
-                                                .font(.system(size: 9, design: .monospaced))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(city.districts) { district in
+                            Button { onSelectDistrict(district) } label: {
+                                let mood = moodColor(for: district)
+                                let poiCount = CangguPOICollection.load(for: district.id)?.pois.count ?? 0
+                                let isVisited = visitedDistrictIds.contains(district.id)
+                                ZStack(alignment: .bottomLeading) {
+                                    LinearGradient(
+                                        colors: [mood.opacity(0.75), mood.opacity(0.22)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                    )
+                                    .frame(width: 130, height: 76)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                                    Image(systemName: "building.2.fill")
+                                        .font(.system(size: 42, weight: .ultraLight))
+                                        .foregroundStyle(Color.white.opacity(0.07))
+                                        .frame(width: 130, height: 76, alignment: .trailing)
+                                        .padding(.trailing, 6)
+
+                                    // Top badges
+                                    HStack(spacing: 4) {
+                                        if isVisited {
+                                            Text("VISITÉ")
+                                                .font(.system(size: 6, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(Color.metacitySuccess)
+                                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                                .background(Color.black.opacity(0.35), in: Capsule())
                                         }
-                                        .foregroundStyle(Color.metacityNeonCyan.opacity(0.70))
+                                        Spacer()
+                                        FavoriteButton(id: district.id, kind: .district)
+                                            .font(.system(size: 11))
                                     }
+                                    .padding(6)
+                                    .frame(width: 130, height: 76, alignment: .top)
+
+                                    // Bottom content
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(district.displayName)
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                        HStack(spacing: 4) {
+                                            HStack(spacing: 2) {
+                                                Image(systemName: "cube.fill")
+                                                    .font(.system(size: 6, weight: .bold))
+                                                Text("3D")
+                                                    .font(.system(size: 7, weight: .black, design: .monospaced))
+                                            }
+                                            .foregroundStyle(Color.metacityNeonCyan)
+                                            if poiCount > 0 {
+                                                HStack(spacing: 2) {
+                                                    Image(systemName: "mappin.circle.fill")
+                                                        .font(.system(size: 6))
+                                                    Text("\(poiCount)")
+                                                        .font(.system(size: 7, weight: .semibold, design: .monospaced))
+                                                }
+                                                .foregroundStyle(Color.white.opacity(0.70))
+                                            }
+                                        }
+                                    }
+                                    .padding(7)
                                 }
+                                .shadow(color: mood.opacity(0.30), radius: 6, y: 3)
                             }
-                            Spacer()
-                            if visitedDistrictIds.contains(district.id) {
-                                Text("VISITÉ")
-                                    .font(.system(size: 7, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(Color.metacitySuccess)
-                                    .tracking(0.6)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(Color.metacitySuccess.opacity(0.14), in: Capsule())
-                            }
-                            FavoriteButton(id: district.id, kind: .district)
-                            Image(systemName: "cube.fill")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Color.metacityPrimary)
+                            .buttonStyle(PressableScaleStyle())
                         }
-                        .padding(.horizontal, Spacing.md)
-                        .padding(.vertical, 10)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(PressableScaleStyle())
-                    if district.id != city.districts.last?.id {
-                        Divider().padding(.horizontal, Spacing.md)
-                    }
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, 10)
                 }
 
                 // "Voir tous" zooms in so district pins are visible
