@@ -174,6 +174,8 @@ struct DistrictRealityView: UIViewRepresentable {
         // Saved district-wide defaults so building-overview mode can restore them on reset
         private var districtCenter: SIMD3<Float> = .zero
         private var districtDistance: Float = 100
+        /// OVERVIEW's ground distance from the aim point; its height is 1.10 × this.
+        private var overviewDistance: Float = 60
 
         // Live gesture state — mutated by pan/pinch
         private var azimuth: Float = 0
@@ -320,12 +322,13 @@ struct DistrictRealityView: UIViewRepresentable {
             // resetToDefaultPosition multipliers. Do NOT reduce this without verifying
             // all moods: it is the anchor for OVERVIEW/CLOSE DISTRICT/POI multipliers.
             districtDistance = district.extent * mood.cameraDistanceFraction * 1.5
+            overviewDistance = district.overviewDistance(base: districtDistance * 0.60)
 
             // Initial camera position respects the active preset.
             switch currentViewPreset {
             case .overview:
                 // OVERVIEW: bird's-eye ~61° elevation.
-                distance = districtDistance * 0.60
+                distance = overviewDistance
                 height   = distance * 1.10
             default:
                 distance = districtDistance
@@ -859,7 +862,7 @@ struct DistrictRealityView: UIViewRepresentable {
 
             if currentViewPreset == .overview {
                 // OVERVIEW: bird's-eye ~61°.
-                let overviewDist = districtDistance * 0.60
+                let overviewDist = overviewDistance
                 let overviewH    = overviewDist * 1.10
                 currentDistance  = overviewDist
                 currentElevation = overviewH
@@ -1887,13 +1890,16 @@ struct DistrictRealityView: UIViewRepresentable {
         }
 
         /// Orbit mode: per-quadrant quality based on camera altitude.
-        /// - Very high (>40% extent): far-only AABB boxes (lowest GPU cost)
+        /// - Very high (>40% extent) or a very large district: far-only AABB boxes (lowest GPU cost)
         /// - Normal orbit: near containers, palms hidden (sub-pixel at orbit distance)
         private func applyOrbitLOD() {
             lodSubscription?.cancel()
             lodSubscription = nil
-            let camY = cameraEntity?.position.y ?? 0
-            let highAlt = camY > districtExtent * 0.40
+            // Judged from where the camera comes to rest, not where it is now: the model usually
+            // arrives during the entry animation, which starts 2.2 times higher and left ten districts
+            // drawn as plain boxes. Canggu's 9 402 buildings stay boxes, as they have been so far.
+            let highAlt = currentElevation > districtExtent * 0.40
+                || (cachedDistrict?.buildings.count ?? 0) > 5_000
             for node in quadrantLOD {
                 if highAlt {
                     node.near.isEnabled = false
@@ -1904,8 +1910,10 @@ struct DistrictRealityView: UIViewRepresentable {
                     setPalmsEnabled(false, in: node.near)
                 }
             }
-            setFacadeDetailEnabled(false)
-            facadeDetailEnabled = false
+            // A building picked in search is framed before the model arrives; keep its detail on.
+            let showDetail = inspectedBuildingCentroid != nil
+            setFacadeDetailEnabled(showDetail)
+            facadeDetailEnabled = showDetail
         }
 
         /// Venue mode: per-frame camera-proximity check. Quadrants within the threshold show full

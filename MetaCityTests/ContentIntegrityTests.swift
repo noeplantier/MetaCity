@@ -291,6 +291,14 @@ final class ContentIntegrityTests: XCTestCase {
         XCTAssertTrue(offenders.isEmpty, offenders.joined(separator: "\n"))
     }
 
+    /// A tower where the overview camera aims fills half the screen from the usual distance.
+    func test_overviewStandsBackFromATowerAtItsAimPoint() throws {
+        let roppongi = try XCTUnwrap(District.load(named: "Roppongi"))
+        XCTAssertGreaterThan(roppongi.overviewDistance(base: 344), 450, "Mori Tower, 216 m, stands where the camera aims")
+        let shibuya = try XCTUnwrap(District.load(named: "Shibuya"))
+        XCTAssertEqual(shibuya.overviewDistance(base: 465), 465, "no tower at the aim point, so no change")
+    }
+
     func test_authoredOverrideDistrictIdMatchesFileName() {
         var mismatches: [String] = []
         for url in bundledFiles(where: { $0.hasSuffix("_authored.json") }) {

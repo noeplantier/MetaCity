@@ -306,6 +306,20 @@ struct District: Codable {
         return result
     }
 
+    /// How far back the overview camera stands: `base`, or further when a tower rises near the point
+    /// it aims at, which from the usual distance fills half the screen (Mori Tower in Roppongi).
+    func overviewDistance(base: Float) -> Float {
+        let aim = buildingCentroid
+        let radius = base * 0.3   // about what the narrow portrait view shows either side of the aim
+        let tallest = buildings.reduce(Float(0)) { tallest, building in
+            let count = Float(max(building.polygon.count, 1))
+            let dx = building.polygon.reduce(0) { $0 + $1.x } / count - aim.x
+            let dz = building.polygon.reduce(0) { $0 + $1.z } / count - aim.z
+            return dx * dx + dz * dz <= radius * radius ? max(tallest, building.heightMeters) : tallest
+        }
+        return max(base, tallest * 2.2)
+    }
+
     /// `searchKey` of every building's name (nil when it has none), in `buildings` order. Folding a
     /// few thousand names costs tens of milliseconds, too much to repeat on each keystroke of the
     /// building search; district data never changes at runtime, so compute it once.
