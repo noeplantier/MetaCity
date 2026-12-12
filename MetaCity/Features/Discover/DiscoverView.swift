@@ -400,7 +400,16 @@ struct DiscoverView: View {
                     // District info badge (top-right, below nav bar)
                     HStack(alignment: .top) {
                         // Neighboring districts strip (left side)
-                        let neighbors = city.districts.filter { $0.id != district.id }
+                        // Nearest first: the strip only shows five, and in a ten-district city such as
+                        // Tokyo "neighbours" used to be the first five entries of the manifest, whatever
+                        // their distance from the district on screen.
+                        let neighbors = city.districts
+                            .filter { $0.id != district.id }
+                            .sorted { lhs, rhs in
+                                let a = lhs.anchor.sceneOffset(from: district.anchor)
+                                let b = rhs.anchor.sceneOffset(from: district.anchor)
+                                return a.x * a.x + a.z * a.z < b.x * b.x + b.z * b.z
+                            }
                         if !neighbors.isEmpty {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 6) {
@@ -439,6 +448,17 @@ struct DiscoverView: View {
                                 .padding(.leading, Spacing.lg)
                                 .padding(.vertical, 4)
                             }
+                            // The strip ends where the district badge starts. Fade the last stretch out
+                            // so a chip running under the badge reads as "scrolls on" instead of being
+                            // sliced off mid-word ("Jalan Kema|").
+                            .mask(
+                                HStack(spacing: 0) {
+                                    Color.black
+                                    LinearGradient(colors: [.black, .clear],
+                                                   startPoint: .leading, endPoint: .trailing)
+                                        .frame(width: 26)
+                                }
+                            )
                         } else {
                             Spacer()
                         }
