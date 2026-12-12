@@ -2291,7 +2291,8 @@ private struct DistrictSearchDropdown: View {
     private func iconName(for result: DistrictSearchResult) -> String {
         switch result.kind {
         case .building: return "cube.fill"
-        case .poi: return "mappin.fill"
+        // "mappin" is already a solid glyph; "mappin.fill" is not an SF Symbol and rendered nothing.
+        case .poi: return "mappin"
         }
     }
 

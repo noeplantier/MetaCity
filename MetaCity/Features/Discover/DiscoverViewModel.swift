@@ -497,7 +497,7 @@ final class DiscoverViewModel: ObservableObject {
                             results.append(GlobalSearchResult(
                                 id: "poi_\(poi.id)", name: poi.name,
                                 subtitle: "\(district.displayName), \(city.displayName)",
-                                icon: "mappin.fill",
+                                icon: "mappin",
                                 kind: .poi(poi, district, city)
                             ))
                         }

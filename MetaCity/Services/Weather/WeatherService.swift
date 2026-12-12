@@ -15,7 +15,9 @@ struct WeatherData: Sendable {
     var sfSymbol: String {
         switch weatherCode {
         case 0:           return "sun.max.fill"
-        case 1:           return "sun.cloud.fill"
+        // "sun.cloud.fill" is not an SF Symbol (the weather widget showed no icon at all for this
+        // very common "mainly clear" code); the real name has the cloud first.
+        case 1:           return "cloud.sun.fill"
         case 2:           return "cloud.sun.fill"
         case 3:           return "cloud.fill"
         case 45, 48:      return "cloud.fog.fill"

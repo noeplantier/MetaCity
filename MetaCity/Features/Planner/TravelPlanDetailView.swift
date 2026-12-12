@@ -421,7 +421,8 @@ struct TravelPlanDetailView: View {
 
             if day.items.isEmpty {
                 HStack(spacing: Spacing.sm) {
-                    Image(systemName: "plus.circle.dashed")
+                    // "plus.circle.dashed" needs iOS 17.4; the deployment target is 17.0.
+                    Image(systemName: "plus.circle")
                         .font(.system(size: 14))
                         .foregroundStyle(Color.metacityTextTertiary.opacity(0.50))
                     Text("Aucune étape — appuie sur + pour en ajouter")
