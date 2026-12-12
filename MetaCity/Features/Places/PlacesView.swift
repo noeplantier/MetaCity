@@ -514,6 +514,17 @@ struct PlaceDetailView: View {
         }
     }
 
+    private func activityAccent(_ category: ActivityCategory) -> Color {
+        switch category {
+        case .panorama:             return Color.metacityNeonCyan
+        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
+        case .visiteGuidee:         return Color.metacityPrimary
+        case .immersionSensorielle: return Color.metacitySecondary
+        case .lifestyle:            return Color.metacitySuccess
+        default:                    return Color.metacityPrimary
+        }
+    }
+
     private func placeMetaChip(icon: String, text: String, accent: Color) -> some View {
         HStack(spacing: 4) {
             Image(systemName: icon)
@@ -534,19 +545,25 @@ struct PlaceDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.lg) {
-                    // Hero banner
+                    // Hero banner — 200pt full-bleed, fades into the sheet background
                     ZStack(alignment: .bottomLeading) {
                         LinearGradient(
-                            colors: [typeAccent.opacity(0.65), typeAccent.opacity(0.20)],
+                            colors: [typeAccent.opacity(0.80), typeAccent.opacity(0.30), Color.metacityBackground.opacity(0.90)],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
-                        .frame(height: 130)
+                        .frame(height: 200)
 
                         Image(systemName: place.type.icon)
-                            .font(.system(size: 64, weight: .ultraLight))
-                            .foregroundStyle(Color.white.opacity(0.10))
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.trailing, 16)
+                            .font(.system(size: 110, weight: .ultraLight))
+                            .foregroundStyle(Color.white.opacity(0.07))
+                            .frame(maxWidth: .infinity, maxHeight: 200, alignment: .trailing)
+                            .padding(.trailing, 20)
+
+                        LinearGradient(
+                            colors: [Color.clear, Color.metacityBackground.opacity(0.85)],
+                            startPoint: .center, endPoint: .bottom
+                        )
+                        .frame(height: 200)
 
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 4) {
@@ -657,33 +674,58 @@ struct PlaceDetailView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: Spacing.sm) {
                                     ForEach(nearbyActivities) { act in
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            HStack(spacing: 4) {
+                                        let accent = activityAccent(act.category)
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            ZStack(alignment: .bottomLeading) {
+                                                LinearGradient(
+                                                    colors: [accent.opacity(0.70), accent.opacity(0.22)],
+                                                    startPoint: .topLeading, endPoint: .bottomTrailing
+                                                )
+                                                .frame(height: 52)
+
                                                 Image(systemName: act.category.icon)
-                                                    .font(.system(size: 9))
-                                                    .foregroundStyle(Color.metacityPrimary)
-                                                Text(act.category.displayName.uppercased())
-                                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                                                    .foregroundStyle(Color.metacityPrimary)
-                                                    .tracking(0.6)
+                                                    .font(.system(size: 30, weight: .ultraLight))
+                                                    .foregroundStyle(Color.white.opacity(0.08))
+                                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                                    .padding(.trailing, 6)
+
+                                                HStack(spacing: 3) {
+                                                    Image(systemName: act.category.icon)
+                                                        .font(.system(size: 7, weight: .bold))
+                                                    Text(act.category.displayName.uppercased())
+                                                        .font(.system(size: 7, weight: .bold, design: .monospaced))
+                                                        .tracking(0.5)
+                                                        .lineLimit(1)
+                                                }
+                                                .foregroundStyle(Color.white.opacity(0.85))
+                                                .padding(.horizontal, 7)
+                                                .padding(.bottom, 5)
                                             }
-                                            Text(act.name)
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(Color.metacityTextPrimary)
-                                                .lineLimit(2)
-                                                .multilineTextAlignment(.leading)
-                                            HStack(spacing: 3) {
-                                                Image(systemName: "clock")
-                                                    .font(.system(size: 9))
-                                                Text(act.duration)
-                                                    .font(.system(size: 9))
+                                            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.sm, topTrailingRadius: Radius.sm))
+
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                Text(act.name)
+                                                    .font(.system(size: 11, weight: .bold))
+                                                    .foregroundStyle(Color.metacityTextPrimary)
+                                                    .lineLimit(2)
+                                                    .multilineTextAlignment(.leading)
+                                                HStack(spacing: 4) {
+                                                    Image(systemName: "clock")
+                                                        .font(.system(size: 8))
+                                                    Text(act.duration)
+                                                        .font(.system(size: 8, design: .monospaced))
+                                                }
+                                                .foregroundStyle(Color.metacityTextTertiary)
                                             }
-                                            .foregroundStyle(Color.metacityTextTertiary)
+                                            .padding(8)
                                         }
                                         .frame(width: 130, alignment: .leading)
-                                        .padding(10)
                                         .background(Color.metacitySurface,
-                                                    in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                                                    in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                                                .strokeBorder(accent.opacity(0.20), lineWidth: 1)
+                                        )
                                     }
                                 }
                                 .padding(.horizontal, Spacing.lg)
