@@ -845,33 +845,62 @@ private struct ActivityDetailSheet: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: Spacing.sm) {
                                     ForEach(similarActivities) { sim in
+                                        let simAccent = simCategoryAccent(sim.category)
                                         Button { selectedSimilar = sim } label: {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(sim.name)
-                                                    .font(.system(size: 12, weight: .semibold))
-                                                    .foregroundStyle(Color.metacityTextPrimary)
-                                                    .lineLimit(2)
-                                                    .multilineTextAlignment(.leading)
-                                                HStack(spacing: 3) {
-                                                    Image(systemName: "mappin.circle")
-                                                        .font(.system(size: 9))
-                                                    Text(sim.area)
-                                                        .font(.system(size: 9))
+                                            VStack(alignment: .leading, spacing: 0) {
+                                                // Gradient header
+                                                ZStack(alignment: .bottomLeading) {
+                                                    LinearGradient(
+                                                        colors: [simAccent.opacity(0.70), simAccent.opacity(0.22)],
+                                                        startPoint: .topLeading, endPoint: .bottomTrailing
+                                                    )
+                                                    .frame(height: 52)
+
+                                                    Image(systemName: sim.category.icon)
+                                                        .font(.system(size: 30, weight: .ultraLight))
+                                                        .foregroundStyle(Color.white.opacity(0.08))
+                                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                                        .padding(.trailing, 6)
+
+                                                    if sim.tier == .premium {
+                                                        HStack(spacing: 2) {
+                                                            Image(systemName: "sparkles")
+                                                                .font(.system(size: 6, weight: .bold))
+                                                            Text("PREMIUM")
+                                                                .font(.system(size: 6, weight: .bold, design: .monospaced))
+                                                        }
+                                                        .foregroundStyle(Color(red: 1.0, green: 0.80, blue: 0.20))
+                                                        .padding(.horizontal, 4).padding(.vertical, 1)
+                                                        .background(Color.black.opacity(0.35), in: Capsule())
+                                                        .frame(maxWidth: .infinity, maxHeight: 52, alignment: .topTrailing)
+                                                        .padding(4)
+                                                    }
                                                 }
-                                                .foregroundStyle(Color.metacityTextTertiary)
-                                                HStack(spacing: 3) {
-                                                    Image(systemName: "clock")
-                                                        .font(.system(size: 9))
-                                                    Text(sim.duration)
-                                                        .font(.system(size: 9))
+                                                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.sm, topTrailingRadius: Radius.sm))
+
+                                                // Footer
+                                                VStack(alignment: .leading, spacing: 3) {
+                                                    Text(sim.name)
+                                                        .font(.system(size: 11, weight: .bold))
+                                                        .foregroundStyle(Color.metacityTextPrimary)
+                                                        .lineLimit(2)
+                                                        .multilineTextAlignment(.leading)
+                                                    HStack(spacing: 4) {
+                                                        Image(systemName: "clock")
+                                                            .font(.system(size: 8))
+                                                        Text(sim.duration)
+                                                            .font(.system(size: 8, design: .monospaced))
+                                                    }
+                                                    .foregroundStyle(Color.metacityTextTertiary)
                                                 }
-                                                .foregroundStyle(Color.metacityTextTertiary)
+                                                .padding(8)
                                             }
-                                            .frame(width: 130, alignment: .leading)
-                                            .padding(10)
-                                            .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                                            .frame(width: 130)
+                                            .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                                                .strokeBorder(simAccent.opacity(0.20), lineWidth: 1))
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(PressableScaleStyle())
                                     }
                                 }
                                 .padding(.horizontal, Spacing.lg)
@@ -989,6 +1018,17 @@ private struct ActivityDetailSheet: View {
 
     private var categoryAccent: Color {
         switch activity.category {
+        case .panorama:             return Color.metacityNeonCyan
+        case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
+        case .visiteGuidee:         return Color.metacityPrimary
+        case .immersionSensorielle: return Color.metacitySecondary
+        case .lifestyle:            return Color.metacitySuccess
+        default:                    return Color.metacityPrimary
+        }
+    }
+
+    private func simCategoryAccent(_ cat: ActivityCategory) -> Color {
+        switch cat {
         case .panorama:             return Color.metacityNeonCyan
         case .experienceRA:         return Color(red: 0.35, green: 0.75, blue: 1.00)
         case .visiteGuidee:         return Color.metacityPrimary
