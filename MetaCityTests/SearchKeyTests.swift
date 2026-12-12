@@ -198,6 +198,31 @@ final class SearchKeyTests: XCTestCase {
         XCTAssertEqual(District.cachedNames, [district.id])
     }
 
+    /// A building result has to fly to its building, and that fly-to must not follow the user into
+    /// the next district, whose 3D view is new and would act on it.
+    @MainActor
+    func test_buildingResultFliesToTheBuildingAndTheFlyToStaysInItsDistrict() throws {
+        let manifest = CityManifest.shared
+        let shibuya = try XCTUnwrap(manifest.district(id: "Shibuya"))
+        let ginza = try XCTUnwrap(manifest.district(id: "Ginza"))
+        let tokyo = try XCTUnwrap(manifest.allCities.first { $0.districts.contains { $0.id == shibuya.id } })
+        let listed = try XCTUnwrap(BuildingNameIndex.buildings[shibuya.id]?.first)
+        let defaults = UserDefaults.standard
+        let history = ["recent_districts", "reveal_\(shibuya.id)", "reveal_\(ginza.id)"].map { ($0, defaults.object(forKey: $0)) }
+        addTeardownBlock { history.forEach { defaults.set($0.1, forKey: $0.0) } }
+
+        let vm = DiscoverViewModel()
+        vm.selectGlobalSearchResult(GlobalSearchResult(
+            id: "b", name: listed.name, subtitle: "", icon: "building.fill",
+            kind: .building(osmID: listed.osmID, shibuya, tokyo)))
+        let building = try XCTUnwrap(vm.selectedBuilding)
+        XCTAssertEqual(vm.searchFlyToken, 1, "the camera is not told to fly to the building")
+        XCTAssertEqual(vm.searchFlyCentroid.x, building.polygon.map(\.x).reduce(0, +) / Float(building.polygon.count), accuracy: 0.01)
+
+        vm.selectDistrict(ginza, in: tokyo)
+        XCTAssertEqual(vm.searchFlyToken, 0, "Ginza's camera would fly to a point of Shibuya")
+    }
+
     @MainActor
     func test_activitiesSearchIgnoresAccentsAndDashes() throws {
         let paris = try XCTUnwrap(CityManifest.shared.city(id: "paris"))

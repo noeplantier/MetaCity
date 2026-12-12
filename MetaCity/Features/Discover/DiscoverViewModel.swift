@@ -108,6 +108,12 @@ final class DiscoverViewModel: ObservableObject {
         case cityFocused(CityEntry)
         case districtExplore(CityEntry, DistrictEntry)
 
+        /// The district being explored in 3D, if any.
+        var districtId: String? {
+            if case .districtExplore(_, let district) = self { return district.id }
+            return nil
+        }
+
         static func == (lhs: ExploreState, rhs: ExploreState) -> Bool {
             switch (lhs, rhs) {
             case (.worldMap, .worldMap): return true
@@ -119,7 +125,13 @@ final class DiscoverViewModel: ObservableObject {
         }
     }
 
-    @Published private(set) var state: ExploreState = .worldMap
+    @Published private(set) var state: ExploreState = .worldMap {
+        didSet {
+            // Each district gets a fresh 3D view that counts fly-tos from zero, so one left over
+            // from another district would send its camera to a spot in that district's coordinates.
+            if selectedDistrict?.id != oldValue.districtId { searchFlyToken = 0 }
+        }
+    }
     @Published var cameraPosition: MapCameraPosition
 
     // District 3D inspector controls — owned here so the values survive
@@ -542,13 +554,14 @@ final class DiscoverViewModel: ObservableObject {
         case .district(let district, let city):
             selectDistrict(district, in: city)
         case .building(let osmID, let district, let city):
-            // Navigate to district, then fly to the building in wide-framing BÂTIMENT view.
+            // Navigate to the district, then fly to the building.
             selectDistrict(district, in: city)
+            setViewPreset(.overview)
             // The only decode search needs: the district being opened.
             if let building = District.load(named: district.id)?.buildings.first(where: { $0.osmID == osmID }) {
                 selectBuilding(building)
+                fly(to: Self.flyTarget(for: building))
             }
-            setViewPreset(.overview)
         case .poi(let poi, let district, let city):
             selectVenuePOI(poi, in: district, city: city)
             setViewPreset(.focus)
@@ -565,14 +578,12 @@ final class DiscoverViewModel: ObservableObject {
             let keys = data.buildingNameKeys
             let buildings: [DistrictSearchResult] = data.buildings.enumerated().compactMap { index, b in
                 guard let name = b.name, keys[index]?.contains(q) == true, !b.polygon.isEmpty else { return nil }
-                let cx = b.polygon.map(\.x).reduce(0, +) / Float(b.polygon.count)
-                let cz = b.polygon.map(\.z).reduce(0, +) / Float(b.polygon.count)
                 return DistrictSearchResult(
-                    id: "b_\(b.osmID ?? name)",
+                    id: "b_\(b.osmID)",
                     name: name,
                     subtitle: b.style.displayName,
                     kind: .building(b),
-                    localCentroid: SIMD3(cx, max(b.heightMeters * 0.5, 8), cz)
+                    localCentroid: Self.flyTarget(for: b)
                 )
             }
             results.append(contentsOf: buildings)
@@ -598,9 +609,21 @@ final class DiscoverViewModel: ObservableObject {
 
     /// Flies the district 3D camera to `result` and clears the search query.
     func selectSearchResult(_ result: DistrictSearchResult) {
-        searchFlyCentroid = result.localCentroid
-        searchFlyToken += 1
+        fly(to: result.localCentroid)
         districtSearchQuery = ""
+    }
+
+    private func fly(to target: SIMD3<Float>) {
+        searchFlyCentroid = target
+        searchFlyToken += 1
+    }
+
+    /// Where the camera looks when flying to a building: the middle of its footprint, part way up.
+    private static func flyTarget(for building: BuildingFootprint) -> SIMD3<Float> {
+        let count = Float(max(building.polygon.count, 1))
+        return SIMD3(building.polygon.map(\.x).reduce(0, +) / count,
+                     max(building.heightMeters * 0.5, 8),
+                     building.polygon.map(\.z).reduce(0, +) / count)
     }
 
     func selectDistrict(_ district: DistrictEntry, in city: CityEntry) {
