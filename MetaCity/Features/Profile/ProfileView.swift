@@ -385,54 +385,72 @@ struct ProfileView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 10) {
                             ForEach(recentDistricts, id: \.district.id) { pair in
+                                let moodAccent = profileMoodColor(pair.district.moodKey)
+                                let poiCount = CangguPOICollection.load(for: pair.district.id)?.pois.count ?? 0
                                 VStack(alignment: .leading, spacing: 0) {
-                                    // Mini gradient header
+                                    // Mini gradient header with mood color
                                     ZStack(alignment: .bottomLeading) {
                                         LinearGradient(
-                                            colors: [Color.metacityPrimary.opacity(0.65), Color.metacityPrimary.opacity(0.20)],
+                                            colors: [moodAccent.opacity(0.70), moodAccent.opacity(0.22)],
                                             startPoint: .topLeading, endPoint: .bottomTrailing
                                         )
-                                        .frame(height: 56)
+                                        .frame(height: 64)
 
                                         Image(systemName: "building.2.fill")
-                                            .font(.system(size: 32, weight: .ultraLight))
-                                            .foregroundStyle(Color.white.opacity(0.08))
+                                            .font(.system(size: 36, weight: .ultraLight))
+                                            .foregroundStyle(Color.white.opacity(0.07))
                                             .frame(maxWidth: .infinity, alignment: .trailing)
                                             .padding(.trailing, 8)
 
+                                        // 3D badge top-right
                                         HStack(spacing: 3) {
                                             Image(systemName: "cube.fill")
-                                                .font(.system(size: 7, weight: .semibold))
+                                                .font(.system(size: 6, weight: .bold))
                                             Text("3D")
-                                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                                .font(.system(size: 7, weight: .black, design: .monospaced))
                                         }
                                         .foregroundStyle(Color.metacityNeonCyan)
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 2)
-                                        .background(Color.black.opacity(0.35), in: Capsule())
-                                        .padding(6)
+                                        .padding(.horizontal, 4).padding(.vertical, 2)
+                                        .background(Color.black.opacity(0.40), in: Capsule())
+                                        .frame(maxWidth: .infinity, maxHeight: 64, alignment: .topTrailing)
+                                        .padding(5)
+
+                                        // District name bottom-left
+                                        Text(pair.district.displayName)
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .lineLimit(1)
+                                            .padding(.horizontal, 7)
+                                            .padding(.bottom, 5)
                                     }
                                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control))
 
-                                    // Text content
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(pair.district.displayName)
-                                            .font(.system(size: 11, weight: .bold))
-                                            .foregroundStyle(Color.metacityTextPrimary)
-                                            .lineLimit(1)
+                                    // Footer: city + POI count
+                                    HStack(spacing: 0) {
                                         Text(pair.city.displayName)
                                             .font(.system(size: 9))
                                             .foregroundStyle(Color.metacityTextSecondary)
+                                            .lineLimit(1)
+                                        Spacer(minLength: 2)
+                                        if poiCount > 0 {
+                                            HStack(spacing: 2) {
+                                                Image(systemName: "mappin.circle.fill")
+                                                    .font(.system(size: 7))
+                                                Text("\(poiCount)")
+                                                    .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                            }
+                                            .foregroundStyle(Color.metacityNeonCyan.opacity(0.70))
+                                        }
                                     }
                                     .padding(.horizontal, 8)
-                                    .padding(.vertical, 7)
+                                    .padding(.vertical, 6)
                                 }
-                                .frame(width: 100)
+                                .frame(width: 110)
                                 .background(Color.metacitySurface,
                                             in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                        .strokeBorder(Color.metacityBorder, lineWidth: 1)
+                                        .strokeBorder(moodAccent.opacity(0.25), lineWidth: 1)
                                 )
                             }
                         }
@@ -1240,6 +1258,17 @@ struct ProfileView: View {
         Binding(get: { viewModel.preferences.isBiometricLockEnabled },
                 set: { newValue in viewModel.updatePreferences { $0.isBiometricLockEnabled = newValue } })
     }
+
+    private func profileMoodColor(_ mood: String) -> Color {
+        switch mood {
+        case "shibuyaNeon":   return Color.metacityPrimary
+        case "sacredSite":    return Color(red: 0.80, green: 0.55, blue: 0.20)
+        case "tropicalEden":  return Color(red: 0.22, green: 0.72, blue: 0.42)
+        case "desertSands":   return Color(red: 0.85, green: 0.60, blue: 0.25)
+        case "arcticLight":   return Color(red: 0.55, green: 0.80, blue: 0.95)
+        default:              return Color.metacityPrimary
+        }
+    }
 }
 
 // MARK: - HUD scan grid overlay
@@ -1342,6 +1371,7 @@ private struct ProKPICard: View {
                 .strokeBorder(accent.opacity(0.20), lineWidth: 1)
         )
     }
+
 }
 
 // MARK: - Trip countdown card
