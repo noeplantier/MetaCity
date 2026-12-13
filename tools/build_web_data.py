@@ -30,13 +30,6 @@ EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
 # spiral of the Gherkin, temple roofs and lanterns). The others give way to detailed 3D parts.
 KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18}
-# markers whose position in the app data falls away from their building; OpenStreetMap's position
-SURVEYED_MARKERS = {
-    ("LaDefense", "Tour First"): (48.88883, 2.25165),        # way 82466977
-    ("LaDefense", "CNIT"): (48.89262, 2.23935),              # relation 3071527
-    ("Shibuya", "Shibuya 109"): (35.65965, 139.69874),       # way 55895868
-    ("Ginza", "GINZA SIX"): (35.66972, 139.76414),           # way 488225309
-}
 # stone and roof colours of landmarks drawn from surveyed parts that carry none
 LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sacré-Cœur's white travertine
                  3: {"w": [230, 230, 226], "c": [222, 224, 224]},          # the arch's white marble
@@ -356,9 +349,6 @@ def build_district(district):
     if os.path.exists(poi_path):
         with open(poi_path, encoding="utf-8") as f:
             for poi in json.load(f)["pois"]:
-                place = SURVEYED_MARKERS.get((ident, poi["name"]))
-                if place:
-                    poi = {**poi, "latitude": place[0], "longitude": place[1]}
                 pois.append({"name": poi["name"], "category": poi.get("category"),
                              "featured": poi.get("tier") == "featured",
                              "text": poi.get("description") or "",

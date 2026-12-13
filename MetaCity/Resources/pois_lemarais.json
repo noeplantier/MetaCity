@@ -6,8 +6,8 @@
       "name": "Tour Saint-Jacques",
       "category": "attraction",
       "tier": "featured",
-      "latitude": 48.8572,
-      "longitude": 2.3488,
+      "latitude": 48.85800,
+      "longitude": 2.34892,
       "description": "Gothic flamboyant tower, 52m, sole remnant of the 16th-century church of Saint-Jacques-de-la-Boucherie. The highest point in the district.",
       "partnerURL": null
     },
@@ -36,8 +36,8 @@
       "name": "Musée Picasso",
       "category": "attraction",
       "tier": "standard",
-      "latitude": 48.8591,
-      "longitude": 2.3619,
+      "latitude": 48.85986,
+      "longitude": 2.36211,
       "description": "5,000 works across the 17th-century Hôtel Salé — the world's largest Picasso collection.",
       "partnerURL": null
     },

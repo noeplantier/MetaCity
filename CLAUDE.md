@@ -10,6 +10,8 @@
   Changing them has no effect on the five reference cities.
 - The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
+- After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
+  those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
 - The public site changes only when `gh-pages` is pushed.
 
 ## Date: 2026-07-21
