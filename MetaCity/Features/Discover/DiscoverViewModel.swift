@@ -182,6 +182,8 @@ final class DiscoverViewModel: ObservableObject {
     @Published private(set) var searchFlyToken: Int = 0
     /// Where the last search pick asked the camera to go.
     @Published private(set) var searchFlyTarget: SearchFlyTarget?
+    /// What the camera is being sent to, when it has a name.
+    private(set) var searchFlyTitle: String?
 
     // MARK: - Exploration history
     /// Ordered district IDs (most-recent first), capped at 8. Persisted across launches.
@@ -576,7 +578,7 @@ final class DiscoverViewModel: ObservableObject {
             selectDistrict(district, in: city)
             if let coordinate = item.coordinate {
                 let offset = coordinate.sceneOffset(from: district.anchor)
-                fly(to: .point(SIMD3(offset.x, 5, offset.z)))
+                fly(to: .point(SIMD3(offset.x, 5, offset.z)), title: item.name)
             }
         }
         return true
@@ -687,8 +689,13 @@ final class DiscoverViewModel: ObservableObject {
         districtSearchQuery = ""
     }
 
-    private func fly(to target: SearchFlyTarget) {
-        if case .building(let building) = target { selectBuilding(building) }
+    private func fly(to target: SearchFlyTarget, title: String? = nil) {
+        if case .building(let building) = target {
+            selectBuilding(building)
+            searchFlyTitle = building.name
+        } else {
+            searchFlyTitle = title
+        }
         searchFlyTarget = target
         searchFlyToken += 1
     }

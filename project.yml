@@ -27,6 +27,10 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: MetaCity
+      # The web viewer, bundled as it is: it draws the 3D of its districts in the app too.
+      - path: web
+        type: folder
+        buildPhase: resources
     info:
       path: MetaCity/Resources/Info.plist
       properties:
