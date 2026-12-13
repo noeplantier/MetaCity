@@ -1,0 +1,260 @@
+// Vehicles and people, moved along the district's own streets: each city has its fleet and its
+// side of the road.
+
+export const KINDS = ['car', 'van', 'taxi', 'decker', 'bus', 'scooter', 'person', 'train'];
+export const FLOATS = 9;       // x, y, z, scale, heading x, heading z, r, g, b
+
+const WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5, 4, 4];      // 10 is a railway
+const BUSY = [0, 0.06, 0.3, 0.7, 0.9, 1, 1, 1, 0, 0, 0];              // share of traffic per road kind
+const SPEED = [0, 3, 5, 7, 8, 9, 11, 13, 0, 0, 14];                   // metres per second
+const RAILWAY = 10, CAR = 20.6;                                       // coach length with its coupling
+const LIVERY = { tokyo: ['#8fc31f', '#f39800', '#00a7db'], paris: ['#0a9f8f'], newyork: ['#8b939c'],
+                 london: ['#c4162a', '#1f4e9c'], denpasar: ['#1f6fd1'] };
+
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const PAINT = ['#e9eaec', '#e9eaec', '#aeb3bb', '#1d2026', '#1d2026', '#5a6270', '#2d4f86', '#8e2a2e'].map(hex);
+
+const CITY = {
+  tokyo: { left: true, spacing: 30, mix: { car: 0.56, van: 0.22, taxi: 0.17, bus: 0.05 },
+           taxi: ['#17213f', '#17213f', '#101216', '#e2b23c'], bus: ['#e8e4d8', '#5a9a6e'] },
+  paris: { left: false, spacing: 30, mix: { car: 0.78, van: 0.12, taxi: 0.04, bus: 0.06 },
+           taxi: ['#17181c'], bus: ['#8fc3a8', '#e9eaec'] },
+  newyork: { left: false, spacing: 21, mix: { car: 0.46, taxi: 0.34, van: 0.14, bus: 0.06 },
+             taxi: ['#f5c211'], bus: ['#eef1f5', '#2f5ea8'] },
+  london: { left: true, spacing: 30, mix: { car: 0.56, taxi: 0.14, van: 0.17, decker: 0.13 },
+            taxi: ['#101114'], bus: ['#c4162a'] },
+  denpasar: { left: true, spacing: 22, mix: { scooter: 0.68, car: 0.22, van: 0.09, taxi: 0.01 },
+              taxi: ['#1f6fd1'], bus: ['#e9eaec'] },
+};
+
+const COATS = ['#23262e', '#39435a', '#5a5f6b', '#8a4a3c', '#c9c4b8', '#2f5d50', '#b03a3a', '#e0d8c8', '#2a4a7a', '#d3a23a'].map(hex);
+
+/// Streets meet where their points coincide, at the same height.
+const node = (p, path, i) => Math.round(p[0]) + ':' + Math.round(p[1]) + ':' + Math.round(path.lift ? path.lift[i] : 0);
+
+function random(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class Traffic {
+  constructor(lanes, { city, ground, pois, seed = 7 }) {
+    this.city = city;
+    this.heads = [];
+    this.rules = CITY[city] || CITY.tokyo;
+    this.ground = ground;
+    this.rnd = random(seed);
+    this.paths = [];
+    this.nodes = new Map();
+    this.items = [];
+    this.crowd = [];
+    this.build(lanes);
+    this.populate(pois || []);
+    const counts = KINDS.map(() => 0);
+    for (const item of this.items) counts[item.kind]++;
+    this.lists = KINDS.map((_, k) => ({ data: new Float32Array(counts[k] * FLOATS), count: counts[k] }));
+    this.fill();
+  }
+
+  build(lanes) {
+    const { coords, starts, kinds, lift, double } = lanes;
+    for (let r = 0; r + 1 < starts.length; r++) {
+      const points = [];
+      for (let k = starts[r]; k < starts[r + 1]; k++) points.push([coords[k * 2], coords[k * 2 + 1]]);
+      const at = [0];
+      for (let i = 1; i < points.length; i++) {
+        at.push(at[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+      }
+      if (at[at.length - 1] < 1) continue;
+      const up = lift ? lift.subarray(starts[r], starts[r + 1]) : null;
+      const path = { points, at, length: at[at.length - 1], kind: kinds[r], double: double && double[r],
+                     lift: up && up.some(h => h > 0) ? up : null };
+      this.paths.push(path);
+      points.forEach((p, i) => {
+        const key = node(p, path, i);
+        if (!this.nodes.has(key)) this.nodes.set(key, []);
+        this.nodes.get(key).push({ path, i });
+      });
+    }
+  }
+
+  /// A path chosen in proportion to its weight, and a point along it.
+  sampler(weigh) {
+    const sums = [];
+    let total = 0;
+    for (const path of this.paths) { total += weigh(path); sums.push(total); }
+    return { total, pick: () => {
+      const goal = this.rnd() * total;
+      let low = 0, high = sums.length - 1;
+      while (low < high) { const mid = (low + high) >> 1; if (sums[mid] < goal) low = mid + 1; else high = mid; }
+      return this.paths[low];
+    } };
+  }
+
+  populate(pois) {
+    const { rnd, rules } = this;
+    const choose = () => {
+      let roll = rnd();
+      for (const [name, share] of Object.entries(rules.mix)) { roll -= share; if (roll <= 0) return KINDS.indexOf(name); }
+      return 0;
+    };
+    const tint = kind => {
+      const name = KINDS[kind];
+      if (name === 'taxi') return hex(rules.taxi[Math.floor(rnd() * rules.taxi.length)]);
+      if (name === 'bus' || name === 'decker') return hex(rules.bus[Math.floor(rnd() * rules.bus.length)]);
+      return PAINT[Math.floor(rnd() * PAINT.length)];
+    };
+
+    const moving = this.sampler(p => p.length * BUSY[p.kind]);
+    const count = moving.total ? Math.min(1200, Math.round(moving.total / rules.spacing)) : 0;
+    for (let n = 0; n < count; n++) {
+      const path = moving.pick();
+      let kind = choose();
+      if ((KINDS[kind] === 'bus' || KINDS[kind] === 'decker') && path.kind < 3) kind = 0;
+      this.items.push({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale: 1,
+                        speed: SPEED[path.kind] * (0.8 + rnd() * 0.4), side: 0, rgb: tint(kind) });
+    }
+    // parked along the quiet streets
+    const quiet = this.sampler(p => p.kind === 2 && !p.lift ? p.length : 0);
+    const parked = quiet.total ? Math.min(600, Math.round(quiet.total / 38)) : 0;
+    for (let n = 0; n < parked; n++) {
+      const path = quiet.pick();
+      let kind = choose();
+      if (KINDS[kind] === 'bus' || KINDS[kind] === 'decker' || KINDS[kind] === 'taxi') kind = 0;
+      this.items.push({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale: 1,
+                        speed: 0, side: (WIDTH[2] / 2 - 1) * (rnd() < 0.5 ? 1 : -1), rgb: tint(kind) });
+    }
+
+    const near = path => {
+      const [x, z] = path.points[path.points.length >> 1];
+      let best = Infinity;
+      for (const p of pois) best = Math.min(best, Math.hypot(p.x - x, p.z - z));
+      return best < 90 ? 4 : best < 220 ? 2 : 1;
+    };
+    const walked = this.sampler(p => p.lift ? 0
+      : p.length * (p.kind === 8 ? 3 : p.kind === 0 ? 0.8 : p.kind >= 2 && p.kind <= 5 ? 0.6 : 0) * near(p));
+    const people = walked.total ? Math.min(900, Math.round(walked.total / 45)) : 0;
+    const person = KINDS.indexOf('person');
+    for (let n = 0; n < people; n++) {
+      const path = walked.pick();
+      const beside = path.kind >= 2 && path.kind <= 5 ? (WIDTH[path.kind] / 2 + 1.5) * (rnd() < 0.5 ? 1 : -1)
+        : (rnd() - 0.5) * WIDTH[path.kind] * 0.8;
+      this.items.push({ kind: person, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1,
+                        scale: 0.92 + rnd() * 0.16, speed: 0.9 + rnd() * 0.6, side: beside,
+                        rgb: COATS[Math.floor(rnd() * COATS.length)] });
+    }
+    this.trains();
+    // the scramble crossing is never empty
+    const scramble = pois.find(p => /scramble crossing/i.test(p.name));
+    if (scramble) {
+      for (let n = 0; n < 160; n++) {
+        const a = rnd() * Math.PI * 2, b = a + Math.PI + (rnd() - 0.5) * 1.6, r = 12 + rnd() * 14;
+        const item = { kind: person, scale: 0.92 + rnd() * 0.16, speed: 0.9 + rnd() * 0.5, t: rnd(), dir: 1,
+                       from: [scramble.x + Math.cos(a) * r, scramble.z + Math.sin(a) * r],
+                       to: [scramble.x + Math.cos(b) * r, scramble.z + Math.sin(b) * r],
+                       rgb: COATS[Math.floor(rnd() * COATS.length)] };
+        this.items.push(item);
+        this.crowd.push(item);
+      }
+    }
+  }
+
+  /// Trains shuttle along the longer viaducts, coach behind coach.
+  trains() {
+    const colours = (LIVERY[this.city] || LIVERY.tokyo).map(hex), train = KINDS.indexOf('train');
+    let shown = 0;
+    for (const path of this.paths) {
+      if (path.kind !== RAILWAY || path.length < 170) continue;
+      const cars = Math.min(8, Math.floor(path.length * 0.6 / CAR));
+      if (cars < 3) continue;
+      const rgb = colours[shown % colours.length];
+      for (let n = 0; n < Math.max(1, Math.floor(path.length / 800)) && shown < 14; n++, shown++) {
+        const length = (cars - 1) * CAR;
+        const head = { path, s: length + this.rnd() * (path.length - length), dir: 1, speed: SPEED[RAILWAY], length };
+        this.heads.push(head);
+        for (let k = 0; k < cars; k++) {
+          this.items.push({ kind: train, path, head, behind: k * CAR, s: 0, dir: 1, seg: 1, scale: 1, speed: 0, side: 0, rgb });
+        }
+      }
+    }
+  }
+
+  /// At the end of a street, take another one through the same junction, or turn back.
+  turn(item, end) {
+    const key = node(item.path.points[end], item.path, end);
+    const options = [];
+    for (const { path, i } of this.nodes.get(key) || []) {
+      if (path === item.path || (item.kind < 6 && !BUSY[path.kind])) continue;
+      if (i < path.points.length - 1) options.push({ path, i, dir: 1 });
+      if (i > 0) options.push({ path, i, dir: -1 });
+    }
+    if (!options.length) { item.dir = -item.dir; return; }
+    const next = options[Math.floor(this.rnd() * options.length)];
+    item.path = next.path;
+    item.dir = next.dir;
+    item.s = next.path.at[next.i];
+    item.seg = Math.max(1, next.i);
+    if (item.kind < 6) item.speed = SPEED[next.path.kind] * (0.8 + this.rnd() * 0.4);
+  }
+
+  step(dt) {
+    for (const head of this.heads) {
+      head.s += head.dir * head.speed * dt;
+      // at the end of the line the last coach becomes the first
+      if (head.dir > 0 && head.s >= head.path.length) { head.s = head.path.length - head.length; head.dir = -1; }
+      else if (head.dir < 0 && head.s <= 0) { head.s = head.length; head.dir = 1; }
+    }
+    for (const item of this.items) {
+      if (item.from) {
+        const l = Math.hypot(item.to[0] - item.from[0], item.to[1] - item.from[1]);
+        item.t += dt * item.speed / l;
+        if (item.t > 1) { item.t -= 1; [item.from, item.to] = [item.to, item.from]; }
+        continue;
+      }
+      if (!item.speed) continue;
+      item.s += item.dir * item.speed * dt;
+      if (item.s > item.path.length) { item.s = item.path.length; this.turn(item, item.path.points.length - 1); }
+      else if (item.s < 0) { item.s = 0; this.turn(item, 0); }
+    }
+    this.fill();
+  }
+
+  fill() {
+    const used = KINDS.map(() => 0);
+    const side = this.rules.left ? -1 : 1;
+    for (const item of this.items) {
+      let x, z, dx, dz, up = 0;
+      if (item.from) {
+        dx = item.to[0] - item.from[0]; dz = item.to[1] - item.from[1];
+        x = item.from[0] + dx * item.t; z = item.from[1] + dz * item.t;
+        const l = Math.hypot(dx, dz) || 1;
+        dx /= l; dz /= l;
+      } else {
+        const { points, at, lift } = item.path;
+        if (item.head) { item.s = item.head.s - item.head.dir * item.behind; item.dir = item.head.dir; }
+        let i = Math.min(item.seg, points.length - 1);
+        while (i > 1 && at[i - 1] > item.s) i--;
+        while (i < points.length - 1 && at[i] < item.s) i++;
+        item.seg = i;
+        const a = points[i - 1], b = points[i], l = at[i] - at[i - 1] || 1;
+        const t = Math.max(0, Math.min(1, (item.s - at[i - 1]) / l));
+        dx = (b[0] - a[0]) / l * item.dir; dz = (b[1] - a[1]) / l * item.dir;
+        x = a[0] + (b[0] - a[0]) * t; z = a[1] + (b[1] - a[1]) * t;
+        if (lift) up = lift[i - 1] + (lift[i] - lift[i - 1]) * t;
+        // vehicles keep to their side of the road; (-dz, dx) is the driver's right
+        const off = item.head ? (item.path.double ? side * 1.9 : 0)
+          : item.kind === 6 || !item.speed ? item.side : side * WIDTH[item.path.kind] * (item.kind === 5 ? 0.3 : 0.23);
+        x -= dz * off; z += dx * off;
+      }
+      const d = this.lists[item.kind].data, o = used[item.kind]++ * FLOATS;
+      d[o] = x; d[o + 1] = (this.ground ? this.ground(x, z) : 0) + up; d[o + 2] = z; d[o + 3] = item.scale;
+      d[o + 4] = dx; d[o + 5] = dz; d[o + 6] = item.rgb[0]; d[o + 7] = item.rgb[1]; d[o + 8] = item.rgb[2];
+    }
+  }
+}
