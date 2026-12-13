@@ -1,5 +1,17 @@
 # MetaCity — Day-only mode + Tokyo sky fix + POI Mode
 
+## Two 3D renderers — read this first (2026-12-13)
+
+- The **web viewer in `web/` is the reference** for 3D. It draws the 23 districts of Tokyo, Paris,
+  New York, London and Bali **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
+  `WebCity.swift`). The folder is bundled as it is (folder reference, works offline).
+- Which districts it covers comes from `web/data/index.json`; no list in Swift.
+- `DistrictRealityKit` / `DistrictRealityView` now draw **only the other 20 districts**.
+  Changing them has no effect on the five reference cities.
+- The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).
+- After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
+- The public site changes only when `gh-pages` is pushed.
+
 ## Date: 2026-07-21
 
 ### Night mode removed — build-verified 2026-07-21
