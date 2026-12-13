@@ -16,8 +16,8 @@
       "name": "Tour First",
       "category": "attraction",
       "tier": "featured",
-      "latitude": 48.8907,
-      "longitude": 2.2399,
+      "latitude": 48.88876,
+      "longitude": 2.25167,
       "description": "France's tallest skyscraper at 231m (2011 renovation). Its tapering glass envelope houses BNP Paribas Real Estate and is the apex of La Défense's skyline.",
       "partnerURL": null
     },
@@ -36,8 +36,8 @@
       "name": "CNIT",
       "category": "attraction",
       "tier": "standard",
-      "latitude": 48.8922,
-      "longitude": 2.2365,
+      "latitude": 48.89262,
+      "longitude": 2.23935,
       "description": "Nicolas Esquillan's 1958 reinforced concrete shell — still one of the largest in the world. A single triangular vault spans 218m with no interior columns.",
       "partnerURL": null
     }
