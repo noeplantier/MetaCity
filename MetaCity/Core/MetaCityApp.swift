@@ -70,7 +70,8 @@ struct MetaCityApp: App {
                                                         // Los Angeles — DowntownLA 2,658 / Hollywood 7,193 buildings
                                                         "DowntownLA", "Hollywood"]
                     for district in CityManifest.shared.allDistricts
-                        where district.dataBundled && !heavyDistricts.contains(district.id) {
+                        where district.dataBundled && !heavyDistricts.contains(district.id)
+                        && !WebCity.shared.covers(district.id) {
                         _ = try? await DistrictRealityKit.loadDistrictEntity(
                             named: district.id, isNight: false, mood: district.mood)
                     }

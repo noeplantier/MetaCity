@@ -27,6 +27,13 @@ struct DiscoverView: View {
                 .animation(.easeOut(duration: 0.18), value: transitionFlash)
             overlayLayer
         }
+        // Get the web viewer ready while the visitor looks at a city it draws.
+        .task(id: viewModel.focusedCity?.id) {
+            guard let district = viewModel.focusedCity?.districts.first(where: { WebCity.shared.covers($0.id) })
+            else { return }
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { WebDistrictEngine.shared.prepare(district.id) }
+        }
         .onChange(of: viewModel.showingMap) { _, isNowShowingMap in
             if !isNowShowingMap {
                 // Soft warp flash — 0.22 opacity (down from 0.82), clears in 0.18s
@@ -90,35 +97,65 @@ struct DiscoverView: View {
     @ViewBuilder
     private var sceneLayer: some View {
         if let district = viewModel.selectedDistrict {
-            DistrictRealityView(
-                districtName: district.id,
-                mood: district.mood,
-                isAutoRotating: viewModel.isAutoRotating,
-                rotationSpeed: viewModel.rotationSpeed,
-                cameraResetToken: viewModel.cameraResetToken,
-                buildingOrbitToken: viewModel.buildingOrbitToken,
-                onZoomBack: { viewModel.back() },
-                onBuildingSelected: { viewModel.selectBuilding($0) },
-                onPOISelected: { viewModel.selectPOIById($0, districtId: district.id) },
-                onDroneTelemetry: { alt, hdg, spd in
-                    viewModel.droneAltitude = alt
-                    viewModel.droneHeading  = hdg
-                    viewModel.droneSpeed    = spd
-                },
-                venueTargetPOIId: viewModel.venueTargetPOIId,
-                searchFlyToken: viewModel.searchFlyToken,
-                searchFlyTarget: viewModel.searchFlyTarget,
-                poiFocusToken: viewModel.poiFocusToken,
-                selectedBuilding: viewModel.selectedBuilding,
-                activeViewPreset: viewModel.activeViewPreset,
-                isNight: false
-            )
-            .id(district.id)    // forces coordinator recreation when district changes
+            Group {
+                if WebCity.shared.covers(district.id) {
+                    webDistrict(district)
+                } else {
+                    DistrictRealityView(
+                        districtName: district.id,
+                        mood: district.mood,
+                        isAutoRotating: viewModel.isAutoRotating,
+                        rotationSpeed: viewModel.rotationSpeed,
+                        cameraResetToken: viewModel.cameraResetToken,
+                        buildingOrbitToken: viewModel.buildingOrbitToken,
+                        onZoomBack: { viewModel.back() },
+                        onBuildingSelected: { viewModel.selectBuilding($0) },
+                        onPOISelected: { viewModel.selectPOIById($0, districtId: district.id) },
+                        onDroneTelemetry: { alt, hdg, spd in
+                            viewModel.droneAltitude = alt
+                            viewModel.droneHeading  = hdg
+                            viewModel.droneSpeed    = spd
+                        },
+                        venueTargetPOIId: viewModel.venueTargetPOIId,
+                        searchFlyToken: viewModel.searchFlyToken,
+                        searchFlyTarget: viewModel.searchFlyTarget,
+                        poiFocusToken: viewModel.poiFocusToken,
+                        selectedBuilding: viewModel.selectedBuilding,
+                        activeViewPreset: viewModel.activeViewPreset,
+                        isNight: false
+                    )
+                    .id(district.id)    // forces coordinator recreation when district changes
+                }
+            }
             .ignoresSafeArea()
             .opacity(viewModel.showingMap ? 0 : 1)
             .animation(.easeInOut(duration: 0.35), value: viewModel.showingMap)
             .allowsHitTesting(!viewModel.showingMap)
         }
+    }
+
+    /// A district of the five reference cities: drawn by the bundled web viewer.
+    private func webDistrict(_ district: DistrictEntry) -> some View {
+        let flight: WebDistrictView.Move? = viewModel.searchFlyTarget.flatMap { target in
+            guard viewModel.searchFlyToken > 0 else { return nil }
+            switch target {
+            case .point(let point):
+                return .init(token: viewModel.searchFlyToken,
+                             spot: .init(x: point.x, z: point.z, name: viewModel.searchFlyTitle))
+            case .building(let building):
+                let count = Float(max(building.polygon.count, 1))
+                return .init(token: viewModel.searchFlyToken, spot: .init(
+                    x: building.polygon.reduce(0) { $0 + $1.x } / count,
+                    z: building.polygon.reduce(0) { $0 + $1.z } / count,
+                    name: viewModel.searchFlyTitle))
+            }
+        }
+        let venue: WebDistrictView.Move? = viewModel.selectedVenuePOI.map { poi in
+            let offset = GeoCoord(latitude: poi.latitude, longitude: poi.longitude).sceneOffset(from: district.anchor)
+            return .init(token: viewModel.poiFocusToken, spot: .init(x: offset.x, z: offset.z, name: poi.name))
+        }
+        return WebDistrictView(districtId: district.id, flight: flight, venue: venue,
+                               nativeCard: viewModel.selectedVenuePOI != nil)
     }
 
     // MARK: - Overlay layer
@@ -485,17 +522,19 @@ struct DiscoverView: View {
                     Spacer()
 
                     let hasCard = viewModel.selectedVenuePOI != nil
+                    // The web viewer brings its own camera modes and places.
+                    let drawnByWeb = WebCity.shared.covers(district.id)
 
                     // Floating view-preset pill. The mini-map carries its own preset chips, so this
                     // only shows while the mini-map is hidden (venue card open) — otherwise the same
                     // control appeared twice, in two colours, on one screen.
-                    if hasCard {
+                    if hasCard && !drawnByWeb {
                         viewPresetPill
                             .transition(.opacity)
                     }
 
                     // Floating mini-map — hidden when a venue card is open
-                    if !hasCard {
+                    if !hasCard && !drawnByWeb {
                         HStack {
                             Spacer()
                             DistrictMiniMapView(
@@ -515,7 +554,7 @@ struct DiscoverView: View {
                     if let poi = viewModel.selectedVenuePOI {
                         HUDVenueCard(poi: poi, onDismiss: { viewModel.dismissVenue() })
                         .padding(.horizontal, Spacing.lg)
-                        .padding(.bottom, Spacing.sm)
+                        .padding(.bottom, drawnByWeb ? WebDistrictView.modeBarHeight : Spacing.sm)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                 }
