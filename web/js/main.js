@@ -1,5 +1,6 @@
 // The viewer: loading districts, the four camera modes, touch gestures, labels and panels.
 import { Renderer, perspective, lookAt, multiply, invert } from './renderer.js';
+import { Traffic } from './traffic.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -11,7 +12,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-1';                      // the same name as in sw.js
+const CACHE = 'metacity-web-2';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 
@@ -24,6 +25,11 @@ let selected = -1;             // building index
 let openPlace = null;
 let lost = false;
 let loadToken = 0;
+let traffic = null;
+let clock = 0;                 // seconds of animation: water, clouds, leaves and traffic
+let touched = performance.now(), drawn = 0;
+const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+const IDLE = 120000;           // after this long untouched, the city holds still to spare the battery
 
 const orbit = { x: 0, y: 0, z: 0, dist: 700, azimuth: 0.45, elevation: 0.66 };
 const street = { x: 0, z: 0, yaw: 0, pitch: 0.12 };
@@ -43,12 +49,23 @@ worker.onmessage = event => {
   if (job) error ? job.reject(new Error(error)) : job.resolve(district);
 };
 
-function build(buffer, city) {
+function build(buffer, city, pois) {
   return new Promise((resolve, reject) => {
     const id = ++loadToken;
     pending.set(id, { resolve, reject });
-    worker.postMessage({ id, buffer, city }, [buffer]);
+    worker.postMessage({ id, buffer, city, pois }, [buffer]);
   });
+}
+
+/// Height of the ground at (x, z) from the district's grid (the worker's groundFrom); flat without one.
+function groundFrom(terrain) {
+  if (!terrain) return () => 0;
+  const { nx, nz, x0, z0, step, heights } = terrain;
+  return (x, z) => {
+    const u = clamp((x - x0) / step, 0, nx - 1.001), v = clamp((z - z0) / step, 0, nz - 1.001);
+    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i;
+    return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + nx] * (1 - s) + heights[k + nx + 1] * s) * t;
+  };
 }
 
 async function fetchChecked(url) {
@@ -84,13 +101,17 @@ async function open(city, district) {
     ]);
     if (ticket !== loading) return;
     progress('Construction de ' + district.name + '…', 0.55);
-    const geo = await build(buffer, city.id);
+    const geo = await build(buffer, city.id, meta.pois);
     if (ticket !== loading) return;
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
     if (ticket !== loading) return;
-    renderer.load(geo, district.mood, city.id);
-    current = { city, district, meta, geo, grid: makeGrid(geo.pick) };
+    const ground = groundFrom(geo.terrain);
+    renderer.load(geo, district.mood, city.id, district.id);
+    traffic = new Traffic(geo.lanes, { city: city.id, ground, pois: meta.pois });
+    renderer.setTraffic(traffic);
+    current = { city, district, meta, geo, ground, grid: makeGrid(geo.pick) };
+    touched = performance.now();
     store.set('mc-last', city.id + '/' + district.id);
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
@@ -155,10 +176,10 @@ function buildingAt(x, z) {
 
 /// Nearest building hit by a ray, against its walls and its flat top.
 function castRay(origin, dir) {
-  const { heights, starts, coords } = current.geo.pick;
+  const { heights, bases, starts, coords } = current.geo.pick;
   let best = Infinity, hit = -1;
   for (let i = 0; i < heights.length; i++) {
-    const a = starts[i], b = starts[i + 1], h = heights[i];
+    const a = starts[i], b = starts[i + 1], h = heights[i], base = bases[i];
     if (b - a < 3) continue;
     for (let k = a, j = b - 1; k < b; j = k++) {
       const px = coords[j * 2], pz = coords[j * 2 + 1];
@@ -169,10 +190,10 @@ function castRay(origin, dir) {
       const u = ((px - origin[0]) * dir[2] - (pz - origin[2]) * dir[0]) / det;
       if (t <= 0 || t >= best || u < 0 || u > 1) continue;
       const y = origin[1] + dir[1] * t;
-      if (y >= 0 && y <= h) { best = t; hit = i; }
+      if (y >= base - 4 && y <= base + h) { best = t; hit = i; }
     }
     if (dir[1] < 0) {
-      const t = (h - origin[1]) / dir[1];
+      const t = (base + h - origin[1]) / dir[1];
       if (t > 0 && t < best && insideRing(origin[0] + dir[0] * t, origin[2] + dir[2] * t, current.geo.pick, i)) {
         best = t; hit = i;
       }
@@ -181,20 +202,38 @@ function castRay(origin, dir) {
   return { hit, distance: best };
 }
 
+/// How far along the ray the ground is, or Infinity.
+function groundHit(origin, dir) {
+  if (!current.geo.terrain) return dir[1] < -0.01 ? -origin[1] / dir[1] : Infinity;
+  const above = t => origin[1] + dir[1] * t - current.ground(origin[0] + dir[0] * t, origin[2] + dir[2] * t);
+  for (let t = 0, last = 0, i = 0; i < 500; i++) {
+    if (above(t) <= 0) {
+      let low = last, high = t;
+      for (let k = 0; k < 12; k++) {
+        const middle = (low + high) / 2;
+        if (above(middle) <= 0) high = middle; else low = middle;
+      }
+      return high;
+    }
+    last = t;
+    t += Math.max(2, t * 0.02);
+  }
+  return Infinity;
+}
+
 // ---------------------------------------------------------------------------------- camera
 
 function cameraPose() {
   if (mode === 'street') {
-    const eye = [street.x, 1.75, street.z];
+    const eye = [street.x, current.ground(street.x, street.z) + 1.75, street.z];
     const c = Math.cos(street.pitch);
     return { eye, target: [eye[0] + Math.sin(street.yaw) * c, eye[1] + Math.sin(street.pitch), eye[2] - Math.cos(street.yaw) * c] };
   }
-  const c = Math.cos(orbit.elevation);
-  return {
-    eye: [orbit.x + Math.sin(orbit.azimuth) * c * orbit.dist, orbit.y + Math.sin(orbit.elevation) * orbit.dist,
-          orbit.z + Math.cos(orbit.azimuth) * c * orbit.dist],
-    target: [orbit.x, orbit.y, orbit.z],
-  };
+  const c = Math.cos(orbit.elevation), y = current.ground(orbit.x, orbit.z) + orbit.y;
+  const eye = [orbit.x + Math.sin(orbit.azimuth) * c * orbit.dist, y + Math.sin(orbit.elevation) * orbit.dist,
+               orbit.z + Math.cos(orbit.azimuth) * c * orbit.dist];
+  eye[1] = Math.max(eye[1], current.ground(eye[0], eye[2]) + 3);       // never inside a hill
+  return { eye, target: [orbit.x, y, orbit.z] };
 }
 
 function matrices() {
@@ -471,10 +510,12 @@ function makeLabels() {
   const layer = $('labels');
   layer.replaceChildren();
   const items = [
-    ...current.meta.landmarks.map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z, y: l.h + 12 })),
+    ...current.meta.landmarks.map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z,
+                                          y: current.ground(l.x, l.z) + l.h + 12 })),
     ...current.meta.pois.map(p => {
       const i = buildingAt(p.x, p.z);
-      return { kind: 'poi', item: p, text: p.name, x: p.x, z: p.z, y: (i >= 0 ? current.geo.pick.heights[i] : 4) + 8 };
+      return { kind: 'poi', item: p, text: p.name, x: p.x, z: p.z,
+               y: current.ground(p.x, p.z) + (i >= 0 ? current.geo.pick.heights[i] : 4) + 8 };
     }),
   ];
   // a landmark and a place of interest within a few metres are the same thing: keep the landmark
@@ -553,29 +594,40 @@ function frame(now) {
     moving = true;
   }
   if (walking) { stepWalk(dt); moving = true; }
+  if (moving) touched = now;
   resize();
-  if (!moving && !dirty) return;
+  const alive = !still.matches && now - touched < IDLE;
+  if (!moving && !dirty && !(alive && now - drawn >= 31)) return;
   // drop the resolution on a device that cannot keep up while moving
   if (moving && elapsed > 30) slow++; else slow = Math.max(0, slow - 1);
   if (slow > 40 && quality > 1.4) { quality = 1.4; slow = 0; }
+  const step = alive ? Math.min(0.1, (now - drawn) / 1000) : 0;
+  if (step) {
+    clock += step;
+    traffic.step(step);
+    renderer.setTraffic(traffic);
+  }
+  drawn = now;
+  const relabel = moving || dirty;
   dirty = false;
-  draw();
+  draw(relabel);
 }
 
-function draw() {
+function draw(relabel = true) {
   const { viewProj, eye } = matrices();
   const street_ = mode === 'street';
   const highlight = selected >= 0 ? Array.from(current.geo.pick.ranges.subarray(selected * 3, selected * 3 + 3)) : null;
   // close up, sharpen the shadows where the visitor is looking; not while flying there
   const near = street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
+  if (near) near.y = current.ground(near.x, near.z);
   renderer.draw({
-    viewProj, eye, focus: flight ? undefined : near,
+    viewProj, eye, focus: flight ? undefined : near, time: clock, people: street_ || orbit.dist < 520,
     fogStart: street_ ? 150 : orbit.dist * 1.15 + 150,
     fogRange: street_ ? 800 : orbit.dist * 2.4 + 1200,
     highlight,
   });
-  placeLabels(viewProj, eye);
+  if (relabel) placeLabels(viewProj, eye);
   $('needle').style.transform = `rotate(${street_ ? -street.yaw : orbit.azimuth}rad)`;
 }
 
@@ -619,7 +671,7 @@ function zoom(factor) {
 function tap(x, y) {
   const { origin, dir } = rayThrough(x, y);
   const { hit, distance } = castRay(origin, dir);
-  const ground = dir[1] < -0.01 ? -origin[1] / dir[1] : Infinity;
+  const ground = groundHit(origin, dir);
   const now = performance.now(), twice = now - lastTap < 320;
   lastTap = now;
   if (mode === 'street') {
@@ -641,6 +693,10 @@ function tap(x, y) {
   showCard(known ? known.label : named ? named[1] : 'Bâtiment sans nom', known ? 'Monument' : 'Bâtiment',
            `Environ ${Math.round(height)} m de haut.`);
   openPlace = { i: hit };
+}
+
+for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+  window.addEventListener(type, () => { touched = performance.now(); }, { passive: true, capture: true });
 }
 
 canvas.addEventListener('pointerdown', event => {
@@ -726,10 +782,13 @@ canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); l
 canvas.addEventListener('webglcontextrestored', () => {
   renderer.init();
   lost = false;
-  if (current) renderer.load(current.geo, current.district.mood, current.city.id);
+  if (current) {
+    renderer.load(current.geo, current.district.mood, current.city.id, current.district.id);
+    renderer.setTraffic(traffic);
+  }
   dirty = true;
 });
-document.addEventListener('visibilitychange', () => { dirty = true; last = performance.now(); });
+document.addEventListener('visibilitychange', () => { dirty = true; last = touched = performance.now(); });
 window.addEventListener('resize', () => { dirty = true; for (const l of labels) l.width = 0; });
 
 // ---------------------------------------------------------------------------------- panels
@@ -875,6 +934,8 @@ if ('serviceWorker' in navigator && canCache) {
 window.metacity = {
   get state() { return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality }; },
   look(values) { flight = null; touring = null; Object.assign(orbit, values); dirty = true; },
+  walk(values) { setMode('street'); Object.assign(street, values); $('card').hidden = true; dirty = true; },
+  advance(seconds = 1) { clock += seconds; traffic.step(seconds); renderer.setTraffic(traffic); draw(); },
   redraw() { dirty = true; },
   visit(label) { const l = labels.find(x => x.text === label); if (l) visit(l.item, l.kind); return !!l; },
   setMode,

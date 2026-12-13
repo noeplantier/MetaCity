@@ -1,18 +1,27 @@
-// WebGL2 renderer. Facades, roofs and road markings are computed per pixel from a few bytes per
-// vertex, so a whole district stays small; the sun never moves, so shadows are drawn once for the
-// district, and once more, sharper, around whatever is being looked at from close by.
+// WebGL2 renderer. Facades, roofs, road markings and water are computed per pixel from a few bytes
+// per vertex, so a whole district stays small. The sun never moves, so shadows are drawn once for
+// the district, and once more, sharper, around whatever is being looked at from close by. A
+// top-down map of the district, also drawn once, gives the ground its contact shadows and water.
+
+import { KINDS, FLOATS } from './traffic.js';
 
 export const MOODS = {
-  shibuyaNeon:        { zenith: '#4274d4', horizon: '#a8c8ee', bounce: '#77706a', sun: '#ffe8c4', elevation: 36, azimuth: 232, land: '#8e8981' },
+  shibuyaNeon:        { zenith: '#3f6fd0', horizon: '#b4d0ee', bounce: '#77706a', sun: '#ffe8c4', elevation: 36, azimuth: 232, land: '#8e8981' },
   sacredSite:         { zenith: '#6f86bd', horizon: '#f3cd9c', bounce: '#7a6650', sun: '#ffdca2', elevation: 31, azimuth: 248, land: '#998c76' },
-  parisianCore:       { zenith: '#7f96bd', horizon: '#cdd4de', bounce: '#7d756a', sun: '#fff1da', elevation: 40, azimuth: 222, land: '#a39b8d' },
-  skyscraperCorridor: { zenith: '#4368a8', horizon: '#b4c8e4', bounce: '#706c68', sun: '#fff3dd', elevation: 38, azimuth: 240, land: '#98948c' },
-  londonSilver:       { zenith: '#768cb4', horizon: '#c3ccd9', bounce: '#736c64', sun: '#f7f3ea', elevation: 38, azimuth: 215, land: '#938e85' },
+  parisianCore:       { zenith: '#6f8cbc', horizon: '#d2d9e2', bounce: '#7d756a', sun: '#fff1da', elevation: 40, azimuth: 222, land: '#a39b8d' },
+  skyscraperCorridor: { zenith: '#4368a8', horizon: '#bccfe8', bounce: '#706c68', sun: '#fff3dd', elevation: 38, azimuth: 240, land: '#98948c' },
+  londonSilver:       { zenith: '#6f87b4', horizon: '#c9d2de', bounce: '#736c64', sun: '#f7f3ea', elevation: 38, azimuth: 215, land: '#938e85' },
   nycDusk:            { zenith: '#4a62a4', horizon: '#dcc0ae', bounce: '#6c6058', sun: '#ffd2a0', elevation: 27, azimuth: 252, land: '#6f6d6c' },
-  beachResort:        { zenith: '#5a98e2', horizon: '#f0d29b', bounce: '#b09066', sun: '#fff0c6', elevation: 52, azimuth: 205, land: '#aa9c6c' },
+  beachResort:        { zenith: '#4f8fe0', horizon: '#f0d8a6', bounce: '#b09066', sun: '#fff0c6', elevation: 52, azimuth: 205, land: '#aa9c6c' },
 };
 
 const CITY_CODE = { tokyo: 0, paris: 1, newyork: 2, london: 3, denpasar: 4 };
+const WATER = {               // deep colour, colour by the bank
+  tokyo: ['#27445a', '#3a5c6b'], paris: ['#35503f', '#4a6252'], newyork: ['#23394f', '#3a5466'],
+  london: ['#4d4c3f', '#5d5946'], denpasar: ['#0b5480', '#57bdb4'],
+};
+const PADDIES = { Canggu: 1, Seminyak: 1, Sanur: 1, Kuta: 1, Uluwatu: 2 };   // 1 rice fields, 2 dry scrub
+const WATER_LEVEL = -3.5;
 
 const srgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linear = hex => srgb(hex).map(v => v * v);
@@ -25,6 +34,7 @@ precision highp int;
 precision highp sampler2DShadow;
 uniform vec3 uEye, uSunDir, uSunColor, uZenith, uHorizon, uBounce, uLand;
 uniform vec2 uFog;
+uniform float uTime;
 uniform mat4 uLight;
 uniform sampler2DShadow uShadow;
 uniform float uTexel;
@@ -89,9 +99,39 @@ vec3 tone(vec3 c) {
 }
 
 vec3 finish(vec3 col, vec3 world) {
-  float d = length(world - uEye);
+  vec3 ray = world - uEye;
+  float d = length(ray);
   float f = 1.0 - exp(-pow(max(d - uFog.x, 0.0) / uFog.y, 2.0));
-  return tone(mix(col, uHorizon, f));
+  // haze glows a little towards the sun
+  vec3 haze = uHorizon + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * 0.12;
+  return tone(mix(col, haze, f));
+}
+`;
+
+const WATERLIB = `
+uniform vec3 uDeep, uShallow;
+uniform float uFoam;
+vec3 water(vec3 world, float inner, float shade) {
+  vec2 p = world.xz;
+  float fade = clamp(max(fwidth(p.x), fwidth(p.y)) * 0.25, 0.0, 1.0);
+  float t = uTime;
+  vec2 slope = vec2(noise(p * 0.11 + vec2(t * 0.16, t * 0.09)) - 0.5 + (noise(p * 0.37 - vec2(t * 0.21, t * 0.05)) - 0.5) * 0.6,
+                    noise(p * 0.13 + vec2(-t * 0.11, t * 0.15) + 31.0) - 0.5 + (noise(p * 0.41 + vec2(t * 0.07, -t * 0.19)) - 0.5) * 0.6);
+  vec3 n = normalize(vec3(slope.x * (1.0 - fade), 6.0, slope.y * (1.0 - fade)));
+  vec3 V = normalize(uEye - world), R = reflect(-V, n);
+  R.y = abs(R.y);
+  float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  float offshore = smoothstep(0.55, 0.98, inner);
+  vec3 body = lin(mix(uShallow, uDeep, offshore)) * (uSunColor * max(uSunDir.y, 0.0) * (0.35 + 0.65 * shade) + lin(uZenith) * 0.5 + 0.25);
+  vec3 col = mix(body, skyColor(R), clamp(fresnel * 1.25 + 0.06, 0.0, 1.0));
+  col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 260.0) * shade * 1.6;
+  if (uFoam > 0.5) {                                   // surf rolling in
+    float line = noise(p * 0.08) * 0.14;
+    float wave = sin((inner + line) * 46.0 + t * 1.3);
+    float foam = smoothstep(0.62, 1.0, wave) * (1.0 - smoothstep(0.62, 0.86, inner)) * smoothstep(0.3, 0.6, noise(p * 0.35 + t * 0.1));
+    col = mix(col, lin(vec3(0.95)) * (uSunColor * 0.9 + 0.3), foam);
+  }
+  return col;
 }
 `;
 
@@ -100,18 +140,24 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aNormal;
 layout(location = 2) in vec2 aUV;
 layout(location = 3) in vec4 aInfo;
+layout(location = 4) in vec4 aColour;
+layout(location = 5) in float aGround;
 uniform mat4 uViewProj;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
+out float vHeight;
 flat out int vMat;
 flat out vec4 vInfo;
+flat out vec4 vColour;
 void main() {
   vWorld = aPos;
   vNormal = aNormal.xyz;
   vMat = int(aNormal.w * 127.0 + 0.5);
   vUV = aUV / 20.0;
+  vHeight = aPos.y - aGround;
   vInfo = aInfo;
+  vColour = aColour;
   gl_Position = uViewProj * vec4(aPos, 1.0);
 }`;
 
@@ -119,8 +165,10 @@ const BUILDING_FS = COMMON + `
 in vec3 vWorld;
 in vec3 vNormal;
 in vec2 vUV;
+in float vHeight;
 flat in int vMat;
 flat in vec4 vInfo;
+flat in vec4 vColour;
 out vec4 outColor;
 
 const float SPACING[15] = float[15](1.6, 2.8, 2.6, 3.0, 3.2, 3.6, 3.2, 2.4, 2.4, 2.5, 2.4, 2.5, 2.6, 2.2, 3.0);
@@ -167,6 +215,15 @@ vec3 stoneColor() {
   return vec3(0.76, 0.75, 0.72);
 }
 
+// What a pane reflects: the sky, and below it the roofline across the street.
+vec3 reflection(vec3 R) {
+  if (R.y <= 0.0) return mix(uHorizon, uBounce * 0.6, clamp(-R.y * 3.0, 0.0, 1.0));
+  float a = atan(R.z, R.x) * 11.0;
+  float roof = 0.03 + 0.20 * hash11(floor(a)) * (0.35 + 0.65 * hash11(floor(a * 3.7) + 5.0));
+  vec3 city = mix(uBounce * 0.55, uHorizon * 0.45, hash11(floor(a * 2.0) + floor(R.y * 40.0)));
+  return mix(city, skyColor(R), smoothstep(roof - 0.012, roof + 0.012, R.y));
+}
+
 void main() {
   int style = int(vInfo.y + 0.5);
   float seed = vInfo.x, cols = vInfo.z;
@@ -175,17 +232,19 @@ void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(uEye - vWorld);
   vec2 wuv = fwidth(vUV);
+  float hy = vHeight;                               // height above the ground under the building
   float wy = fwidth(vWorld.y);
+  bool tinted = vColour.a > 0.5;
 
   vec3 albedo = vec3(0.7);
-  float gloss = 0.0, mirror = 0.04, ao = 1.0;
+  float gloss = 0.0, mirror = 0.04, ao = 1.0, reference = 0.0;
   vec3 emissive = vec3(0.0);
 
   if (vMat == 0) {                                  // facade with windows
-    ao = mix(0.62, 1.0, smoothstep(0.0, 11.0, vWorld.y));
-    vec3 base = wallColor(style, r1, r2);
+    ao = mix(0.62, 1.0, smoothstep(0.0, 11.0, hy));
+    vec3 base = tinted ? vColour.rgb : wallColor(style, r1, r2);
     float s = SPACING[style], fh = FLOOR[style];
-    float x = (vUV.x + cols * s * 0.5) / s, y = vWorld.y / fh;
+    float x = (vUV.x + cols * s * 0.5) / s, y = hy / fh;
     float wx = wuv.x / s, wf = wy / fh;
     float below = -vUV.y;
     float inside = step(0.0, x) * step(x, cols) * smoothstep(fh * 0.42, fh * 0.52, below);
@@ -202,18 +261,29 @@ void main() {
     float blind = hash21(pane + seed);
     vec3 glass = blind > 0.82 ? vec3(0.72, 0.68, 0.58) : mix(vec3(0.16, 0.21, 0.29), vec3(0.34, 0.43, 0.54), blind);
     if (style == 5 || style == 6) glass = vec3(0.30, 0.18, 0.10);
+    float near = 1.0 - clamp(max(wx, wf) * 9.0 - 0.45, 0.0, 1.0);    // close enough for relief
+    // the glass sits back from the wall: seen at an angle, the sides of the opening show
+    vec3 T = cross(N, vec3(0.0, 1.0, 0.0));
+    vec2 slide = vec2(dot(V, T), V.y) / max(dot(V, N), 0.3) * 0.22;
+    float deep = band(x - slide.x / s, shape.x, shape.y, wx) * band(y - slide.y / fh, shape.z, shape.w, wf);
+    float reveal = win * (1.0 - deep) * near;
+    float bar = near * win * max(band(x * 2.0 - 0.5, 0.47, 0.53, wx * 2.0), band(y, shape.w - 0.17, shape.w - 0.145, wf));
     albedo = mix(base, frameColor, clamp(frame, 0.0, 1.0));
     albedo = mix(albedo, glass, win);
+    albedo = mix(albedo, frameColor, bar * (style == 1 ? 0.0 : 0.8));
+    albedo = mix(albedo, base * (slide.y > 0.0 ? 0.42 : 0.62), reveal);
     float opening = band(x, shape.x, shape.y, wx) * inside;
     albedo *= 1.0 - 0.45 * opening * band(y, shape.w - 0.09, shape.w, wf);     // shade under the lintel
     albedo = mix(albedo, min(base * 1.2, vec3(0.96)), opening * band(y, shape.z - 0.04, shape.z, wf) * step(0.05, shape.z));
-    albedo *= 1.0 - (1.0 - win) * 0.09 * (noise(vec2(vUV.x, vWorld.y) * 0.7 + seed) - 0.5) * 2.0;
+    albedo *= 1.0 - (1.0 - win) * 0.09 * (noise(vec2(vUV.x, hy) * 0.7 + seed) - 0.5) * 2.0;
+    albedo *= 1.0 - (1.0 - win) * 0.10 * noise(vec2(vUV.x * 2.2, hy * 0.16) + seed * 3.0);   // rain streaks
     if (uCity == 2 || (uCity == 3 && style == 13))                             // brick courses
-      albedo *= 1.0 - (1.0 - win) * band(vWorld.y / 0.3, 0.0, 0.16, wy / 0.3) * 0.16;
-    gloss = win * (blind > 0.82 ? 0.2 : 1.0);
+      albedo *= 1.0 - (1.0 - win) * band(hy / 0.3, 0.0, 0.16, wy / 0.3) * 0.16;
+    gloss = win * (blind > 0.82 ? 0.2 : 1.0) * (1.0 - reveal);
     // string course between floors, cornice under the roof
     albedo = mix(albedo, base * 1.14, band(y, 0.0, 0.055, wf) * step(1.0, y) * 0.8);
     albedo = mix(albedo, min(base * 1.2, vec3(0.97)), (1.0 - smoothstep(0.45, 0.6 + wy, below)));
+    albedo *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.25 + wy, abs(below - 0.75))) * near;       // its shadow
     if (style == 7) {                               // Haussmann balconies on the 2nd and 5th floors
       float level = floor(y);
       if (level == 2.0 || level == 5.0) {
@@ -222,45 +292,65 @@ void main() {
         float slab = 1.0 - smoothstep(0.055, 0.055 + wf * 2.0, fract(y));
         albedo = mix(albedo, vec3(0.09, 0.09, 0.10), rail * max(bars, step(0.27, fract(y))) * 0.9);
         albedo = mix(albedo, base * 1.1, slab);
+        gloss *= 1.0 - rail * 0.6;
       }
+      albedo *= 1.0 - 0.28 * band(y, 0.86, 1.0, wf) * step(1.0, y) * step(y, 6.0) * float(level == 1.0 || level == 4.0);
     }
-    if ((flags & 1) == 1 && vWorld.y < 3.7 && uCity != 4) {   // shop fronts
+    if (style == 13 && cols > 2.5 && mod(seed, 3.0) < 0.5 && y > 1.0 && x > 0.6 && x < 2.6) {   // fire escape
+      float thin = 1.0 - clamp(wy * 2.4 - 0.25, 0.0, 1.0);
+      float slab = band(y, 0.0, 0.05, wf);
+      float rail = band(y, 0.27, 0.30, wf) + band(vUV.x / 0.45, 0.0, 0.08, wuv.x / 0.45) * step(fract(y), 0.3);
+      float flight = 1.0 - smoothstep(0.03, 0.05 + wf, abs(fract(y) - abs(fract((x - 0.6) / 2.0 + floor(y) * 0.5) * 2.0 - 1.0)));
+      albedo = mix(albedo, vec3(0.08, 0.07, 0.07), clamp(slab + rail * 0.8 + flight * 0.8, 0.0, 1.0) * mix(0.35, 0.92, thin));
+      gloss *= 0.6;
+    }
+    if ((flags & 1) == 1 && hy < 3.7 && uCity != 4) {   // shop fronts
       float bay = floor(vUV.x / 4.2), pick = hash21(vec2(bay, seed));
       vec3 sign = pick < 0.2 ? vec3(0.64, 0.14, 0.12) : pick < 0.4 ? vec3(0.10, 0.28, 0.46) : pick < 0.6 ? vec3(0.12, 0.34, 0.24)
                 : pick < 0.8 ? vec3(0.90, 0.88, 0.82) : vec3(0.16, 0.15, 0.15);
       if (uCity == 1) sign = mix(sign, vec3(dot(sign, vec3(0.333))), 0.4);    // muted Paris fronts
       if (uCity == 0 && pick < 0.6) sign = pick < 0.2 ? vec3(0.93, 0.20, 0.18) : pick < 0.4 ? vec3(0.14, 0.52, 0.90) : vec3(0.97, 0.72, 0.10);
-      float shop = band(vUV.x / 4.2, 0.07, 0.93, wuv.x / 4.2) * (1.0 - smoothstep(2.6, 2.7 + wy, vWorld.y));
-      vec3 inner = mix(vec3(0.17, 0.21, 0.27), vec3(0.50, 0.40, 0.26), noise(vec2(vUV.x * 0.9, vWorld.y * 1.6) + pick * 40.0) * 0.8);
+      float shop = band(vUV.x / 4.2, 0.07, 0.93, wuv.x / 4.2) * (1.0 - smoothstep(2.6, 2.7 + wy, hy));
+      vec3 inner = mix(vec3(0.17, 0.21, 0.27), vec3(0.50, 0.40, 0.26), noise(vec2((vUV.x - slide.x) * 0.9, (hy - slide.y) * 1.6) + pick * 40.0) * 0.8);
       inner *= 1.0 - 0.6 * band(vUV.x / 1.4, 0.0, 0.05, wuv.x / 1.4);        // glazing bars
       albedo = mix(base * 0.62, inner, shop);
-      albedo = mix(albedo, sign, smoothstep(2.75, 2.8 + wy, vWorld.y) * (1.0 - smoothstep(3.45, 3.55 + wy, vWorld.y)));
+      float fascia = smoothstep(2.75, 2.8 + wy, hy) * (1.0 - smoothstep(3.45, 3.55 + wy, hy));
+      albedo = mix(albedo, sign, fascia);
+      // lettering on the sign, striped awnings in Paris and Bali's neighbours
+      float letters = step(0.45, hash21(vec2(floor(vUV.x / 0.28), bay + seed))) * band(hy, 0.98, 1.0, 0.0);
+      letters = step(0.45, hash21(vec2(floor(vUV.x / 0.28), bay + seed))) * smoothstep(2.93, 2.98 + wy, hy) * (1.0 - smoothstep(3.27, 3.32 + wy, hy));
+      letters *= band(vUV.x / 4.2, 0.2, 0.8, wuv.x / 4.2) * (1.0 - clamp(wuv.x * 5.0 - 0.3, 0.0, 1.0));
+      albedo = mix(albedo, pick > 0.6 && pick < 0.8 ? vec3(0.12) : vec3(0.95), letters);
       gloss = shop * 0.8;
     }
   } else if (vMat == 6 || vMat == 19) {             // curtain wall
-    ao = mix(0.72, 1.0, smoothstep(0.0, 20.0, vWorld.y));
-    vec3 tint = r1 < 0.3 ? vec3(0.20, 0.32, 0.50) : r1 < 0.55 ? vec3(0.34, 0.44, 0.54) : r1 < 0.78 ? vec3(0.50, 0.55, 0.58) : vec3(0.20, 0.40, 0.42);
-    float y = vWorld.y / 3.7;
+    ao = mix(0.72, 1.0, smoothstep(0.0, 20.0, hy));
+    vec3 tint = tinted ? vColour.rgb * 0.7
+      : r1 < 0.3 ? vec3(0.20, 0.32, 0.50) : r1 < 0.55 ? vec3(0.34, 0.44, 0.54) : r1 < 0.78 ? vec3(0.50, 0.55, 0.58) : vec3(0.20, 0.40, 0.42);
+    float y = hy / 3.7;
     float spandrel = band(y, 0.0, 0.2, wy / 3.7);
     float mullion = band(vUV.x / 1.6, 0.0, 0.07, wuv.x / 1.6);
-    albedo = mix(tint * (0.85 + 0.3 * hash21(vec2(floor(vUV.x / 1.6), floor(y)) + seed)), tint * 1.55, spandrel);
+    float pane = hash21(vec2(floor(vUV.x / 1.6), floor(y)) + seed);
+    albedo = mix(tint * (0.85 + 0.3 * pane), tint * 1.55, spandrel);
     albedo = mix(albedo, vec3(0.13, 0.15, 0.18), mullion * 0.75);
-    albedo = mix(albedo, vec3(0.16, 0.18, 0.21), 1.0 - smoothstep(5.0, 6.0, vWorld.y));
+    albedo = mix(albedo, vec3(0.16, 0.18, 0.21), 1.0 - smoothstep(5.0, 6.0, hy));
+    float lamp = step(0.93, hash21(vec2(floor(vUV.x / 6.4), floor(y)) + seed * 2.0)) * (1.0 - spandrel) * (1.0 - mullion);
+    emissive = vec3(0.45, 0.36, 0.20) * lamp * 0.35;          // a few offices with the lights on
     gloss = 1.0 - spandrel * 0.6;
-    mirror = 0.22;
+    mirror = 0.26;
     if (vMat == 19) {                               // exposed steel bracing
-      float a = band((vUV.x + vWorld.y * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
-      float b = band((vUV.x - vWorld.y * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
+      float a = band((vUV.x + hy * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
+      float b = band((vUV.x - hy * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
       albedo = mix(albedo, vec3(0.82, 0.84, 0.86), max(a, b));
     }
   } else if (vMat == 7) {                           // the Gherkin's spiral
     float turn = atan(N.z, N.x) / 6.28318 * 18.0;
     float wt = min(fwidth(turn), 0.5);
-    float twist = band(turn + vWorld.y / 17.0, 0.0, 0.30, wt + wy / 17.0);
-    float cross = band(turn - vWorld.y / 17.0, 0.0, 0.07, wt + wy / 17.0);
+    float twist = band(turn + hy / 17.0, 0.0, 0.30, wt + wy / 17.0);
+    float cross = band(turn - hy / 17.0, 0.0, 0.07, wt + wy / 17.0);
     albedo = mix(vec3(0.34, 0.50, 0.60), vec3(0.08, 0.14, 0.22), twist);
-    albedo = mix(albedo, vec3(0.75, 0.80, 0.84), max(cross, band(vWorld.y / 4.0, 0.0, 0.08, wy / 4.0)) * 0.6);
-    gloss = 1.0; mirror = 0.2;
+    albedo = mix(albedo, vec3(0.75, 0.80, 0.84), max(cross, band(hy / 4.0, 0.0, 0.08, wy / 4.0)) * 0.6);
+    gloss = 1.0; mirror = 0.22;
   } else if (vMat == 1) {                           // flat roof
     float n = noise(vWorld.xz * 0.35) * 0.5 + noise(vWorld.xz * 2.3) * 0.5;
     if (uCity == 0) albedo = r2 < 0.24 ? vec3(0.44, 0.55, 0.45) : mix(vec3(0.54, 0.54, 0.53), vec3(0.76, 0.75, 0.72), r1);
@@ -268,13 +358,16 @@ void main() {
     else if (uCity == 4) albedo = mix(vec3(0.68, 0.55, 0.42), vec3(0.82, 0.74, 0.60), r1);
     else albedo = mix(vec3(0.46, 0.47, 0.50), vec3(0.66, 0.65, 0.63), r1);
     albedo *= 0.9 + 0.2 * n;
+    albedo *= 1.0 - 0.08 * max(band(vWorld.x / 3.0, 0.0, 0.05, fwidth(vWorld.x) / 3.0), band(vWorld.z / 3.0, 0.0, 0.05, fwidth(vWorld.z) / 3.0));
+    reference = 0.6;
   } else if (vMat == 2) {                           // tiles
     vec3 tile = mix(vec3(0.66, 0.27, 0.13), vec3(0.80, 0.42, 0.22), r1);
     if (uCity == 4 && r2 < 0.22) tile = vec3(0.45, 0.24, 0.17);
     if (uCity == 3) tile = mix(vec3(0.48, 0.24, 0.17), vec3(0.60, 0.33, 0.22), r1);
     float rows = band(vUV.y / 0.55, 0.0, 0.2, wuv.y / 0.55);
-    float joints = band(vUV.x / 0.42, 0.0, 0.14, wuv.x / 0.42);
+    float joints = band(vUV.x / 0.42 + floor(vUV.y / 0.55) * 0.5, 0.0, 0.14, wuv.x / 0.42);
     albedo = tile * (1.0 - rows * 0.28 - joints * 0.12) * (0.92 + 0.16 * noise(vWorld.xz * 0.8));
+    reference = 0.42;
   } else if (vMat == 3) {                           // zinc or slate, with dormers on the steep face
     vec3 metal = uCity == 3 ? mix(vec3(0.33, 0.35, 0.40), vec3(0.45, 0.47, 0.52), r1) : mix(vec3(0.42, 0.48, 0.57), vec3(0.58, 0.63, 0.70), r1);
     albedo = metal + band(vUV.x / 0.7, 0.0, 0.08, wuv.x / 0.7) * 0.10;
@@ -287,23 +380,26 @@ void main() {
       gloss = win;
     }
     mirror = 0.08; gloss = max(gloss, 0.35);
+    reference = 0.55;
   } else if (vMat == 4) {
     albedo = vec3(0.68, 0.68, 0.66) * (0.82 + 0.3 * hash21(floor(vWorld.xz)));
   } else if (vMat == 5) {
     albedo = vec3(0.52, 0.35, 0.21) * (1.0 - 0.3 * band(vUV.x / 0.4, 0.0, 0.2, wuv.x / 0.4));
+    reference = 0.4;
   } else if (vMat == 8) {                           // white stone with arches
-    albedo = vec3(0.95, 0.93, 0.88) * (0.93 + 0.12 * noise(vec2(vUV.x, vWorld.y) * 0.7));
+    albedo = vec3(0.95, 0.93, 0.88) * (0.93 + 0.12 * noise(vec2(vUV.x, hy) * 0.7));
     if (abs(N.y) < 0.3) {
-      vec2 cell = vec2((fract(vUV.x / 4.0) - 0.5) * 4.0, mod(vWorld.y, 9.0) - 5.4);
+      vec2 cell = vec2((fract(vUV.x / 4.0) - 0.5) * 4.0, mod(hy, 9.0) - 5.4);
       float arch = min(max(abs(cell.x) - 0.8, -cell.y - 2.6), length(cell) - 0.8);
       if (cell.y > 0.0) arch = length(cell) - 0.8;
       albedo = mix(albedo, vec3(0.30, 0.31, 0.34), 1.0 - smoothstep(-0.05, 0.05 + wy, arch));
     }
-    ao = mix(0.75, 1.0, smoothstep(0.0, 14.0, vWorld.y));
+    ao = mix(0.75, 1.0, smoothstep(0.0, 14.0, hy));
+    reference = 0.93;
   } else if (vMat == 9) {                           // vermilion timber
-    ao = mix(0.6, 1.0, smoothstep(0.0, 8.0, vWorld.y));
+    ao = mix(0.6, 1.0, smoothstep(0.0, 8.0, hy));
     float posts = band(vUV.x / 2.6, 0.0, 0.14, wuv.x / 2.6);
-    float door = band(vUV.x / 2.6, 0.3, 0.84, wuv.x / 2.6) * (1.0 - smoothstep(2.6, 2.7 + wy, vWorld.y));
+    float door = band(vUV.x / 2.6, 0.3, 0.84, wuv.x / 2.6) * (1.0 - smoothstep(2.6, 2.7 + wy, hy));
     albedo = mix(vec3(0.80, 0.24, 0.12), vec3(0.52, 0.10, 0.06), posts);
     albedo = mix(albedo, vec3(0.20, 0.10, 0.08), door);
     albedo = mix(albedo, vec3(0.90, 0.80, 0.52), 1.0 - smoothstep(0.35, 0.45 + wy, -vUV.y));
@@ -311,6 +407,7 @@ void main() {
     albedo = vec3(0.30, 0.33, 0.37) + band(vUV.x / 0.6, 0.0, 0.34, wuv.x / 0.6) * 0.12;
     albedo *= 1.0 - band(vUV.y / 0.8, 0.0, 0.14, wuv.y / 0.8) * 0.22;
     gloss = 0.3; mirror = 0.08;
+    reference = 0.36;
   } else if (vMat == 11) {                          // the great lantern
     albedo = vec3(0.86, 0.14, 0.08) * (1.0 - 0.25 * band(vUV.y / 0.4, 0.0, 0.18, wy / 0.4));
     emissive = albedo * 0.12;
@@ -329,24 +426,58 @@ void main() {
   } else if (vMat == 13) {                          // lead and weathered copper
     albedo = vec3(0.50, 0.57, 0.60) + band(vUV.x / 1.4, 0.0, 0.08, wuv.x / 1.4) * 0.12;
     gloss = 0.4; mirror = 0.12;
+    reference = 0.56;
   } else if (vMat == 14) {
-    albedo = vec3(0.70, 0.73, 0.78) - band(vWorld.y / 2.4, 0.0, 0.08, wy / 2.4) * 0.14;
+    albedo = vec3(0.70, 0.73, 0.78) - band(hy / 2.4, 0.0, 0.08, wy / 2.4) * 0.14;
     gloss = 1.0; mirror = 0.34;
+    reference = 0.72;
   } else if (vMat == 15) {
-    albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, vWorld.y) * 0.9));
-    ao = mix(0.7, 1.0, smoothstep(0.0, 9.0, vWorld.y));
+    albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, hy) * 0.9));
+    albedo *= 1.0 - 0.14 * max(band(hy / 0.55, 0.0, 0.07, wy / 0.55),
+                               band(vUV.x / 1.3 + floor(hy / 0.55) * 0.5, 0.0, 0.04, wuv.x / 1.3));
+    ao = mix(0.7, 1.0, smoothstep(0.0, 9.0, hy));
+    reference = 0.74;
   } else if (vMat == 20) {                          // church stone with tall pointed windows
-    albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, vWorld.y) * 0.8));
+    albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, hy) * 0.8));
     float below = -vUV.y;
     float across = abs(fract(vUV.x / 5.0) - 0.5) * 5.0;
-    float half_ = 0.85 * clamp((below - 2.2) / 2.4, 0.0, 1.0);
-    float win = (1.0 - smoothstep(half_ - wuv.x, half_ + wuv.x + 0.02, across)) * smoothstep(3.4, 3.6 + wy, vWorld.y) * step(2.2, below);
+    float tier = mod(hy, 18.0);
+    float room = min(18.0 - tier, below);                  // up to the next floor or the cornice
+    float half_ = 0.85 * clamp((room - 2.2) / 2.4, 0.0, 1.0);
+    float win = (1.0 - smoothstep(half_ - wuv.x, half_ + wuv.x + 0.02, across)) * smoothstep(3.4, 3.6 + wy, tier) * step(2.2, room);
+    albedo *= 1.0 - 0.12 * band(hy / 18.0, 0.0, 0.035, wy / 18.0) * step(9.0, hy);
     win *= 1.0 - clamp(wuv.x * 0.7 - 0.3, 0.0, 0.6);
+    float tracery = max(band(across / 0.55, 0.0, 0.1, wuv.x / 0.55), band(hy / 2.2, 0.0, 0.05, wy / 2.2));
     albedo *= 1.0 - band(vUV.x / 5.0, 0.0, 0.11, wuv.x / 5.0) * 0.22;      // buttresses
-    albedo = mix(albedo, vec3(0.22, 0.24, 0.36), win);
+    albedo *= 1.0 - 0.10 * band(hy / 0.6, 0.0, 0.08, wy / 0.6);
+    vec3 glass = mix(vec3(0.20, 0.22, 0.36), vec3(0.45, 0.20, 0.24), step(0.7, hash21(vec2(floor(vUV.x * 2.0), floor(hy * 2.0)))) * 0.5);
+    albedo = mix(albedo, mix(glass, albedo * 0.8, tracery * 0.7), win);
     albedo = mix(albedo, albedo * 1.14, 1.0 - smoothstep(0.5, 0.7 + wy, below));
     gloss = win * 0.6;
-    ao = mix(0.66, 1.0, smoothstep(0.0, 16.0, vWorld.y));
+    ao = mix(0.66, 1.0, smoothstep(0.0, 16.0, hy));
+    reference = 0.74;
+  } else if (vMat == 26) {                          // classical stone: round-headed windows, pilasters
+    albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, hy) * 0.8));
+    float below = -vUV.y;
+    float across = abs(fract(vUV.x / 4.2) - 0.5) * 4.2;
+    float tier = mod(hy, 12.0);
+    float half_ = sqrt(max(0.72 - pow(max(tier - 5.8, 0.0), 2.0), 0.0));          // straight sides, then an arch
+    float win = (1.0 - smoothstep(half_ - wuv.x, half_ + wuv.x + 0.02, across)) *
+                smoothstep(2.6 - wy, 2.6 + wy, tier) * step(6.9, tier + below) * step(tier, 6.65);
+    float frame = (1.0 - smoothstep(0.2, 0.2 + wuv.x, abs(across - half_ - 0.14))) * step(2.3, tier) * step(tier, 6.8) * step(6.9, tier + below);
+    albedo *= 1.0 + 0.10 * frame;
+    albedo *= 1.0 + 0.09 * band(vUV.x / 4.2 - 0.07, 0.0, 0.14, wuv.x / 4.2);       // pilasters
+    albedo *= 1.0 - 0.13 * band(vUV.x / 4.2 + 0.07, 0.0, 0.035, wuv.x / 4.2);      // and their shadow
+    albedo *= 1.0 - 0.17 * band(hy / 12.0, 0.90, 0.95, wy / 12.0);                 // cornices
+    albedo *= 1.0 + 0.12 * band(hy / 12.0, 0.95, 1.0, wy / 12.0);
+    albedo *= 1.0 - 0.07 * band(hy / 0.55, 0.0, 0.08, wy / 0.55);                  // courses
+    float bars = max(band(across / 0.45, 0.0, 0.1, wuv.x / 0.45), band(tier / 0.9, 0.0, 0.08, wy / 0.9));
+    win *= 1.0 - clamp(wuv.x * 0.7 - 0.3, 0.0, 0.6);
+    albedo = mix(albedo, mix(vec3(0.17, 0.19, 0.25), albedo * 0.75, bars * 0.6), win);
+    albedo = mix(albedo, albedo * 1.14, 1.0 - smoothstep(0.5, 0.7 + wy, below));
+    gloss = win * 0.6;
+    ao = mix(0.7, 1.0, smoothstep(0.0, 14.0, hy));
+    reference = 0.74;
   } else if (vMat == 16) {                          // thatch
     albedo = vec3(0.34, 0.25, 0.16) * (0.75 + 0.5 * noise(vec2(vUV.x * 9.0, vUV.y * 1.2)));
   } else if (vMat == 17) {
@@ -362,6 +493,47 @@ void main() {
     float stroke = step(0.5, hash21(floor(vec2(g.x * 4.0, g.y * 6.0)) + vec2(cell, seed)));
     albedo = mix(back, ink, inGlyph * stroke * (1.0 - clamp(wy * 3.0 - 0.3, 0.0, 1.0)));
     emissive = albedo * 0.16;
+  } else if (vMat == 21) {                          // painted metal
+    albedo = vec3(0.17, 0.19, 0.21);
+    gloss = 0.5; mirror = 0.1;
+  } else if (vMat == 22) {                          // river wall, darker where the water laps
+    albedo = stoneColor() * 0.82 * (0.9 + 0.18 * noise(vec2(vUV.x, vWorld.y) * 1.1));
+    albedo *= 1.0 - 0.22 * max(band(vWorld.y / 0.6, 0.0, 0.08, wy / 0.6),
+                               band(vUV.x / 1.5 + floor(vWorld.y / 0.6) * 0.5, 0.0, 0.05, wuv.x / 1.5));
+    albedo = mix(albedo * vec3(0.45, 0.52, 0.42), albedo, smoothstep(-3.4, -2.4, vWorld.y));
+  } else if (vMat == 24) {                          // the road on a viaduct
+    float half_ = cols * 0.25, across = abs(vUV.x);
+    albedo = vec3(0.27, 0.28, 0.31) * (0.95 + 0.08 * noise(vWorld.xz * 0.9));
+    float centre = (1.0 - smoothstep(0.1, 0.1 + wuv.x, across)) * band(vUV.y / 7.0, 0.0, 0.45, wuv.y / 7.0);
+    float edge = 1.0 - smoothstep(0.09, 0.09 + wuv.x, abs(across - half_ + 0.5));
+    albedo = mix(albedo, vec3(0.88, 0.87, 0.80), max(centre, edge) * (1.0 - clamp(wuv.x * 2.0 - 0.3, 0.0, 1.0)));
+  } else if (vMat == 25) {                          // ballast, sleepers and rails
+    float wide = cols * 0.5;
+    float u = wide > 6.5 ? abs(vUV.x) - 1.9 : vUV.x;
+    float grain = mix(hash21(floor(vWorld.xz * 6.0)), 0.5, clamp(wuv.x * 4.0, 0.0, 1.0));
+    albedo = vec3(0.40, 0.36, 0.33) * (0.82 + 0.36 * grain);
+    float bed = 1.0 - smoothstep(1.25, 1.3 + wuv.x, abs(u));
+    albedo = mix(albedo, vec3(0.58, 0.56, 0.52), band(vUV.y / 0.65, 0.0, 0.4, wuv.y / 0.65) * bed);
+    float rail = 1.0 - smoothstep(0.05, 0.05 + wuv.x, abs(abs(u) - 0.72));
+    albedo = mix(albedo, vec3(0.20, 0.17, 0.16), rail);
+    gloss = rail * 0.8; mirror = 0.3;
+  } else if (vMat == 23) {                          // giant screen, changing picture every few seconds
+    float slot = floor(uTime / 6.0 + seed);
+    float pick = hash11(seed * 1.3 + slot), other = hash11(seed * 2.9 + slot + 3.0);
+    vec3 a = pick < 0.25 ? vec3(0.95, 0.16, 0.40) : pick < 0.5 ? vec3(0.04, 0.55, 0.95) : pick < 0.75 ? vec3(1.0, 0.72, 0.05) : vec3(0.40, 0.18, 0.80);
+    vec3 b = other < 0.5 ? vec3(0.06, 0.07, 0.16) : vec3(0.96, 0.95, 0.98);
+    albedo = mix(a, b, smoothstep(-1.5, 2.5, vUV.y + vUV.x * 0.35 * sin(seed)));
+    float disc = 1.0 - smoothstep(1.3, 1.42 + wuv.x, length(vUV - vec2(sin(uTime * 0.5 + seed) * 2.4, 0.5)));
+    albedo = mix(albedo, b * 0.6 + a.brg * 0.4, disc);
+    float words = step(0.4, hash21(floor(vec2(vUV.x / 0.5, vUV.y / 0.9)) + slot + seed)) * band(vUV.y / 0.9, 0.2, 0.75, wuv.y / 0.9);
+    albedo = mix(albedo, vec3(0.99), words * step(vUV.y, -0.5) * (1.0 - clamp(wuv.x * 3.0 - 0.4, 0.0, 1.0)));
+    emissive = albedo * 0.42;
+    gloss = 0.3;
+  }
+
+  if (tinted && reference > 0.0) {                  // keep the material's grain, take the surveyed colour
+    float grain = clamp(dot(albedo, vec3(0.3, 0.6, 0.1)) / reference, 0.55, 1.3);
+    albedo = vColour.rgb * grain;
   }
 
   float ndl = max(dot(N, uSunDir), 0.0);
@@ -370,9 +542,9 @@ void main() {
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.45 + ambient * 0.80 * ao) + lin(emissive);
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
-    vec3 env = R.y > 0.0 ? skyColor(R) : mix(uHorizon, uBounce * 0.6, clamp(-R.y * 3.0, 0.0, 1.0));
     float fresnel = mirror + (1.0 - mirror) * pow(1.0 - max(dot(N, V), 0.0), 4.0);
-    col = mix(col, env, fresnel * gloss);
+    bool window = vMat == 0 || vMat == 6 || vMat == 7 || vMat == 19 || vMat == 20 || vMat == 23 || vMat == 26;
+    col = mix(col, window ? reflection(R) : skyColor(vec3(R.x, abs(R.y), R.z)), fresnel * gloss);
     col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 90.0) * shade * gloss * 0.7;
   }
   outColor = vec4(finish(col, vWorld), 1.0);
@@ -383,41 +555,124 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUV;
 layout(location = 2) in float aKind;
 uniform mat4 uViewProj;
+uniform float uLift;
 out vec3 vWorld;
 out vec2 vUV;
 flat out int vKind;
 void main() {
-  vWorld = aPos;
+  vWorld = aPos + vec3(0.0, uLift, 0.0);
   vUV = aUV;
   vKind = int(aKind + 0.5);
-  gl_Position = uViewProj * vec4(aPos, 1.0);
+  gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
-const GROUND_FS = COMMON + `
+// Water mask. Beyond the mapped square a river runs straight on for a while, the sea for good.
+const WETLIB = `
+float wetAt(sampler2D info, vec4 box, vec2 p) {
+  float near = texture(info, (p - box.xy) * box.zw).g;
+  vec2 lo = box.xy + 220.0, hi = box.xy + 1.0 / box.zw - 220.0;     // just past the last buildings
+  vec2 past = max(lo - p, p - hi);
+  float beyond = max(past.x, past.y);
+  if (beyond <= 0.0) return near;
+  if (uCity != 4 && beyond > 1300.0 + 700.0 * noise(p * 0.0025)) return 0.0;
+  vec2 wander = (vec2(noise(p * 0.004), noise(p * 0.004 + 19.0)) - 0.5) * min(beyond, 240.0);   // uneven banks
+  return max(near, textureLod(info, (clamp(p + wander, lo, hi) - box.xy) * box.zw, 0.0).g);
+}
+// how far from shore, taken as far once outside the mapped square
+float offShore(float blurred, vec4 box, vec2 p) {
+  vec2 uv = (p - box.xy) * box.zw;
+  return all(equal(uv, clamp(uv, 0.0, 1.0))) ? blurred : 0.9;
+}
+`;
+
+// sixteen directions, to tell how far the mapped buildings reach
+const WAYS = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+
+const GROUND_FS = COMMON + WATERLIB + WETLIB + `
+const vec2 WAYS[16] = vec2[16](${WAYS.map(([x, z]) => `vec2(${x.toFixed(6)}, ${z.toFixed(6)})`).join(', ')});
+uniform float uReach[16];
+float beyondCity(vec2 p) {
+  float d = -1e5;
+  for (int i = 0; i < 16; i++) d = max(d, dot(p, WAYS[i]) - uReach[i]);
+  return d;
+}
 in vec3 vWorld;
 in vec2 vUV;
 flat in int vKind;
 out vec4 outColor;
+uniform sampler2D uInfo;     // r buildings around, g water, b water around, a trees around
+uniform vec4 uBox;
+uniform int uWetMode;        // 0 none, 1 the river lies below, 2 water at ground level, 3 water drawn apart
+uniform int uFields;         // 1 rice fields in the open, 2 dry scrub
 
 const float HALF[9] = float[9](1.9, 3.25, 4.25, 5.25, 6.5, 7.0, 7.5, 2.75, 1.0);
+
+// The rest of the city, only suggested: streets, blocks, roofs and a few parks, one tone far away.
+vec3 sprawl(vec2 p, float w) {
+  float turn = uCity == 2 ? 0.506 : uCity == 1 ? 0.62 : 0.2;        // Manhattan's grid is turned 29 degrees
+  vec2 q = vec2(cos(turn) * p.x + sin(turn) * p.y, cos(turn) * p.y - sin(turn) * p.x);
+  if (uCity != 2) q += (vec2(noise(p * 0.007), noise(p * 0.007 + 31.0)) - 0.5) * 80.0;   // streets that wander
+  vec3 one = vec3(0.60, 0.59, 0.57), two = vec3(0.80, 0.78, 0.74), three = vec3(0.48, 0.54, 0.62);
+  if (uCity == 1) { one = vec3(0.55, 0.59, 0.66); two = vec3(0.82, 0.77, 0.66); three = vec3(0.45, 0.47, 0.52); }
+  if (uCity == 2) { one = vec3(0.54, 0.36, 0.29); two = vec3(0.72, 0.68, 0.60); three = vec3(0.36, 0.35, 0.34); }
+  if (uCity == 3) { one = vec3(0.56, 0.41, 0.33); two = vec3(0.76, 0.72, 0.63); three = vec3(0.43, 0.44, 0.48); }
+  float pick = hash21(floor(q / 15.0) + 7.0);
+  vec3 roof = pick < 0.4 ? one : pick < 0.72 ? two : three;
+  roof *= 1.0 - 0.3 * band(q.x / 15.0, 0.0, 0.22, w / 15.0);         // each roof's shaded side
+  roof = mix(roof, (one + two + three) * 0.31, clamp(w / 10.0 - 0.3, 0.0, 1.0));
+  vec2 block = uCity == 2 ? vec2(268.0, 80.0) : vec2(72.0, 54.0);
+  float street = max(band(q.x / block.x, 0.0, 15.0 / block.x, w / block.x), band(q.y / block.y, 0.0, 14.0 / block.y, w / block.y));
+  float park = smoothstep(0.76, 0.79, noise(p * 0.0031) * 0.75 + noise(p * 0.013) * 0.25);
+  return mix(mix(roof, vec3(0.38, 0.38, 0.40), street), vec3(0.34, 0.45, 0.25), park);
+}
 
 void main() {
   vec2 p = vWorld.xz;
   vec2 wp = fwidth(p), wuv = fwidth(vUV);
   float fine = noise(p * 0.9), broad = noise(p * 0.045);
-  float fade = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0);
-  fine = mix(fine, 0.5, fade);
+  float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0);
+  fine = mix(fine, 0.5, far);
+  vec4 info = texture(uInfo, (p - uBox.xy) * uBox.zw);
+  info.g = wetAt(uInfo, uBox, p);
+  bool surface = vKind == 19 || (vKind >= 1 && vKind <= 9);
+  if (uWetMode != 0 && surface && info.g > 0.5) {
+    if (uWetMode == 2) { outColor = vec4(finish(water(vWorld, offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
+    if (uWetMode == 1) discard;
+  }
   vec3 albedo;
-  float water = 0.0;
+  float mirror = 0.0;
 
   if (vKind == 19) {                                 // open ground
     albedo = uLand * (0.90 + 0.12 * fine + 0.14 * (noise(p * 0.02) - 0.5));
     if (uCity == 4) albedo = mix(albedo, vec3(0.42, 0.55, 0.24), smoothstep(0.28, 0.66, broad) * 0.85);
     else albedo *= 0.94 + 0.14 * noise(p * 0.09 + 17.0);
+    if (uCity != 4) {                                // the city goes on past the mapped square
+      albedo = mix(albedo, sprawl(p, wp.x + wp.y), smoothstep(15.0, 45.0, beyondCity(p)));
+    }
+    float open = (1.0 - smoothstep(0.0, 0.09, info.r)) * (1.0 - smoothstep(0.0, 0.3, info.b));
+    if (uFields == 1 && open > 0.0) {                // rice paddies where nothing is built
+      vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
+      vec2 size = vec2(27.0, 19.0);
+      vec2 cell = floor(q / size);
+      float pick = hash21(cell * 1.7);
+      vec3 rice = pick < 0.34 ? vec3(0.45, 0.68, 0.20) : pick < 0.62 ? vec3(0.62, 0.75, 0.26) : pick < 0.82 ? vec3(0.78, 0.72, 0.32) : vec3(0.34, 0.47, 0.40);
+      float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
+      rice *= 0.9 + 0.16 * row + 0.12 * (noise(q * 0.3) - 0.5);
+      float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
+      rice = mix(rice, vec3(0.52, 0.45, 0.30), dike);
+      albedo = mix(albedo, rice, open);
+      if (pick >= 0.82) mirror = 0.5 * open * (1.0 - dike);
+    } else if (uFields == 2) {                       // limestone and scrub on the Bukit
+      float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
+      albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
+    }
   } else if (vKind == 0) {                           // pavement
     albedo = vec3(0.68, 0.66, 0.62) * (0.95 + 0.08 * fine);
     albedo *= 1.0 - 0.07 * max(band(p.x / 1.6, 0.0, 0.08, wp.x / 1.6), band(p.y / 1.6, 0.0, 0.08, wp.y / 1.6));
-  } else if (vKind == 1) albedo = mix(vec3(0.38, 0.55, 0.26), vec3(0.50, 0.63, 0.32), broad) * (0.9 + 0.2 * fine);
+  } else if (vKind == 1) {
+    albedo = mix(vec3(0.38, 0.55, 0.26), vec3(0.50, 0.63, 0.32), broad) * (0.9 + 0.2 * fine);
+    albedo *= 0.95 + 0.1 * band((p.x + p.y) / 6.0, 0.0, 0.5, (wp.x + wp.y) / 6.0);       // mown stripes
+  }
   else if (vKind == 2) albedo = vec3(0.23, 0.38, 0.20) * (0.85 + 0.3 * fine);
   else if (vKind == 3) albedo = mix(vec3(0.46, 0.50, 0.30), vec3(0.58, 0.56, 0.38), broad) * (0.9 + 0.2 * fine);
   else if (vKind == 4) albedo = vec3(0.58, 0.67, 0.34) * (0.92 + 0.16 * fine);
@@ -428,55 +683,83 @@ void main() {
       albedo = mix(mix(vec3(0.47, 0.66, 0.22), vec3(0.60, 0.74, 0.30), noise(floor(p / vec2(23.0, 17.0)) * 7.3)), vec3(0.50, 0.42, 0.28), dike);
     } else albedo = mix(vec3(0.66, 0.60, 0.40), vec3(0.73, 0.68, 0.46), rows);
   } else if (vKind == 6 || vKind == 7) albedo = vec3(0.45, 0.56, 0.30) * (0.85 + 0.3 * fine);
-  else if (vKind == 8) { albedo = mix(vec3(0.14, 0.33, 0.42), vec3(0.20, 0.42, 0.50), broad); water = 1.0; }
-  else if (vKind == 9) albedo = vec3(0.93, 0.85, 0.64) * (0.94 + 0.1 * fine);
+  else if (vKind == 8) {
+    outColor = vec4(finish(water(vWorld, 0.8, sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0);
+    return;
+  }
+  else if (vKind == 9) albedo = vec3(0.93, 0.85, 0.64) * (0.94 + 0.1 * fine) * (0.96 + 0.08 * noise(p * 0.2));
   else if (vKind == 10) albedo = uCity == 4 ? vec3(0.80, 0.70, 0.52) : vec3(0.74, 0.71, 0.65);
   else if (vKind == 18) {
     albedo = vec3(0.73, 0.69, 0.62) * (0.95 + 0.08 * fine);
     albedo *= 1.0 - 0.10 * max(band(p.x / 2.2, 0.0, 0.07, wp.x / 2.2), band(p.y / 2.2, 0.0, 0.07, wp.y / 2.2));
+  } else if (vKind == 20) {                          // zebra crossing: only the paint is drawn
+    float stripe = band(vUV.x / 1.2, 0.0, 0.52, wuv.x / 1.2);
+    if (stripe < 0.5 || abs(vUV.y) > 1.8) discard;
+    albedo = vec3(0.90, 0.89, 0.85) * (0.9 + 0.12 * noise(p * 2.0));
+  } else if (vKind == 21) {                          // timber piers
+    albedo = vec3(0.55, 0.44, 0.31) * (1.0 - 0.3 * band(p.x / 0.4, 0.0, 0.12, wp.x / 0.4)) * (0.9 + 0.2 * fine);
   } else {                                           // carriageway: 11 service .. 17 motorway
     albedo = vec3(0.27, 0.28, 0.31) * (0.955 + 0.07 * fine);
     if (uCity == 4 && vKind <= 12) albedo = vec3(0.47, 0.43, 0.38) * (0.94 + 0.10 * fine);
     float half_ = HALF[vKind - 10];
     float across = abs(vUV.x);
+    albedo *= 1.0 - 0.07 * (1.0 - smoothstep(0.2, 0.8, abs(across - half_ * 0.5))) * step(13.0, float(vKind));   // tyre tracks
     float dash = band(vUV.y / 7.0, 0.0, 0.45, wuv.y / 7.0);
     float centre = (1.0 - smoothstep(0.10, 0.10 + wuv.x, across)) * step(13.0, float(vKind)) * dash;
     float edge = (1.0 - smoothstep(0.08, 0.08 + wuv.x, abs(across - half_ + 0.45))) * step(14.0, float(vKind));
     float markFade = 1.0 - clamp(wuv.x * 2.0 - 0.3, 0.0, 1.0);
-    albedo = mix(albedo, vec3(0.88, 0.87, 0.80), max(centre, edge) * markFade);
+    vec3 paint = uCity == 3 && vKind >= 14 && across > half_ - 1.0 ? vec3(0.93, 0.76, 0.16) : vec3(0.88, 0.87, 0.80);
+    albedo = mix(albedo, paint, max(centre, edge) * markFade);
   }
 
   vec3 N = vec3(0.0, 1.0, 0.0);
   float shade = sunShadow(vWorld, N);
+  // contact shadows: less sky reaches the foot of walls and the shade of trees
+  float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));
   vec3 ambient = mix(uHorizon, uZenith, 0.55);
-  vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 + ambient * 0.80);
-  if (water > 0.0) {
-    vec3 n = normalize(vec3(noise(p * 0.14) - 0.5, 9.0, noise(p * 0.14 + 31.0) - 0.5));
-    vec3 V = normalize(uEye - vWorld), R = reflect(-V, n);
-    float fresnel = 0.10 + 0.9 * pow(1.0 - max(dot(n, V), 0.0), 4.0);
-    col = mix(col, skyColor(R), fresnel) + uSunColor * pow(max(dot(R, uSunDir), 0.0), 220.0) * shade;
+  vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
+  if (mirror > 0.0) {
+    vec3 V = normalize(uEye - vWorld), R = reflect(-V, N);
+    col = mix(col, skyColor(R), mirror * (0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0)));
   }
   outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+
+const WATER_FS = COMMON + WATERLIB + WETLIB + `
+in vec3 vWorld;
+in vec2 vUV;
+flat in int vKind;
+out vec4 outColor;
+uniform sampler2D uInfo;
+uniform vec4 uBox;
+void main() {
+  vec4 info = texture(uInfo, (vWorld.xz - uBox.xy) * uBox.zw);
+  if (wetAt(uInfo, uBox, vWorld.xz) < 0.35) discard;
+  float shade = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
+  outColor = vec4(finish(water(vWorld, offShore(info.b, uBox, vWorld.xz), shade), vWorld), 1.0);
 }`;
 
 const TREE_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in float aPart;
-layout(location = 3) in vec4 aPlace;   // x, z, size, rotation
-layout(location = 4) in vec2 aKind;    // type, tint
+layout(location = 3) in vec4 aPlace;   // x, y, z, size
+layout(location = 4) in vec3 aKind;    // rotation, type, tint
 uniform mat4 uViewProj;
+uniform float uTime;
 out vec3 vWorld;
 out vec3 vNormal;
 flat out int vPart;
 flat out float vTint;
 void main() {
-  float c = cos(aPlace.w), s = sin(aPlace.w);
+  float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-  vWorld = turn * (aPos * aPlace.z) + vec3(aPlace.x, 0.0, aPlace.y);
+  vec3 p = turn * (aPos * aPlace.w);
+  if (aPart > 0.5) p.xz += sin(uTime * 1.3 + aPlace.x * 0.2 + aPlace.z * 0.17) * 0.012 * p.y;   // a light breeze
+  vWorld = p + aPlace.xyz;
   vNormal = turn * aNormal;
   vPart = int(aPart + 0.5);
-  vTint = aKind.y;
+  vTint = aKind.z;
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
@@ -489,21 +772,112 @@ out vec4 outColor;
 void main() {
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
+  float fine = 1.0 - clamp(fwidth(vWorld.x + vWorld.y + vWorld.z) * 2.5, 0.0, 1.0);   // leaves fade out with distance
+  if (vPart == 1 && fine > 0.0) {
+    vec3 p = vWorld * 2.3;
+    float rim = abs(dot(N, normalize(uEye - vWorld)));
+    vec2 q = vec2(p.x + p.y * 0.73, p.z - p.y * 0.51);
+    if (noise(q) * 0.55 + noise(q * 3.3) * 0.45 < (0.66 - rim) * fine) discard;            // a ragged, leafy outline
+    N = normalize(N + (vec3(noise(p.yz * 1.6), noise(p.zx * 1.6), noise(p.xy * 1.6)) - 0.5) * 1.5 * fine);
+  }
   vec3 albedo = vec3(0.45, 0.33, 0.22);
+  if (vPart == 0) albedo *= 1.0 - 0.45 * fine * noise(vec2((vWorld.x + vWorld.z) * 22.0, vWorld.y * 3.0));   // bark
   if (vPart == 1) {
     albedo = mix(vec3(0.24, 0.42, 0.18), vec3(0.46, 0.60, 0.24), fract(vTint * 3.7));
     if (uCity == 0 && vTint > 0.86) albedo = vec3(0.92, 0.72, 0.16);      // ginkgo in its autumn yellow
     if (uCity == 4) albedo = mix(vec3(0.22, 0.48, 0.18), vec3(0.48, 0.66, 0.22), fract(vTint * 3.7));
-    float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 2.4);
-    albedo *= 1.0 + 0.5 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 2.0, 0.0, 1.0));
+    float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 2.4) * 0.65 + noise(vec2(vWorld.z, vWorld.x + vWorld.y) * 6.0) * 0.35;
+    albedo *= 1.0 + 0.75 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 2.0, 0.0, 1.0));
   }
   float ndl = max(dot(N, uSunDir), 0.0);
   float wrap = vPart == 1 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
-  float ao = vPart == 1 ? mix(0.7, 1.0, smoothstep(2.5, 6.5, vWorld.y)) : 0.8;
+  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : 0.8;
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * 1.35 + ambient * 0.85 * ao);
+  if (vPart == 1) col += lin(albedo) * uSunColor * pow(max(dot(normalize(vWorld - uEye), uSunDir), 0.0), 4.0) * shade * 0.6;   // light through leaves
   outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+
+const MOVER_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in float aPart;
+layout(location = 3) in vec4 aPlace;   // x, y, z, scale
+layout(location = 4) in vec2 aHead;
+layout(location = 5) in vec3 aPaint;
+uniform mat4 uViewProj;
+uniform float uTime;
+uniform int uWalker;
+out vec3 vWorld;
+out vec3 vNormal;
+flat out int vPart;
+flat out vec3 vPaint;
+void main() {
+  vec3 p = aPos;
+  if (uWalker == 1 && aPart > 1.5 && aPart < 2.5 && p.y < 0.86)      // legs swing
+    p.x += sin(uTime * 7.0 + aPlace.x * 3.1 + aPlace.z + step(0.0, p.z) * 3.14159) * (0.86 - p.y) * 0.45;
+  p *= aPlace.w;
+  vWorld = vec3(p.x * aHead.x - p.z * aHead.y, p.y, p.x * aHead.y + p.z * aHead.x) + aPlace.xyz;
+  vNormal = vec3(aNormal.x * aHead.x - aNormal.z * aHead.y, aNormal.y, aNormal.x * aHead.y + aNormal.z * aHead.x);
+  vPart = int(aPart + 0.5);
+  vPaint = aPaint;
+  gl_Position = uViewProj * vec4(vWorld, 1.0);
+}`;
+
+const MOVER_FS = COMMON + `
+in vec3 vWorld;
+in vec3 vNormal;
+flat in int vPart;
+flat in vec3 vPaint;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 albedo = vPaint;
+  float gloss = 0.35;
+  vec3 emissive = vec3(0.0);
+  if (vPart == 1) { albedo = vec3(0.16, 0.22, 0.30); gloss = 1.0; }
+  else if (vPart == 2) { albedo = vec3(0.09, 0.09, 0.10); gloss = 0.0; }
+  else if (vPart == 3) { albedo = vec3(0.96, 0.93, 0.80); emissive = albedo * 0.2; }
+  else if (vPart == 4) { albedo = vec3(0.95, 0.94, 0.90); emissive = albedo * 0.15; }
+  else if (vPart == 5) { albedo = vec3(0.80, 0.60, 0.47); gloss = 0.0; }
+  else if (vPart == 6) { albedo = vec3(0.80, 0.08, 0.06); emissive = albedo * 0.2; }
+  else if (vPart == 7) { albedo = vec3(0.72, 0.75, 0.79); gloss = 0.7; }          // brushed aluminium
+  float ndl = max(dot(N, uSunDir), 0.0);
+  float shade = sunShadow(vWorld, uSunDir);
+  vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+  vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.4 + ambient * 0.82) + lin(emissive);
+  if (gloss > 0.0) {
+    vec3 V = normalize(uEye - vWorld), R = reflect(-V, N);
+    float fresnel = 0.05 + 0.95 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
+    col = mix(col, skyColor(vec3(R.x, abs(R.y), R.z)), fresnel * gloss);
+    col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 60.0) * shade * gloss * 0.6;
+  }
+  outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+
+// the soft patch of shade under a car or a person
+const BLOB_VS = `#version 300 es
+layout(location = 0) in vec2 aCorner;
+layout(location = 3) in vec4 aPlace;
+layout(location = 4) in vec2 aHead;
+uniform mat4 uViewProj;
+uniform vec2 uSize;
+out vec2 vCorner;
+void main() {
+  vCorner = aCorner;
+  vec2 p = aCorner * uSize * aPlace.w;
+  vec3 world = vec3(p.x * aHead.x - p.y * aHead.y, 0.14, p.x * aHead.y + p.y * aHead.x) + aPlace.xyz;
+  gl_Position = uViewProj * vec4(world, 1.0);
+}`;
+
+const BLOB_FS = `#version 300 es
+precision mediump float;
+in vec2 vCorner;
+out vec4 outColor;
+void main() {
+  float d = length(max(abs(vCorner) - 0.45, 0.0) / 0.55);
+  outColor = vec4(0.02, 0.03, 0.05, 0.42 * (1.0 - smoothstep(0.3, 1.0, d)));
 }`;
 
 const SKY_VS = `#version 300 es
@@ -518,14 +892,24 @@ const SKY_FS = COMMON + `
 in vec2 vNdc;
 uniform mat4 uInverse;
 out vec4 outColor;
+float clouds(vec2 q) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 5; i++) { s += a * noise(q); q = q * 2.07 + vec2(17.1, 9.2); a *= 0.52; }
+  return s;
+}
 void main() {
   vec4 far = uInverse * vec4(vNdc, 1.0, 1.0);
   vec3 d = normalize(far.xyz / far.w - uEye);
   vec3 col = skyColor(d);
-  if (d.y > 0.02) {                                   // thin high cloud
-    vec2 q = d.xz / (d.y + 0.12);
-    float cloud = smoothstep(0.52, 0.86, noise(q * 1.3) * 0.55 + noise(q * 3.1) * 0.3 + noise(q * 7.7) * 0.15);
-    col = mix(col, mix(uHorizon, vec3(1.0), 0.55), cloud * smoothstep(0.02, 0.2, d.y) * 0.55);
+  if (d.y > 0.0) {                                    // drifting clouds, lit from the sun's side
+    vec2 q = d.xz / (d.y + 0.16) * 1.1 + vec2(uTime * 0.006, uTime * 0.002);
+    float cover = uCity == 3 ? 0.46 : uCity == 1 ? 0.52 : 0.56;
+    float body = clouds(q);
+    float cloud = smoothstep(cover, cover + 0.22, body);
+    float towards = clouds(q + normalize(uSunDir.xz) * 0.16);
+    vec3 lit = mix(uHorizon, vec3(1.05), 0.8), dark = mix(uHorizon, uZenith, 0.4) * 0.92;
+    vec3 tint = mix(lit, dark, clamp((towards - body) * 2.6 + (body - cover) * 1.4, 0.0, 1.0));
+    col = mix(col, tint, cloud * smoothstep(0.0, 0.16, d.y) * 0.9);
   }
   outColor = vec4(tone(col), 1.0);
 }`;
@@ -538,11 +922,48 @@ void main() { gl_Position = uLight * vec4(aPos, 1.0); }`;
 const TREE_SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 3) in vec4 aPlace;
+layout(location = 4) in vec3 aKind;
 uniform mat4 uLight;
 void main() {
-  float c = cos(aPlace.w), s = sin(aPlace.w);
-  vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * aPlace.z) + vec3(aPlace.x, 0.0, aPlace.y);
+  float c = cos(aKind.x), s = sin(aKind.x);
+  vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * aPlace.w) + aPlace.xyz;
   gl_Position = uLight * vec4(p, 1.0);
+}`;
+
+// the top-down map
+const PLAN_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+uniform vec4 uBox;
+void main() { gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const PLAN_FAN_VS = `#version 300 es
+layout(location = 0) in vec2 aPos;
+uniform vec4 uBox;
+void main() { gl_Position = vec4((aPos - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const PLAN_TREE_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 3) in vec4 aPlace;
+uniform vec4 uBox;
+void main() { gl_Position = vec4((aPos.xz * aPlace.w * 1.25 + aPlace.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vNdc;
+uniform sampler2D uSource;
+uniform vec2 uStep;
+out vec4 outColor;
+void main() {
+  vec2 uv = vNdc * 0.5 + 0.5;
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = -6; i <= 6; i++) {
+    float w = exp(-float(i * i) / 18.0);
+    sum += texture(uSource, uv + uStep * float(i)) * w;
+    total += w;
+  }
+  sum /= total;
+  outColor = vec4(sum.r, texture(uSource, uv).g, sum.b, sum.a);
 }`;
 
 const EMPTY_FS = `#version 300 es
@@ -625,20 +1046,125 @@ function visible(planes, min, max) {
                            p[2] * (p[2] > 0 ? max[2] : min[2]) + p[3] >= 0);
 }
 
-// ---------------------------------------------------------------------------------- tree shapes
+// ---------------------------------------------------------------------------------- shapes
+// Each vertex: x y z, normal, part.
+
+function triangle(out, a, b, c, part) {
+  const n = unit(cross(sub(b, a), sub(c, a)));
+  for (const p of [a, b, c]) out.push(p[0], p[1], p[2], n[0], n[1], n[2], part);
+}
+
+/// A block from a bottom rectangle to a top one (x0, x1, z0, z1 each), open underneath.
+function block(out, y0, low, y1, high, side, top = side, ends = side) {
+  const at = (r, x, y, z) => [r[x], y, r[z]];
+  const quad = (a, b, c, d, part) => { triangle(out, a, b, c, part); triangle(out, a, c, d, part); };
+  quad(at(low, 0, y0, 3), at(low, 1, y0, 3), at(high, 1, y1, 3), at(high, 0, y1, 3), side);   // right
+  quad(at(low, 1, y0, 2), at(low, 0, y0, 2), at(high, 0, y1, 2), at(high, 1, y1, 2), side);   // left
+  quad(at(low, 1, y0, 3), at(low, 1, y0, 2), at(high, 1, y1, 2), at(high, 1, y1, 3), ends);   // front
+  quad(at(low, 0, y0, 2), at(low, 0, y0, 3), at(high, 0, y1, 3), at(high, 0, y1, 2), ends);   // back
+  quad(at(high, 0, y1, 3), at(high, 1, y1, 3), at(high, 1, y1, 2), at(high, 0, y1, 2), top);
+}
+
+const brick = (out, x0, x1, y0, y1, z0, z1, part, top) => block(out, y0, [x0, x1, z0, z1], y1, [x0, x1, z0, z1], part, top ?? part);
+
+/// A ten-sided tyre on an axle along z, with a hub cap on each face named in `faces` (-1, 1).
+function wheel(out, x, z, r, width, faces) {
+  const rim = (k, size, side) => {
+    const a = k / 10 * Math.PI * 2;
+    return [x + Math.cos(a) * size, r + Math.sin(a) * size, z + side * width / 2];
+  };
+  for (let k = 0; k < 10; k++) {
+    triangle(out, rim(k, r, -1), rim(k + 1, r, -1), rim(k + 1, r, 1), 2);           // tread
+    triangle(out, rim(k, r, -1), rim(k + 1, r, 1), rim(k, r, 1), 2);
+    for (const side of faces) {
+      const turn = (inner, outer, part) => {                                       // a ring of the face
+        const [a, b] = side > 0 ? [k, k + 1] : [k + 1, k];
+        triangle(out, rim(a, outer, side), rim(b, outer, side), rim(b, inner, side), part);
+        if (inner > 0) triangle(out, rim(a, outer, side), rim(b, inner, side), rim(a, inner, side), part);
+      };
+      turn(r * 0.6, r, 2);
+      turn(0, r * 0.6, 7);
+    }
+  }
+}
+
+function wheels(out, xs, half, size) {
+  for (const x of xs) {
+    if (half < 0.01) wheel(out, x, 0, size / 2, 0.14, [-1, 1]);                    // a two-wheeler
+    else for (const side of [-1, 1]) wheel(out, x, side * half, size / 2, 0.26, [side]);
+  }
+}
+
+function lights(out, front, back, y, half) {
+  for (const z of [-half, half]) {
+    brick(out, front - 0.02, front + 0.03, y, y + 0.16, z - 0.14, z + 0.14, 3);
+    brick(out, back - 0.03, back + 0.02, y, y + 0.16, z - 0.14, z + 0.14, 6);
+  }
+}
+
+function moverShapes() {
+  const car = (roofSign) => {
+    const out = [];
+    brick(out, -2.05, 2.05, 0.32, 0.76, -0.88, 0.88, 0);
+    block(out, 0.76, [-2.05, 2.05, -0.88, 0.88], 0.93, [-1.98, 1.88, -0.82, 0.82], 0);     // rounded shoulders
+    brick(out, 1.98, 2.1, 0.34, 0.54, -0.82, 0.82, 2);                                   // bumpers
+    brick(out, -2.1, -1.98, 0.34, 0.54, -0.82, 0.82, 2);
+    block(out, 0.92, [-1.45, 0.85, -0.84, 0.84], 1.48, [-1.05, 0.3, -0.72, 0.72], 1, 0);
+    wheels(out, [-1.3, 1.32], 0.8, 0.64);
+    lights(out, 2.05, -2.05, 0.62, 0.6);
+    if (roofSign) brick(out, -0.45, -0.05, 1.48, 1.68, -0.3, 0.3, 4);
+    return out;
+  };
+  const van = [];
+  brick(van, -2.35, 2.35, 0.36, 1.25, -0.93, 0.93, 0);
+  block(van, 1.25, [-2.35, 2.3, -0.93, 0.93], 2.15, [-2.3, 1.75, -0.86, 0.86], 0, 0, 0);
+  block(van, 1.3, [0.9, 2.33, -0.95, 0.95], 1.95, [0.9, 1.93, -0.9, 0.9], 1);
+  wheels(van, [-1.55, 1.55], 0.85, 0.68);
+  lights(van, 2.35, -2.35, 0.7, 0.66);
+  const decker = [];
+  brick(decker, -5.2, 5.2, 0.42, 4.3, -1.22, 1.22, 0);
+  brick(decker, -5.0, 5.22, 1.35, 2.3, -1.25, 1.25, 1);
+  brick(decker, -5.0, 5.22, 2.95, 3.85, -1.25, 1.25, 1);
+  brick(decker, -5.24, 5.25, 2.45, 2.75, -1.26, 1.26, 4);
+  wheels(decker, [-3.4, 3.5], 1.12, 0.95);
+  lights(decker, 5.22, -5.22, 0.75, 0.85);
+  const bus = [];
+  brick(bus, -5.4, 5.4, 0.42, 3.05, -1.22, 1.22, 0);
+  brick(bus, -5.2, 5.43, 1.4, 2.5, -1.25, 1.25, 1);
+  brick(bus, -2.6, 1.2, 3.05, 3.35, -0.85, 0.85, 4);
+  wheels(bus, [-3.6, 3.6], 1.12, 0.95);
+  lights(bus, 5.43, -5.43, 0.75, 0.85);
+  const scooter = [];
+  brick(scooter, -0.62, 0.55, 0.34, 0.74, -0.2, 0.2, 0);
+  brick(scooter, 0.45, 0.62, 0.6, 1.05, -0.16, 0.16, 0);
+  wheels(scooter, [-0.6, 0.62], 0.001, 0.44);
+  brick(scooter, -0.3, 0.14, 0.74, 1.36, -0.23, 0.23, 2);
+  brick(scooter, -0.24, 0.08, 1.38, 1.68, -0.15, 0.15, 4);
+  const train = [];                                             // one coach, its floor 1.1 m over the rails
+  brick(train, -10.0, 10.0, 0.95, 3.75, -1.45, 1.45, 7);
+  brick(train, -9.4, 9.4, 2.15, 3.05, -1.47, 1.47, 1);
+  brick(train, -10.02, 10.02, 1.55, 1.95, -1.48, 1.48, 0);
+  brick(train, -9.0, 9.0, 3.75, 3.95, -1.1, 1.1, 4);
+  for (const x of [-7.2, 7.2]) brick(train, x - 1.5, x + 1.5, 0.2, 0.95, -1.15, 1.15, 2);
+  const person = [];
+  brick(person, -0.11, 0.11, 0, 0.86, -0.22, -0.04, 2);
+  brick(person, -0.11, 0.11, 0, 0.86, 0.04, 0.22, 2);
+  block(person, 0.86, [-0.15, 0.15, -0.23, 0.23], 1.5, [-0.13, 0.13, -0.27, 0.27], 0);
+  brick(person, -0.12, 0.12, 1.53, 1.78, -0.12, 0.12, 5, 2);
+  return [car(false), van, car(true), decker, bus, scooter, person, train].map(s => new Float32Array(s));
+}
+
+// half length and half width of each one's shade
+const SHADE = [[2.5, 1.25], [2.8, 1.3], [2.5, 1.25], [5.7, 1.6], [5.9, 1.6], [0.95, 0.45], [0.42, 0.42], [11.0, 1.9]];
 
 function treeShapes() {
-  const shapes = [[], [], []];   // broadleaf, palm, conifer: x y z nx ny nz part
-  const tri = (out, a, b, c, part) => {
-    const n = unit(cross(sub(b, a), sub(c, a)));
-    for (const p of [a, b, c]) out.push(p[0], p[1], p[2], n[0], n[1], n[2], part);
-  };
+  const shapes = [[], [], []];   // broadleaf, palm, conifer
   const trunk = (out, r, y0, y1, lean0, lean1) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
       const p = (t, y, lean, k) => [Math.cos(t) * r * k + lean, y, Math.sin(t) * r * k];
-      tri(out, p(a, y0, lean0, 1), p(a, y1, lean1, 0.75), p(b, y1, lean1, 0.75), 0);
-      tri(out, p(a, y0, lean0, 1), p(b, y1, lean1, 0.75), p(b, y0, lean0, 1), 0);
+      triangle(out, p(a, y0, lean0, 1), p(a, y1, lean1, 0.75), p(b, y1, lean1, 0.75), 0);
+      triangle(out, p(a, y0, lean0, 1), p(b, y1, lean1, 0.75), p(b, y0, lean0, 1), 0);
     }
   };
   const t = (1 + Math.sqrt(5)) / 2;
@@ -648,34 +1174,34 @@ function treeShapes() {
                  [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5],
                  [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
   const blob = (out, c, r, squash) => {
-    for (const f of faces) {
-      const [a, b, d] = f.map(i => [c[0] + ico[i][0] * r, c[1] + ico[i][1] * r * squash, c[2] + ico[i][2] * r]);
-      tri(out, a, b, d, 1);
-    }
+    for (const f of faces)
+      for (const i of f) out.push(c[0] + ico[i][0] * r, c[1] + ico[i][1] * r * squash, c[2] + ico[i][2] * r, ...ico[i], 1);
   };
   trunk(shapes[0], 0.28, 0, 3.0, 0, 0);
-  blob(shapes[0], [0, 4.4, 0], 2.5, 0.85);
-  blob(shapes[0], [1.2, 5.3, 0.6], 1.5, 0.9);
-  blob(shapes[0], [-1.1, 3.7, -0.7], 1.6, 0.8);
+  blob(shapes[0], [0, 4.6, 0], 2.2, 0.85);
+  blob(shapes[0], [1.4, 4.9, 0.7], 1.45, 0.9);
+  blob(shapes[0], [-1.3, 4.1, -0.8], 1.55, 0.8);
+  blob(shapes[0], [-0.5, 5.7, 0.9], 1.25, 0.85);
+  blob(shapes[0], [0.6, 3.8, -1.3], 1.2, 0.8);
 
   trunk(shapes[1], 0.3, 0, 3.0, 0, 0.25);
   trunk(shapes[1], 0.23, 3.0, 5.8, 0.25, 0.65);
   trunk(shapes[1], 0.18, 5.8, 8.2, 0.65, 1.0);
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), lift = i % 2 ? 0.7 : 0.1;
-    const root = [1.0, 8.2, 0], mid = [1.0 + dx * 2.0, 8.6 + lift, dz * 2.0];
-    const tip = [1.0 + dx * 4.0, 7.0 + lift, dz * 4.0];
-    const left = [mid[0] - dz * 0.75, mid[1] - 0.25, mid[2] + dx * 0.75];
-    const right = [mid[0] + dz * 0.75, mid[1] - 0.25, mid[2] - dx * 0.75];
-    tri(shapes[1], root, left, mid, 1); tri(shapes[1], root, mid, right, 1);
-    tri(shapes[1], mid, left, tip, 1); tri(shapes[1], mid, tip, right, 1);
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), lift = i % 2 ? 0.9 : 0.1;
+    const root = [1.0, 8.2, 0], mid = [1.0 + dx * 2.0, 8.7 + lift, dz * 2.0];
+    const tip = [1.0 + dx * 4.1, 6.8 + lift * 1.3, dz * 4.1];
+    const left = [mid[0] - dz * 0.75, mid[1] - 0.3, mid[2] + dx * 0.75];
+    const right = [mid[0] + dz * 0.75, mid[1] - 0.3, mid[2] - dx * 0.75];
+    triangle(shapes[1], root, left, mid, 1); triangle(shapes[1], root, mid, right, 1);
+    triangle(shapes[1], mid, left, tip, 1); triangle(shapes[1], mid, tip, right, 1);
   }
 
   trunk(shapes[2], 0.25, 0, 1.6, 0, 0);
   for (const [y, r, h] of [[1.4, 2.2, 3.2], [3.0, 1.7, 2.9], [4.5, 1.15, 2.5]]) {
     for (let i = 0; i < 7; i++) {
       const a = i / 7 * Math.PI * 2, b = (i + 1) / 7 * Math.PI * 2;
-      tri(shapes[2], [Math.cos(a) * r, y, Math.sin(a) * r], [0, y + h, 0], [Math.cos(b) * r, y, Math.sin(b) * r], 1);
+      triangle(shapes[2], [Math.cos(a) * r, y, Math.sin(a) * r], [0, y + h, 0], [Math.cos(b) * r, y, Math.sin(b) * r], 1);
     }
   }
   return shapes.map(s => new Float32Array(s));
@@ -697,23 +1223,39 @@ export class Renderer {
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
+      water: this.program(GROUND_VS, WATER_FS),
       tree: this.program(TREE_VS, TREE_FS),
+      mover: this.program(MOVER_VS, MOVER_FS),
+      blob: this.program(BLOB_VS, BLOB_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
       treeShadow: this.program(TREE_SHADOW_VS, EMPTY_FS),
       mark: this.program(MARK_VS, MARK_FS),
+      plan: this.program(PLAN_VS, MARK_FS),
+      planFan: this.program(PLAN_FAN_VS, MARK_FS),
+      planTree: this.program(PLAN_TREE_VS, MARK_FS),
+      planFill: this.program(SKY_VS, MARK_FS),
+      blur: this.program(SKY_VS, BLUR_FS),
     };
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.broad = this.shadowBuffer(Math.min(4096, largest));    // the whole district
     this.close = this.shadowBuffer(Math.min(2048, largest));    // around the point of view
+    this.planSize = Math.min(2048, largest);
 
-    this.shapes = treeShapes().map(data => {
+    const upload = data => {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       return { buffer, count: data.length / 7 };
-    });
+    };
+    this.shapes = treeShapes().map(upload);
+    this.movers = moverShapes().map(upload);
+    const corner = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, corner);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+    this.corner = corner;
     this.scene = null;
+    this.plan = null;
   }
 
   shadowBuffer(size) {
@@ -754,10 +1296,10 @@ export class Renderer {
                                   : cache.set(name, gl.getUniformLocation(program, name)).get(name) };
   }
 
-  buffer(target, data) {
+  buffer(target, data, usage) {
     const gl = this.gl, buffer = gl.createBuffer();
     gl.bindBuffer(target, buffer);
-    gl.bufferData(target, data, gl.STATIC_DRAW);
+    gl.bufferData(target, data, usage || gl.STATIC_DRAW);
     this.scene.owned.push(buffer);
     return buffer;
   }
@@ -776,10 +1318,11 @@ export class Renderer {
     if (!this.scene) return;
     this.scene.owned.forEach(b => gl.deleteBuffer(b));
     this.scene.arrays.forEach(a => gl.deleteVertexArray(a));
+    if (this.scene.info) gl.deleteTexture(this.scene.info);
     this.scene = null;
   }
 
-  load(district, moodName, city) {
+  load(district, moodName, city, id) {
     const gl = this.gl;
     this.unload();
     const mood = MOODS[moodName] || MOODS.shibuyaNeon;
@@ -789,17 +1332,31 @@ export class Renderer {
       owned: [], arrays: [], city: CITY_CODE[city] ?? 0, sun,
       sunColor: linear(mood.sun).map(v => v * 1.15), zenith: linear(mood.zenith),
       horizon: linear(mood.horizon), bounce: linear(mood.bounce), landColor: srgb(mood.land),
+      deep: srgb((WATER[city] || WATER.tokyo)[0]), shallow: srgb((WATER[city] || WATER.tokyo)[1]),
+      foam: city === 'denpasar' ? 1 : 0, fields: PADDIES[id] || 0,
     };
     const bounds = district.bounds;
+    const wet = district.water.rings.length > 1;
+    // rivers lie below the quays; beaches meet the sea at ground level
+    scene.wetMode = !wet ? 0 : district.relief ? 3 : district.water.quays && city !== 'denpasar' ? 1 : 2;
+
+    const corners = district.pick.coords;
+    scene.reach = new Float32Array(WAYS.map(([x, z]) => {
+      let far = -1e9;
+      for (let i = 0; i < corners.length; i += 2) far = Math.max(far, corners[i] * x + corners[i + 1] * z);
+      return far;
+    }));
 
     scene.chunks = district.chunks.map(chunk => {
       let indices;
       const vao = this.array(() => {
         this.buffer(gl.ARRAY_BUFFER, chunk.vertices);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 24, 12);
-        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 24, 16);
-        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 24, 20);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 32, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 32, 16);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 32, 20);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 32, 24);
+        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 32, 28);
         indices = this.buffer(gl.ELEMENT_ARRAY_BUFFER, chunk.indices);
       });
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max };
@@ -814,42 +1371,150 @@ export class Renderer {
     });
     scene.ground = { vao: groundVao(district.ground.vertices, district.ground.indices),
                      count: district.ground.indices.length };
+    scene.relief = district.relief && { vao: groundVao(district.relief.vertices, district.relief.indices),
+                                        count: district.relief.indices.length };
 
     const pad = 6000, x0 = bounds.minX - pad, x1 = bounds.maxX + pad, z0 = bounds.minZ - pad, z1 = bounds.maxZ + pad;
-    const land = new ArrayBuffer(4 * 24), f32 = new Float32Array(land), u8 = new Uint8Array(land);
-    [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach((p, i) => {
-      f32.set([p[0], 0, p[1], p[0], p[1]], i * 6);
-      u8[i * 24 + 20] = 19;
-    });
-    scene.land = groundVao(land, new Uint32Array([0, 1, 2, 0, 2, 3]));
+    const sheet = y => {
+      const land = new ArrayBuffer(4 * 24), f32 = new Float32Array(land), u8 = new Uint8Array(land);
+      [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach((p, i) => {
+        f32.set([p[0], y, p[1], p[0], p[1]], i * 6);
+        u8[i * 24 + 20] = 19;
+      });
+      return groundVao(land, new Uint32Array([0, 2, 1, 0, 3, 2]));
+    };
+    scene.land = sheet(district.relief ? -2 : 0);
+    scene.sea = wet && sheet(district.relief ? 0 : WATER_LEVEL);
 
     // trees, grouped by shape so each shape is one instanced draw
     const byType = [[], [], []];
     const t = district.trees;
-    for (let i = 0; i < t.length; i += 6) byType[t[i + 4]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5]);
+    for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
     scene.trees = byType.map((list, type) => {
       if (!list.length) return null;
       const vao = this.array(() => {
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.shapes[type].buffer);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
-        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+        this.shape(this.shapes[type]);
         this.buffer(gl.ARRAY_BUFFER, new Float32Array(list));
-        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 24, 0); gl.vertexAttribDivisor(3, 1);
-        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 24, 16); gl.vertexAttribDivisor(4, 1);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(3, 1);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(4, 1);
       });
-      return { vao, vertices: this.shapes[type].count, instances: list.length / 6 };
+      return { vao, vertices: this.shapes[type].count, instances: list.length / 7 };
     }).filter(Boolean);
 
+    scene.traffic = null;
+    this.drawPlan(district);
     this.castShadows(bounds);
   }
 
-  /// The sun is fixed and nothing moves, so one shadow map serves every frame of the district.
+  shape({ buffer }) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+  }
+
+  /// Draws the district seen from straight above, once: where buildings, trees and water are.
+  drawPlan(district) {
+    const gl = this.gl, scene = this.scene, bounds = district.bounds, size = this.planSize, margin = 260;
+    const box = [bounds.minX - margin, bounds.minZ - margin,
+                 1 / (bounds.maxX - bounds.minX + margin * 2), 1 / (bounds.maxZ - bounds.minZ + margin * 2)];
+    scene.box = box;
+    const texture = mipmapped => {
+      const map = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, map);
+      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, gl.RGBA8, size, size);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return map;
+    };
+    const info = texture(true), spare = texture(false);
+    const target = gl.createFramebuffer(), stencil = gl.createRenderbuffer();
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, size, size);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, info, 0);
+    gl.viewport(0, 0, size, size);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+
+    const paint = (name, colour) => {
+      const p = this.programs[name];
+      gl.useProgram(p.program);
+      gl.uniform4fv(p.at('uBox'), box);
+      gl.uniform4fv(p.at('uColor'), colour);
+    };
+    gl.colorMask(true, false, false, false);
+    paint('plan', [1, 0, 0, 0]);
+    for (const chunk of scene.chunks) {
+      gl.bindVertexArray(chunk.vao);
+      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+    }
+    gl.colorMask(false, false, false, true);
+    paint('planTree', [0, 0, 0, 0.8]);
+    for (const trees of scene.trees) {
+      gl.bindVertexArray(trees.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
+    }
+
+    const { points, rings, bodies } = district.water;
+    if (rings.length > 1) {                           // fill each body of water by parity
+      const fan = this.array(() => {
+        this.buffer(gl.ARRAY_BUFFER, points);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+      });
+      gl.enable(gl.STENCIL_TEST);
+      for (let b = 0; b + 1 < bodies.length; b++) {
+        gl.clear(gl.STENCIL_BUFFER_BIT);
+        gl.colorMask(false, false, false, false);
+        gl.stencilFunc(gl.ALWAYS, 0, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
+        paint('planFan', [0, 0, 0, 0]);
+        gl.bindVertexArray(fan);
+        for (let r = bodies[b]; r < bodies[b + 1]; r++) gl.drawArrays(gl.TRIANGLE_FAN, rings[r], rings[r + 1] - rings[r]);
+        gl.colorMask(false, true, true, false);
+        gl.stencilFunc(gl.NOTEQUAL, 0, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+        paint('planFill', [0, 1, 1, 0]);
+        gl.bindVertexArray(null);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      gl.disable(gl.STENCIL_TEST);
+    }
+    gl.colorMask(true, true, true, true);
+
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, null);
+    const blur = this.programs.blur;
+    gl.useProgram(blur.program);
+    gl.uniform1i(blur.at('uSource'), 2);
+    gl.bindVertexArray(null);
+    const metres = [1 / box[2] / size, 1 / box[3] / size];       // one texel, in metres
+    for (const [from, to, step] of [[info, spare, [1.3 / metres[0] / size, 0]], [spare, info, [0, 1.3 / metres[1] / size]]]) {
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, to, 0);
+      gl.bindTexture(gl.TEXTURE_2D, from);
+      gl.uniform2fv(blur.at('uStep'), step);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, info);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(target);
+    gl.deleteRenderbuffer(stencil);
+    gl.deleteTexture(spare);
+    scene.info = info;
+  }
+
+  /// The sun is fixed and buildings stand still, so one shadow map serves every frame.
   castShadows(bounds) {
     const scene = this.scene;
     const centre = [(bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2];
     scene.lightView = lookAt([centre[0] + scene.sun[0] * 3000, scene.sun[1] * 3000, centre[2] + scene.sun[2] * 3000], centre);
-    const [low, high] = this.lightBox([bounds.minX - 30, bounds.maxX + 30], bounds.maxH + 20, [bounds.minZ - 30, bounds.maxZ + 30]);
+    const [low, high] = this.lightBox([bounds.minX - 30, bounds.maxX + 30], bounds.maxH + 30, [bounds.minZ - 30, bounds.maxZ + 30]);
     scene.depth = [low[2], high[2]];
     scene.light = this.lightMatrix(low, high);
     scene.nearAt = null;
@@ -857,9 +1522,9 @@ export class Renderer {
   }
 
   /// A sharper map of the surroundings of (x, z); casters anywhere towards the sun still count.
-  focusShadows({ x, z, radius }) {
+  focusShadows({ x, z, radius, y = 0 }) {
     const scene = this.scene;
-    const [low, high] = this.lightBox([x - radius, x + radius], 130, [z - radius, z + radius]);
+    const [low, high] = this.lightBox([x - radius, x + radius], y + 130, [z - radius, z + radius]);
     for (let i = 0; i < 2; i++) {                       // whole texels, so edges do not crawl between renders
       const texel = (high[i] - low[i]) / this.close.size;
       low[i] = Math.floor(low[i] / texel) * texel;
@@ -876,7 +1541,7 @@ export class Renderer {
     const view = this.scene.lightView;
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
     for (const x of xs) {
-      for (const y of [0, top]) {
+      for (const y of [-6, top]) {
         for (const z of zs) {
           for (let i = 0; i < 3; i++) {
             const v = view[i] * x + view[4 + i] * y + view[8 + i] * z + view[12 + i];
@@ -910,6 +1575,10 @@ export class Renderer {
       gl.bindVertexArray(chunk.vao);
       gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
     }
+    if (scene.relief) {
+      gl.bindVertexArray(scene.relief.vao);
+      gl.drawElements(gl.TRIANGLES, scene.relief.count, gl.UNSIGNED_INT, 0);
+    }
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
     for (const trees of scene.trees) {
@@ -919,6 +1588,38 @@ export class Renderer {
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  /// Uploads where every vehicle and walker is now.
+  setTraffic(traffic) {
+    const gl = this.gl, scene = this.scene;
+    if (!scene) return;
+    if (!scene.traffic) {
+      scene.traffic = traffic.lists.map((list, kind) => {
+        if (!list.count) return null;
+        let buffer;
+        const instanced = () => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, FLOATS * 4, 0); gl.vertexAttribDivisor(3, 1);
+          gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, FLOATS * 4, 16); gl.vertexAttribDivisor(4, 1);
+          gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 3, gl.FLOAT, false, FLOATS * 4, 24); gl.vertexAttribDivisor(5, 1);
+        };
+        buffer = this.buffer(gl.ARRAY_BUFFER, list.data, gl.DYNAMIC_DRAW);
+        const body = this.array(() => { this.shape(this.movers[kind]); instanced(); });
+        const shade = this.array(() => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.corner);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+          instanced();
+        });
+        return { kind, buffer, body, shade, vertices: this.movers[kind].count, instances: list.count };
+      });
+      return;
+    }
+    for (const group of scene.traffic) {
+      if (!group) continue;
+      gl.bindBuffer(gl.ARRAY_BUFFER, group.buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, traffic.lists[group.kind].data);
+    }
   }
 
   use(name, frame) {
@@ -934,6 +1635,7 @@ export class Renderer {
     gl.uniform3fv(p.at('uBounce'), scene.bounce);
     gl.uniform3fv(p.at('uLand'), scene.landColor);
     gl.uniform2f(p.at('uFog'), frame.fogStart, frame.fogRange);
+    gl.uniform1f(p.at('uTime'), frame.time);
     gl.uniform1i(p.at('uCity'), scene.city);
     gl.uniform1i(p.at('uShadow'), 0);
     gl.uniform1f(p.at('uTexel'), 1 / this.broad.size);
@@ -941,11 +1643,23 @@ export class Renderer {
     gl.uniform1i(p.at('uShadowNear'), 1);
     gl.uniform1f(p.at('uNear'), scene.nearAt ? 1 : 0);
     gl.uniform1f(p.at('uNearTexel'), 1 / this.close.size);
+    if (name === 'ground' || name === 'water') {
+      gl.uniform1i(p.at('uInfo'), 2);
+      gl.uniform4fv(p.at('uBox'), scene.box);
+      gl.uniform1fv(p.at('uReach'), scene.reach);
+      gl.uniform3fv(p.at('uDeep'), scene.deep);
+      gl.uniform3fv(p.at('uShallow'), scene.shallow);
+      gl.uniform1f(p.at('uFoam'), scene.foam);
+      gl.uniform1i(p.at('uWetMode'), scene.wetMode);
+      gl.uniform1i(p.at('uFields'), scene.fields);
+      gl.uniform1f(p.at('uLift'), 0);
+    }
     return p;
   }
 
-  /// `frame`: viewProj, eye, fogStart, fogRange, highlight (chunk, start, count) or null, and
-  /// focus: where to sharpen shadows ({x, z, radius}), null for nowhere, undefined to leave them be.
+  /// `frame`: viewProj, eye, time, fogStart, fogRange, people (draw walkers), highlight (chunk, start,
+  /// count) or null, and focus: where to sharpen shadows ({x, y, z, radius}), null for nowhere,
+  /// undefined to leave them be.
   draw(frame) {
     const gl = this.gl, scene = this.scene;
     if (scene && frame.focus === null) scene.nearAt = null;
@@ -959,21 +1673,49 @@ export class Renderer {
     gl.clearColor(0.03, 0.08, 0.15, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!scene) return;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, scene.info);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.close.map);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.broad.map);
 
-    // sky, then the flat ground layers painted in order without depth
+    const quad = vao => { gl.bindVertexArray(vao); gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0); };
+    const layers = () => {
+      gl.bindVertexArray(scene.ground.vao);
+      gl.drawElements(gl.TRIANGLES, scene.ground.count, gl.UNSIGNED_INT, 0);
+    };
+
+    // the sky first; then the ground, its layers painted in order
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     const sky = this.use('sky', frame);
+    gl.bindVertexArray(null);
     gl.uniformMatrix4fv(sky.at('uInverse'), false, invert(frame.viewProj));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    this.use('ground', frame);
-    gl.bindVertexArray(scene.land);
-    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_INT, 0);
-    gl.bindVertexArray(scene.ground.vao);
-    gl.drawElements(gl.TRIANGLES, scene.ground.count, gl.UNSIGNED_INT, 0);
+
+    if (scene.relief) {
+      this.use('ground', frame);
+      quad(scene.land);                                   // the far distance
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
+      gl.bindVertexArray(scene.relief.vao);
+      gl.drawElements(gl.TRIANGLES, scene.relief.count, gl.UNSIGNED_INT, 0);
+      if (scene.sea) { this.use('water', frame); quad(scene.sea); }
+      const ground = this.use('ground', frame);
+      gl.uniform1f(ground.at('uLift'), 0.12);
+      gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -6);
+      layers();
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+    } else {
+      if (scene.wetMode === 1) { this.use('water', frame); quad(scene.sea); }
+      this.use('ground', frame);
+      if (scene.wetMode === 1) {                          // the land hides the river walls under it
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
+        quad(scene.land);
+        gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+      } else quad(scene.land);
+      layers();
+    }
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
@@ -990,6 +1732,28 @@ export class Renderer {
     for (const trees of scene.trees) {
       gl.bindVertexArray(trees.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
+    }
+
+    const walker = KINDS.indexOf('person');
+    const movers = (scene.traffic || []).filter(g => g && (frame.people || g.kind !== walker));
+    if (movers.length) {
+      const blob = this.programs.blob;
+      gl.useProgram(blob.program);
+      gl.uniformMatrix4fv(blob.at('uViewProj'), false, frame.viewProj);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      for (const group of movers) {
+        gl.uniform2fv(blob.at('uSize'), SHADE[group.kind]);
+        gl.bindVertexArray(group.shade);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, group.instances);
+      }
+      gl.disable(gl.BLEND); gl.depthMask(true);
+      const mover = this.use('mover', frame);
+      for (const group of movers) {
+        gl.uniform1i(mover.at('uWalker'), group.kind === walker ? 1 : 0);
+        gl.bindVertexArray(group.body);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, group.vertices, group.instances);
+      }
     }
 
     if (frame.highlight) {
