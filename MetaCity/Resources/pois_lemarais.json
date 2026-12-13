@@ -46,8 +46,8 @@
       "name": "Musée Carnavalet",
       "category": "attraction",
       "tier": "standard",
-      "latitude": 48.8572,
-      "longitude": 2.3611,
+      "latitude": 48.85733,
+      "longitude": 2.36248,
       "description": "The history of Paris told through 625,000 objects across two Renaissance mansions. Free entry.",
       "partnerURL": null
     },
@@ -56,8 +56,8 @@
       "name": "Marché des Enfants Rouges",
       "category": "restaurant",
       "tier": "standard",
-      "latitude": 48.8631,
-      "longitude": 2.3612,
+      "latitude": 48.86279,
+      "longitude": 2.36198,
       "description": "Paris's oldest covered market (1615). A maze of stalls serving Moroccan tajines, Japanese bentos, Italian antipasti and crêpes.",
       "partnerURL": null
     }
