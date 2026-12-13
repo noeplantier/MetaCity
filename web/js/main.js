@@ -237,14 +237,41 @@ function overviewGoal() {
     y = hero.h * 0.16;
   }
   const tall = pick.heights.reduce((count, h) => count + (h > 20), 0);
-  if (!hero && tall < pick.heights.length * 0.02 && current.meta.pois.length) {   // low-rise: closer, on its places
-    const median = key => current.meta.pois.map(p => p[key]).sort((a, b) => a - b)[current.meta.pois.length >> 1];
-    aim = [median('x'), median('z')];
+  if (!hero && tall < pick.heights.length * 0.02) {    // low-rise: closer, on its busiest built-up spot
+    aim = busiestSpot() || center;
     dist = clamp(extent * 0.2, 380, 620);
   }
   const elevation = 0.66;
   return { x: aim[0], y, z: aim[1], dist, elevation,
            azimuth: clearestAzimuth(aim, dist, elevation, current.meta.bearing) };
+}
+
+/// The middle of the densest few blocks, places of interest counting in favour. Some districts have
+/// places beyond their mapped buildings, so the places alone can point at an empty field.
+function busiestSpot() {
+  const { pick } = current.geo, size = 160, cells = new Map();
+  for (let i = 0; i < pick.heights.length; i++) {
+    const k = pick.starts[i];
+    if (pick.starts[i + 1] === k) continue;
+    const x = pick.coords[k * 2], z = pick.coords[k * 2 + 1], cx = Math.floor(x / size), cz = Math.floor(z / size);
+    const key = cx + ':' + cz, cell = cells.get(key) || { cx, cz, n: 0, x: 0, z: 0 };
+    cell.n++; cell.x += x; cell.z += z;
+    cells.set(key, cell);
+  }
+  let best = null, most = 0;
+  for (const cell of cells.values()) {
+    let n = 0, x = 0, z = 0;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const next = cells.get((cell.cx + dx) + ':' + (cell.cz + dz));
+        if (next) { n += next.n; x += next.x; z += next.z; }
+      }
+    }
+    const places = current.meta.pois.filter(p => Math.hypot(p.x - x / n, p.z - z / n) < 300).length;
+    const score = n * (1 + 0.25 * places);
+    if (score > most) { most = score; best = [x / n, z / n]; }
+  }
+  return best;
 }
 
 /// The side from which the fewest towers, and the least unbuilt ground, stand in front of the view.
