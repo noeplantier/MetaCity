@@ -25,9 +25,11 @@
 		24B0D7F1319B3DFE85808D59 /* HumanSpawnFinderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 739493337A9AE3793FD66698 /* HumanSpawnFinderTests.swift */; };
 		1B43E91D83EF0210907DDC9C /* SFSymbolNamesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B7EFB75A754B48782C2762 /* SFSymbolNamesTests.swift */; };
 		7CEBE18190FD909B75C8B21A /* SearchKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E482BCBF95538C8E42F5A904 /* SearchKeyTests.swift */; };
+		9DFCC7DF3DE9E4C1440109A0 /* CityCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0028598B511B22DF3440DEA /* CityCatalogTests.swift */; };
 		0C6CB848A1A18C498656E639 /* AppTextFieldStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F9ADAD5F656151AA57120D /* AppTextFieldStyle.swift */; };
 		0CCEA46658D670BB5E05938F /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C57C08B885B4FB86D78DEC17 /* OnboardingView.swift */; };
 		0EF5644361672E572E7C0147 /* PlaceEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5343F99685D0291856F0817 /* PlaceEntry.swift */; };
+		FDC1A76573498235ADA0721B /* SavedItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F916F67498C34C94A8331F2 /* SavedItem.swift */; };
 		1018D49333C777FBC905902E /* pois_roppongi.json in Resources */ = {isa = PBXBuildFile; fileRef = 55FB858AA887F49CC704F05E /* pois_roppongi.json */; };
 		12BAE1E8428A6A3E42F04B91 /* UserPreferencesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13F2E2785A749F58E7198548 /* UserPreferencesStore.swift */; };
 		13EDCBBD9223BFAAFBFEA4B6 /* Harajuku_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = C3F36562E1A797E50592A67F /* Harajuku_authored.json */; };
@@ -152,6 +154,7 @@
 		8DB8E83E3A792595B25C2036 /* Shinjuku.json in Resources */ = {isa = PBXBuildFile; fileRef = BF39FD66B36E670ECC119D27 /* Shinjuku.json */; };
 		8E2AAF6C00F5304DA8035AB1 /* SpeechSearchManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB903683595065C6147C0CAD /* SpeechSearchManager.swift */; };
 		8F7595532C0442CEB4B7A72B /* PlacesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AED83E1A82E11947727B28BE /* PlacesView.swift */; };
+		24C5417E23870DE39E86C932 /* PlacesHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AB8C8D53E45B0AF37BF437 /* PlacesHubView.swift */; };
 		8FC52ED0FFA1A3325DB00E65 /* VancouverDowntown_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = 59A3EF8006901E63AFA33836 /* VancouverDowntown_authored.json */; };
 		915FBF3C364B60102F43EADB /* places_bordeaux.json in Resources */ = {isa = PBXBuildFile; fileRef = 3629BB2F55EE17FFD8510FFF /* places_bordeaux.json */; };
 		91E343D5C58ADBDDD77DB766 /* MockMapRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC1247B4269BECF19046C9C3 /* MockMapRepository.swift */; };
@@ -197,6 +200,7 @@
 		AF432D5322905DFD67E4ACF3 /* MockAuthRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC6D606A8C23CD8C013B6B75 /* MockAuthRepository.swift */; };
 		AF853EB5A285E189A66BC17C /* CentroStorico.json in Resources */ = {isa = PBXBuildFile; fileRef = 4EA402169193E6500DB97335 /* CentroStorico.json */; };
 		B2104C47BFF9A63D9D4B68FA /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 551946CCC4CF156D9CB19812 /* ProfileView.swift */; };
+		76BF0DC201424DEDD17254D2 /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32F34B59D6CB0F1032AB2F00 /* SavedView.swift */; };
 		B74114A33003A65A2B0730C9 /* CityManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB3B3F7D3924DEA1A3A5F5DB /* CityManifest.swift */; };
 		BA3E3E0A1372566686C36FF8 /* Menteng_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = DC6EB47CDD0317ABCF695084 /* Menteng_authored.json */; };
 		BADEFE0370F116E46BA6369A /* places_newyork.json in Resources */ = {isa = PBXBuildFile; fileRef = 4C24524EBEBD482BD54EBDA6 /* places_newyork.json */; };
@@ -258,6 +262,7 @@
 		FE5FDBE8844E617412BE8814 /* Asakusa_authored.json in Resources */ = {isa = PBXBuildFile; fileRef = A703EDCAAC5D76F118C706C0 /* Asakusa_authored.json */; };
 		FF535E06AC8D6B9311171E3A /* activities_canggu.json in Resources */ = {isa = PBXBuildFile; fileRef = CDF57500080D7890532B69FB /* activities_canggu.json */; };
 		FF9801677C43D5E2FED2DFA6 /* FavoritesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51072BA320282AF39F7C3986 /* FavoritesStore.swift */; };
+		79FF002C3B72B18281A00F3F /* CityCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11BABCC4AED0A0F56DB96626 /* CityCatalog.swift */; };
 		FF9E218B1A0CB1E98CFE5988 /* places_denpasar.json in Resources */ = {isa = PBXBuildFile; fileRef = A7399E94BC27CA77B7426D96 /* places_denpasar.json */; };
 /* End PBXBuildFile section */
 
@@ -360,7 +365,9 @@
 		739493337A9AE3793FD66698 /* HumanSpawnFinderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HumanSpawnFinderTests.swift; sourceTree = "<group>"; };
 		F6B7EFB75A754B48782C2762 /* SFSymbolNamesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SFSymbolNamesTests.swift; sourceTree = "<group>"; };
 		E482BCBF95538C8E42F5A904 /* SearchKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchKeyTests.swift; sourceTree = "<group>"; };
+		E0028598B511B22DF3440DEA /* CityCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityCatalogTests.swift; sourceTree = "<group>"; };
 		51072BA320282AF39F7C3986 /* FavoritesStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FavoritesStore.swift; sourceTree = "<group>"; };
+		11BABCC4AED0A0F56DB96626 /* CityCatalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CityCatalog.swift; sourceTree = "<group>"; };
 		5159AC407BABF544CD26F483 /* places_london.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_london.json; sourceTree = "<group>"; };
 		515AD9798760971FDADBC73A /* Malasana.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Malasana.json; sourceTree = "<group>"; };
 		528F1D80BA6478A7A3AC8AF1 /* activities_bandung.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activities_bandung.json; sourceTree = "<group>"; };
@@ -368,6 +375,7 @@
 		5397B65FE1F4F4B27863C2A4 /* Ancol_authored.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Ancol_authored.json; sourceTree = "<group>"; };
 		53C98A1DE348715CEEAC9DF8 /* SecondaryButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecondaryButton.swift; sourceTree = "<group>"; };
 		551946CCC4CF156D9CB19812 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		32F34B59D6CB0F1032AB2F00 /* SavedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedView.swift; sourceTree = "<group>"; };
 		55FB858AA887F49CC704F05E /* pois_roppongi.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_roppongi.json; sourceTree = "<group>"; };
 		57EF896D40047DA173FD37B7 /* contacts_bandung.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = contacts_bandung.json; sourceTree = "<group>"; };
 		588AD64178F1EF9DCBAC3414 /* Shinjuku_authored.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Shinjuku_authored.json; sourceTree = "<group>"; };
@@ -440,6 +448,7 @@
 		AD6D4C8F3ECA422263DFE932 /* activities_london.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activities_london.json; sourceTree = "<group>"; };
 		AE3B470032B8219B8C5BA622 /* TravelPlan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TravelPlan.swift; sourceTree = "<group>"; };
 		AED83E1A82E11947727B28BE /* PlacesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesView.swift; sourceTree = "<group>"; };
+		31AB8C8D53E45B0AF37BF437 /* PlacesHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlacesHubView.swift; sourceTree = "<group>"; };
 		B107DC04384D94C318826BF9 /* LocalAuthenticationBiometricAuthenticator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAuthenticationBiometricAuthenticator.swift; sourceTree = "<group>"; };
 		B14FD86A872F4C18A9D20B82 /* Roppongi.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Roppongi.json; sourceTree = "<group>"; };
 		B2ABDEE1F7846CAA22879ECB /* DistrictRealityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistrictRealityView.swift; sourceTree = "<group>"; };
@@ -514,6 +523,7 @@
 		F28B5EFF07A9D4B8A649C764 /* Canggu.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Canggu.json; sourceTree = "<group>"; };
 		F3697CE7A47D5F5A7E4CE77C /* activities_bordeaux.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activities_bordeaux.json; sourceTree = "<group>"; };
 		F5343F99685D0291856F0817 /* PlaceEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceEntry.swift; sourceTree = "<group>"; };
+		4F916F67498C34C94A8331F2 /* SavedItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedItem.swift; sourceTree = "<group>"; };
 		F656F40BDFFDCFC3FFC39691 /* contacts_denpasar.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = contacts_denpasar.json; sourceTree = "<group>"; };
 		F77C83FD645D60D1F8536782 /* Braga.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Braga.json; sourceTree = "<group>"; };
 		F80E77685BDE08B949845DFB /* SurfaceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceCard.swift; sourceTree = "<group>"; };
@@ -569,6 +579,7 @@
 				EB5561A350401220A155135A /* IndonesianCity.swift */,
 				DFC84D9CE28625987F67CE00 /* PlaceAnnotationItem.swift */,
 				F5343F99685D0291856F0817 /* PlaceEntry.swift */,
+				4F916F67498C34C94A8331F2 /* SavedItem.swift */,
 				D101EC31B761407EE900ABA7 /* TourismContact.swift */,
 				23A12C6D89E8495948961940 /* User.swift */,
 				1B6BDB11CD038AFC57CC1D23 /* UserPreferences.swift */,
@@ -592,6 +603,7 @@
 			isa = PBXGroup;
 			children = (
 				AED83E1A82E11947727B28BE /* PlacesView.swift */,
+				31AB8C8D53E45B0AF37BF437 /* PlacesHubView.swift */,
 				9D9657337F7E1C8574B842EC /* PlacesViewModel.swift */,
 			);
 			path = Places;
@@ -688,6 +700,7 @@
 				13F2E2785A749F58E7198548 /* UserPreferencesStore.swift */,
 				FFC4530DBE40CE298D347DB1 /* TravelPlanStore.swift */,
 				51072BA320282AF39F7C3986 /* FavoritesStore.swift */,
+				11BABCC4AED0A0F56DB96626 /* CityCatalog.swift */,
 			);
 			path = Repositories;
 			sourceTree = "<group>";
@@ -700,6 +713,7 @@
 				739493337A9AE3793FD66698 /* HumanSpawnFinderTests.swift */,
 				F6B7EFB75A754B48782C2762 /* SFSymbolNamesTests.swift */,
 				E482BCBF95538C8E42F5A904 /* SearchKeyTests.swift */,
+				E0028598B511B22DF3440DEA /* CityCatalogTests.swift */,
 				506225FA1D1F3C3D2A35DF0B /* LoginUseCaseTests.swift */,
 			);
 			path = MetaCityTests;
@@ -835,6 +849,7 @@
 			isa = PBXGroup;
 			children = (
 				551946CCC4CF156D9CB19812 /* ProfileView.swift */,
+				32F34B59D6CB0F1032AB2F00 /* SavedView.swift */,
 				83A3E57CB2628D5B007E7CA4 /* ProfileViewModel.swift */,
 			);
 			path = Profile;
@@ -1348,10 +1363,13 @@
 				04E269BB7504DAC2055A9DED /* PlaceCategory+Style.swift in Sources */,
 				582D2C1D3E8542A1B9D54E3F /* ActivityCategory+Style.swift in Sources */,
 				0EF5644361672E572E7C0147 /* PlaceEntry.swift in Sources */,
+				FDC1A76573498235ADA0721B /* SavedItem.swift in Sources */,
 				8F7595532C0442CEB4B7A72B /* PlacesView.swift in Sources */,
+				24C5417E23870DE39E86C932 /* PlacesHubView.swift in Sources */,
 				552D4AFC323F5C73A6EA9927 /* PlacesViewModel.swift in Sources */,
 				6DF6933AA0F714C38F7F5AAF /* PrimaryButton.swift in Sources */,
 				B2104C47BFF9A63D9D4B68FA /* ProfileView.swift in Sources */,
+				76BF0DC201424DEDD17254D2 /* SavedView.swift in Sources */,
 				9500BD5D3C3D2FCF8D77E80E /* ProfileViewModel.swift in Sources */,
 				F4C704414C3B69848540AFD0 /* Radius.swift in Sources */,
 				65014E0632933A2FFA27D7A0 /* RootView.swift in Sources */,
@@ -1375,6 +1393,7 @@
 				F157E544403846AEEECA7263 /* TravelPlannerView.swift in Sources */,
 				01A19C4A9329AE42F5E572AE /* TravelPlanDetailView.swift in Sources */,
 				FF9801677C43D5E2FED2DFA6 /* FavoritesStore.swift in Sources */,
+				79FF002C3B72B18281A00F3F /* CityCatalog.swift in Sources */,
 				0CCEA46658D670BB5E05938F /* OnboardingView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1388,6 +1407,7 @@
 				24B0D7F1319B3DFE85808D59 /* HumanSpawnFinderTests.swift in Sources */,
 				1B43E91D83EF0210907DDC9C /* SFSymbolNamesTests.swift in Sources */,
 				7CEBE18190FD909B75C8B21A /* SearchKeyTests.swift in Sources */,
+				9DFCC7DF3DE9E4C1440109A0 /* CityCatalogTests.swift in Sources */,
 				E42C72FCDC3A1EEA3CB02A89 /* LoginUseCaseTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

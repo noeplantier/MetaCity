@@ -61,6 +61,11 @@ struct DiscoverView: View {
                 }
                 .annotationTitles(.hidden)
             }
+            // The searched place that has no 3D view
+            if let place = viewModel.searchedPlace, let coordinate = place.coordinate {
+                Marker(place.name, coordinate: coordinate.clLocationCoordinate)
+                    .tint(Color.metacityPrimary)
+            }
             // Featured venue POI pins (cityFocused state only)
             ForEach(viewModel.featuredPOIsForMap) { pin in
                 Annotation("", coordinate: CLLocationCoordinate2D(
@@ -166,6 +171,7 @@ struct DiscoverView: View {
                     instantCities: viewModel.instantCityResults,
                     districtResults: viewModel.globalDistrictResults,
                     placeResults: viewModel.globalPlaceResults,
+                    catalogResults: viewModel.globalCatalogResults,
                     worldSuggestions: viewModel.worldCitySuggestions,
                     onSelect: { viewModel.selectGlobalSearchResult($0) },
                     onSelectSuggestion: { viewModel.selectWorldCitySuggestion($0) }
@@ -235,6 +241,7 @@ struct DiscoverView: View {
                     instantCities: viewModel.instantCityResults,
                     districtResults: viewModel.globalDistrictResults,
                     placeResults: viewModel.globalPlaceResults,
+                    catalogResults: viewModel.globalCatalogResults,
                     worldSuggestions: viewModel.worldCitySuggestions,
                     onSelect: { viewModel.selectGlobalSearchResult($0) },
                     onSelectSuggestion: { viewModel.selectWorldCitySuggestion($0) }
@@ -2070,7 +2077,7 @@ private struct HUDVenueCard: View {
                 let isFav = favStore.poiIds.contains(poi.id)
                 Button {
                     withAnimation(.spring(response: 0.25)) {
-                        favStore.togglePOI(id: poi.id)
+                        favStore.toggle(.poi, poi.id)
                         if !isFav { savedPulse = true }
                     }
                     if !isFav {
@@ -2796,19 +2803,23 @@ private struct GlobalSearchDropdown: View {
     let districtResults: [GlobalSearchResult]
     /// Building + POI matches from 2+ characters — up to 8.
     let placeResults: [GlobalSearchResult]
+    /// Places and activities from the city catalog — up to 6.
+    let catalogResults: [GlobalSearchResult]
     let worldSuggestions: [WorldCitySuggestion]
     let onSelect: (GlobalSearchResult) -> Void
     let onSelectSuggestion: (WorldCitySuggestion) -> Void
 
     private var hasContent: Bool {
-        !instantCities.isEmpty || !districtResults.isEmpty || !placeResults.isEmpty || !worldSuggestions.isEmpty
+        !instantCities.isEmpty || !districtResults.isEmpty || !placeResults.isEmpty || !catalogResults.isEmpty
+            || !worldSuggestions.isEmpty
     }
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
         VStack(spacing: 0) {
             // Result count summary bar
-            let total = instantCities.count + districtResults.count + placeResults.count + worldSuggestions.count
+            let total = instantCities.count + districtResults.count + placeResults.count + catalogResults.count
+                + worldSuggestions.count
             if total > 0 {
                 HStack {
                     Text("\(total) résultat\(total > 1 ? "s" : "")")
@@ -2830,7 +2841,7 @@ private struct GlobalSearchDropdown: View {
                         hairline
                     }
                 }
-                if !districtResults.isEmpty || !placeResults.isEmpty || !worldSuggestions.isEmpty { hairline }
+                if !districtResults.isEmpty || !placeResults.isEmpty || !catalogResults.isEmpty || !worldSuggestions.isEmpty { hairline }
             }
 
             // QUARTIERS — district matches from first character
@@ -2841,7 +2852,7 @@ private struct GlobalSearchDropdown: View {
                         .buttonStyle(.plain)
                     if result.id != districtResults.last?.id { hairline }
                 }
-                if !placeResults.isEmpty || !worldSuggestions.isEmpty { hairline }
+                if !placeResults.isEmpty || !catalogResults.isEmpty || !worldSuggestions.isEmpty { hairline }
             }
 
             // LIEUX — building + POI matches from 2+ characters
@@ -2851,6 +2862,16 @@ private struct GlobalSearchDropdown: View {
                     Button { onSelect(result) } label: { resultRow(result) }
                         .buttonStyle(.plain)
                     if result.id != placeResults.last?.id { hairline }
+                }
+                if !catalogResults.isEmpty || !worldSuggestions.isEmpty { hairline }
+            }
+
+            if !catalogResults.isEmpty {
+                sectionHeader("ADRESSES & ACTIVITÉS", icon: "mappin.circle.fill", accent: Color.metacityPrimary, count: catalogResults.count)
+                ForEach(catalogResults) { result in
+                    Button { onSelect(result) } label: { resultRow(result) }
+                        .buttonStyle(.plain)
+                    if result.id != catalogResults.last?.id { hairline }
                 }
                 if !worldSuggestions.isEmpty { hairline }
             }
@@ -2977,6 +2998,7 @@ private struct GlobalSearchDropdown: View {
         case .district: return Color.metacityNeonCyan
         case .building: return Color(red: 0.95, green: 0.72, blue: 0.30)
         case .poi:      return Color(red: 0.95, green: 0.38, blue: 0.20)
+        case .catalog:  return Color.metacityPrimary
         }
     }
 

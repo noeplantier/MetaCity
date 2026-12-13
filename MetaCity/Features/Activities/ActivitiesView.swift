@@ -26,7 +26,7 @@ struct ActivitiesView: View {
                 }
             }
             .navigationTitle("Activités")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $viewModel.searchText, prompt: "Rechercher une activité…")
             .sheet(item: $selectedActivity) { activity in
                 ActivityDetailSheet(activity: activity, allActivities: viewModel.allActivities) { districtId in

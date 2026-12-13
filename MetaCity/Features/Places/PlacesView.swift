@@ -30,7 +30,7 @@ struct PlacesView: View {
                 }
             }
             .navigationTitle(discoverViewModel.focusedCity.map { "\($0.displayName)" } ?? "Places")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -402,7 +402,7 @@ private struct PlaceCard: View {
                                     .padding(.vertical, 2)
                                     .background(Color.metacitySuccess.opacity(0.12), in: Capsule())
                             }
-                            FavoriteButton(id: place.id, kind: .place)
+                            FavoriteButton(id: place.id, kind: .place, snapshot: SavedItem(place: place))
                         }
                         // Subtitle: type + first highlight tag
                         HStack(spacing: 6) {
@@ -795,7 +795,7 @@ struct PlaceDetailView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(Color.metacityTextSecondary)
                         }
-                        FavoriteButton(id: place.id, kind: .place)
+                        FavoriteButton(id: place.id, kind: .place, snapshot: SavedItem(place: place))
                         Button("Done") { dismiss() }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.metacityPrimary)

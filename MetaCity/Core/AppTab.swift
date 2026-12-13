@@ -1,5 +1,5 @@
 import Foundation
 
 enum AppTab: Hashable {
-    case discover, activities, places, profile
+    case discover, plan, places, profile
 }

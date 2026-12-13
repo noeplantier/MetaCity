@@ -2,6 +2,11 @@ import SwiftUI
 
 struct ProfileView: View {
     @ObservedObject var viewModel: ProfileViewModel
+    /// Opens a saved item on the map or in 3D.
+    let onOpenSaved: (SavedItem) -> Void
+    /// Switches to the Plan tab.
+    let onShowPlanner: () -> Void
+    @State private var showSaved = false
     @StateObject private var planStore = TravelPlanStore.shared
     @StateObject private var favStore = FavoritesStore.shared
     @State private var isLoggingOut = false
@@ -13,7 +18,6 @@ struct ProfileView: View {
         let planId: UUID?
     }
     @State private var plannerRoute: PlannerRoute?
-    @State private var favoritesTab: String = "district"
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -911,146 +915,60 @@ struct ProfileView: View {
         }
     }
 
-    /// Opens the planner sheet, optionally deep-linked to one trip's detail screen.
+    /// Opens one trip in a sheet; with no trip, goes to the Plan tab.
     private func openPlanner(_ planId: UUID? = nil) {
+        guard let planId else { return onShowPlanner() }
         plannerRoute = PlannerRoute(planId: planId)
     }
 
-    // MARK: - Favorites section
+    // MARK: - Saved section
 
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack {
-                Text("FAVORIS")
-                    .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .tracking(2)
-                    .foregroundStyle(Color.metacityTextSecondary)
+                SectionHeader(title: "Saved")
                 Spacer()
-                let total = favStore.totalCount
-                if total > 0 {
-                    Text("\(total) sauvegardés")
-                        .font(Font.metacityCaption)
-                        .foregroundStyle(Color.metacityTextTertiary)
-                }
+                Button("See all") { showSaved = true }
+                    .font(Font.metacityCaption.bold())
+                    .foregroundStyle(Color.metacityPrimary)
             }
-            .padding(.horizontal, Spacing.md)
 
-            if favStore.totalCount == 0 {
+            Button { showSaved = true } label: {
                 HStack(spacing: Spacing.md) {
-                    Image(systemName: "bookmark")
-                        .font(.title3)
-                        .foregroundStyle(Color.metacityTextTertiary.opacity(0.5))
-                    Text("Sauvegarde des lieux et activités pour les retrouver ici.")
-                        .font(Font.metacityBody)
+                    if favStore.totalCount == 0 && favStore.collections.isEmpty {
+                        Image(systemName: "bookmark")
+                            .font(.title3)
+                            .foregroundStyle(Color.metacityTextTertiary)
+                        Text("Bookmark places, points of interest and activities to find them here.")
+                            .font(Font.metacityBody)
+                            .foregroundStyle(Color.metacityTextSecondary)
+                            .multilineTextAlignment(.leading)
+                    } else {
+                        ForEach(SavedItem.Kind.allCases.filter { favStore.count($0) > 0 }, id: \.self) { kind in
+                            Label("\(favStore.count(kind))", systemImage: kind.icon)
+                                .accessibilityLabel("\(favStore.count(kind)) \(kind.title)")
+                        }
+                        if !favStore.collections.isEmpty {
+                            Label("\(favStore.collections.count)", systemImage: "folder.fill")
+                                .accessibilityLabel("\(favStore.collections.count) collections")
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(Color.metacityTextTertiary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .font(Font.metacitySubheadline.weight(.semibold))
+                .foregroundStyle(Color.metacityTextPrimary)
                 .padding(Spacing.md)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.metacitySurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
-                .padding(.horizontal, Spacing.md)
-            } else {
-                // Tab picker row
-                let tabs: [(id: String, icon: String, count: Int, accent: Color)] = [
-                    ("district", "cube.fill",          favStore.districtIds.count,  Color.indigo),
-                    ("poi",      "mappin.and.ellipse",  favStore.poiIds.count,       Color.orange),
-                    ("place",    "mappin.circle.fill",  favStore.placeIds.count,     Color.teal),
-                    ("act",      "figure.walk",         favStore.activityIds.count,  Color.metacityPrimary)
-                ].filter { $0.count > 0 }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Spacing.sm) {
-                        ForEach(tabs, id: \.id) { tab in
-                            let isActive = favoritesTab == tab.id
-                            Button { withAnimation(.easeInOut(duration: 0.14)) { favoritesTab = tab.id } } label: {
-                                HStack(spacing: 5) {
-                                    Image(systemName: tab.icon)
-                                        .font(.system(size: 11, weight: .semibold))
-                                    Text("\(tab.count)")
-                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                }
-                                .foregroundStyle(isActive ? .white : tab.accent)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(isActive ? tab.accent : tab.accent.opacity(0.12), in: Capsule())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, Spacing.md)
-                }
-
-                // Content for active tab
-                Group {
-                    switch favoritesTab {
-                    case "district":
-                        let manifest = CityManifest.shared
-                        let favDistricts: [(DistrictEntry, CityEntry)] = Array(favStore.districtIds.prefix(6)).compactMap { id in
-                            for city in manifest.allCities {
-                                if let d = city.districts.first(where: { $0.id == id }) { return (d, city) }
-                            }
-                            return nil
-                        }
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Spacing.sm) {
-                                ForEach(favDistricts, id: \.0.id) { pair in
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "cube.fill")
-                                            .font(.system(size: 9, weight: .semibold))
-                                            .foregroundStyle(Color.indigo)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(pair.0.displayName)
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .foregroundStyle(Color.metacityTextPrimary)
-                                            Text(pair.1.displayName)
-                                                .font(.system(size: 9))
-                                                .foregroundStyle(Color.metacityTextSecondary)
-                                        }
-                                    }
-                                    .padding(.horizontal, Spacing.sm)
-                                    .padding(.vertical, 7)
-                                    .background(Color.metacitySurface,
-                                                in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                        .strokeBorder(Color.indigo.opacity(0.25), lineWidth: 1))
-                                }
-                            }
-                            .padding(.horizontal, Spacing.md)
-                        }
-
-                    case "poi":
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: Spacing.sm) {
-                                ForEach(Array(favStore.poiIds.prefix(6)), id: \.self) { id in
-                                    HStack(spacing: 4) {
-                                        Image(systemName: "mappin.and.ellipse")
-                                            .font(.system(size: 9, weight: .semibold))
-                                            .foregroundStyle(Color.orange)
-                                        Text(id)
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(Color.metacityTextPrimary)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(.horizontal, Spacing.sm)
-                                    .padding(.vertical, 7)
-                                    .background(Color.metacitySurface,
-                                                in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                        .strokeBorder(Color.orange.opacity(0.25), lineWidth: 1))
-                                }
-                            }
-                            .padding(.horizontal, Spacing.md)
-                        }
-
-                    default:
-                        EmptyView()
-                    }
-                }
-                .frame(height: 42)
             }
+            .buttonStyle(.plain)
         }
+        .padding(.horizontal, Spacing.md)
         .padding(.top, Spacing.md)
         .padding(.bottom, Spacing.sm)
+        .sheet(isPresented: $showSaved) { SavedView(onOpen: onOpenSaved) }
     }
 
     // MARK: - Pro links section
@@ -1636,6 +1554,7 @@ private struct ProfileBadge: View {
 }
 
 #Preview {
-    ProfileView(viewModel: AppEnvironment().makeProfileViewModel(session: SessionStore(authRepository: MockAuthRepository())))
+    ProfileView(viewModel: AppEnvironment().makeProfileViewModel(session: SessionStore(authRepository: MockAuthRepository())),
+                onOpenSaved: { _ in }, onShowPlanner: {})
         .preferredColorScheme(.dark)
 }
