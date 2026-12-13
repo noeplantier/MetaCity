@@ -1,0 +1,31 @@
+// Offline support: the app shell is cached on install, each district the first time it is opened.
+const VERSION = 'metacity-web-1';   // the same name as CACHE in js/main.js
+const SHELL = ['./', 'index.html', 'app.css', 'js/main.js', 'js/renderer.js', 'js/worker.js',
+               'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(key => key !== VERSION).map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Network first, so an update shows at the next opening; the cached copy covers being offline.
+  event.respondWith(caches.open(VERSION).then(async cache => {
+    try {
+      const response = await fetch(event.request);
+      if (response.ok) cache.put(event.request, response.clone());
+      return response;
+    } catch (error) {
+      const cached = await cache.match(event.request, { ignoreSearch: true });
+      if (cached) return cached;
+      throw error;
+    }
+  }));
+});

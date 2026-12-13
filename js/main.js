@@ -1,0 +1,855 @@
+// The viewer: loading districts, the four camera modes, touch gestures, labels and panels.
+import { Renderer, perspective, lookAt, multiply, invert } from './renderer.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('view');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const store = {
+  get: key => { try { return localStorage.getItem(key); } catch { return null; } },
+  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
+};
+const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const number = n => n.toLocaleString('fr-FR');
+const CACHE = 'metacity-web-1';                      // the same name as in sw.js
+const canCache = 'caches' in window && window.isSecureContext;
+const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
+
+let renderer = null;
+let index = null;
+let current = null;            // { city, district, meta, geo, grid }
+let mode = 'overview';
+let dirty = true;
+let selected = -1;             // building index
+let openPlace = null;
+let lost = false;
+let loadToken = 0;
+
+const orbit = { x: 0, y: 0, z: 0, dist: 700, azimuth: 0.45, elevation: 0.66 };
+const street = { x: 0, z: 0, yaw: 0, pitch: 0.12 };
+const spin = { azimuth: 0, elevation: 0 };
+let flight = null;
+let walking = null;            // { x, z } or 'forward'
+let touring = null;            // drone tour state
+
+// ---------------------------------------------------------------------------------- loading
+
+const worker = new Worker('js/worker.js');
+const pending = new Map();
+worker.onmessage = event => {
+  const { id, district, error } = event.data;
+  const job = pending.get(id);
+  pending.delete(id);
+  if (job) error ? job.reject(new Error(error)) : job.resolve(district);
+};
+
+function build(buffer, city) {
+  return new Promise((resolve, reject) => {
+    const id = ++loadToken;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, buffer, city }, [buffer]);
+  });
+}
+
+async function fetchChecked(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(url + ' ' + response.status);
+  return response;
+}
+
+function progress(text, share) {
+  $('loader').hidden = false;
+  $('loader-text').textContent = text;
+  $('loader-bar').style.width = Math.round(share * 100) + '%';
+}
+
+function findDistrict(path) {
+  const [cityId, districtId] = (path || '').replace(/^#/, '').split('/');
+  const city = index.cities.find(c => c.id === cityId) || index.cities[0];
+  const district = city.districts.find(d => d.id === districtId) || city.districts[0];
+  return { city, district };
+}
+
+let loading = 0;
+async function open(city, district) {
+  const ticket = ++loading;
+  select(-1);
+  closeCard();
+  closeSheet();
+  progress('Chargement de ' + district.name + '…', 0.15);
+  try {
+    const [buffer, meta] = await Promise.all([
+      fetchChecked(`data/${district.id}.bin`).then(r => r.arrayBuffer()),
+      fetchChecked(`data/${district.id}.json`).then(r => r.json()),
+    ]);
+    if (ticket !== loading) return;
+    progress('Construction de ' + district.name + '…', 0.55);
+    const geo = await build(buffer, city.id);
+    if (ticket !== loading) return;
+    progress('Lumières et ombres…', 0.85);
+    await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
+    if (ticket !== loading) return;
+    renderer.load(geo, district.mood, city.id);
+    current = { city, district, meta, geo, grid: makeGrid(geo.pick) };
+    store.set('mc-last', city.id + '/' + district.id);
+    history.replaceState(null, '', '#' + city.id + '/' + district.id);
+    $('city-name').textContent = city.name;
+    $('district-name').textContent = district.name;
+    makeLabels();
+    setMode('overview', true);
+    arrive();
+    $('loader').hidden = true;
+    // a first visit loads before the service worker is in charge: keep this district ourselves
+    if (canCache) caches.open(CACHE).then(cache => cache.addAll(districtFiles(district))).catch(() => {});
+  } catch (error) {
+    if (ticket !== loading) return;
+    console.error(error);
+    progress('Impossible de charger ce quartier. Vérifiez la connexion, puis choisissez-le à nouveau.', 0);
+    setTimeout(() => { if (ticket === loading && current) $('loader').hidden = true; else openSheet(); }, 2600);
+  }
+}
+
+// ---------------------------------------------------------------------------------- geometry queries
+
+function ringOf(pick, i) {
+  return [pick.starts[i], pick.starts[i + 1]];
+}
+
+function makeGrid(pick) {
+  const cells = new Map(), size = 50;
+  for (let i = 0; i < pick.heights.length; i++) {
+    const [a, b] = ringOf(pick, i);
+    if (b - a < 3) continue;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = a; k < b; k++) {
+      x0 = Math.min(x0, pick.coords[k * 2]); x1 = Math.max(x1, pick.coords[k * 2]);
+      z0 = Math.min(z0, pick.coords[k * 2 + 1]); z1 = Math.max(z1, pick.coords[k * 2 + 1]);
+    }
+    for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
+      for (let cz = Math.floor(z0 / size); cz <= Math.floor(z1 / size); cz++) {
+        const key = cx * 100000 + cz;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(i);
+      }
+    }
+  }
+  return { size, cells };
+}
+
+function insideRing(x, z, pick, i) {
+  const [a, b] = ringOf(pick, i), c = pick.coords;
+  let inside = false;
+  for (let k = a, j = b - 1; k < b; j = k++) {
+    if ((c[k * 2 + 1] > z) !== (c[j * 2 + 1] > z) &&
+        x < (c[j * 2] - c[k * 2]) * (z - c[k * 2 + 1]) / (c[j * 2 + 1] - c[k * 2 + 1]) + c[k * 2]) inside = !inside;
+  }
+  return inside;
+}
+
+function buildingAt(x, z) {
+  if (!current) return -1;
+  const { grid, geo } = current;
+  const list = grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || [];
+  return list.find(i => insideRing(x, z, geo.pick, i)) ?? -1;
+}
+
+/// Nearest building hit by a ray, against its walls and its flat top.
+function castRay(origin, dir) {
+  const { heights, starts, coords } = current.geo.pick;
+  let best = Infinity, hit = -1;
+  for (let i = 0; i < heights.length; i++) {
+    const a = starts[i], b = starts[i + 1], h = heights[i];
+    if (b - a < 3) continue;
+    for (let k = a, j = b - 1; k < b; j = k++) {
+      const px = coords[j * 2], pz = coords[j * 2 + 1];
+      const ex = coords[k * 2] - px, ez = coords[k * 2 + 1] - pz;
+      const det = dir[0] * ez - dir[2] * ex;
+      if (Math.abs(det) < 1e-9) continue;
+      const t = ((px - origin[0]) * ez - (pz - origin[2]) * ex) / det;
+      const u = ((px - origin[0]) * dir[2] - (pz - origin[2]) * dir[0]) / det;
+      if (t <= 0 || t >= best || u < 0 || u > 1) continue;
+      const y = origin[1] + dir[1] * t;
+      if (y >= 0 && y <= h) { best = t; hit = i; }
+    }
+    if (dir[1] < 0) {
+      const t = (h - origin[1]) / dir[1];
+      if (t > 0 && t < best && insideRing(origin[0] + dir[0] * t, origin[2] + dir[2] * t, current.geo.pick, i)) {
+        best = t; hit = i;
+      }
+    }
+  }
+  return { hit, distance: best };
+}
+
+// ---------------------------------------------------------------------------------- camera
+
+function cameraPose() {
+  if (mode === 'street') {
+    const eye = [street.x, 1.75, street.z];
+    const c = Math.cos(street.pitch);
+    return { eye, target: [eye[0] + Math.sin(street.yaw) * c, eye[1] + Math.sin(street.pitch), eye[2] - Math.cos(street.yaw) * c] };
+  }
+  const c = Math.cos(orbit.elevation);
+  return {
+    eye: [orbit.x + Math.sin(orbit.azimuth) * c * orbit.dist, orbit.y + Math.sin(orbit.elevation) * orbit.dist,
+          orbit.z + Math.cos(orbit.azimuth) * c * orbit.dist],
+    target: [orbit.x, orbit.y, orbit.z],
+  };
+}
+
+function matrices() {
+  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  const fov = (mode === 'street' ? 72 : aspect < 1 ? 54 : 42) * Math.PI / 180;
+  const { eye, target } = cameraPose();
+  const near = mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
+  const far = mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
+  const viewProj = multiply(perspective(fov, aspect, near, far), lookAt(eye, target));
+  return { viewProj, eye, fov };
+}
+
+function flyTo(goal, seconds = 1.5) {
+  const from = { ...orbit };
+  let turn = goal.azimuth === undefined ? 0 : goal.azimuth - from.azimuth;
+  turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
+  flight = { from, to: { ...from, ...goal, azimuth: from.azimuth + turn }, start: performance.now(), length: seconds * 1000 };
+  spin.azimuth = spin.elevation = 0;
+}
+
+function overviewGoal() {
+  const { bounds, center, pick } = current.geo;
+  const extent = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
+  let dist = clamp(extent * 0.36, 560, 1050);
+  let tallest = 0;                                   // stand back from a tower at the point of aim
+  for (let i = 0; i < pick.heights.length; i++) {
+    const k = pick.starts[i];
+    if (pick.starts[i + 1] > k && Math.hypot(pick.coords[k * 2] - center[0], pick.coords[k * 2 + 1] - center[1]) < dist * 0.3) {
+      tallest = Math.max(tallest, pick.heights[i]);
+    }
+  }
+  dist = Math.max(dist, tallest * 3);
+  let aim = center, y = 0;
+  const hero = current.meta.landmarks[current.meta.hero];
+  if (hero) {                                          // open on the district's landmark
+    dist = Math.max(clamp(extent * 0.3, 480, 760), hero.h * 3.1);
+    const from = [center[0] - hero.x, center[1] - hero.z];       // lean a little towards the rest of the district
+    const lean = Math.min(0.15, dist * 0.08 / (Math.hypot(...from) || 1));
+    aim = [hero.x + from[0] * lean, hero.z + from[1] * lean];
+    y = hero.h * 0.16;
+  }
+  const tall = pick.heights.reduce((count, h) => count + (h > 20), 0);
+  if (!hero && tall < pick.heights.length * 0.02 && current.meta.pois.length) {   // low-rise: closer, on its places
+    const median = key => current.meta.pois.map(p => p[key]).sort((a, b) => a - b)[current.meta.pois.length >> 1];
+    aim = [median('x'), median('z')];
+    dist = clamp(extent * 0.2, 380, 620);
+  }
+  const elevation = 0.66;
+  return { x: aim[0], y, z: aim[1], dist, elevation,
+           azimuth: clearestAzimuth(aim, dist, elevation, current.meta.bearing) };
+}
+
+/// The side from which the fewest towers, and the least unbuilt ground, stand in front of the view.
+function clearestAzimuth([x, z], dist, elevation, preferred) {
+  const { pick } = current.geo;
+  const height = Math.sin(elevation) * dist, ground = Math.cos(elevation) * dist;
+  const usual = preferred ?? 0.45;
+  let best = usual, least = Infinity;
+  for (let turn = 0; turn < 12; turn++) {
+    const azimuth = usual + turn * Math.PI / 6;
+    const dx = Math.sin(azimuth), dz = Math.cos(azimuth);    // from the target towards the camera
+    const away = Math.min(turn, 12 - turn);
+    let blocked = away * (preferred === undefined ? 0.02 : 0.25);   // ties go to the usual angle
+    const { bounds } = current.geo;
+    for (const along of [0.15, 0.45, 0.75, 1.05]) {
+      for (const side of [-0.25, 0, 0.25]) {
+        const px = x + (dx * along + dz * side) * ground, pz = z + (dz * along - dx * side) * ground;
+        if (px < bounds.minX || px > bounds.maxX || pz < bounds.minZ || pz > bounds.maxZ) blocked += 0.16;
+      }
+    }
+    for (let i = 0; i < pick.heights.length; i++) {
+      const h = pick.heights[i], k = pick.starts[i];
+      if (h < 40 || pick.starts[i + 1] === k) continue;
+      const px = pick.coords[k * 2] - x, pz = pick.coords[k * 2 + 1] - z;
+      const along = px * dx + pz * dz, side = Math.abs(px * dz - pz * dx);
+      if (along < ground * 0.12 || along > ground * 1.15 || side > 40 + (ground - along) * 0.3) continue;
+      const sight = height * along / ground;                  // height of the line of sight there
+      const hidden = h - sight * 0.55;
+      if (hidden > 0) blocked += hidden / Math.max(60, ground - along);
+    }
+    if (blocked < least) { least = blocked; best = azimuth; }
+  }
+  return best;
+}
+
+function arrive() {
+  const goal = overviewGoal();
+  Object.assign(orbit, goal, { dist: goal.dist * 2.1, elevation: 1.05, azimuth: goal.azimuth - 0.7 });
+  flyTo(goal, 2.6);
+}
+
+function setMode(next, silent) {
+  const previous = mode;
+  mode = next;
+  touring = null;
+  walking = null;
+  flight = null;
+  spin.azimuth = spin.elevation = 0;
+  for (const button of document.querySelectorAll('#modes button')) {
+    button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  }
+  $('places').hidden = mode !== 'places';
+  $('walk').hidden = mode !== 'street';
+  document.body.dataset.mode = mode;
+  dirty = true;
+  if (silent || !current) return;
+  closeCard();
+  if (previous === 'street' && mode !== 'street') {
+    Object.assign(orbit, { x: street.x, z: street.z, y: 0, dist: 90, elevation: 0.5, azimuth: -street.yaw });
+  }
+  if (mode === 'overview') flyTo(overviewGoal(), 1.6);
+  if (mode === 'places') showPlaces();
+  if (mode === 'drone') startTour();
+  if (mode === 'street') enterStreet();
+}
+
+function showPlaces() {
+  const list = $('places');
+  list.replaceChildren();
+  const places = [...current.meta.pois].sort((a, b) => b.featured - a.featured);
+  if (!places.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Aucun lieu répertorié dans ce quartier.';
+    list.append(empty);
+    return;
+  }
+  for (const place of places) {
+    const chip = document.createElement('button');
+    chip.textContent = place.name;
+    chip.onclick = () => visit(place, 'poi');
+    list.append(chip);
+  }
+  visit(places[0], 'poi');
+}
+
+/// Flies to a place or landmark and shows its card.
+function visit(item, kind) {
+  if (mode === 'street') setMode('overview', true);
+  const i = kind === 'landmark' ? item.i : buildingAt(item.x, item.z);
+  const height = i >= 0 ? current.geo.pick.heights[i] : 0;
+  const dist = clamp(height * 3.2, 230, 1500);
+  select(kind === 'building' ? i : -1);
+  flyTo({ x: item.x, z: item.z, y: height * 0.4, dist, elevation: height > 120 ? 0.3 : 0.52 }, 1.7);
+  openPlace = item;
+  const text = kind === 'poi' ? item.text : height ? `Environ ${Math.round(height)} m de haut.` : '';
+  showCard(item.name || item.label, kind === 'poi' ? categoryName(item.category) : kind === 'landmark' ? 'Monument' : 'Bâtiment', text);
+  for (const chip of $('places').querySelectorAll('button')) chip.setAttribute('aria-pressed', chip.textContent === item.name);
+}
+
+const categoryName = c => ({ attraction: 'Attraction', landmark: 'Monument', restaurant: 'Restaurant', shopping: 'Shopping',
+  nightlife: 'Vie nocturne', culture: 'Culture', nature: 'Nature', temple: 'Temple', transport: 'Transport',
+  hotel: 'Hôtel', cafe: 'Café', museum: 'Musée', entertainment: 'Loisirs', beach: 'Plage' }[c] || 'Lieu');
+
+function showCard(title, tag, text) {
+  $('card-title').textContent = title;
+  $('card-tag').textContent = tag;
+  $('card-text').textContent = text;
+  $('card').hidden = false;
+}
+
+function closeCard() {
+  $('card').hidden = true;
+  openPlace = null;
+}
+
+function select(i) {
+  selected = i;
+  dirty = true;
+}
+
+// --------------------------------------------------------------------------- drone and street
+
+function tourStops() {
+  const { meta } = current;
+  return [...meta.landmarks.map(l => ({ ...l, kind: 'landmark' })),
+          ...meta.pois.filter(p => p.featured).map(p => ({ ...p, kind: 'poi' }))];
+}
+
+function startTour() {
+  const stops = tourStops();
+  touring = { stops, at: -1, next: 0 };
+}
+
+function stepTour(now, dt) {
+  if (now > touring.next) {
+    touring.at++;
+    const stop = touring.stops.length ? touring.stops[touring.at % touring.stops.length] : null;
+    const base = stop ? { x: stop.x, z: stop.z } : { x: current.geo.center[0], z: current.geo.center[1] };
+    const height = stop && stop.h ? stop.h : 0;
+    flyTo({ ...base, y: height * 0.45, dist: clamp(height * 2.8, 300, 1300), elevation: 0.34 + (touring.at % 3) * 0.07 },
+          touring.at ? 3.2 : 2);
+    if (stop) showCard(stop.label || stop.name, 'Survol', '');
+    touring.next = now + 12000;
+  }
+  orbit.azimuth += dt * 0.11;
+  if (flight) flight.to.azimuth += dt * 0.11, flight.from.azimuth += dt * 0.11;
+}
+
+function enterStreet() {
+  const { walk, center } = current.geo;
+  const aim = [orbit.x, orbit.z];
+  let best = null, distance = Infinity;
+  for (let r = 0; r + 1 < walk.starts.length; r++) {
+    for (let k = walk.starts[r]; k + 1 < walk.starts[r + 1]; k++) {
+      const x = (walk.coords[k * 2] + walk.coords[k * 2 + 2]) / 2;
+      const z = (walk.coords[k * 2 + 1] + walk.coords[k * 2 + 3]) / 2;
+      const long = Math.hypot(walk.coords[k * 2 + 2] - walk.coords[k * 2], walk.coords[k * 2 + 3] - walk.coords[k * 2 + 1]);
+      const d = Math.hypot(x - aim[0], z - aim[1]) - Math.min(long, 60);   // prefer long straight stretches
+      if (d < distance && buildingAt(x, z) < 0) {
+        distance = d;
+        best = { x, z, yaw: Math.atan2(walk.coords[k * 2 + 2] - walk.coords[k * 2], -(walk.coords[k * 2 + 3] - walk.coords[k * 2 + 1])) };
+      }
+    }
+  }
+  best ||= { x: center[0], z: center[1], yaw: 0 };
+  // face the way that points towards where the visitor was looking
+  const towards = Math.atan2(aim[0] - best.x, -(aim[1] - best.z));
+  if (Math.cos(best.yaw - towards) < 0) best.yaw += Math.PI;
+  Object.assign(street, best, { pitch: 0.14 });
+  showCard('À hauteur de piéton', 'Rue', 'Glissez pour regarder. Touchez le sol ou maintenez la flèche pour avancer.');
+  setTimeout(() => { if (mode === 'street' && !openPlace) $('card').hidden = true; }, 4500);
+}
+
+function stepWalk(dt) {
+  let dx, dz;
+  if (walking === 'forward') {
+    dx = Math.sin(street.yaw); dz = -Math.cos(street.yaw);
+  } else {
+    dx = walking.x - street.x; dz = walking.z - street.z;
+    const l = Math.hypot(dx, dz);
+    if (l < 0.6) { walking = null; return; }
+    dx /= l; dz /= l;
+  }
+  const step = dt * 11;
+  if (buildingAt(street.x + dx * (step + 0.8), street.z + dz * (step + 0.8)) >= 0) {
+    if (walking !== 'forward') walking = null;
+    return;
+  }
+  street.x += dx * step;
+  street.z += dz * step;
+}
+
+// ---------------------------------------------------------------------------------- labels
+
+let labels = [];
+function makeLabels() {
+  const layer = $('labels');
+  layer.replaceChildren();
+  const items = [
+    ...current.meta.landmarks.map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z, y: l.h + 12 })),
+    ...current.meta.pois.map(p => {
+      const i = buildingAt(p.x, p.z);
+      return { kind: 'poi', item: p, text: p.name, x: p.x, z: p.z, y: (i >= 0 ? current.geo.pick.heights[i] : 4) + 8 };
+    }),
+  ];
+  // a landmark and a place of interest within a few metres are the same thing: keep the landmark
+  labels = items.filter(a => a.kind === 'landmark' ||
+    !current.meta.landmarks.some(l => Math.hypot(l.x - a.x, l.z - a.z) < 45));
+  labels.sort((a, b) => (b.kind === 'landmark') - (a.kind === 'landmark') || (b.item.featured || 0) - (a.item.featured || 0));
+  for (const label of labels) {
+    const el = document.createElement('button');
+    el.className = 'label ' + label.kind;
+    el.textContent = label.text;
+    el.onclick = () => visit(label.item, label.kind);
+    layer.append(el);
+    label.el = el;
+    label.width = 0;
+  }
+}
+
+function placeLabels(viewProj, eye) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, taken = [];
+  const m = viewProj, reach = mode === 'street' ? 260 : orbit.dist * 2.6;
+  for (const label of labels) {
+    const x = m[0] * label.x + m[4] * label.y + m[8] * label.z + m[12];
+    const y = m[1] * label.x + m[5] * label.y + m[9] * label.z + m[13];
+    const q = m[3] * label.x + m[7] * label.y + m[11] * label.z + m[15];
+    let show = q > 1 && Math.hypot(label.x - eye[0], label.z - eye[2]) < reach;
+    if (show) {
+      const sx = (x / q + 1) / 2 * w, sy = (1 - y / q) / 2 * h;
+      label.width ||= label.el.offsetWidth || label.text.length * 7 + 20;
+      const box = [sx - label.width / 2, sy - 26, sx + label.width / 2, sy + 4];
+      show = taken.length < 6 && box[0] > -20 && box[2] < w + 20 && box[1] > 96 && box[3] < h - 120 &&
+             !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
+      if (show) {
+        taken.push(box);
+        label.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px) translate(-50%, -100%)`;
+      }
+    }
+    label.el.classList.toggle('on', show);
+  }
+}
+
+// ---------------------------------------------------------------------------------- frame loop
+
+let quality = Math.min(window.devicePixelRatio || 1, 2);
+let slow = 0, last = performance.now();
+
+function resize() {
+  const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    dirty = true;
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const elapsed = now - last;
+  last = now;
+  const dt = Math.min(0.05, elapsed / 1000);
+  if (!current || lost || document.hidden) return;
+  let moving = false;
+  if (touring) { stepTour(now, dt); moving = true; }
+  if (flight) {
+    const t = ease(clamp((now - flight.start) / flight.length, 0, 1));
+    for (const key of ['x', 'y', 'z', 'azimuth', 'elevation']) orbit[key] = flight.from[key] + (flight.to[key] - flight.from[key]) * t;
+    orbit.dist = Math.exp(Math.log(flight.from.dist) + (Math.log(flight.to.dist) - Math.log(flight.from.dist)) * t);
+    if (t >= 1) flight = null;
+    moving = true;
+  }
+  if (Math.abs(spin.azimuth) + Math.abs(spin.elevation) > 0.0006) {
+    orbit.azimuth += spin.azimuth;
+    orbit.elevation = clamp(orbit.elevation + spin.elevation, 0.12, 1.5);
+    const decay = Math.exp(-dt * 5);
+    spin.azimuth *= decay;
+    spin.elevation *= decay;
+    moving = true;
+  }
+  if (walking) { stepWalk(dt); moving = true; }
+  resize();
+  if (!moving && !dirty) return;
+  // drop the resolution on a device that cannot keep up while moving
+  if (moving && elapsed > 30) slow++; else slow = Math.max(0, slow - 1);
+  if (slow > 40 && quality > 1.4) { quality = 1.4; slow = 0; }
+  dirty = false;
+  draw();
+}
+
+function draw() {
+  const { viewProj, eye } = matrices();
+  const street_ = mode === 'street';
+  const highlight = selected >= 0 ? Array.from(current.geo.pick.ranges.subarray(selected * 3, selected * 3 + 3)) : null;
+  // close up, sharpen the shadows where the visitor is looking; not while flying there
+  const near = street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
+    : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
+  renderer.draw({
+    viewProj, eye, focus: flight ? undefined : near,
+    fogStart: street_ ? 150 : orbit.dist * 1.15 + 150,
+    fogRange: street_ ? 800 : orbit.dist * 2.4 + 1200,
+    highlight,
+  });
+  placeLabels(viewProj, eye);
+  $('needle').style.transform = `rotate(${street_ ? -street.yaw : orbit.azimuth}rad)`;
+}
+
+// ---------------------------------------------------------------------------------- gestures
+
+const pointers = new Map();
+let gesture = null, lastTap = 0;
+
+function stopMotion() {
+  flight = null;
+  touring = null;
+  spin.azimuth = spin.elevation = 0;
+}
+
+function rayThrough(x, y) {
+  const { viewProj, eye } = matrices();
+  const inverse = invert(viewProj);
+  const rect = canvas.getBoundingClientRect();
+  const nx = (x - rect.left) / rect.width * 2 - 1, ny = 1 - (y - rect.top) / rect.height * 2;
+  const p = [0, 1, 2, 3].map(r => inverse[r] * nx + inverse[4 + r] * ny + inverse[8 + r] * 0.5 + inverse[12 + r]);
+  const dir = [p[0] / p[3] - eye[0], p[1] / p[3] - eye[1], p[2] / p[3] - eye[2]];
+  const l = Math.hypot(...dir);
+  return { origin: eye, dir: dir.map(v => v / l) };
+}
+
+function pan(dx, dy) {
+  const scale = orbit.dist / canvas.clientHeight;
+  const c = Math.cos(orbit.azimuth), s = Math.sin(orbit.azimuth);
+  const ahead = dy / Math.max(0.35, Math.sin(orbit.elevation));
+  const { bounds } = current.geo;
+  orbit.x = clamp(orbit.x - (c * dx + s * ahead) * scale, bounds.minX - 200, bounds.maxX + 200);
+  orbit.z = clamp(orbit.z - (-s * dx + c * ahead) * scale, bounds.minZ - 200, bounds.maxZ + 200);
+}
+
+function zoom(factor) {
+  if (mode === 'street') return;
+  orbit.dist = clamp(orbit.dist * factor, 70, 4200);
+  dirty = true;
+}
+
+function tap(x, y) {
+  const { origin, dir } = rayThrough(x, y);
+  const { hit, distance } = castRay(origin, dir);
+  const ground = dir[1] < -0.01 ? -origin[1] / dir[1] : Infinity;
+  const now = performance.now(), twice = now - lastTap < 320;
+  lastTap = now;
+  if (mode === 'street') {
+    const t = Math.min(ground, distance - 2, 90);
+    if (Number.isFinite(t) && t > 1) walking = { x: origin[0] + dir[0] * t, z: origin[2] + dir[2] * t };
+    closeCard();
+    return;
+  }
+  if (twice && Number.isFinite(Math.min(ground, distance))) {
+    const t = Math.min(ground, distance);
+    flyTo({ x: origin[0] + dir[0] * t, z: origin[2] + dir[2] * t, y: 0, dist: Math.max(70, orbit.dist * 0.45) }, 0.9);
+    return;
+  }
+  if (hit < 0) { select(-1); closeCard(); return; }
+  select(hit);
+  const known = current.meta.landmarks.find(l => l.i === hit);
+  const named = current.meta.names.find(n => n[0] === hit);
+  const height = current.geo.pick.heights[hit];
+  showCard(known ? known.label : named ? named[1] : 'Bâtiment sans nom', known ? 'Monument' : 'Bâtiment',
+           `Environ ${Math.round(height)} m de haut.`);
+  openPlace = { i: hit };
+}
+
+canvas.addEventListener('pointerdown', event => {
+  if (!current) return;
+  canvas.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  stopMotion();
+  if (pointers.size === 1) {
+    gesture = { x: event.clientX, y: event.clientY, at: performance.now(), moved: 0,
+                pan: event.button === 2 || event.shiftKey };
+  }
+});
+
+canvas.addEventListener('pointermove', event => {
+  const point = pointers.get(event.pointerId);
+  if (!point || !current) return;
+  const dx = event.clientX - point.x, dy = event.clientY - point.y;
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const before = { d: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) };
+    point.x = event.clientX; point.y = event.clientY;
+    const d = Math.hypot(a.x - b.x, a.y - b.y), angle = Math.atan2(b.y - a.y, b.x - a.x);
+    if (mode !== 'street' && before.d > 10 && d > 10) {
+      zoom(before.d / d);
+      let turn = angle - before.angle;
+      turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
+      orbit.azimuth += turn;
+      pan(dx / 2, dy / 2);
+    }
+    if (gesture) gesture.moved = 99;
+    dirty = true;
+    return;
+  }
+  point.x = event.clientX; point.y = event.clientY;
+  if (!gesture) return;
+  gesture.moved += Math.abs(dx) + Math.abs(dy);
+  if (mode === 'street') {
+    street.yaw -= dx * 0.0045;
+    street.pitch = clamp(street.pitch + dy * 0.0035, -0.6, 1.25);
+  } else if (gesture.pan) {
+    pan(dx, dy);
+  } else {
+    spin.azimuth = -dx * 0.0055;
+    spin.elevation = dy * 0.004;
+    orbit.azimuth += spin.azimuth;
+    orbit.elevation = clamp(orbit.elevation + spin.elevation, 0.12, 1.5);
+    gesture.moveAt = performance.now();
+    spin.pending = { azimuth: spin.azimuth, elevation: spin.elevation };
+    spin.azimuth = spin.elevation = 0;
+  }
+  dirty = true;
+});
+
+function release(event) {
+  if (!pointers.delete(event.pointerId) || pointers.size) return;
+  if (!gesture) return;
+  const now = performance.now();
+  if (event.type === 'pointerup' && gesture.moved < 9 && now - gesture.at < 400) tap(event.clientX, event.clientY);
+  else if (spin.pending && gesture.moveAt && now - gesture.moveAt < 80 && mode !== 'street') {
+    Object.assign(spin, spin.pending);                  // keep turning after a flick
+  }
+  spin.pending = null;
+  gesture = null;
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('contextmenu', event => event.preventDefault());
+canvas.addEventListener('wheel', event => {
+  event.preventDefault();
+  stopMotion();
+  zoom(Math.exp(event.deltaY * 0.0012));
+}, { passive: false });
+document.addEventListener('gesturestart', event => event.preventDefault());   // Safari page zoom
+
+const forward = $('walk');
+forward.addEventListener('pointerdown', event => { event.preventDefault(); forward.setPointerCapture(event.pointerId); walking = 'forward'; });
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  forward.addEventListener(type, () => { if (walking === 'forward') walking = null; });
+}
+forward.addEventListener('contextmenu', event => event.preventDefault());
+
+canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; });
+canvas.addEventListener('webglcontextrestored', () => {
+  renderer.init();
+  lost = false;
+  if (current) renderer.load(current.geo, current.district.mood, current.city.id);
+  dirty = true;
+});
+document.addEventListener('visibilitychange', () => { dirty = true; last = performance.now(); });
+window.addEventListener('resize', () => { dirty = true; for (const l of labels) l.width = 0; });
+
+// ---------------------------------------------------------------------------------- panels
+
+let sheetCity = null;
+
+function openSheet() {
+  sheetCity = current ? current.city : index.cities[0];
+  $('search').value = '';
+  fillSheet();
+  $('sheet').hidden = false;
+}
+
+function closeSheet() {
+  $('sheet').hidden = true;
+  $('search').blur();
+}
+
+function fillSheet() {
+  const tabs = $('cities');
+  tabs.replaceChildren(...index.cities.map(city => {
+    const tab = document.createElement('button');
+    tab.textContent = city.name;
+    tab.setAttribute('aria-pressed', city === sheetCity);
+    tab.onclick = () => { sheetCity = city; $('search').value = ''; fillSheet(); };
+    return tab;
+  }));
+  const list = $('list'), query = plain($('search').value.trim());
+  const row = (title, detail, onclick, active) => {
+    const button = document.createElement('button');
+    const name = document.createElement('span'), info = document.createElement('small');
+    name.textContent = title;
+    info.textContent = detail;
+    button.append(name, info);
+    button.onclick = onclick;
+    if (active) button.setAttribute('aria-current', 'true');
+    return button;
+  };
+  if (!query) {
+    list.replaceChildren(...sheetCity.districts.map(district => row(
+      district.name, number(district.buildings) + ' bâtiments', () => open(sheetCity, district),
+      current && current.district.id === district.id)));
+    return;
+  }
+  const found = [];
+  for (const city of index.cities) {
+    for (const district of city.districts) {
+      if (plain(district.name + ' ' + city.name).includes(query)) {
+        found.push(row(district.name, city.name, () => open(city, district)));
+      }
+    }
+  }
+  if (current) {
+    const { meta, geo, district } = current;
+    const known = new Set([...meta.landmarks.map(l => plain(l.label)), ...meta.pois.map(p => plain(p.name))]);
+    const hits = [
+      ...meta.landmarks.map(l => [l.label, 'Monument', () => visit(l, 'landmark')]),
+      ...meta.pois.map(p => [p.name, categoryName(p.category), () => visit(p, 'poi')]),
+      ...meta.names.filter(([, name]) => !known.has(plain(name))).map(([i, name]) => [name, 'Bâtiment · ' + district.name, () => {
+        const k = geo.pick.starts[i];
+        if (mode !== 'overview') setMode('overview', true);
+        visit({ i, name, x: geo.pick.coords[k * 2], z: geo.pick.coords[k * 2 + 1] }, 'building');
+      }]),
+    ].filter(([name]) => plain(name).includes(query)).slice(0, 40);
+    found.push(...hits.map(([name, detail, go]) => row(name, detail, () => { closeSheet(); go(); })));
+  }
+  if (!found.length) {
+    const empty = document.createElement('p');
+    empty.textContent = 'Rien ne correspond dans ce quartier.';
+    found.push(empty);
+  }
+  list.replaceChildren(...found);
+}
+
+async function saveOffline() {
+  const button = $('offline');
+  const files = index.cities.flatMap(c => c.districts.flatMap(districtFiles));
+  button.disabled = true;
+  try {
+    await navigator.serviceWorker.ready;
+    const cache = await caches.open(CACHE);
+    for (let i = 0; i < files.length; i++) {
+      await cache.add(files[i]);
+      button.textContent = `Enregistrement… ${Math.round((i + 1) / files.length * 100)} %`;
+    }
+    button.textContent = 'Les 5 villes sont disponibles hors ligne';
+  } catch {
+    button.textContent = 'Échec : réessayer avec une connexion';
+    button.disabled = false;
+  }
+}
+
+$('where').onclick = openSheet;
+$('find').onclick = () => { openSheet(); $('search').focus(); };
+$('sheet-close').onclick = closeSheet;
+$('search').addEventListener('input', fillSheet);
+$('card-close').onclick = () => { closeCard(); select(-1); };
+$('info').onclick = () => { $('about').hidden = false; };
+$('about-close').onclick = () => { $('about').hidden = true; };
+$('compass').onclick = () => {
+  if (mode === 'street') street.yaw = 0;
+  else flyTo({ azimuth: 0 }, 0.6);
+  dirty = true;
+};
+for (const button of document.querySelectorAll('#modes button')) button.onclick = () => setMode(button.dataset.mode);
+$('offline').onclick = saveOffline;
+
+// ---------------------------------------------------------------------------------- start
+
+const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const apple = /iphone|ipad|ipod/i.test(navigator.userAgent);
+if (apple && !standalone && !store.get('mc-hint')) $('install').hidden = false;
+$('install-close').onclick = () => { $('install').hidden = true; store.set('mc-hint', '1'); };
+
+if ('serviceWorker' in navigator && canCache) {
+  navigator.serviceWorker.register('sw.js').catch(error => console.warn('offline mode unavailable', error));
+} else {
+  $('offline').hidden = true;
+}
+
+(async () => {
+  try {
+    renderer = new Renderer(canvas);
+  } catch (error) {
+    console.error(error);
+    progress(error.message === 'webgl2' ? 'Ce navigateur ne sait pas afficher la 3D (WebGL 2 requis : iOS 15 ou plus récent).'
+                                        : 'La 3D n’a pas pu démarrer : ' + error.message, 0);
+    return;
+  }
+  requestAnimationFrame(frame);
+  try {
+    index = await (await fetchChecked('data/index.json')).json();
+  } catch (error) {
+    console.error(error);
+    progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
+    return;
+  }
+  const { city, district } = findDistrict(location.hash || store.get('mc-last') || 'tokyo/Shibuya');
+  await open(city, district);
+})();
+
+// for checking the view from the console
+window.metacity = {
+  get state() { return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality }; },
+  look(values) { flight = null; touring = null; Object.assign(orbit, values); dirty = true; },
+  redraw() { dirty = true; },
+  visit(label) { const l = labels.find(x => x.text === label); if (l) visit(l.item, l.kind); return !!l; },
+  setMode,
+  open(path) { const found = findDistrict(path); return open(found.city, found.district); },
+};
