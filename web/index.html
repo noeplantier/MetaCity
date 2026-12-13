@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>MetaCity 3D</title>
+  <meta name="description" content="Tokyo, Paris, New York, Londres et Bali en 3D, à explorer du bout du doigt.">
+  <meta name="theme-color" content="#071426">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MetaCity">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-mode="overview">
+  <canvas id="view" aria-label="Vue 3D du quartier. Glisser pour tourner, pincer pour zoomer."></canvas>
+  <div id="labels"></div>
+
+  <header>
+    <button id="where" class="panel">
+      <small id="city-name">MetaCity</small>
+      <strong><span id="district-name">3D</span> <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></strong>
+    </button>
+    <div class="tools">
+      <button id="find" class="panel round" aria-label="Rechercher">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>
+      </button>
+      <button id="compass" class="panel round" aria-label="Orienter vers le nord">
+        <svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path class="north" d="M12 3l4 9H8z"/><path class="south" d="M12 21l-4-9h8z"/></svg>
+      </button>
+      <button id="info" class="panel round" aria-label="À propos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="install" class="panel" hidden>
+    <p>Installer sur l’iPhone : touchez <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>.</p>
+    <button id="install-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <button id="walk" class="panel" aria-label="Avancer" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 9h-4v7H9v-7H5z"/></svg>
+  </button>
+
+  <div id="bottom">
+    <article id="card" class="panel" hidden>
+      <small id="card-tag"></small>
+      <h2 id="card-title"></h2>
+      <p id="card-text"></p>
+      <button id="card-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </article>
+    <nav id="places" hidden></nav>
+    <nav id="modes" class="panel" aria-label="Mode de visite">
+      <button data-mode="overview" aria-pressed="true">Ensemble</button>
+      <button data-mode="places" aria-pressed="false">Lieux</button>
+      <button data-mode="drone" aria-pressed="false">Drone</button>
+      <button data-mode="street" aria-pressed="false">Rue</button>
+    </nav>
+  </div>
+
+  <section id="sheet" hidden aria-label="Choisir un quartier">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <input id="search" type="search" placeholder="Rechercher un quartier, un lieu, un bâtiment…" autocomplete="off" enterkeyhint="search">
+        <button id="sheet-close">Fermer</button>
+      </div>
+      <div id="cities"></div>
+      <div id="list"></div>
+    </div>
+  </section>
+
+  <section id="about" hidden>
+    <div class="panel">
+      <h2>MetaCity 3D</h2>
+      <p>Version web de l’app MetaCity : 23 quartiers de Tokyo, Paris, New York, Londres et Bali.</p>
+      <p>Données cartographiques © les contributeurs d’<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL). Une partie des hauteurs, les toits et les façades sont estimés ; certains monuments sont stylisés.</p>
+      <button id="offline">Enregistrer les 5 villes hors ligne</button>
+      <button id="about-close">Fermer</button>
+    </div>
+  </section>
+
+  <div id="loader">
+    <p class="brand">MetaCity</p>
+    <p id="loader-text">Démarrage…</p>
+    <div class="track"><div id="loader-bar"></div></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
