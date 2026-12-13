@@ -439,7 +439,8 @@ struct DistrictRealityView: UIViewRepresentable {
                     center = point
                     azimuth = 0
                     currentDistance = districtExtent * 0.12
-                    currentElevation = point.y + 20
+                    // High enough to look down over the roofs: at street height the view was a wall.
+                    currentElevation = point.y + currentDistance * 0.7
                     flyCamera(to: SIMD3(point.x, currentElevation, point.z + currentDistance),
                               lookAt: point, scene: arView.scene)
                 case nil:

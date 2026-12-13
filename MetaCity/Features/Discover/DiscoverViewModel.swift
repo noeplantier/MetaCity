@@ -96,6 +96,8 @@ struct GlobalSearchResult: Identifiable {
         /// Carries the id only: the district is decoded when the result is tapped, not while typing.
         case building(osmID: String, DistrictEntry, CityEntry)
         case poi(CangguPOI, DistrictEntry, CityEntry)
+        /// A place or an activity from the city catalog.
+        case catalog(SavedItem)
     }
     let id: String
     let name: String
@@ -139,6 +141,8 @@ final class DiscoverViewModel: ObservableObject {
         }
     }
     @Published var cameraPosition: MapCameraPosition
+    /// A searched place that no 3D district covers, pinned on the city map.
+    @Published var searchedPlace: SavedItem?
 
     // District 3D inspector controls — owned here so the values survive
     // back-and-forth navigation without resetting every time.
@@ -372,6 +376,7 @@ final class DiscoverViewModel: ObservableObject {
     // MARK: - Navigation
 
     func selectCity(_ city: CityEntry) {
+        searchedPlace = nil
         // Clear all sub-selection so a new city starts with a clean slate
         selectedBuilding = nil
         selectedVenuePOI = nil
@@ -529,9 +534,52 @@ final class DiscoverViewModel: ObservableObject {
         return results
     }
 
-    /// Flat combined list for the submit-on-enter handler — first 10 across districts + places.
+    /// Places and activities that match, from the files shipped with the app.
+    var globalCatalogResults: [GlobalSearchResult] {
+        guard globalSearchQuery.searchKey.count >= 2 else { return [] }
+        return CityCatalog.shared.search(globalSearchQuery, kinds: [.place, .activity],
+                                         preferring: focusedCity?.id, limit: 6).map { entry in
+            GlobalSearchResult(id: entry.id, name: entry.item.name,
+                               subtitle: "\(entry.category) · \(entry.item.subtitle)",
+                               icon: entry.item.kind.icon, kind: .catalog(entry.item))
+        }
+    }
+
+    /// Flat combined list for the submit-on-enter handler — first 10 across all local results.
     func globalSearchResults() -> [GlobalSearchResult] {
-        Array((globalDistrictResults + globalPlaceResults).prefix(10))
+        Array((globalDistrictResults + globalPlaceResults + globalCatalogResults).prefix(10))
+    }
+
+    /// Opens the 3D district holding `item` and frames it. False when no 3D district covers it.
+    @discardableResult
+    func show(_ item: SavedItem) -> Bool {
+        guard let districtId = item.districtId,
+              let city = manifest.allCities.first(where: { $0.districts.contains { $0.id == districtId } }),
+              let district = city.districts.first(where: { $0.id == districtId }), district.dataBundled
+        else { return false }
+        // Some venues name a district whose 3D model does not reach them: better not to open it.
+        if item.kind == .place || item.kind == .activity, let coordinate = item.coordinate,
+           !district.boundingBox.covers(coordinate, margin: 300) {
+            return false
+        }
+        switch item.kind {
+        case .district:
+            selectDistrict(district, in: city)
+        case .poi:
+            if let poi = CangguPOICollection.load(for: district.id)?.pois.first(where: { $0.id == item.itemId }) {
+                selectVenuePOI(poi, in: district, city: city)
+                setViewPreset(.focus)
+            } else {
+                selectDistrict(district, in: city)
+            }
+        case .place, .activity:
+            selectDistrict(district, in: city)
+            if let coordinate = item.coordinate {
+                let offset = coordinate.sceneOffset(from: district.anchor)
+                fly(to: .point(SIMD3(offset.x, 5, offset.z)))
+            }
+        }
+        return true
     }
 
     /// Called when the user taps a `WorldCitySuggestion` row.
@@ -570,6 +618,22 @@ final class DiscoverViewModel: ObservableObject {
         case .poi(let poi, let district, let city):
             selectVenuePOI(poi, in: district, city: city)
             setViewPreset(.focus)
+        case .catalog(let item):
+            if !show(item), let city = manifest.allCities.first(where: { $0.id == item.cityId }) {
+                selectCity(city)
+                // Outside every 3D district: show where it is on the city map instead.
+                if let coordinate = item.coordinate {
+                    searchedPlace = item
+                    // The city card covers the lower part of the map: aim south of the spot so
+                    // that its pin shows above the card.
+                    let center = CLLocationCoordinate2D(latitude: coordinate.latitude - 0.0015,
+                                                        longitude: coordinate.longitude)
+                    withAnimation(.easeInOut(duration: 0.6)) {
+                        cameraPosition = .camera(MapCamera(centerCoordinate: center,
+                                                           distance: 1_500, heading: 0, pitch: 15))
+                    }
+                }
+            }
         }
     }
 
@@ -638,6 +702,7 @@ final class DiscoverViewModel: ObservableObject {
     }
 
     func selectDistrict(_ district: DistrictEntry, in city: CityEntry) {
+        searchedPlace = nil
         // Reset inspector controls to defaults on each new district open.
         // A freshly built scene always starts in OVERVIEW. Keeping DRONE/HUMAN/POI across a district
         // switch left the HUD claiming a mode the new scene never entered (no character, and the
@@ -696,6 +761,7 @@ final class DiscoverViewModel: ObservableObject {
     }
 
     func back() {
+        searchedPlace = nil
         switch state {
         case .districtExplore(let c, _):
             withAnimation(.easeInOut(duration: 0.35)) { state = .cityFocused(c) }
