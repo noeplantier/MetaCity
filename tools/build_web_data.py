@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Build the compact data the web viewer (web/) loads, from the app's own district files.
+"""Build the compact data the web viewer (web/) loads, from the app's own district files and, when
+they are there, the extras distilled by tools/build_web_extras.py (tools/web_extras/<id>.json).
 
     python3 tools/build_web_data.py
 
 Writes web/data/index.json and, for every district of the five cities, <id>.bin (geometry) and
 <id>.json (names, places of interest, landmarks). Run it again after changing a district file.
 
-Binary layout, little endian:
-    "MCD1", u32 buildings, u32 roads, u32 greens, f32 metres-per-unit
-    building: u8 style, u8 seed, u16 height (dm), u8 landmark, u8 0, u16 n, n x (i16 x, i16 z)
-    road/green: u8 kind, u8 0, u16 n, n x (i16 x, i16 z)
+Binary layout, little endian; a ring is u16 n, n x (i16 x, i16 z):
+    "MCD2", u32 buildings, roads, greens, waters, shores, bridges, f32 metres-per-unit
+    building: u8 style, u8 seed, u16 height (dm), u8 landmark, u8 flags, u16 min height (dm),
+              u8 roof shape, u8 wall material, u16 roof height (dm), [u8 r g b wall if flags&1],
+              [u8 r g b roof if flags&2], u8 rings, rings (outline first, then courtyards)
+    road, green: u8 kind, u8 0, ring
+    water: u8 rings, u8 0, rings (filled by parity)        shore: ring (water on its right)
+    bridge: u8 level*2 + rail, u8 width (half metres), ring
+    u8 has terrain; if 1: u8 0, u16 nx, u16 nz, f32 x0, f32 z0, f32 step, nx*nz x i16 (dm)
 """
 import json
 import math
@@ -19,6 +25,26 @@ import struct
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "MetaCity", "Resources")
 OUTPUT = os.path.join(ROOT, "web", "data")
+EXTRAS = os.path.join(ROOT, "tools", "web_extras")
+
+# Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
+# spiral of the Gherkin, temple roofs and lanterns). The others give way to detailed 3D parts.
+KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18}
+# markers whose position in the app data falls away from their building; OpenStreetMap's position
+SURVEYED_MARKERS = {
+    ("LaDefense", "Tour First"): (48.88883, 2.25165),        # way 82466977
+    ("LaDefense", "CNIT"): (48.89262, 2.23935),              # relation 3071527
+    ("Shibuya", "Shibuya 109"): (35.65965, 139.69874),       # way 55895868
+    ("Ginza", "GINZA SIX"): (35.66972, 139.76414),           # way 488225309
+}
+# stone and roof colours of landmarks drawn from surveyed parts that carry none
+LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sacré-Cœur's white travertine
+                 3: {"w": [230, 230, 226], "c": [222, 224, 224]},          # the arch's white marble
+                 5: {"w": [222, 216, 202], "c": [140, 150, 160], "t": 7},  # Portland stone under a lead dome
+                 8: {"w": [212, 202, 182]}}                                # Empire State limestone
+WALL_COLOUR, ROOF_COLOUR, PART = 1, 2, 4
+# roof rise as a share of the footprint's width, when a roof shape is mapped without its height
+RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
 # The five cities the web viewer ships, in menu order.
 CITIES = [("tokyo", "Tokyo"), ("paris", "Paris"), ("newyork", "New York"),
@@ -138,57 +164,190 @@ def pack_points(points, scale):
     return out
 
 
-def build_district(district):
-    with open(os.path.join(RESOURCES, district["dataPath"]), encoding="utf-8") as f:
-        data = json.load(f)
-    ident = district["id"]
+def unpack(flat):
+    """A ring of the extras: flat [x, z, x, z, ...] in decimetres."""
+    return [{"x": flat[i] / 10, "z": flat[i + 1] / 10} for i in range(0, len(flat) - 1, 2)]
 
-    every_point = [p for b in data["buildings"] for p in b["polygon"]]
-    every_point += [p for r in data["roads"] for p in r["points"]]
-    every_point += [p for g in data["greenZones"] for p in g["polygon"]]
-    reach = max(max(abs(p["x"]), abs(p["z"])) for p in every_point)
-    scale = max(0.1, reach / 32000)
 
-    body = bytearray()
-    names, landmarks, buildings = [], [], 0
+def middle(points):
+    return sum(p["x"] for p in points) / len(points), sum(p["z"] for p in points) / len(points)
+
+
+def contains(points, x, z):
+    hit = False
+    for i, a in enumerate(points):
+        b = points[i - 1]
+        if (a["z"] > z) != (b["z"] > z) and x < (b["x"] - a["x"]) * (z - a["z"]) / (b["z"] - a["z"]) + a["x"]:
+            hit = not hit
+    return hit
+
+
+def building_record(item, scale):
+    flags = (PART if item.get("part") else 0) | (WALL_COLOUR if item.get("w") else 0) | (ROOF_COLOUR if item.get("c") else 0)
+    height = min(max(item["h"], 0.5 if item.get("part") else 2.5), 650.0)
+    roof = item.get("s", 0)
+    rise = item.get("sh") or 0
+    if roof > 1 and not rise:
+        rise = min(math.sqrt(area(item["rings"][0])) * RISE.get(roof, 0.2), height * 0.4)
+    out = bytearray(struct.pack("<BBHBBHBBH", item["style"], item["seed"], round(height * 10), item.get("code", 0), flags,
+                                round(max(0, min(item.get("m", 0), height - 0.5)) * 10), roof, item.get("t", 0),
+                                round(max(0, min(rise, height)) * 10)))
+    if flags & WALL_COLOUR:
+        out += bytes(item["w"])
+    if flags & ROOF_COLOUR:
+        out += bytes(item["c"])
+    rings = [r for r in item["rings"] if len(r) >= 3][:255]
+    out.append(len(rings))
+    for ring in rings:
+        out += pack_points(ring, scale)
+    return out
+
+
+def read_extras(ident):
+    path = os.path.join(EXTRAS, ident + ".json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def estimated(style, footprint, seed):
+    table = HEIGHTS.get(style)
+    if table is None:
+        return 9.0 + fnv(seed + "_h") * 8.0
+    for limit, base, spread in table:
+        if limit is None or footprint < limit:
+            return base + fnv(seed + "_h") * spread
+
+
+def merge(data, ident, extras):
+    """Every building to draw: the app's own (with surveyed looks), the 3D parts that stand in for
+    some of them, and the courtyard buildings the app lacks. Returns (items, landmarks)."""
+    replaced, looks = set(extras.get("replaced", [])), extras.get("looks", {})
+    parts = []
+    for p in extras.get("parts", []):
+        rings = [unpack(r) for r in p["r"]]
+        if rings and len(rings[0]) >= 3:
+            parts.append(dict(p, rings=rings, part=True, style=STYLES.index(p["y"]),
+                              seed=int(fnv(str(p.get("host") or middle(rings[0]))) * 256) % 256,
+                              at=middle(rings[0])))
+
+    items, marks = [], []
+    taken = set()                                         # parts that a hand-shaped landmark hides
     for building in data["buildings"]:
         points = open_ring(building["polygon"])
         if len(points) < 3:
             continue
-        name = building.get("name")
+        osm, name = str(building["osmID"]), building.get("name")
         code, label = LANDMARKS.get((ident, name), (0, None))
-        height = LANDMARK_HEIGHTS.get((ident, name)) or display_height(building)
-        height = min(max(height, 2.5), 650.0)
-        style = STYLES.index(building["style"])
-        seed = int(fnv(building["osmID"]) * 256) % 256
-        body += struct.pack("<BBHBB", style, seed, round(height * 10), code, 0)
-        body += pack_points(points, scale)
-        if name:
-            names.append([buildings, name])
+        look = looks.get(osm, {})
+        height = LANDMARK_HEIGHTS.get((ident, name)) or look.get("h") or display_height(building)
         if code:
-            cx = sum(p["x"] for p in points) / len(points)
-            cz = sum(p["z"] for p in points) / len(points)
-            landmarks.append({"i": buildings, "label": label, "x": round(cx, 1), "z": round(cz, 1),
-                              "h": round(height, 1)})
-        buildings += 1
-
-    roads = 0
-    for road in data["roads"]:
-        kind = ROADS.get(road.get("kind"))
-        if kind is None or len(road["points"]) < 2:
+            x, z = middle(points)
+            within = [i for i, p in enumerate(parts) if p.get("host") == osm or contains(points, *p["at"])]
+            if code == 2:        # the app has the cathedral's treasury, not the cathedral: find the surveyed one
+                around = [i for i, p in enumerate(parts) if math.hypot(p["at"][0] - x, p["at"][1] - z) < 140 and p["h"] > 25]
+                if len(around) >= 3:
+                    marks.append((label, [parts[i] for i in around]))
+                    code = 0
+            elif code not in KEEP_SHAPE and len(within) >= 5 and max(parts[i]["h"] for i in within) > height * 0.6:
+                for i in within:
+                    for key, value in LANDMARK_LOOK.get(code, {}).items():
+                        parts[i].setdefault(key, value)
+                marks.append((label, [parts[i] for i in within]))
+                if name:
+                    max((parts[i] for i in within), key=lambda p: p["h"])["name"] = name
+                continue
+            else:
+                taken.update(within)
+        if osm in replaced and not code:
+            if name:
+                inside = [p for p in parts if p.get("host") == osm]
+                if inside:
+                    max(inside, key=lambda p: p["h"])["name"] = name
             continue
-        body += struct.pack("<BB", kind, 0) + pack_points(road["points"], scale)
-        roads += 1
+        item = dict(look, style=STYLES.index(building["style"]), seed=int(fnv(osm) * 256) % 256, h=height,
+                    rings=[points], code=code, name=name)
+        if code:
+            item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
+            marks.append((label, [item]))
+        items.append(item)
 
-    greens = 0
-    for green in data["greenZones"]:
-        points = open_ring(green["polygon"])
-        if len(points) < 3:
+    items += [p for i, p in enumerate(parts) if i not in taken]
+
+    for extra in extras.get("extras", []):
+        rings = [unpack(r) for r in extra["r"]]
+        if not rings or len(rings[0]) < 3:
             continue
-        body += struct.pack("<BB", GREENS.get(green.get("kind"), 0), 0) + pack_points(points, scale)
-        greens += 1
+        height = extra.get("h") or estimated(extra["y"], area(rings[0]), extra["osm"])
+        items.append(dict(extra, rings=rings, h=height, style=STYLES.index(extra["y"]),
+                          seed=int(fnv(extra["osm"]) * 256) % 256))
+    return items, marks
 
-    binary = b"MCD1" + struct.pack("<IIIf", buildings, roads, greens, scale) + bytes(body)
+
+def build_district(district):
+    with open(os.path.join(RESOURCES, district["dataPath"]), encoding="utf-8") as f:
+        data = json.load(f)
+    ident = district["id"]
+    extras = read_extras(ident)
+    items, marks = merge(data, ident, extras)
+
+    dropped = set(extras.get("dropRoads", []))
+    roads = [(ROADS[r["kind"]], r["points"]) for r in data["roads"]
+             if r.get("kind") in ROADS and len(r["points"]) >= 2 and str(r.get("osmID")) not in dropped]
+    roads += [(9, unpack(line)) for line in extras.get("pierLines", [])]
+    greens = [(GREENS.get(g.get("kind"), 0), open_ring(g["polygon"])) for g in data["greenZones"]]
+    greens += [(7, unpack(r)) for r in extras.get("ponds", [])]
+    greens += [(8, unpack(r)) for r in extras.get("beaches", [])]
+    greens += [(9, unpack(r)) for r in extras.get("piers", [])]
+    greens = [(kind, points) for kind, points in greens if len(points) >= 3]
+    waters = [[unpack(r) for r in rings][:255] for rings in extras.get("water", [])]
+    shores = [unpack(line) for line in extras.get("shores", [])]
+    bridges = [(b["k"], b["w"], unpack(b["p"])) for b in extras.get("bridges", [])]
+    terrain = extras.get("terrain")
+
+    every_point = [p for item in items for ring in item["rings"] for p in ring]
+    every_point += [p for _, points in roads + greens for p in points]
+    every_point += [p for rings in waters for ring in rings for p in ring]
+    reach = max(max(abs(p["x"]), abs(p["z"])) for p in every_point)
+    scale = max(0.1, reach / 32000)
+
+    body = bytearray()
+    names, named, numbers = [], set(), {}
+    for number, item in enumerate(items):
+        numbers[id(item)] = number
+        body += building_record(item, scale)
+    for item in sorted(items, key=lambda i: -i["h"]):             # one entry per name: the tallest
+        if item.get("name") and item["name"] not in named:
+            named.add(item["name"])
+            names.append([numbers[id(item)], item["name"]])
+    names.sort()
+
+    landmarks = []
+    for label, group in marks:
+        best = max(group, key=lambda i: i["h"])
+        x, z = middle([p for item in group for p in item["rings"][0]])
+        landmarks.append({"i": numbers[id(best)], "label": label, "x": round(x, 1), "z": round(z, 1),
+                          "h": round(min(650.0, best["h"]), 1)})
+
+    for kind, points in roads + greens:
+        body += struct.pack("<BB", kind, 0) + pack_points(points, scale)
+    for rings in waters:
+        body += struct.pack("<BB", len(rings), 0)
+        for ring in rings:
+            body += pack_points(ring, scale)
+    for line in shores:
+        body += pack_points(line, scale)
+    for kind, width, line in bridges:
+        body += struct.pack("<BB", kind, min(255, round(width * 2))) + pack_points(line, scale)
+    if terrain:
+        body += struct.pack("<BBHHfff", 1, 0, terrain["nx"], terrain["nz"], terrain["x0"], terrain["z0"], terrain["step"])
+        body += struct.pack(f"<{len(terrain['h'])}h", *terrain["h"])
+    else:
+        body += b"\x00"
+
+    binary = b"MCD2" + struct.pack("<IIIIIIf", len(items), len(roads), len(greens), len(waters), len(shores),
+                                   len(bridges), scale) + bytes(body)
 
     lat, lon = data["anchorLatitude"], data["anchorLongitude"]
     metres_per_lon = 111_320 * math.cos(math.radians(lat))
@@ -197,6 +356,9 @@ def build_district(district):
     if os.path.exists(poi_path):
         with open(poi_path, encoding="utf-8") as f:
             for poi in json.load(f)["pois"]:
+                place = SURVEYED_MARKERS.get((ident, poi["name"]))
+                if place:
+                    poi = {**poi, "latitude": place[0], "longitude": place[1]}
                 pois.append({"name": poi["name"], "category": poi.get("category"),
                              "featured": poi.get("tier") == "featured",
                              "text": poi.get("description") or "",
@@ -209,7 +371,7 @@ def build_district(district):
         meta["hero"] = next(i for i, mark in enumerate(landmarks) if mark["label"] == label)
         if bearing is not None:
             meta["bearing"] = bearing
-    return binary, meta, buildings
+    return binary, meta, len(items)
 
 
 def main():

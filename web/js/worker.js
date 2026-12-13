@@ -1,14 +1,18 @@
 // Turns a district's compact binary (tools/build_web_data.py) into GPU-ready meshes, off the
-// main thread: extruded buildings with their roofs, landmark shapes, ground layers and trees.
+// main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
+// walls and bridges, ground layers, street furniture and trees.
 'use strict';
 
-const STRIDE = 24;   // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags
+// f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
+// u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
+const STRIDE = 32;
 
 // Materials, shared with the shaders in renderer.js.
 const M = {
   WALL: 0, FLAT: 1, TILE: 2, ZINC: 3, EQUIPMENT: 4, WOOD: 5, GLASS: 6, GHERKIN: 7, WHITE: 8,
   VERMILION: 9, TEMPLE_ROOF: 10, LANTERN: 11, CLOCK: 12, LEAD: 13, STEEL: 14, STONE: 15,
-  THATCH: 16, BEACON: 17, SIGN: 18, BRACED: 19, GOTHIC: 20,
+  THATCH: 16, BEACON: 17, SIGN: 18, BRACED: 19, GOTHIC: 20, METAL: 21, QUAY: 22, SCREEN: 23, DECK: 24, TRACK: 25,
+  BAROQUE: 26,
 };
 
 const STYLE = {
@@ -17,8 +21,16 @@ const STYLE = {
   madrileno: 11, romanOchre: 12, nycBrick: 13, laStucco: 14,
 };
 
+// Building flags and roof shapes, as written by tools/build_web_data.py.
+const F = { WALL_COLOUR: 1, ROOF_COLOUR: 2, PART: 4 };
+const ROOF = { AUTO: 0, FLAT: 1, GABLED: 2, HIPPED: 3, PYRAMIDAL: 4, DOME: 5, ONION: 6, SKILLION: 7, ROUND: 8, MANSARD: 9 };
+const WALL_MATERIAL = [null, M.GLASS, M.STONE, M.WALL, M.STEEL, M.WOOD, M.WHITE, M.BAROQUE];
+
 // Window spacing along a facade, per style. The fragment shader uses the same table.
 const SPACING = [1.6, 2.8, 2.6, 3.0, 3.2, 3.6, 3.2, 2.4, 2.4, 2.5, 2.4, 2.5, 2.6, 2.2, 3.0];
+
+const ROAD_WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5, 4];
+const WATER_DEPTH = 3.5;       // quays stand this high above the river in the flat cities
 
 // ---------------------------------------------------------------------------------- random
 
@@ -35,7 +47,7 @@ function random(seed) {
 
 // ---------------------------------------------------------------------------------- polygons
 // A ring is an array of [x, z]. After `oriented`, its shoelace area is positive, which makes
-// (dz, -dx) the outward normal of each edge.
+// (dz, -dx) the outward normal of each edge. Holes are oriented the other way round.
 
 function signedArea(ring) {
   let total = 0;
@@ -85,14 +97,17 @@ function triangulate(ring) {
   if (signedArea(ring) < 0) order.reverse();
   const out = [];
   while (order.length > 3) {
+    const n = order.length;
+    const reflex = [];
+    for (let i = 0; i < n; i++) {
+      if (turn(ring[order[(i + n - 1) % n]], ring[order[i]], ring[order[(i + 1) % n]]) <= 1e-9) reflex.push(order[i]);
+    }
     let cut = -1;
-    for (let i = 0; i < order.length && cut < 0; i++) {
-      const a = ring[order[(i + order.length - 1) % order.length]];
-      const b = ring[order[i]];
-      const c = ring[order[(i + 1) % order.length]];
+    for (let i = 0; i < n && cut < 0; i++) {
+      const a = ring[order[(i + n - 1) % n]], b = ring[order[i]], c = ring[order[(i + 1) % n]];
       if (turn(a, b, c) <= 1e-6) continue;
       let blocked = false;
-      for (const j of order) {
+      for (const j of reflex) {
         const p = ring[j];
         if (p === a || p === b || p === c) continue;
         if (turn(a, b, p) > 0 && turn(b, c, p) > 0 && turn(c, a, p) > 0) { blocked = true; break; }
@@ -100,18 +115,56 @@ function triangulate(ring) {
       if (!blocked) cut = i;
     }
     if (cut < 0) { order.splice(0, 1); continue; }   // degenerate ring: drop a point and go on
-    out.push(order[(cut + order.length - 1) % order.length], order[cut], order[(cut + 1) % order.length]);
+    out.push(order[(cut + n - 1) % n], order[cut], order[(cut + 1) % n]);
     order.splice(cut, 1);
   }
   if (order.length === 3) out.push(order[0], order[1], order[2]);
   return out;
 }
 
+/// Joins each hole to the outline by a two-way slit, so ear clipping can fill around them.
+function bridged(rings) {
+  let outline = oriented(rings[0]).slice();
+  const holes = rings.slice(1).map(h => (signedArea(h) > 0 ? h.slice().reverse() : h))
+    .sort((a, b) => Math.max(...b.map(p => p[0])) - Math.max(...a.map(p => p[0])));
+  for (const hole of holes) {
+    let m = 0;
+    for (let i = 1; i < hole.length; i++) if (hole[i][0] > hole[m][0]) m = i;
+    const from = hole[m];
+    let best = Infinity, at = -1;
+    for (let i = 0; i < outline.length; i++) {
+      const a = outline[i], b = outline[(i + 1) % outline.length];
+      if ((a[1] - from[1]) * (b[1] - from[1]) > 0 || a[1] === b[1]) continue;
+      const x = a[0] + (from[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+      if (x >= from[0] - 1e-6 && x < best) { best = x; at = a[0] > b[0] ? i : (i + 1) % outline.length; }
+    }
+    if (at < 0) continue;
+    // a reflex corner inside the sight triangle would hide the chosen one: take the flattest
+    const corner = outline[at], hit = [best, from[1]];
+    let flattest = Infinity;
+    for (let i = 0; i < outline.length; i++) {
+      const p = outline[i];
+      if (p[0] < from[0] || (p[0] === corner[0] && p[1] === corner[1])) continue;
+      const side = [turn(from, hit, p), turn(hit, corner, p), turn(corner, from, p)];
+      if (side.every(s => s >= 0) || side.every(s => s <= 0)) {
+        const slope = Math.abs(p[1] - from[1]) / Math.max(1e-6, p[0] - from[0]);
+        if (slope < flattest) { flattest = slope; at = i; }
+      }
+    }
+    const loop = [];
+    for (let i = 0; i <= hole.length; i++) loop.push(hole[(m + i) % hole.length]);
+    outline = [...outline.slice(0, at + 1), ...loop.map(p => [p[0], p[1]]), [outline[at][0], outline[at][1]],
+               ...outline.slice(at + 1)];
+  }
+  return outline;
+}
+
 function scaled(ring, c, s) {
   return ring.map(p => [c[0] + (p[0] - c[0]) * s, c[1] + (p[1] - c[1]) * s]);
 }
 
-/// Moves every edge inward by d. Returns null when the shape would fold over itself.
+/// Moves every edge inward by d (into the building, so a hole grows). Returns null when the
+/// shape would fold over itself.
 function inset(ring, d) {
   const n = ring.length, out = [];
   for (let i = 0; i < n; i++) {
@@ -128,7 +181,7 @@ function inset(ring, d) {
     const a = ring[i], b = ring[(i + 1) % n], c = out[i], e = out[(i + 1) % n];
     if ((b[0] - a[0]) * (e[0] - c[0]) + (b[1] - a[1]) * (e[1] - c[1]) <= 0) return null;
   }
-  return signedArea(out) > 0 ? out : null;
+  return signedArea(out) * signedArea(ring) > 0 ? out : null;
 }
 
 /// Smallest rectangle around the ring: centre, long axis (ux, uz), length and width.
@@ -167,15 +220,6 @@ function rect(cx, cz, len, wid, ux = 1, uz = 0) {
   ]);
 }
 
-function circle(cx, cz, r, sides) {
-  const out = [];
-  for (let i = 0; i < sides; i++) {
-    const a = i / sides * Math.PI * 2;
-    out.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
-  }
-  return oriented(out);
-}
-
 // ---------------------------------------------------------------------------------- mesh
 
 class Mesh {
@@ -183,6 +227,8 @@ class Mesh {
     this.capacity = 0;
     this.n = 0;
     this.index = [];
+    this.base = 0;          // height of the ground under what is being built
+    this.tint = null;       // [r, g, b] in 0..255 when the map gives a colour
     this.min = [Infinity, Infinity, Infinity];
     this.max = [-Infinity, -Infinity, -Infinity];
     this.grow(2048);
@@ -201,17 +247,22 @@ class Mesh {
 
   vertex(x, y, z, nx, ny, nz, mat, u, v, info) {
     if (this.n === this.capacity) this.grow(this.capacity * 2);
-    const o = this.n * STRIDE;
-    this.f32[o / 4] = x; this.f32[o / 4 + 1] = y; this.f32[o / 4 + 2] = z;
+    const o = this.n * STRIDE, high = y + this.base;
+    this.f32[o / 4] = x; this.f32[o / 4 + 1] = high; this.f32[o / 4 + 2] = z;
     this.i8[o + 12] = Math.round(nx * 127); this.i8[o + 13] = Math.round(ny * 127);
     this.i8[o + 14] = Math.round(nz * 127); this.i8[o + 15] = mat;
     this.i16[o / 2 + 8] = Math.max(-32767, Math.min(32767, Math.round(u * 20)));
     this.i16[o / 2 + 9] = Math.max(-32767, Math.min(32767, Math.round(v * 20)));
     this.u8[o + 20] = info.seed; this.u8[o + 21] = info.style;
     this.u8[o + 22] = info.cols || 0; this.u8[o + 23] = info.flags || 0;
+    if (this.tint) {
+      this.u8[o + 24] = this.tint[0]; this.u8[o + 25] = this.tint[1]; this.u8[o + 26] = this.tint[2];
+      this.u8[o + 27] = 255;
+    }
+    this.f32[o / 4 + 7] = this.base;
     const min = this.min, max = this.max;
     if (x < min[0]) min[0] = x; if (x > max[0]) max[0] = x;
-    if (y < min[1]) min[1] = y; if (y > max[1]) max[1] = y;
+    if (high < min[1]) min[1] = high; if (high > max[1]) max[1] = high;
     if (z < min[2]) min[2] = z; if (z > max[2]) max[2] = z;
     return this.n++;
   }
@@ -241,7 +292,7 @@ class Mesh {
     }
   }
 
-  /// Vertical walls around a positive-area ring. uv: metres from the middle of the edge, and
+  /// Vertical walls around a ring (outline or hole). uv: metres from the middle of the edge, and
   /// metres below the top of the wall.
   walls(ring, y0, y1, mat, info, spacing) {
     for (let i = 0; i < ring.length; i++) {
@@ -260,11 +311,16 @@ class Mesh {
   cap(ring, y, mat, info) {
     const triangles = triangulate(ring);
     const first = this.n;
-    for (const p of ring) this.vertex(p[0], y, p[1], 0, 1, 0, mat, 0, 0, info);
+    for (const p of ring) this.vertex(p[0], y, p[1], 0, 1, 0, mat, p[0] % 1000, p[1] % 1000, info);
     // positive area in (x, z) is clockwise seen from above, so each triangle is emitted reversed
     for (let i = 0; i < triangles.length; i += 3) {
       this.index.push(first + triangles[i], first + triangles[i + 2], first + triangles[i + 1]);
     }
+  }
+
+  /// A flat top with its courtyards left open.
+  lid(rings, y, mat, info) {
+    this.cap(rings.length > 1 ? bridged(rings) : rings[0], y, mat, info);
   }
 
   prism(ring, y0, y1, wall, roof, info, spacing) {
@@ -275,14 +331,16 @@ class Mesh {
   /// Sloped sides from one ring to another with the same number of points (roofs, tapers).
   loft(low, y0, high, y1, mat, info) {
     const c = centroid(low);
+    const hole = signedArea(low) < 0;
     let run = 0;
     for (let i = 0; i < low.length; i++) {
       const j = (i + 1) % low.length;
       const a = low[i], b = low[j], d = high[i], e = high[j];
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const rise = Math.hypot(y1 - y0, Math.hypot((d[0] + e[0] - a[0] - b[0]) / 2, (d[1] + e[1] - a[1] - b[1]) / 2));
-      const out = [(a[0] + b[0]) / 2 - c[0], 0.01, (a[1] + b[1]) / 2 - c[1]];
+      let out = [(a[0] + b[0]) / 2 - c[0], 0.01, (a[1] + b[1]) / 2 - c[1]];
       if (y1 > y0) out[1] = l * 0.2;
+      if (hole) out = [-out[0], Math.abs(out[1]), -out[2]];
       this.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [e[0], y1, e[1]], [d[0], y1, d[1]]],
                 mat, info, out, [[run, 0], [run + l, 0], [run + l, rise], [run, rise]]);
       run += l;
@@ -347,18 +405,93 @@ function pitched(mesh, ring, y, pitch, maxInset, overhang, mat, info) {
   return y;
 }
 
-function mansard(mesh, ring, y, info) {
+/// Zinc mansard over a block, courtyards included.
+function mansard(mesh, rings, y, info, rise = 2.5) {
   for (const depth of [1.1, 0.6]) {
-    const top = inset(ring, depth);
-    if (top) {
-      mesh.loft(ring, y, top, y + 2.5, M.ZINC, info);
-      const peak = inset(top, depth * 0.9);
-      if (peak) { mesh.loft(top, y + 2.5, peak, y + 3.1, M.ZINC, info); mesh.cap(peak, y + 3.1, M.ZINC, info); }
-      else mesh.cap(top, y + 2.5, M.ZINC, info);
+    const tops = rings.map(r => inset(r, depth * rise / 2.5));
+    if (tops.every(Boolean)) {
+      rings.forEach((r, i) => mesh.loft(r, y, tops[i], y + rise, M.ZINC, info));
+      const peak = rings.length === 1 && inset(tops[0], depth * 0.9);
+      if (peak) { mesh.loft(tops[0], y + rise, peak, y + rise + 0.6, M.ZINC, info); mesh.cap(peak, y + rise + 0.6, M.ZINC, info); }
+      else mesh.lid(tops, y + rise, M.ZINC, info);
       return;
     }
   }
-  mesh.cap(ring, y, M.ZINC, info);
+  mesh.lid(rings, y, M.ZINC, info);
+}
+
+function pyramid(mesh, ring, y, rise, mat, info) {
+  const c = centroid(ring);
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    mesh.face([[a[0], y, a[1]], [b[0], y, b[1]], [c[0], y + rise, c[1]]], mat, info,
+              [(a[0] + b[0]) / 2 - c[0], 1, (a[1] + b[1]) / 2 - c[1]], [[0, 0], [l, 0], [l / 2, rise]]);
+  }
+}
+
+const DOME = [[1, 0], [0.97, 0.26], [0.88, 0.5], [0.72, 0.71], [0.5, 0.87], [0.26, 0.97], [0.03, 1]];
+const ONION = [[1, 0], [1.14, 0.17], [1.11, 0.33], [0.86, 0.5], [0.5, 0.66], [0.22, 0.81], [0.03, 1]];
+
+function domed(mesh, ring, y, rise, mat, info, profile) {
+  const c = centroid(ring);
+  for (let k = 0; k + 1 < profile.length; k++) {
+    mesh.loft(scaled(ring, c, profile[k][0]), y + rise * profile[k][1],
+              scaled(ring, c, profile[k + 1][0]), y + rise * profile[k + 1][1], mat, info);
+  }
+}
+
+function gabled(mesh, ring, y, rise, mat, wall, info) {
+  const box = orientedBox(ring);
+  if (!box || Math.abs(signedArea(ring)) / Math.max(1, box.size) < 0.72) {
+    return void pitched(mesh, ring, y, rise / 4, 4, 0.1, mat, info);
+  }
+  const { cx, cz, ux, uz, len, wid } = box;
+  const at = (u, w, h) => [cx + ux * u - uz * w, y + h, cz + uz * u + ux * w];
+  const l = len / 2, b = wid / 2;
+  for (const side of [-1, 1]) {
+    mesh.face([at(-l, b * side, 0), at(l, b * side, 0), at(l, 0, rise), at(-l, 0, rise)], mat, info,
+              [-uz * side, 0.8, ux * side], [[0, 0], [len, 0], [len, Math.hypot(b, rise)], [0, Math.hypot(b, rise)]]);
+    mesh.face([at(l * side, -b, 0), at(l * side, b, 0), at(l * side, 0, rise)], wall, { ...info, cols: 0 },
+              [ux * side, 0, uz * side], [[-b, -rise], [b, -rise], [0, 0]]);
+  }
+}
+
+/// One slope from one long side to the other.
+function skillion(mesh, ring, y, rise, mat, wall, info) {
+  const box = orientedBox(ring);
+  if (!box) return void mesh.cap(ring, y, mat, info);
+  const { ux, uz, wid, cx, cz } = box;
+  const top = p => y + rise * Math.max(0, Math.min(1, ((-(p[0] - cx) * uz + (p[1] - cz) * ux) / Math.max(0.1, wid)) + 0.5));
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    mesh.face([[b[0], y, b[1]], [a[0], y, a[1]], [a[0], top(a), a[1]], [b[0], top(b), b[1]]], wall,
+              { ...info, cols: 0 }, [b[1] - a[1], 0, a[0] - b[0]], [[l, 0], [0, 0], [0, top(a) - y], [l, top(b) - y]]);
+  }
+  const triangles = triangulate(ring);
+  for (let i = 0; i < triangles.length; i += 3) {
+    const corners = [0, 1, 2].map(k => ring[triangles[i + k]]);
+    mesh.face(corners.map(p => [p[0], top(p), p[1]]), mat, info, [0, 1, 0]);
+  }
+}
+
+/// A barrel vault along the long axis.
+function vault(mesh, ring, y, rise, mat, info) {
+  const box = orientedBox(ring);
+  if (!box) return void mesh.cap(ring, y, mat, info);
+  const { cx, cz, ux, uz, len, wid } = box;
+  const at = (u, w, h) => [cx + ux * u - uz * w, y + h, cz + uz * u + ux * w];
+  const steps = 8, arc = k => [-wid / 2 * Math.cos(k / steps * Math.PI), rise * Math.sin(k / steps * Math.PI)];
+  for (let k = 0; k < steps; k++) {
+    const [w0, h0] = arc(k), [w1, h1] = arc(k + 1);
+    const side = (w0 + w1) / 2 / Math.max(1, wid / 2);
+    mesh.face([at(-len / 2, w0, h0), at(len / 2, w0, h0), at(len / 2, w1, h1), at(-len / 2, w1, h1)], mat, info,
+              [-uz * side, 1 - Math.abs(side) + 0.2, ux * side]);
+    for (const end of [-1, 1]) {
+      mesh.face([at(len / 2 * end, 0, 0), at(len / 2 * end, w0, h0), at(len / 2 * end, w1, h1)], mat, info,
+                [ux * end, 0, uz * end]);
+    }
+  }
 }
 
 /// Low wall around a flat roof, so it reads as a roof from above.
@@ -525,14 +658,14 @@ const LANDMARKS = {
   4(mesh, b, info) {            // Elizabeth Tower
     const [cx, cz] = b.c;
     const stone = { ...info, style: STYLE.colonial };
-    mesh.walls(rect(cx, cz, 12.5, 12.5), 0, 58, M.WALL, stone, 2.4);
+    mesh.walls(rect(cx, cz, 12.5, 12.5), 0, 58, M.GOTHIC, stone, 2.4);
     mesh.box(cx, cz, 14.5, 14.5, 58, 70, M.STONE, stone);
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = cx + dx * 7.35, z = cz + dz * 7.35, sx = -dz * 4.6, sz = dx * 4.6;
       mesh.face([[x - sx, 59.4, z - sz], [x + sx, 59.4, z + sz], [x + sx, 68.6, z + sz], [x - sx, 68.6, z - sz]],
                 M.CLOCK, info, [dx, 0, dz], [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
     }
-    mesh.box(cx, cz, 12, 12, 70, 76, M.WALL, stone);
+    mesh.box(cx, cz, 12, 12, 70, 76, M.GOTHIC, stone);
     mesh.loft(rect(cx, cz, 13.5, 13.5), 76, rect(cx, cz, 4, 4), 88, M.LEAD, stone);
     mesh.spire(cx, cz, 2, 88, 96, M.STEEL, stone);
   },
@@ -693,17 +826,75 @@ const LANDMARKS = {
 
 const JAPAN = 'tokyo', BALI = 'denpasar';
 
+const roofMaterial = (city, style) => city === BALI ? M.TILE
+  : city === JAPAN ? (style === STYLE.religious ? M.TEMPLE_ROOF : M.ZINC)
+  : city === 'paris' && style !== STYLE.religious ? M.ZINC : M.LEAD;       // no dormers on a cathedral
+
+/// Walls of a place of worship: pointed windows, red timber or bare stone.
+const sacredWall = city => city === JAPAN ? M.VERMILION : city === BALI ? M.STONE : M.GOTHIC;
+
+/// A pitched roof running round courtyards: slopes up from the street and courtyard walls, to a
+/// flat ridge.
+function ringRoof(mesh, rings, y, rise, mat, info) {
+  for (const depth of [5, 3.5, 2.2, 1.2]) {
+    const tops = rings.map(r => inset(r, depth));
+    if (!tops.every(Boolean)) continue;
+    rings.forEach((r, i) => mesh.loft(r, y, tops[i], y + rise, mat, info));
+    const tint = mesh.tint;
+    mesh.tint = null;
+    mesh.lid(tops, y + rise, M.FLAT, info);
+    mesh.tint = tint;
+    return;
+  }
+  mesh.lid(rings, y + rise, M.FLAT, info);
+}
+
+/// Walls up to the eaves and the roof the map describes. Holes stay open courtyards.
+function shaped(mesh, b, city, info, y0, wall) {
+  const { rings, ring, h, roof, style } = b;
+  const eave = Math.max(y0 + 0.5, h - b.roofH);
+  const rise = h - eave;
+  const paint = () => { mesh.tint = b.roofColour; };
+  for (const r of rings) mesh.walls(r, y0, eave, wall, info);
+  paint();
+  const mat = roof === ROOF.PYRAMIDAL && rise > 150 ? M.GLASS : roofMaterial(city, style);   // a glass spire
+  if (rings.length > 1 && rise >= 0.3 && (roof === ROOF.GABLED || roof === ROOF.HIPPED)) {
+    ringRoof(mesh, rings, eave, rise, mat, info);
+  } else if (rings.length > 1 || roof === ROOF.FLAT || roof === ROOF.AUTO || rise < 0.3) {
+    if (roof === ROOF.MANSARD) mansard(mesh, rings, eave, info, Math.max(2, rise));
+    else mesh.lid(rings, h, M.FLAT, info);
+  } else if (roof === ROOF.GABLED) gabled(mesh, ring, eave, rise, mat, wall, info);
+  else if (roof === ROOF.HIPPED) pitched(mesh, ring, eave, 1, rise, 0.1, mat, info);
+  else if (roof === ROOF.PYRAMIDAL) pyramid(mesh, ring, eave, rise, mat, info);
+  else if (roof === ROOF.DOME) domed(mesh, ring, eave, rise, M.LEAD, info, DOME);
+  else if (roof === ROOF.ONION) domed(mesh, ring, eave, rise, M.LEAD, info, ONION);
+  else if (roof === ROOF.SKILLION) skillion(mesh, ring, eave, rise, mat, wall, info);
+  else if (roof === ROOF.ROUND) vault(mesh, ring, eave, rise, mat, info);
+  else if (roof === ROOF.MANSARD) mansard(mesh, rings, eave, info, rise);
+  mesh.tint = null;
+}
+
 function building(mesh, b, city) {
   const { ring, h, style, seed } = b;
   const info = { seed, style, flags: 0 };
   const rnd = random(seed * 131 + Math.round(b.c[0] * 7 + b.c[1] * 13));
+  mesh.tint = b.wallColour;
   if (b.landmark && LANDMARKS[b.landmark] && b.box) {
+    mesh.tint = null;
     LANDMARKS[b.landmark](mesh, b, info);
     return;
   }
   const box = b.box;
   const size = Math.abs(signedArea(ring));
-  if (!box) { mesh.prism(ring, 0, h, M.WALL, M.FLAT, info); return; }
+  if (!box) { mesh.prism(ring, b.minH, h, M.WALL, M.FLAT, info); return; }
+
+  if (b.flags & F.PART) {                               // a piece of a building, as surveyed
+    info.flags = 0;
+    const glassy = !b.wallMaterial && (style === STYLE.modernGlass || h > 90);
+    const wall = WALL_MATERIAL[b.wallMaterial] ?? (style === STYLE.religious ? sacredWall(city) : glassy ? M.GLASS : M.WALL);
+    shaped(mesh, b, city, info, b.minH, wall);
+    return;
+  }
 
   if (style === STYLE.religious) {
     if (city === JAPAN) { temple(mesh, ring, h, info); return; }
@@ -713,14 +904,34 @@ function building(mesh, b, city) {
       pitched(mesh, ring, h * 0.55, 0.95, 3.5, 0.9, M.THATCH, info);
       return;
     }
-    mesh.walls(ring, 0, h, M.GOTHIC, info);
-    const ridge = pitched(mesh, ring, h, 1.1, 7, 0.4, M.LEAD, info);
-    if (h > 14 && size > 250) {
-      const x = box.cx - box.ux * box.len * 0.4, z = box.cz - box.uz * box.len * 0.4;
-      mesh.box(x, z, 6, 6, 0, ridge + 6, M.STONE, info, box.ux, box.uz);
-      mesh.loft(rect(x, z, 6.6, 6.6, box.ux, box.uz), ridge + 6,
-                rect(x, z, 0.3, 0.3, box.ux, box.uz), ridge + 18, M.LEAD, info);
+    if (b.rings.length === 1) {
+      mesh.walls(ring, 0, h, M.GOTHIC, info);
+      const ridge = pitched(mesh, ring, h, 1.1, 7, 0.4, M.LEAD, info);
+      if (h > 14 && size > 250) {
+        const x = box.cx - box.ux * box.len * 0.4, z = box.cz - box.uz * box.len * 0.4;
+        mesh.box(x, z, 6, 6, 0, ridge + 6, M.STONE, info, box.ux, box.uz);
+        mesh.loft(rect(x, z, 6.6, 6.6, box.ux, box.uz), ridge + 6,
+                  rect(x, z, 0.3, 0.3, box.ux, box.uz), ridge + 18, M.LEAD, info);
+      }
+      return;
     }
+  }
+
+  if (b.roof !== ROOF.AUTO && b.roof !== ROOF.FLAT) {       // the map says what the roof looks like
+    info.flags = h < 40 && style !== STYLE.government ? 1 : 0;
+    if (style === STYLE.religious) info.flags = 0;
+    shaped(mesh, b, city, info, 0, style === STYLE.religious ? sacredWall(city) : M.WALL);
+    return;
+  }
+
+  if (b.rings.length > 1) {                                  // a block around its courtyards
+    info.flags = h < 60 && style !== STYLE.government ? 1 : 0;
+    const eave = style === STYLE.haussmannien && h >= 9 ? h - 2.6 : h;
+    for (const r of b.rings) mesh.walls(r, 0, eave, style === STYLE.religious ? sacredWall(city) : M.WALL, info);
+    mesh.tint = b.roofColour;
+    if (eave < h) mansard(mesh, b.rings, eave, info);
+    else if (city === JAPAN || city === 'newyork' || style === STYLE.modernConcrete) mesh.lid(b.rings, h, M.FLAT, info);
+    else mesh.lid(b.rings, h, M.ZINC, info);
     return;
   }
 
@@ -730,6 +941,7 @@ function building(mesh, b, city) {
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
     const thatched = size < 45 && rnd() < 0.5;
+    mesh.tint = b.roofColour;
     pitched(mesh, ring, eave, 0.78, 3.6, 0.75, thatched ? M.THATCH : M.TILE, info);
     return;
   }
@@ -738,6 +950,7 @@ function building(mesh, b, city) {
     const eave = Math.max(2.6, h * 0.72);
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
+    mesh.tint = b.roofColour;
     pitched(mesh, ring, eave, 0.55, 3.0, 0.7, M.TEMPLE_ROOF, info);
     return;
   }
@@ -746,6 +959,7 @@ function building(mesh, b, city) {
       style === STYLE.romanOchre || style === STYLE.laStucco) {
     const eave = Math.max(2.8, h - 2);
     mesh.walls(ring, 0, eave, M.WALL, info);
+    mesh.tint = b.roofColour;
     pitched(mesh, ring, eave, 0.62, 3.6, 0.3, M.TILE, info);
     return;
   }
@@ -755,7 +969,9 @@ function building(mesh, b, city) {
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
     parapet(mesh, ring, eave - 0.05, 0.35, info);
-    mansard(mesh, ring, eave, info);
+    mesh.tint = b.roofColour;
+    mansard(mesh, [ring], eave, info);
+    mesh.tint = null;
     const count = Math.min(4, Math.floor(box.len / 7));
     for (let i = 0; i < count; i++) {
       const u = (i + 0.5) / count * box.len * 0.8 - box.len * 0.4;
@@ -772,7 +988,9 @@ function building(mesh, b, city) {
     const eave = Math.max(3, h - 1.6);
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
+    mesh.tint = b.roofColour;
     pitched(mesh, ring, eave, 0.5, 4.5, 0.2, M.ZINC, info);
+    mesh.tint = b.wallColour;
     for (let i = 0; i < 2; i++) {
       const p = pointInside(ring, box, rnd, 1.5);
       if (p) mesh.box(p[0], p[1], 1.5, 0.6, eave, eave + 3.2, M.WALL, info, box.ux, box.uz, M.TILE);
@@ -799,7 +1017,9 @@ function building(mesh, b, city) {
   }
 
   mesh.walls(ring, 0, h, wall, info);
+  mesh.tint = b.roofColour;
   mesh.cap(ring, h, M.FLAT, info);
+  mesh.tint = null;
   if (size > 60) parapet(mesh, ring, h, glassTower ? 2.2 : 0.8, info);
 
   if (size > 150 && box.wid > 7) {
@@ -817,27 +1037,50 @@ function building(mesh, b, city) {
     const p = pointInside(ring, box, rnd, 4);
     if (p) waterTower(mesh, p, h, info);
   }
-  if (city === JAPAN && h > 11 && h < 55 && style !== STYLE.government && rnd() < 0.3) {
-    // the vertical shop sign that runs up one corner of a Tokyo block
-    let longest = 0, length = 0;
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], c = ring[(i + 1) % ring.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (l > length) { length = l; longest = i; }
-    }
-    if (length > 5) {
-      const a = ring[longest], c = ring[(longest + 1) % ring.length];
-      const dx = (c[0] - a[0]) / length, dz = (c[1] - a[1]) / length;
-      const x = a[0] + dx * 1.4 + dz * 0.45, z = a[1] + dz * 1.4 - dx * 0.45;
-      const sx = dz * 0.45, sz = -dx * 0.45, top = Math.min(h - 0.8, 4 + rnd() * 30);
-      for (const side of [1, -1]) {
-        const ox = dx * 0.12 * side, oz = dz * 0.12 * side;
-        mesh.face([[x - sx + ox, 3.6, z - sz + oz], [x + sx + ox, 3.6, z + sz + oz],
-                   [x + sx + ox, top, z + sz + oz], [x - sx + ox, top, z - sz + oz]],
-                  M.SIGN, info, [dx * side, 0, dz * side],
-                  [[-0.45, 0], [0.45, 0], [0.45, top - 3.6], [-0.45, top - 3.6]]);
-      }
-    }
+  if (city === JAPAN && h > 11 && h < 55 && style !== STYLE.government && rnd() < 0.3) shopSign(mesh, ring, h, info, rnd);
+}
+
+/// The vertical shop sign that runs up one corner of a Tokyo block.
+function shopSign(mesh, ring, h, info, rnd) {
+  let longest = 0, length = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], c = ring[(i + 1) % ring.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (l > length) { length = l; longest = i; }
   }
+  if (length <= 5) return;
+  const a = ring[longest], c = ring[(longest + 1) % ring.length];
+  const dx = (c[0] - a[0]) / length, dz = (c[1] - a[1]) / length;
+  const x = a[0] + dx * 1.4 + dz * 0.45, z = a[1] + dz * 1.4 - dx * 0.45;
+  const sx = dz * 0.45, sz = -dx * 0.45, top = Math.min(h - 0.8, 4 + rnd() * 30);
+  for (const side of [1, -1]) {
+    const ox = dx * 0.12 * side, oz = dz * 0.12 * side;
+    mesh.face([[x - sx + ox, 3.6, z - sz + oz], [x + sx + ox, 3.6, z + sz + oz],
+               [x + sx + ox, top, z + sz + oz], [x - sx + ox, top, z - sz + oz]],
+              M.SIGN, info, [dx * side, 0, dz * side],
+              [[-0.45, 0], [0.45, 0], [0.45, top - 3.6], [-0.45, top - 3.6]]);
+  }
+}
+
+/// Giant screens on the fronts that face a famous crossroads.
+function screens(mesh, b, focus, rnd) {
+  const { ring, h } = b;
+  let best = null, score = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], c = ring[(i + 1) % ring.length];
+    const dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz);
+    if (l < 9) continue;
+    const to = [focus[0] - (a[0] + c[0]) / 2, focus[1] - (a[1] + c[1]) / 2];
+    const facing = (dz * to[0] - dx * to[1]) / (l * (Math.hypot(...to) || 1));
+    if (facing > 0.35 && facing * Math.min(l, 30) > score) { score = facing * Math.min(l, 30); best = [a, dx / l, dz / l, l]; }
+  }
+  if (!best) return;
+  const [a, ux, uz, l] = best;
+  const wide = Math.min(l * 0.8, 16), tall = Math.min(wide * (0.5 + rnd() * 0.5), h * 0.45);
+  const u = (l - wide) / 2, y = 5.5 + rnd() * Math.max(0, h - tall - 8);
+  const at = (s, high) => [a[0] + ux * s + uz * 0.35, high, a[1] + uz * s - ux * 0.35];
+  mesh.tint = null;
+  mesh.face([at(u + wide, y), at(u, y), at(u, y + tall), at(u + wide, y + tall)], M.SCREEN,
+            { seed: b.seed, style: 0, flags: 0 }, [uz, 0, -ux], [[wide / 2, -tall / 2], [-wide / 2, -tall / 2], [-wide / 2, tall / 2], [wide / 2, tall / 2]]);
 }
 
 // ---------------------------------------------------------------------------------- ground
@@ -846,26 +1089,35 @@ function building(mesh, b, city) {
 const G = {
   SIDEWALK: 0, PARK: 1, FOREST: 2, SCRUB: 3, MEADOW: 4, FARM: 5, ORCHARD: 6, ALLOTMENT: 7,
   WATER: 8, BEACH: 9, FOOTWAY: 10, SERVICE: 11, STREET: 12, TERTIARY: 13, SECONDARY: 14,
-  PRIMARY: 15, TRUNK: 16, MOTORWAY: 17, PEDESTRIAN: 18,
+  PRIMARY: 15, TRUNK: 16, MOTORWAY: 17, PEDESTRIAN: 18, LAND: 19, CROSSING: 20, PIER: 21,
 };
-const GREEN_KIND = [G.PARK, G.FOREST, G.SCRUB, G.MEADOW, G.FARM, G.ORCHARD, G.ALLOTMENT, G.WATER, G.BEACH];
-const GREEN_ORDER = [G.BEACH, G.FARM, G.MEADOW, G.PARK, G.FOREST, G.SCRUB, G.ORCHARD, G.ALLOTMENT, G.WATER];
-const ROAD_KIND = [G.FOOTWAY, G.SERVICE, G.STREET, G.TERTIARY, G.SECONDARY, G.PRIMARY, G.TRUNK, G.MOTORWAY, G.PEDESTRIAN];
-const ROAD_WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5];
+const GREEN_KIND = [G.PARK, G.FOREST, G.SCRUB, G.MEADOW, G.FARM, G.ORCHARD, G.ALLOTMENT, G.WATER, G.BEACH, G.PIER];
+const GREEN_ORDER = [G.BEACH, G.FARM, G.MEADOW, G.PARK, G.FOREST, G.SCRUB, G.ORCHARD, G.ALLOTMENT, G.WATER, G.PIER];
+const ROAD_KIND = [G.FOOTWAY, G.SERVICE, G.STREET, G.TERTIARY, G.SECONDARY, G.PRIMARY, G.TRUNK, G.MOTORWAY, G.PEDESTRIAN, G.PIER];
 
 class Flat {
-  constructor() { this.data = []; this.index = []; this.n = 0; }
+  constructor(ground) { this.data = []; this.index = []; this.n = 0; this.ground = ground; }
 
   vertex(x, z, u, v, kind) {
-    this.data.push(x, 0, z, u, v, kind);
+    this.data.push(x, this.ground ? this.ground(x, z) : 0, z, u, v, kind);
     return this.n++;
   }
 
+  /// A strip along the line. Over relief, long stretches are cut up so that they follow it.
   ribbon(points, width, kind) {
+    let line = points;
+    if (this.ground) {
+      line = [points[0]];
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i];
+        const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7));
+        for (let k = 1; k <= parts; k++) line.push([a[0] + (b[0] - a[0]) * k / parts, a[1] + (b[1] - a[1]) * k / parts]);
+      }
+    }
     const half = width / 2;
     let run = 0, first = this.n, placed = 0;
-    for (let i = 0; i < points.length; i++) {
-      const p = points[i], a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+    for (let i = 0; i < line.length; i++) {
+      const p = line[i], a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
       let n1x = -(p[1] - a[1]), n1z = p[0] - a[0], n2x = -(b[1] - p[1]), n2z = b[0] - p[0];
       const l1 = Math.hypot(n1x, n1z), l2 = Math.hypot(n2x, n2z);
       if (l1 < 1e-3 && l2 < 1e-3) continue;
@@ -885,9 +1137,33 @@ class Flat {
   }
 
   polygon(ring, kind) {
-    const triangles = triangulate(ring), first = this.n;
-    for (const p of ring) this.vertex(p[0], p[1], p[0], p[1], kind);
-    for (const t of triangles) this.index.push(first + t);
+    const triangles = triangulate(ring);
+    if (!this.ground) {
+      const first = this.n;
+      for (const p of ring) this.vertex(p[0], p[1], p[0], p[1], kind);
+      for (const t of triangles) this.index.push(first + t);
+      return;
+    }
+    const split = (a, b, c) => {                      // halve the longest side until it is short
+      const d = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
+      const ab = d(a, b), bc = d(b, c), ca = d(c, a), most = Math.max(ab, bc, ca);
+      if (most > 100) {
+        if (most === ab) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; split(a, m, c); split(m, b, c); }
+        else if (most === bc) { const m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; split(a, b, m); split(a, m, c); }
+        else { const m = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; split(a, b, m); split(m, b, c); }
+        return;
+      }
+      for (const p of [a, b, c]) this.index.push(this.vertex(p[0], p[1], p[0], p[1], kind));
+    };
+    for (let i = 0; i < triangles.length; i += 3) split(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
+  }
+
+  /// A painted crossing: a short strip across a road, u across it and v along.
+  crossing(centre, dx, dz, width, length) {
+    const at = (s, t) => this.vertex(centre[0] + dx * s - dz * t, centre[1] + dz * s + dx * t, t, s, G.CROSSING);
+    const h = width / 2, l = length / 2;
+    const a = at(-l, -h), b = at(-l, h), c = at(l, h), d = at(l, -h);
+    this.index.push(a, b, c, a, c, d);
   }
 
   pack() {
@@ -898,6 +1174,46 @@ class Flat {
       u8[i * 24 + 20] = this.data[i * 6 + 5];
     }
     return { vertices: buffer, indices: new Uint32Array(this.index) };
+  }
+}
+
+/// Where streets meet, the crossings; at Shibuya, the diagonals of the scramble too.
+function paintCrossings(flat, roads, scramble) {
+  const nodes = new Map();
+  const key = p => Math.round(p[0]) + ':' + Math.round(p[1]);
+  for (const r of roads) {
+    if (r.kind < 2 || r.kind > 6) continue;
+    r.points.forEach((p, i) => {
+      const at = nodes.get(key(p)) || { p, arms: [] };
+      for (const j of [i - 1, i + 1]) {
+        const q = r.points[j];
+        if (!q) continue;
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (l > 0.5) at.arms.push({ dx: (q[0] - p[0]) / l, dz: (q[1] - p[1]) / l, l, kind: r.kind });
+      }
+      nodes.set(key(p), at);
+    });
+  }
+  const placed = [];
+  for (const { p, arms } of nodes.values()) {
+    if (arms.length < 3 || !arms.some(a => a.kind >= 3)) continue;
+    const widest = Math.max(...arms.map(a => ROAD_WIDTH[a.kind]));
+    for (const arm of arms) {
+      const away = widest / 2 + 3;
+      if (arm.kind < 3 && widest < 10 || arm.l < away + 1) continue;
+      const centre = [p[0] + arm.dx * away, p[1] + arm.dz * away];
+      if (placed.some(o => Math.hypot(o[0] - centre[0], o[1] - centre[1]) < 9)) continue;
+      placed.push(centre);
+      flat.crossing(centre, arm.dx, arm.dz, ROAD_WIDTH[arm.kind], 3.6);
+    }
+  }
+  if (!scramble) return;
+  const around = placed.filter(c => Math.hypot(c[0] - scramble[0], c[1] - scramble[1]) < 45)
+    .sort((a, b) => Math.atan2(a[1] - scramble[1], a[0] - scramble[0]) - Math.atan2(b[1] - scramble[1], b[0] - scramble[0]));
+  for (let i = 0; i < around.length >> 1; i++) {
+    const a = around[i], b = around[(i + (around.length >> 1)) % around.length];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l > 12) flat.crossing([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], -(b[1] - a[1]) / l, (b[0] - a[0]) / l, l, 3.6);
   }
 }
 
@@ -923,36 +1239,43 @@ function segmentDistance(x, z, a, b) {
   return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
 }
 
-function plant(city, buildings, roads, greens, bounds) {
-  const trees = [];
-  const rnd = random(911);
+/// Where nothing may stand: inside a building, on a road, in the water.
+function occupancy(buildings, roads, water) {
   const solid = new Grid(40), lanes = new Grid(40);
   for (const b of buildings) {
     const xs = b.ring.map(p => p[0]), zs = b.ring.map(p => p[1]);
     solid.add(b.ring, Math.min(...xs) - 2, Math.min(...zs) - 2, Math.max(...xs) + 2, Math.max(...zs) + 2);
   }
   for (const r of roads) {
-    const half = ROAD_WIDTH[r.kind] / 2;
+    const half = r.half ?? ROAD_WIDTH[r.kind] / 2;
     for (let i = 0; i < r.points.length - 1; i++) {
       const a = r.points[i], b = r.points[i + 1];
       lanes.add({ a, b, half }, Math.min(a[0], b[0]) - half - 2, Math.min(a[1], b[1]) - half - 2,
                 Math.max(a[0], b[0]) + half + 2, Math.max(a[1], b[1]) + half + 2);
     }
   }
-  const free = (x, z, margin) =>
+  const wet = (x, z) => water.some(rings => rings.reduce((inside, ring) => inside !== inRing(x, z, ring), false));
+  return (x, z, margin) =>
     !solid.at(x, z).some(ring => inRing(x, z, ring)) &&
-    !lanes.at(x, z).some(s => segmentDistance(x, z, s.a, s.b) < s.half + margin);
+    !lanes.at(x, z).some(s => segmentDistance(x, z, s.a, s.b) < s.half + margin) && !wet(x, z);
+}
+
+function plant(city, buildings, roads, greens, free, ground) {
+  const trees = [];
+  const rnd = random(911);
   const bali = city === BALI;
-  const add = (x, z, type, size) => trees.push(x, z, size, rnd() * Math.PI * 2, type, rnd());
+  const add = (x, z, type, size) =>
+    trees.push(x, ground ? ground(x, z) : 0, z, size, rnd() * Math.PI * 2, type, rnd());
+  const count = () => trees.length / 7;
 
   // parks and woods
   const cap = 6000;
   for (const g of greens) {
-    if (g.kind === 7 || g.kind === 8 || g.kind === 4) continue;   // water, beach, farmland
+    if (g.kind === 7 || g.kind === 8 || g.kind === 4 || g.kind === 9) continue;   // water, beach, farmland, pier
     const xs = g.ring.map(p => p[0]), zs = g.ring.map(p => p[1]);
     const gap = g.kind === 1 ? 7.5 : g.kind === 3 ? 18 : 10.5;
-    for (let x = Math.min(...xs); x < Math.max(...xs) && trees.length / 6 < cap; x += gap) {
-      for (let z = Math.min(...zs); z < Math.max(...zs) && trees.length / 6 < cap; z += gap) {
+    for (let x = Math.min(...xs); x < Math.max(...xs) && count() < cap; x += gap) {
+      for (let z = Math.min(...zs); z < Math.max(...zs) && count() < cap; z += gap) {
         const px = x + (rnd() - 0.5) * gap * 0.8, pz = z + (rnd() - 0.5) * gap * 0.8;
         if (inRing(px, pz, g.ring) && free(px, pz, 1)) {
           add(px, pz, bali && rnd() < 0.55 ? 1 : (g.kind === 1 && rnd() < 0.35 ? 2 : 0), 0.7 + rnd() * 0.6);
@@ -961,16 +1284,16 @@ function plant(city, buildings, roads, greens, bounds) {
     }
   }
   // trees along the avenues
-  const street = trees.length / 6 + 3500;
+  const street = count() + 3500;
   for (const r of roads) {
     if (r.kind < 3 || r.kind > 5) continue;
     const off = ROAD_WIDTH[r.kind] / 2 + 1.6;
     let carry = 6;
-    for (let i = 0; i < r.points.length - 1 && trees.length / 6 < street; i++) {
+    for (let i = 0; i < r.points.length - 1 && count() < street; i++) {
       const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (l < 0.1) continue;
       const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
-      for (; carry < l; carry += 15) {
+      for (; carry < l; carry += city === 'paris' ? 10 : 15) {
         for (const side of [off, -off]) {
           const x = a[0] + dx * carry - dz * side, z = a[1] + dz * carry + dx * side;
           if (free(x, z, 0.3)) add(x, z, bali ? 1 : 0, 0.62 + rnd() * 0.25);
@@ -991,16 +1314,182 @@ function plant(city, buildings, roads, greens, bounds) {
   return new Float32Array(trees);
 }
 
+/// Lamp posts along the busier streets, one every thirty metres, alternating sides.
+function lamps(tiles, tileAt, roads, free, ground) {
+  const info = { seed: 0, style: 0, flags: 0 };
+  let count = 0;
+  for (const r of roads) {
+    if (r.kind < 3 || r.kind > 6) continue;
+    const off = ROAD_WIDTH[r.kind] / 2 + 0.7;
+    let carry = 12, side = 1;
+    for (let i = 0; i < r.points.length - 1 && count < 900; i++) {
+      const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.1) continue;
+      const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+      for (; carry < l; carry += 30, side = -side) {
+        const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
+        if (!free(x, z, -0.2)) continue;
+        const mesh = tiles[tileAt(x, z)];
+        mesh.base = ground ? ground(x, z) : 0;
+        mesh.tint = null;
+        mesh.box(x, z, 0.2, 0.2, 0, 6.4, M.METAL, info);
+        mesh.box(x + dz * side * 0.6, z - dx * side * 0.6, 0.24, 1.3, 6.3, 6.5, M.METAL, info, dx, dz);
+        mesh.box(x + dz * side * 1.15, z - dx * side * 1.15, 0.6, 0.4, 6.16, 6.34, M.STEEL, info, dx, dz);
+        count++;
+      }
+      carry -= l;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------- water's edge
+
+/// River walls under every shore, with a low parapet where a city walks along it.
+function quays(tiles, tileAt, shores, city) {
+  const info = { seed: 0, style: 0, flags: 0 };
+  for (const line of shores) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const a = line[i], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+      if (l < 0.1) continue;
+      const mesh = tiles[tileAt(a[0], a[1])], out = [-dz, 0, dx];    // the water is on the right
+      mesh.base = 0;
+      mesh.tint = null;
+      mesh.face([[a[0], -WATER_DEPTH - 0.4, a[1]], [b[0], -WATER_DEPTH - 0.4, b[1]], [b[0], 0, b[1]], [a[0], 0, a[1]]],
+                M.QUAY, info, out, [[0, -WATER_DEPTH], [l, -WATER_DEPTH], [l, 0], [0, 0]]);
+      if (city === 'paris' || city === 'london') {
+        for (const side of [out, [dz, 0, -dx]]) {
+          mesh.face([[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], 1.05, b[1]], [a[0], 1.05, a[1]]], M.STONE, info, side,
+                    [[0, -1], [l, -1], [l, 0], [0, 0]]);
+        }
+      }
+    }
+  }
+}
+
+/// The sides of a bridge over water and its piers; the road itself is painted with the other roads.
+function waterBridge(tiles, tileAt, bridge, mat) {
+    const info = { seed: 0, style: 0, flags: 0, cols: Math.min(255, Math.round(bridge.width * 2)) };
+    const half = bridge.width / 2;
+    let carry = 14, run = 0;
+    for (let i = 0; i + 1 < bridge.points.length; i++) {
+      const a = bridge.points[i], b = bridge.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.3) continue;
+      const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+      const mesh = tiles[tileAt(a[0], a[1])];
+      mesh.base = 0;
+      mesh.tint = null;
+      if (bridge.rail) {                                  // no road is painted under a railway
+        const ox = -dz * half, oz = dx * half, v = run % 91;
+        mesh.face([[a[0] + ox, 0.14, a[1] + oz], [b[0] + ox, 0.14, b[1] + oz], [b[0] - ox, 0.14, b[1] - oz], [a[0] - ox, 0.14, a[1] - oz]],
+                  M.TRACK, info, [0, 1, 0], [[half, v], [half, v + l], [-half, v + l], [-half, v]]);
+      }
+      run += l;
+      for (const side of [1, -1]) {
+        const ox = -dz * half * side, oz = dx * half * side, out = [-dz * side, 0, dx * side];
+        for (const [y0, y1] of [[-1.3, 0.02], [0.02, 1.1]]) {
+          mesh.face([[a[0] + ox, y0, a[1] + oz], [b[0] + ox, y0, b[1] + oz], [b[0] + ox, y1, b[1] + oz], [a[0] + ox, y1, a[1] + oz]],
+                    mat, info, out, [[0, y0 - y1], [l, y0 - y1], [l, 0], [0, 0]]);
+          if (y0 > 0) {
+            mesh.face([[a[0] + ox, y0, a[1] + oz], [b[0] + ox, y0, b[1] + oz], [b[0] + ox, y1, b[1] + oz], [a[0] + ox, y1, a[1] + oz]],
+                      mat, info, [-out[0], 0, -out[2]], [[0, -1], [l, -1], [l, 0], [0, 0]]);
+          }
+        }
+      }
+      for (; carry < l; carry += 28) {
+        mesh.box(a[0] + dx * carry, a[1] + dz * carry, 2.6, bridge.width * 0.8, -WATER_DEPTH - 0.4, -1.2,
+                 M.QUAY, info, dx, dz);
+      }
+      carry -= l;
+    }
+}
+
+function densified(points, step) {
+  const out = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 1; k <= parts; k++) out.push([a[0] + (b[0] - a[0]) * k / parts, a[1] + (b[1] - a[1]) * k / parts]);
+  }
+  return out;
+}
+
+/// Bridges over water get sides and piers; viaducts get a deck in the air, on pillars, that comes
+/// down to the street where a road viaduct ends. Returns the lines vehicles and trains follow up there.
+function bridges(tiles, tileAt, list, city, free, ground) {
+  const mat = city === 'newyork' || city === 'tokyo' ? M.STEEL : M.STONE;
+  const key = p => Math.round(p[0] / 2) + ':' + Math.round(p[1] / 2);
+  const shared = new Map();
+  for (const b of list) {
+    if (b.level && !b.rail) for (const k of new Set(b.points.map(key))) shared.set(k, (shared.get(k) || 0) + 1);
+  }
+  const raised = [];
+  for (const bridge of list) {
+    if (!bridge.level) { waterBridge(tiles, tileAt, bridge, mat); continue; }
+    const half = bridge.width / 2, line = densified(bridge.points, 9);
+    const run = [0];
+    for (let i = 1; i < line.length; i++) run.push(run[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const total = run[run.length - 1];
+    if (total < 6) continue;
+    const top = 5.4 * bridge.level + 0.6, ramp = Math.min(45, total / 2);
+    const down = p => !bridge.rail && total > 30 && shared.get(key(p)) < 2;
+    const first = down(line[0]), last = down(line[line.length - 1]);
+    const lift = run.map(s => Math.min(top, first ? 0.25 + (top - 0.25) * s / ramp : top,
+                                       last ? 0.25 + (top - 0.25) * (total - s) / ramp : top));
+    const side = line.map((p, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [-(b[1] - a[1]) / l * half, (b[0] - a[0]) / l * half];
+    });
+    const info = { seed: 0, style: 0, flags: 0, cols: Math.min(255, Math.round(bridge.width * 2)) };
+    let carry = 8;
+    for (let i = 0; i + 1 < line.length; i++) {
+      const a = line[i], b = line[i + 1], l = run[i + 1] - run[i];
+      if (l < 0.05) continue;
+      const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, v = run[i] % 91;
+      const mesh = tiles[tileAt(a[0], a[1])];
+      mesh.base = ground ? ground(a[0], a[1]) : 0;
+      mesh.tint = null;
+      const at = (p, s, k, y) => [p[0] + s[0] * k, y, p[1] + s[1] * k];
+      const ya = lift[i], yb = lift[i + 1];
+      mesh.face([at(a, side[i], 1, ya), at(b, side[i + 1], 1, yb), at(b, side[i + 1], -1, yb), at(a, side[i], -1, ya)],
+                bridge.rail ? M.TRACK : M.DECK, info, [0, 1, 0], [[half, v], [half, v + l], [-half, v + l], [-half, v]]);
+      mesh.face([at(a, side[i], 1, ya - 1.1), at(b, side[i + 1], 1, yb - 1.1), at(b, side[i + 1], -1, yb - 1.1), at(a, side[i], -1, ya - 1.1)],
+                M.STONE, info, [0, -1, 0]);
+      for (const k of [1, -1]) {
+        const out = [-dz * k, 0, dx * k];
+        const wall = (y0a, y0b, y1a, y1b, facing) => mesh.face(
+          [at(a, side[i], k, y0a), at(b, side[i + 1], k, y0b), at(b, side[i + 1], k, y1b), at(a, side[i], k, y1a)],
+          mat, info, facing, [[0, -1], [l, -1], [l, 0], [0, 0]]);
+        wall(ya - 1.1, yb - 1.1, ya + 0.9, yb + 0.9, out);
+        wall(ya, yb, ya + 0.9, yb + 0.9, [-out[0], 0, -out[2]]);
+      }
+      for (; carry < l; carry += 24) {
+        const x = a[0] + dx * carry, z = a[1] + dz * carry, under = ya + (yb - ya) * carry / l - 1.1;
+        if (under > 1.6 && free(x, z, -0.3)) {
+          mesh.base = ground ? ground(x, z) : 0;
+          mesh.box(x, z, 1.6, Math.max(1.3, bridge.width * 0.42), -0.3, under, M.STONE, info, dx, dz);
+        }
+      }
+      carry -= l;
+    }
+    raised.push({ points: line, lift, half: half + 0.6, double: bridge.width > 6.5,
+                  kind: bridge.rail ? 10 : bridge.width > 11 ? 6 : bridge.width > 7.5 ? 4 : 2 });
+  }
+  return raised;
+}
+
 // ---------------------------------------------------------------------------------- district
 
 function parse(buffer) {
   const view = new DataView(buffer);
-  if (view.getUint32(0, false) !== 0x4d434431) throw new Error('Not a district file');
-  const counts = [view.getUint32(4, true), view.getUint32(8, true), view.getUint32(12, true)];
-  const scale = view.getFloat32(16, true);
-  let o = 20;
+  if (view.getUint32(0, false) !== 0x4d434432) throw new Error('Not a district file');
+  const counts = [0, 1, 2, 3, 4, 5].map(i => view.getUint32(4 + i * 4, true));
+  const scale = view.getFloat32(28, true);
+  let o = 32;
+  const byte = () => view.getUint8(o++);
+  const short = () => { const v = view.getUint16(o, true); o += 2; return v; };
+  const float = () => { const v = view.getFloat32(o, true); o += 4; return v; };
   const points = () => {
-    const n = view.getUint16(o, true); o += 2;
+    const n = short();
     const out = [];
     for (let i = 0; i < n; i++, o += 4) {
       const p = [view.getInt16(o, true) * scale, view.getInt16(o + 2, true) * scale];
@@ -1009,66 +1498,148 @@ function parse(buffer) {
     }
     return out;
   };
-  const buildings = [], roads = [], greens = [];
+  const buildings = [], roads = [], greens = [], water = [], shores = [], crossings = [];
   for (let i = 0; i < counts[0]; i++) {
-    const style = view.getUint8(o), seed = view.getUint8(o + 1);
-    const h = view.getUint16(o + 2, true) / 10, landmark = view.getUint8(o + 4);
-    o += 6;
-    buildings.push({ style, seed, h, landmark, ring: points(), index: i });
+    const b = { index: i, style: byte(), seed: byte(), h: short() / 10, landmark: byte(), flags: byte(),
+                minH: short() / 10, roof: byte(), wallMaterial: byte(), roofH: short() / 10,
+                wallColour: null, roofColour: null };
+    if (b.flags & F.WALL_COLOUR) b.wallColour = [byte(), byte(), byte()];
+    if (b.flags & F.ROOF_COLOUR) b.roofColour = [byte(), byte(), byte()];
+    const rings = byte();
+    b.rings = [];
+    for (let k = 0; k < rings; k++) b.rings.push(points());
+    buildings.push(b);
   }
-  for (let i = 0; i < counts[1]; i++) {
-    const kind = view.getUint8(o); o += 2;
-    roads.push({ kind, points: points() });
+  for (let i = 0; i < counts[1]; i++) { const kind = byte(); byte(); roads.push({ kind, points: points() }); }
+  for (let i = 0; i < counts[2]; i++) { const kind = byte(); byte(); greens.push({ kind, ring: points() }); }
+  for (let i = 0; i < counts[3]; i++) {
+    const rings = byte(); byte();
+    const body = [];
+    for (let k = 0; k < rings; k++) body.push(points());
+    water.push(body);
   }
-  for (let i = 0; i < counts[2]; i++) {
-    const kind = view.getUint8(o); o += 2;
-    greens.push({ kind, ring: points() });
+  for (let i = 0; i < counts[4]; i++) shores.push(points());
+  for (let i = 0; i < counts[5]; i++) {
+    const kind = byte(), width = byte() / 2;
+    crossings.push({ rail: kind & 1, level: kind >> 1, width, points: points() });
   }
-  return { buildings, roads, greens };
+  let terrain = null;
+  if (byte()) {
+    byte();
+    const nx = short(), nz = short(), x0 = float(), z0 = float(), step = float();
+    const heights = new Float32Array(nx * nz);
+    for (let i = 0; i < nx * nz; i++, o += 2) heights[i] = view.getInt16(o, true) / 10;
+    terrain = { nx, nz, x0, z0, step, heights };
+  }
+  return { buildings, roads, greens, water, shores, bridges: crossings, terrain };
 }
 
-function build(buffer, city) {
+/// Height of the ground at (x, z), from the grid; the edge value holds beyond it.
+function groundFrom(terrain) {
+  if (!terrain) return null;
+  const { nx, nz, x0, z0, step, heights } = terrain;
+  return (x, z) => {
+    const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / step)), v = Math.max(0, Math.min(nz - 1.001, (z - z0) / step));
+    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i;
+    return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + nx] * (1 - s) + heights[k + nx + 1] * s) * t;
+  };
+}
+
+function terrainMesh(terrain) {
+  const { nx, nz, x0, z0, step, heights } = terrain;
+  const buffer = new ArrayBuffer(nx * nz * 24), f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
+  for (let j = 0; j < nz; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * nx + i, x = x0 + i * step, z = z0 + j * step;
+      f32.set([x, heights[k], z, x, z], k * 6);
+      u8[k * 24 + 20] = G.LAND;
+    }
+  }
+  const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
+  for (let j = 0, at = 0; j < nz - 1; j++) {
+    for (let i = 0; i < nx - 1; i++, at += 6) {
+      const k = j * nx + i;
+      indices.set([k, k + nx, k + nx + 1, k, k + nx + 1, k + 1], at);
+    }
+  }
+  return { vertices: buffer, indices };
+}
+
+/// Places whose surroundings carry giant screens.
+function focuses(city, pois) {
+  if (city === 'tokyo') {
+    return pois.filter(p => p.featured && /scramble|kabukicho|akihabara station|ikebukuro station|shibuya 109|yodobashi/i.test(p.name));
+  }
+  return city === 'newyork' ? pois.filter(p => /times square/i.test(p.name)) : [];
+}
+
+function build(buffer, city, pois = []) {
   const district = parse(buffer);
   const all = district.buildings;
-  const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxH: 0 };
+  const ground = groundFrom(district.terrain);
+  const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxH: 0, maxGround: 0 };
   let sumX = 0, sumZ = 0, weight = 0;
   for (const b of all) {
-    b.ring = b.ring.length >= 3 ? oriented(b.ring) : null;
-    if (!b.ring) continue;
+    b.rings = b.rings.filter(r => r.length >= 3);
+    if (!b.rings.length) { b.ring = null; continue; }
+    b.rings = b.rings.map((r, i) => (signedArea(r) > 0) === (i === 0) ? r : r.slice().reverse());
+    b.ring = b.rings[0];
     b.c = centroid(b.ring);
     b.box = orientedBox(b.ring);
+    b.base = 0;
+    b.low = 0;
+    if (ground) {
+      const under = b.ring.map(p => ground(p[0], p[1]));
+      b.base = under.reduce((s, v) => s + v, 0) / under.length;
+      b.low = Math.min(...under);
+      bounds.maxGround = Math.max(bounds.maxGround, b.base);
+    }
     const size = Math.min(4000, Math.abs(signedArea(b.ring)));
     sumX += b.c[0] * size; sumZ += b.c[1] * size; weight += size;
     for (const p of b.ring) {
       bounds.minX = Math.min(bounds.minX, p[0]); bounds.maxX = Math.max(bounds.maxX, p[0]);
       bounds.minZ = Math.min(bounds.minZ, p[1]); bounds.maxZ = Math.max(bounds.maxZ, p[1]);
     }
-    bounds.maxH = Math.max(bounds.maxH, b.h);
+    bounds.maxH = Math.max(bounds.maxH, b.h + b.base);
   }
 
   // Sixteen tiles, so whatever is off screen is skipped.
   const side = 4;
   const tiles = Array.from({ length: side * side }, () => new Mesh());
   const cell = (v, low, high) => Math.max(0, Math.min(side - 1, Math.floor((v - low) / (high - low + 1) * side)));
-  const heights = new Float32Array(all.length);
+  const tileAt = (x, z) => cell(x, bounds.minX, bounds.maxX) + side * cell(z, bounds.minZ, bounds.maxZ);
+  const heights = new Float32Array(all.length), bases = new Float32Array(all.length);
   const starts = new Uint32Array(all.length + 1);
   const ranges = new Uint32Array(all.length * 3);
   const coords = [];
+  const lit = focuses(city, pois);
   for (const b of all) {
     starts[b.index] = coords.length / 2;
     if (!b.ring) continue;
-    const t = cell(b.c[0], bounds.minX, bounds.maxX) + side * cell(b.c[1], bounds.minZ, bounds.maxZ);
+    const t = tileAt(b.c[0], b.c[1]);
     const mesh = tiles[t];
     const from = mesh.index.length;
+    mesh.base = b.base;
+    mesh.tint = null;
+    if (b.base - b.low > 0.5 && !(b.minH > 0)) {                  // footing on a slope
+      for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
+    }
     building(mesh, b, city);
+    const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
+      lit.find(p => Math.hypot(p.x - b.c[0], p.z - b.c[1]) < 130);
+    if (near) {
+      const rnd = random(b.seed * 31 + b.index);
+      if (rnd() < 0.7) screens(mesh, b, [near.x, near.z], rnd);
+    }
     ranges.set([t, from, mesh.index.length - from], b.index * 3);
     heights[b.index] = b.h;
+    bases[b.index] = b.base;
     for (const p of b.ring) coords.push(p[0], p[1]);
     starts[b.index + 1] = coords.length / 2;
   }
   for (let i = 1; i <= all.length; i++) if (starts[i] < starts[i - 1]) starts[i] = starts[i - 1];
 
-  const flat = new Flat();
+  const flat = new Flat(ground);
   for (const kind of GREEN_ORDER) {
     for (const g of district.greens) {
       if (GREEN_KIND[g.kind] === kind && g.ring.length >= 3) flat.polygon(g.ring, kind);
@@ -1078,11 +1649,19 @@ function build(buffer, city) {
   for (const r of district.roads) {
     if (r.kind >= 2 && r.kind <= 6) flat.ribbon(r.points, ROAD_WIDTH[r.kind] + 4.4, G.SIDEWALK);
   }
-  for (const kind of [1, 8, 2, 3, 4, 5, 6, 7]) {
+  for (const kind of [9, 1, 8, 2, 3, 4, 5, 6, 7]) {
     for (const r of district.roads) if (r.kind === kind) flat.ribbon(r.points, ROAD_WIDTH[kind], ROAD_KIND[kind]);
   }
+  const scramble = city === 'tokyo' && pois.find(p => /scramble crossing/i.test(p.name));
+  if (city !== BALI) paintCrossings(flat, district.roads, scramble && [scramble.x, scramble.z]);
 
-  const trees = plant(city, all.filter(b => b.ring), district.roads, district.greens, bounds);
+  const standing = all.filter(b => b.ring);
+  const open = occupancy(standing, district.roads, district.water);
+  const raised = bridges(tiles, tileAt, district.bridges, city, open, ground);
+  const free = raised.length ? occupancy(standing, [...district.roads, ...raised], district.water) : open;
+  const trees = plant(city, standing, district.roads, district.greens, free, ground);
+  lamps(tiles, tileAt, district.roads, free, ground);
+  quays(tiles, tileAt, district.shores, city);
 
   // streets a visitor can be put down on
   const walkCoords = [], walkStarts = [0];
@@ -1091,17 +1670,43 @@ function build(buffer, city) {
     for (const p of r.points) walkCoords.push(p[0], p[1]);
     walkStarts.push(walkCoords.length / 2);
   }
+  // every line people and vehicles move along
+  const lanes = [], laneStarts = [0], laneKinds = [], laneLift = [], laneDouble = [];
+  for (const r of [...district.roads, ...raised]) {
+    if ((r.kind > 8 && r.kind !== 10) || r.points.length < 2) continue;
+    r.points.forEach((p, i) => { lanes.push(p[0], p[1]); laneLift.push(r.lift ? r.lift[i] : 0); });
+    laneStarts.push(lanes.length / 2);
+    laneKinds.push(r.kind);
+    laneDouble.push(r.double ? 1 : 0);
+  }
+
   const chunks = tiles.filter(m => m.n > 0);
   const remap = new Map();
   tiles.forEach((m, i) => { if (m.n > 0) remap.set(i, chunks.indexOf(m)); });
   for (let i = 0; i < all.length; i++) ranges[i * 3] = remap.get(ranges[i * 3]) || 0;
 
+  // water as triangle fans: the renderer fills them by parity, so islands stay dry
+  const waterPoints = [], waterRings = [0], waterBodies = [0];
+  for (const rings of district.water) {
+    for (const ring of rings) {
+      for (const p of ring) waterPoints.push(p[0], p[1]);
+      waterRings.push(waterPoints.length / 2);
+    }
+    waterBodies.push(waterRings.length - 1);
+  }
+
   return {
     chunks: chunks.map(m => ({ vertices: m.buffer.slice(0, m.n * STRIDE), indices: new Uint32Array(m.index),
                               min: m.min, max: m.max })),
     ground: flat.pack(),
+    terrain: district.terrain,
+    relief: district.terrain ? terrainMesh(district.terrain) : null,
+    water: { points: new Float32Array(waterPoints), rings: new Uint32Array(waterRings), bodies: new Uint32Array(waterBodies),
+             quays: district.shores.length > 0 },
     trees,
-    pick: { heights, starts, ranges, coords: new Float32Array(coords) },
+    lanes: { coords: new Float32Array(lanes), starts: new Uint32Array(laneStarts), kinds: new Uint8Array(laneKinds),
+             lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
+    pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
     walk: { coords: new Float32Array(walkCoords), starts: new Uint32Array(walkStarts) },
     center: weight ? [sumX / weight, sumZ / weight] : [0, 0],
     bounds,
@@ -1110,18 +1715,23 @@ function build(buffer, city) {
 
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
   self.onmessage = event => {
-    const { id, buffer, city } = event.data;
+    const { id, buffer, city, pois } = event.data;
     try {
-      const out = build(buffer, city);
+      const out = build(buffer, city, pois);
       const transfer = [out.ground.vertices, out.ground.indices.buffer, out.trees.buffer,
-                        out.pick.heights.buffer, out.pick.starts.buffer, out.pick.ranges.buffer,
-                        out.pick.coords.buffer, out.walk.coords.buffer, out.walk.starts.buffer];
+                        out.pick.heights.buffer, out.pick.bases.buffer, out.pick.starts.buffer,
+                        out.pick.ranges.buffer, out.pick.coords.buffer, out.walk.coords.buffer,
+                        out.walk.starts.buffer, out.lanes.coords.buffer, out.lanes.starts.buffer,
+                        out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
+                        out.water.points.buffer, out.water.rings.buffer,
+                        out.water.bodies.buffer];
       for (const c of out.chunks) transfer.push(c.vertices, c.indices.buffer);
+      if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {
       self.postMessage({ id, error: String(error && error.stack || error) });
     }
   };
 } else if (typeof module !== 'undefined') {
-  module.exports = { build, parse, triangulate, signedArea, orientedBox };
+  module.exports = { build, parse, triangulate, signedArea, orientedBox, bridged, inset };
 }
