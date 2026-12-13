@@ -712,7 +712,14 @@ void main() {
     albedo = mix(albedo, paint, max(centre, edge) * markFade);
   }
 
-  vec3 N = vec3(0.0, 1.0, 0.0);
+  vec3 N = normalize(cross(dFdx(vWorld), dFdy(vWorld)));    // the slope of the hill; straight up on flat ground
+  if (N.y < 0.0) N = -N;
+  float steep = surface || vKind == 0 ? smoothstep(0.45, 0.85, length(N.xz) / max(N.y, 0.05)) : 0.0;
+  if (steep > 0.0) {                                  // too steep to hold soil: bare layered rock
+    float strata = noise(vec2((p.x + p.y) * 0.05, vWorld.y * 0.45));
+    vec3 rock = mix(vec3(0.66, 0.59, 0.47), vec3(0.36, 0.32, 0.25), strata);
+    albedo = mix(albedo, rock * (0.82 + 0.3 * noise(vec2(p.x + p.y, vWorld.y) * 0.3)), steep);
+  }
   float shade = sunShadow(vWorld, N);
   // contact shadows: less sky reaches the foot of walls and the shade of trees
   float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));

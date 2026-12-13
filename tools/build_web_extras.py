@@ -549,7 +549,10 @@ def relief(elevation, anchor, bounds, city, bodies):
             edge = min(x - x0, z - z0, x0 + (nx - 1) * step - x, z0 + (nz - 1) * step - z)
             fade = min(1.0, max(0.0, edge / 260.0))
             h = max(0.0, grid[j * nx + i] - floor) * fade * fade * (3 - 2 * fade)
-            if any(within(x, z, rings) for rings in bodies):
+            # water is only mapped to 320 m out: past that, the sea carries on as it was at the limit
+            wx = min(bounds[2] + 316, max(bounds[0] - 316, x))
+            wz = min(bounds[3] + 316, max(bounds[1] - 316, z))
+            if any(within(wx, wz, rings) for rings in bodies):
                 h = -1.6
             out.append(int(round(max(-30.0, min(600.0, h)) * 10)))
     return {"x0": round(x0, 1), "z0": round(z0, 1), "step": step, "nx": nx, "nz": nz, "h": out}, span
@@ -793,8 +796,7 @@ def build(raw, district, city):
                     continue
                 c = centroid(rings[0])
                 top, low = heights(tags)
-                reach = box if top is not None and top >= 90 else near      # a skyline tower just outside still shows
-                if not (reach[0] <= c[0] <= reach[2] and reach[1] <= c[1] <= reach[3]):
+                if not (near[0] <= c[0] <= near[2] and near[1] <= c[1] <= near[3]):
                     continue
                 if top is not None and top <= low:
                     top = low + 1.0
