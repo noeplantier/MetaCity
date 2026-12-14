@@ -1,6 +1,6 @@
 // The viewer: loading districts, the four camera modes, touch gestures, labels and panels.
 import { Renderer, perspective, lookAt, multiply, invert } from './renderer.js';
-import { Traffic } from './traffic.js';
+import { Traffic, KINDS, FLOATS } from './traffic.js';
 import { Drone, dronePose, VIEWS, TOP_SPEED, PAINTS } from './drone.js';
 
 const $ = id => document.getElementById(id);
@@ -117,7 +117,8 @@ async function open(city, district) {
     if (ticket !== loading) return;
     const ground = groundFrom(geo.terrain);
     renderer.load(geo, district.mood, city.id, district.id);
-    traffic = new Traffic(geo.lanes, { city: city.id, ground, pois: meta.pois });
+    traffic = new Traffic(geo.lanes, { city: city.id, ground, pois: meta.pois, water: geo.water,
+                                       level: renderer.waterLevel, bounds: geo.bounds });
     renderer.setTraffic(traffic);
     current = { city, district, meta, geo, ground, grid: makeGrid(geo.pick) };
     touched = performance.now();
@@ -748,6 +749,11 @@ function draw(relabel = true) {
     : street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
   if (near) near.y = current.ground(near.x, near.z);
+  traffic.eye = eye;                            // what is close by is drawn in detail
+  if (Math.hypot(...eye.map((v, k) => v - traffic.filledAt[k])) > 20) {
+    traffic.fill();
+    renderer.setTraffic(traffic);
+  }
   renderer.draw({
     viewProj, eye, focus: flight ? undefined : near, time: clock,
     people: piloting ? height < 160 : street_ || orbit.dist < 520,
@@ -1137,6 +1143,14 @@ window.metacity = {
   walk(values) { setMode('street'); Object.assign(street, values); $('card').hidden = true; dirty = true; },
   advance(seconds = 1) { clock += seconds; traffic.step(seconds); renderer.setTraffic(traffic); draw(); },
   redraw() { dirty = true; },
+  /// Where the moving things of one kind are, and which way they head.
+  movers(kind) {
+    const { near, far } = traffic.lists[KINDS.indexOf(kind)];
+    return [near, far].flatMap(list => Array.from({ length: list.count }, (_, i) => {
+      const [x, y, z, , dx, dz] = list.data.subarray(i * FLOATS, i * FLOATS + 6);
+      return { x, y, z, yaw: Math.atan2(dx, -dz) };
+    }));
+  },
   visit(label) { const l = labels.find(x => x.text === label); if (l) visit(l.item, l.kind); return !!l; },
   setMode,
   open(path) { const found = findDistrict(path); return open(found.city, found.district); },

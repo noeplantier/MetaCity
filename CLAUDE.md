@@ -10,7 +10,8 @@
   Changing them has no effect on the five reference cities.
 - The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).
 - The drone mode is flown by hand (`web/js/drone.js`: physics, three points of view, its model);
-  `web/js/shapes.js` holds the solids it shares with the traffic. In the app the page gets the
+  `web/js/shapes.js` holds the solids it shares with the traffic (`vehicles.js`: a near and a far
+  shape for each mover; `water.js`: where boats may sail). In the app the page gets the
   `in-app` class, so lay out new controls under the native header and above the tab bar.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
