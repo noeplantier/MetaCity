@@ -1,0 +1,23 @@
+{
+  "Canggu": {
+    "name": "Villa Example",
+    "category": "Villa",
+    "url": "https://example.com/book",
+    "cta": "Réserver cette villa",
+    "disclosure": "Partenaire"
+  },
+  "LeMarais": {
+    "name": "Musée Example",
+    "category": "Musée",
+    "url": "https://example.com/museum",
+    "cta": "Réserver ce musée",
+    "disclosure": "Partenaire"
+  },
+  "Shibuya": {
+    "name": "Hôtel Example",
+    "category": "Hôtel",
+    "url": "https://example.com/hotel",
+    "cta": "Réserver cet hôtel",
+    "disclosure": "Partenaire"
+  }
+}
