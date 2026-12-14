@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "metacity-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["tools/serve_web.py", "8017"],
+      "port": 8017
+    },
+    {
+      "name": "metacity-web-dev",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["tools/serve_web.py", "8018"],
+      "port": 8018
+    }
+  ]
+}

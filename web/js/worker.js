@@ -841,12 +841,15 @@ const LANDMARKS = {
     mesh.cap(scaled(ring, c, 0.74), h, M.FLAT, info);
   },
 
-  17(mesh, b, info) {           // Scramble Square: tower with its open roof deck
+  17(mesh, b, info) {           // Scramble Square: tower with illuminated crown, fins and spire
     const { ring, c, h } = b;
     mesh.walls(ring, 0, h, M.GLASS, info);
     mesh.cap(ring, h, M.EQUIPMENT, info);
-    parapet(mesh, scaled(ring, c, 0.97), h, 4, info);
-    mesh.lathe(c[0], c[1], [[9, h + 0.3], [9, h + 1.2]], 24, M.STEEL, info);
+    parapet(mesh, scaled(ring, c, 0.97), h, 4.5, info);
+    mesh.walls(scaled(ring, c, 0.82), h, h + 7, M.GLASS, info);
+    mesh.cap(scaled(ring, c, 0.82), h + 7, M.STEEL, info);
+    mesh.lathe(c[0], c[1], [[10, h + 0.5], [10, h + 2.2]], 24, M.STEEL, info);
+    mesh.spire(c[0], c[1], 1.1, h + 7, h + 24, M.BEACON, info);
   },
 
   18(mesh, b, info) { temple(mesh, b.ring, b.h, info); },
@@ -1653,32 +1656,195 @@ function plant(city, buildings, roads, greens, free, ground) {
   return new Float32Array(trees);
 }
 
-/// Lamp posts along the busier streets, one every thirty metres, alternating sides.
-function lamps(tiles, tileAt, roads, free, ground) {
-  const info = { seed: 0, style: 0, flags: 0 };
-  let count = 0;
-  for (const r of roads) {
-    if (r.kind < 3 || r.kind > 6) continue;
-    const off = ROAD_WIDTH[r.kind] / 2 + 0.7;
-    let carry = 12, side = 1;
-    for (let i = 0; i < r.points.length - 1 && count < 900; i++) {
-      const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (l < 0.1) continue;
-      const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
-      for (; carry < l; carry += 30, side = -side) {
-        const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
-        if (!free(x, z, -0.2)) continue;
-        const mesh = tiles[tileAt(x, z)];
-        mesh.base = ground ? ground(x, z) : 0;
-        mesh.tint = null;
-        mesh.box(x, z, 0.2, 0.2, 0, 6.4, M.METAL, info);
-        mesh.box(x + dz * side * 0.6, z - dx * side * 0.6, 0.24, 1.3, 6.3, 6.5, M.METAL, info, dx, dz);
-        mesh.box(x + dz * side * 1.15, z - dx * side * 1.15, 0.6, 0.4, 6.16, 6.34, M.STEEL, info, dx, dz);
-        count++;
+/// Lamp posts, street kit and roof kit emitted as lightweight instanced records [x, y, z, scale, rot, type, tint].
+function makeKit() {
+  const lists = {
+    lamp: [], sign: [], bench: [], bin: [], bollard: [], cable: [],
+    chimney: [], antenna: [], dormer: [], tank: [], ac: [], solar: [],
+    lantern: [], awning: [], steam: [], scaffold: [], terrace: [], flag: [], surfboard: [],
+  };
+  return {
+    add(name, x, y, z, scale, rot, type = 0, tint = 0.5) {
+      const a = lists[name];
+      if (a) a.push(x, y, z, scale, rot, type, tint);
+    },
+    pack() {
+      const out = {};
+      for (const [k, v] of Object.entries(lists)) if (v.length) out[k] = new Float32Array(v);
+      return out;
+    },
+  };
+}
+
+function defaultProfile(city) {
+  return {
+    roof: { chimney: city === 'paris' || city === 'london' ? 0.85 : 0.15, antenna: 0.35, dormer: city === 'paris' ? 0.75 : 0.1,
+            tank: city === 'newyork' ? 0.75 : 0.1, ac: city === 'tokyo' || city === 'newyork' ? 0.8 : 0.2, solar: 0.15 },
+    street: { lamp: 1, sign: 0.8, bench: 0.7, bin: 0.7, bollard: 0.7, cable: city === 'tokyo' || city === 'denpasar' ? 0.7 : 0,
+              lampSpacing: 30, propSpacing: 36 },
+  };
+}
+
+function furnishKit(kit, roads, free, ground, profile) {
+  const st = profile.street;
+  const rnd = random(9137);
+  let lamps = 0;
+  if (st.lamp > 0) {
+    for (const r of roads) {
+      if (r.kind < 3 || r.kind > 6) continue;
+      const off = ROAD_WIDTH[r.kind] / 2 + 0.7, step = st.lampSpacing || 30;
+      let carry = 12, side = 1;
+      for (let i = 0; i < r.points.length - 1 && lamps < 650; i++) {
+        const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l < 0.1) continue;
+        const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+        for (; carry < l && lamps < 650; carry += step, side = -side) {
+          const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
+          if (!free(x, z, -0.2)) continue;
+          const rot = Math.atan2(dx * side, dz * side);
+          kit.add('lamp', x, (ground ? ground(x, z) : 0) - 0.04, z, 1, rot, 0, rnd());
+          lamps++;
+        }
+        carry -= l;
       }
-      carry -= l;
     }
   }
+
+  const weighted = [['bench', st.bench], ['bin', st.bin], ['bollard', st.bollard], ['sign', st.sign]].filter(w => w[1] > 0.05);
+  const totalW = weighted.reduce((s, w) => s + w[1], 0);
+  let props = 0;
+  if (totalW > 0) {
+    const pickKind = () => {
+      let r = rnd() * totalW;
+      for (const [k, w] of weighted) { r -= w; if (r <= 0) return k; }
+      return weighted[0][0];
+    };
+    const pStep = st.propSpacing || 36;
+    for (const r of roads) {
+      if (r.kind < 2 || r.kind > 5) continue;
+      let carry = 10 + rnd() * 14, side = rnd() < 0.5 ? 1 : -1;
+      for (let i = 0; i < r.points.length - 1 && props < 750; i++) {
+        const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l < 0.1) continue;
+        const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+        const off = ROAD_WIDTH[r.kind] / 2 + 0.9;
+        for (; carry < l && props < 750; carry += pStep * (0.7 + rnd() * 0.6), side = -side) {
+          const kind = pickKind();
+          const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
+          if (!free(x, z, 0.05)) continue;
+          const rot = Math.atan2(dx * side, dz * side);
+          kit.add(kind, x, (ground ? ground(x, z) : 0) - 0.04, z, 0.92 + rnd() * 0.16, rot, 0, rnd());
+          props++;
+        }
+        carry -= l;
+      }
+    }
+  }
+
+  if (st.cable > 0.15) {
+    let cables = 0;
+    for (const r of roads) {
+      if (r.kind < 1 || r.kind > 3) continue;
+      let carry = 18;
+      for (let i = 0; i < r.points.length - 1 && cables < 240; i++) {
+        const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (l < 4) continue;
+        const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+        for (; carry < l && cables < 240; carry += 34) {
+          if (rnd() > st.cable) continue;
+          const x = a[0] + dx * carry, z = a[1] + dz * carry;
+          const span = ROAD_WIDTH[r.kind] + 2.2;
+          kit.add('cable', x, (ground ? ground(x, z) : 0) + 8.8, z, span, Math.atan2(dx, -dz), 1, rnd());
+          cables++;
+        }
+        carry -= l;
+      }
+    }
+  }
+
+  const sigProps = profile.signature?.props;
+  if (sigProps) {
+    for (const [kind, cap] of Object.entries(sigProps)) {
+      if (!cap) continue;
+      let placed = 0;
+      const minKind = kind === 'lantern' || kind === 'surfboard' ? 1 : 2;
+      const maxKind = kind === 'steam' || kind === 'flag' || kind === 'scaffold' ? 5 : 4;
+      const stepBase = kind === 'steam' ? 48 : kind === 'scaffold' ? 68 : 26;
+      for (const r of roads) {
+        if (r.kind < minKind || r.kind > maxKind) continue;
+        let carry = 8 + rnd() * 14, side = rnd() < 0.5 ? 1 : -1;
+        for (let i = 0; i < r.points.length - 1 && placed < cap; i++) {
+          const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (l < 1) continue;
+          const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+          const off = kind === 'steam' ? ROAD_WIDTH[r.kind] * 0.34 : ROAD_WIDTH[r.kind] / 2 + (kind === 'terrace' || kind === 'scaffold' ? 1.45 : 0.95);
+          for (; carry < l && placed < cap; carry += stepBase * (0.7 + rnd() * 0.6), side = -side) {
+            const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
+            if (kind !== 'steam' && !free(x, z, 0.1)) continue;
+            const rot = Math.atan2(dx * side, dz * side);
+            const yOff = kind === 'steam' ? 0.02 : -0.04;
+            kit.add(kind, x, (ground ? ground(x, z) : 0) + yOff, z, 0.95 + rnd() * 0.15, rot, 0, rnd());
+            placed++;
+          }
+          carry -= l;
+        }
+      }
+    }
+  }
+}
+
+/// Builds a 36m 11-tier coastal Meru hero sanctuary for districts requesting `heroType: 'meru'`.
+function placeHeroMeru(tiles, tileAt, buildings, ground, center) {
+  let target = null, best = Infinity;
+  for (const b of buildings) {
+    if (b.landmark !== 25 || !b.c) continue;
+    const d = Math.hypot(b.c[0] - center[0], b.c[1] - center[1]);
+    if (d < best) { best = d; target = b.c; }
+  }
+  const [cx, cz] = target || [center[0], center[1]];
+  const mesh = tiles[tileAt(cx, cz)];
+  const info = { seed: 77, style: STYLE.religious, flags: 0 };
+  mesh.base = ground ? ground(cx, cz) : 0;
+  mesh.tint = null;
+  mesh.box(cx, cz, 12.4, 12.4, -1.5, 2.4, M.STONE, info);
+  mesh.box(cx, cz, 7.6, 7.6, 2.4, 8.2, M.STONE, info);
+  let y = 8.2, side = 9.4;
+  for (let i = 0; i < 11; i++) {
+    const next = side * 0.83, rise = 2.25 - i * 0.06;
+    mesh.loft(rect(cx, cz, side, side), y, rect(cx, cz, next * 0.7, next * 0.7), y + rise, M.THATCH, info);
+    y += rise * 0.88;
+    side = next;
+  }
+  mesh.spire(cx, cz, 0.45, y, y + 4.8, M.BEACON, info);
+  for (const s of [-2.4, 2.4]) mesh.box(cx + s, cz + 7.2, 1.4, 1.6, 0, 7.5, M.STONE, info);
+  return { label: 'Pura Agung', x: cx, z: cz, h: Math.round(y + 4.8) };
+}
+
+function populateRoofKit(kit, b, profile, rnd) {
+  if (!b.box || (b.flags & F.PART) || b.landmark || b.minH > 0 || b.h < 4) return;
+  const size = Math.abs(signedArea(b.ring));
+  if (size < 55 || b.box.wid < 4.5) return;
+  const rf = profile.roof, y = b.base + b.h, yaw = Math.atan2(b.box.uz, b.box.ux);
+  const place = (kind, scale, margin = 2.2, yOff = -0.05) => {
+    const p = pointInside(b.ring, b.box, rnd, margin);
+    if (p) kit.add(kind, p[0], y + yOff, p[1], scale, yaw + (rnd() - 0.5) * 0.25, 0, rnd());
+  };
+  if (b.style === STYLE.haussmannien || b.style === STYLE.londonBrick) {
+    const m = Math.min(4.0, b.box.wid * 0.28);
+    if (rnd() < rf.chimney) place('chimney', 0.9 + rnd() * 0.25, m, -0.9);
+    if (b.style === STYLE.haussmannien && rnd() < rf.dormer) place('dormer', 0.95, m, -1.9);
+    return;
+  }
+  if (b.roof !== ROOF.AUTO && b.roof !== ROOF.FLAT) return;
+  if (b.style === STYLE.balinese || b.style === STYLE.javanese) {
+    if (rnd() < rf.solar) place('solar', 1.0, 2.2, -0.35);
+    return;
+  }
+  if (rnd() < rf.ac) place('ac', 0.85 + rnd() * 0.35, 2.2, -0.05);
+  if (b.h > 14 && rnd() < rf.antenna) place('antenna', 0.85 + rnd() * 0.45, 2.5, -0.05);
+  if (b.h > 16 && b.h < 75 && size > 180 && rnd() < rf.tank) place('tank', 0.85 + rnd() * 0.25, 3.2, -0.05);
+  if (rnd() < rf.solar) place('solar', 1.0 + rnd() * 0.25, 2.4, -0.05);
+  if (rnd() < rf.chimney * 0.45) place('chimney', 0.85, 2.2, -0.05);
 }
 
 // ---------------------------------------------------------------------------------- water's edge
@@ -1912,7 +2078,8 @@ function focuses(city, pois) {
   return city === 'newyork' ? pois.filter(p => /times square/i.test(p.name)) : [];
 }
 
-function build(buffer, city, pois = []) {
+function build(buffer, city, pois = [], profile = null) {
+  const look = profile || defaultProfile(city);
   const district = parse(buffer);
   const all = district.buildings;
   const ground = groundFrom(district.terrain);
@@ -1960,6 +2127,8 @@ function build(buffer, city, pois = []) {
   const detailAt = (x, z) => fineCell(x, bounds.minX, bounds.maxX) + fine * fineCell(z, bounds.minZ, bounds.maxZ);
   const front = city === BALI ? baliFronts(district.roads) : null;
   const props = city === BALI ? islandProps(ground) : null;
+  const kit = makeKit();
+  let roofKitCount = 0;
   for (const b of all) {
     starts[b.index] = coords.length / 2;
     if (!b.ring) continue;
@@ -1973,6 +2142,11 @@ function build(buffer, city, pois = []) {
       for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
     }
     building(mesh, b, city, front && { props, front: front(b) });
+    if (roofKitCount < 1600) {
+      const before = roofKitCount;
+      populateRoofKit(kit, b, look, random(b.seed * 53 + b.index));
+      roofKitCount = before + 1;
+    }
     const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
       lit.find(p => Math.hypot(p.x - b.c[0], p.z - b.c[1]) < 130);
     if (near) {
@@ -2012,7 +2186,7 @@ function build(buffer, city, pois = []) {
   const clear = city === BALI
     ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props }) : free;
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
-  lamps(tiles, tileAt, district.roads, free, ground);
+  furnishKit(kit, district.roads, free, ground, look);
   furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
   if (city === BALI) {
     const beaches = district.greens.filter(g => g.kind === 8 && g.ring.length >= 3);
@@ -2024,6 +2198,8 @@ function build(buffer, city, pois = []) {
     });
   }
   quays(tiles, tileAt, district.shores, city);
+  const center = weight ? [sumX / weight, sumZ / weight] : [0, 0];
+  const heroLandmark = look.signature?.heroType === 'meru' ? placeHeroMeru(tiles, tileAt, standing, ground, center) : null;
 
   // streets a visitor can be put down on
   const walkCoords = [], walkStarts = [0];
@@ -2068,20 +2244,22 @@ function build(buffer, city, pois = []) {
              quays: district.shores.length > 0 },
     trees,
     props: props ? props.pack() : {},
+    kit: kit.pack(),
     lanes: { coords: new Float32Array(lanes), starts: new Uint32Array(laneStarts), kinds: new Uint8Array(laneKinds),
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
     walk: { coords: new Float32Array(walkCoords), starts: new Uint32Array(walkStarts) },
-    center: weight ? [sumX / weight, sumZ / weight] : [0, 0],
+    center,
+    heroLandmark,
     bounds,
   };
 }
 
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
   self.onmessage = event => {
-    const { id, buffer, city, pois } = event.data;
+    const { id, buffer, city, pois, profile } = event.data;
     try {
-      const out = build(buffer, city, pois);
+      const out = build(buffer, city, pois, profile);
       const transfer = [out.ground.vertices, out.ground.indices.buffer, out.trees.buffer,
                         out.pick.heights.buffer, out.pick.bases.buffer, out.pick.starts.buffer,
                         out.pick.ranges.buffer, out.pick.coords.buffer, out.walk.coords.buffer,
@@ -2091,6 +2269,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
                         out.water.bodies.buffer];
       for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
       for (const list of Object.values(out.props)) transfer.push(list.buffer);
+      for (const list of Object.values(out.kit)) transfer.push(list.buffer);
       if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {

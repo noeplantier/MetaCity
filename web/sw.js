@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached on install, each district the first time it is opened.
 const VERSION = 'metacity-web-2';   // the same name as CACHE in js/main.js
-const SHELL = ['./', 'index.html', 'app.css', 'js/main.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js',
+const SHELL = ['./', 'index.html', 'app.css', 'js/main.js', 'js/look.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js',
                'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json'];
 
 self.addEventListener('install', event => {
