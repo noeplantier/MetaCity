@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MetaCity Studio</title>
+  <meta name="metacity-api" content="">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="business.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body class="business studio">
+  <header class="hero">
+    <p class="eyebrow">MetaCity Studio V1</p>
+    <h1>Gérer les partenaires sans redéployer</h1>
+    <p>Activez un partenaire, mettez à jour son lien et récupérez un code d’intégration. Les données sont stockées dans D1.</p>
+    <nav>
+      <a href="index.html">← Visite 3D</a>
+      <a href="business.html">Tarifs &amp; démo</a>
+      <a href="stats.html">Statistiques</a>
+    </nav>
+  </header>
+
+  <main>
+    <section aria-label="Connexion">
+      <h2>Accès admin</h2>
+      <form id="login-form" class="studio-row">
+        <label>Token Studio <input id="token" type="password" autocomplete="off" maxlength="200" placeholder="STUDIO_TOKEN"></label>
+        <button class="submit" id="login" type="submit">Connexion</button>
+      </form>
+      <p class="status" id="auth-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-label="Partenaires">
+      <div class="studio-head">
+        <div>
+          <h2>Partenaires</h2>
+          <p class="note">Seuls les partenaires actifs avec une URL https apparaissent dans la WebApp.</p>
+        </div>
+        <button class="studio-ghost" id="refresh" type="button">Actualiser</button>
+      </div>
+      <div class="studio-table-wrap">
+        <table class="studio-table">
+          <thead>
+            <tr><th>District</th><th>Nom</th><th>Catégorie</th><th>Actif</th><th>URL</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="partners-body">
+            <tr><td colspan="6" class="studio-empty">Connectez-vous pour charger les partenaires.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-label="Édition">
+      <h2>Éditer un partenaire</h2>
+      <form id="partner-form" class="studio-form">
+        <label>District <input id="p-district" name="district" maxlength="64" required placeholder="Canggu"></label>
+        <label>Nom <input id="p-name" name="name" maxlength="120" required placeholder="Nom du partenaire"></label>
+        <label>Catégorie <input id="p-category" name="category" maxlength="80" placeholder="Hôtel, villa, musée…"></label>
+        <label>URL <input id="p-url" name="url" maxlength="500" placeholder="https://..."></label>
+        <label>CTA <input id="p-cta" name="cta" maxlength="120" placeholder="Réserver"></label>
+        <label>Disclosure <input id="p-disclosure" name="disclosure" maxlength="80" value="Partenaire"></label>
+        <label class="studio-wide">UTM <input id="p-utm" name="utm" maxlength="300" placeholder="?utm_source=metacity&utm_medium=preview&utm_campaign=canggu"></label>
+        <label class="studio-check"><input id="p-active" name="active" type="checkbox"> Actif</label>
+        <div class="studio-actions">
+          <button class="submit" id="save" type="submit">Enregistrer</button>
+          <button class="studio-danger" id="disable" type="button">Désactiver</button>
+        </div>
+      </form>
+      <p class="status" id="partner-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-label="Leads">
+      <div class="studio-head">
+        <div>
+          <h2>Leads reçus</h2>
+          <p class="note">Les 50 dernières demandes de démo. Données personnelles, accès token uniquement.</p>
+        </div>
+        <button class="studio-ghost" id="refresh-leads" type="button">Actualiser</button>
+      </div>
+      <div class="studio-table-wrap">
+        <table class="studio-table">
+          <thead>
+            <tr><th>Date</th><th>Email</th><th>Nom</th><th>Lieu</th><th>Ville</th><th>Type</th><th>Message</th></tr>
+          </thead>
+          <tbody id="leads-body">
+            <tr><td colspan="7" class="studio-empty">Connectez-vous pour charger les leads.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="status" id="leads-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-label="Intégration">
+      <h2>Générateur d’intégration</h2>
+      <div class="studio-form">
+        <label>Ville
+          <select id="embed-city">
+            <option value="tokyo">Tokyo</option>
+            <option value="paris" selected>Paris</option>
+            <option value="newyork">New York</option>
+            <option value="london">Londres</option>
+            <option value="denpasar">Bali</option>
+          </select>
+        </label>
+        <label>Quartier <input id="embed-district" value="LeMarais" maxlength="64"></label>
+        <label class="studio-wide">Lien direct <input id="embed-link" readonly></label>
+        <label class="studio-wide">Code iframe <textarea id="embed-code" rows="4" readonly></textarea></label>
+        <div class="studio-actions">
+          <button class="submit" id="copy-embed" type="button">Copier l’iframe</button>
+          <span class="status" id="copy-status" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const API = (document.querySelector('meta[name="metacity-api"]')?.content || '').trim().replace(/\/+$/, '');
+    const TOKEN_KEY = 'mc-studio-token';
+    const $ = id => document.getElementById(id);
+    const authStatus = $('auth-status');
+    const partnerStatus = $('partner-status');
+    const leadsStatus = $('leads-status');
+    const partnersBody = $('partners-body');
+    const leadsBody = $('leads-body');
+
+    const say = (el, text, kind = '') => { el.textContent = text; el.className = 'status ' + kind; };
+    const token = () => sessionStorage.getItem(TOKEN_KEY) || '';
+    const setToken = value => {
+      if (value) sessionStorage.setItem(TOKEN_KEY, value);
+      else sessionStorage.removeItem(TOKEN_KEY);
+    };
+
+    function authHeaders() {
+      return { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' };
+    }
+
+    async function api(path, options = {}) {
+      if (!API) throw new Error('no-api');
+      const response = await fetch(`${API}${path}`, {
+        ...options,
+        headers: { ...(options.headers || {}), Authorization: `Bearer ${token()}` },
+        cache: 'no-store',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const err = new Error(data.error || 'request failed');
+        err.status = response.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function clearAuth(message) {
+      setToken('');
+      $('token').value = '';
+      say(authStatus, message, 'error');
+      partnersBody.replaceChildren(emptyRow(6, 'Connectez-vous pour charger les partenaires.'));
+      leadsBody.replaceChildren(emptyRow(7, 'Connectez-vous pour charger les leads.'));
+    }
+
+    function emptyRow(cols, text) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = cols;
+      td.className = 'studio-empty';
+      td.textContent = text;
+      tr.append(td);
+      return tr;
+    }
+
+    function cell(text) {
+      const td = document.createElement('td');
+      td.textContent = text ?? '';
+      return td;
+    }
+
+    function renderPartners(partners) {
+      partnersBody.replaceChildren();
+      if (!partners.length) {
+        partnersBody.append(emptyRow(6, 'Aucun partenaire.'));
+        return;
+      }
+      for (const partner of partners) {
+        const tr = document.createElement('tr');
+        tr.append(
+          cell(partner.district),
+          cell(partner.name),
+          cell(partner.category),
+          cell(partner.active ? 'Oui' : 'Non'),
+          cell(partner.url),
+        );
+        const actions = document.createElement('td');
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'studio-link';
+        edit.textContent = 'Éditer';
+        edit.onclick = () => fillForm(partner);
+        actions.append(edit);
+        tr.append(actions);
+        partnersBody.append(tr);
+      }
+    }
+
+    function fillForm(partner) {
+      $('p-district').value = partner.district || '';
+      $('p-name').value = partner.name || '';
+      $('p-category').value = partner.category || '';
+      $('p-url').value = partner.url || '';
+      $('p-cta').value = partner.cta || '';
+      $('p-disclosure').value = partner.disclosure || 'Partenaire';
+      $('p-utm').value = partner.utm || '';
+      $('p-active').checked = !!partner.active;
+      say(partnerStatus, `Édition de ${partner.district}.`, '');
+    }
+
+    function formPartner() {
+      return {
+        name: $('p-name').value.trim(),
+        category: $('p-category').value.trim(),
+        url: $('p-url').value.trim(),
+        cta: $('p-cta').value.trim(),
+        disclosure: $('p-disclosure').value.trim() || 'Partenaire',
+        utm: $('p-utm').value.trim(),
+        active: $('p-active').checked ? 1 : 0,
+      };
+    }
+
+    async function loadPartners() {
+      if (!API) { say(authStatus, 'Backend non configuré', 'error'); return; }
+      if (!token()) { say(authStatus, 'Entrez un token pour accéder au Studio.', 'error'); return; }
+      say(authStatus, 'Chargement…', '');
+      try {
+        const data = await api('/api/admin/partners');
+        renderPartners(data.partners || []);
+        say(authStatus, `${(data.partners || []).length} partenaire(s) chargé(s).`, 'ok');
+      } catch (error) {
+        if (error.status === 401) clearAuth('Token invalide');
+        else if (error.status === 503) say(authStatus, 'Studio non configuré sur le serveur.', 'error');
+        else say(authStatus, 'Le service est momentanément indisponible.', 'error');
+      }
+    }
+
+    async function loadLeads() {
+      if (!API || !token()) return;
+      say(leadsStatus, 'Chargement…', '');
+      try {
+        const data = await api('/api/admin/leads?limit=50');
+        const leads = data.leads || [];
+        leadsBody.replaceChildren();
+        if (!leads.length) {
+          leadsBody.append(emptyRow(7, 'Aucun lead.'));
+        } else {
+          for (const lead of leads) {
+            const tr = document.createElement('tr');
+            tr.append(
+              cell(lead.created_at || ''),
+              cell(lead.email || ''),
+              cell(lead.name || ''),
+              cell(lead.venue || ''),
+              cell(lead.city || ''),
+              cell(lead.type || ''),
+              cell(lead.message || ''),
+            );
+            leadsBody.append(tr);
+          }
+        }
+        say(leadsStatus, `${leads.length} lead(s).`, '');
+      } catch (error) {
+        if (error.status === 401) clearAuth('Token invalide');
+        else say(leadsStatus, 'Le service est momentanément indisponible.', 'error');
+      }
+    }
+
+    async function savePartner(event) {
+      event.preventDefault();
+      if (!API) { say(partnerStatus, 'Backend non configuré', 'error'); return; }
+      if (!token()) { say(partnerStatus, 'Token invalide', 'error'); return; }
+      const district = $('p-district').value.trim();
+      if (!district) { say(partnerStatus, 'District requis.', 'error'); return; }
+      $('save').disabled = true;
+      say(partnerStatus, 'Enregistrement…', '');
+      try {
+        await api(`/api/admin/partners/${encodeURIComponent(district)}`, {
+          method: 'PUT',
+          headers: authHeaders(),
+          body: JSON.stringify(formPartner()),
+        });
+        say(partnerStatus, 'Partenaire enregistré.', 'ok');
+        await loadPartners();
+      } catch (error) {
+        if (error.status === 401) clearAuth('Token invalide');
+        else if (error.status === 400) say(partnerStatus, 'Données invalides. Vérifiez les champs.', 'error');
+        else say(partnerStatus, 'Le service est momentanément indisponible.', 'error');
+      } finally {
+        $('save').disabled = false;
+      }
+    }
+
+    async function disablePartner() {
+      if (!API) { say(partnerStatus, 'Backend non configuré', 'error'); return; }
+      if (!token()) { say(partnerStatus, 'Token invalide', 'error'); return; }
+      const district = $('p-district').value.trim();
+      if (!district) { say(partnerStatus, 'District requis.', 'error'); return; }
+      $('disable').disabled = true;
+      say(partnerStatus, 'Désactivation…', '');
+      try {
+        await api(`/api/admin/partners/${encodeURIComponent(district)}`, { method: 'DELETE' });
+        say(partnerStatus, 'Partenaire désactivé.', 'ok');
+        await loadPartners();
+      } catch (error) {
+        if (error.status === 401) clearAuth('Token invalide');
+        else say(partnerStatus, 'Le service est momentanément indisponible.', 'error');
+      } finally {
+        $('disable').disabled = false;
+      }
+    }
+
+    function updateEmbed() {
+      const city = $('embed-city').value.trim() || 'paris';
+      const district = $('embed-district').value.trim() || 'LeMarais';
+      const url = `https://noeplantier.github.io/MetaCity/?embed=1&city=${encodeURIComponent(city)}&district=${encodeURIComponent(district)}`;
+      const title = `Visite 3D de ${district}`;
+      $('embed-link').value = url;
+      $('embed-code').value = `<iframe src="${url}" title="${title}" loading="lazy" allow="fullscreen" style="width:100%;height:520px;border:0" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    }
+
+    async function copyEmbed() {
+      updateEmbed();
+      try {
+        await navigator.clipboard.writeText($('embed-code').value);
+        say($('copy-status'), 'Copié', 'ok');
+        setTimeout(() => say($('copy-status'), '', ''), 2000);
+      } catch {
+        say($('copy-status'), 'Copie impossible.', 'error');
+      }
+    }
+
+    $('login-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const value = $('token').value.trim();
+      if (!value) { say(authStatus, 'Token requis.', 'error'); return; }
+      setToken(value);
+      await loadPartners();
+      await loadLeads();
+    });
+
+    $('partner-form').addEventListener('submit', savePartner);
+    $('disable').addEventListener('click', disablePartner);
+    $('refresh').addEventListener('click', () => { loadPartners(); loadLeads(); });
+    $('refresh-leads').addEventListener('click', loadLeads);
+    $('embed-city').addEventListener('change', updateEmbed);
+    $('embed-district').addEventListener('input', updateEmbed);
+    $('copy-embed').addEventListener('click', copyEmbed);
+
+    updateEmbed();
+    if (!API) {
+      say(authStatus, 'Backend non configuré', 'error');
+    } else if (token()) {
+      $('token').value = token();
+      loadPartners();
+      loadLeads();
+    }
+  </script>
+</body>
+</html>
