@@ -600,6 +600,35 @@ function meru(mesh, c, base, info, rnd) {
 
 // ---------------------------------------------------------------------------------- landmarks
 
+/// A round bar from one point [x, y, z] to another, thinning from r0 to r1.
+function tube(mesh, a, b, r0, r1, sides, mat, info) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d);
+  if (l < 0.01) return;
+  const n = d.map(v => v / l);
+  const [px, pz] = Math.abs(n[1]) > 0.99 ? [1, 0] : [-n[2], n[0]], pl = Math.hypot(px, pz);
+  const p = [px / pl, 0, pz / pl];
+  const q = [n[1] * p[2] - n[2] * p[1], n[2] * p[0] - n[0] * p[2], n[0] * p[1] - n[1] * p[0]];
+  const around = (c, r, i) => {
+    const t = i / sides * Math.PI * 2;
+    return c.map((v, k) => v + (p[k] * Math.cos(t) + q[k] * Math.sin(t)) * r);
+  };
+  for (let i = 0; i < sides; i++) {
+    const out = around([0, 0, 0], 1, i + 0.5);
+    mesh.face([around(a, r0, i), around(a, r0, i + 1), around(b, r1, i + 1), around(b, r1, i)], mat, info, out,
+              [[i, 0], [i + 1, 0], [i + 1, l], [i, l]]);
+  }
+  for (const [c, r, way] of [[a, r0, -1], [b, r1, 1]]) {
+    if (r > 0.12) mesh.face(Array.from({ length: sides }, (_, i) => around(c, r, i)), mat, info, n.map(v => v * way));
+  }
+}
+
+/// Draws in a colour of its own, on a material that takes it (stone, lead or steel).
+function painted(mesh, colour, draw) {
+  mesh.tint = colour;
+  draw();
+  mesh.tint = null;
+}
+
 const LANDMARKS = {
   1(mesh, b, info) {            // Sacré-Cœur
     const { ring, box } = b;
@@ -820,6 +849,212 @@ const LANDMARKS = {
   },
 
   18(mesh, b, info) { temple(mesh, b.ring, b.h, info); },
+
+  19(mesh, b, info) {           // Tour Saint-Jacques: the flamboyant gothic bell tower left standing
+    const [cx, cz] = b.c, { ux, uz } = b.box;
+    const stone = { ...info, style: STYLE.government };
+    const at = (u, w) => [cx + ux * u - uz * w, cz + uz * u + ux * w];
+    mesh.box(cx, cz, 14, 14, 0, 1.2, M.STONE, stone, ux, uz);
+    mesh.box(cx, cz, 10.4, 10.4, 1.2, 52, M.GOTHIC, stone, ux, uz, M.LEAD);
+    for (const y of [17.6, 35.6, 51.4]) mesh.box(cx, cz, 12, 12, y, y + 0.8, M.STONE, stone, ux, uz);
+    for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      for (const [from, to, size] of [[0, 18, 3], [18, 36, 2.4], [36, 52, 1.8]]) {      // stepped buttresses
+        const [x, z] = at(a * (5.2 + size / 4), c * (5.2 + size / 4));
+        mesh.box(x, z, size, size, from, to, M.STONE, stone, ux, uz);
+        mesh.spire(x, z, size * 0.28, to, to + 2.6, M.STONE, stone, 4);
+      }
+      const [x, z] = at(a * 4.8, c * 4.8);
+      mesh.box(x, z, 1.5, 1.5, 52, 56, M.STONE, stone, ux, uz);
+      mesh.spire(x, z, 1, 56, 61, M.STONE, stone, 4);
+    }
+    parapet(mesh, rect(cx, cz, 10.6, 10.6, ux, uz), 52, 1.4, stone);
+    for (const k of [-2.6, 0, 2.6]) {                                          // the lace of the parapet
+      for (const [u, w] of [[k, -5.3], [k, 5.3], [-5.3, k], [5.3, k]]) mesh.spire(...at(u, w), 0.3, 53.4, 55.4, M.STONE, stone, 4);
+    }
+    const [sx, sz] = at(-4.8, -4.8);                                           // Saint James on his corner
+    mesh.lathe(sx, sz, [[0.7, 61], [0.5, 62.4], [0.7, 63.2], [0.35, 64], [0.5, 64.6], [0.1, 65.2]], 8, M.STONE, stone);
+  },
+
+  20(mesh, b, info) {           // Centre Pompidou: the building worn inside out
+    const { box } = b;
+    const [cx, cz] = [box.cx, box.cz];
+    let { ux, uz } = box;
+    if (-uz < 0) { ux = -ux; uz = -uz; }           // +w faces east (rue Beaubourg), -w the piazza
+    const half = box.len / 2 - 1, deep = box.wid / 2 - 6, top = 42;
+    const at = (u, w) => [cx + ux * u - uz * w, cz + uz * u + ux * w];
+    const point = (u, y, w) => { const [x, z] = at(u, w); return [x, y, z]; };
+    const white = [232, 234, 232];
+    painted(mesh, [70, 92, 112], () => mesh.box(cx, cz, half * 2, deep * 2, 0, top, M.GLASS, info, ux, uz, M.EQUIPMENT));
+    painted(mesh, white, () => {
+      for (let floor = 1; floor <= 6; floor++) mesh.box(cx, cz, half * 2 + 1.6, deep * 2 + 1.6, floor * 7 - 0.6, floor * 7, M.STONE, info, ux, uz);
+      const bays = 13, pitch = half * 2 / bays;
+      for (let i = 0; i <= bays; i++) {
+        const u = -half + i * pitch;
+        for (const w of [-deep - 5, deep + 5]) {
+          tube(mesh, point(u, 0, w), point(u, top + 3, w), 0.45, 0.45, 6, M.STEEL, info);
+          const inner = Math.sign(w) * deep;
+          for (let y = 7; y <= top; y += 7) tube(mesh, point(u, y - 0.3, inner), point(u, y - 0.3, w), 0.25, 0.25, 4, M.STEEL, info);
+        }
+        if (i < bays) {
+          for (let y = 0; y < top; y += 14) {                                  // the crossed ties
+            tube(mesh, point(u, y, -deep - 5), point(u + pitch, y + 14, -deep - 5), 0.12, 0.12, 4, M.STEEL, info);
+            tube(mesh, point(u + pitch, y, -deep - 5), point(u, y + 14, -deep - 5), 0.12, 0.12, 4, M.STEEL, info);
+          }
+        }
+      }
+    });
+    // east: blue for air, green for water, yellow for power, red for the lifts
+    const colours = [[36, 104, 196], [36, 104, 196], [52, 150, 78], [236, 190, 40], [36, 104, 196]];
+    for (let i = 0, u = -half + 7; u < half - 4; i++, u += 6.2) {
+      const colour = colours[i % colours.length], r = colour[2] > 150 ? 1.5 : 0.8, w = deep + 2.4;
+      painted(mesh, colour, () => {
+        tube(mesh, point(u, 0, w), point(u, top + 1.5, w), r, r, 8, M.LEAD, info);
+        tube(mesh, point(u, top + 1.5, w), point(u, top + 1.5, deep - 9), r, r, 8, M.LEAD, info);   // and over the roof
+      });
+    }
+    painted(mesh, [200, 40, 36], () => {
+      for (const u of [-half * 0.62, -half * 0.1, half * 0.42]) mesh.box(...at(u, deep + 3.6), 5, 3.2, 0, 9, M.LEAD, info, ux, uz);
+    });
+    // west: the escalator climbing the front in its clear tube
+    const steps = 6, run = half * 2 / steps, out = -deep - 8;
+    for (let i = 0; i < steps; i++) {
+      const u = -half + i * run;
+      const a = point(u, i * 7 + 1.5, out), m = point(u + run * 0.6, i * 7 + 8.5, out), c = point(u + run, i * 7 + 8.5, out);
+      for (const [from, to] of [[a, m], [m, c]]) {
+        if (from[1] > top + 2) continue;
+        painted(mesh, [178, 205, 220], () => tube(mesh, from, to, 2, 2, 8, M.STEEL, info));
+        painted(mesh, [200, 40, 36], () => tube(mesh, [from[0], from[1] - 2.1, from[2]], [to[0], to[1] - 2.1, to[2]], 0.45, 0.45, 4, M.LEAD, info));
+      }
+    }
+  },
+
+  21(mesh, b, info) {           // Unicorn Gundam, in front of DiverCity
+    const [cx, cz] = b.c;
+    let fx = -b.box.uz, fz = b.box.ux;             // it faces across its shoulders, to the south
+    if (fz < 0) { fx = -fx; fz = -fz; }
+    const P = (l, y, f) => [cx + fz * l + fx * f, y, cz - fx * l + fz * f];
+    const block = (l, f, wide, deep, y0, y1, mat = M.STONE) => {
+      const [x, , z] = P(l, 0, f);
+      mesh.box(x, z, wide, deep, y0, y1, mat, info, fz, -fx);
+    };
+    const WHITE = [236, 237, 240], FRAME = [104, 112, 128], RED = [206, 44, 56], GOLD = [232, 188, 60];
+    painted(mesh, [150, 152, 158], () => block(0, 0, 11, 6, 0, 0.5));
+    painted(mesh, WHITE, () => {
+      for (const s of [-1, 1]) {
+        block(s * 2.3, 0.5, 2.3, 3.6, 0.5, 1.7);                                              // foot
+        tube(mesh, P(s * 2.3, 1.7, -0.1), P(s * 1.8, 6.4, 0), 1.25, 0.85, 8, M.STONE, info);  // shin
+        block(s * 1.8, 0.75, 1.5, 0.9, 6.1, 7.4);                                             // knee
+        tube(mesh, P(s * 1.75, 7, 0), P(s * 1.25, 10.3, 0), 0.8, 1.05, 8, M.STONE, info);     // thigh
+        block(s * 1.6, 0.9, 1.6, 0.6, 8.6, 10.4);                                             // front skirt
+        block(s * 3, 0, 0.8, 2.6, 8.8, 11);                                                   // side skirt
+        block(s * 3.7, 0, 2.5, 3, 14, 16.4);                                                  // shoulder
+        tube(mesh, P(s * 4.1, 11.6, 0.1), P(s * 4.35, 8.4, 0.7), 0.85, 0.95, 8, M.STONE, info); // forearm
+      }
+      block(0, 0, 4.4, 2.6, 10.2, 11.6);                                                      // hips
+      block(0, 0, 5.4, 3.2, 13.2, 15.8);                                                      // chest
+      block(0, -2, 3.6, 1.4, 12.6, 16.2);                                                     // backpack
+      block(0, 0.1, 1.5, 1.7, 16.5, 17.9);                                                    // head
+    });
+    painted(mesh, FRAME, () => {
+      block(0, 0, 2.6, 2, 11.6, 13.2);                                                        // waist
+      tube(mesh, P(0, 15.8, 0), P(0, 16.6, 0), 0.55, 0.45, 8, M.STONE, info);                 // neck
+      for (const s of [-1, 1]) {
+        tube(mesh, P(s * 3.6, 14.4, 0), P(s * 4.1, 11.6, 0.1), 0.6, 0.6, 6, M.STONE, info);  // upper arm
+        block(s * 4.4, 0.85, 1, 1.1, 7.2, 8.5);                                               // hand
+        tube(mesh, P(s * 1.1, 15.4, -2.5), P(s * 2.3, 19, -3), 0.22, 0.22, 6, M.STONE, info);  // sabre grips
+      }
+    });
+    painted(mesh, RED, () => {                                                                // chest vents
+      for (const s of [-1, 1]) block(s * 1.45, 1.66, 1.5, 0.3, 14.2, 15);
+      block(0, 1.66, 0.9, 0.4, 12.9, 13.8);
+      block(0, 1.35, 1.2, 0.3, 10.3, 11.2);
+    });
+    for (const s of [-1, 1]) {                     // the psycho frame, glowing through the seams
+      tube(mesh, P(s * 2.2, 2.4, 1.2), P(s * 1.82, 5.8, 0.9), 0.09, 0.09, 4, M.BEACON, info);
+      tube(mesh, P(s * 5, 14.3, 0.8), P(s * 5, 16.1, 0.8), 0.09, 0.09, 4, M.BEACON, info);
+      tube(mesh, P(s * 4.95, 11.2, 0.35), P(s * 5.2, 9, 0.85), 0.09, 0.09, 4, M.BEACON, info);
+      tube(mesh, P(s * 0.5, 13.4, 1.64), P(s * 2.4, 15.6, 1.64), 0.08, 0.08, 4, M.BEACON, info);
+    }
+    painted(mesh, [70, 210, 140], () => block(0, 0.99, 1, 0.12, 17.1, 17.45));                // eyes
+    painted(mesh, GOLD, () => {                                                               // the horn, opened in a V
+      for (const s of [-1, 1]) tube(mesh, P(s * 0.15, 17.8, 0.9), P(s * 1.9, 20, 0.6), 0.18, 0.03, 5, M.LEAD, info);
+      block(0, 0.95, 0.4, 0.3, 17.6, 18.1);
+    });
+  },
+
+  22(mesh, b, info) {           // Shibuya 109: silver drum on the corner that faces the crossing
+    const { ring, c } = b;
+    const corner = ring.reduce((best, p) => (p[0] - c[0]) > (best[0] - c[0]) ? p : best);
+    const [dx, dz] = [-corner[0], -corner[1]], l = Math.hypot(dx, dz);       // toward the scramble
+    const [fx, fz] = [dx / l, dz / l];
+    painted(mesh, [196, 200, 208], () => {
+      mesh.walls(ring, 4.5, 31, M.STEEL, info);
+      mesh.cap(ring, 31, M.FLAT, info);
+    });
+    mesh.walls(ring, 0, 4.5, M.GLASS, info);
+    const [x, z] = [corner[0] - fx * 6, corner[1] - fz * 6];
+    painted(mesh, [214, 218, 226], () => mesh.lathe(x, z, [[9, 0], [9, 46]], 28, M.STEEL, info));
+    mesh.lathe(x, z, [[9, 46], [8.2, 46.8], [0.1, 47]], 28, M.EQUIPMENT, info);
+    const R = 9.4, P = (u, y, f = R) => [x + fx * f - fz * u, y, z + fz * f + fx * u];
+    const board = (u0, u1, y0, y1, mat, f) => mesh.face([P(u0, y0, f), P(u1, y0, f), P(u1, y1, f), P(u0, y1, f)], mat, info, [fx, 0, fz]);
+    painted(mesh, [246, 246, 248], () => board(-6, 6, 36, 44.5, M.LEAD, R));
+    const digits = ['010,110,010,010,111', '111,101,101,101,111', '111,101,111,001,111'];    // 1 0 9
+    digits.forEach((digit, n) => digit.split(',').forEach((row, r) => [...row].forEach((on, k) => {
+      const u = 4.7 - n * 3.6 - k * 1.05, y = 43.4 - r * 1.45;
+      if (on === '1') painted(mesh, [208, 30, 70], () => board(u - 1.02, u, y - 1.42, y, M.LEAD, R + 0.12));
+    })));
+  },
+
+  23(mesh, b, info) {           // the Oculus: white ribs spread like a bird's wings
+    const { box } = b;
+    const [cx, cz] = [box.cx, box.cz], { ux, uz } = box;
+    const half = Math.min(box.len, 96) / 2, wide = Math.min(box.wid, 44) / 2;
+    const P = (u, y, w) => [cx + ux * u - uz * w, y, cz + uz * u + ux * w];
+    const ribs = 26, shell = [];
+    painted(mesh, [242, 244, 246], () => {
+      for (let i = 0; i <= ribs; i++) {
+        const t = i / ribs * 2 - 1, u = t * half;
+        const w = wide * Math.sqrt(1 - t * t * 0.86), crown = 9 + 15 * (1 - t * t * 0.7);
+        for (const s of [-1, 1]) {
+          const foot = P(u, 0, s * w), knee = P(u * 1.02, crown * 0.62, s * w * 0.82), head = P(u * 1.05, crown, s * 2.2);
+          tube(mesh, foot, knee, 0.5, 0.42, 5, M.STEEL, info);
+          tube(mesh, knee, head, 0.42, 0.34, 5, M.STEEL, info);
+          tube(mesh, head, P(u * 1.28, crown + 4 + 15 * (1 - t * t), s * (w * 0.75 + 7)), 0.34, 0.05, 5, M.STEEL, info);
+        }
+        tube(mesh, P(u * 1.05, crown, -2.2), P(u * 1.05, crown, 2.2), 0.2, 0.2, 4, M.STEEL, info);
+        shell.push([-1, 1].map(s => [P(u, 0, s * w * 0.96), P(u * 1.02, crown * 0.62, s * w * 0.78), P(u * 1.05, crown - 0.3, s * 2.2)]));
+      }
+    });
+    painted(mesh, [150, 176, 196], () => {
+      for (let i = 0; i < ribs; i++) {
+        for (const side of [0, 1]) {
+          for (const j of [0, 1]) {
+            const a = shell[i][side][j], c = shell[i + 1][side][j], d = shell[i + 1][side][j + 1], e = shell[i][side][j + 1];
+            const s = side ? 1 : -1;
+            mesh.face([a, c, d, e], M.GLASS, info, [-uz * s, 0.5, ux * s], [[0, 0], [4, 0], [4, 8], [0, 8]]);
+          }
+        }
+      }
+    });
+  },
+
+  24(mesh, b, info) {           // Moulin de la Galette: the wooden windmill left on the hill
+    const [cx, cz] = b.c;
+    const stone = { ...info, style: STYLE.government };
+    mesh.lathe(cx, cz, [[4.4, 0], [4, 6]], 8, M.STONE, stone);
+    mesh.cap(rect(cx, cz, 7.4, 7.4), 6, M.FLAT, stone);
+    mesh.lathe(cx, cz, [[3.2, 6], [2.5, 13.5]], 8, M.WOOD, stone);
+    painted(mesh, [70, 58, 52], () => mesh.lathe(cx, cz, [[3, 13.5], [1.6, 15.8], [0.1, 17]], 8, M.LEAD, stone));
+    const hub = [cx, 13, cz + 3.6];
+    tube(mesh, [cx, 13, cz + 2], hub, 0.35, 0.35, 6, M.WOOD, stone);
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]];
+      const P = (r, side) => [hub[0] + d[0] * r + n[0] * side, hub[1] + d[1] * r + n[1] * side, hub[2] + 0.15];
+      tube(mesh, P(0, 0), P(8.4, 0), 0.16, 0.12, 4, M.WOOD, stone);
+      tube(mesh, P(2, 1.5), P(8.4, 1.5), 0.07, 0.07, 4, M.WOOD, stone);
+      for (let r = 2; r <= 8.4; r += 0.8) tube(mesh, P(r, 0), P(r, 1.5), 0.06, 0.06, 4, M.WOOD, stone);
+    }
+  },
 };
 
 // ---------------------------------------------------------------------------------- buildings

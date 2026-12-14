@@ -634,7 +634,7 @@ function makeLabels() {
     ...current.meta.pois.map(p => {
       const i = buildingAt(p.x, p.z);
       return { kind: 'poi', item: p, text: p.name, x: p.x, z: p.z,
-               y: current.ground(p.x, p.z) + (i >= 0 ? current.geo.pick.heights[i] : 4) + 8 };
+               y: current.ground(p.x, p.z) + (p.top || (i >= 0 ? current.geo.pick.heights[i] : 4)) + 8 };
     }),
   ];
   // a landmark and a place of interest within a few metres are the same thing: keep the landmark
