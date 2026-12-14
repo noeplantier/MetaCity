@@ -182,8 +182,8 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     }
   }
 
-  // Tokyo still strings its power overhead: concrete poles and the wires between them
-  if (city === 'tokyo') {
+  // Tokyo and Bali still string their power overhead: concrete poles and the wires between them
+  if (city === 'tokyo' || bali) {
     let poles = 0;
     for (const r of roads) {
       if (r.kind < 1 || r.kind > 3) continue;
