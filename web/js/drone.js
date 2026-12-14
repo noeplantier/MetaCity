@@ -1,16 +1,12 @@
-// The drone the visitor flies: how it moves, where each point of view stands, and what it looks
-// like. It is a four-rotor air taxi, so there is a cockpit to sit in and a cabin to look around.
+// The drone the visitor flies: how it moves, where the camera stands, and what it looks like. It
+// is a four-rotor air taxi. It is flown seen from above and behind; the view from its cockpit is
+// written too, and waits for a button.
 // Local frame: +x forward, +y up, +z to the right, in metres, the middle of the body at the origin.
 
 import { triangle, quad, block, brick, beam, drum, duct } from './shapes.js';
 
-export const VIEWS = ['cockpit', 'chase', 'cabin'];
 // speeds in m/s; `turn` in radians per second; `ease`: how quickly it answers the stick
-export const MODES = {
-  cine: { label: 'Ciné', top: 9, side: 6, climb: 4, turn: 0.7, ease: 1.1 },       // about 30 km/h
-  normal: { label: 'Normal', top: 28, side: 16, climb: 9, turn: 1.5, ease: 1.8 },  // 100 km/h
-  sport: { label: 'Sport', top: 62, side: 30, climb: 18, turn: 1.9, ease: 2.3 },   // 220 km/h
-};
+const FLIGHT = { top: 28, side: 16, climb: 9, turn: 1.5, ease: 1.8 };          // about 100 km/h
 const SLIDES = [0.45, -0.45, 0.95, -0.95, 1.35, -1.35];   // how a wall may turn the flight aside
 const BELLY = 1.25;                          // from the middle of the body down to the skids
 const SPAN = 2.8;                            // half the width that must clear a wall
@@ -27,55 +23,11 @@ const AROUND = [[0, 0], [SPAN, 0], [-SPAN, 0], [0, SPAN], [0, -SPAN]];
 /// -Infinity, and bounds: the district's.
 export class Drone {
   constructor() {
-    this.mode = MODES.normal;
     this.reset(0, 60, 0, 0);
   }
 
   reset(x, y, z, yaw) {
-    Object.assign(this, { x, y, z, yaw, camYaw: yaw, vx: 0, vy: 0, vz: 0, turnRate: 0, pitch: 0, roll: 0,
-                          goal: null, lift: 0, arrived: null });
-  }
-
-  /// Where to fly by itself: { x, z, height, name }, height being the monument's.
-  goTo(goal) {
-    this.goal = goal;
-    this.arrived = null;
-  }
-
-  /// The stick positions that take the drone to its goal: turn to it, climb over what is in the
-  /// way, and stop far enough back to see it.
-  steer(world) {
-    const { goal, mode } = this;
-    const dx = goal.x - this.x, dz = goal.z - this.z, far = Math.hypot(dx, dz) || 1;
-    const aim = Math.atan2(dx, -dz), off = turnTo(aim - this.yaw);
-    const ground = world.ground(goal.x, goal.z);
-    if (goal.stop === undefined) {
-      // beyond the monument's own walls on the side it is approached from, then back to see it
-      let edge = 0;
-      const [bx, bz] = far < 25 ? this.heading.map(v => -v) : [-dx / far, -dz / far];
-      const tall = d => world.top(goal.x + bx * d, goal.z + bz * d, 1e4) > ground + goal.height * 0.6;
-      while (edge < 200 && tall(edge + 6)) edge += 6;
-      goal.stop = edge + Math.max(60, goal.height * 1.4);
-    }
-    const left = far - goal.stop, way = Math.sign(left), clear = Math.abs(left) > 30 ? 16 : 6;
-    // half way up the monument, higher wherever roofs lie between here and there
-    let want = ground + Math.max(8, goal.height * 0.5 + 4);
-    for (let d = 0; d <= Math.min(Math.abs(left), 320); d += 10) {
-      want = Math.max(want, world.top(this.x + Math.sin(aim) * d * way, this.z - Math.cos(aim) * d * way, 1e4) + clear);
-    }
-    const rise = want - this.y;
-    if (Math.abs(left) < 8 && Math.abs(off) < 0.08 && Math.abs(rise) < 8) {
-      this.arrived = goal.name;
-      this.goal = null;
-    }
-    const ready = Math.abs(off) < 0.6 && rise < 10;        // turn and climb before setting off
-    return {
-      // right over it, there is no bearing to take: back off first
-      forward: far < 25 ? -0.4 : clamp(left / (mode.top * 1.4), -0.3, 1) * (ready ? 1 : 0.15),
-      strafe: 0,
-      climb: clamp(rise / 12, -1, 1),
-      turn: far < 25 ? 0 : clamp(off * 1.8, -1, 1),
-    };
+    Object.assign(this, { x, y, z, yaw, camYaw: yaw, vx: 0, vy: 0, vz: 0, turnRate: 0, pitch: 0, roll: 0, lift: 0 });
   }
 
   get heading() { return [Math.sin(this.yaw), -Math.cos(this.yaw)]; }
@@ -94,19 +46,15 @@ export class Drone {
     return y + BELLY;
   }
 
-  /// `controls`: forward, strafe, climb and turn, each from -1 to 1. Touching them ends an
-  /// automatic flight.
+  /// `controls`: forward, strafe, climb and turn, each from -1 to 1.
   step(dt, controls, world) {
-    if (controls.forward || controls.strafe || controls.climb || controls.turn) this.goal = this.arrived = null;
-    else if (this.goal) controls = this.steer(world);
-    const mode = this.mode;
-    this.turnRate = toward(this.turnRate, controls.turn * mode.turn, 6, dt);
+    this.turnRate = toward(this.turnRate, controls.turn * FLIGHT.turn, 6, dt);
     this.yaw += this.turnRate * dt;
-    const [fx, fz] = this.heading, ahead = controls.forward * mode.top, aside = controls.strafe * mode.side;
-    this.vx = toward(this.vx, fx * ahead - fz * aside, mode.ease, dt);
-    this.vz = toward(this.vz, fz * ahead + fx * aside, mode.ease, dt);
+    const [fx, fz] = this.heading, ahead = controls.forward * FLIGHT.top, aside = controls.strafe * FLIGHT.side;
+    this.vx = toward(this.vx, fx * ahead - fz * aside, FLIGHT.ease, dt);
+    this.vz = toward(this.vz, fz * ahead + fx * aside, FLIGHT.ease, dt);
     this.lift = Math.max(0, this.lift - dt);
-    this.vy = toward(this.vy, Math.max(controls.climb, this.lift > 0 ? 1 : -1) * mode.climb, 3, dt);
+    this.vy = toward(this.vy, Math.max(controls.climb, this.lift > 0 ? 1 : -1) * FLIGHT.climb, 3, dt);
 
     // a wall turns the flight along itself; pushed hard against one, the drone climbs over it
     let x = this.x + this.vx * dt, z = this.z + this.vz * dt;
@@ -130,19 +78,14 @@ export class Drone {
 
     // the body leans into what it is doing
     const forward = this.vx * fx + this.vz * fz, right = this.vz * fx - this.vx * fz;
-    this.pitch = toward(this.pitch, -forward / mode.top * 0.17 - controls.forward * 0.05, 4, dt);
-    this.roll = toward(this.roll, right / mode.top * 0.3 + this.turnRate * Math.abs(forward) / mode.top * 0.14, 4, dt);
+    this.pitch = toward(this.pitch, -forward / FLIGHT.top * 0.17 - controls.forward * 0.05, 4, dt);
+    this.roll = toward(this.roll, right / FLIGHT.top * 0.3 + this.turnRate * Math.abs(forward) / FLIGHT.top * 0.14, 4, dt);
     this.camYaw += turnTo(this.yaw - this.camYaw) * (1 - Math.exp(-5 * dt));
-  }
-
-  /// How hard the motors are working, from 0 to 1.
-  get effort() {
-    return Math.min(1, this.speed / MODES.sport.top + Math.abs(this.vy) / 30 + Math.abs(this.turnRate) * 0.08);
   }
 
   /// Whether anything is still changing and needs drawing at full rate.
   busy(controls) {
-    return controls.forward || controls.strafe || controls.climb || controls.turn || this.goal || this.lift > 0 || this.speed > 0.08 ||
+    return controls.forward || controls.strafe || controls.climb || controls.turn || this.lift > 0 || this.speed > 0.08 ||
       Math.abs(this.turnRate) > 0.003 || Math.abs(this.pitch) > 0.002 || Math.abs(this.roll) > 0.002 ||
       Math.abs(turnTo(this.yaw - this.camYaw)) > 0.003;
   }
@@ -169,8 +112,7 @@ export class Drone {
 // --------------------------------------------------------------------------- points of view
 
 // where the visitor's head is inside the body
-const SEATS = { cockpit: { at: [0.8, 0.66, 0], down: 0.14, turn: 0 },
-                cabin: { at: [-0.8, 0.94, -0.55], down: 0.2, turn: 0.22 } };
+const SEATS = { cockpit: { at: [0.8, 0.66, 0], down: 0.14, turn: 0 } };
 
 /// `look`: how far the visitor has turned away from straight ahead, and the chase camera's zoom.
 /// `aspect` is the screen's width over its height: an upright phone stands further back.
@@ -187,7 +129,7 @@ export function dronePose(drone, view, look, world, aspect) {
   const back = [-Math.sin(yaw) * Math.cos(elevation), Math.sin(elevation), Math.cos(yaw) * Math.cos(elevation)];
   const from = [drone.x, drone.y + 0.4, drone.z];
   // the camera drops back a little as the drone gathers speed
-  let distance = clamp(15 / Math.min(1, aspect * 1.5), 15, 23) * look.zoom * (1 + Math.min(1, drone.speed / MODES.sport.top) * 0.35);
+  let distance = clamp(15 / Math.min(1, aspect * 1.5), 15, 23) * look.zoom * (1 + drone.speed / 180);
   for (let d = 3; d <= distance; d += 1) {                     // stay out of the buildings behind
     const p = from.map((v, k) => v + back[k] * d);
     if (world.top(p[0], p[2], p[1]) > p[1] - 0.5) { distance = Math.max(3, d - 1); break; }
@@ -324,24 +266,8 @@ function cabin() {
   return out;
 }
 
-/// The pilot, seen from the back of the cabin.
-function pilot() {
-  const out = [];
-  block(out, -0.14, [0.5, 0.74, -0.18, 0.18], 0.4, [0.48, 0.7, -0.22, 0.22], 15);
-  drum(out, 0.6, 0.4, 0.48, 0, 0.055, 0.05, 5);
-  drum(out, 0.6, 0.47, 0.62, 0, 0.085, 0.105, 5);
-  drum(out, 0.6, 0.62, 0.72, 0, 0.108, 0.055, 16);
-  beam(out, [0.6, 0.735, -0.125], [0.6, 0.735, 0.125], 0.03, 2);                         // headset
-  for (const s of [-1, 1]) {
-    brick(out, 0.565, 0.635, 0.52, 0.62, 0.118 * s - 0.022, 0.118 * s + 0.022, 2);
-    beam(out, [0.6, 0.34, 0.23 * s], [0.82, 0.08, 0.28 * s], 0.09, 15);
-    beam(out, [0.82, 0.08, 0.28 * s], [1.07, 0.1, 0.28 * s], 0.075, 15);
-  }
-  return out;
-}
-
 export function droneShapes() {
-  const shapes = { shell: shell(), frame: frame(), rotor: rotor(), disc: disc(), cabin: cabin(), pilot: pilot() };
+  const shapes = { shell: shell(), frame: frame(), rotor: rotor(), disc: disc(), cabin: cabin() };
   for (const key in shapes) shapes[key] = new Float32Array(shapes[key]);
   return shapes;
 }
