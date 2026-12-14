@@ -16,6 +16,10 @@
   `in-app` class, so lay out new controls under the native header and above the tab bar.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
+- Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
+  and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
+  close detail as instances: written into the meshes it cost 160 MB on Canggu. It is typical
+  layout, not surveyed.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.

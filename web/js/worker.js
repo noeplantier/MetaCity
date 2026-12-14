@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('furniture.js');
+importScripts('furniture.js', 'bali.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -13,7 +13,7 @@ const M = {
   WALL: 0, FLAT: 1, TILE: 2, ZINC: 3, EQUIPMENT: 4, WOOD: 5, GLASS: 6, GHERKIN: 7, WHITE: 8,
   VERMILION: 9, TEMPLE_ROOF: 10, LANTERN: 11, CLOCK: 12, LEAD: 13, STEEL: 14, STONE: 15,
   THATCH: 16, BEACON: 17, SIGN: 18, BRACED: 19, GOTHIC: 20, METAL: 21, QUAY: 22, SCREEN: 23, DECK: 24, TRACK: 25,
-  BAROQUE: 26,
+  BAROQUE: 26, POOL: 27,
 };
 
 const STYLE = {
@@ -1182,7 +1182,7 @@ function shaped(mesh, b, city, info, y0, wall) {
   mesh.tint = null;
 }
 
-function building(mesh, b, city) {
+function building(mesh, b, city, island) {
   const { ring, h, style, seed } = b;
   const info = { seed, style, flags: 0 };
   const rnd = random(seed * 131 + Math.round(b.c[0] * 7 + b.c[1] * 13));
@@ -1243,8 +1243,13 @@ function building(mesh, b, city) {
     return;
   }
 
-  if (style === STYLE.balinese || style === STYLE.javanese ||
-      (style === STYLE.colonial && city === BALI)) {
+  const tropical = style === STYLE.balinese || style === STYLE.javanese ||
+    (style === STYLE.colonial && city === BALI);
+  if (tropical && island) {
+    baliHouse(mesh, island.props, b, info, rnd, island.front);
+    return;
+  }
+  if (tropical) {
     const eave = Math.max(2.4, h * 0.68);
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
@@ -1620,6 +1625,7 @@ function plant(city, buildings, roads, greens, free, ground) {
       const x = b.c[0] + (rnd() - 0.5) * 34, z = b.c[1] + (rnd() - 0.5) * 34;
       if (free(x, z, 1.5)) { add(x, z, rnd() < 0.75 ? 1 : 0, 0.65 + rnd() * 0.55); planted++; }
     }
+    baliGardens(buildings, free, add);
   }
   return new Float32Array(trees);
 }
@@ -1923,6 +1929,14 @@ function build(buffer, city, pois = []) {
   const ranges = new Uint32Array(all.length * 3);
   const coords = [];
   const lit = focuses(city, pois);
+  // street furniture and whatever else is small goes into its own, smaller tiles: it is only
+  // drawn close to the camera
+  const fine = 10;
+  const details = Array.from({ length: fine * fine }, () => new Mesh());
+  const fineCell = (v, low, high) => Math.max(0, Math.min(fine - 1, Math.floor((v - low) / (high - low + 1) * fine)));
+  const detailAt = (x, z) => fineCell(x, bounds.minX, bounds.maxX) + fine * fineCell(z, bounds.minZ, bounds.maxZ);
+  const front = city === BALI ? baliFronts(district.roads) : null;
+  const props = city === BALI ? islandProps(ground) : null;
   for (const b of all) {
     starts[b.index] = coords.length / 2;
     if (!b.ring) continue;
@@ -1935,7 +1949,7 @@ function build(buffer, city, pois = []) {
     if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
       for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
     }
-    building(mesh, b, city);
+    building(mesh, b, city, front && { props, front: front(b) });
     const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
       lit.find(p => Math.hypot(p.x - b.c[0], p.z - b.c[1]) < 130);
     if (near) {
@@ -1971,14 +1985,21 @@ function build(buffer, city, pois = []) {
   const open = occupancy(standing, district.roads, district.water);
   const raised = bridges(tiles, tileAt, district.bridges, city, open, ground);
   const free = raised.length ? occupancy(standing, [...district.roads, ...raised], district.water) : open;
-  const trees = plant(city, standing, district.roads, district.greens, free, ground);
+  // in Bali the pools come first, so that nothing is planted or parked in them
+  const clear = city === BALI
+    ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props }) : free;
+  const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   lamps(tiles, tileAt, district.roads, free, ground);
-  // street furniture goes into its own, smaller tiles: it is only drawn close to the camera
-  const fine = 10;
-  const details = Array.from({ length: fine * fine }, () => new Mesh());
-  const fineCell = (v, low, high) => Math.max(0, Math.min(fine - 1, Math.floor((v - low) / (high - low + 1) * fine)));
-  const detailAt = (x, z) => fineCell(x, bounds.minX, bounds.maxX) + fine * fineCell(z, bounds.minZ, bounds.maxZ);
   furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
+  if (city === BALI) {
+    const beaches = district.greens.filter(g => g.kind === 8 && g.ring.length >= 3);
+    baliLife({
+      tiles, tileAt, props, buildings: standing, roads: district.roads, greens: district.greens,
+      free: clear, ground, bounds, near: baliNeighbours(standing), paddies: !district.terrain,
+      beach: (x, z) => beaches.some(g => inRing(x, z, g.ring)),
+      wet: (x, z) => district.water.some(rings => rings.reduce((inside, ring) => inside !== inRing(x, z, ring), false)),
+    });
+  }
   quays(tiles, tileAt, district.shores, city);
 
   // streets a visitor can be put down on
@@ -2023,6 +2044,7 @@ function build(buffer, city, pois = []) {
     water: { points: new Float32Array(waterPoints), rings: new Uint32Array(waterRings), bodies: new Uint32Array(waterBodies),
              quays: district.shores.length > 0 },
     trees,
+    props: props ? props.pack() : {},
     lanes: { coords: new Float32Array(lanes), starts: new Uint32Array(laneStarts), kinds: new Uint8Array(laneKinds),
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
@@ -2045,6 +2067,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
       for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
+      for (const list of Object.values(out.props)) transfer.push(list.buffer);
       if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {
