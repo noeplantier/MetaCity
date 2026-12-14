@@ -1773,7 +1773,6 @@ export class Renderer {
     if (!inside) part('shell', drone.model);
     else {
       part('cabin', drone.model);
-      if (drone.view === 'cabin') part('pilot', drone.model);
     }
     const rotors = HUBS.map(([hx, hz], i) => {
       const a = drone.spin * (i === 0 || i === 3 ? 1 : -1), c = Math.cos(a), s = Math.sin(a);
