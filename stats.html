@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MetaCity Preview — Statistiques</title>
+  <meta name="metacity-api" content="">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="business.css">
+  <style>
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
+    .stats-grid div { padding: 16px; border: 1px solid rgba(150,190,255,.18); border-radius: 14px; background: rgba(9,24,45,.88); }
+    .stats-grid b { display: block; font-size: 28px; }
+    .stats-grid span { color: #9db1d1; font-size: 12px; }
+    .stats-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+    .stats-cols li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid rgba(150,190,255,.12); }
+  </style>
+</head>
+<body class="business">
+  <header class="hero">
+    <p class="eyebrow">MetaCity Preview V2</p>
+    <h1>Statistiques agrégées</h1>
+    <p>Compteurs anonymes des 30 derniers jours. Aucune donnée personnelle n’est affichée.</p>
+    <nav><a href="index.html">← Retour à la visite 3D</a> <a href="business.html">Tarifs &amp; démo</a></nav>
+  </header>
+
+  <main>
+    <section aria-label="Chargement">
+      <h2>Charger les statistiques</h2>
+      <form id="stats-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+        <label>Token de lecture <input id="stats-token" type="password" autocomplete="off" maxlength="200" placeholder="STATS_TOKEN"></label>
+        <button class="submit" id="stats-load" type="submit" style="padding:12px 20px">Charger</button>
+      </form>
+      <p class="status" id="stats-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="stats-result" hidden aria-label="Résultats">
+      <h2>Vue d’ensemble</h2>
+      <div class="stats-grid" id="stats-counters"></div>
+      <div class="stats-cols">
+        <div>
+          <h2>Clics par partenaire</h2>
+          <ul id="stats-partners" style="list-style:none"></ul>
+        </div>
+        <div>
+          <h2>10 quartiers les plus vus</h2>
+          <ul id="stats-districts" style="list-style:none"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const API = (document.querySelector('meta[name="metacity-api"]')?.content || '').trim().replace(/\/+$/, '');
+    const status = document.getElementById('stats-status');
+    const result = document.getElementById('stats-result');
+    const say = (text, kind) => { status.textContent = text; status.className = 'status ' + kind; };
+    const list = (element, rows) => {
+      element.replaceChildren(...rows.map(([label, count]) => {
+        const li = document.createElement('li');
+        const name = document.createElement('span'), value = document.createElement('b');
+        name.textContent = label; value.textContent = count;
+        li.append(name, value);
+        return li;
+      }));
+    };
+
+    document.getElementById('stats-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!API) { say('Backend non configuré', 'error'); result.hidden = true; return; }
+      const token = document.getElementById('stats-token').value.trim();
+      const button = document.getElementById('stats-load');
+      button.disabled = true;
+      say('Chargement…', '');
+      try {
+        const response = await fetch(`${API}/api/stats`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        });
+        if (response.status === 401) { say('Token invalide', 'error'); result.hidden = true; return; }
+        if (!response.ok) throw new Error('stats rejected');
+        const data = await response.json();
+        const counters = document.getElementById('stats-counters');
+        counters.replaceChildren(...[
+          ['Visites', data.events?.preview_open || 0],
+          ['Clics réservation', data.events?.booking_click || 0],
+          ['Demandes de démo', data.events?.lead_submit || 0],
+          ['Leads reçus', data.leads || 0],
+          ['Fenêtre', `${data.days || 30} jours`],
+        ].map(([label, value]) => {
+          const box = document.createElement('div');
+          const strong = document.createElement('b'), small = document.createElement('span');
+          strong.textContent = value; small.textContent = label;
+          box.append(strong, small);
+          return box;
+        }));
+        list(document.getElementById('stats-partners'), Object.entries(data.partners || {}));
+        list(document.getElementById('stats-districts'), (data.top_districts || []).map(row => [row.district, row.count]));
+        result.hidden = false;
+        say('', '');
+      } catch {
+        say('Le service est momentanément indisponible.', 'error');
+        result.hidden = true;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,23 +1,29 @@
 {
   "Canggu": {
-    "name": "Villa Example",
+    "active": false,
+    "name": "À remplacer",
     "category": "Villa",
-    "url": "https://example.com/book",
+    "url": "",
     "cta": "Réserver cette villa",
-    "disclosure": "Partenaire"
+    "disclosure": "Partenaire",
+    "utm": "?utm_source=metacity&utm_medium=preview&utm_campaign=canggu"
   },
   "LeMarais": {
-    "name": "Musée Example",
+    "active": false,
+    "name": "À remplacer",
     "category": "Musée",
-    "url": "https://example.com/museum",
+    "url": "",
     "cta": "Réserver ce musée",
-    "disclosure": "Partenaire"
+    "disclosure": "Partenaire",
+    "utm": "?utm_source=metacity&utm_medium=preview&utm_campaign=lemarais"
   },
   "Shibuya": {
-    "name": "Hôtel Example",
+    "active": false,
+    "name": "À remplacer",
     "category": "Hôtel",
-    "url": "https://example.com/hotel",
+    "url": "",
     "cta": "Réserver cet hôtel",
-    "disclosure": "Partenaire"
+    "disclosure": "Partenaire",
+    "utm": "?utm_source=metacity&utm_medium=preview&utm_campaign=shibuya"
   }
 }
