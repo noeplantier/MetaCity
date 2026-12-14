@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-6';                      // the same name as in sw.js
+const CACHE = 'metacity-web-8';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -30,9 +30,14 @@ function detectTier() {
   const shortSide = Math.min(screen.width || window.innerWidth, screen.height || window.innerHeight);
   const mobile = /iphone|ipod|android.*mobile/i.test(ua) || (matchMedia('(pointer: coarse)').matches && shortSide < 680);
   const tablet = !mobile && (/ipad|tablet|android/i.test(ua) || (matchMedia('(pointer: coarse)').matches && shortSide >= 680));
-  if (mobile) return { name: 'mobile', antialias: false, minQ: 0.75, maxQ: 1.25, initQ: clamp(dpr, 0.75, 1.15), shadowBroad: 2048, shadowClose: 1024, canopyReach: 380 };
-  if (tablet) return { name: 'tablet', antialias: true, minQ: 0.75, maxQ: 1.35, initQ: clamp(dpr, 0.75, 1.35), shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
-  return { name: 'desktop', antialias: true, minQ: 0.75, maxQ: 1.5, initQ: clamp(dpr, 0.75, 1.5), shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
+  // quality is a multiplier of CSS pixels, not of device pixels. One backing pixel per CSS pixel
+  // up to DPR 2, then cap at 2: a DPR-3 phone renders 2/3 of physical resolution instead of 0.38x.
+  // Antialiasing stays on: the old mobile tier turned it off while also shrinking the framebuffer.
+  const renderQ = clamp(dpr, 1, 2);
+  const sharp = { antialias: true, minQ: 1, maxQ: renderQ, initQ: renderQ };
+  if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, canopyReach: 380 };
+  if (tablet) return { name: 'tablet', ...sharp, shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
+  return { name: 'desktop', ...sharp, shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
 }
 const TIER = detectTier();
 
@@ -46,6 +51,7 @@ let openPlace = null;
 let lost = false;
 let loadToken = 0;
 let traffic = null;
+let trafficDirty = false;      // the simulation moved since the last instance-buffer upload
 let clock = 0;                 // seconds of animation: water, clouds, leaves and traffic
 let touched = performance.now(), drawn = 0;
 const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -205,6 +211,13 @@ async function open(city, district) {
     if (ticket !== loading) return;
     const ground = groundFrom(geo.terrain);
     renderer.load(geo, district.mood, city.id, district.id);
+    // A new district starts at the device's sharp target; it must not inherit a degraded
+    // resolution/shadow/traffic budget from a heavier district visited just before it.
+    quality = TIER.initQ;
+    shadowLevel = 2;
+    trafficBudget = 1.0;
+    avgFrameMs = 14;
+    recoveryStreak = 0;
     traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
                                        level: renderer.waterLevel, bounds: geo.bounds });
     lastPlanes = null;
@@ -688,13 +701,18 @@ function stepWalk(dt) {
     if (l < 0.6) { walking = null; return; }
     dx /= l; dz /= l;
   }
-  const step = dt * 11;
-  if (buildingAt(street.x + dx * (step + 0.8), street.z + dz * (step + 0.8)) >= 0) {
-    if (walking !== 'forward') walking = null;
+  const step = dt * 11, probe = step + 0.8;
+  const blocked = (x, z) => buildingAt(x, z) >= 0;
+  if (!blocked(street.x + dx * probe, street.z + dz * probe)) {
+    street.x += dx * step;
+    street.z += dz * step;
     return;
   }
-  street.x += dx * step;
-  street.z += dz * step;
+  // Slide along the facade instead of jamming against the first sampled point.
+  let slid = false;
+  if (!blocked(street.x + dx * probe, street.z)) { street.x += dx * step; slid = true; }
+  if (!blocked(street.x, street.z + dz * probe)) { street.z += dz * step; slid = true; }
+  if (!slid && walking !== 'forward') walking = null;
 }
 
 // ---------------------------------------------------------------------------------- labels
@@ -802,20 +820,23 @@ function applyBudget(frameMs) {
   avgFrameMs = avgFrameMs * 0.85 + frameMs * 0.15;
   if (avgFrameMs > 22) {
     recoveryStreak = 0;
-    if (quality > TIER.minQ + 0.01) {
-      quality = Math.max(TIER.minQ, Math.round((quality - 0.12) * 100) / 100);
-    } else if (shadowLevel > 0) {
+    // Resolution is the last thing to give: at DPR 1 it never drops below one backing pixel
+    // per CSS pixel, and at DPR 2/3 it stops at one rather than the old 0.75 CSS-pixel floor.
+    if (shadowLevel > 0) {
       shadowLevel--;
     } else if (trafficBudget > 0.25) {
       trafficBudget = Math.max(0.2, Math.round((trafficBudget - 0.25) * 100) / 100);
+    } else if (quality > TIER.minQ + 0.01) {
+      quality = Math.max(TIER.minQ, Math.round((quality - 0.12) * 100) / 100);
     }
     avgFrameMs = 17;
   } else if (avgFrameMs < 13) {
-    if (++recoveryStreak > 90) {
+    if (++recoveryStreak > 60) {
       recoveryStreak = 0;
-      if (trafficBudget < 1.0) trafficBudget = Math.min(1.0, Math.round((trafficBudget + 0.2) * 100) / 100);
+      // Recover in reverse order: sharpness first, then the effects that were dropped.
+      if (quality < TIER.maxQ - 0.01) quality = Math.min(TIER.maxQ, Math.round((quality + 0.08) * 100) / 100);
+      else if (trafficBudget < 1.0) trafficBudget = Math.min(1.0, Math.round((trafficBudget + 0.2) * 100) / 100);
       else if (shadowLevel < 2) shadowLevel++;
-      else if (quality < TIER.maxQ) quality = Math.min(TIER.maxQ, Math.round((quality + 0.08) * 100) / 100);
     }
   } else {
     recoveryStreak = Math.max(0, recoveryStreak - 1);
@@ -873,7 +894,7 @@ function frame(now) {
   if (step) {
     clock += step;
     traffic.step(step, lastPlanes, trafficBudget);
-    renderer.setTraffic(traffic);
+    trafficDirty = true;
   }
   drawn = now;
   const relabel = moving || dirty;
@@ -906,9 +927,10 @@ function draw(relabel = true, fast = false) {
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
   if (near) near.y = current.ground(near.x, near.z);
   traffic.eye = eye;                            // what is close by is drawn in detail
-  if (Math.hypot(...eye.map((v, k) => v - traffic.filledAt[k])) > 20) {
+  if (trafficDirty || Math.hypot(...eye.map((v, k) => v - traffic.filledAt[k])) > 20) {
     traffic.fill(planes, trafficBudget);
     renderer.setTraffic(traffic);
+    trafficDirty = false;
   }
   const atmo = current.look?.atmosphere;
   const effectiveShadow = shadowLevel === 0 ? 0 : fast ? Math.min(shadowLevel, 1) : shadowLevel;
@@ -1128,6 +1150,15 @@ canvas.addEventListener('webglcontextrestored', () => {
 document.addEventListener('visibilitychange', () => {
   dirty = true;
   last = touched = performance.now();
+});
+// Browser back/forward and manually edited deep links change the hash without a reload.
+window.addEventListener('hashchange', () => {
+  if (!index || !current || piloting || !location.hash) return;
+  const [cityId, districtId] = location.hash.replace(/^#/, '').split('/');
+  const city = index.cities.find(c => c.id === cityId);
+  const district = city?.districts.find(d => d.id === districtId);
+  if (!district || (city.id === current.city.id && district.id === current.district.id)) return;
+  open(city, district);
 });
 window.addEventListener('resize', () => { dirty = true; for (const l of labels) l.width = 0; });
 

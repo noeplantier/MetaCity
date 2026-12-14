@@ -1820,6 +1820,13 @@ function placeHeroMeru(tiles, tileAt, buildings, ground, center) {
   return { label: 'Pura Agung', x: cx, z: cz, h: Math.round(y + 4.8) };
 }
 
+function canHostRoofKit(b) {
+  if (!b.box || (b.flags & F.PART) || b.landmark || b.minH > 0 || b.h < 4) return false;
+  if (Math.abs(signedArea(b.ring)) < 55 || b.box.wid < 4.5) return false;
+  if (b.style === STYLE.haussmannien || b.style === STYLE.londonBrick) return true;
+  return b.roof === ROOF.AUTO || b.roof === ROOF.FLAT;
+}
+
 function populateRoofKit(kit, b, profile, rnd) {
   if (!b.box || (b.flags & F.PART) || b.landmark || b.minH > 0 || b.h < 4) return;
   const size = Math.abs(signedArea(b.ring));
@@ -2128,7 +2135,13 @@ function build(buffer, city, pois = [], profile = null) {
   const front = city === BALI ? baliFronts(district.roads) : null;
   const props = city === BALI ? islandProps(ground) : null;
   const kit = makeKit();
-  let roofKitCount = 0;
+  // Keep the original budget (the eligible buildings among the first 1600 in the
+  // OSM file), but spread those candidates over the whole district.
+  const eligibleKit = all.filter(canHostRoofKit);
+  const kitTarget = Math.min(eligibleKit.length, all.slice(0, 1600).filter(canHostRoofKit).length);
+  const kitStep = eligibleKit.length / Math.max(1, kitTarget);
+  const kitChosen = new Set();
+  for (let i = 0, at = 0; i < eligibleKit.length; i++) if (i >= at) { kitChosen.add(eligibleKit[i]); at += kitStep; }
   for (const b of all) {
     starts[b.index] = coords.length / 2;
     if (!b.ring) continue;
@@ -2142,11 +2155,7 @@ function build(buffer, city, pois = [], profile = null) {
       for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
     }
     building(mesh, b, city, front && { props, front: front(b) });
-    if (roofKitCount < 1600) {
-      const before = roofKitCount;
-      populateRoofKit(kit, b, look, random(b.seed * 53 + b.index));
-      roofKitCount = before + 1;
-    }
+    if (kitChosen.has(b)) populateRoofKit(kit, b, look, random(b.seed * 53 + b.index));
     const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
       lit.find(p => Math.hypot(p.x - b.c[0], p.z - b.c[1]) < 130);
     if (near) {
