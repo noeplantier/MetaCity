@@ -96,8 +96,6 @@ async function leadsRoute(request, env) {
   if (!lead) return reject(request, env, 'Invalid lead', 400);
   await env.DB.prepare('INSERT INTO leads (email, name, venue, city, type, message, consent) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(lead.email, lead.name, lead.venue, lead.city, lead.type, lead.message, lead.consent).run();
-  // Only an aggregate counter is kept for the funnel; no lead detail enters the event stream.
-  await env.DB.prepare('INSERT INTO events (name, props) VALUES (?, ?)').bind('lead_submit', '{}').run();
   return reply(request, env, { ok: true }, 201);
 }
 

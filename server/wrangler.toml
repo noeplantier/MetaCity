@@ -10,4 +10,4 @@ ALLOWED_ORIGIN = "https://noeplantier.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "metacity"
-database_id = "REPLACE_WITH_THE_D1_DATABASE_ID"
+database_id = "b385f3e1-0ab6-47c0-bd5d-a7589a04853e"
