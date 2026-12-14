@@ -1555,6 +1555,28 @@ function segmentDistance(x, z, a, b) {
 }
 
 /// Where nothing may stand: inside a building, on a road, in the water.
+/// Whether (x, z) is in one of the bodies of water. The shores' edges are sorted into bands, so
+/// that only those level with the point are looked at.
+function wetness(water) {
+  const bands = new Map(), size = 8;
+  water.forEach((rings, body) => rings.forEach(ring => ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length];
+    for (let k = Math.floor(Math.min(a[1], b[1]) / size); k <= Math.floor(Math.max(a[1], b[1]) / size); k++) {
+      if (!bands.has(k)) bands.set(k, []);
+      bands.get(k).push([a, b, body]);
+    }
+  })));
+  return (x, z) => {
+    const odd = new Set();
+    for (const [a, b, body] of bands.get(Math.floor(z / size)) || []) {
+      if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) {
+        if (!odd.delete(body)) odd.add(body);
+      }
+    }
+    return odd.size > 0;
+  };
+}
+
 function occupancy(buildings, roads, water) {
   const solid = new Grid(40), lanes = new Grid(40);
   for (const b of buildings) {
@@ -1569,7 +1591,7 @@ function occupancy(buildings, roads, water) {
                 Math.max(a[0], b[0]) + half + 2, Math.max(a[1], b[1]) + half + 2);
     }
   }
-  const wet = (x, z) => water.some(rings => rings.reduce((inside, ring) => inside !== inRing(x, z, ring), false));
+  const wet = wetness(water);
   return (x, z, margin) =>
     !solid.at(x, z).some(ring => inRing(x, z, ring)) &&
     !lanes.at(x, z).some(s => segmentDistance(x, z, s.a, s.b) < s.half + margin) && !wet(x, z);
@@ -1626,6 +1648,7 @@ function plant(city, buildings, roads, greens, free, ground) {
       if (free(x, z, 1.5)) { add(x, z, rnd() < 0.75 ? 1 : 0, 0.65 + rnd() * 0.55); planted++; }
     }
     baliGardens(buildings, free, add);
+    baliCanopy(buildings, free, add);
   }
   return new Float32Array(trees);
 }
@@ -1997,7 +2020,7 @@ function build(buffer, city, pois = []) {
       tiles, tileAt, props, buildings: standing, roads: district.roads, greens: district.greens,
       free: clear, ground, bounds, near: baliNeighbours(standing), paddies: !district.terrain,
       beach: (x, z) => beaches.some(g => inRing(x, z, g.ring)),
-      wet: (x, z) => district.water.some(rings => rings.reduce((inside, ring) => inside !== inRing(x, z, ring), false)),
+      wet: wetness(district.water),
     });
   }
   quays(tiles, tileAt, district.shores, city);
