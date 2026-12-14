@@ -1,7 +1,8 @@
 // The viewer: loading districts, the four camera modes, touch gestures, labels and panels.
-import { Renderer, perspective, lookAt, multiply, invert } from './renderer.js';
+import { Renderer, perspective, lookAt, multiply, invert, frustum } from './renderer.js';
 import { Traffic, KINDS, FLOATS } from './traffic.js';
 import { Drone, dronePose, PAINTS } from './drone.js';
+import { getLookProfile } from './look.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -16,6 +17,20 @@ const number = n => n.toLocaleString('fr-FR');
 const CACHE = 'metacity-web-2';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
+const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
+const GOLDEN_PARAM = new URLSearchParams(location.search).get('golden') === '1';
+
+function detectTier() {
+  const dpr = window.devicePixelRatio || 1;
+  const ua = navigator.userAgent || '';
+  const shortSide = Math.min(screen.width || window.innerWidth, screen.height || window.innerHeight);
+  const mobile = /iphone|ipod|android.*mobile/i.test(ua) || (matchMedia('(pointer: coarse)').matches && shortSide < 680);
+  const tablet = !mobile && (/ipad|tablet|android/i.test(ua) || (matchMedia('(pointer: coarse)').matches && shortSide >= 680));
+  if (mobile) return { name: 'mobile', antialias: false, minQ: 0.75, maxQ: 1.25, initQ: clamp(dpr, 0.75, 1.15), shadowBroad: 2048, shadowClose: 1024, canopyReach: 380 };
+  if (tablet) return { name: 'tablet', antialias: true, minQ: 0.75, maxQ: 1.35, initQ: clamp(dpr, 0.75, 1.35), shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
+  return { name: 'desktop', antialias: true, minQ: 0.75, maxQ: 1.5, initQ: clamp(dpr, 0.75, 1.5), shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
+}
+const TIER = detectTier();
 
 let renderer = null;
 let index = null;
@@ -36,6 +51,8 @@ const orbit = { x: 0, y: 0, z: 0, dist: 700, azimuth: 0.45, elevation: 0.66 };
 const street = { x: 0, z: 0, yaw: 0, pitch: 0.12 };
 const spin = { azimuth: 0, elevation: 0 };
 let flight = null;
+let modeBlend = null;          // smooth camera transition between modes
+let goldenHour = GOLDEN_PARAM;
 let walking = null;            // { x, z } or 'forward'
 const drone = new Drone();
 let piloting = false;          // the visitor holds the controls; otherwise the drone tours by itself
@@ -56,11 +73,11 @@ worker.onmessage = event => {
   if (job) error ? job.reject(new Error(error)) : job.resolve(district);
 };
 
-function build(buffer, city, pois) {
+function build(buffer, city, pois, profile) {
   return new Promise((resolve, reject) => {
     const id = ++loadToken;
     pending.set(id, { resolve, reject });
-    worker.postMessage({ id, buffer, city, pois }, [buffer]);
+    worker.postMessage({ id, buffer, city, pois, profile }, [buffer]);
   });
 }
 
@@ -94,9 +111,28 @@ function findDistrict(path) {
   return { city, district };
 }
 
-let loading = 0;
+let loading = 0, lastLoadMs = 0;
+const prefetched = new Set();
+
+function prefetchNext(city, district) {
+  if (!index || !canCache) return;
+  const i = city.districts.indexOf(district);
+  let next = city.districts[i + 1];
+  if (!next) {
+    const ci = index.cities.indexOf(city);
+    const nextCity = index.cities[(ci + 1) % index.cities.length];
+    next = nextCity.districts[0];
+  }
+  if (!next || next.id === district.id || prefetched.has(next.id)) return;
+  prefetched.add(next.id);
+  const run = () => caches.open(CACHE).then(c => c.addAll(districtFiles(next))).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 2500 });
+  else setTimeout(run, 1500);
+}
+
 async function open(city, district) {
   const ticket = ++loading;
+  const loadStart = performance.now();
   select(-1);
   closeCard();
   closeSheet();
@@ -108,17 +144,21 @@ async function open(city, district) {
     ]);
     if (ticket !== loading) return;
     progress('Construction de ' + district.name + '…', 0.55);
-    const geo = await build(buffer, city.id, meta.pois);
+    const lookProfile = getLookProfile(city.id, district.id);
+    const geo = await build(buffer, city.id, meta.pois, lookProfile);
     if (ticket !== loading) return;
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
     if (ticket !== loading) return;
     const ground = groundFrom(geo.terrain);
     renderer.load(geo, district.mood, city.id, district.id);
-    traffic = new Traffic(geo.lanes, { city: city.id, ground, pois: meta.pois, water: geo.water,
+    traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
                                        level: renderer.waterLevel, bounds: geo.bounds });
+    lastPlanes = null;
+    traffic.fill(null, trafficBudget);
     renderer.setTraffic(traffic);
-    current = { city, district, meta, geo, ground, grid: makeGrid(geo.pick) };
+    current = { city, district, meta, geo, ground, look: lookProfile, grid: makeGrid(geo.pick) };
+    lastLoadMs = Math.round(performance.now() - loadStart);
     touched = performance.now();
     store.set('mc-last', city.id + '/' + district.id);
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
@@ -128,8 +168,9 @@ async function open(city, district) {
     setMode('overview', true);
     arrive();
     $('loader').hidden = true;
-    // a first visit loads before the service worker is in charge: keep this district ourselves
+    // cache current district and prefetch only the single next likely district
     if (canCache) caches.open(CACHE).then(cache => cache.addAll(districtFiles(district))).catch(() => {});
+    prefetchNext(city, district);
   } catch (error) {
     if (ticket !== loading) return;
     console.error(error);
@@ -263,7 +304,14 @@ function matrices() {
   // flying fast widens the view
   const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50)) + drone.speed * (inside ? 0.13 : 0.22)
     : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
-  const { eye, target, up } = cameraPose();
+  let { eye, target, up } = cameraPose();
+  if (modeBlend) {
+    const t = ease(clamp((performance.now() - modeBlend.start) / modeBlend.length, 0, 1));
+    const lerp3 = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    eye = lerp3(modeBlend.fromEye, eye);
+    target = lerp3(modeBlend.fromTarget, target);
+    if (t >= 1) modeBlend = null;
+  }
   const near = piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
   const far = piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
   const looking = lookAt(eye, target, up);
@@ -293,7 +341,8 @@ function overviewGoal() {
   }
   dist = Math.max(dist, tallest * 3);
   let aim = center, y = 0;
-  const hero = current.meta.landmarks[current.meta.hero];
+  const sigHero = current.look?.signature?.heroLandmark;
+  const hero = current.meta.landmarks[sigHero ? sigHero.idx : current.meta.hero] || current.geo.heroLandmark;
   if (hero) {                                          // open on the district's landmark
     dist = Math.max(clamp(extent * 0.3, 480, 760), hero.h * 3.1);
     const from = [center[0] - hero.x, center[1] - hero.z];       // lean a little towards the rest of the district
@@ -308,7 +357,7 @@ function overviewGoal() {
   }
   const elevation = 0.66;
   return { x: aim[0], y, z: aim[1], dist, elevation,
-           azimuth: clearestAzimuth(aim, dist, elevation, current.meta.bearing) };
+           azimuth: clearestAzimuth(aim, dist, elevation, sigHero?.bearing ?? current.meta.bearing) };
 }
 
 /// The middle of the densest few blocks, places of interest counting in favour. Some districts have
@@ -381,10 +430,12 @@ function arrive() {
 function setMode(next, silent) {
   const previous = mode;
   if (piloting && next === 'drone' && !silent) return;       // already at the controls
+  const fromPose = current && !silent ? cameraPose() : null;
   if (piloting) leaveDrone();
   mode = next;
   walking = null;
   flight = null;
+  modeBlend = null;
   spin.azimuth = spin.elevation = 0;
   for (const button of document.querySelectorAll('#modes button')) {
     button.setAttribute('aria-pressed', button.dataset.mode === mode);
@@ -403,6 +454,9 @@ function setMode(next, silent) {
   if (mode === 'places') showPlaces();
   if (mode === 'drone') startPilot();
   if (mode === 'street') enterStreet();
+  if (fromPose && (mode === 'street' || mode === 'drone' || previous === 'drone')) {
+    modeBlend = { fromEye: fromPose.eye, fromTarget: fromPose.target, start: performance.now(), length: 750 };
+  }
 }
 
 function showPlaces() {
@@ -590,8 +644,9 @@ let labels = [];
 function makeLabels() {
   const layer = $('labels');
   layer.replaceChildren();
+  const extraHero = current.geo.heroLandmark ? [current.geo.heroLandmark] : [];
   const items = [
-    ...current.meta.landmarks.map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z,
+    ...[...current.meta.landmarks, ...extraHero].map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z,
                                           y: current.ground(l.x, l.z) + l.h + 12 })),
     ...current.meta.pois.map(p => {
       const i = buildingAt(p.x, p.z);
@@ -614,6 +669,40 @@ function makeLabels() {
   }
 }
 
+function labelOccluded(eye, label, dist) {
+  if (!current?.grid || dist < 35) return false;
+  const { grid, geo: { pick } } = current;
+  const dx = (label.x - eye[0]) / dist, dy = (label.y - 4 - eye[1]) / dist, dz = (label.z - eye[2]) / dist;
+  const maxT = dist - 18;
+  const step = grid.size * 0.7;
+  const seen = new Set();
+  for (let s = 8; s < maxT; s += step) {
+    const key = Math.floor((eye[0] + dx * s) / grid.size) * 100000 + Math.floor((eye[2] + dz * s) / grid.size);
+    const list = grid.cells.get(key);
+    if (!list) continue;
+    for (let idx = 0; idx < list.length; idx++) {
+      const i = list[idx];
+      if (seen.has(i)) continue;
+      seen.add(i);
+      const a = pick.starts[i], b = pick.starts[i + 1], h = pick.heights[i], base = pick.bases[i];
+      if (b - a < 3 || h <= 0) continue;
+      for (let k = a, j = b - 1; k < b; j = k++) {
+        const px = pick.coords[j * 2], pz = pick.coords[j * 2 + 1];
+        const ex = pick.coords[k * 2] - px, ez = pick.coords[k * 2 + 1] - pz;
+        const det = dx * ez - dz * ex;
+        if (Math.abs(det) < 1e-8) continue;
+        const t = ((px - eye[0]) * ez - (pz - eye[2]) * ex) / det;
+        if (t <= 4 || t >= maxT) continue;
+        const u = ((px - eye[0]) * dz - (pz - eye[2]) * dx) / det;
+        if (u < 0 || u > 1) continue;
+        const y = eye[1] + dy * t;
+        if (y >= base - 2 && y <= base + h) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function placeLabels(viewProj, eye) {
   const w = canvas.clientWidth, h = canvas.clientHeight, taken = [];
   const m = viewProj, reach = piloting ? 750 : mode === 'street' ? 260 : orbit.dist * 2.6;
@@ -623,13 +712,15 @@ function placeLabels(viewProj, eye) {
     const x = m[0] * label.x + m[4] * label.y + m[8] * label.z + m[12];
     const y = m[1] * label.x + m[5] * label.y + m[9] * label.z + m[13];
     const q = m[3] * label.x + m[7] * label.y + m[11] * label.z + m[15];
-    let show = q > 1 && Math.hypot(label.x - eye[0], label.z - eye[2]) < reach;
+    const dist = Math.hypot(label.x - eye[0], label.z - eye[2]);
+    let show = q > 1 && dist < reach;
     if (show) {
       const sx = (x / q + 1) / 2 * w, sy = (1 - y / q) / 2 * h;
       label.width ||= label.el.offsetWidth || label.text.length * 7 + 20;
       const box = [sx - label.width / 2, sy - 26, sx + label.width / 2, sy + 4];
       show = taken.length < 6 && box[0] > -20 && box[2] < w + 20 && box[1] > top && box[3] < h * (piloting && view !== 'chase' ? 0.55 : 1) - (piloting ? 0 : 120) &&
-             !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
+             !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]) &&
+             !labelOccluded(eye, label, dist);
       if (show) {
         taken.push(box);
         label.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px) translate(-50%, -100%)`;
@@ -639,10 +730,38 @@ function placeLabels(viewProj, eye) {
   }
 }
 
-// ---------------------------------------------------------------------------------- frame loop
+// ---------------------------------------------------------------------------------- frame loop & budget
 
-let quality = Math.min(window.devicePixelRatio || 1, 2);
-let slow = 0, last = performance.now();
+let quality = TIER.initQ;
+let shadowLevel = 2;           // 2 full, 1 close/fast, 0 off
+let trafficBudget = 1.0;       // 1.0 -> 0.6 -> 0.35 -> 0.2
+let avgFrameMs = 14, recoveryStreak = 0, last = performance.now(), fpsSmooth = 60;
+let lastPlanes = null;
+const debugEl = DEBUG ? (() => { const el = document.createElement('div'); el.id = 'debug-hud'; document.body.append(el); return el; })() : null;
+
+function applyBudget(frameMs) {
+  avgFrameMs = avgFrameMs * 0.85 + frameMs * 0.15;
+  if (avgFrameMs > 22) {
+    recoveryStreak = 0;
+    if (quality > TIER.minQ + 0.01) {
+      quality = Math.max(TIER.minQ, Math.round((quality - 0.12) * 100) / 100);
+    } else if (shadowLevel > 0) {
+      shadowLevel--;
+    } else if (trafficBudget > 0.25) {
+      trafficBudget = Math.max(0.2, Math.round((trafficBudget - 0.25) * 100) / 100);
+    }
+    avgFrameMs = 17;
+  } else if (avgFrameMs < 13) {
+    if (++recoveryStreak > 90) {
+      recoveryStreak = 0;
+      if (trafficBudget < 1.0) trafficBudget = Math.min(1.0, Math.round((trafficBudget + 0.2) * 100) / 100);
+      else if (shadowLevel < 2) shadowLevel++;
+      else if (quality < TIER.maxQ) quality = Math.min(TIER.maxQ, Math.round((quality + 0.08) * 100) / 100);
+    }
+  } else {
+    recoveryStreak = Math.max(0, recoveryStreak - 1);
+  }
+}
 
 function resize() {
   const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality);
@@ -659,13 +778,14 @@ function frame(now) {
   last = now;
   const dt = Math.min(0.05, elapsed / 1000);
   if (!current || lost || document.hidden) return;
-  let moving = false;
+  let moving = false, fast = false;
+  if (modeBlend) { moving = true; fast = true; }
   if (flight) {
     const t = ease(clamp((now - flight.start) / flight.length, 0, 1));
     for (const key of ['x', 'y', 'z', 'azimuth', 'elevation']) orbit[key] = flight.from[key] + (flight.to[key] - flight.from[key]) * t;
     orbit.dist = Math.exp(Math.log(flight.from.dist) + (Math.log(flight.to.dist) - Math.log(flight.from.dist)) * t);
     if (t >= 1) flight = null;
-    moving = true;
+    moving = true; fast = true;
   }
   if (Math.abs(spin.azimuth) + Math.abs(spin.elevation) > 0.0006) {
     orbit.azimuth += spin.azimuth;
@@ -674,54 +794,70 @@ function frame(now) {
     spin.azimuth *= decay;
     spin.elevation *= decay;
     moving = true;
+    if (Math.abs(spin.azimuth) + Math.abs(spin.elevation) > 0.015) fast = true;
   }
+  if (pointers.size > 0) fast = true;
   if (walking) { stepWalk(dt); moving = true; }
   if (piloting) {
     const input = controls(), busy = drone.busy(input);
     drone.step(dt, input, world);
     if (busy) moving = true;
+    if (drone.speed > 14) fast = true;
     readInstruments(now);
   }
   if (moving) touched = now;
   resize();
   const alive = !still.matches && now - touched < IDLE;
   if (!moving && !dirty && !(alive && now - drawn >= 31)) return;
-  // drop the resolution on a device that cannot keep up while moving
-  if (moving && elapsed > 30) slow++; else slow = Math.max(0, slow - 1);
-  if (slow > 40 && quality > 1.4) { quality = 1.4; slow = 0; }
+  const workStart = performance.now();
   const step = alive ? Math.min(0.1, (now - drawn) / 1000) : 0;
   if (step) {
     clock += step;
-    traffic.step(step);
+    traffic.step(step, lastPlanes, trafficBudget);
     renderer.setTraffic(traffic);
   }
   drawn = now;
   const relabel = moving || dirty;
   dirty = false;
-  draw(relabel);
+  draw(relabel, fast);
+  const renderCost = Math.max(performance.now() - workStart, moving ? elapsed : 0);
+  if (elapsed > 0 && elapsed < 250) fpsSmooth = fpsSmooth * 0.85 + (1000 / elapsed) * 0.15;
+  applyBudget(renderCost);
+  if (debugEl) {
+    const st = renderer.stats;
+    const heapMB = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+    const memMB = (st.memBytes / 1048576 + heapMB).toFixed(1);
+    debugEl.textContent = `${TIER.name} q=${quality.toFixed(2)} sh=${shadowLevel} tr=${trafficBudget.toFixed(2)}\n` +
+      `${Math.round(fpsSmooth)} fps | ${st.draws} draws | ${Math.round(st.tris / 1000)}k tris\n` +
+      `mem ~${memMB} MB | load ${lastLoadMs} ms`;
+  }
 }
 
-function draw(relabel = true) {
+function draw(relabel = true, fast = false) {
   const { viewProj, eye, inside } = matrices();
+  const planes = frustum(viewProj);
+  lastPlanes = planes;
   const street_ = mode === 'street';
   const height = piloting ? drone.y - current.ground(drone.x, drone.z) : 0;
   const highlight = selected >= 0 ? Array.from(current.geo.pick.ranges.subarray(selected * 3, selected * 3 + 3)) : null;
-  // close up, sharpen the shadows where the visitor is looking; not while flying there
-  const near = piloting
+  // close up, sharpen the shadows where the visitor is looking; reduce distant shadows during fast motion
+  const near = shadowLevel < 1 ? null : piloting
     ? (height < 170 ? { x: drone.x + drone.heading[0] * 60, z: drone.z + drone.heading[1] * 60, radius: clamp(height * 2 + 130, 170, 420) } : null)
     : street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
   if (near) near.y = current.ground(near.x, near.z);
   traffic.eye = eye;                            // what is close by is drawn in detail
   if (Math.hypot(...eye.map((v, k) => v - traffic.filledAt[k])) > 20) {
-    traffic.fill();
+    traffic.fill(planes, trafficBudget);
     renderer.setTraffic(traffic);
   }
+  const atmo = current.look?.atmosphere;
+  const effectiveShadow = shadowLevel === 0 ? 0 : fast ? Math.min(shadowLevel, 1) : shadowLevel;
   renderer.draw({
-    viewProj, eye, focus: flight ? undefined : near, time: clock,
+    viewProj, planes, eye, focus: (flight || fast) ? undefined : near, shadowMode: effectiveShadow, time: clock,
     people: piloting ? height < 160 : street_ || orbit.dist < 520,
-    fogStart: piloting ? 300 + height * 2 : street_ ? 150 : orbit.dist * 1.15 + 150,
-    fogRange: piloting ? 2000 + height * 6 : street_ ? 800 : orbit.dist * 2.4 + 1200,
+    fogStart: (piloting ? 300 + height * 2 : street_ ? 150 : orbit.dist * 1.15 + 150) * (atmo?.fogStart ?? 1),
+    fogRange: (piloting ? 2000 + height * 6 : street_ ? 800 : orbit.dist * 2.4 + 1200) * (atmo?.fogRange ?? 1),
     highlight, drone: piloting ? droneFrame(inside) : null,
   });
   if (relabel) placeLabels(viewProj, eye);
@@ -1031,6 +1167,16 @@ $('find').onclick = () => { openSheet(); $('search').focus(); };
 $('sheet-close').onclick = closeSheet;
 $('search').addEventListener('input', fillSheet);
 $('card-close').onclick = () => { closeCard(); select(-1); };
+function setGoldenHour(enabled) {
+  goldenHour = !!enabled;
+  const btn = $('golden');
+  if (btn) btn.setAttribute('aria-pressed', goldenHour);
+  if (renderer) renderer.setGoldenHour(goldenHour);
+  dirty = true;
+}
+
+$('golden').onclick = () => setGoldenHour(!goldenHour);
+if (goldenHour) $('golden').setAttribute('aria-pressed', 'true');
 $('info').onclick = () => { $('about').hidden = false; };
 $('about-close').onclick = () => { $('about').hidden = true; };
 $('compass').onclick = () => {
@@ -1057,7 +1203,8 @@ if ('serviceWorker' in navigator && canCache) {
 
 (async () => {
   try {
-    renderer = new Renderer(canvas);
+    renderer = new Renderer(canvas, TIER);
+    if (goldenHour) renderer.goldenHour = true;
   } catch (error) {
     console.error(error);
     progress(error.message === 'webgl2' ? 'Ce navigateur ne sait pas afficher la 3D (WebGL 2 requis : iOS 15 ou plus récent).'
@@ -1082,11 +1229,12 @@ if (location.protocol === 'metacity-web:') document.body.classList.add('in-app')
 // for checking the view from the console
 window.metacity = {
   get state() {
-    return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality,
+    return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality, goldenHour,
              drone: piloting ? { view, x: drone.x, y: drone.y, z: drone.z, yaw: drone.yaw, speed: drone.speed } : null };
   },
   fly(values = {}) {
     if (!piloting) setMode('drone');
+    modeBlend = null;
     if (values.view) { view = values.view; syncFlight(); }
     for (const key of ['x', 'y', 'z', 'yaw']) if (key in values) drone[key] = values[key];
     drone.camYaw = drone.yaw;
@@ -1094,8 +1242,8 @@ window.metacity = {
     for (const [name, value] of Object.entries(values.sticks || {})) Object.assign(sticks[name], value);
     dirty = true;
   },
-  look(values) { flight = null; Object.assign(orbit, values); dirty = true; },
-  walk(values) { setMode('street'); Object.assign(street, values); $('card').hidden = true; dirty = true; },
+  look(values) { flight = null; modeBlend = null; Object.assign(orbit, values); dirty = true; },
+  walk(values) { setMode('street'); modeBlend = null; Object.assign(street, values); $('card').hidden = true; dirty = true; },
   advance(seconds = 1) { clock += seconds; traffic.step(seconds); renderer.setTraffic(traffic); draw(); },
   /// Flies on without waiting for the screen.
   run(seconds = 1) { for (let t = 0; t < seconds && piloting; t += 1 / 30) drone.step(1 / 30, controls(), world); readAt = 0; readInstruments(performance.now()); draw(); },
@@ -1110,5 +1258,6 @@ window.metacity = {
   },
   visit(label) { const l = labels.find(x => x.text === label); if (l) visit(l.item, l.kind); return !!l; },
   setMode,
+  setGoldenHour,
   open(path) { const found = findDistrict(path); return open(found.city, found.district); },
 };

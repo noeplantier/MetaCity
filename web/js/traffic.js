@@ -2,6 +2,7 @@
 // side of the road. Boats find their way along its water.
 
 import { Water } from './water.js';
+import { getLookProfile } from './look.js';
 
 export const KINDS = ['car', 'suv', 'van', 'taxi', 'decker', 'bus', 'scooter', 'person', 'walker', 'train', 'boat'];
 const PERSON = KINDS.indexOf('person'), WALKER = KINDS.indexOf('walker');       // road vehicles come before
@@ -20,23 +21,6 @@ const LIVERY = { tokyo: ['#8fc31f', '#f39800', '#00a7db'], paris: ['#0a9f8f'], n
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const PAINT = ['#f2f3f5', '#f2f3f5', '#e9eaec', '#c3c8cf', '#aeb3bb', '#14161b', '#1d2026', '#3a3f49', '#5a6270', '#1f4e8c',
                '#2d4f86', '#a3222a', '#8e2a2e', '#2e5d46'].map(hex);
-
-const CITY = {
-  tokyo: { left: true, spacing: 30, mix: { car: 0.38, suv: 0.18, van: 0.22, taxi: 0.17, bus: 0.05 },
-           taxi: ['#17213f', '#17213f', '#101216', '#e2b23c'], bus: ['#e8e4d8', '#5a9a6e'] },
-  paris: { left: false, spacing: 30, mix: { car: 0.56, suv: 0.22, van: 0.12, taxi: 0.04, bus: 0.06 },
-           taxi: ['#17181c'], bus: ['#8fc3a8', '#e9eaec'] },
-  newyork: { left: false, spacing: 21, mix: { car: 0.24, suv: 0.24, taxi: 0.32, van: 0.14, bus: 0.06 },
-             taxi: ['#f5c211'], bus: ['#eef1f5', '#2f5ea8'] },
-  london: { left: true, spacing: 30, mix: { car: 0.38, suv: 0.18, taxi: 0.14, van: 0.17, decker: 0.13 },
-            taxi: ['#101114'], bus: ['#c4162a'] },
-  denpasar: { left: true, spacing: 22, mix: { scooter: 0.66, car: 0.12, suv: 0.14, van: 0.07, taxi: 0.01 },
-              taxi: ['#1f6fd1'], bus: ['#e9eaec'] },
-};
-
-// hulls, one palette a city
-const HULLS = { paris: ['#1f3a6e', '#8e2a2e', '#2e5d46'], london: ['#c4162a', '#1f3a6e'], newyork: ['#f08a24', '#f08a24', '#2f5ea8'],
-                tokyo: ['#3a7bd5', '#c4162a'], denpasar: ['#d8362a', '#1f6fd1', '#f2b32a', '#2e8b57', '#f2f3f5'] };
 const COATS = ['#23262e', '#39435a', '#5a5f6b', '#8a4a3c', '#c9c4b8', '#2f5d50', '#b03a3a', '#e0d8c8', '#2a4a7a', '#d3a23a'].map(hex);
 
 /// Streets meet where their points coincide, at the same height.
@@ -54,10 +38,10 @@ function random(seed) {
 }
 
 export class Traffic {
-  constructor(lanes, { city, ground, pois, water, level = 0, bounds, seed = 7 }) {
+  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7 }) {
     this.city = city;
     this.heads = [];
-    this.rules = CITY[city] || CITY.tokyo;
+    this.rules = getLookProfile(city, districtId).traffic;
     this.ground = ground;
     this.rnd = random(seed);
     this.paths = [];
@@ -67,6 +51,8 @@ export class Traffic {
     this.level = level;
     this.water = water && bounds ? new Water(water, bounds) : null;
     this.eye = [0, 1e5, 0];                   // until the camera says where it is, everything is far
+    this.lastPlanes = null;
+    this.lastBudget = 1;
     this.build(lanes);
     this.populate(pois || []);
     this.launch();
@@ -80,8 +66,8 @@ export class Traffic {
   /// Boats on the open water, each city's own.
   launch() {
     if (!this.water) return;
-    const jukung = this.city === 'denpasar', hulls = (HULLS[this.city] || HULLS.paris).map(hex), boat = KINDS.indexOf('boat');
-    const most = jukung ? 14 : 6, room = jukung ? 9 : 17;
+    const jukung = this.city === 'denpasar', hulls = (this.rules.hulls || ['#2f5ea8']).map(hex), boat = KINDS.indexOf('boat');
+    const most = this.rules.boatMax ?? (jukung ? 14 : 6), room = jukung ? 9 : 17;
     for (const [n, [x, z]] of this.water.moorings(most, room, this.rnd).entries()) {
       const a = this.rnd() * Math.PI * 2;
       this.items.push({ kind: boat, boat: true, x, z, dx: Math.cos(a), dz: Math.sin(a), scale: 1, room,
@@ -167,7 +153,7 @@ export class Traffic {
     };
     const walked = this.sampler(p => p.lift ? 0
       : p.length * (p.kind === 8 ? 3 : p.kind === 0 ? 0.8 : p.kind >= 2 && p.kind <= 5 ? 0.6 : 0) * near(p));
-    const people = walked.total ? Math.min(900, Math.round(walked.total / 45)) : 0;
+    const people = walked.total ? Math.min(900, Math.round(walked.total / 45 * (rules.pedestrianScale ?? 1))) : 0;
     const either = () => rnd() < 0.45 ? WALKER : PERSON;
     for (let n = 0; n < people; n++) {
       const path = walked.pick();
@@ -231,7 +217,7 @@ export class Traffic {
     if (item.kind < PERSON) item.speed = SPEED[next.path.kind] * (0.8 + this.rnd() * 0.4);
   }
 
-  step(dt) {
+  step(dt, planes = this.lastPlanes, budget = this.lastBudget) {
     for (const head of this.heads) {
       head.s += head.dir * head.speed * dt;
       // at the end of the line the last coach becomes the first
@@ -251,14 +237,23 @@ export class Traffic {
       if (item.s > item.path.length) { item.s = item.path.length; this.turn(item, item.path.points.length - 1); }
       else if (item.s < 0) { item.s = 0; this.turn(item, 0); }
     }
-    this.fill();
+    this.fill(planes, budget);
   }
 
   /// Writes every instance into its kind's near or far list, as seen from `this.eye`.
-  fill() {
+  /// Applies frustum culling and caps road vehicles to <= 40 near / <= 80 far (scaled by `budget`).
+  fill(planes = null, budget = 1) {
+    this.lastPlanes = planes;
+    this.lastBudget = budget;
     for (const list of this.lists) list.near.count = list.far.count = 0;
     const side = this.rules.left ? -1 : 1, [ex, ey, ez] = this.eye;
     this.filledAt = [ex, ey, ez];
+    const maxNearVeh = Math.max(8, Math.round(40 * budget));
+    const maxFarVeh = Math.max(16, Math.round(80 * budget));
+    const maxNearWalk = Math.max(8, Math.round(40 * budget));
+    const maxFarWalk = Math.max(12, Math.round(60 * budget));
+    const nearVeh = [], farVeh = [], nearWalk = [], farWalk = [];
+
     for (const item of this.items) {
       let x, z, dx, dz, y;
       if (item.boat) {
@@ -282,17 +277,49 @@ export class Traffic {
         dx = (b[0] - a[0]) / l * item.dir; dz = (b[1] - a[1]) / l * item.dir;
         x = a[0] + (b[0] - a[0]) * t; z = a[1] + (b[1] - a[1]) * t;
         const up = lift ? lift[i - 1] + (lift[i] - lift[i - 1]) * t : 0;
-        // vehicles keep to their side of the road; (-dz, dx) is the driver's right
         const off = item.head ? (item.path.double ? side * 1.9 : 0)
           : isPerson(item.kind) || !item.speed ? item.side : side * WIDTH[item.path.kind] * (KINDS[item.kind] === 'scooter' ? 0.3 : 0.23);
         x -= dz * off; z += dx * off;
         y = (this.ground ? this.ground(x, z) : 0) + up;
       }
-      const reach = DETAIL[item.kind], pair = this.lists[item.kind];
-      const list = (x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2 < reach * reach ? pair.near : pair.far;
-      const d = list.data, o = list.count++ * FLOATS;
-      d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = item.scale;
-      d[o + 4] = dx; d[o + 5] = dz; d[o + 6] = item.rgb[0]; d[o + 7] = item.rgb[1]; d[o + 8] = item.rgb[2];
+
+      if (planes) {
+        let out = false;
+        for (let p = 0; p < planes.length; p++) {
+          const pl = planes[p];
+          if (pl[0] * x + pl[1] * y + pl[2] * z + pl[3] < -14) { out = true; break; }
+        }
+        if (out) continue;
+      }
+
+      const d2 = (x - ex) ** 2 + (y - ey) ** 2 + (z - ez) ** 2;
+      const reach = DETAIL[item.kind];
+      const rec = { item, x, y, z, dx, dz, d2 };
+      if (isPerson(item.kind)) {
+        if (d2 < reach * reach) nearWalk.push(rec);
+        else if (d2 < 260 * 260) farWalk.push(rec);
+      } else {
+        if (d2 < reach * reach) nearVeh.push(rec);
+        else farVeh.push(rec);
+      }
     }
+
+    const byDist = (a, b) => a.d2 - b.d2;
+    if (nearVeh.length > maxNearVeh) nearVeh.sort(byDist);
+    if (farVeh.length > maxFarVeh) farVeh.sort(byDist);
+    if (nearWalk.length > maxNearWalk) nearWalk.sort(byDist);
+    if (farWalk.length > maxFarWalk) farWalk.sort(byDist);
+
+    const emit = (rec, near) => {
+      const pair = this.lists[rec.item.kind];
+      const list = near ? pair.near : pair.far;
+      const d = list.data, o = list.count++ * FLOATS;
+      d[o] = rec.x; d[o + 1] = rec.y; d[o + 2] = rec.z; d[o + 3] = rec.item.scale;
+      d[o + 4] = rec.dx; d[o + 5] = rec.dz; d[o + 6] = rec.item.rgb[0]; d[o + 7] = rec.item.rgb[1]; d[o + 8] = rec.item.rgb[2];
+    };
+    for (let i = 0; i < Math.min(nearVeh.length, maxNearVeh); i++) emit(nearVeh[i], true);
+    for (let i = 0; i < Math.min(farVeh.length, maxFarVeh); i++) emit(farVeh[i], false);
+    for (let i = 0; i < Math.min(nearWalk.length, maxNearWalk); i++) emit(nearWalk[i], true);
+    for (let i = 0; i < Math.min(farWalk.length, maxFarWalk); i++) emit(farWalk[i], false);
   }
 }
