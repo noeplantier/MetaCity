@@ -1,6 +1,7 @@
 // The viewer: loading districts, the four camera modes, touch gestures, labels and panels.
 import { Renderer, perspective, lookAt, multiply, invert } from './renderer.js';
 import { Traffic } from './traffic.js';
+import { Drone, dronePose, VIEWS, TOP_SPEED, PAINTS } from './drone.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -37,6 +38,14 @@ const spin = { azimuth: 0, elevation: 0 };
 let flight = null;
 let walking = null;            // { x, z } or 'forward'
 let touring = null;            // drone tour state
+const drone = new Drone();
+let piloting = false;          // the visitor holds the controls; otherwise the drone tours by itself
+let view = store.get('mc-view');
+if (!VIEWS.includes(view)) view = 'chase';
+const look = { yaw: 0, pitch: 0, zoom: 1 };      // turning one's head, in the drone
+const keys = new Set();
+const sticks = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
+let hintTimer = 0, readAt = 0;
 
 // ---------------------------------------------------------------------------------- loading
 
@@ -221,9 +230,22 @@ function groundHit(origin, dir) {
   return Infinity;
 }
 
+/// The highest roof over (x, z) that starts below `y`, or -Infinity over open ground.
+function roofAt(x, z, y) {
+  const { grid, geo } = current, { heights, bases } = geo.pick;
+  let top = -Infinity;
+  for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
+    if (bases[i] < y + 1.5 && bases[i] + heights[i] > top && insideRing(x, z, geo.pick, i)) top = bases[i] + heights[i];
+  }
+  return top;
+}
+
+const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds() { return current.geo.bounds; } };
+
 // ---------------------------------------------------------------------------------- camera
 
 function cameraPose() {
+  if (piloting) return dronePose(drone, view, look, world, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   if (mode === 'street') {
     const eye = [street.x, current.ground(street.x, street.z) + 1.75, street.z];
     const c = Math.cos(street.pitch);
@@ -237,13 +259,17 @@ function cameraPose() {
 }
 
 function matrices() {
-  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
-  const fov = (mode === 'street' ? 72 : aspect < 1 ? 54 : 42) * Math.PI / 180;
-  const { eye, target } = cameraPose();
-  const near = mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
-  const far = mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
-  const viewProj = multiply(perspective(fov, aspect, near, far), lookAt(eye, target));
-  return { viewProj, eye, fov };
+  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight), tall = aspect < 1;
+  const inside = piloting && view !== 'chase';
+  const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50))
+    : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
+  const { eye, target, up } = cameraPose();
+  const near = piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
+  const far = piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
+  const looking = lookAt(eye, target, up);
+  const viewProj = multiply(perspective(fov, aspect, near, far), looking);
+  // the cabin around the visitor is centimetres away: it gets its own lens
+  return { viewProj, eye, fov, inside: inside ? multiply(perspective(fov, aspect, 0.03, 40), looking) : null };
 }
 
 function flyTo(goal, seconds = 1.5) {
@@ -354,6 +380,8 @@ function arrive() {
 
 function setMode(next, silent) {
   const previous = mode;
+  if (piloting && next === 'drone' && !silent) return;       // already at the controls
+  if (piloting) leaveDrone();
   mode = next;
   touring = null;
   walking = null;
@@ -366,6 +394,7 @@ function setMode(next, silent) {
   $('walk').hidden = mode !== 'street';
   document.body.dataset.mode = mode;
   dirty = true;
+  syncFlight();
   if (silent || !current) return;
   closeCard();
   if (previous === 'street' && mode !== 'street') {
@@ -373,7 +402,7 @@ function setMode(next, silent) {
   }
   if (mode === 'overview') flyTo(overviewGoal(), 1.6);
   if (mode === 'places') showPlaces();
-  if (mode === 'drone') startTour();
+  if (mode === 'drone') startPilot();
   if (mode === 'street') enterStreet();
 }
 
@@ -398,7 +427,7 @@ function showPlaces() {
 
 /// Flies to a place or landmark and shows its card.
 function visit(item, kind) {
-  if (mode === 'street') setMode('overview', true);
+  if (mode === 'street' || piloting) setMode('overview', true);
   const i = kind === 'landmark' ? item.i : buildingAt(item.x, item.z);
   const height = i >= 0 ? current.geo.pick.heights[i] : 0;
   const dist = clamp(height * 3.2, 230, 1500);
@@ -457,6 +486,95 @@ function stepTour(now, dt) {
   }
   orbit.azimuth += dt * 0.11;
   if (flight) flight.to.azimuth += dt * 0.11, flight.from.azimuth += dt * 0.11;
+}
+
+// ------------------------------------------------------------------------------- flying
+
+/// Takes the controls where the view is looking, a little above the rooftops there.
+function startPilot() {
+  const { x, z, azimuth, dist } = orbit;
+  let y = current.ground(x, z) + clamp(dist * 0.12, 45, 90);
+  for (const [dx, dz] of [[0, 0], [18, 0], [-18, 0], [0, 18], [0, -18]]) y = Math.max(y, roofAt(x + dx, z + dz, 1e4) + 14);
+  drone.reset(x, y, z, -azimuth);
+  Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 });
+  flight = null;
+  touring = null;
+  piloting = true;
+  select(-1);
+  closeCard();
+  syncFlight();
+  $('flight-hint').textContent = matchMedia('(pointer: fine)').matches
+    ? 'ZQSD ou flèches : avancer et pivoter · Espace / Maj : monter, descendre · V : changer de vue'
+    : 'Joystick gauche : monter et pivoter · droit : avancer · glissez l’image pour regarder';
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { $('flight-hint').textContent = ''; }, 8000);
+}
+
+/// Hands the view back to the orbit camera, where the drone was.
+function leaveDrone() {
+  if (current) {
+    Object.assign(orbit, { x: drone.x, z: drone.z, y: Math.max(0, drone.y - current.ground(drone.x, drone.z) - 20),
+                           dist: 190, elevation: 0.55, azimuth: -drone.yaw });
+  }
+  piloting = false;
+  keys.clear();
+  for (const stick of Object.values(sticks)) stick.x = stick.y = 0;
+  clearTimeout(hintTimer);
+}
+
+function chooseView(next) {
+  view = next;
+  store.set('mc-view', view);
+  if (!piloting) startPilot();
+  Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 });        // choosing a view also looks ahead again
+  syncFlight();
+  dirty = true;
+}
+
+function syncFlight() {
+  const flying = mode === 'drone';
+  $('flight').hidden = !flying;
+  $('sticks').hidden = !piloting;
+  $('hud').hidden = !piloting;
+  $('flight-hint').hidden = !piloting;
+  if (flying) document.body.dataset.flight = piloting ? view : 'auto';
+  else delete document.body.dataset.flight;
+  for (const button of document.querySelectorAll('#pov button[data-view]')) {
+    button.setAttribute('aria-pressed', piloting && button.dataset.view === view);
+  }
+  $('autopilot').setAttribute('aria-pressed', flying && !piloting);
+}
+
+/// What the joysticks and the keyboard ask for together.
+function controls() {
+  const held = (...codes) => codes.some(code => keys.has(code)) ? 1 : 0;
+  const curve = v => Math.sign(v) * (Math.abs(v) < 0.1 ? 0 : 0.35 * Math.abs(v) + 0.65 * v * v);
+  return {
+    forward: clamp(curve(-sticks.right.y) + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'), -1, 1),
+    strafe: clamp(curve(sticks.right.x) + held('KeyD') - held('KeyA'), -1, 1),
+    climb: clamp(curve(-sticks.left.y) + held('Space', 'KeyR') - held('ShiftLeft', 'ShiftRight', 'KeyF'), -1, 1),
+    turn: clamp(curve(sticks.left.x) + held('ArrowRight', 'KeyE') - held('ArrowLeft', 'KeyQ'), -1, 1),
+  };
+}
+
+function readInstruments(now) {
+  if (now - readAt < 90) return;
+  readAt = now;
+  const height = Math.max(0, drone.y - 1.25 - current.ground(drone.x, drone.z));
+  const degrees = (Math.round(drone.yaw * 180 / Math.PI) % 360 + 360) % 360;
+  $('hud-alt').textContent = Math.round(height);
+  $('hud-speed').textContent = Math.round(drone.speed * 3.6);
+  $('hud-heading').textContent = degrees + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(degrees / 45) % 8];
+}
+
+/// What the renderer needs to draw the drone itself this frame.
+function droneFrame(inside) {
+  const under = Math.max(current.ground(drone.x, drone.z), roofAt(drone.x, drone.z, drone.y));
+  return {
+    view, inside, model: drone.matrix(), at: [drone.x, drone.y, drone.z], floor: under, heading: drone.heading,
+    roll: drone.roll, pitch: drone.pitch, speed: drone.speed / TOP_SPEED,
+    altitude: (drone.y - current.ground(drone.x, drone.z)) / 250, spin: clock * 23, paint: PAINTS[current.city.id] || PAINTS.tokyo,
+  };
 }
 
 function enterStreet() {
@@ -535,7 +653,7 @@ function makeLabels() {
 
 function placeLabels(viewProj, eye) {
   const w = canvas.clientWidth, h = canvas.clientHeight, taken = [];
-  const m = viewProj, reach = mode === 'street' ? 260 : orbit.dist * 2.6;
+  const m = viewProj, reach = piloting ? 750 : mode === 'street' ? 260 : orbit.dist * 2.6;
   for (const label of labels) {
     const x = m[0] * label.x + m[4] * label.y + m[8] * label.z + m[12];
     const y = m[1] * label.x + m[5] * label.y + m[9] * label.z + m[13];
@@ -545,7 +663,7 @@ function placeLabels(viewProj, eye) {
       const sx = (x / q + 1) / 2 * w, sy = (1 - y / q) / 2 * h;
       label.width ||= label.el.offsetWidth || label.text.length * 7 + 20;
       const box = [sx - label.width / 2, sy - 26, sx + label.width / 2, sy + 4];
-      show = taken.length < 6 && box[0] > -20 && box[2] < w + 20 && box[1] > 96 && box[3] < h - 120 &&
+      show = taken.length < 6 && box[0] > -20 && box[2] < w + 20 && box[1] > 96 && box[3] < h * (piloting && view !== 'chase' ? 0.55 : 1) - (piloting ? 0 : 120) &&
              !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
       if (show) {
         taken.push(box);
@@ -594,6 +712,12 @@ function frame(now) {
     moving = true;
   }
   if (walking) { stepWalk(dt); moving = true; }
+  if (piloting) {
+    const input = controls(), busy = drone.busy(input);
+    drone.step(dt, input, world);
+    if (busy) moving = true;
+    readInstruments(now);
+  }
   if (moving) touched = now;
   resize();
   const alive = !still.matches && now - touched < IDLE;
@@ -614,21 +738,25 @@ function frame(now) {
 }
 
 function draw(relabel = true) {
-  const { viewProj, eye } = matrices();
+  const { viewProj, eye, inside } = matrices();
   const street_ = mode === 'street';
+  const height = piloting ? drone.y - current.ground(drone.x, drone.z) : 0;
   const highlight = selected >= 0 ? Array.from(current.geo.pick.ranges.subarray(selected * 3, selected * 3 + 3)) : null;
   // close up, sharpen the shadows where the visitor is looking; not while flying there
-  const near = street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
+  const near = piloting
+    ? (height < 170 ? { x: drone.x + drone.heading[0] * 60, z: drone.z + drone.heading[1] * 60, radius: clamp(height * 2 + 130, 170, 420) } : null)
+    : street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
   if (near) near.y = current.ground(near.x, near.z);
   renderer.draw({
-    viewProj, eye, focus: flight ? undefined : near, time: clock, people: street_ || orbit.dist < 520,
-    fogStart: street_ ? 150 : orbit.dist * 1.15 + 150,
-    fogRange: street_ ? 800 : orbit.dist * 2.4 + 1200,
-    highlight,
+    viewProj, eye, focus: flight ? undefined : near, time: clock,
+    people: piloting ? height < 160 : street_ || orbit.dist < 520,
+    fogStart: piloting ? 300 + height * 2 : street_ ? 150 : orbit.dist * 1.15 + 150,
+    fogRange: piloting ? 2000 + height * 6 : street_ ? 800 : orbit.dist * 2.4 + 1200,
+    highlight, drone: piloting ? droneFrame(inside) : null,
   });
   if (relabel) placeLabels(viewProj, eye);
-  $('needle').style.transform = `rotate(${street_ ? -street.yaw : orbit.azimuth}rad)`;
+  $('needle').style.transform = `rotate(${piloting ? -drone.yaw : street_ ? -street.yaw : orbit.azimuth}rad)`;
 }
 
 // ---------------------------------------------------------------------------------- gestures
@@ -664,6 +792,7 @@ function pan(dx, dy) {
 
 function zoom(factor) {
   if (mode === 'street') return;
+  if (piloting) { look.zoom = clamp(look.zoom * factor, 0.5, 4); dirty = true; return; }
   orbit.dist = clamp(orbit.dist * factor, 70, 4200);
   dirty = true;
 }
@@ -674,6 +803,11 @@ function tap(x, y) {
   const ground = groundHit(origin, dir);
   const now = performance.now(), twice = now - lastTap < 320;
   lastTap = now;
+  if (piloting) {                                  // a double tap looks straight ahead again
+    if (twice) Object.assign(look, { yaw: 0, pitch: 0, zoom: 1 });
+    dirty = true;
+    return;
+  }
   if (mode === 'street') {
     const t = Math.min(ground, distance - 2, 90);
     if (Number.isFinite(t) && t > 1) walking = { x: origin[0] + dir[0] * t, z: origin[2] + dir[2] * t };
@@ -719,7 +853,8 @@ canvas.addEventListener('pointermove', event => {
     const before = { d: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) };
     point.x = event.clientX; point.y = event.clientY;
     const d = Math.hypot(a.x - b.x, a.y - b.y), angle = Math.atan2(b.y - a.y, b.x - a.x);
-    if (mode !== 'street' && before.d > 10 && d > 10) {
+    if (piloting && before.d > 10 && d > 10) zoom(before.d / d);
+    else if (mode !== 'street' && before.d > 10 && d > 10) {
       zoom(before.d / d);
       let turn = angle - before.angle;
       turn -= Math.round(turn / (Math.PI * 2)) * Math.PI * 2;
@@ -733,7 +868,11 @@ canvas.addEventListener('pointermove', event => {
   point.x = event.clientX; point.y = event.clientY;
   if (!gesture) return;
   gesture.moved += Math.abs(dx) + Math.abs(dy);
-  if (mode === 'street') {
+  if (piloting) {                                  // inside, grab the view; outside, orbit the drone
+    const way = view === 'chase' ? 1 : -1;
+    look.yaw += dx * 0.005 * way;
+    look.pitch = clamp(look.pitch + dy * 0.0035, -1, 1.2);
+  } else if (mode === 'street') {
     street.yaw -= dx * 0.0045;
     street.pitch = clamp(street.pitch + dy * 0.0035, -0.6, 1.25);
   } else if (gesture.pan) {
@@ -755,7 +894,7 @@ function release(event) {
   if (!gesture) return;
   const now = performance.now();
   if (event.type === 'pointerup' && gesture.moved < 9 && now - gesture.at < 400) tap(event.clientX, event.clientY);
-  else if (spin.pending && gesture.moveAt && now - gesture.moveAt < 80 && mode !== 'street') {
+  else if (spin.pending && gesture.moveAt && now - gesture.moveAt < 80 && mode !== 'street' && !piloting) {
     Object.assign(spin, spin.pending);                  // keep turning after a flick
   }
   spin.pending = null;
@@ -777,6 +916,51 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   forward.addEventListener(type, () => { if (walking === 'forward') walking = null; });
 }
 forward.addEventListener('contextmenu', event => event.preventDefault());
+
+// two thumbsticks, each a disc whose knob follows the finger and springs back
+for (const [name, value] of Object.entries(sticks)) {
+  const pad = $('stick-' + name), knob = pad.querySelector('i');
+  let held = null;
+  const move = event => {
+    const box = pad.getBoundingClientRect(), reach = box.width * 0.36;
+    let x = (event.clientX - box.left - box.width / 2) / reach, y = (event.clientY - box.top - box.height / 2) / reach;
+    const far = Math.max(1, Math.hypot(x, y));
+    value.x = x / far;
+    value.y = y / far;
+    knob.style.transform = `translate(${value.x * reach}px, ${value.y * reach}px)`;
+  };
+  const drop = () => { held = null; value.x = value.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    held = event.pointerId;
+    pad.setPointerCapture(held);
+    move(event);
+  });
+  pad.addEventListener('pointermove', event => { if (event.pointerId === held) move(event); });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    pad.addEventListener(type, event => { if (event.pointerId === held) drop(); });
+  }
+  pad.addEventListener('contextmenu', event => event.preventDefault());
+}
+
+const FLIGHT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown',
+                             'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight']);
+window.addEventListener('keydown', event => {       // `code` is the key's position, so ZQSD works on AZERTY
+  if (!piloting || !$('sheet').hidden || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.code === 'KeyV' && !event.repeat) chooseView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]);
+  else if (FLIGHT_KEYS.has(event.code)) { event.preventDefault(); keys.add(event.code); }
+});
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => keys.clear());
+
+for (const button of document.querySelectorAll('#pov button[data-view]')) button.onclick = () => chooseView(button.dataset.view);
+$('autopilot').onclick = () => {
+  if (!piloting) return;
+  leaveDrone();
+  syncFlight();
+  startTour();
+  dirty = true;
+};
 
 canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; });
 canvas.addEventListener('webglcontextrestored', () => {
@@ -889,7 +1073,8 @@ $('card-close').onclick = () => { closeCard(); select(-1); };
 $('info').onclick = () => { $('about').hidden = false; };
 $('about-close').onclick = () => { $('about').hidden = true; };
 $('compass').onclick = () => {
-  if (mode === 'street') street.yaw = 0;
+  if (piloting) { drone.yaw = drone.camYaw = look.yaw = 0; }
+  else if (mode === 'street') street.yaw = 0;
   else flyTo({ azimuth: 0 }, 0.6);
   dirty = true;
 };
@@ -930,9 +1115,24 @@ if ('serviceWorker' in navigator && canCache) {
   await open(city, district);
 })();
 
+// inside the app, the native header already names the district: the instruments take that corner
+if (location.protocol === 'metacity-web:') document.body.classList.add('in-app');
+
 // for checking the view from the console
 window.metacity = {
-  get state() { return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality }; },
+  get state() {
+    return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality,
+             drone: piloting ? { view, x: drone.x, y: drone.y, z: drone.z, yaw: drone.yaw, speed: drone.speed } : null };
+  },
+  fly(values = {}) {
+    if (!piloting) setMode('drone');
+    if (values.view) chooseView(values.view);
+    for (const key of ['x', 'y', 'z', 'yaw']) if (key in values) drone[key] = values[key];
+    drone.camYaw = drone.yaw;
+    if (values.look) Object.assign(look, values.look);
+    for (const [name, value] of Object.entries(values.sticks || {})) Object.assign(sticks[name], value);
+    dirty = true;
+  },
   look(values) { flight = null; touring = null; Object.assign(orbit, values); dirty = true; },
   walk(values) { setMode('street'); Object.assign(street, values); $('card').hidden = true; dirty = true; },
   advance(seconds = 1) { clock += seconds; traffic.step(seconds); renderer.setTraffic(traffic); draw(); },
