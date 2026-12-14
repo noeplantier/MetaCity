@@ -1,6 +1,6 @@
-# MetaCity Preview V2
+# MetaCity Preview V2.5
 
-Preview commercial de la WebApp : visite 3D embarquable, CTA de réservation, événements anonymes, demande de démo et statistiques agrégées. **Tarifs et démo : [business.html](business.html) · Statistiques : [stats.html](stats.html).**
+Preview commercial de la WebApp : visite 3D embarquable, CTA de réservation, événements anonymes, demande de démo, statistiques agrégées et gestion des partenaires via Studio. **Tarifs et démo : [business.html](business.html) · Statistiques : [stats.html](stats.html) · Studio : [studio.html](studio.html).**
 
 ## Intégrer une iframe
 
@@ -30,7 +30,14 @@ Bali s'appelle `denpasar` dans l'URL (`?city=denpasar&district=Canggu`). Les qua
 
 ## Ajouter un partenaire
 
-Éditez `web/data/partners.json`. Une carte n'apparaît **que si `active: true`** et qu'une URL réelle est fournie ; aucune donnée n'est inventée. Les trois entrées livrées sont désactivées.
+La source principale est la table D1 `partners`, gérée depuis [studio.html](studio.html) (token `STUDIO_TOKEN`, stocké en `sessionStorage`).
+
+1. Ouvrir `studio.html` sur la même origine que le site.
+2. Saisir le token Studio et cliquer sur « Connexion ».
+3. Créer ou éditer un district, renseigner une URL `https://`, cocher « Actif », puis « Enregistrer ».
+4. La WebApp lit `GET /api/partners` (actifs uniquement) et met le résultat en cache 60 secondes dans `sessionStorage`.
+
+Fallback statique : si l'API est absente ou indisponible, `web/data/partners.json` est utilisé. Une carte n'apparaît **que si `active: true`** et qu'une URL `https://` réelle est fournie ; aucune donnée n'est inventée. Les trois entrées livrées sont désactivées.
 
 ```json
 {
@@ -46,7 +53,7 @@ Bali s'appelle `denpasar` dans l'URL (`?city=denpasar&district=Canggu`). Les qua
 }
 ```
 
-L'URL de réservation est construite automatiquement comme `url + utm`. Le CTA s'ouvre dans un nouvel onglet avec `rel="noopener"`. Sans partenaire actif, rien n'est affiché ; le canvas n'est jamais bloqué. `partners.json` est dans le shell du service worker : recharger la page après un changement.
+L'URL de réservation ajoute l'UTM sans casser une URL existante. Le CTA s'ouvre dans un nouvel onglet avec `rel="noopener"`. Sans partenaire actif, rien n'est affiché ; le canvas n'est jamais bloqué.
 
 ## Brancher le backend
 
@@ -56,7 +63,7 @@ Le site reste pleinement utilisable sans backend. Pour activer la collecte, dép
 <meta name="metacity-api" content="">
 ```
 
-dans `index.html`, `business.html` et `stats.html` par l'URL du Worker, par exemple `https://metacity-api.<compte>.workers.dev`. Sans cette meta, les événements restent en `sessionStorage` (50 max) et sont repris dès qu'un endpoint est configuré.
+dans `index.html`, `business.html`, `stats.html` et `studio.html` par l'URL du Worker, par exemple `https://metacity-api.<compte>.workers.dev`. Sans cette meta, les événements restent en `sessionStorage` (50 max), les partenaires utilisent `partners.json` et Studio affiche « Backend non configuré ».
 
 ## Format des événements
 
@@ -81,6 +88,6 @@ Le partage utilise `navigator.share` quand il existe, sinon le presse-papiers, a
 - Données anonymes : aucun compte, cookie, identifiant personnel ou empreinte ; le formulaire n'envoie rien sans consentement explicite.
 - Le formulaire ne recharge pas la page, garde la saisie en cas d'erreur et affiche « Le service est momentanément indisponible. » sans backend.
 - `stats.html` demande un token et n'affiche que des agrégats ; un 401 affiche « Token invalide », une API absente affiche « Backend non configuré ».
-- Le site fonctionne hors ligne : cache `metacity-web-5` pour le shell web ; le Worker Cloudflare n'est pas mis en cache.
+- Le site fonctionne hors ligne : cache `metacity-web-6` pour le shell web ; le Worker Cloudflare n'est pas mis en cache.
 - Le CTA est un lien sortant : la réservation est traitée par le site du partenaire, pas par MetaCity.
 - Données cartographiques © contributeurs OpenStreetMap (ODbL).

@@ -3,7 +3,8 @@ import { Renderer, perspective, lookAt, multiply, invert, frustum } from './rend
 import { Traffic, KINDS, FLOATS } from './traffic.js';
 import { Drone, dronePose, PAINTS } from './drone.js';
 import { getLookProfile } from './look.js';
-import { track, startAnalytics, partnerImpression } from './analytics.js';
+import { track, startAnalytics } from './analytics.js';
+import { loadPartners as loadPartnerConfig, getPartner, buildUrl, trackImpression } from './partners.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -15,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-5';                      // the same name as in sw.js
+const CACHE = 'metacity-web-6';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -117,11 +118,9 @@ function findDistrict(path) {
 }
 
 // Partner card: one compact CTA per district, loaded once without delaying the 3D boot.
-let partners = null;
 async function loadPartners() {
-  try { partners = await (await fetchChecked('data/partners.json')).json(); }
-  catch { partners = {}; }
-  if (current) await showPartner(current.district.id);
+  await loadPartnerConfig();
+  if (current) showPartner(current.district.id);
 }
 
 // SEO: keep the single-page app's title, description and canonical in sync with the district.
@@ -149,20 +148,20 @@ function updateMeta(city, district) {
 
 function showPartner(districtId) {
   const card = $('partner');
-  const partner = partners?.[districtId];
+  const partner = getPartner(districtId);
   // An unconfirmed partner stays invisible: never invent a live booking link.
-  if (!partner || partner.active !== true || !partner.url) { card.hidden = true; return; }
+  if (!partner) { card.hidden = true; return; }
   $('partner-name').textContent = partner.name;
-  $('partner-category').textContent = partner.category;
+  $('partner-category').textContent = partner.category || '';
   $('partner-disclosure').textContent = partner.disclosure || 'Partenaire';
   const cta = $('partner-cta');
   cta.textContent = partner.cta || 'Réserver';
-  cta.href = partner.url + (partner.utm || '');
+  cta.href = buildUrl(partner);
   cta.target = '_blank';
   cta.rel = 'noopener';
   cta.onclick = () => track('booking_click', { partner: partner.name, district: districtId });
   card.hidden = false;
-  partnerImpression(districtId);
+  trackImpression(partner, districtId);
 }
 
 let loading = 0, lastLoadMs = 0;
