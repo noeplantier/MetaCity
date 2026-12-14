@@ -223,6 +223,96 @@ def estimated(style, footprint, seed):
             return base + fnv(seed + "_h") * spread
 
 
+TEMPLES = os.path.join(ROOT, "tools", "web_temples.json")
+GROUND_CODE, MERU_CODE, GATE_CODE = 25, 26, 27        # LANDMARKS 25 to 27 of web/js/worker.js
+TIERS = {1: 2.6, 3: 3.6, 5: 4.4}                     # roofs of a meru tower -> width of its foot
+
+
+def segment_distance(x, z, a, b):
+    dx, dz = b["x"] - a["x"], b["z"] - a["z"]
+    t = max(0.0, min(1.0, ((x - a["x"]) * dx + (z - a["z"]) * dz) / ((dx * dx + dz * dz) or 1.0)))
+    return math.hypot(a["x"] + dx * t - x, a["z"] + dz * t - z)
+
+
+def ring_distance(x, z, ring):
+    return min(segment_distance(x, z, ring[i], ring[(i + 1) % len(ring)]) for i in range(len(ring)))
+
+
+def square(x, z, long, wide, ux, uz):
+    return [{"x": x + ux * a - uz * b, "z": z + uz * a + ux * b}
+            for a, b in ((-long / 2, -wide / 2), (long / 2, -wide / 2), (long / 2, wide / 2), (-long / 2, wide / 2))]
+
+
+def temple_sites(ident):
+    if not os.path.exists(TEMPLES):
+        return []
+    with open(TEMPLES, encoding="utf-8") as f:
+        return json.load(f)["districts"].get(ident, [])
+
+
+def temples(data, ident):
+    """Balinese temple compounds on their surveyed grounds. The wall follows the real outline; the
+    split gate faces the nearest street; the towers inside are laid out as such temples usually
+    are, not surveyed. Returns (items, marks)."""
+    sites = temple_sites(ident)
+    if not sites:
+        return [], []
+    items, marks = [], []
+    grounds = {str(site["osm"]) for site in sites}
+    built = [open_ring(b["polygon"]) for b in data["buildings"]
+             if len(b["polygon"]) >= 3 and str(b["osmID"]) not in grounds]
+    streets = [(r["points"][i], r["points"][i + 1]) for r in data["roads"] for i in range(len(r["points"]) - 1)]
+    for site in sites:
+        ring = unpack(site["r"])
+        turn = sum(a["x"] * b["z"] - b["x"] * a["z"] for a, b in zip(ring, ring[1:] + ring[:1]))
+        if turn < 0:
+            ring.reverse()                                # the winding the viewer expects
+
+        def length(i):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            return math.hypot(b["x"] - a["x"], b["z"] - a["z"])
+
+        def midway(i):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            return (a["x"] + b["x"]) / 2, (a["z"] + b["z"]) / 2
+
+        wide = [i for i in range(len(ring)) if length(i) >= 9] or [max(range(len(ring)), key=length)]
+        gate = min(wide, key=lambda i: min(segment_distance(*midway(i), a, b) for a, b in streets))
+        ring = ring[gate:] + ring[:gate]                  # the gate stands on the first edge
+        (gx, gz), span = midway(0), length(0)
+        ux, uz = (ring[1]["x"] - ring[0]["x"]) / span, (ring[1]["z"] - ring[0]["z"]) / span
+
+        seed = int(fnv(str(site["osm"])) * 256) % 256
+        common = {"style": STYLES.index("balinese"), "seed": seed,
+                  "w": [208, 202, 184] if ident == "Uluwatu" else [190, 112, 84]}
+        items.append(dict(common, rings=[ring], h=2.6, code=GROUND_CODE, name=site["name"]))
+        items.append(dict(common, rings=[square(gx, gz, min(8.4, span), 2.4, ux, uz)], h=7.4, code=GATE_CODE))
+
+        xs, zs = [p["x"] for p in ring], [p["z"] for p in ring]
+        small = area(ring) < 400
+        items[-1]["rings"] = [square(gx, gz, min(5.9 if small else 8.4, span), 2.4, ux, uz)]
+        items[-1]["h"] = 5.2 if small else 7.4
+        grid = [(min(xs) + 1.5 * i, min(zs) + 1.5 * j) for i in range(int((max(xs) - min(xs)) / 1.5) + 1)
+                for j in range(int((max(zs) - min(zs)) / 1.5) + 1)]
+        grid = [p for p in grid if contains(ring, *p)]
+        deepest = sorted(grid, key=lambda p: -math.hypot(p[0] - gx, p[1] - gz))
+        wanted = [3, 1] if small else ([3, 1, 1] if ident == "Uluwatu" else [5, 3, 3, 1])
+        placed, tallest = [], items[-1]["h"]
+        for tiers in wanted:
+            side = TIERS[tiers]
+            for x, z in deepest:
+                room = side / 2 + 1.0
+                if (ring_distance(x, z, ring) >= room and all(math.hypot(x - a, z - b) >= side + 2.5 for a, b in placed)
+                        and not any(contains(other, x, z) or ring_distance(x, z, other) < side / 2 + 0.5 for other in built)):
+                    height = 3.4 + tiers * 1.3
+                    items.append(dict(common, rings=[square(x, z, side, side, ux, uz)], h=height, code=MERU_CODE))
+                    placed.append((x, z))
+                    tallest = max(tallest, height)
+                    break
+        marks.append((None, [{"rings": [ring], "h": tallest}]))
+    return items, marks
+
+
 def merge(data, ident, extras):
     """Every building to draw: the app's own (with surveyed looks), the 3D parts that stand in for
     some of them, and the courtyard buildings the app lacks. Returns (items, landmarks)."""
@@ -237,9 +327,10 @@ def merge(data, ident, extras):
 
     items, marks = [], []
     taken = set()                                         # parts that a hand-shaped landmark hides
+    grounds = {str(site["osm"]) for site in temple_sites(ident)}      # yards, drawn by temples()
     for building in data["buildings"]:
         points = open_ring(building["polygon"])
-        if len(points) < 3:
+        if len(points) < 3 or str(building["osmID"]) in grounds:
             continue
         osm, name = str(building["osmID"]), building.get("name")
         code, label = LANDMARKS.get((ident, name), (0, None))
@@ -285,7 +376,8 @@ def merge(data, ident, extras):
         height = extra.get("h") or estimated(extra["y"], area(rings[0]), extra["osm"])
         items.append(dict(extra, rings=rings, h=height, style=STYLES.index(extra["y"]),
                           seed=int(fnv(extra["osm"]) * 256) % 256))
-    return items, marks
+    sacred_items, sacred_marks = temples(data, ident)
+    return items + sacred_items, marks + sacred_marks
 
 
 def build_district(district):

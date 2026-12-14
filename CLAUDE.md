@@ -16,6 +16,9 @@
   `in-app` class, so lay out new controls under the native header and above the tab bar.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
+- Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
+  the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
+  replaces the app's building of the same OSM id.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
