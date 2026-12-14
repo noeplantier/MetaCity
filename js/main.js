@@ -1,7 +1,8 @@
 // The viewer: loading districts, the four camera modes, touch gestures, labels and panels.
 import { Renderer, perspective, lookAt, multiply, invert } from './renderer.js';
 import { Traffic, KINDS, FLOATS } from './traffic.js';
-import { Drone, dronePose, VIEWS, TOP_SPEED, PAINTS } from './drone.js';
+import { Drone, dronePose, VIEWS, MODES, PAINTS } from './drone.js';
+import { Motors } from './sound.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -39,6 +40,8 @@ let flight = null;
 let walking = null;            // { x, z } or 'forward'
 let touring = null;            // drone tour state
 const drone = new Drone();
+const motors = new Motors();
+drone.mode = MODES[store.get('mc-flight')] || MODES.normal;
 let piloting = false;          // the visitor holds the controls; otherwise the drone tours by itself
 let view = store.get('mc-view');
 if (!VIEWS.includes(view)) view = 'chase';
@@ -262,7 +265,8 @@ function cameraPose() {
 function matrices() {
   const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight), tall = aspect < 1;
   const inside = piloting && view !== 'chase';
-  const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50))
+  // flying fast widens the view
+  const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50)) + Math.min(1, drone.speed / MODES.sport.top) * (inside ? 8 : 14)
     : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
   const { eye, target, up } = cameraPose();
   const near = piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
@@ -518,6 +522,8 @@ function leaveDrone() {
                            dist: 190, elevation: 0.55, azimuth: -drone.yaw });
   }
   piloting = false;
+  motors.stop();
+  $('goals').hidden = true;
   keys.clear();
   for (const stick of Object.values(sticks)) stick.x = stick.y = 0;
   clearTimeout(hintTimer);
@@ -538,6 +544,11 @@ function syncFlight() {
   $('sticks').hidden = !piloting;
   $('hud').hidden = !piloting;
   $('flight-hint').hidden = !piloting;
+  $('tools').hidden = !piloting;
+  $('dest').hidden = !piloting || !drone.goal;
+  if (!piloting) $('goals').hidden = true;
+  $('flight-mode').textContent = drone.mode.label;
+  $('sound').setAttribute('aria-pressed', motors.on);
   if (flying) document.body.dataset.flight = piloting ? view : 'auto';
   else delete document.body.dataset.flight;
   for (const button of document.querySelectorAll('#pov button[data-view]')) {
@@ -566,14 +577,75 @@ function readInstruments(now) {
   $('hud-alt').textContent = Math.round(height);
   $('hud-speed').textContent = Math.round(drone.speed * 3.6);
   $('hud-heading').textContent = degrees + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(degrees / 45) % 8];
+  // the way to the destination, then a word on arriving
+  const { goal, arrived } = drone;
+  $('dest').hidden = !goal && !arrived;
+  if (goal) {
+    $('dest-name').textContent = goal.name;
+    $('dest-far').textContent = metres(Math.hypot(goal.x - drone.x, goal.z - drone.z));
+    $('dest-arrow').style.transform = `rotate(${Math.atan2(goal.x - drone.x, drone.z - goal.z) - drone.yaw}rad)`;
+  } else if (arrived) {
+    $('dest-name').textContent = arrived;
+    $('dest-far').textContent = 'vous y êtes';
+    $('dest-arrow').style.transform = '';
+  }
+  motors.set(drone.effort);
 }
+
+const metres = d => d < 950 ? Math.round(d / 10) * 10 + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km';
+
+/// The monuments and places of the district, as places to fly to, nearest first.
+function destinations() {
+  const { meta, geo } = current;
+  const heightAt = (x, z) => { const i = buildingAt(x, z); return i >= 0 ? geo.pick.heights[i] : 4; };
+  const all = [...meta.landmarks.map(l => ({ name: l.label, x: l.x, z: l.z, height: l.h })),
+               ...meta.pois.map(p => ({ name: p.name, x: p.x, z: p.z, height: p.top || heightAt(p.x, p.z) }))];
+  // a monument listed twice, as landmark and as place, is offered once
+  return all.filter((a, i) => !all.slice(0, i).some(b => Math.hypot(a.x - b.x, a.z - b.z) < 30))
+    .map(a => ({ ...a, far: Math.hypot(a.x - drone.x, a.z - drone.z) })).sort((a, b) => a.far - b.far);
+}
+
+function flyToGoal(goal) {
+  if (!piloting) startPilot();
+  drone.goTo(goal);
+  $('goals').hidden = true;
+  Object.assign(look, { yaw: 0, pitch: 0 });
+  readAt = 0;
+  dirty = true;
+}
+
+function showGoals() {
+  const list = $('goals');
+  if (!list.hidden) { list.hidden = true; return; }
+  list.replaceChildren(...destinations().map(goal => {
+    const row = document.createElement('button'), name = document.createElement('span'), far = document.createElement('small');
+    name.textContent = goal.name;
+    far.textContent = metres(goal.far);
+    row.append(name, far);
+    row.onclick = () => flyToGoal(goal);
+    return row;
+  }));
+  if (!list.firstChild) list.textContent = 'Aucun lieu répertorié dans ce quartier.';
+  list.hidden = false;
+}
+
+function setFlightMode(name) {
+  drone.mode = MODES[name] || MODES.normal;
+  store.set('mc-flight', name);
+  syncFlight();
+}
+
+const nextFlightMode = () => {
+  const names = Object.keys(MODES);
+  setFlightMode(names[(names.findIndex(n => MODES[n] === drone.mode) + 1) % names.length]);
+};
 
 /// What the renderer needs to draw the drone itself this frame.
 function droneFrame(inside) {
   const under = Math.max(current.ground(drone.x, drone.z), roofAt(drone.x, drone.z, drone.y));
   return {
     view, inside, model: drone.matrix(), at: [drone.x, drone.y, drone.z], floor: under, heading: drone.heading,
-    roll: drone.roll, pitch: drone.pitch, speed: drone.speed / TOP_SPEED,
+    roll: drone.roll, pitch: drone.pitch, speed: Math.min(1, drone.speed / drone.mode.top),
     altitude: (drone.y - current.ground(drone.x, drone.z)) / 250, spin: clock * 23, paint: PAINTS[current.city.id] || PAINTS.tokyo,
   };
 }
@@ -655,6 +727,8 @@ function makeLabels() {
 function placeLabels(viewProj, eye) {
   const w = canvas.clientWidth, h = canvas.clientHeight, taken = [];
   const m = viewProj, reach = piloting ? 750 : mode === 'street' ? 260 : orbit.dist * 2.6;
+  // nothing under the header, nor under the flight's own panels
+  const top = piloting ? Math.max(96, ...[$('pov'), $('tools'), $('dest'), $('goals')].map(el => el.getBoundingClientRect().bottom + 4)) : 96;
   for (const label of labels) {
     const x = m[0] * label.x + m[4] * label.y + m[8] * label.z + m[12];
     const y = m[1] * label.x + m[5] * label.y + m[9] * label.z + m[13];
@@ -664,7 +738,7 @@ function placeLabels(viewProj, eye) {
       const sx = (x / q + 1) / 2 * w, sy = (1 - y / q) / 2 * h;
       label.width ||= label.el.offsetWidth || label.text.length * 7 + 20;
       const box = [sx - label.width / 2, sy - 26, sx + label.width / 2, sy + 4];
-      show = taken.length < 6 && box[0] > -20 && box[2] < w + 20 && box[1] > 96 && box[3] < h * (piloting && view !== 'chase' ? 0.55 : 1) - (piloting ? 0 : 120) &&
+      show = taken.length < 6 && box[0] > -20 && box[2] < w + 20 && box[1] > top && box[3] < h * (piloting && view !== 'chase' ? 0.55 : 1) - (piloting ? 0 : 120) &&
              !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
       if (show) {
         taken.push(box);
@@ -954,12 +1028,26 @@ const FLIGHT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Ke
 window.addEventListener('keydown', event => {       // `code` is the key's position, so ZQSD works on AZERTY
   if (!piloting || !$('sheet').hidden || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.code === 'KeyV' && !event.repeat) chooseView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]);
+  else if (event.code === 'KeyM' && !event.repeat) nextFlightMode();
+  else if (event.code === 'KeyG' && !event.repeat) showGoals();
   else if (FLIGHT_KEYS.has(event.code)) { event.preventDefault(); keys.add(event.code); }
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 
 for (const button of document.querySelectorAll('#pov button[data-view]')) button.onclick = () => chooseView(button.dataset.view);
+$('goto').onclick = showGoals;
+$('flight-mode').onclick = nextFlightMode;
+$('sound').onclick = () => {
+  if (motors.on) motors.stop();
+  else motors.start();
+  setTimeout(syncFlight, 120);                  // the context takes a moment to open
+};
+$('dest-cancel').onclick = () => {
+  drone.goTo(null);
+  $('dest').hidden = true;
+  dirty = true;
+};
 $('autopilot').onclick = () => {
   if (!piloting) return;
   leaveDrone();
@@ -978,7 +1066,11 @@ canvas.addEventListener('webglcontextrestored', () => {
   }
   dirty = true;
 });
-document.addEventListener('visibilitychange', () => { dirty = true; last = touched = performance.now(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && motors.on) { motors.stop(); syncFlight(); }
+  dirty = true;
+  last = touched = performance.now();
+});
 window.addEventListener('resize', () => { dirty = true; for (const l of labels) l.width = 0; });
 
 // ---------------------------------------------------------------------------------- panels
@@ -1128,7 +1220,8 @@ if (location.protocol === 'metacity-web:') document.body.classList.add('in-app')
 window.metacity = {
   get state() {
     return { mode, orbit: { ...orbit }, street: { ...street }, district: current?.district.id, quality,
-             drone: piloting ? { view, x: drone.x, y: drone.y, z: drone.z, yaw: drone.yaw, speed: drone.speed } : null };
+             drone: piloting ? { view, x: drone.x, y: drone.y, z: drone.z, yaw: drone.yaw, speed: drone.speed,
+                                 flight: drone.mode.label, goal: drone.goal?.name || null, arrived: drone.arrived } : null };
   },
   fly(values = {}) {
     if (!piloting) setMode('drone');
@@ -1136,12 +1229,16 @@ window.metacity = {
     for (const key of ['x', 'y', 'z', 'yaw']) if (key in values) drone[key] = values[key];
     drone.camYaw = drone.yaw;
     if (values.look) Object.assign(look, values.look);
+    if (values.mode) setFlightMode(values.mode);
+    if (values.goto) { const goal = destinations().find(d => d.name === values.goto); if (goal) flyToGoal(goal); }
     for (const [name, value] of Object.entries(values.sticks || {})) Object.assign(sticks[name], value);
     dirty = true;
   },
   look(values) { flight = null; touring = null; Object.assign(orbit, values); dirty = true; },
   walk(values) { setMode('street'); Object.assign(street, values); $('card').hidden = true; dirty = true; },
   advance(seconds = 1) { clock += seconds; traffic.step(seconds); renderer.setTraffic(traffic); draw(); },
+  /// Flies on without waiting for the screen.
+  run(seconds = 1) { for (let t = 0; t < seconds && piloting; t += 1 / 30) drone.step(1 / 30, controls(), world); readAt = 0; readInstruments(performance.now()); draw(); },
   redraw() { dirty = true; },
   /// Where the moving things of one kind are, and which way they head.
   movers(kind) {
