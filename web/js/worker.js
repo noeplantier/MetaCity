@@ -2,6 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
+importScripts('furniture.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -1429,7 +1430,7 @@ function paintCrossings(flat, roads, scramble) {
       nodes.set(key(p), at);
     });
   }
-  const placed = [];
+  const placed = [], junctions = [];
   for (const { p, arms } of nodes.values()) {
     if (arms.length < 3 || !arms.some(a => a.kind >= 3)) continue;
     const widest = Math.max(...arms.map(a => ROAD_WIDTH[a.kind]));
@@ -1439,10 +1440,11 @@ function paintCrossings(flat, roads, scramble) {
       const centre = [p[0] + arm.dx * away, p[1] + arm.dz * away];
       if (placed.some(o => Math.hypot(o[0] - centre[0], o[1] - centre[1]) < 9)) continue;
       placed.push(centre);
+      junctions.push({ centre, dx: arm.dx, dz: arm.dz, width: ROAD_WIDTH[arm.kind] });
       flat.crossing(centre, arm.dx, arm.dz, ROAD_WIDTH[arm.kind], 3.6);
     }
   }
-  if (!scramble) return;
+  if (!scramble) return junctions;
   const around = placed.filter(c => Math.hypot(c[0] - scramble[0], c[1] - scramble[1]) < 45)
     .sort((a, b) => Math.atan2(a[1] - scramble[1], a[0] - scramble[0]) - Math.atan2(b[1] - scramble[1], b[0] - scramble[0]));
   for (let i = 0; i < around.length >> 1; i++) {
@@ -1450,6 +1452,7 @@ function paintCrossings(flat, roads, scramble) {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (l > 12) flat.crossing([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], -(b[1] - a[1]) / l, (b[0] - a[0]) / l, l, 3.6);
   }
+  return junctions;
 }
 
 // ---------------------------------------------------------------------------------- trees
@@ -1888,7 +1891,7 @@ function build(buffer, city, pois = []) {
     for (const r of district.roads) if (r.kind === kind) flat.ribbon(r.points, ROAD_WIDTH[kind], ROAD_KIND[kind]);
   }
   const scramble = city === 'tokyo' && pois.find(p => /scramble crossing/i.test(p.name));
-  if (city !== BALI) paintCrossings(flat, district.roads, scramble && [scramble.x, scramble.z]);
+  const junctions = city === BALI ? [] : paintCrossings(flat, district.roads, scramble && [scramble.x, scramble.z]);
 
   const standing = all.filter(b => b.ring);
   const open = occupancy(standing, district.roads, district.water);
@@ -1896,6 +1899,12 @@ function build(buffer, city, pois = []) {
   const free = raised.length ? occupancy(standing, [...district.roads, ...raised], district.water) : open;
   const trees = plant(city, standing, district.roads, district.greens, free, ground);
   lamps(tiles, tileAt, district.roads, free, ground);
+  // street furniture goes into its own, smaller tiles: it is only drawn close to the camera
+  const fine = 10;
+  const details = Array.from({ length: fine * fine }, () => new Mesh());
+  const fineCell = (v, low, high) => Math.max(0, Math.min(fine - 1, Math.floor((v - low) / (high - low + 1) * fine)));
+  const detailAt = (x, z) => fineCell(x, bounds.minX, bounds.maxX) + fine * fineCell(z, bounds.minZ, bounds.maxZ);
+  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
   quays(tiles, tileAt, district.shores, city);
 
   // streets a visitor can be put down on
@@ -1930,9 +1939,10 @@ function build(buffer, city, pois = []) {
     waterBodies.push(waterRings.length - 1);
   }
 
+  const packed = m => ({ vertices: m.buffer.slice(0, m.n * STRIDE), indices: new Uint32Array(m.index), min: m.min, max: m.max });
   return {
-    chunks: chunks.map(m => ({ vertices: m.buffer.slice(0, m.n * STRIDE), indices: new Uint32Array(m.index),
-                              min: m.min, max: m.max })),
+    chunks: chunks.map(packed),
+    details: details.filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,
     relief: district.terrain ? terrainMesh(district.terrain) : null,
@@ -1960,7 +1970,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
                         out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
-      for (const c of out.chunks) transfer.push(c.vertices, c.indices.buffer);
+      for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
       if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {

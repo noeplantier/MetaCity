@@ -14,6 +14,8 @@
   `web/js/shapes.js` holds the solids it shares with the traffic (`vehicles.js`: a near and a far
   shape for each mover; `water.js`: where boats may sail). In the app the page gets the
   `in-app` class, so lay out new controls under the native header and above the tab bar.
+- `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
+  crossing signals into small tiles of their own, drawn only near the camera.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
