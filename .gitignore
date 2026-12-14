@@ -31,3 +31,6 @@ GoogleService-Info.plist
 server/.wrangler/
 
 server/.wrangler/
+
+# Wrangler keeps a per-machine cache at the root too
+.wrangler/
