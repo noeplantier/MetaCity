@@ -46,6 +46,24 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l7 9h-4v7H9v-7H5z"/></svg>
   </button>
 
+  <div id="flight" hidden>
+    <div id="hud" class="panel" role="status" aria-label="Instruments de vol">
+      <span><b id="hud-alt">0</b> m</span><span><b id="hud-speed">0</b> km/h</span><span><b id="hud-heading">0° N</b></span>
+    </div>
+    <nav id="pov" class="panel" aria-label="Point de vue">
+      <button data-view="cockpit" aria-pressed="false">Cockpit</button>
+      <button data-view="chase" aria-pressed="false">Dessus</button>
+      <button data-view="cabin" aria-pressed="false">Cabine</button>
+      <button id="autopilot" aria-pressed="false">Survol auto</button>
+    </nav>
+    <p id="flight-hint"></p>
+  </div>
+
+  <div id="sticks" hidden>
+    <div id="stick-left" class="stick panel" role="application" aria-label="Monter, descendre et pivoter"><i></i><span>Altitude · Cap</span></div>
+    <div id="stick-right" class="stick panel" role="application" aria-label="Avancer, reculer et glisser"><i></i><span>Avancer</span></div>
+  </div>
+
   <div id="bottom">
     <article id="card" class="panel" hidden>
       <small id="card-tag"></small>
