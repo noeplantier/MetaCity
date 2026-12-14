@@ -235,10 +235,11 @@ vec3 stoneColor() {
 
 // What a pane reflects: the sky, and below it the roofline across the street.
 vec3 reflection(vec3 R) {
-  if (R.y <= 0.0) return mix(uHorizon, uBounce * 0.6, clamp(-R.y * 3.0, 0.0, 1.0));
   float a = atan(R.z, R.x) * 11.0;
+  // one city on both sides of eye level (R.y = 0): a jump there draws a band across every tower
+  vec3 city = mix(uBounce * 0.55, uHorizon * 0.45, hash11(floor(a * 2.0) + floor(max(R.y, 0.0) * 40.0)));
+  if (R.y <= 0.0) return mix(city, uBounce * 0.6, clamp(-R.y * 3.0, 0.0, 1.0));
   float roof = 0.03 + 0.20 * hash11(floor(a)) * (0.35 + 0.65 * hash11(floor(a * 3.7) + 5.0));
-  vec3 city = mix(uBounce * 0.55, uHorizon * 0.45, hash11(floor(a * 2.0) + floor(R.y * 40.0)));
   return mix(city, skyColor(R), smoothstep(roof - 0.012, roof + 0.012, R.y));
 }
 
