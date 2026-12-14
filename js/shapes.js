@@ -29,8 +29,24 @@ export function block(out, y0, low, y1, high, side, top = side, ends = side) {
 export const brick = (out, x0, x1, y0, y1, z0, z1, part, top) =>
   block(out, y0, [x0, x1, z0, z1], y1, [x0, x1, z0, z1], part, top ?? part);
 
+/// A body lofted through cross-sections along x, each [x, bottom, top, half width below, half width
+/// above]: bonnets that slope, noses that round off, boat hulls.
+export function loft(out, sections, part, top = part) {
+  const ring = ([x, y0, y1, w0, w1]) => [[x, y0, -w0], [x, y0, w0], [x, y1, w1], [x, y1, -w1]];
+  for (let i = 0; i + 1 < sections.length; i++) {
+    const a = ring(sections[i]), b = ring(sections[i + 1]);
+    const centre = [0, 1, 2].map(k => [...a, ...b].reduce((sum, p) => sum + p[k], 0) / 8);
+    for (let side = 0; side < 4; side++) {
+      const next = (side + 1) % 4;
+      outward(out, [a[side], a[next], b[next], b[side]], centre, side === 2 ? top : part);
+    }
+    if (i === 0) outward(out, a, centre, part);
+    if (i + 2 === sections.length) outward(out, b, centre, part);
+  }
+}
+
 /// A closed face, wound so that its normal points away from `centre`.
-function outward(out, corners, centre, part) {
+export function outward(out, corners, centre, part) {
   const [a, b, c] = corners;
   const flip = dot(cross(sub(b, a), sub(c, a)), sub(a, centre)) < 0;
   const ring = flip ? [...corners].reverse() : corners;

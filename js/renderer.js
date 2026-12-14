@@ -3,8 +3,9 @@
 // the district, and once more, sharper, around whatever is being looked at from close by. A
 // top-down map of the district, also drawn once, gives the ground its contact shadows and water.
 
-import { KINDS, FLOATS } from './traffic.js';
-import { sub, cross, dot, unit, triangle, block, brick, wheels, lights } from './shapes.js';
+import { KINDS, FLOATS, isPerson } from './traffic.js';
+import { moverShapes, SHADE } from './vehicles.js';
+import { sub, cross, dot, unit, triangle } from './shapes.js';
 import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js';
 
 export const MOODS = {
@@ -822,10 +823,15 @@ out vec3 vWorld;
 out vec3 vNormal;
 flat out int vPart;
 flat out vec3 vPaint;
+flat out float vSeed;                      // tells one person from the next: their size, which never changes
 void main() {
+  vSeed = fract(aPlace.w * 977.0);
   vec3 p = aPos;
-  if (uWalker == 1 && aPart > 1.5 && aPart < 2.5 && p.y < 0.86)      // legs swing
-    p.x += sin(uTime * 7.0 + aPlace.x * 3.1 + aPlace.z + step(0.0, p.z) * 3.14159) * (0.86 - p.y) * 0.45;
+  if (uWalker == 1) {                                  // legs swing from the hips, arms against them
+    float stride = sin(uTime * 7.0 + aPlace.x * 3.1 + aPlace.z + step(0.0, p.z) * 3.14159);
+    if ((aPart == 9.0 || aPart == 13.0) && p.y < 0.86) p.x += stride * (0.86 - p.y) * 0.45;
+    else if (aPart == 11.0 || aPart == 12.0) p.x -= stride * max(1.43 - p.y, 0.0) * 0.34;
+  }
   p *= aPlace.w;
   vWorld = vec3(p.x * aHead.x - p.z * aHead.y, p.y, p.x * aHead.y + p.z * aHead.x) + aPlace.xyz;
   vNormal = vec3(aNormal.x * aHead.x - aNormal.z * aHead.y, aNormal.y, aNormal.x * aHead.y + aNormal.z * aHead.x);
@@ -839,7 +845,13 @@ in vec3 vWorld;
 in vec3 vNormal;
 flat in int vPart;
 flat in vec3 vPaint;
+flat in float vSeed;
 out vec4 outColor;
+const vec3 SKIN[4] = vec3[](vec3(0.88, 0.69, 0.56), vec3(0.79, 0.57, 0.43), vec3(0.62, 0.43, 0.30), vec3(0.43, 0.29, 0.20));
+const vec3 HAIR[4] = vec3[](vec3(0.09, 0.07, 0.06), vec3(0.26, 0.16, 0.09), vec3(0.62, 0.46, 0.22), vec3(0.14, 0.13, 0.14));
+const vec3 CLOTH[4] = vec3[](vec3(0.14, 0.18, 0.30), vec3(0.11, 0.11, 0.12), vec3(0.42, 0.38, 0.32), vec3(0.24, 0.34, 0.50));
+const vec3 COAT[5] = vec3[](vec3(0.72, 0.20, 0.18), vec3(0.16, 0.20, 0.30), vec3(0.88, 0.84, 0.74), vec3(0.20, 0.38, 0.32), vec3(0.85, 0.62, 0.18));
+int pick(float spread, int of) { return int(fract(vSeed * spread) * float(of)) % of; }
 void main() {
   vec3 N = normalize(vNormal);
   vec3 albedo = vPaint;
@@ -849,9 +861,17 @@ void main() {
   else if (vPart == 2) { albedo = vec3(0.09, 0.09, 0.10); gloss = 0.0; }
   else if (vPart == 3) { albedo = vec3(0.96, 0.93, 0.80); emissive = albedo * 0.2; }
   else if (vPart == 4) { albedo = vec3(0.95, 0.94, 0.90); emissive = albedo * 0.15; }
-  else if (vPart == 5) { albedo = vec3(0.80, 0.60, 0.47); gloss = 0.0; }
+  else if (vPart == 5 || vPart == 12) { albedo = SKIN[pick(1.0, 4)]; gloss = 0.0; }
   else if (vPart == 6) { albedo = vec3(0.80, 0.08, 0.06); emissive = albedo * 0.2; }
   else if (vPart == 7) { albedo = vec3(0.72, 0.75, 0.79); gloss = 0.7; }          // brushed aluminium
+  else if (vPart == 8) { albedo = HAIR[pick(5.3, 4)]; gloss = 0.1; }
+  else if (vPart == 9) { albedo = CLOTH[pick(2.7, 4)]; gloss = 0.0; }
+  else if (vPart == 10) { albedo = vec3(1.0, 0.72, 0.22); emissive = albedo * 0.55; }  // lit sign
+  else if (vPart == 11) gloss = 0.0;                                               // sleeve, the coat's colour
+  else if (vPart == 13) { albedo = vec3(0.10, 0.08, 0.08); gloss = 0.15; }
+  else if (vPart == 16) { albedo = COAT[pick(3.9, 5)]; gloss = 0.05; }
+  else if (vPart == 17) { albedo = vec3(0.52, 0.34, 0.18); gloss = 0.1; }
+  else if (vPart == 18) { albedo = vec3(0.90, 0.95, 0.98); emissive = albedo * 0.12; gloss = 0.0; }
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -1053,61 +1073,6 @@ function visible(planes, min, max) {
 // ---------------------------------------------------------------------------------- shapes
 // Each vertex: x y z, normal, part.
 
-function moverShapes() {
-  const car = (roofSign) => {
-    const out = [];
-    brick(out, -2.05, 2.05, 0.32, 0.76, -0.88, 0.88, 0);
-    block(out, 0.76, [-2.05, 2.05, -0.88, 0.88], 0.93, [-1.98, 1.88, -0.82, 0.82], 0);     // rounded shoulders
-    brick(out, 1.98, 2.1, 0.34, 0.54, -0.82, 0.82, 2);                                   // bumpers
-    brick(out, -2.1, -1.98, 0.34, 0.54, -0.82, 0.82, 2);
-    block(out, 0.92, [-1.45, 0.85, -0.84, 0.84], 1.48, [-1.05, 0.3, -0.72, 0.72], 1, 0);
-    wheels(out, [-1.3, 1.32], 0.8, 0.64);
-    lights(out, 2.05, -2.05, 0.62, 0.6);
-    if (roofSign) brick(out, -0.45, -0.05, 1.48, 1.68, -0.3, 0.3, 4);
-    return out;
-  };
-  const van = [];
-  brick(van, -2.35, 2.35, 0.36, 1.25, -0.93, 0.93, 0);
-  block(van, 1.25, [-2.35, 2.3, -0.93, 0.93], 2.15, [-2.3, 1.75, -0.86, 0.86], 0, 0, 0);
-  block(van, 1.3, [0.9, 2.33, -0.95, 0.95], 1.95, [0.9, 1.93, -0.9, 0.9], 1);
-  wheels(van, [-1.55, 1.55], 0.85, 0.68);
-  lights(van, 2.35, -2.35, 0.7, 0.66);
-  const decker = [];
-  brick(decker, -5.2, 5.2, 0.42, 4.3, -1.22, 1.22, 0);
-  brick(decker, -5.0, 5.22, 1.35, 2.3, -1.25, 1.25, 1);
-  brick(decker, -5.0, 5.22, 2.95, 3.85, -1.25, 1.25, 1);
-  brick(decker, -5.24, 5.25, 2.45, 2.75, -1.26, 1.26, 4);
-  wheels(decker, [-3.4, 3.5], 1.12, 0.95);
-  lights(decker, 5.22, -5.22, 0.75, 0.85);
-  const bus = [];
-  brick(bus, -5.4, 5.4, 0.42, 3.05, -1.22, 1.22, 0);
-  brick(bus, -5.2, 5.43, 1.4, 2.5, -1.25, 1.25, 1);
-  brick(bus, -2.6, 1.2, 3.05, 3.35, -0.85, 0.85, 4);
-  wheels(bus, [-3.6, 3.6], 1.12, 0.95);
-  lights(bus, 5.43, -5.43, 0.75, 0.85);
-  const scooter = [];
-  brick(scooter, -0.62, 0.55, 0.34, 0.74, -0.2, 0.2, 0);
-  brick(scooter, 0.45, 0.62, 0.6, 1.05, -0.16, 0.16, 0);
-  wheels(scooter, [-0.6, 0.62], 0.001, 0.44);
-  brick(scooter, -0.3, 0.14, 0.74, 1.36, -0.23, 0.23, 2);
-  brick(scooter, -0.24, 0.08, 1.38, 1.68, -0.15, 0.15, 4);
-  const train = [];                                             // one coach, its floor 1.1 m over the rails
-  brick(train, -10.0, 10.0, 0.95, 3.75, -1.45, 1.45, 7);
-  brick(train, -9.4, 9.4, 2.15, 3.05, -1.47, 1.47, 1);
-  brick(train, -10.02, 10.02, 1.55, 1.95, -1.48, 1.48, 0);
-  brick(train, -9.0, 9.0, 3.75, 3.95, -1.1, 1.1, 4);
-  for (const x of [-7.2, 7.2]) brick(train, x - 1.5, x + 1.5, 0.2, 0.95, -1.15, 1.15, 2);
-  const person = [];
-  brick(person, -0.11, 0.11, 0, 0.86, -0.22, -0.04, 2);
-  brick(person, -0.11, 0.11, 0, 0.86, 0.04, 0.22, 2);
-  block(person, 0.86, [-0.15, 0.15, -0.23, 0.23], 1.5, [-0.13, 0.13, -0.27, 0.27], 0);
-  brick(person, -0.12, 0.12, 1.53, 1.78, -0.12, 0.12, 5, 2);
-  return [car(false), van, car(true), decker, bus, scooter, person, train].map(s => new Float32Array(s));
-}
-
-// half length and half width of each one's shade
-const SHADE = [[2.5, 1.25], [2.8, 1.3], [2.5, 1.25], [5.7, 1.6], [5.9, 1.6], [0.95, 0.45], [0.42, 0.42], [11.0, 1.9]];
-
 function treeShapes() {
   const shapes = [[], [], []];   // broadleaf, palm, conifer
   const trunk = (out, r, y0, y1, lean0, lean1) => {
@@ -1201,7 +1166,8 @@ export class Renderer {
       return { buffer, count: data.length / 7 };
     };
     this.shapes = treeShapes().map(upload);
-    this.movers = moverShapes().map(upload);
+    this.upload = upload;
+    this.movers = new Map();               // city -> its vehicles, people and boats
     const corner = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, corner);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
@@ -1566,34 +1532,42 @@ export class Renderer {
   }
 
   /// Uploads where every vehicle and walker is now.
+  /// The height of the water's surface: below the quays in the flat cities, at ground level elsewhere.
+  get waterLevel() { return this.scene?.wetMode === 1 ? WATER_LEVEL : 0.05; }
+
   setTraffic(traffic) {
     const gl = this.gl, scene = this.scene;
     if (!scene) return;
     if (!scene.traffic) {
-      scene.traffic = traffic.lists.map((list, kind) => {
-        if (!list.count) return null;
-        let buffer;
+      if (!this.movers.has(traffic.city)) {
+        this.movers.set(traffic.city, Object.fromEntries(Object.entries(moverShapes(traffic.city))
+          .map(([kind, { near, far }]) => [kind, { near: this.upload(near), far: this.upload(far) }])));
+      }
+      const shapes = this.movers.get(traffic.city);
+      scene.traffic = traffic.lists.flatMap((pair, kind) => !pair.total ? [] : ['near', 'far'].map(detail => {
+        const buffer = this.buffer(gl.ARRAY_BUFFER, pair[detail].data, gl.DYNAMIC_DRAW);
         const instanced = () => {
           gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
           gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, FLOATS * 4, 0); gl.vertexAttribDivisor(3, 1);
           gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, FLOATS * 4, 16); gl.vertexAttribDivisor(4, 1);
           gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 3, gl.FLOAT, false, FLOATS * 4, 24); gl.vertexAttribDivisor(5, 1);
         };
-        buffer = this.buffer(gl.ARRAY_BUFFER, list.data, gl.DYNAMIC_DRAW);
-        const body = this.array(() => { this.shape(this.movers[kind]); instanced(); });
+        const shape = shapes[KINDS[kind]][detail];
+        const body = this.array(() => { this.shape(shape); instanced(); });
         const shade = this.array(() => {
           gl.bindBuffer(gl.ARRAY_BUFFER, this.corner);
           gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
           instanced();
         });
-        return { kind, buffer, body, shade, vertices: this.movers[kind].count, instances: list.count };
-      });
-      return;
+        return { kind, detail, buffer, body, shade, vertices: shape.count, instances: 0 };
+      }));
     }
     for (const group of scene.traffic) {
-      if (!group) continue;
+      const list = traffic.lists[group.kind][group.detail];
+      group.instances = list.count;
+      if (!list.count) continue;
       gl.bindBuffer(gl.ARRAY_BUFFER, group.buffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, traffic.lists[group.kind].data);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, list.data, 0, list.count * FLOATS);
     }
   }
 
@@ -1709,8 +1683,7 @@ export class Renderer {
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
     }
 
-    const walker = KINDS.indexOf('person');
-    const movers = (scene.traffic || []).filter(g => g && (frame.people || g.kind !== walker));
+    const movers = (scene.traffic || []).filter(g => g.instances && (frame.people || !isPerson(g.kind)));
     if (movers.length) {
       const blob = this.programs.blob;
       gl.useProgram(blob.program);
@@ -1718,14 +1691,15 @@ export class Renderer {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
       for (const group of movers) {
-        gl.uniform2fv(blob.at('uSize'), SHADE[group.kind]);
+        if (!SHADE[KINDS[group.kind]]) continue;
+        gl.uniform2fv(blob.at('uSize'), SHADE[KINDS[group.kind]]);
         gl.bindVertexArray(group.shade);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, group.instances);
       }
       gl.disable(gl.BLEND); gl.depthMask(true);
       const mover = this.use('mover', frame);
       for (const group of movers) {
-        gl.uniform1i(mover.at('uWalker'), group.kind === walker ? 1 : 0);
+        gl.uniform1i(mover.at('uWalker'), isPerson(group.kind) ? 1 : 0);
         gl.bindVertexArray(group.body);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, group.vertices, group.instances);
       }
