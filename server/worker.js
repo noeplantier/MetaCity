@@ -224,11 +224,10 @@ async function adminPutPartnerRoute(request, env, district) {
 }
 
 async function adminDeletePartnerRoute(request, env, district) {
-  await env.DB.prepare(`INSERT INTO partners (district, active, name, category, url, cta, disclosure, utm, updated_at)
-    VALUES (?, 0, COALESCE((SELECT name FROM partners WHERE district = ?), 'À remplacer'), (SELECT category FROM partners WHERE district = ?), '', (SELECT cta FROM partners WHERE district = ?), COALESCE((SELECT disclosure FROM partners WHERE district = ?), 'Partenaire'), (SELECT utm FROM partners WHERE district = ?), CURRENT_TIMESTAMP)
-    ON CONFLICT(district) DO UPDATE SET active = 0, updated_at = CURRENT_TIMESTAMP`).bind(district, district, district, district, district, district).run();
+  const existing = await env.DB.prepare('SELECT district FROM partners WHERE district = ?').bind(district).first();
+  if (!existing) return reject(request, env, 'Not found', 404);
+  await env.DB.prepare('UPDATE partners SET active = 0, updated_at = CURRENT_TIMESTAMP WHERE district = ?').bind(district).run();
   const row = await env.DB.prepare('SELECT district, active, name, category, url, cta, disclosure, utm, updated_at FROM partners WHERE district = ?').bind(district).first();
-  if (!row) return reject(request, env, 'Not found', 404);
   return reply(request, env, { ok: true, partner: partnerRow(row) });
 }
 
