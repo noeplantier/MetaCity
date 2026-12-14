@@ -1056,6 +1056,78 @@ const LANDMARKS = {
       for (let r = 2; r <= 8.4; r += 0.8) tube(mesh, P(r, 0), P(r, 1.5), 0.06, 0.06, 4, M.WOOD, stone);
     }
   },
+  25(mesh, b, info) {           // a Balinese temple ground: its wall follows the slope, edge by edge
+    const stone = [214, 208, 190], brick = b.wallColour || [190, 112, 84];
+    const height = (x, z) => (b.ground ? b.ground(x, z) : 0);
+    const gap = Math.abs(signedArea(b.ring)) < 400 ? 3.1 : 4.4;               // half the gate's width
+    b.ring.forEach((a, i) => {
+      const c = b.ring[(i + 1) % b.ring.length];
+      const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (l < 0.3) return;
+      const ux = (c[0] - a[0]) / l, uz = (c[1] - a[1]) / l, pieces = Math.ceil(l / 2.4), long = l / pieces;
+      for (let k = 0; k <= pieces; k++) {
+        const at = (k + 0.5) * long, x = a[0] + ux * at, z = a[1] + uz * at;
+        if (k < pieces && !(i === 0 && Math.abs(at - l / 2) < gap)) {       // the gate has its own opening
+          mesh.base = height(x, z);
+          painted(mesh, brick, () => mesh.box(x, z, long + 0.05, 0.45, -1.4, 1.85, M.STONE, info, ux, uz));
+          painted(mesh, stone, () => mesh.box(x, z, long + 0.05, 0.66, 1.85, 2.1, M.STONE, info, ux, uz));
+        }
+        const px = a[0] + ux * k * long, pz = a[1] + uz * k * long;
+        if (k % 2 === 0 && !(i === 0 && Math.abs(k * long - l / 2) < gap)) {   // pillars with their caps
+          mesh.base = height(px, pz);
+          painted(mesh, stone, () => {
+            mesh.box(px, pz, 0.7, 0.7, -1.4, 2.35, M.STONE, info, ux, uz);
+            mesh.lathe(px, pz, [[0.55, 2.35], [0.3, 2.6], [0.4, 2.75], [0.03, 3.1]], 4, M.STONE, info);
+          });
+        }
+      }
+    });
+  },
+  26(mesh, b, info) {           // meru: a stepped plinth, a shrine, and black palm-fibre roofs
+    const [cx, cz] = b.c, { ux, uz, len } = b.box, side = len;
+    const stone = [214, 208, 190], brick = b.wallColour || [190, 112, 84], wood = [120, 78, 44], fibre = [46, 40, 36];
+    const tiers = Math.max(1, Math.round((b.h - 3.4) / 1.3));
+    const block = (long, y0, y1, colour, mat = M.STONE) =>
+      painted(mesh, colour, () => mesh.box(cx, cz, long, long, y0, y1, mat, info, ux, uz));
+    block(side, b.low - b.base - 0.4, 0.55, stone);
+    block(side * 0.82, 0.55, 1.05, brick);
+    block(side * 0.9, 1.05, 1.25, stone);
+    block(side * 0.56, 1.25, 2.2, brick);
+    painted(mesh, [210, 170, 70], () => mesh.box(cx, cz, side * 0.2, side * 0.6, 1.4, 2.05, M.STONE, info, ux, uz));   // carved doors
+    let y = 2.2;
+    for (let i = 0; i < tiers; i++) {
+      const wide = side * (1.12 - 0.62 * (tiers > 1 ? i / (tiers - 1) : 0.3));
+      block(wide * 0.34, y, y + 0.55, wood);
+      painted(mesh, [222, 186, 80], () => mesh.box(cx, cz, wide * 0.98, wide * 0.98, y + 0.5, y + 0.58, M.LEAD, info, ux, uz));
+      painted(mesh, fibre, () => mesh.loft(rect(cx, cz, wide, wide, ux, uz), y + 0.58,
+                                           rect(cx, cz, wide * 0.36, wide * 0.36, ux, uz), y + 1.3, M.LEAD, info));
+      y += 1.3;
+    }
+    painted(mesh, stone, () => mesh.lathe(cx, cz, [[0.22, y], [0.12, y + 0.25], [0.2, y + 0.4], [0.02, y + 0.85]], 6, M.STONE, info));
+  },
+  27(mesh, b, info) {           // candi bentar: the split gate, its two halves mirrored
+    const [cx, cz] = b.c, { ux, uz, len } = b.box, s = len < 7 ? 0.7 : 1;       // a smaller gate at a shrine
+    const stone = [214, 208, 190], brick = b.wallColour || [190, 112, 84];
+    const block = (u, w, long, wide, y0, y1, colour) => painted(mesh, colour, () =>
+      mesh.box(cx + (ux * u - uz * w) * s, cz + (uz * u + ux * w) * s, long * s, wide * s, y0 * s, y1 * s, M.STONE, info, ux, uz));
+    // [from, to, how far it reaches from the opening, how deep]; the thin ones are the cornices
+    const steps = [[-1.2, 0.4, 3.1, 2.2], [0.4, 1.5, 2.8, 1.8], [1.5, 1.8, 3.1, 2.15], [1.8, 3.1, 2.25, 1.55],
+                   [3.1, 3.4, 2.55, 1.85], [3.4, 4.45, 1.7, 1.3], [4.45, 4.7, 2, 1.55], [4.7, 5.55, 1.15, 1.05],
+                   [5.55, 5.75, 1.4, 1.25], [5.75, 6.45, 0.75, 0.8], [6.45, 6.65, 0.9, 0.9]];
+    for (const hand of [-1, 1]) {
+      steps.forEach(([y0, y1, reach, deep]) => {
+        block(hand * (1.1 + reach / 2), 0, reach, deep, y0, y1, y1 - y0 < 0.35 ? stone : brick);
+        if (y1 - y0 < 0.35) block(hand * (1.1 + reach - 0.15), 0, 0.3, deep * 0.8, y1, y1 + 0.4, stone);   // upswept ends
+      });
+      block(hand * 1.35, 0, 0.4, 0.5, 6.65, 7.4, stone);
+      for (const w of [-2, 2]) {                                                 // parasols at the threshold
+        const u = hand * 2.2, x = cx + (ux * u - uz * w) * s, z = cz + (uz * u + ux * w) * s;
+        painted(mesh, [120, 80, 44], () => tube(mesh, [x, 0, z], [x, 2.7 * s, z], 0.05, 0.04, 5, M.LEAD, info));
+        painted(mesh, w < 0 ? [236, 200, 50] : [240, 238, 226],
+                () => mesh.lathe(x, z, [[0.85 * s, 2.35 * s], [0.8 * s, 2.45 * s], [0.06, 2.95 * s]], 10, M.LEAD, info));
+      }
+    }
+  },
 };
 
 // ---------------------------------------------------------------------------------- buildings
@@ -1859,7 +1931,8 @@ function build(buffer, city, pois = []) {
     const from = mesh.index.length;
     mesh.base = b.base;
     mesh.tint = null;
-    if (b.base - b.low > 0.5 && !(b.minH > 0)) {                  // footing on a slope
+    b.ground = ground;
+    if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
       for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
     }
     building(mesh, b, city);
@@ -1872,6 +1945,7 @@ function build(buffer, city, pois = []) {
     ranges.set([t, from, mesh.index.length - from], b.index * 3);
     heights[b.index] = b.h;
     bases[b.index] = b.base;
+    if (b.landmark === 25) { heights[b.index] = 0; bases[b.index] = b.low - 10; }   // a walled yard, not a block
     for (const p of b.ring) coords.push(p[0], p[1]);
     starts[b.index + 1] = coords.length / 2;
   }
