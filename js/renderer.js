@@ -1065,6 +1065,13 @@ function frustum(m) {
   return planes;
 }
 
+/// How far a point is from a tile's box.
+function away({ min, max }, p) {
+  return Math.hypot(...p.map((v, i) => Math.max(min[i] - v, 0, v - max[i])));
+}
+
+const DETAIL_RANGE = 320;      // metres beyond which post boxes and benches are under a pixel or two
+
 function visible(planes, min, max) {
   return planes.every(p => p[0] * (p[0] > 0 ? max[0] : min[0]) + p[1] * (p[1] > 0 ? max[1] : min[1]) +
                            p[2] * (p[2] > 0 ? max[2] : min[2]) + p[3] >= 0);
@@ -1288,7 +1295,7 @@ export class Renderer {
       return far;
     }));
 
-    scene.chunks = district.chunks.map(chunk => {
+    const upload = chunk => {
       let indices;
       const vao = this.array(() => {
         this.buffer(gl.ARRAY_BUFFER, chunk.vertices);
@@ -1301,7 +1308,9 @@ export class Renderer {
         indices = this.buffer(gl.ELEMENT_ARRAY_BUFFER, chunk.indices);
       });
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max };
-    });
+    };
+    scene.chunks = district.chunks.map(upload);
+    scene.details = district.details.map(upload);      // street furniture, drawn only nearby
 
     const groundVao = (vertices, indices) => this.array(() => {
       this.buffer(gl.ARRAY_BUFFER, vertices);
@@ -1475,7 +1484,7 @@ export class Renderer {
     high[2] = scene.depth[1];
     scene.nearLight = this.lightMatrix(low, high);
     scene.nearAt = { x, z, radius };
-    this.renderShadows(this.close, scene.nearLight);
+    this.renderShadows(this.close, scene.nearLight, [x, y, z]);
   }
 
   lightBox(xs, top, zs) {
@@ -1502,7 +1511,7 @@ export class Renderer {
     return multiply(ortho, this.scene.lightView);
   }
 
-  renderShadows({ target, size }, light) {
+  renderShadows({ target, size }, light, around) {
     const gl = this.gl, scene = this.scene;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.viewport(0, 0, size, size);
@@ -1512,7 +1521,8 @@ export class Renderer {
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.useProgram(this.programs.shadow.program);
     gl.uniformMatrix4fv(this.programs.shadow.at('uLight'), false, light);
-    for (const chunk of scene.chunks) {
+    const nearby = around ? scene.details.filter(d => away(d, around) < DETAIL_RANGE) : [];
+    for (const chunk of [...scene.chunks, ...nearby]) {
       gl.bindVertexArray(chunk.vao);
       gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
     }
@@ -1670,7 +1680,8 @@ export class Renderer {
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     this.use('building', frame);
     const planes = frustum(frame.viewProj);
-    for (const chunk of scene.chunks) {
+    const nearby = scene.details.filter(d => away(d, frame.eye) < DETAIL_RANGE);
+    for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
       gl.bindVertexArray(chunk.vao);
       gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
