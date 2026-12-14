@@ -102,6 +102,20 @@ body[data-mode="street"] #card { margin-right: 80px; }
 #pov { display: flex; gap: 3px; padding: 4px; }
 #pov button { padding: 8px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 #pov button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+#tools { display: flex; gap: 3px; padding: 4px; }
+#tools button { padding: 7px 14px; border-radius: 12px; font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; }
+#tools button[aria-pressed="true"] { background: var(--accent); }
+#dest { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; font-size: 13px; max-width: 100%; }
+#dest i { display: inline-block; font-style: normal; font-size: 17px; font-weight: 700; }
+#dest b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#dest span { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#dest button { width: 28px; height: 28px; border-radius: 14px; font-size: 17px; color: var(--muted); }
+#goals { width: min(320px, 100%); max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px; font-size: 13px; }
+#goals button { display: flex; width: 100%; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; text-align: left; color: #fff; }
+#goals button:active { background: var(--accent); }
+#goals small { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#tools[hidden], #dest[hidden], #goals[hidden] { display: none; }
+body:has(#goals:not([hidden])) #sticks, body:has(#goals:not([hidden])) #flight-hint { visibility: hidden; }   /* the list lies over them */
 #flight-hint { max-width: 34ch; text-align: center; font-size: 12px; color: #fff; text-shadow: 0 1px 4px rgba(0, 8, 24, 0.9); pointer-events: none; }
 .stick {
   position: fixed; bottom: calc(var(--bottom) + 72px); width: 112px; height: 112px; border-radius: 56px;
