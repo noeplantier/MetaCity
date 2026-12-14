@@ -52,11 +52,6 @@ export function partnerImpression(district) {
   track('partner_impression', { district });
 }
 
-function requeue(events) {
-  queue = [...queue, ...events].slice(-LIMIT);
-  save();
-}
-
 function accepted(events) {
   queue = queue.filter(event => !events.includes(event));
   save();
@@ -73,7 +68,7 @@ export function flush() {
     keepalive: true,
   }).then(response => {
     if (response.ok) accepted(events);
-    else requeue(events);
+    else { queue = queue.slice(-LIMIT); save(); }      // keep the queue intact on failure
   }).catch(() => {
     if (SAME_ORIGIN && navigator.sendBeacon) {
       try {
@@ -81,9 +76,9 @@ export function flush() {
           accepted(events);
           return;
         }
-      } catch { /* fall through to requeue */ }
+      } catch { /* fall through */ }
     }
-    requeue(events);
+    queue = queue.slice(-LIMIT); save();                // network error: keep the last 50
   }).finally(() => { sending = false; });
 }
 
