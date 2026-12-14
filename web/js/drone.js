@@ -5,8 +5,13 @@
 import { triangle, quad, block, brick, beam, drum, duct } from './shapes.js';
 
 export const VIEWS = ['cockpit', 'chase', 'cabin'];
-export const TOP_SPEED = 28;                 // m/s, about 100 km/h
-const SIDE_SPEED = 16, CLIMB = 9, TURN = 1.5;
+// speeds in m/s; `turn` in radians per second; `ease`: how quickly it answers the stick
+export const MODES = {
+  cine: { label: 'Ciné', top: 9, side: 6, climb: 4, turn: 0.7, ease: 1.1 },       // about 30 km/h
+  normal: { label: 'Normal', top: 28, side: 16, climb: 9, turn: 1.5, ease: 1.8 },  // 100 km/h
+  sport: { label: 'Sport', top: 62, side: 30, climb: 18, turn: 1.9, ease: 2.3 },   // 220 km/h
+};
+const SLIDES = [0.45, -0.45, 0.95, -0.95, 1.35, -1.35];   // how a wall may turn the flight aside
 const BELLY = 1.25;                          // from the middle of the body down to the skids
 const SPAN = 2.8;                            // half the width that must clear a wall
 const CEILING = 600;                         // metres over the ground
@@ -22,11 +27,55 @@ const AROUND = [[0, 0], [SPAN, 0], [-SPAN, 0], [0, SPAN], [0, -SPAN]];
 /// -Infinity, and bounds: the district's.
 export class Drone {
   constructor() {
+    this.mode = MODES.normal;
     this.reset(0, 60, 0, 0);
   }
 
   reset(x, y, z, yaw) {
-    Object.assign(this, { x, y, z, yaw, camYaw: yaw, vx: 0, vy: 0, vz: 0, turnRate: 0, pitch: 0, roll: 0 });
+    Object.assign(this, { x, y, z, yaw, camYaw: yaw, vx: 0, vy: 0, vz: 0, turnRate: 0, pitch: 0, roll: 0,
+                          goal: null, lift: 0, arrived: null });
+  }
+
+  /// Where to fly by itself: { x, z, height, name }, height being the monument's.
+  goTo(goal) {
+    this.goal = goal;
+    this.arrived = null;
+  }
+
+  /// The stick positions that take the drone to its goal: turn to it, climb over what is in the
+  /// way, and stop far enough back to see it.
+  steer(world) {
+    const { goal, mode } = this;
+    const dx = goal.x - this.x, dz = goal.z - this.z, far = Math.hypot(dx, dz) || 1;
+    const aim = Math.atan2(dx, -dz), off = turnTo(aim - this.yaw);
+    const ground = world.ground(goal.x, goal.z);
+    if (goal.stop === undefined) {
+      // beyond the monument's own walls on the side it is approached from, then back to see it
+      let edge = 0;
+      const [bx, bz] = far < 25 ? this.heading.map(v => -v) : [-dx / far, -dz / far];
+      const tall = d => world.top(goal.x + bx * d, goal.z + bz * d, 1e4) > ground + goal.height * 0.6;
+      while (edge < 200 && tall(edge + 6)) edge += 6;
+      goal.stop = edge + Math.max(60, goal.height * 1.4);
+    }
+    const left = far - goal.stop, way = Math.sign(left), clear = Math.abs(left) > 30 ? 16 : 6;
+    // half way up the monument, higher wherever roofs lie between here and there
+    let want = ground + Math.max(8, goal.height * 0.5 + 4);
+    for (let d = 0; d <= Math.min(Math.abs(left), 320); d += 10) {
+      want = Math.max(want, world.top(this.x + Math.sin(aim) * d * way, this.z - Math.cos(aim) * d * way, 1e4) + clear);
+    }
+    const rise = want - this.y;
+    if (Math.abs(left) < 8 && Math.abs(off) < 0.08 && Math.abs(rise) < 8) {
+      this.arrived = goal.name;
+      this.goal = null;
+    }
+    const ready = Math.abs(off) < 0.6 && rise < 10;        // turn and climb before setting off
+    return {
+      // right over it, there is no bearing to take: back off first
+      forward: far < 25 ? -0.4 : clamp(left / (mode.top * 1.4), -0.3, 1) * (ready ? 1 : 0.15),
+      strafe: 0,
+      climb: clamp(rise / 12, -1, 1),
+      turn: far < 25 ? 0 : clamp(off * 1.8, -1, 1),
+    };
   }
 
   get heading() { return [Math.sin(this.yaw), -Math.cos(this.yaw)]; }
@@ -45,21 +94,31 @@ export class Drone {
     return y + BELLY;
   }
 
-  /// `controls`: forward, strafe, climb and turn, each from -1 to 1.
+  /// `controls`: forward, strafe, climb and turn, each from -1 to 1. Touching them ends an
+  /// automatic flight.
   step(dt, controls, world) {
-    this.turnRate = toward(this.turnRate, controls.turn * TURN, 6, dt);
+    if (controls.forward || controls.strafe || controls.climb || controls.turn) this.goal = this.arrived = null;
+    else if (this.goal) controls = this.steer(world);
+    const mode = this.mode;
+    this.turnRate = toward(this.turnRate, controls.turn * mode.turn, 6, dt);
     this.yaw += this.turnRate * dt;
-    const [fx, fz] = this.heading, ahead = controls.forward * TOP_SPEED, aside = controls.strafe * SIDE_SPEED;
-    this.vx = toward(this.vx, fx * ahead - fz * aside, 1.8, dt);
-    this.vz = toward(this.vz, fz * ahead + fx * aside, 1.8, dt);
-    this.vy = toward(this.vy, controls.climb * CLIMB, 3, dt);
+    const [fx, fz] = this.heading, ahead = controls.forward * mode.top, aside = controls.strafe * mode.side;
+    this.vx = toward(this.vx, fx * ahead - fz * aside, mode.ease, dt);
+    this.vz = toward(this.vz, fz * ahead + fx * aside, mode.ease, dt);
+    this.lift = Math.max(0, this.lift - dt);
+    this.vy = toward(this.vy, Math.max(controls.climb, this.lift > 0 ? 1 : -1) * mode.climb, 3, dt);
 
-    // walls stop the drone, or let it slide along them; one already inside may always leave
+    // a wall turns the flight along itself; pushed hard against one, the drone climbs over it
     let x = this.x + this.vx * dt, z = this.z + this.vz * dt;
     if (this.blocked(x, z, world) && !this.blocked(this.x, this.z, world)) {
-      if (!this.blocked(x, this.z, world)) { z = this.z; this.vz *= 0.3; }
-      else if (!this.blocked(this.x, z, world)) { x = this.x; this.vx *= 0.3; }
-      else { x = this.x; z = this.z; this.vx = this.vz = 0; }
+      if (controls.forward > 0.6) this.lift = 0.6;
+      const clear = SLIDES.map(a => {
+        const c = Math.cos(a), k = Math.cos(a) * 0.92, sn = Math.sin(a);
+        return [(this.vx * c - this.vz * sn) * k, (this.vx * sn + this.vz * c) * k];
+      }).find(([vx, vz]) => !this.blocked(this.x + vx * dt, this.z + vz * dt, world));
+      [this.vx, this.vz] = clear || [0, 0];
+      x = this.x + this.vx * dt;
+      z = this.z + this.vz * dt;
     }
     const { bounds } = world;
     this.x = clamp(x, bounds.minX - 400, bounds.maxX + 400);
@@ -71,14 +130,19 @@ export class Drone {
 
     // the body leans into what it is doing
     const forward = this.vx * fx + this.vz * fz, right = this.vz * fx - this.vx * fz;
-    this.pitch = toward(this.pitch, -forward / TOP_SPEED * 0.17 - controls.forward * 0.05, 4, dt);
-    this.roll = toward(this.roll, right / TOP_SPEED * 0.3 + this.turnRate * Math.abs(forward) / TOP_SPEED * 0.14, 4, dt);
+    this.pitch = toward(this.pitch, -forward / mode.top * 0.17 - controls.forward * 0.05, 4, dt);
+    this.roll = toward(this.roll, right / mode.top * 0.3 + this.turnRate * Math.abs(forward) / mode.top * 0.14, 4, dt);
     this.camYaw += turnTo(this.yaw - this.camYaw) * (1 - Math.exp(-5 * dt));
+  }
+
+  /// How hard the motors are working, from 0 to 1.
+  get effort() {
+    return Math.min(1, this.speed / MODES.sport.top + Math.abs(this.vy) / 30 + Math.abs(this.turnRate) * 0.08);
   }
 
   /// Whether anything is still changing and needs drawing at full rate.
   busy(controls) {
-    return controls.forward || controls.strafe || controls.climb || controls.turn || this.speed > 0.08 ||
+    return controls.forward || controls.strafe || controls.climb || controls.turn || this.goal || this.lift > 0 || this.speed > 0.08 ||
       Math.abs(this.turnRate) > 0.003 || Math.abs(this.pitch) > 0.002 || Math.abs(this.roll) > 0.002 ||
       Math.abs(turnTo(this.yaw - this.camYaw)) > 0.003;
   }
@@ -122,7 +186,8 @@ export function dronePose(drone, view, look, world, aspect) {
   const yaw = drone.camYaw + look.yaw, elevation = clamp(0.36 + look.pitch, -0.05, 1.5);
   const back = [-Math.sin(yaw) * Math.cos(elevation), Math.sin(elevation), Math.cos(yaw) * Math.cos(elevation)];
   const from = [drone.x, drone.y + 0.4, drone.z];
-  let distance = clamp(15 / Math.min(1, aspect * 1.5), 15, 23) * look.zoom;
+  // the camera drops back a little as the drone gathers speed
+  let distance = clamp(15 / Math.min(1, aspect * 1.5), 15, 23) * look.zoom * (1 + Math.min(1, drone.speed / MODES.sport.top) * 0.35);
   for (let d = 3; d <= distance; d += 1) {                     // stay out of the buildings behind
     const p = from.map((v, k) => v + back[k] * d);
     if (world.top(p[0], p[2], p[1]) > p[1] - 0.5) { distance = Math.max(3, d - 1); break; }

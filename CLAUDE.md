@@ -9,7 +9,8 @@
 - `DistrictRealityKit` / `DistrictRealityView` now draw **only the other 20 districts**.
   Changing them has no effect on the five reference cities.
 - The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).
-- The drone mode is flown by hand (`web/js/drone.js`: physics, three points of view, its model);
+- The drone mode is flown by hand or sent to a place (`web/js/drone.js`: physics, speeds, automatic
+  flight, three points of view, its model; `sound.js`: motors, off until asked);
   `web/js/shapes.js` holds the solids it shares with the traffic (`vehicles.js`: a near and a far
   shape for each mover; `water.js`: where boats may sail). In the app the page gets the
   `in-app` class, so lay out new controls under the native header and above the tab bar.

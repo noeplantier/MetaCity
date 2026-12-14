@@ -56,6 +56,16 @@
       <button data-view="cabin" aria-pressed="false">Cabine</button>
       <button id="autopilot" aria-pressed="false">Survol auto</button>
     </nav>
+    <nav id="tools" class="panel" aria-label="Navigation du drone" hidden>
+      <button id="goto">Aller à…</button>
+      <button id="flight-mode" aria-label="Changer de mode de vol">Normal</button>
+      <button id="sound" aria-pressed="false">Son</button>
+    </nav>
+    <div id="dest" class="panel" role="status" hidden>
+      <i id="dest-arrow" aria-hidden="true">↑</i><b id="dest-name"></b><span id="dest-far"></span>
+      <button id="dest-cancel" aria-label="Annuler la destination">×</button>
+    </div>
+    <div id="goals" class="panel" role="menu" aria-label="Destinations" hidden></div>
     <p id="flight-hint"></p>
   </div>
 
