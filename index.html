@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>MetaCity 3D</title>
   <meta name="description" content="Tokyo, Paris, New York, Londres et Bali en 3D, à explorer du bout du doigt.">
+  <link rel="canonical" href="./">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MetaCity">
+  <meta property="og:title" content="MetaCity — Visite 3D">
+  <meta property="og:description" content="Explorez Tokyo, Paris, New York, Londres et Bali en visite 3D interactive.">
+  <meta property="og:image" content="icons/icon-192.png">
+  <meta property="og:url" content="./">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MetaCity — Visite 3D">
+  <meta name="twitter:description" content="Explorez Tokyo, Paris, New York, Londres et Bali en visite 3D interactive.">
+  <meta name="twitter:image" content="icons/icon-192.png">
   <meta name="theme-color" content="#071426">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -34,6 +45,10 @@
       <button id="golden" class="panel round" aria-label="Golden Hour" aria-pressed="false" title="Golden Hour">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg>
       </button>
+      <button id="share" class="panel round" aria-label="Partager">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M12 3L8 7M12 3l4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+      </button>
+      <span id="share-note" class="panel" role="status" hidden>Partagé</span>
       <button id="info" class="panel round" aria-label="À propos">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
       </button>
@@ -76,6 +91,13 @@
       <button data-mode="street" aria-pressed="false">Rue</button>
     </nav>
   </div>
+
+  <aside id="partner" class="panel" aria-label="Offre partenaire" hidden>
+    <small id="partner-disclosure">Partenaire</small>
+    <strong id="partner-name"></strong>
+    <span id="partner-category"></span>
+    <a id="partner-cta" class="panel" target="_blank" rel="noopener"></a>
+  </aside>
 
   <section id="sheet" hidden aria-label="Choisir un quartier">
     <div class="sheet-body">

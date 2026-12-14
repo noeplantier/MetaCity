@@ -51,6 +51,7 @@ header > * { pointer-events: auto; }
 .tools { display: flex; gap: 8px; flex: none; }
 .round { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; }
 #golden[aria-pressed="true"] { background: #e89b3c; border-color: #ffd08a; color: #1b1206; }
+#share-note { position: absolute; top: 50px; right: 0; padding: 6px 10px; font-size: 12px; white-space: nowrap; }
 #needle .north { fill: #ff5a54; stroke: none; }
 #needle .south { fill: #c9d8f2; stroke: none; }
 
@@ -84,6 +85,19 @@ header > * { pointer-events: auto; }
 #modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 5px; }
 #modes button { padding: 11px 0; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
 #modes button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+
+/* Partner CTA: compact, outside the bottom stack so the canvas is never covered by a large panel. */
+#partner {
+  position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 78px); z-index: 3;
+  width: min(260px, calc(100% - 24px)); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px;
+}
+#partner small { color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+#partner strong { font-size: 14px; line-height: 1.2; }
+#partner span { color: var(--muted); font-size: 12px; }
+#partner a { display: block; margin-top: 7px; padding: 9px 12px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; text-align: center; text-decoration: none; }
+@media (max-width: 600px) {
+  #partner { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); width: auto; bottom: calc(var(--bottom) + 74px); }
+}
 
 #walk {
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 84px);
@@ -182,3 +196,18 @@ body.in-app #flight-hint { align-self: center; }
   pointer-events: none; font-variant-numeric: tabular-nums; white-space: pre;
 }
 body.in-app #debug-hud { bottom: calc(var(--bottom) + 92px); }
+
+/* Embeddable preview: the host page supplies its own header and navigation. */
+body.embed { overflow: hidden; }
+body.embed #view { width: 100%; height: 100%; }
+body.embed header { top: 8px; left: 8px; right: 8px; }
+body.embed .tools, body.embed #install, body.embed #about, body.embed #sheet, body.embed #card { display: none !important; }
+body.embed #where { pointer-events: none; }
+body.embed #where strong svg { display: none; }
+body.embed #bottom { left: 8px; right: 8px; bottom: 8px; max-width: 520px; }
+body.embed #modes { padding: 3px; }
+body.embed #modes button { padding: 7px 0; font-size: 12px; }
+body.embed #modes button[data-mode="places"] { display: none; }
+body.embed #modes { grid-template-columns: repeat(3, 1fr); }
+body.embed #partner { right: 8px; bottom: calc(var(--bottom) + 62px); width: min(230px, calc(100% - 16px)); }
+body.embed #labels { pointer-events: none; }

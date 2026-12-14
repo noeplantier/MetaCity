@@ -3,6 +3,7 @@ import { Renderer, perspective, lookAt, multiply, invert, frustum } from './rend
 import { Traffic, KINDS, FLOATS } from './traffic.js';
 import { Drone, dronePose, PAINTS } from './drone.js';
 import { getLookProfile } from './look.js';
+import { track, startAnalytics } from './analytics.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -14,11 +15,13 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-3';                      // the same name as in sw.js
+const CACHE = 'metacity-web-4';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
-const DEBUG = new URLSearchParams(location.search).get('debug') === '1';
-const GOLDEN_PARAM = new URLSearchParams(location.search).get('golden') === '1';
+const PARAMS = new URLSearchParams(location.search);
+const DEBUG = PARAMS.get('debug') === '1';
+const GOLDEN_PARAM = PARAMS.get('golden') === '1';
+const EMBED = PARAMS.get('embed') === '1';
 
 function detectTier() {
   const dpr = window.devicePixelRatio || 1;
@@ -105,10 +108,59 @@ function progress(text, share) {
 }
 
 function findDistrict(path) {
-  const [cityId, districtId] = (path || '').replace(/^#/, '').split('/');
+  const [queryCity, queryDistrict] = (path || '').replace(/^#/, '').split('/');
+  const cityId = queryCity || PARAMS.get('city');
+  const districtId = queryDistrict || PARAMS.get('district');
   const city = index.cities.find(c => c.id === cityId) || index.cities[0];
   const district = city.districts.find(d => d.id === districtId) || city.districts[0];
   return { city, district };
+}
+
+// Partner card: one compact CTA per district, loaded once without delaying the 3D boot.
+let partners = null;
+async function loadPartners() {
+  try { partners = await (await fetchChecked('data/partners.json')).json(); }
+  catch { partners = {}; }
+  if (current) await showPartner(current.district.id);
+}
+
+// SEO: keep the single-page app's title, description and canonical in sync with the district.
+function updateMeta(city, district) {
+  const title = `MetaCity — Visite 3D de ${district.name}`;
+  const description = `Explorez ${district.name} à ${city.name} en visite 3D interactive, quartier par quartier.`;
+  const canonical = new URL(location.href);
+  canonical.hash = city.id + '/' + district.id;
+  canonical.searchParams.delete('utm_source');
+  canonical.searchParams.delete('utm_medium');
+  document.title = title;
+  for (const [selector, attribute, value] of [
+    ['meta[name="description"]', 'content', description],
+    ['meta[property="og:title"]', 'content', title],
+    ['meta[property="og:description"]', 'content', description],
+    ['meta[property="og:url"]', 'content', canonical.href],
+    ['meta[name="twitter:title"]', 'content', title],
+    ['meta[name="twitter:description"]', 'content', description],
+    ['link[rel="canonical"]', 'href', canonical.href],
+  ]) {
+    const el = document.head.querySelector(selector);
+    if (el) el.setAttribute(attribute, value);
+  }
+}
+
+function showPartner(districtId) {
+  const card = $('partner');
+  const partner = partners?.[districtId];
+  if (!partner) { card.hidden = true; return; }
+  $('partner-name').textContent = partner.name;
+  $('partner-category').textContent = partner.category;
+  $('partner-disclosure').textContent = partner.disclosure || 'Partenaire';
+  const cta = $('partner-cta');
+  cta.textContent = partner.cta || 'Réserver';
+  cta.href = partner.url;
+  cta.target = '_blank';
+  cta.rel = 'noopener';
+  cta.onclick = () => track('booking_click', { partner: partner.name, district: districtId });
+  card.hidden = false;
 }
 
 let loading = 0, lastLoadMs = 0;
@@ -164,6 +216,9 @@ async function open(city, district) {
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
+    showPartner(district.id).catch(() => {});
+    updateMeta(city, district);
+    track('preview_open', { city: city.id, district: district.id, embed: EMBED, referrer: document.referrer });
     makeLabels();
     setMode('overview', true);
     arrive();
@@ -431,6 +486,7 @@ function setMode(next, silent) {
   const previous = mode;
   if (piloting && next === 'drone' && !silent) return;       // already at the controls
   const fromPose = current && !silent ? cameraPose() : null;
+  if (!silent) track('mode_change', { mode: next });
   if (piloting) leaveDrone();
   mode = next;
   walking = null;
@@ -481,6 +537,7 @@ function showPlaces() {
 /// Flies to a place or landmark and shows its card.
 function visit(item, kind) {
   if (mode === 'street' || piloting) setMode('overview', true);
+  if (kind === 'poi') track('poi_open', { poi: item.name, district: current.district.id });
   const i = kind === 'landmark' ? item.i : buildingAt(item.x, item.z);
   const height = i >= 0 ? current.geo.pick.heights[i] : 0;
   const dist = clamp(height * 3.2, 230, 1500);
@@ -1188,11 +1245,50 @@ $('compass').onclick = () => {
 for (const button of document.querySelectorAll('#modes button')) button.onclick = () => setMode(button.dataset.mode);
 $('offline').onclick = saveOffline;
 
+// Share: native sheet when offered, otherwise clipboard, with a discreet 2-second confirmation.
+async function shareDistrict() {
+  if (!current) return;
+  const url = new URL(location.href);
+  url.searchParams.set('utm_source', 'share');
+  url.searchParams.set('utm_medium', 'web');
+  url.hash = current.city.id + '/' + current.district.id;
+  const method = navigator.share ? 'native' : 'clipboard';
+  track('share_click', { method });
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: `MetaCity — Visite 3D de ${current.district.name}`, url: url.href });
+    } else {
+      await navigator.clipboard.writeText(url.href);
+    }
+    const note = $('share-note');
+    note.textContent = navigator.share ? 'Partagé' : 'Lien copié';
+    note.hidden = false;
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(() => { note.hidden = true; }, 2000);
+  } catch { /* a cancelled native share is not an error */ }
+}
+let shareTimer = 0;
+$('share').onclick = shareDistrict;
+
 // ---------------------------------------------------------------------------------- start
 
+// The embeddable preview drops the chrome, keeps only the district name, modes, canvas and CTA.
+if (EMBED) {
+  document.body.classList.add('embed');
+  $('install').hidden = true;
+  $('about').hidden = true;
+  $('info').hidden = true;
+  $('find').hidden = true;
+  $('compass').hidden = true;
+  $('golden').hidden = true;
+  $('card').hidden = true;
+  $('sheet').hidden = true;
+}
+startAnalytics();
+loadPartners().catch(() => {});
 const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const apple = /iphone|ipad|ipod/i.test(navigator.userAgent);
-if (apple && !standalone && !store.get('mc-hint')) $('install').hidden = false;
+if (apple && !standalone && !store.get('mc-hint') && !EMBED) $('install').hidden = false;
 $('install-close').onclick = () => { $('install').hidden = true; store.set('mc-hint', '1'); };
 
 if ('serviceWorker' in navigator && canCache) {
@@ -1219,7 +1315,8 @@ if ('serviceWorker' in navigator && canCache) {
     progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
     return;
   }
-  const { city, district } = findDistrict(location.hash || store.get('mc-last') || 'tokyo/Shibuya');
+  const startPath = PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
+  const { city, district } = findDistrict(startPath);
   await open(city, district);
 })();
 
