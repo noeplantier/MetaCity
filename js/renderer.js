@@ -4,6 +4,8 @@
 // top-down map of the district, also drawn once, gives the ground its contact shadows and water.
 
 import { KINDS, FLOATS } from './traffic.js';
+import { sub, cross, dot, unit, triangle, block, brick, wheels, lights } from './shapes.js';
+import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js';
 
 export const MOODS = {
   shibuyaNeon:        { zenith: '#3f6fd0', horizon: '#b4d0ee', bounce: '#77706a', sun: '#ffe8c4', elevation: 36, azimuth: 232, land: '#8e8981' },
@@ -995,11 +997,6 @@ export function perspective(fovy, aspect, near, far) {
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * d, -1, 0, 0, 2 * far * near * d, 0]);
 }
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-
 export function lookAt(eye, target, up = [0, 1, 0]) {
   const z = unit(sub(eye, target)), x = unit(cross(up, z)), y = cross(z, x);
   return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0,
@@ -1055,59 +1052,6 @@ function visible(planes, min, max) {
 
 // ---------------------------------------------------------------------------------- shapes
 // Each vertex: x y z, normal, part.
-
-function triangle(out, a, b, c, part) {
-  const n = unit(cross(sub(b, a), sub(c, a)));
-  for (const p of [a, b, c]) out.push(p[0], p[1], p[2], n[0], n[1], n[2], part);
-}
-
-/// A block from a bottom rectangle to a top one (x0, x1, z0, z1 each), open underneath.
-function block(out, y0, low, y1, high, side, top = side, ends = side) {
-  const at = (r, x, y, z) => [r[x], y, r[z]];
-  const quad = (a, b, c, d, part) => { triangle(out, a, b, c, part); triangle(out, a, c, d, part); };
-  quad(at(low, 0, y0, 3), at(low, 1, y0, 3), at(high, 1, y1, 3), at(high, 0, y1, 3), side);   // right
-  quad(at(low, 1, y0, 2), at(low, 0, y0, 2), at(high, 0, y1, 2), at(high, 1, y1, 2), side);   // left
-  quad(at(low, 1, y0, 3), at(low, 1, y0, 2), at(high, 1, y1, 2), at(high, 1, y1, 3), ends);   // front
-  quad(at(low, 0, y0, 2), at(low, 0, y0, 3), at(high, 0, y1, 3), at(high, 0, y1, 2), ends);   // back
-  quad(at(high, 0, y1, 3), at(high, 1, y1, 3), at(high, 1, y1, 2), at(high, 0, y1, 2), top);
-}
-
-const brick = (out, x0, x1, y0, y1, z0, z1, part, top) => block(out, y0, [x0, x1, z0, z1], y1, [x0, x1, z0, z1], part, top ?? part);
-
-/// A ten-sided tyre on an axle along z, with a hub cap on each face named in `faces` (-1, 1).
-function wheel(out, x, z, r, width, faces) {
-  const rim = (k, size, side) => {
-    const a = k / 10 * Math.PI * 2;
-    return [x + Math.cos(a) * size, r + Math.sin(a) * size, z + side * width / 2];
-  };
-  for (let k = 0; k < 10; k++) {
-    triangle(out, rim(k, r, -1), rim(k + 1, r, -1), rim(k + 1, r, 1), 2);           // tread
-    triangle(out, rim(k, r, -1), rim(k + 1, r, 1), rim(k, r, 1), 2);
-    for (const side of faces) {
-      const turn = (inner, outer, part) => {                                       // a ring of the face
-        const [a, b] = side > 0 ? [k, k + 1] : [k + 1, k];
-        triangle(out, rim(a, outer, side), rim(b, outer, side), rim(b, inner, side), part);
-        if (inner > 0) triangle(out, rim(a, outer, side), rim(b, inner, side), rim(a, inner, side), part);
-      };
-      turn(r * 0.6, r, 2);
-      turn(0, r * 0.6, 7);
-    }
-  }
-}
-
-function wheels(out, xs, half, size) {
-  for (const x of xs) {
-    if (half < 0.01) wheel(out, x, 0, size / 2, 0.14, [-1, 1]);                    // a two-wheeler
-    else for (const side of [-1, 1]) wheel(out, x, side * half, size / 2, 0.26, [side]);
-  }
-}
-
-function lights(out, front, back, y, half) {
-  for (const z of [-half, half]) {
-    brick(out, front - 0.02, front + 0.03, y, y + 0.16, z - 0.14, z + 0.14, 3);
-    brick(out, back - 0.03, back + 0.02, y, y + 0.16, z - 0.14, z + 0.14, 6);
-  }
-}
 
 function moverShapes() {
   const car = (roofSign) => {
@@ -1233,6 +1177,7 @@ export class Renderer {
       water: this.program(GROUND_VS, WATER_FS),
       tree: this.program(TREE_VS, TREE_FS),
       mover: this.program(MOVER_VS, MOVER_FS),
+      drone: this.program(DRONE_VS, COMMON + DRONE_FS),
       blob: this.program(BLOB_VS, BLOB_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
@@ -1261,6 +1206,29 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, corner);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
     this.corner = corner;
+
+    // the drone and the one patch of shade it casts, kept from one district to the next
+    const still = setup => {
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      setup();
+      gl.bindVertexArray(null);
+      return vao;
+    };
+    this.drone = Object.fromEntries(Object.entries(droneShapes()).map(([name, data]) => {
+      const shape = upload(data);
+      return [name, { vao: still(() => this.shape(shape)), count: shape.count }];
+    }));
+    const shade = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, shade);
+    gl.bufferData(gl.ARRAY_BUFFER, FLOATS * 4, gl.DYNAMIC_DRAW);
+    this.droneShade = { buffer: shade, vao: still(() => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, corner);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, shade);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, FLOATS * 4, 0); gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, FLOATS * 4, 16); gl.vertexAttribDivisor(4, 1);
+    }) };
     this.scene = null;
     this.plan = null;
   }
@@ -1776,6 +1744,60 @@ export class Renderer {
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
+    if (frame.drone) this.drawDrone(frame);
     gl.bindVertexArray(null);
+  }
+
+  /// `frame.drone`: the view, the body's matrix, where it is, what is under it and what its
+  /// dashboard shows. From inside, it is drawn over the city with its own, much nearer, lens.
+  drawDrone(frame) {
+    const gl = this.gl, scene = this.scene, drone = frame.drone, inside = drone.view !== 'chase';
+    const [x, y, z] = drone.at, height = Math.max(0, y - drone.floor);
+    if (!inside && height < 160) {                      // its shade, where the sun would throw it
+      const blob = this.programs.blob, size = 1 + height / 120;
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.droneShade.buffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array([x - scene.sun[0] / scene.sun[1] * height, drone.floor,
+        z - scene.sun[2] / scene.sun[1] * height, size, drone.heading[0], drone.heading[1], 0, 0, 0]));
+      gl.useProgram(blob.program);
+      gl.uniformMatrix4fv(blob.at('uViewProj'), false, frame.viewProj);
+      gl.uniform2f(blob.at('uSize'), 3.4, 3.4);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      gl.bindVertexArray(this.droneShade.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, 1);
+      gl.disable(gl.BLEND); gl.depthMask(true);
+    }
+    if (inside) gl.clear(gl.DEPTH_BUFFER_BIT);
+    const p = this.use('drone', inside ? { ...frame, viewProj: drone.inside } : frame);
+    gl.uniform3fv(p.at('uPaint'), drone.paint);
+    gl.uniform1f(p.at('uRoll'), drone.roll);
+    gl.uniform1f(p.at('uPitch'), drone.pitch);
+    gl.uniform1f(p.at('uSpeed'), drone.speed);
+    gl.uniform1f(p.at('uAltitude'), drone.altitude);
+    gl.uniform2fv(p.at('uHeading'), drone.heading);
+    gl.uniform2f(p.at('uDroneAt'), x, z);
+    gl.uniform1i(p.at('uInfo'), 2);
+    gl.uniform4fv(p.at('uBox'), scene.box);
+    gl.uniform1f(p.at('uInside'), inside ? 1 : 0);
+    gl.uniform1f(p.at('uAlpha'), 1);
+    const part = (name, model) => {
+      gl.uniformMatrix4fv(p.at('uModel'), false, model);
+      gl.bindVertexArray(this.drone[name].vao);
+      gl.drawArrays(gl.TRIANGLES, 0, this.drone[name].count);
+    };
+    part('frame', drone.model);
+    if (!inside) part('shell', drone.model);
+    else {
+      part('cabin', drone.model);
+      if (drone.view === 'cabin') part('pilot', drone.model);
+    }
+    const rotors = HUBS.map(([hx, hz], i) => {
+      const a = drone.spin * (i === 0 || i === 3 ? 1 : -1), c = Math.cos(a), s = Math.sin(a);
+      return multiply(drone.model, new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, hx, ROTOR_HEIGHT, hz, 1]));
+    });
+    for (const model of rotors) part('rotor', model);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.uniform1f(p.at('uAlpha'), 0.16);
+    for (const model of rotors) part('disc', model);
+    gl.disable(gl.BLEND); gl.depthMask(true);
   }
 }
