@@ -27,3 +27,5 @@ Package.resolved
 # not by being hidden), but this repo is public, so it stays local-only by default. Each
 # developer downloads their own from Firebase Console > Project Settings > Your apps > iOS.
 GoogleService-Info.plist
+
+server/.wrangler/
