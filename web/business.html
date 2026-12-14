@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MetaCity Preview — Tarifs et démo</title>
+  <meta name="description" content="Intégrez une visite 3D MetaCity, mesurez les clics et transformez-les en réservation.">
+  <meta name="metacity-api" content="">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="business.css">
+</head>
+<body class="business">
+  <header class="hero">
+    <p class="eyebrow">MetaCity Preview V2</p>
+    <h1>Transformez une visite 3D en réservation</h1>
+    <p>Intégrez un quartier en iframe, ajoutez votre lien de réservation et suivez les visites, les clics et les demandes depuis un tableau de bord agrégé.</p>
+    <nav>
+      <a href="index.html">← Retour à la visite 3D</a>
+      <a href="stats.html">Statistiques</a>
+      <a href="PREVIEW.md">Documentation</a>
+    </nav>
+  </header>
+
+  <main>
+    <section aria-label="Démonstration">
+      <h2>Une visite 3D, directement dans votre page</h2>
+      <div class="frame">
+        <iframe src="index.html?embed=1&amp;city=denpasar&amp;district=Canggu" title="Démo MetaCity Preview — Canggu" loading="lazy" allow="fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div>
+      <p class="note">Démonstration : aucun partenaire n’est activé dans cette livraison. Les cartes commerciales apparaissent dès que les données réelles sont fournies.</p>
+    </section>
+
+    <section aria-label="Offres">
+      <h2>Trois façons de commencer</h2>
+      <div class="offers">
+        <article class="offer">
+          <small>Intégration sur mesure</small>
+          <b>Pilot</b>
+          <p>2 500 € de mise en place + 299 €/mois. Quartier dédié, partenaire actif, accompagnement et statistiques.</p>
+        </article>
+        <article class="offer">
+          <small>Extension d’une visite existante</small>
+          <b>Preview Widget</b>
+          <p>99 à 499 €/mois selon le volume. Iframe, CTA de réservation et suivi des événements.</p>
+        </article>
+        <article class="offer">
+          <small>Déploiement multi-quartiers</small>
+          <b>Licence ville</b>
+          <p>Sur devis. Plusieurs quartiers, office de tourisme ou OTA, facturation et reporting adaptés.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-label="Demande de démo">
+      <h2>Demander une démo</h2>
+      <p>Nous vous répondons avec une intégration adaptée à votre établissement et à votre ville.</p>
+      <form id="lead-form">
+        <label>Nom <input name="name" autocomplete="name" maxlength="100"></label>
+        <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+        <label>Établissement <input name="venue" autocomplete="organization" maxlength="120"></label>
+        <label>Ville <input name="city" autocomplete="address-level2" maxlength="80"></label>
+        <label>Type
+          <select name="type">
+            <option value="hotel">Hôtel</option>
+            <option value="tourisme">Office de tourisme</option>
+            <option value="ota">OTA</option>
+            <option value="autre">Autre</option>
+          </select>
+        </label>
+        <label>Message <textarea name="message" maxlength="2000" placeholder="Votre projet, vos dates, le quartier souhaité…"></textarea></label>
+        <label class="consent"><input id="consent" name="consent" type="checkbox" required> J’accepte que MetaCity utilise ces informations uniquement pour répondre à ma demande.</label>
+        <button class="submit" id="lead-submit" type="submit">Demander une démo</button>
+      </form>
+      <p class="status" id="lead-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <footer>
+      <p>Confidentialité : les informations du formulaire servent uniquement à répondre à votre demande. Aucun cookie, aucun partage tiers, aucune donnée personnelle dans les statistiques. Suppression sur simple demande.</p>
+    </footer>
+  </main>
+
+  <script type="module">
+    import { track, startAnalytics } from './js/analytics.js';
+    startAnalytics();
+    const API = (document.querySelector('meta[name="metacity-api"]')?.content || '').trim().replace(/\/+$/, '');
+    const form = document.getElementById('lead-form');
+    const button = document.getElementById('lead-submit');
+    const status = document.getElementById('lead-status');
+    const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const message = (text, kind) => { status.textContent = text; status.className = 'status ' + kind; };
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();                      // keep what the visitor typed on any failure
+      const data = Object.fromEntries(new FormData(form));
+      if (!EMAIL.test(String(data.email || '').trim())) { message('Adresse email invalide.', 'error'); return; }
+      if (!document.getElementById('consent').checked) { message('Veuillez accepter la politique de confidentialité.', 'error'); return; }
+      if (!API) { message('Le service est momentanément indisponible.', 'error'); return; }
+      button.disabled = true;
+      message('Envoi en cours…', '');
+      try {
+        const response = await fetch(`${API}/api/leads`, {
+          method: 'POST',
+          body: JSON.stringify({ ...data, consent: true }),
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          keepalive: true,
+        });
+        if (!response.ok) throw new Error('lead rejected');
+        message('Merci, votre demande a bien été enregistrée.', 'ok');
+        track('lead_submit', { city: String(data.city || ''), type: String(data.type || '') });
+        form.reset();
+      } catch {
+        message('Le service est momentanément indisponible.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

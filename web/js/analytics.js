@@ -1,20 +1,30 @@
-// Anonymous events: a bounded local queue, flushed to /api/events when the endpoint exists.
+// Anonymous events: a bounded local queue, sent to the Worker only when one is configured.
 
 const KEY = 'mc-events';
+const SEEN = 'mc-partners-seen';
 const LIMIT = 50;
 const BATCH = 10;
 const INTERVAL = 10000;
-const ENDPOINT = '/api/events';
+const CONFIGURED = (document.querySelector('meta[name="metacity-api"]')?.content || '').trim();
+const ENDPOINT = CONFIGURED.replace(/\/+$/, '');
+let SAME_ORIGIN = false;
+try { SAME_ORIGIN = !!ENDPOINT && new URL(ENDPOINT, location.href).origin === location.origin; }
+catch { SAME_ORIGIN = false; }
 
 const sessionStart = Date.now();
 const districts = new Set();
 let queue = [];
+let seen = new Set();
 let timer = 0;
-let endpoint = null;
+let sending = false;
 
 function load() {
-  try { queue = JSON.parse(sessionStorage.getItem(KEY) || '[]').slice(-LIMIT); }
-  catch { queue = []; }
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(KEY) || '[]');
+    queue = Array.isArray(stored) ? stored.slice(-LIMIT) : [];
+    const marked = JSON.parse(sessionStorage.getItem(SEEN) || '[]');
+    seen = new Set(Array.isArray(marked) ? marked : []);
+  } catch { queue = []; seen = new Set(); }
 }
 
 function save() {
@@ -32,20 +42,49 @@ export function track(name, props = {}) {
   } catch { /* analytics never breaks the interface */ }
 }
 
-export function flush() {
-  if (!queue.length) return;
-  const events = queue;
-  queue = [];
-  save();
-  if (!endpoint) return;                       // no backend: drop silently, keep the viewer fast
+// One partner impression per district and per session, even if the card is shown again.
+export function partnerImpression(district) {
+  if (!district || seen.has(district)) return;
   try {
-    const body = JSON.stringify(events);
-    if (navigator.sendBeacon) {
-      if (!navigator.sendBeacon(endpoint, new Blob([body], { type: 'application/json' }))) return;
-    } else {
-      fetch(endpoint, { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {});
+    seen.add(district);
+    sessionStorage.setItem(SEEN, JSON.stringify([...seen]));
+  } catch { /* storage can be disabled */ }
+  track('partner_impression', { district });
+}
+
+function requeue(events) {
+  queue = [...queue, ...events].slice(-LIMIT);
+  save();
+}
+
+function accepted(events) {
+  queue = queue.filter(event => !events.includes(event));
+  save();
+}
+
+export function flush() {
+  if (!ENDPOINT || !queue.length || sending) return;   // no Worker: keep everything for later
+  const events = queue.slice();
+  sending = true;
+  fetch(`${ENDPOINT}/api/events`, {
+    method: 'POST',
+    body: JSON.stringify(events),
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    keepalive: true,
+  }).then(response => {
+    if (response.ok) accepted(events);
+    else requeue(events);
+  }).catch(() => {
+    if (SAME_ORIGIN && navigator.sendBeacon) {
+      try {
+        if (navigator.sendBeacon(`${ENDPOINT}/api/events`, new Blob([JSON.stringify(events)], { type: 'text/plain;charset=UTF-8' }))) {
+          accepted(events);
+          return;
+        }
+      } catch { /* fall through to requeue */ }
     }
-  } catch { /* a failed beacon must never surface */ }
+    requeue(events);
+  }).finally(() => { sending = false; });
 }
 
 export function sessionEnd() {
@@ -55,7 +94,6 @@ export function sessionEnd() {
 
 export function startAnalytics() {
   load();
-  probeEndpoint();
   timer = setInterval(() => flush(), INTERVAL);
   timer?.unref?.();
   for (const type of ['pagehide', 'visibilitychange']) {
@@ -64,11 +102,4 @@ export function startAnalytics() {
       sessionEnd();
     });
   }
-}
-
-// Probe once in the background; a 404 or any offline error simply disables sending.
-function probeEndpoint() {
-  fetch(ENDPOINT, { method: 'OPTIONS' }).then(response => {
-    if (response.ok) endpoint = ENDPOINT;
-  }).catch(() => {});
 }

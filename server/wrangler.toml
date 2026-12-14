@@ -1,0 +1,13 @@
+name = "metacity-api"
+main = "worker.js"
+compatibility_date = "2026-12-14"
+
+# STATS_TOKEN est un secret : wrangler secret put STATS_TOKEN
+# ALLOWED_ORIGIN est l'origine principale autorisée ; localhost:8017 est aussi accepté.
+[vars]
+ALLOWED_ORIGIN = "https://noeplantier.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "metacity"
+database_id = "REPLACE_WITH_THE_D1_DATABASE_ID"

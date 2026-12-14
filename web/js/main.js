@@ -3,7 +3,7 @@ import { Renderer, perspective, lookAt, multiply, invert, frustum } from './rend
 import { Traffic, KINDS, FLOATS } from './traffic.js';
 import { Drone, dronePose, PAINTS } from './drone.js';
 import { getLookProfile } from './look.js';
-import { track, startAnalytics } from './analytics.js';
+import { track, startAnalytics, partnerImpression } from './analytics.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -15,7 +15,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-4';                      // the same name as in sw.js
+const CACHE = 'metacity-web-5';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -150,17 +150,19 @@ function updateMeta(city, district) {
 function showPartner(districtId) {
   const card = $('partner');
   const partner = partners?.[districtId];
-  if (!partner) { card.hidden = true; return; }
+  // An unconfirmed partner stays invisible: never invent a live booking link.
+  if (!partner || partner.active !== true || !partner.url) { card.hidden = true; return; }
   $('partner-name').textContent = partner.name;
   $('partner-category').textContent = partner.category;
   $('partner-disclosure').textContent = partner.disclosure || 'Partenaire';
   const cta = $('partner-cta');
   cta.textContent = partner.cta || 'Réserver';
-  cta.href = partner.url;
+  cta.href = partner.url + (partner.utm || '');
   cta.target = '_blank';
   cta.rel = 'noopener';
   cta.onclick = () => track('booking_click', { partner: partner.name, district: districtId });
   card.hidden = false;
+  partnerImpression(districtId);
 }
 
 let loading = 0, lastLoadMs = 0;
@@ -216,9 +218,10 @@ async function open(city, district) {
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
-    showPartner(district.id).catch(() => {});
+    showPartner(district.id);
     updateMeta(city, district);
     track('preview_open', { city: city.id, district: district.id, embed: EMBED, referrer: document.referrer });
+    if (EMBED) track('embed_open', { city: city.id, district: district.id });
     makeLabels();
     setMode('overview', true);
     arrive();
