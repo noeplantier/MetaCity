@@ -181,7 +181,7 @@ function baliPools(kit) {
     const size = b.box && Math.abs(signedArea(b.ring));
     if (!b.box || size < 75 || size > 900 || count >= 700 || rnd() > 0.2) continue;
     const { cx, cz, ux, uz, len, wid } = b.box;
-    for (const [du, dw] of [[0, -(wid / 2 + 3.4)], [len / 2 + 4.4, 0], [-(len / 2 + 4.4), 0], [0, wid / 2 + 3.4]]) {
+    for (const [du, dw] of [[0, -(wid / 2 + 3.4)], [len / 2 + 4.4, 0], [-(len / 2 + 4.4), 0], [0, wid / 2 + 3.4]]) {   // pool
       const x = cx + ux * du - uz * dw, z = cz + uz * du + ux * dw;
       const deck = rect(x, z, 7.6, 4.6, ux, uz);
       const middle = deck.map((p, i) => [(p[0] + deck[(i + 1) % 4][0]) / 2, (p[1] + deck[(i + 1) % 4][1]) / 2]);
@@ -202,12 +202,94 @@ function baliPools(kit) {
       break;
     }
   }
+
+  // and in other yards the family temple, its towers standing over the roofs around
+  let temples = 0;
+  for (const b of buildings) {
+    const size = b.box && Math.abs(signedArea(b.ring));
+    if (!b.box || size < 55 || size > 600 || temples >= 420 || rnd() > 0.2) continue;
+    const { cx, cz, ux, uz, len, wid } = b.box;
+    for (const [su, sw] of [[1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+      const du = su * (len / 2 + 2.2), dw = sw * (wid / 2 + 3.4);
+      const x = cx + ux * du - uz * dw, z = cz + uz * du + ux * dw;
+      const yard = rect(x, z, 5.4, 5.4, ux, uz);
+      const middle = yard.map((p, i) => [(p[0] + yard[(i + 1) % 4][0]) / 2, (p[1] + yard[(i + 1) % 4][1]) / 2]);
+      if (![[x, z], ...yard, ...middle].every(p => clear(p[0], p[1], 0.2))) continue;
+      const area = [x - 3.6, z - 3.6, x + 3.6, z + 3.6];
+      taken.add(area, area[0] - 3, area[1] - 3, area[2] + 3, area[3] + 3);
+      const mesh = tiles[tileAt(x, z)];
+      mesh.base = ground ? ground(x, z) : 0;
+      mesh.tint = null;
+      familyTemple(local(mesh, x, z, ux, uz, sw > 0 ? -1 : 1), rnd);
+      temples++;
+      break;
+    }
+  }
   return clear;
+}
+
+/// A walled corner with two or three thatched towers; its gate faces +w.
+function familyTemple(s, rnd) {
+  for (const [u, w, long, wide] of [[0, -2.45, 5.2, 0.3], [-2.45, 0, 0.3, 4.6], [2.45, 0, 0.3, 4.6], [-1.75, 2.45, 1.7, 0.3], [1.75, 2.45, 1.7, 0.3]]) {
+    s.sides(u, w, long, wide, -0.2, 1.15, ISLE.brick, M.STONE);
+    s.box(u, w, long + 0.14, wide + 0.14, 1.15, 1.32, ISLE.paras, M.STONE);
+  }
+  for (const u of [-0.75, 0.75]) {                                // the split gate
+    s.sides(u, 2.45, 0.42, 0.5, -0.2, 2.0, ISLE.paras, M.STONE);
+    s.tip(u, 2.45, 0.56, 2.0, 2.9, ISLE.paras, M.STONE);
+  }
+  const towers = 2 + Math.floor(rnd() * 2);
+  [[-1.3, -1.3], [1.25, -1.35], [-1.35, 0.9]].slice(0, towers).forEach(([u, w], i) => {
+    s.box(u, w, 1.15, 1.15, -0.2, 1.0, ISLE.paras, M.STONE);
+    s.sides(u, w, 0.6, 0.6, 1.0, 1.7, ISLE.teak);
+    const tiers = i ? 1 + Math.floor(rnd() * 2) : 3 + 2 * Math.floor(rnd() * 2);
+    let y = 1.6;
+    for (let t = 0; t < tiers; t++) {
+      const side = (i ? 1.7 : 2.3) - t * 0.24;
+      s.loft(u, w, side, side, y, side * 0.28, side * 0.28, y + 0.56, ISLE.ijuk, M.STONE);
+      y += 0.62;
+    }
+    s.tip(u, w, 0.28, y - 0.1, y + 0.5, ISLE.gold);
+  });
+}
+
+/// The tropical canopy, seen from anywhere: broad crowns and coconut palms crowding the yards,
+/// gathered in groves and lined along the fields.
+function baliCanopy(buildings, free, add) {
+  const rnd = random(1201);
+  let count = 0;
+  const plant = (x, z, palm, size) => {
+    if (count < 17000 && free(x, z, 1.6)) { add(x, z, palm ? 7 : 6, size); count++; }
+  };
+  const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const b of buildings) {
+    const [x, z] = b.ring[0];
+    bounds[0] = Math.min(bounds[0], x); bounds[1] = Math.min(bounds[1], z);
+    bounds[2] = Math.max(bounds[2], x); bounds[3] = Math.max(bounds[3], z);
+    if (!b.box) continue;
+    for (let k = 0; k < 2 && rnd() < (k ? 0.4 : 0.75); k++) {
+      const a = rnd() * Math.PI * 2, reach = Math.max(b.box.len, b.box.wid) / 2 + 1.5 + rnd() * 5;
+      plant(b.box.cx + Math.cos(a) * reach, b.box.cz + Math.sin(a) * reach, rnd() < 0.45, 0.8 + rnd() * 0.75);
+    }
+  }
+  for (let gx = bounds[0]; gx < bounds[2]; gx += 44) {
+    for (let gz = bounds[1]; gz < bounds[3]; gz += 44) {
+      const x = gx + rnd() * 36, z = gz + rnd() * 36, what = rnd();
+      if (what < 0.17) {                                          // a grove
+        for (let k = 4 + Math.floor(rnd() * 9); k > 0; k--) {
+          plant(x + (rnd() - 0.5) * 20, z + (rnd() - 0.5) * 20, rnd() < 0.45, 0.75 + rnd() * 0.7);
+        }
+      } else if (what < 0.3) {                                    // palms along a bank
+        const a = rnd() * Math.PI, dx = Math.cos(a), dz = Math.sin(a);
+        for (let k = 0; k < 6; k++) plant(x + dx * k * 5.5 + rnd(), z + dz * k * 5.5 + rnd(), true, 0.8 + rnd() * 0.45);
+      }
+    }
+  }
 }
 
 /// The walls of the compounds along the lanes: each lane its own masonry, pillars, now and then
 /// the split gate with its tiered thatch.
-function compoundWalls({ roads, free, near, props }) {
+function compoundWalls({ roads, free, near, props, buildings }) {
   const rnd = random(3301);
   let pieces = 0;
   for (const r of roads) {
@@ -235,6 +317,32 @@ function compoundWalls({ roads, free, near, props }) {
           props.on('pillar', ...point(s - long / 2), dx, dz);
           if (rnd() < 0.16) props.on('bloom', ...point(s + (rnd() - 0.5) * (long - 1.6)), dx, dz, 1, 1, rnd() * 0.85);
         }
+      }
+    }
+  }
+}
+
+/// The walls round a house and its yard, where nothing stands in their way.
+function houseYards({ buildings, free, props }) {
+  const rnd = random(4409);
+  let pieces = 0;
+  for (const b of buildings) {
+    const size = b.box && Math.abs(signedArea(b.ring));
+    if (!b.box || size < 45 || size > 500 || pieces > 45000 || rnd() > 0.42) continue;
+    const { cx, cz, ux, uz, len, wid } = b.box;
+    const long = len / 2 + 2.9, wide = wid / 2 + 2.9, paint = rnd();
+    for (const [u0, w0, u1, w1] of [[-long, -wide, long, -wide], [long, -wide, long, wide], [long, wide, -long, wide], [-long, wide, -long, -wide]]) {
+      const at = t => {
+        const u = u0 + (u1 - u0) * t, w = w0 + (w1 - w0) * t;
+        return [cx + ux * u - uz * w, cz + uz * u + ux * w];
+      };
+      const total = Math.hypot(u1 - u0, w1 - w0), count = Math.max(1, Math.round(total / 4.5));
+      const ax = (at(1)[0] - at(0)[0]) / total, az = (at(1)[1] - at(0)[1]) / total;
+      for (let k = 0; k < count; k++) {
+        if (![0.08, 0.5, 0.92].every(t => free(...at((k + t) / count), 0.15))) continue;
+        props.on('wall', ...at((k + 0.5) / count), ax, az, total / count, 1, paint);
+        props.on('pillar', ...at(k / count), ax, az);
+        pieces++;
       }
     }
   }
@@ -368,6 +476,7 @@ function beachLife({ greens, free, wet, props }) {
 /// Everything around the houses. `near` answers whether one stands close by.
 function baliLife(kit) {
   compoundWalls(kit);
+  houseYards(kit);
   yardShrines(kit);
   streetLife(kit);
   if (kit.paddies) riceFields(kit);

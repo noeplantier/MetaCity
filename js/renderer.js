@@ -16,7 +16,7 @@ export const MOODS = {
   skyscraperCorridor: { zenith: '#4368a8', horizon: '#bccfe8', bounce: '#706c68', sun: '#fff3dd', elevation: 38, azimuth: 240, land: '#98948c' },
   londonSilver:       { zenith: '#6f87b4', horizon: '#c9d2de', bounce: '#736c64', sun: '#f7f3ea', elevation: 38, azimuth: 215, land: '#938e85' },
   nycDusk:            { zenith: '#4a62a4', horizon: '#dcc0ae', bounce: '#6c6058', sun: '#ffd2a0', elevation: 27, azimuth: 252, land: '#6f6d6c' },
-  beachResort:        { zenith: '#4f8fe0', horizon: '#f0d8a6', bounce: '#b09066', sun: '#fff0c6', elevation: 52, azimuth: 205, land: '#aa9c6c' },
+  beachResort:        { zenith: '#3f86de', horizon: '#d6e4d2', bounce: '#8d8a58', sun: '#ffeeca', elevation: 48, azimuth: 205, land: '#869255' },
 };
 
 const CITY_CODE = { tokyo: 0, paris: 1, newyork: 2, london: 3, denpasar: 4 };
@@ -683,10 +683,13 @@ void main() {
     float open = (1.0 - smoothstep(0.0, 0.09, info.r)) * (1.0 - smoothstep(0.0, 0.3, info.b));
     if (uFields == 1 && open > 0.0) {                // rice paddies where nothing is built
       vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
-      vec2 size = vec2(27.0, 19.0);
+      q += (vec2(noise(p * 0.021), noise(p * 0.021 + 37.0)) - 0.5) * 30.0;       // banks follow the land
+      vec2 size = vec2(24.0, 14.0);
+      q.x += hash21(vec2(floor(q.y / size.y), 5.0)) * size.x;                     // and never line up
       vec2 cell = floor(q / size);
       float pick = hash21(cell * 1.7);
-      vec3 rice = pick < 0.34 ? vec3(0.45, 0.68, 0.20) : pick < 0.62 ? vec3(0.62, 0.75, 0.26) : pick < 0.82 ? vec3(0.78, 0.72, 0.32) : vec3(0.34, 0.47, 0.40);
+      vec3 rice = pick < 0.34 ? vec3(0.29, 0.50, 0.15) : pick < 0.62 ? vec3(0.44, 0.60, 0.20) : pick < 0.82 ? vec3(0.66, 0.59, 0.27) : vec3(0.27, 0.43, 0.42);
+      rice *= 0.88 + 0.24 * noise(p * 0.11 + pick * 40.0);
       float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
       rice *= 0.9 + 0.16 * row + 0.12 * (noise(q * 0.3) - 0.5);
       float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
@@ -716,6 +719,11 @@ void main() {
                   * (1.0 - clamp(max(wp.x, wp.y) * 4.0, 0.0, 1.0)) * (1.0 - paved);
       albedo = mix(albedo, hash21(floor(p * 3.0) + 3.0) > 0.5 ? vec3(0.95, 0.90, 0.80) : vec3(0.88, 0.30, 0.50), bloom * built);
     }
+  } else if (vKind == 0 && uCity == 4) {             // no pavements here: grass, earth and stones
+    float tuft = noise(p * 1.7) * 0.6 + noise(p * 5.0) * 0.4;
+    albedo = mix(vec3(0.62, 0.50, 0.34), vec3(0.34, 0.50, 0.18), smoothstep(0.34, 0.6, noise(p * 0.33) * 0.7 + tuft * 0.3));
+    albedo *= 0.86 + 0.28 * tuft;
+    albedo = mix(albedo, vec3(0.70, 0.66, 0.57), step(0.93, hash21(floor(p * 2.4))) * (1.0 - clamp(wp.x * 3.0, 0.0, 1.0)));
   } else if (vKind == 0) {                           // pavement
     albedo = vec3(0.68, 0.66, 0.62) * (0.95 + 0.08 * fine);
     albedo *= 1.0 - 0.07 * max(band(p.x / 1.6, 0.0, 0.08, wp.x / 1.6), band(p.y / 1.6, 0.0, 0.08, wp.y / 1.6));
@@ -750,7 +758,11 @@ void main() {
     albedo = vec3(0.55, 0.44, 0.31) * (1.0 - 0.3 * band(p.x / 0.4, 0.0, 0.12, wp.x / 0.4)) * (0.9 + 0.2 * fine);
   } else {                                           // carriageway: 11 service .. 17 motorway
     albedo = vec3(0.27, 0.28, 0.31) * (0.955 + 0.07 * fine);
-    if (uCity == 4 && vKind <= 12) albedo = vec3(0.47, 0.43, 0.38) * (0.94 + 0.10 * fine);
+    if (uCity == 4 && vKind <= 12) {                 // worn asphalt, patched, dust at the edges
+      albedo = vec3(0.36, 0.34, 0.33) * (0.9 + 0.2 * fine);
+      albedo = mix(albedo, vec3(0.27, 0.26, 0.26), smoothstep(0.62, 0.68, noise(p * 0.22 + 9.0)));
+      albedo = mix(albedo, vec3(0.64, 0.52, 0.36), smoothstep(0.55, 1.0, abs(vUV.x) / HALF[vKind - 10] + (noise(p * 1.3) - 0.5) * 0.5) * 0.85);
+    }
     float half_ = HALF[vKind - 10];
     float across = abs(vUV.x);
     albedo *= 1.0 - 0.07 * (1.0 - smoothstep(0.2, 0.8, abs(across - half_ * 0.5))) * step(13.0, float(vKind));   // tyre tracks
@@ -848,6 +860,12 @@ void main() {
   if (vPart == 6) {                                                             // palm fronds, finely combed
     float comb = 0.5 + 0.5 * sin((vWorld.x * 1.3 + vWorld.z * 1.7) * 11.0);
     albedo = mix(vec3(0.20, 0.44, 0.13), vec3(0.46, 0.64, 0.19), fract(vTint * 3.7)) * (1.0 - 0.22 * comb * fine);
+  }
+  if (vPart == 7 || vPart == 8) {                                              // Bali's canopy, deep and varied
+    albedo = mix(vec3(0.07, 0.25, 0.11), vec3(0.24, 0.43, 0.10), fract(vTint * 3.7));
+    if (vPart == 8) albedo = mix(vec3(0.13, 0.34, 0.09), vec3(0.34, 0.52, 0.12), fract(vTint * 5.3));
+    float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 1.9);
+    albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
   }
   if (vPart >= 10) {                                                           // Bali's small things
     const vec3 SOLID[12] = vec3[12](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
@@ -1152,7 +1170,7 @@ function visible(planes, min, max) {
 
 function treeShapes() {
   // broadleaf, palm, conifer; then Bali's garden plants: banana, frangipani, flowering shrub
-  const shapes = [[], [], [], [], [], []];
+  const shapes = [[], [], [], [], [], [], [], []];   // 6, 7: the canopy, light enough to draw far off
   const trunk = (out, r, y0, y1, lean0, lean1) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
@@ -1243,6 +1261,31 @@ function treeShapes() {
     const a = k * 2.4, high = (k % 5) / 5, r = 0.85 * Math.sqrt(1 - high * high * 0.8);
     const p = [Math.cos(a) * r, 0.6 + high * 0.66, Math.sin(a) * r];
     triangle(shapes[5], [p[0] - 0.15, p[1], p[2] - 0.05], [p[0] + 0.12, p[1] + 0.1, p[2] - 0.1], [p[0] + 0.02, p[1] + 0.04, p[2] + 0.15], 4);
+  }
+  // a broad crown: three faceted tufts on a short trunk
+  const tuft = (out, [x, y, z], r, high) => {
+    const ring = Array.from({ length: 6 }, (_, k) => {
+      const a = k / 6 * Math.PI * 2 + x;
+      return [x + Math.cos(a) * r, y + (k % 2 ? 0.25 : -0.2), z + Math.sin(a) * r];
+    });
+    ring.forEach((p, k) => {
+      triangle(out, p, [x, y + high, z], ring[(k + 1) % 6], 7);
+      triangle(out, p, ring[(k + 1) % 6], [x, y - high * 0.6, z], 7);
+    });
+  };
+  trunk(shapes[6], 0.3, 0, 3.4, 0, 0);
+  tuft(shapes[6], [0, 4.7, 0], 2.9, 2.0);
+  tuft(shapes[6], [2.0, 3.8, 0.9], 2.0, 1.4);
+  tuft(shapes[6], [-1.6, 3.9, -1.4], 2.1, 1.5);
+  // a tall coconut palm, its fronds two triangles each
+  trunk(shapes[7], 0.22, 0, 5.5, 0, 0.4);
+  trunk(shapes[7], 0.17, 5.5, 10.2, 0.4, 1.2);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), lift = i % 2 ? 1.1 : 0.1;
+    const root = [1.2, 10.2, 0], tip = [1.2 + dx * 3.9, 9.0 + lift, dz * 3.9];
+    for (const side of [-1, 1]) {
+      triangle(shapes[7], root, [1.2 + dx * 2.2 - dz * 1.15 * side, 10.2 + lift * 0.8, dz * 2.2 + dx * 1.15 * side], tip, 8);
+    }
   }
   return shapes.map(s => new Float32Array(s));
 }
@@ -1458,7 +1501,8 @@ export class Renderer {
     const byType = this.shapes.map(() => []);
     const t = district.trees;
     for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
-    scene.plants = byType.slice(3).map((list, i) => this.squares(this.shapes[i + 3], list)).filter(Boolean);
+    scene.plants = byType.slice(3, 6).map((list, i) => this.squares(this.shapes[i + 3], list)).filter(Boolean);
+    scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list)).filter(Boolean);
     scene.props = Object.entries(district.props || {}).map(([name, list]) => this.squares(this.islandShapes[name], list)).filter(Boolean);
     scene.trees = byType.slice(0, 3).map((list, type) => {
       if (!list.length) return null;
@@ -1504,22 +1548,25 @@ export class Renderer {
     return { vao, buffer, vertices: shape.count, parts };
   }
 
-  /// The garden plants within reach of `point`, and in view when `planes` are given.
-  drawPlants(program, point, planes) {
-    const gl = this.gl, small = [...this.scene.plants, ...this.scene.props];
-    for (const [i, plant] of small.entries()) {
-      // Bali's things are stretched along x and y; plants only by their size
-      if (i === 0 || i === this.scene.plants.length) gl.uniform1i(program.at('uProps'), i < this.scene.plants.length ? 0 : 1);
-      gl.bindVertexArray(plant.vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
-      for (const part of plant.parts) {
-        if (away(part, point) >= DETAIL_RANGE || planes && !visible(planes, part.min, part.max)) continue;
-        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, part.start * 28);
-        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, part.start * 28 + 16);
-        gl.drawArraysInstanced(gl.TRIANGLES, 0, plant.vertices, part.count);
+  /// The canopy up to `reach` of `point` (all of it without a point), and the gardens and Bali's
+  /// small things close to it; only what is in view when `planes` are given.
+  drawPlants(program, point, planes, reach) {
+    const gl = this.gl, scene = this.scene;
+    const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 1]];
+    for (const [list, range, stretched] of sets) {
+      gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y
+      for (const plant of list) {
+        gl.bindVertexArray(plant.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
+        for (const part of plant.parts) {
+          if (point && away(part, point) >= range || planes && !visible(planes, part.min, part.max)) continue;
+          gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, part.start * 28);
+          gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, part.start * 28 + 16);
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, plant.vertices, part.count);
+        }
       }
     }
-    if (small.length) gl.uniform1i(program.at('uProps'), 0);
+    gl.uniform1i(program.at('uProps'), 0);
   }
 
   shape({ buffer }) {
@@ -1576,6 +1623,13 @@ export class Renderer {
     for (const trees of scene.trees) {
       gl.bindVertexArray(trees.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
+    }
+    for (const trees of scene.canopy) {
+      gl.bindVertexArray(trees.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, trees.buffer);
+      gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, 0);
+      gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, 16);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.parts.reduce((sum, part) => sum + part.count, 0));
     }
 
     const { points, rings, bodies } = district.water;
@@ -1702,7 +1756,7 @@ export class Renderer {
       gl.bindVertexArray(trees.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
     }
-    if (around) this.drawPlants(this.programs.treeShadow, around);
+    this.drawPlants(this.programs.treeShadow, around, null, around ? DETAIL_RANGE : Infinity);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1860,7 +1914,7 @@ export class Renderer {
       gl.bindVertexArray(trees.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
     }
-    this.drawPlants(this.use('tree', frame), frame.eye, planes);
+    this.drawPlants(this.use('tree', frame), frame.eye, planes, Infinity);
 
     const movers = (scene.traffic || []).filter(g => g.instances && (frame.people || !isPerson(g.kind)));
     if (movers.length) {
