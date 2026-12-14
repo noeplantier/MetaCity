@@ -29,7 +29,7 @@ EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
 # spiral of the Gherkin, temple roofs and lanterns). The others give way to detailed 3D parts.
-KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18}
+KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24}
 # stone and roof colours of landmarks drawn from surveyed parts that carry none
 LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sacré-Cœur's white travertine
                  3: {"w": [230, 230, 226], "c": [222, 224, 224]},          # the arch's white marble
@@ -60,8 +60,15 @@ GREENS = {"leisure=park": 0, "landuse=forest": 1, "natural=scrub": 2, "landuse=m
           "landuse=farmland": 4, "landuse=orchard": 5, "landuse=allotments": 6,
           "natural=water": 7, "natural=beach": 8}
 
-# (district, OSM name) -> (landmark code understood by web/js/worker.js, label shown in the view)
+# (district, OSM name) -> (landmark code understood by web/js/worker.js, label shown in the view).
+# No label: the shape only; its place of interest keeps its own label and card.
 LANDMARKS = {
+    ("LeMarais", "Tour Saint-Jacques"): (19, None),
+    ("LeMarais", "Centre Georges Pompidou"): (20, None),
+    ("Odaiba", "RX-0 ユニコーンガンダム Version Tokyo Water Front City"): (21, None),
+    ("Shibuya", "Shibuya 109"): (22, None),
+    ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): (23, None),
+    ("Montmartre", "Moulin de la Galette"): (24, None),
     ("Montmartre", "Basilique du Sacré-Cœur"): (1, "Sacré-Cœur"),
     ("LeMarais", "Trésor de Notre-Dame"): (2, "Notre-Dame"),
     ("LaDefense", "Grande Arche de la Défense"): (3, "Grande Arche"),
@@ -94,7 +101,10 @@ HEROES = {
 }
 
 # Real heights (metres) where OpenStreetMap has none or only a floor count.
-LANDMARK_HEIGHTS = {("Asakusa", "五重塔"): 53.0, ("Ueno", "旧寛永寺五重塔"): 36.0,
+LANDMARK_HEIGHTS = {("LeMarais", "Tour Saint-Jacques"): 62.0, ("LeMarais", "Centre Georges Pompidou"): 45.0,
+                    ("Odaiba", "RX-0 ユニコーンガンダム Version Tokyo Water Front City"): 20.0, ("Shibuya", "Shibuya 109"): 47.0,
+                    ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): 36.0,
+                    ("Montmartre", "Moulin de la Galette"): 17.0, ("Asakusa", "五重塔"): 53.0, ("Ueno", "旧寛永寺五重塔"): 36.0,
                     ("Asakusa", "雷門"): 12.0, ("Asakusa", "宝蔵門"): 22.0, ("Asakusa", "本殿"): 30.0}
 
 
@@ -316,8 +326,11 @@ def build_district(district):
             names.append([numbers[id(item)], item["name"]])
     names.sort()
 
-    landmarks = []
+    landmarks, shapes = [], []
     for label, group in marks:
+        if not label:                                     # redrawn, but not a labelled monument
+            shapes.append((middle(group[0]["rings"][0]), group[0]["h"]))
+            continue
         best = max(group, key=lambda i: i["h"])
         x, z = middle([p for item in group for p in item["rings"][0]])
         landmarks.append({"i": numbers[id(best)], "label": label, "x": round(x, 1), "z": round(z, 1),
@@ -355,6 +368,10 @@ def build_district(district):
                              "x": round((poi["longitude"] - lon) * metres_per_lon, 1),
                              "z": round(-(poi["latitude"] - lat) * 111_320, 1)})
 
+    for (x, z), height in shapes:                         # the monument's own label clears its top
+        near = min(pois, key=lambda p: math.hypot(p["x"] - x, p["z"] - z), default=None)
+        if near and math.hypot(near["x"] - x, near["z"] - z) < 40:
+            near["top"] = height
     meta = {"anchor": [lat, lon], "names": names, "pois": pois, "landmarks": landmarks}
     if ident in HEROES:
         label, bearing = HEROES[ident]
