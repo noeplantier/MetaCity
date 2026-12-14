@@ -7,6 +7,7 @@ import { KINDS, FLOATS, isPerson } from './traffic.js';
 import { moverShapes, SHADE } from './vehicles.js';
 import { sub, cross, dot, unit, triangle } from './shapes.js';
 import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js';
+import { islandShapes } from './island.js';
 
 export const MOODS = {
   shibuyaNeon:        { zenith: '#3f6fd0', horizon: '#b4d0ee', bounce: '#77706a', sun: '#ffe8c4', elevation: 36, azimuth: 232, land: '#8e8981' },
@@ -299,6 +300,21 @@ void main() {
       }
       albedo *= 1.0 - 0.28 * band(y, 0.86, 1.0, wf) * step(1.0, y) * step(y, 6.0) * float(level == 1.0 || level == 4.0);
     }
+    if (uCity == 4) {                               // carved shutters, a gilded lintel, stone foot and frieze
+      float leaf = win * (1.0 - band(x, shape.x + 0.11, shape.y - 0.11, wx));
+      float slats = band(hy / 0.14, 0.0, 0.45, wy / 0.14);
+      albedo = mix(albedo, vec3(0.46, 0.27, 0.13) * (1.0 - 0.34 * slats * near), leaf);
+      gloss *= 1.0 - leaf;
+      float lintel = band(x, shape.x - 0.09, shape.y + 0.09, wx) * band(y, shape.w + 0.03, shape.w + 0.09, wf) * inside;
+      albedo = mix(albedo, vec3(0.84, 0.63, 0.24), lintel);
+      float foot = 1.0 - smoothstep(0.95, 0.95 + wy, hy);
+      vec3 paras = vec3(0.70, 0.66, 0.57) * (0.86 + 0.24 * noise(vec2(vUV.x, hy) * 5.0))
+                 * (1.0 - 0.2 * band(vUV.x / 0.5 + floor(hy / 0.24) * 0.5, 0.0, 0.05, wuv.x / 0.5));
+      albedo = mix(albedo, paras, foot * (1.0 - win));
+      float frieze = 1.0 - smoothstep(0.34, 0.34 + wy, below);
+      float carving = band(vUV.x / 0.36, 0.3, 0.7, wuv.x / 0.36) * band(below / 0.34, 0.25, 0.75, wy / 0.34);
+      albedo = mix(albedo, mix(vec3(0.66, 0.34, 0.24), vec3(0.86, 0.66, 0.30), carving * near), frieze);
+    }
     if (style == 13 && cols > 2.5 && mod(seed, 3.0) < 0.5 && y > 1.0 && x > 0.6 && x < 2.6) {   // fire escape
       float thin = 1.0 - clamp(wy * 2.4 - 0.25, 0.0, 1.0);
       float slab = band(y, 0.0, 0.05, wf);
@@ -370,6 +386,11 @@ void main() {
     float rows = band(vUV.y / 0.55, 0.0, 0.2, wuv.y / 0.55);
     float joints = band(vUV.x / 0.42 + floor(vUV.y / 0.55) * 0.5, 0.0, 0.14, wuv.x / 0.42);
     albedo = tile * (1.0 - rows * 0.28 - joints * 0.12) * (0.92 + 0.16 * noise(vWorld.xz * 0.8));
+    if (uCity == 4) {                               // round tiles, moss where the rain lingers
+      float close_ = 1.0 - clamp(wuv.x * 5.0 - 0.3, 0.0, 1.0);
+      albedo *= 1.0 + 0.34 * (abs(sin(vUV.x * 7.48)) - 0.6) * close_;
+      albedo = mix(albedo, vec3(0.36, 0.36, 0.22), smoothstep(0.62, 0.86, noise(vWorld.xz * 0.45 + seed)) * 0.4);
+    }
     reference = 0.42;
   } else if (vMat == 3) {                           // zinc or slate, with dormers on the steep face
     vec3 metal = uCity == 3 ? mix(vec3(0.33, 0.35, 0.40), vec3(0.45, 0.47, 0.52), r1) : mix(vec3(0.42, 0.48, 0.57), vec3(0.58, 0.63, 0.70), r1);
@@ -438,8 +459,8 @@ void main() {
     albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, hy) * 0.9));
     albedo *= 1.0 - 0.14 * max(band(hy / 0.55, 0.0, 0.07, wy / 0.55),
                                band(vUV.x / 1.3 + floor(hy / 0.55) * 0.5, 0.0, 0.04, wuv.x / 1.3));
-    ao = mix(0.7, 1.0, smoothstep(0.0, 9.0, hy));
-    reference = 0.74;
+    ao = mix(uCity == 4 ? 0.94 : 0.7, 1.0, smoothstep(0.0, 9.0, hy));    // Bali's walls stand in the open
+    reference = uCity == 4 ? 0.60 : 0.74;
   } else if (vMat == 20) {                          // church stone with tall pointed windows
     albedo = stoneColor() * (0.92 + 0.14 * noise(vec2(vUV.x, hy) * 0.8));
     float below = -vUV.y;
@@ -483,6 +504,13 @@ void main() {
     reference = 0.74;
   } else if (vMat == 16) {                          // thatch
     albedo = vec3(0.34, 0.25, 0.16) * (0.75 + 0.5 * noise(vec2(vUV.x * 9.0, vUV.y * 1.2)));
+    albedo *= 1.0 - 0.3 * band(vUV.y / 0.42, 0.0, 0.3, wuv.y / 0.42);          // laid in courses
+    reference = 0.27;
+  } else if (vMat == 27) {                          // the water of a pool
+    float ripple = noise(vWorld.xz * 2.1 + uTime * 0.45) * 0.6 + noise(vWorld.xz * 4.7 - uTime * 0.6) * 0.4;
+    albedo = mix(vec3(0.04, 0.50, 0.66), vec3(0.34, 0.82, 0.86), smoothstep(0.25, 0.8, ripple));
+    emissive = albedo * 0.06;
+    gloss = 1.0; mirror = 0.16;
   } else if (vMat == 17) {
     albedo = vec3(0.9, 0.1, 0.06);
     emissive = vec3(0.9, 0.05, 0.02);
@@ -662,12 +690,31 @@ void main() {
       float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
       rice *= 0.9 + 0.16 * row + 0.12 * (noise(q * 0.3) - 0.5);
       float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
-      rice = mix(rice, vec3(0.52, 0.45, 0.30), dike);
+      float close_ = 1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0);
+      vec2 spot_ = q / vec2(0.34, 0.8), tuft = fract(spot_) - 0.5;
+      float clump = 1.0 - smoothstep(0.2, 0.55, length(tuft * vec2(1.0, 0.7) + 0.35 * vec2(hash21(floor(spot_)) - 0.5, hash21(floor(spot_) + 7.0) - 0.5)));
+      vec3 between = pick >= 0.82 ? vec3(0.34, 0.47, 0.40) : rice * 0.80;          // flooded, or bare earth
+      vec3 planted = pick >= 0.82 ? vec3(0.40, 0.58, 0.28) : min(rice * 1.18, vec3(1.0));
+      rice = mix(rice, mix(between, planted, clump), close_);
+      vec3 bank = mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), smoothstep(0.35, 0.65, noise(p * 0.8)));
+      rice = mix(rice, bank, dike);
       albedo = mix(albedo, rice, open);
-      if (pick >= 0.82) mirror = 0.5 * open * (1.0 - dike);
+      if (pick >= 0.82) mirror = 0.5 * open * (1.0 - dike) * (1.0 - clump * close_);
     } else if (uFields == 2) {                       // limestone and scrub on the Bukit
       float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
       albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
+    }
+    if (uCity == 4 && open < 0.5) {                  // yards between the houses: stone, earth, garden
+      float built = 1.0 - open * 2.0;
+      float paved = smoothstep(0.52, 0.58, noise(p * 0.085 + 31.0)) * built;
+      float stones = smoothstep(0.42, 0.58, noise(p * 2.7)) * (1.0 - clamp(max(wp.x, wp.y) * 2.0 - 0.3, 0.0, 1.0));
+      albedo = mix(albedo, vec3(0.69, 0.63, 0.52) * (0.9 + 0.14 * fine + 0.14 * (stones - 0.5)), paved);
+      float earth = smoothstep(0.60, 0.72, noise(p * 0.16 + 57.0)) * built * (1.0 - paved);
+      albedo = mix(albedo, vec3(0.66, 0.51, 0.35) * (0.88 + 0.2 * fine), earth);
+      vec2 petal = fract(p * 3.0) - 0.5;
+      float bloom = step(0.975, hash21(floor(p * 3.0))) * (1.0 - smoothstep(0.12, 0.2, length(petal)))
+                  * (1.0 - clamp(max(wp.x, wp.y) * 4.0, 0.0, 1.0)) * (1.0 - paved);
+      albedo = mix(albedo, hash21(floor(p * 3.0) + 3.0) > 0.5 ? vec3(0.95, 0.90, 0.80) : vec3(0.88, 0.30, 0.50), bloom * built);
     }
   } else if (vKind == 0) {                           // pavement
     albedo = vec3(0.68, 0.66, 0.62) * (0.95 + 0.08 * fine);
@@ -757,6 +804,7 @@ layout(location = 3) in vec4 aPlace;   // x, y, z, size
 layout(location = 4) in vec3 aKind;    // rotation, type, tint
 uniform mat4 uViewProj;
 uniform float uTime;
+uniform int uProps;
 out vec3 vWorld;
 out vec3 vNormal;
 flat out int vPart;
@@ -764,8 +812,8 @@ flat out float vTint;
 void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-  vec3 p = turn * (aPos * aPlace.w);
-  if (aPart > 0.5) p.xz += sin(uTime * 1.3 + aPlace.x * 0.2 + aPlace.z * 0.17) * 0.012 * p.y;   // a light breeze
+  vec3 p = turn * (aPos * (uProps == 1 ? vec3(aPlace.w, aKind.y, 1.0) : vec3(aPlace.w)));
+  if (aPart > 0.5 && uProps == 0) p.xz += sin(uTime * 1.3 + aPlace.x * 0.2 + aPlace.z * 0.17) * 0.012 * p.y;   // a light breeze
   vWorld = p + aPlace.xyz;
   vNormal = turn * aNormal;
   vPart = int(aPart + 0.5);
@@ -792,6 +840,26 @@ void main() {
   }
   vec3 albedo = vec3(0.45, 0.33, 0.22);
   if (vPart == 0) albedo *= 1.0 - 0.45 * fine * noise(vec2((vWorld.x + vWorld.z) * 22.0, vWorld.y * 3.0));   // bark
+  if (vPart == 2) albedo = vec3(0.50, 0.42, 0.12);                             // coconuts
+  if (vPart == 3) albedo = vTint > 0.45 ? vec3(0.98, 0.96, 0.86) : vec3(0.99, 0.74, 0.28);
+  if (vPart == 4) albedo = vTint < 0.6 ? vec3(0.88, 0.14, 0.52) : vTint < 0.85 ? vec3(0.96, 0.44, 0.12) : vec3(0.97, 0.93, 0.92);
+  if (vPart == 5) albedo = mix(vec3(0.30, 0.54, 0.15), vec3(0.54, 0.72, 0.22), fract(vTint * 3.7))
+                         * (0.9 + 0.2 * noise(vec2(vWorld.x + vWorld.z, vWorld.y) * 7.0));
+  if (vPart == 6) {                                                             // palm fronds, finely combed
+    float comb = 0.5 + 0.5 * sin((vWorld.x * 1.3 + vWorld.z * 1.7) * 11.0);
+    albedo = mix(vec3(0.20, 0.44, 0.13), vec3(0.46, 0.64, 0.19), fract(vTint * 3.7)) * (1.0 - 0.22 * comb * fine);
+  }
+  if (vPart >= 10) {                                                           // Bali's small things
+    const vec3 SOLID[12] = vec3[12](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
+      vec3(0.88, 0.69, 0.28), vec3(0.24, 0.20, 0.17), vec3(0.60, 0.56, 0.49), vec3(0.93, 0.91, 0.87),
+      vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43));
+    const vec3 MASONRY[4] = vec3[4](vec3(0.85, 0.54, 0.38), vec3(0.89, 0.62, 0.43), vec3(0.83, 0.80, 0.71), vec3(0.95, 0.91, 0.81));
+    const vec3 BRIGHT[6] = vec3[6](vec3(0.78, 0.20, 0.17), vec3(0.14, 0.42, 0.68), vec3(0.16, 0.52, 0.34),
+      vec3(0.94, 0.70, 0.16), vec3(0.62, 0.24, 0.54), vec3(0.90, 0.89, 0.86));
+    albedo = vPart == 18 ? MASONRY[int(vTint * 3.99)] : vPart == 19 ? BRIGHT[int(vTint * 5.99)] : SOLID[vPart - 10];
+    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18)               // courses of blocks
+      albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
+  }
   if (vPart == 1) {
     albedo = mix(vec3(0.24, 0.42, 0.18), vec3(0.46, 0.60, 0.24), fract(vTint * 3.7));
     if (uCity == 0 && vTint > 0.86) albedo = vec3(0.92, 0.72, 0.16);      // ginkgo in its autumn yellow
@@ -800,10 +868,10 @@ void main() {
     albedo *= 1.0 + 0.75 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 2.0, 0.0, 1.0));
   }
   float ndl = max(dot(N, uSunDir), 0.0);
-  float wrap = vPart == 1 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
+  float wrap = vPart != 0 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
-  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : 0.8;
+  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : vPart >= 10 ? 0.95 : 0.8;
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * 1.35 + ambient * 0.85 * ao);
   if (vPart == 1) col += lin(albedo) * uSunColor * pow(max(dot(normalize(vWorld - uEye), uSunDir), 0.0), 4.0) * shade * 0.6;   // light through leaves
   outColor = vec4(finish(col, vWorld), 1.0);
@@ -953,9 +1021,11 @@ layout(location = 0) in vec3 aPos;
 layout(location = 3) in vec4 aPlace;
 layout(location = 4) in vec3 aKind;
 uniform mat4 uLight;
+uniform int uProps;
 void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
-  vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * aPlace.w) + aPlace.xyz;
+  vec3 size = uProps == 1 ? vec3(aPlace.w, aKind.y, 1.0) : vec3(aPlace.w);
+  vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * size) + aPlace.xyz;
   gl_Position = uLight * vec4(p, 1.0);
 }`;
 
@@ -1081,7 +1151,8 @@ function visible(planes, min, max) {
 // Each vertex: x y z, normal, part.
 
 function treeShapes() {
-  const shapes = [[], [], []];   // broadleaf, palm, conifer
+  // broadleaf, palm, conifer; then Bali's garden plants: banana, frangipani, flowering shrub
+  const shapes = [[], [], [], [], [], []];
   const trunk = (out, r, y0, y1, lean0, lean1) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
@@ -1107,18 +1178,31 @@ function treeShapes() {
   blob(shapes[0], [-0.5, 5.7, 0.9], 1.25, 0.85);
   blob(shapes[0], [0.6, 3.8, -1.3], 1.2, 0.8);
 
-  trunk(shapes[1], 0.3, 0, 3.0, 0, 0.25);
-  trunk(shapes[1], 0.23, 3.0, 5.8, 0.25, 0.65);
-  trunk(shapes[1], 0.18, 5.8, 8.2, 0.65, 1.0);
-  for (let i = 0; i < 9; i++) {
-    const a = i / 9 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), lift = i % 2 ? 0.9 : 0.1;
-    const root = [1.0, 8.2, 0], mid = [1.0 + dx * 2.0, 8.7 + lift, dz * 2.0];
-    const tip = [1.0 + dx * 4.1, 6.8 + lift * 1.3, dz * 4.1];
-    const left = [mid[0] - dz * 0.75, mid[1] - 0.3, mid[2] + dx * 0.75];
-    const right = [mid[0] + dz * 0.75, mid[1] - 0.3, mid[2] - dx * 0.75];
-    triangle(shapes[1], root, left, mid, 1); triangle(shapes[1], root, mid, right, 1);
-    triangle(shapes[1], mid, left, tip, 1); triangle(shapes[1], mid, tip, right, 1);
+  trunk(shapes[1], 0.3, 0, 2.4, 0, 0.16);
+  trunk(shapes[1], 0.24, 2.4, 4.8, 0.16, 0.48);
+  trunk(shapes[1], 0.2, 4.8, 6.8, 0.48, 0.82);
+  trunk(shapes[1], 0.17, 6.8, 8.3, 0.82, 1.05);
+  // fronds arching out of the crown: a blade either side of the rib, cut into leaflets
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2 + (i % 3) * 0.12, dx = Math.cos(a), dz = Math.sin(a), lift = [1.25, 0.55, -0.05][i % 3];
+    const reach = 4.4 - (i % 3 === 0 ? 0.9 : 0);
+    const rib = t => [1.05 + dx * reach * t, 8.35 + lift * 2.2 * t - (1.4 + lift * 1.1) * t * t * 1.5, dz * reach * t];
+    const edge = (t, wide, side) => { const p = rib(t); return [p[0] - dz * wide * side, p[1] - wide * 0.38, p[2] + dx * wide * side]; };
+    const cuts = [[0.04, 0.0], [0.3, 0.72], [0.55, 0.8], [0.78, 0.6], [1.0, 0.0]];
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const [t0, w0] = cuts[k], [t1, w1] = cuts[k + 1];
+      for (const side of [-1, 1]) {
+        triangle(shapes[1], rib(t0), edge(t0, w0, side), rib(t1), 6);
+        triangle(shapes[1], edge(t0, w0, side), edge(t1 + 0.04, w1 * 0.8, side), rib(t1), 6);
+      }
+    }
   }
+  const nut = (out, c, r) => {
+    const top = [c[0], c[1] + r, c[2]], low = [c[0], c[1] - r, c[2]];
+    const ring = [[r, 0], [0, r], [-r, 0], [0, -r]].map(([x, z]) => [c[0] + x, c[1], c[2] + z]);
+    ring.forEach((q, k) => { triangle(out, q, top, ring[(k + 1) % 4], 2); triangle(out, ring[(k + 1) % 4], low, q, 2); });
+  };
+  for (const [x, z] of [[0.36, 0], [-0.2, 0.32], [-0.18, -0.3]]) nut(shapes[1], [1.05 + x, 7.95, z], 0.27);
 
   trunk(shapes[2], 0.25, 0, 1.6, 0, 0);
   for (const [y, r, h] of [[1.4, 2.2, 3.2], [3.0, 1.7, 2.9], [4.5, 1.15, 2.5]]) {
@@ -1126,6 +1210,39 @@ function treeShapes() {
       const a = i / 7 * Math.PI * 2, b = (i + 1) / 7 * Math.PI * 2;
       triangle(shapes[2], [Math.cos(a) * r, y, Math.sin(a) * r], [0, y + h, 0], [Math.cos(b) * r, y, Math.sin(b) * r], 1);
     }
+  }
+  
+  // banana: broad arching leaves from a soft stem
+  trunk(shapes[3], 0.16, 0, 1.5, 0, 0.05);
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + i * 0.3, dx = Math.cos(a), dz = Math.sin(a), up = i % 2 ? 1.1 : 0.35;
+    const root = [0.05, 1.35, 0], mid = [dx * 0.95, 1.8 + up, dz * 0.95], tip = [dx * 2.0, 1.2 + up * 0.9, dz * 2.0];
+    const left = [mid[0] - dz * 0.48, mid[1] - 0.12, mid[2] + dx * 0.48], right = [mid[0] + dz * 0.48, mid[1] - 0.12, mid[2] - dx * 0.48];
+    triangle(shapes[3], root, left, mid, 5); triangle(shapes[3], root, mid, right, 5);
+    triangle(shapes[3], mid, left, tip, 5); triangle(shapes[3], mid, tip, right, 5);
+  }
+  // frangipani: a forked, bare-looking tree with its flowers at the ends
+  trunk(shapes[4], 0.17, 0, 1.2, 0, 0);
+  for (const [x, y, z] of [[1.0, 2.7, 0.3], [-0.9, 2.9, 0.5], [0.1, 3.3, -0.9]]) {
+    for (let k = 0; k < 4; k++) {
+      const a = k / 4 * Math.PI * 2, b = (k + 1) / 4 * Math.PI * 2;
+      const at = (t, px, py, pz, r) => [px + Math.cos(t) * r, py, pz + Math.sin(t) * r];
+      triangle(shapes[4], at(a, 0, 1.1, 0, 0.11), at(a, x, y, z, 0.05), at(b, x, y, z, 0.05), 0);
+      triangle(shapes[4], at(a, 0, 1.1, 0, 0.11), at(b, x, y, z, 0.05), at(b, 0, 1.1, 0, 0.11), 0);
+    }
+    blob(shapes[4], [x, y + 0.15, z], 0.62, 0.62);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + x, p = [x + Math.cos(a) * 0.55, y + 0.5 + (k % 2) * 0.16, z + Math.sin(a) * 0.55];
+      triangle(shapes[4], [p[0] - 0.17, p[1], p[2]], [p[0] + 0.08, p[1] + 0.05, p[2] - 0.16], [p[0] + 0.08, p[1] + 0.05, p[2] + 0.16], 3);
+    }
+  }
+  // a shrub in flower
+  blob(shapes[5], [0, 0.55, 0], 0.85, 0.75);
+  blob(shapes[5], [0.6, 0.45, 0.35], 0.55, 0.8);
+  for (let k = 0; k < 16; k++) {
+    const a = k * 2.4, high = (k % 5) / 5, r = 0.85 * Math.sqrt(1 - high * high * 0.8);
+    const p = [Math.cos(a) * r, 0.6 + high * 0.66, Math.sin(a) * r];
+    triangle(shapes[5], [p[0] - 0.15, p[1], p[2] - 0.05], [p[0] + 0.12, p[1] + 0.1, p[2] - 0.1], [p[0] + 0.02, p[1] + 0.04, p[2] + 0.15], 4);
   }
   return shapes.map(s => new Float32Array(s));
 }
@@ -1173,6 +1290,7 @@ export class Renderer {
       return { buffer, count: data.length / 7 };
     };
     this.shapes = treeShapes().map(upload);
+    this.islandShapes = Object.fromEntries(Object.entries(islandShapes()).map(([name, data]) => [name, upload(data)]));
     this.upload = upload;
     this.movers = new Map();               // city -> its vehicles, people and boats
     const corner = gl.createBuffer();
@@ -1337,10 +1455,12 @@ export class Renderer {
     scene.sea = wet && sheet(district.relief ? 0 : WATER_LEVEL);
 
     // trees, grouped by shape so each shape is one instanced draw
-    const byType = [[], [], []];
+    const byType = this.shapes.map(() => []);
     const t = district.trees;
     for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
-    scene.trees = byType.map((list, type) => {
+    scene.plants = byType.slice(3).map((list, i) => this.squares(this.shapes[i + 3], list)).filter(Boolean);
+    scene.props = Object.entries(district.props || {}).map(([name, list]) => this.squares(this.islandShapes[name], list)).filter(Boolean);
+    scene.trees = byType.slice(0, 3).map((list, type) => {
       if (!list.length) return null;
       const vao = this.array(() => {
         this.shape(this.shapes[type]);
@@ -1354,6 +1474,52 @@ export class Renderer {
     scene.traffic = null;
     this.drawPlan(district);
     this.castShadows(bounds);
+  }
+
+  /// Instances of one shape, sorted by 160 m squares.
+  squares(shape, list) {
+    if (!list.length) return null;
+    const gl = this.gl, cells = new Map(), data = new Float32Array(list.length), parts = [];
+    for (let k = 0; k < list.length; k += 7) {
+      const key = Math.floor(list[k] / 160) + ':' + Math.floor(list[k + 2] / 160);
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(k);
+    }
+    let n = 0;
+    for (const members of cells.values()) {
+      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], start = n / 7;
+      for (const k of members) {
+        for (let c = 0; c < 7; c++) data[n++] = list[k + c];
+        for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], list[k + c] - 3); max[c] = Math.max(max[c], list[k + c] + (c === 1 ? 6 : 3)); }
+      }
+      parts.push({ start, count: members.length, min, max });
+    }
+    let buffer;
+    const vao = this.array(() => {
+      this.shape(shape);
+      buffer = this.buffer(gl.ARRAY_BUFFER, data);
+      gl.enableVertexAttribArray(3); gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4); gl.vertexAttribDivisor(4, 1);
+    });
+    return { vao, buffer, vertices: shape.count, parts };
+  }
+
+  /// The garden plants within reach of `point`, and in view when `planes` are given.
+  drawPlants(program, point, planes) {
+    const gl = this.gl, small = [...this.scene.plants, ...this.scene.props];
+    for (const [i, plant] of small.entries()) {
+      // Bali's things are stretched along x and y; plants only by their size
+      if (i === 0 || i === this.scene.plants.length) gl.uniform1i(program.at('uProps'), i < this.scene.plants.length ? 0 : 1);
+      gl.bindVertexArray(plant.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
+      for (const part of plant.parts) {
+        if (away(part, point) >= DETAIL_RANGE || planes && !visible(planes, part.min, part.max)) continue;
+        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, part.start * 28);
+        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, part.start * 28 + 16);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, plant.vertices, part.count);
+      }
+    }
+    if (small.length) gl.uniform1i(program.at('uProps'), 0);
   }
 
   shape({ buffer }) {
@@ -1536,6 +1702,7 @@ export class Renderer {
       gl.bindVertexArray(trees.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
     }
+    if (around) this.drawPlants(this.programs.treeShadow, around);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1693,6 +1860,7 @@ export class Renderer {
       gl.bindVertexArray(trees.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
     }
+    this.drawPlants(this.use('tree', frame), frame.eye, planes);
 
     const movers = (scene.traffic || []).filter(g => g.instances && (frame.people || !isPerson(g.kind)));
     if (movers.length) {
