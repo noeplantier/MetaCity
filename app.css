@@ -44,12 +44,13 @@ header {
   display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none;
 }
 header > * { pointer-events: auto; }
-#where { text-align: left; padding: 7px 14px 8px; min-width: 0; }
+#where { text-align: left; padding: 7px 14px 8px; min-width: 0; overflow: hidden; }
 #where small { display: block; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-#where strong { display: flex; align-items: center; gap: 8px; font-size: 18px; white-space: nowrap; }
-#where svg { width: 11px; height: 8px; stroke: var(--accent); }
-.tools { display: flex; gap: 8px; }
+#where strong { display: flex; align-items: center; gap: 8px; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#where svg { width: 11px; height: 8px; stroke: var(--accent); flex: none; }
+.tools { display: flex; gap: 8px; flex: none; }
 .round { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; }
+#golden[aria-pressed="true"] { background: #e89b3c; border-color: #ffd08a; color: #1b1206; }
 #needle .north { fill: #ff5a54; stroke: none; }
 #needle .south { fill: #c9d8f2; stroke: none; }
 
@@ -173,3 +174,11 @@ body.in-app #flight-hint { align-self: center; }
 #loader-bar { height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
 
 @media (prefers-reduced-motion: reduce) { #loader-bar { transition: none; } }
+
+#debug-hud {
+  position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: calc(var(--bottom) + 64px); z-index: 6;
+  padding: 5px 9px; border-radius: 8px; background: rgba(6, 14, 28, 0.78); border: 1px solid var(--line);
+  font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe0ff;
+  pointer-events: none; font-variant-numeric: tabular-nums; white-space: pre;
+}
+body.in-app #debug-hud { bottom: calc(var(--bottom) + 92px); }
