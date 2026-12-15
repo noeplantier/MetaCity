@@ -1924,8 +1924,10 @@ function bridges(tiles, tileAt, list, city, free, ground) {
     const run = [0];
     for (let i = 1; i < line.length; i++) run.push(run[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     const total = run[run.length - 1];
-    if (total < 6) continue;
-    const top = 5.4 * bridge.level + 0.6, ramp = Math.min(45, total / 2);
+    if (total < 6 && city !== BALI) continue;        // in Bali even a short culvert carries its road
+    // Bali has no flyovers: what is tagged as a raised bridge there crosses a ditch, a stream or a
+    // ravine at road level
+    const top = city === BALI ? 0.25 : 5.4 * bridge.level + 0.6, ramp = Math.min(45, total / 2);
     const down = p => !bridge.rail && total > 30 && shared.get(key(p)) < 2;
     const first = down(line[0]), last = down(line[line.length - 1]);
     const lift = run.map(s => Math.min(top, first ? 0.25 + (top - 0.25) * s / ramp : top,
