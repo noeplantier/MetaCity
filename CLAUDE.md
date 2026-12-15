@@ -27,6 +27,9 @@
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
 - The public site changes only when `gh-pages` is pushed.
+- To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
+  (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
+  Check a rendering feature in its captures, not from the code alone.
 
 ## Date: 2026-07-21
 
