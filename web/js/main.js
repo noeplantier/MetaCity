@@ -783,7 +783,9 @@ function placeLabels(viewProj, eye) {
   const w = canvas.clientWidth, h = canvas.clientHeight, taken = [];
   const m = viewProj, reach = piloting ? 750 : mode === 'street' ? 260 : orbit.dist * 2.6;
   // nothing under the header, nor under the flight's own panels
-  const top = piloting ? Math.max(96, $('hud').getBoundingClientRect().bottom + 4) : 96;
+  // (inside the app the buttons sit under the native header, and labels may pass behind them)
+  const header = document.body.classList.contains('in-app') ? 0 : document.querySelector('header').getBoundingClientRect().bottom + 4;
+  const top = Math.max(96, header, piloting ? $('hud').getBoundingClientRect().bottom + 4 : 0);
   for (const label of labels) {
     const x = m[0] * label.x + m[4] * label.y + m[8] * label.z + m[12];
     const y = m[1] * label.x + m[5] * label.y + m[9] * label.z + m[13];
