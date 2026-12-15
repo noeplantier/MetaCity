@@ -314,7 +314,7 @@ export const DISTRICT_OVERRIDES = {
       key: 'canggu-paddies-scooters',
       skyRelief: 4.0,
       neonRain: 0.0,
-      heroType: 'meru',
+      openOnTemple: true,
       props: { surfboard: 110, awning: 70 },
     },
   },
@@ -476,7 +476,7 @@ export const DISTRICT_OVERRIDES = {
     facade: { weathering: 0.22 },
     atmosphere: { hazeWarmth: 0.28, depthDensity: 0.00032, depthTint: '#d4e2c6' },
     traffic: { spacing: 24, mix: { scooter: 0.66, car: 0.12, suv: 0.14, van: 0.07, taxi: 0.01 } },
-    signature: { key: 'uluwatu-cliff-temple', skyRelief: 4.0, neonRain: 0.0, heroType: 'meru', props: { surfboard: 120, awning: 60 } },
+    signature: { key: 'uluwatu-cliff-temple', skyRelief: 4.0, neonRain: 0.0, openOnTemple: true, props: { surfboard: 120, awning: 60 } },
   },
 };
 
