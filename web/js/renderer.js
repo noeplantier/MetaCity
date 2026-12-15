@@ -80,7 +80,7 @@ float softShadow(sampler2DShadow map, vec3 c, float texel, float bias) {
   return s / 9.0;
 }
 
-float sunShadow(vec3 world, vec3 n) {
+float castShadow(vec3 world, vec3 n) {
   if (uShadowMode < 0.5) return 0.85;
   float slope = clamp(1.0 - max(dot(n, uSunDir), 0.0), 0.0, 1.0);
   float close = 1.0, edge = 1.0;                    // edge: how much of the district map to use
@@ -103,6 +103,13 @@ float sunShadow(vec3 world, vec3 n) {
   float border = smoothstep(0.44, 0.50, max(abs(c.x - 0.5), abs(c.y - 0.5)));
   float broad = mix(raw, 1.0, border);
   return mix(close, broad, edge);
+}
+
+// Streets get light back from every wall around them, which one sun and a sky do not give: a cast
+// shadow takes away part of the sun only.
+float sunShadow(vec3 world, vec3 n) {
+  float lit = castShadow(world, n);
+  return uShadowMode < 0.5 ? lit : mix(1.0, lit, 0.65);
 }
 
 vec3 skyColor(vec3 d) {
@@ -1895,7 +1902,7 @@ export class Renderer {
     const sx = 2 / (high[0] - low[0]), sy = 2 / (high[1] - low[1]), sz = -2 / (high[2] - low[2]);
     const ortho = new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, sz, 0,
                                     -(high[0] + low[0]) / (high[0] - low[0]), -(high[1] + low[1]) / (high[1] - low[1]),
-                                    -(high[2] + low[2]) / (high[2] - low[2]), 1]);
+                                    (high[2] + low[2]) / (high[2] - low[2]), 1]);
     return multiply(ortho, this.scene.lightView);
   }
 
