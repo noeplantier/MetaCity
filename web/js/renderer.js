@@ -1605,23 +1605,14 @@ export class Renderer {
     const t = district.trees;
     for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
     scene.plants = byType.slice(3, 6).map((list, i) => this.squares(this.shapes[i + 3], list, 240)).filter(Boolean);
-    scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280)).filter(Boolean);
+    scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 8, 16)).filter(Boolean);
     scene.props = Object.entries(district.props || {}).map(([name, list]) => this.squares(this.islandShapes[name], list, 260)).filter(Boolean);
     scene.kit = Object.entries(district.kit || {}).map(([name, list]) => {
       const shapes = this.kitShapes[name];
       const group = shapes && this.squares(shapes.near, list, 260);
       return group && Object.assign(group, { name, shapes, stretch: name === 'cable' ? 1 : 0 });
     }).filter(Boolean).sort((a, b) => a.stretch - b.stretch);
-    scene.trees = byType.slice(0, 3).map((list, type) => {
-      if (!list.length) return null;
-      const vao = this.array(() => {
-        this.shape(this.shapes[type]);
-        this.buffer(gl.ARRAY_BUFFER, new Float32Array(list));
-        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(3, 1);
-        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(4, 1);
-      });
-      return { vao, vertices: this.shapes[type].count, instances: list.length / 7 };
-    }).filter(Boolean);
+    scene.trees = byType.slice(0, 3).map((list, type) => this.squares(this.shapes[type], list, 320, 8, 16)).filter(Boolean);
 
     scene.traffic = null;
     this.drawPlan(district);
@@ -1655,7 +1646,7 @@ export class Renderer {
   }
 
   /// Instances of one shape, sorted by `cellSize` m squares.
-  squares(shape, list, cellSize = 160) {
+  squares(shape, list, cellSize = 160, pad = 3, top = 6) {
     if (!list.length) return null;
     const gl = this.gl, cells = new Map(), data = new Float32Array(list.length), parts = [];
     for (let k = 0; k < list.length; k += 7) {
@@ -1668,7 +1659,7 @@ export class Renderer {
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], start = n / 7;
       for (const k of members) {
         for (let c = 0; c < 7; c++) data[n++] = list[k + c];
-        for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], list[k + c] - 3); max[c] = Math.max(max[c], list[k + c] + (c === 1 ? 6 : 3)); }
+        for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], list[k + c] - pad); max[c] = Math.max(max[c], list[k + c] + (c === 1 ? top : pad)); }
       }
       parts.push({ start, count: members.length, min, max });
     }
@@ -1680,6 +1671,22 @@ export class Renderer {
       gl.enableVertexAttribArray(4); gl.vertexAttribDivisor(4, 1);
     });
     return { vao, buffer, vertices: shape.count, parts };
+  }
+
+  /// The city's trees, tile by tile: only what is in view when `planes` are given.
+  drawTrees(planes, countStat) {
+    const gl = this.gl;
+    for (const trees of this.scene.trees) {
+      gl.bindVertexArray(trees.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, trees.buffer);
+      for (const part of trees.parts) {
+        if (planes && !visible(planes, part.min, part.max)) continue;
+        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, part.start * 28);
+        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, part.start * 28 + 16);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, part.count);
+        if (countStat) { this.stats.draws++; this.stats.tris += (trees.vertices / 3) * part.count; }
+      }
+    }
   }
 
   /// The canopy up to `reach` of `point` (all of it without a point), and the gardens and Bali's
@@ -1784,10 +1791,7 @@ export class Renderer {
     }
     gl.colorMask(false, false, false, true);
     paint('planTree', [0, 0, 0, 0.8]);
-    for (const trees of scene.trees) {
-      gl.bindVertexArray(trees.vao);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
-    }
+    this.drawTrees(null);
     for (const trees of scene.canopy) {
       gl.bindVertexArray(trees.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, trees.buffer);
@@ -1905,8 +1909,10 @@ export class Renderer {
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.useProgram(this.programs.shadow.program);
     gl.uniformMatrix4fv(this.programs.shadow.at('uLight'), false, light);
+    const planes = frustum(light);                             // what falls outside the map is not drawn
     const nearby = around ? scene.details.filter(d => away(d, around) < DETAIL_RANGE) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
+      if (planes && !visible(planes, chunk.min, chunk.max)) continue;
       gl.bindVertexArray(chunk.vao);
       gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
     }
@@ -1916,11 +1922,8 @@ export class Renderer {
     }
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
-    for (const trees of scene.trees) {
-      gl.bindVertexArray(trees.vao);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
-    }
-    this.drawPlants(this.programs.treeShadow, around, null, around ? DETAIL_RANGE : Infinity);
+    this.drawTrees(planes);
+    this.drawPlants(this.programs.treeShadow, around, planes, around ? DETAIL_RANGE : Infinity);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2103,11 +2106,7 @@ export class Renderer {
 
     gl.disable(gl.CULL_FACE);
     const treeProg = this.use('tree', frame);
-    for (const trees of scene.trees) {
-      gl.bindVertexArray(trees.vao);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, trees.vertices, trees.instances);
-      this.stats.draws++; this.stats.tris += (trees.vertices / 3) * trees.instances;
-    }
+    this.drawTrees(planes, true);
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
     this.drawKit(treeProg, frame.eye, planes, true);
 
