@@ -109,7 +109,7 @@ float castShadow(vec3 world, vec3 n) {
 // shadow takes away part of the sun only.
 float sunShadow(vec3 world, vec3 n) {
   float lit = castShadow(world, n);
-  return uShadowMode < 0.5 ? lit : mix(1.0, lit, 0.65);
+  return uShadowMode < 0.5 ? lit : mix(1.0, lit, 0.45);
 }
 
 vec3 skyColor(vec3 d) {
