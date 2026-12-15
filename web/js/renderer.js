@@ -38,6 +38,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
 uniform vec3 uEye, uSunDir, uSunColor, uZenith, uHorizon, uBounce, uLand;
+uniform float uFill;            // light bouncing about at the foot of tall streets
 uniform vec2 uFog;
 uniform float uTime;
 uniform mat4 uLight;
@@ -598,6 +599,7 @@ void main() {
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = ndl > 0.0 ? sunShadow(vWorld, N) : 0.0;
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+  ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.45 + ambient * 0.80 * ao) + lin(emissive);
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
@@ -829,7 +831,8 @@ void main() {
   float shade = sunShadow(vWorld, N);
   // contact shadows: less sky reaches the foot of walls and the shade of trees
   float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));
-  vec3 ambient = mix(uHorizon, uZenith, 0.55);
+  bool street = vKind == 0 || (vKind >= 10 && vKind <= 17);                    // pavements and carriageways
+  vec3 ambient = mix(uHorizon, uZenith, 0.55) * (street ? 1.0 + uFill : 1.0);
   vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
   if (mirror > 0.0) {
     vec3 V = normalize(uEye - vWorld), R = reflect(-V, N);
@@ -956,6 +959,7 @@ void main() {
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
   float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : vPart >= 10 ? 0.95 : 0.8;
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * 1.35 + ambient * 0.85 * ao);
+  if (vPart == 7 || vPart == 8) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
   if (vPart == 32) col += lin(vec3(1.0, 0.86, 0.58)) * (0.25 + 0.45 * uLookAtmo.x);
   if (vPart == 39) col += lin(vec3(1.0, 0.34, 0.16)) * (0.45 + 0.65 * uLookAtmo.x);
   if (vPart == 1) col += lin(albedo) * uSunColor * pow(max(dot(normalize(vWorld - uEye), uSunDir), 0.0), 4.0) * shade * 0.6;   // light through leaves
@@ -1636,6 +1640,7 @@ export class Renderer {
     scene.zenith = linear(golden ? '#46629c' : mood.zenith);
     scene.horizon = linear(golden ? '#f2a868' : mood.horizon);
     scene.bounce = linear(golden ? '#8f6544' : mood.bounce);
+    scene.fill = scene.profile.atmosphere.fill || 0;
     scene.look.atmo[0] = golden ? Math.max(prof.facade.emissive, 0.72) : prof.facade.emissive;
     scene.look.atmo[2] = golden ? Math.max(prof.atmosphere.hazeWarmth, 0.42) : prof.atmosphere.hazeWarmth;
     scene.look.depthTint = golden ? hexLinear('#efaa6c') : hexLinear(prof.atmosphere.depthTint || mood.horizon);
@@ -1972,6 +1977,7 @@ export class Renderer {
     gl.uniform3fv(p.at('uZenith'), scene.zenith);
     gl.uniform3fv(p.at('uHorizon'), scene.horizon);
     gl.uniform3fv(p.at('uBounce'), scene.bounce);
+    gl.uniform1f(p.at('uFill'), scene.fill);
     gl.uniform3fv(p.at('uLand'), scene.landColor);
     gl.uniform2f(p.at('uFog'), frame.fogStart, frame.fogRange);
     gl.uniform1f(p.at('uTime'), frame.time);

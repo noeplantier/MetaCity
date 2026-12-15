@@ -128,7 +128,7 @@ export const CITY_PROFILES = {
       density: 0.9, palm: 0.0, bloom: 0.0,
     },
     atmosphere: {
-      mood: 'nycDusk', fogStart: 0.92, fogRange: 1.0, hazeWarmth: 0.18,
+      mood: 'nycDusk', fogStart: 0.92, fogRange: 1.0, hazeWarmth: 0.18, fill: 0.45,
       cloudCover: 0.54, contrast: 1.10, wetGround: 0.22, depthDensity: 0.00024, depthTint: '#c9b3a3',
     },
     traffic: {
