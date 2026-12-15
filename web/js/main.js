@@ -412,7 +412,7 @@ function overviewGoal() {
   dist = Math.max(dist, tallest * 3);
   let aim = center, y = 0;
   const sigHero = current.look?.signature?.heroLandmark;
-  const hero = current.meta.landmarks[sigHero ? sigHero.idx : current.meta.hero] || current.geo.heroLandmark;
+  const hero = current.meta.landmarks[sigHero ? sigHero.idx : current.meta.hero] || current.geo.openOn;
   if (hero) {                                          // open on the district's landmark
     dist = Math.max(clamp(extent * 0.3, 480, 760), hero.h * 3.1);
     const from = [center[0] - hero.x, center[1] - hero.z];       // lean a little towards the rest of the district
@@ -721,9 +721,8 @@ let labels = [];
 function makeLabels() {
   const layer = $('labels');
   layer.replaceChildren();
-  const extraHero = current.geo.heroLandmark ? [current.geo.heroLandmark] : [];
   const items = [
-    ...[...current.meta.landmarks, ...extraHero].map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z,
+    ...current.meta.landmarks.map(l => ({ kind: 'landmark', item: l, text: l.label, x: l.x, z: l.z,
                                           y: current.ground(l.x, l.z) + l.h + 12 })),
     ...current.meta.pois.map(p => {
       const i = buildingAt(p.x, p.z);

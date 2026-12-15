@@ -1793,31 +1793,15 @@ function furnishKit(kit, roads, free, ground, profile) {
   }
 }
 
-/// Builds a 36m 11-tier coastal Meru hero sanctuary for districts requesting `heroType: 'meru'`.
-function placeHeroMeru(tiles, tileAt, buildings, ground, center) {
-  let target = null, best = Infinity;
+/// Where a district with no landmark of its own opens: the temple ground nearest its middle.
+function nearestTemple(buildings, center) {
+  let found = null, best = Infinity;
   for (const b of buildings) {
     if (b.landmark !== 25 || !b.c) continue;
     const d = Math.hypot(b.c[0] - center[0], b.c[1] - center[1]);
-    if (d < best) { best = d; target = b.c; }
+    if (d < best) { best = d; found = { x: b.c[0], z: b.c[1], h: b.h }; }
   }
-  const [cx, cz] = target || [center[0], center[1]];
-  const mesh = tiles[tileAt(cx, cz)];
-  const info = { seed: 77, style: STYLE.religious, flags: 0 };
-  mesh.base = ground ? ground(cx, cz) : 0;
-  mesh.tint = null;
-  mesh.box(cx, cz, 12.4, 12.4, -1.5, 2.4, M.STONE, info);
-  mesh.box(cx, cz, 7.6, 7.6, 2.4, 8.2, M.STONE, info);
-  let y = 8.2, side = 9.4;
-  for (let i = 0; i < 11; i++) {
-    const next = side * 0.83, rise = 2.25 - i * 0.06;
-    mesh.loft(rect(cx, cz, side, side), y, rect(cx, cz, next * 0.7, next * 0.7), y + rise, M.THATCH, info);
-    y += rise * 0.88;
-    side = next;
-  }
-  mesh.spire(cx, cz, 0.45, y, y + 4.8, M.BEACON, info);
-  for (const s of [-2.4, 2.4]) mesh.box(cx + s, cz + 7.2, 1.4, 1.6, 0, 7.5, M.STONE, info);
-  return { label: 'Pura Agung', x: cx, z: cz, h: Math.round(y + 4.8) };
+  return found;
 }
 
 function canHostRoofKit(b) {
@@ -2208,7 +2192,6 @@ function build(buffer, city, pois = [], profile = null) {
   }
   quays(tiles, tileAt, district.shores, city);
   const center = weight ? [sumX / weight, sumZ / weight] : [0, 0];
-  const heroLandmark = look.signature?.heroType === 'meru' ? placeHeroMeru(tiles, tileAt, standing, ground, center) : null;
 
   // streets a visitor can be put down on
   const walkCoords = [], walkStarts = [0];
@@ -2259,8 +2242,8 @@ function build(buffer, city, pois = [], profile = null) {
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
     walk: { coords: new Float32Array(walkCoords), starts: new Uint32Array(walkStarts) },
     center,
-    heroLandmark,
     bounds,
+    openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
   };
 }
 
