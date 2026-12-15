@@ -1908,24 +1908,72 @@ function densified(points, step) {
   return out;
 }
 
+/// Where the segments a–b and c–d cross, or null.
+function crossing(a, b, c, d) {
+  const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1], den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + rz * t] : null;
+}
+
+/// The road decks that are really at street level. One that is short, stands alone and has nothing
+/// passing under it was tagged as a bridge over a railway cutting, a ditch or a channel: raised, it
+/// is a slab in mid-air. Footbridges and high walks do hang in the air, and are left as they are.
+function atStreetLevel(list, roads) {
+  const decks = list.filter(b => b.level && !b.rail);
+  const parent = decks.map((_, i) => i), first = new Map();        // decks that touch are one structure
+  const root = i => parent[i] === i ? i : (parent[i] = root(parent[i]));
+  decks.forEach((b, i) => {
+    for (const p of b.points) {
+      const k = Math.round(p[0] / 2) + ':' + Math.round(p[1] / 2);
+      if (first.has(k)) parent[root(i)] = root(first.get(k));
+      else first.set(k, i);
+    }
+  });
+  const structures = new Map();
+  decks.forEach((b, i) => structures.set(root(i), [...(structures.get(root(i)) || []), b]));
+  const flat = new Set();
+  const length = line => line.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0, 0);
+  for (const members of structures.values()) {
+    if (members.some(b => b.width <= 3.6) || members.reduce((sum, b) => sum + length(b.points), 0) > 60) continue;
+    const level = Math.max(...members.map(b => b.level));
+    const ends = members.flatMap(b => [b.points[0], b.points[b.points.length - 1]]);
+    const passes = other => members.some(b => b.points.some((q, i) => i && other.points.some((d, j) => {
+      const at = j && crossing(b.points[i - 1], q, other.points[j - 1], d);
+      return at && ends.every(e => Math.hypot(at[0] - e[0], at[1] - e[1]) > 2.5);    // a junction is not under
+    })));
+    if (!roads.some(passes) && !list.some(o => o.level < level && !members.includes(o) && passes(o))) {
+      for (const b of members) flat.add(b);
+    }
+  }
+  const lowered = [...flat];                        // the pavements of those bridges come down with them
+  const beside = p => lowered.some(road => road.points.some((b, i) =>
+    i && segmentDistance(p[0], p[1], road.points[i - 1], b) < road.width / 2 + 4));
+  for (const path of decks) if (path.width <= 3.6 && path.points.every(beside)) flat.add(path);
+  return flat;
+}
+
 /// Bridges over water get sides and piers; viaducts get a deck in the air, on pillars, that comes
 /// down to the street where a road viaduct ends. Returns the lines vehicles and trains follow up there.
-function bridges(tiles, tileAt, list, city, free, ground) {
+function bridges(tiles, tileAt, list, city, free, ground, roads) {
   const mat = city === 'newyork' || city === 'tokyo' ? M.STEEL : M.STONE;
   const key = p => Math.round(p[0] / 2) + ':' + Math.round(p[1] / 2);
   const shared = new Map();
   for (const b of list) {
     if (b.level && !b.rail) for (const k of new Set(b.points.map(key))) shared.set(k, (shared.get(k) || 0) + 1);
   }
-  const raised = [];
+  const raised = [], flat = atStreetLevel(list, roads);
   for (const bridge of list) {
     if (!bridge.level) { waterBridge(tiles, tileAt, bridge, mat); continue; }
     const half = bridge.width / 2, line = densified(bridge.points, 9);
     const run = [0];
     for (let i = 1; i < line.length; i++) run.push(run[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     const total = run[run.length - 1];
-    if (total < 6) continue;
-    const top = 5.4 * bridge.level + 0.6, ramp = Math.min(45, total / 2);
+    // Bali has no flyovers: what is tagged as a raised bridge there crosses a ditch, a stream or a
+    // ravine at road level
+    const low = city === BALI || flat.has(bridge);
+    if (total < 6 && !low) continue;                  // at road level even a short culvert carries its road
+    const top = low ? 0.25 : 5.4 * bridge.level + 0.6, ramp = Math.min(45, total / 2);
     const down = p => !bridge.rail && total > 30 && shared.get(key(p)) < 2;
     const first = down(line[0]), last = down(line[line.length - 1]);
     const lift = run.map(s => Math.min(top, first ? 0.25 + (top - 0.25) * s / ramp : top,
@@ -2173,7 +2221,7 @@ function build(buffer, city, pois = [], profile = null) {
 
   const standing = all.filter(b => b.ring);
   const open = occupancy(standing, district.roads, district.water);
-  const raised = bridges(tiles, tileAt, district.bridges, city, open, ground);
+  const raised = bridges(tiles, tileAt, district.bridges, city, open, ground, district.roads);
   const free = raised.length ? occupancy(standing, [...district.roads, ...raised], district.water) : open;
   // in Bali the pools come first, so that nothing is planted or parked in them
   const clear = city === BALI

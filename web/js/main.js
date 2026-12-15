@@ -24,17 +24,22 @@ const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
 
+const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
+
 function detectTier() {
   const dpr = window.devicePixelRatio || 1;
   const ua = navigator.userAgent || '';
   const shortSide = Math.min(screen.width || window.innerWidth, screen.height || window.innerHeight);
   const mobile = /iphone|ipod|android.*mobile/i.test(ua) || (matchMedia('(pointer: coarse)').matches && shortSide < 680);
   const tablet = !mobile && (/ipad|tablet|android/i.test(ua) || (matchMedia('(pointer: coarse)').matches && shortSide >= 680));
-  // quality is a multiplier of CSS pixels, not of device pixels. One backing pixel per CSS pixel
-  // up to DPR 2, then cap at 2: a DPR-3 phone renders 2/3 of physical resolution instead of 0.38x.
-  // Antialiasing stays on: the old mobile tier turned it off while also shrinking the framebuffer.
-  const renderQ = clamp(dpr, 1, 2);
-  const sharp = { antialias: true, minQ: 1, maxQ: renderQ, initQ: renderQ };
+  // quality is backing pixels per CSS pixel. Phones and tablets go up to their own density (3 on an
+  // iPhone): held at 2, the picture was enlarged 1.5 times on screen and looked soft. The budget
+  // gives resolution back when frames run long, never below half the screen's density.
+  // ?q=2 holds one value, to compare on a device.
+  const forced = clamp(Number(PARAMS.get('q')) || 0, 0, 3);
+  const top = clamp(dpr, 1, mobile || tablet ? 3 : SHARP);
+  const sharp = forced ? { antialias: true, minQ: forced, maxQ: forced, initQ: forced }
+    : { antialias: true, minQ: clamp(dpr / 2, 1, 1.5), maxQ: top, initQ: top };
   if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, canopyReach: 380 };
   if (tablet) return { name: 'tablet', ...sharp, shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
   return { name: 'desktop', ...sharp, shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
@@ -214,6 +219,8 @@ async function open(city, district) {
     // A new district starts at the device's sharp target; it must not inherit a degraded
     // resolution/shadow/traffic budget from a heavier district visited just before it.
     quality = TIER.initQ;
+    ceiling = TIER.maxQ;
+    falls = 0;
     shadowLevel = 2;
     trafficBudget = 1.0;
     avgFrameMs = 14;
@@ -814,16 +821,22 @@ let quality = TIER.initQ;
 let shadowLevel = 2;           // 2 full, 1 close/fast, 0 off
 let trafficBudget = 1.0;       // 1.0 -> 0.6 -> 0.35 -> 0.2
 let avgFrameMs = 14, recoveryStreak = 0, last = performance.now(), fpsSmooth = 60;
+let ceiling = TIER.maxQ, falls = 0;                 // how high the resolution may climb back
+let cadence = 1000 / 60, busy = false;              // what the screen allows, and whether we just drew
 let lastPlanes = null;
 const debugEl = DEBUG ? (() => { const el = document.createElement('div'); el.id = 'debug-hud'; document.body.append(el); return el; })() : null;
 
 function applyBudget(frameMs) {
   avgFrameMs = avgFrameMs * 0.85 + frameMs * 0.15;
-  if (avgFrameMs > 22) {
+  // a screen held to 30 frames a second (Low Power Mode on a phone) is not an overloaded one
+  if (avgFrameMs > Math.max(22, cadence * 1.35)) {
     recoveryStreak = 0;
-    // Resolution is the last thing to give: at DPR 1 it never drops below one backing pixel
-    // per CSS pixel, and at DPR 2/3 it stops at one rather than the old 0.75 CSS-pixel floor.
-    if (shadowLevel > 0) {
+    // Resolution above two pixels per CSS pixel goes first. Then the shadows and the traffic, and
+    // only then the resolution that shows.
+    if (quality > SHARP + 0.01) {
+      quality = Math.max(SHARP, Math.round((quality - 0.25) * 100) / 100);
+      if (++falls >= 3) ceiling = quality;          // stop going back and forth
+    } else if (shadowLevel > 0) {
       shadowLevel--;
     } else if (trafficBudget > 0.25) {
       trafficBudget = Math.max(0.2, Math.round((trafficBudget - 0.25) * 100) / 100);
@@ -834,10 +847,13 @@ function applyBudget(frameMs) {
   } else if (avgFrameMs < 13) {
     if (++recoveryStreak > 60) {
       recoveryStreak = 0;
-      // Recover in reverse order: sharpness first, then the effects that were dropped.
-      if (quality < TIER.maxQ - 0.01) quality = Math.min(TIER.maxQ, Math.round((quality + 0.08) * 100) / 100);
+      // Recover in reverse order: sharpness first, then the effects that were dropped, then the
+      // last step of sharpness.
+      const sharpTo = Math.min(SHARP, TIER.maxQ);
+      if (quality < sharpTo - 0.01) quality = Math.min(sharpTo, Math.round((quality + 0.08) * 100) / 100);
       else if (trafficBudget < 1.0) trafficBudget = Math.min(1.0, Math.round((trafficBudget + 0.2) * 100) / 100);
       else if (shadowLevel < 2) shadowLevel++;
+      else if (quality < ceiling - 0.01) quality = Math.min(ceiling, Math.round((quality + 0.25) * 100) / 100);
     }
   } else {
     recoveryStreak = Math.max(0, recoveryStreak - 1);
@@ -857,6 +873,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const elapsed = now - last;
   last = now;
+  // the pace of the screen itself, read on the frames that follow one where nothing was drawn
+  if (!busy && elapsed > 4 && elapsed < 100) cadence = Math.min(34, cadence + (elapsed - cadence) * 0.1);
+  busy = false;
   const dt = Math.min(0.05, elapsed / 1000);
   if (!current || lost || document.hidden) return;
   let moving = false, fast = false;
@@ -898,6 +917,7 @@ function frame(now) {
     trafficDirty = true;
   }
   drawn = now;
+  busy = true;
   const relabel = moving || dirty;
   dirty = false;
   draw(relabel, fast);
@@ -908,7 +928,7 @@ function frame(now) {
     const st = renderer.stats;
     const heapMB = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
     const memMB = (st.memBytes / 1048576 + heapMB).toFixed(1);
-    debugEl.textContent = `${TIER.name} q=${quality.toFixed(2)} sh=${shadowLevel} tr=${trafficBudget.toFixed(2)}\n` +
+    debugEl.textContent = `${TIER.name} q=${quality.toFixed(2)}/${window.devicePixelRatio || 1} ${canvas.width}×${canvas.height} sh=${shadowLevel} tr=${trafficBudget.toFixed(2)}\n` +
       `${Math.round(fpsSmooth)} fps | ${st.draws} draws | ${Math.round(st.tris / 1000)}k tris\n` +
       `mem ~${memMB} MB | load ${lastLoadMs} ms`;
   }
@@ -1138,7 +1158,12 @@ window.addEventListener('keydown', event => {       // `code` is the key's posit
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 
-canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); lost = true; });
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  lost = true;
+  quality = Math.min(quality, SHARP);                 // a phone short of memory gets the lighter picture
+  ceiling = quality;
+});
 canvas.addEventListener('webglcontextrestored', () => {
   renderer.init();
   lost = false;
