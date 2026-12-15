@@ -913,6 +913,8 @@ void main() {
   vec3 albedo = vec3(0.45, 0.33, 0.22);
   if (vPart == 0) albedo *= 1.0 - 0.45 * fine * noise(vec2((vWorld.x + vWorld.z) * 22.0, vWorld.y * 3.0));   // bark
   if (vPart == 2) albedo = vec3(0.50, 0.42, 0.12);                             // coconuts
+  if (vPart == 9) albedo = mix(vec3(0.66, 0.62, 0.50), vec3(0.45, 0.43, 0.32),   // plane bark, in patches
+                              step(0.55, noise(vec2((vWorld.x + vWorld.z) * 6.0, vWorld.y * 3.5))));
   if (vPart == 3) albedo = vTint > 0.45 ? vec3(0.98, 0.96, 0.86) : vec3(0.99, 0.74, 0.28);
   if (vPart == 4) albedo = vTint < 0.6 ? vec3(0.88, 0.14, 0.52) : vTint < 0.85 ? vec3(0.96, 0.44, 0.12) : vec3(0.97, 0.93, 0.92);
   if (vPart == 5) albedo = mix(vec3(0.30, 0.54, 0.15), vec3(0.54, 0.72, 0.22), fract(vTint * 3.7))
@@ -945,12 +947,13 @@ void main() {
       outColor = vec4(finish(lin(mix(vec3(0.84, 0.87, 0.90), uHorizon, 0.35)), vWorld), 1.0);
       return;
     }
-    const vec3 KIT_PAL[11] = vec3[11](
+    const vec3 KIT_PAL[13] = vec3[13](
       vec3(0.16, 0.17, 0.19), vec3(0.62, 0.65, 0.70), vec3(0.98, 0.90, 0.65), vec3(0.64, 0.34, 0.24),
       vec3(0.46, 0.30, 0.16), vec3(0.12, 0.20, 0.36), vec3(0.86, 0.28, 0.18), vec3(0.70, 0.68, 0.64),
-      vec3(0.90, 0.92, 0.94), vec3(0.96, 0.24, 0.14), vec3(0.60, 0.22, 0.22)
+      vec3(0.90, 0.92, 0.94), vec3(0.96, 0.24, 0.14), vec3(0.60, 0.22, 0.22),
+      vec3(0.15, 0.28, 0.21), vec3(0.42, 0.62, 0.44)
     );
-    int ki = clamp(vPart - 30, 0, 10);
+    int ki = clamp(vPart - 30, 0, 12);
     albedo = vPart == 40 ? uLookAwning : KIT_PAL[ki];
     albedo *= 0.9 + 0.2 * fract(vTint * 7.3);
   }
@@ -1263,12 +1266,12 @@ function visible(planes, min, max) {
 function treeShapes() {
   // broadleaf, palm, conifer; then Bali's garden plants: banana, frangipani, flowering shrub
   const shapes = [[], [], [], [], [], [], [], []];   // 6, 7: the canopy, light enough to draw far off
-  const trunk = (out, r, y0, y1, lean0, lean1) => {
+  const trunk = (out, r, y0, y1, lean0, lean1, part = 0) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
       const p = (t, y, lean, k) => [Math.cos(t) * r * k + lean, y, Math.sin(t) * r * k];
-      triangle(out, p(a, y0, lean0, 1), p(a, y1, lean1, 0.75), p(b, y1, lean1, 0.75), 0);
-      triangle(out, p(a, y0, lean0, 1), p(b, y1, lean1, 0.75), p(b, y0, lean0, 1), 0);
+      triangle(out, p(a, y0, lean0, 1), p(a, y1, lean1, 0.75), p(b, y1, lean1, 0.75), part);
+      triangle(out, p(a, y0, lean0, 1), p(b, y1, lean1, 0.75), p(b, y0, lean0, 1), part);
     }
   };
   const t = (1 + Math.sqrt(5)) / 2;
@@ -1379,8 +1382,38 @@ function treeShapes() {
       triangle(shapes[7], root, [1.2 + dx * 2.2 - dz * 1.15 * side, 10.2 + lift * 0.8, dz * 2.2 + dx * 1.15 * side], tip, 8);
     }
   }
-  return shapes.map(s => new Float32Array(s));
+  // Each city's own street trees, two forms each, where the district has street detail. Bali keeps
+  // the trees above. A crown is [x, y, z, radius, squash].
+  const tree = (stems, crowns) => {
+    const out = [];
+    for (const stem of stems) trunk(out, ...stem);
+    for (const [x, y, z, r, squash] of crowns) blob(out, [x, y, z], r, squash);
+    return new Float32Array(out);
+  };
+  const plane = [                                       // London plane: pale, mottled bark, high crown
+    tree([[0.24, 0, 4.2, 0, 0, 9]], [[0, 5.6, 0, 1.6, 0.9], [1.05, 4.9, 0.5, 1.05, 0.9], [-0.95, 5.1, -0.6, 1.1, 0.85], [-0.2, 6.7, 0.4, 1.0, 0.85]]),
+    tree([[0.22, 0, 3.9, 0, 0, 9]], [[0, 5.0, 0, 1.35, 1.1], [0.6, 6.2, -0.4, 1.05, 0.9], [-0.55, 6.4, 0.5, 0.95, 0.9], [0.1, 7.4, 0, 0.75, 0.9]]),
+  ];
+  const species = {
+    paris: plane,
+    london: plane,
+    newyork: [
+      tree([[0.18, 0, 3.2, 0, 0], [0.08, 3.2, 4.8, 0, 0.7], [0.08, 3.2, 4.9, 0, -0.7]],        // honey locust: flat, open tiers
+           [[0, 5.5, 0, 1.45, 0.65], [1.35, 4.8, 0.3, 1.2, 0.6], [-1.25, 5.0, -0.4, 1.25, 0.6], [0.2, 4.4, -1.1, 0.95, 0.65], [-0.2, 4.6, 1.1, 0.95, 0.65]]),
+      tree([[0.18, 0, 2.9, 0, 0]], [[0, 4.3, 0, 1.3, 1.35], [0.2, 5.6, 0.1, 0.8, 1.15]]),     // pear: a tight oval
+    ],
+    tokyo: [
+      tree([[0.24, 0, 2.8, 0, 0], [0.1, 2.8, 4.8, 0, 0.75], [0.1, 2.8, 4.8, 0, -0.75]],        // zelkova: a vase
+           [[0, 4.7, 0, 1.2, 0.75], [1.3, 5.2, 0.2, 1.1, 0.7], [-1.25, 5.3, -0.3, 1.15, 0.7], [0.1, 6.0, 0, 1.2, 0.65]]),
+      tree([[0.2, 0, 2.4, 0, 0]], [[0, 3.3, 0, 1.25, 0.95], [0, 4.7, 0, 1.05, 0.95], [0, 5.9, 0, 0.82, 1.0], [0, 6.9, 0, 0.55, 1.2]]),   // ginkgo
+    ],
+  };
+  return Object.assign(shapes.map(s => new Float32Array(s)), { species });
 }
+
+/// Districts with street-level detail so far (Batch 2, step 4): one per city, to be approved before
+/// the others get it.
+const STREET_PILOT = new Set(['Shibuya', 'LeMarais', 'MidtownManhattan', 'CityOfLondon', 'Canggu']);
 
 // ---------------------------------------------------------------------------------- renderer
 
@@ -1427,7 +1460,9 @@ export class Renderer {
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       return { buffer, count: data.length / 7 };
     };
-    this.shapes = treeShapes().map(upload);
+    const trees = treeShapes();
+    this.shapes = trees.map(upload);
+    this.species = Object.fromEntries(Object.entries(trees.species).map(([city, list]) => [city, list.map(upload)]));
     this.islandShapes = Object.fromEntries(Object.entries(islandShapes()).map(([name, data]) => [name, upload(data)]));
     this.kitShapes = Object.fromEntries(Object.entries(kitShapes()).map(([name, tiers]) => [
       name,
@@ -1614,12 +1649,19 @@ export class Renderer {
     scene.plants = byType.slice(3, 6).map((list, i) => this.squares(this.shapes[i + 3], list, 240)).filter(Boolean);
     scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 8, 16)).filter(Boolean);
     scene.props = Object.entries(district.props || {}).map(([name, list]) => this.squares(this.islandShapes[name], list, 260)).filter(Boolean);
+    const street = STREET_PILOT.has(id);
     scene.kit = Object.entries(district.kit || {}).map(([name, list]) => {
-      const shapes = this.kitShapes[name];
+      const shapes = (street && this.kitShapes[`${name}_${city}`]) || this.kitShapes[name];
       const group = shapes && this.squares(shapes.near, list, 260);
       return group && Object.assign(group, { name, shapes, stretch: name === 'cable' ? 1 : 0 });
     }).filter(Boolean).sort((a, b) => a.stretch - b.stretch);
-    scene.trees = byType.slice(0, 3).map((list, type) => this.squares(this.shapes[type], list, 320, 8, 16)).filter(Boolean);
+    // broadleaf, palm, conifer; with street detail the broadleaf are the city's two kinds, each tree
+    // taking one by its own draw
+    const species = (street && this.species[city]) || [this.shapes[0]];
+    const broadleaf = species.map(() => []);
+    for (let i = 0; i < byType[0].length; i += 7) broadleaf[Math.floor(byType[0][i + 6] * species.length) % species.length].push(...byType[0].slice(i, i + 7));
+    const standing = [...species.map((shape, k) => [shape, broadleaf[k]]), [this.shapes[1], byType[1]], [this.shapes[2], byType[2]]];
+    scene.trees = standing.map(([shape, list]) => this.squares(shape, list, 320, 8, 16)).filter(Boolean);
 
     scene.traffic = null;
     this.drawPlan(district);
