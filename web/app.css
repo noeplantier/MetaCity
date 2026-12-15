@@ -133,6 +133,15 @@ body.in-app #flight-hint { align-self: center; }
   #flight-hint { display: none; }
 }
 
+/* narrow phones: the buttons take two rows, so the district keeps its whole name */
+@media (max-width: 600px) {
+  body:not(.in-app) .tools { flex-wrap: wrap; justify-content: flex-end; width: 148px; }
+  header { gap: 8px; }
+  #where { padding-left: 11px; padding-right: 11px; }       /* room for the longest name, Lower Manhattan */
+  body:not(.in-app) #share-note { top: 102px; }
+  body:not(.in-app) #install, body:not(.in-app) #flight { top: calc(var(--top) + 112px); }
+}
+
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .label {
   position: absolute; left: 0; top: 0; padding: 4px 9px; border-radius: 9px; white-space: nowrap;
