@@ -214,6 +214,22 @@ def read_extras(ident):
         return json.load(f)
 
 
+PLATEAU = os.path.join(ROOT, "tools", "plateau_heights.json")
+_plateau = None
+
+
+def read_surveyed(ident):
+    """Surveyed heights in metres, by OpenStreetMap id, for the buildings of a district that have only
+    an estimate: Project PLATEAU (MLIT Japan) for Tokyo, matched by tools/build_plateau_heights.py."""
+    global _plateau
+    if _plateau is None:
+        _plateau = {}
+        if os.path.exists(PLATEAU):
+            with open(PLATEAU, encoding="utf-8") as f:
+                _plateau = json.load(f).get("districts", {})
+    return _plateau.get(ident, {})
+
+
 def estimated(style, footprint, seed):
     table = HEIGHTS.get(style)
     if table is None:
@@ -317,6 +333,7 @@ def merge(data, ident, extras):
     """Every building to draw: the app's own (with surveyed looks), the 3D parts that stand in for
     some of them, and the courtyard buildings the app lacks. Returns (items, landmarks)."""
     replaced, looks = set(extras.get("replaced", [])), extras.get("looks", {})
+    surveyed = read_surveyed(ident)
     parts = []
     for p in extras.get("parts", []):
         rings = [unpack(r) for r in p["r"]]
@@ -335,7 +352,7 @@ def merge(data, ident, extras):
         osm, name = str(building["osmID"]), building.get("name")
         code, label = LANDMARKS.get((ident, name), (0, None))
         look = looks.get(osm, {})
-        height = LANDMARK_HEIGHTS.get((ident, name)) or look.get("h") or display_height(building)
+        height = LANDMARK_HEIGHTS.get((ident, name)) or look.get("h") or surveyed.get(osm) or display_height(building)
         if code:
             x, z = middle(points)
             within = [i for i, p in enumerate(parts) if p.get("host") == osm or contains(points, *p["at"])]

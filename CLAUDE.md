@@ -26,6 +26,13 @@
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
+- Tokyo heights: for seven districts the heights that OpenStreetMap lacks come from Project PLATEAU (MLIT Japan,
+  `bldg:measuredHeight`, licence PDL 1.0, credit on the info card in `web/index.html`). `tools/fetch_plateau_heights.py`
+  reads only the building files of the districts' survey cells out of the 4.5 GB zip by byte ranges (143 MB);
+  `tools/build_plateau_heights.py` matches each PLATEAU footprint to the app's building (half of its area, a similar
+  size) and writes `tools/plateau_heights.json`, which `build_web_data.py` applies to buildings whose height is only
+  estimated. A district is kept only if its OSM-tagged heights agree with PLATEAU: Ikebukuro, Ueno and Odaiba are not
+  (their district files lack many buildings), they stay estimated. The app's own JSON files are not touched.
 - The public site changes only when `gh-pages` is pushed.
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
