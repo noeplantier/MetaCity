@@ -14,6 +14,12 @@
   `web/js/shapes.js` holds the solids it shares with the traffic (`vehicles.js`: a near and a far
   shape for each mover; `water.js`: where boats may sail). In the app the page gets the
   `in-app` class, so lay out new controls under the native header and above the tab bar.
+- On a phone (`TIER.mobile` in `web/js/main.js`) the plan map and the whole-district shadow map are sized by
+  metres a texel, not by a fixed square: `planTexel` and `shadowTexel` (2 m) pick the smallest power of two
+  that keeps to it, 1024 for a district under about 2 km and 2048 above. The plan map is also 4 bits a channel
+  (`planCompact`: its marks are 0, 0.8 and 1 and it is blurred over 4 m). A smaller square for a larger
+  district shows at once on narrow streams (Canggu's river at 3.7 m a texel). `Renderer.fitBroad` replaces the
+  broad shadow map when the district needs another size; desktop and tablet keep their fixed sizes.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
 - Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
@@ -23,12 +29,6 @@
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
-- On a phone (`TIER.mobile` in `web/js/main.js`) the plan map and the whole-district shadow map are sized by
-  metres a texel, not by a fixed square: `planTexel` and `shadowTexel` (2 m) pick the smallest power of two
-  that keeps to it, 1024 for a district under about 2 km and 2048 above. The plan map is also 4 bits a channel
-  (`planCompact`: its marks are 0, 0.8 and 1 and it is blurred over 4 m). A smaller square for a larger
-  district shows at once on narrow streams (Canggu's river at 3.7 m a texel). `Renderer.fitBroad` replaces the
-  broad shadow map when the district needs another size; desktop and tablet keep their fixed sizes.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
