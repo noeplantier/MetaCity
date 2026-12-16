@@ -80,6 +80,7 @@ LANDMARKS = {
     ("MidtownManhattan", "Chrysler Building"): (9, "Chrysler"),
     ("MidtownManhattan", "One Vanderbilt"): (10, "One Vanderbilt"),
     ("LowerManhattan", "One World Trade Center"): (11, "One World Trade"),
+    ("MidtownManhattan", "Grand Central Terminal"): (39, "Grand Central"),
     ("Asakusa", "五重塔"): (12, "Pagode de Sensō-ji"),
     ("Ueno", "旧寛永寺五重塔"): (12, "Pagode de Kan'ei-ji"),
     ("Asakusa", "雷門"): (13, "Kaminarimon"),
