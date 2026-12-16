@@ -1,0 +1,55 @@
+{
+  "districtId": "Hongdae",
+  "pois": [
+    {
+      "id": "hongdae_street",
+      "name": "Hongdae Street",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.5559,
+      "longitude": 126.9242,
+      "description": "The pedestrian heart of Hongdae: buskers, fashion shops, cafés and clubs around Hongik University, busiest on weekend evenings.",
+      "partnerURL": null
+    },
+    {
+      "id": "hongik_culture_park",
+      "name": "Hongik Culture Park",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.55232,
+      "longitude": 126.9233,
+      "description": "The small plaza known as The Playground, beside Hongik University, where buskers perform and a free market of handmade crafts is held on Saturdays in season.",
+      "partnerURL": null
+    },
+    {
+      "id": "gyeongui_line_forest_park",
+      "name": "Gyeongui Line Forest Park",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.56122,
+      "longitude": 126.92336,
+      "description": "A linear park laid over the former Gyeongui railway line, running from Hongdae to Yeonnam-dong and lined with cafés; locals call its stretch Yeontral Park.",
+      "partnerURL": null
+    },
+    {
+      "id": "sangsang_madang",
+      "name": "KT&G SangSang Madang",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 37.55101,
+      "longitude": 126.92105,
+      "description": "Cultural complex with galleries, a cinema and a live hall, a fixture of Hongdae's independent music and art scene.",
+      "partnerURL": null
+    },
+    {
+      "id": "ak_hongdae",
+      "name": "AK& Hongdae",
+      "category": "shop",
+      "tier": "standard",
+      "latitude": 37.55782,
+      "longitude": 126.92647,
+      "description": "Department store and mall next to Hongik University Station, linked directly to the station concourse.",
+      "partnerURL": null
+    }
+  ]
+}

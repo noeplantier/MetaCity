@@ -1,0 +1,55 @@
+{
+  "districtId": "Gangnam",
+  "pois": [
+    {
+      "id": "gangnam_finance_center",
+      "name": "Gangnam Finance Center",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.49996,
+      "longitude": 127.03655,
+      "description": "A 45-storey glass office tower of about 200 m on Teheran-ro, one of the landmarks of Seoul's business district.",
+      "partnerURL": null
+    },
+    {
+      "id": "meritz_tower",
+      "name": "Meritz Tower",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.49711,
+      "longitude": 127.02857,
+      "description": "Office tower at the Gangnam Station crossing, in the middle of the district's shopping, restaurants and nightlife.",
+      "partnerURL": null
+    },
+    {
+      "id": "gangnam_underground_shopping",
+      "name": "Gangnam Station Underground Shopping Center",
+      "category": "shop",
+      "tier": "standard",
+      "latitude": 37.49799,
+      "longitude": 127.02773,
+      "description": "A long underground arcade beneath the Gangnam Station crossing, packed with small fashion, accessory and cosmetics stalls.",
+      "partnerURL": null
+    },
+    {
+      "id": "kukkiwon",
+      "name": "Kukkiwon",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.502,
+      "longitude": 127.03016,
+      "description": "World headquarters of taekwondo: the official academy where dan and poom certificates are issued, with a hall for demonstrations.",
+      "partnerURL": null
+    },
+    {
+      "id": "gs_tower",
+      "name": "GS Tower",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 37.50212,
+      "longitude": 127.03744,
+      "description": "A 38-storey office tower on Teheran-ro in Yeoksam, headquarters of GS Group.",
+      "partnerURL": null
+    }
+  ]
+}

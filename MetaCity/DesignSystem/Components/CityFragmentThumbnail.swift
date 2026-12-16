@@ -41,6 +41,16 @@ struct CityFragmentThumbnail: View {
                 Color(red: 0.08, green: 0.04, blue: 0.18),
                 Color(red: 0.60, green: 0.05, blue: 0.35)
             ]
+        case "seoul":
+            return [
+                Color(red: 0.05, green: 0.09, blue: 0.22),
+                Color(red: 0.76, green: 0.20, blue: 0.24)
+            ]
+        case "busan":
+            return [
+                Color(red: 0.03, green: 0.14, blue: 0.26),
+                Color(red: 0.12, green: 0.62, blue: 0.68)
+            ]
         case "vancouver":
             return [
                 Color(red: 0.04, green: 0.22, blue: 0.38),
@@ -85,6 +95,8 @@ struct CityFragmentThumbnail: View {
         switch cityId {
         case "paris": return "CDG"
         case "tokyo": return "TYO"
+        case "seoul": return "ICN"
+        case "busan": return "PUS"
         case "vancouver": return "YVR"
         case "jakarta": return "CGK"
         case "denpasar": return "DPS"

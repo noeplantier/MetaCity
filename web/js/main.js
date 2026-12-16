@@ -1271,7 +1271,7 @@ async function saveOffline() {
       await cache.add(files[i]);
       button.textContent = `Enregistrement… ${Math.round((i + 1) / files.length * 100)} %`;
     }
-    button.textContent = 'Les 5 villes sont disponibles hors ligne';
+    button.textContent = 'Les 7 villes sont disponibles hors ligne';
   } catch {
     button.textContent = 'Échec : réessayer avec une connexion';
     button.disabled = false;

@@ -1,0 +1,55 @@
+{
+  "districtId": "Nampo",
+  "pois": [
+    {
+      "id": "jagalchi_market",
+      "name": "Jagalchi Market",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 35.09658,
+      "longitude": 129.03047,
+      "description": "Korea's largest seafood market, on the waterfront: tanks of live fish at street level and restaurants upstairs that cook what you pick.",
+      "partnerURL": null
+    },
+    {
+      "id": "busan_tower",
+      "name": "Busan Tower",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 35.1013,
+      "longitude": 129.03223,
+      "description": "A 120 m observation tower in Yongdusan Park, built in 1973 and a symbol of the port city, with views over the harbour.",
+      "partnerURL": null
+    },
+    {
+      "id": "gukje_market",
+      "name": "Gukje Market",
+      "category": "shop",
+      "tier": "featured",
+      "latitude": 35.10088,
+      "longitude": 129.02823,
+      "description": "A maze of covered lanes that grew from the stalls of the Korean War years: textiles, kitchenware and street food.",
+      "partnerURL": null
+    },
+    {
+      "id": "biff_square",
+      "name": "BIFF Square",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 35.09876,
+      "longitude": 129.02898,
+      "description": "Pedestrian square in the middle of Nampo-dong and the centre of the Busan International Film Festival, with hand prints of film stars and street-food stalls.",
+      "partnerURL": null
+    },
+    {
+      "id": "yongdusan_park",
+      "name": "Yongdusan Park",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 35.10043,
+      "longitude": 129.03296,
+      "description": "A hilltop park in the middle of Nampo, home to Busan Tower and reached by escalators from Gwangbok-ro.",
+      "partnerURL": null
+    }
+  ]
+}
