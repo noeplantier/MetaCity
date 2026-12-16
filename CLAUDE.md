@@ -23,6 +23,12 @@
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
+- Traffic (`web/js/traffic.js`): vehicles keep a gap behind the one ahead (they look into the next
+  street too: each picks its way when it enters one) and stop at red. The signals stand where
+  `furniture.js` puts them and tell the worker's caller where their lenses are (`geo.signals`); the lit
+  lens is a `lamp` mover drawn over the dark one. Crowds gather around the places named in `traffic.crowds`
+  of a city's look profile (Tokyo, New York, London): `hot` people with a cap of their own in `fill`.
+  Pedestrians do not wait for the signals yet.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.

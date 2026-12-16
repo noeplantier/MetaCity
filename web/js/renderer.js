@@ -1036,6 +1036,7 @@ void main() {
   else if (vPart == 16) { albedo = COAT[pick(3.9, 5)]; gloss = 0.05; }
   else if (vPart == 17) { albedo = vec3(0.52, 0.34, 0.18); gloss = 0.1; }
   else if (vPart == 18) { albedo = vec3(0.90, 0.95, 0.98); emissive = albedo * 0.12; gloss = 0.0; }
+  else if (vPart == 19) { emissive = albedo * 0.85; gloss = 0.0; }               // a lit signal lens
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
