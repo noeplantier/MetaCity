@@ -878,7 +878,7 @@ flat out float vTint;
 void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-  vec3 p = turn * (aPos * (uProps == 1 ? vec3(aPlace.w, aKind.y, 1.0) : vec3(aPlace.w)));
+  vec3 p = turn * (aPos * (uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0)));
   if (aPart > 0.5 && aPart < 10.0 && uProps == 0) p.xz += sin(uTime * 1.3 + aPlace.x * 0.2 + aPlace.z * 0.17) * 0.012 * p.y;   // a light breeze
   if (abs(aPart - 38.0) < 0.4) {
     float rise = fract(uTime * 0.22 + fract(aPlace.x * 0.13 + aPlace.z * 0.17));
@@ -889,7 +889,7 @@ void main() {
   vWorld = p + aPlace.xyz;
   vNormal = turn * aNormal;
   vPart = int(aPart + 0.5);
-  vTint = aKind.z;
+  vTint = uProps == 2 ? fract(aKind.z) : aKind.z;           // small things of the island carry their depth ahead of the paint
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
@@ -928,13 +928,18 @@ void main() {
     albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
   }
   if (vPart >= 10) {                                                           // Bali's small things
-    const vec3 SOLID[12] = vec3[12](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
+    const vec3 SOLID[15] = vec3[15](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
       vec3(0.88, 0.69, 0.28), vec3(0.24, 0.20, 0.17), vec3(0.60, 0.56, 0.49), vec3(0.93, 0.91, 0.87),
-      vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43));
+      vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43),
+      vec3(0.612, 0.576, 0.502), vec3(0.831, 0.792, 0.698), vec3(0.259, 0.216, 0.180));
     const vec3 MASONRY[4] = vec3[4](vec3(0.85, 0.54, 0.38), vec3(0.89, 0.62, 0.43), vec3(0.83, 0.80, 0.71), vec3(0.95, 0.91, 0.81));
     const vec3 BRIGHT[6] = vec3[6](vec3(0.78, 0.20, 0.17), vec3(0.14, 0.42, 0.68), vec3(0.16, 0.52, 0.34),
       vec3(0.94, 0.70, 0.16), vec3(0.62, 0.24, 0.54), vec3(0.90, 0.89, 0.86));
     albedo = vPart == 18 ? MASONRY[int(vTint * 3.99)] : vPart == 19 ? BRIGHT[int(vTint * 5.99)] : SOLID[vPart - 10];
+    if (vPart >= 22) {                                                          // a house's foot, slab and ridge: stone shaded like its walls
+      vec3 grainy = uLookStone * (0.92 + 0.14 * noise(vec2(vWorld.x + vWorld.z, vWorld.y) * 0.9));
+      albedo *= clamp(dot(grainy, vec3(0.3, 0.6, 0.1)) / 0.60, 0.55, 1.3);
+    }
     if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18)               // courses of blocks
       albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
   }
@@ -960,12 +965,14 @@ void main() {
     float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 2.4) * 0.65 + noise(vec2(vWorld.z, vWorld.x + vWorld.y) * 6.0) * 0.35;
     albedo *= 1.0 + 0.75 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 2.0, 0.0, 1.0));
   }
+  bool house = vPart >= 22 && vPart < 30;                                       // lit like the walls of the house it belongs to
   float ndl = max(dot(N, uSunDir), 0.0);
-  float wrap = vPart != 0 && vPart < 30 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
-  float shade = sunShadow(vWorld, uSunDir);
+  float wrap = house ? ndl : vPart != 0 && vPart < 30 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
+  float shade = sunShadow(vWorld, house ? N : uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
-  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : vPart >= 10 ? 0.95 : 0.8;
-  vec3 col = lin(albedo) * (uSunColor * wrap * shade * 1.35 + ambient * 0.85 * ao);
+  if (house) ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
+  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : house ? 0.94 : vPart >= 10 ? 0.95 : 0.8;
+  vec3 col = lin(albedo) * (uSunColor * wrap * shade * (house ? 1.45 : 1.35) + ambient * (house ? 0.80 : 0.85) * ao);
   if (vPart == 7 || vPart == 8) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
   if (vPart == 32) col += lin(vec3(1.0, 0.86, 0.58)) * (0.25 + 0.45 * uLookAtmo.x);
   if (vPart == 39) col += lin(vec3(1.0, 0.34, 0.16)) * (0.45 + 0.65 * uLookAtmo.x);
@@ -1134,7 +1141,7 @@ uniform mat4 uLight;
 uniform int uProps;
 void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
-  vec3 size = uProps == 1 ? vec3(aPlace.w, aKind.y, 1.0) : vec3(aPlace.w);
+  vec3 size = uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0);
   vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * size) + aPlace.xyz;
   gl_Position = uLight * vec4(p, 1.0);
 }`;
@@ -1700,10 +1707,10 @@ export class Renderer {
   /// small things close to it; only what is in view when `planes` are given.
   drawPlants(program, point, planes, reach, countStat) {
     const gl = this.gl, scene = this.scene;
-    const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 1]];
+    const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 2]];
     for (const [list, range, stretched] of sets) {
       if (!list.length) continue;
-      gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y
+      gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y (2: and z, for a unit box)
       for (const plant of list) {
         gl.bindVertexArray(plant.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
