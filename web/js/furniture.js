@@ -5,7 +5,7 @@
 const GREEN_PARIS = [38, 74, 56], RED_LONDON = [186, 24, 30];
 
 function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
-  const { tube, painted, M, ROAD_WIDTH, random } = kit;
+  const { tube, painted, M, ROAD_WIDTH, random, props } = kit;
   const info = { seed: 0, style: 0, flags: 0 };
   const rnd = random(4177);
   const pick = list => list[Math.floor(rnd() * list.length)];
@@ -161,6 +161,8 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
 
   // along the pavements, one thing every so often, on alternate sides
   const bali = city === 'denpasar';
+  const BALI_COPIES = { penjor: 'penjor', shrine: 'altar', cart: 'vendor' };     // the island.js shapes that stand in for them
+  const CART_UMBRELLAS = [3, 0, 1];                                              // yellow, red, blue of the BRIGHT paints
   let count = 0;
   for (const r of roads) {
     if (r.kind < (bali ? 1 : 2) || r.kind > 5) continue;
@@ -175,7 +177,10 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
         const off = ROAD_WIDTH[r.kind] / 2 + (name === 'subway' || name === 'kiosk' ? 2 : 1.15);
         const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
         if (!free(x, z, name === 'subway' || name === 'kiosk' ? 1 : 0.1)) continue;
-        ITEMS[name](spot(x, z, dx, dz, dz * side, -dx * side));
+        if (bali && props && BALI_COPIES[name]) {                   // seen only from close by: copies, not meshes
+          const paint = name === 'cart' ? (CART_UMBRELLAS[Math.floor(rnd() * CART_UMBRELLAS.length)] + 0.5) / 6 : 0;
+          props.on(BALI_COPIES[name], x, z, -dx * side, -dz * side, 1, 1, paint);     // their z axis is towards the roadway
+        } else ITEMS[name](spot(x, z, dx, dz, dz * side, -dx * side));
         count++;
       }
       carry -= l;

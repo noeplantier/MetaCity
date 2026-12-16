@@ -217,10 +217,8 @@ function baliPools(kit) {
       if (![[x, z], ...yard, ...middle].every(p => clear(p[0], p[1], 0.2))) continue;
       const area = [x - 3.6, z - 3.6, x + 3.6, z + 3.6];
       taken.add(area, area[0] - 3, area[1] - 3, area[2] + 3, area[3] + 3);
-      const mesh = tiles[tileAt(x, z)];
-      mesh.base = ground ? ground(x, z) : 0;
-      mesh.tint = null;
-      familyTemple(local(mesh, x, z, ux, uz, sw > 0 ? -1 : 1), rnd);
+      const front = sw > 0 ? -1 : 1;                              // its gate faces the yard's open side
+      props.on(familyTemple(rnd), x, z, ux * front, uz * front);
       temples++;
       break;
     }
@@ -228,29 +226,17 @@ function baliPools(kit) {
   return clear;
 }
 
-/// A walled corner with two or three thatched towers; its gate faces +w.
-function familyTemple(s, rnd) {
-  for (const [u, w, long, wide] of [[0, -2.45, 5.2, 0.3], [-2.45, 0, 0.3, 4.6], [2.45, 0, 0.3, 4.6], [-1.75, 2.45, 1.7, 0.3], [1.75, 2.45, 1.7, 0.3]]) {
-    s.sides(u, w, long, wide, -0.2, 1.15, ISLE.brick, M.STONE);
-    s.box(u, w, long + 0.14, wide + 0.14, 1.15, 1.32, ISLE.paras, M.STONE);
-  }
-  for (const u of [-0.75, 0.75]) {                                // the split gate
-    s.sides(u, 2.45, 0.42, 0.5, -0.2, 2.0, ISLE.paras, M.STONE);
-    s.tip(u, 2.45, 0.56, 2.0, 2.9, ISLE.paras, M.STONE);
-  }
+/// Which family temple stands in a yard: two or three towers, the tallest with three or five roofs.
+/// It is drawn as a copy of the island.js shape of that name, walled corner, gate to the open side
+/// and thatched towers (the roofs of the lower towers go with the kind, not by chance).
+function familyTemple(rnd) {
   const towers = 2 + Math.floor(rnd() * 2);
-  [[-1.3, -1.3], [1.25, -1.35], [-1.35, 0.9]].slice(0, towers).forEach(([u, w], i) => {
-    s.box(u, w, 1.15, 1.15, -0.2, 1.0, ISLE.paras, M.STONE);
-    s.sides(u, w, 0.6, 0.6, 1.0, 1.7, ISLE.teak);
+  let tallest = 3;
+  for (let i = 0; i < towers; i++) {
     const tiers = i ? 1 + Math.floor(rnd() * 2) : 3 + 2 * Math.floor(rnd() * 2);
-    let y = 1.6;
-    for (let t = 0; t < tiers; t++) {
-      const side = (i ? 1.7 : 2.3) - t * 0.24;
-      s.loft(u, w, side, side, y, side * 0.28, side * 0.28, y + 0.56, ISLE.ijuk, M.STONE);
-      y += 0.62;
-    }
-    s.tip(u, w, 0.28, y - 0.1, y + 0.5, ISLE.gold);
-  });
+    if (!i) tallest = tiers;
+  }
+  return `temple${towers}${tallest}`;
 }
 
 /// The tropical canopy, seen from anywhere: broad crowns and coconut palms crowding the yards,

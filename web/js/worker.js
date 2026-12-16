@@ -2228,7 +2228,7 @@ function build(buffer, city, pois = [], profile = null) {
     ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props }) : free;
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   furnishKit(kit, district.roads, free, ground, look);
-  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
+  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props });
   if (city === BALI) {
     const beaches = district.greens.filter(g => g.kind === 8 && g.ring.length >= 3);
     baliLife({
