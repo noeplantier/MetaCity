@@ -165,6 +165,13 @@ vec3 water(vec3 world, float inner, float shade) {
 }
 `;
 
+/// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
+const ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
+function decode(gl, program, chunk) {
+  gl.uniform3fv(program.at('uOrigin'), chunk ? chunk.origin : ZERO3);
+  gl.uniform3fv(program.at('uScale'), chunk ? chunk.scale : ONE3);
+}
+
 const BUILDING_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aNormal;
@@ -173,6 +180,8 @@ layout(location = 3) in vec4 aInfo;
 layout(location = 4) in vec4 aColour;
 layout(location = 5) in float aGround;
 uniform mat4 uViewProj;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
@@ -181,14 +190,15 @@ flat out int vMat;
 flat out vec4 vInfo;
 flat out vec4 vColour;
 void main() {
-  vWorld = aPos;
+  vec3 pos = aPos * uScale + uOrigin;
+  vWorld = pos;
   vNormal = aNormal.xyz;
   vMat = int(aNormal.w * 127.0 + 0.5);
   vUV = aUV / 20.0;
-  vHeight = aPos.y - aGround;
+  vHeight = pos.y - (aGround * uScale.y + uOrigin.y);
   vInfo = aInfo;
   vColour = aColour;
-  gl_Position = uViewProj * vec4(aPos, 1.0);
+  gl_Position = uViewProj * vec4(pos, 1.0);
 }`;
 
 const BUILDING_FS = COMMON + `
@@ -1124,7 +1134,9 @@ void main() {
 const SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uLight;
-void main() { gl_Position = uLight * vec4(aPos, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = uLight * vec4(aPos * uScale + uOrigin, 1.0); }`;
 
 const TREE_SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -1143,7 +1155,9 @@ void main() {
 const PLAN_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform vec4 uBox;
-void main() { gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = vec4((aPos.xz * uScale.xz + uOrigin.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
 
 const PLAN_FAN_VS = `#version 300 es
 layout(location = 0) in vec2 aPos;
@@ -1188,7 +1202,9 @@ void main() { outColor = uColor; }`;
 const MARK_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uViewProj;
-void main() { gl_Position = uViewProj * vec4(aPos, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = uViewProj * vec4(aPos * uScale + uOrigin, 1.0); }`;
 
 // ---------------------------------------------------------------------------------- matrices
 
@@ -1570,15 +1586,18 @@ export class Renderer {
       let indices;
       const vao = this.array(() => {
         this.buffer(gl.ARRAY_BUFFER, chunk.vertices);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 32, 12);
-        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 32, 16);
-        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 32, 20);
-        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 32, 24);
-        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 32, 28);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, false, 24, 0);
+        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.UNSIGNED_SHORT, false, 24, 6);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 24, 8);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 24, 12);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 24, 16);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 24, 20);
         indices = this.buffer(gl.ELEMENT_ARRAY_BUFFER, chunk.indices);
       });
-      return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max };
+      const wide = chunk.indices instanceof Uint32Array;
+      return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2,
+               origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
     scene.details = district.details.map(upload);      // street furniture, drawn only nearby
@@ -1793,8 +1812,9 @@ export class Renderer {
     gl.colorMask(true, false, false, false);
     paint('plan', [1, 0, 0, 0]);
     for (const chunk of scene.chunks) {
+      decode(gl, this.programs.plan, chunk);
       gl.bindVertexArray(chunk.vao);
-      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
     }
     gl.colorMask(false, false, false, true);
     paint('planTree', [0, 0, 0, 0.8]);
@@ -1920,10 +1940,12 @@ export class Renderer {
     const nearby = around ? scene.details.filter(d => away(d, around) < DETAIL_RANGE) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
+      decode(gl, this.programs.shadow, chunk);
       gl.bindVertexArray(chunk.vao);
-      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
     }
     if (scene.relief) {
+      decode(gl, this.programs.shadow, null);                // the relief keeps its positions in metres
       gl.bindVertexArray(scene.relief.vao);
       gl.drawElements(gl.TRIANGLES, scene.relief.count, gl.UNSIGNED_INT, 0);
     }
@@ -2057,8 +2079,8 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.broad.map);
 
-    const drawEls = (count, offset = 0) => {
-      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset);
+    const drawEls = (count, offset = 0, type = gl.UNSIGNED_INT) => {
+      gl.drawElements(gl.TRIANGLES, count, type, offset);
       this.stats.draws++;
       this.stats.tris += count / 3;
     };
@@ -2102,13 +2124,14 @@ export class Renderer {
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    this.use('building', frame);
+    const buildingProgram = this.use('building', frame);
     const planes = frame.planes || frustum(frame.viewProj);
     const nearby = scene.details.filter(d => away(d, frame.eye) < DETAIL_RANGE);
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
+      decode(gl, buildingProgram, chunk);
       gl.bindVertexArray(chunk.vao);
-      drawEls(chunk.count);
+      drawEls(chunk.count, 0, chunk.type);
     }
 
     gl.disable(gl.CULL_FACE);
@@ -2150,8 +2173,9 @@ export class Renderer {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+      decode(gl, mark, chunk);
       gl.bindVertexArray(chunk.vao);
-      drawEls(count, start * 4);
+      drawEls(count, start * chunk.bytes, chunk.type);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (frame.drone) this.drawDrone(frame);
