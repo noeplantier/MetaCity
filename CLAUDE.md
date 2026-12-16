@@ -16,6 +16,13 @@
   `in-app` class, so lay out new controls under the native header and above the tab bar.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
+- Tokyo heights: for seven districts the heights that OpenStreetMap lacks come from Project PLATEAU (MLIT Japan,
+  `bldg:measuredHeight`, licence PDL 1.0, credit on the info card in `web/index.html`). `tools/fetch_plateau_heights.py`
+  reads only the building files of the districts' survey cells out of the 4.5 GB zip by byte ranges (143 MB);
+  `tools/build_plateau_heights.py` matches each PLATEAU footprint to the app's building (half of its area, a similar
+  size) and writes `tools/plateau_heights.json`, which `build_web_data.py` applies to buildings whose height is only
+  estimated. A district is kept only if its OSM-tagged heights agree with PLATEAU: Ikebukuro, Ueno and Odaiba are not
+  (their district files lack many buildings), they stay estimated. The app's own JSON files are not touched.
 - Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
   and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
   close detail as instances: written into the meshes it cost 160 MB on Canggu. It is typical
@@ -30,13 +37,6 @@
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
   Check a rendering feature in its captures, not from the code alone.
-- Tokyo heights: for seven districts the heights that OpenStreetMap lacks come from Project PLATEAU (MLIT Japan,
-  `bldg:measuredHeight`, licence PDL 1.0, credit on the info card in `web/index.html`). `tools/fetch_plateau_heights.py`
-  reads only the building files of the districts' survey cells out of the 4.5 GB zip by byte ranges (143 MB);
-  `tools/build_plateau_heights.py` matches each PLATEAU footprint to the app's building (half of its area, a similar
-  size) and writes `tools/plateau_heights.json`, which `build_web_data.py` applies to buildings whose height is only
-  estimated. A district is kept only if its OSM-tagged heights agree with PLATEAU: Ikebukuro, Ueno and Odaiba are not
-  (their district files lack many buildings), they stay estimated. The app's own JSON files are not touched.
 
 ## Date: 2026-07-21
 
