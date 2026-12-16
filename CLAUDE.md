@@ -9,6 +9,11 @@
 - `DistrictRealityKit` / `DistrictRealityView` now draw **only the other 20 districts**.
   Changing them has no effect on the five reference cities.
 - The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).
+- The ground layers (roads, greens) are cut into parts of 16-bit indices (`Flat.pack`) and over relief
+  are cut only where the ground bends (`FOLLOW`, 2 cm). The relief is kept as its grid of heights
+  (2 bytes a vertex, `reliefGrid`): the `RELIEF` variants of the ground and shadow shaders work out x
+  and z from `gl_VertexID`, in tiles of under 65535 vertices. Join strips with degenerate triangles,
+  never primitive restart (65535): the iOS simulator's WebKit ignores it and the sea vanished.
 - The drone mode is flown by hand, seen from above and behind (`web/js/drone.js`: physics, camera,
   model). The cockpit view is written but no button offers it: the user will want it later.
   `web/js/shapes.js` holds the solids it shares with the traffic (`vehicles.js`: a near and a far
@@ -30,11 +35,6 @@
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
   Check a rendering feature in its captures, not from the code alone.
-- The ground layers (roads, greens) are cut into parts of 16-bit indices (`Flat.pack`) and over relief
-  are cut only where the ground bends (`FOLLOW`, 2 cm). The relief is kept as its grid of heights
-  (2 bytes a vertex, `reliefGrid`): the `RELIEF` variants of the ground and shadow shaders work out x
-  and z from `gl_VertexID`, in tiles of under 65535 vertices. Join strips with degenerate triangles,
-  never primitive restart (65535): the iOS simulator's WebKit ignores it and the sea vanished.
 
 ## Date: 2026-07-21
 
