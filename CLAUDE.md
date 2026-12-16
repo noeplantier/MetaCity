@@ -23,6 +23,11 @@
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
+- The ground layers (roads, greens) are cut into parts of 16-bit indices (`Flat.pack`) and over relief
+  are cut only where the ground bends (`FOLLOW`, 2 cm). The relief is kept as its grid of heights
+  (2 bytes a vertex, `reliefGrid`): the `RELIEF` variants of the ground and shadow shaders work out x
+  and z from `gl_VertexID`, in tiles of under 65535 vertices. Join strips with degenerate triangles,
+  never primitive restart (65535): the iOS simulator's WebKit ignores it and the sea vanished.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.

@@ -1411,8 +1411,65 @@ const GREEN_KIND = [G.PARK, G.FOREST, G.SCRUB, G.MEADOW, G.FARM, G.ORCHARD, G.AL
 const GREEN_ORDER = [G.BEACH, G.FARM, G.MEADOW, G.PARK, G.FOREST, G.SCRUB, G.ORCHARD, G.ALLOTMENT, G.WATER, G.PIER];
 const ROAD_KIND = [G.FOOTWAY, G.SERVICE, G.STREET, G.TERTIARY, G.SECONDARY, G.PRIMARY, G.TRUNK, G.MOTORWAY, G.PEDESTRIAN, G.PIER];
 
+/// How far a flat layer may sit off the ground it follows, in metres. The layers float 12 cm above it.
+const FOLLOW = 0.02;
+
 class Flat {
-  constructor(ground) { this.data = []; this.index = []; this.n = 0; this.ground = ground; }
+  constructor(ground, terrain) {
+    this.data = []; this.index = []; this.n = 0; this.ground = ground; this.terrain = terrain;
+    this.marks = [];                                  // where each piece starts, to cut the mesh into parts of 16-bit indices
+  }
+
+  /// A piece (a strip, a polygon, a crossing) starts here; its triangles use only its own vertices.
+  begin() { this.marks.push([this.n, this.index.length]); }
+
+  /// Whether the ground under the triangle stays within FOLLOW of its plane. The ground is a grid of
+  /// bilinear cells, so the corner of every cell the triangle touches is enough to tell.
+  flatUnder(a, b, c) {
+    const { nx, nz, x0, z0, step, heights } = this.terrain;
+    const ha = this.ground(a[0], a[1]), hb = this.ground(b[0], b[1]), hc = this.ground(c[0], c[1]);
+    const dx1 = b[0] - a[0], dz1 = b[1] - a[1], dx2 = c[0] - a[0], dz2 = c[1] - a[1];
+    const det = dx1 * dz2 - dx2 * dz1;
+    if (Math.abs(det) < 1e-6) return false;
+    const gx = ((hb - ha) * dz2 - (hc - ha) * dz1) / det, gz = ((hc - ha) * dx1 - (hb - ha) * dx2) / det;
+    const edge = (lo, hi, from, count) => [Math.max(0, Math.min(count - 1, Math.floor((lo - from) / step))),
+                                           Math.max(0, Math.min(count - 1, Math.floor((hi - from) / step) + 1))];
+    const [i0, i1] = edge(Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0]), x0, nx);
+    const [j0, j1] = edge(Math.min(a[1], b[1], c[1]), Math.max(a[1], b[1], c[1]), z0, nz);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const x = x0 + i * step, z = z0 + j * step;
+        if (Math.abs(heights[j * nx + i] - (ha + gx * (x - a[0]) + gz * (z - a[1]))) > FOLLOW) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Where along a to b (0 to 1) a strip of this half-width has to bend to follow the ground: a
+  /// piece is cut only where its edges would otherwise leave the ground by more than FOLLOW, and
+  /// never shorter than 7 m.
+  bends(a, b, half) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), spacing = 1.5, least = Math.ceil(7 / spacing);
+    if (length < 7) return [];
+    const n = Math.ceil(length / spacing), nx = -(b[1] - a[1]) / length * half, nz = (b[0] - a[0]) / length * half;
+    const edges = [-1, 1].map(side => Array.from({ length: n + 1 }, (_, k) =>
+      this.ground(a[0] + (b[0] - a[0]) * k / n + nx * side, a[1] + (b[1] - a[1]) * k / n + nz * side)));
+    const out = [];
+    const cut = (i, j) => {
+      if (j - i < 2 * least) return;
+      let worst = 0, at = -1;
+      for (const h of edges) {
+        for (let k = i + least; k <= j - least; k++) {
+          const off = Math.abs(h[k] - (h[i] + (h[j] - h[i]) * (k - i) / (j - i)));
+          if (off > worst) { worst = off; at = k; }
+        }
+      }
+      if (worst <= FOLLOW) return;
+      cut(i, at); out.push(at / n); cut(at, j);
+    };
+    cut(0, n);
+    return out;
+  }
 
   vertex(x, z, u, v, kind) {
     this.data.push(x, this.ground ? this.ground(x, z) : 0, z, u, v, kind);
@@ -1421,13 +1478,14 @@ class Flat {
 
   /// A strip along the line. Over relief, long stretches are cut up so that they follow it.
   ribbon(points, width, kind) {
+    this.begin();
     let line = points;
     if (this.ground) {
       line = [points[0]];
       for (let i = 1; i < points.length; i++) {
         const a = points[i - 1], b = points[i];
-        const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7));
-        for (let k = 1; k <= parts; k++) line.push([a[0] + (b[0] - a[0]) * k / parts, a[1] + (b[1] - a[1]) * k / parts]);
+        for (const t of this.bends(a, b, width / 2)) line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        line.push(b);
       }
     }
     const half = width / 2;
@@ -1453,6 +1511,7 @@ class Flat {
   }
 
   polygon(ring, kind) {
+    this.begin();
     const triangles = triangulate(ring);
     if (!this.ground) {
       const first = this.n;
@@ -1460,36 +1519,58 @@ class Flat {
       for (const t of triangles) this.index.push(first + t);
       return;
     }
-    const split = (a, b, c) => {                      // halve the longest side until it is short
+    const shared = new Map();                         // a corner met again is the same vertex
+    const corner = p => {
+      const key = p[0] + ':' + p[1];
+      if (!shared.has(key)) shared.set(key, this.vertex(p[0], p[1], p[0], p[1], kind));
+      return shared.get(key);
+    };
+    const split = (a, b, c) => {                      // halve the longest side until it is short or the ground under it is flat
       const d = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
       const ab = d(a, b), bc = d(b, c), ca = d(c, a), most = Math.max(ab, bc, ca);
-      if (most > 100) {
+      if (most > 100 && !this.flatUnder(a, b, c)) {
         if (most === ab) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; split(a, m, c); split(m, b, c); }
         else if (most === bc) { const m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; split(a, b, m); split(a, m, c); }
         else { const m = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; split(a, b, m); split(m, b, c); }
         return;
       }
-      for (const p of [a, b, c]) this.index.push(this.vertex(p[0], p[1], p[0], p[1], kind));
+      for (const p of [a, b, c]) this.index.push(corner(p));
     };
     for (let i = 0; i < triangles.length; i += 3) split(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
   }
 
   /// A painted crossing: a short strip across a road, u across it and v along.
   crossing(centre, dx, dz, width, length) {
+    this.begin();
     const at = (s, t) => this.vertex(centre[0] + dx * s - dz * t, centre[1] + dz * s + dx * t, t, s, G.CROSSING);
     const h = width / 2, l = length / 2;
     const a = at(-l, -h), b = at(-l, h), c = at(l, h), d = at(l, -h);
     this.index.push(a, b, c, a, c, d);
   }
 
+  /// Parts in drawing order, each with fewer than 65535 vertices so that its indices take two bytes.
   pack() {
-    const buffer = new ArrayBuffer(this.n * 24);
-    const f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
-    for (let i = 0; i < this.n; i++) {
-      f32.set(this.data.slice(i * 6, i * 6 + 5), i * 6);
-      u8[i * 24 + 20] = this.data[i * 6 + 5];
+    const ends = [...this.marks.slice(1), [this.n, this.index.length]];
+    const parts = [];
+    let from = this.marks.length ? this.marks[0] : [0, 0], last = from;
+    const close = to => {
+      if (to[0] === from[0]) return;
+      const count = to[0] - from[0];
+      const buffer = new ArrayBuffer(count * 24), f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
+      for (let i = 0; i < count; i++) {
+        f32.set(this.data.slice((from[0] + i) * 6, (from[0] + i) * 6 + 5), i * 6);
+        u8[i * 24 + 20] = this.data[(from[0] + i) * 6 + 5];
+      }
+      const indices = (count < 65535 ? Uint16Array : Uint32Array).from(this.index.slice(from[1], to[1]), v => v - from[0]);
+      parts.push({ vertices: buffer, indices });
+      from = to;
+    };
+    for (const end of ends) {
+      if (end[0] - from[0] >= 65535 && last[0] > from[0]) close(last);
+      last = end;
     }
-    return { vertices: buffer, indices: new Uint32Array(this.index) };
+    close(last);
+    return { parts };
   }
 }
 
@@ -2089,24 +2170,27 @@ function groundFrom(terrain) {
   };
 }
 
-function terrainMesh(terrain) {
+/// The relief as the grid it comes from: heights in tenths of a metre, and the indices of one tile of
+/// it. The page works out x and z from the vertex number, and draws the grid in tiles of under 65535
+/// vertices so that indices take two bytes. A strip runs along each pair of rows, the lower one first,
+/// which keeps the diagonal of every cell where it always was. The strips are joined by degenerate
+/// triangles: the iOS simulator's WebKit ignores primitive restart (65535) here and draws the grid's
+/// rows joined, so the sea vanished under the land.
+function reliefGrid(terrain) {
   const { nx, nz, x0, z0, step, heights } = terrain;
-  const buffer = new ArrayBuffer(nx * nz * 24), f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, x = x0 + i * step, z = z0 + j * step;
-      f32.set([x, heights[k], z, x, z], k * 6);
-      u8[k * 24 + 20] = G.LAND;
+  const tenths = new Int16Array(nx * nz);
+  for (let i = 0; i < tenths.length; i++) tenths[i] = Math.round(heights[i] * 10);
+  const rows = Math.min(nz, Math.max(2, Math.floor(65535 / nx)));
+  const indices = new Uint16Array((rows - 1) * (nx * 2 + 2) - 2);      // the last strip has nothing to join to
+  let at = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < nx; i++) { indices[at++] = (j + 1) * nx + i; indices[at++] = j * nx + i; }
+    if (j < rows - 2) {                             // the last vertex again, then the next strip's first
+      indices[at++] = j * nx + nx - 1;
+      indices[at++] = (j + 2) * nx;
     }
   }
-  const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
-  for (let j = 0, at = 0; j < nz - 1; j++) {
-    for (let i = 0; i < nx - 1; i++, at += 6) {
-      const k = j * nx + i;
-      indices.set([k, k + nx, k + nx + 1, k, k + nx + 1, k + 1], at);
-    }
-  }
-  return { vertices: buffer, indices };
+  return { grid: [nx, nz, x0, z0, step], heights: tenths, rows, indices };
 }
 
 /// Places whose surroundings carry giant screens.
@@ -2203,7 +2287,7 @@ function build(buffer, city, pois = [], profile = null) {
   }
   for (let i = 1; i <= all.length; i++) if (starts[i] < starts[i - 1]) starts[i] = starts[i - 1];
 
-  const flat = new Flat(ground);
+  const flat = new Flat(ground, district.terrain);
   for (const kind of GREEN_ORDER) {
     for (const g of district.greens) {
       if (GREEN_KIND[g.kind] === kind && g.ring.length >= 3) flat.polygon(g.ring, kind);
@@ -2279,7 +2363,7 @@ function build(buffer, city, pois = [], profile = null) {
     details: details.filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,
-    relief: district.terrain ? terrainMesh(district.terrain) : null,
+    relief: district.terrain ? reliefGrid(district.terrain) : null,
     water: { points: new Float32Array(waterPoints), rings: new Uint32Array(waterRings), bodies: new Uint32Array(waterBodies),
              quays: district.shores.length > 0 },
     trees,
@@ -2300,17 +2384,17 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
     const { id, buffer, city, pois, profile } = event.data;
     try {
       const out = build(buffer, city, pois, profile);
-      const transfer = [out.ground.vertices, out.ground.indices.buffer, out.trees.buffer,
+      const transfer = [out.trees.buffer,
                         out.pick.heights.buffer, out.pick.bases.buffer, out.pick.starts.buffer,
                         out.pick.ranges.buffer, out.pick.coords.buffer, out.walk.coords.buffer,
                         out.walk.starts.buffer, out.lanes.coords.buffer, out.lanes.starts.buffer,
                         out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
-      for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
+      for (const c of [...out.chunks, ...out.details, ...out.ground.parts]) transfer.push(c.vertices, c.indices.buffer);
       for (const list of Object.values(out.props)) transfer.push(list.buffer);
       for (const list of Object.values(out.kit)) transfer.push(list.buffer);
-      if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);
+      if (out.relief) transfer.push(out.relief.heights.buffer, out.relief.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {
       self.postMessage({ id, error: String(error && error.stack || error) });
