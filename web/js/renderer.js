@@ -1417,9 +1417,10 @@ export class Renderer {
       blur: this.program(SKY_VS, BLUR_FS),
     };
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.broad = this.shadowBuffer(Math.min(this.tier.shadowBroad || 4096, largest));    // the whole district
+    this.broadLargest = Math.min(this.tier.shadowBroad || 4096, largest);
+    this.broad = this.shadowBuffer(this.tier.shadowTexel ? 1024 : this.broadLargest);    // the whole district
     this.close = this.shadowBuffer(Math.min(this.tier.shadowClose || 2048, largest));    // around the point of view
-    this.planSize = Math.min(2048, largest);
+    this.planLargest = Math.min(2048, largest);
 
     const upload = data => {
       const buffer = gl.createBuffer();
@@ -1464,6 +1465,19 @@ export class Renderer {
     }) };
     this.scene = null;
     this.plan = null;
+  }
+
+  /// A phone sizes the map of the whole district to it: the same metres a texel everywhere, not the same
+  /// count of texels, so that a small district does not spend 8 MB on shadows finer than a big one's.
+  fitBroad(span) {
+    if (!this.tier.shadowTexel) return;
+    let size = this.broadLargest;
+    while (size > 1024 && span / (size / 2) <= this.tier.shadowTexel) size /= 2;
+    if (size === this.broad.size) return;
+    const gl = this.gl;
+    gl.deleteTexture(this.broad.map);
+    gl.deleteFramebuffer(this.broad.target);
+    this.broad = this.shadowBuffer(size);
   }
 
   shadowBuffer(size) {
@@ -1757,14 +1771,22 @@ export class Renderer {
 
   /// Draws the district seen from straight above, once: where buildings, trees and water are.
   drawPlan(district) {
-    const gl = this.gl, scene = this.scene, bounds = district.bounds, size = this.planSize, margin = 260;
+    const gl = this.gl, scene = this.scene, bounds = district.bounds, margin = 260;
     const box = [bounds.minX - margin, bounds.minZ - margin,
                  1 / (bounds.maxX - bounds.minX + margin * 2), 1 / (bounds.maxZ - bounds.minZ + margin * 2)];
     scene.box = box;
+    // Everything on this map is blurred over 4 m, so a texel of 2 m says as much as one of 1 m. A
+    // phone gets the smallest square that keeps to that, and 4 bits a channel (16 levels: the
+    // marks are 0, 0.8 and 1, and the blur is smooth over 8 m or more, so steps do not show).
+    const wide = Math.max(1 / box[2], 1 / box[3]);
+    let size = this.planLargest;
+    if (this.tier.planTexel) while (size > 512 && wide / (size / 2) <= this.tier.planTexel) size /= 2;
+    const format = this.tier.planCompact ? gl.RGBA4 : gl.RGBA8;
+    scene.planBytes = size * size * (this.tier.planCompact ? 2 : 4) * 4 / 3;      // with its mip levels
     const texture = mipmapped => {
       const map = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, map);
-      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, gl.RGBA8, size, size);
+      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, format, size, size);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1780,7 +1802,7 @@ export class Renderer {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, info, 0);
     gl.viewport(0, 0, size, size);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
@@ -1848,6 +1870,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, info);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.DITHER);
     gl.deleteFramebuffer(target);
     gl.deleteRenderbuffer(stencil);
     gl.deleteTexture(spare);
@@ -1861,6 +1884,7 @@ export class Renderer {
     scene.lightView = lookAt([centre[0] + scene.sun[0] * 3000, scene.sun[1] * 3000, centre[2] + scene.sun[2] * 3000], centre);
     const [low, high] = this.lightBox([bounds.minX - 30, bounds.maxX + 30], bounds.maxH + 30, [bounds.minZ - 30, bounds.maxZ + 30]);
     scene.depth = [low[2], high[2]];
+    this.fitBroad(Math.max(high[0] - low[0], high[1] - low[1]));
     scene.light = this.lightMatrix(low, high);
     scene.nearAt = null;
     this.renderShadows(this.broad, scene.light);
@@ -2044,8 +2068,8 @@ export class Renderer {
     }
     this.stats.draws = 0;
     this.stats.tris = 0;
-    const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2 + this.planSize ** 2 * 4;
-    this.stats.memBytes = (scene?.gpuBytes || 0) + shadowBytes;
+    const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
+    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(0.03, 0.08, 0.15, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
