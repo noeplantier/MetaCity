@@ -688,6 +688,42 @@ const LANDMARKS = {
     mesh.box(...at(0), 108, 71, 0, 5, M.STONE, white, ux, uz);
   },
 
+  30(mesh, b, info) {           // Tower Bridge: the blue suspension chains of the two side spans, added to the surveyed towers
+    const stone = { ...info, style: STYLE.government };
+    // tower centres and the axis between them, read off the surveyed parts
+    const north = [932.8, 862.0], south = [900.8, 938.1];
+    const span = Math.hypot(south[0] - north[0], south[1] - north[1]);
+    const ax = (south[0] - north[0]) / span, az = (south[1] - north[1]) / span, rx = az, rz = -ax;
+    const at = (tower, u, r, y) => [tower[0] + ax * u + rx * r, y, tower[1] + az * u + rz * r];
+    const blue = [44, 92, 156], white = [232, 236, 240];
+    for (const [tower, way] of [[north, -1], [south, 1]]) {
+      for (const side of [-8.6, 8.6]) {
+        const from = at(tower, way * 11.5, side, 43), to = at(tower, way * 92, side, 24);
+        // the abutment pylon the chain is anchored to
+        const [px, , pz] = at(tower, way * 94, side * 1.05, 0);
+        painted(mesh, [206, 200, 188], () => {
+          mesh.box(px, pz, 6.2, 6.2, 0, 22, M.STONE, stone, ax, az);
+          mesh.loft(rect(px, pz, 7, 7, ax, az), 22, rect(px, pz, 0.8, 0.8, ax, az), 28, M.LEAD, stone);
+        });
+        // the chain, sagging between tower and pylon, with a hanger down to the deck every 5 m
+        const point = s => {
+          const sag = 4 * s * (1 - s) * 9;
+          return [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s - sag, from[2] + (to[2] - from[2]) * s];
+        };
+        const N = 16;
+        painted(mesh, blue, () => {
+          for (let i = 0; i < N; i++) tube(mesh, point(i / N), point((i + 1) / N), 0.55, 0.55, 6, M.STEEL, info);
+        });
+        painted(mesh, white, () => {
+          for (let i = 1; i < N; i += 1) {
+            const p = point(i / N);
+            if (p[1] > 10.5) tube(mesh, p, [p[0], 9.2, p[2]], 0.1, 0.1, 4, M.STEEL, info);
+          }
+        });
+      }
+    }
+  },
+
   4(mesh, b, info) {            // Elizabeth Tower
     const [cx, cz] = b.c;
     const stone = { ...info, style: STYLE.colonial };
@@ -814,42 +850,6 @@ const LANDMARKS = {
     mesh.cap(oriented(top), 417, M.STEEL, info);
     mesh.lathe(c[0], c[1], [[11, 417], [11, 424]], 20, M.STEEL, info);
     mesh.spire(c[0], c[1], 2.6, 424, 541, M.STEEL, info);
-  },
-
-  30(mesh, b, info) {           // Tower Bridge: the blue suspension chains of the two side spans, added to the surveyed towers
-    const stone = { ...info, style: STYLE.government };
-    // tower centres and the axis between them, read off the surveyed parts
-    const north = [932.8, 862.0], south = [900.8, 938.1];
-    const span = Math.hypot(south[0] - north[0], south[1] - north[1]);
-    const ax = (south[0] - north[0]) / span, az = (south[1] - north[1]) / span, rx = az, rz = -ax;
-    const at = (tower, u, r, y) => [tower[0] + ax * u + rx * r, y, tower[1] + az * u + rz * r];
-    const blue = [44, 92, 156], white = [232, 236, 240];
-    for (const [tower, way] of [[north, -1], [south, 1]]) {
-      for (const side of [-8.6, 8.6]) {
-        const from = at(tower, way * 11.5, side, 43), to = at(tower, way * 92, side, 24);
-        // the abutment pylon the chain is anchored to
-        const [px, , pz] = at(tower, way * 94, side * 1.05, 0);
-        painted(mesh, [206, 200, 188], () => {
-          mesh.box(px, pz, 6.2, 6.2, 0, 22, M.STONE, stone, ax, az);
-          mesh.loft(rect(px, pz, 7, 7, ax, az), 22, rect(px, pz, 0.8, 0.8, ax, az), 28, M.LEAD, stone);
-        });
-        // the chain, sagging between tower and pylon, with a hanger down to the deck every 5 m
-        const point = s => {
-          const sag = 4 * s * (1 - s) * 9;
-          return [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s - sag, from[2] + (to[2] - from[2]) * s];
-        };
-        const N = 16;
-        painted(mesh, blue, () => {
-          for (let i = 0; i < N; i++) tube(mesh, point(i / N), point((i + 1) / N), 0.55, 0.55, 6, M.STEEL, info);
-        });
-        painted(mesh, white, () => {
-          for (let i = 1; i < N; i += 1) {
-            const p = point(i / N);
-            if (p[1] > 10.5) tube(mesh, p, [p[0], 9.2, p[2]], 0.1, 0.1, 4, M.STEEL, info);
-          }
-        });
-      }
-    }
   },
 
   12(mesh, b, info) { pagoda(mesh, b.c, b.h, info); },

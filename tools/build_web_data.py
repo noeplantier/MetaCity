@@ -30,14 +30,14 @@ EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
 # spiral of the Gherkin, temple roofs and lanterns). The others give way to detailed 3D parts.
 KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24}
-# Hand-shaped additions to surveyed parts: the parts stay, the shape draws what they lack (Tower Bridge's chains).
-ADD_SHAPE = {30}
 # stone and roof colours of landmarks drawn from surveyed parts that carry none
 LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sacré-Cœur's white travertine
                  3: {"w": [230, 230, 226], "c": [222, 224, 224]},          # the arch's white marble
                  5: {"w": [222, 216, 202], "c": [140, 150, 160], "t": 7},  # Portland stone under a lead dome
                  8: {"w": [212, 202, 182]}}                                # Empire State limestone
 WALL_COLOUR, ROOF_COLOUR, PART = 1, 2, 4
+# Hand-shaped additions to surveyed parts: the parts stay, the shape draws what they lack (Tower Bridge's chains).
+ADD_SHAPE = {30}
 # roof rise as a share of the footprint's width, when a roof shape is mapped without its height
 RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
