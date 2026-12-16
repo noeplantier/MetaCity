@@ -1131,6 +1131,78 @@ const LANDMARKS = {
       }
     }
   },
+
+  28(mesh, b, info) {           // London Eye: a wheel hung from an A-frame on the land side, 32 capsules
+    const { box } = b;
+    const { ux, uz } = box;
+    let wx = uz, wz = -ux;                      // across the wheel; the A-frame leans back, away from the river (east)
+    if (wx < 0) { wx = -wx; wz = -wz; }
+    const HUB = 69.9, RIM = [56, 62], POD = 65.4, SEG = 48, SPOKES = 32;     // as surveyed: axle height, rim, capsule radius
+    const at = (u, y, w) => [box.cx + ux * u + wx * w, y, box.cz + uz * u + wz * w];
+    const on = (radius, turn, w) => at(radius * Math.sin(turn), HUB + radius * Math.cos(turn), w);
+    const tau = Math.PI * 2, steel = (colour, ...bar) => painted(mesh, colour, () => tube(mesh, ...bar, M.STEEL, info));
+    const white = [238, 240, 243], pale = [224, 226, 228], glass = [128, 166, 196], frame = [230, 228, 224];
+
+    // the rim: a truss of four chords with its lacing, 8.4 m across
+    for (const w of [-4.2, 4.2]) {
+      for (const [radius, r] of [[RIM[1], 0.48], [RIM[0], 0.36]]) {
+        for (let i = 0; i < SEG; i++) steel(white, on(radius, i / SEG * tau, w), on(radius, (i + 1) / SEG * tau, w), r, r, 5);
+      }
+      for (let i = 0; i < SEG; i += 2) {              // between the chords, in a zig-zag
+        const a = i / SEG * tau, c = (i + 1) / SEG * tau;
+        steel(pale, on(RIM[0], a, w), on(RIM[1], c, w), 0.16, 0.16, 3);
+        steel(pale, on(RIM[1], c, w), on(RIM[0], c + tau / SEG, w), 0.16, 0.16, 3);
+      }
+    }
+    for (let i = 0; i < SEG; i += 2) {                // across the rim
+      for (const radius of RIM) steel(pale, on(radius, i / SEG * tau, -4.2), on(radius, i / SEG * tau, 4.2), 0.14, 0.14, 3);
+    }
+
+    // the hub, and the cable spokes from each end of it to the inside of the rim
+    steel(white, at(0, HUB, -5.2), at(0, HUB, 6.4), 2.7, 2.7, 12);
+    for (const w of [-4.2, 4.2]) steel(white, at(0, HUB, w * 0.82), at(0, HUB, w * 1.02), 4.2, 4.2, 12);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < SPOKES; i++) {
+        const turn = (i + (side > 0 ? 0.5 : 0)) / SPOKES * tau;
+        steel(pale, on(3.6, turn, side * 3.6), on(RIM[0], turn + side * 0.03, side * 4.2), 0.1, 0.1, 3);
+      }
+    }
+
+    // the capsules sit outside the rim, 8 m long across the wheel, 4 m through
+    const profile = [[-4, 0.02], [-3.5, 1.0], [-2.6, 1.6], [-1.2, 1.94], [1.2, 1.94], [2.6, 1.6], [3.5, 1.0], [4, 0.02]];
+    for (let k = 0; k < 32; k++) {
+      const turn = (k + 0.5) / 32 * tau, s = Math.sin(turn), c = Math.cos(turn);
+      const centre = on(POD, turn, 0);
+      const radial = [ux * s, c, uz * s], tangent = [ux * c, -s, uz * c], across = [wx, 0, wz];
+      const ring = (t, r, a) => {
+        const k1 = Math.cos(a) * r, k2 = Math.sin(a) * r;
+        return [0, 1, 2].map(n => centre[n] + across[n] * t + radial[n] * k1 + tangent[n] * k2);
+      };
+      mesh.tint = glass;
+      for (let j = 0; j < profile.length - 1; j++) {
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * tau, a2 = (i + 1) / 8 * tau, m = (a + a2) / 2;
+          const [t0, r0] = profile[j], [t1, r1] = profile[j + 1];
+          mesh.face([ring(t0, r0, a), ring(t0, r0, a2), ring(t1, r1, a2), ring(t1, r1, a)], M.STEEL, info,
+                    [0, 1, 2].map(n => radial[n] * Math.cos(m) + tangent[n] * Math.sin(m)));
+        }
+      }
+      mesh.tint = null;
+      steel(pale, on(RIM[1], turn, -2.2), on(POD - 1.6, turn, -2.2), 0.2, 0.2, 4);    // the arms that hold it
+      steel(pale, on(RIM[1], turn, 2.2), on(POD - 1.6, turn, 2.2), 0.2, 0.2, 4);
+    }
+
+    // the A-frame: two legs from the axle's rear bearing down to feet 25 m behind the wheel, braced between
+    const apex = [at(-0.5, HUB, 4.8), at(0.5, HUB, 4.8)];
+    for (const [side, top] of [[-1, apex[0]], [1, apex[1]]]) {
+      const foot = at(side * 12.6, 0, 36.4);
+      steel(frame, top, foot, 1.35, 1.85, 8);
+      painted(mesh, [150, 152, 156], () => mesh.box(foot[0], foot[2], 6, 5, 0, 1.4, M.STEEL, info, ux, uz));
+    }
+    const leg = (side, t) => at(side * (0.5 + 12.1 * t), HUB * (1 - t), 4.8 + 31.6 * t);
+    for (const t of [0.35, 0.65]) steel(frame, leg(-1, t), leg(1, t), 0.5, 0.5, 6);
+    steel(frame, apex[0], apex[1], 1.2, 1.2, 8);
+  },
 };
 
 // ---------------------------------------------------------------------------------- buildings

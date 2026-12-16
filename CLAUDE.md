@@ -26,6 +26,11 @@
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
+- Run `tools/build_web_data.py` with `/usr/bin/python3` (3.9): from Python 3.12 on, `sum()` of floats rounds
+  differently and some facade seeds change, so the other districts' files would all differ.
+- The London Eye (landmark 28 in `worker.js`) is drawn by hand on the footprint OpenStreetMap gives it: smooth
+  rim, spokes, 32 capsules and the A-frame, at the axle height and radii surveyed from OpenStreetMap's own
+  3D parts. Those parts (wheel, capsules, legs) give way to it in `wheel_parts()` of the data builder.
 - The public site changes only when `gh-pages` is pushed.
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
