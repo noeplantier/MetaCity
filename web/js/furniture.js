@@ -4,7 +4,7 @@
 
 const GREEN_PARIS = [38, 74, 56], RED_LONDON = [186, 24, 30];
 
-/// Returns where the signals stand, for traffic.js to light: per signal the junction it guards
+/// Leaves in `furnish.signals` where the signals stand, for traffic.js to light: per signal the junction it guards
 /// (x, z), the way its street leaves it (dx, dz), how far back the traffic must stop, and where
 /// the red, amber and green lenses are (x, y, z each).
 function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
@@ -249,5 +249,5 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     }
     signals.push(node[0], node[1], dx, dz, back, ...lens.flatMap(([u, y]) => { const [px, , pz] = s.P(u, y, 0.2); return [px, s.mesh.base + y, pz]; }));
   }
-  return signals;
+  furnish.signals = signals;
 }

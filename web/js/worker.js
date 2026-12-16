@@ -2228,7 +2228,7 @@ function build(buffer, city, pois = [], profile = null) {
     ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props }) : free;
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   furnishKit(kit, district.roads, free, ground, look);
-  const signals = furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
+  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
   if (city === BALI) {
     const beaches = district.greens.filter(g => g.kind === 8 && g.ring.length >= 3);
     baliLife({
@@ -2289,7 +2289,7 @@ function build(buffer, city, pois = [], profile = null) {
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
     walk: { coords: new Float32Array(walkCoords), starts: new Uint32Array(walkStarts) },
-    signals: new Float32Array(signals),
+    signals: new Float32Array(furnish.signals || []),        // where furnish put the signals
     center,
     bounds,
     openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
