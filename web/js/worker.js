@@ -2391,10 +2391,11 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
                         out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
-      for (const c of [...out.chunks, ...out.details, ...out.ground.parts]) transfer.push(c.vertices, c.indices.buffer);
+      for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
       for (const list of Object.values(out.props)) transfer.push(list.buffer);
       for (const list of Object.values(out.kit)) transfer.push(list.buffer);
       if (out.relief) transfer.push(out.relief.heights.buffer, out.relief.indices.buffer);
+      for (const part of out.ground.parts) transfer.push(part.vertices, part.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {
       self.postMessage({ id, error: String(error && error.stack || error) });

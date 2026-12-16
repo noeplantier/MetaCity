@@ -619,14 +619,19 @@ void main() {
 }`;
 
 // The relief is kept as its grid of heights: the vertex number gives the column and the row (see
-// reliefGrid in worker.js). RELIEF_VS and RELIEF_AT turn the ground and shadow shaders into that
-// version, which has no other attribute than the height.
+// reliefGrid in worker.js). RELIEF_VS turns the ground shader into that version and RELIEF_SHADOW_VS
+// is the shadow pass's; neither has any other attribute than the height.
 const RELIEF_VS = source => source.replace('#version 300 es', '#version 300 es\n#define RELIEF 1');
 const RELIEF_IN = `layout(location = 0) in float aHeight;     // tenths of a metre
 uniform vec4 uGrid;                                // first column, first row, spacing, columns
 uniform float uRow;                                // the row this tile starts at`;
 const RELIEF_AT = `vec3(uGrid.x + float(gl_VertexID % int(uGrid.w)) * uGrid.z, aHeight * 0.1,
                       uGrid.y + (uRow + float(gl_VertexID / int(uGrid.w))) * uGrid.z)`;
+
+const RELIEF_SHADOW_VS = `#version 300 es
+${RELIEF_IN}
+uniform mat4 uLight;
+void main() { gl_Position = uLight * vec4(${RELIEF_AT}, 1.0); }`;
 
 const GROUND_VS = `#version 300 es
 #ifdef RELIEF
@@ -1143,19 +1148,9 @@ void main() {
 }`;
 
 const SHADOW_VS = `#version 300 es
-#ifdef RELIEF
-${RELIEF_IN}
-#else
 layout(location = 0) in vec3 aPos;
-#endif
 uniform mat4 uLight;
-void main() {
-#ifdef RELIEF
-  gl_Position = uLight * vec4(${RELIEF_AT}, 1.0);
-#else
-  gl_Position = uLight * vec4(aPos, 1.0);
-#endif
-}`;
+void main() { gl_Position = uLight * vec4(aPos, 1.0); }`;
 
 const TREE_SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -1440,7 +1435,7 @@ export class Renderer {
       blob: this.program(BLOB_VS, BLOB_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
-      shadowRelief: this.program(RELIEF_VS(SHADOW_VS), EMPTY_FS),
+      shadowRelief: this.program(RELIEF_SHADOW_VS, EMPTY_FS),
       treeShadow: this.program(TREE_SHADOW_VS, EMPTY_FS),
       mark: this.program(MARK_VS, MARK_FS),
       plan: this.program(PLAN_VS, MARK_FS),
