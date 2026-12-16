@@ -18,7 +18,9 @@
   crossing signals into small tiles of their own, drawn only near the camera.
 - Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
   and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
-  close detail as instances: written into the meshes it cost 160 MB on Canggu. It is typical
+  close detail as instances: written into the meshes it cost 160 MB on Canggu. The foot, ridge
+  and posts of a house are instances too: `put(..., across)` stretches a copy along z, the depth
+  riding in the paint number (whole 1/20 m ahead of the fraction, `uProps == 2`). It is typical
   layout, not surveyed.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there

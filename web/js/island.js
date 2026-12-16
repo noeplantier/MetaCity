@@ -4,12 +4,15 @@
 // stretched along x and y.
 // Parts, coloured by the tree shader: 1 foliage, 4 bloom, 10 pale stone, 11 brick, 12 teak,
 // 13 gold, 14 black thatch, 15 dark stone, 16 white, 17 dark, 18 the lane's masonry, 19 a bright
-// paint chosen per copy, 20 skin, 21 bamboo.
+// paint chosen per copy, 20 skin, 21 bamboo, 22 to 24 the foot, slab and ridge of a house (flat
+// colours that the shader darkens like the stone of the house walls they stand against).
+// A copy may also be stretched along z (the shapes that say "a unit box" below): the paint number
+// carries the stretch as whole twentieths of a metre before its fraction (see `put` in bali.js).
 
 import { triangle, quad, brick, block, beam, outward, drum } from './shapes.js';
 
 const STONE = 10, BRICK = 11, TEAK = 12, GOLD = 13, IJUK = 14, SHADE = 15, WHITE = 16, DARK = 17,
-      WALL = 18, BRIGHT = 19, SKIN = 20, BAMBOO = 21;
+      WALL = 18, BRIGHT = 19, SKIN = 20, BAMBOO = 21, FOOT = 22, SLAB = 23, RIDGE = 24;
 
 /// A four-sided point, `size` wide.
 function spike(out, x, y0, y1, z, size, part) {
@@ -117,6 +120,9 @@ const SHAPES = {
     tuft(o, 0.05, 1.86, 0.06, 0.32, 0.28, 0.26, 4);
     tuft(o, 0.3, 1.12, 0.28, 0.24, 0.3, 0.16, 4);
   },
+  plinth(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, FOOT); },             // a unit box: the foot of a house
+  slab(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, SLAB); },               // a unit box in pale stone
+  ridge(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, RIDGE); },             // a unit box in black thatch
   post(o) { brick(o, -0.08, 0.08, 0, 1, -0.08, 0.08, TEAK); },           // a metre high
   base(o) {
     brick(o, -0.17, 0.17, 0, 0.16, -0.17, 0.17, STONE);
