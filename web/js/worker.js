@@ -1059,6 +1059,94 @@ const LANDMARKS = {
       for (let r = 2; r <= 8.4; r += 0.8) tube(mesh, P(r, 0), P(r, 1.5), 0.06, 0.06, 4, M.WOOD, stone);
     }
   },
+  34(mesh, b, info) {           // Musée d'Orsay: the 1900 station, a stone front around a barrel-vaulted hall
+    const { ring, box } = b;
+    const stone = { ...info, style: STYLE.government };
+    let { ux, uz } = box;
+    let wx = -uz, wz = ux;                                  // across the building; the Seine is on the north side
+    if (wz > 0) { wx = -wx; wz = -wz; ux = -ux; uz = -uz; }
+    const at = (u, w, y) => [box.cx + ux * u + wx * w, y, box.cz + uz * u + wz * w];
+    const L = box.len, W = box.wid, eave = 23, crown = 36, half = Math.min(21, W * 0.3);
+    mesh.walls(ring, 0, eave, M.WALL, stone);
+    mesh.cap(ring, eave, M.FLAT, stone);
+    // the cornice that runs round the stone front
+    painted(mesh, [216, 208, 190], () => mesh.walls(ring.map(p => [p[0] - (p[0] - box.cx) * 0.012, p[1] - (p[1] - box.cz) * 0.012]), eave - 0.9, eave + 0.7, M.STONE, stone));
+    // two end pavilions with mansard roofs, where the station's hotel and its clocks stand
+    for (const side of [-1, 1]) {
+      const u = side * (L / 2 - 15), ring2 = rect(box.cx + ux * u, box.cz + uz * u, 24, W - 7, ux, uz);
+      painted(mesh, [220, 212, 194], () => mesh.walls(ring2, eave, eave + 6.5, M.STONE, stone));
+      const top = rect(box.cx + ux * u, box.cz + uz * u, 17, W - 14, ux, uz);
+      painted(mesh, [96, 104, 112], () => mesh.loft(ring2, eave + 6.5, top, eave + 11, M.LEAD, stone));
+      painted(mesh, [96, 104, 112], () => mesh.cap(top, eave + 11, M.LEAD, stone));
+    }
+    // the barrel vault of the great hall, in zinc, with a glazed arch at each end
+    const SEG = 14, u0 = -L / 2 + 31, u1 = L / 2 - 31;
+    const arc = k => { const t = Math.PI * k / SEG; return [Math.cos(t) * half, eave + Math.sin(t) * (crown - eave)]; };
+    painted(mesh, [138, 148, 156], () => {
+      for (let k = 0; k < SEG; k++) {
+        const [w0, y0] = arc(k), [w1, y1] = arc(k + 1), tm = Math.PI * (k + 0.5) / SEG;
+        mesh.face([at(u0, w0, y0), at(u1, w0, y0), at(u1, w1, y1), at(u0, w1, y1)], M.LEAD, stone,
+                  [wx * Math.cos(tm), Math.sin(tm), wz * Math.cos(tm)], [[0, 0], [u1 - u0, 0], [u1 - u0, 2.5], [0, 2.5]]);
+      }
+    });
+    for (const [u, dir] of [[u0, -1], [u1, 1]]) {
+      const fan = [];
+      for (let k = 0; k <= SEG; k++) { const [w, y] = arc(k); fan.push(at(u, w, y)); }
+      mesh.face(fan, M.GLASS, stone, [ux * dir, 0, uz * dir]);
+      for (let k = 1; k < SEG; k += 2) {                       // the iron ribs of the glass
+        const [w, y] = arc(k);
+        painted(mesh, [58, 62, 66], () => tube(mesh, at(u, w, y), at(u, w * 0.0, eave), 0.12, 0.12, 4, M.STEEL, stone));
+      }
+    }
+    // the two big clocks on the Seine front, set in its end pavilions
+    for (const side of [-1, 1]) {
+      const [x, , z] = at(side * (L / 2 - 15), -(W - 7) / 2 - 0.15, 0), s = 3.6;
+      const sx = ux * s, sz = uz * s;
+      mesh.face([[x - sx, eave + 1.6, z - sz], [x + sx, eave + 1.6, z + sz], [x + sx, eave + 8.8, z + sz], [x - sx, eave + 8.8, z - sz]],
+                M.CLOCK, info, [wx, 0, wz], [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
+    }
+    // the long arcade along the Seine front: columns between tall arched bays
+    painted(mesh, [210, 202, 184], () => {
+      const bays = Math.floor((L - 56) / 7);
+      for (let i = 0; i <= bays; i++) {
+        const u = -(L - 56) / 2 + (L - 56) / bays * i;
+        mesh.box(...[box.cx + ux * u + wx * (-W / 2 - 0.4), box.cz + uz * u + wz * (-W / 2 - 0.4)], 0.9, 1.6, 0, eave - 1, M.STONE, stone, ux, uz);
+      }
+    });
+  },
+
+  35(mesh, b, info) {           // Moulin Rouge: the red windmill over the cabaret's entrance
+    const { ring, h } = b;
+    const stone = { ...info, style: STYLE.government };
+    mesh.walls(ring, 0, h, M.WALL, stone);
+    mesh.cap(ring, h, M.FLAT, stone);
+    // the entrance is the front edge on the Boulevard de Clichy (read off the surveyed outline): its
+    // middle and the way it faces, to the south and a little west
+    const front = [-792.4, 290.4], fx = -0.335, fz = 0.945, rx = fz, rz = -fx, red = [186, 28, 30];
+    const at = (r, f, y) => [front[0] + rx * r + fx * f, y, front[1] + rz * r + fz * f];
+    const [mx, , mz] = at(0, -4.2, 0);
+    // a red tower that stands above the front, tapering to a pointed cap
+    painted(mesh, red, () => {
+      mesh.loft(rect(mx, mz, 8.4, 8.4, rx, rz), h - 1, rect(mx, mz, 6.4, 6.4, rx, rz), h + 8, M.STONE, stone);
+      mesh.loft(rect(mx, mz, 7.2, 7.2, rx, rz), h + 8, rect(mx, mz, 0.5, 0.5, rx, rz), h + 14, M.LEAD, stone);
+    });
+    // a lit red band along the front, under the roofline
+    painted(mesh, red, () => mesh.box(front[0] + fx * 0.15, front[1] + fz * 0.15, 21, 0.4, h - 3.2, h - 1.4, M.STONE, stone, rx, rz));
+    // the four sails on the face of the tower, lit along their ribs
+    const hub = at(0, 0.3, h + 4.4);
+    tube(mesh, at(0, -2, h + 4.4), hub, 0.5, 0.5, 8, M.STEEL, info);
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, d = [Math.cos(a), Math.sin(a)];
+      const tip = at(d[0] * 7.6, 0.3, h + 4.4 + d[1] * 7.6);
+      painted(mesh, red, () => tube(mesh, hub, tip, 0.3, 0.2, 5, M.STEEL, info));
+      for (const s of [-1.2, 1.2]) {                                        // the lit ribs on each side of the arm
+        const from = at(d[0] * 1.9 - d[1] * s, 0.5, h + 4.4 + d[1] * 1.9 + d[0] * s);
+        const to = at(d[0] * 7.6 - d[1] * s, 0.5, h + 4.4 + d[1] * 7.6 + d[0] * s);
+        painted(mesh, [250, 226, 150], () => tube(mesh, from, to, 0.08, 0.08, 4, M.STEEL, info));
+      }
+    }
+  },
+
   25(mesh, b, info) {           // a Balinese temple ground: its wall follows the slope, edge by edge
     const stone = [214, 208, 190], brick = b.wallColour || [190, 112, 84];
     const height = (x, z) => (b.ground ? b.ground(x, z) : 0);
