@@ -1520,7 +1520,7 @@ function paintCrossings(flat, roads, scramble) {
       const centre = [p[0] + arm.dx * away, p[1] + arm.dz * away];
       if (placed.some(o => Math.hypot(o[0] - centre[0], o[1] - centre[1]) < 9)) continue;
       placed.push(centre);
-      junctions.push({ centre, dx: arm.dx, dz: arm.dz, width: ROAD_WIDTH[arm.kind] });
+      junctions.push({ centre, dx: arm.dx, dz: arm.dz, width: ROAD_WIDTH[arm.kind], node: p, back: away + 5 });
       flat.crossing(centre, arm.dx, arm.dz, ROAD_WIDTH[arm.kind], 3.6);
     }
   }
@@ -2422,6 +2422,7 @@ function build(buffer, city, pois = [], profile = null) {
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
     walk: { coords: new Float32Array(walkCoords), starts: new Uint32Array(walkStarts) },
+    signals: new Float32Array(furnish.signals || []),        // where furnish put the signals
     center,
     bounds,
     openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
@@ -2437,7 +2438,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
                         out.pick.heights.buffer, out.pick.bases.buffer, out.pick.starts.buffer,
                         out.pick.ranges.buffer, out.pick.coords.buffer, out.walk.coords.buffer,
                         out.walk.starts.buffer, out.lanes.coords.buffer, out.lanes.starts.buffer,
-                        out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
+                        out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer, out.signals.buffer,
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
       for (const c of [...out.chunks, ...out.details, ...out.kerbs]) transfer.push(c.vertices, c.indices.buffer);
