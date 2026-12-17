@@ -18,6 +18,13 @@
 		068432A4D04558889720E4A7 /* ActivityEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70C283A461112F20A88A2D82 /* ActivityEntry.swift */; };
 		08230373213CCC693F88C8BD /* Elevation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659ED1362E9EC00D6660B67F /* Elevation.swift */; };
 		09CBEFA3921F3470BEE64E2B /* Ueno.json in Resources */ = {isa = PBXBuildFile; fileRef = C8F71BC6E7B3F4BADB508575 /* Ueno.json */; };
+		9193F238DD1B7494E260B3AD /* Myeongdong.json in Resources */ = {isa = PBXBuildFile; fileRef = 4976E89F71AA7244EEBF215A /* Myeongdong.json */; };
+		6EDE28B90C3B78AB7034FA5B /* Gangnam.json in Resources */ = {isa = PBXBuildFile; fileRef = CD4E94EF82C580037B927A42 /* Gangnam.json */; };
+		7C37D8A2163022E51CD5B6C2 /* Hongdae.json in Resources */ = {isa = PBXBuildFile; fileRef = 125C1C597BB04232A830D23D /* Hongdae.json */; };
+		3CF43E422E94B56C3FAD73D0 /* Gyeongbokgung.json in Resources */ = {isa = PBXBuildFile; fileRef = 2A3ED292B51D7F0AE44E1361 /* Gyeongbokgung.json */; };
+		DA0DD13ACE8E652DB8DA67C5 /* Haeundae.json in Resources */ = {isa = PBXBuildFile; fileRef = BA95CBF0B7B1CD62CFA37E30 /* Haeundae.json */; };
+		2427AE8BE4F16E6859394329 /* Gwangalli.json in Resources */ = {isa = PBXBuildFile; fileRef = A5D786BC649B17823F1FFE3A /* Gwangalli.json */; };
+		FB1FA3BBD04536CB9B4FFE8A /* Nampo.json in Resources */ = {isa = PBXBuildFile; fileRef = AE8FCC57B18FCD49B99B9610 /* Nampo.json */; };
 		0AFDF191591A1875B34AD1BC /* places_losangeles.json in Resources */ = {isa = PBXBuildFile; fileRef = C64A8C0F3C0D0C343042B732 /* places_losangeles.json */; };
 		0BA6FEE3C8038430338264F4 /* places_paris.json in Resources */ = {isa = PBXBuildFile; fileRef = 2AC7E659AA7A883EE1271D38 /* places_paris.json */; };
 		0C4C618D9AF9F07BD8623276 /* AuthViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D4DF3B4B556265B61A064EB /* AuthViewModelTests.swift */; };
@@ -39,6 +46,13 @@
 		15BC94727D9CC62749799F64 /* Kraton.json in Resources */ = {isa = PBXBuildFile; fileRef = 32F875E7E0E969798841551B /* Kraton.json */; };
 		15D805372B3E001ED0FA91CD /* activities_uluwatu.json in Resources */ = {isa = PBXBuildFile; fileRef = 93DE9663D0BD869B8745D574 /* activities_uluwatu.json */; };
 		16E21EB8A7D70893E05C534F /* pois_ueno.json in Resources */ = {isa = PBXBuildFile; fileRef = 500F75216361C4028DFE7FEC /* pois_ueno.json */; };
+		A2FF80A420735C8C1FDBBC01 /* pois_myeongdong.json in Resources */ = {isa = PBXBuildFile; fileRef = 6F69B234F2190138909DE436 /* pois_myeongdong.json */; };
+		B22167822B662204E0E340DD /* pois_gangnam.json in Resources */ = {isa = PBXBuildFile; fileRef = 5859E9A159CBF7911AF33E41 /* pois_gangnam.json */; };
+		6F6648C6B81142E4AF43706E /* pois_hongdae.json in Resources */ = {isa = PBXBuildFile; fileRef = BE617F72F747A122EC2B3047 /* pois_hongdae.json */; };
+		4D7EEDFA02573978AC89E1D3 /* pois_gyeongbokgung.json in Resources */ = {isa = PBXBuildFile; fileRef = 9E2446CC3D7AF67F04DB23EA /* pois_gyeongbokgung.json */; };
+		67CB75C03296F3A22CA7B74B /* pois_haeundae.json in Resources */ = {isa = PBXBuildFile; fileRef = CF0E10135041CE12F86FE4AA /* pois_haeundae.json */; };
+		6AB01D441B2A585D3D0AC895 /* pois_gwangalli.json in Resources */ = {isa = PBXBuildFile; fileRef = 27416441EE36AEAA7B3FD237 /* pois_gwangalli.json */; };
+		9AAC2A04AAE03E2A0750F0D3 /* pois_nampo.json in Resources */ = {isa = PBXBuildFile; fileRef = C3834EB9EA3F1868CED23429 /* pois_nampo.json */; };
 		198945B44CED1D98793E6A65 /* CityManifest.json in Resources */ = {isa = PBXBuildFile; fileRef = C351AC70EFE2A872C05B3197 /* CityManifest.json */; };
 		5184DBE7798F61A89B8035F5 /* building_names.json in Resources */ = {isa = PBXBuildFile; fileRef = 2868AB00F758CF65E160F963 /* building_names.json */; };
 		1ADE3362FD67BE9406C4BBC2 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 3800E35D4C98E5131A479B90 /* FirebaseAuth */; };
@@ -363,6 +377,13 @@
 		4C5621F73E38DB0923A12F3A /* activities_sanfrancisco.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activities_sanfrancisco.json; sourceTree = "<group>"; };
 		4EA402169193E6500DB97335 /* CentroStorico.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = CentroStorico.json; sourceTree = "<group>"; };
 		500F75216361C4028DFE7FEC /* pois_ueno.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ueno.json; sourceTree = "<group>"; };
+		6F69B234F2190138909DE436 /* pois_myeongdong.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_myeongdong.json; sourceTree = "<group>"; };
+		5859E9A159CBF7911AF33E41 /* pois_gangnam.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_gangnam.json; sourceTree = "<group>"; };
+		BE617F72F747A122EC2B3047 /* pois_hongdae.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_hongdae.json; sourceTree = "<group>"; };
+		9E2446CC3D7AF67F04DB23EA /* pois_gyeongbokgung.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_gyeongbokgung.json; sourceTree = "<group>"; };
+		CF0E10135041CE12F86FE4AA /* pois_haeundae.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_haeundae.json; sourceTree = "<group>"; };
+		27416441EE36AEAA7B3FD237 /* pois_gwangalli.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_gwangalli.json; sourceTree = "<group>"; };
+		C3834EB9EA3F1868CED23429 /* pois_nampo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_nampo.json; sourceTree = "<group>"; };
 		5054A14D4F034EC5C59CBB03 /* pois_ikebukuro.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = pois_ikebukuro.json; sourceTree = "<group>"; };
 		506225FA1D1F3C3D2A35DF0B /* LoginUseCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginUseCaseTests.swift; sourceTree = "<group>"; };
 		D4784AD0910798FC815CCE2E /* ContentIntegrityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentIntegrityTests.swift; sourceTree = "<group>"; };
@@ -491,6 +512,13 @@
 		C624BE7F5EE1E1D497BA665B /* Asakusa.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Asakusa.json; sourceTree = "<group>"; };
 		C64A8C0F3C0D0C343042B732 /* places_losangeles.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = places_losangeles.json; sourceTree = "<group>"; };
 		C8F71BC6E7B3F4BADB508575 /* Ueno.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Ueno.json; sourceTree = "<group>"; };
+		4976E89F71AA7244EEBF215A /* Myeongdong.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Myeongdong.json; sourceTree = "<group>"; };
+		CD4E94EF82C580037B927A42 /* Gangnam.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Gangnam.json; sourceTree = "<group>"; };
+		125C1C597BB04232A830D23D /* Hongdae.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Hongdae.json; sourceTree = "<group>"; };
+		2A3ED292B51D7F0AE44E1361 /* Gyeongbokgung.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Gyeongbokgung.json; sourceTree = "<group>"; };
+		BA95CBF0B7B1CD62CFA37E30 /* Haeundae.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Haeundae.json; sourceTree = "<group>"; };
+		A5D786BC649B17823F1FFE3A /* Gwangalli.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Gwangalli.json; sourceTree = "<group>"; };
+		AE8FCC57B18FCD49B99B9610 /* Nampo.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Nampo.json; sourceTree = "<group>"; };
 		C8F9ADAD5F656151AA57120D /* AppTextFieldStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTextFieldStyle.swift; sourceTree = "<group>"; };
 		CB01B813A7B8A7D6634AE881 /* activities_jakarta.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = activities_jakarta.json; sourceTree = "<group>"; };
 		CB0F3ED9C94DD8AC94B5B085 /* DistrictRealityKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistrictRealityKit.swift; sourceTree = "<group>"; };
@@ -916,6 +944,13 @@
 				BF39FD66B36E670ECC119D27 /* Shinjuku.json */,
 				DF1BFF1397B7CAC805B7036D /* SudirmanThamrin.json */,
 				C8F71BC6E7B3F4BADB508575 /* Ueno.json */,
+				4976E89F71AA7244EEBF215A /* Myeongdong.json */,
+				CD4E94EF82C580037B927A42 /* Gangnam.json */,
+				125C1C597BB04232A830D23D /* Hongdae.json */,
+				2A3ED292B51D7F0AE44E1361 /* Gyeongbokgung.json */,
+				BA95CBF0B7B1CD62CFA37E30 /* Haeundae.json */,
+				A5D786BC649B17823F1FFE3A /* Gwangalli.json */,
+				AE8FCC57B18FCD49B99B9610 /* Nampo.json */,
 				06DDE4440B2EA85213F6AFD3 /* Uluwatu.json */,
 				01A151083E85C11F7CC31145 /* VancouverDowntown.json */,
 				98C1567FE64A8BBC63824FCA /* VieuxBordeaux.json */,
@@ -1033,6 +1068,13 @@
 				C5DD3FF084482D2A83637B4A /* pois_shinjuku.json */,
 				294F90CE64CA0600D3518866 /* pois_sudirmanthamrin.json */,
 				500F75216361C4028DFE7FEC /* pois_ueno.json */,
+				6F69B234F2190138909DE436 /* pois_myeongdong.json */,
+				5859E9A159CBF7911AF33E41 /* pois_gangnam.json */,
+				BE617F72F747A122EC2B3047 /* pois_hongdae.json */,
+				9E2446CC3D7AF67F04DB23EA /* pois_gyeongbokgung.json */,
+				CF0E10135041CE12F86FE4AA /* pois_haeundae.json */,
+				27416441EE36AEAA7B3FD237 /* pois_gwangalli.json */,
+				C3834EB9EA3F1868CED23429 /* pois_nampo.json */,
 				E34E64A36006C250DDA753E4 /* pois_uluwatu.json */,
 				9DB8D24D43354F34CD17BC21 /* pois_vancouverdowntown.json */,
 				5BF0A4A2EEFCA03D706B8D05 /* pois_westminster.json */,
@@ -1221,6 +1263,13 @@
 				78F3214C9ADE2CE676BE955C /* SudirmanThamrin.json in Resources */,
 				C19F32FD58F0A846D085CA8D /* SudirmanThamrin_authored.json in Resources */,
 				09CBEFA3921F3470BEE64E2B /* Ueno.json in Resources */,
+				9193F238DD1B7494E260B3AD /* Myeongdong.json in Resources */,
+				6EDE28B90C3B78AB7034FA5B /* Gangnam.json in Resources */,
+				7C37D8A2163022E51CD5B6C2 /* Hongdae.json in Resources */,
+				3CF43E422E94B56C3FAD73D0 /* Gyeongbokgung.json in Resources */,
+				DA0DD13ACE8E652DB8DA67C5 /* Haeundae.json in Resources */,
+				2427AE8BE4F16E6859394329 /* Gwangalli.json in Resources */,
+				FB1FA3BBD04536CB9B4FFE8A /* Nampo.json in Resources */,
 				926F24C7F703554B130E77C2 /* Ueno_authored.json in Resources */,
 				45F9F4640296ABE0E29F0E97 /* Uluwatu.json in Resources */,
 				E3D2088A190BC630A3898EEF /* Uluwatu_authored.json in Resources */,
@@ -1308,6 +1357,13 @@
 				EBBB277B7E223E4F34FAA938 /* pois_shinjuku.json in Resources */,
 				55A13A473761760686C7447D /* pois_sudirmanthamrin.json in Resources */,
 				16E21EB8A7D70893E05C534F /* pois_ueno.json in Resources */,
+				A2FF80A420735C8C1FDBBC01 /* pois_myeongdong.json in Resources */,
+				B22167822B662204E0E340DD /* pois_gangnam.json in Resources */,
+				6F6648C6B81142E4AF43706E /* pois_hongdae.json in Resources */,
+				4D7EEDFA02573978AC89E1D3 /* pois_gyeongbokgung.json in Resources */,
+				67CB75C03296F3A22CA7B74B /* pois_haeundae.json in Resources */,
+				6AB01D441B2A585D3D0AC895 /* pois_gwangalli.json in Resources */,
+				9AAC2A04AAE03E2A0750F0D3 /* pois_nampo.json in Resources */,
 				7311C3A711E65F854C88526F /* pois_uluwatu.json in Resources */,
 				A7568A5A284C40ABB84AA11A /* pois_vancouverdowntown.json in Resources */,
 				01E85A7855D9626939F6D144 /* pois_westminster.json in Resources */,

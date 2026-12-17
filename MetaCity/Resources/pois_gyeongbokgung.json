@@ -1,0 +1,55 @@
+{
+  "districtId": "Gyeongbokgung",
+  "pois": [
+    {
+      "id": "gyeongbokgung_palace",
+      "name": "Gyeongbokgung Palace",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.57852,
+      "longitude": 126.97695,
+      "description": "The main palace of the Joseon dynasty, built in 1395 and rebuilt in 1867. Its throne hall, Geunjeongjeon, stands at the centre of the compound.",
+      "partnerURL": null
+    },
+    {
+      "id": "gwanghwamun_gate",
+      "name": "Gwanghwamun Gate",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.57594,
+      "longitude": 126.97681,
+      "description": "The main gate of Gyeongbokgung, rebuilt in 2010 on its original timber design, with the royal guard-changing ceremony held in front of it.",
+      "partnerURL": null
+    },
+    {
+      "id": "bukchon_hanok_village",
+      "name": "Bukchon Hanok Village",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.58239,
+      "longitude": 126.98586,
+      "description": "A hillside of traditional Korean houses (hanok) between Gyeongbokgung and Changdeokgung palaces. People still live here, and visitors are asked to keep quiet.",
+      "partnerURL": null
+    },
+    {
+      "id": "gyeonghoeru_pavilion",
+      "name": "Gyeonghoeru Pavilion",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 37.57972,
+      "longitude": 126.97592,
+      "description": "A two-storey banquet pavilion on stone pillars over a pond, used for state feasts inside the palace grounds.",
+      "partnerURL": null
+    },
+    {
+      "id": "insadong",
+      "name": "Insadong",
+      "category": "shop",
+      "tier": "standard",
+      "latitude": 37.57418,
+      "longitude": 126.98464,
+      "description": "A street of tea houses, calligraphy and craft shops and art galleries, with the Ssamziegil courtyard mall.",
+      "partnerURL": null
+    }
+  ]
+}

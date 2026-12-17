@@ -1,0 +1,55 @@
+{
+  "districtId": "Myeongdong",
+  "pois": [
+    {
+      "id": "myeongdong_cathedral",
+      "name": "Myeongdong Cathedral",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.56318,
+      "longitude": 126.98739,
+      "description": "Completed in 1898, the first Gothic Revival church built in Korea, in red and grey brick on a hill above the shopping streets. It is regarded as the mother church of Korean Catholicism.",
+      "partnerURL": null
+    },
+    {
+      "id": "myeongdong_shopping_street",
+      "name": "Myeongdong Shopping Street",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 37.56271,
+      "longitude": 126.98471,
+      "description": "Seoul's busiest pedestrian shopping district: cosmetics and fashion stores by day, and a lane of street-food carts that opens at dusk.",
+      "partnerURL": null
+    },
+    {
+      "id": "lotte_department_store",
+      "name": "Lotte Department Store Main Store",
+      "category": "shop",
+      "tier": "featured",
+      "latitude": 37.56499,
+      "longitude": 126.98187,
+      "description": "Flagship of Korea's largest department-store chain, opened in 1979 beside Lotte Hotel Seoul, with the Young Plaza and Avenuel wings across the street.",
+      "partnerURL": null
+    },
+    {
+      "id": "shinsegae_main_store",
+      "name": "Shinsegae Department Store Main Store",
+      "category": "shop",
+      "tier": "standard",
+      "latitude": 37.56037,
+      "longitude": 126.98089,
+      "description": "Korea's oldest department store, in a building from 1930 that began as a Mitsukoshi branch and now has a modern wing and a rooftop garden.",
+      "partnerURL": null
+    },
+    {
+      "id": "bank_of_korea_money_museum",
+      "name": "Bank of Korea Money Museum",
+      "category": "attraction",
+      "tier": "standard",
+      "latitude": 37.562,
+      "longitude": 126.98061,
+      "description": "Currency museum beside the Bank of Korea's Renaissance-style headquarters of 1912, from early coins to today's banknotes.",
+      "partnerURL": null
+    }
+  ]
+}

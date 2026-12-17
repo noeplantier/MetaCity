@@ -6,11 +6,11 @@ final class WebCityTests: XCTestCase {
     private let web = WebCity.shared
     private var districts: [DistrictEntry] { CityManifest.shared.allDistricts.filter { web.covers($0.id) } }
 
-    func testTheViewerDrawsTheTwentyThreeReferenceDistricts() {
-        XCTAssertEqual(web.districtIds.count, 23)
+    func testTheViewerDrawsTheThirtyDistricts() {
+        XCTAssertEqual(web.districtIds.count, 30)
         XCTAssertEqual(Set(districts.map(\.id)), web.districtIds, "a viewer district the app does not know")
         XCTAssertEqual(Set(web.districtIds.compactMap { web.path(for: $0)?.components(separatedBy: "/").first }),
-                       ["tokyo", "paris", "newyork", "london", "denpasar"])
+                       ["tokyo", "paris", "newyork", "london", "denpasar", "seoul", "busan"])
     }
 
     func testEveryDistrictShipsItsGeometryInTheApp() throws {

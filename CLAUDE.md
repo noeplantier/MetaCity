@@ -2,8 +2,8 @@
 
 ## Two 3D renderers — read this first (2026-12-13)
 
-- The **web viewer in `web/` is the reference** for 3D. It draws the 23 districts of Tokyo, Paris,
-  New York, London and Bali **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
+- The **web viewer in `web/` is the reference** for 3D. It draws the 30 districts of Tokyo, Paris,
+  New York, London, Bali, Seoul and Busan **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
   `WebCity.swift`). The folder is bundled as it is (folder reference, works offline).
 - Which districts it covers comes from `web/data/index.json`; no list in Swift.
 - `DistrictRealityKit` / `DistrictRealityView` now draw **only the other 20 districts**.
@@ -61,6 +61,21 @@
   Check a rendering feature in its captures, not from the code alone.
 - Street-level detail (each city's trees, lamps, bollards, bins) is drawn only in the districts of
   `STREET_PILOT` (`web/js/renderer.js`): one per city, until the user has approved it.
+
+## Seoul and Busan (2026-12-17)
+
+- Seven Korean districts, drawn by the web viewer: `seoul` (Myeongdong, Gangnam, Hongdae, Gyeongbokgung) and
+  `busan` (Haeundae, Gwangalli, Nampo). They go through the same pipeline as the other cities:
+  `tools/fetch_district_data.py` (Overpass) -> `MetaCity/Resources/Districts/<Id>.json`, then
+  `tools/fetch_web_extras.py` and `tools/build_web_extras.py` (water, bridges, 3D parts, relief), then
+  `python3 tools/build_web_data.py`. The cities are listed in `tools/build_web_data.py` (`CITIES`) and in both extras tools.
+- `tools/fetch_district_data.py` now reads a tagged `height` before the floor count, takes `--floor-height`
+  (metres per storey; Korea was built with 3.3, the default 4.0 is unchanged) and refuses an answer over 40 MB.
+- OpenStreetMap names in Korea are Hangul: `tools/check_places.py` needs the OSM name as an alias for every place.
+- OpenStreetMap is patchy there (Busan's old town, Haeundae's towers): most buildings keep an estimated height. A
+  surveyed source would need its own licence check, as PLATEAU had for Tokyo.
+- A new district file or places file needs its four entries in `MetaCity.xcodeproj/project.pbxproj`, and
+  `python3 tools/build_building_name_index.py` must be run again (a test checks both).
 
 ## Date: 2026-07-21
 

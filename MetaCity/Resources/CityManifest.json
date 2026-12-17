@@ -1174,6 +1174,167 @@
               "supportsAR": false
             }
           ]
+        },
+        {
+          "id": "seoul",
+          "displayName": "Seoul",
+          "shortName": "SEL",
+          "anchor": {
+            "latitude": 37.5665,
+            "longitude": 126.978
+          },
+          "mapZoomRadius": 12000,
+          "markerColor": "#3F8EFC",
+          "markerHeight": 1.0,
+          "districts": [
+            {
+              "id": "Myeongdong",
+              "displayName": "Myeongdong",
+              "anchor": {
+                "latitude": 37.5636,
+                "longitude": 126.985
+              },
+              "boundingBox": {
+                "south": 37.5585,
+                "west": 126.978,
+                "north": 37.5685,
+                "east": 126.992
+              },
+              "focusBuildingName": "Myeongdong Cathedral",
+              "moodKey": "shibuyaNeon",
+              "dataBundled": true,
+              "dataPath": "Districts/Myeongdong.json",
+              "supportsAR": false
+            },
+            {
+              "id": "Gangnam",
+              "displayName": "Gangnam",
+              "anchor": {
+                "latitude": 37.5,
+                "longitude": 127.0335
+              },
+              "boundingBox": {
+                "south": 37.495,
+                "west": 127.025,
+                "north": 37.506,
+                "east": 127.042
+              },
+              "focusBuildingName": "Gangnam Finance Center",
+              "moodKey": "skyscraperCorridor",
+              "dataBundled": true,
+              "dataPath": "Districts/Gangnam.json",
+              "supportsAR": false
+            },
+            {
+              "id": "Hongdae",
+              "displayName": "Hongdae",
+              "anchor": {
+                "latitude": 37.556,
+                "longitude": 126.9235
+              },
+              "boundingBox": {
+                "south": 37.5505,
+                "west": 126.9165,
+                "north": 37.5615,
+                "east": 126.9305
+              },
+              "focusBuildingName": "Hongdae Street",
+              "moodKey": "shibuyaNeon",
+              "dataBundled": true,
+              "dataPath": "Districts/Hongdae.json",
+              "supportsAR": false
+            },
+            {
+              "id": "Gyeongbokgung",
+              "displayName": "Gyeongbokgung",
+              "anchor": {
+                "latitude": 37.5785,
+                "longitude": 126.979
+              },
+              "boundingBox": {
+                "south": 37.5725,
+                "west": 126.9705,
+                "north": 37.5845,
+                "east": 126.9885
+              },
+              "focusBuildingName": "Gyeongbokgung Palace",
+              "moodKey": "sacredSite",
+              "dataBundled": true,
+              "dataPath": "Districts/Gyeongbokgung.json",
+              "supportsAR": false
+            }
+          ]
+        },
+        {
+          "id": "busan",
+          "displayName": "Busan",
+          "shortName": "PUS",
+          "anchor": {
+            "latitude": 35.1796,
+            "longitude": 129.0756
+          },
+          "mapZoomRadius": 10000,
+          "markerColor": "#18B7C4",
+          "markerHeight": 1.0,
+          "districts": [
+            {
+              "id": "Haeundae",
+              "displayName": "Haeundae",
+              "anchor": {
+                "latitude": 35.1625,
+                "longitude": 129.1645
+              },
+              "boundingBox": {
+                "south": 35.1565,
+                "west": 129.153,
+                "north": 35.1685,
+                "east": 129.176
+              },
+              "focusBuildingName": "Haeundae Beach",
+              "moodKey": "skyscraperCorridor",
+              "dataBundled": true,
+              "dataPath": "Districts/Haeundae.json",
+              "supportsAR": false
+            },
+            {
+              "id": "Gwangalli",
+              "displayName": "Gwangalli",
+              "anchor": {
+                "latitude": 35.148,
+                "longitude": 129.12
+              },
+              "boundingBox": {
+                "south": 35.137,
+                "west": 129.111,
+                "north": 35.157,
+                "east": 129.133
+              },
+              "focusBuildingName": "Gwangan Bridge",
+              "moodKey": "skyscraperCorridor",
+              "dataBundled": true,
+              "dataPath": "Districts/Gwangalli.json",
+              "supportsAR": false
+            },
+            {
+              "id": "Nampo",
+              "displayName": "Nampo",
+              "anchor": {
+                "latitude": 35.099,
+                "longitude": 129.03
+              },
+              "boundingBox": {
+                "south": 35.0935,
+                "west": 129.023,
+                "north": 35.1045,
+                "east": 129.037
+              },
+              "focusBuildingName": "Busan Tower",
+              "moodKey": "shibuyaNeon",
+              "dataBundled": true,
+              "dataPath": "Districts/Nampo.json",
+              "supportsAR": false
+            }
+          ]
         }
       ]
     }

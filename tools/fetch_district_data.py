@@ -24,14 +24,18 @@ import json
 import math
 import os
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 USER_AGENT = "MetaCityResearch/1.0 (educational iOS app prototype)"
+FLOOR_HEIGHT = 4.0                # metres per storey where only building:levels is tagged (--floor-height)
+MAX_BYTES = 40_000_000            # an answer larger than this is refused rather than stored
 
 # Hand-verified real heights for named landmarks the generic OSM tags don't capture (no `height`
-# tag exists anywhere in this dataset — see the audit). Keep this list small and sourced; anything
+# tag exists in the Jakarta and Bali data — see the audit; Seoul and Busan carry many, and they are used). Keep this list small and sourced; anything
 # not in it falls back to the building:levels-based or style-based estimate below, both flagged
 # isHeightEstimated=true so the app never claims false precision.
 KNOWN_HEIGHTS_METERS = {
@@ -468,7 +472,7 @@ def fetch_overpass(bbox, cache_path):
 
     south, west, north, east = bbox
     query = f"""
-    [out:json][timeout:90];
+    [out:json][timeout:180][maxsize:536870912];
     (
       way["building"]({south},{west},{north},{east});
       way["highway"]({south},{west},{north},{east});
@@ -497,11 +501,30 @@ def fetch_overpass(bbox, cache_path):
     out geom;
     """
     body = urllib.parse.urlencode({"data": query}).encode()
-    req = urllib.request.Request(OVERPASS_URL, data=body, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=90) as resp:
-        data = json.load(resp)
+    for attempt in range(6):
+        req = urllib.request.Request(OVERPASS_URL, data=body, headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=240) as resp:
+                raw = bytearray()
+                while chunk := resp.read(1 << 16):
+                    raw += chunk
+                    if len(raw) > MAX_BYTES:
+                        sys.exit(f"stopped: the answer passes {MAX_BYTES / 1e6:.0f} MB; use a smaller --bbox")
+            data = json.loads(bytes(raw))
+            break
+        except urllib.error.HTTPError as error:             # busy or slowing us down: wait and ask again
+            if error.code not in (429, 502, 503, 504) or attempt == 5:
+                raise
+        except OSError:
+            if attempt == 5:
+                raise
+        time.sleep(20 * (attempt + 1))
+    if data.get("remark"):
+        sys.exit(f"stopped: the server reported: {data['remark'][:200]}")
+    print(f"downloaded {len(raw) / 1e6:.1f} MB", file=sys.stderr)
     if cache_path:
-        json.dump(data, open(cache_path, "w"))
+        with open(cache_path, "w") as f:
+            json.dump(data, f)
     return data
 
 
@@ -651,12 +674,21 @@ def preliminary_height(tags, name):
     whatever the area's generic low-rise fallback is (see classify_style)."""
     if name in KNOWN_HEIGHTS_METERS:
         return KNOWN_HEIGHTS_METERS[name], False
+    surveyed = tags.get("height") or tags.get("building:height")
+    if surveyed:
+        try:
+            value = float(surveyed.lower().replace("m", "").replace(",", ".").strip())
+            if 3.0 <= value <= 700.0:               # a tagged height, in metres, beats a floor count
+                return value, False
+        except ValueError:
+            pass
     levels = tags.get("building:levels")
     if levels:
         try:
-            # 0 or less is a tagging mistake; estimate rather than extrude a flat building.
-            if float(levels) > 0:
-                return float(levels) * 4.0, False
+            # 0 or less, or more storeys than any tower in Korea has (123), is a tagging mistake:
+            # estimate rather than extrude a flat building or a needle.
+            if 0 < float(levels) <= 125:
+                return float(levels) * FLOOR_HEIGHT, False
         except ValueError:
             pass
     return None, True
@@ -873,7 +905,11 @@ def main():
              "'haussmannien' (Paris), 'bordelaisClassical' (Bordeaux — warm amber-gold limestone), "
              "'medieval' (Vieux-Rennes, historic French towns), 'modernConcrete' (Tokyo contemporary)."
     )
+    parser.add_argument("--floor-height", type=float, default=4.0,
+                        help="metres per storey when only building:levels is tagged (default 4.0; Seoul and Busan use 3.3)")
     args = parser.parse_args()
+    global FLOOR_HEIGHT
+    FLOOR_HEIGHT = args.floor_height
 
     data = fetch_overpass(args.bbox, args.cache)
     elements = data["elements"]

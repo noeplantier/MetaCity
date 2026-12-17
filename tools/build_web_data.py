@@ -41,9 +41,9 @@ ADD_SHAPE = {30}
 # roof rise as a share of the footprint's width, when a roof shape is mapped without its height
 RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
-# The five cities the web viewer ships, in menu order.
+# The cities the web viewer ships, in menu order.
 CITIES = [("tokyo", "Tokyo"), ("paris", "Paris"), ("newyork", "New York"),
-          ("london", "Londres"), ("denpasar", "Bali")]
+          ("london", "Londres"), ("denpasar", "Bali"), ("seoul", "Séoul"), ("busan", "Busan")]
 
 # Order matters: the shader and the geometry worker index these.
 STYLES = ["modernGlass", "modernConcrete", "colonial", "government", "religious", "balinese",
