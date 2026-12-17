@@ -69,6 +69,8 @@ LANDMARKS = {
     ("Shibuya", "Shibuya 109"): (22, None),
     ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): (23, None),
     ("Montmartre", "Moulin de la Galette"): (24, None),
+    ("SaintGermain", "Musée d'Orsay"): (34, "Musée d'Orsay"),
+    ("Montmartre", "La Machine du Moulin Rouge"): (35, "Moulin Rouge"),
     ("Montmartre", "Basilique du Sacré-Cœur"): (1, "Sacré-Cœur"),
     ("LeMarais", "Trésor de Notre-Dame"): (2, "Notre-Dame"),
     ("LaDefense", "Grande Arche de la Défense"): (3, "Grande Arche"),
