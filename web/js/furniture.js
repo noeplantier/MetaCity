@@ -8,7 +8,7 @@ const GREEN_PARIS = [38, 74, 56], RED_LONDON = [186, 24, 30];
 /// (x, z), the way its street leaves it (dx, dz), how far back the traffic must stop, and where
 /// the red, amber and green lenses are (x, y, z each).
 function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
-  const { tube, painted, M, ROAD_WIDTH, random } = kit;
+  const { tube, painted, M, ROAD_WIDTH, random, props } = kit;
   const signals = [];
   const info = { seed: 0, style: 0, flags: 0 };
   const rnd = random(4177);

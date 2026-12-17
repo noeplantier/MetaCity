@@ -45,8 +45,10 @@
   and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
   close detail as instances: written into the meshes it cost 160 MB on Canggu. The foot, ridge
   and posts of a house are instances too: `put(..., across)` stretches a copy along z, the depth
-  riding in the paint number (whole 1/20 m ahead of the fraction, `uProps == 2`). It is typical
-  layout, not surveyed.
+  riding in the paint number (whole 1/20 m ahead of the fraction, `uProps == 2`). So are the
+  family temples (`temple23` to `temple35`, also drawn into the plan map so their yards stay built
+  ground), and the penjors, altars and vendor carts along the lanes (`furniture.js` hands them to
+  `props`). It is typical layout, not surveyed.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
