@@ -16,6 +16,11 @@
   `in-app` class, so lay out new controls under the native header and above the tab bar.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
+- The geometry worker packs each block of building mesh at 24 bytes a vertex: positions and the
+  ground height are 16-bit steps inside the block (`origin` and `scale` come with it), and the
+  indices are 16-bit when the block has under 65,536 vertices. Every shader that reads those
+  vertices (building, shadow, plan, mark) decodes them with `uOrigin` / `uScale` through `decode()`
+  in `renderer.js`. A new pass over `scene.chunks` has to do the same, and draw with `chunk.type`.
 - Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
   and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
   close detail as instances: written into the meshes it cost 160 MB on Canggu. It is typical

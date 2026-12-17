@@ -296,17 +296,19 @@ class Mesh {
   /// Vertical walls around a ring (outline or hole). uv: metres from the middle of the edge, and
   /// metres below the top of the wall.
   walls(ring, y0, y1, mat, info, spacing) {
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length];
-      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-      if (l < 0.05) continue;
-      const step = spacing || SPACING[info.style];
-      const edge = { seed: info.seed, style: info.style, flags: info.flags,
-                     cols: Math.max(0, Math.min(255, Math.floor((l - 0.7) / step))) };
-      this.face([[b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]],
-                mat, edge, [dz, 0, -dx],
-                [[l / 2, y0 - y1], [-l / 2, y0 - y1], [-l / 2, 0], [l / 2, 0]]);
-    }
+    for (let i = 0; i < ring.length; i++) this.wall(ring[i], ring[(i + 1) % ring.length], y0, y1, mat, info, spacing);
+  }
+
+  /// One wall, seen from the right of a to b.
+  wall(a, b, y0, y1, mat, info, spacing) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    if (l < 0.05) return;
+    const step = spacing || SPACING[info.style];
+    const edge = { seed: info.seed, style: info.style, flags: info.flags,
+                   cols: Math.max(0, Math.min(255, Math.floor((l - 0.7) / step))) };
+    this.face([[b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]],
+              mat, edge, [dz, 0, -dx],
+              [[l / 2, y0 - y1], [-l / 2, y0 - y1], [-l / 2, 0], [l / 2, 0]]);
   }
 
   cap(ring, y, mat, info) {
@@ -407,6 +409,7 @@ function pitched(mesh, ring, y, pitch, maxInset, overhang, mat, info) {
 }
 
 /// Zinc mansard over a block, courtyards included.
+/// Returns false when the footprint is too narrow for slopes and only a flat lid went on.
 function mansard(mesh, rings, y, info, rise = 2.5) {
   for (const depth of [1.1, 0.6]) {
     const tops = rings.map(r => inset(r, depth * rise / 2.5));
@@ -415,10 +418,11 @@ function mansard(mesh, rings, y, info, rise = 2.5) {
       const peak = rings.length === 1 && inset(tops[0], depth * 0.9);
       if (peak) { mesh.loft(tops[0], y + rise, peak, y + rise + 0.6, M.ZINC, info); mesh.cap(peak, y + rise + 0.6, M.ZINC, info); }
       else mesh.lid(tops, y + rise, M.ZINC, info);
-      return;
+      return true;
     }
   }
   mesh.lid(rings, y, M.ZINC, info);
+  return false;
 }
 
 function pyramid(mesh, ring, y, rise, mat, info) {
@@ -496,9 +500,30 @@ function vault(mesh, ring, y, rise, mat, info) {
 }
 
 /// Low wall around a flat roof, so it reads as a roof from above.
-function parapet(mesh, ring, y, height, info) {
+/// The low wall round a roof. `inside` is the face towards the roof: a mansard rises right behind
+/// the parapet and hides it, so those roofs leave it out.
+function parapet(mesh, ring, y, height, info, inside = true) {
   mesh.walls(ring, y, y + height, M.STONE, info);
-  mesh.walls(ring.slice().reverse(), y, y + height, M.STONE, info);
+  if (inside) mesh.walls(ring.slice().reverse(), y, y + height, M.STONE, info);
+}
+
+/// The stone foot of a building on a slope, down to the ground along each wall. A wall whose ground
+/// is level with the foot (or higher) has nothing to show: it is left out.
+function footing(mesh, b, ground) {
+  const info = { seed: 0, style: 0, flags: 0 };
+  for (const ring of b.rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], c = ring[(i + 1) % ring.length];
+      const steps = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 2));
+      let low = Infinity;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        low = Math.min(low, ground(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t));
+      }
+      if (low > b.base - 0.2) continue;
+      mesh.wall(a, c, low - b.base - 0.4, 0, M.STONE, info);
+    }
+  }
 }
 
 /// A point well inside the ring, or null.
@@ -1546,10 +1571,10 @@ function building(mesh, b, city, island) {
     const eave = h - 2.6;
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
-    parapet(mesh, ring, eave - 0.05, 0.35, info);
     mesh.tint = b.roofColour;
-    mansard(mesh, [ring], eave, info);
+    const sloped = mansard(mesh, [ring], eave, info);
     mesh.tint = null;
+    parapet(mesh, ring, eave - 0.05, 0.35, info, !sloped);   // the slope hides the inside of it
     const count = Math.min(4, Math.floor(box.len / 7));
     for (let i = 0; i < count; i++) {
       const u = (i + 0.5) / count * box.len * 0.8 - box.len * 0.4;
@@ -2540,8 +2565,8 @@ function build(buffer, city, pois = [], profile = null) {
     bounds.maxH = Math.max(bounds.maxH, b.h + b.base);
   }
 
-  // Sixteen tiles, so whatever is off screen is skipped.
-  const side = 4;
+  // Tiles, so whatever is off screen is skipped (and each can number its vertices in 16 bits).
+  const side = 8;
   const tiles = Array.from({ length: side * side }, () => new Mesh());
   const cell = (v, low, high) => Math.max(0, Math.min(side - 1, Math.floor((v - low) / (high - low + 1) * side)));
   const tileAt = (x, z) => cell(x, bounds.minX, bounds.maxX) + side * cell(z, bounds.minZ, bounds.maxZ);
@@ -2576,7 +2601,7 @@ function build(buffer, city, pois = [], profile = null) {
     mesh.tint = null;
     b.ground = ground;
     if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
-      for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
+      footing(mesh, b, ground);
     }
     building(mesh, b, city, front && { props, front: front(b) });
     if (kitChosen.has(b)) populateRoofKit(kit, b, look, random(b.seed * 53 + b.index));
@@ -2667,7 +2692,33 @@ function build(buffer, city, pois = [], profile = null) {
     waterBodies.push(waterRings.length - 1);
   }
 
-  const packed = m => ({ vertices: m.buffer.slice(0, m.n * STRIDE), indices: new Uint32Array(m.index), min: m.min, max: m.max });
+  /// Positions (and the building's ground height) as 16-bit steps inside the mesh's own box: 24 bytes a vertex
+  /// instead of 32. The renderer turns a step back into metres with `origin` and `scale`.
+  const packed = m => {
+    const n = m.n, words = n * 8, f = new Float32Array(m.buffer, 0, words), w = new Uint32Array(m.buffer, 0, words);
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let o = 0; o < words; o += 8) {
+      const x = f[o], y = f[o + 1], z = f[o + 2], g = f[o + 7];
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (z < z0) z0 = z; if (z > z1) z1 = z;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (g < y0) y0 = g; if (g > y1) y1 = g;
+    }
+    const out = new ArrayBuffer(n * 24), u16 = new Uint16Array(out), d32 = new Uint32Array(out);
+    if (n === 0) { x0 = y0 = z0 = 0; x1 = y1 = z1 = 1; }
+    const sx = Math.max(x1 - x0, 0.001) / 65535, sy = Math.max(y1 - y0, 0.001) / 65535, sz = Math.max(z1 - z0, 0.001) / 65535;
+    const ix = 1 / sx, iy = 1 / sy, iz = 1 / sz;
+    for (let i = 0, o = 0, p = 0, q = 0; i < n; i++, o += 8, p += 12, q += 6) {
+      u16[p] = (f[o] - x0) * ix + 0.5;
+      u16[p + 1] = (f[o + 1] - y0) * iy + 0.5;
+      u16[p + 2] = (f[o + 2] - z0) * iz + 0.5;
+      u16[p + 3] = (f[o + 7] - y0) * iy + 0.5;
+      d32[q + 2] = w[o + 3]; d32[q + 3] = w[o + 4]; d32[q + 4] = w[o + 5]; d32[q + 5] = w[o + 6];   // normal and material, uv, info, colour
+    }
+    // 16-bit indices when the block is small enough to be numbered with them
+    return { vertices: out, indices: n <= 65536 ? new Uint16Array(m.index) : new Uint32Array(m.index),
+             min: m.min, max: m.max, origin: [x0, y0, z0], scale: [sx, sy, sz] };
+  };
   return {
     chunks: chunks.map(packed),
     details: details.filter(m => m.n > 0).map(packed),
