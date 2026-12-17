@@ -23,13 +23,13 @@
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
+- After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
+- After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
+  those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
 - Seoul's and Busan's monuments are hand-drawn in `web/js/korea.js` (landmark codes 60 to 68, a typical
   layout and not surveyed): each stands on the OpenStreetMap building of that name, listed in a block
   of its own in `tools/build_web_data.py`. Most of those names are in Hangul, so a building renamed in
   the data silently loses its shape.
-- After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
-- After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
-  those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
 - The public site changes only when `gh-pages` is pushed.
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
