@@ -227,6 +227,78 @@ function carried(ctx, t, pal) {
   }
 }
 
+// ------------------------------------------------------------------------------------------------ things to find
+// The props of the errands, each drawn standing on the ground at (0, 0), about 100 units tall.
+
+const WOOD = '#7a5a3a', WOOD_L = '#9c7a52', CORAL = '#ff7f61', LAGOON = '#0c3d44';
+const PROPS = {
+  board(ctx) {
+    ctx.fillStyle = '#f6efe0'; ctx.beginPath(); ctx.ellipse(0, -48, 11, 48, 0.18, 0, TAU); ctx.fill();
+    ctx.fillStyle = CORAL; ctx.fillRect(-8, -50, 16, 5); ctx.fillStyle = LAGOON; ctx.fillRect(-1.5, -90, 3, 70);
+  },
+  sluice(ctx) {                                              // a small wooden sluice gate
+    ctx.fillStyle = WOOD; ctx.fillRect(-30, -60, 8, 60); ctx.fillRect(22, -60, 8, 60); ctx.fillRect(-26, -64, 56, 7);
+    ctx.fillStyle = WOOD_L; ctx.fillRect(-22, -48, 44, 26);
+  },
+  flute(ctx) {                                               // a bamboo flute left on a bench
+    ctx.fillStyle = WOOD; ctx.fillRect(-34, -26, 68, 7); ctx.fillRect(-28, -19, 6, 19); ctx.fillRect(22, -19, 6, 19);
+    ctx.save(); ctx.translate(0, -31); ctx.rotate(-0.08); ctx.fillStyle = '#d8b96a'; pill(ctx, -22, -3, 44, 6, 3); ctx.fill();
+    ctx.fillStyle = '#6b4a22'; for (const x of [-10, -2, 6, 14]) ctx.fillRect(x, -1, 2, 2); ctx.restore();
+  },
+  basket(ctx) {                                              // a woven basket of flowers
+    ctx.fillStyle = '#b98a4e'; ctx.beginPath(); ctx.moveTo(-22, -34); ctx.lineTo(22, -34); ctx.lineTo(16, 0); ctx.lineTo(-16, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#8a6334'; ctx.lineWidth = 2; for (const y of [-24, -14, -5]) { ctx.beginPath(); ctx.moveTo(-20 + (y + 34) * 0.18, y); ctx.lineTo(20 - (y + 34) * 0.18, y); ctx.stroke(); }
+    for (const [x, c] of [[-12, '#fff4d6'], [0, '#ff9bb8'], [12, '#f6d365'], [-5, '#ff7f61'], [6, '#fff4d6']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, -40 - Math.abs(x) * 0.2, 6, 0, TAU); ctx.fill(); }
+  },
+  banner(ctx) {                                              // orange survey stakes joined by a ribbon
+    ctx.fillStyle = '#ff7a1a'; for (const x of [-34, 34]) ctx.fillRect(x - 3, -70, 6, 70);
+    ctx.fillStyle = '#ffe1c2'; ctx.fillRect(-34, -64, 68, 9); ctx.fillStyle = '#ff7a1a'; for (const x of [-26, -6, 14]) ctx.fillRect(x, -64, 8, 9);
+  },
+  bucket(ctx) {                                              // a child's bucket and spade on the sand
+    ctx.fillStyle = '#4aa3df'; ctx.beginPath(); ctx.moveTo(-14, -26); ctx.lineTo(14, -26); ctx.lineTo(10, 0); ctx.lineTo(-10, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f6d365'; ctx.fillRect(18, -22, 4, 22); pill(ctx, 14, -34, 12, 14, 4); ctx.fill();
+  },
+  frame(ctx) {                                               // an old photograph, framed
+    ctx.fillStyle = WOOD; ctx.fillRect(-24, -66, 48, 40); ctx.fillStyle = '#e9dcc0'; ctx.fillRect(-19, -61, 38, 30);
+    ctx.fillStyle = '#7fa3a8'; ctx.fillRect(-19, -49, 38, 18); ctx.fillStyle = '#f0c98a'; ctx.fillRect(-19, -40, 38, 9);
+    ctx.fillStyle = WOOD; ctx.fillRect(-4, -26, 8, 26);
+  },
+  offering(ctx) {                                            // a tray of canang, on a low stand
+    ctx.fillStyle = WOOD_L; ctx.fillRect(-26, -16, 52, 6); ctx.fillRect(-20, -10, 6, 10); ctx.fillRect(14, -10, 6, 10);
+    for (const [x, c] of [[-14, '#f6d365'], [0, '#ff9bb8'], [14, '#fff4d6']]) { ctx.fillStyle = '#6fa05a'; ctx.fillRect(x - 7, -24, 14, 8); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, -27, 5, 0, TAU); ctx.fill(); }
+  },
+  torch(ctx) {                                               // a bamboo torch for the evening dance
+    ctx.fillStyle = '#6b4a22'; ctx.fillRect(-2.5, -78, 5, 78);
+    ctx.fillStyle = '#ff9a3a'; ctx.beginPath(); ctx.ellipse(0, -88, 8, 13, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.ellipse(0, -85, 4, 8, 0, 0, TAU); ctx.fill();
+  },
+  parcel(ctx) {                                              // a parcel tied with string
+    ctx.fillStyle = '#c8a26a'; ctx.fillRect(-24, -34, 48, 34); ctx.fillStyle = '#a98350'; ctx.fillRect(-24, -34, 48, 7);
+    ctx.fillStyle = '#e8e1d0'; ctx.fillRect(-2, -34, 4, 34); ctx.fillRect(-24, -20, 48, 3);
+  },
+  jukung(ctx) {                                              // a small outrigger boat drawn up on the sand
+    ctx.fillStyle = '#d9d2c0'; ctx.beginPath(); ctx.moveTo(-46, -22); ctx.quadraticCurveTo(0, 0, 46, -22); ctx.lineTo(40, -30); ctx.quadraticCurveTo(0, -12, -40, -30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2b7bb8'; ctx.fillRect(-30, -27, 60, 4);
+    ctx.strokeStyle = WOOD; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-20, -26); ctx.lineTo(-30, -6); ctx.moveTo(20, -26); ctx.lineTo(30, -6); ctx.moveTo(-34, -6); ctx.lineTo(34, -6); ctx.stroke();
+  },
+  bag(ctx) {                                                 // a bag of rubbish picked off the reef
+    ctx.fillStyle = '#3b4a52'; ctx.beginPath(); ctx.moveTo(-14, -8); ctx.quadraticCurveTo(-20, -34, -6, -38); ctx.lineTo(6, -38); ctx.quadraticCurveTo(20, -34, 14, -8); ctx.quadraticCurveTo(0, 2, -14, -8); ctx.fill();
+    ctx.fillStyle = '#6d8590'; ctx.fillRect(-6, -44, 12, 7);
+  },
+};
+
+/// A thing to find, standing on the ground at (x, y) on the screen, `h` pixels tall (the board is the default size).
+export function drawProp(ctx, kind, x, y, h) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(h / 100, h / 100);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  (PROPS[kind] || PROPS.sluice)(ctx);
+  ctx.restore();
+}
+
+export const PROP_KINDS = Object.keys(PROPS);
+
 /// One person, the foot of the figure at (f.x, f.y) on the screen and f.h pixels tall.
 /// `front` and `side` are the camera's direction in the person's own frame (ahead and to its right).
 export function drawPerson(ctx, f) {

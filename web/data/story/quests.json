@@ -1,0 +1,617 @@
+{
+  "Canggu": [
+    {
+      "id": "subak",
+      "title": "L’eau du subak",
+      "giver": "wayan",
+      "hint": "Descends vers le sud-est, jusqu’à la rivière, près du marché : le canal y rejoint l’eau.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "wayan",
+          "text": "Parle à Wayan, au bord des rizières.",
+          "offer": {
+            "ask": "L’eau n’arrive plus à mon dernier champ. Je crois qu’une feuille ou une pierre bouche le canal, en aval. Peux-tu aller voir ?",
+            "yes": {
+              "label": "Je m’en occupe.",
+              "reply": "Merci. Descends vers le sud-est : le canal rejoint la rivière, près du marché."
+            },
+            "no": {
+              "label": "Pas maintenant.",
+              "reply": "Quand tu veux. L’eau, elle, ne se presse pas."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": -292,
+            "z": 92,
+            "r": 9
+          },
+          "prop": "sluice",
+          "text": "Trouve le canal du subak.",
+          "found": "Une feuille de bananier coince la vanne. Tu la dégages : l’eau repart."
+        },
+        {
+          "type": "return",
+          "target": "wayan",
+          "text": "Retourne voir Wayan."
+        }
+      ],
+      "thanks": "Je l’entends d’ici : l’eau chante de nouveau. Les champs te remercient.",
+      "after": "L’eau passe, le riz pousse. Merci encore.",
+      "reward": "Un bracelet tridatu",
+      "harmony": {
+        "parahyangan": 4,
+        "pawongan": 4,
+        "palemahan": 14
+      },
+      "choice": {
+        "ask": "Il me reste une heure de jour : l’offrande à la source du subak, ou curer le canal de mon voisin ?",
+        "options": [
+          {
+            "label": "L’offrande à la source",
+            "reply": "Alors va. L’eau aime qu’on la remercie avant de la demander.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          },
+          {
+            "label": "Curer le canal voisin",
+            "reply": "Bien vu : l’eau partagée ne reste jamais dans un seul champ.",
+            "harmony": {
+              "palemahan": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "warung",
+      "title": "Le warung de Canggu",
+      "giver": "ayu",
+      "hint": "Putu traîne sur la route, à l’est, avec son scooter. Il porte un casque.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "ayu",
+          "text": "Parle à Ayu, au warung.",
+          "offer": {
+            "ask": "Deux nasi campur sont prêts pour Putu, qui livre dans le quartier. Mon scooter est en panne et le riz refroidit. Tu peux les lui remettre ?",
+            "yes": {
+              "label": "Je les porte.",
+              "reply": "Merci ! Putu n’est jamais loin de la route, vers l’est. Reviens me dire que c’était chaud."
+            },
+            "no": {
+              "label": "Plus tard.",
+              "reply": "D’accord. Le riz attendra, mais pas longtemps."
+            }
+          }
+        },
+        {
+          "type": "talk",
+          "target": "putu",
+          "text": "Remets la commande à Putu.",
+          "offer": {
+            "ask": "Tu as quelque chose pour moi ? Ça sent le sambal d’Ayu d’ici !",
+            "yes": {
+              "label": "Voici la commande.",
+              "reply": "Parfait, je file. Dis à Ayu que c’est arrivé chaud."
+            },
+            "no": {
+              "label": "Je reviens.",
+              "reply": "Je ne bouge pas. Enfin… pas trop."
+            }
+          }
+        },
+        {
+          "type": "return",
+          "target": "ayu",
+          "text": "Retourne voir Ayu."
+        }
+      ],
+      "thanks": "Chaud, le riz ? Parfait. Prends un nasi campur, c’est la maison qui offre.",
+      "after": "Le quartier mange mieux grâce à toi.",
+      "reward": "Un nasi campur offert",
+      "harmony": {
+        "pawongan": 14,
+        "palemahan": -3
+      },
+      "choice": {
+        "ask": "Il reste du riz du matin. On le partage avec la famille d’à côté, ou on en fait l’offrande du petit temple ?",
+        "options": [
+          {
+            "label": "Le partager avec la famille voisine",
+            "reply": "Tu as raison : on ne jette pas, on partage.",
+            "harmony": {
+              "pawongan": 6
+            }
+          },
+          {
+            "label": "L’offrande du petit temple",
+            "reply": "Alors je la prépare tout de suite, avec une fleur.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "planche",
+      "title": "Le sunset du beach club",
+      "giver": "made",
+      "hint": "Longe le sable vers l’ouest : le beach club est au bord de la plage, la planche doit y arriver avant le coucher du soleil.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "made",
+          "text": "Parle à Made, à l’atelier de shape.",
+          "offer": {
+            "ask": "Une planche de démonstration doit arriver au beach club avant le coucher du soleil, et je suis cloué à l’atelier. Tu la portes, puis tu prends la photo du soir pour moi ?",
+            "yes": {
+              "label": "Je m’en charge.",
+              "reply": "Merci. Le club est sur la plage, à l’ouest. Avant la mer, salue-la : un petit geste suffit."
+            },
+            "no": {
+              "label": "Plus tard.",
+              "reply": "Pas de souci. Le soleil, lui, ne rate jamais son rendez-vous."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": -1066,
+            "z": 706,
+            "r": 9
+          },
+          "prop": "board",
+          "text": "Apporte la planche au beach club, sur la plage.",
+          "found": "Tu poses la planche contre le comptoir du club. La lumière devient dorée."
+        },
+        {
+          "type": "photo",
+          "target": {
+            "x": -1066,
+            "z": 706,
+            "r": 9
+          },
+          "golden": true,
+          "text": "Prends la photo du coucher de soleil.",
+          "found": "Clic. Le ciel est en feu et la mer reprend tout."
+        }
+      ],
+      "thanks": "Elle est arrivée, et la photo est magnifique ! Les vagues te doivent un matin tranquille.",
+      "after": "Passe à l’aube : je te prête une planche.",
+      "reward": "Une leçon de surf à l’aube",
+      "harmony": {
+        "parahyangan": 14,
+        "pawongan": 4,
+        "palemahan": 3
+      },
+      "choice": {
+        "ask": "La plage sera pleine demain. Je monte un petit cours sur la mer pour les enfants, ou je dépose une offrande avant la session de l’aube ?",
+        "options": [
+          {
+            "label": "Un cours sur la mer pour les enfants",
+            "reply": "Oui. Ceux qui comprennent la mer la respectent.",
+            "harmony": {
+              "palemahan": 6
+            }
+          },
+          {
+            "label": "Une offrande avant l’aube",
+            "reply": "Alors je me lève plus tôt. Un merci, ça ne coûte qu’un matin.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "Seminyak": [
+    {
+      "id": "nuit",
+      "title": "La nuit de Seminyak",
+      "giver": "komang",
+      "hint": "Komang l’a sans doute oublié sur un banc, à l’est, derrière les terrasses.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "komang",
+          "text": "Parle à Komang, le jeune musicien.",
+          "offer": {
+            "ask": "J’ai perdu mon suling, la flûte de bambou de mon grand-père, juste avant le concert de ce soir. Je crois l’avoir posé sur un banc, près des terrasses. Tu veux bien aller voir ?",
+            "yes": {
+              "label": "Je le cherche.",
+              "reply": "Merci. C’est vers l’est, derrière les terrasses : un banc, sous une lampe."
+            },
+            "no": {
+              "label": "Plus tard.",
+              "reply": "D’accord, mais le concert commence quand le soleil se couche."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": 58,
+            "z": -72,
+            "r": 8
+          },
+          "prop": "flute",
+          "text": "Cherche le suling près des terrasses.",
+          "found": "Le suling est sur le banc, intact. Quelqu’un l’avait posé bien en vue, sans y toucher."
+        },
+        {
+          "type": "return",
+          "target": "komang",
+          "text": "Rapporte le suling à Komang."
+        }
+      ],
+      "thanks": "Mon suling ! Ce soir, la rue aura sa musique.",
+      "after": "La nuit commence mieux quand on a sa mélodie.",
+      "reward": "Une chanson dédiée",
+      "harmony": {
+        "pawongan": 12,
+        "parahyangan": 4
+      },
+      "choice": {
+        "ask": "Je joue où ce soir : dans la rue, pour tout le monde, ou devant le petit temple, pour la cérémonie ?",
+        "options": [
+          {
+            "label": "Dans la rue, pour tous",
+            "reply": "Alors la nuit sera à tout le monde.",
+            "harmony": {
+              "pawongan": 6
+            }
+          },
+          {
+            "label": "Devant le temple, doucement",
+            "reply": "Un air calme, sans micro. Ça plaira aux dieux comme aux voisins.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "marche",
+      "title": "Le marché du soir",
+      "giver": "ayu",
+      "hint": "Le marché du soir est au sud-est, entre les étals de fruits. Ayu t’y attend.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "ayu",
+          "text": "Parle à Ayu, au coin de la rue.",
+          "offer": {
+            "ask": "Ce soir, je porte mes paniers au marché. Des visiteurs veulent photographier mes canang pour les revendre en ligne : je refuse. Tu m’accompagnes, juste pour porter ?",
+            "yes": {
+              "label": "Je porte.",
+              "reply": "Merci. Le marché est au sud-est, après le carrefour. Je te suis de loin."
+            },
+            "no": {
+              "label": "Plus tard.",
+              "reply": "Ça va, mes bras sont solides. Mais la nuit tombe vite."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": 41,
+            "z": 91,
+            "r": 8
+          },
+          "prop": "basket",
+          "text": "Porte le panier jusqu’au marché du soir.",
+          "found": "Tu poses le panier sur l’étal. Les fleurs sentent bon. Personne n’achète une offrande : on en reçoit une avec son riz."
+        },
+        {
+          "type": "return",
+          "target": "ayu",
+          "text": "Retourne voir Ayu."
+        }
+      ],
+      "thanks": "Le panier est arrivé, les fleurs aussi, et les offrandes restent des offrandes.",
+      "after": "Mes bras te remercient. Mes dieux aussi.",
+      "reward": "Un bouquet de frangipanier",
+      "harmony": {
+        "parahyangan": 10,
+        "pawongan": 6
+      },
+      "choice": {
+        "ask": "Un visiteur propose de payer pour poser avec les offrandes. Je lui dis quoi ?",
+        "options": [
+          {
+            "label": "Refuser avec le sourire",
+            "reply": "On ne vend pas un merci. Mais je lui offre un thé.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          },
+          {
+            "label": "Lui apprendre à faire un canang",
+            "reply": "Un geste qu’on apprend vaut mieux qu’une photo qu’on achète.",
+            "harmony": {
+              "pawongan": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sunset",
+      "title": "Le dernier sunset",
+      "giver": "gede",
+      "hint": "Au bout des rizières, à l’ouest : le sentier de la plage. Des piquets orange y ont poussé.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "gede",
+          "text": "Parle à Gede, le doyen du banjar.",
+          "offer": {
+            "ask": "Un projet immobilier veut fermer le sentier qui mène à la plage, là où tout le quartier regarde le soleil tomber. On ne se bat pas : on parle. Va voir le sentier, que je sache de quoi je parle.",
+            "yes": {
+              "label": "J’y vais.",
+              "reply": "Prends le chemin des rizières, à l’ouest. Le sentier est tout au bout."
+            },
+            "no": {
+              "label": "Plus tard.",
+              "reply": "Le sentier sera là. Pour combien de temps ?"
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": -320,
+            "z": 70,
+            "r": 9
+          },
+          "prop": "banner",
+          "text": "Va voir le sentier de la plage, à l’ouest.",
+          "found": "Des piquets orange barrent un tiers du sentier. Tu notes, tu regardes, sans toucher à rien."
+        },
+        {
+          "type": "return",
+          "target": "gede",
+          "text": "Raconte ce que tu as vu à Gede."
+        }
+      ],
+      "thanks": "Avec ce que tu as vu, le banjar a de quoi parler calmement avec le projet.",
+      "after": "Le sentier reste ouvert. Le soleil te remercie.",
+      "reward": "Une place au banjar, un soir de coucher de soleil",
+      "harmony": {
+        "pawongan": 10,
+        "palemahan": 6,
+        "parahyangan": 2
+      },
+      "choice": {
+        "ask": "À la réunion du banjar, on demande un sentier garanti ouvert, ou une rangée d’arbres tout du long ?",
+        "options": [
+          {
+            "label": "Un sentier garanti ouvert",
+            "reply": "Oui : le passage d’abord, les discours ensuite.",
+            "harmony": {
+              "pawongan": 6
+            }
+          },
+          {
+            "label": "Des arbres le long du sentier",
+            "reply": "De l’ombre pour les marcheurs, des racines pour la terre.",
+            "harmony": {
+              "palemahan": 6
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "Kuta": [
+    {
+      "id": "vague",
+      "title": "La première vague",
+      "giver": "kadek",
+      "hint": "Rejoins la zone des débutants, au bord de l’eau, devant l’école de Kadek.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "kadek",
+          "text": "Parle à Kadek, le moniteur de surf.",
+          "offer": {
+            "ask": "Tu veux essayer ? Je t’ai gardé une planche de débutant. D’abord, rejoins la zone des débutants, au bord de l’eau : on y apprend à ramer sans se faire peur.",
+            "yes": {
+              "label": "Je me lance.",
+              "reply": "Bien ! Observe d’abord les vagues : la mer parle avant de pousser."
+            },
+            "no": {
+              "label": "Un autre jour.",
+              "reply": "Pas de souci. Elle sera encore là."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": 16,
+            "z": -5,
+            "r": 8
+          },
+          "prop": "board",
+          "text": "Rejoins la zone des débutants, au bord de l’eau.",
+          "found": "Tu te couches sur la planche, tu rames, tu te lèves… et tu tombes en riant. La mer t’a poussé juste ce qu’il fallait."
+        },
+        {
+          "type": "return",
+          "target": "kadek",
+          "text": "Retourne voir Kadek."
+        }
+      ],
+      "thanks": "Debout, deux secondes entières ! La mer t’a accepté.",
+      "after": "Reviens à l’aube : la vague sera plus douce.",
+      "reward": "Un cours de surf offert",
+      "harmony": {
+        "parahyangan": 4,
+        "pawongan": 6,
+        "palemahan": 8
+      },
+      "choice": {
+        "ask": "Pour finir la leçon : on ramasse ce que la mer a laissé sur le sable, ou on lui offre une fleur pour dire merci ?",
+        "options": [
+          {
+            "label": "Ramasser les déchets de la plage",
+            "reply": "Bonne idée. Une plage propre, c’est une vague de plus pour tout le monde.",
+            "harmony": {
+              "palemahan": 6
+            }
+          },
+          {
+            "label": "Une fleur pour la mer",
+            "reply": "Alors je la pose avec toi, doucement, sans bruit.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "sauveteur",
+      "title": "Le sauveteur",
+      "giver": "putu",
+      "hint": "L’enfant est quelque part sur la plage, vers le sud : cherche un petit seau bleu.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "putu",
+          "text": "Parle à Putu, à son étal.",
+          "offer": {
+            "ask": "Ma petite nièce a lâché ma main près de mon étal et je ne la vois plus ! Elle avait un seau bleu. Tu peux regarder le long de la plage, vers le sud ?",
+            "yes": {
+              "label": "Je la cherche.",
+              "reply": "Merci ! Elle porte un chapeau rouge. Elle n’a pas peur : elle est surtout curieuse."
+            },
+            "no": {
+              "label": "Je ne peux pas.",
+              "reply": "Je comprends. Je vais prévenir le poste de sauveteurs."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": 37,
+            "z": 140,
+            "r": 8
+          },
+          "prop": "bucket",
+          "text": "Cherche l’enfant au seau bleu, vers le sud de la plage.",
+          "found": "Elle construit un château de sable, très concentrée. Tu l’accompagnes jusqu’à l’étal, la main dans la main."
+        },
+        {
+          "type": "return",
+          "target": "putu",
+          "text": "Ramène l’enfant à Putu."
+        }
+      ],
+      "thanks": "Elle est là ! Merci. Je ne lâcherai plus sa main.",
+      "after": "Un petit seau bleu, et tout un quartier de gens attentifs.",
+      "reward": "Un jus de fruit frais offert",
+      "harmony": {
+        "pawongan": 14,
+        "parahyangan": 2
+      },
+      "choice": {
+        "ask": "Pour que ça n’arrive plus : un bracelet avec un numéro de téléphone, ou apprendre aux enfants ce que veulent dire les drapeaux de plage ?",
+        "options": [
+          {
+            "label": "Un bracelet avec un numéro",
+            "reply": "Simple et efficace. J’en fais un pour chaque petit du quartier.",
+            "harmony": {
+              "pawongan": 6
+            }
+          },
+          {
+            "label": "Apprendre les drapeaux aux enfants",
+            "reply": "Oui. Un enfant qui comprend la mer a déjà fait la moitié du chemin.",
+            "harmony": {
+              "palemahan": 6
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "memoire",
+      "title": "La mémoire de Kuta",
+      "giver": "ngurah",
+      "hint": "La vieille boutique est au sud-est, derrière la rue des surfeurs. La photo est dans une vitrine.",
+      "steps": [
+        {
+          "type": "talk",
+          "target": "ngurah",
+          "text": "Écoute Ngurah, l’ancien sauveteur.",
+          "offer": {
+            "ask": "J’ai perdu la photo de ma première équipe de sauveteurs, du temps où Kuta n’avait qu’une rue. Je crois qu’elle est restée dans une vieille boutique, au sud-est. Tu veux bien la chercher ?",
+            "yes": {
+              "label": "Je la trouve.",
+              "reply": "Merci. Elle est sans doute dans la vitrine, entre les masques et les cartes postales."
+            },
+            "no": {
+              "label": "Un autre jour.",
+              "reply": "Les souvenirs savent attendre. Les vieux un peu moins."
+            }
+          }
+        },
+        {
+          "type": "goto",
+          "target": {
+            "x": 120,
+            "z": -300,
+            "r": 8
+          },
+          "prop": "frame",
+          "text": "Cherche la photo dans la vieille boutique, au sud-est.",
+          "found": "La voilà : six jeunes sauveteurs en short rouge devant un unique drapeau. Tu la prends avec précaution."
+        },
+        {
+          "type": "return",
+          "target": "ngurah",
+          "text": "Rapporte la photo à Ngurah."
+        }
+      ],
+      "thanks": "Ils sont tous là… même celui qui riait toujours. Merci de me les avoir rendus.",
+      "after": "Un souvenir de plus, et pas un seul de perdu.",
+      "reward": "Une histoire de la plage, racontée au coucher du soleil",
+      "harmony": {
+        "pawongan": 10,
+        "parahyangan": 6
+      },
+      "choice": {
+        "ask": "Où accrocher la photo : au poste de sauvetage, pour que chacun la voie, ou dans le petit temple de la famille ?",
+        "options": [
+          {
+            "label": "Au poste de sauvetage",
+            "reply": "Oui. Les jeunes sauveteurs sauront d’où ils viennent.",
+            "harmony": {
+              "pawongan": 6
+            }
+          },
+          {
+            "label": "Dans le temple familial",
+            "reply": "Alors ils veilleront sur nous, comme avant.",
+            "harmony": {
+              "parahyangan": 6
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

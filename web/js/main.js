@@ -23,7 +23,8 @@ const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
-const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through Canggu (js/story.js)
+const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through a Bali town (js/story.js)
+const TOWN = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'].find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
 if (STORY) document.body.classList.add('story');
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
@@ -412,14 +413,30 @@ const storyWorld = {
   eachRing,
   occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
   redraw: () => { dirty = true; },
+  get water() { return current.geo.water; },
+  sea: (x, z) => seaAt(x, z),
+  golden: setGoldenHour,
 };
 
-/// Hands the view to the Island Story: Canggu, on foot, the drone and street modes switched off.
+/// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
+function seaAt(x, z) {
+  const { points, rings } = current.geo.water;
+  let inside = false;
+  for (let r = 0; r < rings.length; r++) {
+    for (let k = rings[r], e = r + 1 < rings.length ? rings[r + 1] : points.length / 2, j = e - 1; k < e; j = k++) {
+      const xi = points[k * 2], zi = points[k * 2 + 1], xj = points[j * 2], zj = points[j * 2 + 1];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/// Hands the view to the Island Story: a town, on foot, the drone and street modes switched off.
 async function startStory() {
-  const { Story } = await import('./story.js');
+  const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
   flight = null;
   modeBlend = null;
-  story = new Story(storyWorld);
+  story = new Story(storyWorld, TOWN, quests);
   dirty = true;
 }
 
@@ -1447,7 +1464,7 @@ if ('serviceWorker' in navigator && canCache) {
     progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
     return;
   }
-  const startPath = STORY ? 'denpasar/Canggu' : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
+  const startPath = STORY ? 'denpasar/' + TOWN : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
   const { city, district } = findDistrict(startPath);
   await open(city, district);
   if (STORY && current) await startStory().catch(error => console.error(error));
