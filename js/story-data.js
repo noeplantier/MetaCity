@@ -1,5 +1,6 @@
-// Island Story: the people, the three errands and the three gauges. Positions are metres in Canggu's
-// own frame (x east, z south, like the district files). All the words are original.
+// Island Story: the five towns, their people and the three gauges (the errands are in data/story/quests.json).
+// Positions are metres in the town's own frame (x east, z south, like the district files). All the words are original,
+// and no real business is named: the beach clubs and the shops here are made up.
 
 export const SAVE_KEY = 'mc-story-v1';
 
@@ -10,139 +11,367 @@ export const GAUGES = [
   { id: 'palemahan', name: 'Palemahan', hint: 'l’équilibre avec la nature' },
 ];
 
-export const START = { x: -522, z: 40, yaw: -0.82 };
+// tone: what a person looks like and wears (see characters.js). skin: light | medium | deep. hair: short | long | bun | curly.
+// topKind: tee | shirt | kebaya | bare. bottomKind: shorts | trousers | sarong. gear picks the headgear (hat, udeng, cap,
+// helmet, bandana), extra the thing carried or stood next to, sandals a colour or 'bare'.
+export const PLAYER_TONE = { skin: 'light', hair: 'short', hairColor: '#2a1b16', topKind: 'tee', top: '#ff7f61', bottomKind: 'shorts', bottom: '#14808a', sandals: '#3a2a20', accent: '#f7e3b5', gear: 'cap' };
 
-// Where one may walk: a box around the west of Canggu, and the sea. The sea lies west of this line,
-// given as [z, x] and measured on the viewer's own top-down renders (about 20 m accurate).
-export const AREA = { minX: -1280, maxX: 450, minZ: -560, maxZ: 1150 };
-export const SHORE = [[-700, -1900], [290, -1610], [410, -1450], [470, -1350], [530, -1300], [590, -1230], [650, -1110],
-                      [710, -1090], [770, -1030], [830, -930], [890, -890], [950, -830], [1010, -750], [1070, -630], [1150, -600]];
+// Where one may walk: `area` is a box, `shore` (Canggu) a measured line [z, x] with the sea to its west, and `sea` asks the viewer
+// for the water of the district. `light` is the sky ('day' or 'golden'), `tint` a faint colour laid over the view.
+// fauna: kind, a spot, how many and how far they roam (see animals.js).
+export const TOWNS = {
+  Canggu: {
+    id: 'Canggu', start: { x: -522, z: 40, yaw: -0.82 },
+    area: { minX: -1280, maxX: 450, minZ: -560, maxZ: 1150 },
+    shore: [[-700, -1900], [290, -1610], [410, -1450], [470, -1350], [530, -1300], [590, -1230], [650, -1110],
+            [710, -1090], [770, -1030], [830, -930], [890, -890], [950, -830], [1010, -750], [1070, -630], [1150, -600]],
+    ambiance: { light: 'day', tint: [255, 214, 120, 0.05], sound: ['surf', 'birds', 'scooters'], people: 'farmers, surfers and scooters', errands: 'water, food and the sunset' },
+    fauna: [{ kind: 'dog', at: [-640, 150], n: 2, r: 30 }, { kind: 'chicken', at: [-690, 190], n: 4, r: 8 }, { kind: 'bird', at: [-400, -60], n: 5, r: 120 }, { kind: 'dragonfly', at: [-360, -90], n: 6, r: 30 }],
+    npcs: [
+    {
+      id: 'wayan', name: 'Wayan', role: 'Paysan', x: -380, z: -110, face: 0.6, routine: { work: true },
+      tone: { skin: 'deep', hair: 'short', hairColor: '#3a3430', topKind: 'shirt', top: '#7d8f4c', bottomKind: 'trousers', bottom: '#5b4630', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+      ambient: ['Le subak partage l’eau comme on partage le riz : chacun son tour.',
+                'Écoute : quand le canal chante, les rizières dorment tranquilles.'],
+      talk: {
+        text: 'Om Swastiastu. Tu marches vite pour quelqu’un qui regarde le ciel.',
+        choices: [
+          { label: 'Que cultivez-vous ici ?', reply: 'Du riz, et un peu de patience. Surtout de la patience.' },
+          { label: 'Qu’est-ce qu’un subak ?', reply: 'Une famille d’eau. Chaque champ prend son tour, et chacun dépose une offrande au temple de l’eau.' },
+        ],
+      },
+    },
+    {
+      id: 'ayu', name: 'Ayu', role: 'Gérante de warung', x: -670, z: 170, face: 0.9, routine: { to: [-5, 4], rest: 5 },
+      tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e0679a', bottomKind: 'sarong', bottom: '#2d5c8a', sandals: '#c9a56a', accent: '#ff9bb8', flower: '#fff4d6' },
+      ambient: ['Ici, on ne ferme pas : on s’endort à moitié.',
+                'Nasi campur, es jeruk, et les nouvelles du village : tout est compris.'],
+      talk: {
+        text: 'Nasi campur ou mie goreng ? Ce qui reste, c’est pour les amis.',
+        choices: [
+          { label: 'Qu’est-ce qui part le plus vite ?', reply: 'Le nasi campur, avec du tempeh et beaucoup de sambal. Le sambal, c’est une opinion.' },
+          { label: 'Il y a beaucoup de monde ?', reply: 'Le matin, les surfeurs. Le soir, les scooters qui font la queue pour les commandes.' },
+        ],
+      },
+    },
+    {
+      id: 'made', name: 'Made', role: 'Shaper de surf', x: -860, z: 790, face: -2.3, routine: { work: true },
+      tone: { skin: 'medium', hair: 'curly', hairColor: '#241812', topKind: 'bare', top: '#b57a50', bottomKind: 'shorts', bottom: '#2b7bb8', sandals: 'bare', accent: '#ff7f61', gear: 'bandana', extra: 'board' },
+      ambient: ['Une planche, c’est de l’air, de la mousse et de la patience.',
+                'La mer prête les vagues. Il faut les rendre avec respect.'],
+      talk: {
+        text: 'Je ponce depuis l’aube. La mousse me pardonne tout, la mer rien.',
+        choices: [
+          { label: 'Tu façonnes quoi ?', reply: 'Des longboards, surtout. Plus faciles pour l’océan comme pour les débutants.' },
+          { label: 'Comment choisir sa première planche ?', reply: 'Plus grande que tu ne le crois, plus légère que tu ne le crains. Et un leash neuf.' },
+        ],
+      },
+    },
+    {
+      id: 'ketut', name: 'Ketut', role: 'Guide de temple', x: -550, z: 12, face: 2.2, routine: { to: [7, 6], rest: 6 },
+      tone: { skin: 'deep', hair: 'short', hairColor: '#191210', topKind: 'shirt', top: '#f2ecde', bottomKind: 'sarong', bottom: '#8a4f3a', sandals: '#4a3526', accent: '#e8b04a', gear: 'udeng' },
+      ambient: ['Un sarong et un sourire ouvrent déjà la moitié des portes.',
+                'Dans un temple, on parle bas et on ne marche pas sur les offrandes.'],
+      talk: {
+        text: 'Om Swastiastu. Je guide ceux qui veulent comprendre avant de photographier.',
+        choices: [
+          { label: 'Que porter dans un temple ?', reply: 'Un sarong et une ceinture, épaules et jambes couvertes. C’est une manière de dire bonjour aux lieux.' },
+          { label: 'Pourquoi ces petites offrandes au sol ?', reply: 'Ce sont des canang sari : un merci, chaque matin. On les contourne, on ne les écrase jamais.' },
+        ],
+      },
+    },
+    {
+      id: 'putu', name: 'Putu', role: 'Livreur de scooter', x: -496, z: 177, face: -1.1,
+      tone: { skin: 'light', hair: 'short', hairColor: '#1b1310', topKind: 'tee', top: '#6fcf8b', bottomKind: 'trousers', bottom: '#33404f', sandals: '#222a30', accent: '#14808a', gear: 'helmet', extra: 'scooter' },
+      ambient: ['Deux roues, trois sacs, zéro excuse.',
+                'Le casque ne se discute pas. Le sambal, si.'],
+      talk: {
+        text: 'Avant l’aube, sur la route, on voit des choses que les touristes ne verront jamais.',
+        choices: [
+          { label: 'Tu livres quoi, le matin ?', reply: 'Du pain, du poisson, des colis, des nouvelles. Surtout des nouvelles.' },
+          { label: 'Elle est calme, la route ?', reply: 'Jamais. Mais on se salue : un petit coup de klaxon, c’est dire bonjour.' },
+        ],
+      },
+    },
 
-// tone: what the figure wears. gear picks the headgear, extra the thing it carries or stands next to.
-export const PLAYER_TONE = { skin: '#c98d63', hair: '#2a1b16', top: '#ff7f61', bottom: '#14808a', accent: '#f7e3b5', gear: 'cap' };
-
-export const NPCS = [
-  {
-    id: 'wayan', name: 'Wayan', role: 'Paysan', x: -380, z: -110, face: 0.6,
-    tone: { skin: '#a8714a', hair: '#1d1410', top: '#7d8f4c', bottom: '#5b4630', accent: '#d9b45c', gear: 'hat' },
-    ambient: ['Le subak partage l’eau comme on partage le riz : chacun son tour.',
-              'Écoute : quand le canal chante, les rizières dorment tranquilles.'],
-    talk: {
-      text: 'Om Swastiastu. Tu marches vite pour quelqu’un qui regarde le ciel.',
-      choices: [
-        { label: 'Que cultivez-vous ici ?', reply: 'Du riz, et un peu de patience. Surtout de la patience.' },
-        { label: 'Qu’est-ce qu’un subak ?', reply: 'Une famille d’eau. Chaque champ prend son tour, et chacun dépose une offrande au temple de l’eau.' },
-      ],
-    },
-  },
-  {
-    id: 'ayu', name: 'Ayu', role: 'Gérante de warung', x: -670, z: 170, face: 0.9,
-    tone: { skin: '#b9794f', hair: '#17100d', top: '#e0679a', bottom: '#2d5c8a', accent: '#ff9bb8', gear: 'bun', sarong: true },
-    ambient: ['Ici, on ne ferme pas : on s’endort à moitié.',
-              'Nasi campur, es jeruk, et les nouvelles du village : tout est compris.'],
-    talk: {
-      text: 'Nasi campur ou mie goreng ? Ce qui reste, c’est pour les amis.',
-      choices: [
-        { label: 'Qu’est-ce qui part le plus vite ?', reply: 'Le nasi campur, avec du tempeh et beaucoup de sambal. Le sambal, c’est une opinion.' },
-        { label: 'Il y a beaucoup de monde ?', reply: 'Le matin, les surfeurs. Le soir, les scooters qui font la queue pour les commandes.' },
-      ],
-    },
-  },
-  {
-    id: 'made', name: 'Made', role: 'Shaper de surf', x: -860, z: 790, face: -2.3,
-    tone: { skin: '#b57a50', hair: '#241812', top: '#c98d63', bottom: '#2b7bb8', accent: '#ff7f61', gear: 'bandana', bare: true, extra: 'board' },
-    ambient: ['Une planche, c’est de l’air, de la mousse et de la patience.',
-              'La mer prête les vagues. Il faut les rendre avec respect.'],
-    talk: {
-      text: 'Je ponce depuis l’aube. La mousse me pardonne tout, la mer rien.',
-      choices: [
-        { label: 'Tu façonnes quoi ?', reply: 'Des longboards, surtout. Plus faciles pour l’océan comme pour les débutants.' },
-        { label: 'Comment choisir sa première planche ?', reply: 'Plus grande que tu ne le crois, plus légère que tu ne le crains. Et un leash neuf.' },
-      ],
-    },
-  },
-  {
-    id: 'ketut', name: 'Ketut', role: 'Guide de temple', x: -550, z: 12, face: 2.2,
-    tone: { skin: '#a56d48', hair: '#191210', top: '#f2ecde', bottom: '#8a4f3a', accent: '#e8b04a', gear: 'udeng', sarong: true },
-    ambient: ['Un sarong et un sourire ouvrent déjà la moitié des portes.',
-              'Dans un temple, on parle bas et on ne marche pas sur les offrandes.'],
-    talk: {
-      text: 'Om Swastiastu. Je guide ceux qui veulent comprendre avant de photographier.',
-      choices: [
-        { label: 'Que porter dans un temple ?', reply: 'Un sarong et une ceinture, épaules et jambes couvertes. C’est une manière de dire bonjour aux lieux.' },
-        { label: 'Pourquoi ces petites offrandes au sol ?', reply: 'Ce sont des canang sari : un merci, chaque matin. On les contourne, on ne les écrase jamais.' },
-      ],
-    },
-  },
-  {
-    id: 'putu', name: 'Putu', role: 'Livreur de scooter', x: -496, z: 177, face: -1.1,
-    tone: { skin: '#b07548', hair: '#1b1310', top: '#6fcf8b', bottom: '#33404f', accent: '#14808a', gear: 'helmet', extra: 'scooter' },
-    ambient: ['Deux roues, trois sacs, zéro excuse.',
-              'Le casque ne se discute pas. Le sambal, si.'],
-    talk: {
-      text: 'Avant l’aube, sur la route, on voit des choses que les touristes ne verront jamais.',
-      choices: [
-        { label: 'Tu livres quoi, le matin ?', reply: 'Du pain, du poisson, des colis, des nouvelles. Surtout des nouvelles.' },
-        { label: 'Elle est calme, la route ?', reply: 'Jamais. Mais on se salue : un petit coup de klaxon, c’est dire bonjour.' },
-      ],
-    },
-  },
-];
-
-// A quest is told in steps: talk (press E), reach (walk up to the spot), return (walk back to the giver).
-// The first step is always the giver's request, answered in a two-button dialogue.
-export const QUESTS = [
-  {
-    id: 'subak', title: 'L’eau du subak', giver: 'wayan',
-    hint: 'Descends vers le sud-est, jusqu’à la rivière, près du marché : le canal y rejoint l’eau.',
-    steps: [
-      { kind: 'talk', npc: 'wayan', text: 'Parle à Wayan, au bord des rizières.',
-        offer: { ask: 'L’eau n’arrive plus à mon dernier champ. Je crois qu’une feuille ou une pierre bouche le canal, en aval. Peux-tu aller voir ?',
-                 yes: { label: 'Je m’en occupe.', reply: 'Merci. Descends vers le sud-est : le canal rejoint la rivière, près du marché.' },
-                 no: { label: 'Pas maintenant.', reply: 'Quand tu veux. L’eau, elle, ne se presse pas.' } } },
-      { kind: 'reach', text: 'Trouve le canal du subak.', at: { x: -292, z: 92, r: 9 }, prop: 'sluice',
-        found: 'Une feuille de bananier coince la vanne. Tu la dégages : l’eau repart.' },
-      { kind: 'return', npc: 'wayan', text: 'Retourne voir Wayan.' },
     ],
-    thanks: 'Je l’entends d’ici : l’eau chante de nouveau. Les champs te remercient.',
-    after: 'L’eau passe, le riz pousse. Merci encore.',
-    reward: 'Un bracelet tridatu',
-    harmony: { parahyangan: 4, pawongan: 4, palemahan: 14 },
   },
-  {
-    id: 'warung', title: 'Le warung', giver: 'ayu',
-    hint: 'Putu traîne sur la route, à l’est, avec son scooter. Il porte un casque.',
-    steps: [
-      { kind: 'talk', npc: 'ayu', text: 'Parle à Ayu, au warung.',
-        offer: { ask: 'Deux nasi campur sont prêts pour Putu, qui livre dans le quartier. Mon scooter est en panne et le riz refroidit. Tu peux les lui remettre ?',
-                 yes: { label: 'Je les porte.', reply: 'Merci ! Putu n’est jamais loin de la route, vers l’est. Reviens me dire que c’était chaud.' },
-                 no: { label: 'Plus tard.', reply: 'D’accord. Le riz attendra, mais pas longtemps.' } } },
-      { kind: 'talk', npc: 'putu', text: 'Remets la commande à Putu.',
-        offer: { ask: 'Tu as quelque chose pour moi ? Ça sent le sambal d’Ayu d’ici !',
-                 yes: { label: 'Voici la commande.', reply: 'Parfait, je file. Dis à Ayu que c’est arrivé chaud.' },
-                 no: { label: 'Je reviens.', reply: 'Je ne bouge pas. Enfin… pas trop.' } } },
-      { kind: 'return', npc: 'ayu', text: 'Retourne voir Ayu.' },
+  Seminyak: {
+    id: 'Seminyak', start: { x: -60, z: -10, yaw: 0.6 },
+    area: { minX: -340, maxX: 340, minZ: -440, maxZ: 440 },
+    ambiance: { light: 'golden', tint: [255, 150, 70, 0.09], sound: ['music', 'crickets', 'scooters'], people: 'shopkeepers, musicians and night people', errands: 'music, the market and the evening path' },
+    fauna: [{ kind: 'dog', at: [-40, 0], n: 3, r: 40 }, { kind: 'cat', at: [-110, -50], n: 2, r: 15 }, { kind: 'chicken', at: [-145, -140], n: 3, r: 10 }, { kind: 'bird', at: [-200, -60], n: 4, r: 140 }],
+    npcs: [
+      {
+        id: 'komang', name: 'Komang', role: 'Jeune musicien', x: -115, z: -45, face: 0.9, routine: { to: [6, 5], rest: 7 },
+        tone: { skin: 'light', hair: 'long', hairColor: '#1d1511', topKind: 'tee', top: '#f2c14e', bottomKind: 'trousers', bottom: '#2b3a55', sandals: '#3a2a20', accent: '#e56b4e' },
+        ambient: ['Le soir, la rue devient une scène. Il suffit d’un rythme.', 'Un suling, c’est du bambou et du souffle. Rien d’autre.'],
+        talk: {
+          text: 'Salut ! Le quartier ne dort jamais vraiment, alors je joue.',
+          choices: [
+            { label: 'Tu joues quoi ?', reply: 'Du gamelan en version de poche, du reggae, ce qu’on me demande. Mais jamais pendant une cérémonie.' },
+            { label: 'Où écouter de la musique ici ?', reply: 'Là où les lampes sont chaudes : les terrasses, la nuit. Tu les entendras avant de les voir.' },
+          ],
+        },
+      },
+      {
+        id: 'ayu', name: 'Ayu', role: 'Marchande du soir', x: -25, z: 18, face: -0.8, routine: { to: [-4, 5], rest: 5 },
+        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#1f8a8a', bottomKind: 'sarong', bottom: '#7a2f4f', sandals: '#c9a56a', accent: '#f1c27d', flower: '#fff4d6' },
+        ambient: ['Le marché du soir ouvre quand le soleil fatigue.', 'Un canang, ça ne se vend pas : ça se fait, ça se donne.'],
+        talk: {
+          text: 'Mangue, piment, fleurs… dis-moi ce qui te fait envie.',
+          choices: [
+            { label: 'Les fleurs, c’est pour quoi ?', reply: 'Pour les offrandes du matin. Frangipanier, hibiscus, et du temps.' },
+            { label: 'Il y a foule le soir ?', reply: 'Dès que les lampes s’allument. Reste près de moi, on ne se perd pas.' },
+          ],
+        },
+      },
+      {
+        id: 'wayan', name: 'Wayan', role: 'Guide culturel', x: -150, z: -150, face: 2.2, routine: { to: [8, 6], rest: 6 },
+        tone: { skin: 'medium', hair: 'short', hairColor: '#191210', topKind: 'shirt', top: '#f4efe6', bottomKind: 'sarong', bottom: '#3d2b6b', sandals: '#4a3526', accent: '#d9a441', gear: 'udeng' },
+        ambient: ['Un temple se visite avec les oreilles autant qu’avec les yeux.', 'Ici, on laisse le téléphone dans la poche pendant la prière.'],
+        talk: {
+          text: 'Om Swastiastu. Je guide ceux qui veulent comprendre, pas seulement voir.',
+          choices: [
+            { label: 'Que faire à l’entrée d’un temple ?', reply: 'Un sarong, une ceinture, un sourire. Et on laisse passer les familles en prière.' },
+            { label: 'Pourquoi les offrandes au sol ?', reply: 'Un merci quotidien. On les contourne, on ne les pousse pas du pied.' },
+          ],
+        },
+      },
+      {
+        id: 'nyoman', name: 'Nyoman', role: 'Pêcheur de rizière', x: -290, z: -20, face: 1.4, routine: { work: true },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'tee', top: '#4a7fa5', bottomKind: 'shorts', bottom: '#8a6f4a', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+        ambient: ['Des poissons dans le riz : le riz les nourrit, ils nourrissent le riz.', 'Les restaurants veulent du frais. Moi, je veux que la rizière reste en vie.'],
+        talk: {
+          text: 'Les rizières d’ici ont vu passer la ville. Elles tiennent bon.',
+          choices: [
+            { label: 'Comment élève-t-on des poissons dans un champ ?', reply: 'On creuse un petit bassin, on lâche des alevins. Le champ fait le reste.' },
+            { label: 'Pourquoi les rizières reculent ?', reply: 'On vend, on construit, on regrette. Pas toujours dans cet ordre.' },
+          ],
+        },
+      },
+      {
+        id: 'gede', name: 'Gede', role: 'Doyen du banjar', x: -233, z: -102, face: 0.5, routine: {},
+        tone: { skin: 'deep', hair: 'short', hairColor: '#b9b2a6', topKind: 'shirt', top: '#e8e1d0', bottomKind: 'sarong', bottom: '#5a3a22', sandals: '#4a3526', accent: '#c9a227', gear: 'udeng' },
+        ambient: ['J’ai vu cette route devenir sentier, puis rue, puis embouteillage.', 'Le banjar décide ensemble : c’est lent, mais c’est solide.'],
+        talk: {
+          text: 'Assieds-toi un instant. Le temps, ici, ne se presse pas.',
+          choices: [
+            { label: 'Qu’est-ce qu’un banjar ?', reply: 'La communauté du quartier : les voisins, le temple, les fêtes, et les décisions qu’on prend en commun.' },
+            { label: 'Comment c’était avant ?', reply: 'Du riz, des cocotiers, et la mer qu’on entendait la nuit. On l’entend encore, si on se tait.' },
+          ],
+        },
+      },
     ],
-    thanks: 'Chaud, le riz ? Parfait. Prends un nasi campur, c’est la maison qui offre.',
-    after: 'Le quartier mange mieux grâce à toi.',
-    reward: 'Un nasi campur offert',
-    harmony: { parahyangan: 0, pawongan: 14, palemahan: -3 },
   },
-  {
-    id: 'planche', title: 'La planche', giver: 'made',
-    hint: 'La marée l’a poussée vers Echo Beach, à l’ouest. Longe le sable, la planche est plantée dedans.',
-    steps: [
-      { kind: 'talk', npc: 'made', text: 'Parle à Made, l’atelier de shape.',
-        offer: { ask: 'La marée a emporté ma planche d’essai ce matin. Elle doit s’être échouée sur la plage. Tu veux bien la chercher ?',
-                 yes: { label: 'Je pars la chercher.', reply: 'Merci. Elle a dérivé vers Echo Beach, à l’ouest. Avant la mer, salue-la : un petit geste suffit.' },
-                 no: { label: 'Plus tard.', reply: 'Pas de souci. La mer garde bien les choses, un moment.' } } },
-      { kind: 'reach', text: 'Trouve la planche sur la plage.', at: { x: -1066, z: 706, r: 9 }, prop: 'board',
-        found: 'La planche est là, plantée dans le sable. Tu la rapportes, sans ramasser autre chose que ses algues.' },
-      { kind: 'return', npc: 'made', text: 'Rapporte la planche à Made.' },
+
+  Kuta: {
+    id: 'Kuta', start: { x: 45, z: -80, yaw: -1.2 },
+    area: { minX: -40, maxX: 455, minZ: -500, maxZ: 500 }, sea: true,
+    ambiance: { light: 'day', tint: [90, 200, 255, 0.05], sound: ['surf', 'birds'], people: 'surf teachers, families and vendors', errands: 'a first wave, a lost child and old photographs' },
+    fauna: [{ kind: 'dog', at: [40, -100], n: 3, r: 40 }, { kind: 'chicken', at: [116, -55], n: 2, r: 8 }, { kind: 'bird', at: [0, -100], n: 6, r: 90 }, { kind: 'fish', at: [-23, -100], n: 5, r: 60 }],
+    npcs: [
+      {
+        id: 'kadek', name: 'Kadek', role: 'Moniteur de surf', x: 15, z: -40, face: -1.8, routine: { work: true },
+        tone: { skin: 'medium', hair: 'curly', hairColor: '#2a1b16', topKind: 'bare', top: '#b57a50', bottomKind: 'shorts', bottom: '#e0457b', sandals: 'bare', accent: '#ffd166', gear: 'cap', extra: 'board' },
+        ambient: ['La mer ne se commande pas : on lui demande la permission.', 'Le premier « debout » est toujours une surprise, pour tout le monde.'],
+        talk: {
+          text: 'Salut ! Ici, la vague est douce : parfaite pour commencer.',
+          choices: [
+            { label: 'C’est difficile, le surf ?', reply: 'Moins que de rester humble. Les deux demandent de tomber souvent.' },
+            { label: 'Quand y a-t-il le moins de monde ?', reply: 'À l’aube. La plage appartient alors aux pêcheurs et aux chiens.' },
+          ],
+        },
+      },
+      {
+        id: 'putu', name: 'Putu', role: 'Marchande ambulante', x: 116, z: -60, face: 2.4, routine: { to: [-5, 4], rest: 6 },
+        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'shirt', top: '#f08a5d', bottomKind: 'sarong', bottom: '#2a9d8f', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        ambient: ['Sarongs, eau fraîche, sourires : tout est au même prix.', 'Les enfants courent, les parents me cherchent. Ça m’arrive tous les jours.'],
+        talk: {
+          text: 'Une boisson fraîche ? La plage donne soif, même quand elle est belle.',
+          choices: [
+            { label: 'Tu es là depuis longtemps ?', reply: 'Depuis avant les grands hôtels. Ma grand-mère vendait déjà ici, avec un panier.' },
+            { label: 'Que conseilles-tu aux familles ?', reply: 'De garder un œil sur les petits, et un autre sur les drapeaux de plage.' },
+          ],
+        },
+      },
+      {
+        id: 'wayan', name: 'Wayan', role: 'Pêcheur', x: 30, z: -130, face: -2.2, routine: { work: true },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'tee', top: '#b8c4c9', bottomKind: 'shorts', bottom: '#3d5a6c', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+        ambient: ['On répare les filets avant que la mer les réclame.', 'Le poisson ne connaît pas les frontières entre les plages.'],
+        talk: {
+          text: 'Om Swastiastu. Ici, on pêche à l’aube, quand les visiteurs dorment encore.',
+          choices: [
+            { label: 'Que pêchez-vous ?', reply: 'Du thon, de la bonite, parfois un poisson-lune qui nous regarde de travers.' },
+            { label: 'La plage change-t-elle ?', reply: 'Chaque saison. Elle recule, avance, et nous apprend la patience.' },
+          ],
+        },
+      },
+      {
+        id: 'ngurah', name: 'Ngurah', role: 'Ancien sauveteur', x: 23, z: -243, face: -1.3, routine: { to: [6, -4], rest: 8 },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#c9c5bd', topKind: 'shirt', top: '#d93a3a', bottomKind: 'shorts', bottom: '#2b3a55', sandals: '#3a2a20', accent: '#d93a3a', gear: 'cap' },
+        ambient: ['J’ai sorti des centaines de nageurs de l’eau. La mer est un bon professeur.', 'Un drapeau rouge, c’est une politesse : écoute-le.'],
+        talk: {
+          text: 'Assieds-toi : les vagues, comme les histoires, reviennent toujours.',
+          choices: [
+            { label: 'Pourquoi les drapeaux ?', reply: 'Rouge : on ne se baigne pas. Jaune : on reste attentif. Le vert est rare, mais il existe.' },
+            { label: 'Quel est ton plus beau souvenir ?', reply: 'Une fillette retrouvée avant que sa mère sache qu’elle était perdue.' },
+          ],
+        },
+      },
+      {
+        id: 'made', name: 'Made', role: 'Guide de quartier', x: 156, z: 40, face: 1.0, routine: { to: [8, 6], rest: 6 },
+        tone: { skin: 'light', hair: 'short', hairColor: '#1d1511', topKind: 'shirt', top: '#3b8ea5', bottomKind: 'trousers', bottom: '#444b52', sandals: '#3a2a20', accent: '#f2c14e' },
+        ambient: ['Kuta a été un village de pêcheurs avant d’être ce que tu vois.', 'Chaque rue ici porte le nom d’une histoire.'],
+        talk: {
+          text: 'Om Swastiastu. Je montre le quartier à ceux qui veulent le comprendre.',
+          choices: [
+            { label: 'Qu’y avait-il avant les hôtels ?', reply: 'Des cocotiers, des filets, et un petit temple devant la mer. Le temple est toujours là.' },
+            { label: 'Quelle est la meilleure heure pour marcher ?', reply: 'L’aube pour le calme, la fin d’après-midi pour la lumière. Midi, pour dormir.' },
+          ],
+        },
+      },
     ],
-    thanks: 'Elle est entière ! Les vagues te doivent un matin tranquille.',
-    after: 'Passe à l’aube : je te prête une planche.',
-    reward: 'Une leçon de surf à l’aube',
-    harmony: { parahyangan: 14, pawongan: 4, palemahan: 3 },
   },
-];
+
+  Uluwatu: {
+    id: 'Uluwatu', start: { x: 70, z: -70, yaw: -1.4 },
+    area: { minX: -110, maxX: 520, minZ: -720, maxZ: 140 }, sea: true,
+    ambiance: { light: 'day', tint: [255, 225, 170, 0.05], sound: ['wind', 'birds', 'bells'], people: 'a guide, an elder, surfers and farmers', errands: 'an injured surfer, a ceremony and an evening dance' },
+    fauna: [{ kind: 'monkey', at: [-27, -63], n: 4, r: 16 }, { kind: 'dog', at: [110, -80], n: 2, r: 30 }, { kind: 'chicken', at: [250, -145], n: 3, r: 10 }, { kind: 'bird', at: [40, -100], n: 5, r: 100 }, { kind: 'fish', at: [-60, -60], n: 5, r: 40 }],
+    npcs: [
+      {
+        id: 'arya', name: 'Arya', role: 'Jeune surfeur', x: 110, z: -90, face: -1.6, routine: { to: [-6, 4], rest: 5 },
+        tone: { skin: 'medium', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#2f6f8f', bottomKind: 'shorts', bottom: '#f2c14e', sandals: 'bare', accent: '#e07a5f', gear: 'bandana', extra: 'board' },
+        ambient: ['Les vagues d’ici ne pardonnent pas : on apprend vite, ou on regarde.', 'Le matin, la falaise sent la pierre chaude et l’embrun.'],
+        talk: {
+          text: 'Salut ! Si tu cherches du calme, descends plutôt vers le chemin du temple.',
+          choices: [
+            { label: 'Surfer ici, c’est dangereux ?', reply: 'Seulement pour ceux qui oublient l’humilité. Les rochers, eux, n’oublient rien.' },
+            { label: 'Où regarder les vagues ?', reply: 'Depuis la falaise, à l’ombre. Le spectacle est gratuit, et on n’y mouille personne.' },
+          ],
+        },
+      },
+      {
+        id: 'luh', name: 'Luh', role: 'Marchande de fruits', x: 130, z: -40, face: -2.3, routine: { to: [5, 5], rest: 7 },
+        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#c64b3a', bottomKind: 'sarong', bottom: '#4a2f6b', sandals: '#c9a56a', accent: '#f2c14e', flower: '#fff4d6' },
+        ambient: ['Un coco frais, et la chaleur devient un souvenir.', 'On vend aux marcheurs ce que la terre veut bien donner.'],
+        talk: {
+          text: 'Om Swastiastu ! Un fruit ? Ils sont gorgés de soleil, comme tout ici.',
+          choices: [
+            { label: 'Les singes dérangent-ils ?', reply: 'Ils sont chez eux. On range les lunettes et on garde un sourire poli.' },
+            { label: 'Que me conseilles-tu ?', reply: 'Un chapeau, de l’eau, et du temps. Ici personne ne court.' },
+          ],
+        },
+      },
+      {
+        id: 'nyoman', name: 'Nyoman', role: 'Guide du temple', x: -20, z: -80, face: 1.2, routine: { to: [4, -4], rest: 7 },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#8c2f39', sandals: '#3a2a20', accent: '#d9a441', gear: 'udeng' },
+        ambient: ['Ici, on ôte son orgueil à l’entrée, comme ses chaussures à la porte.', 'Le temple n’est pas un décor : c’est une maison, et on y est invité.'],
+        talk: {
+          text: 'Om Swastiastu. Je veille sur le chemin du temple et sur ceux qui le suivent.',
+          choices: [
+            { label: 'Comment se comporter ?', reply: 'Un sarong à la taille, une voix basse, et la permission de rester en retrait.' },
+            { label: 'Pourquoi tant de singes ?', reply: 'Ils sont les gardiens depuis toujours. On ne les nourrit pas : ils choisissent leurs invités.' },
+          ],
+        },
+      },
+      {
+        id: 'dewa', name: 'Dewa', role: 'Ancienne du village', x: 60, z: -140, face: -1.5, routine: { work: true },
+        tone: { skin: 'light', hair: 'bun', hairColor: '#cfcac0', topKind: 'kebaya', top: '#eadfce', bottomKind: 'sarong', bottom: '#6b3f5a', sandals: '#3a2a20', accent: '#f2c14e', flower: '#e8514a' },
+        ambient: ['J’ai vu danser le kecak avant qu’il y ait des estrades.', 'La falaise nous protège ; nous la protégeons en retour.'],
+        talk: {
+          text: 'Viens, petit. Le soir, le village se rassemble : veux-tu aider ?',
+          choices: [
+            { label: 'Que raconte la danse ?', reply: 'Une vieille histoire : un prince, une princesse, une armée de singes alliés. On la dit avec la voix.' },
+            { label: 'Peut-on regarder sans déranger ?', reply: 'Oui : assis, silencieux, en laissant les premiers rangs aux anciens.' },
+          ],
+        },
+      },
+      {
+        id: 'gusti', name: 'Gusti', role: 'Paysan', x: 250, z: -150, face: 0.9, routine: { work: true },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'shirt', top: '#9a8a62', bottomKind: 'trousers', bottom: '#4a4034', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+        ambient: ['La terre est sèche : on plante ce qui aime le soleil.', 'Les nuages passent sans promettre. On s’y fait.'],
+        talk: {
+          text: 'Om Swastiastu. Avec peu d’eau, on apprend à tout économiser.',
+          choices: [
+            { label: 'Que cultivez-vous ?', reply: 'Du manioc, du maïs, quelques chèvres. Ce que la pierre veut bien nourrir.' },
+            { label: 'La falaise change-t-elle ?', reply: 'Un peu chaque année. Alors on laisse de la place aux arbres et on ne bâtit pas au bord.' },
+          ],
+        },
+      },
+    ],
+  },
+
+  Sanur: {
+    id: 'Sanur', start: { x: 30, z: -1290, yaw: 2.2 },
+    area: { minX: -300, maxX: 360, minZ: -1520, maxZ: -1050 }, sea: true,
+    ambiance: { light: 'day', tint: [255, 195, 185, 0.06], sound: ['surf', 'birds', 'music'], people: 'fishermen, boat guides, families and children', errands: 'a speedboat parcel, a sunrise and a reef to clean' },
+    fauna: [{ kind: 'dog', at: [30, -1290], n: 2, r: 30 }, { kind: 'chicken', at: [-60, -1205], n: 3, r: 10 }, { kind: 'bird', at: [100, -1350], n: 6, r: 110 }, { kind: 'fish', at: [164, -1326], n: 6, r: 50 }],
+    npcs: [
+      {
+        id: 'bagus', name: 'Bagus', role: 'Guide des bateaux rapides', x: 95, z: -1300, face: 2.4, routine: { to: [-4, 3], rest: 6 },
+        tone: { skin: 'medium', hair: 'short', hairColor: '#1d1511', topKind: 'shirt', top: '#1f6f8b', bottomKind: 'trousers', bottom: '#d9d3c4', sandals: '#3a2a20', accent: '#ffd166', gear: 'cap' },
+        ambient: ['Les bateaux partent quand la mer le permet, pas quand l’horloge le demande.', 'Nusa Penida est à une demi-heure d’ici, si le ciel reste calme.'],
+        talk: {
+          text: 'Om Swastiastu ! Le ponton est tout près : les bateaux partent d’ici pour l’île d’en face.',
+          choices: [
+            { label: 'La mer est-elle toujours calme ?', reply: 'Le matin, oui. L’après-midi, elle se réveille, et nous aussi.' },
+            { label: 'Que fait-on des bateaux la nuit ?', reply: 'On les tire sur le sable, côte à côte, comme des enfants qui dorment.' },
+          ],
+        },
+      },
+      {
+        id: 'agung', name: 'Agung', role: 'Pêcheur', x: 210, z: -1400, face: 2.0, routine: { work: true },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'tee', top: '#c5cfd2', bottomKind: 'shorts', bottom: '#2f5b6e', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+        ambient: ['À l’aube, la mer est une page blanche. On y écrit avec des filets.', 'Mon père pêchait ici. Il disait : on emprunte la mer, on ne la possède pas.'],
+        talk: {
+          text: 'Om Swastiastu. Le jour se lève tôt pour ceux qui vivent de la mer.',
+          choices: [
+            { label: 'Que pêchez-vous ?', reply: 'Des sardines, des thons, parfois un barracuda qui nous rend modestes.' },
+            { label: 'Les bateaux ont-ils un nom ?', reply: 'Oui : jukung, avec un balancier de bambou et des yeux peints pour voir les vagues.' },
+          ],
+        },
+      },
+      {
+        id: 'sari', name: 'Sari', role: 'Marchande de petit-déjeuner', x: -5, z: -1260, face: 2.1, routine: { to: [5, -4], rest: 8 },
+        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e08a6b', bottomKind: 'sarong', bottom: '#2a6f7a', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        ambient: ['Un thé chaud, un riz gluant : la journée commence mieux comme ça.', 'Les familles viennent tôt. Ici, on se baigne avant de parler.'],
+        talk: {
+          text: 'Om Swastiastu ! Le petit-déjeuner est servi, même aux lève-tard.',
+          choices: [
+            { label: 'Que recommandes-tu ?', reply: 'Du riz gluant au coco, et un thé sucré. Le reste est un luxe.' },
+            { label: 'La plage est-elle toujours aussi calme ?', reply: 'À cette heure, oui. À midi, elle devient un grand salon.' },
+          ],
+        },
+      },
+      {
+        id: 'dayu', name: 'Dayu', role: 'Jeune bénévole du récif', x: -60, z: -1210, face: 2.3, routine: { to: [-4, 5], rest: 5 },
+        tone: { skin: 'light', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#4aa57a', bottomKind: 'shorts', bottom: '#f2f0e4', sandals: 'bare', accent: '#e07a5f', gear: 'bandana' },
+        ambient: ['Le récif est un jardin sous l’eau : on y marche pieds nus, avec respect.', 'Chaque sac de plastique ramassé, c’est un coin de corail qui respire.'],
+        talk: {
+          text: 'Salut ! On nettoie le récif ce matin avec les enfants du quartier.',
+          choices: [
+            { label: 'Pourquoi un récif ici ?', reply: 'Il protège la plage. Quand il va bien, la mer est plus douce pour tout le monde.' },
+            { label: 'Les enfants aident vraiment ?', reply: 'Ils trouvent des choses que les adultes ne voient plus. Et ils racontent ensuite.' },
+          ],
+        },
+      },
+      {
+        id: 'darma', name: 'Darma', role: 'Ancien du village', x: -150, z: -1170, face: 2.2, routine: { to: [4, 3], rest: 9 },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#cfcac0', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#2f4f6e', sandals: '#3a2a20', accent: '#d9a441', gear: 'udeng' },
+        ambient: ['La mer reprend ce qu’on lui jette. Mieux vaut ne rien lui jeter.', 'On venait ici bénir les bateaux avant chaque saison.'],
+        talk: {
+          text: 'Om Swastiastu. Assieds-toi : l’histoire de la plage se raconte lentement.',
+          choices: [
+            { label: 'Comment était Sanur avant ?', reply: 'Quelques maisons, des cocotiers, et un récif où jouaient les enfants. Il joue encore.' },
+            { label: 'Que souhaites-tu à la plage ?', reply: 'Qu’elle reste un lieu pour tous : ceux qui y habitent, et ceux qui y rêvent.' },
+          ],
+        },
+      },
+    ],
+  },
+
+};
+
+export const TOWN_IDS = Object.keys(TOWNS);

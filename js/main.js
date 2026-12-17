@@ -16,14 +16,15 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-9';                      // the same name as in sw.js
+const CACHE = 'metacity-web-10';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
-const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through Canggu (js/story.js)
+const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through a Bali town (js/story.js)
+const TOWN = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'].find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
 if (STORY) document.body.classList.add('story');
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
@@ -350,12 +351,28 @@ function groundHit(origin, dir) {
   return Infinity;
 }
 
+/// Where building `i` really ends: its ridge, read off the vertices that are drawn. `pick.heights` stops at the
+/// eaves, so a drone or a camera held to it could sit inside a roof, where the culled back faces make the roof vanish.
+/// Worked out the first time a building is asked about, then kept.
+function topOf(i) {
+  const { geo } = current, pick = geo.pick;
+  const tops = pick.tops || (pick.tops = new Float32Array(pick.heights.length).fill(NaN));
+  if (tops[i] === tops[i]) return tops[i];
+  let top = pick.bases[i] + pick.heights[i];
+  const chunk = geo.chunks[pick.ranges[i * 3]];
+  if (chunk && pick.heights[i] > 0) {                       // a walled yard has no height: it stays open
+    const view = chunk.view || (chunk.view = new DataView(chunk.vertices)), from = pick.ranges[i * 3 + 1], to = from + pick.ranges[i * 3 + 2];
+    for (let k = from; k < to; k++) top = Math.max(top, view.getUint16(chunk.indices[k] * 24 + 2, true) * chunk.scale[1] + chunk.origin[1]);
+  }
+  return tops[i] = top;
+}
+
 /// The highest roof over (x, z) that starts below `y`, or -Infinity over open ground.
 function roofAt(x, z, y) {
-  const { grid, geo } = current, { heights, bases } = geo.pick;
+  const { grid, geo } = current, { bases } = geo.pick;
   let top = -Infinity;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (bases[i] < y + 1.5 && bases[i] + heights[i] > top && insideRing(x, z, geo.pick, i)) top = bases[i] + heights[i];
+    if (bases[i] < y + 1.5 && insideRing(x, z, geo.pick, i)) top = Math.max(top, topOf(i));
   }
   return top;
 }
@@ -364,9 +381,9 @@ const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds(
 
 /// Is the point (x, y, z) inside a building's volume?
 function insideVolume(x, y, z) {
-  const { grid, geo } = current, { heights, bases } = geo.pick;
+  const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (y > bases[i] - 1 && y < bases[i] + heights[i] && insideRing(x, z, geo.pick, i)) return true;
+    if (y > bases[i] - 1 && y < topOf(i) && insideRing(x, z, geo.pick, i)) return true;
   }
   return false;
 }
@@ -396,14 +413,30 @@ const storyWorld = {
   eachRing,
   occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
   redraw: () => { dirty = true; },
+  get water() { return current.geo.water; },
+  sea: (x, z) => seaAt(x, z),
+  golden: setGoldenHour,
 };
 
-/// Hands the view to the Island Story: Canggu, on foot, the drone and street modes switched off.
+/// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
+function seaAt(x, z) {
+  const { points, rings } = current.geo.water;
+  let inside = false;
+  for (let r = 0; r < rings.length; r++) {
+    for (let k = rings[r], e = r + 1 < rings.length ? rings[r + 1] : points.length / 2, j = e - 1; k < e; j = k++) {
+      const xi = points[k * 2], zi = points[k * 2 + 1], xj = points[j * 2], zj = points[j * 2 + 1];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/// Hands the view to the Island Story: a town, on foot, the drone and street modes switched off.
 async function startStory() {
-  const { Story } = await import('./story.js');
+  const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
   flight = null;
   modeBlend = null;
-  story = new Story(storyWorld);
+  story = new Story(storyWorld, TOWN, quests);
   dirty = true;
 }
 
@@ -1431,7 +1464,7 @@ if ('serviceWorker' in navigator && canCache) {
     progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
     return;
   }
-  const startPath = STORY ? 'denpasar/Canggu' : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
+  const startPath = STORY ? 'denpasar/' + TOWN : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
   const { city, district } = findDistrict(startPath);
   await open(city, district);
   if (STORY && current) await startStory().catch(error => console.error(error));

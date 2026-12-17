@@ -1,0 +1,43 @@
+// Island Story: the errands, read from data/story/quests.json (keyed by district) and checked before use.
+// A quest has at most three steps; each step is talk (press E near someone), goto (walk to a spot), photo (walk to a
+// spot and press the button) or return (walk back to the giver). One choice at the end moves the gauges a little more.
+
+export const STEP_TYPES = ['talk', 'goto', 'photo', 'return'];
+const GAUGE_IDS = ['parahyangan', 'pawongan', 'palemahan'];
+const text = v => typeof v === 'string' && v.trim().length > 0;
+const spot = t => t && [t.x, t.z, t.r].every(Number.isFinite) && t.r > 0;
+const harmony = h => h && Object.entries(h).every(([k, v]) => GAUGE_IDS.includes(k) && Number.isFinite(v));
+const answer = a => a && text(a.label) && text(a.reply);
+
+/// Everything wrong with one town's quests, as sentences; an empty list means they can be played.
+export function checkQuests(quests, npcIds) {
+  const bad = [], ids = new Set();
+  if (!Array.isArray(quests) || quests.length !== 3) return ['a town has exactly three quests'];
+  for (const q of quests) {
+    const at = `${q.id}: `;
+    if (!text(q.id) || ids.has(q.id)) bad.push(at + 'id missing or repeated');
+    ids.add(q.id);
+    if (![q.title, q.hint, q.thanks, q.after, q.reward].every(text)) bad.push(at + 'title, hint, thanks, after and reward are words');
+    if (!npcIds.includes(q.giver)) bad.push(at + 'giver is not a neighbour');
+    if (!harmony(q.harmony)) bad.push(at + 'harmony moves only the three gauges');
+    if (!Array.isArray(q.steps) || q.steps.length < 2 || q.steps.length > 3) { bad.push(at + 'two or three steps'); continue; }
+    const first = q.steps[0];
+    if (first.type !== 'talk' || first.target !== q.giver || !text(first.offer && first.offer.ask) || !answer(first.offer.yes) || !answer(first.offer.no)) bad.push(at + 'the first step is the giver’s request, with a yes and a no');
+    q.steps.forEach((s, i) => {
+      if (!STEP_TYPES.includes(s.type) || !text(s.text)) bad.push(`${at}step ${i} has a type and a line`);
+      else if ((s.type === 'talk' || s.type === 'return') && !npcIds.includes(s.target)) bad.push(`${at}step ${i} names a neighbour that is not there`);
+      else if ((s.type === 'goto' || s.type === 'photo') && !spot(s.target)) bad.push(`${at}step ${i} needs a spot (x, z, r)`);
+      if (i > 0 && s.type === 'talk' && !(s.offer && text(s.offer.ask) && answer(s.offer.yes) && answer(s.offer.no))) bad.push(`${at}step ${i} talks without a dialogue`);
+    });
+    const c = q.choice;
+    if (!c || !text(c.ask) || !Array.isArray(c.options) || c.options.length !== 2 || !c.options.every(o => answer(o) && harmony(o.harmony))) bad.push(at + 'one choice, two answers, each moving a gauge');
+  }
+  return bad;
+}
+
+/// The quests of `town`, or an error that says what is wrong with them.
+export function questsFor(all, town, npcIds) {
+  const list = all && all[town], bad = checkQuests(list, npcIds);
+  if (bad.length) throw new Error(`data/story/quests.json, ${town}: ${bad.join('; ')}`);
+  return list;
+}
