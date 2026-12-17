@@ -17,11 +17,12 @@ const ISLE = {
 const PLAIN = { seed: 0, style: 0, flags: 0 };
 
 /// The copies of each shape of island.js, seven numbers apiece: x, y, z, stretch along x, turn,
-/// stretch along y, and which paint.
+/// stretch along y, and which paint. A copy of a unit box also says how deep it is (`across`, in
+/// metres): it rides in the paint number as whole twentieths of a metre ahead of the paint.
 function islandProps(ground) {
   const lists = {};
-  const put = (name, x, y, z, ux, uz, sx = 1, sy = 1, paint = 0) =>
-    (lists[name] || (lists[name] = [])).push(x, y, z, sx, Math.atan2(-uz, ux), sy, paint);
+  const put = (name, x, y, z, ux, uz, sx = 1, sy = 1, paint = 0, across = 0) =>
+    (lists[name] || (lists[name] = [])).push(x, y, z, sx, Math.atan2(-uz, ux), sy, paint + (across > 0 ? Math.max(1, Math.round(across * 20)) : 0));
   const on = (name, x, z, ux, uz, sx, sy, paint) => put(name, x, ground ? ground(x, z) : 0, z, ux, uz, sx, sy, paint);
   return { put, on, pack: () => Object.fromEntries(Object.entries(lists).map(([n, list]) => [n, new Float32Array(list)])) };
 }
@@ -64,9 +65,9 @@ function baliHouse(mesh, props, b, info, rnd, front) {
   }
 
   const far = local(mesh, cx, cz, ux, uz, front);
-  const put = (name, u, y, w, sx = 1, sy = 1, paint = 0) => {
+  const put = (name, u, y, w, sx = 1, sy = 1, paint = 0, across = 0) => {
     const [x, z] = far.at(u, w);
-    props.put(name, x, mesh.base + y, z, ux * front, uz * front, sx, sy, paint);
+    props.put(name, x, mesh.base + y, z, ux * front, uz * front, sx, sy, paint, across);
   };
   const roof = (len_, wid_, y, pitch, inset_, over, mat, colour) => {
     mesh.tint = colour;
@@ -77,9 +78,9 @@ function baliHouse(mesh, props, b, info, rnd, front) {
   };
 
   if (size < 45 && rnd() < 0.45) {                               // a bale: open, on its plinth
-    far.box(0, 0, len + 0.3, wid + 0.3, 0, 0.7, ISLE.paras, M.STONE);
+    put('slab', 0, 0, 0, len + 0.3, 0.7, 0, wid + 0.3);
     const top = Math.max(2.8, eave);
-    for (const u of [-1, 1]) for (const w of [-1, 1]) far.sides(u * (len / 2 - 0.2), w * (wid / 2 - 0.2), 0.18, 0.18, 0.7, top, ISLE.teak);
+    for (const u of [-1, 1]) for (const w of [-1, 1]) put('post', u * (len / 2 - 0.2), 0.7, w * (wid / 2 - 0.2), 1.1, top - 0.7);
     put('beam', 0, 0.7, -wid * 0.16, len * 0.72, 2.4);
     const r = roof(len, wid, top, 1.0, 5, 0.7, M.THATCH, rnd() < 0.3 ? ISLE.ijuk : null);
     put('finial', 0, r.top - 0.1, 0);
@@ -99,8 +100,8 @@ function baliHouse(mesh, props, b, info, rnd, front) {
   const plinth = size < 45 ? 0.3 : 0.45;
   const porch = size < 45 || wid < 4.5 ? 0 : Math.max(1.1, Math.min(2.2, wid * 0.26));
   const back = -porch / 2, depth = wid - porch;                  // the body stands behind the veranda
-  far.box(0, 0, len + 0.3, wid + 0.3, 0, plinth, ISLE.shade, M.STONE);
-  far.sides(0, back, len, depth, plinth, eave, wall, M.WALL, info);
+  put('plinth', 0, 0, 0, len + 0.3, plinth, 0, wid + 0.3);        // the foot: only from close by, the wall goes down to the ground
+  far.sides(0, back, len, depth, 0, eave, wall, M.WALL, info);
 
   // the roof: tiles, or thatch on the smaller ones; a second tier on many of the larger ones
   const thatched = size < 90 && rnd() < 0.14;
@@ -113,7 +114,7 @@ function baliHouse(mesh, props, b, info, rnd, front) {
   } else {
     ridge = roof(len, wid, eave, 0.78, 3.8, 0.8, mat, colour);
   }
-  if (!ridge.flat && ridge.ridge > 0.6) far.box(0, 0, ridge.ridge + 0.2, 0.3, ridge.top - 0.06, ridge.top + 0.16, ISLE.ijuk, M.STONE);
+  if (!ridge.flat && ridge.ridge > 0.6) put('ridge', 0, ridge.top - 0.06, 0, ridge.ridge + 0.2, 0.22, 0, 0.3);
 
   // from close by: finials, upturned corners, veranda posts and beam, steps, the carved door
   for (const u of ridge.ridge > 0.6 ? [-ridge.ridge / 2, ridge.ridge / 2] : [0]) put('finial', u, ridge.top, 0);
