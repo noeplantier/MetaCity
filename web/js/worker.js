@@ -1160,6 +1160,8 @@ function ringRoof(mesh, rings, y, rise, mat, info) {
   mesh.lid(rings, y + rise, M.FLAT, info);
 }
 
+importScripts('lct.js');              // the crown of Busan's Landmark Tower (landmark code 69)
+
 /// Walls up to the eaves and the roof the map describes. Holes stay open courtyards.
 function shaped(mesh, b, city, info, y0, wall) {
   const { rings, ring, h, roof, style } = b;

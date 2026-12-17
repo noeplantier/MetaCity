@@ -313,6 +313,10 @@ def temples(data, ident):
     return items, marks
 
 
+# Surveyed parts that a hand-drawn shape of web/js/lct.js takes over: (district, name of the part) -> landmark code.
+PART_SHAPES = {("Haeundae", "랜드마크타워"): 69}
+
+
 def merge(data, ident, extras):
     """Every building to draw: the app's own (with surveyed looks), the 3D parts that stand in for
     some of them, and the courtyard buildings the app lacks. Returns (items, landmarks)."""
@@ -324,6 +328,10 @@ def merge(data, ident, extras):
             parts.append(dict(p, rings=rings, part=True, style=STYLES.index(p["y"]),
                               seed=int(fnv(str(p.get("host") or middle(rings[0]))) * 256) % 256,
                               at=middle(rings[0])))
+
+    for part in parts:
+        if (ident, part.get("name")) in PART_SHAPES:
+            part["code"] = PART_SHAPES[(ident, part["name"])]
 
     items, marks = [], []
     taken = set()                                         # parts that a hand-shaped landmark hides

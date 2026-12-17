@@ -30,3 +30,4 @@ self.addEventListener('fetch', event => {
     }
   }));
 });
+SHELL.push('js/lct.js');                    // imported by js/worker.js
