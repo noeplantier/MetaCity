@@ -2764,7 +2764,7 @@ function build(buffer, city, pois = [], profile = null) {
     ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props }) : free;
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   furnishKit(kit, district.roads, free, ground, look);
-  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
+  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props });
   const kerbMeshes = new Map();
   kerbs(kerbMeshes, detailAt, district.roads, ground, city, !!district.terrain);
   if (city === BALI) {

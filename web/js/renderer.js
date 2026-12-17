@@ -1062,10 +1062,11 @@ void main() {
     albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
   }
   if (vPart >= 10) {                                                           // Bali's small things
-    const vec3 SOLID[15] = vec3[15](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
+    const vec3 SOLID[19] = vec3[19](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
       vec3(0.88, 0.69, 0.28), vec3(0.24, 0.20, 0.17), vec3(0.60, 0.56, 0.49), vec3(0.93, 0.91, 0.87),
       vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43),
-      vec3(0.612, 0.576, 0.502), vec3(0.831, 0.792, 0.698), vec3(0.259, 0.216, 0.180));
+      vec3(0.612, 0.576, 0.502), vec3(0.831, 0.792, 0.698), vec3(0.259, 0.216, 0.180),
+      vec3(0.714, 0.376, 0.267), vec3(0.478, 0.306, 0.173), vec3(0.659, 0.471, 0.376), vec3(0.588, 0.424, 0.345));
     const vec3 MASONRY[4] = vec3[4](vec3(0.85, 0.54, 0.38), vec3(0.89, 0.62, 0.43), vec3(0.83, 0.80, 0.71), vec3(0.95, 0.91, 0.81));
     const vec3 BRIGHT[6] = vec3[6](vec3(0.78, 0.20, 0.17), vec3(0.14, 0.42, 0.68), vec3(0.16, 0.52, 0.34),
       vec3(0.94, 0.70, 0.16), vec3(0.62, 0.24, 0.54), vec3(0.90, 0.89, 0.86));
@@ -1074,7 +1075,7 @@ void main() {
       vec3 grainy = uLookStone * (0.92 + 0.14 * noise(vec2(vWorld.x + vWorld.z, vWorld.y) * 0.9));
       albedo *= clamp(dot(grainy, vec3(0.3, 0.6, 0.1)) / 0.60, 0.55, 1.3);
     }
-    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18)               // courses of blocks
+    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18 || vPart == 25)   // courses of blocks
       albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
   }
   if (vPart >= 30) {                                                           // shared street & roof kit materials
