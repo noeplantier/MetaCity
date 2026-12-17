@@ -48,6 +48,13 @@
   of a city's look profile (Tokyo, New York, London): `hot` people with a cap of their own in `fill`.
   Pedestrians do not wait for the signals yet.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
+- Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look
+  profiles in `web/js/look.js`: loud vertical signboards (`shopSign` in the worker, 40 % of mid-rises), green
+  waterproofed flat roofs, red brick and beige tile walls, ginkgo, granite ridges on the northern horizon, overhead
+  wires on the small streets, signals on mast arms, right-hand traffic. Buses are coloured by route (Seoul: blue trunk,
+  green feeder, red express, yellow circular), trains by metro line. Their furniture is in `furniture.js`
+  (`kpost`, `ddareungi`; the bike docks are capped at 16 a district, which keeps the GPU buffers about 5 MB above the
+  bare data). Taxi and Busan bus colours are typical, not surveyed.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
 - Run `tools/build_web_data.py` with `/usr/bin/python3` (3.9): from Python 3.12 on, `sum()` of floats rounds

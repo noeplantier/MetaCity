@@ -38,7 +38,28 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     for (const y of [0.62, 0.8]) s.box(0, -0.27, 1.8, 0.05, y, y + 0.12, [150, 100, 58]);
   };
 
+  const korea = city === 'seoul' || city === 'busan';
   const ITEMS = {
+    kpost(s) {                                        // the red Korean post box on its stand
+      s.box(0, 0, 0.1, 0.1, 0, 0.6, [150, 150, 156], M.STEEL);
+      s.box(0, 0, 0.5, 0.44, 0.6, 1.5, [214, 40, 36]);
+      s.box(0, 0, 0.56, 0.5, 1.5, 1.58, [214, 40, 36]);
+      s.panel(-0.18, 0.18, 1.05, 1.15, 0.225, [22, 22, 24]);
+      s.panel(-0.14, 0.14, 0.72, 0.96, 0.225, [244, 196, 40]);
+    },
+    ddareungi(s) {                                    // a bike-share dock: a rail and its green bicycles
+      s.box(0, 0, 4.2, 0.4, 0, 0.12, [70, 74, 80], M.STONE);
+      for (let k = 0; k < 3; k++) {
+        const u = -1.0 + k * 1.0, green = [38, 170, 120];
+        for (const du of [-0.42, 0.42]) s.bar([u + du, 0.35, -0.03], [u + du, 0.35, 0.03], 0.33, 0.33, 8, [30, 32, 36]);   // the wheels, as thin discs
+        s.bar([u - 0.42, 0.35, 0], [u, 0.62, 0], 0.03, 0.03, 4, green);              // frame
+        s.bar([u, 0.62, 0], [u + 0.42, 0.35, 0], 0.03, 0.03, 4, green);
+        s.bar([u - 0.42, 0.35, 0], [u + 0.2, 0.7, 0], 0.03, 0.03, 4, green);
+        s.bar([u + 0.2, 0.7, 0], [u + 0.36, 0.98, 0], 0.025, 0.025, 4, [40, 40, 44]);
+        s.box(u - 0.3, 0, 0.55, 0.28, 0.72, 0.82, [40, 40, 44]);                    // the basket and the saddle
+        s.box(u + 0.42, 0, 0.3, 0.34, 0.72, 0.9, green);
+      }
+    },
     phone(s) {                                        // the red kiosk, its crown and glazing
       s.box(0, 0, 0.96, 0.96, 0, 0.18, [60, 60, 64]);
       s.box(0, 0, 0.9, 0.9, 0.18, 2.35, RED_LONDON);
@@ -59,7 +80,7 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     },
     busstop(s) {
       s.bar([0, 0, 0], [0, 3, 0], 0.05, 0.05, 6, [70, 72, 78]);
-      s.box(0, 0, 0.55, 0.08, 2.5, 3.05, city === 'london' ? RED_LONDON : city === 'paris' ? [40, 130, 90] : [34, 90, 170]);
+      s.box(0, 0, 0.55, 0.08, 2.5, 3.05, city === 'london' ? RED_LONDON : city === 'paris' ? [40, 130, 90] : korea ? pick([[34, 96, 196], [34, 96, 196], [46, 158, 80]]) : [34, 90, 170]);
       s.box(0, 0.05, 0.4, 0.02, 2.68, 2.86, [240, 240, 236]);
       for (const u of [-1.6, 1.6]) s.bar([u, 0, -0.9], [u, 2.4, -0.9], 0.05, 0.05, 4, [90, 94, 100]);    // the shelter
       s.box(0, -0.6, 3.6, 1.1, 2.4, 2.5, [70, 74, 82]);
@@ -159,6 +180,8 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     paris: [...times('bench', 7), ...times('busstop', 3), 'morris', 'morris', 'kiosk', 'wallace'],
     newyork: [...times('hydrant', 6), ...times('busstop', 2), 'mailbox', 'subway', 'cart'],
     tokyo: [...times('vending', 6), ...times('bench', 2), ...times('busstop', 2), 'jpost'],
+    seoul: [...times('bench', 3), ...times('busstop', 3), 'vending', 'ddareungi', 'kpost'],
+    busan: [...times('bench', 4), ...times('busstop', 3), 'kpost'],
     denpasar: [...times('penjor', 2), ...times('shrine', 2), 'cart'],
   }[city];
   if (!MIX) return;
@@ -168,6 +191,7 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
   const BALI_COPIES = { penjor: 'penjor', shrine: 'altar', cart: 'vendor' };     // the island.js shapes that stand in for them
   const CART_UMBRELLAS = [3, 0, 1];                                              // yellow, red, blue of the BRIGHT paints
   let count = 0;
+  let docks = 0;
   for (const r of roads) {
     if (r.kind < (bali ? 1 : 2) || r.kind > 5) continue;
     let carry = 8 + rnd() * 20, side = rnd() < 0.5 ? 1 : -1;
@@ -178,6 +202,7 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
       for (; carry < l; carry += (bali ? 24 : 38) + rnd() * 24, side = -side) {
         let name = pick(MIX);
         if (name === 'busstop' && r.kind < 3) name = 'bench';   // no buses down the lanes
+        if (name === 'ddareungi' && docks++ >= 16) name = 'bench';   // a few dozen stations in a whole city
         const off = ROAD_WIDTH[r.kind] / 2 + (name === 'subway' || name === 'kiosk' ? 2 : 1.15);
         const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
         if (!free(x, z, name === 'subway' || name === 'kiosk' ? 1 : 0.1)) continue;
@@ -191,13 +216,13 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     }
   }
 
-  // Tokyo and Bali still string their power overhead: concrete poles and the wires between them
-  if (city === 'tokyo' || bali) {
+  // Tokyo, Korea and Bali still string their power overhead: concrete poles and the wires between them
+  if (city === 'tokyo' || korea || bali) {
     let poles = 0;
     for (const r of roads) {
       if (r.kind < 1 || r.kind > 3) continue;
       let carry = 6, last = null;
-      for (let i = 0; i + 1 < r.points.length && poles < 500; i++) {
+      for (let i = 0; i + 1 < r.points.length && poles < (korea ? 260 : 500); i++) {
         const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (l < 0.1) continue;
         const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, off = ROAD_WIDTH[r.kind] / 2 + 0.25;
@@ -239,7 +264,7 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     // the lenses stay dark here; traffic.js lights whichever one is on, and the cars obey it
     const lamp = (u, y, colour) => s.panel(u - 0.11, u + 0.11, y - 0.11, y + 0.11, 0.19, colour);
     const lamps = [[62, 20, 18], [64, 52, 16], [14, 44, 32]], lens = [];
-    if (city === 'tokyo') {                             // Japan hangs them level, out over the lane
+    if (city === 'tokyo' || korea) {                    // Japan and Korea hang them level, out over the lane
       s.bar([0, 0, 0], [0, 5.6, 0], 0.09, 0.08, 6, [150, 154, 160], M.STEEL);
       s.bar([0, 5.45, 0], [2.6, 5.45, 0], 0.05, 0.05, 4, [150, 154, 160], M.STEEL);
       s.box(2.2, 0.02, 1.2, 0.3, 5.14, 5.5, [180, 184, 190]);

@@ -20,10 +20,10 @@ export const MOODS = {
   beachResort:        { zenith: '#3f86de', horizon: '#d6e4d2', bounce: '#8d8a58', sun: '#ffeeca', elevation: 48, azimuth: 205, land: '#869255' },
 };
 
-const CITY_CODE = { tokyo: 0, paris: 1, newyork: 2, london: 3, denpasar: 4 };
+const CITY_CODE = { tokyo: 0, paris: 1, newyork: 2, london: 3, denpasar: 4, seoul: 5, busan: 5 };   // 5: Korea
 const WATER = {               // deep colour, colour by the bank
   tokyo: ['#27445a', '#3a5c6b'], paris: ['#35503f', '#4a6252'], newyork: ['#23394f', '#3a5466'],
-  london: ['#4d4c3f', '#5d5946'], denpasar: ['#0b5480', '#57bdb4'],
+  london: ['#4d4c3f', '#5d5946'], denpasar: ['#0b5480', '#57bdb4'], seoul: ['#2d4a5a', '#44666e'], busan: ['#12506e', '#3f9aa6'],
 };
 const PADDIES = { Canggu: 1, Seminyak: 1, Sanur: 1, Kuta: 1, Uluwatu: 2 };   // 1 rice fields, 2 dry scrub
 const WATER_LEVEL = -3.5;
@@ -225,6 +225,15 @@ vec3 wallColor(int style, float r, float r2) {
       if (r < 0.86) return vec3(0.70, 0.77, 0.80);
       return vec3(0.93, 0.90, 0.84);
     }
+    if (uCity == 5) {                              // painted render, beige tile, red brick villas, granite, pink tile
+      if (r < 0.20) return vec3(0.87, 0.86, 0.82);
+      if (r < 0.36) return vec3(0.82, 0.73, 0.60);
+      if (r < 0.52) return vec3(0.62, 0.35, 0.27);
+      if (r < 0.64) return vec3(0.61, 0.62, 0.63);
+      if (r < 0.76) return vec3(0.86, 0.74, 0.68);
+      if (r < 0.88) return vec3(0.80, 0.70, 0.50);
+      return vec3(0.72, 0.76, 0.79);
+    }
     return mix(vec3(0.72, 0.71, 0.68), vec3(0.87, 0.84, 0.78), r);
   }
   if (style == 2) return mix(vec3(0.84, 0.74, 0.56), vec3(0.93, 0.88, 0.76), r);
@@ -423,6 +432,8 @@ void main() {
       vec3 sign = pick < 0.2 ? vec3(0.64, 0.14, 0.12) : pick < 0.4 ? vec3(0.10, 0.28, 0.46) : pick < 0.6 ? vec3(0.12, 0.34, 0.24)
                 : pick < 0.8 ? vec3(0.90, 0.88, 0.82) : vec3(0.16, 0.15, 0.15);
       if (uCity == 1) sign = mix(sign, vec3(dot(sign, vec3(0.333))), 0.4);    // muted Paris fronts
+      if (uCity == 5 && pick < 0.7) sign = pick < 0.14 ? vec3(0.90, 0.14, 0.16) : pick < 0.28 ? vec3(0.98, 0.82, 0.12) : pick < 0.42 ? vec3(0.10, 0.40, 0.86)
+                                         : pick < 0.56 ? vec3(0.10, 0.60, 0.32) : vec3(0.94, 0.94, 0.92);
       if (uCity == 0 && pick < 0.6) sign = pick < 0.2 ? vec3(0.93, 0.20, 0.18) : pick < 0.4 ? vec3(0.14, 0.52, 0.90) : vec3(0.97, 0.72, 0.10);
       if (recessed) {
         // bays between piers, the glass set back behind them, and one door among them
@@ -527,6 +538,8 @@ void main() {
     if (uCity == 0) albedo = r2 < 0.24 ? vec3(0.44, 0.55, 0.45) : mix(vec3(0.54, 0.54, 0.53), vec3(0.76, 0.75, 0.72), r1);
     else if (uCity == 2) albedo = r2 < 0.3 ? vec3(0.70, 0.70, 0.69) : mix(vec3(0.27, 0.25, 0.24), vec3(0.46, 0.42, 0.38), r1);
     else if (uCity == 4) albedo = mix(vec3(0.68, 0.55, 0.42), vec3(0.82, 0.74, 0.60), r1);
+    else if (uCity == 5) albedo = r2 < 0.28 ? mix(vec3(0.29, 0.44, 0.37), vec3(0.37, 0.51, 0.42), r1)          // green waterproofing paint
+                               : r2 < 0.31 ? vec3(0.36, 0.50, 0.64) : mix(vec3(0.52, 0.52, 0.51), vec3(0.74, 0.73, 0.70), r1);
     else albedo = mix(vec3(0.46, 0.47, 0.50), vec3(0.66, 0.65, 0.63), r1);
     albedo *= 0.9 + 0.2 * n;
     albedo *= 1.0 - 0.08 * max(band(vWorld.x / 3.0, 0.0, 0.05, fwidth(vWorld.x) / 3.0), band(vWorld.z / 3.0, 0.0, 0.05, fwidth(vWorld.z) / 3.0));
@@ -535,6 +548,7 @@ void main() {
     vec3 tile = mix(vec3(0.66, 0.27, 0.13), vec3(0.80, 0.42, 0.22), r1);
     if (uCity == 4 && r2 < 0.22) tile = vec3(0.45, 0.24, 0.17);
     if (uCity == 3) tile = mix(vec3(0.48, 0.24, 0.17), vec3(0.60, 0.33, 0.22), r1);
+    if (uCity == 5) tile = r2 < 0.6 ? mix(vec3(0.22, 0.23, 0.25), vec3(0.34, 0.35, 0.38), r1) : mix(vec3(0.46, 0.22, 0.15), vec3(0.58, 0.31, 0.21), r1);
     float rows = band(vUV.y / 0.55, 0.0, 0.2, wuv.y / 0.55);
     float joints = band(vUV.x / 0.42 + floor(vUV.y / 0.55) * 0.5, 0.0, 0.14, wuv.x / 0.42);
     albedo = tile * (1.0 - rows * 0.28 - joints * 0.12) * (0.92 + 0.16 * noise(vWorld.xz * 0.8));
@@ -842,6 +856,7 @@ vec3 sprawl(vec2 p, float w) {
   if (uCity == 1) { one = vec3(0.55, 0.59, 0.66); two = vec3(0.82, 0.77, 0.66); three = vec3(0.45, 0.47, 0.52); }
   if (uCity == 2) { one = vec3(0.54, 0.36, 0.29); two = vec3(0.72, 0.68, 0.60); three = vec3(0.36, 0.35, 0.34); }
   if (uCity == 3) { one = vec3(0.56, 0.41, 0.33); two = vec3(0.76, 0.72, 0.63); three = vec3(0.43, 0.44, 0.48); }
+  if (uCity == 5) { one = vec3(0.60, 0.58, 0.55); two = vec3(0.79, 0.73, 0.65); three = vec3(0.32, 0.49, 0.40); }   // concrete, tile, green roofs
   float pick = hash21(floor(q / 15.0) + 7.0);
   vec3 roof = pick < 0.4 ? one : pick < 0.72 ? two : three;
   roof *= 1.0 - 0.3 * band(q.x / 15.0, 0.0, 0.22, w / 15.0);         // each roof's shaded side
@@ -1122,7 +1137,7 @@ void main() {
   }
   if (vPart == 1) {
     albedo = mix(uLookFoliageA, uLookFoliageB, fract(vTint * 3.7));
-    if (uCity == 0 && vTint > 0.86) albedo = vec3(0.92, 0.72, 0.16);      // ginkgo in its autumn yellow
+    if ((uCity == 0 || uCity == 5) && vTint > 0.86) albedo = vec3(0.92, 0.72, 0.16);      // ginkgo in its autumn yellow
     float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 2.4) * 0.65 + noise(vec2(vWorld.z, vWorld.x + vWorld.y) * 6.0) * 0.35;
     albedo *= 1.0 + 0.75 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 2.0, 0.0, 1.0));
   }
@@ -1279,6 +1294,10 @@ void main() {
       float peak = 0.068 * exp(-pow((az + 0.95) * 3.8, 2.0)) + 0.036 * exp(-pow((az + 1.45) * 2.5, 2.0));
       float ridge = peak + 0.008 * noise(vec2(az * 14.0, 2.0));
       if (d.y < ridge) col = mix(col, mix(uHorizon, uZenith, 0.35) * 0.72, smoothstep(ridge, ridge - 0.008, d.y) * 0.78);
+    } else if (uCity == 5) {                          // the granite ridges that ring Seoul and Busan, to the north
+      float range = smoothstep(-2.35, -1.95, az) * (1.0 - smoothstep(-1.05, -0.65, az));
+      float crest = range * (0.048 + 0.058 * noise(vec2(az * 9.0, 4.0)) + 0.018 * noise(vec2(az * 31.0, 8.0)));
+      if (d.y < crest) col = mix(col, mix(uHorizon, uZenith, 0.34) * 0.66, (1.0 - smoothstep(crest - 0.006, crest, d.y)) * 0.86);
     } else if (uCity == 1) {                          // distant Parisian dome / spire hint
       float dome = 0.022 * exp(-pow((az - 2.1) * 18.0, 2.0)) + 0.042 * exp(-pow((az + 2.4) * 55.0, 2.0));
       if (d.y < dome) col = mix(col, mix(uHorizon, uZenith, 0.25) * 0.78, smoothstep(dome, dome - 0.004, d.y) * 0.65);

@@ -23,7 +23,8 @@ const LENS = [[1, 0.13, 0.1], [1, 0.72, 0.1], [0.2, 1, 0.55]];        // red, am
 const LIT = [2, 1, 0];                                                // the lens that shows for green, amber, red
 const phase = (t, axis) => { const at = (t + CYCLE - axis * HALF) % CYCLE; return at < GREEN ? 0 : at < GREEN + AMBER ? 1 : 2; };
 const LIVERY = { tokyo: ['#8fc31f', '#f39800', '#00a7db'], paris: ['#0a9f8f'], newyork: ['#8b939c'],
-                 london: ['#c4162a', '#1f4e9c'], denpasar: ['#1f6fd1'] };
+                 london: ['#c4162a', '#1f4e9c'], denpasar: ['#1f6fd1'],
+                 seoul: ['#00a84d', '#0052a4', '#ef7c1c'], busan: ['#f06a00', '#81bf48', '#217dcb'] };
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const PAINT = ['#f2f3f5', '#f2f3f5', '#e9eaec', '#c3c8cf', '#aeb3bb', '#14161b', '#1d2026', '#3a3f49', '#5a6270', '#1f4e8c',
