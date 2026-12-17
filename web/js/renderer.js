@@ -1303,6 +1303,19 @@ layout(location = 3) in vec4 aPlace;
 uniform vec4 uBox;
 void main() { gl_Position = vec4((aPos.xz * aPlace.w * 1.25 + aPlace.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
 
+/// A turned shape of Bali's, seen from above (family temples: what stands in the yard shows on the ground around it).
+const PLAN_PROP_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 3) in vec4 aPlace;
+layout(location = 4) in vec3 aKind;
+uniform vec4 uBox;
+void main() {
+  float c = cos(aKind.x), s = sin(aKind.x);
+  vec2 q = vec2(aPos.x * aPlace.w, aPos.z);
+  vec2 p = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
+  gl_Position = vec4((p + aPlace.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
 const BLUR_FS = `#version 300 es
 precision highp float;
 in vec2 vNdc;
@@ -1592,6 +1605,7 @@ export class Renderer {
       plan: this.program(PLAN_VS, MARK_FS),
       planFan: this.program(PLAN_FAN_VS, MARK_FS),
       planTree: this.program(PLAN_TREE_VS, MARK_FS),
+      planProp: this.program(PLAN_PROP_VS, MARK_FS),
       planFill: this.program(SKY_VS, MARK_FS),
       blur: this.program(SKY_VS, BLUR_FS),
     };
@@ -1798,7 +1812,11 @@ export class Renderer {
     for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
     scene.plants = byType.slice(3, 6).map((list, i) => this.squares(this.shapes[i + 3], list, 240)).filter(Boolean);
     scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 8, 16)).filter(Boolean);
-    scene.props = Object.entries(district.props || {}).map(([name, list]) => this.squares(this.islandShapes[name], list, 260)).filter(Boolean);
+    scene.props = Object.entries(district.props || {}).map(([name, list]) => {
+      const group = this.squares(this.islandShapes[name], list, 260);
+      if (group) group.onPlan = name.startsWith('temple');       // yards where a temple stands are built ground, like those of houses
+      return group;
+    }).filter(Boolean);
     const street = STREET_PILOT.has(id);
     scene.kit = Object.entries(district.kit || {}).map(([name, list]) => {
       const shapes = (street && this.kitShapes[`${name}_${city}`]) || this.kitShapes[name];
@@ -1988,6 +2006,17 @@ export class Renderer {
       decode(gl, this.programs.plan, chunk);
       gl.bindVertexArray(chunk.vao);
       gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
+    }
+    paint('planProp', [1, 0, 0, 0]);
+    for (const prop of scene.props) {
+      if (!prop.onPlan) continue;
+      gl.bindVertexArray(prop.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, prop.buffer);
+      for (const part of prop.parts) {
+        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, part.start * 28);
+        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, part.start * 28 + 16);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, prop.vertices, part.count);
+      }
     }
     gl.colorMask(false, false, false, true);
     paint('planTree', [0, 0, 0, 0.8]);
