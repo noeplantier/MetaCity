@@ -261,7 +261,6 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
 #story-buttons { display: flex; flex-direction: column; gap: 6px; width: 124px; pointer-events: auto; }
 #story-side button { padding: 8px 11px; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--sand); }
 #story-quit { background: var(--coral) !important; border-color: transparent !important; color: #2b1108 !important; }
-body.story.in-app #story-hud, body.story.in-app #story-side { top: calc(var(--top) + 52px); }
 
 #story-act {
   position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 84px);
@@ -293,5 +292,4 @@ body.story.in-app #story-hud, body.story.in-app #story-side { top: calc(var(--to
   position: absolute; top: calc(var(--top) + 218px); left: 12px; right: 12px; max-width: 440px; margin: 0 auto;
   padding: 10px 14px; border-radius: 14px; text-align: center; font-size: 13px; line-height: 1.4;
 }
-body.story.in-app #story-toast { top: calc(var(--top) + 270px); }
 @media (prefers-reduced-motion: reduce) { .gauge i { transition: none; } }
