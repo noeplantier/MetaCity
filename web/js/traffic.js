@@ -16,7 +16,8 @@ const BUSY = [0, 0.06, 0.3, 0.7, 0.9, 1, 1, 1, 0, 0, 0];              // share o
 const SPEED = [0, 3, 5, 7, 8, 9, 11, 13, 0, 0, 14];                   // metres per second
 const RAILWAY = 10, CAR = 20.6;                                       // coach length with its coupling
 const LIVERY = { tokyo: ['#8fc31f', '#f39800', '#00a7db'], paris: ['#0a9f8f'], newyork: ['#8b939c'],
-                 london: ['#c4162a', '#1f4e9c'], denpasar: ['#1f6fd1'] };
+                 london: ['#c4162a', '#1f4e9c'], denpasar: ['#1f6fd1'],
+                 seoul: ['#00a84d', '#0052a4', '#ef7c1c'], busan: ['#f06a00', '#81bf48', '#217dcb'] };
 
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 const PAINT = ['#f2f3f5', '#f2f3f5', '#e9eaec', '#c3c8cf', '#aeb3bb', '#14161b', '#1d2026', '#3a3f49', '#5a6270', '#1f4e8c',

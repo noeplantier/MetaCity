@@ -1136,6 +1136,7 @@ const LANDMARKS = {
 // ---------------------------------------------------------------------------------- buildings
 
 const JAPAN = 'tokyo', BALI = 'denpasar';
+const KOREA = new Set(['seoul', 'busan']);
 
 const roofMaterial = (city, style) => city === BALI ? M.TILE
   : city === JAPAN ? (style === STYLE.religious ? M.TEMPLE_ROOF : M.ZINC)
@@ -1353,7 +1354,7 @@ function building(mesh, b, city, island) {
     const p = pointInside(ring, box, rnd, 4);
     if (p) waterTower(mesh, p, h, info);
   }
-  if (city === JAPAN && h > 11 && h < 55 && style !== STYLE.government && rnd() < 0.3) shopSign(mesh, ring, h, info, rnd);
+  if ((city === JAPAN || KOREA.has(city)) && h > 11 && h < 55 && style !== STYLE.government && rnd() < (KOREA.has(city) ? 0.4 : 0.3)) shopSign(mesh, ring, h, info, rnd);
 }
 
 /// The vertical shop sign that runs up one corner of a Tokyo block.
