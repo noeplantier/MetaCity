@@ -813,6 +813,68 @@ const LANDMARKS = {
     mesh.spire(c[0], c[1], 2.6, 424, 541, M.STEEL, info);
   },
 
+  39(mesh, b, info) {           // Grand Central Terminal: Beaux-Arts front on 42nd Street, three arches, Mercury and his group
+    const { ring, c } = b;
+    const stone = { ...info, style: STYLE.government };
+    mesh.walls(ring, 0, 36, M.WALL, stone);
+    // the copper roof, green with age, stepping in from the cornice
+    const inset = k => ring.map(p => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
+    painted(mesh, [112, 150, 132], () => {
+      mesh.loft(ring, 36, inset(0.86), 41, M.LEAD, stone);
+      mesh.loft(inset(0.86), 41, inset(0.7), 46, M.LEAD, stone);
+      mesh.cap(inset(0.7), 46, M.LEAD, stone);
+    });
+    // the front on 42nd Street, read off the surveyed outline: its middle, and the way it faces (south)
+    const m = [543.25, 296.3], ex = 0.871, ez = 0.489, nx = -ez, nz = ex;
+    const at = (r, f, y) => [m[0] + ex * r + nx * f, y, m[1] + ez * r + nz * f];
+    const arch = (r, width, y0, y1) => {                                       // an arched window: a rectangle under a half-circle
+      const pts = [at(r - width / 2, 0.35, y0), at(r + width / 2, 0.35, y0)];
+      for (let k = 0; k <= 10; k++) {
+        const t = Math.PI * k / 10;
+        pts.push(at(r + Math.cos(t) * width / 2, 0.35, y1 + Math.sin(t) * width / 2));
+      }
+      return pts;
+    };
+    for (const r of [-26, 0, 26]) {
+      mesh.face(arch(r, 15, 8.5, 19), M.GLASS, info, [nx, 0, nz]);
+      painted(mesh, [206, 196, 176], () => {                                     // the stone frame of each arch
+        for (let k = 0; k < 10; k++) {
+          const a = Math.PI * k / 10, d = Math.PI * (k + 1) / 10, R = 7.9;
+          mesh.face([at(r + Math.cos(a) * 7.5, 0.3, 19 + Math.sin(a) * 7.5), at(r + Math.cos(d) * 7.5, 0.3, 19 + Math.sin(d) * 7.5),
+                     at(r + Math.cos(d) * R, 0.55, 19 + Math.sin(d) * R), at(r + Math.cos(a) * R, 0.55, 19 + Math.sin(a) * R)],
+                    M.STONE, stone, [nx, 0, nz]);
+        }
+      });
+    }
+    // paired columns on the piers between and beside the arches
+    painted(mesh, [222, 212, 192], () => {
+      for (const r of [-39, -13, 13, 39]) {
+        for (const s of [-2.9, 2.9]) {
+          tube(mesh, at(r + s, 1.1, 6), at(r + s, 1.1, 31), 1.15, 1.0, 8, M.STONE, stone);
+          tube(mesh, at(r + s, 1.1, 31), at(r + s, 1.1, 32.2), 1.5, 1.5, 8, M.STONE, stone);
+        }
+      }
+      const [bx, , bz] = at(0, 1.2, 0);
+      mesh.box(bx, bz, 104, 2.6, 31.5, 36.4, M.STONE, stone, ex, ez);          // the entablature
+    });
+    // the clock and the Glory of Commerce above it: Mercury between Hercules and Minerva
+    const [px, , pz] = at(0, 0.8, 0);
+    painted(mesh, [214, 204, 184], () => mesh.box(px, pz, 22, 2.6, 36.4, 39, M.STONE, stone, ex, ez));
+    const face = at(0, 2.2, 0), s = 2.3;
+    mesh.face([[face[0] - ex * s, 40.4, face[2] - ez * s], [face[0] + ex * s, 40.4, face[2] + ez * s],
+               [face[0] + ex * s, 45, face[2] + ez * s], [face[0] - ex * s, 45, face[2] - ez * s]],
+              M.CLOCK, info, [nx, 0, nz], [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
+    painted(mesh, [208, 202, 190], () => {
+      mesh.box(face[0] - nx * 0.9, face[2] - nz * 0.9, 5.4, 2.4, 39, 46.2, M.STONE, stone, ex, ez);
+      for (const r of [-6.6, 6.6]) {
+        const [x, , z] = at(r, 1.2, 0);
+        mesh.lathe(x, z, [[1.5, 39], [1.1, 42], [1.4, 46], [0.8, 50], [0.1, 51.4]], 8, M.STONE, stone);
+      }
+      const [x, , z] = at(0, 1.4, 0);
+      mesh.lathe(x, z, [[1.0, 46.2], [0.7, 49], [0.9, 52], [0.5, 54.5], [0.1, 56]], 8, M.STONE, stone);
+    });
+  },
+
   12(mesh, b, info) { pagoda(mesh, b.c, b.h, info); },
   13(mesh, b, info) { gate(mesh, b.ring, b.h, info); },
   14(mesh, b, info) { gate(mesh, b.ring, b.h, info); },
