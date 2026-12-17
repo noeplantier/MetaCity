@@ -151,13 +151,29 @@ function tag(ctx, text, x, y, lift, style) {
   ctx.fillText(text, x, y - lift - 10);
 }
 
-function bubble(ctx, text, x, y, limit) {
+/// Where a bubble of size w by h goes: centred over its speaker, or, when that lands under the HUD
+/// (`avoid` holds screen rectangles as {l, t, r, b}), beside the element in the way, or below it.
+function bubbleSpot(x, top, w, h, limit, avoid) {
+  const hits = (left, t, r) => left < r.r && left + w > r.l && t < r.b && t + h > r.t;
+  const home = clamp(x - w / 2, 8, limit - w - 8);
+  const lefts = t => [home, ...avoid.flatMap(r => [r.l - w, r.r]).map(l => clamp(l, 8, limit - w - 8))]
+    .filter(left => !avoid.some(r => hits(left, t, r)))
+    .sort((p, q) => Math.abs(p + w / 2 - x) - Math.abs(q + w / 2 - x));
+  for (const t of [top, ...avoid.map(r => r.b).filter(bottom => bottom > top).sort((p, q) => p - q)]) {
+    const [left] = lefts(t);
+    if (left !== undefined) return { left, top: t };
+  }
+  return { left: home, top };
+}
+
+function bubble(ctx, text, x, y, limit, avoid) {
   ctx.font = '500 12.5px -apple-system, system-ui, sans-serif';
   const lines = wrap(ctx, text, 168), w = Math.min(190, Math.max(...lines.map(l => ctx.measureText(l).width)) + 20);
-  const h = lines.length * 16 + 12, left = clamp(x - w / 2, 8, limit - w - 8), top = y - h - 8;
+  const h = lines.length * 16 + 12, { left, top } = bubbleSpot(x, y - h - 8, w, h, limit, avoid);
   ctx.fillStyle = 'rgba(247, 238, 214, 0.96)';
   pill(ctx, left, top, w, h, 12); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x - 6, top + h - 1); ctx.lineTo(x, top + h + 7); ctx.lineTo(x + 6, top + h - 1); ctx.fill();
+  const base = clamp(x, left + 16, left + w - 16);          // the tail leans toward the speaker when the bubble stepped aside
+  ctx.beginPath(); ctx.moveTo(base - 6, top + h - 1); ctx.lineTo(clamp(x, base - 22, base + 22), top + h + 7); ctx.lineTo(base + 6, top + h - 1); ctx.fill();
   ctx.fillStyle = '#17383d'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   lines.forEach((l, i) => ctx.fillText(l, left + 10, top + 7 + i * 16));
 }
@@ -191,6 +207,8 @@ export class Story {
     this.pose = { eye: [0, 5, 0], target: [0, 1, 0] };
     this.phase = 0;
     this.mapAt = 0;
+    this.hud = [];
+    this.hudAt = -1e9;
     this.savedAt = 0;
     this.talking = null;
     this.near = null;
@@ -537,12 +555,23 @@ export class Story {
     return out;
   }
 
+  /// The screen areas the HUD covers (hidden parts have no box), with a little room around them.
+  hudRects() {
+    if (this.now - this.hudAt < 250) return this.hud;
+    this.hudAt = this.now;
+    const origin = $('story-world').getBoundingClientRect();
+    this.hud = ['story-hud', 'story-side', 'story-act', 'story-talk', 'story-toast'].map(id => $(id).getBoundingClientRect())
+      .filter(r => r.width > 0 && r.height > 0)
+      .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
+    return this.hud;
+  }
+
   drawLabels(ctx, f, view, target) {
     const n = f.npc, d = Math.hypot(n.x - this.s.x, n.z - this.s.z), lift = f.h * 1.18;
     if (d < 45) tag(ctx, n.name, f.x, f.y, lift, target && target.npc === n.id ? 'quest' : 'plain');
     if (d < 16 && !this.talking) {
       const line = n.ambient[Math.floor(this.now / 6500 + this.crowd.indexOf(n)) % 2];
-      bubble(ctx, line, f.x, f.y - lift - 26, view.w);
+      bubble(ctx, line, f.x, f.y - lift - 26, view.w, this.hudRects());
     }
   }
 
