@@ -16,13 +16,15 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-8';                      // the same name as in sw.js
+const CACHE = 'metacity-web-9';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
+const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through Canggu (js/story.js)
+if (STORY) document.body.classList.add('story');
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
 
@@ -76,6 +78,7 @@ const look = { yaw: 0, pitch: 0, zoom: 1 };      // turning one's head, in the d
 const keys = new Set();
 const sticks = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
 let hintTimer = 0, readAt = 0;
+let story = null;              // the Island Story mode, loaded only with ?story=1
 
 // ---------------------------------------------------------------------------------- loading
 
@@ -233,7 +236,7 @@ async function open(city, district) {
     current = { city, district, meta, geo, ground, look: lookProfile, grid: makeGrid(geo.pick) };
     lastLoadMs = Math.round(performance.now() - loadStart);
     touched = performance.now();
-    store.set('mc-last', city.id + '/' + district.id);
+    if (!STORY) store.set('mc-last', city.id + '/' + district.id);
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
@@ -359,9 +362,55 @@ function roofAt(x, z, y) {
 
 const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds() { return current.geo.bounds; } };
 
+/// Is the point (x, y, z) inside a building's volume?
+function insideVolume(x, y, z) {
+  const { grid, geo } = current, { heights, bases } = geo.pick;
+  for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
+    if (y > bases[i] - 1 && y < bases[i] + heights[i] && insideRing(x, z, geo.pick, i)) return true;
+  }
+  return false;
+}
+
+/// Calls visit(coords, from, to) for each building outline within r metres of (x, z).
+function eachRing(x, z, r, visit) {
+  const { grid, geo } = current, seen = new Set();
+  for (let cx = Math.floor((x - r) / grid.size); cx <= Math.floor((x + r) / grid.size); cx++) {
+    for (let cz = Math.floor((z - r) / grid.size); cz <= Math.floor((z + r) / grid.size); cz++) {
+      for (const i of grid.cells.get(cx * 100000 + cz) || []) {
+        if (seen.has(i)) continue;
+        seen.add(i);
+        visit(geo.pick.coords, geo.pick.starts[i], geo.pick.starts[i + 1]);
+      }
+    }
+  }
+}
+
+/// What the Island Story mode (js/story.js) may ask of the viewer. It draws on its own canvas and never
+/// touches the renderer: the camera pose it computes is read back by cameraPose().
+const storyWorld = {
+  canvas, store, stick: sticks.left,
+  ground: (x, z) => current.ground(x, z),
+  get bounds() { return current.geo.bounds; },
+  solid: (x, z) => buildingAt(x, z) >= 0,
+  inside: insideVolume,
+  eachRing,
+  occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
+  redraw: () => { dirty = true; },
+};
+
+/// Hands the view to the Island Story: Canggu, on foot, the drone and street modes switched off.
+async function startStory() {
+  const { Story } = await import('./story.js');
+  flight = null;
+  modeBlend = null;
+  story = new Story(storyWorld);
+  dirty = true;
+}
+
 // ---------------------------------------------------------------------------------- camera
 
 function cameraPose() {
+  if (story) return story.pose;
   if (piloting) return dronePose(drone, view, look, world, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   if (mode === 'street') {
     const eye = [street.x, current.ground(street.x, street.z) + 1.75, street.z];
@@ -380,7 +429,7 @@ function matrices() {
   const inside = piloting && view !== 'chase';
   // flying fast widens the view
   const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50)) + drone.speed * (inside ? 0.13 : 0.22)
-    : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
+    : story ? (tall ? 64 : 50) : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
   let { eye, target, up } = cameraPose();
   if (modeBlend) {
     const t = ease(clamp((performance.now() - modeBlend.start) / modeBlend.length, 0, 1));
@@ -389,8 +438,8 @@ function matrices() {
     target = lerp3(modeBlend.fromTarget, target);
     if (t >= 1) modeBlend = null;
   }
-  const near = piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
-  const far = piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
+  const near = story ? 0.4 : piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
+  const far = story ? 6000 : piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
   const looking = lookAt(eye, target, up);
   const viewProj = multiply(perspective(fov, aspect, near, far), looking);
   // the cabin around the visitor is centimetres away: it gets its own lens
@@ -505,6 +554,7 @@ function arrive() {
 }
 
 function setMode(next, silent) {
+  if (STORY && next !== 'overview') return;                // no drone, no street, no places on the island walk
   const previous = mode;
   if (piloting && next === 'drone' && !silent) return;       // already at the controls
   const fromPose = current && !silent ? cameraPose() : null;
@@ -898,6 +948,7 @@ function frame(now) {
   }
   if (pointers.size > 0) fast = true;
   if (walking) { stepWalk(dt); moving = true; }
+  if (story && story.step(dt, now)) { moving = true; fast = true; }
   if (piloting) {
     const input = controls(), busy = drone.busy(input);
     drone.step(dt, input, world);
@@ -938,12 +989,13 @@ function draw(relabel = true, fast = false) {
   const { viewProj, eye, inside } = matrices();
   const planes = frustum(viewProj);
   lastPlanes = planes;
-  const street_ = mode === 'street';
+  const street_ = mode === 'street' || !!story;          // on foot: the island walk sees the street's way
   const height = piloting ? drone.y - current.ground(drone.x, drone.z) : 0;
   const highlight = selected >= 0 ? Array.from(current.geo.pick.ranges.subarray(selected * 3, selected * 3 + 3)) : null;
   // close up, sharpen the shadows where the visitor is looking; reduce distant shadows during fast motion
   const near = shadowLevel < 1 ? null : piloting
     ? (height < 170 ? { x: drone.x + drone.heading[0] * 60, z: drone.z + drone.heading[1] * 60, radius: clamp(height * 2 + 130, 170, 420) } : null)
+    : story ? { x: story.x, z: story.z, radius: 170 }
     : street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
   if (near) near.y = current.ground(near.x, near.z);
@@ -962,7 +1014,8 @@ function draw(relabel = true, fast = false) {
     fogRange: (piloting ? 2000 + height * 6 : street_ ? 800 : orbit.dist * 2.4 + 1200) * (atmo?.fogRange ?? 1),
     highlight, drone: piloting ? droneFrame(inside) : null,
   });
-  if (relabel) placeLabels(viewProj, eye);
+  if (story) story.paint(viewProj, eye);
+  else if (relabel) placeLabels(viewProj, eye);
   $('needle').style.transform = `rotate(${piloting ? -drone.yaw : street_ ? -street.yaw : orbit.azimuth}rad)`;
 }
 
@@ -997,6 +1050,7 @@ function pan(dx, dy) {
 }
 
 function zoom(factor) {
+  if (story) { story.zoom(factor); dirty = true; return; }
   if (mode === 'street') return;
   if (piloting) { look.zoom = clamp(look.zoom * factor, 0.5, 4); dirty = true; return; }
   orbit.dist = clamp(orbit.dist * factor, 70, 4200);
@@ -1004,6 +1058,7 @@ function zoom(factor) {
 }
 
 function tap(x, y) {
+  if (story) return;                               // the walk has no cards to open
   const { origin, dir } = rayThrough(x, y);
   const { hit, distance } = castRay(origin, dir);
   const ground = groundHit(origin, dir);
@@ -1059,7 +1114,7 @@ canvas.addEventListener('pointermove', event => {
     const before = { d: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) };
     point.x = event.clientX; point.y = event.clientY;
     const d = Math.hypot(a.x - b.x, a.y - b.y), angle = Math.atan2(b.y - a.y, b.x - a.x);
-    if (piloting && before.d > 10 && d > 10) zoom(before.d / d);
+    if ((piloting || story) && before.d > 10 && d > 10) zoom(before.d / d);
     else if (mode !== 'street' && before.d > 10 && d > 10) {
       zoom(before.d / d);
       let turn = angle - before.angle;
@@ -1078,6 +1133,8 @@ canvas.addEventListener('pointermove', event => {
     const way = view === 'chase' ? 1 : -1;
     look.yaw += dx * 0.005 * way;
     look.pitch = clamp(look.pitch + dy * 0.0035, -1, 1.2);
+  } else if (story) {
+    story.drag(dx, dy);
   } else if (mode === 'street') {
     street.yaw -= dx * 0.0045;
     street.pitch = clamp(street.pitch + dy * 0.0035, -0.6, 1.25);
@@ -1179,7 +1236,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Browser back/forward and manually edited deep links change the hash without a reload.
 window.addEventListener('hashchange', () => {
-  if (!index || !current || piloting || !location.hash) return;
+  if (!index || !current || piloting || STORY || !location.hash) return;
   const [cityId, districtId] = location.hash.replace(/^#/, '').split('/');
   const city = index.cities.find(c => c.id === cityId);
   const district = city?.districts.find(d => d.id === districtId);
@@ -1374,9 +1431,10 @@ if ('serviceWorker' in navigator && canCache) {
     progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
     return;
   }
-  const startPath = PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
+  const startPath = STORY ? 'denpasar/Canggu' : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
   const { city, district } = findDistrict(startPath);
   await open(city, district);
+  if (STORY && current) await startStory().catch(error => console.error(error));
 })();
 
 // inside the app, the native header already names the district: the instruments take that corner
