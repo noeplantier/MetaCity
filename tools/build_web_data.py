@@ -29,13 +29,15 @@ EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
 # spiral of the Gherkin, temple roofs and lanterns). The others give way to detailed 3D parts.
-KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24}
+KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24, 28}
 # stone and roof colours of landmarks drawn from surveyed parts that carry none
 LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sacré-Cœur's white travertine
                  3: {"w": [230, 230, 226], "c": [222, 224, 224]},          # the arch's white marble
                  5: {"w": [222, 216, 202], "c": [140, 150, 160], "t": 7},  # Portland stone under a lead dome
                  8: {"w": [212, 202, 182]}}                                # Empire State limestone
 WALL_COLOUR, ROOF_COLOUR, PART = 1, 2, 4
+# Hand-shaped additions to surveyed parts: the parts stay, the shape draws what they lack (Tower Bridge's chains).
+ADD_SHAPE = {30}
 # roof rise as a share of the footprint's width, when a roof shape is mapped without its height
 RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
@@ -69,22 +71,31 @@ LANDMARKS = {
     ("Shibuya", "Shibuya 109"): (22, None),
     ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): (23, None),
     ("Montmartre", "Moulin de la Galette"): (24, None),
+    ("SaintGermain", "Musée d'Orsay"): (34, "Musée d'Orsay"),
+    ("Montmartre", "La Machine du Moulin Rouge"): (35, "Moulin Rouge"),
     ("Montmartre", "Basilique du Sacré-Cœur"): (1, "Sacré-Cœur"),
     ("LeMarais", "Trésor de Notre-Dame"): (2, "Notre-Dame"),
     ("LaDefense", "Grande Arche de la Défense"): (3, "Grande Arche"),
     ("Westminster", "Big Ben"): (4, "Big Ben"),
+    ("Westminster", "London Eye"): (28, "London Eye"),
     ("CityOfLondon", "St Paul's Cathedral"): (5, "St Paul's"),
     ("CityOfLondon", "30 St Mary Axe"): (6, "The Gherkin"),
     ("CityOfLondon", "The Leadenhall Building"): (7, "Leadenhall"),
+    ("CityOfLondon", "Tower Bridge North Tower"): (30, None),
     ("MidtownManhattan", "NY Skyride"): (8, "Empire State"),
     ("MidtownManhattan", "Chrysler Building"): (9, "Chrysler"),
     ("MidtownManhattan", "One Vanderbilt"): (10, "One Vanderbilt"),
     ("LowerManhattan", "One World Trade Center"): (11, "One World Trade"),
+    ("MidtownManhattan", "Grand Central Terminal"): (39, "Grand Central"),
     ("Asakusa", "五重塔"): (12, "Pagode de Sensō-ji"),
     ("Ueno", "旧寛永寺五重塔"): (12, "Pagode de Kan'ei-ji"),
     ("Asakusa", "雷門"): (13, "Kaminarimon"),
     ("Asakusa", "宝蔵門"): (14, "Hōzōmon"),
     ("Asakusa", "本殿"): (18, "Sensō-ji"),
+    ("Asakusa", "拝殿"): (18, None),
+    ("Asakusa", "影向堂"): (18, None),
+    ("Akihabara", "随神門"): (14, None),
+    ("Shinjuku", "花園神社 拝殿"): (18, None),
     ("Ginza", "和光"): (15, "Wako"),
     ("Roppongi", "六本木ヒルズ森タワー"): (16, "Mori Tower"),
     ("Shibuya", "渋谷スクランブルスクエア"): (17, "Scramble Square"),
@@ -105,7 +116,8 @@ LANDMARK_HEIGHTS = {("LeMarais", "Tour Saint-Jacques"): 62.0, ("LeMarais", "Cent
                     ("Odaiba", "RX-0 ユニコーンガンダム Version Tokyo Water Front City"): 20.0, ("Shibuya", "Shibuya 109"): 47.0,
                     ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): 36.0,
                     ("Montmartre", "Moulin de la Galette"): 17.0, ("Asakusa", "五重塔"): 53.0, ("Ueno", "旧寛永寺五重塔"): 36.0,
-                    ("Asakusa", "雷門"): 12.0, ("Asakusa", "宝蔵門"): 22.0, ("Asakusa", "本殿"): 30.0}
+                    ("Asakusa", "雷門"): 12.0, ("Asakusa", "宝蔵門"): 22.0, ("Asakusa", "本殿"): 30.0,
+                    ("Westminster", "London Eye"): 135.0}
 
 
 def fnv(seed):
@@ -174,6 +186,32 @@ def unpack(flat):
 
 def middle(points):
     return sum(p["x"] for p in points) / len(points), sum(p["z"] for p in points) / len(points)
+
+
+# The London Eye (landmark 28) is drawn by web/js/worker.js. OpenStreetMap maps its wheel, capsules and
+# A-frame as 3D parts, stepped and without spokes; these are the ones that give way to it.
+EYE_HUB, EYE_REACH = 69.9, 68.0            # height of the axle, and how far from it the capsules go (metres)
+EYE_LEGS = [228, 226, 221]                 # the A-frame's colour in the surveyed parts
+
+
+def wheel_parts(points, parts):
+    """The indices of the surveyed parts that stand for the Eye's wheel, capsules and A-frame: those on
+    the wheel's plane within reach of the axle, and the pale legs that lean back from it."""
+    edges = [(points[i - 1], points[i]) for i in range(len(points))]
+    a, b = max(edges, key=lambda e: math.hypot(e[1]["x"] - e[0]["x"], e[1]["z"] - e[0]["z"]))
+    length = math.hypot(b["x"] - a["x"], b["z"] - a["z"]) or 1.0
+    ux, uz = (b["x"] - a["x"]) / length, (b["z"] - a["z"]) / length
+    cx, cz = middle(points)
+    found = []
+    for i, p in enumerate(parts):
+        x, z = p["at"]
+        u, w = (x - cx) * ux + (z - cz) * uz, (x - cx) * uz - (z - cz) * ux
+        y = ((p.get("m") or 0) + p["h"]) / 2
+        if abs(w) <= 4.6 and math.hypot(u, y - EYE_HUB) <= EYE_REACH:
+            found.append(i)
+        elif p.get("c") == EYE_LEGS and abs(u) <= 30 and abs(w) <= 45:
+            found.append(i)
+    return found
 
 
 def contains(points, x, z):
@@ -339,11 +377,15 @@ def merge(data, ident, extras):
         if code:
             x, z = middle(points)
             within = [i for i, p in enumerate(parts) if p.get("host") == osm or contains(points, *p["at"])]
+            if code == 28:
+                within = wheel_parts(points, parts)
             if code == 2:        # the app has the cathedral's treasury, not the cathedral: find the surveyed one
                 around = [i for i, p in enumerate(parts) if math.hypot(p["at"][0] - x, p["at"][1] - z) < 140 and p["h"] > 25]
                 if len(around) >= 3:
                     marks.append((label, [parts[i] for i in around]))
                     code = 0
+            elif code in ADD_SHAPE:
+                pass                                      # the parts stay; the shape adds to them
             elif code not in KEEP_SHAPE and len(within) >= 5 and max(parts[i]["h"] for i in within) > height * 0.6:
                 for i in within:
                     for key, value in LANDMARK_LOOK.get(code, {}).items():
@@ -363,7 +405,8 @@ def merge(data, ident, extras):
         item = dict(look, style=STYLES.index(building["style"]), seed=int(fnv(osm) * 256) % 256, h=height,
                     rings=[points], code=code, name=name)
         if code:
-            item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
+            if code not in ADD_SHAPE:                 # an addition keeps the building's surveyed look
+                item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
             marks.append((label, [item]))
         items.append(item)
 

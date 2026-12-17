@@ -166,6 +166,13 @@ vec3 water(vec3 world, float inner, float shade) {
 }
 `;
 
+/// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
+const ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
+function decode(gl, program, chunk) {
+  gl.uniform3fv(program.at('uOrigin'), chunk ? chunk.origin : ZERO3);
+  gl.uniform3fv(program.at('uScale'), chunk ? chunk.scale : ONE3);
+}
+
 const BUILDING_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aNormal;
@@ -174,6 +181,8 @@ layout(location = 3) in vec4 aInfo;
 layout(location = 4) in vec4 aColour;
 layout(location = 5) in float aGround;
 uniform mat4 uViewProj;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
@@ -182,14 +191,15 @@ flat out int vMat;
 flat out vec4 vInfo;
 flat out vec4 vColour;
 void main() {
-  vWorld = aPos;
+  vec3 pos = aPos * uScale + uOrigin;
+  vWorld = pos;
   vNormal = aNormal.xyz;
   vMat = int(aNormal.w * 127.0 + 0.5);
   vUV = aUV / 20.0;
-  vHeight = aPos.y - aGround;
+  vHeight = pos.y - (aGround * uScale.y + uOrigin.y);
   vInfo = aInfo;
   vColour = aColour;
-  gl_Position = uViewProj * vec4(aPos, 1.0);
+  gl_Position = uViewProj * vec4(pos, 1.0);
 }`;
 
 const BUILDING_FS = COMMON + `
@@ -666,6 +676,22 @@ void main() {
     float stroke = step(0.5, hash21(floor(vec2(g.x * 4.0, g.y * 6.0)) + vec2(cell, seed)));
     albedo = mix(back, ink, inGlyph * stroke * (1.0 - clamp(wy * 3.0 - 0.3, 0.0, 1.0)));
     emissive = albedo * 0.16;
+  } else if (vMat == 28) {                          // kerb stones, and what lies beside them
+    float kind = vInfo.x;
+    if (kind < 0.5) {
+      vec3 stone = uCity == 0 ? vec3(0.70, 0.69, 0.66) : uCity == 1 ? vec3(0.64, 0.63, 0.60) : uCity == 2 ? vec3(0.50, 0.50, 0.51) : vec3(0.67, 0.65, 0.61);
+      albedo = stone * (0.93 + 0.12 * noise(vec2(vUV.x, hy) * 3.0));
+      albedo *= 1.0 - 0.28 * band(vUV.x / 0.9, 0.0, 0.03, wuv.x / 0.9);             // joints
+      albedo *= mix(0.60, 1.0, smoothstep(-0.03, 0.10, hy));                       // the dirt at the foot
+    } else if (kind < 1.5) {                                                       // a gutter of granite setts
+      vec2 q = vWorld.xz, fw = fwidth(q);
+      float far = clamp(max(fw.x, fw.y) * 3.0, 0.0, 1.0);
+      vec2 cell = vec2(floor((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14), floor(q.y / 0.11));
+      float joint = max(band((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14, 0.0, 0.10, fw.x / 0.14), band(q.y / 0.11, 0.0, 0.14, fw.y / 0.11));
+      albedo = mix(vec3(0.40, 0.40, 0.41), vec3(0.55, 0.54, 0.53), hash21(cell)) * mix(1.0 - 0.35 * joint, 0.9, far);
+    } else {                                                                       // road paint
+      albedo = (kind < 2.5 ? vec3(0.90, 0.89, 0.84) : vec3(0.95, 0.78, 0.14)) * (0.94 + 0.08 * noise(vWorld.xz * 2.5));
+    }
   } else if (vMat == 21) {                          // painted metal
     albedo = vec3(0.17, 0.19, 0.21);
     gloss = 0.5; mirror = 0.1;
@@ -1036,11 +1062,10 @@ void main() {
     albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
   }
   if (vPart >= 10) {                                                           // Bali's small things
-    const vec3 SOLID[19] = vec3[19](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
+    const vec3 SOLID[15] = vec3[15](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
       vec3(0.88, 0.69, 0.28), vec3(0.24, 0.20, 0.17), vec3(0.60, 0.56, 0.49), vec3(0.93, 0.91, 0.87),
       vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43),
-      vec3(0.612, 0.576, 0.502), vec3(0.831, 0.792, 0.698), vec3(0.259, 0.216, 0.180),
-      vec3(0.714, 0.376, 0.267), vec3(0.478, 0.306, 0.173), vec3(0.659, 0.471, 0.376), vec3(0.588, 0.424, 0.345));
+      vec3(0.612, 0.576, 0.502), vec3(0.831, 0.792, 0.698), vec3(0.259, 0.216, 0.180));
     const vec3 MASONRY[4] = vec3[4](vec3(0.85, 0.54, 0.38), vec3(0.89, 0.62, 0.43), vec3(0.83, 0.80, 0.71), vec3(0.95, 0.91, 0.81));
     const vec3 BRIGHT[6] = vec3[6](vec3(0.78, 0.20, 0.17), vec3(0.14, 0.42, 0.68), vec3(0.16, 0.52, 0.34),
       vec3(0.94, 0.70, 0.16), vec3(0.62, 0.24, 0.54), vec3(0.90, 0.89, 0.86));
@@ -1049,7 +1074,7 @@ void main() {
       vec3 grainy = uLookStone * (0.92 + 0.14 * noise(vec2(vWorld.x + vWorld.z, vWorld.y) * 0.9));
       albedo *= clamp(dot(grainy, vec3(0.3, 0.6, 0.1)) / 0.60, 0.55, 1.3);
     }
-    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18 || vPart == 25)   // courses of blocks
+    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18)               // courses of blocks
       albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
   }
   if (vPart >= 30) {                                                           // shared street & roof kit materials
@@ -1153,6 +1178,7 @@ void main() {
   else if (vPart == 16) { albedo = COAT[pick(3.9, 5)]; gloss = 0.05; }
   else if (vPart == 17) { albedo = vec3(0.52, 0.34, 0.18); gloss = 0.1; }
   else if (vPart == 18) { albedo = vec3(0.90, 0.95, 0.98); emissive = albedo * 0.12; gloss = 0.0; }
+  else if (vPart == 19) { emissive = albedo * 0.85; gloss = 0.0; }               // a lit signal lens
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -1241,7 +1267,9 @@ void main() {
 const SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uLight;
-void main() { gl_Position = uLight * vec4(aPos, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = uLight * vec4(aPos * uScale + uOrigin, 1.0); }`;
 
 const TREE_SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -1260,7 +1288,9 @@ void main() {
 const PLAN_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform vec4 uBox;
-void main() { gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = vec4((aPos.xz * uScale.xz + uOrigin.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
 
 const PLAN_FAN_VS = `#version 300 es
 layout(location = 0) in vec2 aPos;
@@ -1318,7 +1348,9 @@ void main() { outColor = uColor; }`;
 const MARK_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uViewProj;
-void main() { gl_Position = uViewProj * vec4(aPos, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = uViewProj * vec4(aPos * uScale + uOrigin, 1.0); }`;
 
 // ---------------------------------------------------------------------------------- matrices
 
@@ -1733,18 +1765,22 @@ export class Renderer {
       let indices;
       const vao = this.array(() => {
         this.buffer(gl.ARRAY_BUFFER, chunk.vertices);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 32, 12);
-        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 32, 16);
-        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 32, 20);
-        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 32, 24);
-        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 32, 28);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, false, 24, 0);
+        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.UNSIGNED_SHORT, false, 24, 6);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 24, 8);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 24, 12);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 24, 16);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 24, 20);
         indices = this.buffer(gl.ELEMENT_ARRAY_BUFFER, chunk.indices);
       });
-      return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max };
+      const wide = chunk.indices instanceof Uint32Array;
+      return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2,
+               origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
-    scene.details = district.details.map(upload);      // street furniture, drawn only nearby
+    // street furniture, drawn only nearby; with street detail, the kerbs and the paint beside them
+    scene.details = [...district.details, ...(scene.street ? district.kerbs || [] : [])].map(upload);
 
     const groundVao = (vertices, indices) => this.array(() => {
       this.buffer(gl.ARRAY_BUFFER, vertices);
@@ -1967,8 +2003,9 @@ export class Renderer {
     gl.colorMask(true, false, false, false);
     paint('plan', [1, 0, 0, 0]);
     for (const chunk of scene.chunks) {
+      decode(gl, this.programs.plan, chunk);
       gl.bindVertexArray(chunk.vao);
-      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
     }
     paint('planProp', [1, 0, 0, 0]);
     for (const prop of scene.props) {
@@ -2105,10 +2142,12 @@ export class Renderer {
     const nearby = around ? scene.details.filter(d => away(d, around) < DETAIL_RANGE) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
+      decode(gl, this.programs.shadow, chunk);
       gl.bindVertexArray(chunk.vao);
-      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
     }
     if (scene.relief) {
+      decode(gl, this.programs.shadow, null);                // the relief keeps its positions in metres
       gl.bindVertexArray(scene.relief.vao);
       gl.drawElements(gl.TRIANGLES, scene.relief.count, gl.UNSIGNED_INT, 0);
     }
@@ -2243,8 +2282,8 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.broad.map);
 
-    const drawEls = (count, offset = 0) => {
-      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset);
+    const drawEls = (count, offset = 0, type = gl.UNSIGNED_INT) => {
+      gl.drawElements(gl.TRIANGLES, count, type, offset);
       this.stats.draws++;
       this.stats.tris += count / 3;
     };
@@ -2288,13 +2327,14 @@ export class Renderer {
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    this.use('building', frame);
+    const buildingProgram = this.use('building', frame);
     const planes = frame.planes || frustum(frame.viewProj);
     const nearby = scene.details.filter(d => away(d, frame.eye) < DETAIL_RANGE);
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
+      decode(gl, buildingProgram, chunk);
       gl.bindVertexArray(chunk.vao);
-      drawEls(chunk.count);
+      drawEls(chunk.count, 0, chunk.type);
     }
 
     gl.disable(gl.CULL_FACE);
@@ -2336,8 +2376,9 @@ export class Renderer {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+      decode(gl, mark, chunk);
       gl.bindVertexArray(chunk.vao);
-      drawEls(count, start * 4);
+      drawEls(count, start * chunk.bytes, chunk.type);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (frame.drone) this.drawDrone(frame);

@@ -4,8 +4,12 @@
 
 const GREEN_PARIS = [38, 74, 56], RED_LONDON = [186, 24, 30];
 
+/// Leaves in `furnish.signals` where the signals stand, for traffic.js to light: per signal the junction it guards
+/// (x, z), the way its street leaves it (dx, dz), how far back the traffic must stop, and where
+/// the red, amber and green lenses are (x, y, z each).
 function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
-  const { tube, painted, M, ROAD_WIDTH, random, props } = kit;
+  const { tube, painted, M, ROAD_WIDTH, random } = kit;
+  const signals = [];
   const info = { seed: 0, style: 0, flags: 0 };
   const rnd = random(4177);
   const pick = list => list[Math.floor(rnd() * list.length)];
@@ -225,28 +229,30 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
 
   // signals where the crossings are, facing the traffic that must stop
   const left = city === 'london' || city === 'tokyo';
-  for (const [n, { centre, dx, dz, width }] of junctions.entries()) {
+  for (const [n, { centre, dx, dz, width, node, back }] of junctions.entries()) {
     if (n >= 260) break;
     const s0 = left ? -1 : 1;
     // the kerb on the approaching driver's side; (dx, dz) points away from the junction
     const x = centre[0] + dz * s0 * (width / 2 + 0.7) + dx * 2.2, z = centre[1] - dx * s0 * (width / 2 + 0.7) + dz * 2.2;
     if (!free(x, z, -0.3)) continue;
     const s = spot(x, z, -dz * s0, dx * s0, dx, dz);        // u: over the road, w: towards the driver
-    const red = Math.abs(dx) > Math.abs(dz);
+    // the lenses stay dark here; traffic.js lights whichever one is on, and the cars obey it
     const lamp = (u, y, colour) => s.panel(u - 0.11, u + 0.11, y - 0.11, y + 0.11, 0.19, colour);
-    const lamps = [red ? [255, 46, 34] : [84, 24, 20], [96, 74, 22], red ? [20, 72, 48] : [40, 236, 150]];
+    const lamps = [[62, 20, 18], [64, 52, 16], [14, 44, 32]], lens = [];
     if (city === 'tokyo') {                             // Japan hangs them level, out over the lane
       s.bar([0, 0, 0], [0, 5.6, 0], 0.09, 0.08, 6, [150, 154, 160], M.STEEL);
       s.bar([0, 5.45, 0], [2.6, 5.45, 0], 0.05, 0.05, 4, [150, 154, 160], M.STEEL);
       s.box(2.2, 0.02, 1.2, 0.3, 5.14, 5.5, [180, 184, 190]);
-      [lamps[2], lamps[1], lamps[0]].forEach((c, k) => lamp(1.84 + k * 0.36, 5.32, c));
+      [2, 1, 0].forEach((c, k) => { lamp(1.84 + k * 0.36, 5.32, lamps[c]); lens[c] = [1.84 + k * 0.36, 5.32]; });
     } else {
       const hung = city === 'newyork', u = hung ? 2.4 : 0, y = hung ? 4.9 : 2.7;
       const body = hung ? [224, 174, 30] : [34, 36, 40];
       s.bar([0, 0, 0], [0, hung ? 5.9 : 2.75, 0], 0.08, 0.07, 6, hung ? [60, 62, 66] : body);
       if (hung) s.bar([0, 5.85, 0], [2.6, 5.85, 0], 0.05, 0.05, 4, [60, 62, 66]);
       s.box(u, 0.02, 0.36, 0.3, y, y + 0.95, body);
-      lamps.forEach((c, k) => lamp(u, y + 0.79 - k * 0.3, c));
+      lamps.forEach((c, k) => { lamp(u, y + 0.79 - k * 0.3, c); lens[k] = [u, y + 0.79 - k * 0.3]; });
     }
+    signals.push(node[0], node[1], dx, dz, back, ...lens.flatMap(([u, y]) => { const [px, , pz] = s.P(u, y, 0.2); return [px, s.mesh.base + y, pz]; }));
   }
+  furnish.signals = signals;
 }
