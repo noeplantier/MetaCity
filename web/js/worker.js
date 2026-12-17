@@ -13,7 +13,7 @@ const M = {
   WALL: 0, FLAT: 1, TILE: 2, ZINC: 3, EQUIPMENT: 4, WOOD: 5, GLASS: 6, GHERKIN: 7, WHITE: 8,
   VERMILION: 9, TEMPLE_ROOF: 10, LANTERN: 11, CLOCK: 12, LEAD: 13, STEEL: 14, STONE: 15,
   THATCH: 16, BEACON: 17, SIGN: 18, BRACED: 19, GOTHIC: 20, METAL: 21, QUAY: 22, SCREEN: 23, DECK: 24, TRACK: 25,
-  BAROQUE: 26, POOL: 27,
+  BAROQUE: 26, POOL: 27, KERB: 28,
 };
 
 const STYLE = {
@@ -1557,6 +1557,119 @@ function segmentDistance(x, z, a, b) {
   return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
 }
 
+/// Raised kerbs along the carriageways, and the paint that goes with them: a low stone strip on the
+/// pavement side of each edge, cut wherever another street runs in. What lies beside it depends on
+/// the city: Paris has a gutter of granite setts, London double yellow lines, Tokyo a white line
+/// on the wider streets. Typical of each city, not surveyed. `seed` tells the shader which it is.
+const KERB = { STONE: 0, SETTS: 1, WHITE: 2, YELLOW: 3 };
+function kerbs(meshes, at, roads, ground, city, relief) {
+  if (city === BALI) return;
+  const lift = relief ? 0.12 : 0;
+  const grid = new Grid(30);
+  roads.forEach((r, ri) => {
+    if (r.kind < 1 || r.kind > 7 || r.points.length < 2) return;
+    for (let i = 0; i + 1 < r.points.length; i++) {
+      const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.5) continue;
+      grid.add({ a, b, ri, half: ROAD_WIDTH[r.kind] / 2, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l },
+               Math.min(a[0], b[0]) - 9, Math.min(a[1], b[1]) - 9, Math.max(a[0], b[0]) + 9, Math.max(a[1], b[1]) + 9);
+    }
+  });
+  // inside the carriageway of another street that crosses this one
+  const crossed = (x, z, dx, dz, ri) => {
+    for (const s of grid.at(x, z)) {
+      if (s.ri === ri || Math.abs(s.dx * dz - s.dz * dx) < 0.3) continue;
+      if (segmentDistance(x, z, s.a, s.b) < s.half + 0.5) return true;
+    }
+    return false;
+  };
+  const info = seed => ({ seed, style: 0, flags: 0 });
+  const meshAt = (x, z) => {
+    const key = at(x, z);
+    if (!meshes.has(key)) meshes.set(key, new Mesh());
+    return meshes.get(key);
+  };
+  roads.forEach((r, ri) => {
+    if (r.kind < 2 || r.kind > 6 || r.points.length < 2) return;
+    const half = ROAD_WIDTH[r.kind] / 2;
+    const line = [r.points[0]];                                   // in pieces of at most six metres
+    for (let i = 1; i < r.points.length; i++) {
+      const a = r.points[i - 1], b = r.points[i];
+      const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+      for (let k = 1; k <= parts; k++) line.push([a[0] + (b[0] - a[0]) * k / parts, a[1] + (b[1] - a[1]) * k / parts]);
+    }
+    // the line moved sideways by `d`, mitred at the bends
+    const beside = d => line.map((p, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+      let n1x = -(p[1] - a[1]), n1z = p[0] - a[0], n2x = -(b[1] - p[1]), n2z = b[0] - p[0];
+      const l1 = Math.hypot(n1x, n1z), l2 = Math.hypot(n2x, n2z);
+      if (l1 < 1e-3 && l2 < 1e-3) return null;
+      if (l1 >= 1e-3) { n1x /= l1; n1z /= l1; } else { n1x = n2x / l2; n1z = n2z / l2; }
+      if (l2 >= 1e-3) { n2x /= l2; n2z /= l2; } else { n2x = n1x; n2z = n1z; }
+      const k = Math.max(0.5, 1 + n1x * n2x + n1z * n2z);
+      return [p[0] + (n1x + n2x) * d / k, p[1] + (n1z + n2z) * d / k];
+    });
+    for (const side of [1, -1]) {
+      const edge = beside(side * (half + 0.09));
+      const ok = edge.map((p, i) => {                             // whether the piece from here to the next is clear
+        const q = edge[i + 1];
+        if (!p || !q) return false;
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (l < 0.2) return false;
+        const dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l;
+        return ![p, q, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]].some(c => crossed(c[0], c[1], dx, dz, ri));
+      });
+      const inner = beside(side * half), outer = beside(side * (half + 0.18));
+      const gutter = city === 'paris' && beside(side * (half - 0.5));
+      let run = 0;
+      for (let i = 0; i + 1 < edge.length; i++) {
+        const A = edge[i], B = edge[i + 1];
+        if (!A || !B) continue;
+        const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (!ok[i]) { run += l; continue; }
+        const mesh = meshAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
+        const at0 = ground ? ground(A[0], A[1]) : 0, at1 = ground ? ground(B[0], B[1]) : 0;
+        mesh.base = (at0 + at1) / 2 + lift;
+        const up = [0, 1, 0], dx = (B[0] - A[0]) / l, dz = (B[1] - A[1]) / l;
+        const toRoad = [dz * side, 0, -dx * side];                // from the kerb towards the carriageway
+        const away = [-toRoad[0], 0, -toRoad[2]];
+        const y = (p, g, h) => g + lift - mesh.base + h;
+        const corner = (p, g, h) => [p[0], y(p, g, h), p[1]];
+        const strip = (P, Q, w, seed, h) => {                    // paint or setts lying on the road
+          const p0 = P[i], p1 = P[i + 1], q0 = Q[i], q1 = Q[i + 1];
+          if (!p0 || !p1 || !q0 || !q1) return;
+          mesh.face([corner(p0, at0, h), corner(p1, at1, h), corner(q1, at1, h), corner(q0, at0, h)], M.KERB, info(seed), up,
+                    [[run, 0], [run + l, 0], [run + l, w], [run, w]]);
+        };
+        const I0 = inner[i], I1 = inner[i + 1], O0 = outer[i], O1 = outer[i + 1];
+        if (I0 && I1 && O0 && O1) {
+          const top = 0.15, foot = -0.03;
+          mesh.face([corner(I0, at0, top), corner(I1, at1, top), corner(O1, at1, top), corner(O0, at0, top)], M.KERB, info(KERB.STONE), up,
+                    [[run, 0], [run + l, 0], [run + l, 0.18], [run, 0.18]]);
+          mesh.face([corner(I0, at0, foot), corner(I1, at1, foot), corner(I1, at1, top), corner(I0, at0, top)], M.KERB, info(KERB.STONE), toRoad,
+                    [[run, foot], [run + l, foot], [run + l, top], [run, top]]);
+          mesh.face([corner(O0, at0, foot), corner(O1, at1, foot), corner(O1, at1, top), corner(O0, at0, top)], M.KERB, info(KERB.STONE), away,
+                    [[run, foot], [run + l, foot], [run + l, top], [run, top]]);
+          if (i === 0 || !ok[i - 1]) {
+            mesh.face([corner(I0, at0, foot), corner(O0, at0, foot), corner(O0, at0, top), corner(I0, at0, top)], M.KERB, info(KERB.STONE), [-dx, 0, -dz]);
+          }
+          if (!ok[i + 1]) {
+            mesh.face([corner(I1, at1, foot), corner(O1, at1, foot), corner(O1, at1, top), corner(I1, at1, top)], M.KERB, info(KERB.STONE), [dx, 0, dz]);
+          }
+        }
+        if (city === 'paris') strip(inner, gutter, 0.5, KERB.SETTS, 0.012);
+        else if (city === 'london' && r.kind >= 2) {
+          strip(beside(side * (half - 0.12)), beside(side * (half - 0.19)), 0.07, KERB.YELLOW, 0.016);
+          strip(beside(side * (half - 0.30)), beside(side * (half - 0.37)), 0.07, KERB.YELLOW, 0.016);
+        } else if (city === 'tokyo' && r.kind >= 3) {
+          strip(beside(side * (half - 0.40)), beside(side * (half - 0.52)), 0.12, KERB.WHITE, 0.016);
+        }
+        run += l;
+      }
+    }
+  });
+}
+
 /// Where nothing may stand: inside a building, on a road, in the water.
 /// Whether (x, z) is in one of the bodies of water. The shores' edges are sorted into bands, so
 /// that only those level with the point are looked at.
@@ -2229,6 +2342,8 @@ function build(buffer, city, pois = [], profile = null) {
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   furnishKit(kit, district.roads, free, ground, look);
   furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
+  const kerbMeshes = new Map();
+  kerbs(kerbMeshes, detailAt, district.roads, ground, city, !!district.terrain);
   if (city === BALI) {
     const beaches = district.greens.filter(g => g.kind === 8 && g.ring.length >= 3);
     baliLife({
@@ -2277,6 +2392,7 @@ function build(buffer, city, pois = [], profile = null) {
   return {
     chunks: chunks.map(packed),
     details: details.filter(m => m.n > 0).map(packed),
+    kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,
     relief: district.terrain ? terrainMesh(district.terrain) : null,
@@ -2307,7 +2423,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
                         out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
-      for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
+      for (const c of [...out.chunks, ...out.details, ...out.kerbs]) transfer.push(c.vertices, c.indices.buffer);
       for (const list of Object.values(out.props)) transfer.push(list.buffer);
       for (const list of Object.values(out.kit)) transfer.push(list.buffer);
       if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);

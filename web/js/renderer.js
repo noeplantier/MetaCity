@@ -666,6 +666,22 @@ void main() {
     float stroke = step(0.5, hash21(floor(vec2(g.x * 4.0, g.y * 6.0)) + vec2(cell, seed)));
     albedo = mix(back, ink, inGlyph * stroke * (1.0 - clamp(wy * 3.0 - 0.3, 0.0, 1.0)));
     emissive = albedo * 0.16;
+  } else if (vMat == 28) {                          // kerb stones, and what lies beside them
+    float kind = vInfo.x;
+    if (kind < 0.5) {
+      vec3 stone = uCity == 0 ? vec3(0.70, 0.69, 0.66) : uCity == 1 ? vec3(0.64, 0.63, 0.60) : uCity == 2 ? vec3(0.50, 0.50, 0.51) : vec3(0.67, 0.65, 0.61);
+      albedo = stone * (0.93 + 0.12 * noise(vec2(vUV.x, hy) * 3.0));
+      albedo *= 1.0 - 0.28 * band(vUV.x / 0.9, 0.0, 0.03, wuv.x / 0.9);             // joints
+      albedo *= mix(0.60, 1.0, smoothstep(-0.03, 0.10, hy));                       // the dirt at the foot
+    } else if (kind < 1.5) {                                                       // a gutter of granite setts
+      vec2 q = vWorld.xz, fw = fwidth(q);
+      float far = clamp(max(fw.x, fw.y) * 3.0, 0.0, 1.0);
+      vec2 cell = vec2(floor((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14), floor(q.y / 0.11));
+      float joint = max(band((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14, 0.0, 0.10, fw.x / 0.14), band(q.y / 0.11, 0.0, 0.14, fw.y / 0.11));
+      albedo = mix(vec3(0.40, 0.40, 0.41), vec3(0.55, 0.54, 0.53), hash21(cell)) * mix(1.0 - 0.35 * joint, 0.9, far);
+    } else {                                                                       // road paint
+      albedo = (kind < 2.5 ? vec3(0.90, 0.89, 0.84) : vec3(0.95, 0.78, 0.14)) * (0.94 + 0.08 * noise(vWorld.xz * 2.5));
+    }
   } else if (vMat == 21) {                          // painted metal
     albedo = vec3(0.17, 0.19, 0.21);
     gloss = 0.5; mirror = 0.1;
@@ -1722,7 +1738,8 @@ export class Renderer {
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max };
     };
     scene.chunks = district.chunks.map(upload);
-    scene.details = district.details.map(upload);      // street furniture, drawn only nearby
+    // street furniture, drawn only nearby; with street detail, the kerbs and the paint beside them
+    scene.details = [...district.details, ...(scene.street ? district.kerbs || [] : [])].map(upload);
 
     const groundVao = (vertices, indices) => this.array(() => {
       this.buffer(gl.ARRAY_BUFFER, vertices);
