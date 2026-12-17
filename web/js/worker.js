@@ -13,7 +13,7 @@ const M = {
   WALL: 0, FLAT: 1, TILE: 2, ZINC: 3, EQUIPMENT: 4, WOOD: 5, GLASS: 6, GHERKIN: 7, WHITE: 8,
   VERMILION: 9, TEMPLE_ROOF: 10, LANTERN: 11, CLOCK: 12, LEAD: 13, STEEL: 14, STONE: 15,
   THATCH: 16, BEACON: 17, SIGN: 18, BRACED: 19, GOTHIC: 20, METAL: 21, QUAY: 22, SCREEN: 23, DECK: 24, TRACK: 25,
-  BAROQUE: 26, POOL: 27,
+  BAROQUE: 26, POOL: 27, KERB: 28,
 };
 
 const STYLE = {
@@ -296,17 +296,19 @@ class Mesh {
   /// Vertical walls around a ring (outline or hole). uv: metres from the middle of the edge, and
   /// metres below the top of the wall.
   walls(ring, y0, y1, mat, info, spacing) {
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length];
-      const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-      if (l < 0.05) continue;
-      const step = spacing || SPACING[info.style];
-      const edge = { seed: info.seed, style: info.style, flags: info.flags,
-                     cols: Math.max(0, Math.min(255, Math.floor((l - 0.7) / step))) };
-      this.face([[b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]],
-                mat, edge, [dz, 0, -dx],
-                [[l / 2, y0 - y1], [-l / 2, y0 - y1], [-l / 2, 0], [l / 2, 0]]);
-    }
+    for (let i = 0; i < ring.length; i++) this.wall(ring[i], ring[(i + 1) % ring.length], y0, y1, mat, info, spacing);
+  }
+
+  /// One wall, seen from the right of a to b.
+  wall(a, b, y0, y1, mat, info, spacing) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    if (l < 0.05) return;
+    const step = spacing || SPACING[info.style];
+    const edge = { seed: info.seed, style: info.style, flags: info.flags,
+                   cols: Math.max(0, Math.min(255, Math.floor((l - 0.7) / step))) };
+    this.face([[b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]],
+              mat, edge, [dz, 0, -dx],
+              [[l / 2, y0 - y1], [-l / 2, y0 - y1], [-l / 2, 0], [l / 2, 0]]);
   }
 
   cap(ring, y, mat, info) {
@@ -407,6 +409,7 @@ function pitched(mesh, ring, y, pitch, maxInset, overhang, mat, info) {
 }
 
 /// Zinc mansard over a block, courtyards included.
+/// Returns false when the footprint is too narrow for slopes and only a flat lid went on.
 function mansard(mesh, rings, y, info, rise = 2.5) {
   for (const depth of [1.1, 0.6]) {
     const tops = rings.map(r => inset(r, depth * rise / 2.5));
@@ -415,10 +418,11 @@ function mansard(mesh, rings, y, info, rise = 2.5) {
       const peak = rings.length === 1 && inset(tops[0], depth * 0.9);
       if (peak) { mesh.loft(tops[0], y + rise, peak, y + rise + 0.6, M.ZINC, info); mesh.cap(peak, y + rise + 0.6, M.ZINC, info); }
       else mesh.lid(tops, y + rise, M.ZINC, info);
-      return;
+      return true;
     }
   }
   mesh.lid(rings, y, M.ZINC, info);
+  return false;
 }
 
 function pyramid(mesh, ring, y, rise, mat, info) {
@@ -496,9 +500,30 @@ function vault(mesh, ring, y, rise, mat, info) {
 }
 
 /// Low wall around a flat roof, so it reads as a roof from above.
-function parapet(mesh, ring, y, height, info) {
+/// The low wall round a roof. `inside` is the face towards the roof: a mansard rises right behind
+/// the parapet and hides it, so those roofs leave it out.
+function parapet(mesh, ring, y, height, info, inside = true) {
   mesh.walls(ring, y, y + height, M.STONE, info);
-  mesh.walls(ring.slice().reverse(), y, y + height, M.STONE, info);
+  if (inside) mesh.walls(ring.slice().reverse(), y, y + height, M.STONE, info);
+}
+
+/// The stone foot of a building on a slope, down to the ground along each wall. A wall whose ground
+/// is level with the foot (or higher) has nothing to show: it is left out.
+function footing(mesh, b, ground) {
+  const info = { seed: 0, style: 0, flags: 0 };
+  for (const ring of b.rings) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], c = ring[(i + 1) % ring.length];
+      const steps = Math.max(2, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 2));
+      let low = Infinity;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps;
+        low = Math.min(low, ground(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t));
+      }
+      if (low > b.base - 0.2) continue;
+      mesh.wall(a, c, low - b.base - 0.4, 0, M.STONE, info);
+    }
+  }
 }
 
 /// A point well inside the ring, or null.
@@ -630,6 +655,9 @@ function painted(mesh, colour, draw) {
   mesh.tint = null;
 }
 
+/// Landmarks that add to the ordinary building under them instead of replacing it.
+const ADDED = new Set([30]);
+
 const LANDMARKS = {
   1(mesh, b, info) {            // Sacré-Cœur
     const { ring, box } = b;
@@ -683,6 +711,42 @@ const LANDMARKS = {
     for (const w of [-45, 45]) mesh.box(...at(w), 108, 20, 0, 110, M.WHITE, white, ux, uz);
     mesh.box(...at(0), 108, 71, 90, 110, M.WHITE, white, ux, uz);
     mesh.box(...at(0), 108, 71, 0, 5, M.STONE, white, ux, uz);
+  },
+
+  30(mesh, b, info) {           // Tower Bridge: the blue suspension chains of the two side spans, added to the surveyed towers
+    const stone = { ...info, style: STYLE.government };
+    // tower centres and the axis between them, read off the surveyed parts
+    const north = [932.8, 862.0], south = [900.8, 938.1];
+    const span = Math.hypot(south[0] - north[0], south[1] - north[1]);
+    const ax = (south[0] - north[0]) / span, az = (south[1] - north[1]) / span, rx = az, rz = -ax;
+    const at = (tower, u, r, y) => [tower[0] + ax * u + rx * r, y, tower[1] + az * u + rz * r];
+    const blue = [44, 92, 156], white = [232, 236, 240];
+    for (const [tower, way] of [[north, -1], [south, 1]]) {
+      for (const side of [-8.6, 8.6]) {
+        const from = at(tower, way * 11.5, side, 43), to = at(tower, way * 92, side, 24);
+        // the abutment pylon the chain is anchored to
+        const [px, , pz] = at(tower, way * 94, side * 1.05, 0);
+        painted(mesh, [206, 200, 188], () => {
+          mesh.box(px, pz, 6.2, 6.2, 0, 22, M.STONE, stone, ax, az);
+          mesh.loft(rect(px, pz, 7, 7, ax, az), 22, rect(px, pz, 0.8, 0.8, ax, az), 28, M.LEAD, stone);
+        });
+        // the chain, sagging between tower and pylon, with a hanger down to the deck every 5 m
+        const point = s => {
+          const sag = 4 * s * (1 - s) * 9;
+          return [from[0] + (to[0] - from[0]) * s, from[1] + (to[1] - from[1]) * s - sag, from[2] + (to[2] - from[2]) * s];
+        };
+        const N = 16;
+        painted(mesh, blue, () => {
+          for (let i = 0; i < N; i++) tube(mesh, point(i / N), point((i + 1) / N), 0.55, 0.55, 6, M.STEEL, info);
+        });
+        painted(mesh, white, () => {
+          for (let i = 1; i < N; i += 1) {
+            const p = point(i / N);
+            if (p[1] > 10.5) tube(mesh, p, [p[0], 9.2, p[2]], 0.1, 0.1, 4, M.STEEL, info);
+          }
+        });
+      }
+    }
   },
 
   4(mesh, b, info) {            // Elizabeth Tower
@@ -811,6 +875,68 @@ const LANDMARKS = {
     mesh.cap(oriented(top), 417, M.STEEL, info);
     mesh.lathe(c[0], c[1], [[11, 417], [11, 424]], 20, M.STEEL, info);
     mesh.spire(c[0], c[1], 2.6, 424, 541, M.STEEL, info);
+  },
+
+  39(mesh, b, info) {           // Grand Central Terminal: Beaux-Arts front on 42nd Street, three arches, Mercury and his group
+    const { ring, c } = b;
+    const stone = { ...info, style: STYLE.government };
+    mesh.walls(ring, 0, 36, M.WALL, stone);
+    // the copper roof, green with age, stepping in from the cornice
+    const inset = k => ring.map(p => [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k]);
+    painted(mesh, [112, 150, 132], () => {
+      mesh.loft(ring, 36, inset(0.86), 41, M.LEAD, stone);
+      mesh.loft(inset(0.86), 41, inset(0.7), 46, M.LEAD, stone);
+      mesh.cap(inset(0.7), 46, M.LEAD, stone);
+    });
+    // the front on 42nd Street, read off the surveyed outline: its middle, and the way it faces (south)
+    const m = [543.25, 296.3], ex = 0.871, ez = 0.489, nx = -ez, nz = ex;
+    const at = (r, f, y) => [m[0] + ex * r + nx * f, y, m[1] + ez * r + nz * f];
+    const arch = (r, width, y0, y1) => {                                       // an arched window: a rectangle under a half-circle
+      const pts = [at(r - width / 2, 0.35, y0), at(r + width / 2, 0.35, y0)];
+      for (let k = 0; k <= 10; k++) {
+        const t = Math.PI * k / 10;
+        pts.push(at(r + Math.cos(t) * width / 2, 0.35, y1 + Math.sin(t) * width / 2));
+      }
+      return pts;
+    };
+    for (const r of [-26, 0, 26]) {
+      mesh.face(arch(r, 15, 8.5, 19), M.GLASS, info, [nx, 0, nz]);
+      painted(mesh, [206, 196, 176], () => {                                     // the stone frame of each arch
+        for (let k = 0; k < 10; k++) {
+          const a = Math.PI * k / 10, d = Math.PI * (k + 1) / 10, R = 7.9;
+          mesh.face([at(r + Math.cos(a) * 7.5, 0.3, 19 + Math.sin(a) * 7.5), at(r + Math.cos(d) * 7.5, 0.3, 19 + Math.sin(d) * 7.5),
+                     at(r + Math.cos(d) * R, 0.55, 19 + Math.sin(d) * R), at(r + Math.cos(a) * R, 0.55, 19 + Math.sin(a) * R)],
+                    M.STONE, stone, [nx, 0, nz]);
+        }
+      });
+    }
+    // paired columns on the piers between and beside the arches
+    painted(mesh, [222, 212, 192], () => {
+      for (const r of [-39, -13, 13, 39]) {
+        for (const s of [-2.9, 2.9]) {
+          tube(mesh, at(r + s, 1.1, 6), at(r + s, 1.1, 31), 1.15, 1.0, 8, M.STONE, stone);
+          tube(mesh, at(r + s, 1.1, 31), at(r + s, 1.1, 32.2), 1.5, 1.5, 8, M.STONE, stone);
+        }
+      }
+      const [bx, , bz] = at(0, 1.2, 0);
+      mesh.box(bx, bz, 104, 2.6, 31.5, 36.4, M.STONE, stone, ex, ez);          // the entablature
+    });
+    // the clock and the Glory of Commerce above it: Mercury between Hercules and Minerva
+    const [px, , pz] = at(0, 0.8, 0);
+    painted(mesh, [214, 204, 184], () => mesh.box(px, pz, 22, 2.6, 36.4, 39, M.STONE, stone, ex, ez));
+    const face = at(0, 2.2, 0), s = 2.3;
+    mesh.face([[face[0] - ex * s, 40.4, face[2] - ez * s], [face[0] + ex * s, 40.4, face[2] + ez * s],
+               [face[0] + ex * s, 45, face[2] + ez * s], [face[0] - ex * s, 45, face[2] - ez * s]],
+              M.CLOCK, info, [nx, 0, nz], [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
+    painted(mesh, [208, 202, 190], () => {
+      mesh.box(face[0] - nx * 0.9, face[2] - nz * 0.9, 5.4, 2.4, 39, 46.2, M.STONE, stone, ex, ez);
+      for (const r of [-6.6, 6.6]) {
+        const [x, , z] = at(r, 1.2, 0);
+        mesh.lathe(x, z, [[1.5, 39], [1.1, 42], [1.4, 46], [0.8, 50], [0.1, 51.4]], 8, M.STONE, stone);
+      }
+      const [x, , z] = at(0, 1.4, 0);
+      mesh.lathe(x, z, [[1.0, 46.2], [0.7, 49], [0.9, 52], [0.5, 54.5], [0.1, 56]], 8, M.STONE, stone);
+    });
   },
 
   12(mesh, b, info) { pagoda(mesh, b.c, b.h, info); },
@@ -1009,6 +1135,125 @@ const LANDMARKS = {
     })));
   },
 
+  36(mesh, b, info) {           // Jiyu Gakuen Myonichikan: Wright's school, a tall hall between two low wings
+    const { ring, box } = b;
+    const school = { ...info, style: STYLE.government };
+    let { ux, uz } = box;
+    let wx = -uz, wz = ux;                                  // w runs across the building, towards the lawn (south)
+    if (wz < 0) { wx = -wx; wz = -wz; ux = -ux; uz = -uz; }
+    const at = (u, w, y) => [box.cx + ux * u + wx * w, y, box.cz + uz * u + wz * w];
+    const L = box.len, W = box.wid, eave = 8.4;
+    // the wings and the cross band: pale stucco over a low stone foot, a stone cornice, a low green copper roof
+    painted(mesh, [168, 156, 126], () => mesh.walls(ring, 0, 1.1, M.STONE, school));
+    painted(mesh, [236, 224, 190], () => mesh.walls(ring, 1.1, eave - 0.6, M.WALL, school, 2.7));
+    painted(mesh, [206, 194, 160], () => mesh.walls(ring, eave - 0.6, eave, M.STONE, school));
+    const strip = (u0, u1, w0, w1) => [at(u0, w0, 0), at(u1, w0, 0), at(u1, w1, 0), at(u0, w1, 0)].map(p => [p[0], p[2]]);
+    const green = [86, 124, 108];
+    for (const roof of [strip(-L * 0.51, L * 0.49, -W * 0.35, -W * 0.14),               // the cross band
+                        strip(-L * 0.485, -L * 0.28, -W * 0.15, W * 0.5), strip(L * 0.3, L * 0.51, -W * 0.15, W * 0.46)]) {   // the wings
+      painted(mesh, green, () => pitched(mesh, oriented(roof), eave, 0.28, 5, 0.7, M.LEAD, school));
+    }
+    // the hall at the back, taller, with its tall window wall facing the lawn under a low gable
+    const a = L * 0.17, d = W * 0.19, hu = L * 0.02, hw = -W / 2 + d;       // half width, half depth, centre
+    const wall = 10.2, ridge = 14.2, front = hw + d;
+    const hall = rect(box.cx + ux * hu + wx * hw, box.cz + uz * hu + wz * hw, a * 2, d * 2, ux, uz);
+    painted(mesh, [232, 220, 186], () => mesh.walls(hall, eave, wall, M.WALL, school, 3.2));
+    painted(mesh, [206, 194, 160], () => mesh.walls(hall, wall - 0.5, wall, M.STONE, school));
+    const over = 0.9;
+    painted(mesh, green, () => {
+      for (const side of [-1, 1]) {
+        mesh.face([at(hu - (a + over) * side, hw - d - over, wall - 0.2), at(hu - (a + over) * side, hw + d + over, wall - 0.2),
+                   at(hu, hw + d + over, ridge), at(hu, hw - d - over, ridge)], M.LEAD, school,
+                  [-ux * side * 0.8, 0.6, -uz * side * 0.8],
+                  [[0, 0], [2 * (d + over), 0], [2 * (d + over), Math.hypot(a + over, ridge - wall)], [0, Math.hypot(a + over, ridge - wall)]]);
+      }
+    });
+    painted(mesh, [232, 220, 186], () => {                  // the gables, front and back
+      for (const side of [-1, 1]) {
+        const w = hw + (d + 0.05) * side;
+        mesh.face([at(hu - a, w, wall - 0.2), at(hu + a, w, wall - 0.2), at(hu, w, ridge - 0.9)], M.WALL, { ...school, cols: 0 },
+                  [wx * side, 0, wz * side], [[-a, -4], [a, -4], [0, 0]]);
+      }
+    });
+    // the window wall: a great glazed screen between stone piers, cut by thin mullions and transoms
+    const glass = at(hu, front + 0.06, 0);
+    painted(mesh, [58, 78, 82], () => mesh.face([at(hu - a * 0.82, front + 0.06, 1.4), at(hu + a * 0.82, front + 0.06, 1.4),
+                                                 at(hu + a * 0.82, front + 0.06, 9.4), at(hu - a * 0.82, front + 0.06, 9.4)],
+                                                M.GLASS, school, [wx, 0, wz], [[0, 0], [a * 1.64, 0], [a * 1.64, 8], [0, 8]]));
+    painted(mesh, [206, 194, 160], () => {
+      for (let k = -4; k <= 4; k++) {
+        const u = hu + k * a * 0.82 / 4;
+        tube(mesh, at(u, front + 0.1, 1.2), at(u, front + 0.1, 9.6), 0.09, 0.09, 4, M.STONE, school);
+      }
+      for (const y of [1.3, 5.2, 9.5]) tube(mesh, at(hu - a * 0.84, front + 0.1, y), at(hu + a * 0.84, front + 0.1, y), 0.09, 0.09, 4, M.STONE, school);
+      for (const side of [-1, 1]) {
+        const u = hu + side * (a * 0.82 + 0.8);
+        mesh.box(box.cx + ux * u + wx * (front + 0.2), box.cz + uz * u + wz * (front + 0.2), 1.4, 0.9, 0, wall, M.STONE, school, ux, uz);
+      }
+    });
+  },
+
+  37(mesh, b, info) {           // National Museum of Western Art: Le Corbusier's concrete box raised on pilotis
+    const { ring } = b;
+    const concrete = { ...info, style: STYLE.modernConcrete };
+    const foot = 4.4, top = 16.4;
+    // the mass: pale panels of precast concrete with pebbles in them, nothing but blank walls and slits
+    painted(mesh, [204, 197, 180], () => mesh.walls(ring, foot, top, M.STONE, concrete, 2.2));
+    painted(mesh, [196, 189, 172], () => mesh.walls(ring, top - 0.5, top + 0.5, M.STONE, concrete));
+    mesh.cap(ring, top + 0.5, M.FLAT, concrete);
+    // its underside, in the shade of the pilotis
+    painted(mesh, [86, 82, 76], () => {
+      const tri = triangulate(ring);
+      for (let i = 0; i < tri.length; i += 3) {
+        mesh.face([[ring[tri[i]][0], foot, ring[tri[i]][1]], [ring[tri[i + 1]][0], foot, ring[tri[i + 1]][1]],
+                   [ring[tri[i + 2]][0], foot, ring[tri[i + 2]][1]]], M.LEAD, concrete, [0, -1, 0]);
+      }
+    });
+    // the pilotis: square concrete columns set back from the edge, about every six metres
+    painted(mesh, [200, 193, 176], () => {
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i], q = ring[(i + 1) % ring.length];
+        const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+        if (l < 8) continue;
+        const ex = dx / l, ez = dz / l, nx = -ez, nz = ex;             // along the edge, and in from it
+        const n = Math.max(2, Math.round(l / 6.3));
+        for (let k = 0; k <= n; k++) {
+          const s = 2.4 + (l - 4.8) * k / n;
+          mesh.box(p[0] + ex * s + nx * 2.4, p[1] + ez * s + nz * 2.4, 0.9, 0.9, 0, foot, M.STONE, concrete, ex, ez);
+        }
+      }
+    });
+  },
+
+  38(mesh, b, info) {           // Nihonkan, the Japan Gallery of the National Museum of Nature and Science: an aeroplane in plan
+    const { ring } = b;
+    const [cx, cz] = b.c;
+    const gallery = { ...info, style: STYLE.government };
+    const eave = 16.2;
+    painted(mesh, [172, 160, 134], () => mesh.walls(ring, 0, 3, M.STONE, gallery));
+    painted(mesh, [206, 184, 146], () => mesh.walls(ring, 3, eave - 1, M.WALL, gallery, 3.2));
+    painted(mesh, [214, 204, 178], () => mesh.walls(ring, eave - 1, eave, M.STONE, gallery));
+    painted(mesh, [98, 110, 104], () => pitched(mesh, ring, eave, 0.3, 6, 0.4, M.TILE, gallery));
+    // over the central hall a drum and a low copper dome with its lantern
+    const sides = 12, r = 7.6;
+    const drum = Array.from({ length: sides }, (_, k) => [cx + Math.cos(k / sides * Math.PI * 2) * r, cz + Math.sin(k / sides * Math.PI * 2) * r]);
+    painted(mesh, [206, 184, 146], () => mesh.walls(oriented(drum), eave - 1, eave + 3.2, M.WALL, { ...gallery, cols: 0 }, 3.2));
+    painted(mesh, [214, 204, 178], () => mesh.walls(oriented(drum), eave + 2.6, eave + 3.2, M.STONE, gallery));
+    painted(mesh, [112, 154, 134], () => domed(mesh, oriented(drum), eave + 3.2, 5.4, M.ZINC, gallery,
+                                                [[1.02, 0], [0.96, 0.22], [0.82, 0.52], [0.56, 0.8], [0.3, 0.95], [0.12, 1]]));
+    painted(mesh, [112, 154, 134], () => mesh.lathe(cx, cz, [[0.9, eave + 8.4], [0.9, eave + 10.2], [0.05, eave + 11.4]], 8, M.ZINC, gallery));
+  },
+
+  40(mesh, b, info) {           // the museum's other halls around the Japan Gallery, as a plain block that stays below its cornice
+    const { ring } = b;
+    const hall = { ...info, style: STYLE.government };
+    const eave = 13.2;
+    painted(mesh, [180, 170, 146], () => mesh.walls(ring, 0, 2.6, M.STONE, hall));
+    painted(mesh, [214, 206, 188], () => mesh.walls(ring, 2.6, eave - 0.7, M.WALL, hall, 3.2));
+    painted(mesh, [200, 190, 166], () => mesh.walls(ring, eave - 0.7, eave, M.STONE, hall));
+    mesh.cap(ring, eave, M.FLAT, hall);
+  },
+
   23(mesh, b, info) {           // the Oculus: white ribs spread like a bird's wings
     const { box } = b;
     const [cx, cz] = [box.cx, box.cz], { ux, uz } = box;
@@ -1059,6 +1304,94 @@ const LANDMARKS = {
       for (let r = 2; r <= 8.4; r += 0.8) tube(mesh, P(r, 0), P(r, 1.5), 0.06, 0.06, 4, M.WOOD, stone);
     }
   },
+  34(mesh, b, info) {           // Musée d'Orsay: the 1900 station, a stone front around a barrel-vaulted hall
+    const { ring, box } = b;
+    const stone = { ...info, style: STYLE.government };
+    let { ux, uz } = box;
+    let wx = -uz, wz = ux;                                  // across the building; the Seine is on the north side
+    if (wz > 0) { wx = -wx; wz = -wz; ux = -ux; uz = -uz; }
+    const at = (u, w, y) => [box.cx + ux * u + wx * w, y, box.cz + uz * u + wz * w];
+    const L = box.len, W = box.wid, eave = 23, crown = 36, half = Math.min(21, W * 0.3);
+    mesh.walls(ring, 0, eave, M.WALL, stone);
+    mesh.cap(ring, eave, M.FLAT, stone);
+    // the cornice that runs round the stone front
+    painted(mesh, [216, 208, 190], () => mesh.walls(ring.map(p => [p[0] - (p[0] - box.cx) * 0.012, p[1] - (p[1] - box.cz) * 0.012]), eave - 0.9, eave + 0.7, M.STONE, stone));
+    // two end pavilions with mansard roofs, where the station's hotel and its clocks stand
+    for (const side of [-1, 1]) {
+      const u = side * (L / 2 - 15), ring2 = rect(box.cx + ux * u, box.cz + uz * u, 24, W - 7, ux, uz);
+      painted(mesh, [220, 212, 194], () => mesh.walls(ring2, eave, eave + 6.5, M.STONE, stone));
+      const top = rect(box.cx + ux * u, box.cz + uz * u, 17, W - 14, ux, uz);
+      painted(mesh, [96, 104, 112], () => mesh.loft(ring2, eave + 6.5, top, eave + 11, M.LEAD, stone));
+      painted(mesh, [96, 104, 112], () => mesh.cap(top, eave + 11, M.LEAD, stone));
+    }
+    // the barrel vault of the great hall, in zinc, with a glazed arch at each end
+    const SEG = 14, u0 = -L / 2 + 31, u1 = L / 2 - 31;
+    const arc = k => { const t = Math.PI * k / SEG; return [Math.cos(t) * half, eave + Math.sin(t) * (crown - eave)]; };
+    painted(mesh, [138, 148, 156], () => {
+      for (let k = 0; k < SEG; k++) {
+        const [w0, y0] = arc(k), [w1, y1] = arc(k + 1), tm = Math.PI * (k + 0.5) / SEG;
+        mesh.face([at(u0, w0, y0), at(u1, w0, y0), at(u1, w1, y1), at(u0, w1, y1)], M.LEAD, stone,
+                  [wx * Math.cos(tm), Math.sin(tm), wz * Math.cos(tm)], [[0, 0], [u1 - u0, 0], [u1 - u0, 2.5], [0, 2.5]]);
+      }
+    });
+    for (const [u, dir] of [[u0, -1], [u1, 1]]) {
+      const fan = [];
+      for (let k = 0; k <= SEG; k++) { const [w, y] = arc(k); fan.push(at(u, w, y)); }
+      mesh.face(fan, M.GLASS, stone, [ux * dir, 0, uz * dir]);
+      for (let k = 1; k < SEG; k += 2) {                       // the iron ribs of the glass
+        const [w, y] = arc(k);
+        painted(mesh, [58, 62, 66], () => tube(mesh, at(u, w, y), at(u, w * 0.0, eave), 0.12, 0.12, 4, M.STEEL, stone));
+      }
+    }
+    // the two big clocks on the Seine front, set in its end pavilions
+    for (const side of [-1, 1]) {
+      const [x, , z] = at(side * (L / 2 - 15), -(W - 7) / 2 - 0.15, 0), s = 3.6;
+      const sx = ux * s, sz = uz * s;
+      mesh.face([[x - sx, eave + 1.6, z - sz], [x + sx, eave + 1.6, z + sz], [x + sx, eave + 8.8, z + sz], [x - sx, eave + 8.8, z - sz]],
+                M.CLOCK, info, [wx, 0, wz], [[-1, -1], [1, -1], [1, 1], [-1, 1]]);
+    }
+    // the long arcade along the Seine front: columns between tall arched bays
+    painted(mesh, [210, 202, 184], () => {
+      const bays = Math.floor((L - 56) / 7);
+      for (let i = 0; i <= bays; i++) {
+        const u = -(L - 56) / 2 + (L - 56) / bays * i;
+        mesh.box(...[box.cx + ux * u + wx * (-W / 2 - 0.4), box.cz + uz * u + wz * (-W / 2 - 0.4)], 0.9, 1.6, 0, eave - 1, M.STONE, stone, ux, uz);
+      }
+    });
+  },
+
+  35(mesh, b, info) {           // Moulin Rouge: the red windmill over the cabaret's entrance
+    const { ring, h } = b;
+    const stone = { ...info, style: STYLE.government };
+    mesh.walls(ring, 0, h, M.WALL, stone);
+    mesh.cap(ring, h, M.FLAT, stone);
+    // the entrance is the front edge on the Boulevard de Clichy (read off the surveyed outline): its
+    // middle and the way it faces, to the south and a little west
+    const front = [-792.4, 290.4], fx = -0.335, fz = 0.945, rx = fz, rz = -fx, red = [186, 28, 30];
+    const at = (r, f, y) => [front[0] + rx * r + fx * f, y, front[1] + rz * r + fz * f];
+    const [mx, , mz] = at(0, -4.2, 0);
+    // a red tower that stands above the front, tapering to a pointed cap
+    painted(mesh, red, () => {
+      mesh.loft(rect(mx, mz, 8.4, 8.4, rx, rz), h - 1, rect(mx, mz, 6.4, 6.4, rx, rz), h + 8, M.STONE, stone);
+      mesh.loft(rect(mx, mz, 7.2, 7.2, rx, rz), h + 8, rect(mx, mz, 0.5, 0.5, rx, rz), h + 14, M.LEAD, stone);
+    });
+    // a lit red band along the front, under the roofline
+    painted(mesh, red, () => mesh.box(front[0] + fx * 0.15, front[1] + fz * 0.15, 21, 0.4, h - 3.2, h - 1.4, M.STONE, stone, rx, rz));
+    // the four sails on the face of the tower, lit along their ribs
+    const hub = at(0, 0.3, h + 4.4);
+    tube(mesh, at(0, -2, h + 4.4), hub, 0.5, 0.5, 8, M.STEEL, info);
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, d = [Math.cos(a), Math.sin(a)];
+      const tip = at(d[0] * 7.6, 0.3, h + 4.4 + d[1] * 7.6);
+      painted(mesh, red, () => tube(mesh, hub, tip, 0.3, 0.2, 5, M.STEEL, info));
+      for (const s of [-1.2, 1.2]) {                                        // the lit ribs on each side of the arm
+        const from = at(d[0] * 1.9 - d[1] * s, 0.5, h + 4.4 + d[1] * 1.9 + d[0] * s);
+        const to = at(d[0] * 7.6 - d[1] * s, 0.5, h + 4.4 + d[1] * 7.6 + d[0] * s);
+        painted(mesh, [250, 226, 150], () => tube(mesh, from, to, 0.08, 0.08, 4, M.STEEL, info));
+      }
+    }
+  },
+
   25(mesh, b, info) {           // a Balinese temple ground: its wall follows the slope, edge by edge
     const stone = [214, 208, 190], brick = b.wallColour || [190, 112, 84];
     const height = (x, z) => (b.ground ? b.ground(x, z) : 0);
@@ -1131,6 +1464,78 @@ const LANDMARKS = {
       }
     }
   },
+
+  28(mesh, b, info) {           // London Eye: a wheel hung from an A-frame on the land side, 32 capsules
+    const { box } = b;
+    const { ux, uz } = box;
+    let wx = uz, wz = -ux;                      // across the wheel; the A-frame leans back, away from the river (east)
+    if (wx < 0) { wx = -wx; wz = -wz; }
+    const HUB = 69.9, RIM = [56, 62], POD = 65.4, SEG = 48, SPOKES = 32;     // as surveyed: axle height, rim, capsule radius
+    const at = (u, y, w) => [box.cx + ux * u + wx * w, y, box.cz + uz * u + wz * w];
+    const on = (radius, turn, w) => at(radius * Math.sin(turn), HUB + radius * Math.cos(turn), w);
+    const tau = Math.PI * 2, steel = (colour, ...bar) => painted(mesh, colour, () => tube(mesh, ...bar, M.STEEL, info));
+    const white = [238, 240, 243], pale = [224, 226, 228], glass = [128, 166, 196], frame = [230, 228, 224];
+
+    // the rim: a truss of four chords with its lacing, 8.4 m across
+    for (const w of [-4.2, 4.2]) {
+      for (const [radius, r] of [[RIM[1], 0.48], [RIM[0], 0.36]]) {
+        for (let i = 0; i < SEG; i++) steel(white, on(radius, i / SEG * tau, w), on(radius, (i + 1) / SEG * tau, w), r, r, 5);
+      }
+      for (let i = 0; i < SEG; i += 2) {              // between the chords, in a zig-zag
+        const a = i / SEG * tau, c = (i + 1) / SEG * tau;
+        steel(pale, on(RIM[0], a, w), on(RIM[1], c, w), 0.16, 0.16, 3);
+        steel(pale, on(RIM[1], c, w), on(RIM[0], c + tau / SEG, w), 0.16, 0.16, 3);
+      }
+    }
+    for (let i = 0; i < SEG; i += 2) {                // across the rim
+      for (const radius of RIM) steel(pale, on(radius, i / SEG * tau, -4.2), on(radius, i / SEG * tau, 4.2), 0.14, 0.14, 3);
+    }
+
+    // the hub, and the cable spokes from each end of it to the inside of the rim
+    steel(white, at(0, HUB, -5.2), at(0, HUB, 6.4), 2.7, 2.7, 12);
+    for (const w of [-4.2, 4.2]) steel(white, at(0, HUB, w * 0.82), at(0, HUB, w * 1.02), 4.2, 4.2, 12);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < SPOKES; i++) {
+        const turn = (i + (side > 0 ? 0.5 : 0)) / SPOKES * tau;
+        steel(pale, on(3.6, turn, side * 3.6), on(RIM[0], turn + side * 0.03, side * 4.2), 0.1, 0.1, 3);
+      }
+    }
+
+    // the capsules sit outside the rim, 8 m long across the wheel, 4 m through
+    const profile = [[-4, 0.02], [-3.5, 1.0], [-2.6, 1.6], [-1.2, 1.94], [1.2, 1.94], [2.6, 1.6], [3.5, 1.0], [4, 0.02]];
+    for (let k = 0; k < 32; k++) {
+      const turn = (k + 0.5) / 32 * tau, s = Math.sin(turn), c = Math.cos(turn);
+      const centre = on(POD, turn, 0);
+      const radial = [ux * s, c, uz * s], tangent = [ux * c, -s, uz * c], across = [wx, 0, wz];
+      const ring = (t, r, a) => {
+        const k1 = Math.cos(a) * r, k2 = Math.sin(a) * r;
+        return [0, 1, 2].map(n => centre[n] + across[n] * t + radial[n] * k1 + tangent[n] * k2);
+      };
+      mesh.tint = glass;
+      for (let j = 0; j < profile.length - 1; j++) {
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * tau, a2 = (i + 1) / 8 * tau, m = (a + a2) / 2;
+          const [t0, r0] = profile[j], [t1, r1] = profile[j + 1];
+          mesh.face([ring(t0, r0, a), ring(t0, r0, a2), ring(t1, r1, a2), ring(t1, r1, a)], M.STEEL, info,
+                    [0, 1, 2].map(n => radial[n] * Math.cos(m) + tangent[n] * Math.sin(m)));
+        }
+      }
+      mesh.tint = null;
+      steel(pale, on(RIM[1], turn, -2.2), on(POD - 1.6, turn, -2.2), 0.2, 0.2, 4);    // the arms that hold it
+      steel(pale, on(RIM[1], turn, 2.2), on(POD - 1.6, turn, 2.2), 0.2, 0.2, 4);
+    }
+
+    // the A-frame: two legs from the axle's rear bearing down to feet 25 m behind the wheel, braced between
+    const apex = [at(-0.5, HUB, 4.8), at(0.5, HUB, 4.8)];
+    for (const [side, top] of [[-1, apex[0]], [1, apex[1]]]) {
+      const foot = at(side * 12.6, 0, 36.4);
+      steel(frame, top, foot, 1.35, 1.85, 8);
+      painted(mesh, [150, 152, 156], () => mesh.box(foot[0], foot[2], 6, 5, 0, 1.4, M.STEEL, info, ux, uz));
+    }
+    const leg = (side, t) => at(side * (0.5 + 12.1 * t), HUB * (1 - t), 4.8 + 31.6 * t);
+    for (const t of [0.35, 0.65]) steel(frame, leg(-1, t), leg(1, t), 0.5, 0.5, 6);
+    steel(frame, apex[0], apex[1], 1.2, 1.2, 8);
+  },
 };
 
 // ---------------------------------------------------------------------------------- buildings
@@ -1194,7 +1599,8 @@ function building(mesh, b, city, island) {
   if (b.landmark && LANDMARKS[b.landmark] && b.box) {
     mesh.tint = null;
     LANDMARKS[b.landmark](mesh, b, info);
-    return;
+    if (!ADDED.has(b.landmark)) return;
+    mesh.tint = b.wallColour;                    // the others add to the building, which is drawn as usual
   }
   const box = b.box;
   const size = Math.abs(signedArea(ring));
@@ -1285,10 +1691,10 @@ function building(mesh, b, city, island) {
     const eave = h - 2.6;
     info.flags = 1;
     mesh.walls(ring, 0, eave, M.WALL, info);
-    parapet(mesh, ring, eave - 0.05, 0.35, info);
     mesh.tint = b.roofColour;
-    mansard(mesh, [ring], eave, info);
+    const sloped = mansard(mesh, [ring], eave, info);
     mesh.tint = null;
+    parapet(mesh, ring, eave - 0.05, 0.35, info, !sloped);   // the slope hides the inside of it
     const count = Math.min(4, Math.floor(box.len / 7));
     for (let i = 0; i < count; i++) {
       const u = (i + 0.5) / count * box.len * 0.8 - box.len * 0.4;
@@ -1412,8 +1818,65 @@ const GREEN_KIND = [G.PARK, G.FOREST, G.SCRUB, G.MEADOW, G.FARM, G.ORCHARD, G.AL
 const GREEN_ORDER = [G.BEACH, G.FARM, G.MEADOW, G.PARK, G.FOREST, G.SCRUB, G.ORCHARD, G.ALLOTMENT, G.WATER, G.PIER];
 const ROAD_KIND = [G.FOOTWAY, G.SERVICE, G.STREET, G.TERTIARY, G.SECONDARY, G.PRIMARY, G.TRUNK, G.MOTORWAY, G.PEDESTRIAN, G.PIER];
 
+/// How far a flat layer may sit off the ground it follows, in metres. The layers float 12 cm above it.
+const FOLLOW = 0.02;
+
 class Flat {
-  constructor(ground) { this.data = []; this.index = []; this.n = 0; this.ground = ground; }
+  constructor(ground, terrain) {
+    this.data = []; this.index = []; this.n = 0; this.ground = ground; this.terrain = terrain;
+    this.marks = [];                                  // where each piece starts, to cut the mesh into parts of 16-bit indices
+  }
+
+  /// A piece (a strip, a polygon, a crossing) starts here; its triangles use only its own vertices.
+  begin() { this.marks.push([this.n, this.index.length]); }
+
+  /// Whether the ground under the triangle stays within FOLLOW of its plane. The ground is a grid of
+  /// bilinear cells, so the corner of every cell the triangle touches is enough to tell.
+  flatUnder(a, b, c) {
+    const { nx, nz, x0, z0, step, heights } = this.terrain;
+    const ha = this.ground(a[0], a[1]), hb = this.ground(b[0], b[1]), hc = this.ground(c[0], c[1]);
+    const dx1 = b[0] - a[0], dz1 = b[1] - a[1], dx2 = c[0] - a[0], dz2 = c[1] - a[1];
+    const det = dx1 * dz2 - dx2 * dz1;
+    if (Math.abs(det) < 1e-6) return false;
+    const gx = ((hb - ha) * dz2 - (hc - ha) * dz1) / det, gz = ((hc - ha) * dx1 - (hb - ha) * dx2) / det;
+    const edge = (lo, hi, from, count) => [Math.max(0, Math.min(count - 1, Math.floor((lo - from) / step))),
+                                           Math.max(0, Math.min(count - 1, Math.floor((hi - from) / step) + 1))];
+    const [i0, i1] = edge(Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0]), x0, nx);
+    const [j0, j1] = edge(Math.min(a[1], b[1], c[1]), Math.max(a[1], b[1], c[1]), z0, nz);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const x = x0 + i * step, z = z0 + j * step;
+        if (Math.abs(heights[j * nx + i] - (ha + gx * (x - a[0]) + gz * (z - a[1]))) > FOLLOW) return false;
+      }
+    }
+    return true;
+  }
+
+  /// Where along a to b (0 to 1) a strip of this half-width has to bend to follow the ground: a
+  /// piece is cut only where its edges would otherwise leave the ground by more than FOLLOW, and
+  /// never shorter than 7 m.
+  bends(a, b, half) {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), spacing = 1.5, least = Math.ceil(7 / spacing);
+    if (length < 7) return [];
+    const n = Math.ceil(length / spacing), nx = -(b[1] - a[1]) / length * half, nz = (b[0] - a[0]) / length * half;
+    const edges = [-1, 1].map(side => Array.from({ length: n + 1 }, (_, k) =>
+      this.ground(a[0] + (b[0] - a[0]) * k / n + nx * side, a[1] + (b[1] - a[1]) * k / n + nz * side)));
+    const out = [];
+    const cut = (i, j) => {
+      if (j - i < 2 * least) return;
+      let worst = 0, at = -1;
+      for (const h of edges) {
+        for (let k = i + least; k <= j - least; k++) {
+          const off = Math.abs(h[k] - (h[i] + (h[j] - h[i]) * (k - i) / (j - i)));
+          if (off > worst) { worst = off; at = k; }
+        }
+      }
+      if (worst <= FOLLOW) return;
+      cut(i, at); out.push(at / n); cut(at, j);
+    };
+    cut(0, n);
+    return out;
+  }
 
   vertex(x, z, u, v, kind) {
     this.data.push(x, this.ground ? this.ground(x, z) : 0, z, u, v, kind);
@@ -1422,13 +1885,14 @@ class Flat {
 
   /// A strip along the line. Over relief, long stretches are cut up so that they follow it.
   ribbon(points, width, kind) {
+    this.begin();
     let line = points;
     if (this.ground) {
       line = [points[0]];
       for (let i = 1; i < points.length; i++) {
         const a = points[i - 1], b = points[i];
-        const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7));
-        for (let k = 1; k <= parts; k++) line.push([a[0] + (b[0] - a[0]) * k / parts, a[1] + (b[1] - a[1]) * k / parts]);
+        for (const t of this.bends(a, b, width / 2)) line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        line.push(b);
       }
     }
     const half = width / 2;
@@ -1454,6 +1918,7 @@ class Flat {
   }
 
   polygon(ring, kind) {
+    this.begin();
     const triangles = triangulate(ring);
     if (!this.ground) {
       const first = this.n;
@@ -1461,36 +1926,58 @@ class Flat {
       for (const t of triangles) this.index.push(first + t);
       return;
     }
-    const split = (a, b, c) => {                      // halve the longest side until it is short
+    const shared = new Map();                         // a corner met again is the same vertex
+    const corner = p => {
+      const key = p[0] + ':' + p[1];
+      if (!shared.has(key)) shared.set(key, this.vertex(p[0], p[1], p[0], p[1], kind));
+      return shared.get(key);
+    };
+    const split = (a, b, c) => {                      // halve the longest side until it is short or the ground under it is flat
       const d = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;
       const ab = d(a, b), bc = d(b, c), ca = d(c, a), most = Math.max(ab, bc, ca);
-      if (most > 100) {
+      if (most > 100 && !this.flatUnder(a, b, c)) {
         if (most === ab) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; split(a, m, c); split(m, b, c); }
         else if (most === bc) { const m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; split(a, b, m); split(a, m, c); }
         else { const m = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; split(a, b, m); split(m, b, c); }
         return;
       }
-      for (const p of [a, b, c]) this.index.push(this.vertex(p[0], p[1], p[0], p[1], kind));
+      for (const p of [a, b, c]) this.index.push(corner(p));
     };
     for (let i = 0; i < triangles.length; i += 3) split(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
   }
 
   /// A painted crossing: a short strip across a road, u across it and v along.
   crossing(centre, dx, dz, width, length) {
+    this.begin();
     const at = (s, t) => this.vertex(centre[0] + dx * s - dz * t, centre[1] + dz * s + dx * t, t, s, G.CROSSING);
     const h = width / 2, l = length / 2;
     const a = at(-l, -h), b = at(-l, h), c = at(l, h), d = at(l, -h);
     this.index.push(a, b, c, a, c, d);
   }
 
+  /// Parts in drawing order, each with fewer than 65535 vertices so that its indices take two bytes.
   pack() {
-    const buffer = new ArrayBuffer(this.n * 24);
-    const f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
-    for (let i = 0; i < this.n; i++) {
-      f32.set(this.data.slice(i * 6, i * 6 + 5), i * 6);
-      u8[i * 24 + 20] = this.data[i * 6 + 5];
+    const ends = [...this.marks.slice(1), [this.n, this.index.length]];
+    const parts = [];
+    let from = this.marks.length ? this.marks[0] : [0, 0], last = from;
+    const close = to => {
+      if (to[0] === from[0]) return;
+      const count = to[0] - from[0];
+      const buffer = new ArrayBuffer(count * 24), f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
+      for (let i = 0; i < count; i++) {
+        f32.set(this.data.slice((from[0] + i) * 6, (from[0] + i) * 6 + 5), i * 6);
+        u8[i * 24 + 20] = this.data[(from[0] + i) * 6 + 5];
+      }
+      const indices = (count < 65535 ? Uint16Array : Uint32Array).from(this.index.slice(from[1], to[1]), v => v - from[0]);
+      parts.push({ vertices: buffer, indices });
+      from = to;
+    };
+    for (const end of ends) {
+      if (end[0] - from[0] >= 65535 && last[0] > from[0]) close(last);
+      last = end;
     }
-    return { vertices: buffer, indices: new Uint32Array(this.index) };
+    close(last);
+    return { parts };
   }
 }
 
@@ -1521,7 +2008,7 @@ function paintCrossings(flat, roads, scramble) {
       const centre = [p[0] + arm.dx * away, p[1] + arm.dz * away];
       if (placed.some(o => Math.hypot(o[0] - centre[0], o[1] - centre[1]) < 9)) continue;
       placed.push(centre);
-      junctions.push({ centre, dx: arm.dx, dz: arm.dz, width: ROAD_WIDTH[arm.kind] });
+      junctions.push({ centre, dx: arm.dx, dz: arm.dz, width: ROAD_WIDTH[arm.kind], node: p, back: away + 5 });
       flat.crossing(centre, arm.dx, arm.dz, ROAD_WIDTH[arm.kind], 3.6);
     }
   }
@@ -1556,6 +2043,119 @@ function segmentDistance(x, z, a, b) {
   const dx = b[0] - a[0], dz = b[1] - a[1];
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+}
+
+/// Raised kerbs along the carriageways, and the paint that goes with them: a low stone strip on the
+/// pavement side of each edge, cut wherever another street runs in. What lies beside it depends on
+/// the city: Paris has a gutter of granite setts, London double yellow lines, Tokyo a white line
+/// on the wider streets. Typical of each city, not surveyed. `seed` tells the shader which it is.
+const KERB = { STONE: 0, SETTS: 1, WHITE: 2, YELLOW: 3 };
+function kerbs(meshes, at, roads, ground, city, relief) {
+  if (city === BALI) return;
+  const lift = relief ? 0.12 : 0;
+  const grid = new Grid(30);
+  roads.forEach((r, ri) => {
+    if (r.kind < 1 || r.kind > 7 || r.points.length < 2) return;
+    for (let i = 0; i + 1 < r.points.length; i++) {
+      const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.5) continue;
+      grid.add({ a, b, ri, half: ROAD_WIDTH[r.kind] / 2, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l },
+               Math.min(a[0], b[0]) - 9, Math.min(a[1], b[1]) - 9, Math.max(a[0], b[0]) + 9, Math.max(a[1], b[1]) + 9);
+    }
+  });
+  // inside the carriageway of another street that crosses this one
+  const crossed = (x, z, dx, dz, ri) => {
+    for (const s of grid.at(x, z)) {
+      if (s.ri === ri || Math.abs(s.dx * dz - s.dz * dx) < 0.3) continue;
+      if (segmentDistance(x, z, s.a, s.b) < s.half + 0.5) return true;
+    }
+    return false;
+  };
+  const info = seed => ({ seed, style: 0, flags: 0 });
+  const meshAt = (x, z) => {
+    const key = at(x, z);
+    if (!meshes.has(key)) meshes.set(key, new Mesh());
+    return meshes.get(key);
+  };
+  roads.forEach((r, ri) => {
+    if (r.kind < 2 || r.kind > 6 || r.points.length < 2) return;
+    const half = ROAD_WIDTH[r.kind] / 2;
+    const line = [r.points[0]];                                   // in pieces of at most six metres
+    for (let i = 1; i < r.points.length; i++) {
+      const a = r.points[i - 1], b = r.points[i];
+      const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6));
+      for (let k = 1; k <= parts; k++) line.push([a[0] + (b[0] - a[0]) * k / parts, a[1] + (b[1] - a[1]) * k / parts]);
+    }
+    // the line moved sideways by `d`, mitred at the bends
+    const beside = d => line.map((p, i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)];
+      let n1x = -(p[1] - a[1]), n1z = p[0] - a[0], n2x = -(b[1] - p[1]), n2z = b[0] - p[0];
+      const l1 = Math.hypot(n1x, n1z), l2 = Math.hypot(n2x, n2z);
+      if (l1 < 1e-3 && l2 < 1e-3) return null;
+      if (l1 >= 1e-3) { n1x /= l1; n1z /= l1; } else { n1x = n2x / l2; n1z = n2z / l2; }
+      if (l2 >= 1e-3) { n2x /= l2; n2z /= l2; } else { n2x = n1x; n2z = n1z; }
+      const k = Math.max(0.5, 1 + n1x * n2x + n1z * n2z);
+      return [p[0] + (n1x + n2x) * d / k, p[1] + (n1z + n2z) * d / k];
+    });
+    for (const side of [1, -1]) {
+      const edge = beside(side * (half + 0.09));
+      const ok = edge.map((p, i) => {                             // whether the piece from here to the next is clear
+        const q = edge[i + 1];
+        if (!p || !q) return false;
+        const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (l < 0.2) return false;
+        const dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l;
+        return ![p, q, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]].some(c => crossed(c[0], c[1], dx, dz, ri));
+      });
+      const inner = beside(side * half), outer = beside(side * (half + 0.18));
+      const gutter = city === 'paris' && beside(side * (half - 0.5));
+      let run = 0;
+      for (let i = 0; i + 1 < edge.length; i++) {
+        const A = edge[i], B = edge[i + 1];
+        if (!A || !B) continue;
+        const l = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (!ok[i]) { run += l; continue; }
+        const mesh = meshAt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
+        const at0 = ground ? ground(A[0], A[1]) : 0, at1 = ground ? ground(B[0], B[1]) : 0;
+        mesh.base = (at0 + at1) / 2 + lift;
+        const up = [0, 1, 0], dx = (B[0] - A[0]) / l, dz = (B[1] - A[1]) / l;
+        const toRoad = [dz * side, 0, -dx * side];                // from the kerb towards the carriageway
+        const away = [-toRoad[0], 0, -toRoad[2]];
+        const y = (p, g, h) => g + lift - mesh.base + h;
+        const corner = (p, g, h) => [p[0], y(p, g, h), p[1]];
+        const strip = (P, Q, w, seed, h) => {                    // paint or setts lying on the road
+          const p0 = P[i], p1 = P[i + 1], q0 = Q[i], q1 = Q[i + 1];
+          if (!p0 || !p1 || !q0 || !q1) return;
+          mesh.face([corner(p0, at0, h), corner(p1, at1, h), corner(q1, at1, h), corner(q0, at0, h)], M.KERB, info(seed), up,
+                    [[run, 0], [run + l, 0], [run + l, w], [run, w]]);
+        };
+        const I0 = inner[i], I1 = inner[i + 1], O0 = outer[i], O1 = outer[i + 1];
+        if (I0 && I1 && O0 && O1) {
+          const top = 0.15, foot = -0.03;
+          mesh.face([corner(I0, at0, top), corner(I1, at1, top), corner(O1, at1, top), corner(O0, at0, top)], M.KERB, info(KERB.STONE), up,
+                    [[run, 0], [run + l, 0], [run + l, 0.18], [run, 0.18]]);
+          mesh.face([corner(I0, at0, foot), corner(I1, at1, foot), corner(I1, at1, top), corner(I0, at0, top)], M.KERB, info(KERB.STONE), toRoad,
+                    [[run, foot], [run + l, foot], [run + l, top], [run, top]]);
+          mesh.face([corner(O0, at0, foot), corner(O1, at1, foot), corner(O1, at1, top), corner(O0, at0, top)], M.KERB, info(KERB.STONE), away,
+                    [[run, foot], [run + l, foot], [run + l, top], [run, top]]);
+          if (i === 0 || !ok[i - 1]) {
+            mesh.face([corner(I0, at0, foot), corner(O0, at0, foot), corner(O0, at0, top), corner(I0, at0, top)], M.KERB, info(KERB.STONE), [-dx, 0, -dz]);
+          }
+          if (!ok[i + 1]) {
+            mesh.face([corner(I1, at1, foot), corner(O1, at1, foot), corner(O1, at1, top), corner(I1, at1, top)], M.KERB, info(KERB.STONE), [dx, 0, dz]);
+          }
+        }
+        if (city === 'paris') strip(inner, gutter, 0.5, KERB.SETTS, 0.012);
+        else if (city === 'london' && r.kind >= 2) {
+          strip(beside(side * (half - 0.12)), beside(side * (half - 0.19)), 0.07, KERB.YELLOW, 0.016);
+          strip(beside(side * (half - 0.30)), beside(side * (half - 0.37)), 0.07, KERB.YELLOW, 0.016);
+        } else if (city === 'tokyo' && r.kind >= 3) {
+          strip(beside(side * (half - 0.40)), beside(side * (half - 0.52)), 0.12, KERB.WHITE, 0.016);
+        }
+        run += l;
+      }
+    }
+  });
 }
 
 /// Where nothing may stand: inside a building, on a road, in the water.
@@ -1661,7 +2261,7 @@ function plant(city, buildings, roads, greens, free, ground) {
 function makeKit() {
   const lists = {
     lamp: [], sign: [], bench: [], bin: [], bollard: [], cable: [],
-    chimney: [], antenna: [], dormer: [], tank: [], ac: [], solar: [],
+    chimney: [], stack: [], cluster: [], antenna: [], dormer: [], tank: [], ac: [], solar: [],
     lantern: [], awning: [], steam: [], scaffold: [], terrace: [], flag: [], surfboard: [],
   };
   return {
@@ -1823,6 +2423,23 @@ function populateRoofKit(kit, b, profile, rnd) {
   };
   if (b.style === STYLE.haussmannien || b.style === STYLE.londonBrick) {
     const m = Math.min(4.0, b.box.wid * 0.28);
+    if (rf.clutter > 0 && b.box.len >= 9) {
+      // several stacks along the roof, each with its pots, and a row of dormers: Paris and London
+      // roofs are crowded. The long side of a stack follows the building.
+      const paris = b.style === STYLE.haussmannien, spaced = [];
+      const crowd = (kind, count, scale, gap, yOff) => {
+        for (let k = 0, tries = 0; k < count && tries < count * 4; tries++) {
+          const p = pointInside(b.ring, b.box, rnd, m);
+          if (!p || spaced.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap)) continue;
+          spaced.push(p);
+          kit.add(kind, p[0], y + yOff, p[1], scale * (0.9 + rnd() * 0.2), -yaw + (rnd() < 0.5 ? 0 : Math.PI), 0, rnd());
+          k++;
+        }
+      };
+      if (rnd() < rf.chimney) crowd(paris ? 'stack' : 'cluster', Math.min(paris ? 4 : 5, 1 + Math.floor(b.box.len / (paris ? 11 : 9))), 1, 4.5, -0.9);
+      if (paris && rnd() < rf.dormer) crowd('dormer', Math.min(4, 1 + Math.floor(b.box.len / 9)), 0.95, 3.6, -1.9);
+      return;
+    }
     if (rnd() < rf.chimney) place('chimney', 0.9 + rnd() * 0.25, m, -0.9);
     if (b.style === STYLE.haussmannien && rnd() < rf.dormer) place('dormer', 0.95, m, -1.9);
     return;
@@ -2090,24 +2707,27 @@ function groundFrom(terrain) {
   };
 }
 
-function terrainMesh(terrain) {
+/// The relief as the grid it comes from: heights in tenths of a metre, and the indices of one tile of
+/// it. The page works out x and z from the vertex number, and draws the grid in tiles of under 65535
+/// vertices so that indices take two bytes. A strip runs along each pair of rows, the lower one first,
+/// which keeps the diagonal of every cell where it always was. The strips are joined by degenerate
+/// triangles: the iOS simulator's WebKit ignores primitive restart (65535) here and draws the grid's
+/// rows joined, so the sea vanished under the land.
+function reliefGrid(terrain) {
   const { nx, nz, x0, z0, step, heights } = terrain;
-  const buffer = new ArrayBuffer(nx * nz * 24), f32 = new Float32Array(buffer), u8 = new Uint8Array(buffer);
-  for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, x = x0 + i * step, z = z0 + j * step;
-      f32.set([x, heights[k], z, x, z], k * 6);
-      u8[k * 24 + 20] = G.LAND;
+  const tenths = new Int16Array(nx * nz);
+  for (let i = 0; i < tenths.length; i++) tenths[i] = Math.round(heights[i] * 10);
+  const rows = Math.min(nz, Math.max(2, Math.floor(65535 / nx)));
+  const indices = new Uint16Array((rows - 1) * (nx * 2 + 2) - 2);      // the last strip has nothing to join to
+  let at = 0;
+  for (let j = 0; j < rows - 1; j++) {
+    for (let i = 0; i < nx; i++) { indices[at++] = (j + 1) * nx + i; indices[at++] = j * nx + i; }
+    if (j < rows - 2) {                             // the last vertex again, then the next strip's first
+      indices[at++] = j * nx + nx - 1;
+      indices[at++] = (j + 2) * nx;
     }
   }
-  const indices = new Uint32Array((nx - 1) * (nz - 1) * 6);
-  for (let j = 0, at = 0; j < nz - 1; j++) {
-    for (let i = 0; i < nx - 1; i++, at += 6) {
-      const k = j * nx + i;
-      indices.set([k, k + nx, k + nx + 1, k, k + nx + 1, k + 1], at);
-    }
-  }
-  return { vertices: buffer, indices };
+  return { grid: [nx, nz, x0, z0, step], heights: tenths, rows, indices };
 }
 
 /// Places whose surroundings carry giant screens.
@@ -2149,8 +2769,8 @@ function build(buffer, city, pois = [], profile = null) {
     bounds.maxH = Math.max(bounds.maxH, b.h + b.base);
   }
 
-  // Sixteen tiles, so whatever is off screen is skipped.
-  const side = 4;
+  // Tiles, so whatever is off screen is skipped (and each can number its vertices in 16 bits).
+  const side = 8;
   const tiles = Array.from({ length: side * side }, () => new Mesh());
   const cell = (v, low, high) => Math.max(0, Math.min(side - 1, Math.floor((v - low) / (high - low + 1) * side)));
   const tileAt = (x, z) => cell(x, bounds.minX, bounds.maxX) + side * cell(z, bounds.minZ, bounds.maxZ);
@@ -2185,7 +2805,7 @@ function build(buffer, city, pois = [], profile = null) {
     mesh.tint = null;
     b.ground = ground;
     if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
-      for (const r of b.rings) mesh.walls(r, b.low - b.base - 0.4, 0, M.STONE, { seed: 0, style: 0, flags: 0 });
+      footing(mesh, b, ground);
     }
     building(mesh, b, city, front && { props, front: front(b) });
     if (kitChosen.has(b)) populateRoofKit(kit, b, look, random(b.seed * 53 + b.index));
@@ -2204,7 +2824,7 @@ function build(buffer, city, pois = [], profile = null) {
   }
   for (let i = 1; i <= all.length; i++) if (starts[i] < starts[i - 1]) starts[i] = starts[i - 1];
 
-  const flat = new Flat(ground);
+  const flat = new Flat(ground, district.terrain);
   for (const kind of GREEN_ORDER) {
     for (const g of district.greens) {
       if (GREEN_KIND[g.kind] === kind && g.ring.length >= 3) flat.polygon(g.ring, kind);
@@ -2230,6 +2850,8 @@ function build(buffer, city, pois = [], profile = null) {
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   furnishKit(kit, district.roads, free, ground, look);
   furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random });
+  const kerbMeshes = new Map();
+  kerbs(kerbMeshes, detailAt, district.roads, ground, city, !!district.terrain);
   if (city === BALI) {
     const beaches = district.greens.filter(g => g.kind === 8 && g.ring.length >= 3);
     baliLife({
@@ -2274,13 +2896,40 @@ function build(buffer, city, pois = [], profile = null) {
     waterBodies.push(waterRings.length - 1);
   }
 
-  const packed = m => ({ vertices: m.buffer.slice(0, m.n * STRIDE), indices: new Uint32Array(m.index), min: m.min, max: m.max });
+  /// Positions (and the building's ground height) as 16-bit steps inside the mesh's own box: 24 bytes a vertex
+  /// instead of 32. The renderer turns a step back into metres with `origin` and `scale`.
+  const packed = m => {
+    const n = m.n, words = n * 8, f = new Float32Array(m.buffer, 0, words), w = new Uint32Array(m.buffer, 0, words);
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let o = 0; o < words; o += 8) {
+      const x = f[o], y = f[o + 1], z = f[o + 2], g = f[o + 7];
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (z < z0) z0 = z; if (z > z1) z1 = z;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (g < y0) y0 = g; if (g > y1) y1 = g;
+    }
+    const out = new ArrayBuffer(n * 24), u16 = new Uint16Array(out), d32 = new Uint32Array(out);
+    if (n === 0) { x0 = y0 = z0 = 0; x1 = y1 = z1 = 1; }
+    const sx = Math.max(x1 - x0, 0.001) / 65535, sy = Math.max(y1 - y0, 0.001) / 65535, sz = Math.max(z1 - z0, 0.001) / 65535;
+    const ix = 1 / sx, iy = 1 / sy, iz = 1 / sz;
+    for (let i = 0, o = 0, p = 0, q = 0; i < n; i++, o += 8, p += 12, q += 6) {
+      u16[p] = (f[o] - x0) * ix + 0.5;
+      u16[p + 1] = (f[o + 1] - y0) * iy + 0.5;
+      u16[p + 2] = (f[o + 2] - z0) * iz + 0.5;
+      u16[p + 3] = (f[o + 7] - y0) * iy + 0.5;
+      d32[q + 2] = w[o + 3]; d32[q + 3] = w[o + 4]; d32[q + 4] = w[o + 5]; d32[q + 5] = w[o + 6];   // normal and material, uv, info, colour
+    }
+    // 16-bit indices when the block is small enough to be numbered with them
+    return { vertices: out, indices: n <= 65536 ? new Uint16Array(m.index) : new Uint32Array(m.index),
+             min: m.min, max: m.max, origin: [x0, y0, z0], scale: [sx, sy, sz] };
+  };
   return {
     chunks: chunks.map(packed),
     details: details.filter(m => m.n > 0).map(packed),
+    kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,
-    relief: district.terrain ? terrainMesh(district.terrain) : null,
+    relief: district.terrain ? reliefGrid(district.terrain) : null,
     water: { points: new Float32Array(waterPoints), rings: new Uint32Array(waterRings), bodies: new Uint32Array(waterBodies),
              quays: district.shores.length > 0 },
     trees,
@@ -2290,6 +2939,7 @@ function build(buffer, city, pois = [], profile = null) {
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
     walk: { coords: new Float32Array(walkCoords), starts: new Uint32Array(walkStarts) },
+    signals: new Float32Array(furnish.signals || []),        // where furnish put the signals
     center,
     bounds,
     openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
@@ -2301,17 +2951,18 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
     const { id, buffer, city, pois, profile } = event.data;
     try {
       const out = build(buffer, city, pois, profile);
-      const transfer = [out.ground.vertices, out.ground.indices.buffer, out.trees.buffer,
+      const transfer = [out.trees.buffer,
                         out.pick.heights.buffer, out.pick.bases.buffer, out.pick.starts.buffer,
                         out.pick.ranges.buffer, out.pick.coords.buffer, out.walk.coords.buffer,
                         out.walk.starts.buffer, out.lanes.coords.buffer, out.lanes.starts.buffer,
-                        out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer,
+                        out.lanes.kinds.buffer, out.lanes.lift.buffer, out.lanes.double.buffer, out.signals.buffer,
                         out.water.points.buffer, out.water.rings.buffer,
                         out.water.bodies.buffer];
-      for (const c of [...out.chunks, ...out.details]) transfer.push(c.vertices, c.indices.buffer);
+      for (const c of [...out.chunks, ...out.details, ...out.kerbs]) transfer.push(c.vertices, c.indices.buffer);
       for (const list of Object.values(out.props)) transfer.push(list.buffer);
       for (const list of Object.values(out.kit)) transfer.push(list.buffer);
-      if (out.relief) transfer.push(out.relief.vertices, out.relief.indices.buffer);
+      if (out.relief) transfer.push(out.relief.heights.buffer, out.relief.indices.buffer);
+      for (const part of out.ground.parts) transfer.push(part.vertices, part.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {
       self.postMessage({ id, error: String(error && error.stack || error) });

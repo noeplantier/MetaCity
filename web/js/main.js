@@ -226,7 +226,7 @@ async function open(city, district) {
     avgFrameMs = 14;
     recoveryStreak = 0;
     traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
-                                       level: renderer.waterLevel, bounds: geo.bounds });
+                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals });
     lastPlanes = null;
     traffic.fill(null, trafficBudget);
     renderer.setTraffic(traffic);

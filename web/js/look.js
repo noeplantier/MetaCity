@@ -68,6 +68,12 @@ export const CITY_PROFILES = {
       mix: { car: 0.38, suv: 0.18, van: 0.22, taxi: 0.17, bus: 0.05 },
       taxi: ['#17213f', '#17213f', '#101216', '#e2b23c'], bus: ['#e8e4d8', '#5a9a6e'],
       hulls: ['#3a7bd5', '#c4162a'], pedestrianScale: 1.15, boatMax: 6,
+      // where a crowd belongs: its size and how far around the place it spreads (traffic.js)
+      crowds: [
+        { match: 'station|hachiko', people: 140, reach: 65 },
+        { match: 'center-gai|takeshita|nakamise|ameya|otome|omoide|shopping street|kabukicho', people: 170, reach: 65 },
+        { match: 'kaminarimon|senso-ji|scramble square|109|gundam|yodobashi|animate', people: 100, reach: 60 },
+      ],
     },
     signature: { key: 'shibuya-neon', features: ['vertical-signs', 'led-screens', 'ac-units', 'cables', 'wet-sheen'] },
   },
@@ -136,6 +142,9 @@ export const CITY_PROFILES = {
       mix: { car: 0.24, suv: 0.24, taxi: 0.32, van: 0.14, bus: 0.06 },
       taxi: ['#f5c211'], bus: ['#eef1f5', '#2f5ea8'],
       hulls: ['#f08a24', '#f08a24', '#2f5ea8'], pedestrianScale: 1.15, boatMax: 6,
+      crowds: [
+        { match: 'grand central|rockefeller|charging bull|brooklyn bridge|world trade|memorial|empire state|st patrick', people: 130, reach: 65 },
+      ],
     },
     signature: { key: 'manhattan-vertical', features: ['setbacks', 'fire-escapes', 'water-tanks', 'yellow-cabs', 'steam'] },
   },
@@ -170,6 +179,9 @@ export const CITY_PROFILES = {
       mix: { car: 0.38, suv: 0.18, taxi: 0.14, van: 0.17, decker: 0.13 },
       taxi: ['#101114'], bus: ['#c4162a'],
       hulls: ['#c4162a', '#1f3a6e'], pedestrianScale: 1.0, boatMax: 6,
+      crowds: [
+        { match: 'market|cathedral|tower of london|trafalgar|abbey|buckingham|elizabeth tower|monument|palace of westminster', people: 110, reach: 65 },
+      ],
     },
     signature: { key: 'westminster-brick', features: ['portland-stone', 'chimneys', 'double-yellow', 'red-bus', 'overcast'] },
   },
@@ -303,6 +315,7 @@ export const DISTRICT_OVERRIDES = {
   },
 
   LeMarais: {
+    roof: { clutter: 1 },
     palette: {
       wallA: '#e5dac0', wallB: '#f2ead6', stone: '#dfd3b6', trim: '#f4efe4',
       roofZinc: '#6a7d91', pavement: '#bfb6a2',
@@ -512,6 +525,7 @@ export const DISTRICT_OVERRIDES = {
   },
 
   CityOfLondon: {
+    roof: { clutter: 1 },
     palette: { wallA: '#965840', wallB: '#d6ceba', stone: '#c9c0ac', glass: '#2d4d63', roofZinc: '#555d68' },
     facade: { glassBias: 0.65, weathering: 0.16, wetness: 0.48, reflectivity: 1.55, cornice: 1.10 },
     atmosphere: {
