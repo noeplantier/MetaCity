@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-9';                      // the same name as in sw.js
+const CACHE = 'metacity-web-10';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -350,12 +350,28 @@ function groundHit(origin, dir) {
   return Infinity;
 }
 
+/// Where building `i` really ends: its ridge, read off the vertices that are drawn. `pick.heights` stops at the
+/// eaves, so a drone or a camera held to it could sit inside a roof, where the culled back faces make the roof vanish.
+/// Worked out the first time a building is asked about, then kept.
+function topOf(i) {
+  const { geo } = current, pick = geo.pick;
+  const tops = pick.tops || (pick.tops = new Float32Array(pick.heights.length).fill(NaN));
+  if (tops[i] === tops[i]) return tops[i];
+  let top = pick.bases[i] + pick.heights[i];
+  const chunk = geo.chunks[pick.ranges[i * 3]];
+  if (chunk && pick.heights[i] > 0) {                       // a walled yard has no height: it stays open
+    const view = chunk.view || (chunk.view = new DataView(chunk.vertices)), from = pick.ranges[i * 3 + 1], to = from + pick.ranges[i * 3 + 2];
+    for (let k = from; k < to; k++) top = Math.max(top, view.getUint16(chunk.indices[k] * 24 + 2, true) * chunk.scale[1] + chunk.origin[1]);
+  }
+  return tops[i] = top;
+}
+
 /// The highest roof over (x, z) that starts below `y`, or -Infinity over open ground.
 function roofAt(x, z, y) {
-  const { grid, geo } = current, { heights, bases } = geo.pick;
+  const { grid, geo } = current, { bases } = geo.pick;
   let top = -Infinity;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (bases[i] < y + 1.5 && bases[i] + heights[i] > top && insideRing(x, z, geo.pick, i)) top = bases[i] + heights[i];
+    if (bases[i] < y + 1.5 && insideRing(x, z, geo.pick, i)) top = Math.max(top, topOf(i));
   }
   return top;
 }
@@ -364,9 +380,9 @@ const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds(
 
 /// Is the point (x, y, z) inside a building's volume?
 function insideVolume(x, y, z) {
-  const { grid, geo } = current, { heights, bases } = geo.pick;
+  const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (y > bases[i] - 1 && y < bases[i] + heights[i] && insideRing(x, z, geo.pick, i)) return true;
+    if (y > bases[i] - 1 && y < topOf(i) && insideRing(x, z, geo.pick, i)) return true;
   }
   return false;
 }

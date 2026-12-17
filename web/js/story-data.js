@@ -18,13 +18,15 @@ export const AREA = { minX: -1280, maxX: 450, minZ: -560, maxZ: 1150 };
 export const SHORE = [[-700, -1900], [290, -1610], [410, -1450], [470, -1350], [530, -1300], [590, -1230], [650, -1110],
                       [710, -1090], [770, -1030], [830, -930], [890, -890], [950, -830], [1010, -750], [1070, -630], [1150, -600]];
 
-// tone: what the figure wears. gear picks the headgear, extra the thing it carries or stands next to.
-export const PLAYER_TONE = { skin: '#c98d63', hair: '#2a1b16', top: '#ff7f61', bottom: '#14808a', accent: '#f7e3b5', gear: 'cap' };
+// tone: what a person looks like and wears (see characters.js). skin: light | medium | deep. hair: short | long | bun | curly.
+// topKind: tee | shirt | kebaya | bare. bottomKind: shorts | trousers | sarong. gear picks the headgear (hat, udeng, cap,
+// helmet, bandana), extra the thing carried or stood next to, sandals a colour or 'bare'.
+export const PLAYER_TONE = { skin: 'light', hair: 'short', hairColor: '#2a1b16', topKind: 'tee', top: '#ff7f61', bottomKind: 'shorts', bottom: '#14808a', sandals: '#3a2a20', accent: '#f7e3b5', gear: 'cap' };
 
 export const NPCS = [
   {
-    id: 'wayan', name: 'Wayan', role: 'Paysan', x: -380, z: -110, face: 0.6,
-    tone: { skin: '#a8714a', hair: '#1d1410', top: '#7d8f4c', bottom: '#5b4630', accent: '#d9b45c', gear: 'hat' },
+    id: 'wayan', name: 'Wayan', role: 'Paysan', x: -380, z: -110, face: 0.6, routine: { work: true },
+    tone: { skin: 'deep', hair: 'short', hairColor: '#3a3430', topKind: 'shirt', top: '#7d8f4c', bottomKind: 'trousers', bottom: '#5b4630', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
     ambient: ['Le subak partage l’eau comme on partage le riz : chacun son tour.',
               'Écoute : quand le canal chante, les rizières dorment tranquilles.'],
     talk: {
@@ -36,8 +38,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'ayu', name: 'Ayu', role: 'Gérante de warung', x: -670, z: 170, face: 0.9,
-    tone: { skin: '#b9794f', hair: '#17100d', top: '#e0679a', bottom: '#2d5c8a', accent: '#ff9bb8', gear: 'bun', sarong: true },
+    id: 'ayu', name: 'Ayu', role: 'Gérante de warung', x: -670, z: 170, face: 0.9, routine: { to: [-5, 4], rest: 5 },
+    tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e0679a', bottomKind: 'sarong', bottom: '#2d5c8a', sandals: '#c9a56a', accent: '#ff9bb8', flower: '#fff4d6' },
     ambient: ['Ici, on ne ferme pas : on s’endort à moitié.',
               'Nasi campur, es jeruk, et les nouvelles du village : tout est compris.'],
     talk: {
@@ -49,8 +51,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'made', name: 'Made', role: 'Shaper de surf', x: -860, z: 790, face: -2.3,
-    tone: { skin: '#b57a50', hair: '#241812', top: '#c98d63', bottom: '#2b7bb8', accent: '#ff7f61', gear: 'bandana', bare: true, extra: 'board' },
+    id: 'made', name: 'Made', role: 'Shaper de surf', x: -860, z: 790, face: -2.3, routine: { work: true },
+    tone: { skin: 'medium', hair: 'curly', hairColor: '#241812', topKind: 'bare', top: '#b57a50', bottomKind: 'shorts', bottom: '#2b7bb8', sandals: 'bare', accent: '#ff7f61', gear: 'bandana', extra: 'board' },
     ambient: ['Une planche, c’est de l’air, de la mousse et de la patience.',
               'La mer prête les vagues. Il faut les rendre avec respect.'],
     talk: {
@@ -62,8 +64,8 @@ export const NPCS = [
     },
   },
   {
-    id: 'ketut', name: 'Ketut', role: 'Guide de temple', x: -550, z: 12, face: 2.2,
-    tone: { skin: '#a56d48', hair: '#191210', top: '#f2ecde', bottom: '#8a4f3a', accent: '#e8b04a', gear: 'udeng', sarong: true },
+    id: 'ketut', name: 'Ketut', role: 'Guide de temple', x: -550, z: 12, face: 2.2, routine: { to: [7, 6], rest: 6 },
+    tone: { skin: 'deep', hair: 'short', hairColor: '#191210', topKind: 'shirt', top: '#f2ecde', bottomKind: 'sarong', bottom: '#8a4f3a', sandals: '#4a3526', accent: '#e8b04a', gear: 'udeng' },
     ambient: ['Un sarong et un sourire ouvrent déjà la moitié des portes.',
               'Dans un temple, on parle bas et on ne marche pas sur les offrandes.'],
     talk: {
@@ -76,7 +78,7 @@ export const NPCS = [
   },
   {
     id: 'putu', name: 'Putu', role: 'Livreur de scooter', x: -496, z: 177, face: -1.1,
-    tone: { skin: '#b07548', hair: '#1b1310', top: '#6fcf8b', bottom: '#33404f', accent: '#14808a', gear: 'helmet', extra: 'scooter' },
+    tone: { skin: 'light', hair: 'short', hairColor: '#1b1310', topKind: 'tee', top: '#6fcf8b', bottomKind: 'trousers', bottom: '#33404f', sandals: '#222a30', accent: '#14808a', gear: 'helmet', extra: 'scooter' },
     ambient: ['Deux roues, trois sacs, zéro excuse.',
               'Le casque ne se discute pas. Le sambal, si.'],
     talk: {

@@ -1,7 +1,8 @@
 // Island Story: a walk through Canggu in the third person. Three errands, five neighbours, three gauges
-// (Tri Hita Karana). Everything is drawn on two small 2D canvases laid over the viewer: nothing is added
-// to the 3D scene, nothing is downloaded, nothing needs a server.
+// (Tri Hita Karana). Everything is drawn on two small 2D canvases laid over the viewer (the people come from
+// characters.js): nothing is added to the 3D scene, nothing is downloaded, nothing needs a server.
 import { SAVE_KEY, GAUGES, START, AREA, SHORE, PLAYER_TONE, NPCS, QUESTS } from './story-data.js';
+import { drawPerson, pill, NEAR } from './characters.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,116 +21,11 @@ function shoreX(z) {
   }
   return SHORE[SHORE.length - 1][1];
 }
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const onLand = (x, z) => x > AREA.minX && x < AREA.maxX && z > AREA.minZ && z < AREA.maxZ && x > shoreX(z) + 14;
 const turnTo = (from, to, k) => from + (((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI) * clamp(k, 0, 1);
 
-// ---------------------------------------------------------------------------------- drawing the people
-
-function pill(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function legs(ctx, t, swing, wid) {
-  if (t.sarong) {                                       // a wrapped cloth down to the shins
-    ctx.fillStyle = t.bottom;
-    ctx.beginPath();
-    ctx.moveTo(-17 * wid, -52); ctx.lineTo(17 * wid, -52); ctx.lineTo(19 * wid, -12); ctx.lineTo(-19 * wid, -12);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = t.skin;
-    for (const s of [-1, 1]) { pill(ctx, s * 7 * wid - 3, -13, 6, 12 + s * swing * 0.12, 2.5); ctx.fill(); }
-    return;
-  }
-  for (const s of [-1, 1]) {
-    ctx.fillStyle = t.bottom;
-    pill(ctx, s * 7 * wid - 4.5, -52, 9, 26, 4); ctx.fill();
-    ctx.fillStyle = t.skin;
-    pill(ctx, s * 7 * wid - 3.5 + s * swing * 0.3, -29, 7, 28, 3.5); ctx.fill();
-  }
-}
-
-function torso(ctx, t, swing, wid) {
-  const shirt = t.bare ? t.skin : t.top;
-  ctx.fillStyle = t.skin;                               // arms
-  for (const s of [-1, 1]) { pill(ctx, s * (19 * wid) - 3.5, -80 + s * swing * 0.1, 7, 30, 3.5); ctx.fill(); }
-  ctx.fillStyle = shirt;
-  pill(ctx, -17 * wid, -84, 34 * wid, 36, 9); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, -79, 20 * wid, 7, 0, 0, TAU); ctx.fill();   // the shoulders
-  if (t.bare) { ctx.fillStyle = t.bottom; pill(ctx, -17 * wid, -56, 34 * wid, 10, 4); ctx.fill(); }
-}
-
-function head(ctx, t, front) {
-  ctx.fillStyle = t.skin;
-  ctx.beginPath(); ctx.arc(0, -92, 9.5, 0, TAU); ctx.fill();
-  ctx.fillStyle = t.hair;
-  ctx.beginPath();
-  if (front < -0.1) ctx.arc(0, -92, 9.9, 0, TAU);       // seen from behind: hair all round
-  else ctx.arc(0, -92, 9.9, Math.PI, 0);                // from the front: hair on top only
-  ctx.fill();
-  if (front > 0.35) {
-    ctx.fillStyle = '#1b1210';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 3.4, -91, 1.1, 0, TAU); ctx.fill(); }
-  }
-}
-
-function headgear(ctx, t) {
-  ctx.fillStyle = t.accent;
-  if (t.gear === 'hat') {                               // a wide straw hat, as in the paddies
-    ctx.fillStyle = t.accent;
-    ctx.beginPath(); ctx.moveTo(-19, -97); ctx.lineTo(0, -113); ctx.lineTo(19, -97); ctx.closePath(); ctx.fill();
-  } else if (t.gear === 'udeng') {                      // the folded headcloth
-    pill(ctx, -10.5, -100, 21, 6, 3); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-3, -100); ctx.lineTo(0, -108); ctx.lineTo(3, -100); ctx.closePath(); ctx.fill();
-  } else if (t.gear === 'cap') {
-    ctx.fillStyle = t.accent;
-    ctx.beginPath(); ctx.arc(0, -94, 10.5, Math.PI, 0); ctx.fill();
-    pill(ctx, -12, -95, 24, 3, 1.5); ctx.fill();
-  } else if (t.gear === 'helmet') {
-    ctx.beginPath(); ctx.arc(0, -93, 11, Math.PI, 0); ctx.closePath(); ctx.fill();
-  } else if (t.gear === 'bandana') {
-    pill(ctx, -10, -99, 20, 4.5, 2); ctx.fill();
-  } else if (t.gear === 'bun') {                        // a hair bun and a flower
-    ctx.fillStyle = t.hair; ctx.beginPath(); ctx.arc(0, -103, 5.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = t.accent; ctx.beginPath(); ctx.arc(5, -102, 2.8, 0, TAU); ctx.fill();
-  }
-}
-
-function carried(ctx, t) {
-  if (t.extra === 'board') {                            // a shaper's board, upright by his side
-    ctx.fillStyle = '#f6efe0';
-    ctx.beginPath(); ctx.ellipse(31, -50, 6.5, 42, 0.05, 0, TAU); ctx.fill();
-    ctx.fillStyle = t.accent; ctx.fillRect(25, -52, 12.5, 3.2);
-  } else if (t.extra === 'scooter') {                   // a delivery scooter parked next to him
-    ctx.fillStyle = '#2d3a46';
-    for (const x of [34, 86]) { ctx.beginPath(); ctx.arc(x, -8, 8, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = t.accent;
-    pill(ctx, 40, -34, 38, 18, 8); ctx.fill();
-    ctx.fillRect(83, -58, 4, 46);
-    ctx.fillStyle = '#1b2530'; pill(ctx, 48, -39, 24, 6, 3); ctx.fill();
-  }
-}
-
-/// One person: foot of the figure at (f.x, f.y) on screen, f.h pixels tall.
-function figure(ctx, f) {
-  const u = f.h / 100, t = f.tone, wid = 0.62 + 0.38 * Math.abs(f.front);
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.scale(u, u);
-  ctx.fillStyle = 'rgba(0, 24, 28, 0.3)';
-  ctx.beginPath(); ctx.ellipse(0, 0, 22 * wid, 5, 0, 0, TAU); ctx.fill();
-  carried(ctx, t);
-  ctx.translate(0, -f.bob);
-  legs(ctx, t, f.swing, wid);
-  torso(ctx, t, f.swing, wid);
-  head(ctx, t, f.front);
-  headgear(ctx, t);
-  ctx.restore();
-}
+// ---------------------------------------------------------------------------------- drawing
 
 function wrap(ctx, text, width) {
   const lines = [];
@@ -198,7 +94,9 @@ export class Story {
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
-    this.crowd = NPCS.map(n => ({ ...n, heading: n.face }));
+    this.crowd = NPCS.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+    this.waveUntil = 0;
+    this.running = false;
     $('story').hidden = false;
     this.bind();
     this.fitMap();
@@ -303,12 +201,13 @@ export class Story {
     this.now = now;
     const turned = this.turnCamera(dt);
     const moved = this.walk(dt);
+    const busy = this.moveCrowd(dt);
     this.follow();
     this.progress();
     this.prompt();
     if (this.talking && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
-    return moved || turned;
+    return moved || turned || busy;
   }
 
   turnCamera(dt) {
@@ -320,6 +219,7 @@ export class Story {
   walk(dt) {
     const go = this.intent();
     this.moving = go.mag > 0.05;
+    this.running = go.run;
     if (!this.moving) { this.phase *= 0.8; return false; }
     const speed = (go.run ? RUN : WALK) * go.mag;
     this.heading = turnTo(this.heading, Math.atan2(go.dx, -go.dz), dt * 14);
@@ -417,7 +317,9 @@ export class Story {
   }
 
   interact() {
-    if (this.near) this.render(this.near, this.dialogue(this.near));
+    if (!this.near) return;
+    this.waveUntil = this.now + 1400;
+    this.render(this.near, this.dialogue(this.near));
   }
 
   /// What this neighbour has to say, given where the story stands: the request, a hint or small talk.
@@ -492,23 +394,39 @@ export class Story {
     const ctx = layer.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    this.turnCrowd();
     const view = { m, eye, w, h };
     const target = this.target();
     if (target && target.prop) this.drawProp(ctx, view, target);
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
-    for (const f of seen) figure(ctx, f);
+    for (const f of seen) drawPerson(ctx, f);
     for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
     if (target) this.drawMarker(ctx, view, target);
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.drawMap(target); }
   }
 
-  turnCrowd() {
+  /// Each neighbour turns to the visitor when close, greets them on arriving, and otherwise follows a small routine:
+  /// walk to a spot and back (`routine.to`) or keep at a task (`routine.work`). True while one of them moves near.
+  moveCrowd(dt) {
+    let busy = false;
     for (const n of this.crowd) {
-      const dx = this.s.x - n.x, dz = this.s.z - n.z;
-      const goal = Math.hypot(dx, dz) < 9 ? Math.atan2(dx, -dz) : n.face;
-      n.heading = turnTo(n.heading, goal, 0.12);
+      const dx = this.s.x - n.x, dz = this.s.z - n.z, d = Math.hypot(dx, dz), near = d < 9, r = n.routine;
+      if (near && !n.wasNear && d > REACH * 0.8) n.waveUntil = this.now + 2200;
+      n.wasNear = d < 13;
+      n.walking = false;
+      if (near || this.talking === n) { n.heading = turnTo(n.heading, Math.atan2(dx, -dz), 0.12); continue; }
+      if (!r || !r.to) { n.heading = turnTo(n.heading, n.face, 0.12); continue; }
+      if (n.rest > 0) { n.rest -= dt; continue; }
+      const goal = n.leg ? n.home : [n.home[0] + r.to[0], n.home[1] + r.to[1]], gx = goal[0] - n.x, gz = goal[1] - n.z, gd = Math.hypot(gx, gz);
+      if (gd < 0.4) { n.leg ^= 1; n.rest = r.rest; continue; }
+      const step = Math.min(gd, 1.1 * dt), nx = n.x + gx / gd * step, nz = n.z + gz / gd * step;
+      if (!onLand(nx, nz) || this.w.solid(nx, nz) || Math.hypot(nx - this.s.x, nz - this.s.z) < 1.1) { n.leg ^= 1; n.rest = r.rest; continue; }
+      n.x = nx; n.z = nz;
+      n.heading = turnTo(n.heading, Math.atan2(gx, -gz), dt * 6);
+      n.phase += dt * 1.1 * 2.1;
+      n.walking = true;
+      busy = busy || d < 45;
     }
+    return busy;
   }
 
   project(view, x, y, z) {
@@ -525,14 +443,14 @@ export class Story {
       const h = foot.y - top.y;
       if (foot.q < 0.5 || foot.q > 260 || h < 4 || foot.x < -90 || foot.x > view.w + 90 || foot.y < -20 || foot.y > view.h + 180) return;
       const cx = eye[0] - x, cz = eye[2] - z, l = Math.hypot(cx, cz) || 1;
-      const front = (Math.sin(heading) * cx - Math.cos(heading) * cz) / l;
-      out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, bob: 0, swing: 0, gy, wx: x, wz: z, ...extra });
+      const front = (Math.sin(heading) * cx - Math.cos(heading) * cz) / l, side = (Math.cos(heading) * cx + Math.sin(heading) * cz) / l;
+      out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, side, t, detail: l < NEAR && h > 50, ...extra });
     };
-    const walking = this.moving;
-    place(this.s.x, this.s.z, this.heading, PLAYER_TONE, { bob: walking ? Math.abs(Math.sin(this.phase)) * 1.8 : 0, swing: walking ? Math.sin(this.phase) * 14 : 0 });
+    const player = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
+    place(this.s.x, this.s.z, this.heading, PLAYER_TONE, { state: player, phase: this.phase });
     this.crowd.forEach((n, i) => {
-      const f = { npc: n, bob: Math.sin(t * 1.8 + i * 1.7) * 0.5 + 0.5 };
-      if (!this.w.occluded(eye, n.x, this.w.ground(n.x, n.z) + 1.4, n.z)) place(n.x, n.z, n.heading, n.tone, f);
+      const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
+      if (!this.w.occluded(eye, n.x, this.w.ground(n.x, n.z) + 1.4, n.z)) place(n.x, n.z, n.heading, n.tone, { npc: n, state, phase: n.phase, t: t + i * 1.9 });
     });
     return out;
   }
