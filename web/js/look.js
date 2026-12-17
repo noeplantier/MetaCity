@@ -231,6 +231,7 @@ export const DISTRICT_OVERRIDES = {
   },
 
   LeMarais: {
+    roof: { clutter: 1 },
     palette: {
       wallA: '#e5dac0', wallB: '#f2ead6', stone: '#dfd3b6', trim: '#f4efe4',
       roofZinc: '#6a7d91', pavement: '#bfb6a2',
@@ -440,6 +441,7 @@ export const DISTRICT_OVERRIDES = {
   },
 
   CityOfLondon: {
+    roof: { clutter: 1 },
     palette: { wallA: '#965840', wallB: '#d6ceba', stone: '#c9c0ac', glass: '#2d4d63', roofZinc: '#555d68' },
     facade: { glassBias: 0.65, weathering: 0.16, wetness: 0.48, reflectivity: 1.55, cornice: 1.10 },
     atmosphere: {

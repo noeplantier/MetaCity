@@ -1773,7 +1773,7 @@ function plant(city, buildings, roads, greens, free, ground) {
 function makeKit() {
   const lists = {
     lamp: [], sign: [], bench: [], bin: [], bollard: [], cable: [],
-    chimney: [], antenna: [], dormer: [], tank: [], ac: [], solar: [],
+    chimney: [], stack: [], cluster: [], antenna: [], dormer: [], tank: [], ac: [], solar: [],
     lantern: [], awning: [], steam: [], scaffold: [], terrace: [], flag: [], surfboard: [],
   };
   return {
@@ -1935,6 +1935,23 @@ function populateRoofKit(kit, b, profile, rnd) {
   };
   if (b.style === STYLE.haussmannien || b.style === STYLE.londonBrick) {
     const m = Math.min(4.0, b.box.wid * 0.28);
+    if (rf.clutter > 0 && b.box.len >= 9) {
+      // several stacks along the roof, each with its pots, and a row of dormers: Paris and London
+      // roofs are crowded. The long side of a stack follows the building.
+      const paris = b.style === STYLE.haussmannien, spaced = [];
+      const crowd = (kind, count, scale, gap, yOff) => {
+        for (let k = 0, tries = 0; k < count && tries < count * 4; tries++) {
+          const p = pointInside(b.ring, b.box, rnd, m);
+          if (!p || spaced.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < gap)) continue;
+          spaced.push(p);
+          kit.add(kind, p[0], y + yOff, p[1], scale * (0.9 + rnd() * 0.2), -yaw + (rnd() < 0.5 ? 0 : Math.PI), 0, rnd());
+          k++;
+        }
+      };
+      if (rnd() < rf.chimney) crowd(paris ? 'stack' : 'cluster', Math.min(paris ? 4 : 5, 1 + Math.floor(b.box.len / (paris ? 11 : 9))), 1, 4.5, -0.9);
+      if (paris && rnd() < rf.dormer) crowd('dormer', Math.min(4, 1 + Math.floor(b.box.len / 9)), 0.95, 3.6, -1.9);
+      return;
+    }
     if (rnd() < rf.chimney) place('chimney', 0.9 + rnd() * 0.25, m, -0.9);
     if (b.style === STYLE.haussmannien && rnd() < rf.dormer) place('dormer', 0.95, m, -1.9);
     return;

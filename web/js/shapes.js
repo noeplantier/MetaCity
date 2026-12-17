@@ -320,6 +320,41 @@ const KIT_BUILDERS = {
       brick(o, -0.45, 0.45, 0, 2.1, -0.32, 0.32, 33);
     },
   },
+  stack: {                                           // Haussmann: a wide stack with a pot on each flue
+    near(o) {
+      brick(o, -0.95, 0.95, 0, 1.6, -0.3, 0.3, 33, 37);
+      brick(o, -1.02, 1.02, 1.6, 1.72, -0.36, 0.36, 37);
+      for (let i = 0; i < 5; i++) {
+        const x = -0.72 + i * 0.36, h = 0.42 + ((i * 7) % 3) * 0.12, part = i % 2 ? 31 : 33;
+        drum(o, x, 1.72, 1.72 + h + 0.09, 0, 0.095, 0.14, part, 6);               // narrow at the foot, flared at the rim
+      }
+    },
+    mid(o) {
+      brick(o, -0.95, 0.95, 0, 2.0, -0.3, 0.3, 33, 37);
+    },
+    far(o) {
+      brick(o, -0.95, 0.95, 0, 2.1, -0.3, 0.3, 33);
+    },
+  },
+  cluster: {                                         // London: a square stack crowded with clay pots
+    near(o) {
+      brick(o, -0.5, 0.5, 0, 1.5, -0.4, 0.4, 33, 37);
+      brick(o, -0.57, 0.57, 1.5, 1.62, -0.47, 0.47, 37);
+      let k = 0;
+      for (const x of [-0.3, 0, 0.3]) {
+        for (const z of [-0.2, 0.2]) {
+          const h = 0.55 + ((k++ * 5) % 4) * 0.12;
+          drum(o, x, 1.62, 1.62 + h + 0.08, z, 0.085, 0.125, 33, 6);
+        }
+      }
+    },
+    mid(o) {
+      brick(o, -0.5, 0.5, 0, 2.1, -0.4, 0.4, 33, 37);
+    },
+    far(o) {
+      brick(o, -0.5, 0.5, 0, 2.2, -0.4, 0.4, 33);
+    },
+  },
   antenna: {
     near(o) {
       drum(o, 0, 0, 5.2, 0, 0.14, 0.04, 31, 5);
