@@ -4,12 +4,17 @@
 // stretched along x and y.
 // Parts, coloured by the tree shader: 1 foliage, 4 bloom, 10 pale stone, 11 brick, 12 teak,
 // 13 gold, 14 black thatch, 15 dark stone, 16 white, 17 dark, 18 the lane's masonry, 19 a bright
-// paint chosen per copy, 20 skin, 21 bamboo.
+// paint chosen per copy, 20 skin, 21 bamboo, 22 to 28 the foot, slab and ridge of a house, the brick
+// and teak of a family temple and the two stones of an altar (flat colours that the shader darkens
+// like the stone of the house walls they stand against).
+// A copy may also be stretched along z (the shapes that say "a unit box" below): the paint number
+// carries the stretch as whole twentieths of a metre before its fraction (see `put` in bali.js).
 
-import { triangle, quad, brick, block, beam, outward } from './shapes.js';
+import { triangle, quad, brick, block, beam, outward, drum } from './shapes.js';
 
 const STONE = 10, BRICK = 11, TEAK = 12, GOLD = 13, IJUK = 14, SHADE = 15, WHITE = 16, DARK = 17,
-      WALL = 18, BRIGHT = 19, SKIN = 20, BAMBOO = 21;
+      WALL = 18, BRIGHT = 19, SKIN = 20, BAMBOO = 21, FOOT = 22, SLAB = 23, RIDGE = 24,
+      TBRICK = 25, TTEAK = 26, ALTAR = 27, ALTAR_TOP = 28;
 
 /// A four-sided point, `size` wide.
 function spike(out, x, y0, y1, z, size, part) {
@@ -33,6 +38,56 @@ function tuft(out, x, y, z, rx, ry, rz, part) {
 /// A flat sheet seen from both sides.
 function sheet(out, corners, part) {
   for (let i = 1; i + 1 < corners.length; i++) triangle(out, corners[0], corners[i], corners[i + 1], part);
+}
+
+/// A square bar from one point to another, `w0` wide at the start and `w1` at the end.
+function taper(o, from, to, w0, w1, part) {
+  const d = to.map((v, k) => v - from[k]), l = Math.hypot(...d) || 1, f = d.map(v => v / l);
+  const ref = Math.abs(f[1]) > 0.99 ? [1, 0, 0] : [0, 1, 0];
+  const s0 = [f[1] * ref[2] - f[2] * ref[1], f[2] * ref[0] - f[0] * ref[2], f[0] * ref[1] - f[1] * ref[0]];
+  const sl = Math.hypot(...s0) || 1, s = s0.map(v => v / sl);
+  const u = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]];
+  const ring = (p, w) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [0, 1, 2].map(k => p[k] + (s[k] * i + u[k] * j) * w / 2));
+  const a = ring(from, w0), b = ring(to, w1), centre = [0, 1, 2].map(k => (from[k] + to[k]) / 2);
+  for (let i = 0; i < 4; i++) outward(o, [a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]], centre, part);
+  outward(o, b, centre, part);
+}
+
+/// A disc on an axle along z: a cart's wheel.
+function disc(o, x, y, z, r, width, part, sides = 10) {
+  const rim = (k, side) => [x + Math.cos(k / sides * Math.PI * 2) * r, y + Math.sin(k / sides * Math.PI * 2) * r, z + side * width / 2];
+  const centre = [x, y, z];
+  for (let k = 0; k < sides; k++) {
+    outward(o, [rim(k, -1), rim(k + 1, -1), rim(k + 1, 1), rim(k, 1)], centre, part);
+    outward(o, [rim(k, 1), rim(k + 1, 1), [x, y, z + width / 2]], centre, part);
+    outward(o, [rim(k, -1), rim(k + 1, -1), [x, y, z - width / 2]], centre, part);
+  }
+}
+
+/// A family temple: a walled corner whose gate looks to +z and, standing in it, a thatched tower
+/// for each entry of `towers` (its number of roofs). Bali's yards hold these, so a district draws
+/// hundreds of them; they are copies, not written into the meshes.
+function temple(o, towers) {
+  for (const [x, z, long, wide] of [[0, -2.45, 5.2, 0.3], [-2.45, 0, 0.3, 4.6], [2.45, 0, 0.3, 4.6], [-1.75, 2.45, 1.7, 0.3], [1.75, 2.45, 1.7, 0.3]]) {
+    brick(o, x - long / 2, x + long / 2, -0.2, 1.15, z - wide / 2, z + wide / 2, TBRICK);
+    brick(o, x - long / 2 - 0.07, x + long / 2 + 0.07, 1.15, 1.32, z - wide / 2 - 0.07, z + wide / 2 + 0.07, SLAB);
+  }
+  for (const x of [-0.75, 0.75]) {                               // the split gate
+    brick(o, x - 0.21, x + 0.21, -0.2, 2.0, 2.2, 2.7, SLAB);
+    spike(o, x, 2.0, 2.9, 2.45, 0.56, SLAB);
+  }
+  towers.forEach((tiers, i) => {
+    const [x, z] = [[-1.3, -1.3], [1.25, -1.35], [-1.35, 0.9]][i];
+    brick(o, x - 0.575, x + 0.575, -0.2, 1.0, z - 0.575, z + 0.575, SLAB);
+    brick(o, x - 0.3, x + 0.3, 1.0, 1.7, z - 0.3, z + 0.3, TTEAK);
+    let y = 1.6;
+    for (let t = 0; t < tiers; t++) {
+      const side = (i ? 1.7 : 2.3) - t * 0.24, top = side * 0.28;
+      block(o, y, [x - side / 2, x + side / 2, z - side / 2, z + side / 2], y + 0.56, [x - top / 2, x + top / 2, z - top / 2, z + top / 2], RIDGE);
+      y += 0.62;
+    }
+    spike(o, x, y - 0.1, y + 0.5, z, 0.28, GOLD);
+  });
 }
 
 const SHAPES = {
@@ -67,6 +122,9 @@ const SHAPES = {
     tuft(o, 0.05, 1.86, 0.06, 0.32, 0.28, 0.26, 4);
     tuft(o, 0.3, 1.12, 0.28, 0.24, 0.3, 0.16, 4);
   },
+  plinth(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, FOOT); },             // a unit box: the foot of a house
+  slab(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, SLAB); },               // a unit box in pale stone
+  ridge(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, RIDGE); },             // a unit box in black thatch
   post(o) { brick(o, -0.08, 0.08, 0, 1, -0.08, 0.08, TEAK); },           // a metre high
   base(o) {
     brick(o, -0.17, 0.17, 0, 0.16, -0.17, 0.17, STONE);
@@ -192,6 +250,38 @@ const SHAPES = {
     brick(o, -0.19, 0.19, 0.8, 1.36, -0.14, 0.14, DARK);
     for (const x of [-1, 1]) beam(o, [x * 0.18, 1.26, 0], [x * 0.66, 1.05, x * 0.2], 0.09, SKIN);
     brick(o, -0.12, 0.12, 1.38, 1.62, -0.12, 0.12, SKIN);
+  },
+  // the family temples: two or three towers, the tallest of three or five roofs (bali.js picks one)
+  temple23(o) { temple(o, [3, 1]); },
+  temple25(o) { temple(o, [5, 2]); },
+  temple33(o) { temple(o, [3, 1, 2]); },
+  temple35(o) { temple(o, [5, 2, 1]); },
+  penjor(o) {                                                   // the tall bowed bamboo of the festivals, bowing to +z
+    const bend = [[0, 0, 0], [0, 2.6, 0], [0, 4.8, 0.15], [0, 6.2, 0.7], [0, 6.8, 1.6], [0, 6.6, 2.5], [0, 5.9, 3.1]];
+    for (let i = 0; i + 1 < bend.length; i++) taper(o, bend[i], bend[i + 1], 0.22 - i * 0.024, 0.196 - i * 0.024, BAMBOO);
+    for (let i = 2; i < bend.length; i++) {
+      const [x, y, z] = bend[i];
+      for (const side of [-0.2, 0.2]) taper(o, [x, y, z], [x + side, y - 0.7, z], 0.14, 0.02, i % 2 ? GOLD : WHITE);
+    }
+    drum(o, 0, 5.2, 5.45, 3.1, 0.02, 0.16, GOLD, 6);
+    drum(o, 0, 5.45, 5.9, 3.1, 0.16, 0.02, GOLD, 6);
+  },
+  altar(o) {                                                    // a family altar under black thatch
+    brick(o, -0.45, 0.45, 0, 0.55, -0.45, 0.45, ALTAR);
+    brick(o, -0.3, 0.3, 0.55, 1.25, -0.3, 0.3, ALTAR_TOP);
+    for (const [x, z] of [[-0.24, -0.24], [0.24, -0.24], [0.24, 0.24], [-0.24, 0.24]]) brick(o, x - 0.0175, x + 0.0175, 1.25, 1.75, z - 0.0175, z + 0.0175, TEAK);
+    brick(o, -0.15, 0.15, 1.25, 1.5, -0.15, 0.15, GOLD);
+    drum(o, 0, 1.75, 2.05, 0, 0.58, 0.34, IJUK, 4);
+    drum(o, 0, 2.05, 2.35, 0, 0.34, 0.12, IJUK, 4);
+    drum(o, 0, 2.35, 2.55, 0, 0.12, 0.03, IJUK, 4);
+    brick(o, -0.11, 0.11, 0, 0.04, 0.51, 0.73, 1);                // canang
+  },
+  vendor(o) {                                                   // a street vendor's cart under its umbrella (BRIGHT: the umbrella)
+    brick(o, -0.9, 0.9, 0.35, 1.15, -0.45, 0.45, WHITE);
+    for (const x of [-0.65, 0.65]) for (const z of [-0.46, 0.46]) disc(o, x, 0.24, z, 0.24, 0.08, DARK);
+    brick(o, -0.015, 0.015, 1.15, 2.3, -0.015, 0.015, DARK);
+    drum(o, 0, 2.15, 2.42, 0, 1.25, 0.7, BRIGHT, 10);
+    drum(o, 0, 2.42, 2.6, 0, 0.7, 0.04, BRIGHT, 10);
   },
 };
 

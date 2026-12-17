@@ -26,7 +26,7 @@ AGENT = "map-extract/1.0"
 ZOOM = 13
 LIMIT = {"osm": 40_000_000, "terrain": 10_000_000}
 
-CITIES = ["tokyo", "paris", "newyork", "london", "denpasar"]
+CITIES = ["tokyo", "paris", "newyork", "london", "denpasar", "seoul", "busan"]
 
 QUERY = """[out:json][timeout:180][maxsize:536870912];
 (way["building:part"]({b}); relation["building:part"]({b}); relation["building"]({b}););

@@ -144,7 +144,7 @@ export function dronePose(drone, view, look, world, aspect) {
 export const HUBS = [[1.85, 2.35], [1.85, -2.35], [-1.85, 2.35], [-1.85, -2.35]];
 export const ROTOR_HEIGHT = 0.86;
 export const PAINTS = { tokyo: [0.91, 0.92, 0.94], paris: [0.12, 0.23, 0.44], newyork: [0.96, 0.76, 0.07],
-                        london: [0.77, 0.09, 0.16], denpasar: [0.05, 0.56, 0.52] };
+                        london: [0.77, 0.09, 0.16], denpasar: [0.05, 0.56, 0.52], seoul: [0.10, 0.38, 0.78], busan: [0.95, 0.46, 0.10] };
 // the dashboard screens: height, then each one's left edge and width
 export const SCREEN = { y: 0.088, height: 0.224, left: [-0.43, -0.135, 0.16], width: 0.27 };
 

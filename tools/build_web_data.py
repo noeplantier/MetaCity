@@ -29,19 +29,21 @@ EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
 # spiral of the Gherkin, temple roofs and lanterns). The others give way to detailed 3D parts.
-KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24}
+KEEP_SHAPE = {4, 6, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24, 28}
 # stone and roof colours of landmarks drawn from surveyed parts that carry none
 LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sacré-Cœur's white travertine
                  3: {"w": [230, 230, 226], "c": [222, 224, 224]},          # the arch's white marble
                  5: {"w": [222, 216, 202], "c": [140, 150, 160], "t": 7},  # Portland stone under a lead dome
                  8: {"w": [212, 202, 182]}}                                # Empire State limestone
 WALL_COLOUR, ROOF_COLOUR, PART = 1, 2, 4
+# Hand-shaped additions to surveyed parts: the parts stay, the shape draws what they lack (Tower Bridge's chains).
+ADD_SHAPE = {30}
 # roof rise as a share of the footprint's width, when a roof shape is mapped without its height
 RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
-# The five cities the web viewer ships, in menu order.
+# The cities the web viewer ships, in menu order.
 CITIES = [("tokyo", "Tokyo"), ("paris", "Paris"), ("newyork", "New York"),
-          ("london", "Londres"), ("denpasar", "Bali")]
+          ("london", "Londres"), ("denpasar", "Bali"), ("seoul", "Séoul"), ("busan", "Busan")]
 
 # Order matters: the shader and the geometry worker index these.
 STYLES = ["modernGlass", "modernConcrete", "colonial", "government", "religious", "balinese",
@@ -66,25 +68,38 @@ LANDMARKS = {
     ("LeMarais", "Tour Saint-Jacques"): (19, None),
     ("LeMarais", "Centre Georges Pompidou"): (20, None),
     ("Odaiba", "RX-0 ユニコーンガンダム Version Tokyo Water Front City"): (21, None),
+    ("Ueno", "日本館"): (38, None),
+    ("Ueno", "国立西洋美術館"): (37, None),
+    ("Ueno", "国立科学博物館"): (40, None),
+    ("Ikebukuro", "自由学園明日館"): (36, None),
     ("Shibuya", "Shibuya 109"): (22, None),
     ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): (23, None),
     ("Montmartre", "Moulin de la Galette"): (24, None),
+    ("SaintGermain", "Musée d'Orsay"): (34, "Musée d'Orsay"),
+    ("Montmartre", "La Machine du Moulin Rouge"): (35, "Moulin Rouge"),
     ("Montmartre", "Basilique du Sacré-Cœur"): (1, "Sacré-Cœur"),
     ("LeMarais", "Trésor de Notre-Dame"): (2, "Notre-Dame"),
     ("LaDefense", "Grande Arche de la Défense"): (3, "Grande Arche"),
     ("Westminster", "Big Ben"): (4, "Big Ben"),
+    ("Westminster", "London Eye"): (28, "London Eye"),
     ("CityOfLondon", "St Paul's Cathedral"): (5, "St Paul's"),
     ("CityOfLondon", "30 St Mary Axe"): (6, "The Gherkin"),
     ("CityOfLondon", "The Leadenhall Building"): (7, "Leadenhall"),
+    ("CityOfLondon", "Tower Bridge North Tower"): (30, None),
     ("MidtownManhattan", "NY Skyride"): (8, "Empire State"),
     ("MidtownManhattan", "Chrysler Building"): (9, "Chrysler"),
     ("MidtownManhattan", "One Vanderbilt"): (10, "One Vanderbilt"),
     ("LowerManhattan", "One World Trade Center"): (11, "One World Trade"),
+    ("MidtownManhattan", "Grand Central Terminal"): (39, "Grand Central"),
     ("Asakusa", "五重塔"): (12, "Pagode de Sensō-ji"),
     ("Ueno", "旧寛永寺五重塔"): (12, "Pagode de Kan'ei-ji"),
     ("Asakusa", "雷門"): (13, "Kaminarimon"),
     ("Asakusa", "宝蔵門"): (14, "Hōzōmon"),
     ("Asakusa", "本殿"): (18, "Sensō-ji"),
+    ("Asakusa", "拝殿"): (18, None),
+    ("Asakusa", "影向堂"): (18, None),
+    ("Akihabara", "随神門"): (14, None),
+    ("Shinjuku", "花園神社 拝殿"): (18, None),
     ("Ginza", "和光"): (15, "Wako"),
     ("Roppongi", "六本木ヒルズ森タワー"): (16, "Mori Tower"),
     ("Shibuya", "渋谷スクランブルスクエア"): (17, "Scramble Square"),
@@ -105,7 +120,8 @@ LANDMARK_HEIGHTS = {("LeMarais", "Tour Saint-Jacques"): 62.0, ("LeMarais", "Cent
                     ("Odaiba", "RX-0 ユニコーンガンダム Version Tokyo Water Front City"): 20.0, ("Shibuya", "Shibuya 109"): 47.0,
                     ("LowerManhattan", "World Trade Center Transportation Hub - Oculus"): 36.0,
                     ("Montmartre", "Moulin de la Galette"): 17.0, ("Asakusa", "五重塔"): 53.0, ("Ueno", "旧寛永寺五重塔"): 36.0,
-                    ("Asakusa", "雷門"): 12.0, ("Asakusa", "宝蔵門"): 22.0, ("Asakusa", "本殿"): 30.0}
+                    ("Asakusa", "雷門"): 12.0, ("Asakusa", "宝蔵門"): 22.0, ("Asakusa", "本殿"): 30.0,
+                    ("Westminster", "London Eye"): 135.0}
 
 
 def fnv(seed):
@@ -122,6 +138,28 @@ def area(points):
         b = points[(i + 1) % len(points)]
         total += a["x"] * b["z"] - b["x"] * a["z"]
     return abs(total) / 2
+
+
+# Seoul's and Busan's monuments (landmark codes 60 to 68, drawn by web/js/korea.js). Each stands on the OpenStreetMap
+# building of that name; the ones with a label open their district and get a card of their own.
+KEEP_SHAPE |= set(range(60, 69))
+LANDMARKS.update({
+    ("Gyeongbokgung", "근정전"): (60, "Geunjeongjeon"),
+    ("Gyeongbokgung", "경회루"): (61, None),
+    ("Gyeongbokgung", "광화문"): (62, None),
+    ("Gyeongbokgung", "대웅전"): (63, None),
+    ("Myeongdong", "명동대성당 본당"): (64, "Myeongdong Cathedral"),
+    ("Myeongdong", "1139745172"): (68, None),                 # its bell tower, an unnamed building of its own
+    ("Nampo", "부산타워"): (65, "Busan Tower"),
+    ("Nampo", "Jalgachi Market"): (66, None),
+    ("Nampo", "팔각정"): (67, None),
+})
+HEROES.update({"Gyeongbokgung": ("Geunjeongjeon", 0.0), "Myeongdong": ("Myeongdong Cathedral", None),
+               "Nampo": ("Busan Tower", None)})
+LANDMARK_HEIGHTS.update({("Gyeongbokgung", "근정전"): 24.0, ("Gyeongbokgung", "경회루"): 18.5,
+                         ("Gyeongbokgung", "광화문"): 21.5, ("Gyeongbokgung", "대웅전"): 16.6,
+                         ("Myeongdong", "명동대성당 본당"): 46.0, ("Nampo", "부산타워"): 120.0,
+                         ("Nampo", "Jalgachi Market"): 37.4, ("Nampo", "팔각정"): 13.8})
 
 
 # Estimated heights by footprint area: the same table as DistrictRealityKit.displayHeight, so a
@@ -176,6 +214,32 @@ def middle(points):
     return sum(p["x"] for p in points) / len(points), sum(p["z"] for p in points) / len(points)
 
 
+# The London Eye (landmark 28) is drawn by web/js/worker.js. OpenStreetMap maps its wheel, capsules and
+# A-frame as 3D parts, stepped and without spokes; these are the ones that give way to it.
+EYE_HUB, EYE_REACH = 69.9, 68.0            # height of the axle, and how far from it the capsules go (metres)
+EYE_LEGS = [228, 226, 221]                 # the A-frame's colour in the surveyed parts
+
+
+def wheel_parts(points, parts):
+    """The indices of the surveyed parts that stand for the Eye's wheel, capsules and A-frame: those on
+    the wheel's plane within reach of the axle, and the pale legs that lean back from it."""
+    edges = [(points[i - 1], points[i]) for i in range(len(points))]
+    a, b = max(edges, key=lambda e: math.hypot(e[1]["x"] - e[0]["x"], e[1]["z"] - e[0]["z"]))
+    length = math.hypot(b["x"] - a["x"], b["z"] - a["z"]) or 1.0
+    ux, uz = (b["x"] - a["x"]) / length, (b["z"] - a["z"]) / length
+    cx, cz = middle(points)
+    found = []
+    for i, p in enumerate(parts):
+        x, z = p["at"]
+        u, w = (x - cx) * ux + (z - cz) * uz, (x - cx) * uz - (z - cz) * ux
+        y = ((p.get("m") or 0) + p["h"]) / 2
+        if abs(w) <= 4.6 and math.hypot(u, y - EYE_HUB) <= EYE_REACH:
+            found.append(i)
+        elif p.get("c") == EYE_LEGS and abs(u) <= 30 and abs(w) <= 45:
+            found.append(i)
+    return found
+
+
 def contains(points, x, z):
     hit = False
     for i, a in enumerate(points):
@@ -212,6 +276,22 @@ def read_extras(ident):
         return {}
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+PLATEAU = os.path.join(ROOT, "tools", "plateau_heights.json")
+_plateau = None
+
+
+def read_surveyed(ident):
+    """Surveyed heights in metres, by OpenStreetMap id, for the buildings of a district that have only
+    an estimate: Project PLATEAU (MLIT Japan) for Tokyo, matched by tools/build_plateau_heights.py."""
+    global _plateau
+    if _plateau is None:
+        _plateau = {}
+        if os.path.exists(PLATEAU):
+            with open(PLATEAU, encoding="utf-8") as f:
+                _plateau = json.load(f).get("districts", {})
+    return _plateau.get(ident, {})
 
 
 def estimated(style, footprint, seed):
@@ -313,10 +393,15 @@ def temples(data, ident):
     return items, marks
 
 
+# Surveyed parts that a hand-drawn shape of web/js/lct.js takes over: (district, name of the part) -> landmark code.
+PART_SHAPES = {("Haeundae", "랜드마크타워"): 69}
+
+
 def merge(data, ident, extras):
     """Every building to draw: the app's own (with surveyed looks), the 3D parts that stand in for
     some of them, and the courtyard buildings the app lacks. Returns (items, landmarks)."""
     replaced, looks = set(extras.get("replaced", [])), extras.get("looks", {})
+    surveyed = read_surveyed(ident)
     parts = []
     for p in extras.get("parts", []):
         rings = [unpack(r) for r in p["r"]]
@@ -324,6 +409,10 @@ def merge(data, ident, extras):
             parts.append(dict(p, rings=rings, part=True, style=STYLES.index(p["y"]),
                               seed=int(fnv(str(p.get("host") or middle(rings[0]))) * 256) % 256,
                               at=middle(rings[0])))
+
+    for part in parts:
+        if (ident, part.get("name")) in PART_SHAPES:
+            part["code"] = PART_SHAPES[(ident, part["name"])]
 
     items, marks = [], []
     taken = set()                                         # parts that a hand-shaped landmark hides
@@ -333,17 +422,21 @@ def merge(data, ident, extras):
         if len(points) < 3 or str(building["osmID"]) in grounds:
             continue
         osm, name = str(building["osmID"]), building.get("name")
-        code, label = LANDMARKS.get((ident, name), (0, None))
+        code, label = LANDMARKS.get((ident, name)) or LANDMARKS.get((ident, osm), (0, None))
         look = looks.get(osm, {})
-        height = LANDMARK_HEIGHTS.get((ident, name)) or look.get("h") or display_height(building)
+        height = LANDMARK_HEIGHTS.get((ident, name)) or look.get("h") or surveyed.get(osm) or display_height(building)
         if code:
             x, z = middle(points)
             within = [i for i, p in enumerate(parts) if p.get("host") == osm or contains(points, *p["at"])]
+            if code == 28:
+                within = wheel_parts(points, parts)
             if code == 2:        # the app has the cathedral's treasury, not the cathedral: find the surveyed one
                 around = [i for i, p in enumerate(parts) if math.hypot(p["at"][0] - x, p["at"][1] - z) < 140 and p["h"] > 25]
                 if len(around) >= 3:
                     marks.append((label, [parts[i] for i in around]))
                     code = 0
+            elif code in ADD_SHAPE:
+                pass                                      # the parts stay; the shape adds to them
             elif code not in KEEP_SHAPE and len(within) >= 5 and max(parts[i]["h"] for i in within) > height * 0.6:
                 for i in within:
                     for key, value in LANDMARK_LOOK.get(code, {}).items():
@@ -363,7 +456,8 @@ def merge(data, ident, extras):
         item = dict(look, style=STYLES.index(building["style"]), seed=int(fnv(osm) * 256) % 256, h=height,
                     rings=[points], code=code, name=name)
         if code:
-            item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
+            if code not in ADD_SHAPE:                 # an addition keeps the building's surveyed look
+                item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
             marks.append((label, [item]))
         items.append(item)
 
@@ -380,11 +474,141 @@ def merge(data, ident, extras):
     return items + sacred_items, marks + sacred_marks
 
 
+# Gwangan Bridge (Busan), the one great bridge the web viewer draws in full (web/js/gwangan.js).
+# In OpenStreetMap it is flat lines on the sea. Here the lines get heights, in the bridge's own coding: a
+# crossing with a level of 20 to 119 is a deck (level - 19) * 0.6 m above the sea, and 125 and 126 are the lower
+# and the upper deck of the suspended span, which carries the pylons, cables and truss. Heights are typical
+# (a double deck 49.2 and 56.4 m above the quays over the span, ramps of 3.5 % to the district's edge), not surveyed.
+GWANGAN_ROAD = "광안대로"
+DECK_STEP, DECK_STACK, DECK_GRADE, DECK_FLOOR = 0.6, 7.2, 0.035, 14.0
+SPAN_LEVELS, SPAN_HEIGHTS, SPAN_WIDTH, PIECE = (125, 126), (49.2, 56.4), 24.0, 26.0
+
+
+def _arc(line):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(line, line[1:]))
+
+
+def _near(a, b, within=12.0):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) < within
+
+
+def _away(p, line):
+    """Distance from a point to a polyline."""
+    best = 1e9
+    for a, b in zip(line, line[1:]):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz or 1.0)))
+        best = min(best, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t))
+    return best
+
+
+def great_bridges(ident, data, extras):
+    """Gives the crossings of a suspension bridge their heights. Nothing changes where there is none: the
+    suspended span is the longest crossing, straight, over 800 m, with a twin running the other way."""
+    crossings = extras.get("bridges") or []
+    lines = [[(p["p"][i] / 10, p["p"][i + 1] / 10) for i in range(0, len(p["p"]) - 1, 2)] for p in crossings]
+    if not lines:
+        return extras
+    main = max(range(len(lines)), key=lambda i: _arc(lines[i]))
+    if _arc(lines[main]) < 800 or len(lines[main]) != 2:
+        return extras
+    b, a = lines[main]                                       # the main runs from b to a; the twin from a to b
+    twin = next((i for i, line in enumerate(lines) if i != main and _arc(line) > 800
+                 and _near(line[0], a, 15) and _near(line[-1], b, 15)), None)
+    if twin is None:
+        return extras
+    length = _arc([a, b])
+    ux, uz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    along = lambda p: (p[0] - a[0]) * ux + (p[1] - a[1]) * uz
+    across = lambda p: (p[0] - a[0]) * -uz + (p[1] - a[1]) * ux
+    pylons = []
+    for building in data["buildings"]:
+        pts = [(q["x"], q["z"]) for q in building["polygon"]]
+        c = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
+        if building["heightMeters"] >= 90 and abs(across(c)) < 30 and 0.1 * length < along(c) < 0.9 * length:
+            pylons.append((along(c), str(building["osmID"])))
+    if len(pylons) != 2:
+        return extras
+    pylons.sort()
+    axis = [a] + [(a[0] + ux * t, a[1] + uz * t) for t, _ in pylons] + [b]
+
+    old = {"a": lines[twin][0], "b": lines[twin][-1]}
+    for line in lines:                                       # the decks meet the span on one axis
+        for end in (0, -1):
+            for name, target in (("a", a), ("b", b)):
+                if _near(line[end], old[name]) or _near(line[end], target):
+                    line[end] = target
+    lines[main], lines[twin] = list(reversed(axis)), list(axis)
+
+    # which crossings carry the lower deck and which the upper one, and how far each is from the span
+    chains, reach, side, near = {main: "low", twin: "high"}, {main: (0.0, 0.0), twin: (0.0, 0.0)}, {}, {}
+    todo = [("low", 1, a, 0.0), ("low", -1, b, 0.0), ("high", 1, b, 0.0), ("high", -1, a, 0.0)]
+    while todo:
+        chain, way, node, dist = todo.pop()
+        for i, line in enumerate(lines):
+            leaves = way > 0 and _near(line[0], node, 1.0)         # a deck that leaves the node goes on forwards,
+            arrives = way < 0 and _near(line[-1], node, 1.0)       # one that arrives at it comes from behind
+            if i in chains or not (leaves or arrives):
+                continue
+            chains[i], side[i], near[i] = chain, way, dist
+            reach[i] = (dist, dist + _arc(line)) if leaves else (dist + _arc(line), dist)
+            todo.append((chain, way, line[-1] if leaves else line[0], dist + _arc(line)))
+
+    lower = [lines[i] for i in chains if chains[i] == "low"]
+
+    def deck(i, line):
+        """The pieces of one crossing: each a level of its own, from the grade of the ramp."""
+        s0, s1 = reach[i]
+        total = _arc(line)
+        pieces, run = [], 0.0
+        for p, q in zip(line, line[1:]):
+            l = math.hypot(q[0] - p[0], q[1] - p[1])
+            parts = max(1, math.ceil(l / PIECE))
+            for k in range(parts):
+                u0, u1 = k / parts, (k + 1) / parts
+                pa = (p[0] + (q[0] - p[0]) * u0, p[1] + (q[1] - p[1]) * u0)
+                pb = (p[0] + (q[0] - p[0]) * u1, p[1] + (q[1] - p[1]) * u1)
+                mid = run + l * (u0 + u1) / 2
+                s = s0 + (s1 - s0) * mid / total
+                height = max(DECK_FLOOR, SPAN_HEIGHTS[0] - DECK_GRADE * s)
+                if chains[i] == "high":                      # above the lower deck where the two run together
+                    gap = min(_away(((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2), road) for road in lower)
+                    height += DECK_STACK * max(0.0, min(1.0, (22.0 - gap) / 10.0))
+                level = max(20, min(119, 19 + round(height / DECK_STEP)))
+                pieces.append((level, [pa, pb]))
+            run += l
+        return pieces
+
+    out, order = [], ["low", "high"]
+    for name in order:                                       # in the way the traffic runs: towards the span, over it, away
+        mine = [i for i in chains if chains[i] == name]
+        sequence = (sorted((i for i in mine if side.get(i) == -1), key=lambda i: -near[i])
+                    + [i for i in mine if i in (main, twin)]
+                    + sorted((i for i in mine if side.get(i) == 1), key=lambda i: near[i]))
+        for i in sequence:
+            if i in (main, twin):
+                out.append({"k": SPAN_LEVELS[order.index(name)] * 2, "w": SPAN_WIDTH,
+                            "p": [round(c * 10) for point in lines[i] for c in point]})
+                continue
+            width = max(crossings[i]["w"], 18) if crossings[i]["w"] > 7 else crossings[i]["w"]
+            for level, (pa, pb) in deck(i, lines[i]):
+                out.append({"k": level * 2, "w": width, "p": [round(c * 10) for point in (pa, pb) for c in point]})
+    for i, crossing in enumerate(crossings):
+        if i not in chains:
+            out.append(crossing)
+
+    gone = {osm for _, osm in pylons}
+    data["buildings"] = [b for b in data["buildings"] if str(b["osmID"]) not in gone]
+    drop = list(extras.get("dropRoads", [])) + [str(r["osmID"]) for r in data["roads"] if r.get("name") == GWANGAN_ROAD]
+    return {**extras, "bridges": out, "dropRoads": drop}
+
+
 def build_district(district):
     with open(os.path.join(RESOURCES, district["dataPath"]), encoding="utf-8") as f:
         data = json.load(f)
     ident = district["id"]
     extras = read_extras(ident)
+    extras = great_bridges(ident, data, extras)
     items, marks = merge(data, ident, extras)
 
     dropped = set(extras.get("dropRoads", []))

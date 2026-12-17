@@ -20,10 +20,10 @@ export const MOODS = {
   beachResort:        { zenith: '#3f86de', horizon: '#d6e4d2', bounce: '#8d8a58', sun: '#ffeeca', elevation: 48, azimuth: 205, land: '#869255' },
 };
 
-const CITY_CODE = { tokyo: 0, paris: 1, newyork: 2, london: 3, denpasar: 4 };
+const CITY_CODE = { tokyo: 0, paris: 1, newyork: 2, london: 3, denpasar: 4, seoul: 5, busan: 5 };   // 5: Korea
 const WATER = {               // deep colour, colour by the bank
   tokyo: ['#27445a', '#3a5c6b'], paris: ['#35503f', '#4a6252'], newyork: ['#23394f', '#3a5466'],
-  london: ['#4d4c3f', '#5d5946'], denpasar: ['#0b5480', '#57bdb4'],
+  london: ['#4d4c3f', '#5d5946'], denpasar: ['#0b5480', '#57bdb4'], seoul: ['#2d4a5a', '#44666e'], busan: ['#12506e', '#3f9aa6'],
 };
 const PADDIES = { Canggu: 1, Seminyak: 1, Sanur: 1, Kuta: 1, Uluwatu: 2 };   // 1 rice fields, 2 dry scrub
 const WATER_LEVEL = -3.5;
@@ -45,6 +45,7 @@ uniform mat4 uLight;
 uniform sampler2DShadow uShadow;
 uniform float uTexel;
 uniform int uCity;
+uniform int uStreet;     // 1 where the ground floors have doors and recessed fronts
 uniform mat4 uLightNear;
 uniform sampler2DShadow uShadowNear;
 uniform float uNear;       // 1 when the close-up shadow map is in use
@@ -165,6 +166,13 @@ vec3 water(vec3 world, float inner, float shade) {
 }
 `;
 
+/// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
+const ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
+function decode(gl, program, chunk) {
+  gl.uniform3fv(program.at('uOrigin'), chunk ? chunk.origin : ZERO3);
+  gl.uniform3fv(program.at('uScale'), chunk ? chunk.scale : ONE3);
+}
+
 const BUILDING_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aNormal;
@@ -173,6 +181,8 @@ layout(location = 3) in vec4 aInfo;
 layout(location = 4) in vec4 aColour;
 layout(location = 5) in float aGround;
 uniform mat4 uViewProj;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
 out vec3 vWorld;
 out vec3 vNormal;
 out vec2 vUV;
@@ -181,14 +191,15 @@ flat out int vMat;
 flat out vec4 vInfo;
 flat out vec4 vColour;
 void main() {
-  vWorld = aPos;
+  vec3 pos = aPos * uScale + uOrigin;
+  vWorld = pos;
   vNormal = aNormal.xyz;
   vMat = int(aNormal.w * 127.0 + 0.5);
   vUV = aUV / 20.0;
-  vHeight = aPos.y - aGround;
+  vHeight = pos.y - (aGround * uScale.y + uOrigin.y);
   vInfo = aInfo;
   vColour = aColour;
-  gl_Position = uViewProj * vec4(aPos, 1.0);
+  gl_Position = uViewProj * vec4(pos, 1.0);
 }`;
 
 const BUILDING_FS = COMMON + `
@@ -213,6 +224,15 @@ vec3 wallColor(int style, float r, float r2) {
       if (r < 0.74) return vec3(0.58, 0.40, 0.31);
       if (r < 0.86) return vec3(0.70, 0.77, 0.80);
       return vec3(0.93, 0.90, 0.84);
+    }
+    if (uCity == 5) {                              // painted render, beige tile, red brick villas, granite, pink tile
+      if (r < 0.20) return vec3(0.87, 0.86, 0.82);
+      if (r < 0.36) return vec3(0.82, 0.73, 0.60);
+      if (r < 0.52) return vec3(0.62, 0.35, 0.27);
+      if (r < 0.64) return vec3(0.61, 0.62, 0.63);
+      if (r < 0.76) return vec3(0.86, 0.74, 0.68);
+      if (r < 0.88) return vec3(0.80, 0.70, 0.50);
+      return vec3(0.72, 0.76, 0.79);
     }
     return mix(vec3(0.72, 0.71, 0.68), vec3(0.87, 0.84, 0.78), r);
   }
@@ -249,6 +269,50 @@ vec3 reflection(vec3 R) {
   if (R.y <= 0.0) return mix(city, uBounce * 0.6, clamp(-R.y * 3.0, 0.0, 1.0));
   float roof = 0.03 + 0.20 * hash11(floor(a)) * (0.35 + 0.65 * hash11(floor(a * 3.7) + 5.0));
   return mix(city, skyColor(R), smoothstep(roof - 0.012, roof + 0.012, R.y));
+}
+
+// What the doors are painted in, by city.
+vec3 doorPaint(float r) {
+  if (uCity == 0) return r < 0.5 ? vec3(0.58, 0.60, 0.63) : vec3(0.16, 0.17, 0.19);
+  if (uCity == 1) return r < 0.34 ? vec3(0.10, 0.23, 0.19) : r < 0.67 ? vec3(0.09, 0.13, 0.26) : vec3(0.20, 0.09, 0.09);
+  if (uCity == 2) return r < 0.5 ? vec3(0.07, 0.07, 0.08) : vec3(0.22, 0.14, 0.10);
+  return r < 0.4 ? vec3(0.06, 0.07, 0.10) : r < 0.7 ? vec3(0.28, 0.06, 0.07) : vec3(0.10, 0.20, 0.16);
+}
+
+// A pair of doors: dx metres from the seam, y metres up. Returns how much of the pixel is door.
+float doorLeaves(float dx, float y, float halfW, float aax, float aay, vec3 paint, vec3 glassCol, float near,
+                 out vec3 colour, out float shine) {
+  float across = 1.0 - smoothstep(halfW - aax, halfW + aax, abs(dx));
+  float high = 1.0 - smoothstep(2.3 - aay, 2.3 + aay, y);
+  float panel = (1.0 - smoothstep(halfW - 0.08 - aax, halfW - 0.08 + aax, abs(dx)))
+              * smoothstep(0.4 - aay, 0.4 + aay, y) * (1.0 - smoothstep(2.2 - aay, 2.2 + aay, y));
+  float seam = 1.0 - smoothstep(0.012, 0.012 + aax, abs(dx));
+  float pull = (1.0 - smoothstep(0.018, 0.018 + aax, abs(abs(dx) - 0.11)))
+             * smoothstep(0.85 - aay, 0.85 + aay, y) * (1.0 - smoothstep(1.25 - aay, 1.25 + aay, y)) * near;
+  colour = mix(paint, glassCol, panel);
+  colour = mix(colour, paint * 0.45, seam);
+  colour = mix(colour, vec3(0.80, 0.68, 0.40), pull);
+  shine = panel;
+  return across * high;
+}
+
+// A recessed doorway in a wall: a surround, the sides of the recess, and a pair of doors set back.
+// dx: metres from its middle; sd: how far what lies at the back moves as the eye moves.
+void entrance(float dx, float y, vec2 sd, float aax, float aay, vec3 surround, vec3 paint, float near,
+              inout vec3 albedo, inout float gloss) {
+  float hw = 1.15, top = 2.8;
+  float doorway = (1.0 - smoothstep(hw - aax, hw + aax, abs(dx))) * (1.0 - smoothstep(top - aay, top + aay, y));
+  float outer = (1.0 - smoothstep(hw + 0.3 - aax, hw + 0.3 + aax, abs(dx))) * (1.0 - smoothstep(top + 0.3 - aay, top + 0.3 + aay, y));
+  albedo = mix(albedo, surround, clamp(outer - doorway, 0.0, 1.0));
+  vec2 b = vec2(dx - sd.x, y - sd.y);
+  float back = (1.0 - smoothstep(hw - 0.04 - aax, hw - 0.04 + aax, abs(b.x))) * (1.0 - smoothstep(top - 0.04 - aay, top - 0.04 + aay, b.y));
+  vec3 side = surround * (sd.y > 0.0 ? 0.5 : 0.3);
+  vec3 doors; float shine;
+  float leaf = doorLeaves(b.x, b.y, 0.95, aax, aay, paint, uLookGlass * 0.5, near, doors, shine);
+  vec3 transom = uLookGlass * 0.55 * (1.0 - 0.6 * (1.0 - smoothstep(0.02, 0.02 + aay, abs(b.y - 2.38))));
+  albedo = mix(albedo, mix(side, mix(transom, doors, leaf), back), doorway);
+  albedo = mix(albedo, surround * 1.12, doorway * (1.0 - smoothstep(0.12 - aay, 0.12 + aay, y)));      // the step
+  gloss = mix(gloss, back * (leaf * shine * 0.9 + (1.0 - leaf) * 0.7), doorway);
 }
 
 void main() {
@@ -360,11 +424,61 @@ void main() {
       gloss *= 0.6;
     }
     if ((flags & 1) == 1 && hy < 3.7 && uCity != 4) {   // shop fronts
-      float bay = floor(vUV.x / 4.2), pick = hash21(vec2(bay, seed));
+      float run = cols * s;                              // the stretch of wall that has bays
+      bool recessed = uStreet == 1 && run > 2.0;
+      float nb = max(1.0, floor(run / 3.6 + 0.5)), bw = run / nb;
+      float bay = recessed ? floor((vUV.x + run * 0.5) / bw) : floor(vUV.x / 4.2);
+      float pick = hash21(vec2(bay, seed));
       vec3 sign = pick < 0.2 ? vec3(0.64, 0.14, 0.12) : pick < 0.4 ? vec3(0.10, 0.28, 0.46) : pick < 0.6 ? vec3(0.12, 0.34, 0.24)
                 : pick < 0.8 ? vec3(0.90, 0.88, 0.82) : vec3(0.16, 0.15, 0.15);
       if (uCity == 1) sign = mix(sign, vec3(dot(sign, vec3(0.333))), 0.4);    // muted Paris fronts
+      if (uCity == 5 && pick < 0.7) sign = pick < 0.14 ? vec3(0.90, 0.14, 0.16) : pick < 0.28 ? vec3(0.98, 0.82, 0.12) : pick < 0.42 ? vec3(0.10, 0.40, 0.86)
+                                         : pick < 0.56 ? vec3(0.10, 0.60, 0.32) : vec3(0.94, 0.94, 0.92);
       if (uCity == 0 && pick < 0.6) sign = pick < 0.2 ? vec3(0.93, 0.20, 0.18) : pick < 0.4 ? vec3(0.14, 0.52, 0.90) : vec3(0.97, 0.72, 0.10);
+      if (recessed) {
+        // bays between piers, the glass set back behind them, and one door among them
+        float ux = (vUV.x + run * 0.5) / bw, u = ux - bay;
+        float onRun = step(0.0, ux) * step(ux, nb);
+        float aax = wuv.x, aay = wy;
+        bool isDoor = bay == floor(hash11(seed * 1.37 + cols * 0.71 + 7.1) * nb) && bw > 2.9;
+        vec2 sd = slide * 1.45;                          // what lies 0.32 m back moves this much
+        float pw = 0.28, m = u * bw;
+        float hole = band(u, pw / bw, 1.0 - pw / bw, aax / bw) * (1.0 - smoothstep(2.65 - aay, 2.65 + aay, hy)) * onRun;
+        float u2 = u - sd.x / bw, y2 = hy - sd.y;
+        float seen = band(u2, (pw + 0.04) / bw, 1.0 - (pw + 0.04) / bw, aax / bw) * (1.0 - smoothstep(2.62 - aay, 2.62 + aay, y2));
+        vec3 paintC = sign * 0.42;                       // the shop's own paint: frames and the low wall under the glass
+        float riser = 1.0 - smoothstep(0.5 - aay, 0.5 + aay, y2);
+        float panes = band(u2, (pw + 0.09) / bw, 1.0 - (pw + 0.09) / bw, aax / bw)
+                    * (1.0 - smoothstep(2.53 - aay, 2.53 + aay, y2)) * (1.0 - riser);
+        vec3 glassC = mix(vec3(0.15, 0.12, 0.10), vec3(0.40, 0.33, 0.24), pick);      // the room behind the glass
+        vec2 cell = vec2(floor((vUV.x - sd.x) / 0.36), floor(y2 / 0.42));            // stock on shelves
+        float stock = step(0.42, hash21(cell + pick * 17.0)) * step(y2, 1.9) * band(y2 / 0.42, 0.04, 0.86, aay / 0.42) * near;
+        glassC = mix(glassC, mix(vec3(0.55, 0.34, 0.22), vec3(0.28, 0.40, 0.55), hash21(cell + 3.7)) * 0.8, stock * 0.7);
+        glassC *= mix(1.0, 0.45, smoothstep(1.7, 2.6, y2));       // the ceiling inside
+        float bars = max((1.0 - smoothstep(0.022, 0.022 + aax, abs(m - sd.x - bw * 0.5))) * (isDoor ? 0.0 : 1.0),
+                         1.0 - smoothstep(0.02, 0.02 + aay, abs(y2 - 2.15))) * near;
+        glassC *= 1.0 - 0.65 * bars;
+        vec3 back = mix(paintC, glassC, panes);
+        float leaf = 0.0, shine = 0.0;
+        if (isDoor) {
+          vec2 sdd = slide * 2.05;                       // the doors sit further back, 0.45 m
+          vec3 dc;
+          leaf = doorLeaves(m - sdd.x - bw * 0.5, hy - sdd.y, min(0.95, bw * 0.3), aax, aay,
+                            doorPaint(hash11(seed * 5.3 + 2.0)), uLookGlass * 0.5, near, dc, shine) * seen;
+          back = mix(back, dc, leaf);
+        }
+        vec3 piers = mix(base, uLookTrim, 0.3) * 0.88;
+        vec3 sides = base * (slide.y > 0.0 ? 0.5 : 0.3);        // the sides, floor or soffit of the recess
+        albedo = mix(piers, mix(sides, back, seen), hole);
+        albedo = mix(albedo, base * 1.2, hole * float(isDoor) * (1.0 - smoothstep(0.1 - aay, 0.1 + aay, hy)));   // the step
+        albedo = mix(albedo, piers * 0.55, smoothstep(2.65 - aay, 2.65 + aay, hy) * (1.0 - smoothstep(2.8 - aay, 2.8 + aay, hy)));
+        albedo = mix(albedo, sign, smoothstep(2.75, 2.8 + wy, hy) * (1.0 - smoothstep(3.45, 3.55 + wy, hy)));
+        float letters = step(0.45, hash21(vec2(floor(vUV.x / 0.28), bay + seed))) * smoothstep(2.93, 2.98 + wy, hy) * (1.0 - smoothstep(3.27, 3.32 + wy, hy));
+        letters *= band(u, 0.2, 0.8, aax / bw) * (1.0 - clamp(wuv.x * 5.0 - 0.3, 0.0, 1.0));
+        albedo = mix(albedo, pick > 0.6 && pick < 0.8 ? vec3(0.12) : vec3(0.95), letters);
+        gloss = hole * seen * (panes * 0.8 + leaf * shine * 0.9);
+        mirror = mix(mirror, 0.16, hole * seen * max(panes, leaf * shine));
+      } else {
       float shop = band(vUV.x / 4.2, 0.07, 0.93, wuv.x / 4.2) * (1.0 - smoothstep(2.6, 2.7 + wy, hy));
       vec3 inner = mix(vec3(0.17, 0.21, 0.27), vec3(0.50, 0.40, 0.26), noise(vec2((vUV.x - slide.x) * 0.9, (hy - slide.y) * 1.6) + pick * 40.0) * 0.8);
       inner *= 1.0 - 0.6 * band(vUV.x / 1.4, 0.0, 0.05, wuv.x / 1.4);        // glazing bars
@@ -377,6 +491,12 @@ void main() {
       letters *= band(vUV.x / 4.2, 0.2, 0.8, wuv.x / 4.2) * (1.0 - clamp(wuv.x * 5.0 - 0.3, 0.0, 1.0));
       albedo = mix(albedo, pick > 0.6 && pick < 0.8 ? vec3(0.12) : vec3(0.95), letters);
       gloss = shop * 0.8;
+      }
+    }
+    if ((flags & 1) == 0 && hy < 3.4 && cols > 1.5 && uStreet == 1 && uCity != 4) {    // the way into a tall block
+      float run = cols * s, dc = (hash11(seed * 1.91 + cols) - 0.5) * max(run - 4.4, 0.0);
+      entrance(vUV.x - dc, hy, slide * 2.05, wuv.x, wy, mix(base, uLookStone, 0.35) * 1.05,
+               doorPaint(hash11(seed * 3.3)), near, albedo, gloss);
     }
   } else if (vMat == 6 || vMat == 19) {             // curtain wall
     ao = mix(0.72, 1.0, smoothstep(0.0, 20.0, hy));
@@ -393,6 +513,13 @@ void main() {
     emissive = vec3(0.45, 0.36, 0.20) * lamp * 0.35;          // a few offices with the lights on
     gloss = 1.0 - spandrel * 0.6;
     mirror = 0.26;
+    if (uStreet == 1 && hy < 3.4 && cols > 3.5) {                            // the lobby doors
+      float run = cols * SPACING[style], dc = (hash11(seed * 1.91 + cols) - 0.5) * max(run - 5.0, 0.0);
+      vec3 Tc = cross(N, vec3(0.0, 1.0, 0.0));
+      vec2 sc = vec2(dot(V, Tc), V.y) / max(dot(V, N), 0.3) * 0.22 * 2.05;
+      float closeC = (1.0 - clamp(max(wuv.x, wy) * 9.0 - 0.45, 0.0, 1.0)) * lodNear;
+      entrance(vUV.x - dc, hy, sc, wuv.x, wy, vec3(0.52, 0.55, 0.59), vec3(0.50, 0.53, 0.57), closeC, albedo, gloss);
+    }
     if (vMat == 19) {                               // exposed steel bracing
       float a = band((vUV.x + hy * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
       float b = band((vUV.x - hy * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
@@ -411,6 +538,8 @@ void main() {
     if (uCity == 0) albedo = r2 < 0.24 ? vec3(0.44, 0.55, 0.45) : mix(vec3(0.54, 0.54, 0.53), vec3(0.76, 0.75, 0.72), r1);
     else if (uCity == 2) albedo = r2 < 0.3 ? vec3(0.70, 0.70, 0.69) : mix(vec3(0.27, 0.25, 0.24), vec3(0.46, 0.42, 0.38), r1);
     else if (uCity == 4) albedo = mix(vec3(0.68, 0.55, 0.42), vec3(0.82, 0.74, 0.60), r1);
+    else if (uCity == 5) albedo = r2 < 0.28 ? mix(vec3(0.29, 0.44, 0.37), vec3(0.37, 0.51, 0.42), r1)          // green waterproofing paint
+                               : r2 < 0.31 ? vec3(0.36, 0.50, 0.64) : mix(vec3(0.52, 0.52, 0.51), vec3(0.74, 0.73, 0.70), r1);
     else albedo = mix(vec3(0.46, 0.47, 0.50), vec3(0.66, 0.65, 0.63), r1);
     albedo *= 0.9 + 0.2 * n;
     albedo *= 1.0 - 0.08 * max(band(vWorld.x / 3.0, 0.0, 0.05, fwidth(vWorld.x) / 3.0), band(vWorld.z / 3.0, 0.0, 0.05, fwidth(vWorld.z) / 3.0));
@@ -419,6 +548,7 @@ void main() {
     vec3 tile = mix(vec3(0.66, 0.27, 0.13), vec3(0.80, 0.42, 0.22), r1);
     if (uCity == 4 && r2 < 0.22) tile = vec3(0.45, 0.24, 0.17);
     if (uCity == 3) tile = mix(vec3(0.48, 0.24, 0.17), vec3(0.60, 0.33, 0.22), r1);
+    if (uCity == 5) tile = r2 < 0.6 ? mix(vec3(0.22, 0.23, 0.25), vec3(0.34, 0.35, 0.38), r1) : mix(vec3(0.46, 0.22, 0.15), vec3(0.58, 0.31, 0.21), r1);
     float rows = band(vUV.y / 0.55, 0.0, 0.2, wuv.y / 0.55);
     float joints = band(vUV.x / 0.42 + floor(vUV.y / 0.55) * 0.5, 0.0, 0.14, wuv.x / 0.42);
     albedo = tile * (1.0 - rows * 0.28 - joints * 0.12) * (0.92 + 0.16 * noise(vWorld.xz * 0.8));
@@ -560,6 +690,22 @@ void main() {
     float stroke = step(0.5, hash21(floor(vec2(g.x * 4.0, g.y * 6.0)) + vec2(cell, seed)));
     albedo = mix(back, ink, inGlyph * stroke * (1.0 - clamp(wy * 3.0 - 0.3, 0.0, 1.0)));
     emissive = albedo * 0.16;
+  } else if (vMat == 28) {                          // kerb stones, and what lies beside them
+    float kind = vInfo.x;
+    if (kind < 0.5) {
+      vec3 stone = uCity == 0 ? vec3(0.70, 0.69, 0.66) : uCity == 1 ? vec3(0.64, 0.63, 0.60) : uCity == 2 ? vec3(0.50, 0.50, 0.51) : vec3(0.67, 0.65, 0.61);
+      albedo = stone * (0.93 + 0.12 * noise(vec2(vUV.x, hy) * 3.0));
+      albedo *= 1.0 - 0.28 * band(vUV.x / 0.9, 0.0, 0.03, wuv.x / 0.9);             // joints
+      albedo *= mix(0.60, 1.0, smoothstep(-0.03, 0.10, hy));                       // the dirt at the foot
+    } else if (kind < 1.5) {                                                       // a gutter of granite setts
+      vec2 q = vWorld.xz, fw = fwidth(q);
+      float far = clamp(max(fw.x, fw.y) * 3.0, 0.0, 1.0);
+      vec2 cell = vec2(floor((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14), floor(q.y / 0.11));
+      float joint = max(band((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14, 0.0, 0.10, fw.x / 0.14), band(q.y / 0.11, 0.0, 0.14, fw.y / 0.11));
+      albedo = mix(vec3(0.40, 0.40, 0.41), vec3(0.55, 0.54, 0.53), hash21(cell)) * mix(1.0 - 0.35 * joint, 0.9, far);
+    } else {                                                                       // road paint
+      albedo = (kind < 2.5 ? vec3(0.90, 0.89, 0.84) : vec3(0.95, 0.78, 0.14)) * (0.94 + 0.08 * noise(vWorld.xz * 2.5));
+    }
   } else if (vMat == 21) {                          // painted metal
     albedo = vec3(0.17, 0.19, 0.21);
     gloss = 0.5; mirror = 0.1;
@@ -618,19 +764,45 @@ void main() {
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
 
+// The relief is kept as its grid of heights: the vertex number gives the column and the row (see
+// reliefGrid in worker.js). RELIEF_VS turns the ground shader into that version and RELIEF_SHADOW_VS
+// is the shadow pass's; neither has any other attribute than the height.
+const RELIEF_VS = source => source.replace('#version 300 es', '#version 300 es\n#define RELIEF 1');
+const RELIEF_IN = `layout(location = 0) in float aHeight;     // tenths of a metre
+uniform vec4 uGrid;                                // first column, first row, spacing, columns
+uniform float uRow;                                // the row this tile starts at`;
+const RELIEF_AT = `vec3(uGrid.x + float(gl_VertexID % int(uGrid.w)) * uGrid.z, aHeight * 0.1,
+                      uGrid.y + (uRow + float(gl_VertexID / int(uGrid.w))) * uGrid.z)`;
+
+const RELIEF_SHADOW_VS = `#version 300 es
+${RELIEF_IN}
+uniform mat4 uLight;
+void main() { gl_Position = uLight * vec4(${RELIEF_AT}, 1.0); }`;
+
 const GROUND_VS = `#version 300 es
+#ifdef RELIEF
+${RELIEF_IN}
+#else
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUV;
 layout(location = 2) in float aKind;
+#endif
 uniform mat4 uViewProj;
 uniform float uLift;
 out vec3 vWorld;
 out vec2 vUV;
 flat out int vKind;
 void main() {
-  vWorld = aPos + vec3(0.0, uLift, 0.0);
+#ifdef RELIEF
+  vec3 pos = ${RELIEF_AT};
+  vUV = pos.xz;
+  vKind = 19;                                      // G.LAND
+#else
+  vec3 pos = aPos;
   vUV = aUV;
   vKind = int(aKind + 0.5);
+#endif
+  vWorld = pos + vec3(0.0, uLift, 0.0);
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
@@ -684,6 +856,7 @@ vec3 sprawl(vec2 p, float w) {
   if (uCity == 1) { one = vec3(0.55, 0.59, 0.66); two = vec3(0.82, 0.77, 0.66); three = vec3(0.45, 0.47, 0.52); }
   if (uCity == 2) { one = vec3(0.54, 0.36, 0.29); two = vec3(0.72, 0.68, 0.60); three = vec3(0.36, 0.35, 0.34); }
   if (uCity == 3) { one = vec3(0.56, 0.41, 0.33); two = vec3(0.76, 0.72, 0.63); three = vec3(0.43, 0.44, 0.48); }
+  if (uCity == 5) { one = vec3(0.60, 0.58, 0.55); two = vec3(0.79, 0.73, 0.65); three = vec3(0.32, 0.49, 0.40); }   // concrete, tile, green roofs
   float pick = hash21(floor(q / 15.0) + 7.0);
   vec3 roof = pick < 0.4 ? one : pick < 0.72 ? two : three;
   roof *= 1.0 - 0.3 * band(q.x / 15.0, 0.0, 0.22, w / 15.0);         // each roof's shaded side
@@ -878,7 +1051,7 @@ flat out float vTint;
 void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-  vec3 p = turn * (aPos * (uProps == 1 ? vec3(aPlace.w, aKind.y, 1.0) : vec3(aPlace.w)));
+  vec3 p = turn * (aPos * (uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0)));
   if (aPart > 0.5 && aPart < 10.0 && uProps == 0) p.xz += sin(uTime * 1.3 + aPlace.x * 0.2 + aPlace.z * 0.17) * 0.012 * p.y;   // a light breeze
   if (abs(aPart - 38.0) < 0.4) {
     float rise = fract(uTime * 0.22 + fract(aPlace.x * 0.13 + aPlace.z * 0.17));
@@ -889,7 +1062,7 @@ void main() {
   vWorld = p + aPlace.xyz;
   vNormal = turn * aNormal;
   vPart = int(aPart + 0.5);
-  vTint = aKind.z;
+  vTint = uProps == 2 ? fract(aKind.z) : aKind.z;           // small things of the island carry their depth ahead of the paint
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
@@ -913,6 +1086,8 @@ void main() {
   vec3 albedo = vec3(0.45, 0.33, 0.22);
   if (vPart == 0) albedo *= 1.0 - 0.45 * fine * noise(vec2((vWorld.x + vWorld.z) * 22.0, vWorld.y * 3.0));   // bark
   if (vPart == 2) albedo = vec3(0.50, 0.42, 0.12);                             // coconuts
+  if (vPart == 9) albedo = mix(vec3(0.66, 0.62, 0.50), vec3(0.45, 0.43, 0.32),   // plane bark, in patches
+                              step(0.55, noise(vec2((vWorld.x + vWorld.z) * 6.0, vWorld.y * 3.5))));
   if (vPart == 3) albedo = vTint > 0.45 ? vec3(0.98, 0.96, 0.86) : vec3(0.99, 0.74, 0.28);
   if (vPart == 4) albedo = vTint < 0.6 ? vec3(0.88, 0.14, 0.52) : vTint < 0.85 ? vec3(0.96, 0.44, 0.12) : vec3(0.97, 0.93, 0.92);
   if (vPart == 5) albedo = mix(vec3(0.30, 0.54, 0.15), vec3(0.54, 0.72, 0.22), fract(vTint * 3.7))
@@ -928,14 +1103,20 @@ void main() {
     albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
   }
   if (vPart >= 10) {                                                           // Bali's small things
-    const vec3 SOLID[12] = vec3[12](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
+    const vec3 SOLID[19] = vec3[19](vec3(0.83, 0.79, 0.69), vec3(0.74, 0.40, 0.27), vec3(0.50, 0.31, 0.17),
       vec3(0.88, 0.69, 0.28), vec3(0.24, 0.20, 0.17), vec3(0.60, 0.56, 0.49), vec3(0.93, 0.91, 0.87),
-      vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43));
+      vec3(0.17, 0.16, 0.15), vec3(0.0), vec3(0.0), vec3(0.74, 0.53, 0.38), vec3(0.79, 0.69, 0.43),
+      vec3(0.612, 0.576, 0.502), vec3(0.831, 0.792, 0.698), vec3(0.259, 0.216, 0.180),
+      vec3(0.714, 0.376, 0.267), vec3(0.478, 0.306, 0.173), vec3(0.659, 0.471, 0.376), vec3(0.588, 0.424, 0.345));
     const vec3 MASONRY[4] = vec3[4](vec3(0.85, 0.54, 0.38), vec3(0.89, 0.62, 0.43), vec3(0.83, 0.80, 0.71), vec3(0.95, 0.91, 0.81));
     const vec3 BRIGHT[6] = vec3[6](vec3(0.78, 0.20, 0.17), vec3(0.14, 0.42, 0.68), vec3(0.16, 0.52, 0.34),
       vec3(0.94, 0.70, 0.16), vec3(0.62, 0.24, 0.54), vec3(0.90, 0.89, 0.86));
     albedo = vPart == 18 ? MASONRY[int(vTint * 3.99)] : vPart == 19 ? BRIGHT[int(vTint * 5.99)] : SOLID[vPart - 10];
-    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18)               // courses of blocks
+    if (vPart >= 22) {                                                          // a house's foot, slab and ridge: stone shaded like its walls
+      vec3 grainy = uLookStone * (0.92 + 0.14 * noise(vec2(vWorld.x + vWorld.z, vWorld.y) * 0.9));
+      albedo *= clamp(dot(grainy, vec3(0.3, 0.6, 0.1)) / 0.60, 0.55, 1.3);
+    }
+    if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18 || vPart == 25)   // courses of blocks
       albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
   }
   if (vPart >= 30) {                                                           // shared street & roof kit materials
@@ -945,27 +1126,30 @@ void main() {
       outColor = vec4(finish(lin(mix(vec3(0.84, 0.87, 0.90), uHorizon, 0.35)), vWorld), 1.0);
       return;
     }
-    const vec3 KIT_PAL[11] = vec3[11](
+    const vec3 KIT_PAL[13] = vec3[13](
       vec3(0.16, 0.17, 0.19), vec3(0.62, 0.65, 0.70), vec3(0.98, 0.90, 0.65), vec3(0.64, 0.34, 0.24),
       vec3(0.46, 0.30, 0.16), vec3(0.12, 0.20, 0.36), vec3(0.86, 0.28, 0.18), vec3(0.70, 0.68, 0.64),
-      vec3(0.90, 0.92, 0.94), vec3(0.96, 0.24, 0.14), vec3(0.60, 0.22, 0.22)
+      vec3(0.90, 0.92, 0.94), vec3(0.96, 0.24, 0.14), vec3(0.60, 0.22, 0.22),
+      vec3(0.15, 0.28, 0.21), vec3(0.42, 0.62, 0.44)
     );
-    int ki = clamp(vPart - 30, 0, 10);
+    int ki = clamp(vPart - 30, 0, 12);
     albedo = vPart == 40 ? uLookAwning : KIT_PAL[ki];
     albedo *= 0.9 + 0.2 * fract(vTint * 7.3);
   }
   if (vPart == 1) {
     albedo = mix(uLookFoliageA, uLookFoliageB, fract(vTint * 3.7));
-    if (uCity == 0 && vTint > 0.86) albedo = vec3(0.92, 0.72, 0.16);      // ginkgo in its autumn yellow
+    if ((uCity == 0 || uCity == 5) && vTint > 0.86) albedo = vec3(0.92, 0.72, 0.16);      // ginkgo in its autumn yellow
     float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 2.4) * 0.65 + noise(vec2(vWorld.z, vWorld.x + vWorld.y) * 6.0) * 0.35;
     albedo *= 1.0 + 0.75 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 2.0, 0.0, 1.0));
   }
+  bool house = vPart >= 22 && vPart < 30;                                       // lit like the walls of the house it belongs to
   float ndl = max(dot(N, uSunDir), 0.0);
-  float wrap = vPart != 0 && vPart < 30 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
-  float shade = sunShadow(vWorld, uSunDir);
+  float wrap = house ? ndl : vPart != 0 && vPart < 30 ? max(dot(N, uSunDir) * 0.6 + 0.4, 0.0) : ndl;
+  float shade = sunShadow(vWorld, house ? N : uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
-  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : vPart >= 10 ? 0.95 : 0.8;
-  vec3 col = lin(albedo) * (uSunColor * wrap * shade * 1.35 + ambient * 0.85 * ao);
+  if (house) ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
+  float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : house ? 0.94 : vPart >= 10 ? 0.95 : 0.8;
+  vec3 col = lin(albedo) * (uSunColor * wrap * shade * (house ? 1.45 : 1.35) + ambient * (house ? 0.80 : 0.85) * ao);
   if (vPart == 7 || vPart == 8) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
   if (vPart == 32) col += lin(vec3(1.0, 0.86, 0.58)) * (0.25 + 0.45 * uLookAtmo.x);
   if (vPart == 39) col += lin(vec3(1.0, 0.34, 0.16)) * (0.45 + 0.65 * uLookAtmo.x);
@@ -1036,6 +1220,7 @@ void main() {
   else if (vPart == 16) { albedo = COAT[pick(3.9, 5)]; gloss = 0.05; }
   else if (vPart == 17) { albedo = vec3(0.52, 0.34, 0.18); gloss = 0.1; }
   else if (vPart == 18) { albedo = vec3(0.90, 0.95, 0.98); emissive = albedo * 0.12; gloss = 0.0; }
+  else if (vPart == 19) { emissive = albedo * 0.85; gloss = 0.0; }               // a lit signal lens
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -1110,6 +1295,10 @@ void main() {
       float peak = 0.068 * exp(-pow((az + 0.95) * 3.8, 2.0)) + 0.036 * exp(-pow((az + 1.45) * 2.5, 2.0));
       float ridge = peak + 0.008 * noise(vec2(az * 14.0, 2.0));
       if (d.y < ridge) col = mix(col, mix(uHorizon, uZenith, 0.35) * 0.72, smoothstep(ridge, ridge - 0.008, d.y) * 0.78);
+    } else if (uCity == 5) {                          // the granite ridges that ring Seoul and Busan, to the north
+      float range = smoothstep(-2.35, -1.95, az) * (1.0 - smoothstep(-1.05, -0.65, az));
+      float crest = range * (0.048 + 0.058 * noise(vec2(az * 9.0, 4.0)) + 0.018 * noise(vec2(az * 31.0, 8.0)));
+      if (d.y < crest) col = mix(col, mix(uHorizon, uZenith, 0.34) * 0.66, (1.0 - smoothstep(crest - 0.006, crest, d.y)) * 0.86);
     } else if (uCity == 1) {                          // distant Parisian dome / spire hint
       float dome = 0.022 * exp(-pow((az - 2.1) * 18.0, 2.0)) + 0.042 * exp(-pow((az + 2.4) * 55.0, 2.0));
       if (d.y < dome) col = mix(col, mix(uHorizon, uZenith, 0.25) * 0.78, smoothstep(dome, dome - 0.004, d.y) * 0.65);
@@ -1124,7 +1313,9 @@ void main() {
 const SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uLight;
-void main() { gl_Position = uLight * vec4(aPos, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = uLight * vec4(aPos * uScale + uOrigin, 1.0); }`;
 
 const TREE_SHADOW_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -1134,7 +1325,7 @@ uniform mat4 uLight;
 uniform int uProps;
 void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
-  vec3 size = uProps == 1 ? vec3(aPlace.w, aKind.y, 1.0) : vec3(aPlace.w);
+  vec3 size = uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0);
   vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * size) + aPlace.xyz;
   gl_Position = uLight * vec4(p, 1.0);
 }`;
@@ -1143,7 +1334,9 @@ void main() {
 const PLAN_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform vec4 uBox;
-void main() { gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = vec4((aPos.xz * uScale.xz + uOrigin.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
 
 const PLAN_FAN_VS = `#version 300 es
 layout(location = 0) in vec2 aPos;
@@ -1155,6 +1348,19 @@ layout(location = 0) in vec3 aPos;
 layout(location = 3) in vec4 aPlace;
 uniform vec4 uBox;
 void main() { gl_Position = vec4((aPos.xz * aPlace.w * 1.25 + aPlace.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0); }`;
+
+/// A turned shape of Bali's, seen from above (family temples: what stands in the yard shows on the ground around it).
+const PLAN_PROP_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 3) in vec4 aPlace;
+layout(location = 4) in vec3 aKind;
+uniform vec4 uBox;
+void main() {
+  float c = cos(aKind.x), s = sin(aKind.x);
+  vec2 q = vec2(aPos.x * aPlace.w, aPos.z);
+  vec2 p = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
+  gl_Position = vec4((p + aPlace.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
+}`;
 
 const BLUR_FS = `#version 300 es
 precision highp float;
@@ -1188,7 +1394,9 @@ void main() { outColor = uColor; }`;
 const MARK_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
 uniform mat4 uViewProj;
-void main() { gl_Position = uViewProj * vec4(aPos, 1.0); }`;
+uniform vec3 uOrigin;
+uniform vec3 uScale;
+void main() { gl_Position = uViewProj * vec4(aPos * uScale + uOrigin, 1.0); }`;
 
 // ---------------------------------------------------------------------------------- matrices
 
@@ -1263,12 +1471,12 @@ function visible(planes, min, max) {
 function treeShapes() {
   // broadleaf, palm, conifer; then Bali's garden plants: banana, frangipani, flowering shrub
   const shapes = [[], [], [], [], [], [], [], []];   // 6, 7: the canopy, light enough to draw far off
-  const trunk = (out, r, y0, y1, lean0, lean1) => {
+  const trunk = (out, r, y0, y1, lean0, lean1, part = 0) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
       const p = (t, y, lean, k) => [Math.cos(t) * r * k + lean, y, Math.sin(t) * r * k];
-      triangle(out, p(a, y0, lean0, 1), p(a, y1, lean1, 0.75), p(b, y1, lean1, 0.75), 0);
-      triangle(out, p(a, y0, lean0, 1), p(b, y1, lean1, 0.75), p(b, y0, lean0, 1), 0);
+      triangle(out, p(a, y0, lean0, 1), p(a, y1, lean1, 0.75), p(b, y1, lean1, 0.75), part);
+      triangle(out, p(a, y0, lean0, 1), p(b, y1, lean1, 0.75), p(b, y0, lean0, 1), part);
     }
   };
   const t = (1 + Math.sqrt(5)) / 2;
@@ -1379,8 +1587,38 @@ function treeShapes() {
       triangle(shapes[7], root, [1.2 + dx * 2.2 - dz * 1.15 * side, 10.2 + lift * 0.8, dz * 2.2 + dx * 1.15 * side], tip, 8);
     }
   }
-  return shapes.map(s => new Float32Array(s));
+  // Each city's own street trees, two forms each, where the district has street detail. Bali keeps
+  // the trees above. A crown is [x, y, z, radius, squash].
+  const tree = (stems, crowns) => {
+    const out = [];
+    for (const stem of stems) trunk(out, ...stem);
+    for (const [x, y, z, r, squash] of crowns) blob(out, [x, y, z], r, squash);
+    return new Float32Array(out);
+  };
+  const plane = [                                       // London plane: pale, mottled bark, high crown
+    tree([[0.24, 0, 4.2, 0, 0, 9]], [[0, 5.6, 0, 1.6, 0.9], [1.05, 4.9, 0.5, 1.05, 0.9], [-0.95, 5.1, -0.6, 1.1, 0.85], [-0.2, 6.7, 0.4, 1.0, 0.85]]),
+    tree([[0.22, 0, 3.9, 0, 0, 9]], [[0, 5.0, 0, 1.35, 1.1], [0.6, 6.2, -0.4, 1.05, 0.9], [-0.55, 6.4, 0.5, 0.95, 0.9], [0.1, 7.4, 0, 0.75, 0.9]]),
+  ];
+  const species = {
+    paris: plane,
+    london: plane,
+    newyork: [
+      tree([[0.18, 0, 3.2, 0, 0], [0.08, 3.2, 4.8, 0, 0.7], [0.08, 3.2, 4.9, 0, -0.7]],        // honey locust: flat, open tiers
+           [[0, 5.5, 0, 1.45, 0.65], [1.35, 4.8, 0.3, 1.2, 0.6], [-1.25, 5.0, -0.4, 1.25, 0.6], [0.2, 4.4, -1.1, 0.95, 0.65], [-0.2, 4.6, 1.1, 0.95, 0.65]]),
+      tree([[0.18, 0, 2.9, 0, 0]], [[0, 4.3, 0, 1.3, 1.35], [0.2, 5.6, 0.1, 0.8, 1.15]]),     // pear: a tight oval
+    ],
+    tokyo: [
+      tree([[0.24, 0, 2.8, 0, 0], [0.1, 2.8, 4.8, 0, 0.75], [0.1, 2.8, 4.8, 0, -0.75]],        // zelkova: a vase
+           [[0, 4.7, 0, 1.2, 0.75], [1.3, 5.2, 0.2, 1.1, 0.7], [-1.25, 5.3, -0.3, 1.15, 0.7], [0.1, 6.0, 0, 1.2, 0.65]]),
+      tree([[0.2, 0, 2.4, 0, 0]], [[0, 3.3, 0, 1.25, 0.95], [0, 4.7, 0, 1.05, 0.95], [0, 5.9, 0, 0.82, 1.0], [0, 6.9, 0, 0.55, 1.2]]),   // ginkgo
+    ],
+  };
+  return Object.assign(shapes.map(s => new Float32Array(s)), { species });
 }
+
+/// Districts with street-level detail so far (Batch 2, step 4): one per city, to be approved before
+/// the others get it.
+const STREET_PILOT = new Set(['Shibuya', 'LeMarais', 'MidtownManhattan', 'CityOfLondon', 'Canggu']);
 
 // ---------------------------------------------------------------------------------- renderer
 
@@ -1401,6 +1639,7 @@ export class Renderer {
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
+      groundRelief: this.program(RELIEF_VS(GROUND_VS), GROUND_FS),
       water: this.program(GROUND_VS, WATER_FS),
       tree: this.program(TREE_VS, TREE_FS),
       mover: this.program(MOVER_VS, MOVER_FS),
@@ -1408,18 +1647,21 @@ export class Renderer {
       blob: this.program(BLOB_VS, BLOB_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
+      shadowRelief: this.program(RELIEF_SHADOW_VS, EMPTY_FS),
       treeShadow: this.program(TREE_SHADOW_VS, EMPTY_FS),
       mark: this.program(MARK_VS, MARK_FS),
       plan: this.program(PLAN_VS, MARK_FS),
       planFan: this.program(PLAN_FAN_VS, MARK_FS),
       planTree: this.program(PLAN_TREE_VS, MARK_FS),
+      planProp: this.program(PLAN_PROP_VS, MARK_FS),
       planFill: this.program(SKY_VS, MARK_FS),
       blur: this.program(SKY_VS, BLUR_FS),
     };
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.broad = this.shadowBuffer(Math.min(this.tier.shadowBroad || 4096, largest));    // the whole district
+    this.broadLargest = Math.min(this.tier.shadowBroad || 4096, largest);
+    this.broad = this.shadowBuffer(this.tier.shadowTexel ? 1024 : this.broadLargest);    // the whole district
     this.close = this.shadowBuffer(Math.min(this.tier.shadowClose || 2048, largest));    // around the point of view
-    this.planSize = Math.min(2048, largest);
+    this.planLargest = Math.min(2048, largest);
 
     const upload = data => {
       const buffer = gl.createBuffer();
@@ -1427,7 +1669,9 @@ export class Renderer {
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
       return { buffer, count: data.length / 7 };
     };
-    this.shapes = treeShapes().map(upload);
+    const trees = treeShapes();
+    this.shapes = trees.map(upload);
+    this.species = Object.fromEntries(Object.entries(trees.species).map(([city, list]) => [city, list.map(upload)]));
     this.islandShapes = Object.fromEntries(Object.entries(islandShapes()).map(([name, data]) => [name, upload(data)]));
     this.kitShapes = Object.fromEntries(Object.entries(kitShapes()).map(([name, tiers]) => [
       name,
@@ -1464,6 +1708,19 @@ export class Renderer {
     }) };
     this.scene = null;
     this.plan = null;
+  }
+
+  /// A phone sizes the map of the whole district to it: the same metres a texel everywhere, not the same
+  /// count of texels, so that a small district does not spend 8 MB on shadows finer than a big one's.
+  fitBroad(span) {
+    if (!this.tier.shadowTexel) return;
+    let size = this.broadLargest;
+    while (size > 1024 && span / (size / 2) <= this.tier.shadowTexel) size /= 2;
+    if (size === this.broad.size) return;
+    const gl = this.gl;
+    gl.deleteTexture(this.broad.map);
+    gl.deleteFramebuffer(this.broad.target);
+    this.broad = this.shadowBuffer(size);
   }
 
   shadowBuffer(size) {
@@ -1513,6 +1770,31 @@ export class Renderer {
     return buffer;
   }
 
+  /// The relief as strips over a grid of heights, in tiles that share one index buffer; a tile is a
+  /// run of rows, and the last may be shorter (it uses the start of the same indices, up to the
+  /// end of its last strip).
+  relief({ grid, heights, rows, indices }) {
+    const gl = this.gl, [nx, nz] = grid;
+    gl.bindVertexArray(null);
+    const heightBuffer = this.buffer(gl.ARRAY_BUFFER, heights), indexBuffer = this.buffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+    const tiles = [];
+    for (let first = 0; first < nz - 1;) {
+      const count = Math.min(rows, nz - first);
+      tiles.push({
+        row: first,
+        count: (count - 1) * (nx * 2 + 2) - 2,
+        triangles: (count - 1) * (nx - 1) * 2,
+        vao: this.array(() => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, heightBuffer);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 1, gl.SHORT, false, 0, first * nx * 2);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+        }),
+      });
+      first += count - 1;
+    }
+    return { start: Float32Array.of(grid[2], grid[3], grid[4], nx), tiles };
+  }
+
   array(setup) {
     const gl = this.gl, vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -1537,7 +1819,7 @@ export class Renderer {
     const profile = getLookProfile(city, id);
     const mood = profile.atmosphere.moodOverride || MOODS[moodName] || MOODS[profile.atmosphere.mood] || MOODS.shibuyaNeon;
     const scene = this.scene = {
-      owned: [], arrays: [], city: CITY_CODE[city] ?? 0, sun: [0, 1, 0], profile, bounds: district.bounds, mood,
+      owned: [], arrays: [], city: CITY_CODE[city] ?? 0, street: STREET_PILOT.has(id), sun: [0, 1, 0], profile, bounds: district.bounds, mood,
       sunColor: [1, 1, 1], zenith: [0, 0, 0], horizon: [0, 0, 0], bounce: [0, 0, 0], landColor: srgb(mood.land),
       deep: srgb(profile.palette.water[0]), shallow: srgb(profile.palette.water[1]),
       foam: city === 'denpasar' ? 1 : 0, fields: PADDIES[id] || 0,
@@ -1570,18 +1852,22 @@ export class Renderer {
       let indices;
       const vao = this.array(() => {
         this.buffer(gl.ARRAY_BUFFER, chunk.vertices);
-        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
-        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 32, 12);
-        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 32, 16);
-        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 32, 20);
-        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 32, 24);
-        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.FLOAT, false, 32, 28);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.UNSIGNED_SHORT, false, 24, 0);
+        gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 1, gl.UNSIGNED_SHORT, false, 24, 6);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 24, 8);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.SHORT, false, 24, 12);
+        gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, false, 24, 16);
+        gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, 24, 20);
         indices = this.buffer(gl.ELEMENT_ARRAY_BUFFER, chunk.indices);
       });
-      return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max };
+      const wide = chunk.indices instanceof Uint32Array;
+      return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2,
+               origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
-    scene.details = district.details.map(upload);      // street furniture, drawn only nearby
+    // street furniture, drawn only nearby; with street detail, the kerbs and the paint beside them
+    scene.details = [...district.details, ...(scene.street ? district.kerbs || [] : [])].map(upload);
 
     const groundVao = (vertices, indices) => this.array(() => {
       this.buffer(gl.ARRAY_BUFFER, vertices);
@@ -1590,10 +1876,19 @@ export class Renderer {
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 24, 20);
       this.buffer(gl.ELEMENT_ARRAY_BUFFER, indices);
     });
-    scene.ground = { vao: groundVao(district.ground.vertices, district.ground.indices),
-                     count: district.ground.indices.length };
-    scene.relief = district.relief && { vao: groundVao(district.relief.vertices, district.relief.indices),
-                                        count: district.relief.indices.length };
+    // the flat layers come in parts of 16-bit indices, to be drawn in order
+    scene.ground = district.ground.parts.map(part => ({
+      vao: this.array(() => {
+        this.buffer(gl.ARRAY_BUFFER, part.vertices);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 24, 20);
+        this.buffer(gl.ELEMENT_ARRAY_BUFFER, part.indices);
+      }),
+      count: part.indices.length,
+      type: part.indices instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT,
+    }));
+    scene.relief = district.relief && this.relief(district.relief);
 
     const pad = 6000, x0 = bounds.minX - pad, x1 = bounds.maxX + pad, z0 = bounds.minZ - pad, z1 = bounds.maxZ + pad;
     const sheet = y => {
@@ -1613,13 +1908,24 @@ export class Renderer {
     for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
     scene.plants = byType.slice(3, 6).map((list, i) => this.squares(this.shapes[i + 3], list, 240)).filter(Boolean);
     scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 8, 16)).filter(Boolean);
-    scene.props = Object.entries(district.props || {}).map(([name, list]) => this.squares(this.islandShapes[name], list, 260)).filter(Boolean);
+    scene.props = Object.entries(district.props || {}).map(([name, list]) => {
+      const group = this.squares(this.islandShapes[name], list, 260);
+      if (group) group.onPlan = name.startsWith('temple');       // yards where a temple stands are built ground, like those of houses
+      return group;
+    }).filter(Boolean);
+    const street = STREET_PILOT.has(id);
     scene.kit = Object.entries(district.kit || {}).map(([name, list]) => {
-      const shapes = this.kitShapes[name];
+      const shapes = (street && this.kitShapes[`${name}_${city}`]) || this.kitShapes[name];
       const group = shapes && this.squares(shapes.near, list, 260);
       return group && Object.assign(group, { name, shapes, stretch: name === 'cable' ? 1 : 0 });
     }).filter(Boolean).sort((a, b) => a.stretch - b.stretch);
-    scene.trees = byType.slice(0, 3).map((list, type) => this.squares(this.shapes[type], list, 320, 8, 16)).filter(Boolean);
+    // broadleaf, palm, conifer; with street detail the broadleaf are the city's two kinds, each tree
+    // taking one by its own draw
+    const species = (street && this.species[city]) || [this.shapes[0]];
+    const broadleaf = species.map(() => []);
+    for (let i = 0; i < byType[0].length; i += 7) broadleaf[Math.floor(byType[0][i + 6] * species.length) % species.length].push(...byType[0].slice(i, i + 7));
+    const standing = [...species.map((shape, k) => [shape, broadleaf[k]]), [this.shapes[1], byType[1]], [this.shapes[2], byType[2]]];
+    scene.trees = standing.map(([shape, list]) => this.squares(shape, list, 320, 8, 16)).filter(Boolean);
 
     scene.traffic = null;
     this.drawPlan(district);
@@ -1700,10 +2006,10 @@ export class Renderer {
   /// small things close to it; only what is in view when `planes` are given.
   drawPlants(program, point, planes, reach, countStat) {
     const gl = this.gl, scene = this.scene;
-    const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 1]];
+    const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 2]];
     for (const [list, range, stretched] of sets) {
       if (!list.length) continue;
-      gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y
+      gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y (2: and z, for a unit box)
       for (const plant of list) {
         gl.bindVertexArray(plant.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
@@ -1757,14 +2063,22 @@ export class Renderer {
 
   /// Draws the district seen from straight above, once: where buildings, trees and water are.
   drawPlan(district) {
-    const gl = this.gl, scene = this.scene, bounds = district.bounds, size = this.planSize, margin = 260;
+    const gl = this.gl, scene = this.scene, bounds = district.bounds, margin = 260;
     const box = [bounds.minX - margin, bounds.minZ - margin,
                  1 / (bounds.maxX - bounds.minX + margin * 2), 1 / (bounds.maxZ - bounds.minZ + margin * 2)];
     scene.box = box;
+    // Everything on this map is blurred over 4 m, so a texel of 2 m says as much as one of 1 m. A
+    // phone gets the smallest square that keeps to that, and 4 bits a channel (16 levels: the
+    // marks are 0, 0.8 and 1, and the blur is smooth over 8 m or more, so steps do not show).
+    const wide = Math.max(1 / box[2], 1 / box[3]);
+    let size = this.planLargest;
+    if (this.tier.planTexel) while (size > 512 && wide / (size / 2) <= this.tier.planTexel) size /= 2;
+    const format = this.tier.planCompact ? gl.RGBA4 : gl.RGBA8;
+    scene.planBytes = size * size * (this.tier.planCompact ? 2 : 4) * 4 / 3;      // with its mip levels
     const texture = mipmapped => {
       const map = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, map);
-      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, gl.RGBA8, size, size);
+      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, format, size, size);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1776,11 +2090,11 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, size, size);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, size, size);       // only the stencil is used here: 1 byte a pixel
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, info, 0);
     gl.viewport(0, 0, size, size);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
@@ -1793,8 +2107,20 @@ export class Renderer {
     gl.colorMask(true, false, false, false);
     paint('plan', [1, 0, 0, 0]);
     for (const chunk of scene.chunks) {
+      decode(gl, this.programs.plan, chunk);
       gl.bindVertexArray(chunk.vao);
-      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
+    }
+    paint('planProp', [1, 0, 0, 0]);
+    for (const prop of scene.props) {
+      if (!prop.onPlan) continue;
+      gl.bindVertexArray(prop.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, prop.buffer);
+      for (const part of prop.parts) {
+        gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, part.start * 28);
+        gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, part.start * 28 + 16);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, prop.vertices, part.count);
+      }
     }
     gl.colorMask(false, false, false, true);
     paint('planTree', [0, 0, 0, 0.8]);
@@ -1833,7 +2159,7 @@ export class Renderer {
     }
     gl.colorMask(true, true, true, true);
 
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, null);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, null);
     const blur = this.programs.blur;
     gl.useProgram(blur.program);
     gl.uniform1i(blur.at('uSource'), 2);
@@ -1848,6 +2174,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, info);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.DITHER);
     gl.deleteFramebuffer(target);
     gl.deleteRenderbuffer(stencil);
     gl.deleteTexture(spare);
@@ -1861,6 +2188,7 @@ export class Renderer {
     scene.lightView = lookAt([centre[0] + scene.sun[0] * 3000, scene.sun[1] * 3000, centre[2] + scene.sun[2] * 3000], centre);
     const [low, high] = this.lightBox([bounds.minX - 30, bounds.maxX + 30], bounds.maxH + 30, [bounds.minZ - 30, bounds.maxZ + 30]);
     scene.depth = [low[2], high[2]];
+    this.fitBroad(Math.max(high[0] - low[0], high[1] - low[1]));
     scene.light = this.lightMatrix(low, high);
     scene.nearAt = null;
     this.renderShadows(this.broad, scene.light);
@@ -1920,12 +2248,20 @@ export class Renderer {
     const nearby = around ? scene.details.filter(d => away(d, around) < DETAIL_RANGE) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
+      decode(gl, this.programs.shadow, chunk);
       gl.bindVertexArray(chunk.vao);
-      gl.drawElements(gl.TRIANGLES, chunk.count, gl.UNSIGNED_INT, 0);
+      gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
     }
     if (scene.relief) {
-      gl.bindVertexArray(scene.relief.vao);
-      gl.drawElements(gl.TRIANGLES, scene.relief.count, gl.UNSIGNED_INT, 0);
+      const relief = this.programs.shadowRelief;
+      gl.useProgram(relief.program);
+      gl.uniformMatrix4fv(relief.at('uLight'), false, light);
+      gl.uniform4fv(relief.at('uGrid'), scene.relief.start);
+      for (const tile of scene.relief.tiles) {
+        gl.bindVertexArray(tile.vao);
+        gl.uniform1f(relief.at('uRow'), tile.row);
+        gl.drawElements(gl.TRIANGLE_STRIP, tile.count, gl.UNSIGNED_SHORT, 0);
+      }
     }
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
@@ -1992,6 +2328,7 @@ export class Renderer {
     gl.uniform2f(p.at('uFog'), frame.fogStart, frame.fogRange);
     gl.uniform1f(p.at('uTime'), frame.time);
     gl.uniform1i(p.at('uCity'), scene.city);
+    gl.uniform1i(p.at('uStreet'), scene.street ? 1 : 0);
     gl.uniform1i(p.at('uShadow'), 0);
     gl.uniform1f(p.at('uTexel'), 1 / this.broad.size);
     gl.uniformMatrix4fv(p.at('uLightNear'), false, scene.nearLight || scene.light);
@@ -2015,7 +2352,8 @@ export class Renderer {
       gl.uniform3fv(p.at('uLookStreet'), lk.street);
       gl.uniform2fv(p.at('uLookDepth'), lk.depth);
     }
-    if (name === 'ground' || name === 'water') {
+    if (name === 'groundRelief') gl.uniform4fv(p.at('uGrid'), scene.relief.start);
+    if (name === 'ground' || name === 'groundRelief' || name === 'water') {
       gl.uniform1i(p.at('uInfo'), 2);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);
@@ -2044,8 +2382,8 @@ export class Renderer {
     }
     this.stats.draws = 0;
     this.stats.tris = 0;
-    const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2 + this.planSize ** 2 * 4;
-    this.stats.memBytes = (scene?.gpuBytes || 0) + shadowBytes;
+    const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
+    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(0.03, 0.08, 0.15, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -2057,15 +2395,17 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.broad.map);
 
-    const drawEls = (count, offset = 0) => {
-      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, offset);
+    const drawEls = (count, offset = 0, type = gl.UNSIGNED_INT) => {
+      gl.drawElements(gl.TRIANGLES, count, type, offset);
       this.stats.draws++;
       this.stats.tris += count / 3;
     };
     const quad = vao => { gl.bindVertexArray(vao); drawEls(6); };
     const layers = () => {
-      gl.bindVertexArray(scene.ground.vao);
-      drawEls(scene.ground.count);
+      for (const part of scene.ground) {
+        gl.bindVertexArray(part.vao);
+        drawEls(part.count, 0, part.type);
+      }
     };
 
     // the sky first; then the ground, its layers painted in order
@@ -2080,8 +2420,14 @@ export class Renderer {
       this.use('ground', frame);
       quad(scene.land);                                   // the far distance
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
-      gl.bindVertexArray(scene.relief.vao);
-      drawEls(scene.relief.count);
+      const relief = this.use('groundRelief', frame);
+      for (const tile of scene.relief.tiles) {
+        gl.bindVertexArray(tile.vao);
+        gl.uniform1f(relief.at('uRow'), tile.row);
+        gl.drawElements(gl.TRIANGLE_STRIP, tile.count, gl.UNSIGNED_SHORT, 0);
+        this.stats.draws++;
+        this.stats.tris += tile.triangles;
+      }
       if (scene.sea) { this.use('water', frame); quad(scene.sea); }
       const ground = this.use('ground', frame);
       gl.uniform1f(ground.at('uLift'), 0.12);
@@ -2102,13 +2448,14 @@ export class Renderer {
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    this.use('building', frame);
+    const buildingProgram = this.use('building', frame);
     const planes = frame.planes || frustum(frame.viewProj);
     const nearby = scene.details.filter(d => away(d, frame.eye) < DETAIL_RANGE);
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
+      decode(gl, buildingProgram, chunk);
       gl.bindVertexArray(chunk.vao);
-      drawEls(chunk.count);
+      drawEls(chunk.count, 0, chunk.type);
     }
 
     gl.disable(gl.CULL_FACE);
@@ -2150,8 +2497,9 @@ export class Renderer {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+      decode(gl, mark, chunk);
       gl.bindVertexArray(chunk.vao);
-      drawEls(count, start * 4);
+      drawEls(count, start * chunk.bytes, chunk.type);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (frame.drone) this.drawDrone(frame);

@@ -1,6 +1,6 @@
 # MetaCity web (PWA)
 
-The app's 3D districts in a browser: Tokyo, Paris, New York, London and Bali (23 districts).
+The app's 3D districts in a browser: Tokyo, Paris, New York, London, Bali, Seoul and Busan (30 districts).
 Plain WebGL 2: no library, no build step.
 
 ```bash

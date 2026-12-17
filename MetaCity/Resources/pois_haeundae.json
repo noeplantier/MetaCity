@@ -1,0 +1,55 @@
+{
+  "districtId": "Haeundae",
+  "pois": [
+    {
+      "id": "haeundae_beach",
+      "name": "Haeundae Beach",
+      "category": "beach",
+      "tier": "featured",
+      "latitude": 35.15818,
+      "longitude": 129.16118,
+      "description": "Busan's most famous beach: about 1.5 km of sand backed by high-rise hotels and apartments. It fills with swimmers in July and August and hosts a sand sculpture festival in early summer.",
+      "partnerURL": null
+    },
+    {
+      "id": "haeundae_lct",
+      "name": "Haeundae LCT Landmark Tower",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 35.16065,
+      "longitude": 129.16892,
+      "description": "A 101-storey tower of 411 m at the eastern end of the beach, opened in 2019: the tallest building in Busan and the second tallest in Korea.",
+      "partnerURL": null
+    },
+    {
+      "id": "busan_sea_life_aquarium",
+      "name": "Busan Sea Life Aquarium",
+      "category": "attraction",
+      "tier": "featured",
+      "latitude": 35.15919,
+      "longitude": 129.16102,
+      "description": "Aquarium on the beachfront, with an underwater tunnel and a large shark tank.",
+      "partnerURL": null
+    },
+    {
+      "id": "haeundae_market",
+      "name": "Haeundae Traditional Market",
+      "category": "shop",
+      "tier": "standard",
+      "latitude": 35.16155,
+      "longitude": 129.16243,
+      "description": "A covered market a few streets behind the beach, known for fish cakes, seafood and street snacks.",
+      "partnerURL": null
+    },
+    {
+      "id": "grand_josun_busan",
+      "name": "Grand Josun Busan",
+      "category": "hotel",
+      "tier": "standard",
+      "latitude": 35.16003,
+      "longitude": 129.16315,
+      "description": "Five-star hotel on the beachfront, from the Josun group that also runs the Westin Josun on Dongbaek Island.",
+      "partnerURL": null
+    }
+  ]
+}

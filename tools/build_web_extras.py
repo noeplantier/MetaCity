@@ -19,7 +19,7 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "MetaCity", "Resources")
 OUTPUT = os.path.join(ROOT, "tools", "web_extras")
-CITIES = ["tokyo", "paris", "newyork", "london", "denpasar"]
+CITIES = ["tokyo", "paris", "newyork", "london", "denpasar", "seoul", "busan"]
 ZOOM = 13
 
 # ---------------------------------------------------------------------------------- tag values

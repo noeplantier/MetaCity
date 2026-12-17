@@ -40,7 +40,7 @@ function detectTier() {
   const top = clamp(dpr, 1, mobile || tablet ? 3 : SHARP);
   const sharp = forced ? { antialias: true, minQ: forced, maxQ: forced, initQ: forced }
     : { antialias: true, minQ: clamp(dpr / 2, 1, 1.5), maxQ: top, initQ: top };
-  if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, canopyReach: 380 };
+  if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, shadowTexel: 2, planTexel: 2, planCompact: true, canopyReach: 380 };
   if (tablet) return { name: 'tablet', ...sharp, shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
   return { name: 'desktop', ...sharp, shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
 }
@@ -226,7 +226,7 @@ async function open(city, district) {
     avgFrameMs = 14;
     recoveryStreak = 0;
     traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
-                                       level: renderer.waterLevel, bounds: geo.bounds });
+                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals });
     lastPlanes = null;
     traffic.fill(null, trafficBudget);
     renderer.setTraffic(traffic);
@@ -1271,7 +1271,7 @@ async function saveOffline() {
       await cache.add(files[i]);
       button.textContent = `Enregistrement… ${Math.round((i + 1) / files.length * 100)} %`;
     }
-    button.textContent = 'Les 5 villes sont disponibles hors ligne';
+    button.textContent = 'Les 7 villes sont disponibles hors ligne';
   } catch {
     button.textContent = 'Échec : réessayer avec une connexion';
     button.disabled = false;

@@ -3,7 +3,7 @@
 //
 // Part numbers (materials, see MOVER_FS): 0 paint, 1 glass, 2 black trim and tyres, 3 headlight,
 // 4 white, 5 skin, 6 tail light, 7 aluminium, 8 hair, 9 trousers, 10 lit sign, 11 sleeve,
-// 12 hand, 13 shoe, 16 jacket, 17 wood, 18 foam.
+// 12 hand, 13 shoe, 16 jacket, 17 wood, 18 foam, 19 signal lens (lit in the colour it is given).
 
 import { triangle, quad, block, brick, beam, drum, loft, wheel, wheels, lights } from './shapes.js';
 
@@ -299,6 +299,13 @@ function boat(city) {
 
 // --------------------------------------------------------------------------- seen from afar
 
+/// The lit lens of a signal, drawn over its dark one: a small slab facing +x.
+function lens() {
+  const out = [];
+  brick(out, 0, 0.05, -0.11, 0.11, -0.11, 0.11, 19);
+  return out;
+}
+
 function simple(city) {
   const car = (roof, sign) => {
     const out = [];
@@ -354,12 +361,12 @@ function simple(city) {
     wake(hull, -10.6, 5.5, 18);
   }
   const taxi = city === 'london' || city === 'tokyo' ? car(1.85, true) : car(1.48, true);
-  return { car: car(1.48), suv: car(1.72), van, taxi, decker, bus, scooter, person, walker: person, train, boat: hull };
+  return { car: car(1.48), suv: car(1.72), van, taxi, decker, bus, scooter, person, walker: person, train, boat: hull, lamp: lens() };
 }
 
 // half length and half width of each one's shade on the ground
 export const SHADE = { car: [2.5, 1.25], suv: [2.5, 1.3], van: [2.8, 1.3], taxi: [2.5, 1.25], decker: [5.7, 1.6], bus: [5.9, 1.6],
-                       scooter: [0.95, 0.45], person: [0.42, 0.42], walker: [0.42, 0.42], train: [11.0, 1.9], boat: null };
+                       scooter: [0.95, 0.45], person: [0.42, 0.42], walker: [0.42, 0.42], train: [11.0, 1.9], boat: null, lamp: null };
 
 /// Every kind's {near, far} vertices for a city: its own taxi, boat and side of the road.
 export function moverShapes(city) {
@@ -367,7 +374,7 @@ export function moverShapes(city) {
   const tall = city === 'london' || city === 'tokyo';
   const near = { car: saloon('car'), suv: saloon('suv'), van: van(), taxi: saloon(tall ? 'cab' : 'car', true),
                  decker: decker(kerb), bus: bus(kerb), scooter: scooter(), person: walker(false), walker: walker(true),
-                 train: coach(), boat: boat(city) };
+                 train: coach(), boat: boat(city), lamp: lens() };
   const far = simple(city);
   return Object.fromEntries(Object.keys(near).map(kind => [kind, { near: new Float32Array(near[kind]), far: new Float32Array(far[kind]) }]));
 }

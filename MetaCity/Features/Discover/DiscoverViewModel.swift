@@ -248,7 +248,7 @@ final class DiscoverViewModel: ObservableObject {
     /// All city IDs shown in the UI — Europe + Tokyo + North America + Indonesia (Phase 6 re-integration).
     static let visibleCityIds: Set<String> = [
         "paris", "bordeaux", "london", "madrid", "rome",
-        "tokyo", "newyork", "losangeles", "vancouver", "sanfrancisco",
+        "tokyo", "seoul", "busan", "newyork", "losangeles", "vancouver", "sanfrancisco",
         "jakarta", "bandung", "denpasar", "yogyakarta"
     ]
 
