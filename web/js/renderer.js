@@ -750,19 +750,45 @@ void main() {
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
 
+// The relief is kept as its grid of heights: the vertex number gives the column and the row (see
+// reliefGrid in worker.js). RELIEF_VS turns the ground shader into that version and RELIEF_SHADOW_VS
+// is the shadow pass's; neither has any other attribute than the height.
+const RELIEF_VS = source => source.replace('#version 300 es', '#version 300 es\n#define RELIEF 1');
+const RELIEF_IN = `layout(location = 0) in float aHeight;     // tenths of a metre
+uniform vec4 uGrid;                                // first column, first row, spacing, columns
+uniform float uRow;                                // the row this tile starts at`;
+const RELIEF_AT = `vec3(uGrid.x + float(gl_VertexID % int(uGrid.w)) * uGrid.z, aHeight * 0.1,
+                      uGrid.y + (uRow + float(gl_VertexID / int(uGrid.w))) * uGrid.z)`;
+
+const RELIEF_SHADOW_VS = `#version 300 es
+${RELIEF_IN}
+uniform mat4 uLight;
+void main() { gl_Position = uLight * vec4(${RELIEF_AT}, 1.0); }`;
+
 const GROUND_VS = `#version 300 es
+#ifdef RELIEF
+${RELIEF_IN}
+#else
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec2 aUV;
 layout(location = 2) in float aKind;
+#endif
 uniform mat4 uViewProj;
 uniform float uLift;
 out vec3 vWorld;
 out vec2 vUV;
 flat out int vKind;
 void main() {
-  vWorld = aPos + vec3(0.0, uLift, 0.0);
+#ifdef RELIEF
+  vec3 pos = ${RELIEF_AT};
+  vUV = pos.xz;
+  vKind = 19;                                      // G.LAND
+#else
+  vec3 pos = aPos;
   vUV = aUV;
   vKind = int(aKind + 0.5);
+#endif
+  vWorld = pos + vec3(0.0, uLift, 0.0);
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
@@ -1594,6 +1620,7 @@ export class Renderer {
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
+      groundRelief: this.program(RELIEF_VS(GROUND_VS), GROUND_FS),
       water: this.program(GROUND_VS, WATER_FS),
       tree: this.program(TREE_VS, TREE_FS),
       mover: this.program(MOVER_VS, MOVER_FS),
@@ -1601,6 +1628,7 @@ export class Renderer {
       blob: this.program(BLOB_VS, BLOB_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
+      shadowRelief: this.program(RELIEF_SHADOW_VS, EMPTY_FS),
       treeShadow: this.program(TREE_SHADOW_VS, EMPTY_FS),
       mark: this.program(MARK_VS, MARK_FS),
       plan: this.program(PLAN_VS, MARK_FS),
@@ -1611,9 +1639,10 @@ export class Renderer {
       blur: this.program(SKY_VS, BLUR_FS),
     };
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    this.broad = this.shadowBuffer(Math.min(this.tier.shadowBroad || 4096, largest));    // the whole district
+    this.broadLargest = Math.min(this.tier.shadowBroad || 4096, largest);
+    this.broad = this.shadowBuffer(this.tier.shadowTexel ? 1024 : this.broadLargest);    // the whole district
     this.close = this.shadowBuffer(Math.min(this.tier.shadowClose || 2048, largest));    // around the point of view
-    this.planSize = Math.min(2048, largest);
+    this.planLargest = Math.min(2048, largest);
 
     const upload = data => {
       const buffer = gl.createBuffer();
@@ -1662,6 +1691,19 @@ export class Renderer {
     this.plan = null;
   }
 
+  /// A phone sizes the map of the whole district to it: the same metres a texel everywhere, not the same
+  /// count of texels, so that a small district does not spend 8 MB on shadows finer than a big one's.
+  fitBroad(span) {
+    if (!this.tier.shadowTexel) return;
+    let size = this.broadLargest;
+    while (size > 1024 && span / (size / 2) <= this.tier.shadowTexel) size /= 2;
+    if (size === this.broad.size) return;
+    const gl = this.gl;
+    gl.deleteTexture(this.broad.map);
+    gl.deleteFramebuffer(this.broad.target);
+    this.broad = this.shadowBuffer(size);
+  }
+
   shadowBuffer(size) {
     const gl = this.gl, map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, map);
@@ -1707,6 +1749,31 @@ export class Renderer {
     this.scene.owned.push(buffer);
     this.scene.gpuBytes = (this.scene.gpuBytes || 0) + (data?.byteLength || 0);
     return buffer;
+  }
+
+  /// The relief as strips over a grid of heights, in tiles that share one index buffer; a tile is a
+  /// run of rows, and the last may be shorter (it uses the start of the same indices, up to the
+  /// end of its last strip).
+  relief({ grid, heights, rows, indices }) {
+    const gl = this.gl, [nx, nz] = grid;
+    gl.bindVertexArray(null);
+    const heightBuffer = this.buffer(gl.ARRAY_BUFFER, heights), indexBuffer = this.buffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+    const tiles = [];
+    for (let first = 0; first < nz - 1;) {
+      const count = Math.min(rows, nz - first);
+      tiles.push({
+        row: first,
+        count: (count - 1) * (nx * 2 + 2) - 2,
+        triangles: (count - 1) * (nx - 1) * 2,
+        vao: this.array(() => {
+          gl.bindBuffer(gl.ARRAY_BUFFER, heightBuffer);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 1, gl.SHORT, false, 0, first * nx * 2);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
+        }),
+      });
+      first += count - 1;
+    }
+    return { start: Float32Array.of(grid[2], grid[3], grid[4], nx), tiles };
   }
 
   array(setup) {
@@ -1790,10 +1857,19 @@ export class Renderer {
       gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 24, 20);
       this.buffer(gl.ELEMENT_ARRAY_BUFFER, indices);
     });
-    scene.ground = { vao: groundVao(district.ground.vertices, district.ground.indices),
-                     count: district.ground.indices.length };
-    scene.relief = district.relief && { vao: groundVao(district.relief.vertices, district.relief.indices),
-                                        count: district.relief.indices.length };
+    // the flat layers come in parts of 16-bit indices, to be drawn in order
+    scene.ground = district.ground.parts.map(part => ({
+      vao: this.array(() => {
+        this.buffer(gl.ARRAY_BUFFER, part.vertices);
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+        gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 12);
+        gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 24, 20);
+        this.buffer(gl.ELEMENT_ARRAY_BUFFER, part.indices);
+      }),
+      count: part.indices.length,
+      type: part.indices instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT,
+    }));
+    scene.relief = district.relief && this.relief(district.relief);
 
     const pad = 6000, x0 = bounds.minX - pad, x1 = bounds.maxX + pad, z0 = bounds.minZ - pad, z1 = bounds.maxZ + pad;
     const sheet = y => {
@@ -1968,14 +2044,22 @@ export class Renderer {
 
   /// Draws the district seen from straight above, once: where buildings, trees and water are.
   drawPlan(district) {
-    const gl = this.gl, scene = this.scene, bounds = district.bounds, size = this.planSize, margin = 260;
+    const gl = this.gl, scene = this.scene, bounds = district.bounds, margin = 260;
     const box = [bounds.minX - margin, bounds.minZ - margin,
                  1 / (bounds.maxX - bounds.minX + margin * 2), 1 / (bounds.maxZ - bounds.minZ + margin * 2)];
     scene.box = box;
+    // Everything on this map is blurred over 4 m, so a texel of 2 m says as much as one of 1 m. A
+    // phone gets the smallest square that keeps to that, and 4 bits a channel (16 levels: the
+    // marks are 0, 0.8 and 1, and the blur is smooth over 8 m or more, so steps do not show).
+    const wide = Math.max(1 / box[2], 1 / box[3]);
+    let size = this.planLargest;
+    if (this.tier.planTexel) while (size > 512 && wide / (size / 2) <= this.tier.planTexel) size /= 2;
+    const format = this.tier.planCompact ? gl.RGBA4 : gl.RGBA8;
+    scene.planBytes = size * size * (this.tier.planCompact ? 2 : 4) * 4 / 3;      // with its mip levels
     const texture = mipmapped => {
       const map = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, map);
-      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, gl.RGBA8, size, size);
+      gl.texStorage2D(gl.TEXTURE_2D, mipmapped ? Math.floor(Math.log2(size)) + 1 : 1, format, size, size);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mipmapped ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1987,11 +2071,11 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
-    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, size, size);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, size, size);       // only the stencil is used here: 1 byte a pixel
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, info, 0);
     gl.viewport(0, 0, size, size);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
@@ -2056,7 +2140,7 @@ export class Renderer {
     }
     gl.colorMask(true, true, true, true);
 
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, null);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, null);
     const blur = this.programs.blur;
     gl.useProgram(blur.program);
     gl.uniform1i(blur.at('uSource'), 2);
@@ -2071,6 +2155,7 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, info);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.enable(gl.DITHER);
     gl.deleteFramebuffer(target);
     gl.deleteRenderbuffer(stencil);
     gl.deleteTexture(spare);
@@ -2084,6 +2169,7 @@ export class Renderer {
     scene.lightView = lookAt([centre[0] + scene.sun[0] * 3000, scene.sun[1] * 3000, centre[2] + scene.sun[2] * 3000], centre);
     const [low, high] = this.lightBox([bounds.minX - 30, bounds.maxX + 30], bounds.maxH + 30, [bounds.minZ - 30, bounds.maxZ + 30]);
     scene.depth = [low[2], high[2]];
+    this.fitBroad(Math.max(high[0] - low[0], high[1] - low[1]));
     scene.light = this.lightMatrix(low, high);
     scene.nearAt = null;
     this.renderShadows(this.broad, scene.light);
@@ -2148,9 +2234,15 @@ export class Renderer {
       gl.drawElements(gl.TRIANGLES, chunk.count, chunk.type, 0);
     }
     if (scene.relief) {
-      decode(gl, this.programs.shadow, null);                // the relief keeps its positions in metres
-      gl.bindVertexArray(scene.relief.vao);
-      gl.drawElements(gl.TRIANGLES, scene.relief.count, gl.UNSIGNED_INT, 0);
+      const relief = this.programs.shadowRelief;
+      gl.useProgram(relief.program);
+      gl.uniformMatrix4fv(relief.at('uLight'), false, light);
+      gl.uniform4fv(relief.at('uGrid'), scene.relief.start);
+      for (const tile of scene.relief.tiles) {
+        gl.bindVertexArray(tile.vao);
+        gl.uniform1f(relief.at('uRow'), tile.row);
+        gl.drawElements(gl.TRIANGLE_STRIP, tile.count, gl.UNSIGNED_SHORT, 0);
+      }
     }
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
@@ -2241,7 +2333,8 @@ export class Renderer {
       gl.uniform3fv(p.at('uLookStreet'), lk.street);
       gl.uniform2fv(p.at('uLookDepth'), lk.depth);
     }
-    if (name === 'ground' || name === 'water') {
+    if (name === 'groundRelief') gl.uniform4fv(p.at('uGrid'), scene.relief.start);
+    if (name === 'ground' || name === 'groundRelief' || name === 'water') {
       gl.uniform1i(p.at('uInfo'), 2);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);
@@ -2270,8 +2363,8 @@ export class Renderer {
     }
     this.stats.draws = 0;
     this.stats.tris = 0;
-    const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2 + this.planSize ** 2 * 4;
-    this.stats.memBytes = (scene?.gpuBytes || 0) + shadowBytes;
+    const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
+    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(0.03, 0.08, 0.15, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -2290,8 +2383,10 @@ export class Renderer {
     };
     const quad = vao => { gl.bindVertexArray(vao); drawEls(6); };
     const layers = () => {
-      gl.bindVertexArray(scene.ground.vao);
-      drawEls(scene.ground.count);
+      for (const part of scene.ground) {
+        gl.bindVertexArray(part.vao);
+        drawEls(part.count, 0, part.type);
+      }
     };
 
     // the sky first; then the ground, its layers painted in order
@@ -2306,8 +2401,14 @@ export class Renderer {
       this.use('ground', frame);
       quad(scene.land);                                   // the far distance
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
-      gl.bindVertexArray(scene.relief.vao);
-      drawEls(scene.relief.count);
+      const relief = this.use('groundRelief', frame);
+      for (const tile of scene.relief.tiles) {
+        gl.bindVertexArray(tile.vao);
+        gl.uniform1f(relief.at('uRow'), tile.row);
+        gl.drawElements(gl.TRIANGLE_STRIP, tile.count, gl.UNSIGNED_SHORT, 0);
+        this.stats.draws++;
+        this.stats.tris += tile.triangles;
+      }
       if (scene.sea) { this.use('water', frame); quad(scene.sea); }
       const ground = this.use('ground', frame);
       gl.uniform1f(ground.at('uLift'), 0.12);

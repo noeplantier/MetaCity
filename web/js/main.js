@@ -40,7 +40,7 @@ function detectTier() {
   const top = clamp(dpr, 1, mobile || tablet ? 3 : SHARP);
   const sharp = forced ? { antialias: true, minQ: forced, maxQ: forced, initQ: forced }
     : { antialias: true, minQ: clamp(dpr / 2, 1, 1.5), maxQ: top, initQ: top };
-  if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, canopyReach: 380 };
+  if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, shadowTexel: 2, planTexel: 2, planCompact: true, canopyReach: 380 };
   if (tablet) return { name: 'tablet', ...sharp, shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
   return { name: 'desktop', ...sharp, shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
 }
