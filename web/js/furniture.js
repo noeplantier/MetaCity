@@ -184,7 +184,8 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
 
   // along the pavements, one thing every so often, on alternate sides
   const bali = city === 'denpasar';
-  let count = 0, docks = 0;
+  let count = 0;
+  let docks = 0;
   for (const r of roads) {
     if (r.kind < (bali ? 1 : 2) || r.kind > 5) continue;
     let carry = 8 + rnd() * 20, side = rnd() < 0.5 ? 1 : -1;

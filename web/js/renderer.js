@@ -373,9 +373,9 @@ void main() {
       vec3 sign = pick < 0.2 ? vec3(0.64, 0.14, 0.12) : pick < 0.4 ? vec3(0.10, 0.28, 0.46) : pick < 0.6 ? vec3(0.12, 0.34, 0.24)
                 : pick < 0.8 ? vec3(0.90, 0.88, 0.82) : vec3(0.16, 0.15, 0.15);
       if (uCity == 1) sign = mix(sign, vec3(dot(sign, vec3(0.333))), 0.4);    // muted Paris fronts
-      if (uCity == 0 && pick < 0.6) sign = pick < 0.2 ? vec3(0.93, 0.20, 0.18) : pick < 0.4 ? vec3(0.14, 0.52, 0.90) : vec3(0.97, 0.72, 0.10);
       if (uCity == 5 && pick < 0.7) sign = pick < 0.14 ? vec3(0.90, 0.14, 0.16) : pick < 0.28 ? vec3(0.98, 0.82, 0.12) : pick < 0.42 ? vec3(0.10, 0.40, 0.86)
                                          : pick < 0.56 ? vec3(0.10, 0.60, 0.32) : vec3(0.94, 0.94, 0.92);
+      if (uCity == 0 && pick < 0.6) sign = pick < 0.2 ? vec3(0.93, 0.20, 0.18) : pick < 0.4 ? vec3(0.14, 0.52, 0.90) : vec3(0.97, 0.72, 0.10);
       float shop = band(vUV.x / 4.2, 0.07, 0.93, wuv.x / 4.2) * (1.0 - smoothstep(2.6, 2.7 + wy, hy));
       vec3 inner = mix(vec3(0.17, 0.21, 0.27), vec3(0.50, 0.40, 0.26), noise(vec2((vUV.x - slide.x) * 0.9, (hy - slide.y) * 1.6) + pick * 40.0) * 0.8);
       inner *= 1.0 - 0.6 * band(vUV.x / 1.4, 0.0, 0.05, wuv.x / 1.4);        // glazing bars
