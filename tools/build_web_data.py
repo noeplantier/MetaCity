@@ -176,135 +176,6 @@ def middle(points):
     return sum(p["x"] for p in points) / len(points), sum(p["z"] for p in points) / len(points)
 
 
-# Gwangan Bridge (Busan), the one great bridge the web viewer draws in full (web/js/gwangan.js).
-# In OpenStreetMap it is flat lines on the sea. Here the lines get heights, in the bridge's own coding: a
-# crossing with a level of 20 to 119 is a deck (level - 19) * 0.6 m above the sea, and 125 and 126 are the lower
-# and the upper deck of the suspended span, which carries the pylons, cables and truss. Heights are typical
-# (a double deck 49.2 and 56.4 m above the quays over the span, ramps of 3.5 % to the district's edge), not surveyed.
-GWANGAN_ROAD = "광안대로"
-DECK_STEP, DECK_STACK, DECK_GRADE, DECK_FLOOR = 0.6, 7.2, 0.035, 14.0
-SPAN_LEVELS, SPAN_HEIGHTS, SPAN_WIDTH, PIECE = (125, 126), (49.2, 56.4), 24.0, 26.0
-
-
-def _arc(line):
-    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(line, line[1:]))
-
-
-def _near(a, b, within=12.0):
-    return math.hypot(a[0] - b[0], a[1] - b[1]) < within
-
-
-def _away(p, line):
-    """Distance from a point to a polyline."""
-    best = 1e9
-    for a, b in zip(line, line[1:]):
-        dx, dz = b[0] - a[0], b[1] - a[1]
-        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz or 1.0)))
-        best = min(best, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t))
-    return best
-
-
-def great_bridges(ident, data, extras):
-    """Gives the crossings of a suspension bridge their heights. Nothing changes where there is none: the
-    suspended span is the longest crossing, straight, over 800 m, with a twin running the other way."""
-    crossings = extras.get("bridges") or []
-    lines = [[(p["p"][i] / 10, p["p"][i + 1] / 10) for i in range(0, len(p["p"]) - 1, 2)] for p in crossings]
-    if not lines:
-        return extras
-    main = max(range(len(lines)), key=lambda i: _arc(lines[i]))
-    if _arc(lines[main]) < 800 or len(lines[main]) != 2:
-        return extras
-    b, a = lines[main]                                       # the main runs from b to a; the twin from a to b
-    twin = next((i for i, line in enumerate(lines) if i != main and _arc(line) > 800
-                 and _near(line[0], a, 15) and _near(line[-1], b, 15)), None)
-    if twin is None:
-        return extras
-    length = _arc([a, b])
-    ux, uz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
-    along = lambda p: (p[0] - a[0]) * ux + (p[1] - a[1]) * uz
-    across = lambda p: (p[0] - a[0]) * -uz + (p[1] - a[1]) * ux
-    pylons = []
-    for building in data["buildings"]:
-        pts = [(q["x"], q["z"]) for q in building["polygon"]]
-        c = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
-        if building["heightMeters"] >= 90 and abs(across(c)) < 30 and 0.1 * length < along(c) < 0.9 * length:
-            pylons.append((along(c), str(building["osmID"])))
-    if len(pylons) != 2:
-        return extras
-    pylons.sort()
-    axis = [a] + [(a[0] + ux * t, a[1] + uz * t) for t, _ in pylons] + [b]
-
-    old = {"a": lines[twin][0], "b": lines[twin][-1]}
-    for line in lines:                                       # the decks meet the span on one axis
-        for end in (0, -1):
-            for name, target in (("a", a), ("b", b)):
-                if _near(line[end], old[name]) or _near(line[end], target):
-                    line[end] = target
-    lines[main], lines[twin] = list(reversed(axis)), list(axis)
-
-    # which crossings carry the lower deck and which the upper one, and how far each is from the span
-    chains, reach, side, near = {main: "low", twin: "high"}, {main: (0.0, 0.0), twin: (0.0, 0.0)}, {}, {}
-    todo = [("low", 1, a, 0.0), ("low", -1, b, 0.0), ("high", 1, b, 0.0), ("high", -1, a, 0.0)]
-    while todo:
-        chain, way, node, dist = todo.pop()
-        for i, line in enumerate(lines):
-            leaves = way > 0 and _near(line[0], node, 1.0)         # a deck that leaves the node goes on forwards,
-            arrives = way < 0 and _near(line[-1], node, 1.0)       # one that arrives at it comes from behind
-            if i in chains or not (leaves or arrives):
-                continue
-            chains[i], side[i], near[i] = chain, way, dist
-            reach[i] = (dist, dist + _arc(line)) if leaves else (dist + _arc(line), dist)
-            todo.append((chain, way, line[-1] if leaves else line[0], dist + _arc(line)))
-
-    lower = [lines[i] for i in chains if chains[i] == "low"]
-
-    def deck(i, line):
-        """The pieces of one crossing: each a level of its own, from the grade of the ramp."""
-        s0, s1 = reach[i]
-        total = _arc(line)
-        pieces, run = [], 0.0
-        for p, q in zip(line, line[1:]):
-            l = math.hypot(q[0] - p[0], q[1] - p[1])
-            parts = max(1, math.ceil(l / PIECE))
-            for k in range(parts):
-                u0, u1 = k / parts, (k + 1) / parts
-                pa = (p[0] + (q[0] - p[0]) * u0, p[1] + (q[1] - p[1]) * u0)
-                pb = (p[0] + (q[0] - p[0]) * u1, p[1] + (q[1] - p[1]) * u1)
-                mid = run + l * (u0 + u1) / 2
-                s = s0 + (s1 - s0) * mid / total
-                height = max(DECK_FLOOR, SPAN_HEIGHTS[0] - DECK_GRADE * s)
-                if chains[i] == "high":                      # above the lower deck where the two run together
-                    gap = min(_away(((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2), road) for road in lower)
-                    height += DECK_STACK * max(0.0, min(1.0, (22.0 - gap) / 10.0))
-                level = max(20, min(119, 19 + round(height / DECK_STEP)))
-                pieces.append((level, [pa, pb]))
-            run += l
-        return pieces
-
-    out, order = [], ["low", "high"]
-    for name in order:                                       # in the way the traffic runs: towards the span, over it, away
-        mine = [i for i in chains if chains[i] == name]
-        sequence = (sorted((i for i in mine if side.get(i) == -1), key=lambda i: -near[i])
-                    + [i for i in mine if i in (main, twin)]
-                    + sorted((i for i in mine if side.get(i) == 1), key=lambda i: near[i]))
-        for i in sequence:
-            if i in (main, twin):
-                out.append({"k": SPAN_LEVELS[order.index(name)] * 2, "w": SPAN_WIDTH,
-                            "p": [round(c * 10) for point in lines[i] for c in point]})
-                continue
-            width = max(crossings[i]["w"], 18) if crossings[i]["w"] > 7 else crossings[i]["w"]
-            for level, (pa, pb) in deck(i, lines[i]):
-                out.append({"k": level * 2, "w": width, "p": [round(c * 10) for point in (pa, pb) for c in point]})
-    for i, crossing in enumerate(crossings):
-        if i not in chains:
-            out.append(crossing)
-
-    gone = {osm for _, osm in pylons}
-    data["buildings"] = [b for b in data["buildings"] if str(b["osmID"]) not in gone]
-    drop = list(extras.get("dropRoads", [])) + [str(r["osmID"]) for r in data["roads"] if r.get("name") == GWANGAN_ROAD]
-    return {**extras, "bridges": out, "dropRoads": drop}
-
-
 def contains(points, x, z):
     hit = False
     for i, a in enumerate(points):
@@ -507,6 +378,135 @@ def merge(data, ident, extras):
                           seed=int(fnv(extra["osm"]) * 256) % 256))
     sacred_items, sacred_marks = temples(data, ident)
     return items + sacred_items, marks + sacred_marks
+
+
+# Gwangan Bridge (Busan), the one great bridge the web viewer draws in full (web/js/gwangan.js).
+# In OpenStreetMap it is flat lines on the sea. Here the lines get heights, in the bridge's own coding: a
+# crossing with a level of 20 to 119 is a deck (level - 19) * 0.6 m above the sea, and 125 and 126 are the lower
+# and the upper deck of the suspended span, which carries the pylons, cables and truss. Heights are typical
+# (a double deck 49.2 and 56.4 m above the quays over the span, ramps of 3.5 % to the district's edge), not surveyed.
+GWANGAN_ROAD = "광안대로"
+DECK_STEP, DECK_STACK, DECK_GRADE, DECK_FLOOR = 0.6, 7.2, 0.035, 14.0
+SPAN_LEVELS, SPAN_HEIGHTS, SPAN_WIDTH, PIECE = (125, 126), (49.2, 56.4), 24.0, 26.0
+
+
+def _arc(line):
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(line, line[1:]))
+
+
+def _near(a, b, within=12.0):
+    return math.hypot(a[0] - b[0], a[1] - b[1]) < within
+
+
+def _away(p, line):
+    """Distance from a point to a polyline."""
+    best = 1e9
+    for a, b in zip(line, line[1:]):
+        dx, dz = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz or 1.0)))
+        best = min(best, math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t))
+    return best
+
+
+def great_bridges(ident, data, extras):
+    """Gives the crossings of a suspension bridge their heights. Nothing changes where there is none: the
+    suspended span is the longest crossing, straight, over 800 m, with a twin running the other way."""
+    crossings = extras.get("bridges") or []
+    lines = [[(p["p"][i] / 10, p["p"][i + 1] / 10) for i in range(0, len(p["p"]) - 1, 2)] for p in crossings]
+    if not lines:
+        return extras
+    main = max(range(len(lines)), key=lambda i: _arc(lines[i]))
+    if _arc(lines[main]) < 800 or len(lines[main]) != 2:
+        return extras
+    b, a = lines[main]                                       # the main runs from b to a; the twin from a to b
+    twin = next((i for i, line in enumerate(lines) if i != main and _arc(line) > 800
+                 and _near(line[0], a, 15) and _near(line[-1], b, 15)), None)
+    if twin is None:
+        return extras
+    length = _arc([a, b])
+    ux, uz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    along = lambda p: (p[0] - a[0]) * ux + (p[1] - a[1]) * uz
+    across = lambda p: (p[0] - a[0]) * -uz + (p[1] - a[1]) * ux
+    pylons = []
+    for building in data["buildings"]:
+        pts = [(q["x"], q["z"]) for q in building["polygon"]]
+        c = (sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts))
+        if building["heightMeters"] >= 90 and abs(across(c)) < 30 and 0.1 * length < along(c) < 0.9 * length:
+            pylons.append((along(c), str(building["osmID"])))
+    if len(pylons) != 2:
+        return extras
+    pylons.sort()
+    axis = [a] + [(a[0] + ux * t, a[1] + uz * t) for t, _ in pylons] + [b]
+
+    old = {"a": lines[twin][0], "b": lines[twin][-1]}
+    for line in lines:                                       # the decks meet the span on one axis
+        for end in (0, -1):
+            for name, target in (("a", a), ("b", b)):
+                if _near(line[end], old[name]) or _near(line[end], target):
+                    line[end] = target
+    lines[main], lines[twin] = list(reversed(axis)), list(axis)
+
+    # which crossings carry the lower deck and which the upper one, and how far each is from the span
+    chains, reach, side, near = {main: "low", twin: "high"}, {main: (0.0, 0.0), twin: (0.0, 0.0)}, {}, {}
+    todo = [("low", 1, a, 0.0), ("low", -1, b, 0.0), ("high", 1, b, 0.0), ("high", -1, a, 0.0)]
+    while todo:
+        chain, way, node, dist = todo.pop()
+        for i, line in enumerate(lines):
+            leaves = way > 0 and _near(line[0], node, 1.0)         # a deck that leaves the node goes on forwards,
+            arrives = way < 0 and _near(line[-1], node, 1.0)       # one that arrives at it comes from behind
+            if i in chains or not (leaves or arrives):
+                continue
+            chains[i], side[i], near[i] = chain, way, dist
+            reach[i] = (dist, dist + _arc(line)) if leaves else (dist + _arc(line), dist)
+            todo.append((chain, way, line[-1] if leaves else line[0], dist + _arc(line)))
+
+    lower = [lines[i] for i in chains if chains[i] == "low"]
+
+    def deck(i, line):
+        """The pieces of one crossing: each a level of its own, from the grade of the ramp."""
+        s0, s1 = reach[i]
+        total = _arc(line)
+        pieces, run = [], 0.0
+        for p, q in zip(line, line[1:]):
+            l = math.hypot(q[0] - p[0], q[1] - p[1])
+            parts = max(1, math.ceil(l / PIECE))
+            for k in range(parts):
+                u0, u1 = k / parts, (k + 1) / parts
+                pa = (p[0] + (q[0] - p[0]) * u0, p[1] + (q[1] - p[1]) * u0)
+                pb = (p[0] + (q[0] - p[0]) * u1, p[1] + (q[1] - p[1]) * u1)
+                mid = run + l * (u0 + u1) / 2
+                s = s0 + (s1 - s0) * mid / total
+                height = max(DECK_FLOOR, SPAN_HEIGHTS[0] - DECK_GRADE * s)
+                if chains[i] == "high":                      # above the lower deck where the two run together
+                    gap = min(_away(((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2), road) for road in lower)
+                    height += DECK_STACK * max(0.0, min(1.0, (22.0 - gap) / 10.0))
+                level = max(20, min(119, 19 + round(height / DECK_STEP)))
+                pieces.append((level, [pa, pb]))
+            run += l
+        return pieces
+
+    out, order = [], ["low", "high"]
+    for name in order:                                       # in the way the traffic runs: towards the span, over it, away
+        mine = [i for i in chains if chains[i] == name]
+        sequence = (sorted((i for i in mine if side.get(i) == -1), key=lambda i: -near[i])
+                    + [i for i in mine if i in (main, twin)]
+                    + sorted((i for i in mine if side.get(i) == 1), key=lambda i: near[i]))
+        for i in sequence:
+            if i in (main, twin):
+                out.append({"k": SPAN_LEVELS[order.index(name)] * 2, "w": SPAN_WIDTH,
+                            "p": [round(c * 10) for point in lines[i] for c in point]})
+                continue
+            width = max(crossings[i]["w"], 18) if crossings[i]["w"] > 7 else crossings[i]["w"]
+            for level, (pa, pb) in deck(i, lines[i]):
+                out.append({"k": level * 2, "w": width, "p": [round(c * 10) for point in (pa, pb) for c in point]})
+    for i, crossing in enumerate(crossings):
+        if i not in chains:
+            out.append(crossing)
+
+    gone = {osm for _, osm in pylons}
+    data["buildings"] = [b for b in data["buildings"] if str(b["osmID"]) not in gone]
+    drop = list(extras.get("dropRoads", [])) + [str(r["osmID"]) for r in data["roads"] if r.get("name") == GWANGAN_ROAD]
+    return {**extras, "bridges": out, "dropRoads": drop}
 
 
 def build_district(district):

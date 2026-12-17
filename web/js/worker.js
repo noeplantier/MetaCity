@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('furniture.js', 'bali.js', 'gwangan.js');
+importScripts('furniture.js', 'bali.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -1952,6 +1952,8 @@ function atStreetLevel(list, roads) {
   for (const path of decks) if (path.width <= 3.6 && path.points.every(beside)) flat.add(path);
   return flat;
 }
+
+importScripts('gwangan.js');         // the great bridges: decks with a height of their own, the suspension span
 
 /// Bridges over water get sides and piers; viaducts get a deck in the air, on pillars, that comes
 /// down to the street where a road viaduct ends. Returns the lines vehicles and trains follow up there.
