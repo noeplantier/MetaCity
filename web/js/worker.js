@@ -1135,6 +1135,125 @@ const LANDMARKS = {
     })));
   },
 
+  36(mesh, b, info) {           // Jiyu Gakuen Myonichikan: Wright's school, a tall hall between two low wings
+    const { ring, box } = b;
+    const school = { ...info, style: STYLE.government };
+    let { ux, uz } = box;
+    let wx = -uz, wz = ux;                                  // w runs across the building, towards the lawn (south)
+    if (wz < 0) { wx = -wx; wz = -wz; ux = -ux; uz = -uz; }
+    const at = (u, w, y) => [box.cx + ux * u + wx * w, y, box.cz + uz * u + wz * w];
+    const L = box.len, W = box.wid, eave = 8.4;
+    // the wings and the cross band: pale stucco over a low stone foot, a stone cornice, a low green copper roof
+    painted(mesh, [168, 156, 126], () => mesh.walls(ring, 0, 1.1, M.STONE, school));
+    painted(mesh, [236, 224, 190], () => mesh.walls(ring, 1.1, eave - 0.6, M.WALL, school, 2.7));
+    painted(mesh, [206, 194, 160], () => mesh.walls(ring, eave - 0.6, eave, M.STONE, school));
+    const strip = (u0, u1, w0, w1) => [at(u0, w0, 0), at(u1, w0, 0), at(u1, w1, 0), at(u0, w1, 0)].map(p => [p[0], p[2]]);
+    const green = [86, 124, 108];
+    for (const roof of [strip(-L * 0.51, L * 0.49, -W * 0.35, -W * 0.14),               // the cross band
+                        strip(-L * 0.485, -L * 0.28, -W * 0.15, W * 0.5), strip(L * 0.3, L * 0.51, -W * 0.15, W * 0.46)]) {   // the wings
+      painted(mesh, green, () => pitched(mesh, oriented(roof), eave, 0.28, 5, 0.7, M.LEAD, school));
+    }
+    // the hall at the back, taller, with its tall window wall facing the lawn under a low gable
+    const a = L * 0.17, d = W * 0.19, hu = L * 0.02, hw = -W / 2 + d;       // half width, half depth, centre
+    const wall = 10.2, ridge = 14.2, front = hw + d;
+    const hall = rect(box.cx + ux * hu + wx * hw, box.cz + uz * hu + wz * hw, a * 2, d * 2, ux, uz);
+    painted(mesh, [232, 220, 186], () => mesh.walls(hall, eave, wall, M.WALL, school, 3.2));
+    painted(mesh, [206, 194, 160], () => mesh.walls(hall, wall - 0.5, wall, M.STONE, school));
+    const over = 0.9;
+    painted(mesh, green, () => {
+      for (const side of [-1, 1]) {
+        mesh.face([at(hu - (a + over) * side, hw - d - over, wall - 0.2), at(hu - (a + over) * side, hw + d + over, wall - 0.2),
+                   at(hu, hw + d + over, ridge), at(hu, hw - d - over, ridge)], M.LEAD, school,
+                  [-ux * side * 0.8, 0.6, -uz * side * 0.8],
+                  [[0, 0], [2 * (d + over), 0], [2 * (d + over), Math.hypot(a + over, ridge - wall)], [0, Math.hypot(a + over, ridge - wall)]]);
+      }
+    });
+    painted(mesh, [232, 220, 186], () => {                  // the gables, front and back
+      for (const side of [-1, 1]) {
+        const w = hw + (d + 0.05) * side;
+        mesh.face([at(hu - a, w, wall - 0.2), at(hu + a, w, wall - 0.2), at(hu, w, ridge - 0.9)], M.WALL, { ...school, cols: 0 },
+                  [wx * side, 0, wz * side], [[-a, -4], [a, -4], [0, 0]]);
+      }
+    });
+    // the window wall: a great glazed screen between stone piers, cut by thin mullions and transoms
+    const glass = at(hu, front + 0.06, 0);
+    painted(mesh, [58, 78, 82], () => mesh.face([at(hu - a * 0.82, front + 0.06, 1.4), at(hu + a * 0.82, front + 0.06, 1.4),
+                                                 at(hu + a * 0.82, front + 0.06, 9.4), at(hu - a * 0.82, front + 0.06, 9.4)],
+                                                M.GLASS, school, [wx, 0, wz], [[0, 0], [a * 1.64, 0], [a * 1.64, 8], [0, 8]]));
+    painted(mesh, [206, 194, 160], () => {
+      for (let k = -4; k <= 4; k++) {
+        const u = hu + k * a * 0.82 / 4;
+        tube(mesh, at(u, front + 0.1, 1.2), at(u, front + 0.1, 9.6), 0.09, 0.09, 4, M.STONE, school);
+      }
+      for (const y of [1.3, 5.2, 9.5]) tube(mesh, at(hu - a * 0.84, front + 0.1, y), at(hu + a * 0.84, front + 0.1, y), 0.09, 0.09, 4, M.STONE, school);
+      for (const side of [-1, 1]) {
+        const u = hu + side * (a * 0.82 + 0.8);
+        mesh.box(box.cx + ux * u + wx * (front + 0.2), box.cz + uz * u + wz * (front + 0.2), 1.4, 0.9, 0, wall, M.STONE, school, ux, uz);
+      }
+    });
+  },
+
+  37(mesh, b, info) {           // National Museum of Western Art: Le Corbusier's concrete box raised on pilotis
+    const { ring } = b;
+    const concrete = { ...info, style: STYLE.modernConcrete };
+    const foot = 4.4, top = 16.4;
+    // the mass: pale panels of precast concrete with pebbles in them, nothing but blank walls and slits
+    painted(mesh, [204, 197, 180], () => mesh.walls(ring, foot, top, M.STONE, concrete, 2.2));
+    painted(mesh, [196, 189, 172], () => mesh.walls(ring, top - 0.5, top + 0.5, M.STONE, concrete));
+    mesh.cap(ring, top + 0.5, M.FLAT, concrete);
+    // its underside, in the shade of the pilotis
+    painted(mesh, [86, 82, 76], () => {
+      const tri = triangulate(ring);
+      for (let i = 0; i < tri.length; i += 3) {
+        mesh.face([[ring[tri[i]][0], foot, ring[tri[i]][1]], [ring[tri[i + 1]][0], foot, ring[tri[i + 1]][1]],
+                   [ring[tri[i + 2]][0], foot, ring[tri[i + 2]][1]]], M.LEAD, concrete, [0, -1, 0]);
+      }
+    });
+    // the pilotis: square concrete columns set back from the edge, about every six metres
+    painted(mesh, [200, 193, 176], () => {
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i], q = ring[(i + 1) % ring.length];
+        const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz);
+        if (l < 8) continue;
+        const ex = dx / l, ez = dz / l, nx = -ez, nz = ex;             // along the edge, and in from it
+        const n = Math.max(2, Math.round(l / 6.3));
+        for (let k = 0; k <= n; k++) {
+          const s = 2.4 + (l - 4.8) * k / n;
+          mesh.box(p[0] + ex * s + nx * 2.4, p[1] + ez * s + nz * 2.4, 0.9, 0.9, 0, foot, M.STONE, concrete, ex, ez);
+        }
+      }
+    });
+  },
+
+  38(mesh, b, info) {           // Nihonkan, the Japan Gallery of the National Museum of Nature and Science: an aeroplane in plan
+    const { ring } = b;
+    const [cx, cz] = b.c;
+    const gallery = { ...info, style: STYLE.government };
+    const eave = 16.2;
+    painted(mesh, [172, 160, 134], () => mesh.walls(ring, 0, 3, M.STONE, gallery));
+    painted(mesh, [206, 184, 146], () => mesh.walls(ring, 3, eave - 1, M.WALL, gallery, 3.2));
+    painted(mesh, [214, 204, 178], () => mesh.walls(ring, eave - 1, eave, M.STONE, gallery));
+    painted(mesh, [98, 110, 104], () => pitched(mesh, ring, eave, 0.3, 6, 0.4, M.TILE, gallery));
+    // over the central hall a drum and a low copper dome with its lantern
+    const sides = 12, r = 7.6;
+    const drum = Array.from({ length: sides }, (_, k) => [cx + Math.cos(k / sides * Math.PI * 2) * r, cz + Math.sin(k / sides * Math.PI * 2) * r]);
+    painted(mesh, [206, 184, 146], () => mesh.walls(oriented(drum), eave - 1, eave + 3.2, M.WALL, { ...gallery, cols: 0 }, 3.2));
+    painted(mesh, [214, 204, 178], () => mesh.walls(oriented(drum), eave + 2.6, eave + 3.2, M.STONE, gallery));
+    painted(mesh, [112, 154, 134], () => domed(mesh, oriented(drum), eave + 3.2, 5.4, M.ZINC, gallery,
+                                                [[1.02, 0], [0.96, 0.22], [0.82, 0.52], [0.56, 0.8], [0.3, 0.95], [0.12, 1]]));
+    painted(mesh, [112, 154, 134], () => mesh.lathe(cx, cz, [[0.9, eave + 8.4], [0.9, eave + 10.2], [0.05, eave + 11.4]], 8, M.ZINC, gallery));
+  },
+
+  40(mesh, b, info) {           // the museum's other halls around the Japan Gallery, as a plain block that stays below its cornice
+    const { ring } = b;
+    const hall = { ...info, style: STYLE.government };
+    const eave = 13.2;
+    painted(mesh, [180, 170, 146], () => mesh.walls(ring, 0, 2.6, M.STONE, hall));
+    painted(mesh, [214, 206, 188], () => mesh.walls(ring, 2.6, eave - 0.7, M.WALL, hall, 3.2));
+    painted(mesh, [200, 190, 166], () => mesh.walls(ring, eave - 0.7, eave, M.STONE, hall));
+    mesh.cap(ring, eave, M.FLAT, hall);
+  },
+
   23(mesh, b, info) {           // the Oculus: white ribs spread like a bird's wings
     const { box } = b;
     const [cx, cz] = [box.cx, box.cz], { ux, uz } = box;
