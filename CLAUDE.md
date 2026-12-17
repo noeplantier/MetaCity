@@ -21,20 +21,40 @@
   `in-app` class, so lay out new controls under the native header and above the tab bar.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
+- The geometry worker packs each block of building mesh at 24 bytes a vertex: positions and the
+  ground height are 16-bit steps inside the block (`origin` and `scale` come with it), and the
+  indices are 16-bit when the block has under 65,536 vertices. Every shader that reads those
+  vertices (building, shadow, plan, mark) decodes them with `uOrigin` / `uScale` through `decode()`
+  in `renderer.js`. A new pass over `scene.chunks` has to do the same, and draw with `chunk.type`.
 - Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
   and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
-  close detail as instances: written into the meshes it cost 160 MB on Canggu. It is typical
+  close detail as instances: written into the meshes it cost 160 MB on Canggu. The foot, ridge
+  and posts of a house are instances too: `put(..., across)` stretches a copy along z, the depth
+  riding in the paint number (whole 1/20 m ahead of the fraction, `uProps == 2`). It is typical
   layout, not surveyed.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
+- Traffic (`web/js/traffic.js`): vehicles keep a gap behind the one ahead (they look into the next
+  street too: each picks its way when it enters one) and stop at red. The signals stand where
+  `furniture.js` puts them and tell the worker's caller where their lenses are (`geo.signals`); the lit
+  lens is a `lamp` mover drawn over the dark one. Crowds gather around the places named in `traffic.crowds`
+  of a city's look profile (Tokyo, New York, London): `hot` people with a cap of their own in `fill`.
+  Pedestrians do not wait for the signals yet.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
+- Run `tools/build_web_data.py` with `/usr/bin/python3` (3.9): from Python 3.12 on, `sum()` of floats rounds
+  differently and some facade seeds change, so the other districts' files would all differ.
+- The London Eye (landmark 28 in `worker.js`) is drawn by hand on the footprint OpenStreetMap gives it: smooth
+  rim, spokes, 32 capsules and the A-frame, at the axle height and radii surveyed from OpenStreetMap's own
+  3D parts. Those parts (wheel, capsules, legs) give way to it in `wheel_parts()` of the data builder.
 - The public site changes only when `gh-pages` is pushed.
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
   Check a rendering feature in its captures, not from the code alone.
+- Street-level detail (each city's trees, lamps, bollards, bins) is drawn only in the districts of
+  `STREET_PILOT` (`web/js/renderer.js`): one per city, until the user has approved it.
 
 ## Date: 2026-07-21
 
