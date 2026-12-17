@@ -68,6 +68,12 @@ export const CITY_PROFILES = {
       mix: { car: 0.38, suv: 0.18, van: 0.22, taxi: 0.17, bus: 0.05 },
       taxi: ['#17213f', '#17213f', '#101216', '#e2b23c'], bus: ['#e8e4d8', '#5a9a6e'],
       hulls: ['#3a7bd5', '#c4162a'], pedestrianScale: 1.15, boatMax: 6,
+      // where a crowd belongs: its size and how far around the place it spreads (traffic.js)
+      crowds: [
+        { match: 'station|hachiko', people: 140, reach: 65 },
+        { match: 'center-gai|takeshita|nakamise|ameya|otome|omoide|shopping street|kabukicho', people: 170, reach: 65 },
+        { match: 'kaminarimon|senso-ji|scramble square|109|gundam|yodobashi|animate', people: 100, reach: 60 },
+      ],
     },
     signature: { key: 'shibuya-neon', features: ['vertical-signs', 'led-screens', 'ac-units', 'cables', 'wet-sheen'] },
   },
@@ -136,6 +142,9 @@ export const CITY_PROFILES = {
       mix: { car: 0.24, suv: 0.24, taxi: 0.32, van: 0.14, bus: 0.06 },
       taxi: ['#f5c211'], bus: ['#eef1f5', '#2f5ea8'],
       hulls: ['#f08a24', '#f08a24', '#2f5ea8'], pedestrianScale: 1.15, boatMax: 6,
+      crowds: [
+        { match: 'grand central|rockefeller|charging bull|brooklyn bridge|world trade|memorial|empire state|st patrick', people: 130, reach: 65 },
+      ],
     },
     signature: { key: 'manhattan-vertical', features: ['setbacks', 'fire-escapes', 'water-tanks', 'yellow-cabs', 'steam'] },
   },
@@ -170,6 +179,9 @@ export const CITY_PROFILES = {
       mix: { car: 0.38, suv: 0.18, taxi: 0.14, van: 0.17, decker: 0.13 },
       taxi: ['#101114'], bus: ['#c4162a'],
       hulls: ['#c4162a', '#1f3a6e'], pedestrianScale: 1.0, boatMax: 6,
+      crowds: [
+        { match: 'market|cathedral|tower of london|trafalgar|abbey|buckingham|elizabeth tower|monument|palace of westminster', people: 110, reach: 65 },
+      ],
     },
     signature: { key: 'westminster-brick', features: ['portland-stone', 'chimneys', 'double-yellow', 'red-bus', 'overcast'] },
   },
@@ -207,6 +219,78 @@ export const CITY_PROFILES = {
     },
     signature: { key: 'canggu-tropical', features: ['compounds', 'thatch-terracotta', 'paddies', 'scooters', 'palms'] },
   },
+
+  // Korea. Streets are crowded with vertical signboards and overhead wires, flat roofs are painted green,
+  // buses are coloured by route (blue trunk, green feeder, red express, yellow circular) and the haze is the fine dust.
+  seoul: {
+    id: 'seoul',
+    palette: {
+      wallA: '#c8c2b6', wallB: '#e0dbd0', stone: '#bcb7ad', trim: '#3a4046',
+      glass: '#2d5a78', roofFlat: '#6f8d7c', roofTile: '#4c5056', roofZinc: '#66727e',
+      pavement: '#aaa79f', road: '#3e4148', marking: '#e8e6da',
+      water: ['#2d4a5a', '#44666e'],
+    },
+    facade: {
+      glassBias: 0.40, cornice: 0.70, bandAccent: 0.75, weathering: 0.16,
+      wetness: 0.30, reflectivity: 1.25, emissive: 0.70, hueSpread: 0.11, awning: '#d8392f',
+    },
+    roof: { chimney: 0.0, antenna: 0.55, dormer: 0.0, tank: 0.40, ac: 0.85, solar: 0.15, parapet: 1.0 },
+    street: {
+      curb: 0.80, cobble: 0.0, crossing: 'zebra', lamp: 1.0, sign: 1.0,
+      bench: 0.45, bin: 0.55, bollard: 0.95, cable: 0.55, lampSpacing: 28, propSpacing: 34,
+    },
+    vegetation: {
+      foliageA: '#3e6a31', foliageB: '#8fa63a', bark: '#6a5340',
+      density: 0.90, palm: 0.0, bloom: 0.08,
+    },
+    atmosphere: {
+      mood: 'skyscraperCorridor', fogStart: 0.90, fogRange: 0.95, hazeWarmth: 0.20,
+      cloudCover: 0.48, contrast: 1.04, wetGround: 0.22, depthDensity: 0.00031, depthTint: '#c3cad2',
+    },
+    traffic: {
+      left: false, spacing: 24,
+      mix: { car: 0.37, suv: 0.21, van: 0.12, taxi: 0.17, bus: 0.13 },
+      taxi: ['#f1f1ef', '#f1f1ef', '#d8dbde', '#e8832a', '#e8832a', '#14161a'],
+      bus: ['#2563c4', '#2563c4', '#2563c4', '#2f9e4f', '#2f9e4f', '#2f9e4f', '#d12f2a', '#f0c419'],
+      hulls: ['#f2f3f5', '#2f5ea8'], pedestrianScale: 1.15, boatMax: 6,
+    },
+    signature: { key: 'seoul-signboards-ginkgo', features: ['vertical-signs', 'green-roofs', 'ginkgo', 'overhead-cables', 'fine-dust-haze'] },
+  },
+
+  busan: {
+    id: 'busan',
+    palette: {
+      wallA: '#c6c4bc', wallB: '#e0ddd4', stone: '#b9b7af', trim: '#3a4248',
+      glass: '#2a6283', roofFlat: '#6e8f80', roofTile: '#4c5258', roofZinc: '#66747f',
+      pavement: '#aeada5', road: '#3f434a', marking: '#e8e6da',
+      water: ['#12506e', '#3f9aa6'],
+    },
+    facade: {
+      glassBias: 0.42, cornice: 0.70, bandAccent: 0.75, weathering: 0.20,
+      wetness: 0.26, reflectivity: 1.30, emissive: 0.62, hueSpread: 0.11, awning: '#1f6fd1',
+    },
+    roof: { chimney: 0.0, antenna: 0.50, dormer: 0.0, tank: 0.45, ac: 0.80, solar: 0.20, parapet: 1.0 },
+    street: {
+      curb: 0.75, cobble: 0.0, crossing: 'zebra', lamp: 1.0, sign: 0.95,
+      bench: 0.50, bin: 0.55, bollard: 0.90, cable: 0.55, lampSpacing: 30, propSpacing: 34,
+    },
+    vegetation: {
+      foliageA: '#3a6a34', foliageB: '#86a43c', bark: '#6a5340',
+      density: 0.85, palm: 0.10, bloom: 0.05,
+    },
+    atmosphere: {
+      mood: 'skyscraperCorridor', fogStart: 0.98, fogRange: 1.05, hazeWarmth: 0.12,
+      cloudCover: 0.50, contrast: 1.06, wetGround: 0.18, depthDensity: 0.00026, depthTint: '#b6cfe2',
+    },
+    traffic: {
+      left: false, spacing: 26,
+      mix: { car: 0.40, suv: 0.22, van: 0.12, taxi: 0.14, bus: 0.12 },
+      taxi: ['#f1f1ef', '#f1f1ef', '#d8dbde', '#d8dbde', '#14161a', '#e8832a'],
+      bus: ['#2563c4', '#2563c4', '#2563c4', '#d12f2a', '#e9eaec'],
+      hulls: ['#f2f3f5', '#2f5ea8', '#d8362a', '#1f8f6a'], pedestrianScale: 1.05, boatMax: 10,
+    },
+    signature: { key: 'busan-harbour-hillside', features: ['vertical-signs', 'green-roofs', 'sea-haze', 'overhead-cables', 'bridges'] },
+  },
 };
 
 export const DISTRICT_OVERRIDES = {
@@ -231,6 +315,7 @@ export const DISTRICT_OVERRIDES = {
   },
 
   LeMarais: {
+    roof: { clutter: 1 },
     palette: {
       wallA: '#e5dac0', wallB: '#f2ead6', stone: '#dfd3b6', trim: '#f4efe4',
       roofZinc: '#6a7d91', pavement: '#bfb6a2',
@@ -440,6 +525,7 @@ export const DISTRICT_OVERRIDES = {
   },
 
   CityOfLondon: {
+    roof: { clutter: 1 },
     palette: { wallA: '#965840', wallB: '#d6ceba', stone: '#c9c0ac', glass: '#2d4d63', roofZinc: '#555d68' },
     facade: { glassBias: 0.65, weathering: 0.16, wetness: 0.48, reflectivity: 1.55, cornice: 1.10 },
     atmosphere: {
@@ -477,6 +563,83 @@ export const DISTRICT_OVERRIDES = {
     atmosphere: { hazeWarmth: 0.28, depthDensity: 0.00032, depthTint: '#d4e2c6' },
     traffic: { spacing: 24, mix: { scooter: 0.66, car: 0.12, suv: 0.14, van: 0.07, taxi: 0.01 } },
     signature: { key: 'uluwatu-cliff-temple', skyRelief: 4.0, neonRain: 0.0, openOnTemple: true, props: { surfboard: 120, awning: 60 } },
+  },
+
+  // --- Korea ---
+
+  Myeongdong: {
+    palette: { glass: '#2a5876', road: '#363a42', pavement: '#b2afa8' },
+    facade: { glassBias: 0.46, wetness: 0.34, reflectivity: 1.30, emissive: 0.95, awning: '#e0362a' },
+    atmosphere: {
+      moodOverride: { zenith: '#4a70b0', horizon: '#c9d3df', bounce: '#7a736c', sun: '#ffe9c8', elevation: 34, azimuth: 228, land: '#8f8b84' },
+      hazeWarmth: 0.20, contrast: 1.06, wetGround: 0.30, depthDensity: 0.00031, depthTint: '#c3cad2',
+    },
+    signature: { key: 'myeongdong-signboard-canyon', neonRain: 0.40, props: { awning: 150, lantern: 40 } },
+  },
+
+  Gangnam: {
+    palette: { wallA: '#bdc3ca', wallB: '#dde1e6', glass: '#295e82', road: '#383c44' },
+    facade: { glassBias: 0.68, cornice: 0.55, weathering: 0.08, wetness: 0.28, reflectivity: 1.60, emissive: 0.80 },
+    atmosphere: {
+      moodOverride: { zenith: '#3f66a8', horizon: '#bccbe0', bounce: '#706c68', sun: '#fff1d6', elevation: 36, azimuth: 232, land: '#8c8d8f' },
+      hazeWarmth: 0.15, contrast: 1.10, wetGround: 0.22, depthDensity: 0.00028, depthTint: '#b6c6dc',
+    },
+    signature: { key: 'gangnam-glass-corridor', neonRain: 0.30, props: { awning: 80 } },
+  },
+
+  Hongdae: {
+    palette: { wallA: '#cfc1ad', wallB: '#e6dccb', glass: '#31607a' },
+    facade: { glassBias: 0.26, weathering: 0.22, wetness: 0.28, reflectivity: 1.15, emissive: 0.80, hueSpread: 0.16, awning: '#d94c62' },
+    vegetation: { density: 1.0 },
+    atmosphere: {
+      moodOverride: { zenith: '#5478b4', horizon: '#d3d8de', bounce: '#706d6a', sun: '#ffeccc', elevation: 31, azimuth: 248, land: '#898a8a' },
+      hazeWarmth: 0.12, contrast: 1.04, wetGround: 0.20, depthDensity: 0.00030, depthTint: '#c8cfd8',
+    },
+    signature: { key: 'hongdae-indie-lanes', neonRain: 0.25, props: { awning: 130, lantern: 50 } },
+  },
+
+  Gyeongbokgung: {
+    palette: { wallA: '#cfc4b0', wallB: '#e4dac6', stone: '#c4baa6', roofTile: '#3e4248', pavement: '#b6ae9c' },
+    facade: { glassBias: 0.22, weathering: 0.26, wetness: 0.16, reflectivity: 1.0, emissive: 0.45, awning: '#b8322a' },
+    roof: { antenna: 0.35, tank: 0.25, ac: 0.55, parapet: 0.8 },
+    street: { cable: 0.25, bench: 0.70, sign: 0.80 },
+    vegetation: { density: 1.15 },
+    atmosphere: {
+      moodOverride: { zenith: '#5a7cb4', horizon: '#dcd5c8', bounce: '#756b5e', sun: '#ffe2b4', elevation: 30, azimuth: 245, land: '#8f8c84' },
+      hazeWarmth: 0.16, contrast: 1.0, wetGround: 0.14, depthDensity: 0.00030, depthTint: '#d0cbc0',
+    },
+    signature: { key: 'gyeongbokgung-palace-hanok', neonRain: 0.0, props: { lantern: 170, awning: 50 } },
+  },
+
+  Haeundae: {
+    palette: { wallA: '#c9c8c2', wallB: '#e2e0da', glass: '#2a6888' },
+    facade: { glassBias: 0.62, weathering: 0.10, wetness: 0.24, reflectivity: 1.50, emissive: 0.62 },
+    atmosphere: {
+      moodOverride: { zenith: '#2f7bd6', horizon: '#cfe0ee', bounce: '#80898c', sun: '#fff0d0', elevation: 44, azimuth: 205, land: '#8d9090' },
+      fogStart: 1.02, fogRange: 1.10, hazeWarmth: 0.10, contrast: 1.08, wetGround: 0.15, depthDensity: 0.00024, depthTint: '#b4d0ea',
+    },
+    signature: { key: 'haeundae-beach-towers', neonRain: 0.15, props: { awning: 70 } },
+  },
+
+  Gwangalli: {
+    palette: { wallA: '#c6c5be', wallB: '#e0ded6', glass: '#2a6484' },
+    facade: { glassBias: 0.54, weathering: 0.12, wetness: 0.22, reflectivity: 1.42, emissive: 0.72 },
+    atmosphere: {
+      moodOverride: { zenith: '#3b74c8', horizon: '#c8dcec', bounce: '#7e868a', sun: '#ffe9c0', elevation: 33, azimuth: 215, land: '#85898c' },
+      fogStart: 1.0, fogRange: 1.08, hazeWarmth: 0.14, contrast: 1.06, wetGround: 0.18, depthDensity: 0.00026, depthTint: '#b2cce4',
+    },
+    signature: { key: 'gwangalli-bridge-bay', neonRain: 0.30, props: { awning: 90 } },
+  },
+
+  Nampo: {
+    palette: { wallA: '#c4bcae', wallB: '#dcd4c4', stone: '#b4ac9c' },
+    facade: { glassBias: 0.28, weathering: 0.32, wetness: 0.26, reflectivity: 1.10, emissive: 0.55, awning: '#2f6fb8' },
+    street: { cable: 0.75, bin: 0.45 },
+    atmosphere: {
+      moodOverride: { zenith: '#4f78b5', horizon: '#d3d6d8', bounce: '#736f6a', sun: '#ffe9c8', elevation: 32, azimuth: 240, land: '#898884' },
+      hazeWarmth: 0.12, contrast: 1.02, wetGround: 0.28, depthDensity: 0.00030, depthTint: '#c9cfd4',
+    },
+    signature: { key: 'nampo-market-harbour', neonRain: 0.15, props: { awning: 150, flag: 40 } },
   },
 };
 
