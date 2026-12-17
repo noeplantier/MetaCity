@@ -2573,6 +2573,8 @@ function atStreetLevel(list, roads) {
   return flat;
 }
 
+importScripts('gwangan.js');         // the great bridges: decks with a height of their own, the suspension span
+
 /// Bridges over water get sides and piers; viaducts get a deck in the air, on pillars, that comes
 /// down to the street where a road viaduct ends. Returns the lines vehicles and trains follow up there.
 function bridges(tiles, tileAt, list, city, free, ground, roads) {
@@ -2583,7 +2585,13 @@ function bridges(tiles, tileAt, list, city, free, ground, roads) {
     if (b.level && !b.rail) for (const k of new Set(b.points.map(key))) shared.set(k, (shared.get(k) || 0) + 1);
   }
   const raised = [], flat = atStreetLevel(list, roads);
+  const great = greatDecks(list), piers = { carry: 14, last: null };     // gwangan.js: decks with a height of their own
   for (const bridge of list) {
+    if (great.found.has(bridge)) {
+      raised.push(greatDeck(tiles, tileAt, bridge, great, piers));
+      if (bridge.level === 125) greatSpan(tiles, tileAt, bridge);
+      continue;
+    }
     if (!bridge.level) { waterBridge(tiles, tileAt, bridge, mat); continue; }
     const half = bridge.width / 2, line = densified(bridge.points, 9);
     const run = [0];
