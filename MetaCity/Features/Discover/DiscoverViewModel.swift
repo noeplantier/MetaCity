@@ -152,6 +152,8 @@ final class DiscoverViewModel: ObservableObject {
     @Published var droneHeading: Float = 0
     @Published var droneSpeed: Float = 10
     @Published var isAutoRotating = false
+    /// Whether the Island Story (Canggu) is open over the district.
+    @Published var isStoryOpen = false
     @Published var rotationSpeed: Double = 1.0
     /// Bumped by `resetCamera()`. `DistrictRealityView` observes changes and flies the
     /// camera back to the default orbit position without requiring a gesture.
@@ -313,6 +315,7 @@ final class DiscoverViewModel: ObservableObject {
     /// without tap simulation. Three variants:
     /// - `UITEST_OPEN_CITY=<cityId>` → jumps to `cityFocused` (zooms map to city, shows district callout)
     /// - `UITEST_OPEN_DISTRICT=<districtId>` → jumps to `districtExplore` (shows full mesh)
+    /// - `UITEST_OPEN_STORY=1` (with `UITEST_OPEN_DISTRICT=Canggu`) → opens the Island Story at once
     /// - `UITEST_NIGHT_MODE=1` → enables night mode immediately (avoids Toggle tap automation,
     ///   which is unreliable on this Simulator build — see CLAUDE.md / iOS Simulator quirks memory)
     private func applyUITestOverrides(manifest: CityManifest) {
@@ -329,6 +332,7 @@ final class DiscoverViewModel: ObservableObject {
            let district = manifest.allDistricts.first(where: { $0.id == districtID }),
            let city = manifest.allCities.first(where: { $0.districts.contains(where: { $0.id == district.id }) }) {
             state = .districtExplore(city, district)
+            isStoryOpen = district.id == WebCity.storyDistrictId && env["UITEST_OPEN_STORY"] == "1"
             return
         }
         // Default: open Paris on every cold launch — Europe is the primary focus.

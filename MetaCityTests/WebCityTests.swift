@@ -42,4 +42,28 @@ final class WebCityTests: XCTestCase {
             XCTAssertNil(web.file(for: try XCTUnwrap(URL(string: address))), address)
         }
     }
+
+    func testTheStoryOpensInCangguAndIsToldApartFromTheDistrictPage() throws {
+        let story = try XCTUnwrap(web.storyURL)
+        XCTAssertEqual(web.path(for: WebCity.storyDistrictId), "denpasar/Canggu")
+        XCTAssertEqual(story.fragment, "denpasar/Canggu")
+        XCTAssertTrue(WebCity.isStory(story))
+        XCTAssertEqual(web.file(for: story)?.lastPathComponent, "index.html", "the query must not change the file served")
+        // Quitting is the page going back to its own address: that one is not the story.
+        let quit = try XCTUnwrap(URL(string: "\(WebCity.scheme)://app/index.html#denpasar/Canggu"))
+        XCTAssertFalse(WebCity.isStory(quit))
+        XCTAssertFalse(WebCity.isStory(try XCTUnwrap(web.pageURL(for: "Canggu"))))
+        XCTAssertFalse(WebCity.isStory(try XCTUnwrap(URL(string: "\(WebCity.scheme)://app/index.html?story=0"))))
+    }
+
+    func testTheStoryShipsItsFilesInTheApp() throws {
+        for name in ["js/story.js", "js/story-data.js", "index.html", "sw.js"] {
+            let file = try XCTUnwrap(web.file(for: XCTUnwrap(URL(string: "\(WebCity.scheme)://app/\(name)"))))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), name)
+        }
+        let page = try String(contentsOf: XCTUnwrap(web.root).appendingPathComponent("index.html"), encoding: .utf8)
+        for part in ["id=\"story\"", "id=\"story-quit\"", "id=\"story-talk\""] {
+            XCTAssertTrue(page.contains(part), part)
+        }
+    }
 }

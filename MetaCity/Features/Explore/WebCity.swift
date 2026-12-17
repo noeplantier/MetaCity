@@ -45,6 +45,21 @@ struct WebCity: Sendable {
         path(for: districtId).flatMap { URL(string: "\(Self.scheme)://app/index.html#\($0)") }
     }
 
+    /// The district the story is told in. The page opens it by itself when asked for the story.
+    static let storyDistrictId = "Canggu"
+
+    /// The page that opens the Island Story (`?story=1`), or nil when the viewer does not carry Canggu.
+    var storyURL: URL? {
+        path(for: Self.storyDistrictId).flatMap { URL(string: "\(Self.scheme)://app/index.html?story=1#\($0)") }
+    }
+
+    /// Whether an address of the viewer is the story page. The page leaves the story by going back to
+    /// its own address without `story`, which is how the app knows it has been quit.
+    static func isStory(_ url: URL) -> Bool {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+            .contains { $0.name == "story" && $0.value == "1" } == true
+    }
+
     /// The file an address of the viewer points at, or nil for anything outside its folder.
     func file(for url: URL) -> URL? {
         guard url.scheme == Self.scheme, let root = root?.standardizedFileURL else { return nil }
