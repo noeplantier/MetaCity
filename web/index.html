@@ -128,6 +128,35 @@
     </div>
   </section>
 
+  <div id="story" hidden>
+    <canvas id="story-world" aria-hidden="true"></canvas>
+    <section id="story-hud" aria-label="Journal de quête">
+      <small>Island Story · Canggu</small>
+      <strong id="story-quest"></strong>
+      <p id="story-step"></p>
+      <div id="story-gauges" aria-label="Tri Hita Karana">
+        <div class="gauge" data-gauge="parahyangan" title="Parahyangan : le respect du sacré"><span>Parahyangan</span><b><i></i></b><em>50</em></div>
+        <div class="gauge" data-gauge="pawongan" title="Pawongan : la relation à la communauté"><span>Pawongan</span><b><i></i></b><em>50</em></div>
+        <div class="gauge" data-gauge="palemahan" title="Palemahan : l’équilibre avec la nature"><span>Palemahan</span><b><i></i></b><em>50</em></div>
+      </div>
+    </section>
+    <div id="story-side">
+      <canvas id="story-map" aria-label="Mini-carte"></canvas>
+      <div id="story-buttons">
+        <button id="story-reset">Réinitialiser</button>
+        <button id="story-quit">Quitter</button>
+      </div>
+    </div>
+    <aside id="story-talk" role="dialog" aria-live="polite" hidden>
+      <button id="story-talk-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <small id="story-talk-name"></small>
+      <p id="story-talk-text"></p>
+      <div id="story-talk-choices"></div>
+    </aside>
+    <button id="story-act" hidden><kbd>E</kbd><span></span></button>
+    <p id="story-toast" role="status" hidden></p>
+  </div>
+
   <div id="loader">
     <p class="brand">MetaCity</p>
     <p id="loader-text">Démarrage…</p>

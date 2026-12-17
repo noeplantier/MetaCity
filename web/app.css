@@ -220,3 +220,78 @@ body.embed #modes button[data-mode="places"] { display: none; }
 body.embed #modes { grid-template-columns: repeat(3, 1fr); }
 body.embed #partner { right: 8px; bottom: calc(var(--bottom) + 62px); width: min(230px, calc(100% - 16px)); }
 body.embed #labels { pointer-events: none; }
+
+/* ------------------------------------------------------------------------------------------------
+   Island Story (?story=1): a walk through Canggu. Lagoon teal, sand and coral; nothing here touches
+   the other modes, every rule is scoped to body.story or to the #story elements. */
+body.story header, body.story #bottom, body.story #partner, body.story #install,
+body.story #labels, body.story #flight, body.story #walk, body.story #stick-right { display: none !important; }
+@media (hover: hover) and (pointer: fine) { body.story #sticks { display: none; } }
+
+#story {
+  --lagoon: rgba(8, 52, 58, 0.9); --sand: #f3e6c8; --coral: #ff7f61; --rim: rgba(243, 230, 200, 0.24);
+  position: fixed; inset: 0; z-index: 1; pointer-events: none; color: var(--sand);
+}
+#story-world { position: absolute; inset: 0; width: 100%; height: 100%; }
+#story-hud, #story-talk, #story-act, #story-toast, #story-side button {
+  background: var(--lagoon); border: 1px solid var(--rim); box-shadow: 0 8px 26px rgba(0, 32, 38, 0.38);
+}
+
+#story-hud {
+  position: absolute; top: var(--top); left: max(12px, env(safe-area-inset-left)); width: min(calc(100vw - 172px), 252px);
+  padding: 10px 12px 11px; border-radius: 16px; display: flex; flex-direction: column; gap: 2px;
+}
+#story-hud small { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--coral); }
+#story-quest { font-size: 16px; line-height: 1.2; }
+#story-step { font-size: 12.5px; line-height: 1.35; color: rgba(243, 230, 200, 0.82); min-height: 2.7em; }
+#story-gauges { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+.gauge { display: grid; grid-template-columns: 70px 1fr 22px; gap: 7px; align-items: center; font-size: 10.5px; font-weight: 600; }
+.gauge b { height: 6px; border-radius: 3px; background: rgba(243, 230, 200, 0.16); overflow: hidden; }
+.gauge i { display: block; height: 100%; width: 50%; border-radius: 3px; transition: width 0.7s ease; }
+.gauge em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: rgba(243, 230, 200, 0.82); }
+.gauge[data-gauge="parahyangan"] i { background: #c58be8; }
+.gauge[data-gauge="pawongan"] i { background: #ff8f6e; }
+.gauge[data-gauge="palemahan"] i { background: #6fcf8b; }
+
+#story-side {
+  position: absolute; top: var(--top); right: max(12px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+#story-map { width: 124px; height: 124px; border-radius: 50%; box-shadow: 0 8px 26px rgba(0, 32, 38, 0.4); }
+#story-buttons { display: flex; flex-direction: column; gap: 6px; width: 124px; pointer-events: auto; }
+#story-side button { padding: 8px 11px; border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--sand); }
+#story-quit { background: var(--coral) !important; border-color: transparent !important; color: #2b1108 !important; }
+body.story.in-app #story-hud, body.story.in-app #story-side { top: calc(var(--top) + 52px); }
+
+#story-act {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 84px);
+  display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-radius: 26px; pointer-events: auto;
+  font-size: 15px; font-weight: 600; color: var(--sand);
+}
+#story-act kbd {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font: 700 13px/1 inherit;
+  background: var(--coral); color: #2b1108;
+}
+@media (pointer: coarse) { #story-act kbd { display: none; } }
+
+#story-talk {
+  position: absolute; left: 12px; right: 12px; bottom: calc(var(--bottom) + 16px); max-width: 480px; margin: 0 auto;
+  padding: 12px 44px 12px 14px; border-radius: 18px; pointer-events: auto;
+}
+@media (pointer: coarse) { #story-talk { bottom: calc(var(--bottom) + 196px); } }
+#story-talk small { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--coral); }
+#story-talk p { margin: 3px 0 9px; font-size: 14.5px; line-height: 1.4; }
+#story-talk-close { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; color: rgba(243, 230, 200, 0.8); }
+#story-talk-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+#story-talk-choices button {
+  padding: 9px 14px; border-radius: 14px; font-size: 13.5px; font-weight: 600; color: #11353a;
+  background: var(--sand); border: 0; text-align: left;
+}
+#story-talk-choices:empty { display: none; }
+
+#story-toast {
+  position: absolute; top: calc(var(--top) + 218px); left: 12px; right: 12px; max-width: 440px; margin: 0 auto;
+  padding: 10px 14px; border-radius: 14px; text-align: center; font-size: 13px; line-height: 1.4;
+}
+body.story.in-app #story-toast { top: calc(var(--top) + 270px); }
+@media (prefers-reduced-motion: reduce) { .gauge i { transition: none; } }
