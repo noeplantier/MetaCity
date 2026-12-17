@@ -140,6 +140,28 @@ def area(points):
     return abs(total) / 2
 
 
+# Seoul's and Busan's monuments (landmark codes 60 to 68, drawn by web/js/korea.js). Each stands on the OpenStreetMap
+# building of that name; the ones with a label open their district and get a card of their own.
+KEEP_SHAPE |= set(range(60, 69))
+LANDMARKS.update({
+    ("Gyeongbokgung", "근정전"): (60, "Geunjeongjeon"),
+    ("Gyeongbokgung", "경회루"): (61, None),
+    ("Gyeongbokgung", "광화문"): (62, None),
+    ("Gyeongbokgung", "대웅전"): (63, None),
+    ("Myeongdong", "명동대성당 본당"): (64, "Myeongdong Cathedral"),
+    ("Myeongdong", "1139745172"): (68, None),                 # its bell tower, an unnamed building of its own
+    ("Nampo", "부산타워"): (65, "Busan Tower"),
+    ("Nampo", "Jalgachi Market"): (66, None),
+    ("Nampo", "팔각정"): (67, None),
+})
+HEROES.update({"Gyeongbokgung": ("Geunjeongjeon", 0.0), "Myeongdong": ("Myeongdong Cathedral", None),
+               "Nampo": ("Busan Tower", None)})
+LANDMARK_HEIGHTS.update({("Gyeongbokgung", "근정전"): 24.0, ("Gyeongbokgung", "경회루"): 18.5,
+                         ("Gyeongbokgung", "광화문"): 21.5, ("Gyeongbokgung", "대웅전"): 16.6,
+                         ("Myeongdong", "명동대성당 본당"): 46.0, ("Nampo", "부산타워"): 120.0,
+                         ("Nampo", "Jalgachi Market"): 37.4, ("Nampo", "팔각정"): 13.8})
+
+
 # Estimated heights by footprint area: the same table as DistrictRealityKit.displayHeight, so a
 # building stands as tall here as in the app.
 TROPICAL = [(40, 3.0, 2.0), (100, 4.0, 2.5), (250, 5.5, 3.0), (600, 7.0, 4.0), (None, 9.0, 6.0)]
@@ -392,7 +414,7 @@ def merge(data, ident, extras):
         if len(points) < 3 or str(building["osmID"]) in grounds:
             continue
         osm, name = str(building["osmID"]), building.get("name")
-        code, label = LANDMARKS.get((ident, name), (0, None))
+        code, label = LANDMARKS.get((ident, name)) or LANDMARKS.get((ident, osm), (0, None))
         look = looks.get(osm, {})
         height = LANDMARK_HEIGHTS.get((ident, name)) or look.get("h") or surveyed.get(osm) or display_height(building)
         if code:

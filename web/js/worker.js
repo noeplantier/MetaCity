@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('furniture.js', 'bali.js');
+importScripts('furniture.js', 'bali.js', 'korea.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -1537,6 +1537,8 @@ const LANDMARKS = {
     steel(frame, apex[0], apex[1], 1.2, 1.2, 8);
   },
 };
+
+Object.assign(LANDMARKS, KOREA_LANDMARKS);          // Seoul's and Busan's monuments: web/js/korea.js
 
 // ---------------------------------------------------------------------------------- buildings
 

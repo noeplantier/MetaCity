@@ -63,6 +63,10 @@
   rim, spokes, 32 capsules and the A-frame, at the axle height and radii surveyed from OpenStreetMap's own
   3D parts. Those parts (wheel, capsules, legs) give way to it in `wheel_parts()` of the data builder.
 - The public site changes only when `gh-pages` is pushed.
+- Seoul's and Busan's monuments are hand-drawn in `web/js/korea.js` (landmark codes 60 to 68, a typical
+  layout and not surveyed): each stands on the OpenStreetMap building of that name, listed in a block
+  of its own in `tools/build_web_data.py`. Most of those names are in Hangul, so a building renamed in
+  the data silently loses its shape.
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
   Check a rendering feature in its captures, not from the code alone.
