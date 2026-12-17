@@ -32,4 +32,4 @@ self.addEventListener('fetch', event => {
   }));
 });
 SHELL.push('js/lct.js');                    // imported by js/worker.js
-SHELL.push('js/story.js', 'js/story-data.js', 'js/story-quests.js', 'js/characters.js', 'data/story/quests.json');   // the Island Story (?story=1); main.js loads it only then
+SHELL.push('js/story.js', 'js/story-data.js', 'js/story-quests.js', 'js/characters.js', 'js/animals.js', 'data/story/quests.json');   // the Island Story (?story=1); main.js loads it only then

@@ -303,6 +303,75 @@ export const TOWNS = {
     ],
   },
 
+  Sanur: {
+    id: 'Sanur', start: { x: 30, z: -1290, yaw: 2.2 },
+    area: { minX: -300, maxX: 360, minZ: -1520, maxZ: -1050 }, sea: true,
+    ambiance: { light: 'day', tint: [255, 195, 185, 0.06], sound: ['surf', 'birds', 'music'], people: 'fishermen, boat guides, families and children', errands: 'a speedboat parcel, a sunrise and a reef to clean' },
+    fauna: [{ kind: 'dog', at: [30, -1290], n: 2, r: 30 }, { kind: 'chicken', at: [-60, -1205], n: 3, r: 10 }, { kind: 'bird', at: [100, -1350], n: 6, r: 110 }, { kind: 'fish', at: [164, -1326], n: 6, r: 50 }],
+    npcs: [
+      {
+        id: 'bagus', name: 'Bagus', role: 'Guide des bateaux rapides', x: 95, z: -1300, face: 2.4, routine: { to: [-4, 3], rest: 6 },
+        tone: { skin: 'medium', hair: 'short', hairColor: '#1d1511', topKind: 'shirt', top: '#1f6f8b', bottomKind: 'trousers', bottom: '#d9d3c4', sandals: '#3a2a20', accent: '#ffd166', gear: 'cap' },
+        ambient: ['Les bateaux partent quand la mer le permet, pas quand l’horloge le demande.', 'Nusa Penida est à une demi-heure d’ici, si le ciel reste calme.'],
+        talk: {
+          text: 'Om Swastiastu ! Le ponton est tout près : les bateaux partent d’ici pour l’île d’en face.',
+          choices: [
+            { label: 'La mer est-elle toujours calme ?', reply: 'Le matin, oui. L’après-midi, elle se réveille, et nous aussi.' },
+            { label: 'Que fait-on des bateaux la nuit ?', reply: 'On les tire sur le sable, côte à côte, comme des enfants qui dorment.' },
+          ],
+        },
+      },
+      {
+        id: 'agung', name: 'Agung', role: 'Pêcheur', x: 210, z: -1400, face: 2.0, routine: { work: true },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'tee', top: '#c5cfd2', bottomKind: 'shorts', bottom: '#2f5b6e', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+        ambient: ['À l’aube, la mer est une page blanche. On y écrit avec des filets.', 'Mon père pêchait ici. Il disait : on emprunte la mer, on ne la possède pas.'],
+        talk: {
+          text: 'Om Swastiastu. Le jour se lève tôt pour ceux qui vivent de la mer.',
+          choices: [
+            { label: 'Que pêchez-vous ?', reply: 'Des sardines, des thons, parfois un barracuda qui nous rend modestes.' },
+            { label: 'Les bateaux ont-ils un nom ?', reply: 'Oui : jukung, avec un balancier de bambou et des yeux peints pour voir les vagues.' },
+          ],
+        },
+      },
+      {
+        id: 'sari', name: 'Sari', role: 'Marchande de petit-déjeuner', x: -5, z: -1260, face: 2.1, routine: { to: [5, -4], rest: 8 },
+        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e08a6b', bottomKind: 'sarong', bottom: '#2a6f7a', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        ambient: ['Un thé chaud, un riz gluant : la journée commence mieux comme ça.', 'Les familles viennent tôt. Ici, on se baigne avant de parler.'],
+        talk: {
+          text: 'Om Swastiastu ! Le petit-déjeuner est servi, même aux lève-tard.',
+          choices: [
+            { label: 'Que recommandes-tu ?', reply: 'Du riz gluant au coco, et un thé sucré. Le reste est un luxe.' },
+            { label: 'La plage est-elle toujours aussi calme ?', reply: 'À cette heure, oui. À midi, elle devient un grand salon.' },
+          ],
+        },
+      },
+      {
+        id: 'dayu', name: 'Dayu', role: 'Jeune bénévole du récif', x: -60, z: -1210, face: 2.3, routine: { to: [-4, 5], rest: 5 },
+        tone: { skin: 'light', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#4aa57a', bottomKind: 'shorts', bottom: '#f2f0e4', sandals: 'bare', accent: '#e07a5f', gear: 'bandana' },
+        ambient: ['Le récif est un jardin sous l’eau : on y marche pieds nus, avec respect.', 'Chaque sac de plastique ramassé, c’est un coin de corail qui respire.'],
+        talk: {
+          text: 'Salut ! On nettoie le récif ce matin avec les enfants du quartier.',
+          choices: [
+            { label: 'Pourquoi un récif ici ?', reply: 'Il protège la plage. Quand il va bien, la mer est plus douce pour tout le monde.' },
+            { label: 'Les enfants aident vraiment ?', reply: 'Ils trouvent des choses que les adultes ne voient plus. Et ils racontent ensuite.' },
+          ],
+        },
+      },
+      {
+        id: 'darma', name: 'Darma', role: 'Ancien du village', x: -150, z: -1170, face: 2.2, routine: { to: [4, 3], rest: 9 },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#cfcac0', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#2f4f6e', sandals: '#3a2a20', accent: '#d9a441', gear: 'udeng' },
+        ambient: ['La mer reprend ce qu’on lui jette. Mieux vaut ne rien lui jeter.', 'On venait ici bénir les bateaux avant chaque saison.'],
+        talk: {
+          text: 'Om Swastiastu. Assieds-toi : l’histoire de la plage se raconte lentement.',
+          choices: [
+            { label: 'Comment était Sanur avant ?', reply: 'Quelques maisons, des cocotiers, et un récif où jouaient les enfants. Il joue encore.' },
+            { label: 'Que souhaites-tu à la plage ?', reply: 'Qu’elle reste un lieu pour tous : ceux qui y habitent, et ceux qui y rêvent.' },
+          ],
+        },
+      },
+    ],
+  },
+
 };
 
 export const TOWN_IDS = Object.keys(TOWNS);
