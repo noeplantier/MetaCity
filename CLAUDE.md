@@ -6,6 +6,11 @@
   New York, London and Bali **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
   `WebCity.swift`). The folder is bundled as it is (folder reference, works offline).
 - Which districts it covers comes from `web/data/index.json`; no list in Swift.
+- Gwangan Bridge (Busan) is drawn in full by `web/js/gwangan.js`, from crossings that
+  `great_bridges()` in `tools/build_web_data.py` cuts into pieces and codes by level: 20 to 119 is a deck
+  (level - 19) * 0.6 m up, 125 and 126 the two decks of the suspended span (truss, pylons, cables). Heights
+  are typical, not surveyed. The function acts only where the longest crossing is a straight span over 800 m
+  with a twin running back.
 - `DistrictRealityKit` / `DistrictRealityView` now draw **only the other 20 districts**.
   Changing them has no effect on the five reference cities.
 - The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).

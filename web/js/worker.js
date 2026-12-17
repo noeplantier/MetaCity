@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('furniture.js', 'bali.js');
+importScripts('furniture.js', 'bali.js', 'gwangan.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -1963,7 +1963,13 @@ function bridges(tiles, tileAt, list, city, free, ground, roads) {
     if (b.level && !b.rail) for (const k of new Set(b.points.map(key))) shared.set(k, (shared.get(k) || 0) + 1);
   }
   const raised = [], flat = atStreetLevel(list, roads);
+  const great = greatDecks(list), piers = { carry: 14, last: null };     // gwangan.js: decks with a height of their own
   for (const bridge of list) {
+    if (great.found.has(bridge)) {
+      raised.push(greatDeck(tiles, tileAt, bridge, great, piers));
+      if (bridge.level === 125) greatSpan(tiles, tileAt, bridge);
+      continue;
+    }
     if (!bridge.level) { waterBridge(tiles, tileAt, bridge, mat); continue; }
     const half = bridge.width / 2, line = densified(bridge.points, 9);
     const run = [0];
