@@ -9,27 +9,58 @@
 - `DistrictRealityKit` / `DistrictRealityView` now draw **only the other 20 districts**.
   Changing them has no effect on the five reference cities.
 - The app talks to the page through `window.metacity` (`open`, `visit`, `look`, `setMode`).
+- The ground layers (roads, greens) are cut into parts of 16-bit indices (`Flat.pack`) and over relief
+  are cut only where the ground bends (`FOLLOW`, 2 cm). The relief is kept as its grid of heights
+  (2 bytes a vertex, `reliefGrid`): the `RELIEF` variants of the ground and shadow shaders work out x
+  and z from `gl_VertexID`, in tiles of under 65535 vertices. Join strips with degenerate triangles,
+  never primitive restart (65535): the iOS simulator's WebKit ignores it and the sea vanished.
 - The drone mode is flown by hand, seen from above and behind (`web/js/drone.js`: physics, camera,
   model). The cockpit view is written but no button offers it: the user will want it later.
   `web/js/shapes.js` holds the solids it shares with the traffic (`vehicles.js`: a near and a far
   shape for each mover; `water.js`: where boats may sail). In the app the page gets the
   `in-app` class, so lay out new controls under the native header and above the tab bar.
+- On a phone (`TIER.mobile` in `web/js/main.js`) the plan map and the whole-district shadow map are sized by
+  metres a texel, not by a fixed square: `planTexel` and `shadowTexel` (2 m) pick the smallest power of two
+  that keeps to it, 1024 for a district under about 2 km and 2048 above. The plan map is also 4 bits a channel
+  (`planCompact`: its marks are 0, 0.8 and 1 and it is blurred over 4 m). A smaller square for a larger
+  district shows at once on narrow streams (Canggu's river at 3.7 m a texel). `Renderer.fitBroad` replaces the
+  broad shadow map when the district needs another size; desktop and tablet keep their fixed sizes.
 - `web/js/furniture.js` (loaded by the geometry worker) puts each city's street furniture and
   crossing signals into small tiles of their own, drawn only near the camera.
+- The geometry worker packs each block of building mesh at 24 bytes a vertex: positions and the
+  ground height are 16-bit steps inside the block (`origin` and `scale` come with it), and the
+  indices are 16-bit when the block has under 65,536 vertices. Every shader that reads those
+  vertices (building, shadow, plan, mark) decodes them with `uOrigin` / `uScale` through `decode()`
+  in `renderer.js`. A new pass over `scene.chunks` has to do the same, and draw with `chunk.type`.
 - Bali's detail is in `web/js/bali.js` (geometry worker: houses, pools, where the small things go)
   and `web/js/island.js` (their shapes, drawn as instances and only near the camera). Keep repeated
-  close detail as instances: written into the meshes it cost 160 MB on Canggu. It is typical
+  close detail as instances: written into the meshes it cost 160 MB on Canggu. The foot, ridge
+  and posts of a house are instances too: `put(..., across)` stretches a copy along z, the depth
+  riding in the paint number (whole 1/20 m ahead of the fraction, `uProps == 2`). It is typical
   layout, not surveyed.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.
+- Traffic (`web/js/traffic.js`): vehicles keep a gap behind the one ahead (they look into the next
+  street too: each picks its way when it enters one) and stop at red. The signals stand where
+  `furniture.js` puts them and tell the worker's caller where their lenses are (`geo.signals`); the lit
+  lens is a `lamp` mover drawn over the dark one. Crowds gather around the places named in `traffic.crowds`
+  of a city's look profile (Tokyo, New York, London): `hot` people with a cap of their own in `fill`.
+  Pedestrians do not wait for the signals yet.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - After adding or moving places (`pois_*.json`), run `python3 tools/check_places.py`: it flags
   those away from the OpenStreetMap footprint of the same name. Most places have none to check against.
+- Run `tools/build_web_data.py` with `/usr/bin/python3` (3.9): from Python 3.12 on, `sum()` of floats rounds
+  differently and some facade seeds change, so the other districts' files would all differ.
+- The London Eye (landmark 28 in `worker.js`) is drawn by hand on the footprint OpenStreetMap gives it: smooth
+  rim, spokes, 32 capsules and the A-frame, at the axle height and radii surveyed from OpenStreetMap's own
+  3D parts. Those parts (wheel, capsules, legs) give way to it in `wheel_parts()` of the data builder.
 - The public site changes only when `gh-pages` is pushed.
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
   Check a rendering feature in its captures, not from the code alone.
+- Street-level detail (each city's trees, lamps, bollards, bins) is drawn only in the districts of
+  `STREET_PILOT` (`web/js/renderer.js`): one per city, until the user has approved it.
 
 ## Seoul and Busan (2026-12-17)
 
