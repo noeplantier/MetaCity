@@ -36,6 +36,8 @@ LANDMARK_LOOK = {1: {"w": [236, 232, 220], "c": [232, 228, 218]},          # Sac
                  5: {"w": [222, 216, 202], "c": [140, 150, 160], "t": 7},  # Portland stone under a lead dome
                  8: {"w": [212, 202, 182]}}                                # Empire State limestone
 WALL_COLOUR, ROOF_COLOUR, PART = 1, 2, 4
+# Hand-shaped additions to surveyed parts: the parts stay, the shape draws what they lack (Tower Bridge's chains).
+ADD_SHAPE = {30}
 # roof rise as a share of the footprint's width, when a roof shape is mapped without its height
 RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
@@ -79,6 +81,7 @@ LANDMARKS = {
     ("CityOfLondon", "St Paul's Cathedral"): (5, "St Paul's"),
     ("CityOfLondon", "30 St Mary Axe"): (6, "The Gherkin"),
     ("CityOfLondon", "The Leadenhall Building"): (7, "Leadenhall"),
+    ("CityOfLondon", "Tower Bridge North Tower"): (30, None),
     ("MidtownManhattan", "NY Skyride"): (8, "Empire State"),
     ("MidtownManhattan", "Chrysler Building"): (9, "Chrysler"),
     ("MidtownManhattan", "One Vanderbilt"): (10, "One Vanderbilt"),
@@ -381,6 +384,8 @@ def merge(data, ident, extras):
                 if len(around) >= 3:
                     marks.append((label, [parts[i] for i in around]))
                     code = 0
+            elif code in ADD_SHAPE:
+                pass                                      # the parts stay; the shape adds to them
             elif code not in KEEP_SHAPE and len(within) >= 5 and max(parts[i]["h"] for i in within) > height * 0.6:
                 for i in within:
                     for key, value in LANDMARK_LOOK.get(code, {}).items():
@@ -400,7 +405,8 @@ def merge(data, ident, extras):
         item = dict(look, style=STYLES.index(building["style"]), seed=int(fnv(osm) * 256) % 256, h=height,
                     rings=[points], code=code, name=name)
         if code:
-            item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
+            if code not in ADD_SHAPE:                 # an addition keeps the building's surveyed look
+                item = {k: v for k, v in item.items() if k not in ("s", "sh", "w", "c", "t")}
             marks.append((label, [item]))
         items.append(item)
 
