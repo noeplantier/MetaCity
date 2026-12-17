@@ -1,7 +1,10 @@
-// Island Story: a walk through Canggu in the third person. Three errands, five neighbours, three gauges
-// (Tri Hita Karana). Everything is drawn on two small 2D canvases laid over the viewer: nothing is added
-// to the 3D scene, nothing is downloaded, nothing needs a server.
-import { SAVE_KEY, GAUGES, START, AREA, SHORE, PLAYER_TONE, NPCS, QUESTS } from './story-data.js';
+// Island Story: a walk through a Bali town in the third person (Canggu, Seminyak, Kuta, Uluwatu, Sanur). Three errands,
+// five neighbours, three gauges (Tri Hita Karana), one save per town. Everything is drawn on two small 2D canvases laid over the viewer (the people come from
+// characters.js): nothing is added to the 3D scene, nothing is downloaded, nothing needs a server.
+import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
+import { questsFor } from './story-quests.js';
+import { drawPerson, drawProp, pill, NEAR } from './characters.js';
+import { Fauna, Soundscape, drawAnimal } from './animals.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -13,123 +16,19 @@ const HEIGHT = 1.72;              // metres
 const MAP_RADIUS = 120;           // metres from the centre to the edge of the mini-map
 const CORAL = '#ff7f61', LAGOON = '#0c3d44', SAND = '#f3e6c8', LEAF = '#6fcf8b';
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
-/// The x of the shoreline at depth z: the sea is to its west.
-function shoreX(z) {
-  for (let i = 1; i < SHORE.length; i++) {
-    if (z <= SHORE[i][0]) { const t = clamp((z - SHORE[i - 1][0]) / (SHORE[i][0] - SHORE[i - 1][0]), 0, 1); return SHORE[i - 1][1] + (SHORE[i][1] - SHORE[i - 1][1]) * t; }
+const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
+const SEA_RING = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]];       // the water is felt 8 m away
+/// The x of the shoreline at depth z, given as [z, x] points: the sea is to its west.
+function shoreX(shore, z) {
+  for (let i = 1; i < shore.length; i++) {
+    if (z <= shore[i][0]) { const t = clamp((z - shore[i - 1][0]) / (shore[i][0] - shore[i - 1][0]), 0, 1); return shore[i - 1][1] + (shore[i][1] - shore[i - 1][1]) * t; }
   }
-  return SHORE[SHORE.length - 1][1];
+  return shore[shore.length - 1][1];
 }
-const onLand = (x, z) => x > AREA.minX && x < AREA.maxX && z > AREA.minZ && z < AREA.maxZ && x > shoreX(z) + 14;
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turnTo = (from, to, k) => from + (((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI) * clamp(k, 0, 1);
 
-// ---------------------------------------------------------------------------------- drawing the people
-
-function pill(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function legs(ctx, t, swing, wid) {
-  if (t.sarong) {                                       // a wrapped cloth down to the shins
-    ctx.fillStyle = t.bottom;
-    ctx.beginPath();
-    ctx.moveTo(-17 * wid, -52); ctx.lineTo(17 * wid, -52); ctx.lineTo(19 * wid, -12); ctx.lineTo(-19 * wid, -12);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = t.skin;
-    for (const s of [-1, 1]) { pill(ctx, s * 7 * wid - 3, -13, 6, 12 + s * swing * 0.12, 2.5); ctx.fill(); }
-    return;
-  }
-  for (const s of [-1, 1]) {
-    ctx.fillStyle = t.bottom;
-    pill(ctx, s * 7 * wid - 4.5, -52, 9, 26, 4); ctx.fill();
-    ctx.fillStyle = t.skin;
-    pill(ctx, s * 7 * wid - 3.5 + s * swing * 0.3, -29, 7, 28, 3.5); ctx.fill();
-  }
-}
-
-function torso(ctx, t, swing, wid) {
-  const shirt = t.bare ? t.skin : t.top;
-  ctx.fillStyle = t.skin;                               // arms
-  for (const s of [-1, 1]) { pill(ctx, s * (19 * wid) - 3.5, -80 + s * swing * 0.1, 7, 30, 3.5); ctx.fill(); }
-  ctx.fillStyle = shirt;
-  pill(ctx, -17 * wid, -84, 34 * wid, 36, 9); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(0, -79, 20 * wid, 7, 0, 0, TAU); ctx.fill();   // the shoulders
-  if (t.bare) { ctx.fillStyle = t.bottom; pill(ctx, -17 * wid, -56, 34 * wid, 10, 4); ctx.fill(); }
-}
-
-function head(ctx, t, front) {
-  ctx.fillStyle = t.skin;
-  ctx.beginPath(); ctx.arc(0, -92, 9.5, 0, TAU); ctx.fill();
-  ctx.fillStyle = t.hair;
-  ctx.beginPath();
-  if (front < -0.1) ctx.arc(0, -92, 9.9, 0, TAU);       // seen from behind: hair all round
-  else ctx.arc(0, -92, 9.9, Math.PI, 0);                // from the front: hair on top only
-  ctx.fill();
-  if (front > 0.35) {
-    ctx.fillStyle = '#1b1210';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 3.4, -91, 1.1, 0, TAU); ctx.fill(); }
-  }
-}
-
-function headgear(ctx, t) {
-  ctx.fillStyle = t.accent;
-  if (t.gear === 'hat') {                               // a wide straw hat, as in the paddies
-    ctx.fillStyle = t.accent;
-    ctx.beginPath(); ctx.moveTo(-19, -97); ctx.lineTo(0, -113); ctx.lineTo(19, -97); ctx.closePath(); ctx.fill();
-  } else if (t.gear === 'udeng') {                      // the folded headcloth
-    pill(ctx, -10.5, -100, 21, 6, 3); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-3, -100); ctx.lineTo(0, -108); ctx.lineTo(3, -100); ctx.closePath(); ctx.fill();
-  } else if (t.gear === 'cap') {
-    ctx.fillStyle = t.accent;
-    ctx.beginPath(); ctx.arc(0, -94, 10.5, Math.PI, 0); ctx.fill();
-    pill(ctx, -12, -95, 24, 3, 1.5); ctx.fill();
-  } else if (t.gear === 'helmet') {
-    ctx.beginPath(); ctx.arc(0, -93, 11, Math.PI, 0); ctx.closePath(); ctx.fill();
-  } else if (t.gear === 'bandana') {
-    pill(ctx, -10, -99, 20, 4.5, 2); ctx.fill();
-  } else if (t.gear === 'bun') {                        // a hair bun and a flower
-    ctx.fillStyle = t.hair; ctx.beginPath(); ctx.arc(0, -103, 5.5, 0, TAU); ctx.fill();
-    ctx.fillStyle = t.accent; ctx.beginPath(); ctx.arc(5, -102, 2.8, 0, TAU); ctx.fill();
-  }
-}
-
-function carried(ctx, t) {
-  if (t.extra === 'board') {                            // a shaper's board, upright by his side
-    ctx.fillStyle = '#f6efe0';
-    ctx.beginPath(); ctx.ellipse(31, -50, 6.5, 42, 0.05, 0, TAU); ctx.fill();
-    ctx.fillStyle = t.accent; ctx.fillRect(25, -52, 12.5, 3.2);
-  } else if (t.extra === 'scooter') {                   // a delivery scooter parked next to him
-    ctx.fillStyle = '#2d3a46';
-    for (const x of [34, 86]) { ctx.beginPath(); ctx.arc(x, -8, 8, 0, TAU); ctx.fill(); }
-    ctx.fillStyle = t.accent;
-    pill(ctx, 40, -34, 38, 18, 8); ctx.fill();
-    ctx.fillRect(83, -58, 4, 46);
-    ctx.fillStyle = '#1b2530'; pill(ctx, 48, -39, 24, 6, 3); ctx.fill();
-  }
-}
-
-/// One person: foot of the figure at (f.x, f.y) on screen, f.h pixels tall.
-function figure(ctx, f) {
-  const u = f.h / 100, t = f.tone, wid = 0.62 + 0.38 * Math.abs(f.front);
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  ctx.scale(u, u);
-  ctx.fillStyle = 'rgba(0, 24, 28, 0.3)';
-  ctx.beginPath(); ctx.ellipse(0, 0, 22 * wid, 5, 0, 0, TAU); ctx.fill();
-  carried(ctx, t);
-  ctx.translate(0, -f.bob);
-  legs(ctx, t, f.swing, wid);
-  torso(ctx, t, f.swing, wid);
-  head(ctx, t, f.front);
-  headgear(ctx, t);
-  ctx.restore();
-}
+// ---------------------------------------------------------------------------------- drawing
 
 function wrap(ctx, text, width) {
   const lines = [];
@@ -178,30 +77,13 @@ function bubble(ctx, text, x, y, limit, avoid) {
   lines.forEach((l, i) => ctx.fillText(l, left + 10, top + 7 + i * 16));
 }
 
-/// A thing to find: the quest props, drawn standing on the ground at (x, y), `h` pixels tall.
-function prop(ctx, kind, x, y, h) {
-  const u = h / 100;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(u, u);
-  if (kind === 'board') {
-    ctx.fillStyle = '#f6efe0';
-    ctx.beginPath(); ctx.ellipse(0, -48, 11, 48, 0.18, 0, TAU); ctx.fill();
-    ctx.fillStyle = CORAL; ctx.fillRect(-8, -50, 16, 5);
-    ctx.fillStyle = LAGOON; ctx.fillRect(-1.5, -90, 3, 70);
-  } else {                                              // a small wooden sluice gate
-    ctx.fillStyle = '#7a5a3a';
-    ctx.fillRect(-30, -60, 8, 60); ctx.fillRect(22, -60, 8, 60); ctx.fillRect(-26, -64, 56, 7);
-    ctx.fillStyle = '#9c7a52'; ctx.fillRect(-22, -48, 44, 26);
-  }
-  ctx.restore();
-}
-
 // ---------------------------------------------------------------------------------- the game
 
 export class Story {
-  constructor(world) {
+  constructor(world, townId, quests) {
     this.w = world;
+    this.town = TOWNS[townId] || TOWNS.Canggu;
+    this.quests = questsFor(quests, this.town.id, this.town.npcs.map(n => n.id));
     this.keys = new Set();
     this.cam = { yaw: 0, pitch: 0.3, dist: 7.5 };
     this.pose = { eye: [0, 5, 0], target: [0, 1, 0] };
@@ -216,8 +98,17 @@ export class Story {
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
-    this.crowd = NPCS.map(n => ({ ...n, heading: n.face }));
+    this.crowd = this.town.npcs.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+    this.fauna = new Fauna(this, this.town.fauna);
+    this.sound = new Soundscape(this.town.ambiance.sound);
+    this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
+    this.waveUntil = 0;
+    this.flashUntil = 0;
+    this.shot = false;
+    this.golden = null;
+    this.running = false;
     $('story').hidden = false;
+    document.querySelector('#story-hud small').textContent = 'Island Story · ' + this.town.id;
     this.bind();
     this.fitMap();
     this.ui();
@@ -227,32 +118,51 @@ export class Story {
   get x() { return this.s.x; }
   get z() { return this.s.z; }
   npc(id) { return this.crowd.find(n => n.id === id); }
-  quest() { return QUESTS.find(q => q.id === this.s.quest) || null; }
+  quest() { return this.quests.find(q => q.id === this.s.quest) || null; }
+
+  /// Whether one may stand at (x, z): inside the town's box, off the sea, and not in the surf.
+  land(x, z) {
+    const a = this.town.area, shore = this.town.shore;
+    if (!(x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ)) return false;
+    if (shore && x <= shoreX(shore, z) + 14) return false;
+    return !(this.town.sea && SEA_RING.some(([ox, oz]) => this.w.sea(x + ox, z + oz)));
+  }
 
   // ------------------------------------------------------------------------------ save and load
 
   fresh() {
-    return { x: START.x, z: START.z, yaw: START.yaw, quest: QUESTS[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50) };
+    const { x, z, yaw } = this.town.start;
+    return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50) };
+  }
+
+  /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. The first version kept Canggu's alone.
+  saves() {
+    try {
+      const all = JSON.parse(this.w.store.get(SAVE_KEY) || 'null');
+      if (all && all.towns && typeof all.towns === 'object') return all;
+      if (all && Number.isFinite(all.x)) return { v: 2, towns: { Canggu: all } };
+    } catch { /* a damaged save starts the story again */ }
+    return { v: 2, towns: {} };
   }
 
   load() {
-    let saved = null;
-    try { saved = JSON.parse(this.w.store.get(SAVE_KEY) || 'null'); } catch { /* a damaged save starts the story again */ }
+    const saved = this.saves().towns[this.town.id];
     if (!saved || !this.sound(saved)) return this.fresh();
     return { ...this.fresh(), ...saved };
   }
 
   sound(s) {
-    const q = QUESTS.find(x => x.id === s.quest);
-    return [s.x, s.z, s.yaw].every(Number.isFinite) && !this.w.solid(s.x, s.z) && onLand(s.x, s.z) &&
+    const q = this.quests.find(x => x.id === s.quest);
+    return [s.x, s.z, s.yaw].every(Number.isFinite) && !this.w.solid(s.x, s.z) && this.land(s.x, s.z) &&
       Array.isArray(s.gauges) && s.gauges.length === GAUGES.length && s.gauges.every(Number.isFinite) &&
-      Array.isArray(s.done) && (s.quest === null ? s.done.length === QUESTS.length : !!q && s.step >= 0 && s.step < q.steps.length);
+      Array.isArray(s.done) && (s.quest === null ? s.done.length === this.quests.length : !!q && s.step >= 0 && s.step < q.steps.length);
   }
 
   save() {
-    const s = this.s, r = v => Math.round(v * 10) / 10;
+    const s = this.s, r = v => Math.round(v * 10) / 10, all = this.saves();
     this.savedAt = this.now || 0;
-    this.w.store.set(SAVE_KEY, JSON.stringify({ ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 }));
+    all.towns[this.town.id] = { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 };
+    this.w.store.set(SAVE_KEY, JSON.stringify(all));
   }
 
   reset() {
@@ -272,9 +182,11 @@ export class Story {
       if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
       else if (event.code === 'Escape') this.close();
+      else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Son coupé' : 'Son activé', 1600); }
       else if (/^(Digit|Numpad)[12]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
     });
+    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.start(), { once: true });       // sound may only begin after a touch or a key
     window.addEventListener('keyup', event => this.keys.delete(event.code));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('pagehide', () => this.save());
@@ -321,12 +233,14 @@ export class Story {
     this.now = now;
     const turned = this.turnCamera(dt);
     const moved = this.walk(dt);
+    const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
+    this.sound.step(now);
     this.follow();
     this.progress();
     this.prompt();
-    if (this.talking && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
+    if (this.talking && !this.remote && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
-    return moved || turned;
+    return moved || turned || !!busy;
   }
 
   turnCamera(dt) {
@@ -338,6 +252,7 @@ export class Story {
   walk(dt) {
     const go = this.intent();
     this.moving = go.mag > 0.05;
+    this.running = go.run;
     if (!this.moving) { this.phase *= 0.8; return false; }
     const speed = (go.run ? RUN : WALK) * go.mag;
     this.heading = turnTo(this.heading, Math.atan2(go.dx, -go.dz), dt * 14);
@@ -349,17 +264,23 @@ export class Story {
   /// Moves in small steps, sliding along a wall instead of stopping dead against it.
   slide(dx, dz) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25)), sx = dx / n, sz = dz / n, s = this.s;
+    const climb = (x, z) => Math.abs(this.w.ground(x, z) - this.w.ground(s.x, s.z)) < 0.55;     // steeper than about 65 degrees is a wall
     for (let i = 0; i < n; i++) {
-      if (this.free(s.x + sx, s.z + sz)) { s.x += sx; s.z += sz; }
-      else if (this.free(s.x + sx, s.z)) s.x += sx;
-      else if (this.free(s.x, s.z + sz)) s.z += sz;
+      if (this.free(s.x + sx, s.z + sz) && climb(s.x + sx, s.z + sz)) { s.x += sx; s.z += sz; }
+      else if (this.free(s.x + sx, s.z) && climb(s.x + sx, s.z)) s.x += sx;
+      else if (this.free(s.x, s.z + sz) && climb(s.x, s.z + sz)) s.z += sz;
     }
   }
 
-  free(x, z) {
-    if (!onLand(x, z)) return false;
+  /// Land with a body's room around it: no sea, no wall within reach.
+  open(x, z) {
+    if (!this.land(x, z)) return false;
     for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false;
-    return !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9);
+    return true;
+  }
+
+  free(x, z) {
+    return this.open(x, z) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -382,16 +303,28 @@ export class Story {
   target() {
     const q = this.quest(), st = q && q.steps[this.s.step];
     if (!st) return null;
-    if (st.kind === 'reach') return { x: st.at.x, z: st.at.z, prop: st.prop };
-    const n = this.npc(st.npc);
+    if (st.type === 'goto' || st.type === 'photo') return { x: st.target.x, z: st.target.z, prop: st.prop };
+    const n = this.npc(st.target);
     return { x: n.x, z: n.z, npc: n.id };
+  }
+
+  /// The photo step is waiting for the button when the visitor stands on its spot.
+  shotReady() {
+    const q = this.quest(), st = q && q.steps[this.s.step];
+    return !!st && st.type === 'photo' && Math.hypot(st.target.x - this.s.x, st.target.z - this.s.z) < st.target.r;
   }
 
   progress() {
     const q = this.quest(), st = q && q.steps[this.s.step];
-    if (!st || st.kind === 'talk') return;
-    const at = st.kind === 'return' ? this.npc(st.npc) : st.at;
-    if (Math.hypot(at.x - this.s.x, at.z - this.s.z) < (st.at ? st.at.r : 6)) this.advance();
+    if (!st || st.type === 'talk' || st.type === 'photo') return;
+    const at = st.type === 'return' ? this.npc(st.target) : st.target;
+    if (Math.hypot(at.x - this.s.x, at.z - this.s.z) < (st.target.r || 6)) this.advance();
+  }
+
+  /// Takes the photo: a flash, then the step is done.
+  shoot() {
+    this.flashUntil = this.now + 420;
+    this.advance();
   }
 
   advance() {
@@ -403,20 +336,28 @@ export class Story {
     this.w.redraw();
   }
 
-  complete(q) {
+  /// Moves the gauges by `harmony` and says how, e.g. ['+14 Palemahan'].
+  gain(harmony) {
     const gains = [];
     GAUGES.forEach((g, i) => {
-      const delta = q.harmony[g.id] || 0, before = this.s.gauges[i];
+      const delta = harmony[g.id] || 0, before = this.s.gauges[i];
       this.s.gauges[i] = clamp(before + delta, 0, 100);
       if (this.s.gauges[i] !== before) gains.push(`${this.s.gauges[i] > before ? '+' : '−'}${Math.abs(this.s.gauges[i] - before)} ${g.name}`);
     });
+    return gains;
+  }
+
+  /// The errand is done: the gauges move, then the giver (a message, if they are far) asks one last question.
+  complete(q) {
+    const gains = this.gain(q.harmony), giver = this.npc(q.giver);
     this.s.done.push(q.id);
-    const next = QUESTS.find(x => !this.s.done.includes(x.id));
+    const next = this.quests.find(x => !this.s.done.includes(x.id));
     this.s.quest = next ? next.id : null;
     this.s.step = 0;
     this.ui();
     this.toast(`${q.title} · terminée — ${gains.join(' · ')} — ${q.reward}`, 6500);
-    this.render(this.npc(q.giver), { text: q.thanks, choices: [] });
+    const choices = q.choice.options.map(o => ({ label: o.label, reply: o.reply, harmony: o.harmony }));
+    this.render(giver, { text: q.thanks + ' ' + q.choice.ask, choices }, d2(giver, this.s) > REACH * 2.6);
   }
 
   // ------------------------------------------------------------------------------ talking
@@ -427,21 +368,27 @@ export class Story {
       const d = Math.hypot(n.x - this.s.x, n.z - this.s.z);
       if (d < nearest) { nearest = d; best = n; }
     }
-    if (best === this.near) return;
+    const shot = !this.talking && this.shotReady();
+    if (best === this.near && shot === this.shot) return;
     this.near = best;
+    this.shot = shot;
     const button = $('story-act');
-    button.hidden = !best;
-    if (best) button.querySelector('span').textContent = 'Parler à ' + best.name;
+    button.hidden = !best && !shot;
+    if (shot) button.querySelector('span').textContent = 'Prendre la photo';
+    else if (best) button.querySelector('span').textContent = 'Parler à ' + best.name;
   }
 
   interact() {
-    if (this.near) this.render(this.near, this.dialogue(this.near));
+    if (this.shot) { this.shoot(); return; }
+    if (!this.near) return;
+    this.waveUntil = this.now + 1400;
+    this.render(this.near, this.dialogue(this.near));
   }
 
   /// What this neighbour has to say, given where the story stands: the request, a hint or small talk.
   dialogue(npc) {
-    const q = this.quest(), st = q && q.steps[this.s.step], done = QUESTS.find(x => x.giver === npc.id && this.s.done.includes(x.id));
-    if (st && st.kind === 'talk' && st.npc === npc.id) {
+    const q = this.quest(), st = q && q.steps[this.s.step], done = this.quests.find(x => x.giver === npc.id && this.s.done.includes(x.id));
+    if (st && st.type === 'talk' && st.target === npc.id) {
       const o = st.offer;
       return { text: o.ask, choices: [{ ...o.yes, advance: true }, { ...o.no }] };
     }
@@ -449,8 +396,9 @@ export class Story {
     return { text, choices: npc.talk.choices };
   }
 
-  render(npc, d) {
+  render(npc, d, remote = false) {
     this.talking = npc;
+    this.remote = remote;
     this.choices = d.choices;
     $('story-talk-name').textContent = npc.name + ' · ' + npc.role;
     $('story-talk-text').textContent = d.text;
@@ -467,7 +415,8 @@ export class Story {
   pick(i) {
     const c = this.talking && this.choices && this.choices[i];
     if (!c) return;
-    this.render(this.talking, { text: c.reply, choices: [] });
+    this.render(this.talking, { text: c.reply, choices: [] }, this.remote);
+    if (c.harmony) this.toast(this.gain(c.harmony).join(' · '), 4200), this.save(), this.ui();
     if (c.advance) this.advance();
   }
 
@@ -490,6 +439,8 @@ export class Story {
     const q = this.quest(), st = q && q.steps[this.s.step];
     $('story-quest').textContent = q ? q.title : 'Balade libre';
     $('story-step').textContent = st ? st.text : 'Les trois histoires sont racontées. Flâne, salue, respire.';
+    const golden = st ? !!st.golden || this.town.ambiance.light === 'golden' : this.town.ambiance.light === 'golden';
+    if (golden !== this.golden) { this.golden = golden; this.w.golden(golden); }
     GAUGES.forEach((g, i) => {
       const el = document.querySelector(`#story-gauges [data-gauge="${g.id}"]`);
       el.querySelector('i').style.width = this.s.gauges[i] + '%';
@@ -510,23 +461,42 @@ export class Story {
     const ctx = layer.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    this.turnCrowd();
+    const tint = this.town.ambiance.tint;                                         // the town's light, as a faint wash
+    ctx.fillStyle = `rgba(${tint[0]}, ${tint[1]}, ${tint[2]}, ${tint[3]})`; ctx.fillRect(0, 0, w, h);
     const view = { m, eye, w, h };
     const target = this.target();
     if (target && target.prop) this.drawProp(ctx, view, target);
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
-    for (const f of seen) figure(ctx, f);
+    for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else drawPerson(ctx, f); }
     for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
     if (target) this.drawMarker(ctx, view, target);
+    if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.drawMap(target); }
   }
 
-  turnCrowd() {
+  /// Each neighbour turns to the visitor when close, greets them on arriving, and otherwise follows a small routine:
+  /// walk to a spot and back (`routine.to`) or keep at a task (`routine.work`). True while one of them moves near.
+  moveCrowd(dt) {
+    let busy = false;
     for (const n of this.crowd) {
-      const dx = this.s.x - n.x, dz = this.s.z - n.z;
-      const goal = Math.hypot(dx, dz) < 9 ? Math.atan2(dx, -dz) : n.face;
-      n.heading = turnTo(n.heading, goal, 0.12);
+      const dx = this.s.x - n.x, dz = this.s.z - n.z, d = Math.hypot(dx, dz), near = d < 9, r = n.routine;
+      if (near && !n.wasNear && d > REACH * 0.8) n.waveUntil = this.now + 2200;
+      n.wasNear = d < 13;
+      n.walking = false;
+      if (near || this.talking === n) { n.heading = turnTo(n.heading, Math.atan2(dx, -dz), 0.12); continue; }
+      if (!r || !r.to) { n.heading = turnTo(n.heading, n.face, 0.12); continue; }
+      if (n.rest > 0) { n.rest -= dt; continue; }
+      const goal = n.leg ? n.home : [n.home[0] + r.to[0], n.home[1] + r.to[1]], gx = goal[0] - n.x, gz = goal[1] - n.z, gd = Math.hypot(gx, gz);
+      if (gd < 0.4) { n.leg ^= 1; n.rest = r.rest; continue; }
+      const step = Math.min(gd, 1.1 * dt), nx = n.x + gx / gd * step, nz = n.z + gz / gd * step;
+      if (!this.open(nx, nz) || Math.hypot(nx - this.s.x, nz - this.s.z) < 1.1) { n.leg ^= 1; n.rest = r.rest; continue; }
+      n.x = nx; n.z = nz;
+      n.heading = turnTo(n.heading, Math.atan2(gx, -gz), dt * 6);
+      n.phase += dt * 1.1 * 2.1;
+      n.walking = true;
+      busy = busy || d < 45;
     }
+    return busy;
   }
 
   project(view, x, y, z) {
@@ -543,16 +513,26 @@ export class Story {
       const h = foot.y - top.y;
       if (foot.q < 0.5 || foot.q > 260 || h < 4 || foot.x < -90 || foot.x > view.w + 90 || foot.y < -20 || foot.y > view.h + 180) return;
       const cx = eye[0] - x, cz = eye[2] - z, l = Math.hypot(cx, cz) || 1;
-      const front = (Math.sin(heading) * cx - Math.cos(heading) * cz) / l;
-      out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, bob: 0, swing: 0, gy, wx: x, wz: z, ...extra });
+      const front = (Math.sin(heading) * cx - Math.cos(heading) * cz) / l, side = (Math.cos(heading) * cx + Math.sin(heading) * cz) / l;
+      out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, side, t, detail: l < NEAR && h > 50, ...extra });
     };
-    const walking = this.moving;
-    place(this.s.x, this.s.z, this.heading, PLAYER_TONE, { bob: walking ? Math.abs(Math.sin(this.phase)) * 1.8 : 0, swing: walking ? Math.sin(this.phase) * 14 : 0 });
+    const player = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
+    place(this.s.x, this.s.z, this.heading, PLAYER_TONE, { state: player, phase: this.phase });
     this.crowd.forEach((n, i) => {
-      const f = { npc: n, bob: Math.sin(t * 1.8 + i * 1.7) * 0.5 + 0.5 };
-      if (!this.w.occluded(eye, n.x, this.w.ground(n.x, n.z) + 1.4, n.z)) place(n.x, n.z, n.heading, n.tone, f);
+      const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
+      if (!this.w.occluded(eye, n.x, this.w.ground(n.x, n.z) + 1.4, n.z)) place(n.x, n.z, n.heading, n.tone, { npc: n, state, phase: n.phase, t: t + i * 1.9 });
     });
+    for (const it of this.fauna.items()) this.placeAnimal(out, view, it);
     return out;
+  }
+
+  /// Adds one animal to the figures if it is near and on the screen: its feet, its size in pixels and which way it faces.
+  placeAnimal(out, view, { a, x, y, z }) {
+    const foot = this.project(view, x, y, z), up = this.project(view, x, y + 1, z);
+    const u = foot.y - up.y;
+    if (foot.q < 0.5 || foot.q > (a.kind === 'bird' ? 320 : 90) || u < 3 || foot.x < -60 || foot.x > view.w + 60 || foot.y < -40 || foot.y > view.h + 80) return;
+    const ahead = this.project(view, x + Math.sin(a.heading), y, z - Math.cos(a.heading));
+    out.push({ animal: a, x: foot.x, y: foot.y, u, q: foot.q, dir: ahead.x >= foot.x ? 1 : -1, moving: a.kind === 'bird' || a.kind === 'dragonfly' || a.kind === 'fish' || a.fled > 0 || (!!a.goal && a.wait <= 0) });
   }
 
   /// The screen areas the HUD covers (hidden parts have no box), with a little room around them.
@@ -577,7 +557,7 @@ export class Story {
 
   drawProp(ctx, view, target) {
     const gy = this.w.ground(target.x, target.z), foot = this.project(view, target.x, gy, target.z), top = this.project(view, target.x, gy + 1.3, target.z);
-    if (foot.q > 0.5 && foot.q < 300) prop(ctx, target.prop, foot.x, foot.y, foot.y - top.y);
+    if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, target.prop, foot.x, foot.y, foot.y - top.y);
   }
 
   /// A coral diamond over the place the story asks for, with its distance.
@@ -628,13 +608,23 @@ export class Story {
   /// The sea and the buildings within reach of the map, in world coordinates (the context is already turned).
   mapGround(ctx) {
     const { x, z } = this.s, reach = MAP_RADIUS * 1.5;
-    ctx.fillStyle = '#7fc4c9';                            // the sea, west of the shoreline
+    ctx.fillStyle = '#7fc4c9';                            // the sea
     ctx.beginPath();
-    ctx.moveTo(x - reach - 3000, z - reach);
-    for (let zz = z - reach; zz <= z + reach + 40; zz += 40) ctx.lineTo(shoreX(zz), zz);
-    ctx.lineTo(x - reach - 3000, z + reach + 40);
-    ctx.closePath();
-    ctx.fill();
+    if (this.town.shore) {                                // west of the measured shoreline
+      ctx.moveTo(x - reach - 3000, z - reach);
+      for (let zz = z - reach; zz <= z + reach + 40; zz += 40) ctx.lineTo(shoreX(this.town.shore, zz), zz);
+      ctx.lineTo(x - reach - 3000, z + reach + 40);
+      ctx.closePath();
+    } else if (this.town.sea) {                           // or the water of the district
+      const { points, rings } = this.w.water;
+      for (let r = 0; r < rings.length; r++) {
+        const a = rings[r], b = r + 1 < rings.length ? rings[r + 1] : points.length / 2;
+        ctx.moveTo(points[a * 2], points[a * 2 + 1]);
+        for (let i = a + 1; i < b; i++) ctx.lineTo(points[i * 2], points[i * 2 + 1]);
+        ctx.closePath();
+      }
+    }
+    ctx.fill('evenodd');
     ctx.fillStyle = '#2f7f84';
     ctx.beginPath();
     this.w.eachRing(x, z, MAP_RADIUS * 1.5, (coords, a, b) => {
