@@ -34,6 +34,8 @@
 - To compare the web viewer before and after a change: `node tools/measure_web.mjs origin/main web`
   (headless Chrome as a 3x iPhone: captures, draw and triangle counts, brightness, frame times).
   Check a rendering feature in its captures, not from the code alone.
+- Street-level detail (each city's trees, lamps, bollards, bins) is drawn only in the districts of
+  `STREET_PILOT` (`web/js/renderer.js`): one per city, until the user has approved it.
 
 ## Date: 2026-07-21
 
