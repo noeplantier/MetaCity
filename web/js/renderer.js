@@ -45,6 +45,7 @@ uniform mat4 uLight;
 uniform sampler2DShadow uShadow;
 uniform float uTexel;
 uniform int uCity;
+uniform int uStreet;     // 1 where the ground floors have doors and recessed fronts
 uniform mat4 uLightNear;
 uniform sampler2DShadow uShadowNear;
 uniform float uNear;       // 1 when the close-up shadow map is in use
@@ -251,6 +252,50 @@ vec3 reflection(vec3 R) {
   return mix(city, skyColor(R), smoothstep(roof - 0.012, roof + 0.012, R.y));
 }
 
+// What the doors are painted in, by city.
+vec3 doorPaint(float r) {
+  if (uCity == 0) return r < 0.5 ? vec3(0.58, 0.60, 0.63) : vec3(0.16, 0.17, 0.19);
+  if (uCity == 1) return r < 0.34 ? vec3(0.10, 0.23, 0.19) : r < 0.67 ? vec3(0.09, 0.13, 0.26) : vec3(0.20, 0.09, 0.09);
+  if (uCity == 2) return r < 0.5 ? vec3(0.07, 0.07, 0.08) : vec3(0.22, 0.14, 0.10);
+  return r < 0.4 ? vec3(0.06, 0.07, 0.10) : r < 0.7 ? vec3(0.28, 0.06, 0.07) : vec3(0.10, 0.20, 0.16);
+}
+
+// A pair of doors: dx metres from the seam, y metres up. Returns how much of the pixel is door.
+float doorLeaves(float dx, float y, float halfW, float aax, float aay, vec3 paint, vec3 glassCol, float near,
+                 out vec3 colour, out float shine) {
+  float across = 1.0 - smoothstep(halfW - aax, halfW + aax, abs(dx));
+  float high = 1.0 - smoothstep(2.3 - aay, 2.3 + aay, y);
+  float panel = (1.0 - smoothstep(halfW - 0.08 - aax, halfW - 0.08 + aax, abs(dx)))
+              * smoothstep(0.4 - aay, 0.4 + aay, y) * (1.0 - smoothstep(2.2 - aay, 2.2 + aay, y));
+  float seam = 1.0 - smoothstep(0.012, 0.012 + aax, abs(dx));
+  float pull = (1.0 - smoothstep(0.018, 0.018 + aax, abs(abs(dx) - 0.11)))
+             * smoothstep(0.85 - aay, 0.85 + aay, y) * (1.0 - smoothstep(1.25 - aay, 1.25 + aay, y)) * near;
+  colour = mix(paint, glassCol, panel);
+  colour = mix(colour, paint * 0.45, seam);
+  colour = mix(colour, vec3(0.80, 0.68, 0.40), pull);
+  shine = panel;
+  return across * high;
+}
+
+// A recessed doorway in a wall: a surround, the sides of the recess, and a pair of doors set back.
+// dx: metres from its middle; sd: how far what lies at the back moves as the eye moves.
+void entrance(float dx, float y, vec2 sd, float aax, float aay, vec3 surround, vec3 paint, float near,
+              inout vec3 albedo, inout float gloss) {
+  float hw = 1.15, top = 2.8;
+  float doorway = (1.0 - smoothstep(hw - aax, hw + aax, abs(dx))) * (1.0 - smoothstep(top - aay, top + aay, y));
+  float outer = (1.0 - smoothstep(hw + 0.3 - aax, hw + 0.3 + aax, abs(dx))) * (1.0 - smoothstep(top + 0.3 - aay, top + 0.3 + aay, y));
+  albedo = mix(albedo, surround, clamp(outer - doorway, 0.0, 1.0));
+  vec2 b = vec2(dx - sd.x, y - sd.y);
+  float back = (1.0 - smoothstep(hw - 0.04 - aax, hw - 0.04 + aax, abs(b.x))) * (1.0 - smoothstep(top - 0.04 - aay, top - 0.04 + aay, b.y));
+  vec3 side = surround * (sd.y > 0.0 ? 0.5 : 0.3);
+  vec3 doors; float shine;
+  float leaf = doorLeaves(b.x, b.y, 0.95, aax, aay, paint, uLookGlass * 0.5, near, doors, shine);
+  vec3 transom = uLookGlass * 0.55 * (1.0 - 0.6 * (1.0 - smoothstep(0.02, 0.02 + aay, abs(b.y - 2.38))));
+  albedo = mix(albedo, mix(side, mix(transom, doors, leaf), back), doorway);
+  albedo = mix(albedo, surround * 1.12, doorway * (1.0 - smoothstep(0.12 - aay, 0.12 + aay, y)));      // the step
+  gloss = mix(gloss, back * (leaf * shine * 0.9 + (1.0 - leaf) * 0.7), doorway);
+}
+
 void main() {
   int style = int(vInfo.y + 0.5);
   float seed = vInfo.x, cols = vInfo.z;
@@ -360,11 +405,59 @@ void main() {
       gloss *= 0.6;
     }
     if ((flags & 1) == 1 && hy < 3.7 && uCity != 4) {   // shop fronts
-      float bay = floor(vUV.x / 4.2), pick = hash21(vec2(bay, seed));
+      float run = cols * s;                              // the stretch of wall that has bays
+      bool recessed = uStreet == 1 && run > 2.0;
+      float nb = max(1.0, floor(run / 3.6 + 0.5)), bw = run / nb;
+      float bay = recessed ? floor((vUV.x + run * 0.5) / bw) : floor(vUV.x / 4.2);
+      float pick = hash21(vec2(bay, seed));
       vec3 sign = pick < 0.2 ? vec3(0.64, 0.14, 0.12) : pick < 0.4 ? vec3(0.10, 0.28, 0.46) : pick < 0.6 ? vec3(0.12, 0.34, 0.24)
                 : pick < 0.8 ? vec3(0.90, 0.88, 0.82) : vec3(0.16, 0.15, 0.15);
       if (uCity == 1) sign = mix(sign, vec3(dot(sign, vec3(0.333))), 0.4);    // muted Paris fronts
       if (uCity == 0 && pick < 0.6) sign = pick < 0.2 ? vec3(0.93, 0.20, 0.18) : pick < 0.4 ? vec3(0.14, 0.52, 0.90) : vec3(0.97, 0.72, 0.10);
+      if (recessed) {
+        // bays between piers, the glass set back behind them, and one door among them
+        float ux = (vUV.x + run * 0.5) / bw, u = ux - bay;
+        float onRun = step(0.0, ux) * step(ux, nb);
+        float aax = wuv.x, aay = wy;
+        bool isDoor = bay == floor(hash11(seed * 1.37 + cols * 0.71 + 7.1) * nb) && bw > 2.9;
+        vec2 sd = slide * 1.45;                          // what lies 0.32 m back moves this much
+        float pw = 0.28, m = u * bw;
+        float hole = band(u, pw / bw, 1.0 - pw / bw, aax / bw) * (1.0 - smoothstep(2.65 - aay, 2.65 + aay, hy)) * onRun;
+        float u2 = u - sd.x / bw, y2 = hy - sd.y;
+        float seen = band(u2, (pw + 0.04) / bw, 1.0 - (pw + 0.04) / bw, aax / bw) * (1.0 - smoothstep(2.62 - aay, 2.62 + aay, y2));
+        vec3 paintC = sign * 0.42;                       // the shop's own paint: frames and the low wall under the glass
+        float riser = 1.0 - smoothstep(0.5 - aay, 0.5 + aay, y2);
+        float panes = band(u2, (pw + 0.09) / bw, 1.0 - (pw + 0.09) / bw, aax / bw)
+                    * (1.0 - smoothstep(2.53 - aay, 2.53 + aay, y2)) * (1.0 - riser);
+        vec3 glassC = mix(vec3(0.15, 0.12, 0.10), vec3(0.40, 0.33, 0.24), pick);      // the room behind the glass
+        vec2 cell = vec2(floor((vUV.x - sd.x) / 0.36), floor(y2 / 0.42));            // stock on shelves
+        float stock = step(0.42, hash21(cell + pick * 17.0)) * step(y2, 1.9) * band(y2 / 0.42, 0.04, 0.86, aay / 0.42) * near;
+        glassC = mix(glassC, mix(vec3(0.55, 0.34, 0.22), vec3(0.28, 0.40, 0.55), hash21(cell + 3.7)) * 0.8, stock * 0.7);
+        glassC *= mix(1.0, 0.45, smoothstep(1.7, 2.6, y2));       // the ceiling inside
+        float bars = max((1.0 - smoothstep(0.022, 0.022 + aax, abs(m - sd.x - bw * 0.5))) * (isDoor ? 0.0 : 1.0),
+                         1.0 - smoothstep(0.02, 0.02 + aay, abs(y2 - 2.15))) * near;
+        glassC *= 1.0 - 0.65 * bars;
+        vec3 back = mix(paintC, glassC, panes);
+        float leaf = 0.0, shine = 0.0;
+        if (isDoor) {
+          vec2 sdd = slide * 2.05;                       // the doors sit further back, 0.45 m
+          vec3 dc;
+          leaf = doorLeaves(m - sdd.x - bw * 0.5, hy - sdd.y, min(0.95, bw * 0.3), aax, aay,
+                            doorPaint(hash11(seed * 5.3 + 2.0)), uLookGlass * 0.5, near, dc, shine) * seen;
+          back = mix(back, dc, leaf);
+        }
+        vec3 piers = mix(base, uLookTrim, 0.3) * 0.88;
+        vec3 sides = base * (slide.y > 0.0 ? 0.5 : 0.3);        // the sides, floor or soffit of the recess
+        albedo = mix(piers, mix(sides, back, seen), hole);
+        albedo = mix(albedo, base * 1.2, hole * float(isDoor) * (1.0 - smoothstep(0.1 - aay, 0.1 + aay, hy)));   // the step
+        albedo = mix(albedo, piers * 0.55, smoothstep(2.65 - aay, 2.65 + aay, hy) * (1.0 - smoothstep(2.8 - aay, 2.8 + aay, hy)));
+        albedo = mix(albedo, sign, smoothstep(2.75, 2.8 + wy, hy) * (1.0 - smoothstep(3.45, 3.55 + wy, hy)));
+        float letters = step(0.45, hash21(vec2(floor(vUV.x / 0.28), bay + seed))) * smoothstep(2.93, 2.98 + wy, hy) * (1.0 - smoothstep(3.27, 3.32 + wy, hy));
+        letters *= band(u, 0.2, 0.8, aax / bw) * (1.0 - clamp(wuv.x * 5.0 - 0.3, 0.0, 1.0));
+        albedo = mix(albedo, pick > 0.6 && pick < 0.8 ? vec3(0.12) : vec3(0.95), letters);
+        gloss = hole * seen * (panes * 0.8 + leaf * shine * 0.9);
+        mirror = mix(mirror, 0.16, hole * seen * max(panes, leaf * shine));
+      } else {
       float shop = band(vUV.x / 4.2, 0.07, 0.93, wuv.x / 4.2) * (1.0 - smoothstep(2.6, 2.7 + wy, hy));
       vec3 inner = mix(vec3(0.17, 0.21, 0.27), vec3(0.50, 0.40, 0.26), noise(vec2((vUV.x - slide.x) * 0.9, (hy - slide.y) * 1.6) + pick * 40.0) * 0.8);
       inner *= 1.0 - 0.6 * band(vUV.x / 1.4, 0.0, 0.05, wuv.x / 1.4);        // glazing bars
@@ -377,6 +470,12 @@ void main() {
       letters *= band(vUV.x / 4.2, 0.2, 0.8, wuv.x / 4.2) * (1.0 - clamp(wuv.x * 5.0 - 0.3, 0.0, 1.0));
       albedo = mix(albedo, pick > 0.6 && pick < 0.8 ? vec3(0.12) : vec3(0.95), letters);
       gloss = shop * 0.8;
+      }
+    }
+    if ((flags & 1) == 0 && hy < 3.4 && cols > 1.5 && uStreet == 1 && uCity != 4) {    // the way into a tall block
+      float run = cols * s, dc = (hash11(seed * 1.91 + cols) - 0.5) * max(run - 4.4, 0.0);
+      entrance(vUV.x - dc, hy, slide * 2.05, wuv.x, wy, mix(base, uLookStone, 0.35) * 1.05,
+               doorPaint(hash11(seed * 3.3)), near, albedo, gloss);
     }
   } else if (vMat == 6 || vMat == 19) {             // curtain wall
     ao = mix(0.72, 1.0, smoothstep(0.0, 20.0, hy));
@@ -393,6 +492,13 @@ void main() {
     emissive = vec3(0.45, 0.36, 0.20) * lamp * 0.35;          // a few offices with the lights on
     gloss = 1.0 - spandrel * 0.6;
     mirror = 0.26;
+    if (uStreet == 1 && hy < 3.4 && cols > 3.5) {                            // the lobby doors
+      float run = cols * SPACING[style], dc = (hash11(seed * 1.91 + cols) - 0.5) * max(run - 5.0, 0.0);
+      vec3 Tc = cross(N, vec3(0.0, 1.0, 0.0));
+      vec2 sc = vec2(dot(V, Tc), V.y) / max(dot(V, N), 0.3) * 0.22 * 2.05;
+      float closeC = (1.0 - clamp(max(wuv.x, wy) * 9.0 - 0.45, 0.0, 1.0)) * lodNear;
+      entrance(vUV.x - dc, hy, sc, wuv.x, wy, vec3(0.52, 0.55, 0.59), vec3(0.50, 0.53, 0.57), closeC, albedo, gloss);
+    }
     if (vMat == 19) {                               // exposed steel bracing
       float a = band((vUV.x + hy * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
       float b = band((vUV.x - hy * 0.75) / 22.0, 0.0, 0.045, (wuv.x + wy) / 22.0);
@@ -1572,7 +1678,7 @@ export class Renderer {
     const profile = getLookProfile(city, id);
     const mood = profile.atmosphere.moodOverride || MOODS[moodName] || MOODS[profile.atmosphere.mood] || MOODS.shibuyaNeon;
     const scene = this.scene = {
-      owned: [], arrays: [], city: CITY_CODE[city] ?? 0, sun: [0, 1, 0], profile, bounds: district.bounds, mood,
+      owned: [], arrays: [], city: CITY_CODE[city] ?? 0, street: STREET_PILOT.has(id), sun: [0, 1, 0], profile, bounds: district.bounds, mood,
       sunColor: [1, 1, 1], zenith: [0, 0, 0], horizon: [0, 0, 0], bounce: [0, 0, 0], landColor: srgb(mood.land),
       deep: srgb(profile.palette.water[0]), shallow: srgb(profile.palette.water[1]),
       foam: city === 'denpasar' ? 1 : 0, fields: PADDIES[id] || 0,
@@ -2034,6 +2140,7 @@ export class Renderer {
     gl.uniform2f(p.at('uFog'), frame.fogStart, frame.fogRange);
     gl.uniform1f(p.at('uTime'), frame.time);
     gl.uniform1i(p.at('uCity'), scene.city);
+    gl.uniform1i(p.at('uStreet'), scene.street ? 1 : 0);
     gl.uniform1i(p.at('uShadow'), 0);
     gl.uniform1f(p.at('uTexel'), 1 / this.broad.size);
     gl.uniformMatrix4fv(p.at('uLightNear'), false, scene.nearLight || scene.light);
