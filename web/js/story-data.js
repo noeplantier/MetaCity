@@ -234,6 +234,75 @@ export const TOWNS = {
     ],
   },
 
+  Uluwatu: {
+    id: 'Uluwatu', start: { x: 70, z: -70, yaw: -1.4 },
+    area: { minX: -110, maxX: 520, minZ: -720, maxZ: 140 }, sea: true,
+    ambiance: { light: 'day', tint: [255, 225, 170, 0.05], sound: ['wind', 'birds', 'bells'], people: 'a guide, an elder, surfers and farmers', errands: 'an injured surfer, a ceremony and an evening dance' },
+    fauna: [{ kind: 'monkey', at: [-27, -63], n: 4, r: 16 }, { kind: 'dog', at: [110, -80], n: 2, r: 30 }, { kind: 'chicken', at: [250, -145], n: 3, r: 10 }, { kind: 'bird', at: [40, -100], n: 5, r: 100 }, { kind: 'fish', at: [-60, -60], n: 5, r: 40 }],
+    npcs: [
+      {
+        id: 'arya', name: 'Arya', role: 'Jeune surfeur', x: 110, z: -90, face: -1.6, routine: { to: [-6, 4], rest: 5 },
+        tone: { skin: 'medium', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#2f6f8f', bottomKind: 'shorts', bottom: '#f2c14e', sandals: 'bare', accent: '#e07a5f', gear: 'bandana', extra: 'board' },
+        ambient: ['Les vagues d’ici ne pardonnent pas : on apprend vite, ou on regarde.', 'Le matin, la falaise sent la pierre chaude et l’embrun.'],
+        talk: {
+          text: 'Salut ! Si tu cherches du calme, descends plutôt vers le chemin du temple.',
+          choices: [
+            { label: 'Surfer ici, c’est dangereux ?', reply: 'Seulement pour ceux qui oublient l’humilité. Les rochers, eux, n’oublient rien.' },
+            { label: 'Où regarder les vagues ?', reply: 'Depuis la falaise, à l’ombre. Le spectacle est gratuit, et on n’y mouille personne.' },
+          ],
+        },
+      },
+      {
+        id: 'luh', name: 'Luh', role: 'Marchande de fruits', x: 130, z: -40, face: -2.3, routine: { to: [5, 5], rest: 7 },
+        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#c64b3a', bottomKind: 'sarong', bottom: '#4a2f6b', sandals: '#c9a56a', accent: '#f2c14e', flower: '#fff4d6' },
+        ambient: ['Un coco frais, et la chaleur devient un souvenir.', 'On vend aux marcheurs ce que la terre veut bien donner.'],
+        talk: {
+          text: 'Om Swastiastu ! Un fruit ? Ils sont gorgés de soleil, comme tout ici.',
+          choices: [
+            { label: 'Les singes dérangent-ils ?', reply: 'Ils sont chez eux. On range les lunettes et on garde un sourire poli.' },
+            { label: 'Que me conseilles-tu ?', reply: 'Un chapeau, de l’eau, et du temps. Ici personne ne court.' },
+          ],
+        },
+      },
+      {
+        id: 'nyoman', name: 'Nyoman', role: 'Guide du temple', x: -20, z: -80, face: 1.2, routine: { to: [4, -4], rest: 7 },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#8c2f39', sandals: '#3a2a20', accent: '#d9a441', gear: 'udeng' },
+        ambient: ['Ici, on ôte son orgueil à l’entrée, comme ses chaussures à la porte.', 'Le temple n’est pas un décor : c’est une maison, et on y est invité.'],
+        talk: {
+          text: 'Om Swastiastu. Je veille sur le chemin du temple et sur ceux qui le suivent.',
+          choices: [
+            { label: 'Comment se comporter ?', reply: 'Un sarong à la taille, une voix basse, et la permission de rester en retrait.' },
+            { label: 'Pourquoi tant de singes ?', reply: 'Ils sont les gardiens depuis toujours. On ne les nourrit pas : ils choisissent leurs invités.' },
+          ],
+        },
+      },
+      {
+        id: 'dewa', name: 'Dewa', role: 'Ancienne du village', x: 60, z: -140, face: -1.5, routine: { work: true },
+        tone: { skin: 'light', hair: 'bun', hairColor: '#cfcac0', topKind: 'kebaya', top: '#eadfce', bottomKind: 'sarong', bottom: '#6b3f5a', sandals: '#3a2a20', accent: '#f2c14e', flower: '#e8514a' },
+        ambient: ['J’ai vu danser le kecak avant qu’il y ait des estrades.', 'La falaise nous protège ; nous la protégeons en retour.'],
+        talk: {
+          text: 'Viens, petit. Le soir, le village se rassemble : veux-tu aider ?',
+          choices: [
+            { label: 'Que raconte la danse ?', reply: 'Une vieille histoire : un prince, une princesse, une armée de singes alliés. On la dit avec la voix.' },
+            { label: 'Peut-on regarder sans déranger ?', reply: 'Oui : assis, silencieux, en laissant les premiers rangs aux anciens.' },
+          ],
+        },
+      },
+      {
+        id: 'gusti', name: 'Gusti', role: 'Paysan', x: 250, z: -150, face: 0.9, routine: { work: true },
+        tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'shirt', top: '#9a8a62', bottomKind: 'trousers', bottom: '#4a4034', sandals: 'bare', accent: '#d9b45c', gear: 'hat' },
+        ambient: ['La terre est sèche : on plante ce qui aime le soleil.', 'Les nuages passent sans promettre. On s’y fait.'],
+        talk: {
+          text: 'Om Swastiastu. Avec peu d’eau, on apprend à tout économiser.',
+          choices: [
+            { label: 'Que cultivez-vous ?', reply: 'Du manioc, du maïs, quelques chèvres. Ce que la pierre veut bien nourrir.' },
+            { label: 'La falaise change-t-elle ?', reply: 'Un peu chaque année. Alors on laisse de la place aux arbres et on ne bâtit pas au bord.' },
+          ],
+        },
+      },
+    ],
+  },
+
 };
 
 export const TOWN_IDS = Object.keys(TOWNS);
