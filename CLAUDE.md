@@ -5,6 +5,10 @@
 - The **web viewer in `web/` is the reference** for 3D. It draws the 30 districts of Tokyo, Paris,
   New York, London, Bali, Seoul and Busan **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
   `WebCity.swift`). The folder is bundled as it is (folder reference, works offline).
+- The crown of Busan's Landmark Tower (Haeundae LCT The Sharp, 411.6 m) is drawn by `web/js/lct.js`:
+  a dark band under a screen with a sagging edge and a white blade with its aircraft light. The shaft
+  is a surveyed part that `PART_SHAPES` in `tools/build_web_data.py` tags with landmark code 69. Typical
+  shape from photographs, not surveyed (no source gives the figures).
 - Which districts it covers comes from `web/data/index.json`; no list in Swift.
 - Gwangan Bridge (Busan) is drawn in full by `web/js/gwangan.js`, from crossings that
   `great_bridges()` in `tools/build_web_data.py` cuts into pieces and codes by level: 20 to 119 is a deck
