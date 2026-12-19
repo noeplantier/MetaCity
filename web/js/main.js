@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-10';                      // the same name as in sw.js
+const CACHE = 'metacity-web-11';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -24,7 +24,8 @@ const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
 const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through a Bali town (js/story.js)
-const TOWN = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'].find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
+const STORY_TOWNS = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'];     // the Bali districts that have an Island Story
+const TOWN = STORY_TOWNS.find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
 if (STORY) document.body.classList.add('story');
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
@@ -241,6 +242,7 @@ async function open(city, district) {
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
+    offerStory(city, district);
     showPartner(district.id);
     updateMeta(city, district);
     track('preview_open', { city: city.id, district: district.id, embed: EMBED, referrer: document.referrer });
@@ -584,6 +586,15 @@ function arrive() {
   const goal = overviewGoal();
   Object.assign(orbit, goal, { dist: goal.dist * 2.1, elevation: 1.05, azimuth: goal.azimuth - 0.7 });
   flyTo(goal, 2.6);
+}
+
+/// The button that opens the Island Story, shown only on a Bali district that has one (not inside the iOS app, which has its own).
+function offerStory(city, district) {
+  const town = city.id === 'denpasar' && !STORY && !EMBED && STORY_TOWNS.includes(district.id) ? district.id : null;
+  $('story-go').hidden = !town;
+  if (!town) return;
+  $('story-go').href = '?story=1&town=' + town;
+  $('story-go').querySelector('span').textContent = 'Jouer à ' + town;
 }
 
 function setMode(next, silent) {
