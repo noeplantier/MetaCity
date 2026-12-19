@@ -35,6 +35,8 @@ const linear = hex => srgb(hex).map(v => v * v);
 // ---------------------------------------------------------------------------------- shaders
 
 /// The painted pictures (surfaces.js), for the shaders that lay them on what they draw.
+export const forNight = source => source.replace('#version 300 es', '#version 300 es\n#define NIGHT 1');
+
 export const SURFLIB = `
 uniform mediump sampler2DArray uSurf;   // tone and marks: grass 0, earth 1, sand 2, asphalt 3, plaster 4, paving 5
 uniform float uPaint;                   // 1 in the Island Story, the golden hour and the evening; at 0 not a pixel changes
@@ -88,6 +90,10 @@ vec3 lamplight(vec3 p, vec3 n) {
   }
   return sum;
 }
+
+#ifdef NIGHT
+const vec3 NIGHT_AMBIENT = vec3(0.54, 0.48, 0.52);          // what is left of the sky's light once the sun is down
+#endif
 
 // Part of each unit cell of x lying in [lo, hi), smoothed over w, fading to its average far away.
 float band(float x, float lo, float hi, float w) {
@@ -825,8 +831,14 @@ void main() {
   float shade = ndl > 0.0 ? sunShadow(vWorld, N) : 0.0;
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
   ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.45 + ambient * 0.80 * ao) + lin(emissive);
   col += lin(albedo) * lamplight(vWorld, N) * 2.2 * uNight;
+#ifdef NIGHT
+  col += lin(albedo) * vec3(1.0, 0.50, 0.18) * (1.0 - smoothstep(0.4, 5.5, hy)) * (1.0 - abs(N.y)) * 0.55 * uNight;   // doors and shop fronts
+#endif
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
     float fresnel = mirror + (1.0 - mirror) * pow(1.0 - max(dot(N, V), 0.0), 4.0);
@@ -939,6 +951,25 @@ vec3 sprawl(vec2 p, float w) {
   float park = smoothstep(0.76, 0.79, noise(p * 0.0031) * 0.75 + noise(p * 0.013) * 0.25);
   return mix(mix(roof, vec3(0.38, 0.38, 0.40), street), vec3(0.34, 0.45, 0.25), park);
 }
+
+#ifdef NIGHT
+// lamplight() for level ground, and in the same loop what each lamp throws back toward the eye along R.
+vec3 lampground(vec3 p, vec3 R, out float shine) {
+  vec3 sum = vec3(0.0);
+  shine = 0.0;
+  for (int i = 0; i < uLampCount; i++) {
+    vec3 d = uLamps[i].xyz - p;
+    float reach = uLamps[i].w, l = length(d);
+    vec3 to = d / max(l, 0.01), off = R - to;
+    off.y *= 0.2;
+    float s = max(1.0 - dot(off, off) * 50.0, 0.0);
+    shine += s * s * s * clamp((60.0 - l) / 35.0, 0.0, 1.0);
+    float f = max(1.0 - l / reach, 0.0);
+    sum += vec3(1.0, 0.5, 0.2) * f * f * clamp(to.y * 0.7 + 0.4, 0.0, 1.0);
+  }
+  return sum;
+}
+#endif
 
 void main() {
   vec2 p = vWorld.xz;
@@ -1155,8 +1186,20 @@ void main() {
   bool street = vKind == 0 || (vKind >= 10 && vKind <= 17);                    // pavements and carriageways
   vec3 ambient = mix(uHorizon, uZenith, 0.55) * (street ? 1.0 + uFill : 1.0);
   if (uStyle > 0.5) albedo *= 1.0 + (noise(vWorld.xz * 0.31) - 0.5) * 0.2;       // the story's ground, in broad patches
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
+#ifdef NIGHT
+  float shine;                                                              // the lamps drawn out on the road, mostly where it is wet
+  vec3 V0 = normalize(uEye - vWorld);
+  col += (lin(albedo) * 1.7 + 0.075) * lampground(vWorld, vec3(-V0.x, V0.y, -V0.z), shine) * uNight;      // even dark asphalt catches it
+  col += (lin(albedo) + 0.012) * vec3(1.0, 0.50, 0.18) * smoothstep(0.08, 0.55, info.r) * 0.6 * uNight;    // what windows and doors spill
+  if (mirror > 0.0 || (vKind >= 10 && vKind <= 17))
+    col += vec3(1.0, 0.60, 0.26) * shine * (0.08 + 0.9 * clamp(mirror * 1.4, 0.0, 1.0)) * uNight;
+#else
   col += (lin(albedo) * 1.1 + 0.055) * lamplight(vWorld, vec3(0.0, 1.0, 0.0)) * uNight;      // even dark asphalt catches it
+#endif
   if (mirror > 0.0) {
     vec3 V = normalize(uEye - vWorld), R = reflect(-V, N);
     col = mix(col, skyColor(R), mirror * (0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0)));
@@ -1297,6 +1340,9 @@ void main() {
   float shade = sunShadow(vWorld, house ? N : uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
   if (house) ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : house ? 0.94 : vPart >= 10 ? 0.95 : 0.8;
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * (house ? 1.45 : 1.35) + ambient * (house ? 0.80 : 0.85) * ao);
   if (vPart == 7 || vPart == 8) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
@@ -1375,6 +1421,9 @@ void main() {
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.4 + ambient * 0.82) + lin(emissive);
   col += lin(albedo) * lamplight(vWorld, N) * 1.8 * uNight;
   if (gloss > 0.0) {
@@ -1387,6 +1436,30 @@ void main() {
 }`;
 
 // the soft patch of shade under a car or a person
+// The ring of light round a lamp: a small square facing the eye, added over the picture.
+const GLOW_VS = `#version 300 es
+uniform mat4 uViewProj;
+uniform vec3 uEye;
+uniform vec4 uLamps[16];
+out vec2 vAt;
+const vec2 CORNERS[6] = vec2[6](vec2(-1, -1), vec2(1, -1), vec2(-1, 1), vec2(-1, 1), vec2(1, -1), vec2(1, 1));
+void main() {
+  vec3 lamp = uLamps[gl_InstanceID].xyz, ahead = normalize(lamp - uEye);
+  vec3 right = normalize(cross(ahead, vec3(0.0, 1.0, 0.0))), up = cross(right, ahead);
+  vAt = CORNERS[gl_VertexID];
+  // a little towards the eye, so the lamp itself does not cut its own light
+  gl_Position = uViewProj * vec4(lamp - ahead * 0.6 + (right * vAt.x + up * vAt.y) * 1.5, 1.0);
+}`;
+const GLOW_FS = `#version 300 es
+precision mediump float;
+in vec2 vAt;
+out vec4 outColor;
+void main() {
+  float r = dot(vAt, vAt);
+  if (r >= 1.0) discard;
+  outColor = vec4(vec3(1.0, 0.60, 0.26) * (0.45 * exp(-r * 20.0) + 0.14 * (1.0 - r) * (1.0 - r)), 1.0);
+}`;
+
 const BLOB_VS = `#version 300 es
 layout(location = 0) in vec2 aCorner;
 layout(location = 3) in vec4 aPlace;
@@ -1867,6 +1940,7 @@ export class Renderer {
       mover: this.program(MOVER_VS, MOVER_FS),
       drone: this.program(DRONE_VS, COMMON + DRONE_FS),
       blob: this.program(BLOB_VS, BLOB_FS),
+      glow: this.program(GLOW_VS, GLOW_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
       shadowRelief: this.program(RELIEF_SHADOW_VS, EMPTY_FS),
@@ -1884,6 +1958,11 @@ export class Renderer {
     };
     this.film = null;
     this.surfaces = null;
+    // The evening's own shaders, compiled the first time it falls: by day the shaders do not carry its code.
+    this.night = {
+      building: [BUILDING_VS, BUILDING_FS], ground: [GROUND_VS, GROUND_FS], groundRelief: [RELIEF_VS(GROUND_VS), GROUND_FS],
+      tree: [TREE_VS, TREE_FS], mover: [MOVER_VS, MOVER_FS],
+    };
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.broadLargest = Math.min(this.tier.shadowBroad || 4096, largest);
     this.broad = this.shadowBuffer(this.tier.shadowTexel ? 1024 : this.broadLargest);    // the whole district
@@ -2158,7 +2237,7 @@ export class Renderer {
     // street lamps light the ground around them by evening
     const posts = district.kit?.lamp || [];
     scene.lamps = [];
-    for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 13]);
+    for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 16]);
     scene.traffic = null;
     this.drawPlan(district);
     this.castShadows(bounds);
@@ -2188,7 +2267,7 @@ export class Renderer {
     const azim = evening ? 128 : golden ? 256 : mood.azimuth;
     const e = elev * Math.PI / 180, a = azim * Math.PI / 180;
     scene.sun = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
-    scene.sunColor = linear(evening ? '#93a9e8' : golden ? '#ffb866' : mood.sun).map(v => v * (evening ? 0.5 : golden ? 1.28 : 1.15));   // by evening: the moon
+    scene.sunColor = linear(evening ? '#93a9e8' : golden ? '#ffb866' : mood.sun).map(v => v * (evening ? 0.3 : golden ? 1.28 : 1.15));   // by evening: the moon
     scene.zenith = linear(evening ? '#1d3372' : golden ? '#46629c' : mood.zenith);
     scene.horizon = linear(evening ? '#8272ae' : golden ? '#f2a868' : mood.horizon);
     scene.bounce = linear(evening ? '#6c4b50' : golden ? '#8f6544' : mood.bounce);
@@ -2658,7 +2737,8 @@ export class Renderer {
   }
 
   use(name, frame) {
-    const gl = this.gl, p = this.programs[name], scene = this.scene;
+    const gl = this.gl, scene = this.scene, dusk = this.evening && this.night[name];
+    const p = dusk ? (this.programs[name + 'Night'] ||= this.program(dusk[0], forNight(dusk[1]))) : this.programs[name];
     gl.useProgram(p.program);
     gl.uniformMatrix4fv(p.at('uViewProj'), false, frame.viewProj);
     gl.uniformMatrix4fv(p.at('uLight'), false, scene.light);
@@ -2734,6 +2814,21 @@ export class Renderer {
     if (finer) gl.texParameterf(gl.TEXTURE_2D_ARRAY, finer.TEXTURE_MAX_ANISOTROPY_EXT, 4);      // the ground is seen aslant
     gl.activeTexture(gl.TEXTURE0);
     return texture;
+  }
+
+  /// Light round the nearest lamps, by evening. A wall in front hides it; nothing is worked out elsewhere.
+  drawGlows(frame) {
+    const gl = this.gl, lamps = this.scene?.lampsAt, glow = this.programs.glow;
+    if (!lamps?.count) return;
+    gl.useProgram(glow.program);
+    gl.uniformMatrix4fv(glow.at('uViewProj'), false, frame.viewProj);
+    gl.uniform3fv(glow.at('uEye'), frame.eye);
+    gl.uniform4fv(glow.at('uLamps'), lamps.data);
+    gl.bindVertexArray(null);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lamps.count);
+    gl.disable(gl.BLEND); gl.depthMask(true);
+    this.stats.draws++; this.stats.tris += 2 * lamps.count;
   }
 
   draw(frame) {
@@ -2874,6 +2969,7 @@ export class Renderer {
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (frame.drone) this.drawDrone(frame);
+    if (this.evening) this.drawGlows(frame);
     if (film) this.develop(film);
     gl.bindVertexArray(null);
   }

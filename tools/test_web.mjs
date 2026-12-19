@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
+import { Renderer, forNight } from '../web/js/renderer.js';
 import { headTexel } from './people_atlas.mjs';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
@@ -207,4 +208,25 @@ test('no shader reads the painted surfaces outside its switch', () => {
   }
   assert.ok(reads >= 9, `only ${reads} reads found`);
   assert.match(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\), painted\(this\) \? 1 : 0\)/);
+});
+
+test('the night changes nothing by day or by golden hour', () => {
+  const renderer = read('js/renderer.js'), shaders = renderer + read('js/models.js');
+  let apart = false, darkened = 0;
+  for (const line of shaders.split('\n')) {                        // what only the night uses is left out by day
+    if (/^#ifdef NIGHT/.test(line)) apart = true;
+    else if (/^#(else|endif)/.test(line)) apart = false;
+    else if (/NIGHT_AMBIENT|shine \+=|doors and shop|doors spill/.test(line)) {
+      assert.ok(apart, `compiled by day too: ${line.trim()}`);
+      if (/\*= mix\(vec3\(1\.0\), NIGHT_AMBIENT/.test(line)) darkened++;
+    }
+  }
+  assert.equal(darkened, 5, 'walls, ground, trees, movers and models each dim the sky\'s light');
+  assert.equal(forNight('#version 300 es\nvoid main() {}'), '#version 300 es\n#define NIGHT 1\nvoid main() {}');
+  assert.match(renderer, /dusk = this\.evening && this\.night\[name\];/);
+  assert.match(renderer, /const p = dusk \? \(this\.programs\[name \+ 'Night'\] \|\|= this\.program\(dusk\[0\], forNight\(dusk\[1\]\)\)\) : this\.programs\[name\];/);
+  const scene = { lamps: [[0, 4, 0, 16]] };
+  assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: false }, { eye: [0, 2, 0] }), 0);
+  assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: true }, { eye: [0, 2, 0] }), 1);
+  assert.match(renderer, /if \(this\.evening\) this\.drawGlows\(frame\);/);
 });

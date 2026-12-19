@@ -98,6 +98,9 @@ void main() {
   }
   float shade = sunShadow(vWorld, N), ndl = max(dot(N, uSunDir), 0.0);
   vec3 hemi = mix(uBounce * 0.9 + mix(0.08, 0.03, uNight), uZenith * 0.6 + mix(0.3, 0.09, uNight), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+  hemi *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(base) * (uSunColor * ndl * shade * 0.85 + hemi * 0.8 + lamplight(vWorld, N) * 1.8 * uNight);
   if (vSlot == 6) {                                     // a flooded paddy mirrors the sky
     vec2 p = vWorld.xz;
@@ -139,6 +142,7 @@ export class ModelLayer {
     this.renderer = renderer;
     const gl = renderer.gl;
     renderer.programs.model = renderer.program(MODEL_VS, MODEL_FS);
+    renderer.night.model = [MODEL_VS, MODEL_FS];
     renderer.programs.modelDepth = renderer.program(MODEL_VS, DEPTH_FS);
     renderer.programs.modelBlob = renderer.program(BLOB_VS, BLOB_FS);
     this.models = new Map();
