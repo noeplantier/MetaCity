@@ -14,7 +14,7 @@ import { parseGLB, readAccessor } from '../web/js/glb.js';
 
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'assets');
 export const BUDGETS = {
-  character: { triangles: 8000, texture: 512, bytes: 1 << 20 },
+  character: { triangles: 7500, least: 3000, texture: 512, bytes: 1 << 20 },
   far: { triangles: 2500, texture: 512, bytes: 1 << 20 },
   prop: { triangles: 1500, texture: 512, bytes: 1 << 20 },
   hero: { triangles: 8000, texture: 1024, bytes: 6 << 20 },

@@ -77,12 +77,29 @@ function rig(gltf) {
     rest: joints.map(j => json.nodes[j].translation || [0, 0, 0]), inverse: floats(gltf, skin.inverseBindMatrices), clips };
 }
 
+const fingerprint = bytes => { let h = 0x811c9dc5; for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193); return bytes.length + ':' + (h >>> 0).toString(16); };
+
+/// So that a crowd never moves as one: each person keeps their own way of standing, pace and place in the step.
+/// `seed` is any number that stays with the person. A walk keeps the clock it is given (it follows the ground
+/// covered) and only shifts it; the rest may run a little faster or slower.
+export function variety(seed, clip, time) {
+  const r = n => { const x = Math.sin((seed + n) * 127.1) * 43758.5453; return x - Math.floor(x); };
+  if (clip === 'idle') return { clip: ['idle', 'idle2', 'idle3'][Math.floor(r(1) * 3)], time: time * (0.85 + 0.3 * r(2)) + r(3) * 7 };
+  if (clip === 'walk') return { clip: r(1) < 0.5 ? 'walk' : 'walk2', time: time + r(3) * 1.15 };
+  return { clip, time: time + r(3) * 3 };
+}
+
 /// A whole file as plain arrays, ready to be handed to another thread or to the GPU.
 export function decodeModel(buffer) {
   const gltf = parseGLB(buffer), { json, bin } = gltf;
-  const model = { ...geometry(gltf), rig: rig(gltf), mask: json.materials?.[0]?.extras?.metacity === 'mask', image: null };
+  const wears = json.materials?.[0]?.extras?.metacity;      // 'mask': the pattern atlas; 'body': a person's painted atlas
+  const model = { ...geometry(gltf), rig: rig(gltf), paint: wears === 'body' ? 2 : wears === 'mask' ? 1 : 0, image: null, imageKey: '' };
   const image = json.images?.[0];
-  if (image) { const bv = json.bufferViews[image.bufferView]; model.image = { type: image.mimeType, bytes: bin.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength) }; }
+  if (image) {
+    const bv = json.bufferViews[image.bufferView];
+    model.image = { type: image.mimeType, bytes: bin.slice(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength) };
+    model.imageKey = fingerprint(model.image.bytes);       // files that carry the same picture share one texture
+  }
   return model;
 }
 
