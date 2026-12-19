@@ -19,14 +19,63 @@ export const PLAYER_TONE = { skin: 'light', hair: 'short', hairColor: '#2a1b16',
 // Where one may walk: `area` is a box, `shore` (Canggu) a measured line [z, x] with the sea to its west, and `sea` asks the viewer
 // for the water of the district. `light` is the sky ('day' or 'golden'), `tint` a faint colour laid over the view.
 // fauna: kind, a spot, how many and how far they roam (see animals.js).
+// Canggu's places in 3D (js/models.js draws them from assets/models). `props` never move: {model, x, z, yaw, accent},
+// `afloat` for the boats. `people` are extras with one movement each. `solids` are what the visitor cannot walk into:
+// a circle {x, z, r} or a box {x, z, hw, hd}. `icon` is the flat drawing shown if the model cannot be loaded.
+const TEDUNG = (x, z, accent) => ({ model: 'tedung', x, z, accent, icon: 'banner' });
+const STALL = (x, z, yaw, accent) => {                                        // a stall and its three baskets on the table
+  const at = (u, v) => [x + u * Math.cos(yaw) - v * Math.sin(yaw), z + u * Math.sin(yaw) + v * Math.cos(yaw)];
+  return [{ model: 'stall', x, z, yaw, accent, icon: 'basket' }, ...['basket_banana', 'basket_rambutan', 'basket_mangosteen'].map((model, i) => {
+    const [bx, bz] = at((i - 1) * 0.68, -0.35);
+    return { model, x: bx, z: bz, y: 0.76, yaw: i * 2 };
+  })];
+};
+const EXTRA = (x, z, heading, clip, tone, y) => ({ x, z, heading, clip, tone, y });
+const FISHER = (cloth, top) => ({ skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
+
+const CANGGU_SCENE = {
+  base: 'assets/',
+  clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 203, 12], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
+  props: [
+    // the split gate, its guardians and parasols, the shrine behind
+    { model: 'candi_bentar', x: -540, z: 16, icon: 'offering' }, { model: 'meru', x: -545.5, z: 5, icon: 'offering' },
+    { model: 'statue', x: -544.2, z: 18.4 }, { model: 'statue', x: -535.8, z: 18.4 },
+    TEDUNG(-546.4, 17, '#f0b62c'), TEDUNG(-533.6, 17, '#f4f0e6'), TEDUNG(-542.8, 6.5, '#c9402f'),
+    { model: 'canang', x: -541.4, z: 17.4 }, { model: 'canang', x: -538.6, z: 17.4 }, { model: 'canang', x: -545.4, z: 7.2, y: 0.02 },
+    // the market
+    ...STALL(-700, 199, 0, '#c9402f'), ...STALL(-693, 199, 0, '#2e6db0'), ...STALL(-700, 208, Math.PI, '#7a3f8f'), ...STALL(-693, 208, Math.PI, '#3f8f3a'),
+    TEDUNG(-704.5, 203.5, '#c9402f'),
+    // the jukung at the water's edge, and two more out on the swell
+    { model: 'jukung', x: -1083, z: 720, yaw: -0.785, afloat: true, accent: '#d6452f', icon: 'jukung' },
+    { model: 'jukung', x: -1108, z: 700, yaw: 0.35, afloat: true, accent: '#f2b830', icon: 'jukung' },
+    { model: 'jukung', x: -1122, z: 748, yaw: -1.1, afloat: true, accent: '#7a4fa0', icon: 'jukung' },
+    // the flooded terraces
+    { model: 'terrace', x: -377, z: -86 }, { model: 'terrace', x: -358.6, z: -86 },
+  ],
+  people: [
+    EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.02), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.02),
+    EXTRA(-698.6, 197.1, Math.PI, 'talk', { skin: 'medium', hairColor: '#17100d', topKind: 'kebaya', top: '#e8c53a', bottomKind: 'sarong', bottom: '#5a3a2a', accent: '#c7342f' }),
+    EXTRA(-694.6, 210.1, 0, 'idle', { skin: 'light', hairColor: '#1b1310', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#6b6f7a', accent: '#e8e2d2', gear: 'udeng' }),
+    EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),
+  ],
+  procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-529, 37], [-535, 30], [-540, 24], [-540, 9], [-534.5, 5], [-531, 12], [-529, 22], [-527, 30]] },
+  solids: [
+    { x: -542, z: 16, hw: 1.15, hd: 0.8 }, { x: -538, z: 16, hw: 1.15, hd: 0.8 }, { x: -545.5, z: 5, hw: 1.4, hd: 1.4 },
+    { x: -544.2, z: 18.4, r: 0.45 }, { x: -535.8, z: 18.4, r: 0.45 },
+    { x: -700, z: 199, hw: 1.2, hd: 0.9 }, { x: -693, z: 199, hw: 1.2, hd: 0.9 }, { x: -700, z: 208, hw: 1.2, hd: 0.9 }, { x: -693, z: 208, hw: 1.2, hd: 0.9 },
+    { x: -377, z: -86, hw: 9, hd: 7.5 }, { x: -358.6, z: -86, hw: 9, hd: 7.5 },
+  ],
+};
+
 export const TOWNS = {
   Canggu: {
     id: 'Canggu', start: { x: -522, z: 40, yaw: -0.82 },
     area: { minX: -1280, maxX: 450, minZ: -560, maxZ: 1150 },
     shore: [[-700, -1900], [290, -1610], [410, -1450], [470, -1350], [530, -1300], [590, -1230], [650, -1110],
             [710, -1090], [770, -1030], [830, -930], [890, -890], [950, -830], [1010, -750], [1070, -630], [1150, -600]],
-    ambiance: { light: 'day', tint: [255, 214, 120, 0.05], sound: ['surf', 'birds', 'scooters'], people: 'farmers, surfers and scooters', errands: 'water, food and the sunset' },
+    ambiance: { light: 'day', tint: [255, 214, 120, 0], sound: ['surf', 'birds', 'scooters'], people: 'farmers, surfers and scooters', errands: 'water, food and the sunset' },
     fauna: [{ kind: 'dog', at: [-640, 150], n: 2, r: 30 }, { kind: 'chicken', at: [-690, 190], n: 4, r: 8 }, { kind: 'bird', at: [-400, -60], n: 5, r: 120 }, { kind: 'dragonfly', at: [-360, -90], n: 6, r: 30 }],
+    scene: CANGGU_SCENE,
     npcs: [
     {
       id: 'wayan', name: 'Wayan', role: 'Paysan', x: -380, z: -110, face: 0.6, routine: { work: true },
@@ -43,7 +92,7 @@ export const TOWNS = {
     },
     {
       id: 'ayu', name: 'Ayu', role: 'Gérante de warung', x: -670, z: 170, face: 0.9, routine: { to: [-5, 4], rest: 5 },
-      tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e0679a', bottomKind: 'sarong', bottom: '#2d5c8a', sandals: '#c9a56a', accent: '#ff9bb8', flower: '#fff4d6' },
+      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e0679a', bottomKind: 'sarong', bottom: '#2d5c8a', sandals: '#c9a56a', accent: '#ff9bb8', flower: '#fff4d6' },
       ambient: ['Ici, on ne ferme pas : on s’endort à moitié.',
                 'Nasi campur, es jeruk, et les nouvelles du village : tout est compris.'],
       talk: {
@@ -68,7 +117,7 @@ export const TOWNS = {
       },
     },
     {
-      id: 'ketut', name: 'Ketut', role: 'Guide de temple', x: -550, z: 12, face: 2.2, routine: { to: [7, 6], rest: 6 },
+      id: 'ketut', name: 'Ketut', role: 'Guide de temple', x: -547, z: 23, face: 2.2, routine: { to: [-4, 3], rest: 6 },
       tone: { skin: 'deep', hair: 'short', hairColor: '#191210', topKind: 'shirt', top: '#f2ecde', bottomKind: 'sarong', bottom: '#8a4f3a', sandals: '#4a3526', accent: '#e8b04a', gear: 'udeng' },
       ambient: ['Un sarong et un sourire ouvrent déjà la moitié des portes.',
                 'Dans un temple, on parle bas et on ne marche pas sur les offrandes.'],
@@ -93,7 +142,45 @@ export const TOWNS = {
         ],
       },
     },
-
+    {
+      id: 'nengah', name: 'Nengah', role: 'Marchande de fruits', x: -700, z: 199.45, face: 0,
+      tone: { skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
+      ambient: ['Les bananes du matin, les ramboutans de midi : chaque fruit a son heure.',
+                'On paie en pièces du jeu, et on repart avec un sourire en plus.'],
+      talk: {
+        text: 'Om Swastiastu ! Des mangoustans ? Cueillis hier, gardés dans les feuilles.',
+        choices: [
+          { label: 'Comment choisir un mangoustan ?', reply: 'La peau cède un peu sous le doigt. Dure comme un caillou, il a trop attendu.' },
+          { label: 'Qui vient au marché ?', reply: 'Tout le village, tôt. Les offrandes d’abord, le déjeuner ensuite.' },
+        ],
+      },
+    },
+    {
+      id: 'gede', name: 'Gede', role: 'Pêcheur de jukung', x: -1062, z: 714, face: -1.57, routine: { work: true },
+      tone: { skin: 'deep', hair: 'short', hairColor: '#241812', topKind: 'bare', top: '#8d5a3b', bottomKind: 'shorts', bottom: '#7a3f5f', sandals: 'bare', accent: '#f1ece2', gear: 'hat' },
+      ambient: ['Le jukung a des yeux peints : il voit la vague avant moi.',
+                'On part quand la mer est plate, on rentre quand le filet est honnête.'],
+      talk: {
+        text: 'Om Swastiastu. Regarde-le : deux balanciers, une voile, et jamais pressé.',
+        choices: [
+          { label: 'Pourquoi ces couleurs ?', reply: 'Chaque famille a les siennes. On reconnaît son voisin avant de voir son visage.' },
+          { label: 'La pêche est bonne ?', reply: 'Elle l’est quand on laisse les petits grandir. La mer tient ses comptes.' },
+        ],
+      },
+    },
+    {
+      id: 'luh', name: 'Luh', role: 'Meneuse de procession', x: -524, z: 34, face: -0.9,
+      tone: { skin: 'light', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#f4ead2', bottomKind: 'sarong', bottom: '#7a2f4a', sandals: '#c9a56a', accent: '#e8b23c', flower: '#fff1b8' },
+      ambient: ['Les gebogan montent au temple : des fruits, des fleurs, et beaucoup de soin.',
+                'On marche au pas de la plus lente. Personne ne reste derrière.'],
+      talk: {
+        text: 'Om Swastiastu. La procession passe la porte : reste sur le côté, et regarde.',
+        choices: [
+          { label: 'Que portent-elles ?', reply: 'Des gebogan : des fruits et des fleurs en tour, pour remercier. On les rapporte ensuite à la maison.' },
+          { label: 'Puis-je photographier ?', reply: 'De loin, sans passer devant, et jamais quand on prie.' },
+        ],
+      },
+    },
     ],
   },
   Seminyak: {

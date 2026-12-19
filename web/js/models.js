@@ -1,0 +1,434 @@
+// The Island Story's 3D models: draws the GLB files of assets/models inside the viewer's own frame (same depth
+// buffer, sun, sky, shadows and haze), skins the people on the GPU and draws every repeated thing as instances.
+// Stage lays out a town's places from story-data.js. A missing file is simply not drawn: the story keeps its
+// flat figures and icons for it.
+
+import { COMMON } from './renderer.js';
+import { loadModels, pose } from './glb.js';
+import { KINDS, FLOATS } from './traffic.js';
+
+const STRIDE = 21;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each
+const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
+const NEAR = 30, FAR = 120;              // full people to 30 m, simpler to 120 m, then the story's flat figures
+
+const MODEL_VS = `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec2 aUV;
+layout(location = 3) in vec4 aColor;
+layout(location = 4) in vec4 aJoints;
+layout(location = 5) in vec4 aWeights;
+layout(location = 6) in vec4 iPlace;
+layout(location = 7) in vec4 iSkin;
+layout(location = 8) in vec4 iTop;
+layout(location = 9) in vec3 iBottom;
+layout(location = 10) in vec3 iHair;
+layout(location = 11) in vec3 iAccent;
+uniform mat4 uViewProj;
+uniform highp sampler2D uBones;
+uniform int uRigged;
+out vec3 vWorld, vNormal, vColor, vAccent;
+out vec2 vUv;
+flat out int vSlot;
+vec4 bone(int joint, int row) { return texelFetch(uBones, ivec2(joint * 3 + row, int(iTop.w)), 0); }
+void main() {
+  vec3 p = aPos, n = aNormal;
+  if (uRigged == 1) {
+    int a = int(aJoints.x), b = int(aJoints.y);
+    vec4 r0 = bone(a, 0) * aWeights.x + bone(b, 0) * aWeights.y;
+    vec4 r1 = bone(a, 1) * aWeights.x + bone(b, 1) * aWeights.y;
+    vec4 r2 = bone(a, 2) * aWeights.x + bone(b, 2) * aWeights.y;
+    p = vec3(dot(r0, vec4(aPos, 1.0)), dot(r1, vec4(aPos, 1.0)), dot(r2, vec4(aPos, 1.0)));
+    n = vec3(dot(r0.xyz, aNormal), dot(r1.xyz, aNormal), dot(r2.xyz, aNormal));
+  }
+  float c = cos(-iPlace.w), s = sin(-iPlace.w);
+  mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
+  vWorld = turn * (p * iSkin.w) + iPlace.xyz;
+  vNormal = turn * n;
+  vSlot = int(aColor.a * 8.0 + 0.5);
+  vec3 tint = vSlot == 1 ? iSkin.rgb : vSlot == 2 ? iTop.rgb : vSlot == 3 ? iBottom : vSlot == 4 ? iHair : vSlot == 5 ? iAccent : vec3(1.0);
+  vColor = aColor.rgb * tint;
+  vAccent = iAccent;
+  vUv = aUV;
+  gl_Position = uViewProj * vec4(vWorld, 1.0);
+}`;
+
+const MODEL_FS = COMMON + `
+in vec3 vWorld, vNormal, vColor, vAccent;
+in vec2 vUv;
+flat in int vSlot;
+uniform sampler2D uAtlas;
+uniform int uRigged, uMask;
+out vec4 outColor;
+void main() {
+  vec3 base = vColor;
+  if (uMask == 1) {                                     // the atlas: red shows the accent, green darkens
+    float region = floor(vUv.x / 10.0 + 0.001);
+    vec2 tile = vec2(mod(region, 3.0), floor(region / 3.0));
+    vec2 st = (tile + clamp(fract(vUv), 0.01, 0.99)) / vec2(3.0, 2.0);
+    vec2 m = textureGrad(uAtlas, st, dFdx(vUv) / vec2(3.0, 2.0), dFdy(vUv) / vec2(3.0, 2.0)).rg;
+    base = mix(base, vAccent, m.r) * (1.0 - m.g * 0.55);
+  } else base *= texture(uAtlas, vUv).rgb;
+  vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
+  if (dot(N, V) < 0.0) N = -N;
+  float shade = sunShadow(vWorld, N), ndl = max(dot(N, uSunDir), 0.0);
+  vec3 hemi = mix(uBounce * 0.9 + 0.08, uZenith * 0.6 + 0.3, N.y * 0.5 + 0.5);
+  vec3 col = lin(base) * (uSunColor * ndl * shade * 0.85 + hemi * 0.8);
+  if (vSlot == 6) {                                     // a flooded paddy mirrors the sky
+    vec2 p = vWorld.xz;
+    float ripple = noise(p * 1.7 + uTime * 0.25);
+    col = mix(vec3(0.02, 0.2, 0.17), skyColor(reflect(-V, vec3(0.0, 1.0, 0.0))), 0.42 + 0.18 * ripple);
+  }
+  if (uRigged == 1) col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * uHorizon * 0.2;       // a soft rim on people
+  outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+
+const DEPTH_FS = `#version 300 es
+precision mediump float;
+void main() {}`;
+
+const BLOB_VS = `#version 300 es
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec4 iBlob;
+uniform mat4 uViewProj;
+out vec2 vAt;
+void main() {
+  vAt = aCorner;
+  gl_Position = uViewProj * vec4(iBlob.x + aCorner.x * iBlob.w, iBlob.y + 0.03, iBlob.z + aCorner.y * iBlob.w, 1.0);
+}`;
+
+const BLOB_FS = `#version 300 es
+precision mediump float;
+in vec2 vAt;
+out vec4 outColor;
+void main() { outColor = vec4(0.02, 0.05, 0.08, 0.42 * (1.0 - smoothstep(0.35, 1.0, length(vAt)))); }`;
+
+// ------------------------------------------------------------------------------------------------ the layer
+
+export class ModelLayer {
+  constructor(renderer) {
+    this.renderer = renderer;
+    const gl = renderer.gl;
+    renderer.programs.model = renderer.program(MODEL_VS, MODEL_FS);
+    renderer.programs.modelDepth = renderer.program(MODEL_VS, DEPTH_FS);
+    renderer.programs.modelBlob = renderer.program(BLOB_VS, BLOB_FS);
+    this.models = new Map();
+    this.bones = new Float32Array(BONES * 12 * ROWS);
+    this.boneTexture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, BONES * 3, ROWS);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.row = 0;
+    this.blobs = [];
+    this.blobShape = this.makeBlob();
+    gl.activeTexture(gl.TEXTURE0);
+    renderer.layer = this;
+  }
+
+  makeBlob() {
+    const gl = this.renderer.gl, vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    this.renderer.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const instances = this.renderer.buffer(gl.ARRAY_BUFFER, new Float32Array(4), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(1, 1);
+    gl.bindVertexArray(null);
+    return { vao, instances };
+  }
+
+  /// Loads the models of `names` that LICENSES.txt lists; the others are refused and left out.
+  async load(base, names) {
+    let listed = '';
+    try { const r = await fetch(base + 'LICENSES.txt'); if (r.ok) listed = await r.text(); } catch { /* no assets: the flat figures stay */ }
+    const urls = {};
+    for (const name of names) if (listed.includes(`models/${name}.glb |`)) urls[name] = new URL(base + 'models/' + name + '.glb', document.baseURI).href;
+    await loadModels(urls, (name, model) => { if (model) this.upload(name, model); });
+  }
+
+  upload(name, model) {
+    const gl = this.renderer.gl, vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const attribute = (at, data, size, type, normalized = false) => {
+      this.renderer.buffer(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, type, normalized, 0, 0);
+    };
+    attribute(0, model.position, 3, gl.FLOAT); attribute(1, model.normal, 3, gl.FLOAT); attribute(2, model.uv, 2, gl.FLOAT); attribute(3, model.color, 4, gl.FLOAT);
+    if (model.rig) { attribute(4, model.joints, 4, gl.UNSIGNED_BYTE); attribute(5, model.weights, 4, gl.FLOAT); }
+    this.renderer.buffer(gl.ELEMENT_ARRAY_BUFFER, model.index, gl.STATIC_DRAW);
+    const instances = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, instances);
+    for (const [at, size, offset] of [[6, 4, 0], [7, 4, 4], [8, 4, 8], [9, 3, 12], [10, 3, 15], [11, 3, 18]]) {
+      gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, STRIDE * 4, offset * 4); gl.vertexAttribDivisor(at, 1);
+    }
+    gl.bindVertexArray(null);
+    this.models.set(name, { vao, instances, count: model.index.length, type: model.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+      texture: this.texture(model.bitmap), mask: model.mask, rig: model.rig, list: [], used: 0, fixed: false, at: null, reach: 0 });
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  texture(bitmap) {
+    const gl = this.renderer.gl, texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    if (bitmap) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return texture;
+  }
+
+  has(name) { return this.models.has(name); }
+
+  /// Copies that never move: {x, y, z, yaw, scale, accent...}. Drawn while the camera is within `reach` metres.
+  place(name, copies, reach = 1500) {
+    const model = this.models.get(name);
+    if (!model || !copies.length) return;
+    model.list = []; for (const c of copies) this.pack(model.list, c, 0);
+    model.fixed = true; model.reach = reach;
+    model.at = [copies.reduce((s, c) => s + c.x, 0) / copies.length, copies.reduce((s, c) => s + c.z, 0) / copies.length];
+    this.send(model);
+  }
+
+  pack(list, c, row) {
+    const one = [1, 1, 1];
+    list.push(c.x, c.y, c.z, c.yaw || 0, ...(c.skin || one), c.scale || 1, ...(c.top || one), row, ...(c.bottom || one), ...(c.hair || one), ...(c.accent || one));
+  }
+
+  begin() {
+    this.row = 0; this.blobs.length = 0;
+    for (const model of this.models.values()) if (!model.fixed) model.list.length = 0;
+  }
+
+  /// One moving copy for this frame. A skinned one is posed; where its head is comes back, in world space.
+  add(name, c) {
+    const model = this.models.get(name);
+    if (!model) return null;
+    if (!model.rig) { this.pack(model.list, c, 0); return null; }
+    if (this.row >= ROWS) return null;
+    const head = pose(model.rig, c.clip || 'idle', c.time || 0, this.bones, this.row * BONES * 12);
+    this.pack(model.list, c, this.row++);
+    const yaw = c.yaw || 0, scale = c.scale || 1, cos = Math.cos(yaw), sin = Math.sin(yaw);
+    return { x: c.x + (head[0] * cos - head[2] * sin) * scale, y: c.y + head[1] * scale, z: c.z + (head[0] * sin + head[2] * cos) * scale };
+  }
+
+  blob(x, y, z, r) { this.blobs.push(x, y, z, r); }
+
+  send(model) {
+    const gl = this.renderer.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, model.instances);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(model.list), model.fixed ? gl.STATIC_DRAW : gl.DYNAMIC_DRAW);
+    model.used = model.list.length / STRIDE;
+  }
+
+  commit() {
+    const gl = this.renderer.gl;
+    for (const model of this.models.values()) if (!model.fixed) this.send(model);
+    if (this.row) {
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, BONES * 3, this.row, gl.RGBA, gl.FLOAT, this.bones.subarray(0, this.row * BONES * 12));
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.blobShape.instances);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.blobs.length ? this.blobs : 4), gl.DYNAMIC_DRAW);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  instances(program, eye, stats) {
+    const gl = this.renderer.gl;
+    gl.uniform1i(program.at('uBones'), 4);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
+    for (const model of this.models.values()) {
+      if (!model.used || (model.fixed && eye && Math.hypot(model.at[0] - eye[0], model.at[1] - eye[2]) > model.reach)) continue;
+      gl.uniform1i(program.at('uRigged'), model.rig ? 1 : 0);
+      if (stats) { gl.uniform1i(program.at('uMask'), model.mask ? 1 : 0); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, model.texture); gl.uniform1i(program.at('uAtlas'), 3); }
+      gl.bindVertexArray(model.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, model.count, model.type, 0, model.used);
+      if (stats) { stats.draws++; stats.tris += model.count / 3 * model.used; }
+    }
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /// Called by the renderer after the buildings and the plants.
+  draw(renderer, frame) {
+    const gl = renderer.gl, program = renderer.use('model', frame);
+    gl.disable(gl.CULL_FACE);
+    this.instances(program, frame.eye, renderer.stats);
+    if (!this.blobs.length) return;
+    const blob = renderer.programs.modelBlob;
+    gl.useProgram(blob.program);
+    gl.uniformMatrix4fv(blob.at('uViewProj'), false, frame.viewProj);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    gl.bindVertexArray(this.blobShape.vao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.blobs.length / 4);
+    renderer.stats.draws++;
+    gl.disable(gl.BLEND); gl.depthMask(true);
+  }
+
+  /// Called by the renderer while it draws its shadow maps: only the things that never move cast one.
+  shadow(renderer, light) {
+    const gl = renderer.gl, program = renderer.programs.modelDepth;
+    gl.useProgram(program.program);
+    gl.uniformMatrix4fv(program.at('uViewProj'), false, light);
+    gl.uniform1i(program.at('uBones'), 4);
+    for (const model of this.models.values()) {
+      if (!model.fixed || !model.used) continue;
+      gl.uniform1i(program.at('uRigged'), 0);
+      gl.bindVertexArray(model.vao);
+      gl.drawElementsInstanced(gl.TRIANGLES, model.count, model.type, 0, model.used);
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ the stage
+
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+const BIG = new Set(['jukung', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue']);
+const CLIP = { idle: 'idle', walk: 'walk', run: 'walk', talk: 'talk', wave: 'wave', work: 'work', sit: 'sit', carry: 'carry' };
+const PEOPLE = ['man', 'man_shorts', 'woman'];
+const WORN = ['udeng', 'hat', 'cap', 'flower'];
+const SKIN_TONES = ['#e0ae86', '#c68a62', '#a96f4a', '#8d5a3b'].map(hex), CLOTHS = ['#3a4560', '#6b2f2a', '#5b4a35', '#2d5c8a', '#4a2a5a', '#1f6b5a'].map(hex);
+
+/// Which body and colours a person of the story wears.
+export function look(tone, skins) {
+  const woman = tone.body === 'woman' || tone.topKind === 'kebaya';
+  const body = woman ? 'woman' : tone.bottomKind === 'sarong' ? 'man' : 'man_shorts';
+  const skin = hex(skins[tone.skin] || tone.skin);
+  return { body, skin, top: tone.topKind === 'bare' ? skin : hex(tone.top), bottom: hex(tone.bottom), hair: hex(tone.hairColor), accent: hex(tone.accent),
+    worn: [tone.gear === 'udeng' && 'udeng', tone.gear === 'hat' && 'hat', tone.gear === 'cap' && 'cap', tone.flower && 'flower'].filter(Boolean), flower: tone.flower ? hex(tone.flower) : null };
+}
+
+export class Stage {
+  constructor(renderer, spec, world, skins) {
+    this.spec = spec; this.world = world; this.skins = skins;
+    this.layer = new ModelLayer(renderer);
+    renderer.stylized = true;
+    renderer.clearings = new Float32Array(32);
+    renderer.clearings.set((spec.clearings || []).slice(0, 8).flatMap(([x, z, r]) => [x, z, r, 0]));
+    this.extras = (spec.people || []).map(p => ({ ...p, look: look(p.tone, skins) }));
+    this.walkers = this.procession();
+    this.path = this.measure(spec.procession?.path || []);
+    this.walked = 0; this.last = 0; this.shown = 0;
+    this.ready = false;
+  }
+
+  async load() {
+    const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung', 'sprout'];
+    await this.layer.load(this.spec.base, [...new Set(names)]);
+    this.arrange();
+    this.ready = true;
+    const r = this.layer.renderer;
+    r.ownPeople = PEOPLE.every(n => this.layer.has(n));
+    if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
+  }
+
+  /// The things that stay put, one batch a model; rice shoots are strewn over each terrace.
+  arrange() {
+    const batches = new Map(), put = (name, copy) => (batches.get(name) || batches.set(name, []).get(name)).push(copy);
+    for (const p of this.spec.props || []) {
+      const y = p.afloat ? 0.02 : this.world.ground(p.x, p.z) + (p.y || 0);
+      put(p.model, { x: p.x, y, z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent) });
+      if (p.model !== 'terrace') continue;
+      for (let step = 0; step < 3; step++) for (let i = -8; i <= 8; i += 0.8) for (let j = 0.8; j < 4.5; j += 0.8) {
+        const u = i + Math.sin(i * 7 + j * 3) * 0.1, v = -7.5 + step * 5 + j, cos = Math.cos(p.yaw || 0), sin = Math.sin(p.yaw || 0);
+        put('sprout', { x: p.x + u * cos - v * sin, y: y + 0.17 + step * 0.42, z: p.z + u * sin + v * cos, yaw: i * 3 + j, scale: 0.85 + 0.3 * Math.abs(Math.sin(i * 5 + j)) });
+      }
+    }
+    for (const [name, copies] of batches) this.layer.place(name, copies, BIG.has(name) ? 1500 : name === 'sprout' ? 90 : FAR);
+  }
+
+  procession() {
+    const spec = this.spec.procession;
+    if (!spec) return [];
+    const cloth = ['#f4c430', '#c93f8a', '#f1ece2', '#e8a21f', '#b8418f', '#f4c430'];
+    const porters = Array.from({ length: spec.porters }, (_, i) => ({ gap: (i + 2) * spec.gap, clip: 'carry', load: 'gebogan',
+      look: look({ skin: ['light', 'medium', 'deep'][i % 3], hairColor: '#1a100c', topKind: 'kebaya', top: cloth[i % cloth.length], bottomKind: 'sarong', bottom: i % 2 ? '#6b2f2a' : '#4a2a5a', accent: i % 2 ? '#e8b23c' : '#c7342f', flower: '#fff1b8', body: 'woman' }, this.skins) }));
+    const bearers = [['#e8a91c', 0], ['#f4f0e6', 1]].map(([cloth, i]) => ({ gap: i * spec.gap, clip: 'walk', load: 'tedung', shade: hex(cloth),
+      look: look({ skin: i ? 'deep' : 'medium', hairColor: '#1a100c', topKind: 'shirt', top: '#f4f1e8', bottomKind: 'sarong', bottom: '#efe4c4', accent: '#f0ead8', gear: 'udeng' }, this.skins) }));
+    return [...bearers, ...porters];
+  }
+
+  measure(path) {
+    const legs = path.map((a, i) => { const b = path[(i + 1) % path.length]; return { a, b, length: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
+    return { legs, total: legs.reduce((s, l) => s + l.length, 0) };
+  }
+
+  /// Where the walker `s` metres along the loop stands, and which way it goes.
+  along(s) {
+    let d = ((s % this.path.total) + this.path.total) % this.path.total;
+    for (const l of this.path.legs) {
+      if (d <= l.length) { const f = d / (l.length || 1); return { x: l.a[0] + (l.b[0] - l.a[0]) * f, z: l.a[1] + (l.b[1] - l.a[1]) * f, heading: Math.atan2(l.b[0] - l.a[0], -(l.b[1] - l.a[1])) }; }
+      d -= l.length;
+    }
+    return { x: this.path.legs[0].a[0], z: this.path.legs[0].a[1], heading: 0 };
+  }
+
+  /// True where a walker of the procession stands closer to (x, z) than to (fromX, fromZ): you may leave, not push in.
+  crowds(x, z, fromX, fromZ) {
+    return this.walkers.some(w => w.at && Math.hypot(w.at.x - x, w.at.z - z) < 0.75 && Math.hypot(w.at.x - x, w.at.z - z) < Math.hypot(w.at.x - fromX, w.at.z - fromZ));
+  }
+
+  /// One person: the near or far body by distance, its blob of shade and what it wears or carries.
+  person(p, eye) {
+    const d = Math.hypot(p.x - eye[0], p.z - eye[2]);
+    if (d > FAR || !this.layer.has(p.look.body)) return false;
+    const name = d > NEAR && this.layer.has(p.look.body + '_far') ? p.look.body + '_far' : p.look.body;
+    const { skin, top, bottom, hair, accent } = p.look;
+    const head = this.layer.add(name, { x: p.x, y: p.y, z: p.z, yaw: p.heading, skin, top, bottom, hair, accent, clip: CLIP[p.clip] || 'idle', time: p.time });
+    if (!head) return false;
+    this.shown++;
+    if (p.clip !== 'sit') this.layer.blob(p.x, p.y, p.z, 0.34);
+    if (d < 60) for (const worn of p.look.worn) this.layer.add(worn, { x: head.x, y: head.y, z: head.z, yaw: p.heading, accent: worn === 'flower' ? p.look.flower : worn === 'cap' ? p.look.bottom : p.look.accent });
+    if (p.load === 'gebogan') this.layer.add('gebogan', { x: head.x, y: head.y + 0.22, z: head.z, yaw: p.heading });
+    if (p.load === 'tedung') this.layer.add('tedung', { x: p.x + Math.cos(p.heading) * 0.34, y: p.y + 0.35, z: p.z + Math.sin(p.heading) * 0.34, accent: p.shade });
+    return true;
+  }
+
+  /// The viewer's own passers-by, with the simpler bodies, so that no block figure stands beside the new ones.
+  passers(eye, t) {
+    const source = this.layer.renderer.trafficSource;
+    if (!source || !this.layer.renderer.ownPeople) return;
+    let left = 40;
+    for (const name of ['person', 'walker']) for (const list of Object.values(source.lists[KINDS.indexOf(name)])) {
+      for (let i = 0; i < list.count && left; i++) {
+        const [x, y, z, size, hx, hz, r, g, b] = list.data.subarray(i * FLOATS, (i + 1) * FLOATS);
+        if (Math.hypot(x - eye[0], z - eye[2]) > FAR) continue;
+        const seed = (size * 977) % 1, body = PEOPLE[Math.floor(seed * 2.999)];
+        const head = this.layer.add(body + '_far', { x, y, z, yaw: Math.atan2(hx, -hz), skin: SKIN_TONES[Math.floor(seed * 17) % 4], top: [r, g, b], bottom: CLOTHS[Math.floor(seed * 31) % 6],
+          hair: [0.1, 0.07, 0.05], accent: CLOTHS[Math.floor(seed * 7) % 6], clip: name === 'walker' ? 'walk' : 'idle', time: t + x * 0.31 });
+        if (!head) return;
+        this.layer.blob(x, y, z, 0.3);
+        left--;
+      }
+    }
+  }
+
+  /// Everything that moves, for this frame. `actors` are the story's people; those drawn here are marked.
+  frame(now, actors, eye, visitor) {
+    if (!this.ready) return;
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000;
+    this.last = now;
+    this.layer.begin();
+    this.shown = 0;
+    for (const a of actors) a.drawn = this.person({ ...a, y: this.world.ground(a.x, a.z) }, eye);
+    for (const p of this.extras) this.person({ ...p, y: p.y ?? this.world.ground(p.x, p.z), clip: p.clip, time: t + p.x }, eye);
+    if (this.path.total) {
+      const waiting = this.walkers.some(w => w.at && Math.hypot(w.at.x - visitor[0], w.at.z - visitor[1]) < 1.4);        // they let you by
+      if (!waiting) this.walked += dt * this.spec.procession.speed;
+      this.walkers.forEach((w, i) => {
+        w.at = this.along(this.walked - w.gap);
+        const held = w.load === 'gebogan';                       // a porter keeps the offering on their head while waiting
+        this.person({ ...w, x: w.at.x, z: w.at.z, y: this.world.ground(w.at.x, w.at.z), heading: w.at.heading, clip: waiting && !held ? 'idle' : w.clip, time: waiting && held ? 0 : t + i * 0.37 }, eye);
+      });
+    }
+    this.passers(eye, t);
+    this.layer.commit();
+  }
+
+  /// Is anyone being drawn? Then they are moving and need new frames.
+  get lively() { return this.ready && this.shown > 0; }
+}

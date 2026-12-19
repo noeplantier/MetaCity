@@ -33,7 +33,7 @@ const linear = hex => srgb(hex).map(v => v * v);
 
 // ---------------------------------------------------------------------------------- shaders
 
-const COMMON = `#version 300 es
+export const COMMON = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
@@ -51,6 +51,7 @@ uniform sampler2DShadow uShadowNear;
 uniform float uNear;       // 1 when the close-up shadow map is in use
 uniform float uNearTexel;
 uniform float uShadowMode; // 0: off, 1: close-only/fast, 2: full
+uniform float uStyle;      // 1: the painted look of the Island Story; 0 leaves every other view as it was
 uniform vec3 uLookWallA, uLookWallB, uLookStone, uLookTrim, uLookGlass, uLookFoliageA, uLookFoliageB, uLookAwning, uLookDepthTint;
 uniform vec4 uLookFacade, uLookAtmo;
 uniform vec3 uLookStreet;
@@ -110,7 +111,7 @@ float castShadow(vec3 world, vec3 n) {
 // shadow takes away part of the sun only.
 float sunShadow(vec3 world, vec3 n) {
   float lit = castShadow(world, n);
-  return uShadowMode < 0.5 ? lit : mix(1.0, lit, 0.45);
+  return uShadowMode < 0.5 ? lit : mix(1.0, lit, uStyle > 0.5 ? 0.32 : 0.45);
 }
 
 vec3 skyColor(vec3 d) {
@@ -135,7 +136,14 @@ vec3 finish(vec3 col, vec3 world) {
   // haze glows a little towards the sun
   vec3 haze = uHorizon + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * uLookAtmo.z;
   vec3 outC = tone(mix(col, haze, f));
-  return clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
+  outC = clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
+  if (uStyle > 0.5) {                               // painted: fuller colour, lifted warm shadows, blue distance
+    float luma = dot(outC, vec3(0.299, 0.587, 0.114));
+    outC = clamp(mix(vec3(luma), outC, 1.18), 0.0, 1.0);
+    outC += vec3(0.035, 0.022, 0.012) * (1.0 - smoothstep(0.1, 0.6, luma));
+    outC = mix(outC, vec3(0.60, 0.72, 0.88), 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
+  }
+  return outC;
 }
 `;
 
@@ -154,7 +162,8 @@ vec3 water(vec3 world, float inner, float shade) {
   float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   float offshore = smoothstep(0.55, 0.98, inner);
   vec3 body = lin(mix(uShallow, uDeep, offshore)) * (uSunColor * max(uSunDir.y, 0.0) * (0.35 + 0.65 * shade) + lin(uZenith) * 0.5 + 0.25);
-  vec3 col = mix(body, skyColor(R), clamp(fresnel * 1.25 + 0.06, 0.0, 1.0));
+  float mirror = uStyle > 0.5 ? fresnel * 0.22 : fresnel * 1.25 + 0.06;      // painted: the lagoon keeps its own colour
+  vec3 col = mix(body, skyColor(R), clamp(mirror, 0.0, 1.0));
   col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 260.0) * shade * 1.6;
   if (uFoam > 0.5) {                                   // surf rolling in
     float line = noise(p * 0.08) * 0.14;
@@ -162,9 +171,18 @@ vec3 water(vec3 world, float inner, float shade) {
     float foam = smoothstep(0.62, 1.0, wave) * (1.0 - smoothstep(0.62, 0.86, inner)) * smoothstep(0.3, 0.6, noise(p * 0.35 + t * 0.1));
     col = mix(col, lin(vec3(0.95)) * (uSunColor * 0.9 + 0.3), foam);
   }
+  if (uStyle > 0.5) {                                  // the light's net on the shallows, fading offshore
+    float web = abs(noise(p * 0.55 + vec2(t * 0.22, -t * 0.13)) - noise(p * 0.55 - vec2(t * 0.17, t * 0.19) + 11.0));
+    col += vec3(0.30, 0.55, 0.45) * pow(1.0 - clamp(web * 3.2, 0.0, 1.0), 5.0) * (1.0 - offshore) * (1.0 - fade) * 0.55 * (0.4 + 0.6 * shade);
+  }
   return col;
 }
 `;
+
+const NO_CLEARINGS = new Float32Array(32);
+
+/// The painted look's sea.
+const TURQUOISE = { deep: new Float32Array([0.02, 0.42, 0.55]), shallow: new Float32Array([0.14, 0.76, 0.70]) };
 
 /// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
 const ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
@@ -1048,7 +1066,13 @@ out vec3 vWorld;
 out vec3 vNormal;
 flat out int vPart;
 flat out float vTint;
+uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+bool cleared(vec2 at) {
+  for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
+  return false;
+}
 void main() {
+  if (aPlace.y < 1.5 && cleared(aPlace.xz)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
   vec3 p = turn * (aPos * (uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0)));
@@ -1323,7 +1347,13 @@ layout(location = 3) in vec4 aPlace;
 layout(location = 4) in vec3 aKind;
 uniform mat4 uLight;
 uniform int uProps;
+uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+bool cleared(vec2 at) {
+  for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
+  return false;
+}
 void main() {
+  if (aPlace.y < 1.5 && cleared(aPlace.xz)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float c = cos(aKind.x), s = sin(aKind.x);
   vec3 size = uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0);
   vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * size) + aPlace.xyz;
@@ -1636,6 +1666,7 @@ export class Renderer {
 
   init() {
     const gl = this.gl;
+    this.layer = null; this.ownPeople = false;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -1910,6 +1941,7 @@ export class Renderer {
     scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 8, 16)).filter(Boolean);
     scene.props = Object.entries(district.props || {}).map(([name, list]) => {
       const group = this.squares(this.islandShapes[name], list, 260);
+      if (group) group.name = name;
       if (group) group.onPlan = name.startsWith('temple');       // yards where a temple stands are built ground, like those of houses
       return group;
     }).filter(Boolean);
@@ -2011,6 +2043,7 @@ export class Renderer {
       if (!list.length) continue;
       gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y (2: and z, for a unit box)
       for (const plant of list) {
+        if (this.ownPeople && plant.name === 'farmer') continue;      // the story draws its own people
         gl.bindVertexArray(plant.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
         for (const part of plant.parts) {
@@ -2265,8 +2298,10 @@ export class Renderer {
     }
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
+    gl.uniform4fv(this.programs.treeShadow.at('uClear'), this.clearings || NO_CLEARINGS);
     this.drawTrees(planes);
     this.drawPlants(this.programs.treeShadow, around, planes, around ? DETAIL_RANGE : Infinity);
+    if (this.layer && this.programs.modelDepth) this.layer.shadow(this, light);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -2277,6 +2312,7 @@ export class Renderer {
   get waterLevel() { return this.scene?.wetMode === 1 ? WATER_LEVEL : 0.05; }
 
   setTraffic(traffic) {
+    this.trafficSource = traffic;                       // the story's models stand in for its passers-by
     const gl = this.gl, scene = this.scene;
     if (!scene) return;
     if (!scene.traffic) {
@@ -2336,6 +2372,8 @@ export class Renderer {
     gl.uniform1f(p.at('uNear'), scene.nearAt ? 1 : 0);
     gl.uniform1f(p.at('uNearTexel'), 1 / this.close.size);
     gl.uniform1f(p.at('uShadowMode'), frame.shadowMode ?? 2);
+    gl.uniform1f(p.at('uStyle'), this.stylized ? 1 : 0);
+    gl.uniform4fv(p.at('uClear'), this.clearings || NO_CLEARINGS);
     const lk = scene.look;
     if (lk) {
       gl.uniform3fv(p.at('uLookWallA'), lk.wallA);
@@ -2357,8 +2395,8 @@ export class Renderer {
       gl.uniform1i(p.at('uInfo'), 2);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);
-      gl.uniform3fv(p.at('uDeep'), scene.deep);
-      gl.uniform3fv(p.at('uShallow'), scene.shallow);
+      gl.uniform3fv(p.at('uDeep'), this.stylized ? TURQUOISE.deep : scene.deep);
+      gl.uniform3fv(p.at('uShallow'), this.stylized ? TURQUOISE.shallow : scene.shallow);
       gl.uniform1f(p.at('uFoam'), scene.foam);
       gl.uniform1i(p.at('uWetMode'), scene.wetMode);
       gl.uniform1i(p.at('uFields'), scene.fields);
@@ -2463,8 +2501,9 @@ export class Renderer {
     this.drawTrees(planes, true);
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
     this.drawKit(treeProg, frame.eye, planes, true);
+    if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
 
-    const movers = (scene.traffic || []).filter(g => g.instances && (frame.people || !isPerson(g.kind)));
+    const movers = (scene.traffic || []).filter(g => g.instances && (frame.people && !this.ownPeople || !isPerson(g.kind)));
     if (movers.length) {
       const blob = this.programs.blob;
       gl.useProgram(blob.program);

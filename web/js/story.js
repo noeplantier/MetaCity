@@ -1,9 +1,10 @@
 // Island Story: a walk through a Bali town in the third person (Canggu, Seminyak, Kuta, Uluwatu, Sanur). Three errands,
 // five neighbours, three gauges (Tri Hita Karana), one save per town. Everything is drawn on two small 2D canvases laid over the viewer (the people come from
-// characters.js): nothing is added to the 3D scene, nothing is downloaded, nothing needs a server.
+// characters.js). A town with a `scene` also gets 3D places and people, loaded after the start (models.js); the
+// flat drawings stand in for whatever does not load. Nothing needs a server.
 import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
-import { drawPerson, drawProp, pill, NEAR } from './characters.js';
+import { drawPerson, drawProp, pill, NEAR, SKINS } from './characters.js';
 import { Fauna, Soundscape, drawAnimal } from './animals.js';
 
 const $ = id => document.getElementById(id);
@@ -100,6 +101,9 @@ export class Story {
     this.now = performance.now();
     this.crowd = this.town.npcs.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
     this.fauna = new Fauna(this, this.town.fauna);
+    this.stage = null;                                    // the town's 3D places, where it has any
+    this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
+    if (this.town.scene) this.makeStage();
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
     this.waveUntil = 0;
@@ -236,11 +240,13 @@ export class Story {
     const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
     this.sound.step(now);
     this.follow();
+    if (this.stage) this.dress();
     this.progress();
     this.prompt();
     if (this.talking && !this.remote && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
-    return moved || turned || !!busy;
+    // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
+    return moved || turned || !!busy || (this.stage?.lively ? 'alive' : false);
   }
 
   turnCamera(dt) {
@@ -272,15 +278,22 @@ export class Story {
     }
   }
 
+  /// Is a stall, gate, statue or paddy of the town's places there, with a body's room around it?
+  blocked(x, z) {
+    if (!this.stage?.layer.models.size) return false;                     // nothing drawn, nothing to bump into
+    const inside = (o, px, pz) => (o.r ? Math.hypot(px - o.x, pz - o.z) < o.r + RADIUS : Math.abs(px - o.x) < o.hw + RADIUS && Math.abs(pz - o.z) < o.hd + RADIUS);
+    return this.town.scene.solids.some(o => inside(o, x, z) && !inside(o, this.s.x, this.s.z));       // whoever is inside may walk out
+  }
+
   /// Land with a body's room around it: no sea, no wall within reach.
   open(x, z) {
-    if (!this.land(x, z)) return false;
+    if (!this.land(x, z) || this.blocked(x, z)) return false;
     for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false;
     return true;
   }
 
   free(x, z) {
-    return this.open(x, z) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9);
+    return this.open(x, z) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9) && !this.stage?.crowds(x, z, this.s.x, this.s.z);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -465,9 +478,10 @@ export class Story {
     ctx.fillStyle = `rgba(${tint[0]}, ${tint[1]}, ${tint[2]}, ${tint[3]})`; ctx.fillRect(0, 0, w, h);
     const view = { m, eye, w, h };
     const target = this.target();
+    if (this.town.scene) this.drawStandIns(ctx, view);
     if (target && target.prop) this.drawProp(ctx, view, target);
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
-    for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else drawPerson(ctx, f); }
+    for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else if (!f.solid) drawPerson(ctx, f); }
     for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
     if (target) this.drawMarker(ctx, view, target);
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
@@ -506,6 +520,49 @@ export class Story {
     return { x: (sx + 1) / 2 * view.w, y: (1 - sy) / 2 * view.h, q };
   }
 
+  /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay.
+  async makeStage() {
+    try {
+      const { Stage, look } = await import('./models.js');
+      this.playerLook = look(PLAYER_TONE, SKINS);
+      for (const n of this.crowd) n.look = look(n.tone, SKINS);
+      this.stage = new Stage(this.w.renderer(), this.town.scene, this.w, SKINS);
+      await this.stage.load();
+      this.w.redraw();
+    } catch (error) { this.stageError = String(error); }
+  }
+
+  /// Who stands where and does what, for both the 3D bodies and the flat figures.
+  actors() {
+    const t = this.now / 1000, stride = phase => phase / (Math.PI * 2) * 1.15;             // seconds into the walk clip
+    const moving = state => state === 'walk' || state === 'run';
+    const mine = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
+    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, t, time: moving(mine) ? stride(this.phase) : t, look: this.playerLook };
+    return [you, ...this.crowd.map((n, i) => {
+      const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
+      return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: n.phase, t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9, look: n.look };
+    })];
+  }
+
+  /// Poses the 3D people for this frame and remembers who was drawn.
+  dress() {
+    if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
+      this.stage = null; this.inModel = new Set(); this.makeStage(); return;
+    }
+    const actors = this.actors();
+    this.stage.frame(this.now, actors, this.pose.eye, [this.s.x, this.s.z]);
+    this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
+  }
+
+  /// The flat drawings of the places whose model could not be loaded.
+  drawStandIns(ctx, view) {
+    for (const p of this.town.scene.props) {
+      if (!p.icon || (this.stage && this.stage.layer.has(p.model))) continue;
+      const gy = this.w.ground(p.x, p.z), foot = this.project(view, p.x, gy, p.z), top = this.project(view, p.x, gy + 1.6, p.z);
+      if (foot.q > 0.5 && foot.q < 140 && !this.w.occluded(view.eye, p.x, gy + 1, p.z)) drawProp(ctx, p.icon, foot.x, foot.y, foot.y - top.y);
+    }
+  }
+
   figures(view, target) {
     const out = [], { eye } = view, t = this.now / 1000;
     const place = (x, z, heading, tone, extra) => {
@@ -516,12 +573,10 @@ export class Story {
       const front = (Math.sin(heading) * cx - Math.cos(heading) * cz) / l, side = (Math.cos(heading) * cx + Math.sin(heading) * cz) / l;
       out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, side, t, detail: l < NEAR && h > 50, ...extra });
     };
-    const player = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
-    place(this.s.x, this.s.z, this.heading, PLAYER_TONE, { state: player, phase: this.phase });
-    this.crowd.forEach((n, i) => {
-      const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
-      if (!this.w.occluded(eye, n.x, this.w.ground(n.x, n.z) + 1.4, n.z)) place(n.x, n.z, n.heading, n.tone, { npc: n, state, phase: n.phase, t: t + i * 1.9 });
-    });
+    for (const p of this.actors()) {
+      if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
+      place(p.x, p.z, p.heading, p.npc ? p.npc.tone : PLAYER_TONE, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
+    }
     for (const it of this.fauna.items()) this.placeAnimal(out, view, it);
     return out;
   }

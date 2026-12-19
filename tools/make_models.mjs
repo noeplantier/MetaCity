@@ -1,0 +1,455 @@
+// Authors the Island Story's own 3D models (people, boat, temple, market, offerings, rice terrace) as GLB files,
+// then hands each one to prep_asset.mjs, which checks its budget and writes it with its licence line.
+// Everything is modelled here from boxes, lofts and balls: no third-party mesh, texture or likeness.
+//   node tools/make_models.mjs
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { prep } from './prep_asset.mjs';
+
+const TAU = Math.PI * 2;
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+// Palette slots: the colour of these vertices is chosen per copy at run time (0 keeps the model's own).
+const SKIN = 1, TOP = 2, BOTTOM = 3, HAIR = 4, ACCENT = 5, WATER = 6;
+// Regions of the pattern atlas: the u coordinate is region * 10 + repeats.
+const PLAIN = 0, BATIK = 1, FLORAL = 2, POLENG = 3, BRICK = 4, WEAVE = 5;
+const reps = n => Math.min(n, 9.9);                    // ten or more repeats would run into the next region
+
+// ------------------------------------------------------------------------------------------------ the mesh builder
+
+class Mesh {
+  constructor() { this.P = []; this.N = []; this.UV = []; this.C = []; this.J = []; this.W = []; this.I = []; }
+
+  vertex(p, uv, paint, bind) {
+    this.P.push(p); this.N.push([0, 0, 0]); this.UV.push(uv);
+    this.C.push([...(paint.color || [1, 1, 1]), (paint.slot || 0) / 8]);
+    this.J.push([bind[0], bind[1], 0, 0]); this.W.push([1 - bind[2], bind[2], 0, 0]);
+    return this.P.length - 1;
+  }
+
+  /// A triangle whose face normal is turned away from `inside`, added into the normals of its corners.
+  tri(a, b, c, inside) {
+    let n = cross(sub(this.P[b], this.P[a]), sub(this.P[c], this.P[a]));
+    if (Math.hypot(...n) < 1e-12) return;
+    const centre = this.P[a].map((v, i) => (v + this.P[b][i] + this.P[c][i]) / 3);
+    if (inside && dot(n, sub(centre, inside)) < 0) { [b, c] = [c, b]; n = n.map(v => -v); }
+    this.I.push(a, b, c);
+    for (const i of [a, b, c]) this.N[i] = add(this.N[i], n);
+  }
+
+  /// Elliptic rings {c, rx, rz, bind} joined into a tube; `caps` closes the ends.
+  loft(rings, seg, paint, { caps = true, tile = [1, 1], region = PLAIN } = {}) {
+    const rows = rings.map((r, j) => Array.from({ length: seg + 1 }, (_, i) => {
+      const a = i / seg * TAU;
+      return this.vertex([r.c[0] + Math.cos(a) * r.rx, r.c[1], r.c[2] + Math.sin(a) * r.rz],
+        [region * 10 + i / seg * reps(tile[0]), j / Math.max(1, rings.length - 1) * tile[1]], r.paint || paint, r.bind || [0, 0, 0]);
+    }));
+    for (let j = 0; j + 1 < rings.length; j++) {
+      const inside = rings[j].c.map((v, i) => (v + rings[j + 1].c[i]) / 2);
+      for (let i = 0; i < seg; i++) {
+        this.tri(rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], inside);
+        this.tri(rows[j][i], rows[j + 1][i + 1], rows[j + 1][i], inside);
+      }
+    }
+    if (caps) for (const [j, other] of [[0, 1], [rings.length - 1, rings.length - 2]]) {
+      const r = rings[j], mid = this.vertex(r.c, [region * 10 + 0.5, 0.5], r.paint || paint, r.bind || [0, 0, 0]);
+      for (let i = 0; i < seg; i++) this.tri(mid, rows[j][i], rows[j][i + 1], rings[other].c);
+    }
+    return this;
+  }
+
+  /// An ellipsoid; `keep(centre)` may drop triangles (a hairline, a half ball).
+  ball(c, r, paint, { seg = 10, rows = 7, bind = [0, 0, 0], keep = null, region = PLAIN } = {}) {
+    const grid = Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: seg + 1 }, (_, i) => {
+      const t = j / rows * Math.PI, a = i / seg * TAU;
+      return this.vertex([c[0] + Math.sin(t) * Math.cos(a) * r[0], c[1] + Math.cos(t) * r[1], c[2] + Math.sin(t) * Math.sin(a) * r[2]], [region * 10 + i / seg, j / rows], paint, bind);
+    }));
+    const put = (a, b, d) => { if (!keep || keep([0, 1, 2].map(k => (this.P[a][k] + this.P[b][k] + this.P[d][k]) / 3))) this.tri(a, b, d, c); };
+    for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { put(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1]); put(grid[j][i], grid[j + 1][i + 1], grid[j + 1][i]); }
+    return this;
+  }
+
+  /// A box of size s centred on c, turned by `yaw`, each face with its own corners (crisp edges).
+  box(c, s, paint, { yaw = 0, bind = [0, 0, 0], region = PLAIN, tile = 1 } = {}) {
+    const turn = p => [c[0] + p[0] * Math.cos(yaw) + p[2] * Math.sin(yaw), c[1] + p[1], c[2] - p[0] * Math.sin(yaw) + p[2] * Math.cos(yaw)];
+    for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
+      const u = (axis + 1) % 3, v = (axis + 2) % 3;
+      const corner = (i, j) => { const p = [0, 0, 0]; p[axis] = side * s[axis] / 2; p[u] = i * s[u] / 2; p[v] = j * s[v] / 2; return this.vertex(turn(p), [region * 10 + (i + 1) / 2 * reps(s[u] * tile), (j + 1) / 2 * s[v] * tile], paint, bind); };
+      const q = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+      this.tri(q[0], q[1], q[2], c); this.tri(q[0], q[2], q[3], c);
+    }
+    return this;
+  }
+
+  /// A rod of radius r through `points`.
+  rod(points, r, paint, seg = 6, bind = [0, 0, 0]) {
+    for (let k = 0; k + 1 < points.length; k++) {
+      const a = points[k], b = points[k + 1], d = unit(sub(b, a));
+      const x = unit(cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), y = cross(d, x);
+      const ring = p => Array.from({ length: seg }, (_, i) => { const t = i / seg * TAU; return this.vertex(add(p, [0, 1, 2].map(n => (x[n] * Math.cos(t) + y[n] * Math.sin(t)) * r)), [i / seg, k], paint, bind); });
+      const lo = ring(a), hi = ring(b), mid = a.map((v, n) => (v + b[n]) / 2);
+      for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; this.tri(lo[i], lo[j], hi[j], mid); this.tri(lo[i], hi[j], hi[i], mid); }
+    }
+    return this;
+  }
+
+  /// A flat four-cornered sheet, seen from both sides.
+  sheet(q, paint, { region = PLAIN, tile = 1, bind = [0, 0, 0] } = {}) {
+    const i = q.map((p, k) => this.vertex(p, [region * 10 + (k === 1 || k === 2 ? reps(tile) : 0), k > 1 ? tile : 0], paint, bind));
+    this.tri(i[0], i[1], i[2]); this.tri(i[0], i[2], i[3]);
+    return this;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ people
+
+// hips, chest, head, right arm, right forearm, left arm, left forearm, right thigh, right shin, left thigh, left shin
+const JOINTS = [[0, 0.93, 0], [0, 1.14, 0], [0, 1.49, 0], [0.19, 1.39, 0], [0.215, 1.1, 0], [-0.19, 1.39, 0], [-0.215, 1.1, 0], [0.09, 0.9, 0], [0.095, 0.49, 0], [-0.09, 0.9, 0], [-0.095, 0.49, 0]];
+const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9];
+const skin = { slot: SKIN }, top = { slot: TOP }, bottom = { slot: BOTTOM }, hair = { slot: HAIR }, accent = { slot: ACCENT };
+const shade = (slot, k) => ({ slot, color: [k, k, k] });
+
+function torso(m, woman, seg) {
+  const waist = y => (y < 1.02 ? [0, 0, 0] : y < 1.18 ? [0, 1, (y - 1.02) / 0.16] : [1, 1, 0]);
+  const shape = woman ? [[0.92, 0.14, 0.095], [1.0, 0.112, 0.08], [1.08, 0.098, 0.072], [1.2, 0.125, 0.092], [1.29, 0.14, 0.11], [1.39, 0.152, 0.085], [1.44, 0.1, 0.065], [1.47, 0.046, 0.042]]
+    : [[0.92, 0.132, 0.092], [1.0, 0.124, 0.088], [1.08, 0.12, 0.086], [1.2, 0.144, 0.1], [1.31, 0.17, 0.11], [1.4, 0.176, 0.092], [1.445, 0.115, 0.072], [1.475, 0.052, 0.047]];
+  m.loft(shape.map(([y, rx, rz]) => ({ c: [0, y, 0], rx, rz, bind: waist(y) })), seg, top, { region: woman ? FLORAL : PLAIN, tile: woman ? [4, 3] : [1, 1] });
+  m.loft([[1.44, 0.047], [1.52, 0.042]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r, bind: [1, 2, y > 1.5 ? 1 : 0.3] })), seg, skin, { caps: false });
+  const sash = woman ? [1.02, 1.085] : [0.94, 1.0], wide = woman ? 0.116 : 0.135;
+  m.loft(sash.map(y => ({ c: [0, y, 0], rx: wide, rz: wide * 0.74, bind: [0, 0, 0] })), seg, accent, { caps: false });
+}
+
+function head(m, woman, seg) {
+  const bind = [2, 2, 0], opts = { bind, seg: seg + 2, rows: Math.round(seg * 0.8) };
+  m.ball([0, 1.605, -0.004], [0.09, 0.114, 0.098], skin, opts);
+  for (const s of [-1, 1]) {
+    m.ball([s * 0.031, 1.617, -0.092], [0.012, 0.0085, 0.008], { color: rgb('#1e130d') }, { bind, seg: 6, rows: 4 });
+    m.box([s * 0.033, 1.642, -0.093], [0.034, 0.007, 0.008], hair, { bind });
+    m.ball([s * 0.089, 1.6, 0.002], [0.012, 0.025, 0.016], skin, { bind, seg: 6, rows: 4 });
+  }
+  m.ball([0, 1.585, -0.098], [0.014, 0.027, 0.014], shade(SKIN, 0.93), { bind, seg: 6, rows: 4 });
+  m.ball([0, 1.551, -0.088], [0.028, 0.0085, 0.01], { slot: SKIN, color: [0.86, 0.55, 0.53] }, { bind, seg: 8, rows: 4 });
+  const hairline = p => p[1] > (p[2] < -0.035 ? 1.667 : p[2] < 0.03 ? 1.615 : 1.555);
+  m.ball([0, 1.615, 0.006], [0.098, 0.113, 0.107], hair, { bind, seg: seg + 4, rows: seg, keep: hairline });
+  if (woman) m.ball([0, 1.598, 0.118], [0.058, 0.05, 0.048], hair, { bind, seg, rows: 5 });
+}
+
+function arm(m, side, upper, woman, seg) {
+  const x = y => side * (y > 1.1 ? 0.19 + (1.39 - y) * 0.086 : 0.215 + (1.1 - y) * 0.03);
+  const ring = (y, r, bind, paint) => ({ c: [x(y), y, 0], rx: r, rz: r, bind, paint });
+  const sleeve = woman ? [top, top] : [top, skin];                              // a kebaya covers the whole arm
+  m.loft([ring(1.415, 0.05, [1, upper, 0.55]), ring(1.33, 0.046, [upper, upper, 0]), ring(1.22, 0.04, [upper, upper, 0]), ring(1.13, 0.036, [upper, upper + 1, 0.25])], seg, sleeve[0], { region: woman ? FLORAL : PLAIN, tile: [2, 2] });
+  m.loft([ring(1.14, 0.036, [upper, upper + 1, 0.4]), ring(1.06, 0.037, [upper + 1, upper + 1, 0]), ring(0.95, 0.03, [upper + 1, upper + 1, 0]), ring(0.865, 0.023, [upper + 1, upper + 1, 0])], seg, woman ? top : skin, { region: woman ? FLORAL : PLAIN, tile: [2, 2] });
+  m.ball([x(0.815), 0.815, -0.004], [0.027, 0.055, 0.019], skin, { bind: [upper + 1, upper + 1, 0], seg: 8, rows: 5 });
+}
+
+function leg(m, side, thigh, shorts, seg, hem) {
+  const ring = (y, r, bind, paint) => ({ c: [side * (0.09 + (0.9 - y) * 0.012), y, 0], rx: r, rz: r * 1.04, bind, paint });
+  const knee = [thigh, thigh + 1, 0.45];
+  const under = hem !== undefined;                     // a sarong hides the leg above its hem: drawing it would show through
+  if (!under) m.loft([ring(0.93, 0.076, [0, thigh, 0.6]), ring(0.78, 0.07, [thigh, thigh, 0]), ring(0.62, 0.056, [thigh, thigh, 0]), ring(0.5, 0.048, knee)], seg, skin);
+  if (under && hem < 0.3) m.loft([ring(hem + 0.05, 0.035, [thigh + 1, thigh + 1, 0]), ring(0.07, 0.031, [thigh + 1, thigh + 1, 0])], seg, skin);
+  else m.loft([ring(under ? hem + 0.06 : 0.51, 0.046, under ? [thigh + 1, thigh + 1, 0] : knee), ring(0.38, 0.05, [thigh + 1, thigh + 1, 0]), ring(0.2, 0.037, [thigh + 1, thigh + 1, 0]), ring(0.07, 0.031, [thigh + 1, thigh + 1, 0])], seg, skin);
+  if (shorts) m.loft([ring(0.95, 0.083, [0, thigh, 0.3]), ring(0.82, 0.08, [thigh, thigh, 0]), ring(0.57, 0.066, [thigh, thigh, 0])], seg, bottom, { region: BATIK, tile: [2, 2] });
+  const x = side * 0.1, bind = [thigh + 1, thigh + 1, 0];
+  m.ball([x, 0.045, -0.04], [0.045, 0.034, 0.105], skin, { bind, seg: 8, rows: 5 });
+  m.box([x, 0.012, -0.04], [0.098, 0.022, 0.225], { color: rgb('#4a3222') }, { bind });
+}
+
+/// The wrapped cloth: tied at the waist, it follows each leg more and more towards the hem.
+function sarong(m, hem, seg) {
+  const ring = y => {
+    const down = Math.min(1, (0.98 - y) / 0.5), rx = 0.136 + Math.sin(down * Math.PI * 0.7) * 0.022 - down * 0.012;
+    return { c: [0, y, 0], rx, rz: rx * 0.72, y };
+  };
+  const rings = [0.99, 0.9, 0.76, 0.6, 0.47, 0.34, hem].filter((y, i, all) => y >= hem && all.indexOf(y) === i).map(ring);
+  const first = m.P.length;
+  m.loft(rings, seg + 2, bottom, { caps: false, region: BATIK, tile: [5, 4] });
+  for (let i = first; i < m.P.length; i++) {
+    const [x, y] = m.P[i], down = Math.min(0.95, Math.max(0, (0.93 - y) / 0.3));
+    const leg = x >= 0 ? (y < 0.45 ? 8 : 7) : (y < 0.45 ? 10 : 9), weight = down * Math.min(1, Math.abs(x) / 0.09 + 0.35);
+    m.J[i] = [0, leg, 0, 0]; m.W[i] = [1 - weight, weight, 0, 0];
+  }
+}
+
+function person(kind, seg) {
+  const m = new Mesh(), woman = kind === 'woman';
+  torso(m, woman, seg);
+  for (const [side, upper] of [[1, 3], [-1, 5]]) m.ball([side * (woman ? 0.152 : 0.168), 1.374, 0], [0.05, 0.048, 0.05], top, { bind: [1, upper, 0.5], seg: seg - 4, rows: Math.round(seg / 3), region: woman ? FLORAL : PLAIN, tile: 2 });
+  head(m, woman, seg);
+  arm(m, 1, 3, woman, seg - 3); arm(m, -1, 5, woman, seg - 3);
+  const hem = kind === 'woman' ? 0.13 : kind === 'man' ? 0.34 : undefined;
+  leg(m, 1, 7, kind === 'man_shorts', seg - 3, hem); leg(m, -1, 9, kind === 'man_shorts', seg - 3, hem);
+  if (hem !== undefined) sarong(m, hem, seg);
+  return m;
+}
+
+// ------------------------------------------------------------------------------------------------ their movements
+// Each clip is a pose as a function of the phase 0..2π: joint -> [x, y, z] rotation, and how high the hips are.
+// The model faces -z: a positive x rotation swings a hanging limb forwards; a positive z raises the right arm.
+
+function walkLegs(p, out) {
+  for (const [thigh, at] of [[7, p], [9, p + Math.PI]]) { out[thigh] = [0.4 * Math.sin(at), 0, 0]; out[thigh + 1] = [-0.62 * Math.max(0, Math.cos(at)), 0, 0]; }
+  return 0.93 + 0.018 * Math.cos(2 * p);
+}
+
+const CLIPS = {
+  idle: [3.2, (p, o) => { o[1] = [0.015 * Math.sin(p), 0, 0]; o[2] = [0, 0.12 * Math.sin(p), 0]; o[3] = [0.02, 0, 0.07]; o[5] = [0.02, 0, -0.07]; o[4] = [0.14, 0, 0]; o[6] = [0.14, 0, 0]; return 0.93; }],
+  walk: [1.15, (p, o) => { const y = walkLegs(p, o); o[3] = [-0.34 * Math.sin(p), 0, 0.06]; o[5] = [0.34 * Math.sin(p), 0, -0.06]; o[4] = [0.28, 0, 0]; o[6] = [0.28, 0, 0]; o[1] = [-0.04, 0.05 * Math.sin(p), 0]; return y; }],
+  talk: [1.7, (p, o) => { o[2] = [0.07 * Math.sin(2 * p), 0.06 * Math.sin(p), 0]; o[3] = [0.32, 0, 0.1]; o[4] = [1.15 + 0.3 * Math.sin(2 * p), 0, 0]; o[5] = [0.1, 0, -0.08]; o[6] = [0.3 + 0.1 * Math.sin(p), 0, 0]; return 0.93; }],
+  wave: [1.1, (p, o) => { o[3] = [0.1, 0, 2.35]; o[4] = [0, 0, 0.45 + 0.4 * Math.sin(p * 2)]; o[5] = [0, 0, -0.07]; o[6] = [0.15, 0, 0]; o[2] = [0, 0, 0.06]; return 0.93; }],
+  work: [2.4, (p, o) => { o[1] = [-0.4 - 0.06 * Math.sin(p), 0, 0]; o[2] = [-0.12, 0, 0]; o[3] = [0.85 + 0.22 * Math.sin(p), 0, 0.05]; o[4] = [0.55, 0, 0]; o[5] = [0.7 - 0.18 * Math.sin(p), 0, -0.05]; o[6] = [0.65, 0, 0]; o[7] = [0.12, 0, 0]; o[8] = [-0.2, 0, 0]; o[9] = [0.12, 0, 0]; o[10] = [-0.2, 0, 0]; return 0.91; }],
+  sit: [2.6, (p, o) => { o[7] = [1.45, 0, 0.1]; o[9] = [1.45, 0, -0.1]; o[8] = [-1.5, 0, 0]; o[10] = [-1.5, 0, 0]; o[1] = [-0.2 - 0.03 * Math.sin(p), 0, 0]; o[2] = [-0.2, 0.1 * Math.sin(p * 0.5), 0]; o[3] = [0.55 + 0.12 * Math.sin(p * 2), 0, 0]; o[4] = [1.0, 0, -0.35]; o[5] = [0.55, 0, 0]; o[6] = [1.0 + 0.15 * Math.sin(p), 0, 0.35]; return 0.5; }],
+  carry: [1.25, (p, o) => { const y = walkLegs(p, o); o[7] = [o[7][0] * 0.7, 0, 0]; o[9] = [o[9][0] * 0.7, 0, 0]; o[3] = [0.15, 0, 2.35]; o[4] = [0, 0, 1.45]; o[5] = [0.2 * Math.sin(p), 0, -0.07]; o[6] = [0.22, 0, 0]; return 0.93 + (y - 0.93) * 0.5; }],
+};
+
+const quat = ([x, y, z]) => {                                  // x first, then y, then z
+  const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  const axis = (i, t) => { const q = [0, 0, 0, Math.cos(t / 2)]; q[i] = Math.sin(t / 2); return q; };
+  return mul(axis(2, z), mul(axis(1, y), axis(0, x)));
+};
+
+// ------------------------------------------------------------------------------------------------ things
+
+const wood = { color: rgb('#8a5a33') }, dark = { color: rgb('#4a2f1d') }, bamboo = { color: rgb('#c9a35c') };
+const brick = { color: rgb('#c0603f') }, stone = { color: rgb('#9a938a') }, gold = { color: rgb('#f0b62c') }, leaf = { color: rgb('#3f8f3a') };
+
+/// A jukung: a narrow painted hull, two bamboo floats on curved arms, a mast and a striped triangular sail.
+function jukung() {
+  const m = new Mesh(), white = { color: rgb('#f3ecd8') }, red = { color: rgb('#c9402f') }, blue = { color: rgb('#2e6db0') }, yellow = { color: rgb('#f2b830') };
+  const at = t => ({ z: -3.5 + t * 7, w: 0.44 * Math.pow(Math.sin(Math.PI * (0.06 + t * 0.88)), 0.7), up: Math.pow(Math.abs(t - 0.5) * 2, 3) * 0.45 });
+  const stripes = [[0.02, 0.45, blue], [0.14, 0.82, white], [0.3, 0.96, yellow], [0.4, 1.0, red], [0.47, 1.03, white]];
+  for (let k = 0; k < 14; k++) for (const s of [-1, 1]) for (let j = 0; j + 1 < stripes.length; j++) {
+    const a = at(k / 14), b = at((k + 1) / 14), p = (q, [y, w]) => [s * q.w * w, y + q.up, q.z];
+    m.sheet([p(a, stripes[j]), p(b, stripes[j]), p(b, stripes[j + 1]), p(a, stripes[j + 1])], stripes[j + 1][2], { region: j === 1 ? FLORAL : PLAIN, tile: 1 });
+  }
+  for (let k = 0; k < 14; k++) { const a = at(k / 14), b = at((k + 1) / 14); m.sheet([[-a.w * 0.82, 0.14 + a.up, a.z], [a.w * 0.82, 0.14 + a.up, a.z], [b.w * 0.82, 0.14 + b.up, b.z], [-b.w * 0.82, 0.14 + b.up, b.z]], wood, { region: WEAVE }); }
+  m.rod([[0, 0.78, -3.35], [0, 1.12, -3.75], [0, 1.45, -3.72], [0, 1.5, -3.5]], 0.085, red); m.ball([0, 1.52, -3.46], [0.11, 0.13, 0.14], yellow, { seg: 8, rows: 5 });
+  m.rod([[0, 0.75, 3.35], [0, 1.15, 3.8]], 0.07, blue);
+  for (const s of [-1, 1]) {
+    for (const z of [-1.5, 1.6]) { const seg = [[0, 0.42, z], [s * 0.85, 0.82, z], [s * 1.6, 0.56, z], [s * 2.1, 0.12, z]]; for (let i = 0; i < 3; i++) m.rod([seg[i], seg[i + 1]], 0.055, i === 1 ? white : red, 5); }
+    m.rod([[s * 2.1, 0.08, -2.5], [s * 2.1, 0.08, 2.4], [s * 2.1, 0.2, 2.9]], 0.085, bamboo);
+  }
+  for (const z of [-0.9, 0.55, 1.9]) m.box([0, 0.4, z], [0.72, 0.06, 0.26], wood, { region: WEAVE });
+  m.rod([[0, 0.2, -1.5], [0, 3.5, -1.3]], 0.05, bamboo);
+  m.rod([[0, 1.15, -1.45], [0, 1.55, 0.6]], 0.04, bamboo, 5);
+  for (let i = 0; i < 4; i++) {
+    const y = i => [0.02, 3.45 - i * 0.55, -1.32 + i * 0.03], boom = i => [0.02, 1.2 + i * 0.09, -1.35 + i * 0.47];
+    m.sheet([y(i), y(i + 1), boom(i + 1), boom(i)], i % 2 ? white : accent);
+  }
+  m.ball([0, 0.42, 2.45], [0.24, 0.26, 0.24], { color: rgb('#c49a55') }, { seg: 10, rows: 6, region: WEAVE });
+  return m;
+}
+
+/// The split gate: two mirrored brick halves stepping down outwards, banded and crowned with stone.
+function candi() {
+  const m = new Mesh();
+  for (const s of [-1, 1]) {
+    let y = 0;
+    for (const [w, h, d] of [[2.1, 0.5, 1.5], [1.8, 0.95, 1.1], [1.95, 0.22, 1.25], [1.45, 0.75, 0.95], [1.6, 0.2, 1.1], [1.05, 0.65, 0.8], [1.2, 0.18, 0.95], [0.7, 0.55, 0.65], [0.85, 0.16, 0.8], [0.42, 0.5, 0.45]]) {
+      const band = h < 0.3;
+      m.box([s * (0.9 + w / 2), y + h / 2, 0], [w, h, d], band ? stone : brick, { region: band ? PLAIN : BRICK, tile: 1.6 });
+      if (band) for (const x of [0.14, w - 0.12]) m.loft([[y + h, 0.11], [y + h + 0.34, 0.01]].map(([py, r]) => ({ c: [s * (0.9 + x), py, 0], rx: r, rz: r })), 6, stone, { caps: false });
+      y += h;
+    }
+    m.ball([s * 1.12, y + 0.16, 0], [0.12, 0.2, 0.12], gold, { seg: 8, rows: 5 });
+  }
+  return m;
+}
+
+/// A meru: a stone plinth, a small brick shrine and five diminishing roofs of black palm fibre.
+function meru() {
+  const m = new Mesh(), ijuk = { color: rgb('#35291f') };
+  m.box([0, 0.3, 0], [2.6, 0.6, 2.6], stone, { region: BRICK, tile: 1 }); m.box([0, 0.72, 0], [2.1, 0.24, 2.1], brick, { region: BRICK, tile: 1.5 });
+  m.box([0, 1.35, 0], [1.15, 1.0, 1.15], brick, { region: BRICK, tile: 2 }); m.box([0, 1.3, -0.59], [0.45, 0.75, 0.06], gold, { region: FLORAL, tile: 3 });
+  for (let i = 0; i < 5; i++) {
+    const y = 1.95 + i * 0.66, w = 1.45 - i * 0.19;
+    m.box([0, y - 0.05, 0], [w * 0.55, 0.32, w * 0.55], wood);
+    m.loft([[y + 0.08, w], [y + 0.2, w * 0.9], [y + 0.52, w * 0.28]].map(([py, r]) => ({ c: [0, py, 0], rx: r, rz: r })), 4, ijuk, { region: WEAVE, tile: [6, 2] });
+  }
+  m.ball([0, 5.3, 0], [0.12, 0.28, 0.12], gold, { seg: 8, rows: 5 });
+  return m;
+}
+
+/// A guardian figure at the gate, wrapped in black and white poleng cloth.
+function statue() {
+  const m = new Mesh(), moss = { color: rgb('#86877a') };
+  m.box([0, 0.3, 0], [0.7, 0.6, 0.7], stone, { region: BRICK, tile: 2 });
+  m.loft([[0.6, 0.3], [0.95, 0.24], [1.2, 0.2]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, { color: rgb('#f2efe6') }, { region: POLENG, tile: [4, 2] });
+  m.ball([0, 1.3, 0], [0.22, 0.2, 0.18], moss); m.ball([0, 1.6, -0.02], [0.17, 0.17, 0.16], moss);
+  for (const s of [-1, 1]) { m.ball([s * 0.07, 1.63, -0.16], [0.04, 0.04, 0.03], { color: rgb('#2a2622') }, { seg: 6, rows: 4 }); m.rod([[s * 0.2, 1.35, 0], [s * 0.27, 1.12, -0.08], [s * 0.1, 1.05, -0.22]], 0.06, moss); }
+  m.loft([[1.72, 0.19], [1.86, 0.11], [2.0, 0.02]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 8, stone);
+  m.ball([0.17, 1.66, 0], [0.05, 0.05, 0.05], { color: rgb('#e8412c') }, { seg: 6, rows: 4 });
+  return m;
+}
+
+function stall() {
+  const m = new Mesh();
+  for (const x of [-1.1, 1.1]) for (const z of [-0.8, 0.8]) m.rod([[x, 0, z], [x, 2.25, z]], 0.055, dark);
+  for (const s of [-1, 1]) m.sheet([[-1.45, 2.15, s * 1.15], [1.45, 2.15, s * 1.15], [1.45, 2.75, 0], [-1.45, 2.75, 0]], { color: rgb('#b85538') }, { region: BRICK, tile: 3 });
+  m.rod([[-1.45, 2.76, 0], [1.45, 2.76, 0]], 0.06, dark);
+  m.box([0, 0.72, -0.35], [2.1, 0.08, 0.95], wood, { region: WEAVE, tile: 2 });
+  m.box([0, 0.38, -0.82], [2.1, 0.66, 0.03], accent, { region: BATIK, tile: 2.5 });
+  for (const x of [-0.95, 0.95]) for (const z of [-0.7, 0]) m.rod([[x, 0, z], [x, 0.7, z]], 0.04, dark);
+  return m;
+}
+
+function weave(m, r, h) {
+  m.loft([[0, r * 0.72], [h * 0.55, r], [h, r * 0.96]].map(([y, w]) => ({ c: [0, y, 0], rx: w, rz: w })), 12, { color: rgb('#c99f5a') }, { caps: false, region: WEAVE, tile: [6, 1] });
+  m.ball([0, h * 0.8, 0], [r * 0.92, 0.03, r * 0.92], { color: rgb('#7c5b2c') }, { seg: 12, rows: 4 });
+}
+
+const heap = (m, n, r, y, put) => { for (let i = 0; i < n; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 0.5) / n); put([Math.cos(a) * d, y + (1 - d / r) * 0.11 + (i % 3) * 0.012, Math.sin(a) * d], a, i); } };
+
+const BASKETS = {
+  basket_banana: m => heap(m, 9, 0.21, 0.2, (p, a) => { const d = [Math.cos(a) * 0.09, 0, Math.sin(a) * 0.09]; m.rod([sub(p, d), add(p, [0, 0.045, 0]), add(p, d)], 0.026, { color: rgb('#f4c92f') }, 5); }),
+  basket_rambutan: m => heap(m, 22, 0.24, 0.21, (p, a, i) => m.ball(p, [0.05, 0.048, 0.05], { color: rgb(i % 4 ? '#d23a3a' : '#e8733a') }, { seg: 6, rows: 4 })),
+  basket_mangosteen: m => heap(m, 20, 0.24, 0.21, p => { m.ball(p, [0.055, 0.05, 0.055], { color: rgb('#5b1f4e') }, { seg: 7, rows: 5 }); m.ball(add(p, [0, 0.05, 0]), [0.028, 0.008, 0.028], leaf, { seg: 5, rows: 3 }); }),
+};
+
+/// A tedung: the ceremonial parasol, its cloth tinted per copy, with a gilded tip and fringe.
+function tedung() {
+  const m = new Mesh();
+  m.rod([[0, 0, 0], [0, 2.85, 0]], 0.028, dark);
+  m.loft([[2.45, 0.78], [2.62, 0.66], [2.82, 0.2]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 16, accent, { caps: false, region: FLORAL, tile: [8, 1] });
+  m.loft([[2.3, 0.77], [2.45, 0.785]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 16, gold, { caps: false, region: WEAVE, tile: [10, 1] });
+  m.ball([0, 2.92, 0], [0.07, 0.11, 0.07], gold, { seg: 8, rows: 5 });
+  return m;
+}
+
+/// A gebogan: rings of fruit and flowers stacked round a trunk, crowned with a fan of young palm leaf.
+function gebogan() {
+  const m = new Mesh(), rings = [['#e98a2b', 0.17], ['#6faf3a', 0.16], ['#d6394a', 0.145], ['#f5efdc', 0.13], ['#f4c92f', 0.11], ['#d24f97', 0.085]];
+  m.loft([[0, 0.14], [0.06, 0.19]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, gold, { region: WEAVE, tile: [6, 1] });
+  m.loft([[0.06, 0.07], [0.6, 0.04]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 6, leaf);
+  rings.forEach(([hex, r], j) => { for (let i = 0; i < 7; i++) { const a = (i + j * 0.5) / 7 * TAU; m.ball([Math.cos(a) * r * 0.8, 0.11 + j * 0.092, Math.sin(a) * r * 0.8], [0.05, 0.047, 0.05], { color: rgb(hex) }, { seg: 5, rows: 4 }); } });
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.2, tip = [Math.sin(a) * 0.3, 0.62 + Math.cos(a) * 0.3, 0]; m.sheet([[-0.015, 0.62, 0], [0.015, 0.62, 0], add(tip, [0.028, 0, 0]), add(tip, [-0.028, 0.03, 0])], { color: rgb('#f2dc6b') }); }
+  return m;
+}
+
+function canang() {
+  const m = new Mesh();
+  m.box([0, 0.015, 0], [0.24, 0.03, 0.24], leaf, { region: WEAVE, tile: 8 });
+  [['#f5efdc', -1, -1], ['#d6394a', 1, -1], ['#f4c92f', 1, 1], ['#8a4bb0', -1, 1], ['#f08a2e', 0, 0]].forEach(([hex, x, z]) => m.ball([x * 0.06, 0.045, z * 0.06], [0.038, 0.022, 0.038], { color: rgb(hex) }, { seg: 6, rows: 4 }));
+  return m;
+}
+
+/// Three flooded steps held by earth banks, 18 m wide and 15 m deep, rising towards +z.
+function terrace() {
+  const m = new Mesh(), earth = { color: rgb('#6f6a34') }, grass = { color: rgb('#5c9a35') }, water = { slot: WATER };
+  for (let step = 0; step < 3; step++) {
+    const z0 = -7.5 + step * 5, y = 0.16 + step * 0.42;
+    m.box([0, y / 2 - 0.02, z0 + 2.5], [18, y, 5], earth);
+    m.sheet([[-8.7, y + 0.02, z0 + 0.35], [8.7, y + 0.02, z0 + 0.35], [8.7, y + 0.02, z0 + 4.75], [-8.7, y + 0.02, z0 + 4.75]], water);
+    for (const [c, s] of [[[0, y + 0.07, z0 + 0.18], [18, 0.14, 0.36]], [[-8.85, y + 0.07, z0 + 2.5], [0.3, 0.14, 5]], [[8.85, y + 0.07, z0 + 2.5], [0.3, 0.14, 5]]]) m.box(c, s, grass, { region: WEAVE, tile: 0.5 });
+  }
+  return m;
+}
+
+function sprout() {
+  const m = new Mesh();
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, x = Math.cos(a), z = Math.sin(a); m.sheet([[x * 0.02 - z * 0.015, 0, z * 0.02 + x * 0.015], [x * 0.02 + z * 0.015, 0, z * 0.02 - x * 0.015], [x * 0.13, 0.3, z * 0.13], [x * 0.125, 0.3, z * 0.125]], { color: rgb(i % 2 ? '#8fc43c' : '#6fae32') }); }
+  return m;
+}
+
+/// Worn on the head, modelled around the head joint's own origin (the neck).
+const WORN = {
+  udeng: m => { m.loft([[0.17, 0.101], [0.215, 0.096]].map(([y, r]) => ({ c: [0, y, 0.004], rx: r, rz: r * 1.1 })), 14, accent, { caps: false, region: BATIK, tile: [4, 1] }); m.sheet([[-0.035, 0.19, -0.11], [0.035, 0.19, -0.11], [0.015, 0.27, -0.1], [-0.01, 0.3, -0.095]], accent, { region: BATIK }); },
+  cap: m => { m.ball([0, 0.165, 0.006], [0.104, 0.085, 0.113], accent, { seg: 14, rows: 9, keep: p => p[1] > 0.168 }); m.sheet([[-0.075, 0.172, -0.09], [0.075, 0.172, -0.09], [0.05, 0.162, -0.19], [-0.05, 0.162, -0.19]], accent); },
+  hat: m => m.loft([[0.19, 0.27], [0.23, 0.17], [0.32, 0.015]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 16, { color: rgb('#d9b45c') }, { region: WEAVE, tile: [10, 2] }),
+  flower: m => { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; m.ball([0.098, 0.14 + Math.sin(a) * 0.022, -0.02 + Math.cos(a) * 0.022], [0.008, 0.017, 0.017], accent, { seg: 6, rows: 4 }); } m.ball([0.104, 0.14, -0.02], [0.01, 0.01, 0.01], gold, { seg: 6, rows: 4 }); },
+};
+
+const PROPS = {
+  jukung, candi_bentar: candi, meru, statue, stall, tedung, gebogan, canang, terrace, sprout,
+  ...Object.fromEntries(Object.entries(BASKETS).map(([name, fill]) => [name, () => { const m = new Mesh(); weave(m, 0.3, 0.24); fill(m); return m; }])),
+  ...Object.fromEntries(Object.entries(WORN).map(([name, make]) => [name, () => { const m = new Mesh(); make(m); return m; }])),
+};
+
+// ------------------------------------------------------------------------------------------------ the pattern atlas
+// Red says where the accent colour shows, green where the cloth or brick is darkened. Six 128 px tiles.
+
+const PATTERNS = [
+  () => [0, 0],
+  (x, y) => { const u = x % 32 - 16, v = y % 32 - 16, petal = Math.min(Math.hypot((u + v) / 1.414, (u - v) / 3.2), Math.hypot((u - v) / 1.414, (u + v) / 3.2)); return [petal < 6 ? 1 : Math.abs(u) + Math.abs(v) < 3 ? 1 : 0, petal >= 6 && petal < 7.4 ? 0.8 : 0]; },
+  (x, y) => { const cx = (x + (Math.floor(y / 32) % 2) * 16) % 32 - 16, cy = y % 32 - 16, d = Math.hypot(cx, cy), a = Math.atan2(cy, cx); return [d < 8 + 3 * Math.cos(a * 5) && d > 2.5 ? 0.85 : 0, d <= 2.5 ? 0.6 : (x * 7 + y * 13) % 29 === 0 ? 0.3 : 0]; },
+  (x, y) => [((Math.floor(x / 32) % 2) + (Math.floor(y / 32) % 2)) / 2, (x % 32 < 2 || y % 32 < 2) ? 0.2 : 0],
+  (x, y) => { const row = Math.floor(y / 16), edge = y % 16 < 2 || (x + (row % 2) * 16) % 32 < 2; return [0, edge ? 0.75 : ((Math.floor((x + (row % 2) * 16) / 32) * 37 + row * 17) % 7) / 24]; },
+  (x, y) => [0, (x % 8 < 2 ? 0.5 : 0) + ((x * 31 + Math.floor(y / 6) * 17) % 13) / 40],
+];
+
+function png(width, height, pixel) {
+  const raw = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const c = pixel(x, y), at = y * (1 + width * 3) + 1 + x * 3; raw[at] = c[0]; raw[at + 1] = c[1]; raw[at + 2] = 0; }
+  const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), head = Buffer.alloc(4), tail = Buffer.alloc(4); head.writeUInt32BE(data.length); tail.writeUInt32BE(zlib.crc32(body)); return Buffer.concat([head, body, tail]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+const ATLAS = png(384, 256, (x, y) => PATTERNS[Math.floor(y / 128) * 3 + Math.floor(x / 128)](x % 128, y % 128).map(v => Math.round(Math.min(1, v) * 255)));
+
+// ------------------------------------------------------------------------------------------------ writing GLB
+
+function glb(mesh, rigged) {
+  const json = { asset: { version: '2.0', generator: 'MetaCity tools/make_models.mjs' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], accessors: [], bufferViews: [], buffers: [{ byteLength: 0 }],
+    materials: [{ name: 'painted', extras: { metacity: 'mask' }, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.85 }, doubleSided: true }],
+    textures: [{ source: 0 }], images: [] };
+  const parts = [];
+  let size = 0;
+  const view = bytes => { const pad = (4 - size % 4) % 4; if (pad) { parts.push(Buffer.alloc(pad)); size += pad; } json.bufferViews.push({ buffer: 0, byteOffset: size, byteLength: bytes.length }); parts.push(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)); size += bytes.length; return json.bufferViews.length - 1; };
+  const accessor = (Type, componentType, type, rows, extra = {}) => { const flat = rows.flat(); json.accessors.push({ bufferView: view(new Uint8Array(Type.from(flat).buffer)), componentType, type, count: rows.length, ...extra }); return json.accessors.length - 1; };
+  const span = fn => [0, 1, 2].map(i => mesh.P.reduce((v, p) => fn(v, p[i]), mesh.P[0][i]));
+  const attributes = { POSITION: accessor(Float32Array, 5126, 'VEC3', mesh.P, { min: span(Math.min), max: span(Math.max) }), NORMAL: accessor(Float32Array, 5126, 'VEC3', mesh.N.map(unit)),
+    TEXCOORD_0: accessor(Float32Array, 5126, 'VEC2', mesh.UV), COLOR_0: accessor(Uint8Array, 5121, 'VEC4', mesh.C.map(c => c.map(v => Math.round(v * 255))), { normalized: true }) };
+  if (rigged) { attributes.JOINTS_0 = accessor(Uint8Array, 5121, 'VEC4', mesh.J); attributes.WEIGHTS_0 = accessor(Float32Array, 5126, 'VEC4', mesh.W); }
+  json.meshes.push({ primitives: [{ attributes, indices: accessor(Uint16Array, 5123, 'SCALAR', mesh.I.map(i => [i])), material: 0 }] });
+  json.nodes.push({ name: 'body', mesh: 0, ...(rigged ? { skin: 0 } : {}) });
+  json.scenes[0].nodes.push(0);
+  if (rigged) rig(json, accessor);
+  json.images.push({ mimeType: 'image/png', bufferView: view(new Uint8Array(ATLAS)) });
+  json.buffers[0].byteLength = size;
+  const pad = (buf, fill) => Buffer.concat([buf, Buffer.alloc((4 - buf.length % 4) % 4, fill)]);
+  const text = pad(Buffer.from(JSON.stringify(json)), 0x20), bin = pad(Buffer.concat(parts), 0);
+  const word = (...v) => Buffer.from(Uint32Array.from(v).buffer);
+  return Buffer.concat([word(0x46546c67, 2, 28 + text.length + bin.length), word(text.length, 0x4e4f534a), text, word(bin.length, 0x004e4942), bin]);
+}
+
+/// The joints as nodes, their inverse bind matrices and the movement clips.
+function rig(json, accessor) {
+  const first = json.nodes.length;
+  JOINTS.forEach((p, i) => { const up = PARENT[i] < 0 ? [0, 0, 0] : JOINTS[PARENT[i]]; json.nodes.push({ name: 'joint' + i, translation: p.map((v, k) => +(v - up[k]).toFixed(4)) }); });
+  JOINTS.forEach((_, i) => { if (PARENT[i] >= 0) (json.nodes[first + PARENT[i]].children ||= []).push(first + i); });
+  json.scenes[0].nodes.push(first);
+  json.skins = [{ joints: JOINTS.map((_, i) => first + i), inverseBindMatrices: accessor(Float32Array, 5126, 'MAT4', JOINTS.map(p => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -p[0], -p[1], -p[2], 1])) }];
+  json.animations = Object.entries(CLIPS).map(([name, [seconds, pose]]) => {
+    const keys = 20, frames = Array.from({ length: keys + 1 }, (_, k) => { const rot = JOINTS.map(() => [0, 0, 0]); return { y: pose(k / keys * TAU, rot), rot }; });
+    const times = accessor(Float32Array, 5126, 'SCALAR', frames.map((_, k) => [k / keys * seconds]), { min: [0], max: [seconds] });
+    const samplers = [], channels = [];
+    const channel = (node, path, output) => { samplers.push({ input: times, output, interpolation: 'LINEAR' }); channels.push({ sampler: samplers.length - 1, target: { node, path } }); };
+    JOINTS.forEach((_, i) => channel(first + i, 'rotation', accessor(Float32Array, 5126, 'VEC4', frames.map(f => quat(f.rot[i])))));
+    channel(first, 'translation', accessor(Float32Array, 5126, 'VEC3', frames.map(f => [0, f.y, 0])));
+    return { name, samplers, channels };
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+
+const out = fs.mkdtempSync(path.join(os.tmpdir(), 'metacity-models-'));
+const origin = { source: 'original work of the MetaCity project', tool: 'tools/make_models.mjs', license: 'MetaCity project (all rights reserved)' };
+const jobs = [
+  ...['man', 'man_shorts', 'woman'].flatMap(kind => [[kind, person(kind, 20), 'character', true], [kind + '_far', person(kind, 8), 'far', true]]),
+  ...Object.entries(PROPS).map(([name, make]) => [name, make(), 'prop', false]),
+];
+for (const [name, mesh, kind, rigged] of jobs) {
+  const file = path.join(out, name + '.glb');
+  fs.writeFileSync(file, glb(mesh, rigged));
+  const done = prep(file, { kind, name, ...origin });
+  console.log(`${name.padEnd(18)} ${String(done.triangles).padStart(5)} triangles  ${(done.bytes / 1024).toFixed(0).padStart(4)} KB`);
+}
+fs.rmSync(out, { recursive: true, force: true });
