@@ -74,14 +74,15 @@ void main() {
   vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
   if (dot(N, V) < 0.0) N = -N;
   float shade = sunShadow(vWorld, N), ndl = max(dot(N, uSunDir), 0.0);
-  vec3 hemi = mix(uBounce * 0.9 + 0.08, uZenith * 0.6 + 0.3, N.y * 0.5 + 0.5);
-  vec3 col = lin(base) * (uSunColor * ndl * shade * 0.85 + hemi * 0.8);
+  vec3 hemi = mix(uBounce * 0.9 + mix(0.08, 0.03, uNight), uZenith * 0.6 + mix(0.3, 0.09, uNight), N.y * 0.5 + 0.5);
+  vec3 col = lin(base) * (uSunColor * ndl * shade * 0.85 + hemi * 0.8 + lamplight(vWorld, N) * 1.8 * uNight);
   if (vSlot == 6) {                                     // a flooded paddy mirrors the sky
     vec2 p = vWorld.xz;
     float ripple = noise(p * 1.7 + uTime * 0.25);
     col = mix(vec3(0.02, 0.2, 0.17), skyColor(reflect(-V, vec3(0.0, 1.0, 0.0))), 0.42 + 0.18 * ripple);
   }
-  if (uRigged == 1) col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * uHorizon * 0.2;       // a soft rim on people
+  if (uRigged == 1) col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * uHorizon * mix(0.2, 0.34, uNight);       // a soft rim on people
+  if (vSlot == 7) col = lin(base) * mix(0.8, 3.4, uNight);        // lantern paper and bulbs: lit by evening
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
 
@@ -276,7 +277,7 @@ export class ModelLayer {
     gl.uniformMatrix4fv(program.at('uViewProj'), false, light);
     gl.uniform1i(program.at('uBones'), 4);
     for (const model of this.models.values()) {
-      if (!model.fixed || !model.used) continue;
+      if (!model.fixed || !model.used || model.floor) continue;            // a floor shades nothing
       gl.uniform1i(program.at('uRigged'), 0);
       gl.bindVertexArray(model.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, model.count, model.type, 0, model.used);
@@ -287,7 +288,10 @@ export class ModelLayer {
 // ------------------------------------------------------------------------------------------------ the stage
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const BIG = new Set(['jukung', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue']);
+const BIG = new Set(['jukung', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving']);      // seen from anywhere in town
+
+// The light each thing gives by evening: [along its own x, up, reach].
+const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]] };
 const CLIP = { idle: 'idle', walk: 'walk', run: 'walk', talk: 'talk', wave: 'wave', work: 'work', sit: 'sit', carry: 'carry' };
 const PEOPLE = ['man', 'man_shorts', 'woman'];
 const WORN = ['udeng', 'hat', 'cap', 'flower'];
@@ -328,10 +332,19 @@ export class Stage {
 
   /// The things that stay put, one batch a model; rice shoots are strewn over each terrace.
   arrange() {
-    const batches = new Map(), put = (name, copy) => (batches.get(name) || batches.set(name, []).get(name)).push(copy);
+    const batches = new Map(), put = (name, copy) => (batches.get(name) || batches.set(name, []).get(name)).push(copy), lanterns = [];
     for (const p of this.spec.props || []) {
+      if (p.area) {                                              // a floor, laid tile by tile on the ground's own height
+        const accent = hex(p.accent);
+        for (let x = 1 - p.area[0] / 2; x < p.area[0] / 2; x += 2) for (let z = 1 - p.area[1] / 2; z < p.area[1] / 2; z += 2) {
+          const shade = 0.93 + 0.07 * Math.abs(Math.sin(x * 12.9 + z * 4.1));
+          put(p.model, { x: p.x + x, y: this.world.ground(p.x + x, p.z + z), z: p.z + z, accent: accent.map(v => v * shade) });
+        }
+        continue;
+      }
       const y = p.afloat ? 0.02 : this.world.ground(p.x, p.z) + (p.y || 0);
       put(p.model, { x: p.x, y, z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent) });
+      if (this.layer.has(p.model)) for (const [along, up, reach] of LIGHTS[p.model] || []) lanterns.push([p.x + along * Math.cos(p.yaw || 0), y + up, p.z + along * Math.sin(p.yaw || 0), reach]);
       if (p.model !== 'terrace') continue;
       for (let step = 0; step < 3; step++) for (let i = -8; i <= 8; i += 0.8) for (let j = 0.8; j < 4.5; j += 0.8) {
         const u = i + Math.sin(i * 7 + j * 3) * 0.1, v = -7.5 + step * 5 + j, cos = Math.cos(p.yaw || 0), sin = Math.sin(p.yaw || 0);
@@ -339,6 +352,9 @@ export class Stage {
       }
     }
     for (const [name, copies] of batches) this.layer.place(name, copies, BIG.has(name) ? 1500 : name === 'sprout' ? 90 : FAR);
+    const floor = this.layer.models.get('paving');
+    if (floor) floor.floor = true;
+    this.layer.renderer.lanterns = lanterns;
   }
 
   procession() {

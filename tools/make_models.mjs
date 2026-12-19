@@ -19,6 +19,7 @@ const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l,
 // Palette slots: the colour of these vertices is chosen per copy at run time (0 keeps the model's own).
 const SKIN = 1, TOP = 2, BOTTOM = 3, HAIR = 4, ACCENT = 5, WATER = 6;
 // Regions of the pattern atlas: the u coordinate is region * 10 + repeats.
+const GLOW = 7;                                       // lantern paper and bulbs, lit by evening
 const PLAIN = 0, BATIK = 1, FLORAL = 2, POLENG = 3, BRICK = 4, WEAVE = 5;
 const reps = n => Math.min(n, 9.9);                    // ten or more repeats would run into the next region
 
@@ -179,7 +180,185 @@ function sarong(m, hem, seg) {
   }
 }
 
+// The people seen close are sculpted: overlapping soft shapes per part of the body, turned into one skin by
+// surface nets, with smooth normals, joint weights and the shade of their own hollows. Far ones stay lofted.
+const len = a => Math.hypot(...a);
+const blob = (c, r) => {                                  // an ellipsoid (the usual distance bound)
+  const d = p => { const q = p.map((v, i) => (v - c[i]) / r[i]), k0 = len(q), k1 = len(q.map((v, i) => v / r[i])); return k1 ? k0 * (k0 - 1) / k1 : -Math.min(...r); };
+  d.box = [c.map((v, i) => v - r[i]), c.map((v, i) => v + r[i])];
+  return d;
+};
+const limb = (a, b, ra, rb) => {                          // a tapered capsule
+  const ab = sub(b, a), l2 = dot(ab, ab);
+  const d = p => { const t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / l2)); return len(sub(p, add(a, ab.map(v => v * t)))) - (ra + (rb - ra) * t); };
+  const r = Math.max(ra, rb);
+  d.box = [a.map((v, i) => Math.min(v, b[i]) - r), a.map((v, i) => Math.max(v, b[i]) + r)];
+  return d;
+};
+const smin = (a, b, k) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k)); return b + (a - b) * h - k * h * (1 - h); };
+const merged = (parts, k) => p => parts.reduce((v, part) => smin(v, part.d(p), k), 1e3);
+const grad = (field, p) => unit([0, 1, 2].map(n => { const q = p.slice(), r = p.slice(); q[n] += 1e-4; r[n] -= 1e-4; return field(q) - field(r); }));
+
+/// Surface nets: a vertex in every grid cell the surface crosses, a quad round every grid edge it cuts.
+function nets(field, parts, h) {
+  const lo = [0, 1, 2].map(i => Math.min(...parts.map(p => p.d.box[0][i])) - 1.5 * h);
+  const n = lo.map((v, i) => Math.ceil((Math.max(...parts.map(p => p.d.box[1][i])) + 1.5 * h - v) / h) + 1);
+  const at = (c) => c[0] + n[0] * (c[1] + n[1] * c[2]);
+  const value = new Float64Array(n[0] * n[1] * n[2]);
+  const each = (end, visit) => { for (let k = 0; k < n[2] - end; k++) for (let j = 0; j < n[1] - end; j++) for (let i = 0; i < n[0] - end; i++) visit([i, j, k]); };
+  const place = c => c.map((v, i) => lo[i] + v * h);
+  each(0, c => { value[at(c)] = field(place(c)) || -1e-9; });
+  const cell = new Map(), points = [], quads = [];
+  each(1, c => {
+    const corner = b => [c[0] + (b & 1), c[1] + (b >> 1 & 1), c[2] + (b >> 2 & 1)];
+    const sum = [0, 0, 0];
+    let crossings = 0;
+    for (let a = 0; a < 8; a++) for (const axis of [1, 2, 4]) {
+      if (a & axis) continue;
+      const p = corner(a), q = corner(a | axis), v = value[at(p)], w = value[at(q)];
+      if ((v < 0) === (w < 0)) continue;
+      const t = v / (v - w), x = place(p), y = place(q);
+      for (let i = 0; i < 3; i++) sum[i] += x[i] + (y[i] - x[i]) * t;
+      crossings++;
+    }
+    if (crossings) { cell.set(at(c), points.length); points.push(sum.map(v => v / crossings)); }
+  });
+  each(1, c => {
+    for (let axis = 0; axis < 3; axis++) {
+      const next = c.slice(); next[axis]++;
+      const u = (axis + 1) % 3, v = (axis + 2) % 3;
+      if (!c[u] || !c[v] || (value[at(c)] < 0) === (value[at(next)] < 0)) continue;
+      quads.push([[1, 1], [0, 1], [0, 0], [1, 0]].map(([du, dv]) => { const q = c.slice(); q[u] -= du; q[v] -= dv; return cell.get(at(q)); }));
+    }
+  });
+  return { points, quads };
+}
+
+/// One part of a body as a skin. `paint(point)` says what each triangle wears; `whole` is the entire body,
+/// for the shade in its folds.
+function skinned(m, parts, h, k, paint, whole) {
+  const field = merged(parts, k), { points, quads } = nets(field, parts, h);
+  const corners = points.map(raw => {
+    let p = raw;
+    for (let i = 0; i < 2; i++) { const g = grad(field, p), d = field(p); p = p.map((v, n) => v - g[n] * d); }
+    const normal = grad(field, p), distances = parts.map(part => part.d(p)), best = Math.min(...distances), share = new Map();
+    parts.forEach((part, i) => { const near = Math.exp(-(distances[i] - best) / 0.018); for (const [joint, w] of part.bind(p)) share.set(joint, (share.get(joint) || 0) + near * w); });
+    const [first, second] = [...share].sort((a, b) => b[1] - a[1]);
+    let hidden = 0;
+    for (const [d, weight] of [[0.02, 0.3], [0.055, 0.26]]) hidden += weight * Math.max(0, d - whole(add(p, normal.map(v => v * d)))) / d;
+    return { p, normal, shade: 1 - Math.min(0.42, hidden), bind: second ? [first[0], second[0], second[1] / (first[1] + second[1])] : [first[0], first[0], 0] };
+  });
+  const made = new Map();
+  for (const quad of quads) {
+    if (quad.includes(undefined)) continue;
+    const across = (a, b) => len(sub(corners[a].p, corners[b].p));
+    const split = across(quad[0], quad[2]) <= across(quad[1], quad[3]) ? [[0, 1, 2], [0, 2, 3]] : [[1, 2, 3], [1, 3, 0]];
+    for (const picks of split) {
+      let tri = picks.map(i => quad[i]);
+      const [a, b, c] = tri.map(i => corners[i].p), face = cross(sub(b, a), sub(c, a));
+      if (dot(face, tri.map(i => corners[i].normal).reduce(add)) < 0) tri = [tri[0], tri[2], tri[1]];
+      const middle = [0, 1, 2].map(n => (a[n] + b[n] + c[n]) / 3), wear = paint(middle), { region = PLAIN, around = 1, up = 1, axis = [0, 0] } = wear;
+      const turns = tri.map(i => region === PLAIN ? 0.5 : (Math.atan2(corners[i].p[2] - axis[1], corners[i].p[0] - axis[0]) / TAU + 0.5) * around);
+      const wraps = region !== PLAIN && Math.max(...turns) - Math.min(...turns) > around / 2;       // the pattern's seam
+      m.I.push(...tri.map((i, n) => {
+        const at = corners[i], shift = wraps && turns[n] < around / 2 ? around : 0, key = i + '|' + wear.slot + '|' + region + '|' + shift;
+        if (!made.has(key)) {
+          const tone = (wear.color || [1, 1, 1]).map(v => v * at.shade);
+          made.set(key, m.vertex(at.p, [region * 10 + turns[n] + shift, region === PLAIN ? 0.5 : at.p[1] * up], { slot: wear.slot, color: tone }, at.bind));
+          m.N[made.get(key)] = at.normal.slice();
+        }
+        return made.get(key);
+      }));
+    }
+  }
+}
+
+function sculpt(kind) {
+  const m = new Mesh(), woman = kind === 'woman', shorts = kind === 'man_shorts', hem = woman ? 0.13 : kind === 'man' ? 0.34 : undefined;
+  const to = joint => () => [[joint, 1]];
+  const waist = p => { const f = Math.max(0, Math.min(1, (p[1] - 1.02) / 0.16)); return [[0, 1 - f], [1, f]]; };
+  const part = (d, bind) => ({ d, bind });
+  const body = [
+    part(blob([0, 0.945, 0], hem !== undefined ? [0.11, 0.07, 0.072] : woman ? [0.134, 0.09, 0.094] : [0.128, 0.088, 0.09]), to(0)),
+    part(blob([0, 1.075, 0], woman ? [0.098, 0.13, 0.072] : [0.138, 0.145, 0.089]), waist),
+    part(blob([0, 1.262, woman ? -0.004 : 0], woman ? [0.136, 0.142, 0.098] : [0.158, 0.165, 0.092]), to(1)),
+    part(limb([woman ? -0.102 : -0.124, 1.37, 0], [woman ? 0.102 : 0.124, 1.37, 0], 0.056, 0.056), to(1)),
+    ...[1, -1].map(s => part(limb([s * 0.1, 1.385, 0.006], [0, 1.456, 0.012], 0.034, 0.036), to(1))),
+    part(limb([0, 1.41, 0], [0, 1.53, 0.004], 0.047, 0.04), p => p[1] > 1.49 ? [[2, 1]] : [[1, 0.65], [2, 0.35]]),
+  ];
+  for (const [side, thigh] of [[1, 7], [-1, 9]]) {
+    const top = hem !== undefined ? Math.max(hem + 0.06, 0.12) : 0.5;
+    if (hem === undefined) body.push(part(limb([side * 0.084, 0.9, 0], [side * 0.096, 0.5, 0], 0.084, 0.056), p => p[1] > 0.86 ? [[0, 0.45], [thigh, 0.55]] : [[thigh, 1]]));
+    body.push(part(limb([side * 0.096, top, 0], [side * 0.1, 0.085, 0.004], hem !== undefined && hem < 0.3 ? 0.042 : 0.055, 0.035), to(thigh + 1)));
+    if (hem === undefined) body.push(part(blob([side * 0.098, 0.37, 0.012], [0.052, 0.115, 0.056]), to(thigh + 1)));
+    body.push(part(blob([side * 0.1, 0.046, -0.04], [0.046, 0.036, 0.108]), to(thigh + 1)));
+  }
+  const arms = [[1, 3], [-1, 5]].map(([side, upper]) => {
+    const k = woman ? 0.87 : 1;
+    return [
+      part(blob([side * (woman ? 0.16 : 0.178), 1.362, 0], [0.059 * k, 0.066 * k, 0.06 * k]), () => [[1, 0.35], [upper, 0.65]]),
+      part(limb([side * (woman ? 0.17 : 0.19), 1.36, 0], [side * 0.215, 1.1, 0], 0.052 * k, 0.04 * k), to(upper)),
+      part(limb([side * 0.215, 1.1, 0], [side * 0.222, 0.87, -0.004], 0.043 * k, 0.027 * k), to(upper + 1)),
+      part(blob([side * 0.224, 0.822, -0.006], [0.021, 0.05, 0.032]), to(upper + 1)),
+      part(limb([side * 0.216, 0.845, -0.022], [side * 0.208, 0.8, -0.034], 0.012, 0.009), to(upper + 1)),
+    ];
+  });
+  const head = [
+    part(blob([0, 1.624, 0.006], [0.091, 0.102, 0.098]), to(2)),
+    part(blob([0, 1.573, -0.02], [woman ? 0.059 : 0.066, 0.056, 0.069]), to(2)),
+    part(limb([0, 1.61, -0.088], [0, 1.586, -0.103], 0.008, 0.012), to(2)),
+    part(limb([0, 1.5, 0.004], [0, 1.57, 0], 0.041, 0.043), to(2)),
+    ...[1, -1].map(s => part(blob([s * 0.087, 1.6, 0.008], [0.013, 0.027, 0.018]), to(2))),
+  ];
+  const shell = blob([0, 1.63, 0.01], [0.1, 0.107, 0.103]);
+  const hairline = p => { const t = Math.max(0, Math.min(1, (p[2] + 0.055) / 0.1)); return 1.672 - 0.124 * t * t * (3 - 2 * t); };
+  const cap = p => Math.max(shell(p), hairline(p) - p[1]);
+  cap.box = shell.box;
+  const hairdo = [part(cap, to(2)), ...(woman ? [part(blob([0, 1.6, 0.112], [0.056, 0.05, 0.047]), to(2))] : [])];
+  const whole = p => Math.min(...[body, ...arms, head].map(group => merged(group, 0.028)(p)));
+
+  skinned(m, body, 0.0315, 0.034, p => {
+    if (p[1] > 1.455) return skin;
+    if (p[1] > 0.985) return woman ? { slot: TOP, region: FLORAL, around: 4, up: 4 } : top;
+    if (shorts && p[1] > 0.56) return { slot: BOTTOM, region: BATIK, around: 4, up: 3 };
+    if (hem !== undefined && p[1] > 0.6) return bottom;
+    return skin;
+  }, whole);
+  arms.forEach((arm, i) => skinned(m, arm, 0.0235, 0.022, p => {
+    if (woman) return p[1] > 0.872 ? { slot: TOP, region: FLORAL, around: 2, up: 4, axis: [i ? -0.21 : 0.21, 0] } : skin;
+    return p[1] > 1.18 ? top : skin;
+  }, whole));
+  skinned(m, head, 0.0165, 0.018, () => skin, whole);
+  skinned(m, hairdo, 0.0195, 0.014, () => hair, whole);
+
+  // the face, laid on the skin where it really is
+  const face = merged(head, 0.018), front = (x, y) => { let z = -0.14; while (z < 0 && face([x, y, z]) > 0) z += 0.001; return z; };
+  const bind = [2, 2, 0];
+  for (const s of [-1, 1]) {
+    const x = s * 0.03, z = front(x, 1.617);
+    m.ball([x, 1.617, z + 0.001], [0.0125, 0.0068, 0.004], { color: rgb('#e9e4dc') }, { bind, seg: 8, rows: 4 });
+    m.ball([x, 1.617, z - 0.0022], [0.0054, 0.0058, 0.0028], { color: rgb('#24160d') }, { bind, seg: 8, rows: 4 });
+    m.box([x * 1.08, 1.636, front(x, 1.636) - 0.001], [0.031, woman ? 0.0045 : 0.0065, 0.006], hair, { bind });
+  }
+  m.ball([0, 1.558, front(0, 1.558) + 0.002], [woman ? 0.022 : 0.024, 0.0078, 0.006], { slot: SKIN, color: woman ? [0.9, 0.46, 0.48] : [0.84, 0.56, 0.52] }, { bind, seg: 8, rows: 4 });
+
+  // hems, turned over where cloth ends on skin: they also hide the steps of the colour change
+  const hemline = (x, y, r, joint, paint) => m.loft([-0.014, 0.014].map(d => ({ c: [x, y + d, 0], rx: r, rz: r * 1.03, bind: [joint, joint, 0] })), 14, paint, { caps: false });
+  m.loft([1.448, 1.47].map(y => ({ c: [0, y, 0.006], rx: 0.053, rz: 0.052, bind: [1, 1, 0] })), 14, woman ? accent : top, { caps: false });
+  for (const [side, upper, thigh] of [[1, 3, 7], [-1, 5, 9]]) {
+    if (!woman) hemline(side * 0.208, 1.18, 0.0475, upper, top);
+    if (shorts) hemline(side * 0.0947, 0.565, 0.0655, thigh, bottom);
+  }
+  const sash = woman ? [1.02, 1.085] : [0.95, 1.01], wide = woman ? 0.11 : shorts ? 0.131 : 0.128;
+  m.loft(sash.map(y => ({ c: [0, y, 0], rx: wide, rz: wide * 0.75, bind: [0, 0, 0] })), 24, accent, { caps: false });
+  for (const [side, thigh] of [[1, 7], [-1, 9]]) m.box([side * 0.1, 0.012, -0.04], [0.098, 0.022, 0.228], { color: rgb('#4a3222') }, { bind: [thigh + 1, thigh + 1, 0] });
+  if (hem !== undefined) sarong(m, hem, 20);
+  if (m.I.length > 8000 * 3) throw new Error(`${kind}: ${m.I.length / 3} triangles, over the budget a sculpted body must fit as it is`);
+  return m;
+}
+
 function person(kind, seg) {
+  if (seg > 12) return sculpt(kind);
   const m = new Mesh(), woman = kind === 'woman';
   torso(m, woman, seg);
   for (const [side, upper] of [[1, 3], [-1, 5]]) m.ball([side * (woman ? 0.152 : 0.168), 1.374, 0], [0.05, 0.048, 0.05], top, { bind: [1, upper, 0.5], seg: seg - 4, rows: Math.round(seg / 3), region: woman ? FLORAL : PLAIN, tile: 2 });
@@ -290,8 +469,64 @@ function statue() {
   return m;
 }
 
+const glow = { slot: GLOW, color: rgb('#ffc474') };
+const frond = { color: rgb('#d9cf62') };
+
+/// A paper lantern hanging with its middle at `c`.
+function lantern(m, c, r) {
+  const ring = (y, w) => ({ c: [c[0], c[1] + y * r, c[2]], rx: w * r, rz: w * r });
+  m.loft([ring(-1.05, 0.45), ring(-0.6, 0.93), ring(0, 1.05), ring(0.6, 0.93), ring(1.05, 0.45)], 10, glow, { caps: false });
+  for (const y of [-1.12, 1.12]) m.loft([ring(y - 0.09, 0.5), ring(y + 0.09, 0.5)], 8, dark);
+}
+
+function lantern_post() {
+  const m = new Mesh();
+  m.rod([[0, 0, 0], [0, 2.34, 0]], 0.042, bamboo);
+  m.rod([[0, 2.3, 0], [0.46, 2.36, 0]], 0.024, bamboo);
+  m.rod([[0.42, 2.35, 0], [0.42, 2.15, 0]], 0.006, dark, 3);
+  lantern(m, [0.42, 1.95, 0], 0.17);
+  return m;
+}
+
+/// The tall, bowed bamboo pole of Balinese feast days, with its coconut-leaf hangings and little shrine.
+function penjor() {
+  const m = new Mesh();
+  const bow = [[0, 0, 0], [0, 2.4, 0], [0.07, 3.7, 0], [0.34, 4.65, 0], [0.85, 5.18, 0], [1.42, 5.2, 0], [1.84, 4.86, 0], [2.02, 4.4, 0]];
+  m.rod(bow.slice(0, 4), 0.05, bamboo);
+  m.rod(bow.slice(3), 0.026, bamboo);
+  for (let i = 2; i + 1 < bow.length; i++) for (const f of [0.25, 0.75]) {
+    const [x, y] = [0, 1].map(k => bow[i][k] + (bow[i + 1][k] - bow[i][k]) * f);
+    m.sheet([[x - 0.05, y, 0], [x + 0.05, y, 0], [x + 0.015, y - 0.34, 0.02], [x - 0.015, y - 0.34, 0.02]], frond);
+  }
+  m.rod([[2.02, 4.4, 0], [2.04, 3.95, 0]], 0.008, frond, 3);
+  m.ball([2.04, 3.82, 0], [0.07, 0.15, 0.07], { color: rgb('#f2ead0') }, { seg: 8, rows: 5 });
+  for (const y of [1.55, 2.2]) m.loft([[y, 0.075], [y + 0.14, 0.075]].map(([h, r]) => ({ c: [0, h, 0], rx: r, rz: r })), 8, { color: rgb(y > 2 ? '#e8b23c' : '#f2efe6') }, { caps: false });
+  m.box([0, 1.22, -0.14], [0.34, 0.05, 0.26], bamboo);
+  m.box([0, 1.35, -0.14], [0.24, 0.2, 0.18], { color: rgb('#c99f5a') }, { region: WEAVE, tile: 3 });
+  m.box([0, 1.48, -0.14], [0.36, 0.05, 0.3], { color: rgb('#3a2418') });
+  return m;
+}
+
+/// Bulbs strung between two poles, 15 m apart.
+function string_lights() {
+  const m = new Mesh(), at = u => [u, 3.2 - 0.42 * (1 - (u / 7.5) ** 2), 0];
+  for (const x of [-7.5, 7.5]) m.rod([[x, 0, 0], [x, 3.28, 0]], 0.05, bamboo);
+  m.rod(Array.from({ length: 13 }, (_, i) => at(-7.5 + i * 1.25)), 0.008, dark, 3);
+  for (let u = -6.9; u <= 6.9; u += 0.92) { const [x, y] = at(u); m.ball([x, y - 0.09, 0], [0.05, 0.065, 0.05], glow, { seg: 6, rows: 4 }); }
+  return m;
+}
+
+/// A 2 m square of laid brick, set a finger above the ground; the colour is the place's own.
+function paving() {
+  const m = new Mesh();
+  m.sheet([[-1, 0.035, -1], [1, 0.035, -1], [1, 0.035, 1], [-1, 0.035, 1]], accent, { region: BRICK, tile: 3 });
+  return m;
+}
+
 function stall() {
   const m = new Mesh();
+  lantern(m, [1.2, 1.9, -0.95], 0.13);
+  m.rod([[1.2, 2.05, -0.95], [1.2, 2.3, -0.95]], 0.005, dark, 3);
   for (const x of [-1.1, 1.1]) for (const z of [-0.8, 0.8]) m.rod([[x, 0, z], [x, 2.25, z]], 0.055, dark);
   for (const s of [-1, 1]) m.sheet([[-1.45, 2.15, s * 1.15], [1.45, 2.15, s * 1.15], [1.45, 2.75, 0], [-1.45, 2.75, 0]], { color: rgb('#b85538') }, { region: BRICK, tile: 3 });
   m.rod([[-1.45, 2.76, 0], [1.45, 2.76, 0]], 0.06, dark);
@@ -368,7 +603,7 @@ const WORN = {
 };
 
 const PROPS = {
-  jukung, candi_bentar: candi, meru, statue, stall, tedung, gebogan, canang, terrace, sprout,
+  jukung, candi_bentar: candi, meru, statue, stall, tedung, lantern_post, penjor, string_lights, paving, gebogan, canang, terrace, sprout,
   ...Object.fromEntries(Object.entries(BASKETS).map(([name, fill]) => [name, () => { const m = new Mesh(); weave(m, 0.3, 0.24); fill(m); return m; }])),
   ...Object.fromEntries(Object.entries(WORN).map(([name, make]) => [name, () => { const m = new Mesh(); make(m); return m; }])),
 };
@@ -440,11 +675,20 @@ function rig(json, accessor) {
 
 // ------------------------------------------------------------------------------------------------
 
+/// Shade near the ground, baked in: a thing that stands on it darkens where the sky cannot reach.
+function grounded(mesh) {
+  mesh.P.forEach((p, i) => {
+    const k = 0.7 + 0.3 * Math.min(1, Math.max(0, p[1] / 0.45));
+    if (mesh.C[i][3] < GLOW / 8) for (let n = 0; n < 3; n++) mesh.C[i][n] *= k;
+  });
+  return mesh;
+}
+
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'metacity-models-'));
 const origin = { source: 'original work of the MetaCity project', tool: 'tools/make_models.mjs', license: 'MetaCity project (all rights reserved)' };
 const jobs = [
   ...['man', 'man_shorts', 'woman'].flatMap(kind => [[kind, person(kind, 20), 'character', true], [kind + '_far', person(kind, 8), 'far', true]]),
-  ...Object.entries(PROPS).map(([name, make]) => [name, make(), 'prop', false]),
+  ...Object.entries(PROPS).map(([name, make]) => [name, name in WORN || name === 'paving' ? make() : grounded(make()), 'prop', false]),
 ];
 for (const [name, mesh, kind, rigged] of jobs) {
   const file = path.join(out, name + '.glb');

@@ -28,13 +28,24 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body data-mode="overview">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <linearGradient id="mc-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3987ff"/><stop offset="1" stop-color="#ff7f61"/></linearGradient>
+    <symbol id="mc-mark" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="9" fill="url(#mc-grad)" stroke="none"/>
+      <path d="M7 21.5v-10l4.5 4L16 8l4.5 7.5 4.5-4v10z" fill="#fff" stroke="none"/>
+      <path d="M7 25.6q2.25-1.7 4.5 0t4.5 0 4.5 0 4.5 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+  </svg>
   <canvas id="view" aria-label="Vue 3D du quartier. Glisser pour tourner, pincer pour zoomer."></canvas>
   <div id="labels"></div>
 
   <header>
     <button id="where" class="panel">
-      <small id="city-name">MetaCity</small>
-      <strong><span id="district-name">3D</span> <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></strong>
+      <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>
+      <span class="where-text">
+        <small><b>MetaCity</b><span id="city-name"></span></small>
+        <strong><span id="district-name">3D</span> <svg class="chevron" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></strong>
+      </span>
     </button>
     <div class="tools">
       <button id="find" class="panel round" aria-label="Rechercher">
@@ -43,8 +54,12 @@
       <button id="compass" class="panel round" aria-label="Orienter vers le nord">
         <svg id="needle" viewBox="0 0 24 24" aria-hidden="true"><path class="north" d="M12 3l4 9H8z"/><path class="south" d="M12 21l-4-9h8z"/></svg>
       </button>
-      <button id="golden" class="panel round" aria-label="Golden Hour" aria-pressed="false" title="Golden Hour">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg>
+      <button id="golden" class="panel round mood" data-mood="day" aria-label="Ambiance : jour" aria-pressed="false" title="Ambiance : jour">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <g class="m-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></g>
+          <g class="m-golden"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v4M5 11l2 2M19 11l-2 2M8 22h8"/></g>
+          <g class="m-evening"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 4v3M15.5 5.5h3"/></g>
+        </svg>
       </button>
       <button id="share" class="panel round" aria-label="Partager">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3M12 3L8 7M12 3l4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
@@ -85,7 +100,7 @@
       <button id="card-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </article>
     <nav id="places" hidden></nav>
-    <a id="story-go" hidden href="?story=1"><b>Island Story</b><span></span></a>
+    <a id="story-go" hidden href="?story=1"><svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg><b>MetaCity · Island Story</b><span></span></a>
     <nav id="modes" class="panel" aria-label="Mode de visite">
       <button data-mode="overview" aria-pressed="true">Ensemble</button>
       <button data-mode="places" aria-pressed="false">Lieux</button>
@@ -132,7 +147,10 @@
   <div id="story" hidden>
     <canvas id="story-world" aria-hidden="true"></canvas>
     <section id="story-hud" aria-label="Journal de quête">
-      <small>Island Story · Canggu</small>
+      <div id="story-brand">
+        <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>
+        <p><b>MetaCity</b><small>Island Story · Canggu</small></p>
+      </div>
       <strong id="story-quest"></strong>
       <p id="story-step"></p>
       <div id="story-gauges" aria-label="Tri Hita Karana">
@@ -144,8 +162,22 @@
     <div id="story-side">
       <canvas id="story-map" aria-label="Mini-carte"></canvas>
       <div id="story-buttons">
-        <button id="story-reset">Réinitialiser</button>
-        <button id="story-quit">Quitter</button>
+        <button id="story-mood" class="mood" data-mood="day" aria-label="Ambiance : jour" title="Ambiance">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <g class="m-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></g>
+            <g class="m-golden"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v4M5 11l2 2M19 11l-2 2M8 22h8"/></g>
+            <g class="m-evening"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 4v3M15.5 5.5h3"/></g>
+          </svg>
+        </button>
+        <button id="story-full" aria-label="Plein écran" title="Plein écran (H)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        </button>
+        <button id="story-reset" aria-label="Réinitialiser" title="Réinitialiser">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg><span></span>
+        </button>
+        <button id="story-quit" aria-label="Quitter" title="Quitter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6v16h-6M6 12h9M9 8l-4 4 4 4"/></svg>
+        </button>
       </div>
     </div>
     <aside id="story-talk" role="dialog" aria-live="polite" hidden>
@@ -154,6 +186,11 @@
       <p id="story-talk-text"></p>
       <div id="story-talk-choices"></div>
     </aside>
+    <button id="story-restore" hidden aria-label="Afficher l’interface">
+      <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>
+      <span><b>MetaCity</b><small>Island Story</small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
     <button id="story-act" hidden><kbd>E</kbd><span></span></button>
     <p id="story-toast" role="status" hidden></p>
   </div>

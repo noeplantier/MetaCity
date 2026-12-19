@@ -18,6 +18,8 @@ const MAP_RADIUS = 120;           // metres from the centre to the edge of the m
 const CORAL = '#ff7f61', LAGOON = '#0c3d44', SAND = '#f3e6c8', LEAF = '#6fcf8b';
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
+const MOOD_KEY = 'mc-story-mood';
+const MOODS = { day: 'jour', golden: 'doré', evening: 'soir' };
 const SEA_RING = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]];       // the water is felt 8 m away
 /// The x of the shoreline at depth z, given as [z, x] points: the sea is to its west.
 function shoreX(shore, z) {
@@ -110,9 +112,15 @@ export class Story {
     this.flashUntil = 0;
     this.shot = false;
     this.golden = null;
+    this.mood = this.w.store.get(MOOD_KEY) || null;        // the sky the player chose; null follows the errand
+    if (!MOODS[this.mood]) this.mood = null;
+    this.sky = null;
+    this.immersive = false;
+    this.told = null;
     this.running = false;
     $('story').hidden = false;
     document.querySelector('#story-hud small').textContent = 'Island Story · ' + this.town.id;
+    document.title = 'MetaCity · Island Story — ' + this.town.id;
     this.bind();
     this.fitMap();
     this.ui();
@@ -185,7 +193,8 @@ export class Story {
     window.addEventListener('keydown', event => {
       if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
-      else if (event.code === 'Escape') this.close();
+      else if (event.code === 'Escape') { if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
+      else if (event.code === 'KeyH') this.immerse(!this.immersive);
       else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Son coupé' : 'Son activé', 1600); }
       else if (/^(Digit|Numpad)[12]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
@@ -199,17 +208,57 @@ export class Story {
     $('story-talk-close').onclick = () => this.close();
     $('story-quit').onclick = () => { this.save(); location.href = location.pathname + location.hash; };
     $('story-reset').onclick = () => this.confirmReset();
+    $('story-mood').onclick = () => this.cycleMood();
+    $('story-full').onclick = () => this.immerse(true);
+    $('story-restore').onclick = () => this.immerse(false);
+    document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.tookScreen) { this.tookScreen = false; this.immerse(false); } });
     $('sticks').hidden = false;                           // the left thumbstick walks; the right one is drone-only
     $('stick-left').setAttribute('aria-label', 'Marcher');
     $('stick-left').querySelector('span').textContent = 'Marcher';
   }
 
   confirmReset() {
-    const button = $('story-reset');
-    if (button.dataset.sure) { delete button.dataset.sure; button.textContent = 'Réinitialiser'; this.reset(); return; }
+    const button = $('story-reset'), label = button.querySelector('span');
+    const calm = () => { delete button.dataset.sure; button.classList.remove('sure'); label.textContent = ''; };
+    if (button.dataset.sure) { calm(); this.reset(); return; }
     button.dataset.sure = '1';
-    button.textContent = 'Sûr ?';
-    setTimeout(() => { delete button.dataset.sure; button.textContent = 'Réinitialiser'; }, 3000);
+    button.classList.add('sure');
+    label.textContent = 'Sûr ?';
+    setTimeout(calm, 3000);
+  }
+
+  /// Full screen: the card, the map and the buttons leave; a small MetaCity pill brings them back.
+  immerse(on) {
+    this.immersive = on;
+    $('story').classList.toggle('immersive', on);
+    document.body.classList.toggle('immersive', on);
+    $('story-restore').hidden = !on;
+    this.hudAt = -1e9;                                       // speech bubbles may use the space
+    const root = document.documentElement;
+    if (on) {
+      root.requestFullscreen?.()?.then(() => { this.tookScreen = true; }).catch(() => {});       // where the browser can
+      this.toast('Plein écran : la pastille MetaCity rend l’interface', 2600);
+    } else if (this.tookScreen) {
+      this.tookScreen = false;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    }
+    this.w.redraw();
+  }
+
+  cycleMood() {
+    const order = Object.keys(MOODS);
+    this.mood = order[(order.indexOf(this.sky) + 1) % order.length];
+    this.w.store.set(MOOD_KEY, this.mood);
+    this.paintSky();
+    this.toast('Ambiance : ' + MOODS[this.mood], 1600);
+  }
+
+  paintSky() {
+    const want = this.mood || (this.golden ? 'golden' : 'day'), button = $('story-mood');
+    button.dataset.mood = want;
+    button.setAttribute('aria-label', 'Ambiance : ' + MOODS[want]);
+    $('story').classList.toggle('evening', want === 'evening');
+    if (want !== this.sky) { this.sky = want; this.w.ambiance(want); }
   }
 
   drag(dx, dy) {
@@ -453,7 +502,11 @@ export class Story {
     $('story-quest').textContent = q ? q.title : 'Balade libre';
     $('story-step').textContent = st ? st.text : 'Les trois histoires sont racontées. Flâne, salue, respire.';
     const golden = st ? !!st.golden || this.town.ambiance.light === 'golden' : this.town.ambiance.light === 'golden';
-    if (golden !== this.golden) { this.golden = golden; this.w.golden(golden); }
+    this.golden = golden;
+    this.paintSky();
+    const told = st ? st.text : '';
+    if (this.immersive && this.told !== null && told && told !== this.told) this.toast(q.title + ' — ' + told, 4200);        // the card is away
+    this.told = told;
     GAUGES.forEach((g, i) => {
       const el = document.querySelector(`#story-gauges [data-gauge="${g.id}"]`);
       el.querySelector('i').style.width = this.s.gauges[i] + '%';
@@ -595,7 +648,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-hud', 'story-side', 'story-act', 'story-talk', 'story-toast'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-talk', 'story-toast'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;
