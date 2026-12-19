@@ -32,6 +32,18 @@ const WATER_LEVEL = -3.5;
 
 const srgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linear = hex => srgb(hex).map(v => v * v);
+/// The linear colour that tone() shows as `hex`: the painted skies are given as they should look.
+export const unTone = hex => srgb(hex).map(shown => {
+  const y = shown * shown, a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y;
+  return (-b + Math.sqrt(b * b + 4 * a * 0.14 * y)) / (2 * a);
+});
+const skyOf = (top, mid, low, away, haze) => ({ top: unTone(top), mid: unTone(mid), low: unTone(low), away: srgb(away), haze });
+/// The painted skies, and how much thicker the air is under each.
+export const SKIES = {
+  golden: skyOf('#4a659c', '#c98385', '#eea262', '#dd9a72', 1.6),
+  evening: skyOf('#140c42', '#2c246c', '#685694', '#3a3470', 1.5),
+};
+const AWAY = [0.60, 0.72, 0.88];
 
 // ---------------------------------------------------------------------------------- shaders
 
@@ -48,6 +60,8 @@ precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
 uniform vec3 uEye, uSunDir, uSunColor, uZenith, uHorizon, uBounce, uLand;
+uniform vec3 uSkyTop, uSkyLow;   // the sky as it is painted and as distance fades into it; by day, zenith and horizon
+uniform vec3 uAway;             // the colour the story's far things drift to
 uniform float uFill;            // light bouncing about at the foot of tall streets
 uniform vec2 uFog;
 uniform float uTime;
@@ -145,7 +159,7 @@ float sunShadow(vec3 world, vec3 n) {
 }
 
 vec3 skyColor(vec3 d) {
-  vec3 col = mix(uHorizon, uZenith, pow(clamp(d.y, 0.0, 1.0), 0.5));
+  vec3 col = mix(uSkyLow, uSkyTop, pow(clamp(d.y, 0.0, 1.0), 0.5));
   float s = max(dot(d, uSunDir), 0.0);
   col += uSunColor * (pow(s, 700.0) * 3.0 + pow(s, 14.0) * 0.10);
   if (uNight > 0.0) {                                  // the last of the sunset, low in the west
@@ -169,14 +183,14 @@ vec3 finish(vec3 col, vec3 world) {
   float depthVeil = (1.0 - exp(-max(d - 45.0, 0.0) * uLookDepth.x)) * heightAtten;
   col = mix(col, uLookDepthTint, clamp(depthVeil * 0.55, 0.0, 0.48));
   // haze glows a little towards the sun
-  vec3 haze = uHorizon + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * uLookAtmo.z;
+  vec3 haze = uSkyLow + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * uLookAtmo.z;
   vec3 outC = tone(mix(col, haze, f));
   outC = clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
   if (uStyle > 0.5) {                               // painted: fuller colour, lifted warm shadows, blue distance
     float luma = dot(outC, vec3(0.299, 0.587, 0.114));
     outC = clamp(mix(vec3(luma), outC, 1.18), 0.0, 1.0);
     outC += vec3(0.035, 0.022, 0.012) * (1.0 - smoothstep(0.1, 0.6, luma));
-    outC = mix(outC, vec3(0.60, 0.72, 0.88), 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
+    outC = mix(outC, uAway, 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
   }
   return outC;
 }
@@ -1527,9 +1541,55 @@ float clouds(vec2 q) {
   for (int i = 0; i < 5; i++) { s += a * noise(q); q = q * 2.07 + vec2(17.1, 9.2); a *= 0.52; }
   return s;
 }
+#ifdef DUSK
+uniform vec3 uSkyMid;
+// The sky of golden hour and evening, painted: three bands, the sun or the moon, stars, and long clouds
+// that catch the low light from underneath.
+vec3 duskSky(vec3 d) {
+  float h = max(d.y, 0.0), s = max(dot(d, uSunDir), 0.0);
+  vec3 col = mix(mix(uSkyLow, uSkyMid, smoothstep(0.0, 0.17, h)), uSkyTop, smoothstep(0.10, 0.55, h));
+  vec2 bearing = d.xz / max(length(d.xz), 1e-4), sunward = normalize(uSunDir.xz);
+  float west = pow(max(-bearing.x, 0.0), 3.0), towards = pow(max(dot(bearing, sunward), 0.0), 4.0);
+  col += (uNight > 0.0 ? vec3(0.30, 0.070, 0.038) * west : vec3(0.55, 0.20, 0.03) * towards) * exp(-h * 11.0);
+  if (uNight > 0.0) {
+    vec3 a = floor(d * 330.0), b = floor(d * 610.0);            // two sizes of star; the larger ones twinkle
+    float ha = hash21(a.xy + a.z * 17.31), hb = hash21(b.yz + b.x * 29.7);
+    float stars = step(0.9984, ha) * (0.35 + 0.65 * fract(ha * 91.0)) * (0.72 + 0.28 * sin(uTime * (1.4 + fract(ha * 37.0) * 2.6) + ha * 400.0))
+                + step(0.9981, hb) * 0.18 * fract(hb * 53.0);
+    col += vec3(0.55, 0.64, 1.0) * stars * smoothstep(0.04, 0.28, d.y);
+    // the story's camera never looks high: there the disc hangs lower than the light it stands for
+    vec3 moon = uStyle > 0.5 ? normalize(uSunDir * vec3(1.0, 0.52, 1.0)) : uSunDir;
+    float m = max(dot(d, moon), 0.0);
+    col += vec3(0.10, 0.13, 0.25) * pow(m, 380.0) + vec3(0.008, 0.012, 0.035) * pow(m, 24.0);
+    if (m > 0.9996) {                                           // the moon and its seas
+      vec2 face = vec2(dot(d - moon, normalize(cross(moon, vec3(0.0, 1.0, 0.0)))), d.y - moon.y) * 150.0;
+      float seas = noise(face * 0.9 + 3.0) * 0.65 + noise(face * 2.3) * 0.35;
+      col = mix(col, vec3(0.86, 0.91, 1.06) * (0.48 + 0.52 * smoothstep(0.38, 0.66, seas)), smoothstep(0.99962, 0.99972, m));
+    }
+  } else {
+    col += vec3(0.75, 0.28, 0.04) * pow(s, 420.0) + vec3(0.20, 0.07, 0.01) * pow(s, 22.0);
+    col = mix(col, vec3(7.0, 2.6, 0.55), smoothstep(0.99938, 0.99950, s));
+  }
+  if (d.y > 0.0) {
+    vec2 q = d.xz / (d.y + 0.11) * vec2(0.50, 1.75) + vec2(uTime * 0.004, uTime * 0.001);     // drawn out along the wind
+    float body = clouds(q), cover = uLookStreet.y + (uNight > 0.0 ? 0.08 : -0.02);
+    float cloud = smoothstep(cover, cover + 0.20, body) * smoothstep(0.015, 0.11, d.y);
+    if (cloud > 0.0) {
+      float under = clamp((body - clouds(q * 1.03 + 0.09)) * 4.5 + 0.45, 0.0, 1.0);           // the side the low light reaches
+      vec3 lit = uNight > 0.0 ? uSkyLow * 1.45 + vec3(0.050, 0.012, 0.014) * west : mix(vec3(0.70, 0.28, 0.24), vec3(1.6, 0.58, 0.13), towards);
+      vec3 dark = uNight > 0.0 ? mix(uSkyTop, uSkyMid, 0.5) * 1.35 : mix(uSkyTop, uSkyMid, 0.6) * 0.80;
+      col = mix(col, mix(dark, lit, under), cloud * 0.82);
+    }
+  }
+  return col;
+}
+#endif
 void main() {
   vec4 far = uInverse * vec4(vNdc, 1.0, 1.0);
   vec3 d = normalize(far.xyz / far.w - uEye);
+#ifdef DUSK
+  vec3 col = duskSky(d);
+#else
   vec3 col = skyColor(d);
   if (d.y > 0.0) {                                    // drifting clouds, lit from the sun's side
     vec2 q = d.xz / (d.y + 0.16) * 1.1 + vec2(uTime * 0.006, uTime * 0.002);
@@ -1538,7 +1598,7 @@ void main() {
     float cloud = smoothstep(cover, cover + 0.22, body);
     float towards = clouds(q + normalize(uSunDir.xz) * 0.16);
     vec3 lit = mix(uHorizon, vec3(1.05), 0.8), dark = mix(uHorizon, uZenith, 0.4) * 0.92;
-    lit = mix(lit, uHorizon * 1.25 + 0.015, uNight); dark = mix(dark, uZenith * 1.2, uNight);
+    lit = mix(lit, uSkyLow * 1.25 + 0.015, uNight); dark = mix(dark, uZenith * 1.2, uNight);
     if (uNight > 0.0) {                               // the first stars
       vec3 cell = floor(d * 520.0);
       float h = hash21(cell.xy + cell.z * 17.31);
@@ -1547,22 +1607,23 @@ void main() {
     vec3 tint = mix(lit, dark, clamp((towards - body) * 2.6 + (body - cover) * 1.4, 0.0, 1.0));
     col = mix(col, tint, cloud * smoothstep(0.0, 0.16, d.y) * 0.9);
   }
+#endif
   if (d.y > -0.01 && d.y < 0.14 && uLookAwning.x + uLookAwning.y + uLookAwning.z > -1.0) {
     float az = atan(d.z, d.x);
     if (uCity == 4) {                                 // distant Balinese volcano silhouette
       float peak = 0.068 * exp(-pow((az + 0.95) * 3.8, 2.0)) + 0.036 * exp(-pow((az + 1.45) * 2.5, 2.0));
       float ridge = peak + 0.008 * noise(vec2(az * 14.0, 2.0));
-      if (d.y < ridge) col = mix(col, mix(uHorizon, uZenith, 0.35) * 0.72, smoothstep(ridge, ridge - 0.008, d.y) * 0.78);
+      if (d.y < ridge) col = mix(col, mix(uSkyLow, uSkyTop, 0.35) * 0.72, smoothstep(ridge, ridge - 0.008, d.y) * 0.78);
     } else if (uCity == 5) {                          // the granite ridges that ring Seoul and Busan, to the north
       float range = smoothstep(-2.35, -1.95, az) * (1.0 - smoothstep(-1.05, -0.65, az));
       float crest = range * (0.048 + 0.058 * noise(vec2(az * 9.0, 4.0)) + 0.018 * noise(vec2(az * 31.0, 8.0)));
-      if (d.y < crest) col = mix(col, mix(uHorizon, uZenith, 0.34) * 0.66, (1.0 - smoothstep(crest - 0.006, crest, d.y)) * 0.86);
+      if (d.y < crest) col = mix(col, mix(uSkyLow, uSkyTop, 0.34) * 0.66, (1.0 - smoothstep(crest - 0.006, crest, d.y)) * 0.86);
     } else if (uCity == 1) {                          // distant Parisian dome / spire hint
       float dome = 0.022 * exp(-pow((az - 2.1) * 18.0, 2.0)) + 0.042 * exp(-pow((az + 2.4) * 55.0, 2.0));
-      if (d.y < dome) col = mix(col, mix(uHorizon, uZenith, 0.25) * 0.78, smoothstep(dome, dome - 0.004, d.y) * 0.65);
+      if (d.y < dome) col = mix(col, mix(uSkyLow, uSkyTop, 0.25) * 0.78, smoothstep(dome, dome - 0.004, d.y) * 0.65);
     } else if (uCity == 2) {                          // distant suspension bridge & skyline towers
       float span = 0.024 * exp(-pow((az - 0.4) * 9.0, 2.0)) + 0.034 * step(0.82, hash11(floor(az * 24.0)));
-      if (d.y < span) col = mix(col, mix(uHorizon, uZenith, 0.22) * 0.74, smoothstep(span, span - 0.004, d.y) * 0.6);
+      if (d.y < span) col = mix(col, mix(uSkyLow, uSkyTop, 0.22) * 0.74, smoothstep(span, span - 0.004, d.y) * 0.6);
     }
   }
   outColor = vec4(tone(col), 1.0);
@@ -2306,10 +2367,16 @@ export class Renderer {
     scene.zenith = linear(evening ? '#1d3372' : golden ? '#46629c' : mood.zenith);
     scene.horizon = linear(evening ? '#8272ae' : golden ? '#f2a868' : mood.horizon);
     scene.bounce = linear(evening ? '#6c4b50' : golden ? '#8f6544' : mood.bounce);
+    const sky = evening ? SKIES.evening : golden ? SKIES.golden : null;
+    scene.skyTop = sky ? sky.top : scene.zenith;
+    scene.skyMid = sky ? sky.mid : scene.zenith;
+    scene.skyLow = sky ? sky.low : scene.horizon;
+    scene.away = sky ? sky.away : AWAY;
+    scene.look.depth = [(prof.atmosphere.depthDensity ?? 0.00024) * (sky ? sky.haze : 1), 0.008];     // thicker air at dusk
     scene.fill = scene.profile.atmosphere.fill || 0;
     scene.look.atmo[0] = golden ? Math.max(prof.facade.emissive, 0.72) : prof.facade.emissive;
     scene.look.atmo[2] = golden ? Math.max(prof.atmosphere.hazeWarmth, 0.42) : prof.atmosphere.hazeWarmth;
-    scene.look.depthTint = evening ? hexLinear('#3b3a70') : golden ? hexLinear('#efaa6c') : hexLinear(prof.atmosphere.depthTint || mood.horizon);
+    scene.look.depthTint = evening ? hexLinear('#413b78') : golden ? hexLinear('#efaa6c') : hexLinear(prof.atmosphere.depthTint || mood.horizon);
   }
 
   setGoldenHour(enabled) { this.setAmbiance(enabled ? 'golden' : 'day'); }
@@ -2797,6 +2864,9 @@ export class Renderer {
     gl.uniform3fv(p.at('uSunColor'), scene.sunColor);
     gl.uniform3fv(p.at('uZenith'), scene.zenith);
     gl.uniform3fv(p.at('uHorizon'), scene.horizon);
+    gl.uniform3fv(p.at('uSkyTop'), scene.skyTop);
+    gl.uniform3fv(p.at('uSkyLow'), scene.skyLow);
+    gl.uniform3fv(p.at('uAway'), scene.away);
     gl.uniform3fv(p.at('uBounce'), scene.bounce);
     gl.uniform1f(p.at('uFill'), scene.fill);
     gl.uniform3fv(p.at('uLand'), scene.landColor);
@@ -2942,7 +3012,10 @@ export class Renderer {
 
     // the sky first; then the ground, its layers painted in order
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
-    const sky = this.use('sky', frame);
+    const painting = this.evening || this.goldenHour;
+    if (painting) this.programs.skyDusk ||= this.program(SKY_VS, SKY_FS.replace('#version 300 es', '#version 300 es\n#define DUSK 1'));
+    const sky = this.use(painting ? 'skyDusk' : 'sky', frame);
+    if (painting) gl.uniform3fv(sky.at('uSkyMid'), scene.skyMid);
     gl.bindVertexArray(null);
     gl.uniformMatrix4fv(sky.at('uInverse'), false, invert(frame.viewProj));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
