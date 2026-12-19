@@ -16,14 +16,16 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-9';                      // the same name as in sw.js
+const CACHE = 'metacity-web-13';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
-const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through Canggu (js/story.js)
+const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through a Bali town (js/story.js)
+const STORY_TOWNS = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'];     // the Bali districts that have an Island Story
+const TOWN = STORY_TOWNS.find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
 if (STORY) document.body.classList.add('story');
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
@@ -69,7 +71,9 @@ const street = { x: 0, z: 0, yaw: 0, pitch: 0.12 };
 const spin = { azimuth: 0, elevation: 0 };
 let flight = null;
 let modeBlend = null;          // smooth camera transition between modes
-let goldenHour = GOLDEN_PARAM;
+const AMBIANCES = { day: 'jour', golden: 'doré', evening: 'soir' };
+let ambiance = GOLDEN_PARAM ? 'golden' : PARAMS.get('evening') === '1' ? 'evening' : 'day';
+let goldenHour = ambiance === 'golden';
 let walking = null;            // { x, z } or 'forward'
 const drone = new Drone();
 let piloting = false;          // the visitor holds the controls; otherwise the drone tours by itself
@@ -240,6 +244,7 @@ async function open(city, district) {
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
+    offerStory(city, district);
     showPartner(district.id);
     updateMeta(city, district);
     track('preview_open', { city: city.id, district: district.id, embed: EMBED, referrer: document.referrer });
@@ -350,12 +355,28 @@ function groundHit(origin, dir) {
   return Infinity;
 }
 
+/// Where building `i` really ends: its ridge, read off the vertices that are drawn. `pick.heights` stops at the
+/// eaves, so a drone or a camera held to it could sit inside a roof, where the culled back faces make the roof vanish.
+/// Worked out the first time a building is asked about, then kept.
+function topOf(i) {
+  const { geo } = current, pick = geo.pick;
+  const tops = pick.tops || (pick.tops = new Float32Array(pick.heights.length).fill(NaN));
+  if (tops[i] === tops[i]) return tops[i];
+  let top = pick.bases[i] + pick.heights[i];
+  const chunk = geo.chunks[pick.ranges[i * 3]];
+  if (chunk && pick.heights[i] > 0) {                       // a walled yard has no height: it stays open
+    const view = chunk.view || (chunk.view = new DataView(chunk.vertices)), from = pick.ranges[i * 3 + 1], to = from + pick.ranges[i * 3 + 2];
+    for (let k = from; k < to; k++) top = Math.max(top, view.getUint16(chunk.indices[k] * 24 + 2, true) * chunk.scale[1] + chunk.origin[1]);
+  }
+  return tops[i] = top;
+}
+
 /// The highest roof over (x, z) that starts below `y`, or -Infinity over open ground.
 function roofAt(x, z, y) {
-  const { grid, geo } = current, { heights, bases } = geo.pick;
+  const { grid, geo } = current, { bases } = geo.pick;
   let top = -Infinity;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (bases[i] < y + 1.5 && bases[i] + heights[i] > top && insideRing(x, z, geo.pick, i)) top = bases[i] + heights[i];
+    if (bases[i] < y + 1.5 && insideRing(x, z, geo.pick, i)) top = Math.max(top, topOf(i));
   }
   return top;
 }
@@ -364,9 +385,9 @@ const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds(
 
 /// Is the point (x, y, z) inside a building's volume?
 function insideVolume(x, y, z) {
-  const { grid, geo } = current, { heights, bases } = geo.pick;
+  const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (y > bases[i] - 1 && y < bases[i] + heights[i] && insideRing(x, z, geo.pick, i)) return true;
+    if (y > bases[i] - 1 && y < topOf(i) && insideRing(x, z, geo.pick, i)) return true;
   }
   return false;
 }
@@ -396,14 +417,31 @@ const storyWorld = {
   eachRing,
   occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
   redraw: () => { dirty = true; },
+  get water() { return current.geo.water; },
+  sea: (x, z) => seaAt(x, z),
+  ambiance: setAmbiance,
+  renderer: () => renderer,
 };
 
-/// Hands the view to the Island Story: Canggu, on foot, the drone and street modes switched off.
+/// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
+function seaAt(x, z) {
+  const { points, rings } = current.geo.water;
+  let inside = false;
+  for (let r = 0; r < rings.length; r++) {
+    for (let k = rings[r], e = r + 1 < rings.length ? rings[r + 1] : points.length / 2, j = e - 1; k < e; j = k++) {
+      const xi = points[k * 2], zi = points[k * 2 + 1], xj = points[j * 2], zj = points[j * 2 + 1];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/// Hands the view to the Island Story: a town, on foot, the drone and street modes switched off.
 async function startStory() {
-  const { Story } = await import('./story.js');
+  const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
   flight = null;
   modeBlend = null;
-  story = new Story(storyWorld);
+  story = new Story(storyWorld, TOWN, quests);
   dirty = true;
 }
 
@@ -551,6 +589,15 @@ function arrive() {
   const goal = overviewGoal();
   Object.assign(orbit, goal, { dist: goal.dist * 2.1, elevation: 1.05, azimuth: goal.azimuth - 0.7 });
   flyTo(goal, 2.6);
+}
+
+/// The button that opens the Island Story, shown only on a Bali district that has one (not inside the iOS app, which has its own).
+function offerStory(city, district) {
+  const town = city.id === 'denpasar' && !STORY && !EMBED && STORY_TOWNS.includes(district.id) ? district.id : null;
+  $('story-go').hidden = !town;
+  if (!town) return;
+  $('story-go').href = '?story=1&town=' + town;
+  $('story-go').querySelector('span').textContent = 'Jouer à ' + town;
 }
 
 function setMode(next, silent) {
@@ -948,7 +995,9 @@ function frame(now) {
   }
   if (pointers.size > 0) fast = true;
   if (walking) { stepWalk(dt); moving = true; }
-  if (story && story.step(dt, now)) { moving = true; fast = true; }
+  const played = story && story.step(dt, now);
+  if (played === 'alive') touched = now;
+  else if (played) { moving = true; fast = true; }
   if (piloting) {
     const input = controls(), busy = drone.busy(input);
     drone.step(dt, input, world);
@@ -1340,16 +1389,23 @@ $('find').onclick = () => { openSheet(); $('search').focus(); };
 $('sheet-close').onclick = closeSheet;
 $('search').addEventListener('input', fillSheet);
 $('card-close').onclick = () => { closeCard(); select(-1); };
-function setGoldenHour(enabled) {
-  goldenHour = !!enabled;
+/// The sky the city is seen under: 'day', 'golden' or 'evening'.
+function setAmbiance(name) {
+  ambiance = AMBIANCES[name] ? name : 'day';
+  goldenHour = ambiance === 'golden';
   const btn = $('golden');
-  if (btn) btn.setAttribute('aria-pressed', goldenHour);
-  if (renderer) renderer.setGoldenHour(goldenHour);
+  btn.setAttribute('aria-pressed', ambiance !== 'day');
+  btn.setAttribute('aria-label', 'Ambiance : ' + AMBIANCES[ambiance]);
+  btn.title = 'Ambiance : ' + AMBIANCES[ambiance];
+  btn.dataset.mood = ambiance;
+  if (renderer) renderer.setAmbiance(ambiance);
   dirty = true;
 }
 
-$('golden').onclick = () => setGoldenHour(!goldenHour);
-if (goldenHour) $('golden').setAttribute('aria-pressed', 'true');
+function setGoldenHour(enabled) { setAmbiance(enabled ? 'golden' : 'day'); }
+
+$('golden').onclick = () => { const order = Object.keys(AMBIANCES); setAmbiance(order[(order.indexOf(ambiance) + 1) % order.length]); };
+if (ambiance !== 'day') setAmbiance(ambiance);
 $('info').onclick = () => { $('about').hidden = false; };
 $('about-close').onclick = () => { $('about').hidden = true; };
 $('compass').onclick = () => {
@@ -1416,7 +1472,8 @@ if ('serviceWorker' in navigator && canCache) {
 (async () => {
   try {
     renderer = new Renderer(canvas, TIER);
-    if (goldenHour) renderer.goldenHour = true;
+    renderer.goldenHour = goldenHour;
+    renderer.evening = ambiance === 'evening';
   } catch (error) {
     console.error(error);
     progress(error.message === 'webgl2' ? 'Ce navigateur ne sait pas afficher la 3D (WebGL 2 requis : iOS 15 ou plus récent).'
@@ -1431,7 +1488,7 @@ if ('serviceWorker' in navigator && canCache) {
     progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
     return;
   }
-  const startPath = STORY ? 'denpasar/Canggu' : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
+  const startPath = STORY ? 'denpasar/' + TOWN : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
   const { city, district } = findDistrict(startPath);
   await open(city, district);
   if (STORY && current) await startStory().catch(error => console.error(error));
@@ -1473,5 +1530,6 @@ window.metacity = {
   visit(label) { const l = labels.find(x => x.text === label); if (l) visit(l.item, l.kind); return !!l; },
   setMode,
   setGoldenHour,
+  setAmbiance,
   open(path) { const found = findDistrict(path); return open(found.city, found.district); },
 };
