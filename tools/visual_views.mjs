@@ -216,7 +216,9 @@ try {
         if (view.story) {
           const at = view.story;
           await browser.run(`(() => { const S = __story; S.mood = '${mood}'; S.paintSky(); S.s.x = ${at.x}; S.s.z = ${at.z}; S.heading = ${at.heading};
-            S.cam.yaw = ${at.camera ?? at.heading}; S.cam.pitch = ${at.pitch}; S.cam.dist = ${at.dist}; S.follow(); metacity.redraw(); })()`);
+            S.cam.yaw = ${at.camera ?? at.heading}; S.cam.pitch = ${at.pitch}; S.cam.dist = ${at.dist}; S.follow();
+            if (!S.watched) { const paint = S.paint.bind(S); S.paint = (m, eye) => { S.watched = m; S.watchedFrom = eye; paint(m, eye); }; }
+            metacity.redraw(); })()`);
         } else {
           await browser.run(`metacity.setMode('${view.mode}'); metacity.setAmbiance('${mood}'); metacity.redraw()`);
         }
@@ -232,6 +234,25 @@ try {
           }
           metacity.redraw(); __measure.frames(1);
           return { ms: frames.length ? frames.sort((a, b) => a - b)[20] : null, draws: r.stats.draws, ktris: Math.round(r.stats.tris / 1000),
+                   // the story's own things and animals drawn in the picture within 60 m (not its people or floors)
+                   props: (() => {
+                     const S = window.__story, m = S?.watched;
+                     if (!m || !S.stage?.ready) return null;
+                     const seen = (x, y, z) => {
+                       const q = m[3] * x + m[7] * y + m[11] * z + m[15];
+                       return q > 0 && Math.hypot(x - S.s.x, z - S.s.z) < 60
+                         && Math.abs((m[0] * x + m[4] * y + m[8] * z + m[12]) / q) <= 1 && Math.abs((m[1] * x + m[5] * y + m[9] * z + m[13]) / q) <= 1;
+                     };
+                     let count = S.fauna.items().filter(a => seen(a.x, a.y + 0.3, a.z)).length;
+                     for (const [name, model] of S.stage.layer.models) {
+                       if (/^(man|woman|paving|sprout|udeng|hat|cap|flower)/.test(name)) continue;
+                       // as the build itself decides what to draw; older builds went by the middle of a model's copies
+                       const layer = S.stage.layer, eye = S.watchedFrom;
+                       if (layer.shown ? !layer.shown(model, eye) : model.fixed && Math.hypot(model.at[0] - eye[0], model.at[1] - eye[2]) > model.reach) continue;
+                       for (let i = 0; i < model.used * 21; i += 21) if (seen(model.list[i], model.list[i + 1] + 0.5, model.list[i + 2])) count++;
+                     }
+                     return count;
+                   })(),
                    glMB: +(__measure.bytes() / 1048576).toFixed(1), heapMB: +((performance.memory?.usedJSHeapSize || 0) / 1048576).toFixed(1),
                    canvas: gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight, error: gl.getError() };
         })()`);
