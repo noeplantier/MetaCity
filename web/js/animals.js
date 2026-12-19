@@ -321,3 +321,60 @@ export function beasts(items, eye, now, ground) {
   });
   return out;
 }
+
+// ------------------------------------------------------------------------------ banana plants and frangipani
+const GREEN = [0.29, 0.56, 0.16], DEEP = [0.17, 0.38, 0.13];
+
+/// A long leaf from [x, y, z] going out towards the angle q, rising and then drooping, folded along its rib.
+function leaf(shape, [x, y, z], q, length, width, rise, droop, colour) {
+  const base = shape.v.length / 13, rows = 9, dx = Math.cos(q), dz = Math.sin(q);
+  for (let i = 0; i < rows; i++) {
+    const u = i / (rows - 1), out = u * length, h = y + Math.sin(u * 2.2) * rise - u * u * droop, w = width * Math.sin(Math.PI * Math.min(0.96, u * 0.92 + 0.06)) / 2;
+    for (const side of [1, 0, -1]) shape.v.push(x + dx * out - dz * w * side, h + (side ? 0.03 : -0.01), z + dz * out + dx * w * side, 0, 0, 0, ...colour.map(c => c * (side ? 1 : 0.72)), PLAIN, 0, 0, 0);
+  }
+  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < 2; j++) { const a = base + i * 3 + j, b = a + 1, c = a + 3, d = c + 1; shape.i.push(a, c, b, b, c, d); }
+}
+
+export function plantShape(kind) {
+  const shape = new Shape();
+  if (kind === 'banana') {
+    for (const [ox, oz, h] of [[0, 0, 1.9], [0.42, 0.24, 1.25], [-0.3, 0.34, 0.8]]) {
+      shape.tube([[ox, 0, oz, 0.1, 0.1, 0], [ox, h * 0.5, oz, 0.075, 0.075, 0], [ox, h, oz, 0.045, 0.045, 0]], 8, [0.43, 0.54, 0.2], PLAIN);
+      for (let i = 0; i < 7; i++) leaf(shape, [ox, h - 0.06, oz], i * 0.9 + ox * 7, h * 0.76, 0.46 * (h / 2.4 + 0.25), 0.55 + 0.28 * (i % 2), 0.72, i % 3 ? GREEN : [0.42, 0.64, 0.18]);
+    }
+    for (let i = 0; i < 9; i++) shape.ball([0.15 + 0.045 * (i % 3), 1.56 - 0.07 * Math.floor(i / 3), 0.025 * (i % 2)], 0.024, 0.052, 0.024, 0, [0.86, 0.72, 0.14], PLAIN, 6, 4);
+  } else {
+    const bark = [0.52, 0.48, 0.42];
+    shape.tube([[0, 0, 0, 0.13, 0.13, 0], [0, 0.7, 0, 0.1, 0.1, 0]], 9, bark, PLAIN);
+    for (const [x, y, z] of [[0.75, 1.75, 0.15], [-0.6, 1.9, 0.45], [-0.15, 2.05, -0.7], [0.2, 2.4, 0.2]]) {
+      shape.tube([[0, 0.66, 0, 0.085, 0.085, 0], [x * 0.6, (0.66 + y) / 2 + 0.12, z * 0.6, 0.058, 0.058, 0], [x, y, z, 0.034, 0.034, 0]], 7, bark, PLAIN);
+      for (let i = 0; i < 9; i++) leaf(shape, [x, y, z], i * 0.7 + x * 3, 0.52, 0.18, 0.2, 0.22, i % 2 ? DEEP : GREEN);
+      for (let f = 0; f < 5; f++) {
+        const fx = x + 0.17 * Math.cos(f * 1.26 + y), fy = y + 0.17 + 0.035 * (f % 2), fz = z + 0.17 * Math.sin(f * 1.26 + y);
+        for (let p = 0; p < 5; p++) shape.ball([fx + 0.036 * Math.cos(p * 1.2566), fy, fz + 0.036 * Math.sin(p * 1.2566)], 0.033, 0.009, 0.033, 0, [0.98, 0.96, 0.9], PLAIN, 6, 3);
+        shape.ball([fx, fy + 0.01, fz], 0.017, 0.01, 0.017, 0, [0.97, 0.75, 0.1], PLAIN, 6, 3);
+      }
+    }
+  }
+  return shape.done();
+}
+
+/// Where the village's garden plants stand: round the neighbours' homes, on open ground, the same every time.
+export function garden(homes, open) {
+  const out = [];
+  homes.forEach(([hx, hz], h) => {
+    for (let i = 0, mine = 0; i < 16 && mine < 4; i++) {
+      const q = i * 2.4 + h, r = 6 + (i * 1.7) % 9, x = hx + Math.cos(q) * r, z = hz + Math.sin(q) * r;
+      if (open(x, z) && !out.some(p => Math.hypot(p.x - x, p.z - z) < 4)) { out.push({ kind: (i + h) % 2 ? 'banana' : 'frangipani', x, z, turn: q * 3 }); mine++; }
+    }
+  });
+  return out;
+}
+
+/// The eight nearest plants, as bodies for the crew to draw.
+export function plants(list, eye, ground) {
+  return list.map(p => [Math.hypot(eye[0] - p.x, eye[2] - p.z), p]).filter(([d]) => d < 70).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([d, p]) => {
+    const floor = ground(p.x, p.z), c = Math.cos(p.turn), s = Math.sin(p.turn);
+    return { id: p.kind, data: new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, p.x, floor, p.z, 1]), ground: floor, near: d < 25, build: () => plantShape(p.kind) };
+  });
+}

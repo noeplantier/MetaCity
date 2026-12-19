@@ -14,7 +14,7 @@ import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
 import { Story } from '../web/js/story.js';
 import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
-import { animalShape, beasts, SOLID_ANIMALS } from '../web/js/animals.js';
+import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
@@ -394,4 +394,11 @@ test('animals near the eye become solid bodies, the far ones and the small ones 
   const posed = beasts([at('dog', 5), at('chicken', 300), at('fish', 5), at('bird', 150)], [0, 2, 0], 1000, () => 0);
   assert.deepEqual(posed.map(p => p.id), ['dog#555', 'bird#555']);
   assert.ok(posed.every(p => p.data.length === 208 && p.data.every(Number.isFinite)));
+});
+
+test('garden plants keep to open ground and only the eight nearest are drawn', () => {
+  const beds = garden([[0, 0], [40, 0], [80, 0]], x => x > 0);
+  assert.ok(beds.length > 8 && beds.every(p => p.x > 0));
+  assert.equal(plants(beds, [20, 2, 0], () => 0).length, 8);
+  for (const kind of ['banana', 'frangipani']) assert.ok(plantShape(kind).vertices.every(Number.isFinite) && plantShape(kind).vertices.length / 13 < 65536);
 });
