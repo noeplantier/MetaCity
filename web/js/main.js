@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-16';                      // the same name as in sw.js
+const CACHE = 'metacity-web-17';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);

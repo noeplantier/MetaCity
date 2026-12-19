@@ -1,7 +1,7 @@
 // Offline support: the app shell is cached on install, each district the first time it is opened.
-const VERSION = 'metacity-web-16';   // the same name as CACHE in js/main.js
+const VERSION = 'metacity-web-17';   // the same name as CACHE in js/main.js
 const SHELL = ['./', 'index.html', 'app.css', 'business.html', 'business.css', 'stats.html', 'studio.html', 'studio.css', 'PREVIEW.md',
-               'js/main.js', 'js/analytics.js', 'js/partners.js', 'js/look.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js', 'js/surfaces.js',
+               'js/main.js', 'js/analytics.js', 'js/partners.js', 'js/look.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js', 'js/surfaces.js', 'js/grade.js',
                'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json', 'data/partners.json'];
 SHELL.push('js/gwangan.js');                // imported by js/worker.js, which cannot be fetched offline if it was never cached
 

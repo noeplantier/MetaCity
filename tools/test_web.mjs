@@ -9,7 +9,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
-import { Renderer, forNight } from '../web/js/renderer.js';
+import { Renderer, forNight, GRADES } from '../web/js/renderer.js';
+import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
@@ -229,4 +230,32 @@ test('the night changes nothing by day or by golden hour', () => {
   assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: false }, { eye: [0, 2, 0] }), 0);
   assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: true }, { eye: [0, 2, 0] }), 1);
   assert.match(renderer, /if \(this\.evening\) this\.drawGlows\(frame\);/);
+});
+
+test('the cinema colours: teal shadows, warm lights, and no colour turned inside out', () => {
+  for (const [name, look] of Object.entries(LOOKS)) {
+    const dark = graded([0.15, 0.15, 0.15], look), mid = graded([0.5, 0.5, 0.5], look), bright = graded([0.85, 0.85, 0.85], look);
+    assert.ok(dark[2] > dark[0] + 0.02, `${name}: shadows lean blue-green`);
+    assert.ok(mid[0] > mid[2] + 0.03, `${name}: middle tones are warm`);
+    assert.ok(bright[0] > bright[2] + 0.05, `${name}: lights are warm`);
+    let last = -1;
+    for (let i = 0; i <= 32; i++) {
+      const y = luma(graded([i / 32, i / 32, i / 32], look));
+      assert.ok(y > last, `${name}: a lighter grey stays lighter (step ${i})`);
+      assert.ok(Math.abs(y - i / 32) < 0.08, `${name}: the grade tints, it does not re-expose (step ${i})`);
+      last = y;
+    }
+    const table = paintLook(name), at = ((3 * LUT + 7) * LUT + 11) * 4;           // red 11, green 7, blue 3
+    assert.equal(table.length, LUT ** 3 * 4);
+    assert.deepEqual([...table.slice(at, at + 4)], [...graded([11 / (LUT - 1), 7 / (LUT - 1), 3 / (LUT - 1)], look).map(v => Math.round(v * 255)), 255]);
+  }
+});
+
+test('the finishing is for the golden hour and the evening only', () => {
+  const renderer = read('js/renderer.js');
+  assert.match(renderer, /const film = scene && \(this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
+  assert.match(renderer, /if \(film\) this\.develop\(film\);/);
+  assert.deepEqual(Object.keys(GRADES).sort(), ['evening', 'golden']);
+  assert.match(renderer, /this\.looks\[mood\] \|\|= this\.lookTexture\(mood\)/);
+  assert.match(renderer, /c = texture\(uLook, /);                                   // the table is read, not only made
 });
