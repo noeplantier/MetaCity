@@ -3,7 +3,7 @@
 // Stage lays out a town's places from story-data.js. A missing file is simply not drawn: the story keeps its
 // flat figures and icons for it.
 
-import { COMMON } from './renderer.js';
+import { COMMON, SURFLIB } from './renderer.js';
 import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
 
@@ -57,7 +57,7 @@ void main() {
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
-const MODEL_FS = COMMON + `
+const MODEL_FS = COMMON + SURFLIB + `
 in vec3 vWorld, vNormal, vColor, vAccent, vAlt;
 in vec2 vUv;
 flat in int vSlot, vBare;
@@ -87,6 +87,15 @@ void main() {
   } else base *= texture(uAtlas, vUv).rgb;
   vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
   if (dot(N, V) < 0.0) N = -N;
+  if (uPaint > 0.5 && uRigged == 0 && vSlot != 6 && vSlot != 7) {       // the floors and walls of the painted places
+    float up = step(0.7, abs(N.y));
+    vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
+    vec2 at = up > 0.5 ? vWorld.xz : vec2(dot(vWorld.xz, along), vWorld.y);
+    vec2 s = texture(uSurf, vec3(at / 3.0, up > 0.5 ? 1.0 : 4.0)).rg;    // earth and leaves lie flat, damp climbs
+    float wide = texture(uSurf, vec3(at / 13.0 + 0.37, 4.0)).r;
+    base *= (1.0 + (s.r - 0.5) * 0.5) * (1.0 + (wide - 0.5) * 0.45);
+    base = mix(base, base * vec3(0.62, 0.56, 0.42), s.g * 0.45);
+  }
   float shade = sunShadow(vWorld, N), ndl = max(dot(N, uSunDir), 0.0);
   vec3 hemi = mix(uBounce * 0.9 + mix(0.08, 0.03, uNight), uZenith * 0.6 + mix(0.3, 0.09, uNight), N.y * 0.5 + 0.5);
   vec3 col = lin(base) * (uSunColor * ndl * shade * 0.85 + hemi * 0.8 + lamplight(vWorld, N) * 1.8 * uNight);
