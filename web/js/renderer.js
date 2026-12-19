@@ -9,6 +9,7 @@ import { sub, cross, dot, unit, triangle, kitShapes } from './shapes.js';
 import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js';
 import { islandShapes } from './island.js';
 import { paintSurfaces, painted, SIZE as SURFACE, LAYERS as SURFACES } from './surfaces.js';
+import { LUT, paintLook } from './grade.js';
 import { getLookProfile, LOD, hexLinear, hexRgb } from './look.js';
 
 export const MOODS = {
@@ -1892,28 +1893,34 @@ void main() {
   outColor = vec4(sum, 1.0);
 }`;
 
+// The finishing of the golden hour and the evening: bloom, a filmic roll-off, the colours of grade.js, then what a
+// camera adds (colour fringes toward the edges, darker corners, grain).
 const GRADE_FS = `#version 300 es
 precision mediump float;
+precision mediump sampler3D;
 uniform sampler2D uSource, uGlow, uWide;
-uniform float uBloom, uWarm, uCool, uVignette, uCurve;
+uniform sampler3D uLook;
+uniform float uBloom, uVignette, uCurve, uFringe, uGrain, uSeed;
 in vec2 vNdc;
 out vec4 outColor;
 void main() {
-  vec2 uv = vNdc * 0.5 + 0.5;
-  vec3 c = texture(uSource, uv).rgb;
-  vec3 glow = texture(uGlow, uv).rgb * 0.6 + texture(uWide, uv).rgb * 0.9;
-  c = 1.0 - (1.0 - c) * (1.0 - clamp(glow * uBloom, 0.0, 1.0));              // screen: glows without burning out
-  float luma = dot(c, vec3(0.299, 0.587, 0.114));
-  c += vec3(-0.012, 0.004, 0.045) * uCool * (1.0 - smoothstep(0.0, 0.55, luma));
-  c += vec3(0.040, 0.012, -0.028) * uWarm * smoothstep(0.35, 1.0, luma);
-  c = mix(c, c * c * (3.0 - 2.0 * c), uCurve);                                // a gentle film curve
+  vec2 uv = vNdc * 0.5 + 0.5, away = uv - 0.5;
+  vec2 split = away * dot(away, away) * uFringe;                              // none in the middle
+  vec3 c = vec3(texture(uSource, uv - split).r, texture(uSource, uv).g, texture(uSource, uv + split).b);
+  c += (texture(uGlow, uv).rgb * 0.6 + texture(uWide, uv).rgb * 0.9) * uBloom;
+  c = min(c, 0.72) + 0.28 * (1.0 - exp(-max(c - 0.72, 0.0) / 0.28));          // a soft shoulder instead of clipping
+  c = mix(c, c * c * (3.0 - 2.0 * c), uCurve);                                // and a toe
+  c = texture(uLook, c * (float(LUT_SIZE - 1) / float(LUT_SIZE)) + 0.5 / float(LUT_SIZE)).rgb;
   float edge = length(vNdc * vec2(0.82, 0.72));
-  outColor = vec4(c * (1.0 - uVignette * smoothstep(0.45, 1.25, edge)), 1.0);
-}`;
+  c *= 1.0 - uVignette * smoothstep(0.45, 1.25, edge);
+  highp vec2 cell = floor(gl_FragCoord.xy * 0.5) + uSeed * vec2(17.0, 59.0);
+  highp float grain = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+  outColor = vec4(c + (grain - 0.5) * uGrain * (1.0 - 0.5 * dot(c, vec3(0.299, 0.587, 0.114))), 1.0);
+}`.replaceAll('LUT_SIZE', LUT);
 
-const GRADES = {                        // threshold, bloom, warm, cool, vignette, contrast curve
-  evening: [0.60, 0.95, 1.0, 1.0, 0.34, 0.2],
-  golden: [0.80, 0.45, 0.8, 0.3, 0.24, 0.16],
+export const GRADES = {                 // bloom threshold, bloom, vignette, contrast, colour fringes, grain
+  evening: [0.64, 0.80, 0.36, 0.18, 0.008, 0.040],
+  golden: [0.82, 0.45, 0.26, 0.14, 0.006, 0.028],
 };
 
 export class Renderer {
@@ -1958,6 +1965,7 @@ export class Renderer {
     };
     this.film = null;
     this.surfaces = null;
+    this.looks = {};
     // The evening's own shaders, compiled the first time it falls: by day the shaders do not carry its code.
     this.night = {
       building: [BUILDING_VS, BUILDING_FS], ground: [GROUND_VS, GROUND_FS], groundRelief: [RELIEF_VS(GROUND_VS), GROUND_FS],
@@ -2334,8 +2342,19 @@ export class Renderer {
     this.film = null;
   }
 
+  lookTexture(mood) {
+    const gl = this.gl, texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE10);
+    gl.bindTexture(gl.TEXTURE_3D, texture);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, LUT, LUT, LUT, 0, gl.RGBA, gl.UNSIGNED_BYTE, paintLook(mood));
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_3D, name, value);
+    return texture;
+  }
+
   develop(film) {
-    const gl = this.gl, [threshold, bloom, warm, cool, vignette, curve] = GRADES[this.evening ? 'evening' : 'golden'];
+    const gl = this.gl, mood = this.evening ? 'evening' : 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, film.target);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, film.flat.target);
     gl.blitFramebuffer(0, 0, film.w, film.h, 0, 0, film.w, film.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -2367,11 +2386,15 @@ export class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, from.map);
       gl.uniform1i(grade.at(name), unit);
     });
+    gl.activeTexture(gl.TEXTURE10);
+    gl.bindTexture(gl.TEXTURE_3D, this.looks[mood] ||= this.lookTexture(mood));
+    gl.uniform1i(grade.at('uLook'), 10);
     gl.uniform1f(grade.at('uBloom'), bloom);
-    gl.uniform1f(grade.at('uWarm'), warm);
-    gl.uniform1f(grade.at('uCool'), cool);
     gl.uniform1f(grade.at('uVignette'), vignette);
     gl.uniform1f(grade.at('uCurve'), curve);
+    gl.uniform1f(grade.at('uFringe'), fringe);
+    gl.uniform1f(grade.at('uGrain'), grain);
+    gl.uniform1f(grade.at('uSeed'), this.grainSeed = ((this.grainSeed || 0) + 1) % 64);     // the grain moves with the picture
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.stats.draws++; this.stats.tris++;
     gl.activeTexture(gl.TEXTURE0);
