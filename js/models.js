@@ -4,7 +4,7 @@
 // flat figures and icons for it.
 
 import { COMMON } from './renderer.js';
-import { loadModels, pose } from './glb.js';
+import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
 
 const STRIDE = 21;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each
@@ -29,9 +29,9 @@ layout(location = 11) in vec3 iAccent;
 uniform mat4 uViewProj;
 uniform highp sampler2D uBones;
 uniform int uRigged;
-out vec3 vWorld, vNormal, vColor, vAccent;
+out vec3 vWorld, vNormal, vColor, vAccent, vAlt;
 out vec2 vUv;
-flat out int vSlot;
+flat out int vSlot, vBare;
 vec4 bone(int joint, int row) { return texelFetch(uBones, ivec2(joint * 3 + row, int(iTop.w)), 0); }
 void main() {
   vec3 p = aPos, n = aNormal;
@@ -51,14 +51,16 @@ void main() {
   vec3 tint = vSlot == 1 ? iSkin.rgb : vSlot == 2 ? iTop.rgb : vSlot == 3 ? iBottom : vSlot == 4 ? iHair : vSlot == 5 ? iAccent : vec3(1.0);
   vColor = aColor.rgb * tint;
   vAccent = iAccent;
+  vAlt = aColor.rgb * (aUV.x > 89.0 ? iHair : iAccent);             // what a person's atlas paints over: hair on the head, else the accent
+  vBare = distance(iTop.rgb, iSkin.rgb) < 0.02 ? 1 : 0;           // a bare chest takes no folds or collar
   vUv = aUV;
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
 const MODEL_FS = COMMON + `
-in vec3 vWorld, vNormal, vColor, vAccent;
+in vec3 vWorld, vNormal, vColor, vAccent, vAlt;
 in vec2 vUv;
-flat in int vSlot;
+flat in int vSlot, vBare;
 uniform sampler2D uAtlas;
 uniform int uRigged, uMask;
 out vec4 outColor;
@@ -70,6 +72,18 @@ void main() {
     vec2 st = (tile + clamp(fract(vUv), 0.01, 0.99)) / vec2(3.0, 2.0);
     vec2 m = textureGrad(uAtlas, st, dFdx(vUv) / vec2(3.0, 2.0), dFdy(vUv) / vec2(3.0, 2.0)).rg;
     base = mix(base, vAccent, m.r) * (1.0 - m.g * 0.55);
+  } else if (uMask == 2) {                              // a person: red hair or accent, green shade, blue towards white
+    float region = floor(vUv.x / 10.0 + 0.001);
+    vec3 m;
+    if (region > 7.5) m = texture(uAtlas, vec2(vUv.x - region * 10.0, vUv.y)).rgb;      // the head and torso unwrapped
+    else {                                                                                // four cloth tiles
+      vec2 st = vec2((region + clamp(fract(vUv.x), 0.01, 0.99)) * 0.25, 0.75 + clamp(fract(vUv.y), 0.01, 0.99) * 0.25);
+      m = textureGrad(uAtlas, st, dFdx(vUv) * 0.25, dFdy(vUv) * 0.25).rgb;
+    }
+    if (vBare == 1 && vSlot == 2) m = vec3(0.0);
+    bool head = region > 8.5;
+    base = mix(base, vAlt, m.r) * mix(vec3(1.0), head ? vec3(0.42, 0.24, 0.2) : vec3(0.45), m.g);    // features are drawn in warm lines
+    base = mix(base, vec3(0.96, 0.95, 0.9), m.b);
   } else base *= texture(uAtlas, vUv).rgb;
   vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
   if (dot(N, V) < 0.0) N = -N;
@@ -81,7 +95,7 @@ void main() {
     float ripple = noise(p * 1.7 + uTime * 0.25);
     col = mix(vec3(0.02, 0.2, 0.17), skyColor(reflect(-V, vec3(0.0, 1.0, 0.0))), 0.42 + 0.18 * ripple);
   }
-  if (uRigged == 1) col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * uHorizon * mix(0.2, 0.34, uNight);       // a soft rim on people
+  if (uRigged == 1) col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(uHorizon * 0.2, vec3(0.09, 0.15, 0.32), uNight);       // a soft rim on people, cool and clear by evening
   if (vSlot == 7) col = lin(base) * mix(0.8, 3.4, uNight);        // lantern paper and bulbs: lit by evening
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
@@ -104,7 +118,10 @@ const BLOB_FS = `#version 300 es
 precision mediump float;
 in vec2 vAt;
 out vec4 outColor;
-void main() { outColor = vec4(0.02, 0.05, 0.08, 0.42 * (1.0 - smoothstep(0.35, 1.0, length(vAt)))); }`;
+void main() {
+  float r = length(vAt);                                // a soft shade, darker right under the feet
+  outColor = vec4(0.02, 0.04, 0.07, 0.34 * (1.0 - smoothstep(0.25, 1.0, r)) + 0.26 * (1.0 - smoothstep(0.0, 0.55, r)));
+}`;
 
 // ------------------------------------------------------------------------------------------------ the layer
 
@@ -116,6 +133,7 @@ export class ModelLayer {
     renderer.programs.modelDepth = renderer.program(MODEL_VS, DEPTH_FS);
     renderer.programs.modelBlob = renderer.program(BLOB_VS, BLOB_FS);
     this.models = new Map();
+    this.textures = new Map();
     this.bones = new Float32Array(BONES * 12 * ROWS);
     this.boneTexture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE4);
@@ -167,8 +185,17 @@ export class ModelLayer {
     }
     gl.bindVertexArray(null);
     this.models.set(name, { vao, instances, count: model.index.length, type: model.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
-      texture: this.texture(model.bitmap), mask: model.mask, rig: model.rig, list: [], used: 0, fixed: false, at: null, reach: 0 });
+      texture: this.shared(model.imageKey, model.bitmap), paint: model.paint, rig: model.rig, list: [], used: 0, fixed: false, at: null, reach: 0 });
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /// One texture for every file that carries the same picture.
+  shared(key, bitmap) {
+    const known = key && this.textures.get(key);
+    if (known) return known;
+    const texture = this.texture(bitmap);
+    if (key) this.textures.set(key, texture);
+    return texture;
   }
 
   texture(bitmap) {
@@ -246,7 +273,7 @@ export class ModelLayer {
     for (const model of this.models.values()) {
       if (!model.used || (model.fixed && eye && Math.hypot(model.at[0] - eye[0], model.at[1] - eye[2]) > model.reach)) continue;
       gl.uniform1i(program.at('uRigged'), model.rig ? 1 : 0);
-      if (stats) { gl.uniform1i(program.at('uMask'), model.mask ? 1 : 0); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, model.texture); gl.uniform1i(program.at('uAtlas'), 3); }
+      if (stats) { gl.uniform1i(program.at('uMask'), model.paint); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, model.texture); gl.uniform1i(program.at('uAtlas'), 3); }
       gl.bindVertexArray(model.vao);
       gl.drawElementsInstanced(gl.TRIANGLES, model.count, model.type, 0, model.used);
       if (stats) { stats.draws++; stats.tris += model.count / 3 * model.used; }
@@ -394,12 +421,13 @@ export class Stage {
     if (d > FAR || !this.layer.has(p.look.body)) return false;
     const name = d > NEAR && this.layer.has(p.look.body + '_far') ? p.look.body + '_far' : p.look.body;
     const { skin, top, bottom, hair, accent } = p.look;
-    const head = this.layer.add(name, { x: p.x, y: p.y, z: p.z, yaw: p.heading, skin, top, bottom, hair, accent, clip: CLIP[p.clip] || 'idle', time: p.time });
+    const clip = CLIP[p.clip] || 'idle', own = p.seed === undefined ? { clip, time: p.time } : variety(p.seed, clip, p.time);
+    const head = this.layer.add(name, { x: p.x, y: p.y, z: p.z, yaw: p.heading, skin, top, bottom, hair, accent, clip: own.clip, time: own.time });
     if (!head) return false;
     this.shown++;
     if (p.clip !== 'sit') this.layer.blob(p.x, p.y, p.z, 0.34);
     if (d < 60) for (const worn of p.look.worn) this.layer.add(worn, { x: head.x, y: head.y, z: head.z, yaw: p.heading, accent: worn === 'flower' ? p.look.flower : worn === 'cap' ? p.look.bottom : p.look.accent });
-    if (p.load === 'gebogan') this.layer.add('gebogan', { x: head.x, y: head.y + 0.22, z: head.z, yaw: p.heading });
+    if (p.load === 'gebogan') this.layer.add('gebogan', { x: head.x, y: head.y + 0.26, z: head.z, yaw: p.heading });
     if (p.load === 'tedung') this.layer.add('tedung', { x: p.x + Math.cos(p.heading) * 0.34, y: p.y + 0.35, z: p.z + Math.sin(p.heading) * 0.34, accent: p.shade });
     return true;
   }
@@ -415,7 +443,7 @@ export class Stage {
         if (Math.hypot(x - eye[0], z - eye[2]) > FAR) continue;
         const seed = (size * 977) % 1, body = PEOPLE[Math.floor(seed * 2.999)];
         const head = this.layer.add(body + '_far', { x, y, z, yaw: Math.atan2(hx, -hz), skin: SKIN_TONES[Math.floor(seed * 17) % 4], top: [r, g, b], bottom: CLOTHS[Math.floor(seed * 31) % 6],
-          hair: [0.1, 0.07, 0.05], accent: CLOTHS[Math.floor(seed * 7) % 6], clip: name === 'walker' ? 'walk' : 'idle', time: t + x * 0.31 });
+          hair: [0.1, 0.07, 0.05], accent: CLOTHS[Math.floor(seed * 7) % 6], ...variety(size * 977, name === 'walker' ? 'walk' : 'idle', t) });
         if (!head) return;
         this.layer.blob(x, y, z, 0.3);
         left--;
@@ -430,15 +458,15 @@ export class Stage {
     this.last = now;
     this.layer.begin();
     this.shown = 0;
-    for (const a of actors) a.drawn = this.person({ ...a, y: this.world.ground(a.x, a.z) }, eye);
-    for (const p of this.extras) this.person({ ...p, y: p.y ?? this.world.ground(p.x, p.z), clip: p.clip, time: t + p.x }, eye);
+    actors.forEach((a, i) => { a.drawn = this.person({ ...a, y: this.world.ground(a.x, a.z), seed: a.npc ? i : undefined }, eye); });       // you keep your own step
+    for (const p of this.extras) this.person({ ...p, y: p.y ?? this.world.ground(p.x, p.z), clip: p.clip, time: t, seed: p.x * 13 + p.z }, eye);
     if (this.path.total) {
       const waiting = this.walkers.some(w => w.at && Math.hypot(w.at.x - visitor[0], w.at.z - visitor[1]) < 1.4);        // they let you by
       if (!waiting) this.walked += dt * this.spec.procession.speed;
       this.walkers.forEach((w, i) => {
         w.at = this.along(this.walked - w.gap);
         const held = w.load === 'gebogan';                       // a porter keeps the offering on their head while waiting
-        this.person({ ...w, x: w.at.x, z: w.at.z, y: this.world.ground(w.at.x, w.at.z), heading: w.at.heading, clip: waiting && !held ? 'idle' : w.clip, time: waiting && held ? 0 : t + i * 0.37 }, eye);
+        this.person({ ...w, x: w.at.x, z: w.at.z, y: this.world.ground(w.at.x, w.at.z), heading: w.at.heading, clip: waiting && !held ? 'idle' : w.clip, time: waiting && held ? 0 : t + i * 0.37 }, eye);      // a procession keeps one bearing
       });
     }
     this.passers(eye, t);
