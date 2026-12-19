@@ -12,7 +12,7 @@ const answer = a => a && text(a.label) && text(a.reply);
 /// Everything wrong with one town's quests, as sentences; an empty list means they can be played.
 export function checkQuests(quests, npcIds) {
   const bad = [], ids = new Set();
-  if (!Array.isArray(quests) || quests.length !== 3) return ['a town has exactly three quests'];
+  if (!Array.isArray(quests) || quests.length < 3) return ['a town has at least three quests'];
   for (const q of quests) {
     const at = `${q.id}: `;
     if (!text(q.id) || ids.has(q.id)) bad.push(at + 'id missing or repeated');

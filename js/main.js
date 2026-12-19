@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-11';                      // the same name as in sw.js
+const CACHE = 'metacity-web-13';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -71,7 +71,9 @@ const street = { x: 0, z: 0, yaw: 0, pitch: 0.12 };
 const spin = { azimuth: 0, elevation: 0 };
 let flight = null;
 let modeBlend = null;          // smooth camera transition between modes
-let goldenHour = GOLDEN_PARAM;
+const AMBIANCES = { day: 'jour', golden: 'doré', evening: 'soir' };
+let ambiance = GOLDEN_PARAM ? 'golden' : PARAMS.get('evening') === '1' ? 'evening' : 'day';
+let goldenHour = ambiance === 'golden';
 let walking = null;            // { x, z } or 'forward'
 const drone = new Drone();
 let piloting = false;          // the visitor holds the controls; otherwise the drone tours by itself
@@ -417,7 +419,8 @@ const storyWorld = {
   redraw: () => { dirty = true; },
   get water() { return current.geo.water; },
   sea: (x, z) => seaAt(x, z),
-  golden: setGoldenHour,
+  ambiance: setAmbiance,
+  renderer: () => renderer,
 };
 
 /// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
@@ -992,7 +995,9 @@ function frame(now) {
   }
   if (pointers.size > 0) fast = true;
   if (walking) { stepWalk(dt); moving = true; }
-  if (story && story.step(dt, now)) { moving = true; fast = true; }
+  const played = story && story.step(dt, now);
+  if (played === 'alive') touched = now;
+  else if (played) { moving = true; fast = true; }
   if (piloting) {
     const input = controls(), busy = drone.busy(input);
     drone.step(dt, input, world);
@@ -1384,16 +1389,23 @@ $('find').onclick = () => { openSheet(); $('search').focus(); };
 $('sheet-close').onclick = closeSheet;
 $('search').addEventListener('input', fillSheet);
 $('card-close').onclick = () => { closeCard(); select(-1); };
-function setGoldenHour(enabled) {
-  goldenHour = !!enabled;
+/// The sky the city is seen under: 'day', 'golden' or 'evening'.
+function setAmbiance(name) {
+  ambiance = AMBIANCES[name] ? name : 'day';
+  goldenHour = ambiance === 'golden';
   const btn = $('golden');
-  if (btn) btn.setAttribute('aria-pressed', goldenHour);
-  if (renderer) renderer.setGoldenHour(goldenHour);
+  btn.setAttribute('aria-pressed', ambiance !== 'day');
+  btn.setAttribute('aria-label', 'Ambiance : ' + AMBIANCES[ambiance]);
+  btn.title = 'Ambiance : ' + AMBIANCES[ambiance];
+  btn.dataset.mood = ambiance;
+  if (renderer) renderer.setAmbiance(ambiance);
   dirty = true;
 }
 
-$('golden').onclick = () => setGoldenHour(!goldenHour);
-if (goldenHour) $('golden').setAttribute('aria-pressed', 'true');
+function setGoldenHour(enabled) { setAmbiance(enabled ? 'golden' : 'day'); }
+
+$('golden').onclick = () => { const order = Object.keys(AMBIANCES); setAmbiance(order[(order.indexOf(ambiance) + 1) % order.length]); };
+if (ambiance !== 'day') setAmbiance(ambiance);
 $('info').onclick = () => { $('about').hidden = false; };
 $('about-close').onclick = () => { $('about').hidden = true; };
 $('compass').onclick = () => {
@@ -1460,7 +1472,8 @@ if ('serviceWorker' in navigator && canCache) {
 (async () => {
   try {
     renderer = new Renderer(canvas, TIER);
-    if (goldenHour) renderer.goldenHour = true;
+    renderer.goldenHour = goldenHour;
+    renderer.evening = ambiance === 'evening';
   } catch (error) {
     console.error(error);
     progress(error.message === 'webgl2' ? 'Ce navigateur ne sait pas afficher la 3D (WebGL 2 requis : iOS 15 ou plus récent).'
@@ -1517,5 +1530,6 @@ window.metacity = {
   visit(label) { const l = labels.find(x => x.text === label); if (l) visit(l.item, l.kind); return !!l; },
   setMode,
   setGoldenHour,
+  setAmbiance,
   open(path) { const found = findDistrict(path); return open(found.city, found.district); },
 };
