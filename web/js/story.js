@@ -4,7 +4,7 @@
 // flat drawings stand in for whatever does not load. Nothing needs a server.
 import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
-import { drawPerson, drawProp, pill, NEAR, SKINS } from './characters.js';
+import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
 import { Fauna, Soundscape, drawAnimal } from './animals.js';
 
 const $ = id => document.getElementById(id);
@@ -606,7 +606,10 @@ export class Story {
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
     const actors = this.actors();
-    this.stage.frame(this.now, actors, this.pose.eye, [this.s.x, this.s.z]);
+    this.crew ||= new Crew(this.w, PLAYER_TONE);        // the hero and the neighbours; the stage keeps the places and the passers-by
+    this.w.renderer().crew = this.crew;
+    this.crew.frame(this.now, actors, this.pose.eye);
+    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z]);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
 
