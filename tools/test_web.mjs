@@ -7,7 +7,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseGLB } from '../web/js/glb.js';
+import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
+import { headTexel } from './people_atlas.mjs';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,7 +66,7 @@ test('every model is within its budget', () => {
     const { json, bin } = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
     const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : 'prop';
     const triangles = json.meshes.flatMap(m => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);
-    assert.ok(triangles <= BUDGETS[kind].triangles, `${name}: ${triangles} triangles`);
+    assert.ok(triangles <= BUDGETS[kind].triangles && triangles >= (BUDGETS[kind].least || 0), `${name}: ${triangles} triangles`);
     assert.ok(file.length <= BUDGETS[kind].bytes, `${name}: ${file.length} bytes`);
     for (const image of json.images || []) {
       const view = json.bufferViews[image.bufferView];
@@ -73,4 +74,90 @@ test('every model is within its budget', () => {
       assert.ok(Math.max(w, h) <= BUDGETS[kind].texture, `${name}: texture ${w}x${h}`);
     }
   }
+});
+
+// ------------------------------------------------------------------------------------------------ the people
+
+const PEOPLE = ['man', 'man_shorts', 'woman'];
+const SKIN = 1, HAIR = 4;
+const person = name => {
+  const file = fs.readFileSync(path.join(WEB, 'assets', 'models', name + '.glb'));
+  const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const model = decodeModel(buffer), n = model.position.length / 3;
+  const vertex = Array.from({ length: n }, (_, i) => ({ x: model.position[i * 3], y: model.position[i * 3 + 1], z: model.position[i * 3 + 2],
+    u: model.uv[i * 2], v: model.uv[i * 2 + 1], slot: Math.round(model.color[i * 4 + 3] * 8), region: Math.floor(model.uv[i * 2] / 10 + 0.001) }));
+  const triangles = Array.from({ length: model.index.length / 3 }, (_, t) => [0, 1, 2].map(k => vertex[model.index[t * 3 + k]]));
+  return { model, vertex, triangles, gltf: parseGLB(buffer) };
+};
+
+test('a person is one mesh, so one draw call', () => {
+  for (const name of PEOPLE.flatMap(n => [n, n + '_far']))
+    assert.equal(person(name).gltf.json.meshes.flatMap(m => m.primitives).length, 1, name);
+});
+
+test('no triangle of a person mixes two paints, and hair is not a paint at all', () => {
+  for (const name of PEOPLE.flatMap(n => [n, n + '_far'])) {
+    const { triangles, vertex } = person(name);
+    assert.equal(triangles.filter(([a, b, c]) => a.slot !== b.slot || a.slot !== c.slot).length, 0, `${name}: paints bleed`);
+    assert.equal(vertex.filter(v => v.slot === HAIR).length, 0, `${name}: hair belongs to the head's picture`);
+    const head = vertex.filter(v => v.region === 9);
+    assert.ok(head.length > 40 && head.every(v => v.slot === SKIN && v.v >= 0 && v.v <= 0.3751), `${name}: the head is not on the head's part of the atlas`);
+    assert.ok(vertex.filter(v => v.region === 8).every(v => v.v >= 0.3749 && v.v <= 0.7501), `${name}: the torso strays out of its part of the atlas`);
+  }
+});
+
+test('people have a head, shoulders and fingers of human measure', () => {
+  for (const name of PEOPLE) {
+    const { vertex, triangles } = person(name);
+    const crown = Math.max(...vertex.map(v => v.y)), chin = Math.min(...vertex.filter(v => v.region === 9 && v.z < -0.07).map(v => v.y));
+    const heads = crown / (crown - chin);
+    assert.ok(heads >= 6.8 && heads <= 7.8, `${name}: ${heads.toFixed(2)} heads tall`);
+    const shoulders = 2 * Math.max(...vertex.filter(v => v.y > 1.28 && v.y < 1.45).map(v => Math.abs(v.x))) / crown;
+    const [narrow, broad] = name === 'woman' ? [0.25, 0.31] : [0.28, 0.34];
+    assert.ok(shoulders >= narrow && shoulders <= broad, `${name}: shoulders ${shoulders.toFixed(3)} of the height`);
+    // the finger ends of the right hand: how many separate pieces of surface reach down there
+    const low = v => v.x > 0.18 && v.y > 0.7 && v.y < 0.775, group = new Map();
+    const of = v => (group.get(v) === v ? v : (group.set(v, of(group.get(v))), group.get(v)));
+    for (const corners of triangles.filter(t => t.every(low))) {
+      for (const v of corners) if (!group.has(v)) group.set(v, v);
+      for (const v of corners.slice(1)) group.set(of(v), of(corners[0]));
+    }
+    const fingers = new Set([...group.keys()].map(of)).size;
+    assert.equal(fingers, 4, `${name}: ${fingers} fingers stand apart`);
+  }
+});
+
+test('the six bodies share two 512 px pictures, one a sex', () => {
+  const keys = {};
+  for (const name of PEOPLE.flatMap(n => [n, n + '_far'])) {
+    const { model } = person(name);
+    assert.equal(model.paint, 2, name);
+    assert.deepEqual(imageSize(model.image.bytes), [512, 512], name);
+    (keys[name.startsWith('woman') ? 'woman' : 'man'] ||= new Set()).add(model.imageKey);
+  }
+  assert.deepEqual([keys.man.size, keys.woman.size], [1, 1]);
+  assert.notDeepEqual([...keys.man], [...keys.woman]);
+});
+
+test('the face is painted where a face is', () => {
+  assert.ok(headTexel([0, 1.65, -0.09], false)[0] < 0.1, 'hair on the forehead');
+  assert.ok(headTexel([0, 1.72, -0.02], false)[0] > 0.9, 'a bald crown');
+  assert.ok(headTexel([0, 1.62, 0.1], false)[0] > 0.9, 'a bald back of the head');
+  assert.ok(headTexel([0.031, 1.617, -0.09], false)[1] > 0.9, 'no iris');
+  assert.ok(headTexel([0.042, 1.617, -0.088], false)[2] > 0.5, 'no white of the eye');
+  assert.ok(headTexel([0, 1.552, -0.095], true)[1] > 0.4 && headTexel([0, 1.535, -0.095], true)[1] < 0.2, 'no lips');
+  const temple = [0.085, 1.655, -0.05];
+  assert.ok(headTexel(temple, true)[0] > headTexel(temple, false)[0], 'her hair does not come down over the temples');
+});
+
+test('a crowd does not move as one', () => {
+  const idle = Array.from({ length: 24 }, (_, i) => variety(i, 'idle', 3)), walk = Array.from({ length: 24 }, (_, i) => variety(i, 'walk', 3));
+  assert.equal(new Set(idle.map(p => p.clip)).size, 3);
+  assert.equal(new Set(walk.map(p => p.clip)).size, 2);
+  assert.ok(new Set(idle.map(p => p.time.toFixed(2))).size > 20 && new Set(walk.map(p => p.time.toFixed(2))).size > 20);
+  for (let seed = 0; seed < 24; seed++)                          // a walk only shifts: feet keep to the ground covered
+    assert.ok(Math.abs(variety(seed, 'walk', 2).time - variety(seed, 'walk', 1).time - 1) < 1e-9);
+  const known = new Set(person('man').gltf.json.animations.map(a => a.name));
+  for (const pose of [...idle, ...walk]) assert.ok(known.has(pose.clip), `no clip ${pose.clip}`);
+  assert.equal(new Set(person('woman').gltf.json.animations.map(a => a.name)).size, known.size);
 });
