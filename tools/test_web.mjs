@@ -12,6 +12,7 @@ import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
+import { Story } from '../web/js/story.js';
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
@@ -343,4 +344,24 @@ test('a painted colour comes through the tone curve as it was given', () => {
   for (const hex of ['#140c42', '#685694', '#f4b375', '#000000', '#ffffff']) {
     unTone(hex).forEach((c, i) => assert.ok(Math.abs(tone(c) - parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255) < 0.004, `${hex} channel ${i}: ${tone(c)}`));
   }
+});
+
+const camera = (wide, inside = () => false) => {
+  const story = { s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
+  Story.prototype.follow.call(story);
+  return story.pose;
+};
+const behind = pose => Math.hypot(pose.eye[0], pose.eye[1] - 1.45, pose.eye[2]);
+
+test('on a wide screen the story opens to 60 degrees and the character keeps their size', () => {
+  const lens = read('js/main.js').match(/story \? \(tall \? (\d+) : (\d+)\)/).slice(1).map(Number);
+  for (const fov of lens) assert.ok(fov >= 60 && fov <= 70, `${fov} degrees`);
+  const tan = fov => Math.tan(fov * Math.PI / 360);
+  assert.ok(Math.abs(behind(camera(false)) - 7.5) < 1e-9, 'an upright screen is as it was');
+  assert.ok(Math.abs(behind(camera(true)) * tan(lens[1]) - 7.5 * tan(50)) < 1e-9, 'as tall on a wide screen as through 50 degrees at 7.5 m');
+  assert.match(read('js/main.js'), /wide: \(\) => canvas\.clientWidth >= canvas\.clientHeight/);
+});
+
+test('the camera still comes in before a wall', () => {
+  for (const wide of [false, true]) assert.ok(behind(camera(wide, (x, y, z) => z > 3)) < 3.2);
 });
