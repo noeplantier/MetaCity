@@ -5,7 +5,7 @@
 import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
 import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
-import { Fauna, Soundscape, drawAnimal } from './animals.js';
+import { Fauna, Soundscape, drawAnimal, beasts, SOLID_ANIMALS } from './animals.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -608,7 +608,7 @@ export class Story {
     const actors = this.actors();
     this.crew ||= new Crew(this.w, PLAYER_TONE);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
-    this.crew.frame(this.now, actors, this.pose.eye);
+    this.crew.frame(this.now, actors, this.pose.eye, beasts(this.fauna.items(), this.pose.eye, this.now, (x, z) => this.w.ground(x, z)));
     this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z]);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
@@ -636,7 +636,7 @@ export class Story {
       if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
       place(p.x, p.z, p.heading, p.npc ? p.npc.tone : PLAYER_TONE, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
     }
-    for (const it of this.fauna.items()) this.placeAnimal(out, view, it);
+    for (const it of this.fauna.items()) if (!(this.crew && SOLID_ANIMALS.has(it.a.kind))) this.placeAnimal(out, view, it);
     return out;
   }
 

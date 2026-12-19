@@ -331,7 +331,7 @@ export function drawPerson(ctx, f) {
 const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-class Shape {
+export class Shape {
   constructor() { this.v = []; this.i = []; }
 
   /// Rings [x, y, z, rx, rz, bone, other bone, its weight] joined into a closed surface.
@@ -521,7 +521,7 @@ export function posture(state, look, t, ph) {
 }
 
 /// A turn about the joint at [x, y, z]: Rz * Ry * Rx, column by column.
-function joint([x, y, z], ax = 0, ay = 0, az = 0) {
+export function joint([x, y, z], ax = 0, ay = 0, az = 0) {
   const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
   const a = cz * cy, b = sz * cy, c = -sy, d = cz * sy * sx - sz * cx, e = sz * sy * sx + cz * cx, f = cy * sx;
   const g = cz * sy * cx + sz * sx, h = sz * sy * cx - cz * sx, i = cy * cx;
@@ -613,10 +613,13 @@ void main() {
   gl_Position = uViewProj * world;
 }`;
 const SHADE_FS = `#version 300 es
-precision mediump float;
+precision highp float;
 uniform float uDark;
 out vec4 outColor;
-void main() { outColor = vec4(0.02, 0.03, 0.08, uDark); }`;
+void main() {
+  gl_FragDepth = floor(gl_FragCoord.z * 8192.0) / 8192.0;            // the same for every triangle of the flat shadow
+  outColor = vec4(0.02, 0.03, 0.08, uDark);
+}`;
 
 function upload(gl, { vertices, indices }) {
   const vao = gl.createVertexArray();
@@ -634,7 +637,8 @@ function upload(gl, { vertices, indices }) {
 export class Crew {
   constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; }
 
-  frame(now, actors, eye) {
+  /// `others` are bodies already posed by someone else (the animals).
+  frame(now, actors, eye, others = []) {
     this.list = [];
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
@@ -652,8 +656,10 @@ export class Crew {
       const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
       const data = new Float32Array(13 * 16);
       bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
-      this.list.push({ id, look, data, ground, near: away < 30 });
+      const near = away < 30;
+      this.list.push({ id, data, ground, near, build: () => personShape(look, near) });
     }
+    this.list.push(...others);
   }
 
   draw(renderer, frame) {
@@ -666,12 +672,13 @@ export class Crew {
     }
     const meshes = this.list.map(p => {
       const key = p.id + (p.near ? '+' : '-');
-      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, personShape(p.look, p.near)));
+      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build()));
       return this.meshes.get(key);
     });
     const culled = gl.isEnabled(gl.CULL_FACE);
     gl.disable(gl.CULL_FACE);
-    const each = program => this.list.forEach((p, i) => {
+    const each = (program, closeOnly) => this.list.forEach((p, i) => {
+      if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
       gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
       if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
       gl.bindVertexArray(meshes[i].vao);
@@ -686,9 +693,10 @@ export class Crew {
     gl.uniform3fv(shade.at('uSun'), renderer.scene.sun);
     gl.uniform1f(shade.at('uDark'), renderer.evening ? 0.22 : 0.34);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);        // depth is written: a shadow never darkens itself twice
-    each(shade);
-    gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND);
+    const depthTest = gl.getParameter(gl.DEPTH_FUNC);
+    gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
+    each(shade, true);
+    gl.depthFunc(depthTest); gl.disable(gl.BLEND);
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);
   }

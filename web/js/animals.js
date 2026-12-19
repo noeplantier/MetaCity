@@ -3,6 +3,9 @@
 // a wall or the sea (fish excepted), and never touch an errand. The sound is made on the spot with the Web Audio
 // API (noise, tones, bells): no file is downloaded.
 
+import { Shape, joint } from './characters.js';
+import { multiply } from './renderer.js';
+
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -226,4 +229,95 @@ export class Soundscape {
     fire('bells', 18, 40, () => { for (const k of [1, 2.76, 5.4]) this.tone(392 * k, 5, 0.03 / k, 'sine'); });
     fire('frogs', 4, 11, () => this.tone(rand(500, 700), 0.09, 0.025, 'square'));
   }
+}
+
+// ------------------------------------------------------------------------------ 3D bodies
+// Dogs, cats, chickens and birds as rounded figures for the same renderer as the people. Bones: 0 body, 1 head,
+// 2 to 5 legs, 6 tail, 7 and 8 wings.
+export const SOLID_ANIMALS = new Set(['dog', 'cat', 'chicken', 'bird']);
+const PLAIN = 6, STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const rgbOf = hex => [0, 1, 2].map(i => (hex.length > 4 ? parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) : parseInt(hex[1 + i], 16) * 17) / 255);
+const BLACK = [0.07, 0.05, 0.04], BILL = [0.91, 0.63, 0.17], COMB = [0.75, 0.13, 0.1];
+
+export function animalShape(kind, coat) {
+  const shape = new Shape(), c = rgbOf(coat), shade = c.map(v => v * 0.72), k = kind === 'cat' ? 0.62 : 1;
+  const ball = ([x, y, z], rx, ry, rz, bone, colour = c, sides = 10, lats = 6) => shape.ball([x * k, y * k, z * k], rx * k, ry * k, rz * k, bone, colour, PLAIN, sides, lats);
+  const tube = (rings, colour = c, sides = 8) => shape.tube(rings.map(([x, y, z, rx, rz, b]) => [x * k, y * k, z * k, rx * k, rz * k, b]), sides, colour, PLAIN);
+  if (kind === 'dog' || kind === 'cat') {
+    ball([0, 0.42, -0.02], 0.125, 0.132, 0.27, 0, c, 14, 10);
+    ball([0, 0.44, 0.16], 0.118, 0.148, 0.13, 0, c, 12, 8);
+    tube([[0, 0.46, 0.2, 0.075, 0.085, 1], [0, 0.56, 0.29, 0.06, 0.065, 1], [0, 0.65, 0.335, 0.056, 0.06, 1]]);
+    ball([0, 0.665, 0.36], 0.08, 0.078, 0.09, 1, c, 12, 8);
+    ball([0, 0.638, 0.45], 0.038, 0.035, 0.072, 1, kind === 'cat' ? c : shade);
+    ball([0, 0.648, 0.52], 0.019, 0.015, 0.012, 1, BLACK, 8, 5);
+    for (const side of [1, -1]) {
+      ball([side * 0.036, 0.69, 0.433], 0.012, 0.012, 0.009, 1, BLACK, 6, 4);
+      tube([[side * 0.048, 0.718, 0.336, 0.034, 0.016, 1], [side * 0.074, 0.825, 0.325, 0.004, 0.004, 1]], shade);
+    }
+    for (const [x, z, bone] of [[0.08, 0.17, 2], [-0.08, 0.17, 3], [0.08, -0.2, 4], [-0.08, -0.2, 5]]) tube([[x, 0.016, z + 0.018, 0.03, 0.04, bone], [x, 0.065, z, 0.023, 0.025, bone], [x, 0.21, z, 0.03, 0.033, bone], [x, 0.41, z, 0.052, 0.07, bone]]);
+    tube([[0, 0.46, -0.27, 0.032, 0.032, 6], [0, 0.57, -0.38, 0.025, 0.025, 6], [0, 0.7, -0.39, 0.017, 0.017, 6], [0, 0.775, -0.32, 0.005, 0.005, 6]]);
+  } else if (kind === 'chicken') {
+    ball([0, 0.2, -0.01], 0.086, 0.096, 0.132, 0, c, 14, 10);
+    tube([[0, 0.22, 0.07, 0.046, 0.05, 1], [0, 0.315, 0.112, 0.028, 0.03, 1]]);
+    ball([0, 0.335, 0.118], 0.043, 0.047, 0.047, 1);
+    ball([0, 0.33, 0.174], 0.011, 0.011, 0.028, 1, BILL, 6, 4);
+    ball([0, 0.39, 0.112], 0.008, 0.024, 0.031, 1, COMB);
+    ball([0, 0.3, 0.154], 0.008, 0.019, 0.01, 1, COMB, 6, 4);
+    for (const side of [1, -1]) ball([side * 0.033, 0.345, 0.142], 0.007, 0.007, 0.007, 1, BLACK, 6, 4);
+    ball([0, 0.29, -0.132], 0.028, 0.086, 0.056, 6, shade);
+    ball([0, 0.255, -0.152], 0.05, 0.05, 0.052, 6);
+    for (const [side, wing, leg] of [[1, 7, 2], [-1, 8, 3]]) {
+      ball([side * 0.082, 0.21, -0.02], 0.018, 0.056, 0.096, wing, shade);
+      tube([[side * 0.038, 0.012, 0.005, 0.008, 0.008, leg], [side * 0.038, 0.135, 0, 0.012, 0.012, leg]], BILL, 6);
+      ball([side * 0.038, 0.009, 0.022], 0.019, 0.007, 0.034, leg, BILL, 8, 3);
+    }
+  } else {
+    ball([0, 0, 0], 0.055, 0.05, 0.15, 0, c, 10, 8);
+    ball([0, 0.025, 0.16], 0.042, 0.04, 0.045, 1);
+    ball([0, 0.02, 0.212], 0.01, 0.01, 0.028, 1, BILL, 6, 4);
+    ball([0, 0, -0.17], 0.052, 0.006, 0.078, 6, shade);
+    for (const [side, wing] of [[1, 7], [-1, 8]]) {
+      ball([side * 0.2, 0.005, -0.01], 0.18, 0.006, 0.066, wing, shade, 12, 4);
+      ball([side * 0.385, 0.005, -0.046], 0.09, 0.004, 0.03, wing, BLACK, 10, 3);
+    }
+  }
+  return shape.done();
+}
+
+export function animalBones(a, t, seed) {
+  const bones = Array(13).fill(STILL), sin = Math.sin, moving = !!a.goal;
+  if (a.kind === 'bird') {
+    const flap = 0.12 + 0.62 * sin(t * 10 + seed);
+    bones[7] = joint([0, 0, 0], 0, 0, flap);
+    bones[8] = joint([0, 0, 0], 0, 0, -flap);
+  } else if (a.kind === 'chicken') {
+    const step = moving ? 0.62 * sin(a.phase * 2.4) : 0;
+    bones[2] = joint([0.038, 0.135, 0], step);
+    bones[3] = joint([-0.038, 0.135, 0], -step);
+    const peck = !moving && sin(t * 1.3 + seed) > 0.1 ? 1.2 * Math.max(0, sin(t * 8 + seed)) : moving ? 0.14 * sin(a.phase * 4.8) : 0;
+    bones[1] = joint([0, 0.24, 0.07], peck);
+  } else {
+    const k = a.kind === 'cat' ? 0.62 : 1, step = moving ? 0.48 * sin(a.phase * 1.8) : 0;
+    [[0.08, 0.17, 1], [-0.08, 0.17, -1], [0.08, -0.2, -1], [-0.08, -0.2, 1]].forEach(([x, z, way], i) => { bones[2 + i] = joint([x * k, 0.4 * k, z * k], step * way); });
+    const sniff = !moving && sin(t * 0.45 + seed) > 0.6;
+    bones[1] = joint([0, 0.48 * k, 0.22 * k], sniff ? 0.85 : moving ? 0.06 * sin(a.phase * 3.6) : 0.04 * sin(t * 1.2 + seed), sniff ? 0 : 0.3 * sin(t * 0.6 + seed));
+    bones[6] = joint([0, 0.46 * k, -0.27 * k], 0, 0.55 * sin(t * (a.kind === 'cat' ? 1.5 : 7) + seed));
+  }
+  return bones;
+}
+
+/// The animals near enough to be seen, posed for this frame as the crew draws bodies.
+export function beasts(items, eye, now, ground) {
+  const out = [];
+  items.forEach(({ a, x, z, y }, i) => {
+    const bird = a.kind === 'bird', away = Math.hypot(eye[0] - x, eye[2] - z);
+    if (!SOLID_ANIMALS.has(a.kind) || away > (bird ? 220 : 70)) return;
+    const floor = ground(x, z), size = bird ? 1.7 : 1, heading = bird ? a.heading + a.phase * 0.002 + Math.PI : a.heading;
+    const c = Math.cos(heading) * size, s = Math.sin(heading) * size;
+    const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, x, floor + (y || 0), z, 1];
+    const data = new Float32Array(13 * 16);
+    animalBones(a, now / 1000, i * 1.7).forEach((b, j) => data.set(multiply(root, b), j * 16));
+    out.push({ id: a.kind + a.coat, data, ground: floor, near: away < 25, build: () => animalShape(a.kind, a.coat) });
+  });
+  return out;
 }

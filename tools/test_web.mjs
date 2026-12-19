@@ -14,6 +14,7 @@ import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
 import { Story } from '../web/js/story.js';
 import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
+import { animalShape, beasts, SOLID_ANIMALS } from '../web/js/animals.js';
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
@@ -385,4 +386,12 @@ test('a walking figure swings each arm against its leg and keeps a foot on the g
     assert.ok(Math.abs(skeleton(p).sole) < 0.12);
   }
   assert.ok(Math.abs(skeleton(posture('idle', look, 1, 0)).sole) < 1e-3);
+});
+
+test('animals near the eye become solid bodies, the far ones and the small ones do not', () => {
+  for (const kind of SOLID_ANIMALS) assert.ok(animalShape(kind, '#b5652c').vertices.every(Number.isFinite), kind);
+  const at = (kind, x) => ({ a: { kind, coat: '#555', heading: 1, phase: 2, goal: null }, x, z: 0, y: 0 });
+  const posed = beasts([at('dog', 5), at('chicken', 300), at('fish', 5), at('bird', 150)], [0, 2, 0], 1000, () => 0);
+  assert.deepEqual(posed.map(p => p.id), ['dog#555', 'bird#555']);
+  assert.ok(posed.every(p => p.data.length === 208 && p.data.every(Number.isFinite)));
 });
