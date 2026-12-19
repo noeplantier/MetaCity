@@ -34,3 +34,6 @@ server/.wrangler/
 
 # Wrangler keeps a per-machine cache at the root too
 .wrangler/
+
+# Visual references: third-party or generated images, kept on this computer only (the repository is public)
+refs/
