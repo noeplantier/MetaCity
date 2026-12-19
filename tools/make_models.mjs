@@ -21,6 +21,7 @@ const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l,
 const SKIN = 1, TOP = 2, BOTTOM = 3, HAIR = 4, ACCENT = 5, WATER = 6;
 // Regions of the pattern atlas: the u coordinate is region * 10 + repeats.
 const GLOW = 7;                                       // lantern paper and bulbs, lit by evening
+const FLAG = 8;                                       // cloth tinted per copy that waves; uv.y says how far
 const PLAIN = 0, BATIK = 1, FLORAL = 2, POLENG = 3, BRICK = 4, WEAVE = 5;
 const reps = n => Math.min(n, 9.9);                    // ten or more repeats would run into the next region
 // Regions of the people's atlas (people_atlas.mjs): tiles 0 to 2 as above, creases, then the two unwraps.
@@ -611,6 +612,16 @@ function tedung() {
   return m;
 }
 
+/// The parasol a bearer holds: from the hands to just over the head, narrower than the standing ones.
+function tedung_hand() {
+  const m = new Mesh();
+  m.rod([[0, 0.78, 0], [0, 2.4, 0]], 0.018, dark, 5);
+  m.loft([[2.12, 0.46], [2.23, 0.39], [2.37, 0.11]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 14, accent, { caps: false, region: FLORAL, tile: [8, 1] });
+  m.loft([[2.02, 0.45], [2.12, 0.465]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 14, gold, { caps: false, region: WEAVE, tile: [10, 1] });
+  m.ball([0, 2.45, 0], [0.04, 0.07, 0.04], gold, { seg: 6, rows: 4 });
+  return m;
+}
+
 /// A gebogan: rings of fruit and flowers stacked round a trunk, crowned with a fan of young palm leaf.
 function gebogan() {
   const m = new Mesh(), rings = [['#e98a2b', 0.17], ['#6faf3a', 0.16], ['#d6394a', 0.145], ['#f5efdc', 0.13], ['#f4c92f', 0.11], ['#d24f97', 0.085]];
@@ -646,6 +657,135 @@ function sprout() {
   return m;
 }
 
+// ------------------------------------------------------------------------------------------------ the street's clutter
+
+const tyre = { color: rgb('#1d1d20') }, steel = { color: rgb('#9aa0a6') }, glass = { color: rgb('#27333f') }, red = { color: rgb('#b3201c') }, pale = { color: rgb('#f7f1d8') };
+
+/// A tyre standing along z, and its hub.
+function wheel(m, x, z, r, thick, sides) {
+  m.rod(Array.from({ length: sides + 1 }, (_, i) => [x, r + thick + Math.cos(i / sides * TAU) * r, z + Math.sin(i / sides * TAU) * r]), thick, tyre, 5);
+  m.ball([x, r + thick, z], [thick * 1.1, r * 0.45, r * 0.45], steel, { seg: 6, rows: 4 });
+}
+
+/// A parked step-through motorbike facing +z, its body tinted per copy.
+function scooter() {
+  const m = new Mesh();
+  for (const z of [-0.6, 0.62]) wheel(m, 0, z, 0.21, 0.06, 12);
+  m.box([0, 0.36, 0.04], [0.26, 0.1, 0.6], accent);
+  m.box([0, 0.54, -0.4], [0.3, 0.26, 0.64], accent);
+  m.box([0, 0.71, -0.34], [0.24, 0.09, 0.68], dark);
+  m.rod([[0, 0.3, 0.64], [0, 0.98, 0.42]], 0.035, steel, 5);
+  m.box([0, 0.64, 0.4], [0.32, 0.54, 0.07], accent);
+  m.box([0, 0.99, 0.42], [0.22, 0.15, 0.18], accent);
+  m.ball([0, 0.99, 0.52], [0.065, 0.055, 0.03], pale, { seg: 8, rows: 4 });
+  m.rod([[-0.33, 1.07, 0.38], [0.33, 1.07, 0.38]], 0.018, tyre, 5);
+  for (const s of [-1, 1]) { m.rod([[s * 0.26, 1.08, 0.38], [s * 0.3, 1.21, 0.36]], 0.008, steel, 3); m.ball([s * 0.31, 1.23, 0.36], [0.04, 0.028, 0.02], steel, { seg: 6, rows: 3 }); }
+  m.rod([[0.11, 0.25, -0.1], [0.14, 0.24, -0.86]], 0.035, steel, 5);
+  m.box([0, 0.57, -0.735], [0.14, 0.07, 0.03], red);
+  return m;
+}
+
+/// A parked minibus facing +z, its sides tinted per copy.
+function parked_van() {
+  const m = new Mesh();
+  m.box([0, 0.74, 0], [1.62, 0.72, 3.7], accent);
+  m.box([0, 1.39, -0.24], [1.56, 0.58, 3.14], accent);
+  m.box([0, 1.71, -0.24], [1.5, 0.07, 3.0], pale);
+  for (const s of [-1, 1]) for (const z of [-1.3, -0.3, 0.72]) m.box([s * 0.782, 1.44, z], [0.02, 0.36, 0.84], glass);
+  m.box([0, 1.42, 1.335], [1.38, 0.42, 0.02], glass);
+  m.box([0, 1.44, -1.815], [1.3, 0.34, 0.02], glass);
+  for (const z of [-1.87, 1.87]) m.box([0, 0.48, z], [1.62, 0.16, 0.1], dark);
+  for (const x of [-0.55, 0.55]) { m.box([x, 0.82, 1.86], [0.26, 0.15, 0.03], pale); m.box([x, 0.86, -1.86], [0.2, 0.22, 0.03], red); }
+  for (const x of [-0.74, 0.74]) for (const z of [-1.22, 1.22]) wheel(m, x, z, 0.23, 0.09, 10);
+  return m;
+}
+
+/// Market crates and a sack.
+function crates() {
+  const m = new Mesh(), slat = { color: rgb('#a9773f') };
+  for (const [x, y, z, yaw] of [[-0.32, 0.2, 0, 0.1], [0.32, 0.2, 0.06, -0.15], [-0.02, 0.62, 0.02, 0.3]]) {
+    m.box([x, y, z], [0.56, 0.38, 0.44], slat, { yaw, region: WEAVE, tile: 4 });
+    m.box([x, y + 0.205, z], [0.6, 0.03, 0.48], wood, { yaw });
+  }
+  m.loft([[0, 0.23], [0.26, 0.27], [0.5, 0.14], [0.6, 0.07]].map(([y, r]) => ({ c: [0.74, y, -0.05], rx: r, rz: r * 0.85 })), 10, { color: rgb('#cbb68a') }, { region: WEAVE, tile: [6, 1] });
+  return m;
+}
+
+/// A frangipani in a clay pot.
+function pot_plant() {
+  const m = new Mesh(), trunk = { color: rgb('#8d8171') };
+  m.loft([[0, 0.17], [0.34, 0.25], [0.39, 0.27]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, { color: rgb('#b4603c') });
+  m.rod([[0, 0.34, 0], [0.02, 0.74, 0], [-0.17, 1.02, 0.05]], 0.035, trunk, 5);
+  m.rod([[0.02, 0.74, 0], [0.21, 1.12, -0.06]], 0.028, trunk, 5);
+  for (const [x, y, z] of [[-0.17, 1.02, 0.05], [0.21, 1.12, -0.06], [0.02, 0.86, 0.15]]) {
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, c = Math.cos(a), s = Math.sin(a); m.sheet([[x, y, z], [x + c * 0.14 - s * 0.06, y + 0.07, z + s * 0.14 + c * 0.06], [x + c * 0.28, y + 0.01, z + s * 0.28], [x + c * 0.14 + s * 0.06, y + 0.07, z + s * 0.14 - c * 0.06]], leaf); }
+    for (let i = 0; i < 4; i++) m.ball([x + Math.cos(i * 2.3) * 0.07, y + 0.1, z + Math.sin(i * 2.3) * 0.07], [0.038, 0.02, 0.038], { color: rgb('#fbf3dc') }, { seg: 5, rows: 3 });
+  }
+  return m;
+}
+
+// five by five letters, enough for the one word the village writes on its eating house
+const LETTERS = { W: ['10001', '10001', '10101', '11011', '10001'], A: ['01110', '10001', '11111', '10001', '10001'], R: ['11110', '10001', '11110', '10010', '10001'],
+  U: ['10001', '10001', '10001', '10001', '01110'], N: ['10001', '11001', '10101', '10011', '10001'], G: ['01111', '10000', '10111', '10001', '01111'] };
+
+/// A painted board on two posts, facing +z.
+function warung_sign() {
+  const m = new Mesh(), px = 0.046, word = 'WARUNG', left = -(word.length * 6 - 1) * px / 2;
+  for (const x of [-0.82, 0.82]) m.rod([[x, 0, 0], [x, 2.22, 0]], 0.042, dark);
+  m.box([0, 1.92, 0], [1.8, 0.48, 0.06], accent);
+  m.box([0, 2.21, 0], [1.94, 0.07, 0.12], wood);
+  m.rod([[0.62, 1.68, 0.05], [0.62, 1.56, 0.05]], 0.005, dark, 3);
+  lantern(m, [0.62, 1.45, 0.05], 0.1);
+  [...word].forEach((letter, k) => LETTERS[letter].forEach((row, j) => [...row].forEach((on, i) => {
+    if (on !== '1') return;
+    const x = left + (k * 6 + i) * px, y = 1.92 + (2 - j) * px;
+    m.sheet([[x, y - px / 2, 0.036], [x + px, y - px / 2, 0.036], [x + px, y + px / 2, 0.036], [x, y + px / 2, 0.036]], pale);
+  })));
+  return m;
+}
+
+/// A low eating table, its cloth tinted per copy, with two stools and two glasses.
+function warung_table() {
+  const m = new Mesh();
+  m.box([0, 0.72, 0], [1.2, 0.05, 0.7], accent, { region: BATIK, tile: 3 });
+  for (const x of [-0.52, 0.52]) for (const z of [-0.28, 0.28]) m.rod([[x, 0, z], [x, 0.7, z]], 0.026, wood);
+  for (const z of [-0.62, 0.62]) {
+    m.box([0.1, 0.44, z], [0.34, 0.05, 0.3], wood, { region: WEAVE, tile: 2 });
+    for (const x of [-0.04, 0.24]) for (const d of [-0.1, 0.1]) m.rod([[x, 0, z + d], [x, 0.42, z + d]], 0.018, wood, 4);
+  }
+  for (const [x, hex] of [[-0.25, '#e8a21f'], [0.3, '#d9ecef']]) m.loft([[0.745, 0.035], [0.87, 0.045]].map(([y, r]) => ({ c: [x, y, 0.05], rx: r, rz: r })), 8, { color: rgb(hex) });
+  return m;
+}
+
+/// A bin and two tied bags.
+function trash() {
+  const m = new Mesh();
+  m.loft([[0, 0.22], [0.6, 0.27]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, { color: rgb('#2f6b4a') }, { region: WEAVE, tile: [8, 1] });
+  m.ball([0, 0.6, 0], [0.25, 0.09, 0.25], { color: rgb('#c9bfa6') }, { seg: 10, rows: 5 });
+  for (const [x, z, r, hex] of [[0.46, 0.08, 0.2, '#26282c'], [0.3, -0.34, 0.17, '#c7cbd2']]) { m.ball([x, r * 0.8, z], [r, r * 0.85, r * 0.9], { color: rgb(hex) }, { seg: 8, rows: 6 }); m.rod([[x, r * 1.55, z], [x + 0.03, r * 2, z]], 0.035, { color: rgb(hex) }, 4); }
+  return m;
+}
+
+/// An umbul-umbul: the tall feast-day banner that curls with its bamboo and waves.
+function umbul() {
+  const m = new Mesh(), cloth = { slot: FLAG }, rows = 10;
+  m.rod([[0, 0, 0], [0, 3.4, 0], [0.05, 4.1, 0], [0.22, 4.6, 0], [0.5, 4.82, 0]], 0.03, bamboo, 5);
+  const row = i => {
+    const t = i / rows, y = 4.62 - t * 3.3, inner = i ? 0.04 : 0.22, wide = 0.1 + Math.sin(Math.PI * Math.min(1, t * 1.12)) * 0.36;
+    return [m.vertex([inner, y, 0], [0.5, 0.15], cloth, [0, 0, 0]), m.vertex([inner + wide, y - 0.03, 0], [0.5, 1], cloth, [0, 0, 0])];
+  };
+  for (let i = 1, last = row(0); i <= rows; i++) { const next = row(i); m.tri(last[0], last[1], next[1]); m.tri(last[0], next[1], next[0]); last = next; }
+  return m;
+}
+
+/// Two poles twelve metres apart along x, and the wires that sag between them.
+function cable_span() {
+  const m = new Mesh(), concrete = { color: rgb('#8a857c') };
+  for (const x of [-6, 6]) { m.rod([[x, 0, 0], [x, 5.6, 0]], 0.09, concrete); m.box([x, 5.3, 0], [0.08, 0.08, 1.0], dark); m.box([x, 4.8, 0], [0.08, 0.08, 0.7], dark); }
+  for (const [y, z, sag] of [[5.36, -0.45, 0.35], [5.36, 0.45, 0.45], [4.86, -0.3, 0.6], [4.86, 0.3, 0.28]]) m.rod(Array.from({ length: 9 }, (_, i) => [i * 1.5 - 6, y - sag * 4 * (i / 8) * (1 - i / 8), z]), 0.012, dark, 3);
+  return m;
+}
+
 /// Worn on the head, modelled around the head joint's own origin (the neck).
 const WORN = {
   udeng: m => { m.loft([[0.17, 0.101], [0.215, 0.096]].map(([y, r]) => ({ c: [0, y, 0.004], rx: r, rz: r * 1.1 })), 14, accent, { caps: false, region: BATIK, tile: [4, 1] }); m.sheet([[-0.035, 0.19, -0.11], [0.035, 0.19, -0.11], [0.015, 0.27, -0.1], [-0.01, 0.3, -0.095]], accent, { region: BATIK }); },
@@ -656,6 +796,7 @@ const WORN = {
 
 const PROPS = {
   jukung, candi_bentar: candi, meru, statue, stall, tedung, lantern_post, penjor, string_lights, paving, gebogan, canang, terrace, sprout,
+  scooter, parked_van, crates, pot_plant, warung_sign, warung_table, trash, umbul, cable_span, tedung_hand,
   ...Object.fromEntries(Object.entries(BASKETS).map(([name, fill]) => [name, () => { const m = new Mesh(); weave(m, 0.3, 0.24); fill(m); return m; }])),
   ...Object.fromEntries(Object.entries(WORN).map(([name, make]) => [name, () => { const m = new Mesh(); make(m); return m; }])),
 };

@@ -29,6 +29,7 @@ layout(location = 11) in vec3 iAccent;
 uniform mat4 uViewProj;
 uniform highp sampler2D uBones;
 uniform int uRigged;
+uniform float uTime;
 out vec3 vWorld, vNormal, vColor, vAccent, vAlt;
 out vec2 vUv;
 flat out int vSlot, vBare;
@@ -43,12 +44,13 @@ void main() {
     p = vec3(dot(r0, vec4(aPos, 1.0)), dot(r1, vec4(aPos, 1.0)), dot(r2, vec4(aPos, 1.0)));
     n = vec3(dot(r0.xyz, aNormal), dot(r1.xyz, aNormal), dot(r2.xyz, aNormal));
   }
+  vSlot = int(aColor.a * 8.0 + 0.5);
+  if (vSlot == 8) p.z += sin(uTime * 2.3 - p.y * 2.4 + iPlace.x * 1.7 + iPlace.z) * 0.2 * aUV.y;      // a flag, freer at its free edge
   float c = cos(-iPlace.w), s = sin(-iPlace.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
   vWorld = turn * (p * iSkin.w) + iPlace.xyz;
   vNormal = turn * n;
-  vSlot = int(aColor.a * 8.0 + 0.5);
-  vec3 tint = vSlot == 1 ? iSkin.rgb : vSlot == 2 ? iTop.rgb : vSlot == 3 ? iBottom : vSlot == 4 ? iHair : vSlot == 5 ? iAccent : vec3(1.0);
+  vec3 tint = vSlot == 1 ? iSkin.rgb : vSlot == 2 ? iTop.rgb : vSlot == 3 ? iBottom : vSlot == 4 ? iHair : vSlot == 5 || vSlot == 8 ? iAccent : vec3(1.0);
   vColor = aColor.rgb * tint;
   vAccent = iAccent;
   vAlt = aColor.rgb * (aUV.x > 89.0 ? iHair : iAccent);             // what a person's atlas paints over: hair on the head, else the accent
@@ -224,13 +226,13 @@ export class ModelLayer {
 
   has(name) { return this.models.has(name); }
 
-  /// Copies that never move: {x, y, z, yaw, scale, accent...}. Drawn while the camera is within `reach` metres.
+  /// Copies that never move: {x, y, z, yaw, scale, accent...}. Drawn while the camera is within `reach` metres of one.
   place(name, copies, reach = 1500) {
     const model = this.models.get(name);
     if (!model || !copies.length) return;
     model.list = []; for (const c of copies) this.pack(model.list, c, 0);
     model.fixed = true; model.reach = reach;
-    model.at = [copies.reduce((s, c) => s + c.x, 0) / copies.length, copies.reduce((s, c) => s + c.z, 0) / copies.length];
+    model.placed = model.list.length;                            // copies added later in a frame go after these
     this.send(model);
   }
 
@@ -241,7 +243,7 @@ export class ModelLayer {
 
   begin() {
     this.row = 0; this.blobs.length = 0;
-    for (const model of this.models.values()) if (!model.fixed) model.list.length = 0;
+    for (const model of this.models.values()) model.list.length = model.fixed ? model.placed : 0;
   }
 
   /// One moving copy for this frame. A skinned one is posed; where its head is comes back, in world space.
@@ -267,7 +269,8 @@ export class ModelLayer {
 
   commit() {
     const gl = this.renderer.gl;
-    for (const model of this.models.values()) if (!model.fixed) this.send(model);
+    for (const model of this.models.values())                      // placed ones only when something was added, or must go
+      if (!model.fixed || model.list.length > model.placed || model.used * STRIDE > model.placed) this.send(model);
     if (this.row) {
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
@@ -278,13 +281,23 @@ export class ModelLayer {
     gl.activeTexture(gl.TEXTURE0);
   }
 
+  /// Whether a model has something to draw from `eye`. The copies of one model stand all over a town:
+  /// it is the nearest that counts, not their middle.
+  shown(model, eye) {
+    if (!model.used) return false;
+    if (!model.fixed || !eye) return true;
+    const reach = model.reach * model.reach;
+    for (let i = 0; i < model.placed; i += STRIDE) if ((model.list[i] - eye[0]) ** 2 + (model.list[i + 2] - eye[2]) ** 2 <= reach) return true;
+    return false;
+  }
+
   instances(program, eye, stats) {
     const gl = this.renderer.gl;
     gl.uniform1i(program.at('uBones'), 4);
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
     for (const model of this.models.values()) {
-      if (!model.used || (model.fixed && eye && Math.hypot(model.at[0] - eye[0], model.at[1] - eye[2]) > model.reach)) continue;
+      if (!this.shown(model, eye)) continue;
       gl.uniform1i(program.at('uRigged'), model.rig ? 1 : 0);
       if (stats) { gl.uniform1i(program.at('uMask'), model.paint); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, model.texture); gl.uniform1i(program.at('uAtlas'), 3); }
       gl.bindVertexArray(model.vao);
@@ -328,10 +341,10 @@ export class ModelLayer {
 // ------------------------------------------------------------------------------------------------ the stage
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const BIG = new Set(['jukung', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving']);      // seen from anywhere in town
+const BIG = new Set(['jukung', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'parked_van', 'warung_sign']);      // seen from anywhere in town
 
 // The light each thing gives by evening: [along its own x, up, reach].
-const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]] };
+const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]] };
 const CLIP = { idle: 'idle', walk: 'walk', run: 'walk', talk: 'talk', wave: 'wave', work: 'work', sit: 'sit', carry: 'carry' };
 const PEOPLE = ['man', 'man_shorts', 'woman'];
 const WORN = ['udeng', 'hat', 'cap', 'flower'];
@@ -361,7 +374,7 @@ export class Stage {
   }
 
   async load() {
-    const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung', 'sprout'];
+    const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung_hand', 'sprout'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     this.arrange();
     this.ready = true;
@@ -441,7 +454,7 @@ export class Stage {
     if (p.clip !== 'sit') this.layer.blob(p.x, p.y, p.z, 0.34);
     if (d < 60) for (const worn of p.look.worn) this.layer.add(worn, { x: head.x, y: head.y, z: head.z, yaw: p.heading, accent: worn === 'flower' ? p.look.flower : worn === 'cap' ? p.look.bottom : p.look.accent });
     if (p.load === 'gebogan') this.layer.add('gebogan', { x: head.x, y: head.y + 0.26, z: head.z, yaw: p.heading });
-    if (p.load === 'tedung') this.layer.add('tedung', { x: p.x + Math.cos(p.heading) * 0.34, y: p.y + 0.35, z: p.z + Math.sin(p.heading) * 0.34, accent: p.shade });
+    if (p.load === 'tedung') this.layer.add('tedung_hand', { x: p.x + Math.cos(p.heading) * 0.26, y: p.y, z: p.z + Math.sin(p.heading) * 0.26, accent: p.shade });
     return true;
   }
 

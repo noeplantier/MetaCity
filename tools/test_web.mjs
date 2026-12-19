@@ -9,7 +9,10 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
-import { Renderer, forNight, GRADES } from '../web/js/renderer.js';
+import { Renderer, forNight, GRADES, LIT } from '../web/js/renderer.js';
+import { ModelLayer } from '../web/js/models.js';
+import { TOWNS } from '../web/js/story-data.js';
+import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
@@ -229,7 +232,7 @@ test('the night changes nothing by day or by golden hour', () => {
   const scene = { lamps: [[0, 4, 0, 16]] };
   assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: false }, { eye: [0, 2, 0] }), 0);
   assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: true }, { eye: [0, 2, 0] }), 1);
-  assert.match(renderer, /if \(this\.evening\) this\.drawGlows\(frame\);/);
+  assert.match(renderer, /if \(this\.evening\) \{ this\.drawBeams\(frame\); this\.drawGlows\(frame\); \}/);
 });
 
 test('the cinema colours: teal shadows, warm lights, and no colour turned inside out', () => {
@@ -258,4 +261,49 @@ test('the finishing is for the golden hour and the evening only', () => {
   assert.deepEqual(Object.keys(GRADES).sort(), ['evening', 'golden']);
   assert.match(renderer, /this\.looks\[mood\] \|\|= this\.lookTexture\(mood\)/);
   assert.match(renderer, /c = texture\(uLook, /);                                   // the table is read, not only made
+});
+
+test('what the procession carries is drawn each frame and then forgotten', () => {
+  const gl = new Proxy({}, { get: () => () => {} });
+  const layer = Object.assign(Object.create(ModelLayer.prototype), { renderer: { gl }, models: new Map(), blobs: [], row: 0, blobShape: {}, bones: new Float32Array(1) });
+  const parasol = { list: [], instances: {} };
+  layer.models.set('tedung', parasol);
+  layer.place('tedung', [{ x: 1, y: 0, z: 1 }, { x: 3, y: 0, z: 1 }]);
+  for (let frame = 0; frame < 5; frame++) { layer.begin(); layer.add('tedung', { x: 2, y: 0, z: 2 }); layer.commit(); }
+  assert.equal(parasol.used, 3, 'the two that stand, and the one carried');
+  assert.equal(parasol.list.length, 3 * 21, 'nothing piles up frame after frame');
+  layer.begin(); layer.commit();
+  assert.equal(parasol.used, 2, 'and the carried one goes when its bearer does');
+});
+
+test('headlights are for what drives', () => {
+  assert.deepEqual([...LIT].filter(kind => !KINDS.includes(kind)), []);
+  for (const kind of ['person', 'walker', 'train', 'boat', 'lamp']) assert.ok(!LIT.has(kind), kind);
+});
+
+test('the street clutter is solid, and walls in no neighbour and no procession', () => {
+  const { scene, npcs } = TOWNS.Canggu;
+  const loose = new Set(['scooter', 'parked_van', 'crates', 'pot_plant', 'warung_table', 'trash', 'umbul']);
+  const clutter = scene.props.filter(p => loose.has(p.model));
+  assert.ok(clutter.length >= 40, `${clutter.length} things stand about`);
+  const solids = clutter.map(p => scene.solids.find(s => s.r && s.x === p.x && s.z === p.z));
+  assert.ok(solids.every(Boolean), 'each one takes its room');
+  const path = scene.procession.path;
+  for (const s of solids) {
+    for (const n of npcs) assert.ok(Math.hypot(n.x - s.x, n.z - s.z) > s.r + 0.6, `(${s.x}, ${s.z}) crowds ${n.id}`);
+    path.forEach((a, i) => {
+      const b = path[(i + 1) % path.length], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.max(0, Math.min(1, ((s.x - a[0]) * dx + (s.z - a[1]) * dz) / (dx * dx + dz * dz)));
+      assert.ok(Math.hypot(s.x - a[0] - dx * f, s.z - a[1] - dz * f) > s.r + 0.3, `(${s.x}, ${s.z}) stands in the procession's way`);
+    });
+  }
+});
+
+test('a placed thing is drawn when one of its copies is near, wherever the others stand', () => {
+  const gl = new Proxy({}, { get: () => () => {} });
+  const layer = Object.assign(Object.create(ModelLayer.prototype), { renderer: { gl }, models: new Map(), blobs: [], row: 0 });
+  const crates = { list: [], instances: {} };
+  layer.models.set('crates', crates);
+  layer.place('crates', [{ x: 0, y: 0, z: 0 }, { x: 600, y: 0, z: 0 }], 120);
+  for (const x of [0, 100, 600, 700]) assert.ok(layer.shown(crates, [x, 2, 0]), `from ${x}`);
+  for (const x of [300, 800, -200]) assert.ok(!layer.shown(crates, [x, 2, 0]), `from ${x}`);
 });

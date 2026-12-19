@@ -1461,6 +1461,32 @@ void main() {
   outColor = vec4(vec3(1.0, 0.60, 0.26) * (0.45 * exp(-r * 20.0) + 0.14 * (1.0 - r) * (1.0 - r)), 1.0);
 }`;
 
+// What a vehicle's headlights lay on the road: a fan from its front, on the same instances as its shade.
+const BEAM_VS = `#version 300 es
+layout(location = 0) in vec2 aCorner;
+layout(location = 3) in vec4 aPlace;
+layout(location = 4) in vec2 aHead;
+uniform mat4 uViewProj;
+uniform vec2 uSize;
+out vec2 vAt;
+void main() {
+  float along = aCorner.x * 0.5 + 0.5;                                        // 0 at the lamps, 1 where the light dies
+  vAt = vec2(along, aCorner.y);
+  vec2 p = vec2(uSize.x * aPlace.w * 0.8 + along * 6.5, aCorner.y * (uSize.y * aPlace.w * 0.7 + along * 1.2));
+  vec3 world = vec3(p.x * aHead.x - p.y * aHead.y, 0.16, p.x * aHead.y + p.y * aHead.x) + aPlace.xyz;
+  gl_Position = uViewProj * vec4(world, 1.0);
+}`;
+const BEAM_FS = `#version 300 es
+precision mediump float;
+in vec2 vAt;
+out vec4 outColor;
+void main() {
+  float fade = pow(1.0 - vAt.x, 1.4) * smoothstep(0.0, 0.08, vAt.x) * (1.0 - smoothstep(0.35, 1.0, abs(vAt.y)));
+  outColor = vec4(vec3(1.0, 0.86, 0.62) * fade * 0.8, 1.0);
+}`;
+// the movers that carry lamps in front of them
+export const LIT = new Set(['car', 'suv', 'van', 'taxi', 'decker', 'bus', 'scooter']);
+
 const BLOB_VS = `#version 300 es
 layout(location = 0) in vec2 aCorner;
 layout(location = 3) in vec4 aPlace;
@@ -1948,6 +1974,7 @@ export class Renderer {
       drone: this.program(DRONE_VS, COMMON + DRONE_FS),
       blob: this.program(BLOB_VS, BLOB_FS),
       glow: this.program(GLOW_VS, GLOW_FS),
+      beam: this.program(BEAM_VS, BEAM_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
       shadowRelief: this.program(RELIEF_SHADOW_VS, EMPTY_FS),
@@ -2854,6 +2881,23 @@ export class Renderer {
     this.stats.draws++; this.stats.tris += 2 * lamps.count;
   }
 
+  /// Headlights on the road, by evening.
+  drawBeams(frame) {
+    const gl = this.gl, beam = this.programs.beam;
+    const lit = (this.scene?.traffic || []).filter(g => g.instances && LIT.has(KINDS[g.kind]));
+    if (!lit.length) return;
+    gl.useProgram(beam.program);
+    gl.uniformMatrix4fv(beam.at('uViewProj'), false, frame.viewProj);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    for (const group of lit) {
+      gl.uniform2fv(beam.at('uSize'), SHADE[KINDS[group.kind]]);
+      gl.bindVertexArray(group.shade);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, group.instances);
+      this.stats.draws++; this.stats.tris += 2 * group.instances;
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true);
+  }
+
   draw(frame) {
     const gl = this.gl, scene = this.scene;
     const sMode = frame.shadowMode ?? 2;
@@ -2992,7 +3036,7 @@ export class Renderer {
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (frame.drone) this.drawDrone(frame);
-    if (this.evening) this.drawGlows(frame);
+    if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
     if (film) this.develop(film);
     gl.bindVertexArray(null);
   }
