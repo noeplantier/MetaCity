@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
-import { Renderer, forNight, GRADES, LIT } from '../web/js/renderer.js';
+import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
 import { KINDS } from '../web/js/traffic.js';
@@ -306,4 +306,41 @@ test('a placed thing is drawn when one of its copies is near, wherever the other
   layer.place('crates', [{ x: 0, y: 0, z: 0 }, { x: 600, y: 0, z: 0 }], 120);
   for (const x of [0, 100, 600, 700]) assert.ok(layer.shown(crates, [x, 2, 0]), `from ${x}`);
   for (const x of [300, 800, -200]) assert.ok(!layer.shown(crates, [x, 2, 0]), `from ${x}`);
+});
+
+const lit = (evening, golden) => {
+  const scene = { mood: { elevation: 40, azimuth: 200, sun: '#fff2d0', zenith: '#4a8ad8', horizon: '#c8dcea', bounce: '#8a8a70' },
+    profile: { atmosphere: { depthDensity: 0.0003, hazeWarmth: 0.2 }, facade: { emissive: 0.1 } }, look: { atmo: [0, 1, 0, 0], depth: [0.0003, 0.008] } };
+  Renderer.prototype.applyLighting.call({ scene, evening }, golden);
+  return scene;
+};
+
+test('by day the sky and the air are the ones that light the streets', () => {
+  const day = lit(false, false);
+  assert.equal(day.skyTop, day.zenith);
+  assert.equal(day.skyLow, day.horizon);
+  assert.deepEqual(day.away, [0.60, 0.72, 0.88]);
+  assert.deepEqual(day.look.depth, [0.0003, 0.008]);
+  const renderer = read('js/renderer.js');
+  assert.match(renderer, /const painting = this\.evening \|\| this\.goldenHour;/);
+  assert.match(renderer, /this\.use\(painting \? 'skyDusk' : 'sky', frame\)/);
+});
+
+test('golden hour and evening have painted skies of their own, and thicker air', () => {
+  for (const [scene, sky] of [[lit(false, true), SKIES.golden], [lit(true, false), SKIES.evening]]) {
+    assert.equal(scene.skyTop, sky.top);
+    assert.equal(scene.skyLow, sky.low);
+    assert.ok(scene.look.depth[0] > 0.0003 * 1.3);
+  }
+  const [r, , b] = SKIES.evening.top;
+  assert.ok(b > r * 4, 'the evening zenith is navy');
+  assert.ok(SKIES.golden.low[0] > SKIES.golden.low[2] * 2, 'the golden horizon is warm');
+});
+
+test('a painted colour comes through the tone curve as it was given', () => {
+  const tone = c => Math.sqrt(Math.min(1, Math.max(0, (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14))));
+  assert.ok(read('js/renderer.js').includes('c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);'), 'the curve this test inverts');
+  for (const hex of ['#140c42', '#685694', '#f4b375', '#000000', '#ffffff']) {
+    unTone(hex).forEach((c, i) => assert.ok(Math.abs(tone(c) - parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255) < 0.004, `${hex} channel ${i}: ${tone(c)}`));
+  }
 });
