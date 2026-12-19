@@ -79,6 +79,7 @@ function hook() {
     const [w, h] = rest.length >= 6 ? [rest[0], rest[1]] : [rest[2]?.width || 0, rest[2]?.height || 0];
     keep(texture(target), target + ':' + level, w * h * bpp(format));
   });
+  wrap('texImage3D', (target, level, format, w, h, d) => keep(texture(target), target + ':' + level, w * h * d * bpp(format)));
   wrap('texStorage2D', (target, levels, format, w, h) => {
     let size = 0;
     for (let l = 0; l < levels; l++) size += Math.max(1, w >> l) * Math.max(1, h >> l) * bpp(format);

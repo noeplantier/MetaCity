@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
+import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { headTexel } from './people_atlas.mjs';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
@@ -160,4 +161,50 @@ test('a crowd does not move as one', () => {
   const known = new Set(person('man').gltf.json.animations.map(a => a.name));
   for (const pose of [...idle, ...walk]) assert.ok(known.has(pose.clip), `no clip ${pose.clip}`);
   assert.equal(new Set(person('woman').gltf.json.animations.map(a => a.name)).size, known.size);
+});
+
+test('every painted surface repeats without a seam and leaves the colour as it is on average', () => {
+  const data = paintSurfaces();
+  assert.equal(data.length, SIZE * SIZE * 2 * LAYERS.length);
+  LAYERS.forEach((name, layer) => {
+    const tone = (x, y) => data[(layer * SIZE * SIZE + y * SIZE + x) * 2];
+    let sum = 0, squares = 0;
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { sum += tone(x, y); squares += tone(x, y) ** 2; }
+    const mean = sum / SIZE ** 2;
+    assert.ok(Math.abs(mean - 128) < 2, `${name} averages ${mean.toFixed(1)}`);
+    assert.ok(Math.sqrt(squares / SIZE ** 2 - mean ** 2) > 8, `${name} is flat`);
+    for (const [axis, at] of [['across', tone], ['down', (x, y) => tone(y, x)]]) {
+      const steps = Array.from({ length: SIZE }, (_, x) => {          // the average jump from one line of texels to the next
+        let step = 0;
+        for (let y = 0; y < SIZE; y++) step += Math.abs(at(x, y) - at((x + 1) % SIZE, y));
+        return step / SIZE;
+      });
+      const seam = steps.pop();
+      assert.ok(seam <= Math.max(...steps) * 1.05, `${name} shows a seam ${axis}: ${seam.toFixed(1)}`);
+    }
+  });
+});
+
+test('by day the viewer is never painted', () => {
+  assert.equal(painted({}), false);
+  assert.equal(painted({ stylized: false, goldenHour: false, evening: false }), false);
+  for (const on of ['stylized', 'goldenHour', 'evening']) assert.equal(painted({ [on]: true }), true, on);
+});
+
+test('no shader reads the painted surfaces outside its switch', () => {
+  let reads = 0;
+  for (const file of ['js/renderer.js', 'js/models.js']) {
+    const source = read(file), switched = [];
+    for (const open of source.matchAll(/if \(uPaint > 0\.5[^{]*\{/g)) {
+      let depth = 1, end = open.index + open[0].length;
+      for (; depth > 0 && end < source.length; end++) depth += source[end] === '{' ? 1 : source[end] === '}' ? -1 : 0;
+      switched.push([open.index, end]);
+    }
+    for (const use of source.matchAll(/texture(Grad)?\(uSurf/g)) {
+      reads++;
+      assert.ok(switched.some(([from, to]) => use.index > from && use.index < to), `${file} reads uSurf whatever the view, at ${use.index}`);
+    }
+  }
+  assert.ok(reads >= 9, `only ${reads} reads found`);
+  assert.match(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\), painted\(this\) \? 1 : 0\)/);
 });

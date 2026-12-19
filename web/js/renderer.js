@@ -8,6 +8,7 @@ import { moverShapes, SHADE } from './vehicles.js';
 import { sub, cross, dot, unit, triangle, kitShapes } from './shapes.js';
 import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js';
 import { islandShapes } from './island.js';
+import { paintSurfaces, painted, SIZE as SURFACE, LAYERS as SURFACES } from './surfaces.js';
 import { getLookProfile, LOD, hexLinear, hexRgb } from './look.js';
 
 export const MOODS = {
@@ -32,6 +33,12 @@ const srgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linear = hex => srgb(hex).map(v => v * v);
 
 // ---------------------------------------------------------------------------------- shaders
+
+/// The painted pictures (surfaces.js), for the shaders that lay them on what they draw.
+export const SURFLIB = `
+uniform mediump sampler2DArray uSurf;   // tone and marks: grass 0, earth 1, sand 2, asphalt 3, plaster 4, paving 5
+uniform float uPaint;                   // 1 in the Island Story, the golden hour and the evening; at 0 not a pixel changes
+`;
 
 export const COMMON = `#version 300 es
 precision highp float;
@@ -241,7 +248,7 @@ void main() {
   gl_Position = uViewProj * vec4(pos, 1.0);
 }`;
 
-const BUILDING_FS = COMMON + `
+const BUILDING_FS = COMMON + SURFLIB + `
 in vec3 vWorld;
 in vec3 vNormal;
 in vec2 vUV;
@@ -802,6 +809,18 @@ void main() {
     albedo = vColour.rgb * grain;
   }
 
+  if (uPaint > 0.5 && vMat != 27 && vMat != 28) {    // weathered walls and roofs: not glass, not what glows, not water
+    float bare = (1.0 - clamp(gloss, 0.0, 1.0)) * (1.0 - step(0.001, dot(emissive, vec3(1.0))));
+    float upright = 1.0 - smoothstep(0.4, 0.7, abs(N.y));
+    vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
+    vec2 at = mix(vWorld.xz, vec2(dot(vWorld.xz, along), vWorld.y), step(0.5, upright)) / 3.0;
+    vec2 s = texture(uSurf, vec3(at, 4.0)).rg;
+    albedo *= 1.0 + (s.r - 0.5) * 0.9 * bare;
+    float damp = upright * (1.0 - smoothstep(0.3, 3.5, hy));
+    albedo = mix(albedo, albedo * vec3(0.66, 0.68, 0.56), s.g * (0.2 + 0.45 * damp) * bare);
+    albedo *= 1.0 - 0.22 * upright * (1.0 - smoothstep(0.0, 0.8, hy)) * bare;           // what the street throws up
+  }
+
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = ndl > 0.0 ? sunShadow(vWorld, N) : 0.0;
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -882,7 +901,7 @@ float offShore(float blurred, vec4 box, vec2 p) {
 // sixteen directions, to tell how far the mapped buildings reach
 const WAYS = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
 
-const GROUND_FS = COMMON + WATERLIB + WETLIB + `
+const GROUND_FS = COMMON + SURFLIB + WATERLIB + WETLIB + `
 const vec2 WAYS[16] = vec2[16](${WAYS.map(([x, z]) => `vec2(${x.toFixed(6)}, ${z.toFixed(6)})`).join(', ')});
 uniform float uReach[16];
 float beyondCity(vec2 p) {
@@ -935,7 +954,7 @@ void main() {
     if (uWetMode == 1) discard;
   }
   vec3 albedo;
-  float mirror = 0.0;
+  float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
 
   if (vKind == 19) {                                 // open ground
     albedo = uLand * (0.90 + 0.12 * fine + 0.14 * (noise(p * 0.02) - 0.5));
@@ -946,6 +965,7 @@ void main() {
     }
     float open = (1.0 - smoothstep(0.0, 0.09, info.r)) * (1.0 - smoothstep(0.0, 0.3, info.b));
     if (uFields == 1 && open > 0.0) {                // rice paddies where nothing is built
+      crop = open;
       vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
       q += (vec2(noise(p * 0.021), noise(p * 0.021 + 37.0)) - 0.5) * 30.0;       // banks follow the land
       vec2 size = vec2(24.0, 14.0);
@@ -955,9 +975,9 @@ void main() {
       vec3 rice = pick < 0.34 ? vec3(0.29, 0.50, 0.15) : pick < 0.62 ? vec3(0.44, 0.60, 0.20) : pick < 0.82 ? vec3(0.66, 0.59, 0.27) : vec3(0.27, 0.43, 0.42);
       rice *= 0.88 + 0.24 * noise(p * 0.11 + pick * 40.0);
       float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
-      rice *= 0.9 + 0.16 * row + 0.12 * (noise(q * 0.3) - 0.5);
+      rice *= 0.9 + (0.16 - 0.10 * uPaint) * row + 0.12 * (noise(q * 0.3) - 0.5);
       float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
-      float close_ = 1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0);
+      float close_ = (1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0)) * (1.0 - uPaint);    // painted: blades, not a grid of clumps
       vec2 spot_ = q / vec2(0.34, 0.8), tuft = fract(spot_) - 0.5;
       float clump = 1.0 - smoothstep(0.2, 0.55, length(tuft * vec2(1.0, 0.7) + 0.35 * vec2(hash21(floor(spot_)) - 0.5, hash21(floor(spot_) + 7.0) - 0.5)));
       vec3 between = pick >= 0.82 ? vec3(0.34, 0.47, 0.40) : rice * 0.80;          // flooded, or bare earth
@@ -998,7 +1018,7 @@ void main() {
     albedo *= 1.0 - 0.10 * uLookStreet.x * kerb * (1.0 - far);
   } else if (vKind == 1) {
     albedo = mix(vec3(0.38, 0.55, 0.26), vec3(0.50, 0.63, 0.32), broad) * (0.9 + 0.2 * fine);
-    albedo *= 0.95 + 0.1 * band((p.x + p.y) / 6.0, 0.0, 0.5, (wp.x + wp.y) / 6.0);       // mown stripes
+    albedo *= mix(0.95 + 0.1 * band((p.x + p.y) / 6.0, 0.0, 0.5, (wp.x + wp.y) / 6.0), 1.0, uPaint);       // mown stripes
   }
   else if (vKind == 2) albedo = vec3(0.23, 0.38, 0.20) * (0.85 + 0.3 * fine);
   else if (vKind == 3) albedo = mix(vec3(0.46, 0.50, 0.30), vec3(0.58, 0.56, 0.38), broad) * (0.9 + 0.2 * fine);
@@ -1053,6 +1073,73 @@ void main() {
     }
   }
 
+  if (uPaint > 0.5 && vKind != 20 && vKind != 21) {  // the painted pictures, and what lies about on them
+    vec2 dx = dFdx(p), dy = dFdy(p);
+    mat2 askew = mat2(0.8, 0.6, -0.6, 0.8);           // turned, so no blade or leaf lines up with the streets
+    vec2 a = askew * p, ax = askew * dx, ay = askew * dy;
+    float closeUp = 1.0 - smoothstep(30.0, 90.0, length(vWorld - uEye));
+    bool road = vKind >= 11 && vKind <= 17;
+    bool soil = (uCity == 4 && (vKind == 19 || vKind == 0)) || (vKind >= 1 && vKind <= 7);
+    float green = max(smoothstep(0.01, 0.09, albedo.g - max(albedo.r, albedo.b)), crop);
+    if (road) {
+      vec2 s = textureGrad(uSurf, vec3(p / 3.6, 3.0), dx / 3.6, dy / 3.6).rg;
+      albedo *= (1.0 + (s.r - 0.5) * 0.8) * (1.0 - 0.10 * s.g);          // grit, cracks and mended patches
+    } else if (vKind == 9) {
+      vec2 s = textureGrad(uSurf, vec3(p / 3.0, 2.0), dx / 3.0, dy / 3.0).rg;
+      albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
+    } else if (vKind == 10 || vKind == 18) {
+      vec2 s = textureGrad(uSurf, vec3(p / 2.4, 5.0), dx / 2.4, dy / 2.4).rg;
+      albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.85), vec3(0.30, 0.38, 0.17), s.g * 0.6);
+    } else if (soil) {
+      vec2 g = textureGrad(uSurf, vec3(a / 2.6, 0.0), ax / 2.6, ay / 2.6).rg;
+      vec2 e = textureGrad(uSurf, vec3(p / 3.2, 1.0), dx / 3.2, dy / 3.2).rg;
+      vec3 leafy = mix(albedo * (1.0 + (g.r - 0.5) * 0.9), albedo * vec3(1.22, 1.03, 0.72), g.g * 0.4);
+      vec3 bare = mix(albedo * (1.0 + (e.r - 0.5) * 0.75), vec3(0.48, 0.35, 0.19), e.g * 0.55);
+      albedo = mix(bare, leafy, green);
+    } else {
+      vec2 s = textureGrad(uSurf, vec3(p / 3.0, 4.0), dx / 3.0, dy / 3.0).rg;
+      albedo *= 1.0 + (s.r - 0.5) * 0.6 - 0.12 * s.g;
+    }
+    vec2 wide = textureGrad(uSurf, vec3(a / 19.0, 4.0), ax / 19.0, ay / 19.0).rg;    // large stains, which hide the repeat
+    albedo *= 1.0 + (wide.r - 0.5) * 0.5;
+    if (road) {                                        // manhole covers
+      vec2 cell = floor(p / 19.0);
+      float r = length(p - (cell + 0.25 + 0.5 * vec2(hash21(cell), hash21(cell + 5.0))) * 19.0);
+      if (hash21(cell + 11.0) > 0.45 && r < 0.6) {
+        albedo = mix(albedo, vec3(0.25, 0.22, 0.20) * (0.85 + 0.3 * step(0.5, fract(r * 9.0))), 1.0 - smoothstep(0.37, 0.37 + wp.x, r));
+        albedo *= 1.0 - 0.4 * (1.0 - smoothstep(0.015, 0.015 + wp.x, abs(r - 0.39)));
+      }
+    }
+    if (road || vKind == 10) {                         // puddles
+      float wetted = noise(p * 0.27 + 41.0) * 0.8 + noise(p * 1.1) * 0.2;
+      float pool = smoothstep(0.77, 0.80, wetted);
+      albedo *= 1.0 - 0.14 * smoothstep(0.70, 0.80, wetted);          // a damp ring, then the water and its sky
+      mirror = max(mirror, 0.9 * pool);
+    }
+    if (!road && closeUp > 0.0 && info.a > 0.02) {     // fallen leaves and frangipani, thickest under the trees
+      vec2 cell = floor(a / 0.22);
+      if (hash21(cell + 3.0) < info.a * 0.24) {
+        float turn = hash21(cell + 7.0) * 6.2832;
+        vec2 q = a / 0.22 - cell - 0.5 - 0.3 * (vec2(hash21(cell), hash21(cell + 9.0)) - 0.5);
+        q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+        vec3 colour = hash21(cell + 13.0) > 0.96 ? vec3(0.93, 0.89, 0.72) : mix(vec3(0.56, 0.45, 0.17), vec3(0.37, 0.25, 0.12), hash21(cell + 17.0));
+        albedo = mix(albedo, colour, (1.0 - smoothstep(0.75, 1.05, length(q / vec2(0.36, 0.17)))) * closeUp * (1.0 - far) * 0.85);
+      }
+    }
+    if ((road || vKind == 0 || vKind == 10) && closeUp > 0.0) {       // scraps of paper and wrappers
+      vec2 cell = floor(p / 2.7);
+      if (hash21(cell + 23.0) > 0.88) {
+        float turn = hash21(cell + 29.0) * 3.1416;
+        vec2 q = p - (cell + 0.2 + 0.6 * vec2(hash21(cell + 31.0), hash21(cell + 37.0))) * 2.7;
+        q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+        vec2 inside = 1.0 - smoothstep(vec2(0.1, 0.065) - wp, vec2(0.1, 0.065) + wp, abs(q));
+        vec3 colour = hash21(cell + 41.0) > 0.8 ? vec3(0.68, 0.30, 0.26) : hash21(cell + 43.0) > 0.6 ? vec3(0.34, 0.47, 0.68) : vec3(0.82, 0.80, 0.74);
+        albedo = mix(albedo, colour, inside.x * inside.y * closeUp);
+      }
+    }
+    if (uStyle > 0.5) albedo *= mix(vec3(1.0), vec3(0.83, 0.82, 0.9), green);      // the story's greens run deeper
+  }
+
   vec3 gN = cross(dFdx(vWorld), dFdy(vWorld));
   vec3 N = dot(gN, gN) > 1e-8 ? normalize(gN) : vec3(0.0, 1.0, 0.0);    // the slope of the hill; straight up on flat ground
   if (N.y < 0.0) N = -N;
@@ -1067,12 +1154,7 @@ void main() {
   float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));
   bool street = vKind == 0 || (vKind >= 10 && vKind <= 17);                    // pavements and carriageways
   vec3 ambient = mix(uHorizon, uZenith, 0.55) * (street ? 1.0 + uFill : 1.0);
-  if (uStyle > 0.5) {                                 // painted ground has a grain: patches, tufts, grit
-    float close = 1.0 - smoothstep(18.0, 70.0, length(vWorld - uEye));
-    vec2 turned = mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz;      // the finer grains lie askew, so no grid shows
-    albedo *= 1.0 + (noise(vWorld.xz * 0.31) - 0.5) * 0.2
-                  + ((noise(turned * 2.3) - 0.5) * 0.15 + (noise(turned.yx * 1.7 * 3.9 + 17.0) - 0.5) * 0.09 * close) * close;
-  }
+  if (uStyle > 0.5) albedo *= 1.0 + (noise(vWorld.xz * 0.31) - 0.5) * 0.2;       // the story's ground, in broad patches
   vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
   col += (lin(albedo) * 1.1 + 0.055) * lamplight(vWorld, vec3(0.0, 1.0, 0.0)) * uNight;      // even dark asphalt catches it
   if (mirror > 0.0) {
@@ -1801,6 +1883,7 @@ export class Renderer {
       grade: this.program(SKY_VS, GRADE_FS),
     };
     this.film = null;
+    this.surfaces = null;
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.broadLargest = Math.min(this.tier.shadowBroad || 4096, largest);
     this.broad = this.shadowBuffer(this.tier.shadowTexel ? 1024 : this.broadLargest);    // the whole district
@@ -2600,6 +2683,8 @@ export class Renderer {
     gl.uniform1f(p.at('uShadowMode'), frame.shadowMode ?? 2);
     gl.uniform1f(p.at('uStyle'), this.stylized ? 1 : 0);
     gl.uniform1f(p.at('uNight'), this.evening ? 1 : 0);
+    gl.uniform1f(p.at('uPaint'), painted(this) ? 1 : 0);
+    gl.uniform1i(p.at('uSurf'), 9);
     const lamps = this.nearLamps(frame);
     gl.uniform1i(p.at('uLampCount'), lamps);
     if (lamps) gl.uniform4fv(p.at('uLamps'), scene.lampsAt.data);
@@ -2638,6 +2723,19 @@ export class Renderer {
   /// `frame`: viewProj, eye, time, fogStart, fogRange, people (draw walkers), highlight (chunk, start,
   /// count) or null, and focus: where to sharpen shadows ({x, y, z, radius}), null for nowhere,
   /// undefined to leave them be.
+  /// The painted pictures, made the first time a painted view is drawn and kept from then on.
+  surfaceTexture() {
+    const gl = this.gl, texture = gl.createTexture(), finer = gl.getExtension('EXT_texture_filter_anisotropic');
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RG8, SURFACE, SURFACE, SURFACES.length, 0, gl.RG, gl.UNSIGNED_BYTE, paintSurfaces());
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (finer) gl.texParameterf(gl.TEXTURE_2D_ARRAY, finer.TEXTURE_MAX_ANISOTROPY_EXT, 4);      // the ground is seen aslant
+    gl.activeTexture(gl.TEXTURE0);
+    return texture;
+  }
+
   draw(frame) {
     const gl = this.gl, scene = this.scene;
     const sMode = frame.shadowMode ?? 2;
@@ -2650,8 +2748,9 @@ export class Renderer {
     }
     this.stats.draws = 0;
     this.stats.tris = 0;
+    if (painted(this) && !this.surfaces) this.surfaces = this.surfaceTexture();
     const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
-    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes;
+    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes + (this.surfaces ? SURFACE * SURFACE * SURFACES.length * 8 / 3 : 0);
     const film = scene && (this.evening || this.goldenHour) ? this.filmBuffers() : null;
     if (!film && this.film) this.dropFilm();
     gl.bindFramebuffer(gl.FRAMEBUFFER, film ? film.target : null);
