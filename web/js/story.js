@@ -15,6 +15,8 @@ const RADIUS = 0.5;               // the character's body
 const REACH = 3.8;                // how close one stands to talk
 const HEIGHT = 1.72;              // metres
 const MAP_RADIUS = 120;           // metres from the centre to the edge of the mini-map
+// a wide screen's lens is 60 degrees where it was 50: the camera steps in by as much, so the character keeps their size
+const STEP_IN = Math.tan(25 * Math.PI / 180) / Math.tan(30 * Math.PI / 180);
 const CORAL = '#ff7f61', LAGOON = '#0c3d44', SAND = '#f3e6c8', LEAF = '#6fcf8b';
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
@@ -350,8 +352,9 @@ export class Story {
     const { x, z } = this.s, c = this.cam, w = this.w;
     const eyeLine = w.ground(x, z) + 1.45;
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
-    let d = c.dist;
-    for (let t = 0.8; t <= c.dist; t += 0.5) {
+    const reach = c.dist * (w.wide() ? STEP_IN : 1);
+    let d = reach;
+    for (let t = 0.8; t <= reach; t += 0.5) {
       if (w.inside(x - hx * cp * t, eyeLine + sp * t, z - hz * cp * t)) { d = Math.max(2.2, t - 0.5); break; }
     }
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];

@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { prep } from './prep_asset.mjs';
+import { BUDGETS, prep } from './prep_asset.mjs';
+import { BUN, HEAD_SCALE, HEAD_Z, hairline, headAt, headOf, headUV, peopleAtlas, torsoUV } from './people_atlas.mjs';
 
 const TAU = Math.PI * 2;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -20,8 +21,11 @@ const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l,
 const SKIN = 1, TOP = 2, BOTTOM = 3, HAIR = 4, ACCENT = 5, WATER = 6;
 // Regions of the pattern atlas: the u coordinate is region * 10 + repeats.
 const GLOW = 7;                                       // lantern paper and bulbs, lit by evening
+const FLAG = 8;                                       // cloth tinted per copy that waves; uv.y says how far
 const PLAIN = 0, BATIK = 1, FLORAL = 2, POLENG = 3, BRICK = 4, WEAVE = 5;
 const reps = n => Math.min(n, 9.9);                    // ten or more repeats would run into the next region
+// Regions of the people's atlas (people_atlas.mjs): tiles 0 to 2 as above, creases, then the two unwraps.
+const CREASE = 3, TORSO = 8, HEAD = 9;
 
 // ------------------------------------------------------------------------------------------------ the mesh builder
 
@@ -112,56 +116,61 @@ class Mesh {
 // ------------------------------------------------------------------------------------------------ people
 
 // hips, chest, head, right arm, right forearm, left arm, left forearm, right thigh, right shin, left thigh, left shin
-const JOINTS = [[0, 0.93, 0], [0, 1.14, 0], [0, 1.49, 0], [0.19, 1.39, 0], [0.215, 1.1, 0], [-0.19, 1.39, 0], [-0.215, 1.1, 0], [0.09, 0.9, 0], [0.095, 0.49, 0], [-0.09, 0.9, 0], [-0.095, 0.49, 0]];
+const JOINTS = [[0, 0.93, 0], [0, 1.14, 0], [0, 1.49, 0], [0.2, 1.39, 0], [0.226, 1.1, 0], [-0.2, 1.39, 0], [-0.226, 1.1, 0], [0.09, 0.9, 0], [0.095, 0.49, 0], [-0.09, 0.9, 0], [-0.095, 0.49, 0]];
 const PARENT = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9];
 const skin = { slot: SKIN }, top = { slot: TOP }, bottom = { slot: BOTTOM }, hair = { slot: HAIR }, accent = { slot: ACCENT };
 const shade = (slot, k) => ({ slot, color: [k, k, k] });
 
 function torso(m, woman, seg) {
   const waist = y => (y < 1.02 ? [0, 0, 0] : y < 1.18 ? [0, 1, (y - 1.02) / 0.16] : [1, 1, 0]);
-  const shape = woman ? [[0.92, 0.14, 0.095], [1.0, 0.112, 0.08], [1.08, 0.098, 0.072], [1.2, 0.125, 0.092], [1.29, 0.14, 0.11], [1.39, 0.152, 0.085], [1.44, 0.1, 0.065], [1.47, 0.046, 0.042]]
-    : [[0.92, 0.132, 0.092], [1.0, 0.124, 0.088], [1.08, 0.12, 0.086], [1.2, 0.144, 0.1], [1.31, 0.17, 0.11], [1.4, 0.176, 0.092], [1.445, 0.115, 0.072], [1.475, 0.052, 0.047]];
-  m.loft(shape.map(([y, rx, rz]) => ({ c: [0, y, 0], rx, rz, bind: waist(y) })), seg, top, { region: woman ? FLORAL : PLAIN, tile: woman ? [4, 3] : [1, 1] });
-  m.loft([[1.44, 0.047], [1.52, 0.042]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r, bind: [1, 2, y > 1.5 ? 1 : 0.3] })), seg, skin, { caps: false });
+  const shape = woman ? [[0.92, 0.14, 0.095], [1.0, 0.112, 0.08], [1.08, 0.098, 0.072], [1.2, 0.125, 0.092], [1.29, 0.14, 0.11], [1.39, 0.16, 0.088], [1.44, 0.108, 0.07], [1.47, 0.055, 0.05]]
+    : [[0.92, 0.132, 0.092], [1.0, 0.124, 0.088], [1.08, 0.12, 0.086], [1.2, 0.148, 0.102], [1.31, 0.178, 0.112], [1.4, 0.19, 0.098], [1.445, 0.128, 0.08], [1.475, 0.064, 0.057]];
+  const first = m.P.length;
+  m.loft(shape.map(([y, rx, rz]) => ({ c: [0, y, 0], rx, rz, bind: waist(y) })), seg, top, { caps: false });
+  for (let i = first; i < m.P.length; i++) m.UV[i] = [TORSO * 10 + 0.75 + (i - first) % (seg + 1) / seg, torsoUV(m.P[i])[1]];
+  const neck = woman ? 0.046 : 0.056;
+  m.loft([[1.44, neck], [1.53, neck * 0.9]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r, bind: [1, 2, y > 1.5 ? 1 : 0.3] })), seg, skin, { caps: false });
   const sash = woman ? [1.02, 1.085] : [0.94, 1.0], wide = woman ? 0.116 : 0.135;
   m.loft(sash.map(y => ({ c: [0, y, 0], rx: wide, rz: wide * 0.74, bind: [0, 0, 0] })), seg, accent, { caps: false });
 }
 
+/// The far head: the same painted head on a plain ball, pushed out where there is hair.
 function head(m, woman, seg) {
-  const bind = [2, 2, 0], opts = { bind, seg: seg + 2, rows: Math.round(seg * 0.8) };
-  m.ball([0, 1.605, -0.004], [0.09, 0.114, 0.098], skin, opts);
-  for (const s of [-1, 1]) {
-    m.ball([s * 0.031, 1.617, -0.092], [0.012, 0.0085, 0.008], { color: rgb('#1e130d') }, { bind, seg: 6, rows: 4 });
-    m.box([s * 0.033, 1.642, -0.093], [0.034, 0.007, 0.008], hair, { bind });
-    m.ball([s * 0.089, 1.6, 0.002], [0.012, 0.025, 0.016], skin, { bind, seg: 6, rows: 4 });
-  }
-  m.ball([0, 1.585, -0.098], [0.014, 0.027, 0.014], shade(SKIN, 0.93), { bind, seg: 6, rows: 4 });
-  m.ball([0, 1.551, -0.088], [0.028, 0.0085, 0.01], { slot: SKIN, color: [0.86, 0.55, 0.53] }, { bind, seg: 8, rows: 4 });
-  const hairline = p => p[1] > (p[2] < -0.035 ? 1.667 : p[2] < 0.03 ? 1.615 : 1.555);
-  m.ball([0, 1.615, 0.006], [0.098, 0.113, 0.107], hair, { bind, seg: seg + 4, rows: seg, keep: hairline });
-  if (woman) m.ball([0, 1.598, 0.118], [0.058, 0.05, 0.048], hair, { bind, seg, rows: 5 });
+  const bind = [2, 2, 0], centre = headAt([0, 1.608, 0.002]);
+  const ball = (at, size, around, rows) => {
+    const first = m.P.length;
+    m.ball(at, size.map(v => v * HEAD_SCALE), skin, { bind, seg: around, rows });
+    for (let i = first; i < m.P.length; i++) {
+      const q = headOf(m.P[i]);
+      if (at === centre && q[1] > hairline(q, woman)) m.P[i] = m.P[i].map((v, k) => centre[k] + (v - centre[k]) * 1.09);
+      m.UV[i] = [HEAD * 10 + 0.75 + (i - first) % (around + 1) / around, headUV(m.P[i])[1]];
+    }
+  };
+  ball(centre, [0.09, 0.112, 0.097], seg + 4, seg);
+  if (woman) ball(headAt(BUN.at), BUN.size, seg, 5);
 }
 
 function arm(m, side, upper, woman, seg) {
-  const x = y => side * (y > 1.1 ? 0.19 + (1.39 - y) * 0.086 : 0.215 + (1.1 - y) * 0.03);
-  const ring = (y, r, bind, paint) => ({ c: [x(y), y, 0], rx: r, rz: r, bind, paint });
+  const x = y => side * (y > 1.1 ? 0.2 + (1.39 - y) * 0.09 : 0.226 + (1.1 - y) * 0.035);
+  const k = woman ? 0.88 : 1;
+  const ring = (y, r, bind, paint) => ({ c: [x(y), y, 0], rx: r * k, rz: r * k, bind, paint });
   const sleeve = woman ? [top, top] : [top, skin];                              // a kebaya covers the whole arm
-  m.loft([ring(1.415, 0.05, [1, upper, 0.55]), ring(1.33, 0.046, [upper, upper, 0]), ring(1.22, 0.04, [upper, upper, 0]), ring(1.13, 0.036, [upper, upper + 1, 0.25])], seg, sleeve[0], { region: woman ? FLORAL : PLAIN, tile: [2, 2] });
-  m.loft([ring(1.14, 0.036, [upper, upper + 1, 0.4]), ring(1.06, 0.037, [upper + 1, upper + 1, 0]), ring(0.95, 0.03, [upper + 1, upper + 1, 0]), ring(0.865, 0.023, [upper + 1, upper + 1, 0])], seg, woman ? top : skin, { region: woman ? FLORAL : PLAIN, tile: [2, 2] });
-  m.ball([x(0.815), 0.815, -0.004], [0.027, 0.055, 0.019], skin, { bind: [upper + 1, upper + 1, 0], seg: 8, rows: 5 });
+  m.loft([ring(1.415, 0.062, [1, upper, 0.55]), ring(1.33, 0.056, [upper, upper, 0]), ring(1.22, 0.049, [upper, upper, 0]), ring(1.13, 0.043, [upper, upper + 1, 0.25])], seg, sleeve[0], { region: woman ? FLORAL : CREASE, tile: [2, 2] });
+  m.loft([ring(1.14, 0.043, [upper, upper + 1, 0.4]), ring(1.06, 0.046, [upper + 1, upper + 1, 0]), ring(0.95, 0.037, [upper + 1, upper + 1, 0]), ring(0.865, 0.029, [upper + 1, upper + 1, 0])], seg, woman ? top : skin, { region: woman ? FLORAL : PLAIN, tile: [2, 2] });
+  m.ball([x(0.81), 0.81, -0.004], [0.026, 0.062, 0.036], skin, { bind: [upper + 1, upper + 1, 0], seg: 8, rows: 5 });
 }
 
 function leg(m, side, thigh, shorts, seg, hem) {
   const ring = (y, r, bind, paint) => ({ c: [side * (0.09 + (0.9 - y) * 0.012), y, 0], rx: r, rz: r * 1.04, bind, paint });
   const knee = [thigh, thigh + 1, 0.45];
   const under = hem !== undefined;                     // a sarong hides the leg above its hem: drawing it would show through
-  if (!under) m.loft([ring(0.93, 0.076, [0, thigh, 0.6]), ring(0.78, 0.07, [thigh, thigh, 0]), ring(0.62, 0.056, [thigh, thigh, 0]), ring(0.5, 0.048, knee)], seg, skin);
-  if (under && hem < 0.3) m.loft([ring(hem + 0.05, 0.035, [thigh + 1, thigh + 1, 0]), ring(0.07, 0.031, [thigh + 1, thigh + 1, 0])], seg, skin);
-  else m.loft([ring(under ? hem + 0.06 : 0.51, 0.046, under ? [thigh + 1, thigh + 1, 0] : knee), ring(0.38, 0.05, [thigh + 1, thigh + 1, 0]), ring(0.2, 0.037, [thigh + 1, thigh + 1, 0]), ring(0.07, 0.031, [thigh + 1, thigh + 1, 0])], seg, skin);
-  if (shorts) m.loft([ring(0.95, 0.083, [0, thigh, 0.3]), ring(0.82, 0.08, [thigh, thigh, 0]), ring(0.57, 0.066, [thigh, thigh, 0])], seg, bottom, { region: BATIK, tile: [2, 2] });
+  if (!under) m.loft([ring(0.93, 0.084, [0, thigh, 0.6]), ring(0.78, 0.078, [thigh, thigh, 0]), ring(0.62, 0.063, [thigh, thigh, 0]), ring(0.5, 0.055, knee)], seg, skin);
+  if (under && hem < 0.3) m.loft([ring(hem + 0.05, 0.042, [thigh + 1, thigh + 1, 0]), ring(0.07, 0.037, [thigh + 1, thigh + 1, 0])], seg, skin);
+  else m.loft([ring(under ? hem + 0.06 : 0.51, 0.053, under ? [thigh + 1, thigh + 1, 0] : knee), ring(0.38, 0.059, [thigh + 1, thigh + 1, 0]), ring(0.2, 0.044, [thigh + 1, thigh + 1, 0]), ring(0.07, 0.037, [thigh + 1, thigh + 1, 0])], seg, skin);
+  if (shorts) m.loft([ring(0.95, 0.092, [0, thigh, 0.3]), ring(0.82, 0.089, [thigh, thigh, 0]), ring(0.57, 0.074, [thigh, thigh, 0])], seg, bottom, { region: BATIK, tile: [2, 2] });
   const x = side * 0.1, bind = [thigh + 1, thigh + 1, 0];
-  m.ball([x, 0.045, -0.04], [0.045, 0.034, 0.105], skin, { bind, seg: 8, rows: 5 });
-  m.box([x, 0.012, -0.04], [0.098, 0.022, 0.225], { color: rgb('#4a3222') }, { bind });
+  m.ball([x, 0.045, -0.04], [0.05, 0.036, 0.11], skin, { bind, seg: 8, rows: 5 });
+  m.box([x, 0.012, -0.04], [0.106, 0.022, 0.235], { color: rgb('#4a3222') }, { bind });
 }
 
 /// The wrapped cloth: tied at the waist, it follows each leg more and more towards the hem.
@@ -258,13 +267,14 @@ function skinned(m, parts, h, k, paint, whole) {
       const [a, b, c] = tri.map(i => corners[i].p), face = cross(sub(b, a), sub(c, a));
       if (dot(face, tri.map(i => corners[i].normal).reduce(add)) < 0) tri = [tri[0], tri[2], tri[1]];
       const middle = [0, 1, 2].map(n => (a[n] + b[n] + c[n]) / 3), wear = paint(middle), { region = PLAIN, around = 1, up = 1, axis = [0, 0] } = wear;
-      const turns = tri.map(i => region === PLAIN ? 0.5 : (Math.atan2(corners[i].p[2] - axis[1], corners[i].p[0] - axis[0]) / TAU + 0.5) * around);
+      const project = region === HEAD ? headUV : region === TORSO ? torsoUV : null;
+      const turns = tri.map(i => project ? project(corners[i].p)[0] : region === PLAIN ? 0.5 : (Math.atan2(corners[i].p[2] - axis[1], corners[i].p[0] - axis[0]) / TAU + 0.5) * around);
       const wraps = region !== PLAIN && Math.max(...turns) - Math.min(...turns) > around / 2;       // the pattern's seam
       m.I.push(...tri.map((i, n) => {
         const at = corners[i], shift = wraps && turns[n] < around / 2 ? around : 0, key = i + '|' + wear.slot + '|' + region + '|' + shift;
         if (!made.has(key)) {
           const tone = (wear.color || [1, 1, 1]).map(v => v * at.shade);
-          made.set(key, m.vertex(at.p, [region * 10 + turns[n] + shift, region === PLAIN ? 0.5 : at.p[1] * up], { slot: wear.slot, color: tone }, at.bind));
+          made.set(key, m.vertex(at.p, [region * 10 + turns[n] + shift, project ? project(at.p)[1] : region === PLAIN ? 0.5 : at.p[1] * up], { slot: wear.slot, color: tone }, at.bind));
           m.N[made.get(key)] = at.normal.slice();
         }
         return made.get(key);
@@ -273,101 +283,141 @@ function skinned(m, parts, h, k, paint, whole) {
   }
 }
 
-function sculpt(kind) {
-  const m = new Mesh(), woman = kind === 'woman', shorts = kind === 'man_shorts', hem = woman ? 0.13 : kind === 'man' ? 0.34 : undefined;
-  const to = joint => () => [[joint, 1]];
+const to = joint => () => [[joint, 1]];
+const part = (d, bind) => ({ d, bind });
+
+/// The head as one surface: skull, jaw, nose, neck and ears with the hair grown into them, so that no second
+/// shell lets the skin through. Given in the skeleton's space, a little larger than it was drawn (HEAD_SCALE).
+function headField(woman) {
+  const ball = (c, r) => blob(headAt(c), r.map(v => v * HEAD_SCALE));
+  const tube = (a, b, ra, rb) => limb(headAt(a), headAt(b), ra * HEAD_SCALE, rb * HEAD_SCALE);
+  const neck = woman ? 0.039 : 0.047;
+  const bare = [ball([0, 1.624, 0.006], [0.091, 0.102, 0.098]), ball([0, 1.573, -0.02], [woman ? 0.059 : 0.067, 0.056, 0.069]),
+    tube([0, 1.61, -0.088], [0, 1.586, -0.103], 0.008, 0.012), tube([0, 1.49, 0.004], [0, 1.57, 0], neck - 0.002, neck),
+    ...[1, -1].map(s => ball([s * 0.087, 1.6, 0.008], [0.013, 0.027, 0.018]))].map(d => ({ d }));
+  const shell = ball([0, 1.631, 0.01], [0.101, 0.109, 0.105]);
+  const cap = p => { const q = headOf(p); return Math.max(shell(p), (hairline(q, woman) - q[1]) * HEAD_SCALE); };
+  cap.box = shell.box;
+  const hair = [{ d: cap }, ...(woman ? [{ d: ball(BUN.at, BUN.size) }] : [])];
+  const skull = merged(bare, 0.018), locks = merged(hair, 0.012);
+  const d = p => smin(skull(p), locks(p), 0.007);
+  const boxes = [...bare, ...hair].map(q => q.d.box);
+  d.box = [0, 1].map(side => [0, 1, 2].map(i => (side ? Math.max : Math.min)(...boxes.map(b => b[side][i]))));
+  return d;
+}
+
+function bodyParts(kind) {
+  const woman = kind === 'woman', hem = woman ? 0.13 : kind === 'man' ? 0.34 : undefined, k = woman ? 0.9 : 1;
   const waist = p => { const f = Math.max(0, Math.min(1, (p[1] - 1.02) / 0.16)); return [[0, 1 - f], [1, f]]; };
-  const part = (d, bind) => ({ d, bind });
   const body = [
-    part(blob([0, 0.945, 0], hem !== undefined ? [0.11, 0.07, 0.072] : woman ? [0.134, 0.09, 0.094] : [0.128, 0.088, 0.09]), to(0)),
-    part(blob([0, 1.075, 0], woman ? [0.098, 0.13, 0.072] : [0.138, 0.145, 0.089]), waist),
-    part(blob([0, 1.262, woman ? -0.004 : 0], woman ? [0.136, 0.142, 0.098] : [0.158, 0.165, 0.092]), to(1)),
-    part(limb([woman ? -0.102 : -0.124, 1.37, 0], [woman ? 0.102 : 0.124, 1.37, 0], 0.056, 0.056), to(1)),
-    ...[1, -1].map(s => part(limb([s * 0.1, 1.385, 0.006], [0, 1.456, 0.012], 0.034, 0.036), to(1))),
-    part(limb([0, 1.41, 0], [0, 1.53, 0.004], 0.047, 0.04), p => p[1] > 1.49 ? [[2, 1]] : [[1, 0.65], [2, 0.35]]),
+    part(blob([0, 0.945, 0], hem !== undefined ? [0.11, 0.07, 0.072] : woman ? [0.138, 0.092, 0.097] : [0.134, 0.09, 0.094]), to(0)),
+    part(blob([0, 1.075, 0], woman ? [0.11, 0.13, 0.08] : [0.138, 0.145, 0.092]), waist),
+    part(blob([0, 1.262, woman ? -0.004 : 0], woman ? [0.138, 0.142, 0.1] : [0.164, 0.168, 0.098]), to(1)),
+    part(limb([woman ? -0.11 : -0.138, 1.37, 0], [woman ? 0.11 : 0.138, 1.37, 0], 0.062, 0.062), to(1)),
+    ...[1, -1].map(s => part(limb([s * 0.12, 1.385, 0.006], [0, 1.462, 0.012], 0.04 * k, 0.044 * k), to(1))),
+    part(limb([0, 1.41, 0], [0, 1.53, 0.004], woman ? 0.048 : 0.058, woman ? 0.042 : 0.05), p => p[1] > 1.49 ? [[2, 1]] : [[1, 0.65], [2, 0.35]]),
   ];
   for (const [side, thigh] of [[1, 7], [-1, 9]]) {
-    const top = hem !== undefined ? Math.max(hem + 0.06, 0.12) : 0.5;
-    if (hem === undefined) body.push(part(limb([side * 0.084, 0.9, 0], [side * 0.096, 0.5, 0], 0.084, 0.056), p => p[1] > 0.86 ? [[0, 0.45], [thigh, 0.55]] : [[thigh, 1]]));
-    body.push(part(limb([side * 0.096, top, 0], [side * 0.1, 0.085, 0.004], hem !== undefined && hem < 0.3 ? 0.042 : 0.055, 0.035), to(thigh + 1)));
-    if (hem === undefined) body.push(part(blob([side * 0.098, 0.37, 0.012], [0.052, 0.115, 0.056]), to(thigh + 1)));
-    body.push(part(blob([side * 0.1, 0.046, -0.04], [0.046, 0.036, 0.108]), to(thigh + 1)));
+    const start = hem !== undefined ? Math.max(hem + 0.06, 0.12) : 0.5;
+    if (hem === undefined) body.push(part(limb([side * 0.078, 0.9, 0], [side * 0.096, 0.5, 0], 0.082, 0.062), p => p[1] > 0.86 ? [[0, 0.45], [thigh, 0.55]] : [[thigh, 1]]));
+    body.push(part(limb([side * 0.096, start, 0], [side * 0.1, 0.085, 0.004], (hem !== undefined && hem < 0.3 ? 0.047 : 0.062) * k, 0.041 * k), to(thigh + 1)));
+    if (hem === undefined) body.push(part(blob([side * 0.099, 0.37, 0.014], [0.061, 0.12, 0.065]), to(thigh + 1)));
+    body.push(part(blob([side * 0.1, 0.047, -0.04], [0.051, 0.038, 0.112]), to(thigh + 1)));
   }
-  const arms = [[1, 3], [-1, 5]].map(([side, upper]) => {
-    const k = woman ? 0.87 : 1;
-    return [
-      part(blob([side * (woman ? 0.16 : 0.178), 1.362, 0], [0.059 * k, 0.066 * k, 0.06 * k]), () => [[1, 0.35], [upper, 0.65]]),
-      part(limb([side * (woman ? 0.17 : 0.19), 1.36, 0], [side * 0.215, 1.1, 0], 0.052 * k, 0.04 * k), to(upper)),
-      part(limb([side * 0.215, 1.1, 0], [side * 0.222, 0.87, -0.004], 0.043 * k, 0.027 * k), to(upper + 1)),
-      part(blob([side * 0.224, 0.822, -0.006], [0.021, 0.05, 0.032]), to(upper + 1)),
-      part(limb([side * 0.216, 0.845, -0.022], [side * 0.208, 0.8, -0.034], 0.012, 0.009), to(upper + 1)),
-    ];
-  });
-  const head = [
-    part(blob([0, 1.624, 0.006], [0.091, 0.102, 0.098]), to(2)),
-    part(blob([0, 1.573, -0.02], [woman ? 0.059 : 0.066, 0.056, 0.069]), to(2)),
-    part(limb([0, 1.61, -0.088], [0, 1.586, -0.103], 0.008, 0.012), to(2)),
-    part(limb([0, 1.5, 0.004], [0, 1.57, 0], 0.041, 0.043), to(2)),
-    ...[1, -1].map(s => part(blob([s * 0.087, 1.6, 0.008], [0.013, 0.027, 0.018]), to(2))),
-  ];
-  const shell = blob([0, 1.63, 0.01], [0.1, 0.107, 0.103]);
-  const hairline = p => { const t = Math.max(0, Math.min(1, (p[2] + 0.055) / 0.1)); return 1.672 - 0.124 * t * t * (3 - 2 * t); };
-  const cap = p => Math.max(shell(p), hairline(p) - p[1]);
-  cap.box = shell.box;
-  const hairdo = [part(cap, to(2)), ...(woman ? [part(blob([0, 1.6, 0.112], [0.056, 0.05, 0.047]), to(2))] : [])];
-  const whole = p => Math.min(...[body, ...arms, head].map(group => merged(group, 0.028)(p)));
+  return body;
+}
 
-  skinned(m, body, 0.0315, 0.034, p => {
+function armParts(woman) {
+  const k = woman ? 0.86 : 1;
+  return [[1, 3], [-1, 5]].map(([side, upper]) => [
+    part(blob([side * (woman ? 0.166 : 0.184), 1.352, 0], [0.059 * k, 0.07 * k, 0.059 * k]), () => [[1, 0.35], [upper, 0.65]]),
+    part(limb([side * (woman ? 0.176 : 0.196), 1.35, 0], [side * 0.226, 1.1, 0], 0.055 * k, 0.045 * k), to(upper)),
+    part(limb([side * 0.226, 1.1, 0], [side * 0.233, 0.875, -0.003], 0.049 * k, 0.031 * k), to(upper + 1)),
+    part(blob([side * 0.228, 1.045, 0.002], [0.043 * k, 0.082 * k, 0.045 * k]), to(upper + 1)),
+  ]);
+}
+
+/// A rod whose radius changes from point to point, closed at its far end.
+function taper(m, points, radii, seg, paint, bind) {
+  let last;
+  points.forEach((p, k) => {
+    const d = unit(sub(points[Math.min(k + 1, points.length - 1)], points[Math.max(k - 1, 0)]));
+    const x = unit(cross(d, [0, 0, 1])), y = cross(d, x);
+    const ring = Array.from({ length: seg }, (_, i) => { const t = i / seg * TAU; return m.vertex(add(p, [0, 1, 2].map(n => (x[n] * Math.cos(t) + y[n] * Math.sin(t)) * radii[k])), [0, 0.5], paint, bind); });
+    if (last) { const mid = p.map((v, n) => (v + points[k - 1][n]) / 2); for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; m.tri(last[i], last[j], ring[j], mid); m.tri(last[i], ring[j], ring[i], mid); } }
+    last = ring;
+  });
+  const n = points.length - 1, tip = m.vertex(add(points[n], unit(sub(points[n], points[n - 1])).map(v => v * radii[n])), [0, 0.5], paint, bind);
+  for (let i = 0; i < seg; i++) m.tri(tip, last[i], last[(i + 1) % seg], points[n - 1]);
+}
+
+/// A hand hanging palm inwards: the palm, four fingers a little curled and the thumb, so that the outline reads.
+function hand(m, side, upper, woman) {
+  const k = woman ? 0.9 : 1, bind = [upper + 1, upper + 1, 0], flesh = { slot: SKIN, color: [0.97, 0.97, 0.97] };
+  const x = side * 0.234;
+  m.loft([[0.885, 0.023, 0.028], [0.85, 0.019, 0.043], [0.812, 0.015, 0.041]].map(([y, rx, rz]) => ({ c: [x, y, -0.003], rx: rx * k, rz: rz * k, bind })), 8, flesh);
+  [[-0.03, 0.066], [-0.01, 0.074], [0.01, 0.07], [0.029, 0.055]].forEach(([z, long]) => {
+    const root = [x, 0.816, -0.003 + z * k];
+    taper(m, [root, add(root, [-side * 0.005, -long * 0.55 * k, z * 0.06]), add(root, [-side * 0.02, -long * k, z * 0.1])], [0.0097 * k, 0.0086 * k, 0.0062 * k], 4, flesh, bind);
+  });
+  taper(m, [[x - side * 0.006, 0.858, -0.03 * k], [x - side * 0.012, 0.828, -0.053 * k], [x - side * 0.018, 0.8, -0.056 * k]], [0.0138 * k, 0.011 * k, 0.0072 * k], 5, flesh, bind);
+}
+
+/// Shade where the body nears the ground, baked into its colours.
+function footing(mesh) {
+  mesh.P.forEach((p, i) => {
+    const k = 0.7 + 0.3 * Math.min(1, Math.max(0, p[1] / 0.3));
+    for (let n = 0; n < 3; n++) mesh.C[i][n] *= k;
+  });
+  return mesh;
+}
+
+function sculpt(kind) {
+  const m = new Mesh(), woman = kind === 'woman', shorts = kind === 'man_shorts', hem = woman ? 0.13 : kind === 'man' ? 0.34 : undefined;
+  const body = bodyParts(kind), arms = armParts(woman), skull = headField(woman);
+  const whole = p => Math.min(skull(p), ...[body, ...arms].map(group => merged(group, 0.028)(p)));
+
+  skinned(m, body, 0.0345, 0.034, p => {
     if (p[1] > 1.455) return skin;
-    if (p[1] > 0.985) return woman ? { slot: TOP, region: FLORAL, around: 4, up: 4 } : top;
+    if (p[1] > 0.985) return { slot: TOP, region: TORSO };
     if (shorts && p[1] > 0.56) return { slot: BOTTOM, region: BATIK, around: 4, up: 3 };
     if (hem !== undefined && p[1] > 0.6) return bottom;
     return skin;
   }, whole);
-  arms.forEach((arm, i) => skinned(m, arm, 0.0235, 0.022, p => {
-    if (woman) return p[1] > 0.872 ? { slot: TOP, region: FLORAL, around: 2, up: 4, axis: [i ? -0.21 : 0.21, 0] } : skin;
-    return p[1] > 1.18 ? top : skin;
+  arms.forEach((arm, i) => skinned(m, arm, 0.025, 0.022, p => {
+    const sleeve = { slot: TOP, around: 2, up: 4, axis: [i ? -0.22 : 0.22, 0] };
+    if (woman) return p[1] > 0.885 ? { ...sleeve, region: FLORAL } : skin;
+    return p[1] > 1.18 ? { ...sleeve, region: CREASE } : skin;
   }, whole));
-  skinned(m, head, 0.0165, 0.018, () => skin, whole);
-  skinned(m, hairdo, 0.0195, 0.014, () => hair, whole);
-
-  // the face, laid on the skin where it really is
-  const face = merged(head, 0.018), front = (x, y) => { let z = -0.14; while (z < 0 && face([x, y, z]) > 0) z += 0.001; return z; };
-  const bind = [2, 2, 0];
-  for (const s of [-1, 1]) {
-    const x = s * 0.03, z = front(x, 1.617);
-    m.ball([x, 1.617, z + 0.001], [0.0125, 0.0068, 0.004], { color: rgb('#e9e4dc') }, { bind, seg: 8, rows: 4 });
-    m.ball([x, 1.617, z - 0.0022], [0.0054, 0.0058, 0.0028], { color: rgb('#24160d') }, { bind, seg: 8, rows: 4 });
-    m.box([x * 1.08, 1.636, front(x, 1.636) - 0.001], [0.031, woman ? 0.0045 : 0.0065, 0.006], hair, { bind });
-  }
-  m.ball([0, 1.558, front(0, 1.558) + 0.002], [woman ? 0.022 : 0.024, 0.0078, 0.006], { slot: SKIN, color: woman ? [0.9, 0.46, 0.48] : [0.84, 0.56, 0.52] }, { bind, seg: 8, rows: 4 });
+  hand(m, 1, 3, woman); hand(m, -1, 5, woman);
+  skinned(m, [part(skull, to(2))], 0.0163, 0.01, () => ({ slot: SKIN, region: HEAD }), whole);
 
   // hems, turned over where cloth ends on skin: they also hide the steps of the colour change
   const hemline = (x, y, r, joint, paint) => m.loft([-0.014, 0.014].map(d => ({ c: [x, y + d, 0], rx: r, rz: r * 1.03, bind: [joint, joint, 0] })), 14, paint, { caps: false });
-  m.loft([1.448, 1.47].map(y => ({ c: [0, y, 0.006], rx: 0.053, rz: 0.052, bind: [1, 1, 0] })), 14, woman ? accent : top, { caps: false });
+  m.loft([1.448, 1.47].map(y => ({ c: [0, y, 0.008], rx: woman ? 0.052 : 0.062, rz: woman ? 0.05 : 0.06, bind: [1, 1, 0] })), 14, woman ? accent : top, { caps: false });
   for (const [side, upper, thigh] of [[1, 3, 7], [-1, 5, 9]]) {
-    if (!woman) hemline(side * 0.208, 1.18, 0.0475, upper, top);
-    if (shorts) hemline(side * 0.0947, 0.565, 0.0655, thigh, bottom);
+    if (!woman) hemline(side * 0.218, 1.18, 0.0535, upper, top);
+    if (shorts) hemline(side * 0.0933, 0.565, 0.0685, thigh, bottom);
   }
-  const sash = woman ? [1.02, 1.085] : [0.95, 1.01], wide = woman ? 0.11 : shorts ? 0.131 : 0.128;
+  const sash = woman ? [1.02, 1.085] : [0.95, 1.01], wide = woman ? 0.121 : shorts ? 0.136 : 0.132;
   m.loft(sash.map(y => ({ c: [0, y, 0], rx: wide, rz: wide * 0.75, bind: [0, 0, 0] })), 24, accent, { caps: false });
-  for (const [side, thigh] of [[1, 7], [-1, 9]]) m.box([side * 0.1, 0.012, -0.04], [0.098, 0.022, 0.228], { color: rgb('#4a3222') }, { bind: [thigh + 1, thigh + 1, 0] });
+  for (const [side, thigh] of [[1, 7], [-1, 9]]) m.box([side * 0.1, 0.01, -0.042], [0.097, 0.018, 0.226], { color: rgb('#8a623e') }, { bind: [thigh + 1, thigh + 1, 0] });
   if (hem !== undefined) sarong(m, hem, 20);
-  if (m.I.length > 8000 * 3) throw new Error(`${kind}: ${m.I.length / 3} triangles, over the budget a sculpted body must fit as it is`);
-  return m;
+  if (m.I.length / 3 > BUDGETS.character.triangles) throw new Error(`${kind}: ${m.I.length / 3} triangles, over the budget a sculpted body must fit as it is`);
+  return footing(m);
 }
 
 function person(kind, seg) {
   if (seg > 12) return sculpt(kind);
   const m = new Mesh(), woman = kind === 'woman';
   torso(m, woman, seg);
-  for (const [side, upper] of [[1, 3], [-1, 5]]) m.ball([side * (woman ? 0.152 : 0.168), 1.374, 0], [0.05, 0.048, 0.05], top, { bind: [1, upper, 0.5], seg: seg - 4, rows: Math.round(seg / 3), region: woman ? FLORAL : PLAIN, tile: 2 });
+  for (const [side, upper] of [[1, 3], [-1, 5]]) m.ball([side * (woman ? 0.164 : 0.186), 1.37, 0], [0.062, 0.06, 0.06], top, { bind: [1, upper, 0.5], seg: seg - 4, rows: Math.round(seg / 3), region: woman ? FLORAL : PLAIN });
   head(m, woman, seg);
   arm(m, 1, 3, woman, seg - 3); arm(m, -1, 5, woman, seg - 3);
   const hem = kind === 'woman' ? 0.13 : kind === 'man' ? 0.34 : undefined;
   leg(m, 1, 7, kind === 'man_shorts', seg - 3, hem); leg(m, -1, 9, kind === 'man_shorts', seg - 3, hem);
   if (hem !== undefined) sarong(m, hem, seg);
-  return m;
+  return footing(m);
 }
 
 // ------------------------------------------------------------------------------------------------ their movements
@@ -386,6 +436,9 @@ const CLIPS = {
   wave: [1.1, (p, o) => { o[3] = [0.1, 0, 2.35]; o[4] = [0, 0, 0.45 + 0.4 * Math.sin(p * 2)]; o[5] = [0, 0, -0.07]; o[6] = [0.15, 0, 0]; o[2] = [0, 0, 0.06]; return 0.93; }],
   work: [2.4, (p, o) => { o[1] = [-0.4 - 0.06 * Math.sin(p), 0, 0]; o[2] = [-0.12, 0, 0]; o[3] = [0.85 + 0.22 * Math.sin(p), 0, 0.05]; o[4] = [0.55, 0, 0]; o[5] = [0.7 - 0.18 * Math.sin(p), 0, -0.05]; o[6] = [0.65, 0, 0]; o[7] = [0.12, 0, 0]; o[8] = [-0.2, 0, 0]; o[9] = [0.12, 0, 0]; o[10] = [-0.2, 0, 0]; return 0.91; }],
   sit: [2.6, (p, o) => { o[7] = [1.45, 0, 0.1]; o[9] = [1.45, 0, -0.1]; o[8] = [-1.5, 0, 0]; o[10] = [-1.5, 0, 0]; o[1] = [-0.2 - 0.03 * Math.sin(p), 0, 0]; o[2] = [-0.2, 0.1 * Math.sin(p * 0.5), 0]; o[3] = [0.55 + 0.12 * Math.sin(p * 2), 0, 0]; o[4] = [1.0, 0, -0.35]; o[5] = [0.55, 0, 0]; o[6] = [1.0 + 0.15 * Math.sin(p), 0, 0.35]; return 0.5; }],
+  idle2: [4.1, (p, o) => { o[1] = [0.012 * Math.sin(p), 0, 0.035]; o[2] = [0.02, -0.22 + 0.16 * Math.sin(p), -0.04]; o[3] = [0.03, 0, 0.09]; o[4] = [0.18, 0, 0]; o[5] = [0.1, 0, -0.34]; o[6] = [0.35, 0, 0.72]; o[7] = [0, 0, 0.035]; o[9] = [0.09, 0, -0.03]; o[10] = [-0.14, 0, 0]; return 0.928; }],
+  idle3: [5.3, (p, o) => { o[1] = [-0.02 + 0.018 * Math.sin(2 * p), 0.06 * Math.sin(p), 0]; o[2] = [0.05 * Math.sin(2 * p), 0.55 * Math.sin(p), 0]; o[3] = [-0.22, 0, 0.1]; o[4] = [0.12, 0, -0.45]; o[5] = [-0.22, 0, -0.1]; o[6] = [0.12, 0, 0.45]; return 0.93; }],
+  walk2: [1.15, (p, o) => { const y = walkLegs(p, o); o[3] = [-0.22 * Math.sin(p) + 0.05, 0, 0.12]; o[5] = [0.24 * Math.sin(p), 0, -0.1]; o[4] = [0.5, 0, 0]; o[6] = [0.14, 0, 0]; o[1] = [-0.08, 0.08 * Math.sin(p), 0.02 * Math.sin(p)]; o[2] = [0.06, -0.05 * Math.sin(p), 0]; return y; }],
   carry: [1.25, (p, o) => { const y = walkLegs(p, o); o[7] = [o[7][0] * 0.7, 0, 0]; o[9] = [o[9][0] * 0.7, 0, 0]; o[3] = [0.15, 0, 2.35]; o[4] = [0, 0, 1.45]; o[5] = [0.2 * Math.sin(p), 0, -0.07]; o[6] = [0.22, 0, 0]; return 0.93 + (y - 0.93) * 0.5; }],
 };
 
@@ -559,6 +612,16 @@ function tedung() {
   return m;
 }
 
+/// The parasol a bearer holds: from the hands to just over the head, narrower than the standing ones.
+function tedung_hand() {
+  const m = new Mesh();
+  m.rod([[0, 0.78, 0], [0, 2.4, 0]], 0.018, dark, 5);
+  m.loft([[2.12, 0.46], [2.23, 0.39], [2.37, 0.11]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 14, accent, { caps: false, region: FLORAL, tile: [8, 1] });
+  m.loft([[2.02, 0.45], [2.12, 0.465]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 14, gold, { caps: false, region: WEAVE, tile: [10, 1] });
+  m.ball([0, 2.45, 0], [0.04, 0.07, 0.04], gold, { seg: 6, rows: 4 });
+  return m;
+}
+
 /// A gebogan: rings of fruit and flowers stacked round a trunk, crowned with a fan of young palm leaf.
 function gebogan() {
   const m = new Mesh(), rings = [['#e98a2b', 0.17], ['#6faf3a', 0.16], ['#d6394a', 0.145], ['#f5efdc', 0.13], ['#f4c92f', 0.11], ['#d24f97', 0.085]];
@@ -594,6 +657,135 @@ function sprout() {
   return m;
 }
 
+// ------------------------------------------------------------------------------------------------ the street's clutter
+
+const tyre = { color: rgb('#1d1d20') }, steel = { color: rgb('#9aa0a6') }, glass = { color: rgb('#27333f') }, red = { color: rgb('#b3201c') }, pale = { color: rgb('#f7f1d8') };
+
+/// A tyre standing along z, and its hub.
+function wheel(m, x, z, r, thick, sides) {
+  m.rod(Array.from({ length: sides + 1 }, (_, i) => [x, r + thick + Math.cos(i / sides * TAU) * r, z + Math.sin(i / sides * TAU) * r]), thick, tyre, 5);
+  m.ball([x, r + thick, z], [thick * 1.1, r * 0.45, r * 0.45], steel, { seg: 6, rows: 4 });
+}
+
+/// A parked step-through motorbike facing +z, its body tinted per copy.
+function scooter() {
+  const m = new Mesh();
+  for (const z of [-0.6, 0.62]) wheel(m, 0, z, 0.21, 0.06, 12);
+  m.box([0, 0.36, 0.04], [0.26, 0.1, 0.6], accent);
+  m.box([0, 0.54, -0.4], [0.3, 0.26, 0.64], accent);
+  m.box([0, 0.71, -0.34], [0.24, 0.09, 0.68], dark);
+  m.rod([[0, 0.3, 0.64], [0, 0.98, 0.42]], 0.035, steel, 5);
+  m.box([0, 0.64, 0.4], [0.32, 0.54, 0.07], accent);
+  m.box([0, 0.99, 0.42], [0.22, 0.15, 0.18], accent);
+  m.ball([0, 0.99, 0.52], [0.065, 0.055, 0.03], pale, { seg: 8, rows: 4 });
+  m.rod([[-0.33, 1.07, 0.38], [0.33, 1.07, 0.38]], 0.018, tyre, 5);
+  for (const s of [-1, 1]) { m.rod([[s * 0.26, 1.08, 0.38], [s * 0.3, 1.21, 0.36]], 0.008, steel, 3); m.ball([s * 0.31, 1.23, 0.36], [0.04, 0.028, 0.02], steel, { seg: 6, rows: 3 }); }
+  m.rod([[0.11, 0.25, -0.1], [0.14, 0.24, -0.86]], 0.035, steel, 5);
+  m.box([0, 0.57, -0.735], [0.14, 0.07, 0.03], red);
+  return m;
+}
+
+/// A parked minibus facing +z, its sides tinted per copy.
+function parked_van() {
+  const m = new Mesh();
+  m.box([0, 0.74, 0], [1.62, 0.72, 3.7], accent);
+  m.box([0, 1.39, -0.24], [1.56, 0.58, 3.14], accent);
+  m.box([0, 1.71, -0.24], [1.5, 0.07, 3.0], pale);
+  for (const s of [-1, 1]) for (const z of [-1.3, -0.3, 0.72]) m.box([s * 0.782, 1.44, z], [0.02, 0.36, 0.84], glass);
+  m.box([0, 1.42, 1.335], [1.38, 0.42, 0.02], glass);
+  m.box([0, 1.44, -1.815], [1.3, 0.34, 0.02], glass);
+  for (const z of [-1.87, 1.87]) m.box([0, 0.48, z], [1.62, 0.16, 0.1], dark);
+  for (const x of [-0.55, 0.55]) { m.box([x, 0.82, 1.86], [0.26, 0.15, 0.03], pale); m.box([x, 0.86, -1.86], [0.2, 0.22, 0.03], red); }
+  for (const x of [-0.74, 0.74]) for (const z of [-1.22, 1.22]) wheel(m, x, z, 0.23, 0.09, 10);
+  return m;
+}
+
+/// Market crates and a sack.
+function crates() {
+  const m = new Mesh(), slat = { color: rgb('#a9773f') };
+  for (const [x, y, z, yaw] of [[-0.32, 0.2, 0, 0.1], [0.32, 0.2, 0.06, -0.15], [-0.02, 0.62, 0.02, 0.3]]) {
+    m.box([x, y, z], [0.56, 0.38, 0.44], slat, { yaw, region: WEAVE, tile: 4 });
+    m.box([x, y + 0.205, z], [0.6, 0.03, 0.48], wood, { yaw });
+  }
+  m.loft([[0, 0.23], [0.26, 0.27], [0.5, 0.14], [0.6, 0.07]].map(([y, r]) => ({ c: [0.74, y, -0.05], rx: r, rz: r * 0.85 })), 10, { color: rgb('#cbb68a') }, { region: WEAVE, tile: [6, 1] });
+  return m;
+}
+
+/// A frangipani in a clay pot.
+function pot_plant() {
+  const m = new Mesh(), trunk = { color: rgb('#8d8171') };
+  m.loft([[0, 0.17], [0.34, 0.25], [0.39, 0.27]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, { color: rgb('#b4603c') });
+  m.rod([[0, 0.34, 0], [0.02, 0.74, 0], [-0.17, 1.02, 0.05]], 0.035, trunk, 5);
+  m.rod([[0.02, 0.74, 0], [0.21, 1.12, -0.06]], 0.028, trunk, 5);
+  for (const [x, y, z] of [[-0.17, 1.02, 0.05], [0.21, 1.12, -0.06], [0.02, 0.86, 0.15]]) {
+    for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, c = Math.cos(a), s = Math.sin(a); m.sheet([[x, y, z], [x + c * 0.14 - s * 0.06, y + 0.07, z + s * 0.14 + c * 0.06], [x + c * 0.28, y + 0.01, z + s * 0.28], [x + c * 0.14 + s * 0.06, y + 0.07, z + s * 0.14 - c * 0.06]], leaf); }
+    for (let i = 0; i < 4; i++) m.ball([x + Math.cos(i * 2.3) * 0.07, y + 0.1, z + Math.sin(i * 2.3) * 0.07], [0.038, 0.02, 0.038], { color: rgb('#fbf3dc') }, { seg: 5, rows: 3 });
+  }
+  return m;
+}
+
+// five by five letters, enough for the one word the village writes on its eating house
+const LETTERS = { W: ['10001', '10001', '10101', '11011', '10001'], A: ['01110', '10001', '11111', '10001', '10001'], R: ['11110', '10001', '11110', '10010', '10001'],
+  U: ['10001', '10001', '10001', '10001', '01110'], N: ['10001', '11001', '10101', '10011', '10001'], G: ['01111', '10000', '10111', '10001', '01111'] };
+
+/// A painted board on two posts, facing +z.
+function warung_sign() {
+  const m = new Mesh(), px = 0.046, word = 'WARUNG', left = -(word.length * 6 - 1) * px / 2;
+  for (const x of [-0.82, 0.82]) m.rod([[x, 0, 0], [x, 2.22, 0]], 0.042, dark);
+  m.box([0, 1.92, 0], [1.8, 0.48, 0.06], accent);
+  m.box([0, 2.21, 0], [1.94, 0.07, 0.12], wood);
+  m.rod([[0.62, 1.68, 0.05], [0.62, 1.56, 0.05]], 0.005, dark, 3);
+  lantern(m, [0.62, 1.45, 0.05], 0.1);
+  [...word].forEach((letter, k) => LETTERS[letter].forEach((row, j) => [...row].forEach((on, i) => {
+    if (on !== '1') return;
+    const x = left + (k * 6 + i) * px, y = 1.92 + (2 - j) * px;
+    m.sheet([[x, y - px / 2, 0.036], [x + px, y - px / 2, 0.036], [x + px, y + px / 2, 0.036], [x, y + px / 2, 0.036]], pale);
+  })));
+  return m;
+}
+
+/// A low eating table, its cloth tinted per copy, with two stools and two glasses.
+function warung_table() {
+  const m = new Mesh();
+  m.box([0, 0.72, 0], [1.2, 0.05, 0.7], accent, { region: BATIK, tile: 3 });
+  for (const x of [-0.52, 0.52]) for (const z of [-0.28, 0.28]) m.rod([[x, 0, z], [x, 0.7, z]], 0.026, wood);
+  for (const z of [-0.62, 0.62]) {
+    m.box([0.1, 0.44, z], [0.34, 0.05, 0.3], wood, { region: WEAVE, tile: 2 });
+    for (const x of [-0.04, 0.24]) for (const d of [-0.1, 0.1]) m.rod([[x, 0, z + d], [x, 0.42, z + d]], 0.018, wood, 4);
+  }
+  for (const [x, hex] of [[-0.25, '#e8a21f'], [0.3, '#d9ecef']]) m.loft([[0.745, 0.035], [0.87, 0.045]].map(([y, r]) => ({ c: [x, y, 0.05], rx: r, rz: r })), 8, { color: rgb(hex) });
+  return m;
+}
+
+/// A bin and two tied bags.
+function trash() {
+  const m = new Mesh();
+  m.loft([[0, 0.22], [0.6, 0.27]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, { color: rgb('#2f6b4a') }, { region: WEAVE, tile: [8, 1] });
+  m.ball([0, 0.6, 0], [0.25, 0.09, 0.25], { color: rgb('#c9bfa6') }, { seg: 10, rows: 5 });
+  for (const [x, z, r, hex] of [[0.46, 0.08, 0.2, '#26282c'], [0.3, -0.34, 0.17, '#c7cbd2']]) { m.ball([x, r * 0.8, z], [r, r * 0.85, r * 0.9], { color: rgb(hex) }, { seg: 8, rows: 6 }); m.rod([[x, r * 1.55, z], [x + 0.03, r * 2, z]], 0.035, { color: rgb(hex) }, 4); }
+  return m;
+}
+
+/// An umbul-umbul: the tall feast-day banner that curls with its bamboo and waves.
+function umbul() {
+  const m = new Mesh(), cloth = { slot: FLAG }, rows = 10;
+  m.rod([[0, 0, 0], [0, 3.4, 0], [0.05, 4.1, 0], [0.22, 4.6, 0], [0.5, 4.82, 0]], 0.03, bamboo, 5);
+  const row = i => {
+    const t = i / rows, y = 4.62 - t * 3.3, inner = i ? 0.04 : 0.22, wide = 0.1 + Math.sin(Math.PI * Math.min(1, t * 1.12)) * 0.36;
+    return [m.vertex([inner, y, 0], [0.5, 0.15], cloth, [0, 0, 0]), m.vertex([inner + wide, y - 0.03, 0], [0.5, 1], cloth, [0, 0, 0])];
+  };
+  for (let i = 1, last = row(0); i <= rows; i++) { const next = row(i); m.tri(last[0], last[1], next[1]); m.tri(last[0], next[1], next[0]); last = next; }
+  return m;
+}
+
+/// Two poles twelve metres apart along x, and the wires that sag between them.
+function cable_span() {
+  const m = new Mesh(), concrete = { color: rgb('#8a857c') };
+  for (const x of [-6, 6]) { m.rod([[x, 0, 0], [x, 5.6, 0]], 0.09, concrete); m.box([x, 5.3, 0], [0.08, 0.08, 1.0], dark); m.box([x, 4.8, 0], [0.08, 0.08, 0.7], dark); }
+  for (const [y, z, sag] of [[5.36, -0.45, 0.35], [5.36, 0.45, 0.45], [4.86, -0.3, 0.6], [4.86, 0.3, 0.28]]) m.rod(Array.from({ length: 9 }, (_, i) => [i * 1.5 - 6, y - sag * 4 * (i / 8) * (1 - i / 8), z]), 0.012, dark, 3);
+  return m;
+}
+
 /// Worn on the head, modelled around the head joint's own origin (the neck).
 const WORN = {
   udeng: m => { m.loft([[0.17, 0.101], [0.215, 0.096]].map(([y, r]) => ({ c: [0, y, 0.004], rx: r, rz: r * 1.1 })), 14, accent, { caps: false, region: BATIK, tile: [4, 1] }); m.sheet([[-0.035, 0.19, -0.11], [0.035, 0.19, -0.11], [0.015, 0.27, -0.1], [-0.01, 0.3, -0.095]], accent, { region: BATIK }); },
@@ -604,6 +796,7 @@ const WORN = {
 
 const PROPS = {
   jukung, candi_bentar: candi, meru, statue, stall, tedung, lantern_post, penjor, string_lights, paving, gebogan, canang, terrace, sprout,
+  scooter, parked_van, crates, pot_plant, warung_sign, warung_table, trash, umbul, cable_span, tedung_hand,
   ...Object.fromEntries(Object.entries(BASKETS).map(([name, fill]) => [name, () => { const m = new Mesh(); weave(m, 0.3, 0.24); fill(m); return m; }])),
   ...Object.fromEntries(Object.entries(WORN).map(([name, make]) => [name, () => { const m = new Mesh(); make(m); return m; }])),
 };
@@ -622,18 +815,19 @@ const PATTERNS = [
 
 function png(width, height, pixel) {
   const raw = Buffer.alloc(height * (1 + width * 3));
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const c = pixel(x, y), at = y * (1 + width * 3) + 1 + x * 3; raw[at] = c[0]; raw[at + 1] = c[1]; raw[at + 2] = 0; }
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const c = pixel(x, y), at = y * (1 + width * 3) + 1 + x * 3; raw[at] = c[0]; raw[at + 1] = c[1]; raw[at + 2] = c[2] || 0; }
   const chunk = (type, data) => { const body = Buffer.concat([Buffer.from(type), data]), head = Buffer.alloc(4), tail = Buffer.alloc(4); head.writeUInt32BE(data.length); tail.writeUInt32BE(zlib.crc32(body)); return Buffer.concat([head, body, tail]); };
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4); ihdr[8] = 8; ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
 }
 const ATLAS = png(384, 256, (x, y) => PATTERNS[Math.floor(y / 128) * 3 + Math.floor(x / 128)](x % 128, y % 128).map(v => Math.round(Math.min(1, v) * 255)));
+const paintPeople = woman => png(512, 512, peopleAtlas(woman, headField(woman), merged(bodyParts(woman ? 'woman' : 'man_shorts'), 0.034), PATTERNS));
 
 // ------------------------------------------------------------------------------------------------ writing GLB
 
-function glb(mesh, rigged) {
+function glb(mesh, rigged, people) {
   const json = { asset: { version: '2.0', generator: 'MetaCity tools/make_models.mjs' }, scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], accessors: [], bufferViews: [], buffers: [{ byteLength: 0 }],
-    materials: [{ name: 'painted', extras: { metacity: 'mask' }, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.85 }, doubleSided: true }],
+    materials: [{ name: 'painted', extras: { metacity: people ? 'body' : 'mask' }, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.85 }, doubleSided: true }],
     textures: [{ source: 0 }], images: [] };
   const parts = [];
   let size = 0;
@@ -647,7 +841,7 @@ function glb(mesh, rigged) {
   json.nodes.push({ name: 'body', mesh: 0, ...(rigged ? { skin: 0 } : {}) });
   json.scenes[0].nodes.push(0);
   if (rigged) rig(json, accessor);
-  json.images.push({ mimeType: 'image/png', bufferView: view(new Uint8Array(ATLAS)) });
+  json.images.push({ mimeType: 'image/png', bufferView: view(new Uint8Array(people || ATLAS)) });
   json.buffers[0].byteLength = size;
   const pad = (buf, fill) => Buffer.concat([buf, Buffer.alloc((4 - buf.length % 4) % 4, fill)]);
   const text = pad(Buffer.from(JSON.stringify(json)), 0x20), bin = pad(Buffer.concat(parts), 0);
@@ -686,13 +880,19 @@ function grounded(mesh) {
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'metacity-models-'));
 const origin = { source: 'original work of the MetaCity project', tool: 'tools/make_models.mjs', license: 'MetaCity project (all rights reserved)' };
+/// Headgear is modelled about the neck joint (0.01 below the point the head grows from).
+const fitted = mesh => { mesh.P = mesh.P.map(([x, y, z]) => [x * HEAD_SCALE, 0.01 + (y - 0.01) * HEAD_SCALE, z * HEAD_SCALE]); return mesh; };
+const PAINTED = { man: paintPeople(false), woman: paintPeople(true) };
 const jobs = [
-  ...['man', 'man_shorts', 'woman'].flatMap(kind => [[kind, person(kind, 20), 'character', true], [kind + '_far', person(kind, 8), 'far', true]]),
-  ...Object.entries(PROPS).map(([name, make]) => [name, name in WORN || name === 'paving' ? make() : grounded(make()), 'prop', false]),
+  ...['man', 'man_shorts', 'woman'].flatMap(kind => {
+    const atlas = PAINTED[kind === 'woman' ? 'woman' : 'man'];
+    return [[kind, person(kind, 20), 'character', true, atlas], [kind + '_far', person(kind, 8), 'far', true, atlas]];
+  }),
+  ...Object.entries(PROPS).map(([name, make]) => [name, name in WORN ? fitted(make()) : name === 'paving' ? make() : grounded(make()), 'prop', false]),
 ];
-for (const [name, mesh, kind, rigged] of jobs) {
+for (const [name, mesh, kind, rigged, atlas] of jobs) {
   const file = path.join(out, name + '.glb');
-  fs.writeFileSync(file, glb(mesh, rigged));
+  fs.writeFileSync(file, glb(mesh, rigged, atlas));
   const done = prep(file, { kind, name, ...origin });
   console.log(`${name.padEnd(18)} ${String(done.triangles).padStart(5)} triangles  ${(done.bytes / 1024).toFixed(0).padStart(4)} KB`);
 }

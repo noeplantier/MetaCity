@@ -7,7 +7,15 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseGLB } from '../web/js/glb.js';
+import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
+import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
+import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
+import { ModelLayer } from '../web/js/models.js';
+import { TOWNS } from '../web/js/story-data.js';
+import { Story } from '../web/js/story.js';
+import { KINDS } from '../web/js/traffic.js';
+import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
+import { headTexel } from './people_atlas.mjs';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,7 +73,7 @@ test('every model is within its budget', () => {
     const { json, bin } = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
     const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : 'prop';
     const triangles = json.meshes.flatMap(m => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);
-    assert.ok(triangles <= BUDGETS[kind].triangles, `${name}: ${triangles} triangles`);
+    assert.ok(triangles <= BUDGETS[kind].triangles && triangles >= (BUDGETS[kind].least || 0), `${name}: ${triangles} triangles`);
     assert.ok(file.length <= BUDGETS[kind].bytes, `${name}: ${file.length} bytes`);
     for (const image of json.images || []) {
       const view = json.bufferViews[image.bufferView];
@@ -73,4 +81,287 @@ test('every model is within its budget', () => {
       assert.ok(Math.max(w, h) <= BUDGETS[kind].texture, `${name}: texture ${w}x${h}`);
     }
   }
+});
+
+// ------------------------------------------------------------------------------------------------ the people
+
+const PEOPLE = ['man', 'man_shorts', 'woman'];
+const SKIN = 1, HAIR = 4;
+const person = name => {
+  const file = fs.readFileSync(path.join(WEB, 'assets', 'models', name + '.glb'));
+  const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+  const model = decodeModel(buffer), n = model.position.length / 3;
+  const vertex = Array.from({ length: n }, (_, i) => ({ x: model.position[i * 3], y: model.position[i * 3 + 1], z: model.position[i * 3 + 2],
+    u: model.uv[i * 2], v: model.uv[i * 2 + 1], slot: Math.round(model.color[i * 4 + 3] * 8), region: Math.floor(model.uv[i * 2] / 10 + 0.001) }));
+  const triangles = Array.from({ length: model.index.length / 3 }, (_, t) => [0, 1, 2].map(k => vertex[model.index[t * 3 + k]]));
+  return { model, vertex, triangles, gltf: parseGLB(buffer) };
+};
+
+test('a person is one mesh, so one draw call', () => {
+  for (const name of PEOPLE.flatMap(n => [n, n + '_far']))
+    assert.equal(person(name).gltf.json.meshes.flatMap(m => m.primitives).length, 1, name);
+});
+
+test('no triangle of a person mixes two paints, and hair is not a paint at all', () => {
+  for (const name of PEOPLE.flatMap(n => [n, n + '_far'])) {
+    const { triangles, vertex } = person(name);
+    assert.equal(triangles.filter(([a, b, c]) => a.slot !== b.slot || a.slot !== c.slot).length, 0, `${name}: paints bleed`);
+    assert.equal(vertex.filter(v => v.slot === HAIR).length, 0, `${name}: hair belongs to the head's picture`);
+    const head = vertex.filter(v => v.region === 9);
+    assert.ok(head.length > 40 && head.every(v => v.slot === SKIN && v.v >= 0 && v.v <= 0.3751), `${name}: the head is not on the head's part of the atlas`);
+    assert.ok(vertex.filter(v => v.region === 8).every(v => v.v >= 0.3749 && v.v <= 0.7501), `${name}: the torso strays out of its part of the atlas`);
+  }
+});
+
+test('people have a head, shoulders and fingers of human measure', () => {
+  for (const name of PEOPLE) {
+    const { vertex, triangles } = person(name);
+    const crown = Math.max(...vertex.map(v => v.y)), chin = Math.min(...vertex.filter(v => v.region === 9 && v.z < -0.07).map(v => v.y));
+    const heads = crown / (crown - chin);
+    assert.ok(heads >= 6.8 && heads <= 7.8, `${name}: ${heads.toFixed(2)} heads tall`);
+    const shoulders = 2 * Math.max(...vertex.filter(v => v.y > 1.28 && v.y < 1.45).map(v => Math.abs(v.x))) / crown;
+    const [narrow, broad] = name === 'woman' ? [0.25, 0.31] : [0.28, 0.34];
+    assert.ok(shoulders >= narrow && shoulders <= broad, `${name}: shoulders ${shoulders.toFixed(3)} of the height`);
+    // the finger ends of the right hand: how many separate pieces of surface reach down there
+    const low = v => v.x > 0.18 && v.y > 0.7 && v.y < 0.775, group = new Map();
+    const of = v => (group.get(v) === v ? v : (group.set(v, of(group.get(v))), group.get(v)));
+    for (const corners of triangles.filter(t => t.every(low))) {
+      for (const v of corners) if (!group.has(v)) group.set(v, v);
+      for (const v of corners.slice(1)) group.set(of(v), of(corners[0]));
+    }
+    const fingers = new Set([...group.keys()].map(of)).size;
+    assert.equal(fingers, 4, `${name}: ${fingers} fingers stand apart`);
+  }
+});
+
+test('the six bodies share two 512 px pictures, one a sex', () => {
+  const keys = {};
+  for (const name of PEOPLE.flatMap(n => [n, n + '_far'])) {
+    const { model } = person(name);
+    assert.equal(model.paint, 2, name);
+    assert.deepEqual(imageSize(model.image.bytes), [512, 512], name);
+    (keys[name.startsWith('woman') ? 'woman' : 'man'] ||= new Set()).add(model.imageKey);
+  }
+  assert.deepEqual([keys.man.size, keys.woman.size], [1, 1]);
+  assert.notDeepEqual([...keys.man], [...keys.woman]);
+});
+
+test('the face is painted where a face is', () => {
+  assert.ok(headTexel([0, 1.65, -0.09], false)[0] < 0.1, 'hair on the forehead');
+  assert.ok(headTexel([0, 1.72, -0.02], false)[0] > 0.9, 'a bald crown');
+  assert.ok(headTexel([0, 1.62, 0.1], false)[0] > 0.9, 'a bald back of the head');
+  assert.ok(headTexel([0.031, 1.617, -0.09], false)[1] > 0.9, 'no iris');
+  assert.ok(headTexel([0.042, 1.617, -0.088], false)[2] > 0.5, 'no white of the eye');
+  assert.ok(headTexel([0, 1.552, -0.095], true)[1] > 0.4 && headTexel([0, 1.535, -0.095], true)[1] < 0.2, 'no lips');
+  const temple = [0.085, 1.655, -0.05];
+  assert.ok(headTexel(temple, true)[0] > headTexel(temple, false)[0], 'her hair does not come down over the temples');
+});
+
+test('a crowd does not move as one', () => {
+  const idle = Array.from({ length: 24 }, (_, i) => variety(i, 'idle', 3)), walk = Array.from({ length: 24 }, (_, i) => variety(i, 'walk', 3));
+  assert.equal(new Set(idle.map(p => p.clip)).size, 3);
+  assert.equal(new Set(walk.map(p => p.clip)).size, 2);
+  assert.ok(new Set(idle.map(p => p.time.toFixed(2))).size > 20 && new Set(walk.map(p => p.time.toFixed(2))).size > 20);
+  for (let seed = 0; seed < 24; seed++)                          // a walk only shifts: feet keep to the ground covered
+    assert.ok(Math.abs(variety(seed, 'walk', 2).time - variety(seed, 'walk', 1).time - 1) < 1e-9);
+  const known = new Set(person('man').gltf.json.animations.map(a => a.name));
+  for (const pose of [...idle, ...walk]) assert.ok(known.has(pose.clip), `no clip ${pose.clip}`);
+  assert.equal(new Set(person('woman').gltf.json.animations.map(a => a.name)).size, known.size);
+});
+
+test('every painted surface repeats without a seam and leaves the colour as it is on average', () => {
+  const data = paintSurfaces();
+  assert.equal(data.length, SIZE * SIZE * 2 * LAYERS.length);
+  LAYERS.forEach((name, layer) => {
+    const tone = (x, y) => data[(layer * SIZE * SIZE + y * SIZE + x) * 2];
+    let sum = 0, squares = 0;
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) { sum += tone(x, y); squares += tone(x, y) ** 2; }
+    const mean = sum / SIZE ** 2;
+    assert.ok(Math.abs(mean - 128) < 2, `${name} averages ${mean.toFixed(1)}`);
+    assert.ok(Math.sqrt(squares / SIZE ** 2 - mean ** 2) > 8, `${name} is flat`);
+    for (const [axis, at] of [['across', tone], ['down', (x, y) => tone(y, x)]]) {
+      const steps = Array.from({ length: SIZE }, (_, x) => {          // the average jump from one line of texels to the next
+        let step = 0;
+        for (let y = 0; y < SIZE; y++) step += Math.abs(at(x, y) - at((x + 1) % SIZE, y));
+        return step / SIZE;
+      });
+      const seam = steps.pop();
+      assert.ok(seam <= Math.max(...steps) * 1.05, `${name} shows a seam ${axis}: ${seam.toFixed(1)}`);
+    }
+  });
+});
+
+test('by day the viewer is never painted', () => {
+  assert.equal(painted({}), false);
+  assert.equal(painted({ stylized: false, goldenHour: false, evening: false }), false);
+  for (const on of ['stylized', 'goldenHour', 'evening']) assert.equal(painted({ [on]: true }), true, on);
+});
+
+test('no shader reads the painted surfaces outside its switch', () => {
+  let reads = 0;
+  for (const file of ['js/renderer.js', 'js/models.js']) {
+    const source = read(file), switched = [];
+    for (const open of source.matchAll(/if \(uPaint > 0\.5[^{]*\{/g)) {
+      let depth = 1, end = open.index + open[0].length;
+      for (; depth > 0 && end < source.length; end++) depth += source[end] === '{' ? 1 : source[end] === '}' ? -1 : 0;
+      switched.push([open.index, end]);
+    }
+    for (const use of source.matchAll(/texture(Grad)?\(uSurf/g)) {
+      reads++;
+      assert.ok(switched.some(([from, to]) => use.index > from && use.index < to), `${file} reads uSurf whatever the view, at ${use.index}`);
+    }
+  }
+  assert.ok(reads >= 9, `only ${reads} reads found`);
+  assert.match(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\), painted\(this\) \? 1 : 0\)/);
+});
+
+test('the night changes nothing by day or by golden hour', () => {
+  const renderer = read('js/renderer.js'), shaders = renderer + read('js/models.js');
+  let apart = false, darkened = 0;
+  for (const line of shaders.split('\n')) {                        // what only the night uses is left out by day
+    if (/^#ifdef NIGHT/.test(line)) apart = true;
+    else if (/^#(else|endif)/.test(line)) apart = false;
+    else if (/NIGHT_AMBIENT|shine \+=|doors and shop|doors spill/.test(line)) {
+      assert.ok(apart, `compiled by day too: ${line.trim()}`);
+      if (/\*= mix\(vec3\(1\.0\), NIGHT_AMBIENT/.test(line)) darkened++;
+    }
+  }
+  assert.equal(darkened, 5, 'walls, ground, trees, movers and models each dim the sky\'s light');
+  assert.equal(forNight('#version 300 es\nvoid main() {}'), '#version 300 es\n#define NIGHT 1\nvoid main() {}');
+  assert.match(renderer, /dusk = this\.evening && this\.night\[name\];/);
+  assert.match(renderer, /const p = dusk \? \(this\.programs\[name \+ 'Night'\] \|\|= this\.program\(dusk\[0\], forNight\(dusk\[1\]\)\)\) : this\.programs\[name\];/);
+  const scene = { lamps: [[0, 4, 0, 16]] };
+  assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: false }, { eye: [0, 2, 0] }), 0);
+  assert.equal(Renderer.prototype.nearLamps.call({ scene, evening: true }, { eye: [0, 2, 0] }), 1);
+  assert.match(renderer, /if \(this\.evening\) \{ this\.drawBeams\(frame\); this\.drawGlows\(frame\); \}/);
+});
+
+test('the cinema colours: teal shadows, warm lights, and no colour turned inside out', () => {
+  for (const [name, look] of Object.entries(LOOKS)) {
+    const dark = graded([0.15, 0.15, 0.15], look), mid = graded([0.5, 0.5, 0.5], look), bright = graded([0.85, 0.85, 0.85], look);
+    assert.ok(dark[2] > dark[0] + 0.02, `${name}: shadows lean blue-green`);
+    assert.ok(mid[0] > mid[2] + 0.03, `${name}: middle tones are warm`);
+    assert.ok(bright[0] > bright[2] + 0.05, `${name}: lights are warm`);
+    let last = -1;
+    for (let i = 0; i <= 32; i++) {
+      const y = luma(graded([i / 32, i / 32, i / 32], look));
+      assert.ok(y > last, `${name}: a lighter grey stays lighter (step ${i})`);
+      assert.ok(Math.abs(y - i / 32) < 0.08, `${name}: the grade tints, it does not re-expose (step ${i})`);
+      last = y;
+    }
+    const table = paintLook(name), at = ((3 * LUT + 7) * LUT + 11) * 4;           // red 11, green 7, blue 3
+    assert.equal(table.length, LUT ** 3 * 4);
+    assert.deepEqual([...table.slice(at, at + 4)], [...graded([11 / (LUT - 1), 7 / (LUT - 1), 3 / (LUT - 1)], look).map(v => Math.round(v * 255)), 255]);
+  }
+});
+
+test('the finishing is for the golden hour and the evening only', () => {
+  const renderer = read('js/renderer.js');
+  assert.match(renderer, /const film = scene && \(this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
+  assert.match(renderer, /if \(film\) this\.develop\(film\);/);
+  assert.deepEqual(Object.keys(GRADES).sort(), ['evening', 'golden']);
+  assert.match(renderer, /this\.looks\[mood\] \|\|= this\.lookTexture\(mood\)/);
+  assert.match(renderer, /c = texture\(uLook, /);                                   // the table is read, not only made
+});
+
+test('what the procession carries is drawn each frame and then forgotten', () => {
+  const gl = new Proxy({}, { get: () => () => {} });
+  const layer = Object.assign(Object.create(ModelLayer.prototype), { renderer: { gl }, models: new Map(), blobs: [], row: 0, blobShape: {}, bones: new Float32Array(1) });
+  const parasol = { list: [], instances: {} };
+  layer.models.set('tedung', parasol);
+  layer.place('tedung', [{ x: 1, y: 0, z: 1 }, { x: 3, y: 0, z: 1 }]);
+  for (let frame = 0; frame < 5; frame++) { layer.begin(); layer.add('tedung', { x: 2, y: 0, z: 2 }); layer.commit(); }
+  assert.equal(parasol.used, 3, 'the two that stand, and the one carried');
+  assert.equal(parasol.list.length, 3 * 21, 'nothing piles up frame after frame');
+  layer.begin(); layer.commit();
+  assert.equal(parasol.used, 2, 'and the carried one goes when its bearer does');
+});
+
+test('headlights are for what drives', () => {
+  assert.deepEqual([...LIT].filter(kind => !KINDS.includes(kind)), []);
+  for (const kind of ['person', 'walker', 'train', 'boat', 'lamp']) assert.ok(!LIT.has(kind), kind);
+});
+
+test('the street clutter is solid, and walls in no neighbour and no procession', () => {
+  const { scene, npcs } = TOWNS.Canggu;
+  const loose = new Set(['scooter', 'parked_van', 'crates', 'pot_plant', 'warung_table', 'trash', 'umbul']);
+  const clutter = scene.props.filter(p => loose.has(p.model));
+  assert.ok(clutter.length >= 40, `${clutter.length} things stand about`);
+  const solids = clutter.map(p => scene.solids.find(s => s.r && s.x === p.x && s.z === p.z));
+  assert.ok(solids.every(Boolean), 'each one takes its room');
+  const path = scene.procession.path;
+  for (const s of solids) {
+    for (const n of npcs) assert.ok(Math.hypot(n.x - s.x, n.z - s.z) > s.r + 0.6, `(${s.x}, ${s.z}) crowds ${n.id}`);
+    path.forEach((a, i) => {
+      const b = path[(i + 1) % path.length], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.max(0, Math.min(1, ((s.x - a[0]) * dx + (s.z - a[1]) * dz) / (dx * dx + dz * dz)));
+      assert.ok(Math.hypot(s.x - a[0] - dx * f, s.z - a[1] - dz * f) > s.r + 0.3, `(${s.x}, ${s.z}) stands in the procession's way`);
+    });
+  }
+});
+
+test('a placed thing is drawn when one of its copies is near, wherever the others stand', () => {
+  const gl = new Proxy({}, { get: () => () => {} });
+  const layer = Object.assign(Object.create(ModelLayer.prototype), { renderer: { gl }, models: new Map(), blobs: [], row: 0 });
+  const crates = { list: [], instances: {} };
+  layer.models.set('crates', crates);
+  layer.place('crates', [{ x: 0, y: 0, z: 0 }, { x: 600, y: 0, z: 0 }], 120);
+  for (const x of [0, 100, 600, 700]) assert.ok(layer.shown(crates, [x, 2, 0]), `from ${x}`);
+  for (const x of [300, 800, -200]) assert.ok(!layer.shown(crates, [x, 2, 0]), `from ${x}`);
+});
+
+const lit = (evening, golden) => {
+  const scene = { mood: { elevation: 40, azimuth: 200, sun: '#fff2d0', zenith: '#4a8ad8', horizon: '#c8dcea', bounce: '#8a8a70' },
+    profile: { atmosphere: { depthDensity: 0.0003, hazeWarmth: 0.2 }, facade: { emissive: 0.1 } }, look: { atmo: [0, 1, 0, 0], depth: [0.0003, 0.008] } };
+  Renderer.prototype.applyLighting.call({ scene, evening }, golden);
+  return scene;
+};
+
+test('by day the sky and the air are the ones that light the streets', () => {
+  const day = lit(false, false);
+  assert.equal(day.skyTop, day.zenith);
+  assert.equal(day.skyLow, day.horizon);
+  assert.deepEqual(day.away, [0.60, 0.72, 0.88]);
+  assert.deepEqual(day.look.depth, [0.0003, 0.008]);
+  const renderer = read('js/renderer.js');
+  assert.match(renderer, /const painting = this\.evening \|\| this\.goldenHour;/);
+  assert.match(renderer, /this\.use\(painting \? 'skyDusk' : 'sky', frame\)/);
+});
+
+test('golden hour and evening have painted skies of their own, and thicker air', () => {
+  for (const [scene, sky] of [[lit(false, true), SKIES.golden], [lit(true, false), SKIES.evening]]) {
+    assert.equal(scene.skyTop, sky.top);
+    assert.equal(scene.skyLow, sky.low);
+    assert.ok(scene.look.depth[0] > 0.0003 * 1.3);
+  }
+  const [r, , b] = SKIES.evening.top;
+  assert.ok(b > r * 4, 'the evening zenith is navy');
+  assert.ok(SKIES.golden.low[0] > SKIES.golden.low[2] * 2, 'the golden horizon is warm');
+});
+
+test('a painted colour comes through the tone curve as it was given', () => {
+  const tone = c => Math.sqrt(Math.min(1, Math.max(0, (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14))));
+  assert.ok(read('js/renderer.js').includes('c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);'), 'the curve this test inverts');
+  for (const hex of ['#140c42', '#685694', '#f4b375', '#000000', '#ffffff']) {
+    unTone(hex).forEach((c, i) => assert.ok(Math.abs(tone(c) - parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255) < 0.004, `${hex} channel ${i}: ${tone(c)}`));
+  }
+});
+
+const camera = (wide, inside = () => false) => {
+  const story = { s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
+  Story.prototype.follow.call(story);
+  return story.pose;
+};
+const behind = pose => Math.hypot(pose.eye[0], pose.eye[1] - 1.45, pose.eye[2]);
+
+test('on a wide screen the story opens to 60 degrees and the character keeps their size', () => {
+  const lens = read('js/main.js').match(/story \? \(tall \? (\d+) : (\d+)\)/).slice(1).map(Number);
+  for (const fov of lens) assert.ok(fov >= 60 && fov <= 70, `${fov} degrees`);
+  const tan = fov => Math.tan(fov * Math.PI / 360);
+  assert.ok(Math.abs(behind(camera(false)) - 7.5) < 1e-9, 'an upright screen is as it was');
+  assert.ok(Math.abs(behind(camera(true)) * tan(lens[1]) - 7.5 * tan(50)) < 1e-9, 'as tall on a wide screen as through 50 degrees at 7.5 m');
+  assert.match(read('js/main.js'), /wide: \(\) => canvas\.clientWidth >= canvas\.clientHeight/);
+});
+
+test('the camera still comes in before a wall', () => {
+  for (const wide of [false, true]) assert.ok(behind(camera(wide, (x, y, z) => z > 3)) < 3.2);
 });

@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-13';                      // the same name as in sw.js
+const CACHE = 'metacity-web-20';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -421,6 +421,7 @@ const storyWorld = {
   sea: (x, z) => seaAt(x, z),
   ambiance: setAmbiance,
   renderer: () => renderer,
+  wide: () => canvas.clientWidth >= canvas.clientHeight,     // as matrices() picks the lens
 };
 
 /// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
@@ -467,7 +468,7 @@ function matrices() {
   const inside = piloting && view !== 'chase';
   // flying fast widens the view
   const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50)) + drone.speed * (inside ? 0.13 : 0.22)
-    : story ? (tall ? 64 : 50) : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
+    : story ? (tall ? 64 : 60) : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
   let { eye, target, up } = cameraPose();
   if (modeBlend) {
     const t = ease(clamp((performance.now() - modeBlend.start) / modeBlend.length, 0, 1));

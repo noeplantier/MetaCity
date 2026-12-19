@@ -8,6 +8,8 @@ import { moverShapes, SHADE } from './vehicles.js';
 import { sub, cross, dot, unit, triangle, kitShapes } from './shapes.js';
 import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js';
 import { islandShapes } from './island.js';
+import { paintSurfaces, painted, SIZE as SURFACE, LAYERS as SURFACES } from './surfaces.js';
+import { LUT, paintLook } from './grade.js';
 import { getLookProfile, LOD, hexLinear, hexRgb } from './look.js';
 
 export const MOODS = {
@@ -30,14 +32,36 @@ const WATER_LEVEL = -3.5;
 
 const srgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 const linear = hex => srgb(hex).map(v => v * v);
+/// The linear colour that tone() shows as `hex`: the painted skies are given as they should look.
+export const unTone = hex => srgb(hex).map(shown => {
+  const y = shown * shown, a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y;
+  return (-b + Math.sqrt(b * b + 4 * a * 0.14 * y)) / (2 * a);
+});
+const skyOf = (top, mid, low, away, haze) => ({ top: unTone(top), mid: unTone(mid), low: unTone(low), away: srgb(away), haze });
+/// The painted skies, and how much thicker the air is under each.
+export const SKIES = {
+  golden: skyOf('#4a659c', '#c98385', '#eea262', '#dd9a72', 1.6),
+  evening: skyOf('#140c42', '#2c246c', '#685694', '#3a3470', 1.5),
+};
+const AWAY = [0.60, 0.72, 0.88];
 
 // ---------------------------------------------------------------------------------- shaders
+
+/// The painted pictures (surfaces.js), for the shaders that lay them on what they draw.
+export const forNight = source => source.replace('#version 300 es', '#version 300 es\n#define NIGHT 1');
+
+export const SURFLIB = `
+uniform mediump sampler2DArray uSurf;   // tone and marks: grass 0, earth 1, sand 2, asphalt 3, plaster 4, paving 5
+uniform float uPaint;                   // 1 in the Island Story, the golden hour and the evening; at 0 not a pixel changes
+`;
 
 export const COMMON = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2DShadow;
 uniform vec3 uEye, uSunDir, uSunColor, uZenith, uHorizon, uBounce, uLand;
+uniform vec3 uSkyTop, uSkyLow;   // the sky as it is painted and as distance fades into it; by day, zenith and horizon
+uniform vec3 uAway;             // the colour the story's far things drift to
 uniform float uFill;            // light bouncing about at the foot of tall streets
 uniform vec2 uFog;
 uniform float uTime;
@@ -81,6 +105,10 @@ vec3 lamplight(vec3 p, vec3 n) {
   }
   return sum;
 }
+
+#ifdef NIGHT
+const vec3 NIGHT_AMBIENT = vec3(0.54, 0.48, 0.52);          // what is left of the sky's light once the sun is down
+#endif
 
 // Part of each unit cell of x lying in [lo, hi), smoothed over w, fading to its average far away.
 float band(float x, float lo, float hi, float w) {
@@ -131,7 +159,7 @@ float sunShadow(vec3 world, vec3 n) {
 }
 
 vec3 skyColor(vec3 d) {
-  vec3 col = mix(uHorizon, uZenith, pow(clamp(d.y, 0.0, 1.0), 0.5));
+  vec3 col = mix(uSkyLow, uSkyTop, pow(clamp(d.y, 0.0, 1.0), 0.5));
   float s = max(dot(d, uSunDir), 0.0);
   col += uSunColor * (pow(s, 700.0) * 3.0 + pow(s, 14.0) * 0.10);
   if (uNight > 0.0) {                                  // the last of the sunset, low in the west
@@ -155,14 +183,14 @@ vec3 finish(vec3 col, vec3 world) {
   float depthVeil = (1.0 - exp(-max(d - 45.0, 0.0) * uLookDepth.x)) * heightAtten;
   col = mix(col, uLookDepthTint, clamp(depthVeil * 0.55, 0.0, 0.48));
   // haze glows a little towards the sun
-  vec3 haze = uHorizon + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * uLookAtmo.z;
+  vec3 haze = uSkyLow + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * uLookAtmo.z;
   vec3 outC = tone(mix(col, haze, f));
   outC = clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
   if (uStyle > 0.5) {                               // painted: fuller colour, lifted warm shadows, blue distance
     float luma = dot(outC, vec3(0.299, 0.587, 0.114));
     outC = clamp(mix(vec3(luma), outC, 1.18), 0.0, 1.0);
     outC += vec3(0.035, 0.022, 0.012) * (1.0 - smoothstep(0.1, 0.6, luma));
-    outC = mix(outC, vec3(0.60, 0.72, 0.88), 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
+    outC = mix(outC, uAway, 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
   }
   return outC;
 }
@@ -241,7 +269,7 @@ void main() {
   gl_Position = uViewProj * vec4(pos, 1.0);
 }`;
 
-const BUILDING_FS = COMMON + `
+const BUILDING_FS = COMMON + SURFLIB + `
 in vec3 vWorld;
 in vec3 vNormal;
 in vec2 vUV;
@@ -802,12 +830,30 @@ void main() {
     albedo = vColour.rgb * grain;
   }
 
+  if (uPaint > 0.5 && vMat != 27 && vMat != 28) {    // weathered walls and roofs: not glass, not what glows, not water
+    float bare = (1.0 - clamp(gloss, 0.0, 1.0)) * (1.0 - step(0.001, dot(emissive, vec3(1.0))));
+    float upright = 1.0 - smoothstep(0.4, 0.7, abs(N.y));
+    vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
+    vec2 at = mix(vWorld.xz, vec2(dot(vWorld.xz, along), vWorld.y), step(0.5, upright)) / 3.0;
+    vec2 s = texture(uSurf, vec3(at, 4.0)).rg;
+    albedo *= 1.0 + (s.r - 0.5) * 0.9 * bare;
+    float damp = upright * (1.0 - smoothstep(0.3, 3.5, hy));
+    albedo = mix(albedo, albedo * vec3(0.66, 0.68, 0.56), s.g * (0.2 + 0.45 * damp) * bare);
+    albedo *= 1.0 - 0.22 * upright * (1.0 - smoothstep(0.0, 0.8, hy)) * bare;           // what the street throws up
+  }
+
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = ndl > 0.0 ? sunShadow(vWorld, N) : 0.0;
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
   ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.45 + ambient * 0.80 * ao) + lin(emissive);
   col += lin(albedo) * lamplight(vWorld, N) * 2.2 * uNight;
+#ifdef NIGHT
+  col += lin(albedo) * vec3(1.0, 0.50, 0.18) * (1.0 - smoothstep(0.4, 5.5, hy)) * (1.0 - abs(N.y)) * 0.55 * uNight;   // doors and shop fronts
+#endif
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
     float fresnel = mirror + (1.0 - mirror) * pow(1.0 - max(dot(N, V), 0.0), 4.0);
@@ -882,7 +928,7 @@ float offShore(float blurred, vec4 box, vec2 p) {
 // sixteen directions, to tell how far the mapped buildings reach
 const WAYS = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
 
-const GROUND_FS = COMMON + WATERLIB + WETLIB + `
+const GROUND_FS = COMMON + SURFLIB + WATERLIB + WETLIB + `
 const vec2 WAYS[16] = vec2[16](${WAYS.map(([x, z]) => `vec2(${x.toFixed(6)}, ${z.toFixed(6)})`).join(', ')});
 uniform float uReach[16];
 float beyondCity(vec2 p) {
@@ -921,6 +967,25 @@ vec3 sprawl(vec2 p, float w) {
   return mix(mix(roof, vec3(0.38, 0.38, 0.40), street), vec3(0.34, 0.45, 0.25), park);
 }
 
+#ifdef NIGHT
+// lamplight() for level ground, and in the same loop what each lamp throws back toward the eye along R.
+vec3 lampground(vec3 p, vec3 R, out float shine) {
+  vec3 sum = vec3(0.0);
+  shine = 0.0;
+  for (int i = 0; i < uLampCount; i++) {
+    vec3 d = uLamps[i].xyz - p;
+    float reach = uLamps[i].w, l = length(d);
+    vec3 to = d / max(l, 0.01), off = R - to;
+    off.y *= 0.2;
+    float s = max(1.0 - dot(off, off) * 50.0, 0.0);
+    shine += s * s * s * clamp((60.0 - l) / 35.0, 0.0, 1.0);
+    float f = max(1.0 - l / reach, 0.0);
+    sum += vec3(1.0, 0.5, 0.2) * f * f * clamp(to.y * 0.7 + 0.4, 0.0, 1.0);
+  }
+  return sum;
+}
+#endif
+
 void main() {
   vec2 p = vWorld.xz;
   vec2 wp = fwidth(p), wuv = fwidth(vUV);
@@ -935,7 +1000,7 @@ void main() {
     if (uWetMode == 1) discard;
   }
   vec3 albedo;
-  float mirror = 0.0;
+  float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
 
   if (vKind == 19) {                                 // open ground
     albedo = uLand * (0.90 + 0.12 * fine + 0.14 * (noise(p * 0.02) - 0.5));
@@ -946,6 +1011,7 @@ void main() {
     }
     float open = (1.0 - smoothstep(0.0, 0.09, info.r)) * (1.0 - smoothstep(0.0, 0.3, info.b));
     if (uFields == 1 && open > 0.0) {                // rice paddies where nothing is built
+      crop = open;
       vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
       q += (vec2(noise(p * 0.021), noise(p * 0.021 + 37.0)) - 0.5) * 30.0;       // banks follow the land
       vec2 size = vec2(24.0, 14.0);
@@ -955,9 +1021,9 @@ void main() {
       vec3 rice = pick < 0.34 ? vec3(0.29, 0.50, 0.15) : pick < 0.62 ? vec3(0.44, 0.60, 0.20) : pick < 0.82 ? vec3(0.66, 0.59, 0.27) : vec3(0.27, 0.43, 0.42);
       rice *= 0.88 + 0.24 * noise(p * 0.11 + pick * 40.0);
       float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
-      rice *= 0.9 + 0.16 * row + 0.12 * (noise(q * 0.3) - 0.5);
+      rice *= 0.9 + (0.16 - 0.10 * uPaint) * row + 0.12 * (noise(q * 0.3) - 0.5);
       float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
-      float close_ = 1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0);
+      float close_ = (1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0)) * (1.0 - uPaint);    // painted: blades, not a grid of clumps
       vec2 spot_ = q / vec2(0.34, 0.8), tuft = fract(spot_) - 0.5;
       float clump = 1.0 - smoothstep(0.2, 0.55, length(tuft * vec2(1.0, 0.7) + 0.35 * vec2(hash21(floor(spot_)) - 0.5, hash21(floor(spot_) + 7.0) - 0.5)));
       vec3 between = pick >= 0.82 ? vec3(0.34, 0.47, 0.40) : rice * 0.80;          // flooded, or bare earth
@@ -998,7 +1064,7 @@ void main() {
     albedo *= 1.0 - 0.10 * uLookStreet.x * kerb * (1.0 - far);
   } else if (vKind == 1) {
     albedo = mix(vec3(0.38, 0.55, 0.26), vec3(0.50, 0.63, 0.32), broad) * (0.9 + 0.2 * fine);
-    albedo *= 0.95 + 0.1 * band((p.x + p.y) / 6.0, 0.0, 0.5, (wp.x + wp.y) / 6.0);       // mown stripes
+    albedo *= mix(0.95 + 0.1 * band((p.x + p.y) / 6.0, 0.0, 0.5, (wp.x + wp.y) / 6.0), 1.0, uPaint);       // mown stripes
   }
   else if (vKind == 2) albedo = vec3(0.23, 0.38, 0.20) * (0.85 + 0.3 * fine);
   else if (vKind == 3) albedo = mix(vec3(0.46, 0.50, 0.30), vec3(0.58, 0.56, 0.38), broad) * (0.9 + 0.2 * fine);
@@ -1053,6 +1119,73 @@ void main() {
     }
   }
 
+  if (uPaint > 0.5 && vKind != 20 && vKind != 21) {  // the painted pictures, and what lies about on them
+    vec2 dx = dFdx(p), dy = dFdy(p);
+    mat2 askew = mat2(0.8, 0.6, -0.6, 0.8);           // turned, so no blade or leaf lines up with the streets
+    vec2 a = askew * p, ax = askew * dx, ay = askew * dy;
+    float closeUp = 1.0 - smoothstep(30.0, 90.0, length(vWorld - uEye));
+    bool road = vKind >= 11 && vKind <= 17;
+    bool soil = (uCity == 4 && (vKind == 19 || vKind == 0)) || (vKind >= 1 && vKind <= 7);
+    float green = max(smoothstep(0.01, 0.09, albedo.g - max(albedo.r, albedo.b)), crop);
+    if (road) {
+      vec2 s = textureGrad(uSurf, vec3(p / 3.6, 3.0), dx / 3.6, dy / 3.6).rg;
+      albedo *= (1.0 + (s.r - 0.5) * 0.8) * (1.0 - 0.10 * s.g);          // grit, cracks and mended patches
+    } else if (vKind == 9) {
+      vec2 s = textureGrad(uSurf, vec3(p / 3.0, 2.0), dx / 3.0, dy / 3.0).rg;
+      albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
+    } else if (vKind == 10 || vKind == 18) {
+      vec2 s = textureGrad(uSurf, vec3(p / 2.4, 5.0), dx / 2.4, dy / 2.4).rg;
+      albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.85), vec3(0.30, 0.38, 0.17), s.g * 0.6);
+    } else if (soil) {
+      vec2 g = textureGrad(uSurf, vec3(a / 2.6, 0.0), ax / 2.6, ay / 2.6).rg;
+      vec2 e = textureGrad(uSurf, vec3(p / 3.2, 1.0), dx / 3.2, dy / 3.2).rg;
+      vec3 leafy = mix(albedo * (1.0 + (g.r - 0.5) * 0.9), albedo * vec3(1.22, 1.03, 0.72), g.g * 0.4);
+      vec3 bare = mix(albedo * (1.0 + (e.r - 0.5) * 0.75), vec3(0.48, 0.35, 0.19), e.g * 0.55);
+      albedo = mix(bare, leafy, green);
+    } else {
+      vec2 s = textureGrad(uSurf, vec3(p / 3.0, 4.0), dx / 3.0, dy / 3.0).rg;
+      albedo *= 1.0 + (s.r - 0.5) * 0.6 - 0.12 * s.g;
+    }
+    vec2 wide = textureGrad(uSurf, vec3(a / 19.0, 4.0), ax / 19.0, ay / 19.0).rg;    // large stains, which hide the repeat
+    albedo *= 1.0 + (wide.r - 0.5) * 0.5;
+    if (road) {                                        // manhole covers
+      vec2 cell = floor(p / 19.0);
+      float r = length(p - (cell + 0.25 + 0.5 * vec2(hash21(cell), hash21(cell + 5.0))) * 19.0);
+      if (hash21(cell + 11.0) > 0.45 && r < 0.6) {
+        albedo = mix(albedo, vec3(0.25, 0.22, 0.20) * (0.85 + 0.3 * step(0.5, fract(r * 9.0))), 1.0 - smoothstep(0.37, 0.37 + wp.x, r));
+        albedo *= 1.0 - 0.4 * (1.0 - smoothstep(0.015, 0.015 + wp.x, abs(r - 0.39)));
+      }
+    }
+    if (road || vKind == 10) {                         // puddles
+      float wetted = noise(p * 0.27 + 41.0) * 0.8 + noise(p * 1.1) * 0.2;
+      float pool = smoothstep(0.77, 0.80, wetted);
+      albedo *= 1.0 - 0.14 * smoothstep(0.70, 0.80, wetted);          // a damp ring, then the water and its sky
+      mirror = max(mirror, 0.9 * pool);
+    }
+    if (!road && closeUp > 0.0 && info.a > 0.02) {     // fallen leaves and frangipani, thickest under the trees
+      vec2 cell = floor(a / 0.22);
+      if (hash21(cell + 3.0) < info.a * 0.24) {
+        float turn = hash21(cell + 7.0) * 6.2832;
+        vec2 q = a / 0.22 - cell - 0.5 - 0.3 * (vec2(hash21(cell), hash21(cell + 9.0)) - 0.5);
+        q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+        vec3 colour = hash21(cell + 13.0) > 0.96 ? vec3(0.93, 0.89, 0.72) : mix(vec3(0.56, 0.45, 0.17), vec3(0.37, 0.25, 0.12), hash21(cell + 17.0));
+        albedo = mix(albedo, colour, (1.0 - smoothstep(0.75, 1.05, length(q / vec2(0.36, 0.17)))) * closeUp * (1.0 - far) * 0.85);
+      }
+    }
+    if ((road || vKind == 0 || vKind == 10) && closeUp > 0.0) {       // scraps of paper and wrappers
+      vec2 cell = floor(p / 2.7);
+      if (hash21(cell + 23.0) > 0.88) {
+        float turn = hash21(cell + 29.0) * 3.1416;
+        vec2 q = p - (cell + 0.2 + 0.6 * vec2(hash21(cell + 31.0), hash21(cell + 37.0))) * 2.7;
+        q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+        vec2 inside = 1.0 - smoothstep(vec2(0.1, 0.065) - wp, vec2(0.1, 0.065) + wp, abs(q));
+        vec3 colour = hash21(cell + 41.0) > 0.8 ? vec3(0.68, 0.30, 0.26) : hash21(cell + 43.0) > 0.6 ? vec3(0.34, 0.47, 0.68) : vec3(0.82, 0.80, 0.74);
+        albedo = mix(albedo, colour, inside.x * inside.y * closeUp);
+      }
+    }
+    if (uStyle > 0.5) albedo *= mix(vec3(1.0), vec3(0.83, 0.82, 0.9), green);      // the story's greens run deeper
+  }
+
   vec3 gN = cross(dFdx(vWorld), dFdy(vWorld));
   vec3 N = dot(gN, gN) > 1e-8 ? normalize(gN) : vec3(0.0, 1.0, 0.0);    // the slope of the hill; straight up on flat ground
   if (N.y < 0.0) N = -N;
@@ -1067,14 +1200,21 @@ void main() {
   float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));
   bool street = vKind == 0 || (vKind >= 10 && vKind <= 17);                    // pavements and carriageways
   vec3 ambient = mix(uHorizon, uZenith, 0.55) * (street ? 1.0 + uFill : 1.0);
-  if (uStyle > 0.5) {                                 // painted ground has a grain: patches, tufts, grit
-    float close = 1.0 - smoothstep(18.0, 70.0, length(vWorld - uEye));
-    vec2 turned = mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz;      // the finer grains lie askew, so no grid shows
-    albedo *= 1.0 + (noise(vWorld.xz * 0.31) - 0.5) * 0.2
-                  + ((noise(turned * 2.3) - 0.5) * 0.15 + (noise(turned.yx * 1.7 * 3.9 + 17.0) - 0.5) * 0.09 * close) * close;
-  }
+  if (uStyle > 0.5) albedo *= 1.0 + (noise(vWorld.xz * 0.31) - 0.5) * 0.2;       // the story's ground, in broad patches
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
+#ifdef NIGHT
+  float shine;                                                              // the lamps drawn out on the road, mostly where it is wet
+  vec3 V0 = normalize(uEye - vWorld);
+  col += (lin(albedo) * 1.7 + 0.075) * lampground(vWorld, vec3(-V0.x, V0.y, -V0.z), shine) * uNight;      // even dark asphalt catches it
+  col += (lin(albedo) + 0.012) * vec3(1.0, 0.50, 0.18) * smoothstep(0.08, 0.55, info.r) * 0.6 * uNight;    // what windows and doors spill
+  if (mirror > 0.0 || (vKind >= 10 && vKind <= 17))
+    col += vec3(1.0, 0.60, 0.26) * shine * (0.08 + 0.9 * clamp(mirror * 1.4, 0.0, 1.0)) * uNight;
+#else
   col += (lin(albedo) * 1.1 + 0.055) * lamplight(vWorld, vec3(0.0, 1.0, 0.0)) * uNight;      // even dark asphalt catches it
+#endif
   if (mirror > 0.0) {
     vec3 V = normalize(uEye - vWorld), R = reflect(-V, N);
     col = mix(col, skyColor(R), mirror * (0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0)));
@@ -1215,6 +1355,9 @@ void main() {
   float shade = sunShadow(vWorld, house ? N : uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
   if (house) ambient *= 1.0 + uFill * exp(-max(vWorld.y, 0.0) / 45.0);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : house ? 0.94 : vPart >= 10 ? 0.95 : 0.8;
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * (house ? 1.45 : 1.35) + ambient * (house ? 0.80 : 0.85) * ao);
   if (vPart == 7 || vPart == 8) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
@@ -1293,6 +1436,9 @@ void main() {
   float ndl = max(dot(N, uSunDir), 0.0);
   float shade = sunShadow(vWorld, uSunDir);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.4 + ambient * 0.82) + lin(emissive);
   col += lin(albedo) * lamplight(vWorld, N) * 1.8 * uNight;
   if (gloss > 0.0) {
@@ -1305,6 +1451,56 @@ void main() {
 }`;
 
 // the soft patch of shade under a car or a person
+// The ring of light round a lamp: a small square facing the eye, added over the picture.
+const GLOW_VS = `#version 300 es
+uniform mat4 uViewProj;
+uniform vec3 uEye;
+uniform vec4 uLamps[16];
+out vec2 vAt;
+const vec2 CORNERS[6] = vec2[6](vec2(-1, -1), vec2(1, -1), vec2(-1, 1), vec2(-1, 1), vec2(1, -1), vec2(1, 1));
+void main() {
+  vec3 lamp = uLamps[gl_InstanceID].xyz, ahead = normalize(lamp - uEye);
+  vec3 right = normalize(cross(ahead, vec3(0.0, 1.0, 0.0))), up = cross(right, ahead);
+  vAt = CORNERS[gl_VertexID];
+  // a little towards the eye, so the lamp itself does not cut its own light
+  gl_Position = uViewProj * vec4(lamp - ahead * 0.6 + (right * vAt.x + up * vAt.y) * 1.5, 1.0);
+}`;
+const GLOW_FS = `#version 300 es
+precision mediump float;
+in vec2 vAt;
+out vec4 outColor;
+void main() {
+  float r = dot(vAt, vAt);
+  if (r >= 1.0) discard;
+  outColor = vec4(vec3(1.0, 0.60, 0.26) * (0.45 * exp(-r * 20.0) + 0.14 * (1.0 - r) * (1.0 - r)), 1.0);
+}`;
+
+// What a vehicle's headlights lay on the road: a fan from its front, on the same instances as its shade.
+const BEAM_VS = `#version 300 es
+layout(location = 0) in vec2 aCorner;
+layout(location = 3) in vec4 aPlace;
+layout(location = 4) in vec2 aHead;
+uniform mat4 uViewProj;
+uniform vec2 uSize;
+out vec2 vAt;
+void main() {
+  float along = aCorner.x * 0.5 + 0.5;                                        // 0 at the lamps, 1 where the light dies
+  vAt = vec2(along, aCorner.y);
+  vec2 p = vec2(uSize.x * aPlace.w * 0.8 + along * 6.5, aCorner.y * (uSize.y * aPlace.w * 0.7 + along * 1.2));
+  vec3 world = vec3(p.x * aHead.x - p.y * aHead.y, 0.16, p.x * aHead.y + p.y * aHead.x) + aPlace.xyz;
+  gl_Position = uViewProj * vec4(world, 1.0);
+}`;
+const BEAM_FS = `#version 300 es
+precision mediump float;
+in vec2 vAt;
+out vec4 outColor;
+void main() {
+  float fade = pow(1.0 - vAt.x, 1.4) * smoothstep(0.0, 0.08, vAt.x) * (1.0 - smoothstep(0.35, 1.0, abs(vAt.y)));
+  outColor = vec4(vec3(1.0, 0.86, 0.62) * fade * 0.8, 1.0);
+}`;
+// the movers that carry lamps in front of them
+export const LIT = new Set(['car', 'suv', 'van', 'taxi', 'decker', 'bus', 'scooter']);
+
 const BLOB_VS = `#version 300 es
 layout(location = 0) in vec2 aCorner;
 layout(location = 3) in vec4 aPlace;
@@ -1345,9 +1541,55 @@ float clouds(vec2 q) {
   for (int i = 0; i < 5; i++) { s += a * noise(q); q = q * 2.07 + vec2(17.1, 9.2); a *= 0.52; }
   return s;
 }
+#ifdef DUSK
+uniform vec3 uSkyMid;
+// The sky of golden hour and evening, painted: three bands, the sun or the moon, stars, and long clouds
+// that catch the low light from underneath.
+vec3 duskSky(vec3 d) {
+  float h = max(d.y, 0.0), s = max(dot(d, uSunDir), 0.0);
+  vec3 col = mix(mix(uSkyLow, uSkyMid, smoothstep(0.0, 0.17, h)), uSkyTop, smoothstep(0.10, 0.55, h));
+  vec2 bearing = d.xz / max(length(d.xz), 1e-4), sunward = normalize(uSunDir.xz);
+  float west = pow(max(-bearing.x, 0.0), 3.0), towards = pow(max(dot(bearing, sunward), 0.0), 4.0);
+  col += (uNight > 0.0 ? vec3(0.30, 0.070, 0.038) * west : vec3(0.55, 0.20, 0.03) * towards) * exp(-h * 11.0);
+  if (uNight > 0.0) {
+    vec3 a = floor(d * 330.0), b = floor(d * 610.0);            // two sizes of star; the larger ones twinkle
+    float ha = hash21(a.xy + a.z * 17.31), hb = hash21(b.yz + b.x * 29.7);
+    float stars = step(0.9984, ha) * (0.35 + 0.65 * fract(ha * 91.0)) * (0.72 + 0.28 * sin(uTime * (1.4 + fract(ha * 37.0) * 2.6) + ha * 400.0))
+                + step(0.9981, hb) * 0.18 * fract(hb * 53.0);
+    col += vec3(0.55, 0.64, 1.0) * stars * smoothstep(0.04, 0.28, d.y);
+    // the story's camera never looks high: there the disc hangs lower than the light it stands for
+    vec3 moon = uStyle > 0.5 ? normalize(uSunDir * vec3(1.0, 0.52, 1.0)) : uSunDir;
+    float m = max(dot(d, moon), 0.0);
+    col += vec3(0.10, 0.13, 0.25) * pow(m, 380.0) + vec3(0.008, 0.012, 0.035) * pow(m, 24.0);
+    if (m > 0.9996) {                                           // the moon and its seas
+      vec2 face = vec2(dot(d - moon, normalize(cross(moon, vec3(0.0, 1.0, 0.0)))), d.y - moon.y) * 150.0;
+      float seas = noise(face * 0.9 + 3.0) * 0.65 + noise(face * 2.3) * 0.35;
+      col = mix(col, vec3(0.86, 0.91, 1.06) * (0.48 + 0.52 * smoothstep(0.38, 0.66, seas)), smoothstep(0.99962, 0.99972, m));
+    }
+  } else {
+    col += vec3(0.75, 0.28, 0.04) * pow(s, 420.0) + vec3(0.20, 0.07, 0.01) * pow(s, 22.0);
+    col = mix(col, vec3(7.0, 2.6, 0.55), smoothstep(0.99938, 0.99950, s));
+  }
+  if (d.y > 0.0) {
+    vec2 q = d.xz / (d.y + 0.11) * vec2(0.50, 1.75) + vec2(uTime * 0.004, uTime * 0.001);     // drawn out along the wind
+    float body = clouds(q), cover = uLookStreet.y + (uNight > 0.0 ? 0.08 : -0.02);
+    float cloud = smoothstep(cover, cover + 0.20, body) * smoothstep(0.015, 0.11, d.y);
+    if (cloud > 0.0) {
+      float under = clamp((body - clouds(q * 1.03 + 0.09)) * 4.5 + 0.45, 0.0, 1.0);           // the side the low light reaches
+      vec3 lit = uNight > 0.0 ? uSkyLow * 1.45 + vec3(0.050, 0.012, 0.014) * west : mix(vec3(0.70, 0.28, 0.24), vec3(1.6, 0.58, 0.13), towards);
+      vec3 dark = uNight > 0.0 ? mix(uSkyTop, uSkyMid, 0.5) * 1.35 : mix(uSkyTop, uSkyMid, 0.6) * 0.80;
+      col = mix(col, mix(dark, lit, under), cloud * 0.82);
+    }
+  }
+  return col;
+}
+#endif
 void main() {
   vec4 far = uInverse * vec4(vNdc, 1.0, 1.0);
   vec3 d = normalize(far.xyz / far.w - uEye);
+#ifdef DUSK
+  vec3 col = duskSky(d);
+#else
   vec3 col = skyColor(d);
   if (d.y > 0.0) {                                    // drifting clouds, lit from the sun's side
     vec2 q = d.xz / (d.y + 0.16) * 1.1 + vec2(uTime * 0.006, uTime * 0.002);
@@ -1356,7 +1598,7 @@ void main() {
     float cloud = smoothstep(cover, cover + 0.22, body);
     float towards = clouds(q + normalize(uSunDir.xz) * 0.16);
     vec3 lit = mix(uHorizon, vec3(1.05), 0.8), dark = mix(uHorizon, uZenith, 0.4) * 0.92;
-    lit = mix(lit, uHorizon * 1.25 + 0.015, uNight); dark = mix(dark, uZenith * 1.2, uNight);
+    lit = mix(lit, uSkyLow * 1.25 + 0.015, uNight); dark = mix(dark, uZenith * 1.2, uNight);
     if (uNight > 0.0) {                               // the first stars
       vec3 cell = floor(d * 520.0);
       float h = hash21(cell.xy + cell.z * 17.31);
@@ -1365,22 +1607,23 @@ void main() {
     vec3 tint = mix(lit, dark, clamp((towards - body) * 2.6 + (body - cover) * 1.4, 0.0, 1.0));
     col = mix(col, tint, cloud * smoothstep(0.0, 0.16, d.y) * 0.9);
   }
+#endif
   if (d.y > -0.01 && d.y < 0.14 && uLookAwning.x + uLookAwning.y + uLookAwning.z > -1.0) {
     float az = atan(d.z, d.x);
     if (uCity == 4) {                                 // distant Balinese volcano silhouette
       float peak = 0.068 * exp(-pow((az + 0.95) * 3.8, 2.0)) + 0.036 * exp(-pow((az + 1.45) * 2.5, 2.0));
       float ridge = peak + 0.008 * noise(vec2(az * 14.0, 2.0));
-      if (d.y < ridge) col = mix(col, mix(uHorizon, uZenith, 0.35) * 0.72, smoothstep(ridge, ridge - 0.008, d.y) * 0.78);
+      if (d.y < ridge) col = mix(col, mix(uSkyLow, uSkyTop, 0.35) * 0.72, smoothstep(ridge, ridge - 0.008, d.y) * 0.78);
     } else if (uCity == 5) {                          // the granite ridges that ring Seoul and Busan, to the north
       float range = smoothstep(-2.35, -1.95, az) * (1.0 - smoothstep(-1.05, -0.65, az));
       float crest = range * (0.048 + 0.058 * noise(vec2(az * 9.0, 4.0)) + 0.018 * noise(vec2(az * 31.0, 8.0)));
-      if (d.y < crest) col = mix(col, mix(uHorizon, uZenith, 0.34) * 0.66, (1.0 - smoothstep(crest - 0.006, crest, d.y)) * 0.86);
+      if (d.y < crest) col = mix(col, mix(uSkyLow, uSkyTop, 0.34) * 0.66, (1.0 - smoothstep(crest - 0.006, crest, d.y)) * 0.86);
     } else if (uCity == 1) {                          // distant Parisian dome / spire hint
       float dome = 0.022 * exp(-pow((az - 2.1) * 18.0, 2.0)) + 0.042 * exp(-pow((az + 2.4) * 55.0, 2.0));
-      if (d.y < dome) col = mix(col, mix(uHorizon, uZenith, 0.25) * 0.78, smoothstep(dome, dome - 0.004, d.y) * 0.65);
+      if (d.y < dome) col = mix(col, mix(uSkyLow, uSkyTop, 0.25) * 0.78, smoothstep(dome, dome - 0.004, d.y) * 0.65);
     } else if (uCity == 2) {                          // distant suspension bridge & skyline towers
       float span = 0.024 * exp(-pow((az - 0.4) * 9.0, 2.0)) + 0.034 * step(0.82, hash11(floor(az * 24.0)));
-      if (d.y < span) col = mix(col, mix(uHorizon, uZenith, 0.22) * 0.74, smoothstep(span, span - 0.004, d.y) * 0.6);
+      if (d.y < span) col = mix(col, mix(uSkyLow, uSkyTop, 0.22) * 0.74, smoothstep(span, span - 0.004, d.y) * 0.6);
     }
   }
   outColor = vec4(tone(col), 1.0);
@@ -1737,28 +1980,34 @@ void main() {
   outColor = vec4(sum, 1.0);
 }`;
 
+// The finishing of the golden hour and the evening: bloom, a filmic roll-off, the colours of grade.js, then what a
+// camera adds (colour fringes toward the edges, darker corners, grain).
 const GRADE_FS = `#version 300 es
 precision mediump float;
+precision mediump sampler3D;
 uniform sampler2D uSource, uGlow, uWide;
-uniform float uBloom, uWarm, uCool, uVignette, uCurve;
+uniform sampler3D uLook;
+uniform float uBloom, uVignette, uCurve, uFringe, uGrain, uSeed;
 in vec2 vNdc;
 out vec4 outColor;
 void main() {
-  vec2 uv = vNdc * 0.5 + 0.5;
-  vec3 c = texture(uSource, uv).rgb;
-  vec3 glow = texture(uGlow, uv).rgb * 0.6 + texture(uWide, uv).rgb * 0.9;
-  c = 1.0 - (1.0 - c) * (1.0 - clamp(glow * uBloom, 0.0, 1.0));              // screen: glows without burning out
-  float luma = dot(c, vec3(0.299, 0.587, 0.114));
-  c += vec3(-0.012, 0.004, 0.045) * uCool * (1.0 - smoothstep(0.0, 0.55, luma));
-  c += vec3(0.040, 0.012, -0.028) * uWarm * smoothstep(0.35, 1.0, luma);
-  c = mix(c, c * c * (3.0 - 2.0 * c), uCurve);                                // a gentle film curve
+  vec2 uv = vNdc * 0.5 + 0.5, away = uv - 0.5;
+  vec2 split = away * dot(away, away) * uFringe;                              // none in the middle
+  vec3 c = vec3(texture(uSource, uv - split).r, texture(uSource, uv).g, texture(uSource, uv + split).b);
+  c += (texture(uGlow, uv).rgb * 0.6 + texture(uWide, uv).rgb * 0.9) * uBloom;
+  c = min(c, 0.72) + 0.28 * (1.0 - exp(-max(c - 0.72, 0.0) / 0.28));          // a soft shoulder instead of clipping
+  c = mix(c, c * c * (3.0 - 2.0 * c), uCurve);                                // and a toe
+  c = texture(uLook, c * (float(LUT_SIZE - 1) / float(LUT_SIZE)) + 0.5 / float(LUT_SIZE)).rgb;
   float edge = length(vNdc * vec2(0.82, 0.72));
-  outColor = vec4(c * (1.0 - uVignette * smoothstep(0.45, 1.25, edge)), 1.0);
-}`;
+  c *= 1.0 - uVignette * smoothstep(0.45, 1.25, edge);
+  highp vec2 cell = floor(gl_FragCoord.xy * 0.5) + uSeed * vec2(17.0, 59.0);
+  highp float grain = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+  outColor = vec4(c + (grain - 0.5) * uGrain * (1.0 - 0.5 * dot(c, vec3(0.299, 0.587, 0.114))), 1.0);
+}`.replaceAll('LUT_SIZE', LUT);
 
-const GRADES = {                        // threshold, bloom, warm, cool, vignette, contrast curve
-  evening: [0.60, 0.95, 1.0, 1.0, 0.34, 0.2],
-  golden: [0.80, 0.45, 0.8, 0.3, 0.24, 0.16],
+export const GRADES = {                 // bloom threshold, bloom, vignette, contrast, colour fringes, grain
+  evening: [0.64, 0.80, 0.36, 0.18, 0.008, 0.040],
+  golden: [0.82, 0.45, 0.26, 0.14, 0.006, 0.028],
 };
 
 export class Renderer {
@@ -1785,6 +2034,8 @@ export class Renderer {
       mover: this.program(MOVER_VS, MOVER_FS),
       drone: this.program(DRONE_VS, COMMON + DRONE_FS),
       blob: this.program(BLOB_VS, BLOB_FS),
+      glow: this.program(GLOW_VS, GLOW_FS),
+      beam: this.program(BEAM_VS, BEAM_FS),
       sky: this.program(SKY_VS, SKY_FS),
       shadow: this.program(SHADOW_VS, EMPTY_FS),
       shadowRelief: this.program(RELIEF_SHADOW_VS, EMPTY_FS),
@@ -1801,6 +2052,13 @@ export class Renderer {
       grade: this.program(SKY_VS, GRADE_FS),
     };
     this.film = null;
+    this.surfaces = null;
+    this.looks = {};
+    // The evening's own shaders, compiled the first time it falls: by day the shaders do not carry its code.
+    this.night = {
+      building: [BUILDING_VS, BUILDING_FS], ground: [GROUND_VS, GROUND_FS], groundRelief: [RELIEF_VS(GROUND_VS), GROUND_FS],
+      tree: [TREE_VS, TREE_FS], mover: [MOVER_VS, MOVER_FS],
+    };
     const largest = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.broadLargest = Math.min(this.tier.shadowBroad || 4096, largest);
     this.broad = this.shadowBuffer(this.tier.shadowTexel ? 1024 : this.broadLargest);    // the whole district
@@ -2075,7 +2333,7 @@ export class Renderer {
     // street lamps light the ground around them by evening
     const posts = district.kit?.lamp || [];
     scene.lamps = [];
-    for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 13]);
+    for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 16]);
     scene.traffic = null;
     this.drawPlan(district);
     this.castShadows(bounds);
@@ -2105,14 +2363,20 @@ export class Renderer {
     const azim = evening ? 128 : golden ? 256 : mood.azimuth;
     const e = elev * Math.PI / 180, a = azim * Math.PI / 180;
     scene.sun = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
-    scene.sunColor = linear(evening ? '#93a9e8' : golden ? '#ffb866' : mood.sun).map(v => v * (evening ? 0.5 : golden ? 1.28 : 1.15));   // by evening: the moon
+    scene.sunColor = linear(evening ? '#93a9e8' : golden ? '#ffb866' : mood.sun).map(v => v * (evening ? 0.3 : golden ? 1.28 : 1.15));   // by evening: the moon
     scene.zenith = linear(evening ? '#1d3372' : golden ? '#46629c' : mood.zenith);
     scene.horizon = linear(evening ? '#8272ae' : golden ? '#f2a868' : mood.horizon);
     scene.bounce = linear(evening ? '#6c4b50' : golden ? '#8f6544' : mood.bounce);
+    const sky = evening ? SKIES.evening : golden ? SKIES.golden : null;
+    scene.skyTop = sky ? sky.top : scene.zenith;
+    scene.skyMid = sky ? sky.mid : scene.zenith;
+    scene.skyLow = sky ? sky.low : scene.horizon;
+    scene.away = sky ? sky.away : AWAY;
+    scene.look.depth = [(prof.atmosphere.depthDensity ?? 0.00024) * (sky ? sky.haze : 1), 0.008];     // thicker air at dusk
     scene.fill = scene.profile.atmosphere.fill || 0;
     scene.look.atmo[0] = golden ? Math.max(prof.facade.emissive, 0.72) : prof.facade.emissive;
     scene.look.atmo[2] = golden ? Math.max(prof.atmosphere.hazeWarmth, 0.42) : prof.atmosphere.hazeWarmth;
-    scene.look.depthTint = evening ? hexLinear('#3b3a70') : golden ? hexLinear('#efaa6c') : hexLinear(prof.atmosphere.depthTint || mood.horizon);
+    scene.look.depthTint = evening ? hexLinear('#413b78') : golden ? hexLinear('#efaa6c') : hexLinear(prof.atmosphere.depthTint || mood.horizon);
   }
 
   setGoldenHour(enabled) { this.setAmbiance(enabled ? 'golden' : 'day'); }
@@ -2172,8 +2436,19 @@ export class Renderer {
     this.film = null;
   }
 
+  lookTexture(mood) {
+    const gl = this.gl, texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE10);
+    gl.bindTexture(gl.TEXTURE_3D, texture);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, LUT, LUT, LUT, 0, gl.RGBA, gl.UNSIGNED_BYTE, paintLook(mood));
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]])
+      gl.texParameteri(gl.TEXTURE_3D, name, value);
+    return texture;
+  }
+
   develop(film) {
-    const gl = this.gl, [threshold, bloom, warm, cool, vignette, curve] = GRADES[this.evening ? 'evening' : 'golden'];
+    const gl = this.gl, mood = this.evening ? 'evening' : 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, film.target);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, film.flat.target);
     gl.blitFramebuffer(0, 0, film.w, film.h, 0, 0, film.w, film.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -2205,11 +2480,15 @@ export class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, from.map);
       gl.uniform1i(grade.at(name), unit);
     });
+    gl.activeTexture(gl.TEXTURE10);
+    gl.bindTexture(gl.TEXTURE_3D, this.looks[mood] ||= this.lookTexture(mood));
+    gl.uniform1i(grade.at('uLook'), 10);
     gl.uniform1f(grade.at('uBloom'), bloom);
-    gl.uniform1f(grade.at('uWarm'), warm);
-    gl.uniform1f(grade.at('uCool'), cool);
     gl.uniform1f(grade.at('uVignette'), vignette);
     gl.uniform1f(grade.at('uCurve'), curve);
+    gl.uniform1f(grade.at('uFringe'), fringe);
+    gl.uniform1f(grade.at('uGrain'), grain);
+    gl.uniform1f(grade.at('uSeed'), this.grainSeed = ((this.grainSeed || 0) + 1) % 64);     // the grain moves with the picture
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.stats.draws++; this.stats.tris++;
     gl.activeTexture(gl.TEXTURE0);
@@ -2575,7 +2854,8 @@ export class Renderer {
   }
 
   use(name, frame) {
-    const gl = this.gl, p = this.programs[name], scene = this.scene;
+    const gl = this.gl, scene = this.scene, dusk = this.evening && this.night[name];
+    const p = dusk ? (this.programs[name + 'Night'] ||= this.program(dusk[0], forNight(dusk[1]))) : this.programs[name];
     gl.useProgram(p.program);
     gl.uniformMatrix4fv(p.at('uViewProj'), false, frame.viewProj);
     gl.uniformMatrix4fv(p.at('uLight'), false, scene.light);
@@ -2584,6 +2864,9 @@ export class Renderer {
     gl.uniform3fv(p.at('uSunColor'), scene.sunColor);
     gl.uniform3fv(p.at('uZenith'), scene.zenith);
     gl.uniform3fv(p.at('uHorizon'), scene.horizon);
+    gl.uniform3fv(p.at('uSkyTop'), scene.skyTop);
+    gl.uniform3fv(p.at('uSkyLow'), scene.skyLow);
+    gl.uniform3fv(p.at('uAway'), scene.away);
     gl.uniform3fv(p.at('uBounce'), scene.bounce);
     gl.uniform1f(p.at('uFill'), scene.fill);
     gl.uniform3fv(p.at('uLand'), scene.landColor);
@@ -2600,6 +2883,8 @@ export class Renderer {
     gl.uniform1f(p.at('uShadowMode'), frame.shadowMode ?? 2);
     gl.uniform1f(p.at('uStyle'), this.stylized ? 1 : 0);
     gl.uniform1f(p.at('uNight'), this.evening ? 1 : 0);
+    gl.uniform1f(p.at('uPaint'), painted(this) ? 1 : 0);
+    gl.uniform1i(p.at('uSurf'), 9);
     const lamps = this.nearLamps(frame);
     gl.uniform1i(p.at('uLampCount'), lamps);
     if (lamps) gl.uniform4fv(p.at('uLamps'), scene.lampsAt.data);
@@ -2638,6 +2923,51 @@ export class Renderer {
   /// `frame`: viewProj, eye, time, fogStart, fogRange, people (draw walkers), highlight (chunk, start,
   /// count) or null, and focus: where to sharpen shadows ({x, y, z, radius}), null for nowhere,
   /// undefined to leave them be.
+  /// The painted pictures, made the first time a painted view is drawn and kept from then on.
+  surfaceTexture() {
+    const gl = this.gl, texture = gl.createTexture(), finer = gl.getExtension('EXT_texture_filter_anisotropic');
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RG8, SURFACE, SURFACE, SURFACES.length, 0, gl.RG, gl.UNSIGNED_BYTE, paintSurfaces());
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (finer) gl.texParameterf(gl.TEXTURE_2D_ARRAY, finer.TEXTURE_MAX_ANISOTROPY_EXT, 4);      // the ground is seen aslant
+    gl.activeTexture(gl.TEXTURE0);
+    return texture;
+  }
+
+  /// Light round the nearest lamps, by evening. A wall in front hides it; nothing is worked out elsewhere.
+  drawGlows(frame) {
+    const gl = this.gl, lamps = this.scene?.lampsAt, glow = this.programs.glow;
+    if (!lamps?.count) return;
+    gl.useProgram(glow.program);
+    gl.uniformMatrix4fv(glow.at('uViewProj'), false, frame.viewProj);
+    gl.uniform3fv(glow.at('uEye'), frame.eye);
+    gl.uniform4fv(glow.at('uLamps'), lamps.data);
+    gl.bindVertexArray(null);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lamps.count);
+    gl.disable(gl.BLEND); gl.depthMask(true);
+    this.stats.draws++; this.stats.tris += 2 * lamps.count;
+  }
+
+  /// Headlights on the road, by evening.
+  drawBeams(frame) {
+    const gl = this.gl, beam = this.programs.beam;
+    const lit = (this.scene?.traffic || []).filter(g => g.instances && LIT.has(KINDS[g.kind]));
+    if (!lit.length) return;
+    gl.useProgram(beam.program);
+    gl.uniformMatrix4fv(beam.at('uViewProj'), false, frame.viewProj);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    for (const group of lit) {
+      gl.uniform2fv(beam.at('uSize'), SHADE[KINDS[group.kind]]);
+      gl.bindVertexArray(group.shade);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, group.instances);
+      this.stats.draws++; this.stats.tris += 2 * group.instances;
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true);
+  }
+
   draw(frame) {
     const gl = this.gl, scene = this.scene;
     const sMode = frame.shadowMode ?? 2;
@@ -2650,8 +2980,9 @@ export class Renderer {
     }
     this.stats.draws = 0;
     this.stats.tris = 0;
+    if (painted(this) && !this.surfaces) this.surfaces = this.surfaceTexture();
     const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
-    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes;
+    this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes + (this.surfaces ? SURFACE * SURFACE * SURFACES.length * 8 / 3 : 0);
     const film = scene && (this.evening || this.goldenHour) ? this.filmBuffers() : null;
     if (!film && this.film) this.dropFilm();
     gl.bindFramebuffer(gl.FRAMEBUFFER, film ? film.target : null);
@@ -2681,7 +3012,10 @@ export class Renderer {
 
     // the sky first; then the ground, its layers painted in order
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
-    const sky = this.use('sky', frame);
+    const painting = this.evening || this.goldenHour;
+    if (painting) this.programs.skyDusk ||= this.program(SKY_VS, SKY_FS.replace('#version 300 es', '#version 300 es\n#define DUSK 1'));
+    const sky = this.use(painting ? 'skyDusk' : 'sky', frame);
+    if (painting) gl.uniform3fv(sky.at('uSkyMid'), scene.skyMid);
     gl.bindVertexArray(null);
     gl.uniformMatrix4fv(sky.at('uInverse'), false, invert(frame.viewProj));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -2775,6 +3109,7 @@ export class Renderer {
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (frame.drone) this.drawDrone(frame);
+    if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
     if (film) this.develop(film);
     gl.bindVertexArray(null);
   }

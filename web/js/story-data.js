@@ -34,6 +34,48 @@ const POST = (x, z, yaw = 0) => ({ model: 'lantern_post', x, z, yaw, icon: 'bann
 const EXTRA = (x, z, heading, clip, tone, y) => ({ x, z, heading, clip, tone, y });
 const FISHER = (cloth, top) => ({ skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
 
+// The street's clutter: [model, x, z, yaw, colour]. None of it is surveyed: it is what such a street usually holds.
+const CLUTTER = [
+  // round the market
+  ['crates', -703.2, 200.5, 0.3], ['crates', -689.6, 207.4, -0.5], ['crates', -702.9, 210.8, 1.2], ['crates', -689.4, 196.6, 0],
+  ['pot_plant', -705.6, 196.4, 0], ['pot_plant', -688.2, 195.8, 1], ['pot_plant', -705.6, 212, 2], ['pot_plant', -687.8, 211.2, 0.5],
+  ['pot_plant', -696.6, 194.4, 0], ['scooter', -703.9, 213.4, 0.5, '#c9402f'], ['scooter', -702.6, 213.8, 0.35, '#2e6db0'], ['scooter', -690.3, 213.2, -0.4, '#e8e4da'],
+  ['scooter', -688.9, 212.9, -0.55, '#2b2b30'], ['warung_sign', -704.6, 206, 1.57, '#8f2f22'], ['trash', -688.4, 201.6, 0], ['umbul', -707, 194, 0, '#c9402f'],
+  ['umbul', -686.4, 193.6, 3.14, '#f2b830'], ['umbul', -707.4, 215.5, 0, '#f4f0e6'], ['umbul', -686.6, 215, 3.14, '#2e6db0'], ['basket_rambutan', -698.4, 200.6, 0],
+  ['basket_banana', -691.3, 200.5, 1], ['cable_span', -708.4, 202, 1.5708], ['cable_span', -685.6, 202, 1.5708],
+  // on the way to the temple
+  ['umbul', -549.4, 24.5, 0, '#c9402f'], ['umbul', -530.4, 24.5, 3.14, '#f2b830'], ['umbul', -549.4, 11.5, 0, '#f4f0e6'], ['umbul', -529.6, 6, 3.14, '#2e6db0'],
+  ['pot_plant', -546.6, 19.2, 0], ['pot_plant', -533.6, 19.4, 1], ['pot_plant', -547.2, 13, 2], ['pot_plant', -533.4, 14.6, 0],
+  ['canang', -542.2, 17.8, 0], ['canang', -537.8, 17.8, 0], ['scooter', -550.6, 29.4, 1.2, '#3f8f3a'], ['scooter', -550.9, 31, 1.35, '#c9402f'],
+  ['scooter', -524.6, 26.4, -1.3, '#2e6db0'], ['trash', -551.4, 22, 0], ['cable_span', -552.6, 14, 1.5708], ['cable_span', -525.4, 29, 1.5708],
+  // on the sand, out of reach of a walk
+  ['umbul', -1077.4, 715.4, 0, '#c9402f'], ['umbul', -1071.6, 733.5, 3.14, '#f2b830'], ['umbul', -1084.5, 712, 0, '#f4f0e6'], ['crates', -1079.6, 722.8, 0.4],
+  ['crates', -1081.2, 725.4, -0.6], ['scooter', -1068.4, 724.2, 2.4, '#e8e4da'], ['scooter', -1067.2, 722.4, 2.2, '#2b2b30'], ['trash', -1069.6, 716.4, 0],
+  ['tedung', -1074.6, 719.6, 0, '#f0b62c'], ['tedung', -1071, 727.4, 0, '#c9402f'], ['pot_plant', -1066.8, 718, 0], ['basket_banana', -1080.6, 723.8, 0],
+  ['canang', -1080.4, 719.2, 0],
+  // in front of the warung
+  ['warung_sign', -674.4, 166.2, -1.5708, '#1f5a3c'], ['warung_table', -672.4, 167.8, 0.2, '#2e6db0'], ['warung_table', -672.8, 173.6, -0.3, '#c9402f'], ['scooter', -668.6, 165.2, -1.1, '#3f8f3a'],
+  ['scooter', -669.8, 164.6, -1.25, '#c9402f'], ['scooter', -676.8, 175, 0.9, '#2e6db0'], ['pot_plant', -668.2, 175, 0], ['pot_plant', -676.4, 164, 1],
+  ['trash', -678.8, 163.4, 0], ['crates', -680.4, 170.4, 0.8], ['umbul', -668, 178, 0, '#2e6db0'], ['umbul', -682, 163.4, 3.14, '#c9402f'],
+  ['cable_span', -684.6, 170, 1.5708], ['parked_van', -679, 159.5, -1.3, '#e8e4da'],
+  // south of the market
+  ['scooter', -699.8, 217.6, 1.9, '#e8e4da'], ['scooter', -701.2, 218, 2, '#2b2b30'], ['pot_plant', -694.2, 216.4, 0], ['crates', -694.4, 219.4, 0.3],
+  ['umbul', -702.6, 222, 0, '#f2b830'], ['umbul', -692, 222.4, 3.14, '#f4f0e6'], ['warung_sign', -698.4, 224, 3.14, '#8f2f22'], ['trash', -691.8, 217.4, 0],
+  ['parked_van', -706, 222, 0.3, '#3b78a8'],
+  // feast-day bamboo, offerings and baskets in the middle of the two squares
+  ['penjor', -701.6, 193.4, 0], ['penjor', -692.2, 193.4, 3.14], ['umbul', -698.6, 191.2, 0, '#c9402f'], ['umbul', -694.2, 189.6, 3.14, '#f2b830'],
+  ['crates', -701.9, 196.2, 0.7], ['crates', -692.4, 196.6, -0.4], ['pot_plant', -699.8, 193, 1], ['pot_plant', -694.4, 193.2, 2],
+  ['basket_mangosteen', -699.3, 200.9, 2], ['basket_banana', -694.6, 201, 0],
+  ['penjor', -544.4, 19.6, 0], ['penjor', -536.2, 19.2, 3.14], ['canang', -541.6, 20.4, 0], ['canang', -538.4, 20.2, 0],
+  ['gebogan', -543.2, 17.2, 0], ['gebogan', -536.6, 18.2, 0], ['pot_plant', -544.8, 23.4, 1], ['pot_plant', -534.9, 23.2, 2],
+];
+// how much room each takes, round it; a sign and a span of cables stand on two posts
+const ROOM = { scooter: 0.5, parked_van: 1.7, crates: 0.6, pot_plant: 0.3, warung_table: 0.7, trash: 0.45, umbul: 0.14, tedung: 0.14, penjor: 0.14, gebogan: 0.22 };
+const POSTS = { warung_sign: 0.82, cable_span: 6 };
+const clutterSolids = CLUTTER.flatMap(([model, x, z, yaw]) => POSTS[model]
+  ? [-POSTS[model], POSTS[model]].map(a => ({ x: x + a * Math.cos(yaw), z: z - a * Math.sin(yaw), r: 0.15 }))
+  : ROOM[model] ? [{ x, z, r: ROOM[model] }] : []);
+
 const CANGGU_SCENE = {
   base: 'assets/',
   clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
@@ -60,6 +102,7 @@ const CANGGU_SCENE = {
     { model: 'penjor', x: -546.6, z: 26, yaw: 0, icon: 'banner' }, { model: 'penjor', x: -533.4, z: 35, yaw: Math.PI, icon: 'banner' },
     POST(-545.8, 21), POST(-535, 20.6, Math.PI), POST(-548.4, 9), POST(-668, 167), POST(-383, -97), POST(-857, 794, Math.PI), POST(-1079, 715), POST(-1061, 710, Math.PI),
     { model: 'string_lights', x: -696.5, z: 203.5, icon: 'banner' },
+    ...CLUTTER.map(([model, x, z, yaw, accent]) => ({ model, x, z, yaw, accent })),
   ],
   people: [
     EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.02), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.02),
@@ -73,6 +116,7 @@ const CANGGU_SCENE = {
     { x: -544.2, z: 18.4, r: 0.45 }, { x: -535.8, z: 18.4, r: 0.45 },
     { x: -700, z: 199, hw: 1.2, hd: 0.9 }, { x: -693, z: 199, hw: 1.2, hd: 0.9 }, { x: -700, z: 208, hw: 1.2, hd: 0.9 }, { x: -693, z: 208, hw: 1.2, hd: 0.9 },
     { x: -377, z: -86, hw: 9, hd: 7.5 }, { x: -358.6, z: -86, hw: 9, hd: 7.5 },
+    ...clutterSolids,
     ...[[-546.6, 26], [-533.4, 35], [-545.8, 21], [-535, 20.6], [-548.4, 9], [-668, 167], [-383, -97], [-857, 794], [-1079, 715], [-1061, 710], [-704, 203.5], [-689, 203.5]].map(([x, z]) => ({ x, z, r: 0.18 })),
   ],
 };
@@ -84,7 +128,7 @@ export const TOWNS = {
     shore: [[-700, -1900], [290, -1610], [410, -1450], [470, -1350], [530, -1300], [590, -1230], [650, -1110],
             [710, -1090], [770, -1030], [830, -930], [890, -890], [950, -830], [1010, -750], [1070, -630], [1150, -600]],
     ambiance: { light: 'day', tint: [255, 214, 120, 0], sound: ['surf', 'birds', 'scooters'], people: 'farmers, surfers and scooters', errands: 'water, food and the sunset' },
-    fauna: [{ kind: 'dog', at: [-640, 150], n: 2, r: 30 }, { kind: 'chicken', at: [-690, 190], n: 4, r: 8 }, { kind: 'bird', at: [-400, -60], n: 5, r: 120 }, { kind: 'dragonfly', at: [-360, -90], n: 6, r: 30 }],
+    fauna: [{ kind: 'dog', at: [-640, 150], n: 2, r: 30 }, { kind: 'chicken', at: [-690, 190], n: 4, r: 8 }, { kind: 'bird', at: [-400, -60], n: 5, r: 120 }, { kind: 'dragonfly', at: [-360, -90], n: 6, r: 30 }, { kind: 'chicken', at: [-696.5, 196], n: 3, r: 3 }, { kind: 'dog', at: [-543.5, 25], n: 1, r: 2 }],
     scene: CANGGU_SCENE,
     npcs: [
     {
