@@ -30,13 +30,18 @@ const STALL = (x, z, yaw, accent) => {                                        //
     return { model, x: bx, z: bz, y: 0.76, yaw: i * 2 };
   })];
 };
+const POST = (x, z, yaw = 0) => ({ model: 'lantern_post', x, z, yaw, icon: 'banner' });
 const EXTRA = (x, z, heading, clip, tone, y) => ({ x, z, heading, clip, tone, y });
 const FISHER = (cloth, top) => ({ skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
 
 const CANGGU_SCENE = {
   base: 'assets/',
-  clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 203, 12], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
+  clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
   props: [
+    // brick floors: the market square and the temple forecourt
+    { model: 'paving', x: -696.5, z: 206.5, area: [20, 22], accent: '#c08a66' },
+    { model: 'paving', x: -540, z: 23, area: [12, 14], accent: '#b7a58e' },
+    { model: 'paving', x: -541, z: 9, area: [14, 14], accent: '#a8937c' },
     // the split gate, its guardians and parasols, the shrine behind
     { model: 'candi_bentar', x: -540, z: 16, icon: 'offering' }, { model: 'meru', x: -545.5, z: 5, icon: 'offering' },
     { model: 'statue', x: -544.2, z: 18.4 }, { model: 'statue', x: -535.8, z: 18.4 },
@@ -51,6 +56,10 @@ const CANGGU_SCENE = {
     { model: 'jukung', x: -1122, z: 748, yaw: -1.1, afloat: true, accent: '#7a4fa0', icon: 'jukung' },
     // the flooded terraces
     { model: 'terrace', x: -377, z: -86 }, { model: 'terrace', x: -358.6, z: -86 },
+    // feast-day penjor along the way to the gate, lanterns for the evening, bulbs over the market
+    { model: 'penjor', x: -546.6, z: 26, yaw: 0, icon: 'banner' }, { model: 'penjor', x: -533.4, z: 35, yaw: Math.PI, icon: 'banner' },
+    POST(-545.8, 21), POST(-535, 20.6, Math.PI), POST(-548.4, 9), POST(-668, 167), POST(-383, -97), POST(-857, 794, Math.PI), POST(-1079, 715), POST(-1061, 710, Math.PI),
+    { model: 'string_lights', x: -696.5, z: 203.5, icon: 'banner' },
   ],
   people: [
     EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.02), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.02),
@@ -64,6 +73,7 @@ const CANGGU_SCENE = {
     { x: -544.2, z: 18.4, r: 0.45 }, { x: -535.8, z: 18.4, r: 0.45 },
     { x: -700, z: 199, hw: 1.2, hd: 0.9 }, { x: -693, z: 199, hw: 1.2, hd: 0.9 }, { x: -700, z: 208, hw: 1.2, hd: 0.9 }, { x: -693, z: 208, hw: 1.2, hd: 0.9 },
     { x: -377, z: -86, hw: 9, hd: 7.5 }, { x: -358.6, z: -86, hw: 9, hd: 7.5 },
+    ...[[-546.6, 26], [-533.4, 35], [-545.8, 21], [-535, 20.6], [-548.4, 9], [-668, 167], [-383, -97], [-857, 794], [-1079, 715], [-1061, 710], [-704, 203.5], [-689, 203.5]].map(([x, z]) => ({ x, z, r: 0.18 })),
   ],
 };
 
