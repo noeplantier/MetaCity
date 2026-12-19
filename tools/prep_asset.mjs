@@ -48,7 +48,7 @@ function simplify(gltf, budget) {
   throw new Error('cannot bring the mesh under ' + budget + ' triangles');
 }
 
-const imageSize = bytes => {
+export const imageSize = bytes => {
   const d = Buffer.from(bytes);
   if (d.toString('ascii', 12, 16) === 'IHDR') return [d.readUInt32BE(16), d.readUInt32BE(20)];
   if (d.toString('ascii', 0, 4) === 'RIFF') {
