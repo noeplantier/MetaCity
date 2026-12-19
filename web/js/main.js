@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-11';                      // the same name as in sw.js
+const CACHE = 'metacity-web-12';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -418,6 +418,7 @@ const storyWorld = {
   get water() { return current.geo.water; },
   sea: (x, z) => seaAt(x, z),
   golden: setGoldenHour,
+  renderer: () => renderer,
 };
 
 /// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
@@ -992,7 +993,9 @@ function frame(now) {
   }
   if (pointers.size > 0) fast = true;
   if (walking) { stepWalk(dt); moving = true; }
-  if (story && story.step(dt, now)) { moving = true; fast = true; }
+  const played = story && story.step(dt, now);
+  if (played === 'alive') touched = now;
+  else if (played) { moving = true; fast = true; }
   if (piloting) {
     const input = controls(), busy = drone.busy(input);
     drone.step(dt, input, world);
