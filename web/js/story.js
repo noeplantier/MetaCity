@@ -4,8 +4,8 @@
 // flat drawings stand in for whatever does not load. Nothing needs a server.
 import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
-import { drawPerson, drawProp, pill, NEAR, SKINS } from './characters.js';
-import { Fauna, Soundscape, drawAnimal } from './animals.js';
+import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
+import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -606,7 +606,15 @@ export class Story {
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
     const actors = this.actors();
-    this.stage.frame(this.now, actors, this.pose.eye, [this.s.x, this.s.z]);
+    this.crew ||= new Crew(this.w, PLAYER_TONE);        // the hero and the neighbours; the stage keeps the places and the passers-by
+    this.w.renderer().crew = this.crew;
+    const ground = (x, z) => this.w.ground(x, z);
+    if (!this.garden && this.stage.layer.models.size) {                  // once the places are there to be kept clear of
+      const room = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
+      this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
+    }
+    this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
+    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z]);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
 
@@ -633,7 +641,7 @@ export class Story {
       if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
       place(p.x, p.z, p.heading, p.npc ? p.npc.tone : PLAYER_TONE, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
     }
-    for (const it of this.fauna.items()) this.placeAnimal(out, view, it);
+    for (const it of this.fauna.items()) if (!(this.crew && SOLID_ANIMALS.has(it.a.kind))) this.placeAnimal(out, view, it);
     return out;
   }
 

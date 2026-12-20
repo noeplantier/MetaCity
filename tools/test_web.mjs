@@ -13,6 +13,8 @@ import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/render
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
 import { Story } from '../web/js/story.js';
+import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
+import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
@@ -364,4 +366,39 @@ test('on a wide screen the story opens to 60 degrees and the character keeps the
 
 test('the camera still comes in before a wall', () => {
   for (const wide of [false, true]) assert.ok(behind(camera(wide, (x, y, z) => z > 3)) < 3.2);
+});
+
+const islander = { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e0679a', bottomKind: 'sarong', bottom: '#2d5c8a', sandals: '#c9a56a', accent: '#ff9bb8', flower: '#fff4d6', gear: 'udeng' };
+
+test('a figure stays within its triangle budget, near and far', () => {
+  for (const [near, most] of [[true, 7500], [false, 2500]]) {
+    const shape = personShape(dressed('nengah', islander), near);
+    assert.ok(shape.indices.length / 3 <= most, `${shape.indices.length / 3} triangles`);
+    assert.ok(shape.vertices.every(Number.isFinite) && shape.vertices.length / 13 < 65536);
+  }
+});
+
+test('a walking figure swings each arm against its leg and keeps a foot on the ground', () => {
+  const look = dressed('putu', { ...islander, bottomKind: 'trousers' });
+  for (const phase of [0.4, 1.3, 2.9, 4.4]) {
+    const p = posture('walk', look, 1, phase);
+    assert.ok(p.al * p.tl <= 0 && p.ar * p.tr <= 0 && p.tl * p.tr <= 0);
+    assert.ok(Math.abs(skeleton(p).sole) < 0.12);
+  }
+  assert.ok(Math.abs(skeleton(posture('idle', look, 1, 0)).sole) < 1e-3);
+});
+
+test('animals near the eye become solid bodies, the far ones and the small ones do not', () => {
+  for (const kind of SOLID_ANIMALS) assert.ok(animalShape(kind, '#b5652c').vertices.every(Number.isFinite), kind);
+  const at = (kind, x) => ({ a: { kind, coat: '#555', heading: 1, phase: 2, goal: null }, x, z: 0, y: 0 });
+  const posed = beasts([at('dog', 5), at('chicken', 300), at('fish', 5), at('bird', 150)], [0, 2, 0], 1000, () => 0);
+  assert.deepEqual(posed.map(p => p.id), ['dog#555', 'bird#555']);
+  assert.ok(posed.every(p => p.data.length === 208 && p.data.every(Number.isFinite)));
+});
+
+test('garden plants keep to open ground and only the eight nearest are drawn', () => {
+  const beds = garden([[0, 0], [40, 0], [80, 0]], x => x > 0);
+  assert.ok(beds.length > 8 && beds.every(p => p.x > 0));
+  assert.equal(plants(beds, [20, 2, 0], () => 0).length, 8);
+  for (const kind of ['banana', 'frangipani']) assert.ok(plantShape(kind).vertices.every(Number.isFinite) && plantShape(kind).vertices.length / 13 < 65536);
 });
