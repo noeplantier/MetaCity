@@ -529,7 +529,10 @@ export function personShape(look, near = true, detail = near) {
       : [[0.125, woman ? 0.135 : 0.155, 0.11], [0.55, woman ? 0.14 : 0.148, 0.11], [0.9, woman ? 0.172 : 0.155, 0.11], [1.035, woman ? 0.122 : 0.14, 0.1]];
     wrap(rows, 0, bottom, cloth);
     if (hero && detail) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 6, bottom.map(c => Math.min(1, c * 1.25)), cloth);
-    if (look.saput || look.role === 'hero') wrap(hero ? [[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]] : [[0.7, 0.16, 0.118], [1.0, 0.15, 0.106]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero/guide: poleng saput
+    if (look.saput || look.role === 'hero') {
+      if (hero) wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero: poleng saput
+      else if (detail) wrap([[0.7, 0.16, 0.118], [1.0, 0.15, 0.106]], 0.006, [1, 1, 1], POLENG); // guide saput only when readable
+    }
     wrap([[0.985, woman ? 0.155 : 0.15, 0.106], [1.035, woman ? 0.124 : 0.142, 0.102]], 0.009, accent, CLOTH);
   }
   if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
