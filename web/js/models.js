@@ -6,7 +6,7 @@
 import { COMMON, SURFLIB } from './renderer.js';
 import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
-import { QUEST_PROPS } from './props3d.js';
+import { QUEST_PROPS, ENV_PROPS } from './props3d.js';
 
 const STRIDE = 21;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
@@ -348,7 +348,7 @@ export class ModelLayer {
 // ------------------------------------------------------------------------------------------------ the stage
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const BIG = new Set(['jukung', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'parked_van', 'warung_sign']);      // seen from anywhere in town
+const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'parked_van', 'warung_sign', 'palm']);      // seen from anywhere in town
 
 // The light each thing gives by evening: [along its own x, up, reach].
 const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]] };
@@ -384,6 +384,7 @@ export class Stage {
     const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung_hand', 'sprout'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
+    for (const [name, make] of Object.entries(ENV_PROPS)) this.layer.register(name, make());
     this.arrange();
     this.ready = true;
     const r = this.layer.renderer;

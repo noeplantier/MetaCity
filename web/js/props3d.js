@@ -96,6 +96,7 @@ const C = {
   yellow: [0.95, 0.82, 0.32], pink: [0.95, 0.62, 0.72], banana: [0.45, 0.66, 0.30],
   black: [0.16, 0.16, 0.18], metal: [0.62, 0.64, 0.68], teal: [0.18, 0.55, 0.58],
   ceramic: [0.92, 0.90, 0.84], food: [0.86, 0.72, 0.42], chili: [0.78, 0.22, 0.18],
+  bamboo: [0.74, 0.68, 0.42], palm: [0.48, 0.36, 0.22], flower: [0.96, 0.93, 0.86],
 };
 
 export function makeSluice() { // subak canal gate: wooden frame + water flow
@@ -250,4 +251,125 @@ export function makeDish() { // warung dish (plate of nasi)
   return done(m);
 }
 
+
+function makeParasol() {
+  const m = mesh();
+  // pole
+  cylinder(m, 0, 0, 2.15, 0.05, 0.04, 8, C.bamboo);
+  // ribs/canopy (8 panels)
+  const r = 1.05, h = 1.95, top = 2.2;
+  for (let i = 0; i < 8; i++) {
+    const a0 = i / 8 * TAU, a1 = (i + 1) / 8 * TAU;
+    const p0 = [Math.cos(a0) * r, h, Math.sin(a0) * r];
+    const p1 = [Math.cos(a1) * r, h, Math.sin(a1) * r];
+    const tip = [0, top, 0];
+    const col = i % 2 === 0 ? C.chili : C.ceramic;
+    const n = nrm(tip, p0, p1);
+    const t = push(m, tip, n, col), b0 = push(m, p0, n, col), b1 = push(m, p1, n, col);
+    tri(m, t, b0, b1);
+    const n2 = [-n[0], -n[1], -n[2]];
+    const t2 = push(m, tip, n2, col), b02 = push(m, p0, n2, col), b12 = push(m, p1, n2, col);
+    tri(m, t2, b12, b02);
+  }
+  cylinder(m, 0, top, top + 0.14, 0.03, 0.01, 6, C.metal);
+  return done(m);
+}
+
+function makeFrangipani() {
+  const m = mesh();
+  cylinder(m, 0, 0, 1.0, 0.1, 0.07, 7, C.wood);
+  cylinder(m, 0.05, 0.9, 1.8, 0.07, 0.035, 6, C.wood);
+  // branches
+  const branches = [[0.45, 1.3, 0.0, 0.35, 1.95, 0.0], [-0.35, 1.2, 0.25, -0.7, 1.85, 0.35], [0.05, 1.45, -0.2, 0.15, 2.0, -0.55], [-0.05, 1.55, 0.2, -0.15, 2.05, 0.55]];
+  for (const [x0,y0,z0,x1,y1,z1] of branches) {
+    const dx=x1-x0, dy=y1-y0, dz=z1-z0, len=Math.hypot(dx,dy,dz)||1;
+    // simple thick segment as box oriented roughly
+    box(m, (x0+x1)/2, (y0+y1)/2, (z0+z1)/2, 0.06+Math.abs(dx)*0.2, len*0.45, 0.06+Math.abs(dz)*0.2, C.wood);
+  }
+  // leaf clusters
+  const clusters = [[0.45,2.05,0.0,0.32],[-0.72,1.95,0.38,0.28],[0.18,2.15,-0.58,0.3],[-0.16,2.15,0.58,0.26],[0.05,2.35,0.0,0.24]];
+  for (const [cx,cy,cz,s] of clusters) {
+    for (let i=0;i<5;i++){
+      const a=i/5*TAU, a2=a+0.5;
+      const p0=[cx,cy,cz], p1=[cx+Math.cos(a)*s,cy+0.06,cz+Math.sin(a)*s], p2=[cx+Math.cos(a2)*s*0.7,cy-0.04,cz+Math.sin(a2)*s*0.7];
+      const n=nrm(p0,p1,p2); const i0=push(m,p0,n,C.leaf),i1=push(m,p1,n,C.leaf),i2=push(m,p2,n,C.leaf); tri(m,i0,i1,i2);
+      const n2=[-n[0],-n[1],-n[2]]; const j0=push(m,p0,n2,C.leaf),j1=push(m,p1,n2,C.leaf),j2=push(m,p2,n2,C.leaf); tri(m,j0,j2,j1);
+    }
+    for (let i=0;i<4;i++){
+      const a=i/4*TAU+0.3; const fx=cx+Math.cos(a)*s*0.45, fz=cz+Math.sin(a)*s*0.45;
+      const p0=[fx,cy+0.1,fz], p1=[fx+0.05,cy+0.14,fz+0.02], p2=[fx-0.02,cy+0.14,fz+0.05];
+      const n=nrm(p0,p1,p2); const i0=push(m,p0,n,C.flower),i1=push(m,p1,n,C.flower),i2=push(m,p2,n,C.flower); tri(m,i0,i1,i2);
+    }
+  }
+  return done(m);
+}
+
+function makePalm() {
+  const m = mesh();
+  // trunk
+  for (let i=0;i<8;i++){
+    const y0=i*0.72, y1=y0+0.78;
+    const r0=0.16-i*0.008, r1=0.15-i*0.008;
+    const ox = i*0.025;
+    cylinder(m, ox, y0, y1, r0, r1, 7, C.palm, false, false);
+    cylinder(m, ox, y1-0.04, y1+0.01, r1+0.015, r1+0.01, 7, C.wood, false, false);
+  }
+  const tx=0.2, topY=5.9, tz=0;
+  // fronds
+  for (let i=0;i<7;i++){
+    const a=i/7*TAU;
+    const len=2.1+(i%2)*0.35;
+    const ex=tx+Math.cos(a)*len, ez=tz+Math.sin(a)*len, ey=topY-0.55;
+    for(let s=0;s<5;s++){
+      const t0=s/5, t1=(s+1)/5;
+      const x0=tx+(ex-tx)*t0, x1=tx+(ex-tx)*t1;
+      const y0=topY+(ey-topY)*t0 - Math.sin(t0*Math.PI)*0.25;
+      const y1=topY+(ey-topY)*t1 - Math.sin(t1*Math.PI)*0.25;
+      const z0=tz+(ez-tz)*t0, z1=tz+(ez-tz)*t1;
+      box(m, (x0+x1)/2, (y0+y1)/2+0.015, (z0+z1)/2, Math.max(0.04,Math.abs(x1-x0)+0.03), 0.04, Math.max(0.04,Math.abs(z1-z0)+0.03), [0.18,0.42,0.18]);
+      const px=-(ez-tz), pz=(ex-tx); const pl=Math.hypot(px,pz)||1;
+      for(const side of [-1,1]){
+        const lx=x0+px/pl*0.28*side, lz=z0+pz/pl*0.28*side, ly=y0-0.08;
+        const n=nrm([x0,y0,z0],[x1,y1,z1],[lx,ly,lz]);
+        const i0=push(m,[x0,y0,z0],n,C.leaf), i1=push(m,[x1,y1,z1],n,C.leaf), i2=push(m,[lx,ly,lz],n,C.leaf); tri(m,i0,i1,i2);
+        const n2=[-n[0],-n[1],-n[2]]; const j0=push(m,[x0,y0,z0],n2,[0.15,0.4,0.16]), j1=push(m,[x1,y1,z1],n2,[0.15,0.4,0.16]), j2=push(m,[lx,ly,lz],n2,[0.15,0.4,0.16]); tri(m,j0,j2,j1);
+      }
+    }
+  }
+  // coconuts
+  for (const [cx,cy,cz] of [[tx+0.1,topY-0.2,tz+0.05],[tx-0.08,topY-0.25,tz-0.1],[tx,topY-0.15,tz+0.12]]) {
+    box(m,cx,cy,cz,0.14,0.14,0.14,[0.45,0.32,0.18]);
+  }
+  return done(m);
+}
+
+function makeJukung() {
+  // simple painted outrigger canoe (story prop model fallback/enhancement)
+  const m = mesh();
+  // hull
+  for (let i=0;i<10;i++){
+    const t0=i/10, t1=(i+1)/10;
+    const z0=-2.2+t0*4.4, z1=-2.2+t1*4.4;
+    const w0=(1-Math.pow(Math.abs(z0)/2.4,1.8))*0.55;
+    const w1=(1-Math.pow(Math.abs(z1)/2.4,1.8))*0.55;
+    const y0=0.1+Math.pow(Math.abs(z0)/2.4,2)*0.35;
+    const y1=0.1+Math.pow(Math.abs(z1)/2.4,2)*0.35;
+    const col = (i%2===0)?C.chili:C.ceramic;
+    // sides
+    addQuad(m,[-w0,y0,z0],[w0,y0,z0],[w1,y1,z1],[-w1,y1,z1], C.wood);
+    addQuad(m,[-w0,y0+0.28,z0],[-w1,y1+0.28,z1],[w1,y1+0.28,z1],[w0,y0+0.28,z0], col);
+    addQuad(m,[-w0,y0,z0],[-w0,y0+0.28,z0],[w0,y0+0.28,z0],[w0,y0,z0], C.wood);
+  }
+  // outrigger booms
+  for (const side of [-1,1]) {
+    box(m, side*0.85,0.42, -0.3, 1.1,0.05,0.06, C.bamboo);
+    box(m, side*0.85,0.42, 0.4, 1.1,0.05,0.06, C.bamboo);
+    cylinder(m, side*1.35,0.15,0.42,0.05,0.05,6,C.bamboo,false,false);
+    box(m, side*1.35,0.18, 0.05, 0.12,0.12,1.3,[0.78,0.72,0.62]);
+  }
+  return done(m);
+}
+
 export const QUEST_PROPS = { sluice: makeSluice, board: makeBoard, offering: makeOffering, banner: makeBanner, basket: makeBasket, camera: makeCamera, dish: makeDish };
+export const ENV_PROPS = { parasol: makeParasol, frangipani: makeFrangipani, palm: makePalm, jukung_painted: makeJukung };
+
