@@ -6,6 +6,7 @@
 import { COMMON, SURFLIB } from './renderer.js';
 import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
+import { QUEST_PROPS } from './props3d.js';
 
 const STRIDE = 21;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
@@ -181,6 +182,12 @@ export class ModelLayer {
     const urls = {};
     for (const name of names) if (listed.includes(`models/${name}.glb |`)) urls[name] = new URL(base + 'models/' + name + '.glb', document.baseURI).href;
     await loadModels(urls, (name, model) => { if (model) this.upload(name, model); });
+  }
+
+  /// Register a procedural mesh (same shape as decodeModel output, no texture/rig).
+  register(name, model) {
+    if (this.models.has(name) || !model) return;
+    this.upload(name, { ...model, uv: model.uv || new Float32Array(model.position.length / 3 * 2), color: model.color || new Float32Array(model.position.length / 3 * 4).fill(1), image: null, imageKey: '', paint: 0, rig: null });
   }
 
   upload(name, model) {
@@ -376,6 +383,7 @@ export class Stage {
   async load() {
     const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung_hand', 'sprout'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
+    for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
     this.arrange();
     this.ready = true;
     const r = this.layer.renderer;
@@ -478,7 +486,7 @@ export class Stage {
   }
 
   /// Everything that moves, for this frame. `actors` are the story's people; those drawn here are marked.
-  frame(now, actors, eye, visitor) {
+  frame(now, actors, eye, visitor, props = []) {
     if (!this.ready) return;
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000;
     this.last = now;
@@ -495,6 +503,7 @@ export class Stage {
         this.person({ ...w, x: w.at.x, z: w.at.z, y: this.world.ground(w.at.x, w.at.z), heading: w.at.heading, clip: waiting && !held ? 'idle' : w.clip, time: waiting && held ? 0 : t + i * 0.37 }, eye);      // a procession keeps one bearing
       });
     }
+    for (const p of props) if (this.layer.has(p.name)) this.layer.add(p.name, { x: p.x, y: this.world.ground(p.x, p.z), z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, skin: [1,1,1], top: [1,1,1], bottom: [1,1,1], hair: [1,1,1], accent: [1,1,1] });
     this.passers(eye, t);
     this.layer.commit();
   }
