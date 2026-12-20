@@ -614,7 +614,11 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
     }
     this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
-    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z]);
+    const qp = this.questProp(this.target());
+    const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
+      ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]
+      : [];
+    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
 
@@ -625,6 +629,23 @@ export class Story {
       const gy = this.w.ground(p.x, p.z), foot = this.project(view, p.x, gy, p.z), top = this.project(view, p.x, gy + 1.6, p.z);
       if (foot.q > 0.5 && foot.q < 140 && !this.w.occluded(view.eye, p.x, gy + 1, p.z)) drawProp(ctx, p.icon, foot.x, foot.y, foot.y - top.y);
     }
+  }
+
+  /// Current quest prop as a 3D model (replaces 2D icon when available).
+  questProp(target) {
+    if (!target || target.x == null) return null;
+    let name = target.prop;
+    const quest = this.quests[this.qi];
+    const st = quest?.steps[this.si];
+    if (!name && st?.type === 'photo') name = 'camera';
+    if (!name && quest?.id === 'warung' && (st?.type === 'talk' || st?.type === 'return')) name = 'dish';
+    if (!name && quest?.id === 'marche' && (st?.type === 'talk' || st?.type === 'return')) name = 'basket';
+    if (!name) return null;
+    const pos = { x: target.x, z: target.z };
+    // place small props on the ground near the NPC/counter, not on the person
+    if (name === 'dish' || name === 'basket') { pos.x += 0.8; pos.z += 0.6; }
+    if (this.stage && this.stage.layer.has(name)) return { name, x: pos.x, z: pos.z };
+    return { name, x: pos.x, z: pos.z, flat: true };
   }
 
   figures(view, target) {
@@ -675,8 +696,12 @@ export class Story {
   }
 
   drawProp(ctx, view, target) {
+    const qp = this.questProp(target);
+    if (qp && !qp.flat) return; // drawn as 3D instance
+    const prop = qp ? qp.name : target.prop;
+    if (!prop) return;
     const gy = this.w.ground(target.x, target.z), foot = this.project(view, target.x, gy, target.z), top = this.project(view, target.x, gy + 1.3, target.z);
-    if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, target.prop, foot.x, foot.y, foot.y - top.y);
+    if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, prop, foot.x, foot.y, foot.y - top.y);
   }
 
   /// A coral diamond over the place the story asks for, with its distance.
