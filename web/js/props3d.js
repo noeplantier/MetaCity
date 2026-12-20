@@ -1,0 +1,253 @@
+// Island Story quest props: small 3D objects built by code (no downloaded model). Each is a simple mesh in the
+// same format as the GLB loader returns, drawn as an instanced model by models.js. Original, no third-party asset.
+
+const TAU = Math.PI * 2;
+
+function mesh() {
+  return { position: [], normal: [], uv: [], color: [], index: [] };
+}
+
+function push(m, v, n, c, uv = [0, 0]) {
+  m.position.push(v[0], v[1], v[2]);
+  m.normal.push(n[0], n[1], n[2]);
+  m.color.push(c[0], c[1], c[2], 1);
+  m.uv.push(uv[0], uv[1]);
+  return m.position.length / 3 - 1;
+}
+
+function tri(m, a, b, c) { m.index.push(a, b, c); }
+function quad(m, a, b, c, d) { tri(m, a, b, c); tri(m, a, c, d); }
+
+function nrm(a, b, c) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const l = Math.hypot(nx, ny, nz) || 1;
+  return [nx / l, ny / l, nz / l];
+}
+
+function addQuad(m, p0, p1, p2, p3, c) {
+  const n = nrm(p0, p1, p2);
+  const a = push(m, p0, n, c), b = push(m, p1, n, c), d = push(m, p2, n, c), e = push(m, p3, n, c);
+  quad(m, a, b, d, e);
+}
+
+function box(m, cx, cy, cz, sx, sy, sz, c) {
+  const x = sx / 2, y = sy / 2, z = sz / 2;
+  const p = (dx, dy, dz) => [cx + dx, cy + dy, cz + dz];
+  addQuad(m, p(-x, -y, z), p(x, -y, z), p(x, y, z), p(-x, y, z), c); // front
+  addQuad(m, p(x, -y, -z), p(-x, -y, -z), p(-x, y, -z), p(x, y, -z), c); // back
+  addQuad(m, p(-x, -y, -z), p(-x, -y, z), p(-x, y, z), p(-x, y, -z), c); // left
+  addQuad(m, p(x, -y, z), p(x, -y, -z), p(x, y, -z), p(x, y, z), c); // right
+  addQuad(m, p(-x, y, z), p(x, y, z), p(x, y, -z), p(-x, y, -z), c); // top
+  addQuad(m, p(-x, -y, -z), p(x, -y, -z), p(x, -y, z), p(-x, -y, z), c); // bottom
+}
+
+function cylinder(m, cx, y0, y1, r0, r1, sides, c, capTop = true, capBottom = true) {
+  for (let i = 0; i < sides; i++) {
+    const a0 = i / sides * TAU, a1 = (i + 1) / sides * TAU;
+    const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+    const p00 = [cx + c0 * r0, y0, s0 * r0], p01 = [cx + c1 * r0, y0, s1 * r0];
+    const p10 = [cx + c0 * r1, y1, s0 * r1], p11 = [cx + c1 * r1, y1, s1 * r1];
+    // side normal approx
+    const n0 = [c0, 0, s0], n1 = [c1, 0, s1];
+    const i00 = push(m, p00, n0, c), i01 = push(m, p01, n1, c), i10 = push(m, p10, n0, c), i11 = push(m, p11, n1, c);
+    quad(m, i00, i01, i11, i10);
+    if (capTop) {
+      const tc = [cx, y1, 0], nt = [0, 1, 0];
+      const t0 = push(m, p10, nt, c), t1 = push(m, p11, nt, c), tt = push(m, tc, nt, c);
+      tri(m, t0, t1, tt);
+    }
+    if (capBottom) {
+      const bc = [cx, y0, 0], nb = [0, -1, 0];
+      const b0 = push(m, p01, nb, c), b1 = push(m, p00, nb, c), bb = push(m, bc, nb, c);
+      tri(m, b0, b1, bb);
+    }
+  }
+}
+
+function sphere(m, cx, cy, cz, rx, ry, rz, sides, lats, c) {
+  const vert = (i, j) => {
+    const u = j / sides * TAU, v = -Math.PI / 2 + i / lats * Math.PI;
+    const co = Math.cos(v), si = Math.sin(v), cu = Math.cos(u), su = Math.sin(u);
+    const n = [cu * co, si, su * co];
+    return push(m, [cx + n[0] * rx, cy + n[1] * ry, cz + n[2] * rz], n, c);
+  };
+  for (let i = 0; i < lats; i++) for (let j = 0; j < sides; j++) {
+    const a = vert(i, j), b = vert(i, j + 1), d = vert(i + 1, j), e = vert(i + 1, j + 1);
+    quad(m, a, d, e, b);
+  }
+}
+
+function done(m) {
+  return {
+    position: new Float32Array(m.position),
+    normal: new Float32Array(m.normal),
+    uv: new Float32Array(m.uv),
+    color: new Float32Array(m.color),
+    index: m.index.length > 65535 ? new Uint32Array(m.index) : new Uint16Array(m.index),
+  };
+}
+
+const C = {
+  wood: [0.42, 0.29, 0.16], woodL: [0.63, 0.48, 0.30], green: [0.36, 0.56, 0.26],
+  leaf: [0.30, 0.62, 0.28], water: [0.35, 0.68, 0.78], stone: [0.58, 0.56, 0.52],
+  sand: [0.90, 0.82, 0.62], white: [0.95, 0.93, 0.88], red: [0.82, 0.28, 0.24],
+  yellow: [0.95, 0.82, 0.32], pink: [0.95, 0.62, 0.72], banana: [0.45, 0.66, 0.30],
+  black: [0.16, 0.16, 0.18], metal: [0.62, 0.64, 0.68], teal: [0.18, 0.55, 0.58],
+  ceramic: [0.92, 0.90, 0.84], food: [0.86, 0.72, 0.42], chili: [0.78, 0.22, 0.18],
+};
+
+export function makeSluice() { // subak canal gate: wooden frame + water flow
+  const m = mesh();
+  // posts
+  box(m, -0.45, 0.55, 0, 0.12, 1.1, 0.12, C.wood);
+  box(m, 0.45, 0.55, 0, 0.12, 1.1, 0.12, C.wood);
+  // cross bars
+  box(m, 0, 1.05, 0, 1.05, 0.1, 0.14, C.woodL);
+  box(m, 0, 0.55, 0, 1.05, 0.08, 0.08, C.woodL);
+  // gate board
+  box(m, 0, 0.35, 0.02, 0.78, 0.55, 0.05, [0.52, 0.38, 0.24]);
+  // water channel base
+  box(m, 0, 0.04, 0.25, 1.2, 0.08, 1.2, C.stone);
+  // water
+  box(m, 0, 0.11, 0.28, 0.82, 0.06, 0.95, C.water);
+  // banana leaf (the blockage prop flavor) on side
+  sphere(m, 0.55, 0.18, 0.35, 0.28, 0.03, 0.12, 8, 4, C.leaf);
+  return done(m);
+}
+
+export function makeBoard() { // surfboard
+  const m = mesh();
+  // board body: flattened elongated ellipsoid built from boxes/spheres approximation
+  // central plank
+  box(m, 0, 0.55, 0, 0.46, 0.06, 1.8, C.white);
+  // nose
+  sphere(m, 0, 0.55, -0.85, 0.23, 0.03, 0.35, 10, 5, C.white);
+  // tail
+  sphere(m, 0, 0.55, 0.85, 0.22, 0.03, 0.28, 10, 5, C.white);
+  // stripe
+  box(m, 0, 0.585, -0.1, 0.08, 0.01, 1.3, C.teal);
+  box(m, 0, 0.585, 0.2, 0.34, 0.01, 0.08, C.yellow);
+  // fin
+  box(m, 0, 0.42, 0.72, 0.04, 0.22, 0.18, C.teal);
+  // leash nub
+  cylinder(m, 0, 0.52, 0.58, 0.03, 0.03, 8, C.black);
+  // shadow stand (small stick in sand so it reads upright-ish leaning)
+  box(m, 0.18, 0.25, 0.55, 0.04, 0.5, 0.04, C.woodL);
+  return done(m);
+}
+
+export function makeOffering() { // canang sari on low stand
+  const m = mesh();
+  // stand legs
+  box(m, -0.22, 0.15, -0.12, 0.05, 0.3, 0.05, C.woodL);
+  box(m, 0.22, 0.15, -0.12, 0.05, 0.3, 0.05, C.woodL);
+  box(m, -0.22, 0.15, 0.12, 0.05, 0.3, 0.05, C.woodL);
+  box(m, 0.22, 0.15, 0.12, 0.05, 0.3, 0.05, C.woodL);
+  // tray
+  box(m, 0, 0.32, 0, 0.58, 0.05, 0.36, C.woodL);
+  box(m, 0, 0.36, 0, 0.56, 0.04, 0.34, [0.72, 0.58, 0.38]);
+  // palm leaf base
+  box(m, 0, 0.40, 0, 0.42, 0.03, 0.28, C.banana);
+  // flowers
+  sphere(m, -0.12, 0.45, 0, 0.06, 0.05, 0.06, 7, 4, C.yellow);
+  sphere(m, 0, 0.47, 0.02, 0.06, 0.05, 0.06, 7, 4, C.pink);
+  sphere(m, 0.12, 0.45, -0.01, 0.06, 0.05, 0.06, 7, 4, C.white);
+  sphere(m, 0, 0.44, -0.08, 0.05, 0.04, 0.05, 7, 4, [0.9, 0.4, 0.3]);
+  // incense stick
+  cylinder(m, 0.16, 0.38, 0.72, 0.008, 0.006, 6, [0.3, 0.2, 0.12]);
+  sphere(m, 0.16, 0.74, 0, 0.02, 0.02, 0.02, 5, 3, [1.0, 0.6, 0.2]);
+  return done(m);
+}
+
+export function makeBanner() { // penjor/banner marker (procession meeting point)
+  const m = mesh();
+  // bamboo pole
+  cylinder(m, 0, 0, 2.2, 0.045, 0.03, 8, [0.72, 0.62, 0.35]);
+  // curved top piece
+  box(m, 0.35, 2.15, 0, 0.75, 0.04, 0.04, [0.72, 0.62, 0.35]);
+  // hanging leaf ornaments
+  for (let i = 0; i < 4; i++) {
+    const y = 1.8 - i * 0.35;
+    sphere(m, 0.12 + i * 0.15, y, 0, 0.08, 0.18, 0.03, 6, 3, C.leaf);
+  }
+  // cloth banner
+  box(m, 0.05, 1.1, 0.06, 0.02, 0.9, 0.28, C.yellow);
+  box(m, 0.05, 1.0, 0.06, 0.02, 0.5, 0.22, C.white);
+  // small flag
+  addQuad(m, [0.05, 1.7, 0.02], [0.55, 1.58, 0.02], [0.55, 1.42, 0.02], [0.05, 1.35, 0.02], C.red);
+  addQuad(m, [0.05, 1.35, 0.02], [0.55, 1.42, 0.02], [0.55, 1.58, 0.02], [0.05, 1.7, 0.02], C.red);
+  // base stone
+  box(m, 0, 0.05, 0, 0.28, 0.1, 0.28, C.stone);
+  return done(m);
+}
+
+export function makeBasket() { // fisherman basket / net basket
+  const m = mesh();
+  // basket body
+  cylinder(m, 0, 0.0, 0.42, 0.28, 0.34, 10, [0.58, 0.42, 0.24], true, true);
+  // rim
+  cylinder(m, 0, 0.40, 0.46, 0.35, 0.36, 10, [0.48, 0.34, 0.18], true, true);
+  // inner dark
+  cylinder(m, 0, 0.32, 0.43, 0.25, 0.30, 10, [0.22, 0.16, 0.10], true, false);
+  // net/rope on top
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * TAU;
+    sphere(m, Math.cos(a) * 0.18, 0.46, Math.sin(a) * 0.18, 0.06, 0.04, 0.06, 6, 4, [0.72, 0.70, 0.62]);
+  }
+  // handle
+  box(m, -0.3, 0.52, 0, 0.04, 0.3, 0.04, C.wood);
+  box(m, 0.3, 0.52, 0, 0.04, 0.3, 0.04, C.wood);
+  box(m, 0, 0.68, 0, 0.64, 0.04, 0.04, C.wood);
+  // fish tail hint
+  sphere(m, 0.05, 0.48, 0.0, 0.12, 0.05, 0.07, 7, 4, [0.55, 0.68, 0.74]);
+  return done(m);
+}
+
+export function makeCamera() { // small camera/phone for photo quest
+  const m = mesh();
+  // body
+  box(m, 0, 0.55, 0, 0.34, 0.22, 0.08, [0.18, 0.18, 0.2]);
+  // lens barrel
+  cylinder(m, 0, 0.55, 0.55, 0.09, 0.09, 10, [0.28, 0.28, 0.3], false, false);
+  sphere(m, 0, 0.55, 0.06, 0.085, 0.085, 0.03, 10, 5, [0.15, 0.18, 0.22]);
+  sphere(m, 0, 0.55, 0.085, 0.05, 0.05, 0.015, 8, 4, [0.35, 0.65, 0.85]);
+  // top bump / viewfinder
+  box(m, -0.06, 0.69, 0, 0.12, 0.06, 0.07, [0.22, 0.22, 0.24]);
+  // button
+  cylinder(m, 0.1, 0.66, 0.72, 0.025, 0.025, 8, C.metal);
+  // strap hint
+  box(m, -0.2, 0.56, 0, 0.06, 0.02, 0.02, [0.3, 0.2, 0.15]);
+  box(m, 0.2, 0.56, 0, 0.06, 0.02, 0.02, [0.3, 0.2, 0.15]);
+  // small stand/pedestal so it's visible on ground
+  cylinder(m, 0, 0, 0.42, 0.05, 0.04, 8, C.woodL);
+  box(m, 0, 0.01, 0, 0.18, 0.02, 0.18, C.wood);
+  return done(m);
+}
+
+export function makeDish() { // warung dish (plate of nasi)
+  const m = mesh();
+  // table/stand
+  box(m, 0, 0.38, 0, 0.5, 0.04, 0.5, C.woodL);
+  box(m, -0.2, 0.18, -0.2, 0.05, 0.36, 0.05, C.wood);
+  box(m, 0.2, 0.18, -0.2, 0.05, 0.36, 0.05, C.wood);
+  box(m, -0.2, 0.18, 0.2, 0.05, 0.36, 0.05, C.wood);
+  box(m, 0.2, 0.18, 0.2, 0.05, 0.36, 0.05, C.wood);
+  // plate
+  cylinder(m, 0, 0.40, 0.44, 0.22, 0.24, 14, C.ceramic, true, true);
+  cylinder(m, 0, 0.43, 0.45, 0.17, 0.20, 14, [0.96, 0.95, 0.92], true, false);
+  // rice mound
+  sphere(m, 0, 0.49, 0, 0.12, 0.06, 0.12, 10, 5, [0.96, 0.94, 0.86]);
+  // side items
+  sphere(m, -0.1, 0.47, 0.06, 0.04, 0.03, 0.04, 7, 4, C.food); // tempeh
+  sphere(m, -0.05, 0.47, -0.1, 0.035, 0.025, 0.035, 7, 4, C.green); // veg
+  sphere(m, 0.1, 0.46, -0.05, 0.03, 0.02, 0.03, 6, 4, C.chili); // sambal
+  // banana leaf underlay
+  sphere(m, 0, 0.415, 0, 0.2, 0.01, 0.16, 10, 3, C.banana);
+  // spoon
+  box(m, 0.18, 0.455, 0.08, 0.03, 0.01, 0.16, C.metal);
+  return done(m);
+}
+
+export const QUEST_PROPS = { sluice: makeSluice, board: makeBoard, offering: makeOffering, banner: makeBanner, basket: makeBasket, camera: makeCamera, dish: makeDish };
