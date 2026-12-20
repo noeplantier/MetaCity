@@ -402,46 +402,62 @@ export function personShape(look, near = true, detail = near) {
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
   const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
-  const lat = (a) => Math.max(3, Math.round((hero ? a : (detail ? a * 0.3 : a * 0.18)) * (detail ? 1 : 0.45)));
+  const lat = (a) => Math.max(3, Math.round((hero ? a : (detail ? a * 0.18 : a * 0.14)) * (detail ? 1 : 0.45)));
 
+  const stoop = look.stoop || 0; // elder: slight forward hunch
+  const hY = -stoop * 0.1, hZ = stoop * 0.18; // head offset from stoop
   // trunk, neck, head
-  s.tube([ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.1, woman ? 0.115 : 0.138, 0.098, 1), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006),
-    ring(1.35, woman ? 0.158 : 0.19, 0.106, 1), ring(1.405, woman ? 0.15 : 0.178, 0.088, 1, 1, 0, -0.004), ring(1.437, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, -0.006), ring(1.455, 0.055, 0.05, 1, 1, 0, -0.006)], n, body, bodyMat);
-  s.tube([ring(0.84, 0.1, 0.074, 0), ring(0.9, woman ? 0.166 : 0.148, 0.104, 0), ring(0.97, woman ? 0.154 : 0.144, 0.1, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)], n, bottom, sarong ? cloth : CLOTH);
-  s.tube([ring(1.42, 0.047, 0.047, 1), ring(1.5, 0.042, 0.042, 1, 2, 0.5, 0.004), ring(1.54, 0.04, 0.04, 2, 2, 0, 0.006)], near ? Math.max(6, Math.round(n * 0.7)) : 5, skin, SKIN);
-  s.ball([0, 1.605, 0.006], 0.081, 0.112, 0.095, 2, skin, SKIN, n, lat(14));
-  s.ball([0, 1.527, 0.042], 0.044, 0.03, 0.046, 2, skin, SKIN, Math.max(4, n >> 1), lat(5));
+  if (!hero && !detail) {
+    s.tube([ring(1.0, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5), ring(1.3, woman ? 0.15 : 0.176, 0.11, 1, 1, 0, stoop * 0.05), ring(1.44 - stoop * 0.08, 0.06, 0.054, 1, 1, 0, stoop * 0.12)], 3, body, bodyMat);
+    s.tube([ring(0.84, 0.1, 0.074, 0), ring(1.02, woman ? 0.14 : 0.146, 0.1, 0, 1, 0.5)], 3, bottom, sarong ? cloth : CLOTH);
+    s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.082, 0.11, 0.095, 2, skin, SKIN, 3, 2);
+  } else {
+    const rings = hero
+      ? [ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.1, woman ? 0.115 : 0.138, 0.098, 1), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006),
+        ring(1.35, woman ? 0.158 : 0.19, 0.106, 1), ring(1.405, woman ? 0.15 : 0.178, 0.088, 1, 1, 0, -0.004), ring(1.437, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, -0.006), ring(1.455, 0.055, 0.05, 1, 1, 0, -0.006)]
+      : [ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006 + stoop * 0.04),
+        ring(1.35, woman ? 0.158 : 0.19, 0.106, 1, 1, 0, stoop * 0.08), ring(1.44 - stoop * 0.06, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, stoop * 0.12), ring(1.455 - stoop * 0.08, 0.055, 0.05, 1, 1, 0, stoop * 0.14)];
+    s.tube(rings, n, body, bodyMat);
+    const hipRings = hero
+      ? [ring(0.84, 0.1, 0.074, 0), ring(0.9, woman ? 0.166 : 0.148, 0.104, 0), ring(0.97, woman ? 0.154 : 0.144, 0.1, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)]
+      : [ring(0.84, 0.1, 0.074, 0), ring(0.92, woman ? 0.166 : 0.148, 0.104, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)];
+    s.tube(hipRings, n, bottom, sarong ? cloth : CLOTH);
+    s.tube([ring(1.42, 0.047, 0.047, 1), ring(1.5 - stoop * 0.05, 0.042, 0.042, 1, 2, 0.5, 0.004 + stoop * 0.1), ring(1.54 - stoop * 0.08, 0.04, 0.04, 2, 2, 0, 0.006 + stoop * 0.14)], near ? Math.max(5, Math.round(n * 0.7)) : 4, skin, SKIN);
+    s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.081, 0.112, 0.095, 2, skin, SKIN, n, lat(14));
+    s.ball([0, 1.527 + hY * 0.5, 0.042 + hZ * 0.67], 0.044, 0.03, 0.046, 2, skin, SKIN, Math.max(4, n >> 1), lat(5));
+  }
   if (near) {
-    const hero = look.role === 'hero';
+    const face = hero || detail;
     const dark = rgb('#1c1412'), white = rgb('#f2ece4'), iris = rgb(hero ? '#5a3a22' : '#3a2a1a');
     for (const side of [1, -1]) {
-      s.ball([side * 0.03, 1.613, 0.092], 0.015, 0.009, 0.006, 2, white, FLAT, 10, 4);
-      s.ball([side * 0.0295, 1.613, 0.0972], 0.0074, 0.008, 0.0038, 2, iris, FLAT, 8, 4);
-      s.ball([side * 0.029, 1.613, 0.0992], 0.0038, 0.0044, 0.0022, 2, dark, FLAT, 7, 4);
-      if (hero) s.ball([side * 0.0268, 1.616, 0.1004], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 6, 3); // eye catchlight
-      s.ball([side * 0.031, 1.635, 0.093], 0.022, 0.0048, 0.0065, 2, hair, HAIR, 10, 3);
-      if (hero) s.ball([side * 0.031, 1.628, 0.092], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 8, 3); // eyelid fold
-      s.ball([side * 0.082, 1.6, -0.002], 0.012, 0.028, 0.017, 2, skin, SKIN, 8, 6);
-      if (hero) s.ball([side * 0.083, 1.6, -0.002], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 6, 4); // ear inner
+      s.ball([side * 0.03, 1.613 + hY, 0.092 + hZ], 0.015, 0.009, 0.006, 2, white, FLAT, face ? 7 : 4, face ? 3 : 2);
+      s.ball([side * 0.0295, 1.613 + hY, 0.0972 + hZ], 0.0074, 0.008, 0.0038, 2, iris, FLAT, face ? 6 : 4, face ? 3 : 2);
+      s.ball([side * 0.029, 1.613 + hY, 0.0992 + hZ], 0.0038, 0.0044, 0.0022, 2, dark, FLAT, face ? 5 : 3, 2);
+      if (hero) s.ball([side * 0.0268, 1.616 + hY, 0.1004 + hZ], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 4, 2); // eye catchlight
+      s.ball([side * 0.031, 1.635 + hY, 0.093 + hZ], 0.022, 0.0048, 0.0065, 2, hair, HAIR, face ? 6 : 4, 3);
+      if (hero) s.ball([side * 0.031, 1.628 + hY, 0.092 + hZ], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 5, 2); // eyelid fold
+      s.ball([side * 0.082, 1.6 + hY, -0.002 + hZ], 0.012, 0.028, 0.017, 2, skin, SKIN, face ? 5 : 4, face ? 4 : 3);
+      if (hero) s.ball([side * 0.083, 1.6 + hY, -0.002 + hZ], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 4, 3); // ear inner (hero only)
     }
-    s.ball([0, 1.587, 0.099], 0.0095, 0.029, 0.011, 2, skin, SKIN, 8, 6);
-    if (hero) s.ball([0, 1.576, 0.107], 0.0085, 0.008, 0.008, 2, skin, SKIN, 8, 5); // nose tip
-    s.ball([0, 1.569, 0.102], 0.0165, 0.01, 0.0125, 2, skin, SKIN, 10, 5);
-    if (hero) s.ball([0, 1.551, 0.096], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 8, 3); // upper lip
-    s.ball([0, 1.545, 0.094], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, 10, 4);
-    if (hero) s.ball([0, 1.541, 0.087], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 8, 3); // lower lip
+    s.ball([0, 1.587 + hY, 0.099 + hZ], 0.0095, 0.029, 0.011, 2, skin, SKIN, hero ? 8 : 4, hero ? 6 : 3);
+    if (face) s.ball([0, 1.576 + hY, 0.107 + hZ], 0.0085, 0.008, 0.008, 2, skin, SKIN, 5, 4); // nose tip
+    s.ball([0, 1.569 + hY, 0.102 + hZ], 0.0165, 0.01, 0.0125, 2, skin, SKIN, face ? 7 : 4, face ? 4 : 3);
+    if (hero) s.ball([0, 1.551 + hY, 0.096 + hZ], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 5, 2); // upper lip
+    s.ball([0, 1.545 + hY, 0.094 + hZ], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, face ? 7 : 4, face ? 3 : 2);
+    if (hero) s.ball([0, 1.541 + hY, 0.087 + hZ], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 5, 2); // lower lip
   }
 
   // hair, in four cuts, then what is worn on the head
-  s.ball([0, 1.614, -0.004], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > 1.662 || (z < 0.015 && y > 1.565) || (z < -0.05 && y > 1.53));
+  if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
+  else s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.108, 0.1, 2, hair, HAIR, 3, 2, (x, y, z) => y > (1.666 + hY) || z < (0.01 + hZ));
   if (look.hair === 'long') s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
-  if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 10 : 6, near ? 6 : 4); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 6, accent, CLOTH); }
+  if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
   if (look.hair === 'curly') {
-    const curls = detail ? 20 : near ? 10 : 0;
+    const curls = (detail && hero) ? 20 : detail ? 6 : 0;
     for (let i = 0; i < curls; i++) {
       const y = 0.95 - (i + 0.5) / curls * 1.15, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.4;
       const p = [Math.cos(q) * r * 0.088, 1.62 + y * 0.108, Math.sin(q) * r * 0.098 - 0.006];
-      if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 6, 3);
+      if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 4, 2);
     }
   }
   if (look.hair === 'short' && near && (hero || detail)) { // readable short hair strands
@@ -451,14 +467,6 @@ export function personShape(look, near = true, detail = near) {
       const px = Math.sin(q) * 0.078, pz = Math.cos(q) * 0.09;
       if (pz < -0.01) continue;
       s.tube([[px * 0.9, 1.69, pz * 0.85, 0.011, 0.007, 2], [px, 1.64, pz, 0.012, 0.009, 2], [px * 1.02, 1.605, pz * 0.98, 0.007, 0.005, 2]], 4, hair, HAIR);
-    }
-  }
-  if (look.hair === 'short' && near && look.role === 'hero') { // hero: readable hair strands at eye level
-    for (let i = 0; i < 9; i++) {
-      const q = -1.2 + i * 0.3;
-      const px = Math.sin(q) * 0.078, pz = Math.cos(q) * 0.09;
-      if (pz < -0.01) continue;
-      s.tube([[px * 0.9, 1.69, pz * 0.85, 0.012, 0.008, 2], [px, 1.64, pz, 0.013, 0.01, 2], [px * 1.02, 1.605, pz * 0.98, 0.008, 0.006, 2]], 6, hair, HAIR);
     }
   }
   if (look.gear === 'udeng') {
@@ -473,23 +481,23 @@ export function personShape(look, near = true, detail = near) {
     s.tube([[0, 1.648, -0.002, 0.093, 0.106, 2], [0, 1.678, -0.002, 0.089, 0.102, 2]], n, accent, CLOTH);
   }
   if (look.flower && near) {
-    for (let i = 0; i < 5; i++) s.ball([-0.092, 1.642 + 0.019 * Math.sin(i * 1.2566), 0.028 + 0.019 * Math.cos(i * 1.2566)], 0.007, 0.014, 0.014, 2, rgb(look.flower), FLAT, 8, 4);
-    s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 6, 3);
+    for (let i = 0; i < (detail ? 5 : 4); i++) s.ball([-0.092, 1.642 + 0.019 * Math.sin(i * 1.2566), 0.028 + 0.019 * Math.cos(i * 1.2566)], 0.007, 0.014, 0.014, 2, rgb(look.flower), FLAT, detail ? 5 : 4, 2);
+    s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 4, 2);
   }
 
   // arms and hands
-  const limb = hero ? (detail ? 10 : near ? 7 : 5) : (detail ? 6 : 4);
+  const limb = hero ? (detail ? 10 : near ? 7 : 5) : (detail ? 4 : 3);
   for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
     const x = d => side * (sw + d), sleeve = long ? body : skin, sleeveMat = long ? bodyMat : SKIN, r = woman ? 1.0 : 1.18;
-    s.ball([x(-0.008), 1.366, 0], 0.052 * r, 0.062, 0.052 * r, up, body, bodyMat, Math.max(5, n >> 1), detail ? 6 : 4);
+    if (hero || detail) s.ball([x(-0.008), 1.366, 0], 0.052 * r, 0.062, 0.052 * r, up, body, bodyMat, Math.max(4, n >> 1), 4);
     s.tube([[x(0.022), 1.11, 0, 0.033 * r, 0.033 * r, up, fore, 0.5], [x(0.013), 1.24, 0, 0.042 * r, 0.042 * r, up], [x(0), 1.38, 0, 0.049 * r, 0.049 * r, up]], limb, sleeve, sleeveMat);
-    if (look.topKind === 'tee') s.tube([[x(0.012), 1.25, 0, 0.047, 0.047, up], [x(0), 1.385, 0, 0.055, 0.055, up]], limb, top, CLOTH);
+    if (look.topKind === 'tee' && (hero || detail)) s.tube([[x(0.012), 1.25, 0, 0.047, 0.047, up], [x(0), 1.385, 0, 0.055, 0.055, up]], limb, top, CLOTH);
     s.tube([[x(0.032), 0.858, 0, 0.023 * r, 0.02, fore], [x(0.029), 0.96, 0, 0.033 * r, 0.03, fore], [x(0.022), 1.115, 0, 0.035 * r, 0.035 * r, fore, up, 0.5]], limb, sleeve, sleeveMat);
     s.ball([x(0.033), 0.815, 0], 0.016, 0.047, 0.031, fore, skin, SKIN, detail ? 8 : 5, detail ? 5 : 4);
-    if (detail) {
-    const fingers = hero ? [-0.021, -0.007, 0.007, 0.021] : [-0.012, 0.012];
-    for (const z of fingers) s.tube([[x(0.033), 0.732 + Math.abs(z) * 0.35, z, 0.0058, 0.0058, fore], [x(0.033), 0.79, z, 0.0074, 0.0074, fore]], hero ? 5 : 4, skin, SKIN);
-    s.tube([[x(0.022), 0.772, 0.04, 0.0072, 0.0072, fore], [x(0.031), 0.826, 0.025, 0.012, 0.012, fore]], hero ? 5 : 4, skin, SKIN);
+    if (detail && hero) {
+    const fingers = [-0.021, -0.007, 0.007, 0.021];
+    for (const z of fingers) s.tube([[x(0.033), 0.732 + Math.abs(z) * 0.35, z, 0.0058, 0.0058, fore], [x(0.033), 0.79, z, 0.0074, 0.0074, fore]], 5, skin, SKIN);
+    s.tube([[x(0.022), 0.772, 0.04, 0.0072, 0.0072, fore], [x(0.031), 0.826, 0.025, 0.012, 0.012, fore]], 5, skin, SKIN);
   }
   }
 
@@ -500,24 +508,28 @@ export function personShape(look, near = true, detail = near) {
     if (!sarong) s.tube([[x, 0.49, 0, 0.049, 0.05, thigh, shin, 0.5], [x, 0.7, 0, 0.064, 0.066, thigh], [x, 0.88, 0, 0.078, 0.08, thigh], [x, 0.93, 0, 0.068, 0.072, thigh, 0, 0.5]], limb, trousers || shorts ? bottom : skin, trousers || shorts ? CLOTH : SKIN);
     const calf = [[x, 0.065, 0, 0.029, 0.03, shin], [x, 0.16, 0, 0.031, 0.033, shin], [x, 0.34, -0.009, 0.051, 0.054, shin]];
     s.tube(sarong ? calf : [...calf, [x, 0.5, 0, 0.049, 0.05, shin, thigh, 0.5]], limb, trousers ? bottom : skin, trousers ? CLOTH : SKIN);
-    s.ball([x, 0.046, 0.04], 0.043, 0.036, 0.105, foot, skin, SKIN, detail ? 9 : 5, detail ? 5 : 3);
-    if (look.sandals !== 'bare') {
-      s.ball([x, 0.013, 0.042], 0.054, 0.013, 0.126, foot, rgb(look.sandals), FLAT, detail ? 9 : 5, 3);
-      if (detail) s.ball([x, 0.076, 0.07], 0.043, 0.009, 0.013, foot, rgb(look.sandals), FLAT, hero ? 6 : 5, 3);
+    if (hero || detail) {
+      s.ball([x, 0.046, 0.04], 0.043, 0.036, 0.105, foot, skin, SKIN, detail ? 5 : 3, 2);
+      if (look.sandals !== 'bare') {
+        s.ball([x, 0.013, 0.042], 0.054, 0.013, 0.126, foot, rgb(look.sandals), FLAT, detail ? 5 : 3, 2);
+        if (hero) s.ball([x, 0.076, 0.07], 0.043, 0.009, 0.013, foot, rgb(look.sandals), FLAT, 6, 3);
+      }
+    } else {
+      s.ball([x, 0.03, 0.04], 0.04, 0.03, 0.1, foot, look.sandals !== 'bare' ? rgb(look.sandals) : skin, look.sandals !== 'bare' ? FLAT : SKIN, 3, 2);
     }
   }
 
   // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
   if (sarong) {
     const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
-    const wrapSeg = hero ? (detail ? 18 : near ? 10 : 7) : (detail ? 7 : 5);
+    const wrapSeg = hero ? (detail ? 18 : near ? 10 : 7) : (detail ? 6 : 5);
     const wrap = (rows, more, colour, mat) => s.tube(rows.map(([y, rx, rz]) => [0, y, 0, (rx + more) * k, (rz + more) * k, 0, side, give(y)]), wrapSeg, colour, mat);
     const rows = hero ? [[0.125, woman ? 0.135 : 0.155, 0.11], [0.3, woman ? 0.128 : 0.145, 0.108], [0.55, woman ? 0.14 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.9, woman ? 0.172 : 0.155, 0.11], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]]
       : detail ? [[0.125, woman ? 0.135 : 0.155, 0.11], [0.4, woman ? 0.135 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]]
       : [[0.125, woman ? 0.135 : 0.155, 0.11], [0.55, woman ? 0.14 : 0.148, 0.11], [0.9, woman ? 0.172 : 0.155, 0.11], [1.035, woman ? 0.122 : 0.14, 0.1]];
     wrap(rows, 0, bottom, cloth);
-    if (near) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 8, bottom.map(c => Math.min(1, c * 1.25)), cloth);
-    if (look.saput || look.role === 'hero') wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero: poleng saput over batik sarong
+    if (hero && detail) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 6, bottom.map(c => Math.min(1, c * 1.25)), cloth);
+    if (look.saput || look.role === 'hero') wrap(hero ? [[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]] : [[0.7, 0.16, 0.118], [1.0, 0.15, 0.106]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero/guide: poleng saput
     wrap([[0.985, woman ? 0.155 : 0.15, 0.106], [1.035, woman ? 0.124 : 0.142, 0.102]], 0.009, accent, CLOTH);
   }
   if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
@@ -691,8 +703,9 @@ export class Crew {
       const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
       const data = new Float32Array(13 * 16);
       bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
-      const near = away < 30;
-      const detail = id === 'you' ? near : away < 12;        // detailed face only close up for NPCs
+      const hero = id === 'you';
+      const detail = hero ? away < 30 : away < 12;        // detailed face only close up for NPCs
+      const near = hero ? away < 30 : detail;               // NPCs: <12m detailed, >=12m cheap
       this.list.push({ id, data, ground, near, build: () => personShape(look, near, detail) });
     }
     this.list.push(...others);
