@@ -408,16 +408,24 @@ export function personShape(look, near = true) {
   s.ball([0, 1.605, 0.006], 0.081, 0.112, 0.095, 2, skin, SKIN, n, near ? 14 : 6);
   s.ball([0, 1.527, 0.042], 0.044, 0.03, 0.046, 2, skin, SKIN, n >> 1, 5);
   if (near) {
-    const dark = rgb('#1c1412'), white = rgb('#f2ece4');
+    const hero = look.role === 'hero';
+    const dark = rgb('#1c1412'), white = rgb('#f2ece4'), iris = rgb(hero ? '#5a3a22' : '#3a2a1a');
     for (const side of [1, -1]) {
       s.ball([side * 0.03, 1.613, 0.092], 0.015, 0.009, 0.006, 2, white, FLAT, 10, 4);
-      s.ball([side * 0.029, 1.613, 0.0975], 0.0065, 0.0072, 0.0036, 2, dark, FLAT, 8, 4);
-      s.ball([side * 0.031, 1.635, 0.093], 0.021, 0.0045, 0.0065, 2, hair, HAIR, 10, 3);
+      s.ball([side * 0.0295, 1.613, 0.0972], 0.0074, 0.008, 0.0038, 2, iris, FLAT, 8, 4);
+      s.ball([side * 0.029, 1.613, 0.0992], 0.0038, 0.0044, 0.0022, 2, dark, FLAT, 7, 4);
+      if (hero) s.ball([side * 0.0268, 1.616, 0.1004], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 6, 3); // eye catchlight
+      s.ball([side * 0.031, 1.635, 0.093], 0.022, 0.0048, 0.0065, 2, hair, HAIR, 10, 3);
+      if (hero) s.ball([side * 0.031, 1.628, 0.092], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 8, 3); // eyelid fold
       s.ball([side * 0.082, 1.6, -0.002], 0.012, 0.028, 0.017, 2, skin, SKIN, 8, 6);
+      if (hero) s.ball([side * 0.083, 1.6, -0.002], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 6, 4); // ear inner
     }
     s.ball([0, 1.587, 0.099], 0.0095, 0.029, 0.011, 2, skin, SKIN, 8, 6);
+    if (hero) s.ball([0, 1.576, 0.107], 0.0085, 0.008, 0.008, 2, skin, SKIN, 8, 5); // nose tip
     s.ball([0, 1.569, 0.102], 0.0165, 0.01, 0.0125, 2, skin, SKIN, 10, 5);
-    s.ball([0, 1.541, 0.087], 0.023, 0.0062, 0.0085, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, 10, 4);
+    if (hero) s.ball([0, 1.551, 0.096], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 8, 3); // upper lip
+    s.ball([0, 1.545, 0.094], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, 10, 4);
+    if (hero) s.ball([0, 1.541, 0.087], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 8, 3); // lower lip
   }
 
   // hair, in four cuts, then what is worn on the head
@@ -429,6 +437,14 @@ export function personShape(look, near = true) {
       const y = 0.95 - (i + 0.5) / (near ? 34 : 10) * 1.15, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.4;
       const p = [Math.cos(q) * r * 0.088, 1.62 + y * 0.108, Math.sin(q) * r * 0.098 - 0.006];
       if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 7, 4);
+    }
+  }
+  if (look.hair === 'short' && near && look.role === 'hero') { // hero: readable hair strands at eye level
+    for (let i = 0; i < 9; i++) {
+      const q = -1.2 + i * 0.3;
+      const px = Math.sin(q) * 0.078, pz = Math.cos(q) * 0.09;
+      if (pz < -0.01) continue;
+      s.tube([[px * 0.9, 1.69, pz * 0.85, 0.012, 0.008, 2], [px, 1.64, pz, 0.013, 0.01, 2], [px * 1.02, 1.605, pz * 0.98, 0.008, 0.006, 2]], 6, hair, HAIR);
     }
   }
   if (look.gear === 'udeng') {
@@ -482,7 +498,7 @@ export function personShape(look, near = true) {
     const rows = [[0.125, woman ? 0.135 : 0.155, 0.11], [0.3, woman ? 0.128 : 0.145, 0.108], [0.55, woman ? 0.14 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.9, woman ? 0.172 : 0.155, 0.11], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]];
     wrap(rows, 0, bottom, cloth);
     if (near) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 8, bottom.map(c => Math.min(1, c * 1.25)), cloth);
-    if (look.saput) wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, [1, 1, 1], POLENG);
+    if (look.saput || look.role === 'hero') wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero: poleng saput over batik sarong
     wrap([[0.985, woman ? 0.155 : 0.15, 0.106], [1.035, woman ? 0.124 : 0.142, 0.102]], 0.009, accent, CLOTH);
   }
   if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
