@@ -2,6 +2,8 @@
 // legs, feet) kept as 3D joints, turned to the camera and drawn as rounded limbs on the story's 2D layer,
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
+import { COMMON, multiply } from './renderer.js';
+
 const TAU = Math.PI * 2;
 
 export const SKINS = { light: '#d8a077', medium: '#b9794f', deep: '#8c5836' };
@@ -321,4 +323,397 @@ export function drawPerson(ctx, f) {
   gear(ctx, P.head, pal, t);
   arm(ctx, nearArm, pal, t, false, detail);
   ctx.restore();
+}
+
+// ------------------------------------------------------------------------------ 3D people
+// Rounded figures built by code: 13 bones posed by matrices (left is +x, they face +z), painted by vertex colours and a
+// few patterns worked out in the shader. One draw call a person, one more for the shadow they throw on the ground.
+const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+export class Shape {
+  constructor() { this.v = []; this.i = []; }
+
+  /// Rings [x, y, z, rx, rz, bone, other bone, its weight] joined into a closed surface.
+  tube(rings, sides, colour, mat, keep) {
+    const list = rings[rings.length - 1][1] < rings[0][1] ? [...rings].reverse() : [...rings];
+    const lid = r => [r[0], r[1], r[2], 0.0004, 0.0004, r[5], r[6], r[7]];
+    list.unshift(lid(list[0])); list.push(lid(list[list.length - 1]));
+    const base = this.v.length / 13;
+    for (const [x, y, z, rx, rz, a, b, w] of list) {
+      for (let s = 0; s < sides; s++) {
+        const q = s / sides * TAU, px = x + rx * Math.cos(q), pz = z + rz * Math.sin(q);
+        const other = typeof b === 'function' ? b(px) : b ?? a, weight = typeof w === 'function' ? w(px) : w || 0;
+        this.v.push(px, y, pz, 0, 0, 0, ...colour, mat, a, other, weight);
+      }
+    }
+    for (let k = 0; k < list.length - 1; k++) {
+      for (let s = 0; s < sides; s++) {
+        const a = base + k * sides + s, b = base + k * sides + (s + 1) % sides, c = a + sides, d = b + sides;
+        if (keep && !keep((this.v[a * 13] + this.v[d * 13]) / 2, (this.v[a * 13 + 1] + this.v[d * 13 + 1]) / 2, (this.v[a * 13 + 2] + this.v[d * 13 + 2]) / 2)) continue;
+        this.i.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  ball([x, y, z], rx, ry, rz, bone, colour, mat, sides = 8, lats = 5, keep) {
+    const rings = [];
+    for (let i = 0; i <= lats; i++) {
+      const f = -Math.PI / 2 + Math.PI * i / lats, c = Math.max(0.04, Math.cos(f));
+      rings.push([x, y + ry * Math.sin(f), z, rx * c, rz * c, bone]);
+    }
+    this.tube(rings, sides, colour, mat, keep);
+  }
+
+  /// Smooth normals, then the arrays the GPU takes.
+  done() {
+    const v = this.v, at = i => [v[i * 13], v[i * 13 + 1], v[i * 13 + 2]];
+    for (let t = 0; t < this.i.length; t += 3) {
+      const [a, b, c] = [this.i[t], this.i[t + 1], this.i[t + 2]], p = at(a), q = at(b), r = at(c);
+      const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], wx = r[0] - p[0], wy = r[1] - p[1], wz = r[2] - p[2];
+      const n = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
+      for (const k of [a, b, c]) for (let j = 0; j < 3; j++) v[k * 13 + 3 + j] += n[j];
+    }
+    return { vertices: new Float32Array(v), indices: new Uint16Array(this.i) };
+  }
+}
+
+/// Who wears what: the villager's own colours, with the outfit and the build of their trade.
+const ROLES = {
+  you: { role: 'hero', hair: 'short', gear: 'udeng', topKind: 'shirt', bottomKind: 'sarong', bottom: '#2c3f74', sandals: '#4a3526', accent: '#e8b04a', pattern: BATIK },
+  wayan: { role: 'elder', hairColor: '#bdb8b0', stoop: 0.2, stick: true, tall: 0.95 },
+  nengah: { role: 'vendor', pattern: BATIK, tall: 0.93 },
+  ayu: { role: 'vendor', pattern: BATIK, tall: 0.95 },
+  ketut: { role: 'guide', pattern: BATIK, saput: true },
+  putu: { role: 'youth', tall: 0.94, slim: 0.9 },
+  gede: { role: 'fisher', tall: 1.02 },
+  made: { role: 'shaper', tall: 1.0 },
+  luh: { role: 'leader', pattern: BATIK, tall: 0.94 },
+};
+export const dressed = (id, tone) => ({ ...tone, ...ROLES[id] });
+
+export function personShape(look, near = true) {
+  const s = new Shape(), n = near ? 16 : 7, woman = look.body === 'woman', k = look.slim || 1;
+  const skin = rgb(SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
+  const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'kebaya';
+  const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
+  const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
+  const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
+
+  // trunk, neck, head
+  s.tube([ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.1, woman ? 0.115 : 0.138, 0.098, 1), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006),
+    ring(1.35, woman ? 0.158 : 0.19, 0.106, 1), ring(1.405, woman ? 0.15 : 0.178, 0.088, 1, 1, 0, -0.004), ring(1.437, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, -0.006), ring(1.455, 0.055, 0.05, 1, 1, 0, -0.006)], n, body, bodyMat);
+  s.tube([ring(0.84, 0.1, 0.074, 0), ring(0.9, woman ? 0.166 : 0.148, 0.104, 0), ring(0.97, woman ? 0.154 : 0.144, 0.1, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)], n, bottom, sarong ? cloth : CLOTH);
+  s.tube([ring(1.42, 0.047, 0.047, 1), ring(1.5, 0.042, 0.042, 1, 2, 0.5, 0.004), ring(1.54, 0.04, 0.04, 2, 2, 0, 0.006)], near ? 10 : 6, skin, SKIN);
+  s.ball([0, 1.605, 0.006], 0.081, 0.112, 0.095, 2, skin, SKIN, n, near ? 14 : 6);
+  s.ball([0, 1.527, 0.042], 0.044, 0.03, 0.046, 2, skin, SKIN, n >> 1, 5);
+  if (near) {
+    const hero = look.role === 'hero';
+    const dark = rgb('#1c1412'), white = rgb('#f2ece4'), iris = rgb(hero ? '#5a3a22' : '#3a2a1a');
+    for (const side of [1, -1]) {
+      s.ball([side * 0.03, 1.613, 0.092], 0.015, 0.009, 0.006, 2, white, FLAT, 10, 4);
+      s.ball([side * 0.0295, 1.613, 0.0972], 0.0074, 0.008, 0.0038, 2, iris, FLAT, 8, 4);
+      s.ball([side * 0.029, 1.613, 0.0992], 0.0038, 0.0044, 0.0022, 2, dark, FLAT, 7, 4);
+      if (hero) s.ball([side * 0.0268, 1.616, 0.1004], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 6, 3); // eye catchlight
+      s.ball([side * 0.031, 1.635, 0.093], 0.022, 0.0048, 0.0065, 2, hair, HAIR, 10, 3);
+      if (hero) s.ball([side * 0.031, 1.628, 0.092], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 8, 3); // eyelid fold
+      s.ball([side * 0.082, 1.6, -0.002], 0.012, 0.028, 0.017, 2, skin, SKIN, 8, 6);
+      if (hero) s.ball([side * 0.083, 1.6, -0.002], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 6, 4); // ear inner
+    }
+    s.ball([0, 1.587, 0.099], 0.0095, 0.029, 0.011, 2, skin, SKIN, 8, 6);
+    if (hero) s.ball([0, 1.576, 0.107], 0.0085, 0.008, 0.008, 2, skin, SKIN, 8, 5); // nose tip
+    s.ball([0, 1.569, 0.102], 0.0165, 0.01, 0.0125, 2, skin, SKIN, 10, 5);
+    if (hero) s.ball([0, 1.551, 0.096], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 8, 3); // upper lip
+    s.ball([0, 1.545, 0.094], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, 10, 4);
+    if (hero) s.ball([0, 1.541, 0.087], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 8, 3); // lower lip
+  }
+
+  // hair, in four cuts, then what is worn on the head
+  s.ball([0, 1.614, -0.004], 0.089, 0.112, 0.102, 2, hair, HAIR, n, near ? 14 : 6, (x, y, z) => y > 1.662 || (z < 0.015 && y > 1.565) || (z < -0.05 && y > 1.53));
+  if (look.hair === 'long') s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
+  if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, 12, 7); }
+  if (look.hair === 'curly') {
+    for (let i = 0; i < (near ? 34 : 10); i++) {
+      const y = 0.95 - (i + 0.5) / (near ? 34 : 10) * 1.15, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.4;
+      const p = [Math.cos(q) * r * 0.088, 1.62 + y * 0.108, Math.sin(q) * r * 0.098 - 0.006];
+      if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 7, 4);
+    }
+  }
+  if (look.hair === 'short' && near && look.role === 'hero') { // hero: readable hair strands at eye level
+    for (let i = 0; i < 9; i++) {
+      const q = -1.2 + i * 0.3;
+      const px = Math.sin(q) * 0.078, pz = Math.cos(q) * 0.09;
+      if (pz < -0.01) continue;
+      s.tube([[px * 0.9, 1.69, pz * 0.85, 0.012, 0.008, 2], [px, 1.64, pz, 0.013, 0.01, 2], [px * 1.02, 1.605, pz * 0.98, 0.008, 0.006, 2]], 6, hair, HAIR);
+    }
+  }
+  if (look.gear === 'udeng') {
+    const tie = look.role === 'guide' ? rgb('#f4f0e6') : accent, mat = look.role === 'hero' ? BATIK : CLOTH;
+    s.tube([[0, 1.648, -0.002, 0.094, 0.107, 2], [0, 1.69, -0.002, 0.089, 0.1, 2], [0, 1.718, -0.006, 0.062, 0.072, 2]], n, tie, mat);
+    s.tube([[0, 1.662, 0.102, 0.027, 0.011, 2], [0, 1.712, 0.114, 0.013, 0.008, 2], [0, 1.742, 0.11, 0.003, 0.003, 2]], 8, tie, mat);
+  } else if (look.gear === 'hat') {
+    s.tube([[0, 1.665, 0, 0.235, 0.235, 2], [0, 1.7, 0, 0.14, 0.14, 2], [0, 1.768, 0, 0.006, 0.006, 2]], n, rgb('#c9a86a'), CLOTH);
+  } else if (look.gear === 'helmet') {
+    s.ball([0, 1.63, -0.006], 0.104, 0.106, 0.116, 2, accent, FLAT, n, 10, (x, y, z) => y > 1.648 || (z < -0.02 && y > 1.57));
+  } else if (look.gear === 'bandana') {
+    s.tube([[0, 1.648, -0.002, 0.093, 0.106, 2], [0, 1.678, -0.002, 0.089, 0.102, 2]], n, accent, CLOTH);
+  }
+  if (look.flower && near) {
+    for (let i = 0; i < 5; i++) s.ball([-0.092, 1.642 + 0.019 * Math.sin(i * 1.2566), 0.028 + 0.019 * Math.cos(i * 1.2566)], 0.007, 0.014, 0.014, 2, rgb(look.flower), FLAT, 8, 4);
+    s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 6, 3);
+  }
+
+  // arms and hands
+  for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
+    const x = d => side * (sw + d), sleeve = long ? body : skin, sleeveMat = long ? bodyMat : SKIN, r = woman ? 1.0 : 1.18;
+    s.ball([x(-0.008), 1.366, 0], 0.052 * r, 0.062, 0.052 * r, up, body, bodyMat, n >> 1, 6);
+    s.tube([[x(0.022), 1.11, 0, 0.033 * r, 0.033 * r, up, fore, 0.5], [x(0.013), 1.24, 0, 0.042 * r, 0.042 * r, up], [x(0), 1.38, 0, 0.049 * r, 0.049 * r, up]], near ? 12 : 6, sleeve, sleeveMat);
+    if (look.topKind === 'tee') s.tube([[x(0.012), 1.25, 0, 0.047, 0.047, up], [x(0), 1.385, 0, 0.055, 0.055, up]], near ? 12 : 6, top, CLOTH);
+    s.tube([[x(0.032), 0.858, 0, 0.023 * r, 0.02, fore], [x(0.029), 0.96, 0, 0.033 * r, 0.03, fore], [x(0.022), 1.115, 0, 0.035 * r, 0.035 * r, fore, up, 0.5]], near ? 12 : 6, sleeve, sleeveMat);
+    s.ball([x(0.033), 0.815, 0], 0.016, 0.047, 0.031, fore, skin, SKIN, near ? 10 : 6, 6);
+    if (near) {
+      for (const z of [-0.021, -0.007, 0.007, 0.021]) s.tube([[x(0.033), 0.732 + Math.abs(z) * 0.4, z, 0.0058, 0.0058, fore], [x(0.033), 0.79, z, 0.0076, 0.0076, fore]], 6, skin, SKIN);
+      s.tube([[x(0.022), 0.772, 0.04, 0.0072, 0.0072, fore], [x(0.031), 0.826, 0.025, 0.012, 0.012, fore]], 6, skin, SKIN);
+    }
+  }
+
+  // legs, feet, sandals
+  const trousers = look.bottomKind === 'trousers', shorts = look.bottomKind === 'shorts';
+  for (const [side, thigh, shin, foot] of [[1, 7, 8, 11], [-1, 9, 10, 12]]) {
+    const x = side * 0.095 * k;
+    if (!sarong) s.tube([[x, 0.49, 0, 0.049, 0.05, thigh, shin, 0.5], [x, 0.7, 0, 0.064, 0.066, thigh], [x, 0.88, 0, 0.078, 0.08, thigh], [x, 0.93, 0, 0.068, 0.072, thigh, 0, 0.5]], near ? 12 : 6, trousers || shorts ? bottom : skin, trousers || shorts ? CLOTH : SKIN);
+    const calf = [[x, 0.065, 0, 0.029, 0.03, shin], [x, 0.16, 0, 0.031, 0.033, shin], [x, 0.34, -0.009, 0.051, 0.054, shin]];
+    s.tube(sarong ? calf : [...calf, [x, 0.5, 0, 0.049, 0.05, shin, thigh, 0.5]], near ? 12 : 6, trousers ? bottom : skin, trousers ? CLOTH : SKIN);
+    s.ball([x, 0.046, 0.04], 0.043, 0.036, 0.105, foot, skin, SKIN, near ? 12 : 6, 6);
+    if (look.sandals !== 'bare') {
+      s.ball([x, 0.013, 0.042], 0.054, 0.013, 0.126, foot, rgb(look.sandals), FLAT, near ? 12 : 6, 4);
+      if (near) s.ball([x, 0.076, 0.07], 0.043, 0.009, 0.013, foot, rgb(look.sandals), FLAT, 8, 3);
+    }
+  }
+
+  // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
+  if (sarong) {
+    const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
+    const wrap = (rows, more, colour, mat) => s.tube(rows.map(([y, rx, rz]) => [0, y, 0, (rx + more) * k, (rz + more) * k, 0, side, give(y)]), near ? 22 : 9, colour, mat);
+    const rows = [[0.125, woman ? 0.135 : 0.155, 0.11], [0.3, woman ? 0.128 : 0.145, 0.108], [0.55, woman ? 0.14 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.9, woman ? 0.172 : 0.155, 0.11], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]];
+    wrap(rows, 0, bottom, cloth);
+    if (near) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 8, bottom.map(c => Math.min(1, c * 1.25)), cloth);
+    if (look.saput || look.role === 'hero') wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero: poleng saput over batik sarong
+    wrap([[0.985, woman ? 0.155 : 0.15, 0.106], [1.035, woman ? 0.124 : 0.142, 0.102]], 0.009, accent, CLOTH);
+  }
+  if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
+  if (look.stick) s.tube([[-sw - 0.085, 0.0, 0.09, 0.011, 0.011, 0], [-sw - 0.042, 0.84, 0.012, 0.015, 0.015, 0]], 7, rgb('#6b4a2c'), CLOTH);
+  return s.done();
+}
+
+/// Where the joints are asked to be. Angles in radians: a = arm forward, o = arm out, e = elbow, t = thigh forward,
+/// k = knee; l and r are the two sides.
+export function posture(state, look, t, ph) {
+  const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.08, or: 0.08, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0 };
+  if (state === 'walk' || state === 'run') {
+    const run = state === 'run', swing = (run ? 0.78 : 0.44) * (look.bottomKind === 'sarong' ? 0.62 : 1), bend = run ? 1.35 : 0.8;
+    p.tl = swing * sin(ph); p.tr = -p.tl;
+    p.kl = 0.05 + bend * Math.max(0, Math.cos(ph)); p.kr = 0.05 + bend * Math.max(0, -Math.cos(ph));
+    p.al = -(run ? 0.9 : 0.46) * sin(ph); p.ar = -p.al;                       // each arm against its leg
+    p.el = p.er = run ? 1.45 : 0.34; p.lean += run ? 0.2 : 0.045;
+  } else if (state === 'talk') {
+    p.ar = 0.42 + 0.16 * sin(t * 2.7); p.er = 1.08 + 0.34 * sin(t * 3.9); p.al = 0.14; p.el = 0.5; p.nod = 0.07 * sin(t * 4.6); p.or = 0.18;
+  } else if (state === 'wave') {
+    p.or = 2.3; p.er = 0.2; p.wave = 0.5 * sin(t * 9); p.turn = -0.08;
+  } else if (state === 'work' && role === 'elder') {
+    p.lean = 0.6; p.al = 0.95; p.ar = 0.9; p.el = 0.3 + 0.28 * sin(t * 2.2); p.er = 0.45 + 0.28 * sin(t * 2.2 + 1); p.tl = 0.16; p.kl = p.kr = 0.26; p.nod = 0.1;
+  } else if (state === 'work' && role === 'fisher') {                             // mending the net
+    p.lean = 0.2; p.al = 0.72 + 0.14 * sin(t * 3); p.ar = 0.72 - 0.14 * sin(t * 3); p.el = 1.1; p.er = 1.1 + 0.22 * sin(t * 6); p.nod = 0.3;
+  } else if (state === 'work') {                                                  // sanding, stroke after stroke
+    p.lean = 0.22; p.ar = 0.8 + 0.3 * sin(t * 5.5); p.er = 0.9; p.al = 0.5; p.el = 1.15; p.nod = 0.24;
+  } else {
+    p.turn = 0.2 * sin(t * 0.53) + 0.1 * sin(t * 1.31); p.al = 0.035 * sin(t * 1.7); p.ar = -p.al;
+    if (role === 'vendor') { p.al = 0.42; p.el = 1.05; p.ar = 0.5 + 0.24 * sin(t * 0.9); p.er = 0.92; }
+    if (role === 'guide' && sin(t * 0.55) > 0.35) { p.ar = 1.15; p.er = 0.22; p.or = 0.25; }
+    if (role === 'youth' && sin(t * 0.33) > -0.25) { p.al = p.ar = 0.48; p.el = p.er = 1.55; p.nod = 0.4; p.turn = 0; p.ol = p.or = 0.02; }
+    if (look.stick) { p.ar = 0.22; p.er = 0.28; }
+  }
+  return p;
+}
+
+/// A turn about the joint at [x, y, z]: Rz * Ry * Rx, column by column.
+export function joint([x, y, z], ax = 0, ay = 0, az = 0) {
+  const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay), cz = Math.cos(az), sz = Math.sin(az);
+  const a = cz * cy, b = sz * cy, c = -sy, d = cz * sy * sx - sz * cx, e = sz * sy * sx + cz * cx, f = cy * sx;
+  const g = cz * sy * cx + sz * sx, h = sz * sy * cx - cz * sx, i = cy * cx;
+  return [a, b, c, 0, d, e, f, 0, g, h, i, 0, x - a * x - d * y - g * z, y - b * x - e * y - h * z, z - c * x - f * y - i * z, 1];
+}
+const UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+
+/// The 13 bone matrices of a posture, and how high the lower sole stands (the figure is set down by that much).
+export function skeleton(p, breath = 0, k = 1) {
+  const sw = 0.19 * k, hips = UNIT, chest = multiply(hips, joint([0, 1.02, 0], p.lean)), bones = [hips, chest];
+  chest[13] += breath;
+  bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn)));
+  for (const [side, a, o, e] of [[1, p.al, p.ol, p.el], [-1, p.ar, p.or, p.er]]) {
+    const upper = multiply(chest, joint([side * sw, 1.38, 0], -a, 0, side * o));
+    bones.push(upper, multiply(upper, joint([side * (sw + 0.022), 1.11, 0], -e, 0, side < 0 && o > 1.5 ? -(0.6 + p.wave) : 0)));
+  }
+  const feet = [];
+  let sole = Infinity;
+  for (const [side, t, knee] of [[1, p.tl, p.kl], [-1, p.tr, p.kr]]) {
+    const thigh = multiply(hips, joint([side * 0.095 * k, 0.9, 0], -t)), shin = multiply(thigh, joint([side * 0.095 * k, 0.5, 0], knee));
+    const foot = multiply(shin, joint([side * 0.095 * k, 0.08, 0], t - knee));
+    bones.push(thigh, shin);
+    feet.push(foot);
+    sole = Math.min(sole, foot[1] * side * 0.095 * k + foot[9] * 0.04 + foot[13]);
+  }
+  return { bones: [...bones, ...feet], sole };
+}
+
+const SKINNED = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec3 aColor;
+layout(location = 3) in vec4 aData;
+uniform mat4 uViewProj, uBones[13];
+mat4 bone() { return uBones[int(aData.y)] * (1.0 - aData.w) + uBones[int(aData.z)] * aData.w; }
+`;
+const CREW_VS = SKINNED + `
+out vec3 vWorld, vNormal, vColor, vLocal;
+out float vMat;
+void main() {
+  mat4 m = bone();
+  vec4 world = m * vec4(aPos, 1.0);
+  vWorld = world.xyz; vNormal = mat3(m) * aNormal; vColor = aColor; vLocal = aPos; vMat = aData.x;
+  gl_Position = uViewProj * world;
+}`;
+const CREW_FS = COMMON + `
+in vec3 vWorld, vNormal, vColor, vLocal;
+in float vMat;
+out vec4 outColor;
+void main() {
+  vec3 N = normalize(vNormal), V = normalize(uEye - vWorld), albedo = vColor;
+  int m = int(vMat + 0.5);
+  float around = atan(vLocal.x, vLocal.z) * 0.14;                     // metres round the waist
+  if (m == 3) {                                                        // poleng: black, white, and grey where they cross
+    float a = mod(floor(around / 0.048), 2.0), b = mod(floor(vLocal.y / 0.048), 2.0);
+    albedo = a != b ? vec3(0.45) : a > 0.5 ? vec3(0.07) : vec3(0.93);
+  } else if (m == 4) {                                                 // a batik of four petals and a seed
+    vec2 c = vec2(around, vLocal.y) / 0.082, q = fract(vec2(c.x + c.y, c.x - c.y) * 0.707) - 0.5;
+    float d = min(length(vec2(abs(q.x) - 0.25, q.y * 2.1)), length(vec2(q.x * 2.1, abs(q.y) - 0.25))), w = fwidth(c.x) + 0.01;
+    float ink = max(1.0 - smoothstep(0.17 - w, 0.19 + w, d), 1.0 - smoothstep(0.06 - w, 0.06 + w, length(q)));
+    albedo = mix(albedo, vec3(0.93, 0.80, 0.55), ink * clamp(1.4 - w * 3.0, 0.0, 1.0) * 0.85);
+  } else if (m == 5) {
+    albedo = mix(albedo, vec3(1.0), 0.24 * smoothstep(0.3, 0.18, length(fract(vec2(around, vLocal.y) * 36.0) - 0.5)));
+  } else if (m == 2) {
+    albedo *= 0.82 + 0.3 * hash21(floor(vec2(atan(vLocal.x, vLocal.z) * 46.0, vLocal.y * 24.0)));
+  }
+  if (m == 0 || m == 4 || m == 5) albedo *= 1.0 - 0.13 * smoothstep(0.35, 1.0, sin(around * 64.0 + sin(vLocal.y * 13.0) * 2.2)) * (vLocal.y < 1.0 ? 1.0 : 0.45);
+  float ndl = dot(N, uSunDir), shade = sunShadow(vWorld, uSunDir), ao = 0.74 + 0.26 * smoothstep(-0.9, 0.5, N.y);
+  vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+  ambient += vec3(0.035, 0.04, 0.07) * uNight;                        // so that nobody is lost in the dark
+#endif
+  float diffuse = m == 1 ? clamp((ndl + 0.3) / 1.3, 0.0, 1.0) : max(ndl, 0.0);
+  vec3 col = lin(albedo) * (uSunColor * diffuse * shade * 1.35 + ambient * 0.95 * ao);
+  if (m == 1) col += lin(albedo) * vec3(0.42, 0.07, 0.03) * smoothstep(0.5, 0.0, abs(ndl)) * (0.35 + 0.65 * shade);   // blood under the skin
+  col += lin(albedo) * lamplight(vWorld, N) * 1.8 * uNight;
+  col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(uZenith, uSunColor, 0.3) * (0.11 + 0.12 * uNight);                 // rim
+  outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+const SHADE_VS = SKINNED + `
+uniform vec3 uSun;
+uniform float uGround;
+void main() {
+  vec4 world = bone() * vec4(aPos, 1.0);
+  vec3 sun = normalize(vec3(uSun.x, max(uSun.y, 0.45), uSun.z));
+  world.xyz -= sun * ((world.y - uGround) / sun.y);                   // thrown flat on the ground, away from the sun
+  world.y = uGround + 0.045;
+  gl_Position = uViewProj * world;
+}`;
+const SHADE_FS = `#version 300 es
+precision highp float;
+uniform float uDark;
+out vec4 outColor;
+void main() {
+  gl_FragDepth = floor(gl_FragCoord.z * 8192.0) / 8192.0;            // the same for every triangle of the flat shadow
+  outColor = vec4(0.02, 0.03, 0.08, uDark);
+}`;
+
+function upload(gl, { vertices, indices }) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  [[3, 0], [3, 12], [3, 24], [4, 36]].forEach(([size, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 52, offset); });
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, count: indices.length };
+}
+
+/// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
+export class Crew {
+  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; }
+
+  /// `others` are bodies already posed by someone else (the animals).
+  frame(now, actors, eye, others = []) {
+    this.list = [];
+    for (const a of actors) {
+      const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
+      a.drawn = true;
+      if (away > 150) continue;
+      let m = this.moods.get(id);
+      if (!m) this.moods.set(id, m = { look: dressed(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
+      if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
+      const want = posture(a.state, m.look, a.t, a.phase), mix = Math.min(1, (now - m.since) / 260);
+      if (m.from && mix < 1) for (const key in want) want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
+      m.shown = want;
+      const look = m.look, size = look.tall || 1, breath = a.state === 'idle' || a.state === 'talk' ? 0.004 * Math.sin(a.t * 1.9) : 0;
+      const { bones, sole } = skeleton(want, breath, look.slim || 1), ground = this.world.ground(a.x, a.z);
+      const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
+      const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
+      const data = new Float32Array(13 * 16);
+      bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
+      const near = away < 30;
+      this.list.push({ id, data, ground, near, build: () => personShape(look, near) });
+    }
+    this.list.push(...others);
+  }
+
+  draw(renderer, frame) {
+    const gl = renderer.gl;
+    if (!renderer.programs.crew) {                                  // first time, and again after a lost context
+      renderer.programs.crew = renderer.program(CREW_VS, CREW_FS);
+      renderer.programs.crewShade = renderer.program(SHADE_VS, SHADE_FS);
+      renderer.night.crew = [CREW_VS, CREW_FS];
+      this.meshes = new Map();
+    }
+    const meshes = this.list.map(p => {
+      const key = p.id + (p.near ? '+' : '-');
+      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build()));
+      return this.meshes.get(key);
+    });
+    const culled = gl.isEnabled(gl.CULL_FACE);
+    gl.disable(gl.CULL_FACE);
+    const each = (program, closeOnly) => this.list.forEach((p, i) => {
+      if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
+      gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
+      if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
+      gl.bindVertexArray(meshes[i].vao);
+      gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);
+      renderer.stats.draws++; renderer.stats.tris += meshes[i].count / 3;
+    });
+    each(renderer.use('crew', frame));
+    const shade = renderer.programs.crewShade;
+    shade.ground = true;
+    gl.useProgram(shade.program);
+    gl.uniformMatrix4fv(shade.at('uViewProj'), false, frame.viewProj);
+    gl.uniform3fv(shade.at('uSun'), renderer.scene.sun);
+    gl.uniform1f(shade.at('uDark'), renderer.evening ? 0.22 : 0.34);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const depthTest = gl.getParameter(gl.DEPTH_FUNC);
+    gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
+    each(shade, true);
+    gl.depthFunc(depthTest); gl.disable(gl.BLEND);
+    if (culled) gl.enable(gl.CULL_FACE);
+    gl.bindVertexArray(null);
+  }
 }

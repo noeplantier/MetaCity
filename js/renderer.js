@@ -188,8 +188,9 @@ vec3 finish(vec3 col, vec3 world) {
   outC = clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
   if (uStyle > 0.5) {                               // painted: fuller colour, lifted warm shadows, blue distance
     float luma = dot(outC, vec3(0.299, 0.587, 0.114));
-    outC = clamp(mix(vec3(luma), outC, 1.18), 0.0, 1.0);
-    outC += vec3(0.035, 0.022, 0.012) * (1.0 - smoothstep(0.1, 0.6, luma));
+    outC = clamp(mix(vec3(luma), outC, 1.22), 0.0, 1.0);
+    outC = outC * outC * (3.0 - 2.0 * outC);            // a soft S-curve: deeper shade, clearer light
+    outC += vec3(0.040, 0.024, 0.012) * (1.0 - smoothstep(0.08, 0.55, luma));
     outC = mix(outC, uAway, 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
   }
   return outC;
@@ -1199,6 +1200,9 @@ void main() {
   // contact shadows: less sky reaches the foot of walls and the shade of trees
   float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));
   bool street = vKind == 0 || (vKind >= 10 && vKind <= 17);                    // pavements and carriageways
+  float near_ = 1.0 - smoothstep(25.0, 80.0, length(vWorld - uEye));
+  float contact = uStyle > 0.5 ? (1.0 - 0.22 * near_ * (1.0 - smoothstep(0.0, 0.35, info.r)) * (1.0 - smoothstep(0.0, 0.25, info.a))) : 1.0;
+  ao *= contact;
   vec3 ambient = mix(uHorizon, uZenith, 0.55) * (street ? 1.0 + uFill : 1.0);
   if (uStyle > 0.5) albedo *= 1.0 + (noise(vWorld.xz * 0.31) - 0.5) * 0.2;       // the story's ground, in broad patches
 #ifdef NIGHT
@@ -2024,7 +2028,7 @@ export class Renderer {
 
   init() {
     const gl = this.gl;
-    this.layer = null; this.ownPeople = false; this.lanterns = null;      // whatever was added to the old context is gone with it
+    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -3069,6 +3073,7 @@ export class Renderer {
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
     this.drawKit(treeProg, frame.eye, planes, true);
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
+    if (this.crew) this.crew.draw(this, frame);                                 // and its hero and neighbours
 
     const movers = (scene.traffic || []).filter(g => g.instances && (frame.people && !this.ownPeople || !isPerson(g.kind)));
     if (movers.length) {
