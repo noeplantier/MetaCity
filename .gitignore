@@ -37,3 +37,4 @@ server/.wrangler/
 
 # Visual references: third-party or generated images, kept on this computer only (the repository is public)
 refs/
+.aider*
