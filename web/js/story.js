@@ -699,7 +699,7 @@ export class Story {
       const { Stage, look } = await import('./models.js');
       this.playerLook = look(PLAYER_TONE, SKINS);
       for (const n of this.crowd) n.look = look(n.tone, SKINS);
-      this.stage = new Stage(this.w.renderer(), this.town.scene, this.w, SKINS);
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { area: this.town.area, shoreline: z => this.shoreline(z) }), SKINS);
       await this.stage.load();
       this.w.redraw();
     } catch (error) { this.stageError = String(error); }
@@ -728,9 +728,10 @@ export class Story {
     this.crew ||= new Crew(this.w, PLAYER_TONE);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
-    if (!this.garden && this.stage.layer.models.size) {                  // once the places are there to be kept clear of
+    if (!this.garden && this.stage.ready) {                  // once the places are there to be kept clear of
       const room = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
+      if (this.stage.wild) { this.garden.forEach(p => this.stage.wild.grow({ ...p, size: p.kind === 'banana' ? 1.15 : 1, y: ground(p.x, p.z) })); this.garden = []; }
     }
     this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());

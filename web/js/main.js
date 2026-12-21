@@ -422,6 +422,9 @@ const storyWorld = {
   ambiance: setAmbiance,
   renderer: () => renderer,
   get traffic() { return traffic; },
+  get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
+  get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
+  get blooms() { return current.geo.props?.bloom; },
   get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)
   stir: () => { trafficDirty = true; dirty = true; },
   /// The walled temple grounds, as rings of [x, z]: the only outlines without a height.

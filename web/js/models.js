@@ -6,6 +6,9 @@
 import { COMMON, SURFLIB } from './renderer.js';
 import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
+import { Wild } from './wild.js';
+import { Field } from './field.js';
+import { Refined } from './refine.js';
 import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
@@ -94,6 +97,7 @@ void main() {
     base = mix(base, vAlt, m.r) * mix(vec3(1.0), head ? vec3(0.42, 0.24, 0.2) : vec3(0.45), m.g);    // features are drawn in warm lines
     base = mix(base, vec3(0.96, 0.95, 0.9), m.b);
   } else base *= texture(uAtlas, vUv).rgb;
+  if (uRigged == 0 && vSlot != 7) base = mix(base, vec3(dot(base, vec3(0.3, 0.6, 0.1))), 0.22) * 0.94;       // paint, cloth and tile that the sun has worn
   vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
   if (dot(N, V) < 0.0) N = -N;
   if (uPaint > 0.5 && uRigged == 0 && vSlot != 6 && vSlot != 7) {       // the floors and walls of the painted places
@@ -376,6 +380,8 @@ export function look(tone, skins) {
     worn: [tone.gear === 'udeng' && 'udeng', tone.gear === 'hat' && 'hat', tone.gear === 'cap' && 'cap', tone.flower && 'flower'].filter(Boolean), flower: tone.flower ? hex(tone.flower) : null };
 }
 
+const PLANTED = { palm: 'coconut', frangipani: 'frangipani' };        // props that wild.js grows
+
 export class Stage {
   constructor(renderer, spec, world, skins) {
     this.spec = spec; this.world = world; this.skins = skins;
@@ -395,9 +401,12 @@ export class Stage {
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS })) this.layer.register(name, make());
+    const r = this.layer.renderer;
+    if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
+    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])));
+    if (r.scene) this.refined = new Refined(r, this.world.things);
     this.arrange();
     this.ready = true;
-    const r = this.layer.renderer;
     r.ownPeople = PEOPLE.every(n => this.layer.has(n));
     if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
   }
@@ -406,6 +415,7 @@ export class Stage {
   arrange() {
     const batches = new Map(), put = (name, copy) => (batches.get(name) || batches.set(name, []).get(name)).push(copy), lanterns = [];
     for (const p of this.spec.props || []) {
+      if (this.wild && PLANTED[p.model]) continue;
       if (p.area) {                                              // a floor, laid tile by tile on the ground's own height
         const accent = hex(p.accent);
         for (let x = 1 - p.area[0] / 2; x < p.area[0] / 2; x += 2) for (let z = 1 - p.area[1] / 2; z < p.area[1] / 2; z += 2) {
@@ -514,6 +524,7 @@ export class Stage {
     if (!this.ready) return;
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000;
     this.last = now;
+    if (this.field) this.field.walker = visitor;
     this.layer.begin();
     this.shown = 0;
     actors.forEach((a, i) => { a.drawn = this.person({ ...a, y: this.world.ground(a.x, a.z), seed: a.npc ? i : undefined }, eye); });       // you keep your own step
