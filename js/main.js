@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-26';                      // the same name as in sw.js
+const CACHE = 'metacity-web-27';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -451,7 +451,9 @@ async function startStory() {
   const fade = $('story-fade');
   if (fade) { fade.hidden = false; fade.offsetHeight; fade.classList.add('active'); }
   try {
-    const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
+    const [{ Story }, quests, clearances] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json()),
+      fetchChecked('data/clearances.json').then(r => r.json()).catch(() => null)]);       // without it, no real brand
+    storyWorld.clearances = clearances;
     flight = null;
     modeBlend = null;
     story = new Story(storyWorld, TOWN, quests);
@@ -979,7 +981,8 @@ function applyBudget(frameMs) {
 }
 
 function resize() {
-  const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality);
+  const q = quality * (story ? story.drunk.coarse : 1);           // a blurred picture needs fewer points, which pays for the blur
+  const w = Math.round(canvas.clientWidth * q), h = Math.round(canvas.clientHeight * q);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;

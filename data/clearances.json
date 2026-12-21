@@ -1,0 +1,4 @@
+{
+  "about": "Real brands the Island Story would like to name. A brand is shown only when cleared is true and proof says where the written agreement is; otherwise the made-up name is.",
+  "beer": { "mark": "Bintang", "cleared": false, "proof": null, "fallback": "Lintang Lager" }
+}
