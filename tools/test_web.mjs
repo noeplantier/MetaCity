@@ -12,7 +12,8 @@ import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
-import { CEILING, DEEDS, Economy, FEE, GOODS, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
+import { beer, CEILING, DEEDS, Economy, FEE, GOODS, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
+import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
 import { Story } from '../web/js/story.js';
 import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
@@ -538,7 +539,7 @@ test('a save keeps where the vehicles were left, and an older one loads without 
   assert.deepEqual(load({ ...old, fleet }).fleet, fleet);
   assert.ok(!('fleet' in load(old)));
   assert.ok(!('fleet' in load({ ...old, fleet: [1] })) && !('fleet' in load({ ...old, fleet: 'x' })));
-  assert.deepEqual({ ...load(old) }, { ...old, purse: purse() });
+  assert.deepEqual({ ...load(old) }, { ...old, purse: purse(), drink: sobriety() });
 });
 
 test('the driving module and its shapes are in the offline list', () => {
@@ -648,4 +649,95 @@ test('a wallet survives the save, and a damaged one starts again without harm', 
   const odd = purse({ rp: -5, bank: 1e12, items: { nasi: 2.7, canang: 9, constructor: 1 }, log: [['pay', -1, 'a'], ['pay', 'x', 'b'], 3], clock: -1, deeds: [null] });
   assert.deepEqual(odd, { rp: 0, bank: CEILING, items: { nasi: 2 }, log: [['pay', -1, 'a']], clock: 0, deeds: {} });
   assert.ok(shell().list.includes('js/economy.js'));
+});
+
+// ---------------------------------------------------------------------------------- drinking (js/drunk.js)
+
+const flat = { solid: () => false, grip: () => 1, limit: () => Infinity, deep: () => false, swell: () => 0 };
+/// The same ride for everyone: full speed ahead, a bend left, a bend right, again and again.
+const circuit = (b, { seconds = 20, top = 11, seed = 0, type = 'scooter' } = {}) => {
+  const m = Object.assign(machine(type, 0, 0, 0), { b, n: seed * 9973, t: seed * 50 }), out = { slip: 0, roll: 0, fell: null, path: [] };
+  for (let i = 0; i < seconds * 60; i++) {
+    advance(m, 1 / 60, { go: m.v < top ? 1 : 0, turn: Math.sin(i / 60 * 0.9) * 0.55 }, flat);
+    out.slip += m.slip / 60; out.roll = Math.max(out.roll, Math.abs(m.roll)); out.path.push(m.x, m.z);
+    if (m.fell) { out.fell = i / 60; break; }
+  }
+  return Object.assign(out, { skids: m.skids || 0 });
+};
+
+test('each drink raises the level, time lowers it, water and food sooner', () => {
+  const s = sobriety();
+  for (const id of ['tuak', 'bir', 'arak', 'arakgelap']) { const before = s.b; drink(s, GOODS[id].alcohol); assert.ok(s.b > before, id); }
+  drink(s, 500);
+  assert.equal(s.b, 100);
+  for (let i = 0; i < 600; i++) sober(s, 0.1);
+  assert.ok(Math.abs(s.b - (100 - RATE)) < 1e-6, 'a minute of play costs RATE points');
+  ease(s, 60);
+  for (let i = 0; i < 600; i++) sober(s, 0.1);
+  assert.ok(Math.abs(s.b - (100 - RATE - RATE * EASE)) < 1e-6);
+  sober(s, 1e6);
+  assert.deepEqual([s.b, s.ease, s.hurt], [0, 0, 0]);
+  ease(s, 9999);
+  assert.equal(s.ease, 240);
+});
+
+test('reduced effects leave the picture alone at any level', () => {
+  for (let b = 0; b <= 100; b += 5) { assert.equal(eyes(b, true), 0); assert.ok(eyes(b, false) >= 0 && eyes(b, false) <= 1); }
+  assert.equal(eyes(0, false), 0);
+  assert.equal(eyes(100, false), 1);
+});
+
+test('the hands wander about 0.7 times a second, as widely as one is drunk, always the same way', () => {
+  let turns = 0, last = 0, most = 0;
+  for (let i = 0; i < 60 * 2000; i++) { const v = weave(i / 60, 100); if (v * last < 0) turns++; if (v) last = v; most = Math.max(most, Math.abs(v)); assert.ok(Math.abs(perlin(i / 60 + 1 / 60) - perlin(i / 60)) < 0.1); }
+  assert.ok(Math.abs(turns / 2 / 2000 - 0.7) < 0.08, `${turns / 2 / 2000} Hz`);
+  assert.ok(most > 0.2 && most <= 1);
+  assert.ok(weave(12.3, 0) === 0);
+  assert.ok(Math.abs(weave(12.3, 50) * 2 - weave(12.3, 100)) < 1e-12);
+  assert.deepEqual(circuit(80).path, circuit(80).path);
+});
+
+test('the brakes come late, by a fifth of a second at worst', () => {
+  const wait = b => { const m = { b, v: 8, t: 0 }; let n = 0; while (tipsy(m, { go: -1, turn: 0 }, 1 / 60).go === 0) n++; return n / 60; };
+  assert.ok(Math.abs(wait(100) - LAG) < 0.02 && Math.abs(wait(50) - LAG / 2) < 0.02);
+  const stop = b => { const m = Object.assign(machine('scooter', 0, 0, 0), { v: 10, b }); let n = 0; while (m.v > 0.1 && n++ < 600) advance(m, 1 / 60, { go: -1, turn: 0 }, flat); return -m.z; };
+  assert.ok(stop(100) > stop(0) + 1.5, `${stop(0)} then ${stop(100)} m`);
+});
+
+test('on the same road a drunken scooter skids more than a sober one, and ends up falling', () => {
+  const all = b => Array.from({ length: 20 }, (_, seed) => circuit(b, { seed })), sum = (l, k) => l.reduce((n, r) => n + r[k], 0);
+  const dry = all(0), half = all(50), full = all(100);
+  assert.equal(sum(dry, 'skids'), 0);
+  assert.ok(dry.every(r => r.fell === null));
+  assert.ok(sum(half, 'skids') > 0 && sum(half, 'slip') > sum(dry, 'slip'));
+  assert.ok(full.filter(r => r.fell !== null).length > half.filter(r => r.fell !== null).length);
+  assert.ok(Math.max(...full.map(r => r.roll)) > Math.max(...dry.map(r => r.roll)));
+  const skids = top => Array.from({ length: 20 }, (_, seed) => circuit(60, { seed, top })).reduce((n, r) => n + r.skids, 0);
+  assert.ok(skids(12) > skids(6) && skids(6) > skids(2), 'more with speed');
+  assert.ok(Array.from({ length: 10 }, (_, seed) => circuit(100, { seed, type: 'car', top: 15 })).every(r => r.fell === null), 'a car does not fall over');
+});
+
+test('slurred words keep their figures, and a sober ear hears them right', () => {
+  const line = 'Mangoustans : Rp 33.000. C’est le premier prix, pas le dernier.';
+  assert.equal(slur(line, 0), line);
+  assert.equal(slur(line, 30), line);
+  const heard = slur(line, 100);
+  assert.notEqual(heard, line);
+  assert.ok(heard.includes('Rp 33.000') && heard === slur(line, 100));
+});
+
+test('the drink is saved, and an older or damaged save is sober', () => {
+  assert.deepEqual(sobriety(), { b: 0, ease: 0, hurt: 0, ill: 0, adult: false });
+  assert.deepEqual(sobriety({ b: 400, ease: -3, hurt: 'x', ill: 5, adult: 'yes' }), { b: 100, ease: 0, hurt: 0, ill: 5, adult: false });
+  const s = { b: 42.5, ease: 12, hurt: 8, ill: 0, adult: true };
+  assert.deepEqual(sobriety(JSON.parse(JSON.stringify(s))), s);
+});
+
+test('a real beer is named only with a written agreement', () => {
+  const shipped = JSON.parse(fs.readFileSync(new URL('../web/data/clearances.json', import.meta.url), 'utf8'));
+  assert.equal(beer(shipped), 'Lintang Lager');
+  assert.equal(beer(null), 'Lintang Lager');
+  assert.equal(beer({ beer: { ...shipped.beer, cleared: true } }), 'Lintang Lager', 'no proof');
+  assert.equal(beer({ beer: { ...shipped.beer, cleared: true, proof: 'contract, page 2' } }), shipped.beer.mark);
+  assert.ok(shell().list.includes('js/drunk.js') && shell().list.includes('data/clearances.json'));
 });

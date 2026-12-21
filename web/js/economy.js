@@ -21,9 +21,9 @@ export const rp = n => (n < 0 ? '−' : '') + 'Rp ' + String(Math.abs(Math.trunc
 /// What each deed does to the gauges, one for one with the three of them.
 export const DEEDS = {
   gift: { parahyangan: 4 }, tip: { pawongan: 2 }, share: { pawongan: 3 }, help: { pawongan: 3, palemahan: 1 },
-  drunk: { pawongan: -6, parahyangan: -3 }, reckless: { pawongan: -4, palemahan: -2 },
+  drunk: { pawongan: -6, parahyangan: -3 }, tipsy: { pawongan: -4, palemahan: -2 }, crash: { pawongan: -3, palemahan: -3 }, seen: { pawongan: -8, palemahan: -3 }, reckless: { pawongan: -4, palemahan: -2 },
 };
-const REST = { gift: 600, tip: 600, share: 240, help: 60, drunk: 120, reckless: 12 };      // seconds before the same deed counts again
+const REST = { gift: 600, tip: 600, share: 240, help: 60, drunk: 120, tipsy: 90, reckless: 12 };      // seconds before the same deed counts again
 
 export const GOODS = {
   nasi: { name: 'Nasi campur', base: 35000, kind: 'food', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM7 12a5 5 0 0 1 10 0M12 4v2"/>' },
@@ -35,18 +35,29 @@ export const GOODS = {
   beras: { name: 'Riz rouge', base: 25000, kind: 'food', icon: '<path d="M7 7c-4 5-4 14 5 14s9-9 5-14zM8 3h8l-1 4H9z"/>' },
   ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', icon: '<path d="M3 12c4-7 11-7 14 0-3 7-10 7-14 0zM17 12l4-4v8zM8 11h.01"/>' },
   lilin: { name: 'Wax de surf', base: 25000, kind: 'thing', icon: '<path d="M5 9l7-4 7 4v7l-7 4-7-4zM5 9l7 4 7-4M12 13v7"/>' },
+  // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
+  tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14, icon: '<path d="M8 3h8v4l-1 1v11a2 2 0 0 1-6 0V8L8 7zM9 13h6"/>' },
+  arak: { name: 'Arak du village', base: 60000, kind: 'alcohol', alcohol: 26, icon: '<path d="M10 2h4v5l3 4v10H7V11l3-4zM7 13h10v5H7z"/>' },
+  arakgelap: { name: 'Arak sans étiquette', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true, icon: '<path d="M10 2h4v5l3 4v10H7V11l3-4zM10.5 14a1.5 1.5 0 1 1 1.5 1.6v.9M12 18.5h.01"/>' },
+  bir: { name: 'Lintang Lager', base: 35000, kind: 'alcohol', alcohol: 12, icon: '<path d="M10 2h4v6l2 3v11H8V11l2-3zM8 14h8M12 16l.6 1.2 1.4.2-1 1 .2 1.4-1.2-.7-1.2.7.2-1.4-1-1 1.4-.2z"/>' },
 };
+/// The name on the beer: the real brand only with a written agreement (data/clearances.json), else a made-up one.
+export function beer(clearances) {
+  const c = clearances?.beer;
+  return c && c.cleared === true && typeof c.proof === 'string' && c.proof.trim() && typeof c.mark === 'string' ? c.mark : 'Lintang Lager';
+}
 export const RITUAL = ['canang', 'gebogan', 'offrande', 'banten'];
 /// May this be bought or sold at all? Never what is meant for a rite.
 export const tradable = id => !RITUAL.includes(id) && Object.hasOwn(GOODS, id);
 
 /// Who sells what in a town, how dear they are, and whether they bargain. `gauge` is the one they judge by.
 const SHOPS = { Canggu: {
-  ayu: { goods: ['nasi', 'jeruk', 'air'], dear: 1, zone: 'warung', gauge: 1, hello: 'Le tableau dit tout : ici les prix sont les mêmes pour tout le monde.' },
+  ayu: { goods: ['nasi', 'jeruk', 'air', 'bir'], dear: 1, zone: 'warung', gauge: 1, hello: 'Le tableau dit tout : ici les prix sont les mêmes pour tout le monde.' },
   nengah: { goods: ['manggis', 'pisang', 'rambutan'], dear: 1.1, zone: 'market', gauge: 1, bargains: true, hello: 'Touche, sens, choisis. Le prix, on en parle.' },
   made: { goods: ['lilin'], dear: 1.15, zone: 'beach', gauge: 2, bargains: true, hello: 'La wax, je la fais moi-même. Cire d’abeille et coco.' },
-  gede: { goods: ['ikan'], dear: 0.95, zone: 'beach', gauge: 2, bargains: true, hello: 'Pris ce matin, à la ligne. Les petits sont repartis à l’eau.' },
-  wayan: { goods: ['beras'], dear: 0.9, zone: 'fields', gauge: 2, hello: 'Du riz de cette parcelle. Le prix paie l’eau, le grain et le dos.' },
+  gede: { goods: ['ikan', 'arak'], dear: 0.95, zone: 'beach', gauge: 2, bargains: true, hello: 'Pris ce matin, à la ligne. Les petits sont repartis à l’eau.' },
+  putu: { goods: ['arakgelap'], dear: 1, zone: 'market', gauge: 1, hello: 'On m’a laissé un carton de bouteilles sans étiquette. Moi, je n’en bois pas. Si tu insistes…' },
+  wayan: { goods: ['beras', 'tuak'], dear: 0.9, zone: 'fields', gauge: 2, hello: 'Du riz de cette parcelle. Le prix paie l’eau, le grain et le dos.' },
 } };
 const GAUGE_OF = { ketut: 0, luh: 0, wayan: 2, gede: 2, made: 2 };
 const PLACE = { warung: 1, market: 0.95, beach: 1.2, fields: 0.9 };
@@ -94,7 +105,7 @@ export function haggle(base, attempts = TRIES, { patience = 100, floor = 0.72 } 
 
 // ------------------------------------------------------------------------------------------------ the wallet
 
-const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee'];
+const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care'];
 
 /// A wallet read back from a save: anything odd in it falls back to its default, nothing else is lost.
 export function purse(raw) {
@@ -188,6 +199,7 @@ const ALERT = '<path d="M12 3L2 21h20zM12 10v5M12 18h.01"/>';
 export class Bazaar {
   constructor(story) {
     this.story = story;
+    GOODS.bir.name = beer(story.w.clearances);
     this.eco = new Economy(story.s.purse);
     this.shops = SHOPS[story.town.id] || {};
     this.till = story.town.scene?.props.find(p => p.model === 'atm') || null;
@@ -210,6 +222,19 @@ export class Bazaar {
     this.story.s.gauges = moved(this.story.s.gauges, { parahyangan: -1, pawongan: -1, palemahan: -1 });
     this.story.ui();
   }
+
+  /// Seconds that go by while the visitor is out of it.
+  wait(seconds) {
+    for (let left = seconds; left > 0; left -= FADE) if (this.eco.pass(Math.min(left, FADE))) this.story.s.gauges = moved(this.story.s.gauges, { parahyangan: -1, pawongan: -1, palemahan: -1 });
+  }
+
+  /// A deed that always counts: its effect, in words, for whoever is telling it.
+  blame(name) { return this.story.gain(DEEDS[name]); }
+
+  /// Takes what there is up to `amount`, and says how much; '' when the wallet was empty.
+  charge(amount, who, kind) { const due = Math.min(amount, this.eco.balance); return this.eco.pay(due, who, kind) ? rp(due) : ''; }
+  fine(amount) { return this.charge(amount, 'Amende', 'fine'); }
+  care(amount) { this.wait(600); return this.charge(amount, 'Soins', 'care'); }
 
   /// A deed and what it does; says so. False when it is too soon for it to count again.
   deed(name, who, words = '') {
@@ -263,6 +288,11 @@ export class Bazaar {
   }
 
   bid(n, id, said = '') {
+    if (GOODS[id].alcohol) {
+      const drunk = this.story.drunk;
+      if (drunk.b >= 75) return { clear: true, text: 'Non. Tu as assez bu. Je te sers de l’eau, et tu rentres à pied.', choices: [{ label: 'D’accord', go: () => null }] };
+      if (!drunk.s.adult) return drunk.notice(() => this.bid(n, id));
+    }
     const shop = this.shops[n.id], deal = shop.bargains ? this.bargain(n, id) : null, ask = deal ? deal.price : this.asks(n, id), g = GOODS[id];
     const take = { label: `Payer ${rp(ask)}`, go: () => this.buy(n, id, ask) }, leave = { label: 'Non merci', go: () => this.shop(n) };
     if (!shop.bargains) return { text: `${g.name} : ${rp(ask)}. Prix du tableau.`, choices: [take, leave] };
@@ -351,11 +381,13 @@ export class Bazaar {
   use(id) {
     const s = this.story, g = GOODS[id], n = s.near && s.near.role ? s.near : null;
     if (!this.eco.hold(id)) return;
+    if (g.alcohol) { this.story.drunk.sip(id, g, this.eco); return; }
     if (n) {
       this.eco.put(id, -1);
       if (!this.deed('share', n.id, `${g.name} pour ${n.name}`)) s.toast(`${g.name} pour ${n.name}. Terima kasih !`, 2600);
     } else if (g.kind === 'thing') { s.toast('Garde-la pour quelqu’un qui surfe.', 2600); return; } else {
       this.eco.put(id, -1);
+      s.drunk.eat(g.kind);
       s.toast(g.kind === 'drink' ? `${g.name} : bien frais.` : `${g.name} : enak !`, 2600);
     }
     this.after();
@@ -379,13 +411,14 @@ export class Bazaar {
   draw() {
     const s = this.story, held = Object.keys(GOODS).filter(id => this.eco.hold(id)), giving = s.near?.role ? s.near.name : null;
     const ring = $('story-wheel-ring'), slots = Math.max(6, held.length);
+    ring.classList.toggle('full', slots > 10);
     ring.replaceChildren(...Array.from({ length: slots }, (_, i) => {
       const id = held[i], el = document.createElement(id ? 'button' : 'span'), a = i / slots * Math.PI * 2 - Math.PI / 2;
       el.style.left = 50 + Math.cos(a) * 39 + '%'; el.style.top = 50 + Math.sin(a) * 39 + '%';
       if (!id) return el;
       const g = GOODS[id];
       el.innerHTML = `${SVG(g.icon)}<em>${this.eco.hold(id)}</em><small>${g.name}</small>`;
-      el.setAttribute('aria-label', `${g.name}, ${this.eco.hold(id)}. ${giving ? 'Offrir à ' + giving : g.kind === 'drink' ? 'Boire' : g.kind === 'food' ? 'Manger' : 'Garder'}`);
+      el.setAttribute('aria-label', `${g.name}, ${this.eco.hold(id)}. ${g.alcohol ? 'Boire' : giving ? 'Offrir à ' + giving : g.kind === 'drink' ? 'Boire' : g.kind === 'food' ? 'Manger' : 'Garder'}`);
       el.onclick = () => this.use(id);
       return el;
     }));

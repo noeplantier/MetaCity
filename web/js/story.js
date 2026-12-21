@@ -7,6 +7,7 @@ import { questsFor } from './story-quests.js';
 import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
 import { Drive } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
+import { Drunk, sobriety } from './drunk.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 
 const $ = id => document.getElementById(id);
@@ -110,6 +111,7 @@ export class Story {
     this.gone = new Set();                                // props someone drove away: no longer scenery
     this.drive = this.town.scene ? new Drive(this) : null;
     this.bazaar = new Bazaar(this);
+    this.drunk = new Drunk(this);
     this.fauna = new Fauna(this, this.town.fauna);
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
@@ -170,7 +172,7 @@ export class Story {
 
   fresh() {
     const { x, z, yaw } = this.town.start;
-    return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50), purse: purse() };
+    return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety() };
   }
 
   /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
@@ -232,6 +234,7 @@ export class Story {
       done,
       gauges,
       purse: purse(raw.purse),                                       // a save from before the money starts with some
+      drink: sobriety(raw.drink),
       ...(raw.fleet && typeof raw.fleet === 'object' && !Array.isArray(raw.fleet) ? { fleet: raw.fleet } : {}),       // where the vehicles were left
     };
   }
@@ -255,6 +258,7 @@ export class Story {
     this.s = this.fresh();
     this.drive?.reset();
     this.bazaar.reset();
+    this.drunk.reset();
     this.heading = this.cam.yaw = this.s.yaw;
     this.close();
     this.save();
@@ -332,6 +336,9 @@ export class Story {
     this.toast('Ambiance : ' + MOODS[this.mood], 1600);
   }
 
+  /// Hours have gone by: the sky moves on, until the visitor or the errand says otherwise.
+  later() { const order = Object.keys(MOODS); this.mood = order[(order.indexOf(this.sky) + 1) % order.length]; this.paintSky(); }
+
   paintSky() {
     const want = this.mood || (this.golden ? 'golden' : 'day'), button = $('story-mood');
     button.dataset.mood = want;
@@ -364,20 +371,21 @@ export class Story {
 
   step(dt, now) {
     this.now = now;
-    const turned = this.turnCamera(dt);
+    const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const driven = this.drive?.step(dt) ?? null, moved = driven === null ? this.walk(dt) : driven;
     if (driven !== null) this.moving = false;
     const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
     this.sound.step(now);
     this.bazaar.step(dt);
     this.follow();
+    this.drunk.sway(this.pose);
     if (this.stage) this.dress();
     this.progress();
     this.prompt();
     if (this.talking && !this.remote && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
-    return moved || turned || !!busy || (this.stage?.lively ? 'alive' : false);
+    return moved || turned || !!busy || (this.stage?.lively || giddy ? 'alive' : false);
   }
 
   turnCamera(dt) {
@@ -389,10 +397,12 @@ export class Story {
 
   walk(dt) {
     const go = this.intent();
-    this.moving = go.mag > 0.05;
-    this.running = go.run;
+    const { pace, run, off } = this.drunk.gait();
+    this.moving = go.mag > 0.05 && !this.drunk.held;
+    this.running = go.run && run;
     if (!this.moving) { this.phase *= 0.8; return false; }
-    const speed = (go.run ? RUN : WALK) * go.mag;
+    if (off) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
+    const speed = (this.running ? RUN : WALK) * go.mag * pace;
     this.heading = turnTo(this.heading, Math.atan2(go.dx, -go.dz), dt * 14);
     this.phase += dt * speed * 2.1;
     this.slide(go.dx * speed * dt, go.dz * speed * dt);
@@ -538,6 +548,7 @@ export class Story {
   }
 
   interact() {
+    if (this.drunk.held) return;
     if (this.drive?.riding) { this.drive.leave(); return; }
     if (this.shot) { this.shoot(); return; }
     if (this.ride && !this.talking) { this.drive.board(this.ride.v); return; }
@@ -565,10 +576,10 @@ export class Story {
     this.remote = remote;
     this.choices = d.choices;
     $('story-talk-name').textContent = npc.name + ' · ' + npc.role;
-    $('story-talk-text').textContent = d.text;
+    $('story-talk-text').textContent = this.drunk.hears(d.text, npc.till || d.clear);
     $('story-talk-choices').replaceChildren(...d.choices.map((c, i) => {
       const button = document.createElement('button');
-      button.textContent = c.label;
+      button.textContent = this.drunk.hears(c.label, npc.till || d.clear);
       button.onclick = () => this.pick(i);
       return button;
     }));
@@ -701,7 +712,7 @@ export class Story {
     const mine = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
     const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, t, time: moving(mine) ? stride(this.phase) : t, look: this.playerLook };
     const ride = this.drive?.rider();
-    if (ride) Object.assign(you, ride, { clip: ride.state });
+    if (ride) Object.assign(you, ride, { clip: ride.state }); else you.tilt = this.drunk.tilt();
     return [you, ...this.crowd.map((n, i) => {
       const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
       return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: n.phase, t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9, look: n.look };
