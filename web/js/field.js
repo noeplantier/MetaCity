@@ -15,7 +15,7 @@ uniform vec4 uBox;
 flat out float vBare;
 void main() {
   int kind = int(aKind + 0.5);
-  vBare = kind >= 1 && kind <= 7 ? 0.0 : kind == 0 ? 0.25 : 1.0;                      // parks and verges; the rest is road, sand or paving
+  vBare = kind <= 7 ? 0.2 : 1.0;                      // parks and verges grow grass, not rice; the rest is road, sand or paving
   gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
 }`;
 const MAP_FS = `#version 300 es
@@ -45,9 +45,10 @@ void main() {
   vec4 info = textureLod(uInfo, (at - uBox.xy) * uBox.zw, 0.0);
   float bare = textureLod(uField, (at - uFieldBox.xy) * uFieldBox.zw, 0.0).r;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  if (size <= 0.01 || bare > 0.12 + r1 * 0.2 || info.r > 0.30 || info.b > 0.46) return;
+  if (size <= 0.01 || bare > 0.30 + r1 * 0.08 || info.r > 0.30 || info.b > 0.46) return;
   float pick, dike, open = openLand(info.r, info.b);
   paddyAt(at, pick, dike);
+  if (bare > 0.12) open = 0.0;                         // a park, or the edge of a road: grass, never rice
   float tall, wide = 0.010, lean = 0.30;
   vec3 low, high;
   if (open > 0.6 && dike < 0.5) {                      // rice, by the age of its field
@@ -61,8 +62,8 @@ void main() {
     float worn = max(smoothstep(0.52, 0.58, noise(at * 0.085 + 31.0)), smoothstep(0.60, 0.72, noise(at * 0.16 + 57.0))) * yard;
     if (worn > 0.4 || r3 > 0.35 + patchy * 0.9) return;
     tall = mix(0.24, 0.13, yard) * (0.6 + patchy * 0.9);
-    vec3 paint = mix(vec3(0.33, 0.42, 0.16), vec3(0.47, 0.48, 0.22), r2);
-    low = paint * 0.80; high = paint * 1.22; wide = 0.008; lean = 0.55;
+    vec3 paint = mix(vec3(0.52, 0.62, 0.22), vec3(0.66, 0.68, 0.30), r2);
+    low = paint * 0.92; high = paint * 1.15; wide = 0.008; lean = 0.55;
     if (info.b > 0.16) { tall = 0.5 + 0.9 * patchy; wide = 0.014; high = vec3(0.50, 0.54, 0.24); }                 // reeds and wild cane by the water
   }
   float k = aBlade.z, turn = (r1 + k / aBlade.w) * 6.2832 + r2 * 3.0, own = hash21(vec2(k, r2 * 91.0));

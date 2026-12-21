@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 const unit = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l); };
 
 /// Square mouldings, one on the other: `steps` are [width, height] from the bottom up, `deep` the depth for one of width.
-function stack(o, x, z, steps, part, deep = 1) {
+export function stack(o, x, z, steps, part, deep = 1) {
   const ring = ([w, y]) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => [x + a * w / 2, y, z + b * w / 2 * deep]);
   for (let i = 0; i + 1 < steps.length; i++) {
     const a = ring(steps[i]), b = ring(steps[i + 1]);
@@ -21,7 +21,7 @@ function stack(o, x, z, steps, part, deep = 1) {
 }
 
 /// The same with a rounded plan and soft light: `steps` are [radius, height].
-function turned(o, x, z, steps, part, sides = 12, stretch = 1) {
+export function turned(o, x, z, steps, part, sides = 12, stretch = 1) {
   const at = (i, k) => {
     const [r, y] = steps[i], a = k / sides * TAU, p = steps[Math.max(0, i - 1)], q = steps[Math.min(steps.length - 1, i + 1)], n = unit([Math.cos(a) * (q[1] - p[1]), p[0] - q[0], Math.sin(a) * (q[1] - p[1])]);
     return [x + Math.cos(a) * r, y, z + Math.sin(a) * r * stretch, ...n, part];
@@ -30,7 +30,7 @@ function turned(o, x, z, steps, part, sides = 12, stretch = 1) {
 }
 
 /// A round bar through `points` ([x, y, z, radius]).
-function rod(o, points, part, sides = 6) {
+export function rod(o, points, part, sides = 6) {
   const rings = points.map((p, i) => {
     const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], f = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), ref = Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
     const s = unit([ref[1] * f[2] - ref[2] * f[1], ref[2] * f[0] - ref[0] * f[2], ref[0] * f[1] - ref[1] * f[0]]), u = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]];
@@ -40,7 +40,7 @@ function rod(o, points, part, sides = 6) {
 }
 
 /// A rounded lump: a head of fruit, a cushion, a duck.
-function lump(o, x, y, z, rx, ry, rz, part, rows = 5, sides = 9) {
+export function lump(o, x, y, z, rx, ry, rz, part, rows = 5, sides = 9) {
   const at = (i, k) => { const v = i / rows * Math.PI, u = k / sides * TAU, n = [Math.sin(v) * Math.cos(u), -Math.cos(v), Math.sin(v) * Math.sin(u)]; return [x + n[0] * rx, y + n[1] * ry, z + n[2] * rz, ...unit([n[0] / rx, n[1] / ry, n[2] / rz]), part]; };
   for (let i = 0; i < rows; i++) for (let k = 0; k < sides; k++) o.push(...at(i, k), ...at(i + 1, k), ...at(i + 1, k + 1), ...at(i, k), ...at(i + 1, k + 1), ...at(i, k + 1));
 }

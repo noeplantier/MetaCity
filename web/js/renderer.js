@@ -1269,7 +1269,8 @@ void main() {
       }
     }
     if (uStyle > 0.5) {                                // the story: greens as grass is, and wet earth along the river
-      albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.92, 0.80, 0.86), green);
+      albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
+      albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
       if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9);
     }
   }
@@ -1425,7 +1426,7 @@ void main() {
     if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18 || vPart == 25)   // courses of blocks
       albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
   }
-  if (uStyle > 0.5 && vPart >= 10 && vPart < 30 && vPart != 20) {               // the story: brick and mortar, stone with moss, teak, thatch, cloth
+  if (uPaint > 0.5 && uStyle > 0.5 && vPart >= 10 && vPart < 30 && vPart != 20) {               // the story: brick and mortar, stone with moss, teak, thatch, cloth
     float flat_ = step(0.7, abs(N.y)), away_ = length(uEye - vWorld);
     vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
     vec2 at = flat_ > 0.5 ? vWorld.xz : vec2(dot(vWorld.xz, along), vWorld.y);

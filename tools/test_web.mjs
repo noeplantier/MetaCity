@@ -15,6 +15,9 @@ import { TOWNS } from '../web/js/story-data.js';
 import { beer, CEILING, DEEDS, Economy, FEE, GOODS, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
 import { Story } from '../web/js/story.js';
+import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, SPOTS, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
+import { fineShapes } from '../web/js/refine.js';
+import { PLANTS, plant as growShape } from '../web/js/wild.js';
 import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
 import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
@@ -539,7 +542,7 @@ test('a save keeps where the vehicles were left, and an older one loads without 
   assert.deepEqual(load({ ...old, fleet }).fleet, fleet);
   assert.ok(!('fleet' in load(old)));
   assert.ok(!('fleet' in load({ ...old, fleet: [1] })) && !('fleet' in load({ ...old, fleet: 'x' })));
-  assert.deepEqual({ ...load(old) }, { ...old, purse: purse(), drink: sobriety() });
+  assert.deepEqual({ ...load(old) }, { ...old, purse: purse(), drink: sobriety(), play: habits() });
 });
 
 test('the driving module and its shapes are in the offline list', () => {
@@ -740,4 +743,52 @@ test('a real beer is named only with a written agreement', () => {
   assert.equal(beer({ beer: { ...shipped.beer, cleared: true } }), 'Lintang Lager', 'no proof');
   assert.equal(beer({ beer: { ...shipped.beer, cleared: true, proof: 'contract, page 2' } }), shipped.beer.mark);
   assert.ok(shell().list.includes('js/drunk.js') && shell().list.includes('data/clearances.json'));
+});
+
+test('what was done in the village is saved, and an older or damaged save starts empty', () => {
+  assert.deepEqual(habits(), { rice: 0, done: {} });
+  assert.deepEqual(habits({ rice: 1e9, done: { sit: 2, fly: 9, pet: -4, kite: 'x' } }), { rice: FIELDFUL, done: { sit: 2 } });
+  assert.deepEqual(habits([1]), habits());
+  const kept = { rice: 12, done: { rice: 1, pray: 3 } };
+  assert.deepEqual(habits(JSON.parse(JSON.stringify(kept))), kept);
+});
+
+test('every place to do something has a name and stands on its own', () => {
+  for (const [town, spots] of Object.entries(SPOTS)) {
+    const { area } = TOWNS[town], list = Object.entries(spots);
+    for (const [id, p] of list) assert.ok(LABELS[id] && p.r > 1 && p.x > area.minX && p.x < area.maxX && p.z > area.minZ && p.z < area.maxZ, id);
+    for (const [a, p] of list) for (const [b, q] of list) if (a < b) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > p.r + q.r, `${a} and ${b} overlap`);
+  }
+  assert.ok(!GOODS.canang && !tradable('canang'), 'an offering is never sold');
+  assert.deepEqual(FLOWERS.map(f => f[2]), ['blanche', 'rouge', 'jaune', 'bleue']);
+});
+
+test('a phrase for the gangsa is long enough and never hammers one key', () => {
+  let n = 7; const dice = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 200; i++) {
+    const p = phrase(5, dice);
+    assert.equal(p.length, 5);
+    assert.ok(p.every(k => k >= 0 && k < TONES.length) && !p.some((k, j) => j > 1 && k === p[j - 1] && k === p[j - 2]));
+  }
+  assert.ok(TONES.every(([, hz], i) => !i || hz > TONES[i - 1][1]));
+});
+
+test('a kite rises when pulled, comes down in a lull, and stays within its thread', () => {
+  const run = (wind, every) => { let k = { up: 10, v: 0 }; for (let i = 0; i < 600; i++) k = fly(k, wind, every && i % every === 0, 1 / 60); return k.up; };
+  assert.ok(run(0.05, 0) < 1 && run(0.05, 50) > run(0.05, 0) + 5 && run(1, 0) > 12);
+  assert.ok(run(1, 5) <= 42);
+  for (let t = 0; t < 300; t += 0.5) assert.ok(gust(t) >= 0 && gust(t) <= 1);
+  for (const d of [0, 0.5, 0.999]) assert.ok(catchOf(() => d) >= 11 && catchOf(() => d) <= 45);
+});
+
+test('the finer shapes are sound, stand where the plain ones do, and stay light', () => {
+  const check = (name, data, floats) => { for (let i = 0; i < data.length; i += floats) { const n = Math.hypot(data[i + 3], data[i + 4], data[i + 5]); assert.ok(Number.isFinite(data[i]) && n > 0.9 && n < 1.1, `${name}: a corner's normal is ${n}`); } };
+  const shapes = fineShapes();
+  for (const [name, data] of Object.entries(shapes)) { assert.equal(data.length % 21, 0, name); assert.ok(data.length / 21 < 3200, name + ' is too heavy'); check(name, data, 7); }
+  for (const [name, make] of Object.entries(PLAY_PROPS)) { const m = make(); assert.ok(m.position.length / 9 < 2600 && m.position.every(Number.isFinite) && m.index.length === m.position.length / 3, name); }
+  for (const kind of PLANTS) assert.ok(growShape(kind, true).length > growShape(kind, false).length, kind + ' is lighter from afar');
+});
+
+test('the new modules of the story are in the offline list', () => {
+  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js']) assert.ok(shell().list.includes(file), file);
 });

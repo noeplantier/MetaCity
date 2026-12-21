@@ -20,10 +20,11 @@ export const rp = n => (n < 0 ? '−' : '') + 'Rp ' + String(Math.abs(Math.trunc
 
 /// What each deed does to the gauges, one for one with the three of them.
 export const DEEDS = {
+  pray: { parahyangan: 3 }, tend: { palemahan: 3 }, play: { pawongan: 3 }, rest: { palemahan: 1 }, kind: { palemahan: 1 },
   gift: { parahyangan: 4 }, tip: { pawongan: 2 }, share: { pawongan: 3 }, help: { pawongan: 3, palemahan: 1 },
   drunk: { pawongan: -6, parahyangan: -3 }, tipsy: { pawongan: -4, palemahan: -2 }, crash: { pawongan: -3, palemahan: -3 }, seen: { pawongan: -8, palemahan: -3 }, reckless: { pawongan: -4, palemahan: -2 },
 };
-const REST = { gift: 600, tip: 600, share: 240, help: 60, drunk: 120, tipsy: 90, reckless: 12 };      // seconds before the same deed counts again
+const REST = { pray: 600, tend: 240, play: 300, rest: 240, kind: 180, gift: 600, tip: 600, share: 240, help: 60, drunk: 120, tipsy: 90, reckless: 12 };      // seconds before the same deed counts again
 
 export const GOODS = {
   nasi: { name: 'Nasi campur', base: 35000, kind: 'food', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM7 12a5 5 0 0 1 10 0M12 4v2"/>' },
