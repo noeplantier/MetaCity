@@ -12,6 +12,7 @@ import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
+import { CEILING, DEEDS, Economy, FEE, GOODS, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { Story } from '../web/js/story.js';
 import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
@@ -537,10 +538,114 @@ test('a save keeps where the vehicles were left, and an older one loads without 
   assert.deepEqual(load({ ...old, fleet }).fleet, fleet);
   assert.ok(!('fleet' in load(old)));
   assert.ok(!('fleet' in load({ ...old, fleet: [1] })) && !('fleet' in load({ ...old, fleet: 'x' })));
-  assert.deepEqual({ ...load(old) }, { ...old });
+  assert.deepEqual({ ...load(old) }, { ...old, purse: purse() });
 });
 
 test('the driving module and its shapes are in the offline list', () => {
   assert.ok(shell().list.includes('js/drive.js'));
   for (const [name, make] of Object.entries(RIDE_PROPS)) { const m = make(); assert.ok(m.index.length / 3 < 1500 && m.position.every(Number.isFinite), name); }
+});
+
+// ---------------------------------------------------------------------------------- money and gauges (js/economy.js)
+
+const wallet = (rp = 100000, more = {}) => new Economy(purse({ rp, ...more }));
+
+test('rupiah are written with dots', () => {
+  assert.deepEqual([0, 500, 50000, 1234567, -7500].map(rp), ['Rp 0', 'Rp 500', 'Rp 50.000', 'Rp 1.234.567', '−Rp 7.500']);
+});
+
+test('one pays the whole sum or nothing, never below zero', () => {
+  const e = wallet(20000);
+  assert.equal(e.pay(20001, 'Ayu'), false);
+  for (const odd of [0, -5000, 1.5, NaN, Infinity, '5000', undefined]) assert.equal(e.pay(odd, 'Ayu'), false, String(odd));
+  assert.equal(e.balance, 20000);
+  assert.equal(e.s.log.length, 0);
+  assert.equal(e.pay(20000, 'Ayu'), true);
+  assert.equal(e.balance, 0);
+  assert.equal(e.tip(1, 'Ayu'), false);
+  assert.deepEqual(e.s.log, [['pay', -20000, 'Ayu']]);
+});
+
+test('the wallet has a ceiling and keeps its last fifty movements', () => {
+  const e = wallet(CEILING - 1000);
+  assert.equal(e.receive(5000, 'Ayu'), 1000);
+  assert.equal(e.balance, CEILING);
+  assert.equal(e.receive(5000, 'Ayu'), 0);
+  assert.equal(e.receive(-5000, 'Ayu'), 0);
+  for (let i = 1; i <= 60; i++) e.pay(i, 'n' + i);
+  assert.equal(e.s.log.length, 50);
+  assert.equal(e.s.log[49][2], 'n60');
+  assert.equal(e.s.log[0][2], 'n11');
+});
+
+test('change is exact, in notes that add up', () => {
+  const e = wallet();
+  assert.equal(e.change(28000, 50000), 22000);
+  assert.equal(e.change(50000, 50000), 0);
+  assert.equal(e.change(50000, 49999), null);
+  assert.equal(e.change(1.5, 5000), null);
+  for (const n of [0, 100, 500, 22000, 43700, 187600, 1234567]) assert.equal(notes(n).reduce((sum, [v, k]) => sum + v * k, 0), n);
+  assert.deepEqual(notes(22000), [[20000, 1], [2000, 1]]);
+  for (const [cost, held, given] of [[28000, 100000, 50000], [28000, 40000, 28000], [50000, 50000, 50000]]) assert.equal(wallet(held).tender(cost), given);
+});
+
+test('the cash machine takes its fee from the savings and refuses what it cannot give', () => {
+  const e = wallet(0, { bank: 200000 });
+  assert.deepEqual(e.atm(100000), { ok: true, got: 100000, fee: FEE });
+  assert.equal(e.balance, 100000);
+  assert.equal(e.s.bank, 100000 - FEE);
+  assert.equal(e.atm(100000).why, 'savings');
+  for (const odd of [0, -50000, 60000, 1050000, 50000.5]) assert.equal(e.atm(odd).ok, false, String(odd));
+  assert.equal(wallet(CEILING, { bank: 1000000 }).atm(50000).why, 'full');
+  assert.equal(e.s.bank, 100000 - FEE);
+});
+
+test('a bargain ends within three offers, at a fair price, and patience only falls', () => {
+  for (const base of [6000, 33000, 95000]) for (const start of [40, 70, 100]) for (const share of [0.1, 0.3, 0.55, 0.7, 0.8, 0.9, 1]) for (const asked of [1, 3, 12]) {
+    const b = haggle(base, asked, { patience: start });
+    let n = 0, r = { state: 'open', patience: start }, before;
+    do { before = r.patience; r = b.offer(Math.round(base * share)); n++; assert.ok(r.patience <= before && (r.state === 'deal' || r.patience < before)); } while (r.state === 'counter');
+    assert.ok(n <= Math.min(3, asked), `${n} offers`);
+    assert.ok(['deal', 'over'].includes(r.state));
+    assert.ok(r.price <= base && r.price >= Math.min(base * 0.7, base) && Number.isInteger(r.price), `${base} × ${share}: ${r.price}`);
+    assert.deepEqual(b.offer(base), r, 'nothing changes once it is over');
+  }
+  assert.equal(haggle(30000, 3).offer(1000).patience, 40);
+  assert.equal(haggle(30000, 0).offer(30000).state, 'over');
+});
+
+test('prices change with the seller, the place, the hour and what the village thinks', () => {
+  const at = more => price('manggis', { zone: 'market', sky: 'day', gauge: 50, ...more });
+  assert.ok(at({ dear: 1.2 }) > at() && at({ zone: 'beach' }) > at() && at({ sky: 'evening' }) < at());
+  assert.ok(at({ gauge: 10 }) > at() && at({ gauge: 90 }) < at());
+  assert.ok(Object.keys(GOODS).every(id => price(id) % 500 === 0));
+});
+
+test('what is meant for a rite is not for sale', () => {
+  const e = wallet();
+  for (const id of RITUAL) { assert.equal(tradable(id), false); assert.equal(price(id), null); e.put(id); assert.equal(e.hold(id), 0); }
+});
+
+test('gauges stay within 0 and 100, fade slowly, and a deed must rest', () => {
+  assert.deepEqual(moved([99, 1, 50], { parahyangan: 14, pawongan: -14, palemahan: 3 }), [100, 0, 53]);
+  for (const by of Object.values(DEEDS)) assert.ok(moved([0, 0, 0], by).concat(moved([100, 100, 100], by)).every(v => v >= 0 && v <= 100));
+  const e = wallet();
+  let fades = 0;
+  for (let i = 0; i < 600; i++) fades += e.pass(1);
+  assert.equal(fades, 4);
+  assert.equal(e.counts('tip', 'ayu'), true);
+  assert.equal(e.counts('tip', 'ayu'), false);
+  assert.equal(e.counts('tip', 'made'), true);
+  e.pass(600);
+  assert.equal(e.counts('tip', 'ayu'), true);
+});
+
+test('a wallet survives the save, and a damaged one starts again without harm', () => {
+  const e = wallet(77000);
+  e.put('nasi', 2); e.pay(7000, 'Ayu'); e.pass(12); e.counts('tip', 'ayu');
+  assert.deepEqual(purse(JSON.parse(JSON.stringify(e.s))), e.s);
+  assert.deepEqual(purse('x'), purse());
+  const odd = purse({ rp: -5, bank: 1e12, items: { nasi: 2.7, canang: 9, constructor: 1 }, log: [['pay', -1, 'a'], ['pay', 'x', 'b'], 3], clock: -1, deeds: [null] });
+  assert.deepEqual(odd, { rp: 0, bank: CEILING, items: { nasi: 2 }, log: [['pay', -1, 'a']], clock: 0, deeds: {} });
+  assert.ok(shell().list.includes('js/economy.js'));
 });

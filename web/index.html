@@ -178,6 +178,10 @@
         <button id="story-quit" aria-label="Quitter" title="Quitter">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6v16h-6M6 12h9M9 8l-4 4 4 4"/></svg>
         </button>
+        <button id="story-bag" hidden aria-expanded="false" aria-controls="story-wheel" title="Roue d’objets (I)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4zM4 7V5h12v2M15 13.5h5"/></svg><b></b>
+          <svg class="alert" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 21h20zM12 10v5M12 18h.01"/></svg>
+        </button>
       </div>
     </div>
     <aside id="story-talk" role="dialog" aria-live="polite" hidden>
@@ -191,6 +195,15 @@
       <span><b>MetaCity</b><small>Island Story</small></span>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
     </button>
+    <section id="story-wheel" role="dialog" aria-label="Roue d’objets" hidden>
+      <button id="story-wheel-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div id="story-wheel-disc">
+        <div id="story-wheel-ring"></div>
+        <p><b id="story-wheel-sum"></b><span id="story-wheel-notes"></span><small id="story-wheel-hint"></small></p>
+      </div>
+      <div id="story-wheel-gauges"></div>
+      <ul id="story-wheel-log" aria-label="Derniers mouvements"></ul>
+    </section>
     <div id="story-dash" hidden>
       <p><b>0</b> km/h</p>
       <u aria-label="Carburant" title="Carburant"><i></i></u>

@@ -40,9 +40,11 @@ export async function drives(root, check) {
       const label = await button();
       await press('KeyE'); await t.sleep(200);
       const rising = await S('!!d.moment');
-      await t.sleep(700);
+      await t.until('!__story.drive.moment && !!__story.drive.riding', 6000);
       const on = await riding(), from = await S('[d.riding?.m.x, d.riding?.m.z]');
-      await t.key('keyDown', 'KeyW', 'w'); await t.sleep(type in TAIL ? 2600 : 1500); await t.key('keyUp', 'KeyW', 'w');
+      await t.key('keyDown', 'KeyW', 'w'); await t.sleep(type in TAIL ? 2600 : 1500);
+      await t.until(`!__story.drive.riding || Math.hypot(__story.drive.riding.m.x - ${from[0]}, __story.drive.riding.m.z - ${from[1]}) > 1.1`, 6000);     // a busy computer plays slower
+      await t.key('keyUp', 'KeyW', 'w');
       const m = await S('d.riding && (({ x, z, v, fuel }) => ({ x, z, v, fuel }))(d.riding.m)'), went = m ? Math.hypot(m.x - from[0], m.z - from[1]) : 0;
       check(`${type}: offered within 2 m only, taken with E, it drives`, !far && beside && label.startsWith('Prendre') && rising && on === id && went > 1, JSON.stringify([label, on, +went.toFixed(1)]));
       if (type === 'car') check('the car taken has left the traffic', await S(`d.lots.find(l => l.id === '${id}').item.free === true && !d.lots.find(l => l.id === '${id}').item.cruise`));
