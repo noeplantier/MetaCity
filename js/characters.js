@@ -329,22 +329,25 @@ export function drawPerson(ctx, f) {
 // Rounded figures built by code: 13 bones posed by matrices (left is +x, they face +z), painted by vertex colours and a
 // few patterns worked out in the shader. One draw call a person, one more for the shadow they throw on the ground.
 const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
+const HAIR_CARD = 7, BEARD_CARD = 8, BROW_CARD = 9, EYE_CORNEA = 10, LIP = 11, EYELID = 12;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export class Shape {
-  constructor() { this.v = []; this.i = []; }
+  constructor() { this.v = []; this.i = []; this.uv = []; }
 
   /// Rings [x, y, z, rx, rz, bone, other bone, its weight] joined into a closed surface.
   tube(rings, sides, colour, mat, keep) {
     const list = rings[rings.length - 1][1] < rings[0][1] ? [...rings].reverse() : [...rings];
     const lid = r => [r[0], r[1], r[2], 0.0004, 0.0004, r[5], r[6], r[7]];
     list.unshift(lid(list[0])); list.push(lid(list[list.length - 1]));
-    const base = this.v.length / 13;
-    for (const [x, y, z, rx, rz, a, b, w] of list) {
+    const base = this.v.length / 13, last = Math.max(1, list.length - 1);
+    for (let rk = 0; rk < list.length; rk++) {
+      const [x, y, z, rx, rz, a, b, w] = list[rk], vCoord = rk / last;
       for (let s = 0; s < sides; s++) {
         const q = s / sides * TAU, px = x + rx * Math.cos(q), pz = z + rz * Math.sin(q);
         const other = typeof b === 'function' ? b(px) : b ?? a, weight = typeof w === 'function' ? w(px) : w || 0;
         this.v.push(px, y, pz, 0, 0, 0, ...colour, mat, a, other, weight);
+        this.uv.push(s / sides, vCoord);
       }
     }
     for (let k = 0; k < list.length - 1; k++) {
@@ -353,6 +356,46 @@ export class Shape {
         if (keep && !keep((this.v[a * 13] + this.v[d * 13]) / 2, (this.v[a * 13 + 1] + this.v[d * 13 + 1]) / 2, (this.v[a * 13 + 2] + this.v[d * 13 + 2]) / 2)) continue;
         this.i.push(a, c, b, b, c, d);
       }
+    }
+  }
+
+  /// Custom sculpted rings of explicit [x, y, z] points (allows anatomical contours, eyelids, ears, noses).
+  loft(rings, colour, mat, bone, other = bone, weight = 0, closed = true, vScale = 1) {
+    const sides = rings[0].length, base = this.v.length / 13, rows = rings.length;
+    for (let rk = 0; rk < rows; rk++) {
+      const ring = rings[rk], vCoord = rows > 1 ? rk / (rows - 1) * vScale : 0;
+      for (let s = 0; s < sides; s++) {
+        const p = ring[s];
+        const b = p.length > 3 ? p[3] : other, w = p.length > 4 ? p[4] : weight;
+        this.v.push(p[0], p[1], p[2], 0, 0, 0, ...colour, mat, bone, b, w);
+        this.uv.push(s / (closed ? sides : Math.max(1, sides - 1)), vCoord);
+      }
+    }
+    const segs = closed ? sides : sides - 1;
+    for (let rk = 0; rk < rows - 1; rk++) {
+      for (let s = 0; s < segs; s++) {
+        const ns = (s + 1) % sides;
+        const a = base + rk * sides + s, b = base + rk * sides + ns, c = a + sides, d = b + sides;
+        this.i.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  /// Alpha-test curved strand ribbon card for hair, beard and eyebrows. `rows`: [[center, right, uShift], ...].
+  card(rows, halfW, colour, mat, bone, other = bone, weight = 0) {
+    const base = this.v.length / 13, count = rows.length;
+    for (let k = 0; k < count; k++) {
+      const [c, r, taper = 1] = rows[k], vCoord = count > 1 ? k / (count - 1) : 0;
+      const w = halfW * taper;
+      for (const side of [-1, 1]) {
+        const px = c[0] + r[0] * w * side, py = c[1] + r[1] * w * side, pz = c[2] + r[2] * w * side;
+        this.v.push(px, py, pz, 0, 0, 0, ...colour, mat, bone, other, weight);
+        this.uv.push(side < 0 ? 0 : 1, vCoord);
+      }
+    }
+    for (let k = 0; k < count - 1; k++) {
+      const a = base + k * 2, b = a + 1, c = a + 2, d = a + 3;
+      this.i.push(a, c, b, b, c, d);
     }
   }
 
@@ -374,77 +417,516 @@ export class Shape {
       const n = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
       for (const k of [a, b, c]) for (let j = 0; j < 3; j++) v[k * 13 + 3 + j] += n[j];
     }
-    return { vertices: new Float32Array(v), indices: new Uint16Array(this.i) };
+    return { vertices: new Float32Array(v), indices: new Uint16Array(this.i), uvs: new Float32Array(this.uv) };
   }
 }
 
 /// Who wears what: the villager's own colours, with the outfit and the build of their trade.
 const ROLES = {
   you: { role: 'hero', hair: 'short', gear: 'udeng', topKind: 'shirt', bottomKind: 'sarong', bottom: '#2c3f74', sandals: '#4a3526', accent: '#e8b04a', pattern: BATIK },
-  wayan: { role: 'elder', hairColor: '#bdb8b0', stoop: 0.2, stick: true, tall: 0.95 },
-  nengah: { role: 'vendor', pattern: BATIK, tall: 0.93 },
-  ayu: { role: 'vendor', pattern: BATIK, tall: 0.95 },
-  ketut: { role: 'guide', pattern: BATIK, saput: true },
-  putu: { role: 'youth', tall: 0.94, slim: 0.9 },
-  gede: { role: 'fisher', tall: 1.02 },
-  made: { role: 'shaper', tall: 1.0 },
-  luh: { role: 'leader', pattern: BATIK, tall: 0.94 },
+  wayan: { role: 'elder', hair: 'short', hairColor: '#bdb8b0', stoop: 0.22, stick: true, tall: 0.94, topKind: 'shirt', bottomKind: 'sarong', accent: '#d8c9a8', pattern: POLENG },
+  nengah: { role: 'vendor', hair: 'bun', pattern: BATIK, tall: 0.93, topKind: 'kebaya', bottomKind: 'sarong' },
+  ayu: { role: 'vendor', hair: 'bun', pattern: BATIK, tall: 0.95, topKind: 'kebaya', bottomKind: 'sarong', flower: '#f2c9d8', accent: '#e8b23c' },
+  ketut: { role: 'guide', hair: 'short', pattern: BATIK, saput: true, tall: 0.99, topKind: 'shirt', bottomKind: 'sarong', gear: 'udeng' },
+  putu: { role: 'youth', hair: 'curly', tall: 0.93, slim: 0.88, topKind: 'tee', bottomKind: 'shorts', gear: 'cap', sandals: '#8a7a6a' },
+  gede: { role: 'fisher', hair: 'short', tall: 1.02, topKind: 'tee', bottomKind: 'shorts', gear: 'bandana', sandals: 'bare', accent: '#2f6a8a' },
+  made: { role: 'shaper', hair: 'short', tall: 1.0, topKind: 'tee', bottomKind: 'shorts' },
+  luh: { role: 'leader', hair: 'bun', pattern: BATIK, tall: 0.94, topKind: 'kebaya', bottomKind: 'sarong' },
 };
 export const dressed = (id, tone) => ({ ...tone, ...ROLES[id] });
 
-export function personShape(look, near = true) {
-  const s = new Shape(), n = near ? 16 : 7, woman = look.body === 'woman', k = look.slim || 1;
+/// Dedicated sculpted hero builder (Lot B). Respects ≤ 12 000 tris desktop, ≤ 8 000 mobile, far LOD ≥ 12 m.
+function heroShape(look, near = true, detail = near, mobile = false) {
+  const s = new Shape();
+  const hi = near && detail && !mobile;
+  const skin = rgb(SKINS[look.skin] || SKINS.medium);
+  const skinDeep = skin.map(c => c * 0.86);
+  const hair = rgb(look.hairColor || '#1e1511');
+  const topCol = rgb('#c4583c');                  // natural terracotta linen (keeps coral hero identity without neon plastic)
+  const topTrim = rgb('#a5452e');
+  const bottom = rgb(look.bottom || '#233862');
+  const sash = rgb('#c9963e');                    // woven golden-ochre sash
+  const udengCol = rgb('#6c3f2e');                // rich warm brown-ochre batik headcloth base
+  const sandalSole = rgb('#3a291f');
+  const sandalStrap = rgb('#5c3e2b');
+  const lipCol = rgb('#9c564c');
+  const mouthDark = rgb('#3a1b18');
+  const nostrilCol = skin.map(c => c * 0.5);
+  const sw = 0.19;
+
+  // Far LOD (≥ 12 m): lean readable silhouette, zero micro face detail.
+  if (!near || !detail) {
+    const fn = 8;
+    s.tube([[0, 0.99, 0, 0.132, 0.092, 0, 1, 0.5], [0, 1.18, 0.004, 0.152, 0.106, 1], [0, 1.35, 0.005, 0.192, 0.104, 1], [0, 1.44, -0.004, 0.112, 0.068, 1], [0, 1.465, -0.002, 0.056, 0.052, 1]], fn, topCol, CLOTH);
+    s.tube([[0, 1.44, 0, 0.05, 0.048, 1], [0, 1.515, 0.004, 0.044, 0.044, 1, 2, 0.5], [0, 1.555, 0.008, 0.042, 0.042, 2]], 6, skin, SKIN);
+    s.ball([0, 1.615, 0.006], 0.078, 0.106, 0.094, 2, skin, SKIN, fn, 6);
+    s.ball([0, 1.622, -0.005], 0.082, 0.106, 0.096, 2, hair, HAIR, fn, 6, (x, y, z) => y > 1.66 || z < 0.015);
+    s.tube([[0, 1.652, 0.002, 0.086, 0.10, 2], [0, 1.69, 0.002, 0.082, 0.095, 2], [0, 1.714, -0.002, 0.06, 0.07, 2]], fn, udengCol, BATIK);
+    for (const [side, up, fore, foot, shin] of [[1, 3, 4, 11, 8], [-1, 5, 6, 12, 10]]) {
+      const x = d => side * (sw + d);
+      s.tube([[x(0.018), 1.11, 0, 0.036, 0.036, up, fore, 0.5], [x(0.01), 1.25, 0, 0.044, 0.044, up], [x(-0.006), 1.38, 0, 0.052, 0.052, up, 1, 0.35]], 6, topCol, CLOTH);
+      s.tube([[x(0.024), 0.85, 0, 0.025, 0.022, fore], [x(0.022), 0.98, 0, 0.032, 0.03, fore], [x(0.018), 1.115, 0, 0.036, 0.036, fore, up, 0.5]], 6, skin, SKIN);
+      s.ball([x(0.025), 0.8, 0.004], 0.016, 0.048, 0.03, fore, skin, SKIN, 5, 3);
+      s.tube([[side * 0.095, 0.065, 0, 0.03, 0.03, shin], [side * 0.095, 0.28, -0.006, 0.048, 0.05, shin]], 5, skin, SKIN);
+      s.ball([side * 0.095, 0.032, 0.038], 0.043, 0.032, 0.105, foot, sandalSole, FLAT, 5, 3);
+    }
+    const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.78;
+    const wrap = (rows, more, col, mat) => s.tube(rows.map(([y, rx, rz]) => [0, y, 0, rx + more, rz + more, 0, side, give(y)]), 10, col, mat);
+    wrap([[0.12, 0.148, 0.106], [0.42, 0.15, 0.11], [0.75, 0.158, 0.112], [0.99, 0.146, 0.102]], 0, bottom, BATIK);
+    wrap([[0.6, 0.152, 0.115], [0.8, 0.162, 0.118], [0.99, 0.152, 0.108]], 0.006, [0.95, 0.93, 0.88], POLENG);
+    wrap([[0.975, 0.152, 0.108], [1.028, 0.142, 0.102]], 0.011, sash, CLOTH);
+    return s.done();
+  }
+
+  // ---- Near detail (< 12 m): hi = desktop (≤ 12k tris), !hi = mobile (≤ 8k tris) ----
+  const seg = hi ? 24 : 16;
+  const armSeg = hi ? 14 : 10;
+  const legSeg = hi ? 14 : 10;
+  const hSides = hi ? 32 : 22;
+  const hLats = hi ? 22 : 16;
+
+  // 1) Sculpted realistic torso with V-taper, pectoral slope, clavicle & open rolled collar
+  const torsoRows = [
+    [0.985, 0.132, 0.092, 0, 1, 0.55, 0.0],
+    [1.06, 0.136, 0.096, 1, 1, 0, 0.002],
+    [1.14, 0.148, 0.104, 1, 1, 0, 0.005],
+    [1.23, 0.168, 0.114, 1, 1, 0, 0.008],
+    [1.31, 0.186, 0.114, 1, 1, 0, 0.006],
+    [1.375, 0.194, 0.102, 1, 1, 0, 0.001],
+    [1.418, 0.172, 0.086, 1, 1, 0, -0.004],
+    [1.448, 0.108, 0.068, 1, 1, 0, -0.005],
+    [1.466, 0.062, 0.056, 1, 1, 0, -0.004],
+  ];
+  const torsoRings = torsoRows.map(([y, rx, rz, a, b, w, zOff]) => {
+    const ring = [];
+    for (let i = 0; i < seg; i++) {
+      const q = i / seg * TAU, cs = Math.cos(q), sn = Math.sin(q);
+      // Slight sculpted chest fullness at front, scapular contour at back
+      const pec = y > 1.18 && y < 1.36 && sn > 0.2 ? 0.012 * Math.sin((y - 1.18) / 0.18 * Math.PI) * Math.pow(sn, 1.4) : 0;
+      const spine = sn < -0.5 ? -0.008 * Math.abs(Math.pow(sn, 3)) : 0;
+      const hipFlare = y < 1.05 ? 0.004 * Math.cos(q * 2) : 0;
+      ring.push([cs * (rx + hipFlare), y, zOff + sn * (rz + pec + spine), b, w]);
+    }
+    return ring;
+  });
+  s.loft(torsoRings, topCol, CLOTH, 1, 1, 0, true, 1);
+
+  // Shirt folded collar & front button placket + subtle buttons
+  const colRings = [];
+  for (let rk = 0; rk < 3; rk++) {
+    const y = 1.438 + rk * 0.018, expand = 1 + rk * 0.08, ring = [];
+    for (let i = 0; i < (hi ? 20 : 14); i++) {
+      const q = -Math.PI * 0.34 + i / ((hi ? 20 : 14) - 1) * (Math.PI * 1.68); // open front V
+      ring.push([Math.cos(q) * 0.072 * expand, y - (Math.sin(q) > 0.5 ? 0.022 : 0), Math.sin(q) * 0.064 * expand - 0.002]);
+    }
+    colRings.push(ring);
+  }
+  s.loft(colRings, topTrim, CLOTH, 1, 1, 0, false, 1);
+  // Central shirt placket strip
+  s.loft([
+    [[-0.016, 1.03, 0.099], [0.016, 1.03, 0.099]],
+    [[-0.016, 1.24, 0.123], [0.016, 1.24, 0.123]],
+    [[-0.016, 1.40, 0.099], [0.016, 1.40, 0.099]],
+  ], topTrim, CLOTH, 1, 1, 0, false, 1);
+  for (const [by, bz] of [[1.35, 0.114], [1.27, 0.125], [1.18, 0.118], [1.09, 0.106]]) {
+    s.ball([0, by, bz], 0.0055, 0.0055, 0.003, 1, rgb('#e8e0cf'), FLAT, 6, 3);
+  }
+
+  // Open skin V-neck & upper chest / clavicle transition
+  s.tube([
+    [0, 1.38, 0.022, 0.062, 0.06, 1],
+    [0, 1.445, 0.006, 0.056, 0.054, 1],
+    [0, 1.505, 0.005, 0.047, 0.046, 1, 2, 0.55],
+    [0, 1.545, 0.007, 0.044, 0.045, 2],
+    [0, 1.575, 0.009, 0.045, 0.047, 2],
+  ], hi ? 16 : 12, skin, SKIN);
+
+  // 2) Anatomical sculpted head (recessed eye sockets, brow ridge, cheekbones, jaw, chin)
+  const hc = [0, 1.608, 0.004];
+  const headRings = [];
+  for (let i = 0; i <= hLats; i++) {
+    const f = -Math.PI / 2 + Math.PI * i / hLats;          // -pi/2 chin bottom to +pi/2 crown
+    const sf = Math.sin(f), cf = Math.max(0.03, Math.cos(f));
+    const ring = [];
+    for (let j = 0; j < hSides; j++) {
+      const th = j / hSides * TAU;                         // th = 0 right (+x), pi/2 front (+z)
+      const cx = Math.cos(th), cz = Math.sin(th);
+      let rx = 0.079, ry = 0.111, rz = 0.095;
+      let px = cx * cf * rx, py = sf * ry, pz = cz * cf * rz;
+
+      // Narrow & sculpt jaw below cheekbones (front-facing lower half)
+      if (sf < -0.05) {
+        const jawT = Math.min(1, (-sf - 0.05) / 0.85);
+        px *= 1.0 - jawT * 0.24;
+        if (cz < 0) pz *= 1.0 - jawT * 0.34;               // tighter under-chin toward neck
+        else pz += jawT * 0.009 * Math.pow(cz, 2.0);       // gentle defined chin
+      }
+      // Slight temple flattening at sides above eyes
+      if (sf > 0.05 && sf < 0.6 && Math.abs(cx) > 0.65 && cz > 0.0) {
+        px *= 0.945;
+      }
+      // Fuller cranium at rear parietal
+      if (sf > 0.1 && cz < 0) {
+        pz -= 0.011 * Math.sin(Math.min(1, sf) * Math.PI) * (-cz);
+      }
+      // Cheekbone prominence (zygomatic arch)
+      if (cz > 0.3) {
+        const cheek = Math.exp(-Math.pow((py + 0.018) / 0.022, 2)) * Math.exp(-Math.pow((Math.abs(px) - 0.044) / 0.022, 2));
+        pz += cheek * 0.009;
+        px += Math.sign(px) * cheek * 0.004;
+        // Soft brow ridge
+        const brow = Math.exp(-Math.pow((py - 0.026) / 0.012, 2)) * Math.exp(-Math.pow(px / 0.048, 2));
+        pz += brow * 0.0075;
+        // Subtle recessed eye sockets so eyes sit naturally inside the skull
+        const sock = Math.exp(-Math.pow((py - 0.002) / 0.018, 2)) * Math.exp(-Math.pow((Math.abs(px) - 0.030) / 0.019, 2));
+        pz -= sock * 0.014;
+        // Subtle nasolabial / mouth plane roundness
+        const muzzle = Math.exp(-Math.pow((py + 0.054) / 0.025, 2)) * Math.exp(-Math.pow(px / 0.032, 2));
+        pz += muzzle * 0.005;
+      }
+      ring.push([hc[0] + px, hc[1] + py, hc[2] + pz]);
+    }
+    headRings.push(ring);
+  }
+  s.loft(headRings, skin, SKIN, 2, 2, 0, true, 1);
+
+  // 3) Nose: sculpted bridge, rounded tip, alar wings, dark recessed nostrils
+  const noseRings = [
+    [[0, 1.615, 0.088], [0.008, 1.615, 0.086], [0, 1.612, 0.079], [-0.008, 1.615, 0.086]],
+    [[0, 1.594, 0.104], [0.009, 1.594, 0.095], [0, 1.594, 0.084], [-0.009, 1.594, 0.095]],
+    [[0, 1.576, 0.114], [0.013, 1.575, 0.102], [0, 1.574, 0.088], [-0.013, 1.575, 0.102]],
+    [[0, 1.568, 0.104], [0.014, 1.568, 0.098], [0, 1.568, 0.090], [-0.014, 1.568, 0.098]],
+  ];
+  s.loft(noseRings, skin, SKIN, 2, 2, 0, true, 1);
+  s.ball([0, 1.576, 0.109], 0.0095, 0.0085, 0.009, 2, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
+  for (const side of [1, -1]) {
+    s.ball([side * 0.0115, 1.571, 0.101], 0.007, 0.0065, 0.008, 2, skin, SKIN, hi ? 8 : 6, 4);
+    // Dark recessed nostril opening beneath wing
+    s.ball([side * 0.0075, 1.5675, 0.1015], 0.0036, 0.0022, 0.0042, 2, nostrilCol, FLAT, 6, 3);
+  }
+
+  // 4) Eyes with curved glossy cornea/iris + animated upper/lower eyelids + lash rim
+  for (const side of [1, -1]) {
+    const ex = side * 0.0295, ey = 1.608, ez = 0.0845;
+    // Recessed cornea eyeball (EYE_CORNEA shader draws sclera, limbal ring, iris striations, pupil, reflection)
+    s.ball([ex, ey, ez], 0.0148, 0.0118, 0.013, 2, [0.97, 0.96, 0.94], EYE_CORNEA, hi ? 14 : 10, hi ? 10 : 7);
+
+    // Upper eyelid shell (animated downward by blink in vertex shader)
+    const uRows = [];
+    for (let r = 0; r < 3; r++) {
+      const phi = 0.15 + r * 0.42, ring = [];
+      for (let k = 0; k <= (hi ? 8 : 6); k++) {
+        const u = k / (hi ? 8 : 6) - 0.5;
+        const dx = u * 0.032, curve = Math.cos(u * Math.PI);
+        const py = ey + 0.004 + Math.sin(phi) * 0.0095 * curve + r * 0.0012;
+        const pz = ez + Math.cos(phi) * 0.0142 * curve + 0.0008;
+        ring.push([ex + dx, py, pz]);
+      }
+      uRows.push(ring);
+    }
+    s.loft(uRows, skin, EYELID, 2, 2, 0, false, 1);
+
+    // Lower eyelid rim
+    const lRows = [];
+    for (let r = 0; r < 2; r++) {
+      const ring = [];
+      for (let k = 0; k <= (hi ? 6 : 4); k++) {
+        const u = k / (hi ? 6 : 4) - 0.5;
+        const dx = u * 0.030, curve = Math.cos(u * Math.PI);
+        ring.push([ex + dx, ey - 0.0055 - r * 0.0038 - curve * 0.0028, ez + 0.0128 * curve - r * 0.0015]);
+      }
+      lRows.push(ring);
+    }
+    s.loft(lRows, skin, SKIN, 2, 2, 0, false, 1);
+
+    // Dark upper eyelash line framing the eye
+    const lash = [];
+    for (let k = 0; k <= 6; k++) {
+      const u = k / 6 - 0.5, curve = Math.cos(u * Math.PI);
+      lash.push([[ex + u * 0.030, ey + 0.005 + curve * 0.0042, ez + 0.0142 * curve], [0, 1, 0], 1]);
+    }
+    s.card(lash, 0.0014, rgb('#18110e'), FLAT, 2);
+
+    // Groomed eyebrow alpha-test strand cards (2 subtle layers following brow arch)
+    for (let layer = 0; layer < 2; layer++) {
+      const browPts = [];
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4; // 0 inner -> 1 outer
+        const bx = ex - side * 0.015 + side * t * 0.032;
+        const arch = Math.sin(t * Math.PI) * 0.0048;
+        const by = 1.629 + arch + (layer - 0.5) * 0.0018 - (1 - t) * 0.002;
+        const bz = 0.0955 - t * t * 0.012 + layer * 0.0014;
+        browPts.push([[bx, by, bz], [0, 1, 0.15], 0.8 + 0.4 * Math.sin(t * Math.PI)]);
+      }
+      s.card(browPts, hi ? 0.0058 : 0.0062, hair, BROW_CARD, 2);
+    }
+  }
+
+  // 5) Sculpted lips (Cupid's bow upper lip, dark parting line, fuller lower lip)
+  const mouthSegs = hi ? 10 : 7;
+  const lipRow = (dy, dz, bow = 0, w = 0.021) => {
+    const r = [];
+    for (let k = 0; k <= mouthSegs; k++) {
+      const u = (k / mouthSegs - 0.5) * 2; // -1..1
+      const c = Math.max(0, 1 - u * u);
+      const cupid = bow * (Math.cos(u * Math.PI * 1.8) * 0.5 + 0.5) * c;
+      r.push([u * w, 1.546 + dy + cupid, 0.088 + dz * Math.sqrt(c)]);
+    }
+    return r;
+  };
+  // Upper lip
+  s.loft([lipRow(0.001, 0.007, 0, 0.021), lipRow(0.0055, 0.011, 0.0018, 0.020), lipRow(0.008, 0.007, 0.0012, 0.019)], lipCol.map(c => c * 0.9), LIP, 2, 2, 0, false, 1);
+  // Subtle mouth crease / inner parting cavity (opens during talk visemes!)
+  s.loft([lipRow(-0.0012, 0.0062, 0, 0.019), lipRow(0.0012, 0.0062, 0, 0.019)], mouthDark, FLAT, 2, 2, 0, false, 1);
+  // Lower lip
+  s.loft([lipRow(-0.0085, 0.0075, 0, 0.018), lipRow(-0.005, 0.012, 0, 0.0195), lipRow(-0.0005, 0.0085, 0, 0.020)], lipCol, LIP, 2, 2, 0, false, 1);
+
+  // 6) Sculpted ears (helix outer rim + recessed warm inner concha + lobe)
+  for (const side of [1, -1]) {
+    s.ball([side * 0.079, 1.602, -0.005], 0.011, 0.028, 0.018, 2, skin, SKIN, hi ? 10 : 7, hi ? 7 : 5);
+    s.ball([side * 0.083, 1.602, -0.001], 0.0065, 0.019, 0.012, 2, skinDeep.map((c, i) => i === 0 ? Math.min(1, c * 1.12) : c), SKIN, 6, 4);
+    s.ball([side * 0.077, 1.577, -0.002], 0.0085, 0.009, 0.01, 2, skin, SKIN, 6, 4);
+  }
+
+  // 7) Hair base cap + layered alpha-test strand cards (temples, nape, fringe peeking under udeng)
+  s.ball([0, 1.616, -0.004], 0.085, 0.111, 0.098, 2, hair, HAIR, hi ? 20 : 14, hi ? 12 : 8,
+    (x, y, z) => y > 1.656 || (z < 0.012 && y > 1.555) || (z < -0.045 && y > 1.522));
+
+  // Layered hair strand cards around fringe, temples, and nape
+  const hairCards = hi ? 30 : 18;
+  for (let i = 0; i < hairCards; i++) {
+    const a = -Math.PI * 0.12 + (i / hairCards) * TAU; // skip directly over eyes? No, wrap all around hairline!
+    const front = Math.sin(a) > 0.35;
+    const baseY = front ? 1.652 : 1.635;
+    const len = front ? 0.036 + 0.01 * Math.sin(i * 3.7) : 0.075 + 0.016 * Math.cos(i * 2.1);
+    const rx = Math.cos(a) * 0.083, rz = Math.sin(a) * 0.096 - 0.003;
+    const tx = -Math.sin(a), tz = Math.cos(a);
+    const outX = Math.cos(a), outZ = Math.sin(a);
+    const sway = (i % 2 ? 1 : -1) * 0.008;
+    const pts = [
+      [[rx * 0.96, baseY, rz * 0.96], [tx, 0, tz], 1.0],
+      [[rx * 1.04 + tx * sway * 0.5, baseY - len * 0.5, rz * 1.04 + tz * sway * 0.5], [tx, 0, tz], 0.92],
+      [[rx * (front ? 1.05 : 1.02) + tx * sway + outX * 0.004, baseY - len, rz * (front ? 1.05 : 1.02) + tz * sway + outZ * 0.004], [tx, 0, tz], 0.55],
+    ];
+    s.card(pts, hi ? 0.019 : 0.024, hair, HAIR_CARD, 2);
+  }
+
+  // 8) Subtle trimmed beard / jaw stubble alpha-test strand cards
+  const beardCards = hi ? 14 : 9;
+  for (let i = 0; i < beardCards; i++) {
+    const t = (i / (beardCards - 1) - 0.5) * 2; // -1..1 across jawline
+    const q = Math.PI * 0.5 + t * 1.12;
+    const bx = Math.cos(q) * 0.068, bz = Math.sin(q) * 0.082 + 0.008;
+    const by = 1.548 - (1 - t * t) * 0.026;
+    const tx = -Math.sin(q), tz = Math.cos(q);
+    s.card([
+      [[bx, by + 0.012, bz], [tx, 0, tz], 0.9],
+      [[bx * 0.94, by - 0.006, bz * 0.99], [tx, 0, tz], 1.0],
+      [[bx * 0.80, by - 0.024, bz * 0.91], [tx, 0, tz], 0.65],
+    ], hi ? 0.016 : 0.021, hair, BEARD_CARD, 2);
+  }
+  // Subtle mustache stubble above upper lip
+  for (const side of [-1, 1]) {
+    s.card([
+      [[side * 0.004, 1.557, 0.098], [side * 0.92, -0.32, -0.22], 0.85],
+      [[side * 0.015, 1.553, 0.094], [side * 0.92, -0.32, -0.22], 1.0],
+      [[side * 0.026, 1.546, 0.086], [side * 0.92, -0.32, -0.22], 0.65],
+    ], 0.0065, hair, BEARD_CARD, 2);
+  }
+
+  // 9) Folded Balinese Batik Udeng (snug pleated headband + traditional front knot)
+  const uRings = [];
+  for (let rk = 0; rk < 5; rk++) {
+    const f = rk / 4, y = 1.648 + f * 0.066;
+    const bulge = Math.sin(f * Math.PI) * 0.007, taper = f > 0.72 ? (f - 0.72) / 0.28 * 0.016 : 0;
+    const ring = [];
+    for (let j = 0; j < seg; j++) {
+      const q = j / seg * TAU, cs = Math.cos(q), sn = Math.sin(q);
+      // Slight downward V fold over forehead center
+      const vDip = sn > 0.4 ? -0.012 * Math.pow(sn - 0.4, 1.3) * (1 - f * 0.5) : 0;
+      const rx = 0.087 + bulge - taper, rz = 0.100 + bulge - taper;
+      ring.push([cs * rx, y + vDip, sn * rz - 0.002]);
+    }
+    uRings.push(ring);
+  }
+  s.loft(uRings, udengCol, BATIK, 2, 2, 0, true, 1);
+  // Crisp folded front knot & pleated wings of udeng
+  s.ball([0, 1.674, 0.102], 0.024, 0.021, 0.013, 2, udengCol, BATIK, hi ? 10 : 7, 5);
+  for (const side of [-1, 1]) {
+    s.card([
+      [[side * 0.008, 1.682, 0.107], [side * 0.85, 0.52, 0], 1.0],
+      [[side * 0.022, 1.716, 0.103], [side * 0.85, 0.52, 0], 0.75],
+      [[side * 0.032, 1.744, 0.094], [side * 0.85, 0.52, 0], 0.25],
+    ], 0.016, udengCol, BATIK, 2);
+  }
+
+  // 10) Smoothly blended arms (rolled mid-sleeves + muscular tapered forearms + articulated hands & fingers)
+  for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
+    const x = d => side * (sw + d);
+    // Deltoid sleeve smoothly blended into chest bone (1) at shoulder top
+    s.tube([
+      [x(0.016), 1.19, 0.004, 0.049, 0.049, up],
+      [x(0.010), 1.29, 0.002, 0.055, 0.054, up, 1, 0.2],
+      [x(-0.004), 1.375, -0.002, 0.060, 0.057, up, 1, 0.55],
+      [x(-0.026), 1.408, -0.004, 0.044, 0.046, 1],
+    ], armSeg, topCol, CLOTH);
+    // Rolled sleeve cuff ring
+    s.tube([[x(0.017), 1.182, 0.004, 0.052, 0.052, up], [x(0.015), 1.21, 0.004, 0.054, 0.053, up]], armSeg, topTrim, CLOTH);
+    // Upper arm bare skin emerging beneath cuff to elbow
+    s.tube([[x(0.022), 1.11, 0.0, 0.038, 0.038, up, fore, 0.5], [x(0.016), 1.195, 0.003, 0.044, 0.044, up]], armSeg, skin, SKIN);
+    // Tapered forearm with subtle extensor curve to wrist
+    s.tube([
+      [x(0.027), 0.858, 0.006, 0.025, 0.021, fore],
+      [x(0.026), 0.96, 0.004, 0.034, 0.032, fore],
+      [x(0.024), 1.055, 0.002, 0.041, 0.039, fore],
+      [x(0.022), 1.115, 0.0, 0.039, 0.039, fore, up, 0.5],
+    ], armSeg, skin, SKIN);
+    // Sculpted palm
+    s.ball([x(0.028), 0.818, 0.008], 0.016, 0.044, 0.033, fore, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
+    // Opposable thumb (2 phalanges)
+    s.tube([
+      [x(0.016), 0.774, 0.044, 0.0072, 0.0072, fore],
+      [x(0.021), 0.803, 0.038, 0.0088, 0.0088, fore],
+      [x(0.027), 0.834, 0.026, 0.0115, 0.0115, fore],
+    ], hi ? 7 : 5, skin, SKIN);
+    // 4 articulated curled fingers (index, middle, ring, pinky)
+    const fingerSpecs = [[0.024, 0.072, 0.0068], [0.008, 0.080, 0.0070], [-0.008, 0.075, 0.0066], [-0.023, 0.060, 0.0058]];
+    for (const [fz, flen, fr] of fingerSpecs) {
+      const fBaseY = 0.785, midY = fBaseY - flen * 0.52, tipY = fBaseY - flen;
+      s.tube([
+        [x(0.022), tipY, fz + 0.007, fr * 0.72, fr * 0.72, fore],
+        [x(0.026), midY, fz + 0.009, fr * 0.90, fr * 0.90, fore],
+        [x(0.028), fBaseY, fz + 0.008, fr, fr, fore],
+      ], hi ? 6 : 4, skin, SKIN);
+    }
+  }
+
+  // 11) Lower legs, ankles, bare feet & realistic leather sandals
+  for (const [side, shin, foot] of [[1, 8, 11], [-1, 10, 12]]) {
+    const x = side * 0.095;
+    s.tube([
+      [x, 0.068, 0.002, 0.031, 0.032, shin],
+      [x, 0.145, 0.0, 0.034, 0.036, shin],
+      [x, 0.30, -0.008, 0.052, 0.056, shin],
+    ], legSeg, skin, SKIN);
+    // Rounded bare foot (heel, arch, instep, rounded toes)
+    s.ball([x, 0.045, 0.036], 0.044, 0.034, 0.096, foot, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
+    s.ball([x, 0.034, 0.105], 0.040, 0.020, 0.032, foot, skin, SKIN, hi ? 8 : 6, 4);
+    // Sandal flat leather sole flush on ground y = 0 + instep cross strap
+    s.tube([[x, 0.0, 0.044, 0.049, 0.118, foot], [x, 0.017, 0.044, 0.049, 0.118, foot]], hi ? 12 : 8, sandalSole, FLAT);
+    s.tube([[x, 0.046, 0.068, 0.048, 0.024, foot], [x, 0.072, 0.060, 0.044, 0.020, foot]], hi ? 10 : 6, sandalStrap, CLOTH);
+  }
+
+  // 12) Flowing Batik Sarong + Poleng Saput overwrap + woven golden waist sash
+  const sideFn = px => (px >= 0 ? 7 : 9), giveFn = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.78;
+  const wrapLoft = (rows, more, col, mat) => {
+    const rings = rows.map(([y, rx, rz, pleat = 0]) => {
+      const ring = [];
+      for (let j = 0; j < seg; j++) {
+        const q = j / seg * TAU, wave = pleat * (Math.sin(q * 7.0 + y * 5.0) * 0.6 + Math.cos(q * 11.0 - y * 3.0) * 0.4);
+        const px = Math.cos(q) * (rx + more + wave), pz = Math.sin(q) * (rz + more + wave * 0.8);
+        ring.push([px, y, pz, sideFn(px), giveFn(y)(px)]);
+      }
+      return ring;
+    });
+    s.loft(rings, col, mat, 0, 0, 0, true, 1);
+  };
+  wrapLoft([
+    [0.115, 0.152, 0.108, 0.006], [0.24, 0.148, 0.107, 0.005], [0.42, 0.146, 0.108, 0.004],
+    [0.62, 0.152, 0.112, 0.003], [0.80, 0.160, 0.114, 0.002], [0.93, 0.154, 0.108, 0.001], [1.005, 0.142, 0.100, 0],
+  ], 0, bottom, BATIK);
+  // Ceremonial Poleng Saput overwrap
+  wrapLoft([
+    [0.60, 0.155, 0.116, 0.005], [0.72, 0.162, 0.119, 0.004], [0.85, 0.164, 0.118, 0.002],
+    [0.95, 0.156, 0.110, 0.001], [1.01, 0.146, 0.104, 0],
+  ], 0.007, [0.95, 0.93, 0.89], POLENG);
+  // Woven golden-ochre waist sash + subtle front knot drape
+  wrapLoft([[0.968, 0.152, 0.108, 0.001], [1.002, 0.148, 0.105, 0.001], [1.032, 0.140, 0.101, 0]], 0.012, sash, CLOTH);
+  s.card([
+    [[0.025, 0.995, 0.116], [1, 0, 0], 0.9],
+    [[0.032, 0.90, 0.123], [1, 0, 0], 1.0],
+    [[0.038, 0.78, 0.120], [1, 0, 0], 0.75],
+  ], 0.026, sash, CLOTH, 0);
+
+  return s.done();
+}
+
+export function personShape(look, near = true, detail = near, mobile = false) {
+  if (look.role === 'hero') return heroShape(look, near, detail, mobile);
+  const hero = false;
+  const npc = !hero;
+  // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
+  const s = new Shape(), n = hero ? (near ? 16 : 7) : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
   const skin = rgb(SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
   const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
+  const lat = (a) => Math.max(3, Math.round((hero ? a : (detail ? a * 0.18 : a * 0.14)) * (detail ? 1 : 0.45)));
 
+  const stoop = look.stoop || 0; // elder: slight forward hunch
+  const hY = -stoop * 0.1, hZ = stoop * 0.18; // head offset from stoop
   // trunk, neck, head
-  s.tube([ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.1, woman ? 0.115 : 0.138, 0.098, 1), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006),
-    ring(1.35, woman ? 0.158 : 0.19, 0.106, 1), ring(1.405, woman ? 0.15 : 0.178, 0.088, 1, 1, 0, -0.004), ring(1.437, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, -0.006), ring(1.455, 0.055, 0.05, 1, 1, 0, -0.006)], n, body, bodyMat);
-  s.tube([ring(0.84, 0.1, 0.074, 0), ring(0.9, woman ? 0.166 : 0.148, 0.104, 0), ring(0.97, woman ? 0.154 : 0.144, 0.1, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)], n, bottom, sarong ? cloth : CLOTH);
-  s.tube([ring(1.42, 0.047, 0.047, 1), ring(1.5, 0.042, 0.042, 1, 2, 0.5, 0.004), ring(1.54, 0.04, 0.04, 2, 2, 0, 0.006)], near ? 10 : 6, skin, SKIN);
-  s.ball([0, 1.605, 0.006], 0.081, 0.112, 0.095, 2, skin, SKIN, n, near ? 14 : 6);
-  s.ball([0, 1.527, 0.042], 0.044, 0.03, 0.046, 2, skin, SKIN, n >> 1, 5);
+  if (!hero && !detail) {
+    s.tube([ring(1.0, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5), ring(1.3, woman ? 0.15 : 0.176, 0.11, 1, 1, 0, stoop * 0.05), ring(1.44 - stoop * 0.08, 0.06, 0.054, 1, 1, 0, stoop * 0.12)], 3, body, bodyMat);
+    s.tube([ring(0.84, 0.1, 0.074, 0), ring(1.02, woman ? 0.14 : 0.146, 0.1, 0, 1, 0.5)], 3, bottom, sarong ? cloth : CLOTH);
+    s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.082, 0.11, 0.095, 2, skin, SKIN, 3, 2);
+  } else {
+    const rings = hero
+      ? [ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.1, woman ? 0.115 : 0.138, 0.098, 1), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006),
+        ring(1.35, woman ? 0.158 : 0.19, 0.106, 1), ring(1.405, woman ? 0.15 : 0.178, 0.088, 1, 1, 0, -0.004), ring(1.437, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, -0.006), ring(1.455, 0.055, 0.05, 1, 1, 0, -0.006)]
+      : [ring(1.0, woman ? 0.112 : 0.134, 0.094, 0, 1, 0.5), ring(1.24, woman ? 0.142 : 0.168, woman ? 0.122 : 0.114, 1, 1, 0, 0.006 + stoop * 0.04),
+        ring(1.35, woman ? 0.158 : 0.19, 0.106, 1, 1, 0, stoop * 0.08), ring(1.44 - stoop * 0.06, woman ? 0.098 : 0.114, 0.066, 1, 1, 0, stoop * 0.12), ring(1.455 - stoop * 0.08, 0.055, 0.05, 1, 1, 0, stoop * 0.14)];
+    s.tube(rings, n, body, bodyMat);
+    const hipRings = hero
+      ? [ring(0.84, 0.1, 0.074, 0), ring(0.9, woman ? 0.166 : 0.148, 0.104, 0), ring(0.97, woman ? 0.154 : 0.144, 0.1, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)]
+      : [ring(0.84, 0.1, 0.074, 0), ring(0.92, woman ? 0.166 : 0.148, 0.104, 0), ring(1.02, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5)];
+    s.tube(hipRings, n, bottom, sarong ? cloth : CLOTH);
+    s.tube([ring(1.42, 0.047, 0.047, 1), ring(1.5 - stoop * 0.05, 0.042, 0.042, 1, 2, 0.5, 0.004 + stoop * 0.1), ring(1.54 - stoop * 0.08, 0.04, 0.04, 2, 2, 0, 0.006 + stoop * 0.14)], near ? Math.max(5, Math.round(n * 0.7)) : 4, skin, SKIN);
+    s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.081, 0.112, 0.095, 2, skin, SKIN, n, lat(14));
+    s.ball([0, 1.527 + hY * 0.5, 0.042 + hZ * 0.67], 0.044, 0.03, 0.046, 2, skin, SKIN, Math.max(4, n >> 1), lat(5));
+  }
   if (near) {
-    const hero = look.role === 'hero';
+    const face = hero || detail;
     const dark = rgb('#1c1412'), white = rgb('#f2ece4'), iris = rgb(hero ? '#5a3a22' : '#3a2a1a');
     for (const side of [1, -1]) {
-      s.ball([side * 0.03, 1.613, 0.092], 0.015, 0.009, 0.006, 2, white, FLAT, 10, 4);
-      s.ball([side * 0.0295, 1.613, 0.0972], 0.0074, 0.008, 0.0038, 2, iris, FLAT, 8, 4);
-      s.ball([side * 0.029, 1.613, 0.0992], 0.0038, 0.0044, 0.0022, 2, dark, FLAT, 7, 4);
-      if (hero) s.ball([side * 0.0268, 1.616, 0.1004], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 6, 3); // eye catchlight
-      s.ball([side * 0.031, 1.635, 0.093], 0.022, 0.0048, 0.0065, 2, hair, HAIR, 10, 3);
-      if (hero) s.ball([side * 0.031, 1.628, 0.092], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 8, 3); // eyelid fold
-      s.ball([side * 0.082, 1.6, -0.002], 0.012, 0.028, 0.017, 2, skin, SKIN, 8, 6);
-      if (hero) s.ball([side * 0.083, 1.6, -0.002], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 6, 4); // ear inner
+      s.ball([side * 0.03, 1.613 + hY, 0.092 + hZ], 0.015, 0.009, 0.006, 2, white, FLAT, face ? 7 : 4, face ? 3 : 2);
+      s.ball([side * 0.0295, 1.613 + hY, 0.0972 + hZ], 0.0074, 0.008, 0.0038, 2, iris, FLAT, face ? 6 : 4, face ? 3 : 2);
+      s.ball([side * 0.029, 1.613 + hY, 0.0992 + hZ], 0.0038, 0.0044, 0.0022, 2, dark, FLAT, face ? 5 : 3, 2);
+      if (hero) s.ball([side * 0.0268, 1.616 + hY, 0.1004 + hZ], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 4, 2); // eye catchlight
+      s.ball([side * 0.031, 1.635 + hY, 0.093 + hZ], 0.022, 0.0048, 0.0065, 2, hair, HAIR, face ? 6 : 4, 3);
+      if (hero) s.ball([side * 0.031, 1.628 + hY, 0.092 + hZ], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 5, 2); // eyelid fold
+      s.ball([side * 0.082, 1.6 + hY, -0.002 + hZ], 0.012, 0.028, 0.017, 2, skin, SKIN, face ? 5 : 4, face ? 4 : 3);
+      if (hero) s.ball([side * 0.083, 1.6 + hY, -0.002 + hZ], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 4, 3); // ear inner (hero only)
     }
-    s.ball([0, 1.587, 0.099], 0.0095, 0.029, 0.011, 2, skin, SKIN, 8, 6);
-    if (hero) s.ball([0, 1.576, 0.107], 0.0085, 0.008, 0.008, 2, skin, SKIN, 8, 5); // nose tip
-    s.ball([0, 1.569, 0.102], 0.0165, 0.01, 0.0125, 2, skin, SKIN, 10, 5);
-    if (hero) s.ball([0, 1.551, 0.096], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 8, 3); // upper lip
-    s.ball([0, 1.545, 0.094], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, 10, 4);
-    if (hero) s.ball([0, 1.541, 0.087], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 8, 3); // lower lip
+    s.ball([0, 1.587 + hY, 0.099 + hZ], 0.0095, 0.029, 0.011, 2, skin, SKIN, hero ? 8 : 4, hero ? 6 : 3);
+    if (face) s.ball([0, 1.576 + hY, 0.107 + hZ], 0.0085, 0.008, 0.008, 2, skin, SKIN, 5, 4); // nose tip
+    s.ball([0, 1.569 + hY, 0.102 + hZ], 0.0165, 0.01, 0.0125, 2, skin, SKIN, face ? 7 : 4, face ? 4 : 3);
+    if (hero) s.ball([0, 1.551 + hY, 0.096 + hZ], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 5, 2); // upper lip
+    s.ball([0, 1.545 + hY, 0.094 + hZ], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, face ? 7 : 4, face ? 3 : 2);
+    if (hero) s.ball([0, 1.541 + hY, 0.087 + hZ], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 5, 2); // lower lip
   }
 
   // hair, in four cuts, then what is worn on the head
-  s.ball([0, 1.614, -0.004], 0.089, 0.112, 0.102, 2, hair, HAIR, n, near ? 14 : 6, (x, y, z) => y > 1.662 || (z < 0.015 && y > 1.565) || (z < -0.05 && y > 1.53));
+  if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
+  else s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.108, 0.1, 2, hair, HAIR, 3, 2, (x, y, z) => y > (1.666 + hY) || z < (0.01 + hZ));
   if (look.hair === 'long') s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
-  if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, 12, 7); }
+  if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
   if (look.hair === 'curly') {
-    for (let i = 0; i < (near ? 34 : 10); i++) {
-      const y = 0.95 - (i + 0.5) / (near ? 34 : 10) * 1.15, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.4;
+    const curls = (detail && hero) ? 20 : detail ? 6 : 0;
+    for (let i = 0; i < curls; i++) {
+      const y = 0.95 - (i + 0.5) / curls * 1.15, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.4;
       const p = [Math.cos(q) * r * 0.088, 1.62 + y * 0.108, Math.sin(q) * r * 0.098 - 0.006];
-      if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 7, 4);
+      if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 4, 2);
     }
   }
-  if (look.hair === 'short' && near && look.role === 'hero') { // hero: readable hair strands at eye level
-    for (let i = 0; i < 9; i++) {
-      const q = -1.2 + i * 0.3;
+  if (look.hair === 'short' && near && (hero || detail)) { // readable short hair strands
+    const count = hero ? 9 : 3;
+    for (let i = 0; i < count; i++) {
+      const q = -1.0 + i * (2.0 / Math.max(1, count - 1));
       const px = Math.sin(q) * 0.078, pz = Math.cos(q) * 0.09;
       if (pz < -0.01) continue;
-      s.tube([[px * 0.9, 1.69, pz * 0.85, 0.012, 0.008, 2], [px, 1.64, pz, 0.013, 0.01, 2], [px * 1.02, 1.605, pz * 0.98, 0.008, 0.006, 2]], 6, hair, HAIR);
+      s.tube([[px * 0.9, 1.69, pz * 0.85, 0.011, 0.007, 2], [px, 1.64, pz, 0.012, 0.009, 2], [px * 1.02, 1.605, pz * 0.98, 0.007, 0.005, 2]], 4, hair, HAIR);
     }
   }
   if (look.gear === 'udeng') {
@@ -459,46 +941,58 @@ export function personShape(look, near = true) {
     s.tube([[0, 1.648, -0.002, 0.093, 0.106, 2], [0, 1.678, -0.002, 0.089, 0.102, 2]], n, accent, CLOTH);
   }
   if (look.flower && near) {
-    for (let i = 0; i < 5; i++) s.ball([-0.092, 1.642 + 0.019 * Math.sin(i * 1.2566), 0.028 + 0.019 * Math.cos(i * 1.2566)], 0.007, 0.014, 0.014, 2, rgb(look.flower), FLAT, 8, 4);
-    s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 6, 3);
+    for (let i = 0; i < (detail ? 5 : 4); i++) s.ball([-0.092, 1.642 + 0.019 * Math.sin(i * 1.2566), 0.028 + 0.019 * Math.cos(i * 1.2566)], 0.007, 0.014, 0.014, 2, rgb(look.flower), FLAT, detail ? 5 : 4, 2);
+    s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 4, 2);
   }
 
   // arms and hands
+  const limb = hero ? (detail ? 10 : near ? 7 : 5) : (detail ? 4 : 3);
   for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
     const x = d => side * (sw + d), sleeve = long ? body : skin, sleeveMat = long ? bodyMat : SKIN, r = woman ? 1.0 : 1.18;
-    s.ball([x(-0.008), 1.366, 0], 0.052 * r, 0.062, 0.052 * r, up, body, bodyMat, n >> 1, 6);
-    s.tube([[x(0.022), 1.11, 0, 0.033 * r, 0.033 * r, up, fore, 0.5], [x(0.013), 1.24, 0, 0.042 * r, 0.042 * r, up], [x(0), 1.38, 0, 0.049 * r, 0.049 * r, up]], near ? 12 : 6, sleeve, sleeveMat);
-    if (look.topKind === 'tee') s.tube([[x(0.012), 1.25, 0, 0.047, 0.047, up], [x(0), 1.385, 0, 0.055, 0.055, up]], near ? 12 : 6, top, CLOTH);
-    s.tube([[x(0.032), 0.858, 0, 0.023 * r, 0.02, fore], [x(0.029), 0.96, 0, 0.033 * r, 0.03, fore], [x(0.022), 1.115, 0, 0.035 * r, 0.035 * r, fore, up, 0.5]], near ? 12 : 6, sleeve, sleeveMat);
-    s.ball([x(0.033), 0.815, 0], 0.016, 0.047, 0.031, fore, skin, SKIN, near ? 10 : 6, 6);
-    if (near) {
-      for (const z of [-0.021, -0.007, 0.007, 0.021]) s.tube([[x(0.033), 0.732 + Math.abs(z) * 0.4, z, 0.0058, 0.0058, fore], [x(0.033), 0.79, z, 0.0076, 0.0076, fore]], 6, skin, SKIN);
-      s.tube([[x(0.022), 0.772, 0.04, 0.0072, 0.0072, fore], [x(0.031), 0.826, 0.025, 0.012, 0.012, fore]], 6, skin, SKIN);
-    }
+    if (hero || detail) s.ball([x(-0.008), 1.366, 0], 0.052 * r, 0.062, 0.052 * r, up, body, bodyMat, Math.max(4, n >> 1), 4);
+    s.tube([[x(0.022), 1.11, 0, 0.033 * r, 0.033 * r, up, fore, 0.5], [x(0.013), 1.24, 0, 0.042 * r, 0.042 * r, up], [x(0), 1.38, 0, 0.049 * r, 0.049 * r, up]], limb, sleeve, sleeveMat);
+    if (look.topKind === 'tee' && (hero || detail)) s.tube([[x(0.012), 1.25, 0, 0.047, 0.047, up], [x(0), 1.385, 0, 0.055, 0.055, up]], limb, top, CLOTH);
+    s.tube([[x(0.032), 0.858, 0, 0.023 * r, 0.02, fore], [x(0.029), 0.96, 0, 0.033 * r, 0.03, fore], [x(0.022), 1.115, 0, 0.035 * r, 0.035 * r, fore, up, 0.5]], limb, sleeve, sleeveMat);
+    s.ball([x(0.033), 0.815, 0], 0.016, 0.047, 0.031, fore, skin, SKIN, detail ? 8 : 5, detail ? 5 : 4);
+    if (detail && hero) {
+    const fingers = [-0.021, -0.007, 0.007, 0.021];
+    for (const z of fingers) s.tube([[x(0.033), 0.732 + Math.abs(z) * 0.35, z, 0.0058, 0.0058, fore], [x(0.033), 0.79, z, 0.0074, 0.0074, fore]], 5, skin, SKIN);
+    s.tube([[x(0.022), 0.772, 0.04, 0.0072, 0.0072, fore], [x(0.031), 0.826, 0.025, 0.012, 0.012, fore]], 5, skin, SKIN);
+  }
   }
 
   // legs, feet, sandals
   const trousers = look.bottomKind === 'trousers', shorts = look.bottomKind === 'shorts';
   for (const [side, thigh, shin, foot] of [[1, 7, 8, 11], [-1, 9, 10, 12]]) {
     const x = side * 0.095 * k;
-    if (!sarong) s.tube([[x, 0.49, 0, 0.049, 0.05, thigh, shin, 0.5], [x, 0.7, 0, 0.064, 0.066, thigh], [x, 0.88, 0, 0.078, 0.08, thigh], [x, 0.93, 0, 0.068, 0.072, thigh, 0, 0.5]], near ? 12 : 6, trousers || shorts ? bottom : skin, trousers || shorts ? CLOTH : SKIN);
+    if (!sarong) s.tube([[x, 0.49, 0, 0.049, 0.05, thigh, shin, 0.5], [x, 0.7, 0, 0.064, 0.066, thigh], [x, 0.88, 0, 0.078, 0.08, thigh], [x, 0.93, 0, 0.068, 0.072, thigh, 0, 0.5]], limb, trousers || shorts ? bottom : skin, trousers || shorts ? CLOTH : SKIN);
     const calf = [[x, 0.065, 0, 0.029, 0.03, shin], [x, 0.16, 0, 0.031, 0.033, shin], [x, 0.34, -0.009, 0.051, 0.054, shin]];
-    s.tube(sarong ? calf : [...calf, [x, 0.5, 0, 0.049, 0.05, shin, thigh, 0.5]], near ? 12 : 6, trousers ? bottom : skin, trousers ? CLOTH : SKIN);
-    s.ball([x, 0.046, 0.04], 0.043, 0.036, 0.105, foot, skin, SKIN, near ? 12 : 6, 6);
-    if (look.sandals !== 'bare') {
-      s.ball([x, 0.013, 0.042], 0.054, 0.013, 0.126, foot, rgb(look.sandals), FLAT, near ? 12 : 6, 4);
-      if (near) s.ball([x, 0.076, 0.07], 0.043, 0.009, 0.013, foot, rgb(look.sandals), FLAT, 8, 3);
+    s.tube(sarong ? calf : [...calf, [x, 0.5, 0, 0.049, 0.05, shin, thigh, 0.5]], limb, trousers ? bottom : skin, trousers ? CLOTH : SKIN);
+    if (hero || detail) {
+      s.ball([x, 0.046, 0.04], 0.043, 0.036, 0.105, foot, skin, SKIN, detail ? 5 : 3, 2);
+      if (look.sandals !== 'bare') {
+        s.ball([x, 0.013, 0.042], 0.054, 0.013, 0.126, foot, rgb(look.sandals), FLAT, detail ? 5 : 3, 2);
+        if (hero) s.ball([x, 0.076, 0.07], 0.043, 0.009, 0.013, foot, rgb(look.sandals), FLAT, 6, 3);
+      }
+    } else {
+      s.ball([x, 0.03, 0.04], 0.04, 0.03, 0.1, foot, look.sandals !== 'bare' ? rgb(look.sandals) : skin, look.sandals !== 'bare' ? FLAT : SKIN, 3, 2);
     }
   }
 
   // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
   if (sarong) {
     const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
-    const wrap = (rows, more, colour, mat) => s.tube(rows.map(([y, rx, rz]) => [0, y, 0, (rx + more) * k, (rz + more) * k, 0, side, give(y)]), near ? 22 : 9, colour, mat);
-    const rows = [[0.125, woman ? 0.135 : 0.155, 0.11], [0.3, woman ? 0.128 : 0.145, 0.108], [0.55, woman ? 0.14 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.9, woman ? 0.172 : 0.155, 0.11], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]];
+    const wrapSeg = hero ? (detail ? 18 : near ? 10 : 7) : (detail ? 6 : 5);
+    const wrap = (rows, more, colour, mat) => s.tube(rows.map(([y, rx, rz]) => [0, y, 0, (rx + more) * k, (rz + more) * k, 0, side, give(y)]), wrapSeg, colour, mat);
+    const rows = hero ? [[0.125, woman ? 0.135 : 0.155, 0.11], [0.3, woman ? 0.128 : 0.145, 0.108], [0.55, woman ? 0.14 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.9, woman ? 0.172 : 0.155, 0.11], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]]
+      : detail ? [[0.125, woman ? 0.135 : 0.155, 0.11], [0.4, woman ? 0.135 : 0.148, 0.11], [0.75, woman ? 0.158 : 0.158, 0.113], [0.98, woman ? 0.158 : 0.15, 0.104], [1.035, woman ? 0.122 : 0.14, 0.1]]
+      : [[0.125, woman ? 0.135 : 0.155, 0.11], [0.55, woman ? 0.14 : 0.148, 0.11], [0.9, woman ? 0.172 : 0.155, 0.11], [1.035, woman ? 0.122 : 0.14, 0.1]];
     wrap(rows, 0, bottom, cloth);
-    if (near) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 8, bottom.map(c => Math.min(1, c * 1.25)), cloth);
-    if (look.saput || look.role === 'hero') wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero: poleng saput over batik sarong
+    if (hero && detail) s.tube([[0.02, 0.135, 0.116, 0.03, 0.006, 0, 7, give(0.135)(0.02)], [0.016, 0.55, 0.113, 0.024, 0.006, 0, 7, give(0.55)(0.02)], [0.012, 0.98, 0.104, 0.018, 0.006, 0]], 6, bottom.map(c => Math.min(1, c * 1.25)), cloth);
+    if (look.saput || look.role === 'hero') {
+      if (hero) wrap([[0.62, 0.152, 0.116], [0.8, 0.164, 0.12], [0.98, 0.154, 0.11], [1.03, 0.142, 0.104]], 0.006, look.saput ? [1, 1, 1] : [0.96, 0.93, 0.86], POLENG); // hero: poleng saput
+      else if (detail) wrap([[0.7, 0.16, 0.118], [1.0, 0.15, 0.106]], 0.006, [1, 1, 1], POLENG); // guide saput only when readable
+    }
     wrap([[0.985, woman ? 0.155 : 0.15, 0.106], [1.035, woman ? 0.124 : 0.142, 0.102]], 0.009, accent, CLOTH);
   }
   if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
@@ -520,6 +1014,14 @@ export function posture(state, look, t, ph) {
     p.ar = 0.42 + 0.16 * sin(t * 2.7); p.er = 1.08 + 0.34 * sin(t * 3.9); p.al = 0.14; p.el = 0.5; p.nod = 0.07 * sin(t * 4.6); p.or = 0.18;
   } else if (state === 'wave') {
     p.or = 2.3; p.er = 0.2; p.wave = 0.5 * sin(t * 9); p.turn = -0.08;
+  } else if (state === 'ride') {                                                  // astride a scooter, feet on its board
+    p.lean = 0.2; p.nod = -0.02; p.tl = p.tr = 1.36; p.kl = p.kr = 1.42; p.al = p.ar = 1.36; p.el = p.er = 0.16; p.ol = p.or = 0.12;
+  } else if (state === 'pedal') {
+    const turn = s => (1 + sin(ph + s)) / 2;
+    p.lean = 0.42; p.al = p.ar = 1.36; p.el = p.er = 0.2; p.ol = p.or = 0.06;
+    p.tl = 0.5 + 0.75 * turn(0); p.kl = 0.45 + 1.0 * turn(0); p.tr = 0.5 + 0.75 * turn(Math.PI); p.kr = 0.45 + 1.0 * turn(Math.PI);
+  } else if (state === 'sail') {                                                  // on a bench, both hands ahead
+    p.lean = 0.1; p.tl = p.tr = 1.4; p.kl = p.kr = 1.2; p.al = p.ar = 0.95; p.el = p.er = 0.55; p.ol = p.or = 0.02;
   } else if (state === 'work' && role === 'elder') {
     p.lean = 0.6; p.al = 0.95; p.ar = 0.9; p.el = 0.3 + 0.28 * sin(t * 2.2); p.er = 0.45 + 0.28 * sin(t * 2.2 + 1); p.tl = 0.16; p.kl = p.kr = 0.26; p.nod = 0.1;
   } else if (state === 'work' && role === 'fisher') {                             // mending the net
@@ -543,11 +1045,12 @@ export function joint([x, y, z], ax = 0, ay = 0, az = 0) {
   const g = cz * sy * cx + sz * sx, h = sz * sy * cx - cz * sx, i = cy * cx;
   return [a, b, c, 0, d, e, f, 0, g, h, i, 0, x - a * x - d * y - g * z, y - b * x - e * y - h * z, z - c * x - f * y - i * z, 1];
 }
+const SEAT = 0.86;                                    // metres from the sole to what one sits on
 const UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /// The 13 bone matrices of a posture, and how high the lower sole stands (the figure is set down by that much).
 export function skeleton(p, breath = 0, k = 1) {
-  const sw = 0.19 * k, hips = UNIT, chest = multiply(hips, joint([0, 1.02, 0], p.lean)), bones = [hips, chest];
+  const sw = 0.19 * k, hips = [...UNIT], chest = multiply(hips, joint([0, 1.02, 0], p.lean)), bones = [hips, chest];
   chest[13] += breath;
   bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn)));
   for (const [side, a, o, e] of [[1, p.al, p.ol, p.el], [-1, p.ar, p.or, p.er]]) {
@@ -571,57 +1074,235 @@ layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec3 aColor;
 layout(location = 3) in vec4 aData;
+layout(location = 4) in vec2 aUv;
 uniform mat4 uViewProj, uBones[13];
+uniform vec4 uExpr;     // talk, smile, surprise, blink
+uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 mat4 bone() { return uBones[int(aData.y)] * (1.0 - aData.w) + uBones[int(aData.z)] * aData.w; }
 `;
 const CREW_VS = SKINNED + `
 out vec3 vWorld, vNormal, vColor, vLocal;
+out vec2 vUv;
 out float vMat;
 void main() {
-  mat4 m = bone();
-  vec4 world = m * vec4(aPos, 1.0);
-  vWorld = world.xyz; vNormal = mat3(m) * aNormal; vColor = aColor; vLocal = aPos; vMat = aData.x;
+  vec3 pos = aPos;
+  int m = int(aData.x + 0.5);
+  // Subtle facial blendshapes & visemes for the hero only (no CPU vertex re-upload!)
+  if (uMove.w > 0.5 && int(aData.y) == 2) {
+    float talk = uExpr.x, smile = uExpr.y, surprise = uExpr.z, blink = uExpr.w;
+    if (m == 12) {                                                      // upper eyelid blink
+      pos.y -= blink * 0.0115 * smoothstep(1.608, 1.622, aPos.y + 0.008);
+      pos.z += blink * 0.0022;
+    } else if (m == 9) {                                                // eyebrow lift on surprise/talk
+      pos.y += (surprise * 0.0065 + talk * 0.0025 * sin(uMove.z * 3.7)) * smoothstep(0.06, 0.09, aPos.z);
+    } else if (aPos.z > 0.065) {
+      float lipZone = smoothstep(0.025, 0.0, abs(aPos.x)) * smoothstep(1.560, 1.542, aPos.y) * smoothstep(1.515, 1.530, aPos.y);
+      float visemeOpen = talk * (0.45 + 0.55 * abs(sin(uMove.z * 9.5 + sin(uMove.z * 4.1) * 1.4)));
+      float lowerJaw = smoothstep(1.547, 1.534, aPos.y);
+      pos.y -= lowerJaw * lipZone * (visemeOpen * 0.0095 + surprise * 0.006);
+      pos.z += lowerJaw * lipZone * visemeOpen * 0.0022;
+      float corner = smoothstep(0.008, 0.024, abs(aPos.x)) * smoothstep(0.022, 0.0, abs(aPos.y - 1.546));
+      pos.y += corner * smile * 0.0038;                                 // gentle warm smile lift
+      pos.x += sign(aPos.x) * corner * (smile * 0.0018 - visemeOpen * 0.0015);
+    }
+  }
+  // Subtle cloth ripple while walking/running on hero sarong/poleng
+  if (uMove.w > 0.5 && (m == 0 || m == 3 || m == 4) && aPos.y < 0.96 && uMove.x > 0.05) {
+    float hang = clamp((0.96 - aPos.y) / 0.85, 0.0, 1.0);
+    pos.z += sin(aPos.y * 14.0 - uMove.y * 2.0 + aPos.x * 16.0) * 0.008 * hang * uMove.x;
+  }
+  mat4 m4 = bone();
+  vec4 world = m4 * vec4(pos, 1.0);
+  vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = pos; vUv = aUv; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
 const CREW_FS = COMMON + `
 in vec3 vWorld, vNormal, vColor, vLocal;
+in vec2 vUv;
 in float vMat;
+uniform highp sampler2DArray uHeroTex;
+uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 out vec4 outColor;
+
+// Screen-space cotangent normal perturbation (zero extra vertex tangent attribute needed).
+vec3 perturb(vec3 N, vec3 p, vec2 uv, vec2 nxy, float strength) {
+  vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+  vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
+  vec3 dp2perp = cross(dp2, N), dp1perp = cross(N, dp1);
+  vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+  float inv = inversesqrt(max(dot(T, T), dot(B, B)) + 1e-8);
+  vec3 mapN = vec3(nxy * strength, 1.0);
+  return normalize(T * (mapN.x * inv) + B * (mapN.y * inv) + N * mapN.z);
+}
+
+float ggx(float ndh, float rough) {
+  float a = max(0.03, rough * rough), a2 = a * a;
+  float d = ndh * ndh * (a2 - 1.0) + 1.0;
+  return a2 / max(3.14159 * d * d, 1e-4);
+}
+
 void main() {
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld), albedo = vColor;
   int m = int(vMat + 0.5);
+  bool hero = uMove.w > 0.5;
+  if (!gl_FrontFacing && (m == 7 || m == 8 || m == 9)) N = -N;
   float around = atan(vLocal.x, vLocal.z) * 0.14;                     // metres round the waist
-  if (m == 3) {                                                        // poleng: black, white, and grey where they cross
+  float rough = 0.72, specStr = 0.04, sheenStr = 0.0;
+
+  if (m == 7 || m == 8 || m == 9) {                                   // alpha-test hair, beard & eyebrow strand cards
+    vec4 strand = texture(uHeroTex, vec3(vUv.x, vUv.y, 2.0));
+    float alpha = strand.r * (m == 8 ? 0.88 : m == 9 ? 0.94 : 1.0);
+    if (alpha < (m == 8 ? 0.36 : 0.40)) discard;
+    float tipShade = mix(0.66, 1.08, strand.b);
+    albedo = vColor * tipShade * (0.85 + 0.3 * strand.g);
+    if (m == 8) albedo = mix(albedo, vec3(0.45, 0.32, 0.24), (1.0 - strand.b) * 0.18);
+    rough = 0.42;
+    vec3 L = normalize(uSunDir), H = normalize(L + V);
+    vec3 T = normalize(cross(N, vec3(0.0, 1.0, 0.0)) + vec3(0.001, 0.0, 0.0));
+    vec3 bitan = normalize(cross(N, T));
+    vec3 Ts = normalize(bitan + N * (strand.a - 0.5) * 0.28);         // Kajiya-Kay dual-lobe anisotropic glint
+    float tdH = dot(Ts, H), sinTH = sqrt(max(0.0, 1.0 - tdH * tdH));
+    float ndl = max(dot(N, L), 0.0), shade = sunShadow(vWorld, L);
+    float spec1 = pow(sinTH, 48.0) * 0.28, spec2 = pow(sinTH, 14.0) * 0.16;
+    vec3 amb = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+    amb *= mix(vec3(1.0), NIGHT_AMBIENT * 0.72, uNight);
+#endif
+    vec3 col = lin(albedo) * (uSunColor * (ndl * 0.75 + 0.25) * shade * 1.15 + amb * 0.88);
+    col += (uSunColor * spec1 + lin(albedo) * uSunColor * spec2) * shade * (0.3 + 0.7 * ndl);
+    col += lin(albedo) * lamplight(vWorld, N) * 1.1 * uNight;
+    outColor = vec4(finish(col, vWorld), 1.0);
+    return;
+  }
+
+  if (m == 10 && hero) {                                              // glossy cornea, striated iris, pupil & sky reflection
+    vec3 rel = normalize(vLocal - vec3(sign(vLocal.x) * 0.0295, 1.608, 0.0845));
+    float irisR = length(rel.xy);
+    vec3 scl = vec3(0.92, 0.90, 0.88) * (0.82 + 0.18 * smoothstep(-0.35, 0.5, rel.y)); // upper lid shadow AO
+    scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, irisR) * 0.45);     // warm corner tint
+    float ang = atan(rel.y, rel.x);
+    float fiber = 0.82 + 0.34 * sin(ang * 28.0 + sin(ang * 11.0) * 1.4);
+    vec3 irisCol = mix(vec3(0.28, 0.16, 0.09), vec3(0.46, 0.29, 0.15), fiber * smoothstep(0.50, 0.18, irisR));
+    irisCol *= 1.0 - 0.55 * smoothstep(0.40, 0.52, irisR);                            // limbal ring
+    float inIris = (1.0 - smoothstep(0.47, 0.52, irisR)) * step(0.0, rel.z);
+    float inPupil = (1.0 - smoothstep(0.18, 0.22, irisR)) * step(0.0, rel.z);
+    albedo = mix(scl, irisCol, inIris);
+    albedo = mix(albedo, vec3(0.025, 0.02, 0.025), inPupil);
+    vec3 L = normalize(uSunDir), H = normalize(L + V), R = reflect(-V, N);
+    float ndl = max(dot(N, L), 0.0), shade = sunShadow(vWorld, L);
+    float fres = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    vec3 amb = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+    amb *= mix(vec3(1.0), NIGHT_AMBIENT * 0.72, uNight);
+#endif
+    vec3 col = lin(albedo) * (uSunColor * (ndl * 0.85 + 0.15) * shade + amb * 0.9);
+    col = mix(col, skyColor(R) * (0.65 - 0.3 * uNight), fres * 0.55);                // cornea sky reflection
+    col += uSunColor * ggx(max(dot(N, H), 0.0), 0.06) * 0.22 * shade;                 // crisp wet catchlight
+    col += vec3(0.95, 0.97, 1.0) * pow(max(dot(normalize(V + vec3(-0.35, 0.55, 0.4)), N), 0.0), 120.0) * (0.42 - 0.18 * uNight);
+    outColor = vec4(finish(col, vWorld), 1.0);
+    return;
+  }
+
+  if (m == 3) {                                                       // poleng: woven black, white & middle-grey check
     float a = mod(floor(around / 0.048), 2.0), b = mod(floor(vLocal.y / 0.048), 2.0);
-    albedo = a != b ? vec3(0.45) : a > 0.5 ? vec3(0.07) : vec3(0.93);
-  } else if (m == 4) {                                                 // a batik of four petals and a seed
-    vec2 c = vec2(around, vLocal.y) / 0.082, q = fract(vec2(c.x + c.y, c.x - c.y) * 0.707) - 0.5;
-    float d = min(length(vec2(abs(q.x) - 0.25, q.y * 2.1)), length(vec2(q.x * 2.1, abs(q.y) - 0.25))), w = fwidth(c.x) + 0.01;
-    float ink = max(1.0 - smoothstep(0.17 - w, 0.19 + w, d), 1.0 - smoothstep(0.06 - w, 0.06 + w, length(q)));
-    albedo = mix(albedo, vec3(0.93, 0.80, 0.55), ink * clamp(1.4 - w * 3.0, 0.0, 1.0) * 0.85);
+    albedo = a != b ? vec3(0.46, 0.45, 0.43) : a > 0.5 ? vec3(0.08, 0.08, 0.09) : vec3(0.90, 0.89, 0.85);
+    if (hero) {
+      vec4 wv = texture(uHeroTex, vec3(around * 18.0, vLocal.y * 18.0, 1.0));
+      N = perturb(N, vWorld, vec2(around * 18.0, vLocal.y * 18.0), wv.rg * 2.0 - 1.0, 0.26);
+      albedo *= 0.90 + 0.18 * wv.b;
+      rough = 0.82; sheenStr = 0.20;
+    }
+  } else if (m == 4) {                                                // original Balinese kawung batik
+    if (hero) {
+      vec2 buv = vec2(around, vLocal.y) / 0.092;
+      vec4 bt = texture(uHeroTex, vec3(buv, 3.0));
+      vec4 wv = texture(uHeroTex, vec3(buv * 3.5, 1.0));
+      N = perturb(N, vWorld, buv * 3.5, wv.rg * 2.0 - 1.0, 0.24);
+      albedo = mix(albedo, vec3(0.89, 0.75, 0.46), bt.r * 0.86);
+      albedo = mix(albedo, vec3(0.68, 0.46, 0.24), bt.g * 0.45);
+      albedo *= 0.91 + 0.16 * bt.b;
+      rough = 0.76; sheenStr = 0.22;
+    } else {
+      vec2 c = vec2(around, vLocal.y) / 0.082, q = fract(vec2(c.x + c.y, c.x - c.y) * 0.707) - 0.5;
+      float d = min(length(vec2(abs(q.x) - 0.25, q.y * 2.1)), length(vec2(q.x * 2.1, abs(q.y) - 0.25))), w = fwidth(c.x) + 0.01;
+      float ink = max(1.0 - smoothstep(0.17 - w, 0.19 + w, d), 1.0 - smoothstep(0.06 - w, 0.06 + w, length(q)));
+      albedo = mix(albedo, vec3(0.93, 0.80, 0.55), ink * clamp(1.4 - w * 3.0, 0.0, 1.0) * 0.85);
+    }
   } else if (m == 5) {
     albedo = mix(albedo, vec3(1.0), 0.24 * smoothstep(0.3, 0.18, length(fract(vec2(around, vLocal.y) * 36.0) - 0.5)));
   } else if (m == 2) {
     albedo *= 0.82 + 0.3 * hash21(floor(vec2(atan(vLocal.x, vLocal.z) * 46.0, vLocal.y * 24.0)));
+    rough = 0.46;
+  } else if (m == 0 && hero) {                                        // woven cotton/linen with micro-weave & sheen
+    vec2 wuv = vec2(vLocal.x + vLocal.z, vLocal.y) * 14.0;
+    vec4 wv = texture(uHeroTex, vec3(wuv, 1.0));
+    N = perturb(N, vWorld, wuv, wv.rg * 2.0 - 1.0, 0.28);
+    albedo *= 0.90 + 0.18 * wv.b;
+    rough = 0.84; sheenStr = 0.24;
+  } else if ((m == 1 || m == 12) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
+    vec2 suv = vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2);
+    vec4 sk = texture(uHeroTex, vec3(suv * 6.0, 0.0));
+    N = perturb(N, vWorld, suv * 6.0, sk.rg * 2.0 - 1.0, 0.18);
+    albedo *= 0.94 + 0.10 * sk.a;
+    // Slight T-zone shine on forehead & nose bridge/tip
+    float nose = smoothstep(0.025, 0.0, abs(vLocal.x)) * smoothstep(0.078, 0.106, vLocal.z) * smoothstep(1.56, 1.59, vLocal.y) * smoothstep(1.64, 1.61, vLocal.y);
+    float brow = smoothstep(0.055, 0.0, abs(vLocal.x)) * smoothstep(0.06, 0.09, vLocal.z) * smoothstep(1.62, 1.645, vLocal.y) * smoothstep(1.67, 1.65, vLocal.y);
+    float tzone = clamp(nose + brow * 0.75, 0.0, 1.0);
+    rough = mix(0.56 + 0.08 * sk.b, 0.34, tzone);
+    specStr = mix(0.045, 0.11, tzone);
+  } else if (m == 11 && hero) {                                       // hydrated lips
+    rough = 0.28; specStr = 0.14;
   }
-  if (m == 0 || m == 4 || m == 5) albedo *= 1.0 - 0.13 * smoothstep(0.35, 1.0, sin(around * 64.0 + sin(vLocal.y * 13.0) * 2.2)) * (vLocal.y < 1.0 ? 1.0 : 0.45);
-  float ndl = dot(N, uSunDir), shade = sunShadow(vWorld, uSunDir), ao = 0.74 + 0.26 * smoothstep(-0.9, 0.5, N.y);
+
+  // Cloth animated folds (motion-reactive normal crease + gentle AO darkening)
+  if ((m == 0 || m == 3 || m == 4) && hero) {
+    float foldFreq = m == 0 ? 48.0 : 62.0;
+    float foldWave = sin(around * foldFreq + sin(vLocal.y * 12.0 - uMove.y * (1.0 + uMove.x * 0.8)) * 2.2);
+    float foldMask = vLocal.y < 1.0 ? 1.0 : 0.42;
+    albedo *= 1.0 - 0.11 * smoothstep(0.25, 1.0, foldWave) * foldMask;
+    N = normalize(N + vec3(cos(around * foldFreq) * 0.06 * foldMask, 0.0, 0.0));
+  } else if (m == 0 || m == 4 || m == 5) {
+    albedo *= 1.0 - 0.13 * smoothstep(0.35, 1.0, sin(around * 64.0 + sin(vLocal.y * 13.0) * 2.2)) * (vLocal.y < 1.0 ? 1.0 : 0.45);
+  }
+
+  vec3 L = normalize(uSunDir), H = normalize(L + V);
+  float ndl = dot(N, L), ndv = max(dot(N, V), 0.0), shade = sunShadow(vWorld, L), ao = 0.74 + 0.26 * smoothstep(-0.9, 0.5, N.y);
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
 #ifdef NIGHT
-  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
-  ambient += vec3(0.035, 0.04, 0.07) * uNight;                        // so that nobody is lost in the dark
+  ambient *= mix(vec3(1.0), hero ? NIGHT_AMBIENT * 0.65 : NIGHT_AMBIENT, uNight);
+  ambient += (hero ? vec3(0.015, 0.019, 0.036) : vec3(0.035, 0.04, 0.07)) * uNight;
 #endif
-  float diffuse = m == 1 ? clamp((ndl + 0.3) / 1.3, 0.0, 1.0) : max(ndl, 0.0);
-  vec3 col = lin(albedo) * (uSunColor * diffuse * shade * 1.35 + ambient * 0.95 * ao);
-  if (m == 1) col += lin(albedo) * vec3(0.42, 0.07, 0.03) * smoothstep(0.5, 0.0, abs(ndl)) * (0.35 + 0.65 * shade);   // blood under the skin
-  col += lin(albedo) * lamplight(vWorld, N) * 1.8 * uNight;
-  col += pow(1.0 - max(dot(N, V), 0.0), 3.0) * mix(uZenith, uSunColor, 0.3) * (0.11 + 0.12 * uNight);                 // rim
+  bool isSkin = m == 1 || m == 12 || m == 11;
+  float diffuse = isSkin ? clamp((ndl + 0.32) / 1.32, 0.0, 1.0) : max(ndl, 0.0);
+  float sunGain = hero ? mix(1.18, 0.75, uNight) : 1.35;
+  vec3 col = lin(albedo) * (uSunColor * diffuse * shade * sunGain + ambient * (hero ? 0.88 : 0.95) * ao);
+  if (isSkin) {
+    // Subsurface scattering warm terminator + subtle ear/nose backlight glow
+    float sss = smoothstep(0.45, 0.0, abs(ndl)) * (0.35 + 0.65 * shade);
+    float back = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * (1.0 - ndv) * 0.35;
+    col += lin(albedo) * vec3(0.46, 0.11, 0.04) * (sss * (hero ? 0.85 : 1.0) + back) * (1.0 - uNight * 0.7);
+  }
+  if (hero) {
+    // Soft GGX specular (skin T-zone, lips, hair) + velvety cloth edge sheen
+    col += uSunColor * ggx(max(dot(N, H), 0.0), rough) * specStr * shade * max(ndl, 0.0);
+    if (sheenStr > 0.0) col += mix(uHorizon, uSunColor, 0.3) * pow(1.0 - ndv, 3.0) * sheenStr * (0.35 + 0.65 * max(ndl, 0.0)) * (1.0 - 0.55 * uNight);
+    if (m == 2) {
+      vec3 Ts = normalize(cross(N, vec3(1.0, 0.0, 0.0)) + vec3(0.0, 0.001, 0.0));
+      float sinTH = sqrt(max(0.0, 1.0 - dot(Ts, H) * dot(Ts, H)));
+      col += uSunColor * pow(sinTH, 36.0) * 0.18 * shade * max(ndl, 0.0);
+    }
+  }
+  col += lin(albedo) * lamplight(vWorld, N) * (hero ? 1.15 : 1.8) * uNight;
+  col += pow(1.0 - ndv, 3.0) * mix(uZenith, uSunColor, 0.3) * (hero ? (0.08 + 0.04 * uNight) : (0.11 + 0.12 * uNight));
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
 const SHADE_VS = SKINNED + `
 uniform vec3 uSun;
 uniform float uGround;
 void main() {
+  int m = int(aData.x + 0.5);
+  if (m == 7 || m == 8 || m == 9 || m == 10 || m == 12) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 world = bone() * vec4(aPos, 1.0);
   vec3 sun = normalize(vec3(uSun.x, max(uSun.y, 0.45), uSun.z));
   world.xyz -= sun * ((world.y - uGround) / sun.y);                   // thrown flat on the ground, away from the sun
@@ -637,12 +1318,125 @@ void main() {
   outColor = vec4(0.02, 0.03, 0.08, uDark);
 }`;
 
-function upload(gl, { vertices, indices }) {
+/// Procedural 2D texture array for the hero (skin pores, cloth weave, alpha-test hair strands, original batik).
+/// Size ≤ 512 px desktop / 256 px mobile (well under 1024 px hero budget), zero external downloads.
+function buildHeroTextures(gl, mobile) {
+  const S = mobile ? 256 : 512;
+  const data = new Uint8Array(S * S * 4 * 4);
+  const hash = (x, y, s) => {
+    let h = Math.imul(x * 374761393 + y * 668265263 + s * 1442695041, 1274126177);
+    h = (h ^ (h >>> 13)) >>> 0;
+    return (h & 65535) / 65535;
+  };
+  const vnoise = (x, y, cells, seed) => {
+    const fx = x * cells / S, fy = y * cells / S, ix = Math.floor(fx), iy = Math.floor(fy);
+    const u = fx - ix, v = fy - iy, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    const x0 = ((ix % cells) + cells) % cells, x1 = (x0 + 1) % cells;
+    const y0 = ((iy % cells) + cells) % cells, y1 = (y0 + 1) % cells;
+    const a = hash(x0, y0, seed), b = hash(x1, y0, seed), c = hash(x0, y1, seed), d = hash(x1, y1, seed);
+    return (a + (b - a) * su) + ((c + (d - c) * su) - (a + (b - a) * su)) * sv;
+  };
+  const clamp255 = v => Math.max(0, Math.min(255, Math.round(v * 255)));
+
+  // Layer 0: Skin pores + micro-relief normal map (RG normal, B roughness, A cavity AO)
+  const skinH = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const p1 = vnoise(x, y, 48, 11), p2 = vnoise(x, y, 96, 23), fine = vnoise(x, y, 16, 37);
+    const pore = Math.max(0, 1 - Math.abs(p1 * 2 - 1) * 5.0) * 0.45 + (p2 - 0.5) * 0.35 + (fine - 0.5) * 0.25;
+    skinH[y * S + x] = 0.5 + pore * 0.45;
+  }
+  let off = 0;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const hL = skinH[y * S + ((x - 1 + S) % S)], hR = skinH[y * S + ((x + 1) % S)];
+    const hD = skinH[((y - 1 + S) % S) * S + x], hU = skinH[((y + 1) % S) * S + x];
+    data[off++] = clamp255((hL - hR) * 2.2 + 0.5);
+    data[off++] = clamp255((hD - hU) * 2.2 + 0.5);
+    data[off++] = clamp255(0.45 + vnoise(x, y, 24, 41) * 0.4);
+    data[off++] = clamp255(0.62 + skinH[y * S + x] * 0.38);
+  }
+
+  // Layer 1: Cloth plain/twill weave normal map (RG normal, B thread brightness, A slub)
+  const weaveH = new Float32Array(S * S);
+  const f = S / 32;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const gx = Math.sin(x / S * TAU * 32), gy = Math.sin(y / S * TAU * 32);
+    const over = (Math.floor(x / f * 2) + Math.floor(y / f * 2)) & 1;
+    const thread = over ? 0.5 + 0.32 * gx : 0.5 + 0.32 * gy;
+    weaveH[y * S + x] = thread + (vnoise(x, y, 32, 53) - 0.5) * 0.14;
+  }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const hL = weaveH[y * S + ((x - 1 + S) % S)], hR = weaveH[y * S + ((x + 1) % S)];
+    const hD = weaveH[((y - 1 + S) % S) * S + x], hU = weaveH[((y + 1) % S) * S + x];
+    data[off++] = clamp255((hL - hR) * 2.8 + 0.5);
+    data[off++] = clamp255((hD - hU) * 2.8 + 0.5);
+    data[off++] = clamp255(0.32 + weaveH[y * S + x] * 0.62);
+    data[off++] = clamp255(0.5 + (vnoise(x, y, 12, 61) - 0.5) * 0.6);
+  }
+
+  // Layer 2: Hair / beard / eyebrow alpha-test strands (R alpha, G ID shade, B root->tip, A tangent shift)
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S; // v=0 root, v=1 tip
+    const strandFreq = 30;
+    const su = u * strandFreq + Math.sin(v * 7.5 + u * 5.0) * 0.35;
+    const id = Math.floor(su), local = su - id;
+    const sRand = hash(id, 7, 71), sLen = 0.68 + 0.32 * hash(id, 13, 73);
+    const width = Math.max(0.08, (0.44 - v * 0.24) * (1 - Math.max(0, (v - sLen) / 0.25)));
+    const dist = Math.abs(local - 0.5);
+    const edgeFade = Math.min(1, Math.min(u, 1 - u) * 7.5);
+    const tipFade = Math.max(0, Math.min(1, (sLen - v) * 6.5));
+    const alpha = (dist < width ? (1 - Math.pow(dist / width, 2)) : 0) * edgeFade * tipFade;
+    data[off++] = clamp255(alpha > 0.04 ? Math.min(1, alpha * 1.35) : 0);
+    data[off++] = clamp255(0.4 + sRand * 0.6);
+    data[off++] = clamp255(v);
+    data[off++] = clamp255(0.25 + hash(id, 19, 79) * 0.5);
+  }
+
+  // Layer 3: Original Balinese kawung-inspired batik (R gold wax ink, G warm accent, B cotton grain, A edge wear)
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S;
+    const rx = (u + v) % 1, ry = ((u - v) % 1 + 1) % 1;
+    const qx = rx - 0.5, qy = ry - 0.5;
+    const p1 = Math.hypot((Math.abs(qx) - 0.26) * 1.0, qy * 2.05);
+    const p2 = Math.hypot(qx * 2.05, (Math.abs(qy) - 0.26) * 1.0);
+    const petal = Math.min(p1, p2);
+    const ring = Math.abs(petal - 0.165);
+    const ink = (petal < 0.175 ? 1 - Math.max(0, (petal - 0.145) / 0.03) : 0);
+    const seedDot = Math.hypot(qx, qy) < 0.068 ? 1 : 0;
+    const cornerDot = Math.hypot(Math.abs(qx) - 0.5, Math.abs(qy) - 0.5) < 0.055 ? 1 : 0;
+    const outline = ring < 0.02 ? 1 - ring / 0.02 : 0;
+    const grain = 0.5 + 0.5 * Math.sin(u * TAU * 48) * Math.sin(v * TAU * 48);
+    data[off++] = clamp255(Math.max(outline * 0.92, seedDot * 0.95, cornerDot * 0.85));
+    data[off++] = clamp255(ink * 0.72);
+    data[off++] = clamp255(0.42 + grain * 0.48);
+    data[off++] = clamp255(vnoise(x, y, 20, 91));
+  }
+
+  const tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE5);
+  gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
+  gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, S, S, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.activeTexture(gl.TEXTURE0);
+  return tex;
+}
+
+function upload(gl, { vertices, indices, uvs }) {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   [[3, 0], [3, 12], [3, 24], [4, 36]].forEach(([size, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 52, offset); });
+  if (uvs && uvs.length === (vertices.length / 13) * 2) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 8, 0);
+  } else {
+    gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, 0, 0);
+  }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
@@ -656,24 +1450,55 @@ export class Crew {
   /// `others` are bodies already posed by someone else (the animals).
   frame(now, actors, eye, others = []) {
     this.list = [];
+    const mobile = this.world.renderer?.()?.tier?.name === 'mobile';
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
-      if (away > 150) continue;
+      if (away > 150 || a.hidden) continue;
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: dressed(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase), mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = want;
-      const look = m.look, size = look.tall || 1, breath = a.state === 'idle' || a.state === 'talk' ? 0.004 * Math.sin(a.t * 1.9) : 0;
-      const { bones, sole } = skeleton(want, breath, look.slim || 1), ground = this.world.ground(a.x, a.z);
+      const hero = id === 'you';
+      const look = m.look, size = look.tall || 1;
+      const breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
+      const { bones, sole } = skeleton(want, breath, look.slim || 1);
+      // Hero weight transfer & subtle hip shift during idle/talk
+      if (hero && (a.state === 'idle' || a.state === 'talk')) {
+        const sway = Math.sin(a.t * 0.48) * 0.014;
+        bones[0][12] += sway;
+        bones[1][12] -= sway * 0.55;
+      }
+      // Simple ground IK: keep feet planted on local slope height
+      let ground = this.world.ground(a.x, a.z);
+      if (hero) {
+        const fx = Math.cos(a.heading) * 0.095, fz = Math.sin(a.heading) * 0.095;
+        const gL = this.world.ground(a.x - fx, a.z - fz), gR = this.world.ground(a.x + fx, a.z + fz);
+        const avg = (gL + gR) * 0.5;
+        if (Math.abs(avg - ground) < 0.16) ground = avg;
+      }
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
-      const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
+      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
+      if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       const data = new Float32Array(13 * 16);
       bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
-      const near = away < 30;
-      this.list.push({ id, data, ground, near, build: () => personShape(look, near) });
+      const detail = away < 12;                            // detailed face strictly < 12 m
+      const near = hero ? detail : detail;
+      // Natural facial expression + periodic blink (~every 3.9 s, 0.14 s duration)
+      const blinkCycle = a.t % 3.9;
+      const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
+      const talk = a.state === 'talk' ? 1 : 0;
+      const smile = a.state === 'wave' ? 0.8 : a.state === 'talk' ? 0.35 : 0.2;
+      const surprise = a.state === 'wave' ? 0.3 : 0;
+      const speed = a.state === 'run' ? 1.0 : a.state === 'walk' ? 0.55 : 0;
+      this.list.push({
+        id, hero, mobile, data, ground, near,
+        expr: [talk, smile, surprise, blink],
+        move: [speed, a.phase || 0, a.t || 0, hero ? 1 : 0],
+        build: () => personShape(look, near, detail, mobile),
+      });
     }
     this.list.push(...others);
   }
@@ -685,22 +1510,32 @@ export class Crew {
       renderer.programs.crewShade = renderer.program(SHADE_VS, SHADE_FS);
       renderer.night.crew = [CREW_VS, CREW_FS];
       this.meshes = new Map();
+      this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
     }
     const meshes = this.list.map(p => {
-      const key = p.id + (p.near ? '+' : '-');
+      const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '');
       if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build()));
       return this.meshes.get(key);
     });
     const culled = gl.isEnabled(gl.CULL_FACE);
     gl.disable(gl.CULL_FACE);
-    const each = (program, closeOnly) => this.list.forEach((p, i) => {
-      if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
-      gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
-      if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
-      gl.bindVertexArray(meshes[i].vao);
-      gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);
-      renderer.stats.draws++; renderer.stats.tris += meshes[i].count / 3;
-    });
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
+    gl.activeTexture(gl.TEXTURE0);
+    const each = (program, closeOnly) => {
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove');
+      if (uTex) gl.uniform1i(uTex, 5);
+      this.list.forEach((p, i) => {
+        if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
+        gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
+        if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
+        if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
+        if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
+        gl.bindVertexArray(meshes[i].vao);
+        gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);
+        renderer.stats.draws++; renderer.stats.tris += meshes[i].count / 3;
+      });
+    };
     each(renderer.use('crew', frame));
     const shade = renderer.programs.crewShade;
     shade.ground = true;

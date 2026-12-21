@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-21';                      // the same name as in sw.js
+const CACHE = 'metacity-web-25';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -421,6 +421,15 @@ const storyWorld = {
   sea: (x, z) => seaAt(x, z),
   ambiance: setAmbiance,
   renderer: () => renderer,
+  get traffic() { return traffic; },
+  get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)
+  stir: () => { trafficDirty = true; dirty = true; },
+  /// The walled temple grounds, as rings of [x, z]: the only outlines without a height.
+  yards() {
+    const { heights, starts, coords } = current.geo.pick, out = [];
+    for (let i = 0; i < heights.length; i++) if (!(heights[i] > 0)) out.push(Array.from({ length: starts[i + 1] - starts[i] }, (_, k) => [coords[(starts[i] + k) * 2], coords[(starts[i] + k) * 2 + 1]]));
+    return out;
+  },
   wide: () => canvas.clientWidth >= canvas.clientHeight,     // as matrices() picks the lens
 };
 
@@ -439,11 +448,22 @@ function seaAt(x, z) {
 
 /// Hands the view to the Island Story: a town, on foot, the drone and street modes switched off.
 async function startStory() {
-  const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
-  flight = null;
-  modeBlend = null;
-  story = new Story(storyWorld, TOWN, quests);
-  dirty = true;
+  const fade = $('story-fade');
+  if (fade) { fade.hidden = false; fade.offsetHeight; fade.classList.add('active'); }
+  try {
+    const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
+    flight = null;
+    modeBlend = null;
+    story = new Story(storyWorld, TOWN, quests);
+    dirty = true;
+    // Brief wait so the initial 3D frame / stage setup settles behind the black fade.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  } finally {
+    if (fade) {
+      fade.classList.remove('active');
+      setTimeout(() => { fade.hidden = true; }, 320);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------- camera
@@ -1465,7 +1485,17 @@ if (apple && !standalone && !store.get('mc-hint') && !EMBED) $('install').hidden
 $('install-close').onclick = () => { $('install').hidden = true; store.set('mc-hint', '1'); };
 
 if ('serviceWorker' in navigator && canCache) {
-  navigator.serviceWorker.register('sw.js').catch(error => console.warn('offline mode unavailable', error));
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    try { story?.save(); } catch { /* ignore save error on reload */ }
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js')
+    .then(reg => reg.update?.().catch(() => {}))
+    .catch(error => console.warn('offline mode unavailable', error));
 } else {
   $('offline').hidden = true;
 }

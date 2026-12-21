@@ -2,7 +2,8 @@
 // Positions are metres in the town's own frame (x east, z south, like the district files). All the words are original,
 // and no real business is named: the beach clubs and the shops here are made up.
 
-export const SAVE_KEY = 'mc-story-v1';
+export const SAVE_KEY = 'mc-story-v2';
+export const LEGACY_SAVE_KEY = 'mc-story-v1';
 
 // Tri Hita Karana: three ways of keeping a village in balance.
 export const GAUGES = [
@@ -54,10 +55,10 @@ const CLUTTER = [
   ['tedung', -1074.6, 719.6, 0, '#f0b62c'], ['tedung', -1071, 727.4, 0, '#c9402f'], ['pot_plant', -1066.8, 718, 0], ['basket_banana', -1080.6, 723.8, 0],
   ['canang', -1080.4, 719.2, 0],
   // in front of the warung
-  ['warung_sign', -674.4, 166.2, -1.5708, '#1f5a3c'], ['warung_table', -672.4, 167.8, 0.2, '#2e6db0'], ['warung_table', -672.8, 173.6, -0.3, '#c9402f'], ['scooter', -668.6, 165.2, -1.1, '#3f8f3a'],
+  ['warung_sign', -674.4, 166.2, -1.5708, '#1f5a3c'], ['warung_table', -672.4, 167.8, 0.2, '#2e6db0'], ['warung_table', -672.8, 173.6, -0.3, '#c9402f'], ['warung_table', -676.5, 170.5, 0.1, '#3f8f3a'], ['scooter', -668.6, 165.2, -1.1, '#3f8f3a'],
   ['scooter', -669.8, 164.6, -1.25, '#c9402f'], ['scooter', -676.8, 175, 0.9, '#2e6db0'], ['pot_plant', -668.2, 175, 0], ['pot_plant', -676.4, 164, 1],
   ['trash', -678.8, 163.4, 0], ['crates', -680.4, 170.4, 0.8], ['umbul', -668, 178, 0, '#2e6db0'], ['umbul', -682, 163.4, 3.14, '#c9402f'],
-  ['cable_span', -684.6, 170, 1.5708], ['parked_van', -679, 159.5, -1.3, '#e8e4da'],
+  ['cable_span', -684.6, 170, 1.5708], ['parked_van', -677, 160, -0.74, '#e8e4da'],
   // south of the market
   ['scooter', -699.8, 217.6, 1.9, '#e8e4da'], ['scooter', -701.2, 218, 2, '#2b2b30'], ['pot_plant', -694.2, 216.4, 0], ['crates', -694.4, 219.4, 0.3],
   ['umbul', -702.6, 222, 0, '#f2b830'], ['umbul', -692, 222.4, 3.14, '#f4f0e6'], ['warung_sign', -698.4, 224, 3.14, '#8f2f22'], ['trash', -691.8, 217.4, 0],
@@ -102,6 +103,11 @@ const CANGGU_SCENE = {
     { model: 'penjor', x: -546.6, z: 26, yaw: 0, icon: 'banner' }, { model: 'penjor', x: -533.4, z: 35, yaw: Math.PI, icon: 'banner' },
     POST(-545.8, 21), POST(-535, 20.6, Math.PI), POST(-548.4, 9), POST(-668, 167), POST(-383, -97), POST(-857, 794, Math.PI), POST(-1079, 715), POST(-1061, 710, Math.PI),
     { model: 'string_lights', x: -696.5, z: 203.5, icon: 'banner' },
+    // warung parasols and planted shade (procedural, story-only)
+    { model: 'parasol', x: -672.2, z: 167.6, accent: '#c9402f' }, { model: 'parasol', x: -672.6, z: 173.4, accent: '#2e6db0' }, { model: 'parasol', x: -676.3, z: 170.3, accent: '#3f8f3a' },
+    { model: 'frangipani', x: -666.5, z: 176.5, yaw: 0.3, scale: 1.0 }, { model: 'frangipani', x: -682.5, z: 160.5, yaw: 1.1, scale: 0.9 },
+    { model: 'frangipani', x: -548.5, z: 12.0, yaw: 0.8, scale: 0.95 }, { model: 'frangipani', x: -531.5, z: 12.5, yaw: 2.0, scale: 0.9 },
+    { model: 'palm', x: -1060.0, z: 706.0, yaw: 0.2, scale: 1.0 }, { model: 'palm', x: -1055.0, z: 712.0, yaw: 1.4, scale: 0.92 }, { model: 'palm', x: -1072.0, z: 706.0, yaw: 2.1, scale: 1.05 },
     ...CLUTTER.map(([model, x, z, yaw, accent]) => ({ model, x, z, yaw, accent })),
   ],
   people: [
@@ -110,6 +116,7 @@ const CANGGU_SCENE = {
     EXTRA(-694.6, 210.1, 0, 'idle', { skin: 'light', hairColor: '#1b1310', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#6b6f7a', accent: '#e8e2d2', gear: 'udeng' }),
     EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),
   ],
+  sacred: [{ x: -540, z: 10.5, hw: 9, hd: 9.5 }],               // the gate and the shrine's court: no vehicle goes in
   procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-529, 37], [-535, 30], [-540, 24], [-540, 9], [-534.5, 5], [-531, 12], [-529, 22], [-527, 30]] },
   solids: [
     { x: -542, z: 16, hw: 1.15, hd: 0.8 }, { x: -538, z: 16, hw: 1.15, hd: 0.8 }, { x: -545.5, z: 5, hw: 1.4, hd: 1.4 },

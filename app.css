@@ -248,13 +248,18 @@ body.story header, body.story #bottom, body.story #partner, body.story #install,
 body.story #labels, body.story #flight, body.story #walk, body.story #stick-right { display: none !important; }
 @media (hover: hover) and (pointer: fine) { body.story #sticks { display: none; } }
 
+#story-fade {
+  position: fixed; inset: 0; z-index: 90; background: #071218;
+  opacity: 0; pointer-events: none; transition: opacity 260ms ease;
+}
+#story-fade.active { opacity: 1; }
 #story {
   --lagoon: rgba(8, 36, 50, 0.72); --sand: #f7efdc; --coral: #ff8a6b; --rim: rgba(255, 255, 255, 0.15);
   position: fixed; inset: 0; z-index: 1; pointer-events: none; color: var(--sand);
 }
 #story-world { position: absolute; inset: 0; width: 100%; height: 100%; }
 #story.evening #story-world { filter: brightness(0.82) saturate(0.9); }      /* the flat animals, under the moon */
-#story-hud, #story-talk, #story-act, #story-toast, #story-side button, #story-restore {
+#story-hud, #story-talk, #story-act, #story-dash, #story-toast, #story-side button, #story-restore {
   background: linear-gradient(160deg, rgba(13, 32, 56, 0.78), var(--lagoon)); border: 1px solid var(--rim);
   -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
   box-shadow: 0 12px 32px rgba(0, 14, 28, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -319,6 +324,20 @@ body.story.immersive #stick-left span { display: none; }
   background: var(--coral); color: #2b1108;
 }
 @media (pointer: coarse) { #story-act kbd { display: none; } }
+
+#story-dash {
+  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 142px);
+  display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 14px; border-radius: 22px; pointer-events: auto;
+}
+#story-dash[hidden] { display: none; }
+#story-dash p { margin: 0; font-size: 11px; color: rgba(247, 239, 220, 0.75); white-space: nowrap; }
+#story-dash b { display: inline-block; min-width: 1.3em; text-align: right; font-size: 20px; color: #fff; font-variant-numeric: tabular-nums; }
+#story-dash u { width: 44px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); overflow: hidden; text-decoration: none; }
+#story-dash u[hidden], #story-view[hidden] { display: none; }
+#story-dash i { display: block; height: 100%; background: #6fcf8b; }
+#story-dash.low i { background: var(--coral); }
+#story-view { width: 44px; height: 44px; border-radius: 16px; display: grid; place-items: center; color: var(--sand); background: rgba(255, 255, 255, 0.1); }
+#story-view svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 #story-talk {
   position: absolute; left: 12px; right: 12px; bottom: calc(var(--bottom) + 16px); max-width: 480px; margin: 0 auto;

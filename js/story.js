@@ -2,9 +2,10 @@
 // five neighbours, three gauges (Tri Hita Karana), one save per town. Everything is drawn on two small 2D canvases laid over the viewer (the people come from
 // characters.js). A town with a `scene` also gets 3D places and people, loaded after the start (models.js); the
 // flat drawings stand in for whatever does not load. Nothing needs a server.
-import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
+import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
 import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
+import { Drive } from './drive.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 
 const $ = id => document.getElementById(id);
@@ -104,6 +105,8 @@ export class Story {
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
     this.crowd = this.town.npcs.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+    this.gone = new Set();                                // props someone drove away: no longer scenery
+    this.drive = this.town.scene ? new Drive(this) : null;
     this.fauna = new Fauna(this, this.town.fauna);
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
@@ -142,6 +145,24 @@ export class Story {
     return !(this.town.sea && SEA_RING.some(([ox, oz]) => this.w.sea(x + ox, z + oz)));
   }
 
+  /// The x of the waterline at depth z; the sea is west of it. A town without a measured shore has none.
+  shoreline(z) { return this.town.shore ? shoreX(this.town.shore, z) : -Infinity; }
+
+  /// Is there a wall, a roof or one of the town's things at (x, y, z)?
+  solidAt(x, y, z) {
+    if (this.w.solid(x, z) && this.w.inside(x, y, z)) return true;
+    return !!this.stage?.layer.models.size && this.solids().some(o => (o.r ? Math.hypot(x - o.x, z - o.z) < o.r + 0.05 : Math.abs(x - o.x) < o.hw && Math.abs(z - o.z) < o.hd));
+  }
+
+  /// The things one bumps into, without those that were driven away.
+  solids() {
+    if (this.solidList?.gone !== this.gone.size) {
+      const at = new Set([...this.gone].map(p => p.x + ',' + p.z));
+      this.solidList = { gone: this.gone.size, list: this.town.scene.solids.filter(o => !at.has(o.x + ',' + o.z)) };
+    }
+    return this.solidList.list;
+  }
+
   // ------------------------------------------------------------------------------ save and load
 
   fresh() {
@@ -149,38 +170,86 @@ export class Story {
     return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50) };
   }
 
-  /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. The first version kept Canggu's alone.
-  saves() {
+  /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
+  parseEnvelope(raw) {
     try {
-      const all = JSON.parse(this.w.store.get(SAVE_KEY) || 'null');
-      if (all && all.towns && typeof all.towns === 'object') return all;
-      if (all && Number.isFinite(all.x)) return { v: 2, towns: { Canggu: all } };
-    } catch { /* a damaged save starts the story again */ }
+      const all = JSON.parse(raw || 'null');
+      if (all && all.towns && typeof all.towns === 'object' && !Array.isArray(all.towns)) return { v: 2, towns: { ...all.towns } };
+      if (all && typeof all === 'object' && (Number.isFinite(all.x) || all.quest !== undefined || Array.isArray(all.done) || Array.isArray(all.gauges))) {
+        return { v: 2, towns: { Canggu: all } };
+      }
+    } catch { /* a damaged save is handled safely without throwing */ }
+    return null;
+  }
+
+  saves() {
+    const v2 = this.parseEnvelope(this.w.store.get(SAVE_KEY));
+    const v1 = this.parseEnvelope(this.w.store.get(LEGACY_SAVE_KEY));
+    if (v2 && v1) {
+      // Keep any towns that only exist in the legacy save so nothing is ever lost.
+      const merged = { v: 2, towns: { ...v1.towns, ...v2.towns } };
+      if (Object.keys(merged.towns).length > Object.keys(v2.towns).length) {
+        this.w.store.set(SAVE_KEY, JSON.stringify(merged));
+      }
+      return merged;
+    }
+    if (v2) return v2;
+    if (v1) {
+      // Preserve mc-story-v1 untouched as a backup while writing the versioned mc-story-v2 copy.
+      this.w.store.set(SAVE_KEY, JSON.stringify(v1));
+      return v1;
+    }
     return { v: 2, towns: {} };
+  }
+
+  normalizeSave(raw) {
+    const base = this.fresh();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const known = new Set(this.quests.map(q => q.id));
+    const done = Array.isArray(raw.done) ? [...new Set(raw.done.filter(id => known.has(id)))] : base.done;
+    const gauges = GAUGES.map((_, i) => {
+      const v = Array.isArray(raw.gauges) ? raw.gauges[i] : undefined;
+      return Number.isFinite(v) ? clamp(v, 0, 100) : base.gauges[i];
+    });
+    let quest = raw.quest === null && done.length === this.quests.length ? null
+      : (typeof raw.quest === 'string' && known.has(raw.quest) && !done.includes(raw.quest) ? raw.quest : undefined);
+    if (quest === undefined) {
+      const next = this.quests.find(q => !done.includes(q.id));
+      quest = next ? next.id : null;
+    }
+    const q = this.quests.find(x => x.id === quest);
+    const step = q ? (Number.isFinite(raw.step) ? clamp(Math.floor(raw.step), 0, q.steps.length - 1) : 0) : 0;
+    const posOk = [raw.x, raw.z, raw.yaw].every(Number.isFinite) && !this.w.solid(raw.x, raw.z) && this.land(raw.x, raw.z);
+    return {
+      x: posOk ? raw.x : base.x,
+      z: posOk ? raw.z : base.z,
+      yaw: Number.isFinite(raw.yaw) ? raw.yaw : base.yaw,
+      quest,
+      step,
+      done,
+      gauges,
+      ...(raw.fleet && typeof raw.fleet === 'object' && !Array.isArray(raw.fleet) ? { fleet: raw.fleet } : {}),       // where the vehicles were left
+    };
   }
 
   load() {
     const saved = this.saves().towns[this.town.id];
-    if (!saved || !this.sound(saved)) return this.fresh();
-    return { ...this.fresh(), ...saved };
-  }
-
-  sound(s) {
-    const q = this.quests.find(x => x.id === s.quest);
-    return [s.x, s.z, s.yaw].every(Number.isFinite) && !this.w.solid(s.x, s.z) && this.land(s.x, s.z) &&
-      Array.isArray(s.gauges) && s.gauges.length === GAUGES.length && s.gauges.every(Number.isFinite) &&
-      Array.isArray(s.done) && (s.quest === null ? s.done.length === this.quests.length : !!q && s.step >= 0 && s.step < q.steps.length);
+    if (!saved) return this.fresh();
+    return this.normalizeSave(saved);
   }
 
   save() {
     const s = this.s, r = v => Math.round(v * 10) / 10, all = this.saves();
     this.savedAt = this.now || 0;
+    all.v = 2;
+    if (this.drive) { const fleet = this.drive.dump(); if (fleet) s.fleet = fleet; else delete s.fleet; }
     all.towns[this.town.id] = { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 };
     this.w.store.set(SAVE_KEY, JSON.stringify(all));
   }
 
   reset() {
     this.s = this.fresh();
+    this.drive?.reset();
     this.heading = this.cam.yaw = this.s.yaw;
     this.close();
     this.save();
@@ -197,6 +266,7 @@ export class Story {
       if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
       else if (event.code === 'Escape') { if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
+      else if (event.code === 'KeyV') this.drive?.toggleView();
       else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Son coupé' : 'Son activé', 1600); }
       else if (/^(Digit|Numpad)[12]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
@@ -207,6 +277,7 @@ export class Story {
     window.addEventListener('pagehide', () => this.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
     $('story-act').onclick = () => this.interact();
+    $('story-view').onclick = () => this.drive?.toggleView();
     $('story-talk-close').onclick = () => this.close();
     $('story-quit').onclick = () => { this.save(); location.href = location.pathname + location.hash; };
     $('story-reset').onclick = () => this.confirmReset();
@@ -264,6 +335,7 @@ export class Story {
   }
 
   drag(dx, dy) {
+    this.draggedAt = this.now;
     this.cam.yaw -= dx * 0.005;
     this.cam.pitch = clamp(this.cam.pitch + dy * 0.004, 0.06, 1.15);
   }
@@ -287,20 +359,22 @@ export class Story {
   step(dt, now) {
     this.now = now;
     const turned = this.turnCamera(dt);
-    const moved = this.walk(dt);
+    const driven = this.drive?.step(dt) ?? null, moved = driven === null ? this.walk(dt) : driven;
+    if (driven !== null) this.moving = false;
     const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
     this.sound.step(now);
     this.follow();
     if (this.stage) this.dress();
     this.progress();
     this.prompt();
-    if (this.talking && !this.remote && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
+    if (this.talking && !this.remote && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
     return moved || turned || !!busy || (this.stage?.lively ? 'alive' : false);
   }
 
   turnCamera(dt) {
+    if (this.drive?.riding) return false;                 // the arrows steer
     const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
     this.cam.yaw += turn * 1.9 * dt;
     return turn !== 0;
@@ -333,7 +407,7 @@ export class Story {
   blocked(x, z) {
     if (!this.stage?.layer.models.size) return false;                     // nothing drawn, nothing to bump into
     const inside = (o, px, pz) => (o.r ? Math.hypot(px - o.x, pz - o.z) < o.r + RADIUS : Math.abs(px - o.x) < o.hw + RADIUS && Math.abs(pz - o.z) < o.hd + RADIUS);
-    return this.town.scene.solids.some(o => inside(o, x, z) && !inside(o, this.s.x, this.s.z));       // whoever is inside may walk out
+    return this.solids().some(o => inside(o, x, z) && !inside(o, this.s.x, this.s.z));       // whoever is inside may walk out
   }
 
   /// Land with a body's room around it: no sea, no wall within reach.
@@ -344,18 +418,20 @@ export class Story {
   }
 
   free(x, z) {
-    return this.open(x, z) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9) && !this.stage?.crowds(x, z, this.s.x, this.s.z);
+    return this.open(x, z) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9) && !this.stage?.crowds(x, z, this.s.x, this.s.z) && !this.drive?.bump(x, z, RADIUS * 0.8, this.s.x, this.s.z);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
   follow() {
-    const { x, z } = this.s, c = this.cam, w = this.w;
-    const eyeLine = w.ground(x, z) + 1.45;
-    const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
-    const reach = c.dist * (w.wide() ? STEP_IN : 1);
+    const { x, z } = this.s, c = this.cam, w = this.w, ride = this.drive?.camera();
+    if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
+    const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45);
+    const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt), sp = Math.sin(tilt);
+    const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
     let d = reach;
     for (let t = 0.8; t <= reach; t += 0.5) {
-      if (w.inside(x - hx * cp * t, eyeLine + sp * t, z - hz * cp * t)) { d = Math.max(2.2, t - 0.5); break; }
+      const at = [x - hx * cp * t, eyeLine + sp * t, z - hz * cp * t];
+      if (w.inside(...at) || (ride && at[1] < w.ground(at[0], at[2]) + 2 && this.drive.walled(at[0], at[2], 0.35))) { d = Math.max(2.2, t - 0.5); break; }
     }
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
@@ -433,18 +509,27 @@ export class Story {
       const d = Math.hypot(n.x - this.s.x, n.z - this.s.z);
       if (d < nearest) { nearest = d; best = n; }
     }
-    const shot = !this.talking && this.shotReady();
-    if (best === this.near && shot === this.shot) return;
+    const button = $('story-act'), riding = this.drive?.riding;
+    if (riding) {                                          // on a vehicle the button only gets one off
+      if (this.near !== riding) { this.near = riding; this.shot = false; this.ride = null; button.querySelector('span').textContent = 'Descendre'; }
+      button.hidden = !!this.drive.moment;
+      return;
+    }
+    const shot = !this.talking && this.shotReady(), found = shot ? null : this.drive?.offer(), ride = found && found.d < nearest - 0.6 ? found : null;
+    if (best === this.near && shot === this.shot && ride?.v === this.ride?.v) return;
     this.near = best;
     this.shot = shot;
-    const button = $('story-act');
+    this.ride = ride;
+    if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = 'Prendre ' + ride.the; return; }
     button.hidden = !best && !shot;
     if (shot) button.querySelector('span').textContent = 'Prendre la photo';
     else if (best) button.querySelector('span').textContent = 'Parler à ' + best.name;
   }
 
   interact() {
+    if (this.drive?.riding) { this.drive.leave(); return; }
     if (this.shot) { this.shoot(); return; }
+    if (this.ride && !this.talking) { this.drive.board(this.ride.v); return; }
     if (!this.near) return;
     this.waveUntil = this.now + 1400;
     this.render(this.near, this.dialogue(this.near));
@@ -594,6 +679,8 @@ export class Story {
     const moving = state => state === 'walk' || state === 'run';
     const mine = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
     const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, t, time: moving(mine) ? stride(this.phase) : t, look: this.playerLook };
+    const ride = this.drive?.rider();
+    if (ride) Object.assign(you, ride, { clip: ride.state });
     return [you, ...this.crowd.map((n, i) => {
       const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
       return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: n.phase, t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9, look: n.look };
@@ -614,7 +701,12 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
     }
     this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
-    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z]);
+    const qp = this.questProp(this.target());
+    const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
+      ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]
+      : [];
+    if (this.drive) props.push(...this.drive.props(this.pose.eye));
+    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
 
@@ -625,6 +717,23 @@ export class Story {
       const gy = this.w.ground(p.x, p.z), foot = this.project(view, p.x, gy, p.z), top = this.project(view, p.x, gy + 1.6, p.z);
       if (foot.q > 0.5 && foot.q < 140 && !this.w.occluded(view.eye, p.x, gy + 1, p.z)) drawProp(ctx, p.icon, foot.x, foot.y, foot.y - top.y);
     }
+  }
+
+  /// Current quest prop as a 3D model (replaces 2D icon when available).
+  questProp(target) {
+    if (!target || target.x == null) return null;
+    let name = target.prop;
+    const quest = this.quests[this.qi];
+    const st = quest?.steps[this.si];
+    if (!name && st?.type === 'photo') name = 'camera';
+    if (!name && quest?.id === 'warung' && (st?.type === 'talk' || st?.type === 'return')) name = 'dish';
+    if (!name && quest?.id === 'marche' && (st?.type === 'talk' || st?.type === 'return')) name = 'basket';
+    if (!name) return null;
+    const pos = { x: target.x, z: target.z };
+    // place small props on the ground near the NPC/counter, not on the person
+    if (name === 'dish' || name === 'basket') { pos.x += 0.8; pos.z += 0.6; }
+    if (this.stage && this.stage.layer.has(name)) return { name, x: pos.x, z: pos.z };
+    return { name, x: pos.x, z: pos.z, flat: true };
   }
 
   figures(view, target) {
@@ -659,7 +768,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-talk', 'story-toast'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;
@@ -675,8 +784,12 @@ export class Story {
   }
 
   drawProp(ctx, view, target) {
+    const qp = this.questProp(target);
+    if (qp && !qp.flat) return; // drawn as 3D instance
+    const prop = qp ? qp.name : target.prop;
+    if (!prop) return;
     const gy = this.w.ground(target.x, target.z), foot = this.project(view, target.x, gy, target.z), top = this.project(view, target.x, gy + 1.3, target.z);
-    if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, target.prop, foot.x, foot.y, foot.y - top.y);
+    if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, prop, foot.x, foot.y, foot.y - top.y);
   }
 
   /// A coral diamond over the place the story asks for, with its distance.
@@ -755,6 +868,11 @@ export class Story {
   }
 
   mapMarks(ctx, k, r, target) {
+    ctx.fillStyle = '#e8a21f';                            // what one could drive
+    for (const [x, z] of this.drive?.marks(MAP_RADIUS) || []) {
+      const [mx, my] = this.onMap(x, z, k, r);
+      if (Math.hypot(mx - r, my - r) < r - 5) { const a = r * 0.028; ctx.fillRect(mx - a, my - a, a * 2, a * 2); }
+    }
     for (const n of this.crowd) {
       const [mx, my] = this.onMap(n.x, n.z, k, r);
       if (Math.hypot(mx - r, my - r) > r - 6) continue;

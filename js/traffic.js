@@ -12,7 +12,7 @@ export const isPerson = kind => kind === PERSON || kind === WALKER;
 const DETAIL = KINDS.map(kind => ({ person: 110, walker: 110, scooter: 130, train: 420, boat: 600 })[kind] || 190);
 export const FLOATS = 9;       // x, y, z, scale, heading x, heading z, r, g, b
 
-const WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5, 4, 4];      // 10 is a railway
+export const WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5, 4, 4];      // 10 is a railway
 const BUSY = [0, 0.06, 0.3, 0.7, 0.9, 1, 1, 1, 0, 0, 0];              // share of traffic per road kind
 const SPEED = [0, 3, 5, 7, 8, 9, 11, 13, 0, 0, 14];                   // metres per second
 const RAILWAY = 10, CAR = 20.6;                                       // coach length with its coupling
@@ -367,6 +367,7 @@ export class Traffic {
         // keep a second and a bit behind the one ahead, and two metres when it stops
         if (lead) target = Math.min(target, Math.max(0, (gap - (LENGTH[lead.kind] + LENGTH[item.kind]) / 2 - 2) / 1.3));
         if (item.path.stops) target = Math.min(target, this.obey(item));
+        if (item.hold) target = 0;
         const change = target - item.speed;
         item.speed += change > 0 ? Math.min(change, 2.5 * dt) : Math.max(change, -6 * dt);
         if (item.speed < 0.05 && target < 0.05) item.speed = 0;
@@ -401,6 +402,37 @@ export class Traffic {
       target = Math.min(target, room < 0.3 ? 0 : Math.sqrt(2 * 3.2 * (room - 0.3)));
     }
     return target;
+  }
+
+  /// Where an item is and which way it looks, before `fill` has ever placed it.
+  place(item) {
+    const p = along(item.path, item.s), q = along(item.path, Math.min(item.path.length, item.s + 0.5)), r = along(item.path, Math.max(0, item.s - 0.5));
+    const l = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1, dx = (q[0] - r[0]) / l * item.dir, dz = (q[1] - r[1]) / l * item.dir;
+    return [p[0] - dz * item.side, p[1] + dx * item.side, dx, dz];
+  }
+
+  /// People step out of the way of the vehicle `v` that the story's visitor drives, and the traffic waits behind it, for
+  /// ten seconds at most. {x, z, dx, dz, speed, long, wide}, or null once nobody drives.
+  yieldTo(v, dt) {
+    for (const item of this.items) {
+      if (item.px === undefined || item.free) continue;
+      const rx = v ? item.px - v.x : 1e9, rz = v ? item.pz - v.z : 1e9, close = Math.abs(rx) < 26 && Math.abs(rz) < 26;
+      if (isPerson(item.kind)) {
+        const ahead = close ? rx * v.dx + rz * v.dz : 1e9, across = close ? -rx * v.dz + rz * v.dx : 0;
+        if (close && v.speed > 0.3 && ahead > -v.long && ahead < v.long + 2 + v.speed * 1.3 && Math.abs(across) < v.wide + 1) {
+          const push = (across < 0 ? -1 : 1) * 3.2 * dt;
+          item.ox = (item.ox || 0) - v.dz * push; item.oz = (item.oz || 0) + v.dx * push;
+        } else if (item.ox || item.oz) {
+          const ease = Math.max(0, 1 - dt * 0.7);
+          item.ox = Math.abs(item.ox) < 0.02 ? 0 : item.ox * ease; item.oz = Math.abs(item.oz) < 0.02 ? 0 : item.oz * ease;
+        }
+      } else if (item.cruise) {
+        const before = close ? -(rx * item.hx + rz * item.hz) : 1e9, off = close ? Math.abs(-rx * item.hz + rz * item.hx) : 1e9;
+        const near = before > 0 && before < 11 && off < 1 + v.wide;
+        item.waited = near ? (item.waited || 0) + dt : 0;
+        item.hold = near && item.waited < 10;
+      }
+    }
   }
 
   step(dt, planes = this.lastPlanes, budget = this.lastBudget) {
@@ -455,9 +487,9 @@ export class Traffic {
 
     for (const item of this.items) {
       let x, z, dx, dz, y;
-      if (item.boat) {
+      if (item.boat || item.free) {                                   // free: taken out of the traffic by the story's visitor
         ({ x, z, dx, dz } = item);
-        y = this.level;
+        y = item.boat ? this.level : this.ground ? this.ground(x, z) : 0;
       } else if (item.from) {
         dx = item.to[0] - item.from[0]; dz = item.to[1] - item.from[1];
         x = item.from[0] + dx * item.t; z = item.from[1] + dz * item.t;
@@ -481,6 +513,8 @@ export class Traffic {
         x -= dz * off; z += dx * off;
         y = (this.ground ? this.ground(x, z) : 0) + up;
       }
+      if (item.ox || item.oz) { x += item.ox; z += item.oz; }          // stepping aside
+      item.px = x; item.pz = z; item.hx = dx; item.hz = dz;
 
       if (planes) {
         let out = false;
