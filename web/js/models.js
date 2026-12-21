@@ -6,9 +6,9 @@
 import { COMMON, SURFLIB } from './renderer.js';
 import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
-import { QUEST_PROPS, ENV_PROPS } from './props3d.js';
+import { QUEST_PROPS, ENV_PROPS, RIDE_PROPS } from './props3d.js';
 
-const STRIDE = 21;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each
+const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
 const NEAR = 30, FAR = 120;              // full people to 30 m, simpler to 120 m, then the story's flat figures
 
@@ -27,6 +27,7 @@ layout(location = 8) in vec4 iTop;
 layout(location = 9) in vec3 iBottom;
 layout(location = 10) in vec3 iHair;
 layout(location = 11) in vec3 iAccent;
+layout(location = 12) in vec2 iTilt;                              // a vehicle leaning: about its x, then its z
 uniform mat4 uViewProj;
 uniform highp sampler2D uBones;
 uniform int uRigged;
@@ -47,6 +48,11 @@ void main() {
   }
   vSlot = int(aColor.a * 8.0 + 0.5);
   if (vSlot == 8) p.z += sin(uTime * 2.3 - p.y * 2.4 + iPlace.x * 1.7 + iPlace.z) * 0.2 * aUV.y;      // a flag, freer at its free edge
+  if (iTilt.x != 0.0 || iTilt.y != 0.0) {
+    float cx = cos(iTilt.x), sx = sin(iTilt.x), cz = cos(iTilt.y), sz = sin(iTilt.y);
+    mat3 tilt = mat3(cz, sz, 0.0, -sz, cz, 0.0, 0.0, 0.0, 1.0) * mat3(1.0, 0.0, 0.0, 0.0, cx, sx, 0.0, -sx, cx);
+    p = tilt * p; n = tilt * n;
+  }
   float c = cos(-iPlace.w), s = sin(-iPlace.w);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
   vWorld = turn * (p * iSkin.w) + iPlace.xyz;
@@ -202,12 +208,12 @@ export class ModelLayer {
     this.renderer.buffer(gl.ELEMENT_ARRAY_BUFFER, model.index, gl.STATIC_DRAW);
     const instances = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
-    for (const [at, size, offset] of [[6, 4, 0], [7, 4, 4], [8, 4, 8], [9, 3, 12], [10, 3, 15], [11, 3, 18]]) {
+    for (const [at, size, offset] of [[6, 4, 0], [7, 4, 4], [8, 4, 8], [9, 3, 12], [10, 3, 15], [11, 3, 18], [12, 2, 21]]) {
       gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, STRIDE * 4, offset * 4); gl.vertexAttribDivisor(at, 1);
     }
     gl.bindVertexArray(null);
     this.models.set(name, { vao, instances, count: model.index.length, type: model.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
-      texture: this.shared(model.imageKey, model.bitmap), paint: model.paint, rig: model.rig, list: [], used: 0, fixed: false, at: null, reach: 0 });
+      texture: this.shared(model.imageKey, model.bitmap), paint: model.paint, rig: model.rig, list: [], used: 0, fixed: false, at: null, reach: 0, size: Math.sqrt(model.position.reduce((most, _, i, p) => (i % 3 ? most : Math.max(most, p[i] ** 2 + p[i + 1] ** 2 + p[i + 2] ** 2)), 0)) });
     gl.activeTexture(gl.TEXTURE0);
   }
 
@@ -245,7 +251,7 @@ export class ModelLayer {
 
   pack(list, c, row) {
     const one = [1, 1, 1];
-    list.push(c.x, c.y, c.z, c.yaw || 0, ...(c.skin || one), c.scale || 1, ...(c.top || one), row, ...(c.bottom || one), ...(c.hair || one), ...(c.accent || one));
+    list.push(c.x, c.y, c.z, c.yaw || 0, ...(c.skin || one), c.scale || 1, ...(c.top || one), row, ...(c.bottom || one), ...(c.hair || one), ...(c.accent || one), c.pitch || 0, c.roll || 0);
   }
 
   begin() {
@@ -290,21 +296,25 @@ export class ModelLayer {
 
   /// Whether a model has something to draw from `eye`. The copies of one model stand all over a town:
   /// it is the nearest that counts, not their middle.
-  shown(model, eye) {
+  /// Copies added for this frame are near by nature. With `planes`, one copy at least must be on the screen.
+  shown(model, eye, planes) {
     if (!model.used) return false;
-    if (!model.fixed || !eye) return true;
-    const reach = model.reach * model.reach;
-    for (let i = 0; i < model.placed; i += STRIDE) if ((model.list[i] - eye[0]) ** 2 + (model.list[i + 2] - eye[2]) ** 2 <= reach) return true;
+    if (!eye) return true;
+    const reach = model.fixed ? model.reach * model.reach : Infinity, { list, placed } = model, size = model.rig ? 3 : model.size;
+    for (let i = 0; i < list.length; i += STRIDE) {
+      if (model.fixed && i < placed && (list[i] - eye[0]) ** 2 + (list[i + 2] - eye[2]) ** 2 > reach) continue;
+      if (!planes || planes.every(p => p[0] * list[i] + p[1] * list[i + 1] + p[2] * list[i + 2] + p[3] > -size * list[i + 7] - 0.3)) return true;
+    }
     return false;
   }
 
-  instances(program, eye, stats) {
+  instances(program, eye, stats, planes) {
     const gl = this.renderer.gl;
     gl.uniform1i(program.at('uBones'), 4);
     gl.activeTexture(gl.TEXTURE4);
     gl.bindTexture(gl.TEXTURE_2D, this.boneTexture);
     for (const model of this.models.values()) {
-      if (!this.shown(model, eye)) continue;
+      if (!this.shown(model, eye, planes)) continue;
       gl.uniform1i(program.at('uRigged'), model.rig ? 1 : 0);
       if (stats) { gl.uniform1i(program.at('uMask'), model.paint); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, model.texture); gl.uniform1i(program.at('uAtlas'), 3); }
       gl.bindVertexArray(model.vao);
@@ -318,7 +328,7 @@ export class ModelLayer {
   draw(renderer, frame) {
     const gl = renderer.gl, program = renderer.use('model', frame);
     gl.disable(gl.CULL_FACE);
-    this.instances(program, frame.eye, renderer.stats);
+    this.instances(program, frame.eye, renderer.stats, frame.planes);
     if (!this.blobs.length) return;
     const blob = renderer.programs.modelBlob;
     gl.useProgram(blob.program);
@@ -337,10 +347,10 @@ export class ModelLayer {
     gl.uniformMatrix4fv(program.at('uViewProj'), false, light);
     gl.uniform1i(program.at('uBones'), 4);
     for (const model of this.models.values()) {
-      if (!model.fixed || !model.used || model.floor) continue;            // a floor shades nothing
+      if (!model.fixed || !model.placed || model.floor) continue;          // a floor shades nothing
       gl.uniform1i(program.at('uRigged'), 0);
       gl.bindVertexArray(model.vao);
-      gl.drawElementsInstanced(gl.TRIANGLES, model.count, model.type, 0, model.used);
+      gl.drawElementsInstanced(gl.TRIANGLES, model.count, model.type, 0, model.placed / STRIDE);
     }
   }
 }
@@ -384,7 +394,7 @@ export class Stage {
     const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung_hand', 'sprout'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
-    for (const [name, make] of Object.entries(ENV_PROPS)) this.layer.register(name, make());
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...RIDE_PROPS })) this.layer.register(name, make());
     this.arrange();
     this.ready = true;
     const r = this.layer.renderer;
@@ -417,6 +427,19 @@ export class Stage {
     const floor = this.layer.models.get('paving');
     if (floor) floor.floor = true;
     this.layer.renderer.lanterns = lanterns;
+  }
+
+  /// Takes some of the props (a Set) out of the scenery for good: someone drives them now. Their shadows go too.
+  withdraw(gone) {
+    const touched = new Set([...gone].map(p => p.model)), r = this.layer.renderer;
+    for (const name of touched) {
+      const model = this.layer.models.get(name);
+      if (!model) continue;
+      model.list = []; model.placed = 0;
+      this.layer.place(name, this.spec.props.filter(p => p.model === name && !gone.has(p)).map(p => ({ x: p.x, y: p.afloat ? 0.02 : this.world.ground(p.x, p.z) + (p.y || 0), z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent) })),
+        BIG.has(name) ? 1500 : FAR);
+    }
+    if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
   }
 
   procession() {
@@ -504,7 +527,11 @@ export class Stage {
         this.person({ ...w, x: w.at.x, z: w.at.z, y: this.world.ground(w.at.x, w.at.z), heading: w.at.heading, clip: waiting && !held ? 'idle' : w.clip, time: waiting && held ? 0 : t + i * 0.37 }, eye);      // a procession keeps one bearing
       });
     }
-    for (const p of props) if (this.layer.has(p.name)) this.layer.add(p.name, { x: p.x, y: this.world.ground(p.x, p.z), z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, skin: [1,1,1], top: [1,1,1], bottom: [1,1,1], hair: [1,1,1], accent: [1,1,1] });
+    for (const p of props) {
+      if (!this.layer.has(p.name)) continue;
+      this.layer.add(p.name, { x: p.x, y: p.y ?? this.world.ground(p.x, p.z), z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent), pitch: p.pitch, roll: p.roll });
+      if (p.shade) for (const k of [-0.55, 0, 0.55]) this.layer.blob(p.x - Math.sin(p.yaw) * p.shade[0] * k, this.world.ground(p.x, p.z), p.z + Math.cos(p.yaw) * p.shade[0] * k, Math.max(0.42, p.shade[1] * 1.1));
+    }
     this.passers(eye, t);
     this.layer.commit();
   }

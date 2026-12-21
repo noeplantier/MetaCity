@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { session } from './story-lib.mjs';
+import { drives } from './story-drive.mjs';
 const root = path.resolve(process.argv[2] || 'web');   // the web/ folder to play: run from the worktree
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'story-play-'));   // captures go there, never into the repository
 process.chdir(out);
@@ -11,6 +12,7 @@ console.log('captures in', out);
 const t = await session({ root, scale: 2 });
 const results = [];
 const check = (name, ok, detail = '') => { results.push([name, !!ok, detail]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); };
+const driving = drives(root, check).catch(error => check('the vehicles were played to the end', false, String(error)));      // in a browser of its own, at the same time
 const S = expr => t.run(`(() => { const s = __story; return JSON.stringify(${expr}); })()`).then(JSON.parse);
 const tp = (x, z, yaw = 0) => t.run(`(() => { const s = __story; s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`);
 const near = async id => { const n = await S(`s.npc('${id}') && { x: s.npc('${id}').x, z: s.npc('${id}').z }`); await tp(n.x, n.z + 2.6, 0); await t.sleep(500); };
@@ -184,6 +186,6 @@ try {
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);
   check('no console output in story mode', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
   check('no page errors', t.errors.length === 0, t.errors.slice(0, 3).join(' | '));
-} finally { await t.close(); }
+} finally { await driving; await t.close(); }
 fs.writeFileSync('story-play.json', JSON.stringify(results, null, 1));
 console.log(results.filter(r => !r[1]).length ? 'FAILED: ' + results.filter(r => !r[1]).map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');

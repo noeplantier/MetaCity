@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-24';                      // the same name as in sw.js
+const CACHE = 'metacity-web-25';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -421,6 +421,15 @@ const storyWorld = {
   sea: (x, z) => seaAt(x, z),
   ambiance: setAmbiance,
   renderer: () => renderer,
+  get traffic() { return traffic; },
+  get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)
+  stir: () => { trafficDirty = true; dirty = true; },
+  /// The walled temple grounds, as rings of [x, z]: the only outlines without a height.
+  yards() {
+    const { heights, starts, coords } = current.geo.pick, out = [];
+    for (let i = 0; i < heights.length; i++) if (!(heights[i] > 0)) out.push(Array.from({ length: starts[i + 1] - starts[i] }, (_, k) => [coords[(starts[i] + k) * 2], coords[(starts[i] + k) * 2 + 1]]));
+    return out;
+  },
   wide: () => canvas.clientWidth >= canvas.clientHeight,     // as matrices() picks the lens
 };
 
