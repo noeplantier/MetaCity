@@ -6,6 +6,7 @@ import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-d
 import { questsFor } from './story-quests.js';
 import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
 import { Drive } from './drive.js';
+import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 
 const $ = id => document.getElementById(id);
@@ -31,6 +32,7 @@ function shoreX(shore, z) {
   }
   return shore[shore.length - 1][1];
 }
+const TILL = { name: 'Distributeur', role: 'Argent du jeu', x: 0, z: 0, till: true };
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turnTo = (from, to, k) => from + (((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI) * clamp(k, 0, 1);
 
@@ -107,6 +109,7 @@ export class Story {
     this.crowd = this.town.npcs.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
     this.gone = new Set();                                // props someone drove away: no longer scenery
     this.drive = this.town.scene ? new Drive(this) : null;
+    this.bazaar = new Bazaar(this);
     this.fauna = new Fauna(this, this.town.fauna);
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
@@ -167,7 +170,7 @@ export class Story {
 
   fresh() {
     const { x, z, yaw } = this.town.start;
-    return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50) };
+    return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50), purse: purse() };
   }
 
   /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
@@ -228,6 +231,7 @@ export class Story {
       step,
       done,
       gauges,
+      purse: purse(raw.purse),                                       // a save from before the money starts with some
       ...(raw.fleet && typeof raw.fleet === 'object' && !Array.isArray(raw.fleet) ? { fleet: raw.fleet } : {}),       // where the vehicles were left
     };
   }
@@ -250,6 +254,7 @@ export class Story {
   reset() {
     this.s = this.fresh();
     this.drive?.reset();
+    this.bazaar.reset();
     this.heading = this.cam.yaw = this.s.yaw;
     this.close();
     this.save();
@@ -264,11 +269,12 @@ export class Story {
     window.addEventListener('keydown', event => {
       if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
-      else if (event.code === 'Escape') { if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
+      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
+      else if (event.code === 'KeyI') this.bazaar.show(!this.bazaar.open);
       else if (event.code === 'KeyV') this.drive?.toggleView();
       else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Son coupé' : 'Son activé', 1600); }
-      else if (/^(Digit|Numpad)[12]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
+      else if (/^(Digit|Numpad)[1-9]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
     });
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.start(), { once: true });       // sound may only begin after a touch or a key
@@ -363,6 +369,7 @@ export class Story {
     if (driven !== null) this.moving = false;
     const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
     this.sound.step(now);
+    this.bazaar.step(dt);
     this.follow();
     if (this.stage) this.dress();
     this.progress();
@@ -490,7 +497,8 @@ export class Story {
 
   /// The errand is done: the gauges move, then the giver (a message, if they are far) asks one last question.
   complete(q) {
-    const gains = this.gain(q.harmony), giver = this.npc(q.giver);
+    const gains = this.gain(q.harmony), giver = this.npc(q.giver), wage = this.bazaar.wage(q.id, giver.name);
+    if (wage) gains.push('+' + rp(wage));
     this.s.done.push(q.id);
     const next = this.quests.find(x => !this.s.done.includes(x.id));
     this.s.quest = next ? next.id : null;
@@ -516,12 +524,15 @@ export class Story {
       return;
     }
     const shot = !this.talking && this.shotReady(), found = shot ? null : this.drive?.offer(), ride = found && found.d < nearest - 0.6 ? found : null;
-    if (best === this.near && shot === this.shot && ride?.v === this.ride?.v) return;
+    const till = !best && !shot && !ride && this.bazaar.atTill(this.s.x, this.s.z);
+    if (best === this.near && shot === this.shot && ride?.v === this.ride?.v && till === this.till) return;
+    this.till = till;
     this.near = best;
     this.shot = shot;
     this.ride = ride;
     if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = 'Prendre ' + ride.the; return; }
-    button.hidden = !best && !shot;
+    button.hidden = !best && !shot && !till;
+    if (till) button.querySelector('span').textContent = 'Retirer de l’argent';
     if (shot) button.querySelector('span').textContent = 'Prendre la photo';
     else if (best) button.querySelector('span').textContent = 'Parler à ' + best.name;
   }
@@ -530,6 +541,7 @@ export class Story {
     if (this.drive?.riding) { this.drive.leave(); return; }
     if (this.shot) { this.shoot(); return; }
     if (this.ride && !this.talking) { this.drive.board(this.ride.v); return; }
+    if (this.till && !this.near) { this.render(TILL, this.bazaar.machine()); return; }
     if (!this.near) return;
     this.waveUntil = this.now + 1400;
     this.render(this.near, this.dialogue(this.near));
@@ -543,10 +555,12 @@ export class Story {
       return { text: o.ask, choices: [{ ...o.yes, advance: true }, { ...o.no }] };
     }
     const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : npc.talk.text;
-    return { text, choices: npc.talk.choices };
+    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc)] };
   }
 
   render(npc, d, remote = false) {
+    if (npc.till) Object.assign(npc, { x: this.s.x, z: this.s.z });
+    if (this.bazaar.open) this.bazaar.show(false);
     this.talking = npc;
     this.remote = remote;
     this.choices = d.choices;
@@ -565,6 +579,11 @@ export class Story {
   pick(i) {
     const c = this.talking && this.choices && this.choices[i];
     if (!c) return;
+    if (c.go) {                                            // business: the next line, or the end of it
+      const next = c.go();
+      if (next) this.render(this.talking, next, this.remote); else this.close();
+      return;
+    }
     this.render(this.talking, { text: c.reply, choices: [] }, this.remote);
     if (c.harmony) this.toast(this.gain(c.harmony).join(' · '), 4200), this.save(), this.ui();
     if (c.advance) this.advance();
@@ -599,7 +618,9 @@ export class Story {
       const el = document.querySelector(`#story-gauges [data-gauge="${g.id}"]`);
       el.querySelector('i').style.width = this.s.gauges[i] + '%';
       el.querySelector('em').textContent = Math.round(this.s.gauges[i]);
+      el.classList.toggle('low', this.s.gauges[i] < LOW);
     });
+    this.bazaar?.ui();
   }
 
   // ------------------------------------------------------------------------------ painting
@@ -768,7 +789,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast', 'story-wheel'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;

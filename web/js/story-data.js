@@ -105,6 +105,7 @@ const CANGGU_SCENE = {
     { model: 'string_lights', x: -696.5, z: 203.5, icon: 'banner' },
     // warung parasols and planted shade (procedural, story-only)
     { model: 'parasol', x: -672.2, z: 167.6, accent: '#c9402f' }, { model: 'parasol', x: -672.6, z: 173.4, accent: '#2e6db0' }, { model: 'parasol', x: -676.3, z: 170.3, accent: '#3f8f3a' },
+    { model: 'atm', x: -663.5, z: 171, yaw: Math.PI / 2, accent: '#2f8f86' },                  // the cash machine across from the warung
     { model: 'frangipani', x: -666.5, z: 176.5, yaw: 0.3, scale: 1.0 }, { model: 'frangipani', x: -682.5, z: 160.5, yaw: 1.1, scale: 0.9 },
     { model: 'frangipani', x: -548.5, z: 12.0, yaw: 0.8, scale: 0.95 }, { model: 'frangipani', x: -531.5, z: 12.5, yaw: 2.0, scale: 0.9 },
     { model: 'palm', x: -1060.0, z: 706.0, yaw: 0.2, scale: 1.0 }, { model: 'palm', x: -1055.0, z: 712.0, yaw: 1.4, scale: 0.92 }, { model: 'palm', x: -1072.0, z: 706.0, yaw: 2.1, scale: 1.05 },
@@ -123,6 +124,7 @@ const CANGGU_SCENE = {
     { x: -544.2, z: 18.4, r: 0.45 }, { x: -535.8, z: 18.4, r: 0.45 },
     { x: -700, z: 199, hw: 1.2, hd: 0.9 }, { x: -693, z: 199, hw: 1.2, hd: 0.9 }, { x: -700, z: 208, hw: 1.2, hd: 0.9 }, { x: -693, z: 208, hw: 1.2, hd: 0.9 },
     { x: -377, z: -86, hw: 9, hd: 7.5 }, { x: -358.6, z: -86, hw: 9, hd: 7.5 },
+    { x: -663.5, z: 171, hw: 0.6, hd: 0.7 },
     ...clutterSolids,
     ...[[-546.6, 26], [-533.4, 35], [-545.8, 21], [-535, 20.6], [-548.4, 9], [-668, 167], [-383, -97], [-857, 794], [-1079, 715], [-1061, 710], [-704, 203.5], [-689, 203.5]].map(([x, z]) => ({ x, z, r: 0.18 })),
   ],

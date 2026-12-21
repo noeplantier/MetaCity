@@ -6,7 +6,7 @@
 import { COMMON, SURFLIB } from './renderer.js';
 import { loadModels, pose, variety } from './glb.js';
 import { KINDS, FLOATS } from './traffic.js';
-import { QUEST_PROPS, ENV_PROPS, RIDE_PROPS } from './props3d.js';
+import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
@@ -394,7 +394,7 @@ export class Stage {
     const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung_hand', 'sprout'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...RIDE_PROPS })) this.layer.register(name, make());
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS })) this.layer.register(name, make());
     this.arrange();
     this.ready = true;
     const r = this.layer.renderer;

@@ -259,7 +259,7 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
 }
 #story-world { position: absolute; inset: 0; width: 100%; height: 100%; }
 #story.evening #story-world { filter: brightness(0.82) saturate(0.9); }      /* the flat animals, under the moon */
-#story-hud, #story-talk, #story-act, #story-dash, #story-toast, #story-side button, #story-restore {
+#story-hud, #story-talk, #story-act, #story-dash, #story-wheel, #story-toast, #story-side button, #story-restore {
   background: linear-gradient(160deg, rgba(13, 32, 56, 0.78), var(--lagoon)); border: 1px solid var(--rim);
   -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
   box-shadow: 0 12px 32px rgba(0, 14, 28, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -293,6 +293,15 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
 #story-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; width: 118px; pointer-events: auto; }
 #story-side button { height: 42px; border-radius: 15px; display: grid; place-items: center; color: var(--sand); font-size: 12px; font-weight: 700; }
 #story-side button svg { width: 19px; height: 19px; }
+#story-bag { grid-column: 1 / -1; display: flex !important; justify-content: center; gap: 6px; }
+#story-bag[hidden] { display: none !important; }
+#story-bag b { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.alert { display: none; width: 18px; height: 18px; fill: #ffd23f; stroke: #2b1108; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#story-bag.low .alert, .gauge.low .alert { display: inline-block; }
+#story-bag.low { border-color: #ffd23f; }
+.gauge.low span { color: #ffd23f; }
+.gauge.low em { color: #ffd23f; font-weight: 800; }
+#story-gauges .gauge.low span::before { content: '⚠ '; }
 #story-reset span:empty { display: none; }
 #story-reset.sure { background: var(--coral); color: #2b1108; }
 #story-reset.sure svg { display: none; }
@@ -324,6 +333,36 @@ body.story.immersive #stick-left span { display: none; }
   background: var(--coral); color: #2b1108;
 }
 @media (pointer: coarse) { #story-act kbd { display: none; } }
+
+#story-wheel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(100vw - 24px), 344px); z-index: 2;
+  max-height: calc(100vh - 24px); overflow: auto; padding: 14px; border-radius: 26px; pointer-events: auto; background: linear-gradient(160deg, rgba(13, 32, 56, 0.94), rgba(8, 36, 50, 0.92));
+}
+#story-wheel[hidden] { display: none; }
+#story-wheel-close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; color: var(--sand); z-index: 1; }
+#story-wheel-disc { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 0 43%, rgba(255, 255, 255, 0.1) 44% 100%); }
+#story-wheel-ring > * { position: absolute; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 1px dashed rgba(247, 239, 220, 0.22); }
+#story-wheel-ring button { display: grid; place-items: center; align-content: center; border: 1px solid var(--rim); background: rgba(247, 239, 220, 0.12); color: var(--sand); }
+#story-wheel-ring button:focus-visible, #story-bag:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+#story-wheel-ring svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#story-wheel-ring small { font-size: 8.5px; font-weight: 600; line-height: 1.05; max-width: 60px; }
+#story-wheel-ring em { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--coral); color: #2b1108; font: 800 11px/20px inherit; font-style: normal; text-align: center; }
+#story-wheel-disc p { position: absolute; inset: 29%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; text-align: center; }
+#story-wheel-sum { font-size: 17px; font-weight: 800; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#story-wheel-notes { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
+#story-wheel-notes i { padding: 2px 4px; border-radius: 3px; font: 700 8.5px/1.1 inherit; font-style: normal; color: #10302f; background: #9fd3c7; }     /* the game's own notes: a plain colour and a number */
+#story-wheel-notes i[data-v="100000"] { background: #f0a58f; } #story-wheel-notes i[data-v="50000"] { background: #a9c4ee; } #story-wheel-notes i[data-v="20000"] { background: #a8dba0; }
+#story-wheel-notes i[data-v="10000"] { background: #cdb4ec; } #story-wheel-notes i[data-v="5000"] { background: #e8cf9a; }
+#story-wheel-hint { font-size: 10px; line-height: 1.2; color: rgba(247, 239, 220, 0.75); }
+#story-wheel-gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+#story-wheel-gauges em { display: flex; align-items: center; gap: 2px; }
+#story-wheel-gauges .alert { width: 15px; height: 15px; }
+#story-wheel-log { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid var(--rim); font-size: 12px; display: grid; gap: 4px; }
+#story-wheel-log:empty { display: none; }
+#story-wheel-log li { display: flex; justify-content: space-between; }
+#story-wheel-log b { font-variant-numeric: tabular-nums; }
+
+#story-toast { z-index: 3; }                                            /* over the wheel */
 
 #story-dash {
   position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 142px);
