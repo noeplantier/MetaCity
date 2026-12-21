@@ -373,3 +373,95 @@ function makeJukung() {
 export const QUEST_PROPS = { sluice: makeSluice, board: makeBoard, offering: makeOffering, banner: makeBanner, basket: makeBasket, camera: makeCamera, dish: makeDish };
 export const ENV_PROPS = { parasol: makeParasol, frangipani: makeFrangipani, palm: makePalm, jukung_painted: makeJukung };
 
+// ---------------------------------------------------------------------------------- rides, looking along +z
+
+const PLAIN = 0, TINTED = 5 / 8;                          // the colour's alpha picks what tints it: nothing, or the copy's own accent
+
+/// A bar of four sides from one point to another.
+function bar(m, a, b, r, c, paint = PLAIN) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, [x, y, z] = d.map(v => v / l);
+  const s = Math.abs(y) > 0.99 ? [1, 0, 0] : (() => { const k = Math.hypot(x, z); return [-z / k, 0, x / k]; })();
+  const u = [y * s[2] - z * s[1], z * s[0] - x * s[2], x * s[1] - y * s[0]];
+  const at = (p, i) => { const k = i * TAU / 4 + TAU / 8, p0 = Math.cos(k) * r, q = Math.sin(k) * r; return [0, 1, 2].map(j => p[j] + s[j] * p0 + u[j] * q); };
+  for (let i = 0; i < 4; i++) sheet(m, [at(a, i), at(a, i + 1), at(b, i + 1), at(b, i)], c, paint);
+}
+
+function sheet(m, [a, b, c, d], color, paint = PLAIN) {
+  const n = nrm(a, b, c), at = [a, b, c, d].map(p => push(m, p, n, color));
+  for (const i of at) m.color[i * 4 + 3] = paint;
+  quad(m, ...at);
+}
+
+function brick(m, x, y, z, sx, sy, sz, c, paint = PLAIN) {
+  const from = m.color.length;
+  box(m, x, y, z, sx, sy, sz, c);
+  for (let i = from + 3; i < m.color.length; i += 4) m.color[i] = paint;
+}
+
+const TYRE = [0.07, 0.07, 0.08], STEEL = [0.62, 0.64, 0.67], LEATHER = [0.2, 0.12, 0.08];
+
+function makeBike() {
+  const m = mesh(), R = 0.33, front = 0.54, back = -0.5, frame = [1, 1, 1];
+  for (const z of [front, back]) {
+    for (let i = 0; i < 16; i++) {
+      const p = k => [0, R + Math.sin(k / 16 * TAU) * (R - 0.02), z + Math.cos(k / 16 * TAU) * (R - 0.02)];
+      bar(m, p(i), p(i + 1), 0.026, TYRE);
+      if (i % 2) bar(m, [0, R, z], p(i), 0.004, STEEL);
+    }
+    bar(m, [-0.05, R, z], [0.05, R, z], 0.025, STEEL);
+  }
+  const crank = [0, 0.29, -0.06], seat = [0, 0.82, -0.23], head = [0, 0.88, 0.36], low = [0, 0.72, 0.41];
+  for (const [a, b, r] of [[crank, low, 0.022], [crank, seat, 0.02], [seat, head, 0.018], [head, low, 0.024], [low, [0, R, front], 0.017], [crank, [0, R, back], 0.013], [seat, [0, R, back], 0.012]]) bar(m, a, b, r, frame, TINTED);
+  bar(m, seat, [0, 0.9, -0.255], 0.014, STEEL); bar(m, head, [0, 1.0, 0.33], 0.014, STEEL);
+  brick(m, 0, 0.925, -0.26, 0.15, 0.05, 0.25, LEATHER);
+  bar(m, [-0.27, 1.02, 0.28], [0.27, 1.02, 0.28], 0.012, STEEL);
+  for (const s of [-1, 1]) {
+    bar(m, [s * 0.27, 1.02, 0.28], [s * 0.26, 1.0, 0.16], 0.017, LEATHER);
+    bar(m, [s * 0.04, 0.29, -0.06], [s * 0.05, 0.29 - s * 0.15, -0.06 + s * 0.05], 0.011, STEEL);
+    brick(m, s * 0.1, 0.29 - s * 0.15, -0.06 + s * 0.05, 0.1, 0.022, 0.08, TYRE);
+  }
+  for (const [x, z, sx, sz] of [[0, 0.44, 0.3, 0.012], [0, 0.68, 0.3, 0.012], [-0.15, 0.56, 0.012, 0.24], [0.15, 0.56, 0.012, 0.24]]) brick(m, x, 0.88, z, sx, 0.2, sz, [0.62, 0.45, 0.26]);       // a woven basket
+  brick(m, 0, 0.785, 0.56, 0.3, 0.012, 0.24, [0.55, 0.4, 0.23]);
+  brick(m, 0, 0.72, -0.52, 0.02, 0.05, 0.03, [0.8, 0.1, 0.08]);
+  return done(m);
+}
+
+function makeBikeFar() {
+  const m = mesh();
+  for (const z of [0.54, -0.5]) for (let i = 0; i < 6; i++) {
+    const p = k => [0, 0.33 + Math.sin(k / 6 * TAU) * 0.31, z + Math.cos(k / 6 * TAU) * 0.31];
+    bar(m, p(i), p(i + 1), 0.03, TYRE);
+  }
+  for (const [a, b] of [[[0, 0.29, -0.06], [0, 0.72, 0.41]], [[0, 0.29, -0.06], [0, 0.9, -0.25]], [[0, 0.82, -0.23], [0, 0.88, 0.36]], [[0, 1, 0.33], [0, 0.33, 0.54]]]) bar(m, a, b, 0.024, [1, 1, 1], TINTED);
+  brick(m, 0, 1.02, 0.28, 0.54, 0.03, 0.03, STEEL); brick(m, 0, 0.88, 0.56, 0.3, 0.2, 0.24, [0.6, 0.43, 0.25]);
+  return done(m);
+}
+
+/// A small open motor boat: a hard-chined hull, a foredeck, a console behind its screen, two benches and an outboard.
+function makeSpeedboat() {
+  const m = mesh(), white = [0.95, 0.94, 0.9], wood = [0.55, 0.36, 0.2], glass = [0.45, 0.62, 0.68], dark = [0.13, 0.14, 0.17];
+  const ribs = [[-2.6, 0.84, 0, 0.7], [-1, 0.95, 0, 0.72], [0.6, 0.92, 0, 0.76], [1.5, 0.72, 0.06, 0.82], [2.2, 0.4, 0.24, 0.9], [2.72, 0.03, 0.56, 0.97]];       // z, half width, keel, gunwale
+  const at = ([z, w, keel, top], s) => [[0, keel, z], [s * w * 0.8, keel + (top - keel) * 0.3, z], [s * w * 0.97, top - 0.17, z], [s * w, top, z]];
+  for (const s of [-1, 1]) for (let i = 0; i + 1 < ribs.length; i++) {
+    const a = at(ribs[i], s), b = at(ribs[i + 1], s);
+    for (let k = 0; k < 3; k++) sheet(m, [a[k], b[k], b[k + 1], a[k + 1]], k === 0 ? [0.3, 0.32, 0.36] : white, k === 1 ? TINTED : PLAIN);
+    const [z0, w0, , t0] = ribs[i], [z1, w1, , t1] = ribs[i + 1];
+    if (z0 >= 0.6) { sheet(m, [[0, t0 + 0.04, z0], [0, t1 + 0.02, z1], [s * w1, t1, z1], [s * w0, t0, z0]], white); continue; }        // the foredeck
+    sheet(m, [[s * w0, t0, z0], [s * w1, t1, z1], [s * (w1 - 0.09), t1, z1], [s * (w0 - 0.09), t0, z0]], wood);
+    sheet(m, [[s * (w0 - 0.09), t0, z0], [s * (w1 - 0.09), t1, z1], [s * (w1 - 0.16), 0.26, z1], [s * (w0 - 0.16), 0.26, z0]], white);
+    sheet(m, [[0, 0.26, z0], [0, 0.26, z1], [s * (w1 - 0.16), 0.26, z1], [s * (w0 - 0.16), 0.26, z0]], wood);
+  }
+  sheet(m, [[-0.84, 0.7, -2.6], [0.84, 0.7, -2.6], [0.67, 0.2, -2.6], [-0.67, 0.2, -2.6]], white);
+  sheet(m, [[-0.83, 0.8, 0.6], [0.83, 0.8, 0.6], [0.76, 0.26, 0.6], [-0.76, 0.26, 0.6]], white);
+  brick(m, 0, 0.6, 0.42, 0.7, 0.62, 0.3, white); brick(m, 0, 0.93, 0.37, 0.6, 0.06, 0.24, dark);
+  sheet(m, [[-0.62, 0.8, 0.74], [0.62, 0.8, 0.74], [0.5, 1.22, 0.5], [-0.5, 1.22, 0.5]], glass);
+  bar(m, [-0.5, 1.22, 0.5], [0.5, 1.22, 0.5], 0.016, STEEL);
+  for (let i = 0; i < 8; i++) { const p = k => [Math.cos(k / 8 * TAU) * 0.17, 0.94 + Math.sin(k / 8 * TAU) * 0.14, 0.2 - Math.sin(k / 8 * TAU) * 0.08]; bar(m, p(i), p(i + 1), 0.014, dark); }
+  bar(m, [0, 0.94, 0.2], [0, 0.9, 0.32], 0.02, STEEL);
+  for (const z of [-0.45, -1.6]) { brick(m, 0, 0.45, z, 1.3, 0.34, 0.44, white); brick(m, 0, 0.61, z, 1.24, 0.07, 0.46, [1, 1, 1], TINTED); }
+  brick(m, 0, 0.98, -2.72, 0.36, 0.46, 0.44, dark); brick(m, 0, 1.12, -2.72, 0.37, 0.06, 0.45, [1, 1, 1], TINTED); brick(m, 0, 0.45, -2.76, 0.14, 0.7, 0.2, dark);
+  bar(m, [0, 0.98, 2.5], [0, 1.1, 2.5], 0.03, STEEL);
+  return done(m);
+}
+
+export const RIDE_PROPS = { ride_bike: makeBike, ride_bike_far: makeBikeFar, ride_speedboat: makeSpeedboat };

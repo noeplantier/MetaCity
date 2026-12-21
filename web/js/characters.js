@@ -1014,6 +1014,14 @@ export function posture(state, look, t, ph) {
     p.ar = 0.42 + 0.16 * sin(t * 2.7); p.er = 1.08 + 0.34 * sin(t * 3.9); p.al = 0.14; p.el = 0.5; p.nod = 0.07 * sin(t * 4.6); p.or = 0.18;
   } else if (state === 'wave') {
     p.or = 2.3; p.er = 0.2; p.wave = 0.5 * sin(t * 9); p.turn = -0.08;
+  } else if (state === 'ride') {                                                  // astride a scooter, feet on its board
+    p.lean = 0.2; p.nod = -0.02; p.tl = p.tr = 1.36; p.kl = p.kr = 1.42; p.al = p.ar = 1.36; p.el = p.er = 0.16; p.ol = p.or = 0.12;
+  } else if (state === 'pedal') {
+    const turn = s => (1 + sin(ph + s)) / 2;
+    p.lean = 0.42; p.al = p.ar = 1.36; p.el = p.er = 0.2; p.ol = p.or = 0.06;
+    p.tl = 0.5 + 0.75 * turn(0); p.kl = 0.45 + 1.0 * turn(0); p.tr = 0.5 + 0.75 * turn(Math.PI); p.kr = 0.45 + 1.0 * turn(Math.PI);
+  } else if (state === 'sail') {                                                  // on a bench, both hands ahead
+    p.lean = 0.1; p.tl = p.tr = 1.4; p.kl = p.kr = 1.2; p.al = p.ar = 0.95; p.el = p.er = 0.55; p.ol = p.or = 0.02;
   } else if (state === 'work' && role === 'elder') {
     p.lean = 0.6; p.al = 0.95; p.ar = 0.9; p.el = 0.3 + 0.28 * sin(t * 2.2); p.er = 0.45 + 0.28 * sin(t * 2.2 + 1); p.tl = 0.16; p.kl = p.kr = 0.26; p.nod = 0.1;
   } else if (state === 'work' && role === 'fisher') {                             // mending the net
@@ -1037,6 +1045,7 @@ export function joint([x, y, z], ax = 0, ay = 0, az = 0) {
   const g = cz * sy * cx + sz * sx, h = sz * sy * cx - cz * sx, i = cy * cx;
   return [a, b, c, 0, d, e, f, 0, g, h, i, 0, x - a * x - d * y - g * z, y - b * x - e * y - h * z, z - c * x - f * y - i * z, 1];
 }
+const SEAT = 0.86;                                    // metres from the sole to what one sits on
 const UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /// The 13 bone matrices of a posture, and how high the lower sole stands (the figure is set down by that much).
@@ -1445,7 +1454,7 @@ export class Crew {
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
-      if (away > 150) continue;
+      if (away > 150 || a.hidden) continue;
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: dressed(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
@@ -1471,7 +1480,8 @@ export class Crew {
         if (Math.abs(avg - ground) < 0.16) ground = avg;
       }
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
-      const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
+      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
+      if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       const data = new Float32Array(13 * 16);
       bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
       const detail = away < 12;                            // detailed face strictly < 12 m

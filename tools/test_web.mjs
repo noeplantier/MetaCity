@@ -13,6 +13,8 @@ import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/render
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
 import { Story } from '../web/js/story.js';
+import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
+import { RIDE_PROPS } from '../web/js/props3d.js';
 import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { KINDS } from '../web/js/traffic.js';
@@ -274,7 +276,7 @@ test('what the procession carries is drawn each frame and then forgotten', () =>
   layer.place('tedung', [{ x: 1, y: 0, z: 1 }, { x: 3, y: 0, z: 1 }]);
   for (let frame = 0; frame < 5; frame++) { layer.begin(); layer.add('tedung', { x: 2, y: 0, z: 2 }); layer.commit(); }
   assert.equal(parasol.used, 3, 'the two that stand, and the one carried');
-  assert.equal(parasol.list.length, 3 * 21, 'nothing piles up frame after frame');
+  assert.equal(parasol.list.length, 3 * 23, 'nothing piles up frame after frame');
   layer.begin(); layer.commit();
   assert.equal(parasol.used, 2, 'and the carried one goes when its bearer does');
 });
@@ -440,4 +442,105 @@ test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without l
   assert.equal(loaded.z, 40);
   assert.ok(data.has('mc-story-v1'), 'legacy backup preserved');
   assert.equal(JSON.parse(data.get('mc-story-v2')).v, 2);
+});
+
+// ---------------------------------------------------------------------------------- driving (js/drive.js)
+
+const OPEN = { solid: () => false, grip: () => GRIP.road, limit: () => Infinity, deep: () => true, swell: () => 0 };
+const LAND = ['scooter', 'bike', 'car', 'minibus'], AFLOAT = ['jukung', 'speedboat'];
+/// Drives for `seconds` at `fps` and returns the vehicle.
+function ride(type, input, seconds, env = {}, { fps = 60, from = {} } = {}) {
+  const m = Object.assign(machine(type, 0, 0, 0), from), all = { ...OPEN, ...env };
+  for (let i = 0; i < Math.round(seconds * fps); i++) advance(m, 1 / fps, typeof input === 'function' ? input(m) : input, all);
+  return m;
+}
+
+test('the driving step is fixed: 30, 60 and 144 frames a second end in the same place', () => {
+  for (const type of Object.keys(TYPES)) {
+    const [a, b, c] = [30, 60, 144].map(fps => ride(type, { go: 1, turn: 0.4 }, 4, {}, { fps }));
+    for (const m of [b, c]) assert.ok(Math.hypot(m.x - a.x, m.z - a.z) < 0.4, `${type}: ${a.x},${a.z} then ${m.x},${m.z}`);
+  }
+});
+
+test('each vehicle reaches its own top speed, never more, and stops when it brakes', () => {
+  for (const [type, k] of Object.entries(TYPES)) {
+    const m = ride(type, { go: 1, turn: 0 }, 40);
+    assert.ok(m.v > k.top * 0.85 && m.v <= k.top + 0.01, `${type} ${m.v}`);
+    if (LAND.includes(type)) { const after = ride(type, x => ({ go: x.v > 0.1 ? -1 : 0, turn: 0 }), 6, {}, { from: { ...m } }); assert.ok(Math.abs(after.v) < 0.2, `${type} still at ${after.v}`); }
+  }
+});
+
+test('a two-wheeler turns on R = L / tan(steer) and leans by v² / R', () => {
+  for (const type of ['scooter', 'bike']) {
+    const k = TYPES[type], m = ride(type, x => ({ go: x.v < 3 ? 0.5 : 0, turn: 0.5 }), 6), h = m.h, v = m.v;
+    advance(m, 1 / 60, { go: 0, turn: 0.5 }, OPEN);
+    const R = v / ((m.h - h) * 60), wanted = k.base / Math.tan(m.steer);
+    assert.ok(Math.abs(R / wanted - 1) < 0.03, `${type}: R ${R}, L / tan ${wanted}`);
+    assert.ok(Math.abs(m.roll - Math.atan(v * v / R / 9.81)) < 0.03 && m.roll > 0.05, `${type} leans ${m.roll}`);
+  }
+});
+
+test('grip decides: sand and wet ground turn wider and brake longer than asphalt', () => {
+  const wide = mu => { const m = ride('scooter', x => ({ go: x.v < 9 ? 1 : 0, turn: 0 }), 5, { grip: () => mu }, { from: { v: 9 } }), h = m.h, n = ride('scooter', { go: 0.2, turn: 1 }, 1, { grip: () => mu }, { from: { ...m } }); return n.h - h; };
+  assert.ok(wide(GRIP.road) > wide(GRIP.wet) && wide(GRIP.wet) > wide(GRIP.sand), 'turned in a second');
+  const stop = (type, mu) => { const m = ride(type, x => ({ go: x.v > 0 ? -1 : 0, turn: 0 }), 5, { grip: () => mu }, { from: { v: 12 } }); return -m.z; };
+  for (const type of ['scooter', 'car', 'minibus']) assert.ok(stop(type, GRIP.sand) > stop(type, GRIP.road) * 1.05, type);
+});
+
+test('a car runs wider than its wheels point, and braking loads its nose', () => {
+  const turn = go => { const m = ride('car', { go, turn: 1 }, 0.5, {}, { from: { v: 14, steer: 0.1 } }); return m; };
+  const m = ride('car', x => ({ go: x.v < 12 ? 1 : 0, turn: 0.3 }), 5), h = m.h, v = m.v;
+  advance(m, 1 / 60, { go: 0, turn: 0.3 }, OPEN);
+  assert.ok(v / ((m.h - h) * 60) > TYPES.car.base / Math.tan(m.steer) * 1.05, 'understeer');
+  assert.ok(turn(-1).pitch < -0.01 && turn(1).pitch > -0.01, 'the nose dips under the brakes');
+  assert.ok(m.roll < 0, 'the body leans out of the turn');
+});
+
+test('a wall gives the vehicle back gently: outside it, slower, and without shivering', () => {
+  const wall = { solid: (x, z) => z < -20 };
+  for (const type of LAND) {
+    const m = ride(type, { go: 1, turn: 0 }, 9, wall), seen = [];
+    assert.ok(outline(type, m.x, m.z, m.h).every(p => p[1] >= -20), type + ' went in');
+    for (let i = 0; i < 180; i++) { advance(m, 1 / 60, { go: 1, turn: 0 }, { ...OPEN, ...wall }); seen.push(m.z); }
+    assert.ok(Math.max(...seen) - Math.min(...seen) < 0.25, `${type} shivers over ${Math.max(...seen) - Math.min(...seen)} m`);
+  }
+  const m = ride('scooter', { go: 1, turn: 0 }, 1.5, wall, { from: { v: 14, z: -10 } });
+  assert.ok(m.v > -3.2, 'the rebound is damped');
+});
+
+test('a boat drifts in a turn, rolls and pitches on the swell, and stays on the water', () => {
+  for (const type of AFLOAT) {
+    const m = ride(type, x => ({ go: 1, turn: x.t > 8 ? 1 : 0 }), 9.5, { swell, solid: (x, z) => x > 30 });
+    assert.ok(Math.abs(m.u) > 0.3, `${type} drifts by ${m.u}`);
+    const roll = [], pitch = [];
+    for (let i = 0; i < 600; i++) { advance(m, 1 / 60, { go: 0, turn: 0 }, { ...OPEN, swell }); roll.push(m.roll); pitch.push(m.pitch); }
+    for (const list of [roll, pitch]) { const span = Math.max(...list) - Math.min(...list); assert.ok(span > 0.005 && span < 0.6, `${type} ${span}`); }
+    const bound = ride(type, { go: 1, turn: 0 }, 20, { solid: (x, z) => z < -40 });
+    assert.ok(outline(type, bound.x, bound.z, bound.h).every(p => p[1] >= -40), type + ' left the water');
+  }
+});
+
+test('fuel burns with the throttle, never below zero, and an empty tank only lets one push', () => {
+  const m = ride('scooter', { go: 1, turn: 0 }, 5);
+  assert.ok(m.fuel < TYPES.scooter.tank && m.fuel > TYPES.scooter.tank - 0.1);
+  assert.equal(ride('scooter', { go: 0, turn: 0 }, 5).fuel, TYPES.scooter.tank);
+  const dry = ride('scooter', { go: 1, turn: 0 }, 20, {}, { from: { fuel: 0.001 } });
+  assert.equal(dry.fuel, 0);
+  assert.ok(dry.v < 1.5 && dry.v > 0.3, String(dry.v));
+});
+
+test('a save keeps where the vehicles were left, and an older one loads without them', () => {
+  const quests = [{ id: 'subak', steps: [{}, {}] }], proto = Story.prototype;
+  const ctx = { w: { solid: () => false }, town: { id: 'Canggu', start: { x: -522, z: 40, yaw: 0 } }, quests, land: () => true, fresh: proto.fresh };
+  const load = raw => proto.normalizeSave.call(ctx, raw), old = { x: 1, z: 2, yaw: 0, quest: 'subak', step: 1, done: [], gauges: [10, 20, 30] };
+  const fleet = { on: 'bike1', at: { bike1: [1, 2, 0.5, 0], t12: [4, 5, 1, 12.5] } };
+  assert.deepEqual(load({ ...old, fleet }).fleet, fleet);
+  assert.ok(!('fleet' in load(old)));
+  assert.ok(!('fleet' in load({ ...old, fleet: [1] })) && !('fleet' in load({ ...old, fleet: 'x' })));
+  assert.deepEqual({ ...load(old) }, { ...old });
+});
+
+test('the driving module and its shapes are in the offline list', () => {
+  assert.ok(shell().list.includes('js/drive.js'));
+  for (const [name, make] of Object.entries(RIDE_PROPS)) { const m = make(); assert.ok(m.index.length / 3 < 1500 && m.position.every(Number.isFinite), name); }
 });

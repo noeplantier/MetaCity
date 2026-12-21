@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on install, each district the first time it is opened.
-const VERSION = 'metacity-web-24';   // the same name as CACHE in js/main.js
+const VERSION = 'metacity-web-25';   // the same name as CACHE in js/main.js
 const SHELL = ['./', 'index.html', 'app.css', 'business.html', 'business.css', 'stats.html', 'studio.html', 'studio.css', 'PREVIEW.md',
                'js/main.js', 'js/analytics.js', 'js/partners.js', 'js/look.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js', 'js/surfaces.js', 'js/grade.js',
                'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json', 'data/partners.json'];
@@ -36,5 +36,5 @@ self.addEventListener('fetch', event => {
   }));
 });
 SHELL.push('js/lct.js');                    // imported by js/worker.js
-SHELL.push('js/story.js', 'js/story-data.js', 'js/story-quests.js', 'js/characters.js', 'js/animals.js', 'js/glb.js', 'js/models.js', 'js/props3d.js', 'data/story/quests.json');   // the Island Story (?story=1); main.js loads it only then
+SHELL.push('js/story.js', 'js/drive.js', 'js/story-data.js', 'js/story-quests.js', 'js/characters.js', 'js/animals.js', 'js/glb.js', 'js/models.js', 'js/props3d.js', 'data/story/quests.json');   // the Island Story (?story=1); main.js loads it only then
 SHELL.push('assets/LICENSES.txt', ...'man man_far man_shorts man_shorts_far woman woman_far jukung candi_bentar meru statue stall tedung lantern_post penjor string_lights paving gebogan canang terrace sprout basket_banana basket_rambutan basket_mangosteen udeng hat cap flower scooter parked_van crates pot_plant warung_sign warung_table trash umbul cable_span tedung_hand'.split(' ').map(name => `assets/models/${name}.glb`));   // its 3D models
