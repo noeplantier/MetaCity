@@ -1,0 +1,438 @@
+// Island Story: what one can do in the village besides the errands. Sit down and look at the sea, lay an offering,
+// plant rice, answer a phrase on the gangsa, fly a kite, fish from the shore, feed the hens, let a dog come close, take
+// a picture. One button does it all: it says what it does, and says something else while the thing goes on.
+//
+// None of it is sold. The canang is given by Luh and laid down, not bought; small fish go back to the sea.
+
+import { rod, lump, stack, turned } from './refine.js';
+import { quad, triangle, brick } from './shapes.js';
+import { perlin, ease } from './drunk.js';
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+export const SPOTS = { Canggu: {
+  pray: { x: -540, z: 20.6, r: 2.6 },                          // before the split gate, on the paving
+  gamelan: { x: -557, z: 22, yaw: 1.2, r: 2.3 },
+  rice: { x: -371, z: -117, r: 4 },
+  kite: { x: -1040, z: 726, r: 2.6 },
+  fish: { x: -892.8, z: 864, r: 3 },                         // a stretch of shore without boats
+} };
+export const LABELS = { pray: 'Déposer un canang', gamelan: 'Jouer du gangsa', rice: 'Repiquer du riz', kite: 'Lancer le cerf-volant', fish: 'Pêcher à la ligne', sit: 'S’asseoir', pet: 'Tendre la main', feed: 'Nourrir les poules' };
+const NAMES = { pray: 'Offrande', gamelan: 'Gangsa', rice: 'Rizière', kite: 'Cerf-volant', fish: 'Pêche' };
+export const SHOOTS = 12, FIELDFUL = 72;                      // shoots in one go, and what the saved patch holds
+export const BITE = 1300, KEEP = 24, BASKET = 2;              // ms to strike; centimetres under which a fish goes back; fish one may carry home
+
+// ------------------------------------------------------------------------------------------------ rules, without a page
+
+/// What was done here before, read back from a save; anything odd in it is dropped.
+export function habits(raw) {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, n = (v, most) => (Number.isFinite(v) ? clamp(Math.floor(v), 0, most) : 0);
+  return { rice: n(r.rice, FIELDFUL), done: Object.fromEntries(Object.keys(LABELS).map(k => [k, n(r.done?.[k], 9999)]).filter(([, v]) => v)) };
+}
+
+/// The five notes of a selisir scale, as they are sung in Bali. Hertz, close to a village gong's; each pair of keys is tuned
+/// a few beats apart so that the bronze shimmers.
+export const NOTES = [['ding', 277], ['dong', 299], ['deng', 326], ['dung', 408], ['dang', 437]], BEATS = 7;
+
+/// A phrase to answer: `long` notes, never the same one three times running.
+export function phrase(long, dice = Math.random) {
+  const out = [];
+  while (out.length < long) { const n = Math.floor(dice() * NOTES.length); if (!(out.at(-1) === n && out.at(-2) === n)) out.push(n); }
+  return out;
+}
+
+/// The flowers of a canang by the side they face: white to the east, red south, yellow west, blue north.
+export const FLOWERS = [['l’est', 'où le soleil se lève', 'blanche'], ['le sud', 'vers Brahma', 'rouge'], ['l’ouest', 'où il se couche', 'jaune'], ['le nord', 'vers Wisnu', 'bleue']];
+const COLOURS = ['rouge', 'bleue', 'blanche', 'jaune'];
+
+/// One step of a kite: `k` = { up, run, slack }. A pull lifts it, the wind holds it, a lull lets it sink.
+export function fly(k, wind, pulled, dt) {
+  const v = k.v + ((wind - 0.45) * 5 - k.v * 0.9) * dt + (pulled ? 3.6 : 0);
+  const up = clamp(k.up + v * dt, 0, 42);
+  return { up, v: up === 0 || up === 42 ? Math.min(0, v) : v };
+}
+export const gust = t => clamp(0.52 + perlin(t * 0.21 + 3) * 0.55 + perlin(t * 0.9 + 8) * 0.12, 0, 1);
+
+/// How long is the fish on the hook? Most are small.
+export const catchOf = dice => Math.round(11 + 34 * Math.pow(dice(), 1.7));
+
+// ------------------------------------------------------------------------------------------------ things to hold
+
+/// Corners (position, normal, colour index) as a model for models.js.
+function model(palette, build) {
+  const o = []; build(o);
+  const n = o.length / 7, m = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 4), index: new Uint16Array(n) };
+  for (let i = 0; i < n; i++) { m.position.set(o.slice(i * 7, i * 7 + 3), i * 3); m.normal.set(o.slice(i * 7 + 3, i * 7 + 6), i * 3); m.color.set([...palette[o[i * 7 + 6]], 1], i * 4); m.index[i] = i; }
+  return m;
+}
+
+const WOOD = [0.36, 0.22, 0.12], BRONZE = [0.74, 0.55, 0.24], RED = [0.62, 0.16, 0.12], GOLD = [0.84, 0.66, 0.26], CANE = [0.72, 0.62, 0.36], DARK = [0.14, 0.13, 0.13], CLOTH = [0.95, 0.92, 0.84];
+
+/// A gangsa: ten bronze keys hung over bamboo tubes in a carved, painted case. The player sits on its +z side.
+const gangsa = () => model([WOOD, BRONZE, RED, GOLD, CANE], o => {
+  stack(o, 0, 0, [[1.36, 0], [1.36, 0.06], [1.26, 0.09], [1.26, 0.14]], 2, 0.34);
+  for (const s of [-1, 1]) { stack(o, s * 0.6, 0, [[0.12, 0.12], [0.12, 0.5], [0.18, 0.54], [0.18, 0.62], [0.08, 0.72], [0.02, 0.86]], 2, 2.4); for (const y of [0.2, 0.34]) lump(o, s * 0.67, y + 0.04, 0, 0.02, 0.05, 0.09, 3, 4, 8); }
+  for (const z of [-0.15, 0.15]) { brick(o, -0.56, 0.56, 0.14, 0.44, z - 0.012, z + 0.012, 2); for (let k = 0; k < 7; k++) lump(o, -0.45 + k * 0.15, 0.29, z * 1.1, 0.055, 0.075, 0.012, 3, 4, 8); brick(o, -0.56, 0.56, 0.44, 0.47, z - 0.02, z + 0.02, 3); }
+  for (let k = 0; k < 10; k++) { const x = -0.48 + k * 0.1067, w = 0.042 - k * 0.0012; turned(o, x, 0, [[0.03, 0.16], [0.03, 0.5]], 4, 8); brick(o, x - w, x + w, 0.535, 0.55, -0.15, 0.15, 1); quad(o, [x - w, 0.55, 0.15], [x + w, 0.55, 0.15], [x + w * 0.5, 0.558, 0.13], [x - w * 0.5, 0.558, 0.13], 1); }
+  rod(o, [[-0.56, 0.525, -0.09, 0.006], [0.56, 0.525, -0.09, 0.006]], 0, 5); rod(o, [[-0.56, 0.525, 0.09, 0.006], [0.56, 0.525, 0.09, 0.006]], 0, 5);
+  stack(o, 0, 0.74, [[0.36, 0], [0.32, 0.26], [0.42, 0.28], [0.42, 0.32]], 0, 0.8); lump(o, 0, 0.33, 0.74, 0.21, 0.035, 0.17, 2, 4, 12);              // a stool and its cushion
+});
+
+/// A bebean, the fish-shaped kite of Bali: bamboo spine, cotton in three colours, a hollow tail. It lies in the XY plane.
+const kite = () => model([CANE, [0.80, 0.14, 0.12], CLOTH, DARK], o => {
+  const half = [[1.5, 0], [1.25, 0.42], [0.8, 0.95], [0.3, 1.3], [-0.1, 1.0], [-0.5, 0.42], [-0.9, 0.2], [-1.25, 0.55], [-1.7, 0.95]], belly = (y, x) => 0.16 * Math.cos(clamp(x / 1.3, 0, 1) * Math.PI / 2) + 0.05 * y;
+  for (let i = 0; i + 1 < half.length; i++) for (const s of [-1, 1]) {
+    const part = i < 2 ? 1 : i < 5 ? 2 : i < 6 ? 3 : 1, [y0, x0] = half[i], [y1, x1] = half[i + 1];
+    const a = [0, y0, belly(y0, 0)], b = [s * x0, y0, belly(y0, x0)], c = [s * x1, y1, belly(y1, x1)], d = [0, y1, belly(y1, 0)];
+    quad(o, a, b, c, d, part); quad(o, d, c, b, a, part);
+  }
+  rod(o, [[0, 1.6, 0.18, 0.018], [0, -1.6, 0.05, 0.012]], 0, 5); rod(o, [[-1.32, 0.3, -0.02, 0.01], [-0.6, 0.38, 0.13, 0.013], [0, 0.4, 0.2, 0.014], [0.6, 0.38, 0.13, 0.013], [1.32, 0.3, -0.02, 0.01]], 0, 5);
+  for (const s of [-1, 1]) lump(o, s * 0.28, 1.0, 0.16, 0.09, 0.09, 0.012, 3, 4, 8);
+});
+
+/// A bamboo rod held forward (towards -z), its foot in the hands at the origin.
+const pole = () => model([CANE, DARK], o => { rod(o, [[0.18, 0.95, 0.05, 0.016], [0.14, 1.5, -0.9, 0.012], [0.08, 2.25, -2.1, 0.008], [0, 2.75, -3.1, 0.004]], 0, 6); rod(o, [[0.18, 0.93, 0.09, 0.022], [0.17, 1.06, -0.16, 0.021]], 1, 7); });
+const grain = () => model([[0.93, 0.88, 0.70]], o => lump(o, 0, 0.008, 0, 0.012, 0.007, 0.006, 0, 3, 5));
+const catch_ = () => model([[0.55, 0.62, 0.66], [0.86, 0.87, 0.84], DARK], o => {
+  lump(o, 0, 0, 0, 0.5, 0.17, 0.09, 0, 6, 12); lump(o, 0, -0.05, 0, 0.44, 0.13, 0.08, 1, 5, 10);
+  for (const [a, b] of [[[-0.44, 0, 0], [-0.72, 0.2, 0]], [[-0.44, 0, 0], [-0.72, -0.2, 0]]]) { triangle(o, a, b, [-0.6, 0, 0], 0); triangle(o, a, [-0.6, 0, 0], b, 0); }
+  triangle(o, [0.1, 0.15, 0], [-0.2, 0.28, 0], [-0.25, 0.13, 0], 0); lump(o, 0.36, 0.04, 0.05, 0.025, 0.025, 0.03, 2, 3, 6);
+});
+export const PLAY_PROPS = { play_gangsa: gangsa, play_kite: kite, play_rod: pole, play_grain: grain, play_fish: catch_ };
+
+// ------------------------------------------------------------------------------------------------ in the town
+
+export class Play {
+  constructor(story) {
+    this.story = story;
+    this.spots = SPOTS[story.town.id] || {};
+    this.now = null;                                            // what is going on: { id, since, ... }
+    this.laid = [];                                             // offerings of this visit
+    this.grains = [];
+    this.dice = Math.random;
+    this.time = 0;
+  }
+
+  get s() { return this.story.s.play; }
+  reset() { this.now = null; this.laid = []; this.grains = []; }
+
+  /// Counts it, and lets the gauges answer now and then (economy.js keeps the deeds apart in time).
+  reward(id, deed, words) {
+    this.s.done[id] = (this.s.done[id] || 0) + 1;
+    if (!this.story.bazaar.deed(deed, id, words)) { this.story.toast(words, 3600); this.story.save(); }
+  }
+
+  /// The two places on each lounger by the sea: where one sits, and the way one looks.
+  seats() {
+    if (this.seatList) return this.seatList;
+    const t = this.story.w.things, out = [];
+    if (!t) return [];
+    for (const list of [t.loungers, t.shade]) for (let i = 0; list && i < list.length; i += 7) {
+      const c = Math.cos(list[i + 4]), s = Math.sin(list[i + 4]);
+      for (const u of [-0.85, 0.85]) {                                // the frame of island.js: the head at -z, the feet at +z
+        const at = (x, z) => [list[i] + x * c + z * s, list[i + 2] - x * s + z * c], [x, z] = at(u, 0.12), [fx, fz] = at(u, 1);
+        out.push({ x, z, y: list[i + 1] + 0.42, yaw: Math.atan2(fx - x, -(fz - z)) });
+      }
+    }
+    return (this.seatList = out);
+  }
+
+  /// The nearest thing one could do here, or null: { id, d, at }.
+  offer() {
+    const st = this.story, { x, z } = st.s;
+    if (this.now || !this.spots.pray || !st.stage?.ready) return null;
+    let best = null;
+    const take = (id, d, reach, at) => { if (d < reach && (!best || d < best.d)) best = { id, d, at }; };
+    for (const [id, p] of Object.entries(this.spots)) take(id, Math.hypot(p.x - x, p.z - z), p.r, p);
+    for (const p of this.seats()) take('sit', Math.hypot(p.x - x, p.z - z), 1.5, p);
+    let hens = 0;
+    for (const a of st.fauna.list) {
+      const d = Math.hypot(a.x - x, a.z - z);
+      if (a.kind === 'dog' || a.kind === 'cat') take('pet', d, 2.6, a);
+      if (a.kind === 'chicken' && d < 6) hens++;
+    }
+    if (hens && !this.grains.length) take('feed', 2.4, 9, null);
+    return best;
+  }
+
+  label(o) { return LABELS[o.id]; }
+
+  /// What the button says while something goes on; null hides it.
+  verb() {
+    const n = this.now;
+    if (!n) return null;
+    if (n.id === 'sit') return 'Se lever';
+    if (n.id === 'rice') return `Planter (${n.k}/${SHOOTS})`;
+    if (n.id === 'kite') return n.held > 30 ? 'Ramener le cerf-volant' : 'Tirer le fil';
+    if (n.id === 'fish') return n.bite ? 'Ferrer !' : n.shown ? null : 'Ranger la ligne';
+    return null;
+  }
+
+  begin(o) {
+    const st = this.story, at = o.at;
+    st.keys.clear();
+    this.now = { id: o.id, at, since: st.now };
+    const face = (x, z) => { st.heading = Math.atan2(x - st.s.x, -(z - st.s.z)); };
+    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('Rien ne presse. Écoute.', 2600); }
+    if (o.id === 'pet') { face(at.x, at.z); at.held = 3; at.goal = null; at.fled = 0; at.heading = Math.atan2(st.s.x - at.x, -(st.s.z - at.z)); st.sound.play?.(at.kind === 'cat' ? 'purr' : 'sniff'); }
+    if (o.id === 'feed') this.scatter();
+    if (o.id === 'pray') { face(at.x, at.z - 4); this.canang(0); }
+    if (o.id === 'gamelan') { const c = Math.cos(at.yaw), s = Math.sin(at.yaw); st.s.x = at.x - s * 0.74; st.s.z = at.z + c * 0.74; st.heading = at.yaw; this.listen(3); }
+    if (o.id === 'rice') { Object.assign(this.now, { k: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = 0; st.toast('Trois brins par touffe, à un empan l’une de l’autre. On recule en plantant.', 4200); }
+    if (o.id === 'kite') { Object.assign(this.now, { up: 6, v: 2, held: 0, clock: 0 }); st.cam.yaw = 0.95; st.cam.dist = Math.max(st.cam.dist, 8); st.toast('Le bebean prend le vent. Tire quand il retombe, laisse filer quand il tient.', 4600); }
+    if (o.id === 'fish') this.cast();
+    st.w.redraw();
+  }
+
+  /// The button, while something goes on.
+  press() {
+    const n = this.now, st = this.story;
+    if (!n) return;
+    if (n.id === 'sit') this.stop();
+    if (n.id === 'rice') this.plant();
+    if (n.id === 'kite') { if (n.held > 30) { this.stop(); st.toast('Le cerf-volant redescend, plié avec soin.', 2600); } else n.pull = true; }
+    if (n.id === 'fish') { if (n.bite) this.strike(); else if (!n.shown) { this.stop(); st.toast('Ligne rangée.', 1800); } }
+  }
+
+  stop() {
+    const n = this.now, st = this.story;
+    this.now = null;
+    if (!n) return;
+    if (n.id === 'sit') [st.s.x, st.s.z] = n.from;
+    if (n.id === 'pet' && n.at) { n.at.held = 0; n.at.fled = -1; }
+    if (n.timers) n.timers.forEach(clearTimeout);
+    st.w.redraw();
+  }
+
+  /// True while it needs frames.
+  step(dt) {
+    const st = this.story, n = this.now;
+    this.time += dt;
+    this.grains = this.grains.filter(g => g.until > st.now);
+    this.laid = this.laid.filter(l => st.now - l.since < 6e5);
+    if (!n) return this.grains.length > 0 || this.laid.some(l => Math.hypot(l.x - st.s.x, l.z - st.s.z) < 40);
+    const go = st.intent();
+    if (n.id !== 'kite' && go.mag > 0.3 && st.now - n.since > 500 && !st.talking) { this.stop(); return true; }
+    if ((n.id === 'pray' || n.id === 'gamelan') && !st.talking) { this.stop(); return true; }       // the panel was closed
+    if (n.id === 'sit') {
+      if (!n.counted) n.calm += dt;
+      ease(st.s.drink, dt * 1.5);                                 // sitting down helps, as water does
+      if (n.calm > 14 && !n.counted) { n.counted = true; this.reward('sit', 'rest', 'Tu as pris le temps de regarder'); }
+    }
+    if (n.id === 'pet') {
+      n.at.held = 0.5;
+      if (st.now - n.since > 2600) {
+        const cat = n.at.kind === 'cat', first = !this.s.done.pet;
+        this.stop();
+        this.reward('pet', 'kind', first ? 'Il vient de lui-même. En voyage, ne touche pas un animal inconnu : la rage existe à Bali' : cat ? 'Le chat ferme les yeux' : 'Le chien s’appuie contre ta jambe');
+      }
+    }
+    if (n.id === 'feed' && st.now - n.since > 1500) { this.stop(); this.reward('feed', 'kind', 'Les poules accourent'); }
+    if (n.id === 'kite') this.kite(n, dt);
+    if (n.id === 'fish') this.fish(n);
+    return true;
+  }
+
+  // ---- the hens: a handful of grain, and they come
+
+  scatter() {
+    const st = this.story, h = st.heading, cx = st.s.x + Math.sin(h) * 1.6, cz = st.s.z - Math.cos(h) * 1.6;
+    this.grains = Array.from({ length: 46 }, () => { const a = this.dice() * TAU, r = Math.sqrt(this.dice()) * 0.9; return { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, yaw: a * 3, until: st.now + 5000 + this.dice() * 9000 }; });
+    st.fauna.list.filter(a => a.kind === 'chicken' && Math.hypot(a.x - cx, a.z - cz) < 14).forEach((a, i) => { a.goal = [cx + Math.cos(i * 2.4) * 0.7, cz + Math.sin(i * 2.4) * 0.7]; a.wait = 0; a.fled = -1; a.eats = st.now + 12000; });
+    st.sound.play?.('cluck');
+  }
+
+  // ---- the canang: four flowers, each to its side
+
+  canang(k, wrong = false) {
+    const st = this.story;
+    if (k === FLOWERS.length) {
+      const p = this.now.at, i = this.laid.length, x = p.x + ((i % 5) - 2) * 0.42, z = p.z - 1.1 - Math.floor(i / 5) % 3 * 0.4;
+      this.laid.push({ x, z, since: st.now });
+      const text = 'Un peu de riz, une pincée de sel, l’encens. Luh te montre : la main droite fait monter la fumée, trois fois. C’est un merci, rien d’autre.';
+      this.s.done.pray = this.s.done.pray || 0;
+      this.story.sound.play?.('bell');
+      this.reward('pray', 'pray', 'Offrande déposée');
+      return this.show(CANANG, { text, choices: [{ label: 'Se relever', go: () => null }] });
+    }
+    const [side, why] = FLOWERS[k];
+    this.show(CANANG, { text: `${wrong ? 'Pas celle-là : regarde encore. ' : k ? '' : 'Luh te tend un canang tressé ce matin ; on ne le vend pas, on le donne. '}Vers ${side}, ${why} : quelle fleur ?`,
+      choices: COLOURS.map(c => ({ label: 'La ' + c, go: () => { const ok = c === FLOWERS[k][2]; this.canang(ok ? k + 1 : k, !ok); return KEEP_OPEN; } })) });
+  }
+
+  // ---- the gangsa: listen, answer
+
+  strikeKey(n, late = 0) {
+    const s = this.story.sound;
+    const ring = () => { this.hit = this.story.now; s.play?.('gangsa', NOTES[n][1]); };
+    if (!late) { ring(); return; }
+    this.now.timers.push(setTimeout(ring, late));
+  }
+
+  listen(long, again = null) {
+    const n = this.now;
+    n.timers?.forEach(clearTimeout); n.timers = [];
+    n.long = long; n.tune = again || phrase(long, this.dice); n.got = 0;
+    n.tune.forEach((k, i) => this.strikeKey(k, 350 + i * 520));
+    this.keys(again ? 'Presque. Réécoute : ' : long === 3 ? 'Le métallophone répond toujours au voisin. Écoute : ' : 'Bien ! Un peu plus long : ');
+  }
+
+  keys(before) {
+    const n = this.now, tune = n.tune.map(k => NOTES[k][0]).join(' · ');
+    this.show(GONG, { text: `${before}${tune}. À toi${n.got ? ` (${n.got}/${n.tune.length})` : ''}.`, choices: NOTES.map(([name], k) => ({ label: name, go: () => { this.answer(k); return KEEP_OPEN; } })) });
+  }
+
+  answer(k) {
+    const n = this.now;
+    n.timers.forEach(clearTimeout);
+    this.strikeKey(k);
+    if (k !== n.tune[n.got]) return this.listen(n.long, n.tune);
+    n.got++;
+    if (n.got < n.tune.length) return this.keys('');
+    if (n.long < 5) { n.timers.push(setTimeout(() => this.now === n && this.listen(n.long + 1), 900)); return this.keys(''); }
+    this.reward('gamelan', 'play', 'La phrase est entière');
+    this.show(GONG, { text: 'La phrase est entière. Ici personne ne joue seul : ta moitié attend toujours celle d’un autre.', choices: [{ label: 'Rejouer', go: () => { this.listen(3); return KEEP_OPEN; } }, { label: 'Poser le maillet', go: () => null }] });
+  }
+
+  show(who, d) { this.story.render({ ...who, till: true }, { ...d, clear: true }); }
+
+  // ---- the paddy: a row, then one step back
+
+  /// Where the k-th shoot of the patch stands.
+  shoot(k) { const p = this.spots.rice; return { x: p.x + ((k % 6) - 2.5) * 0.27, z: p.z - 0.55 + Math.floor(k / 6) * 0.29 }; }
+
+  plant() {
+    const n = this.now, st = this.story;
+    if (n.k >= SHOOTS || st.now - (n.last || 0) < 260) return;
+    n.last = st.now; n.k++;
+    this.s.rice = this.s.rice >= FIELDFUL ? 1 : this.s.rice + 1;                                 // a full patch is harvested in thought: one begins again
+    st.s.z = this.shoot(this.s.rice).z + 0.62;
+    st.sound.play?.('plop');
+    if (n.k < SHOOTS) return;
+    this.stop();
+    this.reward('rice', 'tend', 'Douze touffes, bien droites. Wayan hoche la tête');
+  }
+
+  // ---- the kite
+
+  kite(n, dt) {
+    const st = this.story;
+    n.clock += dt;
+    const wind = gust(this.time);
+    Object.assign(n, fly(n, wind, n.pull, dt));
+    n.pull = false; n.wind = wind;
+    n.held = n.up > 20 ? n.held + dt : n.held;
+    if (n.held > 30 && !n.counted) { n.counted = true; this.reward('kite', 'play', 'Trente secondes là-haut : les enfants applaudissent'); }
+    if (n.up <= 0.2 && n.clock > 2) { this.stop(); st.toast('Il pique et se pose dans le sable. On recommence ?', 3200); }
+    else if (Math.hypot(n.at.x - st.s.x, n.at.z - st.s.z) > 70) { this.stop(); st.toast('Tu replies le fil avant de quitter la plage.', 3000); }
+  }
+
+  /// Where the kite is, for its height: downwind of the visitor, wagging a little.
+  aloft() {
+    const n = this.now, s = this.story.s, t = this.time, a = 0.95 + 0.16 * perlin(t * 0.35) + 0.02 * Math.sin(t * 3), far = 5 + n.up * 0.75;
+    return { x: s.x + Math.sin(a) * far, z: s.z - Math.cos(a) * far, y: this.story.w.ground(s.x, s.z) + 1.4 + n.up, yaw: a, roll: 0.22 * Math.sin(t * 2.2) + 0.3 * perlin(t * 0.8 + 5) };
+  }
+
+  /// The camera steps back and looks up, so that both the visitor and the kite are in the picture.
+  lookUp(pose) {
+    const { eye, target } = pose, k = this.aloft(), t = 0.42 * clamp(this.now.up / 20, 0, 1);
+    eye[1] = Math.max(this.story.w.ground(eye[0], eye[2]) + 0.6, eye[1] - 1.2 * t);
+    target[1] += (Math.min(k.y, eye[1] + 14) - target[1]) * t * 0.55;
+  }
+
+  // ---- the line
+
+  cast() {
+    const st = this.story, n = this.now;
+    st.heading = -Math.PI / 2;                                     // the sea is to the west
+    n.shown = null; n.bite = 0; n.since = st.now;
+    n.due = st.now + 3000 + this.dice() * 6000;
+    n.float = { x: st.s.x - 6, z: st.s.z - 1 + this.dice() * 2 };
+    for (let k = 0; k < 40 && !(st.w.sea(n.float.x + 3, n.float.z) && st.w.sea(n.float.x, n.float.z)); k++) n.float.x -= 1;       // past the foam
+    st.toast('La ligne est à l’eau. Attends que le bouchon plonge.', 3200);
+  }
+
+  fish(n) {
+    const st = this.story;
+    if (n.shown) { if (st.now - n.since > 2600) this.cast(); return; }
+    if (!n.bite && st.now > n.due) { n.bite = st.now; st.sound.play?.('plop'); }
+    else if (n.bite && st.now - n.bite > BITE) { n.bite = 0; n.due = st.now + 2500 + this.dice() * 5000; st.toast('Trop tard : il a mangé l’appât.', 2200); }
+  }
+
+  strike() {
+    const n = this.now, st = this.story, long = catchOf(this.dice), eco = st.bazaar.eco;
+    n.bite = 0; n.shown = long; n.since = st.now;
+    if (long < KEEP) this.reward('fish', 'tend', `${long} cm : trop jeune, il repart à l’eau`);
+    else if (eco.hold('ikan') >= BASKET) this.reward('fish', 'tend', `${long} cm, mais tu en as assez : il repart à l’eau`);
+    else { eco.put('ikan', 1); this.reward('fish', 'rest', `Un poisson de ${long} cm : il va dans ton panier`); }
+    st.bazaar.ui();
+  }
+
+  // ------------------------------------------------------------------------------------------------ what is seen
+
+  /// How the visitor's body is held meanwhile, or null.
+  body() {
+    const n = this.now;
+    if (!n) return null;
+    if (n.id === 'sit') return { state: 'rest', seat: { y: n.at.y, pitch: 0, roll: 0 } };
+    if (n.id === 'gamelan') return { state: 'mallet', seat: { y: 0.38 + this.story.w.ground(n.at.x, n.at.z), pitch: 0, roll: 0 }, phase: this.hit && this.story.now - this.hit < 260 ? 1 - (this.story.now - this.hit) / 260 : 0 };
+    return { state: { pet: 'crouch', feed: 'scatter', pray: 'offer', rice: 'plant', kite: 'kite', fish: 'angle' }[n.id] };
+  }
+
+  /// The instances for the stage.
+  props(eye) {
+    const st = this.story, out = [], near = (p, r) => Math.hypot(p.x - eye[0], p.z - eye[2]) < r, put = (name, p, more) => out.push({ name, x: p.x, z: p.z, ...more });
+    const { gamelan, kite, rice } = this.spots, n = this.now;
+    if (!gamelan) return out;
+    if (near(gamelan, 90)) put('play_gangsa', gamelan, { yaw: gamelan.yaw });
+    if (near(rice, 60)) for (let k = 0; k < this.s.rice; k++) put('sprout', this.shoot(k), { yaw: k * 2.4, scale: 1.0 });
+    for (const l of this.laid) if (near(l, 60)) put('canang', l, { yaw: 0 });
+    for (const g of this.grains) if (near(g, 25)) put('play_grain', g, { yaw: g.yaw });
+    if (n?.id === 'kite') { const k = this.aloft(); put('play_kite', k, { y: k.y, yaw: k.yaw + Math.PI, roll: k.roll, pitch: -0.55, scale: 1.25 }); }
+    else if (near(kite, 90)) put('play_kite', kite, { y: st.w.ground(kite.x, kite.z) + 0.16, yaw: 0.6, pitch: -1.45 });
+    if (n?.id === 'fish') {
+      put('play_rod', { x: st.s.x, z: st.s.z }, { yaw: st.heading, pitch: n.bite ? 0.12 * Math.sin(st.now / 30) : 0 });
+      if (n.shown) { const h = st.heading; put('play_fish', { x: st.s.x + Math.sin(h) * 0.55, z: st.s.z - Math.cos(h) * 0.55 }, { y: st.w.ground(st.s.x, st.s.z) + 1.15, yaw: h + Math.PI / 2, scale: n.shown / 100, roll: 0.25 * Math.sin(st.now / 60) }); }
+    }
+    return out;
+  }
+
+  /// Thread, float, smoke and the names of the places, drawn over the picture. `at(x, y, z)` gives { x, y, q }.
+  paint(ctx, at, tag) {
+    const st = this.story, n = this.now, s = st.s, ground = st.w.ground(s.x, s.z);
+    const line = (a, b, sag, width) => {
+      if (a.q < 0.3 || b.q < 0.3) return;
+      ctx.strokeStyle = 'rgba(245, 245, 240, 0.75)'; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + sag, b.x, b.y); ctx.stroke();
+    };
+    const h = st.heading;
+    if (n?.id === 'kite') { const k = this.aloft(); line(at(s.x + Math.sin(h) * 0.3, ground + 1.5, s.z - Math.cos(h) * 0.3), at(k.x, k.y + 0.3, k.z), 30 * (1 - n.wind), 1); }
+    if (n?.id === 'fish' && !n.shown) {
+      const dip = n.bite ? -0.12 : 0.05 + 0.04 * Math.sin(st.now / 500), f = at(n.float.x, dip + 0.1, n.float.z);
+      line(at(s.x + Math.sin(h) * 3.1, ground + 2.75, s.z - Math.cos(h) * 3.1), f, n.bite ? 0 : 24, 0.8);
+      if (f.q > 0.3) { ctx.fillStyle = '#ff5a3c'; ctx.beginPath(); ctx.arc(f.x, f.y, n.bite ? 3 : 4.5, 0, TAU); ctx.fill(); if (n.bite) { ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(f.x, f.y, 14, 5, 0, 0, TAU); ctx.stroke(); } }
+    }
+    for (const l of this.laid) {                                    // a thread of incense
+      if (Math.hypot(l.x - s.x, l.z - s.z) > 25) continue;
+      for (let i = 0; i < 9; i++) {
+        const t = (i / 9 + this.time * 0.09) % 1, p = at(l.x + perlin(t * 2 + this.time * 0.2) * 0.35 * t, 0.12 + t * 1.5, l.z + t * 0.2);
+        if (p.q > 0.3) { ctx.fillStyle = `rgba(235, 235, 240, ${(0.2 * (1 - t)).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, (2 + t * 10) * Math.min(2, 8 / p.q), 0, TAU); ctx.fill(); }
+      }
+    }
+    if (n || st.talking) return;
+    for (const [id, p] of Object.entries(this.spots)) {
+      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (d > 26 || d < p.r) continue;
+      const a = at(p.x, st.w.ground(p.x, p.z) + 1.5, p.z);
+      if (a.q > 0.5) tag(ctx, NAMES[id], a.x, a.y, 0, 'plain');
+    }
+  }
+
+  /// Dots for the small map.
+  marks() { return Object.values(this.spots).map(p => [p.x, p.z]); }
+}
+
+const KEEP_OPEN = Symbol('the panel already shows what comes next');
+export { KEEP_OPEN };
+const CANANG = { name: 'Canang sari', role: 'Offrande du jour' }, GONG = { name: 'Gangsa', role: 'Métallophone de bronze' };

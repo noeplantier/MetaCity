@@ -155,7 +155,17 @@ float castShadow(vec3 world, vec3 n) {
 // shadow takes away part of the sun only.
 float sunShadow(vec3 world, vec3 n) {
   float lit = castShadow(world, n);
-  return uShadowMode < 0.5 ? lit : mix(1.0, lit, uStyle > 0.5 ? 0.32 : 0.45);
+  return uShadowMode < 0.5 ? lit : mix(1.0, lit, uStyle > 0.5 ? 0.58 : 0.45);
+}
+
+// The same for a leaf or a blade of grass, too small for soft edges: one reading of the sharp map, or of the broad one.
+float leafShade(vec3 world) {
+  if (uShadowMode < 0.5) return 0.85;
+  vec3 c = (uLightNear * vec4(world + uSunDir * 0.35, 1.0)).xyz * 0.5 + 0.5;
+  bool near = uNear > 0.5 && max(abs(c.x - 0.5), abs(c.y - 0.5)) < 0.48;
+  if (!near) c = (uLight * vec4(world + uSunDir * 1.2, 1.0)).xyz * 0.5 + 0.5;
+  float lit = near ? texture(uShadowNear, vec3(c.xy, c.z - 0.0003)) : texture(uShadow, vec3(c.xy, c.z - 0.0012));
+  return mix(1.0, lit, 0.58);
 }
 
 vec3 skyColor(vec3 d) {
@@ -186,12 +196,12 @@ vec3 finish(vec3 col, vec3 world) {
   vec3 haze = uSkyLow + uSunColor * pow(max(dot(ray / max(d, 1.0), uSunDir), 0.0), 8.0) * uLookAtmo.z;
   vec3 outC = tone(mix(col, haze, f));
   outC = clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
-  if (uStyle > 0.5) {                               // painted: fuller colour, lifted warm shadows, blue distance
+  if (uStyle > 0.5) {                               // the story: colours as the eye finds them, blue distance
     float luma = dot(outC, vec3(0.299, 0.587, 0.114));
-    outC = clamp(mix(vec3(luma), outC, 1.22), 0.0, 1.0);
-    outC = outC * outC * (3.0 - 2.0 * outC);            // a soft S-curve: deeper shade, clearer light
-    outC += vec3(0.040, 0.024, 0.012) * (1.0 - smoothstep(0.08, 0.55, luma));
-    outC = mix(outC, uAway, 0.42 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
+    outC = clamp(mix(vec3(luma), outC, 0.94), 0.0, 1.0);
+    outC = mix(outC, outC * outC * (3.0 - 2.0 * outC), 0.42);           // a soft S-curve: deeper shade, clearer light
+    outC += vec3(0.020, 0.018, 0.024) * (1.0 - smoothstep(0.05, 0.45, luma));
+    outC = mix(outC, uAway, 0.38 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
   }
   return outC;
 }
@@ -200,7 +210,46 @@ vec3 finish(vec3 col, vec3 world) {
 const WATERLIB = `
 uniform vec3 uDeep, uShallow;
 uniform float uFoam;
+uniform sampler2D uField;        // the story's own map (field.js): bare ground, and how far out the sea is
+uniform vec4 uFieldBox;
+float seaward(vec2 p) { return texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).g * 255.0 - 20.0; }      // metres off the beach; -20 inland
+
+// The story's water: a brown-green river that the banks and the sky colour, and a sea with its swell, breakers and lace of foam.
+vec3 liveWater(vec3 world, float inner, float shade) {
+  vec2 p = world.xz;
+  float t = uTime, off = seaward(p), sea = smoothstep(-19.5, -12.0, off), away = length(uEye - world);
+  float calm = exp(-away / 90.0), fine = exp(-away / 24.0);
+  vec2 flow = mix(vec2(0.10, -0.32), vec2(0.45, 0.12), sea) * t;
+  vec2 q = p * 0.42 + flow, r = p * 1.7 - flow * 1.6, w = p * 0.075 + vec2(t * 0.10, 0.02 * t);
+  vec2 slope = vec2(0.0);
+  if (calm > 0.03) slope += (vec2(noise(q), noise(q + 41.0)) - 0.5) * 0.9 * calm;
+  if (fine > 0.03) slope += (vec2(noise(r), noise(r + 23.0)) - 0.5) * 0.55 * fine;
+  if (sea > 0.0) slope += (vec2(noise(w), noise(w + 17.0)) - 0.5) * 0.8 * sea;
+  vec3 V = normalize(uEye - world), n = normalize(vec3(slope.x * mix(0.16, 0.24, sea), 1.0, slope.y * mix(0.16, 0.24, sea)));
+  vec3 R = reflect(-V, n); R.y = abs(R.y) + 0.02;
+  float fresnel = 0.025 + 0.975 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  float deep = smoothstep(4.0, 130.0, off), bank = smoothstep(0.50, 0.95, inner);
+  vec3 body = mix(mix(vec3(0.40, 0.36, 0.23), vec3(0.23, 0.26, 0.16), bank), mix(mix(vec3(0.50, 0.55, 0.45), vec3(0.20, 0.47, 0.47), smoothstep(0.0, 26.0, off)), vec3(0.06, 0.24, 0.33), deep), sea);
+  vec3 light = uSunColor * max(uSunDir.y, 0.0) * (0.45 + 0.55 * shade) + mix(uHorizon, uZenith, 0.5) * 0.55 + 0.05;
+  vec3 sky = skyColor(R);
+  sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.35) * mix(0.62, 0.85, sea);       // trees and haze stand in the reflection
+  vec3 col = mix(lin(body) * light, sky, clamp(fresnel, 0.0, 0.85));
+  col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 320.0) * shade * 2.2;
+  if (sea > 0.0 && off < 110.0) {
+    float along = noise(vec2(p.y * 0.018, floor(t * 0.02))) * 14.0 + noise(p * 0.05) * 6.0;
+    float ph = (off + along) * 0.155 + t * 0.62, crest = pow(0.5 + 0.5 * sin(ph), 9.0), behind = pow(0.5 + 0.5 * sin(ph - 0.9), 3.0);
+    float surf = smoothstep(-6.0, 8.0, off) * (1.0 - smoothstep(48.0, 105.0, off)), broken = smoothstep(0.34, 0.62, noise(vec2(p.y * 0.035, floor(ph / 6.2832) * 7.0)));
+    float lace = smoothstep(0.42, 0.72, noise(p * 0.9 + vec2(t * 0.25, 0.0)) * 0.6 + noise(p * 3.1 - t * 0.2) * 0.4);
+    float foam = surf * broken * (crest * (0.55 + 0.45 * lace) + behind * lace * 0.55);
+    foam = max(foam, (1.0 - smoothstep(0.50, 0.66, inner + (lace - 0.5) * 0.16)) * 0.9 * (0.35 + 0.65 * lace));        // the last sheet of water on the sand
+    col += lin(vec3(0.10, 0.34, 0.30)) * uSunColor * surf * pow(0.5 + 0.5 * sin(ph + 0.7), 5.0) * 0.5 * broken;             // light through the face of a wave
+    col = mix(col, lin(vec3(0.93, 0.95, 0.94)) * (uSunColor * 0.75 * (0.6 + 0.4 * shade) + mix(0.28, 0.07, uNight)), clamp(foam, 0.0, 1.0) * sea);
+  } else if (sea <= 0.0) col = mix(col, lin(vec3(0.33, 0.29, 0.19)) * light, (1.0 - smoothstep(0.46, 0.60, inner)) * 0.55);                          // mud shows through at the edge
+  return col;
+}
+
 vec3 water(vec3 world, float inner, float shade) {
+  if (uStyle > 0.5) return liveWater(world, inner, shade);
   vec2 p = world.xz;
   float fade = clamp(max(fwidth(p.x), fwidth(p.y)) * 0.25, 0.0, 1.0);
   float t = uTime;
@@ -212,7 +261,7 @@ vec3 water(vec3 world, float inner, float shade) {
   float fresnel = 0.03 + 0.97 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   float offshore = smoothstep(0.55, 0.98, inner);
   vec3 body = lin(mix(uShallow, uDeep, offshore)) * (uSunColor * max(uSunDir.y, 0.0) * (0.35 + 0.65 * shade) + lin(uZenith) * 0.5 + mix(0.25, 0.05, uNight));
-  float mirror = uStyle > 0.5 ? fresnel * 0.22 : fresnel * 1.25 + 0.06;      // painted: the lagoon keeps its own colour
+  float mirror = fresnel * 1.25 + 0.06;
   vec3 col = mix(body, skyColor(R), clamp(mirror, 0.0, 1.0));
   col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 260.0) * shade * 1.6;
   if (uFoam > 0.5) {                                   // surf rolling in
@@ -221,18 +270,25 @@ vec3 water(vec3 world, float inner, float shade) {
     float foam = smoothstep(0.62, 1.0, wave) * (1.0 - smoothstep(0.62, 0.86, inner)) * smoothstep(0.3, 0.6, noise(p * 0.35 + t * 0.1));
     col = mix(col, lin(vec3(0.95)) * (uSunColor * 0.9 + mix(0.3, 0.08, uNight)), foam);
   }
-  if (uStyle > 0.5) {                                  // the light's net on the shallows, fading offshore
-    float web = abs(noise(p * 0.55 + vec2(t * 0.22, -t * 0.13)) - noise(p * 0.55 - vec2(t * 0.17, t * 0.19) + 11.0));
-    col += vec3(0.30, 0.55, 0.45) * pow(1.0 - clamp(web * 3.2, 0.0, 1.0), 5.0) * (1.0 - offshore) * (1.0 - fade) * 0.55 * (0.4 + 0.6 * shade) * (1.0 - 0.85 * uNight);
-  }
   return col;
 }
 `;
 
-const NO_CLEARINGS = new Float32Array(32);
+/// Where rice grows in the open and how old it is: the rules of GROUND_FS, for the blades of the story (field.js).
+export const RICELIB = `
+float openLand(float built, float water) { return (1.0 - smoothstep(0.0, 0.09, built)) * (1.0 - smoothstep(0.0, 0.3, water)); }
+vec3 riceColour(float pick) { return pick < 0.34 ? vec3(0.30, 0.41, 0.15) : pick < 0.62 ? vec3(0.41, 0.48, 0.19) : pick < 0.82 ? vec3(0.62, 0.52, 0.26) : vec3(0.40, 0.49, 0.22); }
+void paddyAt(vec2 p, out float pick, out float dike) {
+  vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
+  q += (vec2(noise(p * 0.021), noise(p * 0.021 + 37.0)) - 0.5) * 30.0;
+  vec2 size = vec2(24.0, 14.0);
+  q.x += hash21(vec2(floor(q.y / size.y), 5.0)) * size.x;
+  pick = hash21(floor(q / size) * 1.7);
+  dike = max(band(q.x / size.x, 0.0, 0.035, 0.002), band(q.y / size.y, 0.0, 0.05, 0.004));
+}
+`;
 
-/// The painted look's sea.
-const TURQUOISE = { deep: new Float32Array([0.02, 0.42, 0.55]), shallow: new Float32Array([0.14, 0.76, 0.70]) };
+const NO_CLEARINGS = new Float32Array(32);
 
 /// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
 const ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
@@ -841,6 +897,11 @@ void main() {
     float damp = upright * (1.0 - smoothstep(0.3, 3.5, hy));
     albedo = mix(albedo, albedo * vec3(0.66, 0.68, 0.56), s.g * (0.2 + 0.45 * damp) * bare);
     albedo *= 1.0 - 0.22 * upright * (1.0 - smoothstep(0.0, 0.8, hy)) * bare;           // what the street throws up
+    if (uStyle > 0.5) {                                // the story: tiles that sun and lichen have aged
+      float roof = (1.0 - upright) * bare * step(2.0, hy) * smoothstep(0.02, 0.14, albedo.r - albedo.b);
+      float patch_ = noise(vWorld.xz * 0.7) * 0.6 + noise(vWorld.xz * 2.9) * 0.4;
+      albedo = mix(albedo, mix(vec3(dot(albedo, vec3(0.35, 0.5, 0.15))) * vec3(1.12, 0.94, 0.82), vec3(0.30, 0.28, 0.22), smoothstep(0.52, 0.74, patch_) * 0.6), roof * 0.5);
+    }
   }
 
   float ndl = max(dot(N, uSunDir), 0.0);
@@ -929,7 +990,7 @@ float offShore(float blurred, vec4 box, vec2 p) {
 // sixteen directions, to tell how far the mapped buildings reach
 const WAYS = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
 
-const GROUND_FS = COMMON + SURFLIB + WATERLIB + WETLIB + `
+const GROUND_FS = COMMON + SURFLIB + WATERLIB + WETLIB + RICELIB + `
 const vec2 WAYS[16] = vec2[16](${WAYS.map(([x, z]) => `vec2(${x.toFixed(6)}, ${z.toFixed(6)})`).join(', ')});
 uniform float uReach[16];
 float beyondCity(vec2 p) {
@@ -995,9 +1056,16 @@ void main() {
   fine = mix(fine, 0.5, far);
   vec4 info = texture(uInfo, (p - uBox.xy) * uBox.zw);
   info.g = wetAt(uInfo, uBox, p);
+  float out_ = -20.0;                                  // the story: metres off the beach, and an edge that the swell moves
+  if (uStyle > 0.5) {
+    vec2 in_ = (p - uBox.xy) * uBox.zw;
+    out_ = seaward(p);
+    if (all(equal(in_, clamp(in_, 0.02, 0.98))))
+      info.g = info.b + (out_ > -19.0 ? 0.15 * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
+  }
   bool surface = vKind == 19 || (vKind >= 1 && vKind <= 9);
   if (uWetMode != 0 && surface && info.g > 0.5) {
-    if (uWetMode == 2) { outColor = vec4(finish(water(vWorld, offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
+    if (uWetMode == 2) { outColor = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
     if (uWetMode == 1) discard;
   }
   vec3 albedo;
@@ -1020,6 +1088,7 @@ void main() {
       vec2 cell = floor(q / size);
       float pick = hash21(cell * 1.7);
       vec3 rice = pick < 0.34 ? vec3(0.29, 0.50, 0.15) : pick < 0.62 ? vec3(0.44, 0.60, 0.20) : pick < 0.82 ? vec3(0.66, 0.59, 0.27) : vec3(0.27, 0.43, 0.42);
+      if (uStyle > 0.5) rice = pick >= 0.82 ? vec3(0.27, 0.24, 0.17) : riceColour(pick) * mix(0.62, 1.0, smoothstep(10.0, 60.0, length(vWorld - uEye)));     // mud and shade under the blades
       rice *= 0.88 + 0.24 * noise(p * 0.11 + pick * 40.0);
       float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
       rice *= 0.9 + (0.16 - 0.10 * uPaint) * row + 0.12 * (noise(q * 0.3) - 0.5);
@@ -1031,9 +1100,10 @@ void main() {
       vec3 planted = pick >= 0.82 ? vec3(0.40, 0.58, 0.28) : min(rice * 1.18, vec3(1.0));
       rice = mix(rice, mix(between, planted, clump), close_);
       vec3 bank = mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), smoothstep(0.35, 0.65, noise(p * 0.8)));
+      if (uStyle > 0.5) bank = mix(vec3(0.40, 0.33, 0.22), vec3(0.34, 0.40, 0.17), smoothstep(0.35, 0.65, noise(p * 0.8)));
       rice = mix(rice, bank, dike);
       albedo = mix(albedo, rice, open);
-      if (pick >= 0.82) mirror = 0.5 * open * (1.0 - dike) * (1.0 - clump * close_);
+      if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_);
     } else if (uFields == 2) {                       // limestone and scrub on the Bukit
       float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
       albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
@@ -1047,14 +1117,14 @@ void main() {
       albedo = mix(albedo, vec3(0.66, 0.51, 0.35) * (0.88 + 0.2 * fine), earth);
       vec2 petal = fract(p * 3.0) - 0.5;
       float bloom = step(0.975, hash21(floor(p * 3.0))) * (1.0 - smoothstep(0.12, 0.2, length(petal)))
-                  * (1.0 - clamp(max(wp.x, wp.y) * 4.0, 0.0, 1.0)) * (1.0 - paved);
+                  * (1.0 - clamp(max(wp.x, wp.y) * 4.0, 0.0, 1.0)) * (1.0 - paved) * (1.0 - uStyle);
       albedo = mix(albedo, hash21(floor(p * 3.0) + 3.0) > 0.5 ? vec3(0.95, 0.90, 0.80) : vec3(0.88, 0.30, 0.50), bloom * built);
     }
   } else if (vKind == 0 && uCity == 4) {             // no pavements here: grass, earth and stones
     float tuft = noise(p * 1.7) * 0.6 + noise(p * 5.0) * 0.4;
     albedo = mix(vec3(0.62, 0.50, 0.34), vec3(0.34, 0.50, 0.18), smoothstep(0.34, 0.6, noise(p * 0.33) * 0.7 + tuft * 0.3));
     albedo *= 0.86 + 0.28 * tuft;
-    albedo = mix(albedo, vec3(0.70, 0.66, 0.57), step(0.93, hash21(floor(p * 2.4))) * (1.0 - clamp(wp.x * 3.0, 0.0, 1.0)));
+    albedo = mix(albedo, vec3(0.70, 0.66, 0.57), step(0.93, hash21(floor(p * 2.4))) * (1.0 - clamp(wp.x * 3.0, 0.0, 1.0)) * (1.0 - uStyle));
   } else if (vKind == 0) {                           // pavement with paving joints and optional cobbles
     float cobble = uLookAtmo.w * (1.0 - far);
     albedo = vec3(0.68, 0.66, 0.62) * (0.95 + 0.08 * fine);
@@ -1133,7 +1203,21 @@ void main() {
       albedo *= (1.0 + (s.r - 0.5) * 0.8) * (1.0 - 0.10 * s.g);          // grit, cracks and mended patches
     } else if (vKind == 9) {
       vec2 s = textureGrad(uSurf, vec3(p / 3.0, 2.0), dx / 3.0, dy / 3.0).rg;
-      albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
+      if (uStyle > 0.5) {                                // Canggu's sand is grey-brown, from the volcano: ripples, prints, and wet where the swell has been
+        vec2 u = textureGrad(uSurf, vec3(a / 11.0, 2.0), ax / 11.0, ay / 11.0).rg;
+        albedo = mix(vec3(0.62, 0.55, 0.45), vec3(0.51, 0.455, 0.38), smoothstep(0.3, 0.7, noise(p * 0.07) * 0.7 + noise(p * 0.4) * 0.3)) * (1.0 + (s.r - 0.5) * 0.75 + (u.r - 0.5) * 0.55);
+        albedo = mix(albedo, vec3(0.80, 0.76, 0.68), s.g * 0.45);
+        vec2 pr = p / vec2(0.62, 0.74), pc = floor(pr), pf = (fract(pr) - 0.5 - 0.35 * (vec2(hash21(pc), hash21(pc + 3.0)) - 0.5)) * vec2(0.62, 0.74);
+        float trodden = closeUp > 0.0 ? step(0.52, noise(p * 0.13 + 7.0)) * step(0.45, hash21(pc + 9.0)) * closeUp * (1.0 - far) : 0.0;
+        if (trodden > 0.0) {
+        float ta = hash21(floor(p / 5.0)) * 6.2832; pf = mat2(cos(ta), sin(ta), -sin(ta), cos(ta)) * pf;
+        float print_ = 1.0 - smoothstep(0.6, 1.0, length(pf / vec2(0.15, 0.065)));
+        albedo *= 1.0 - trodden * (0.30 * print_ - 0.16 * (1.0 - smoothstep(0.0, 0.4, abs(length(pf / vec2(0.17, 0.08)) - 1.05))));
+        }
+        float wet = smoothstep(0.10, 0.36, info.b) * step(-19.0, out_);
+        albedo *= mix(vec3(1.0), vec3(0.50, 0.51, 0.54), wet);
+        mirror = max(mirror, 0.62 * smoothstep(0.26, 0.44, info.b) * step(-19.0, out_));
+      } else albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
     } else if (vKind == 10 || vKind == 18) {
       vec2 s = textureGrad(uSurf, vec3(p / 2.4, 5.0), dx / 2.4, dy / 2.4).rg;
       albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.85), vec3(0.30, 0.38, 0.17), s.g * 0.6);
@@ -1141,7 +1225,7 @@ void main() {
       vec2 g = textureGrad(uSurf, vec3(a / 2.6, 0.0), ax / 2.6, ay / 2.6).rg;
       vec2 e = textureGrad(uSurf, vec3(p / 3.2, 1.0), dx / 3.2, dy / 3.2).rg;
       vec3 leafy = mix(albedo * (1.0 + (g.r - 0.5) * 0.9), albedo * vec3(1.22, 1.03, 0.72), g.g * 0.4);
-      vec3 bare = mix(albedo * (1.0 + (e.r - 0.5) * 0.75), vec3(0.48, 0.35, 0.19), e.g * 0.55);
+      vec3 bare = mix(albedo * (1.0 + (e.r - 0.5) * 0.75), mix(vec3(0.48, 0.35, 0.19), vec3(0.36, 0.29, 0.19), uStyle), e.g * mix(0.55, 0.35, uStyle));
       albedo = mix(bare, leafy, green);
     } else {
       vec2 s = textureGrad(uSurf, vec3(p / 3.0, 4.0), dx / 3.0, dy / 3.0).rg;
@@ -1184,7 +1268,11 @@ void main() {
         albedo = mix(albedo, colour, inside.x * inside.y * closeUp);
       }
     }
-    if (uStyle > 0.5) albedo *= mix(vec3(1.0), vec3(0.83, 0.82, 0.9), green);      // the story's greens run deeper
+    if (uStyle > 0.5) {                                // the story: greens as grass is, and wet earth along the river
+      albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
+      albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
+      if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9);
+    }
   }
 
   vec3 gN = cross(dFdx(vWorld), dFdy(vWorld));
@@ -1221,6 +1309,13 @@ void main() {
 #endif
   if (mirror > 0.0) {
     vec3 V = normalize(uEye - vWorld), R = reflect(-V, N);
+    if (uStyle > 0.5) {                                // still water: mud underfoot, the pale sky further off
+      vec2 ripple = (vec2(noise(p * 2.3 + uTime * 0.4), noise(p * 2.3 - uTime * 0.35 + 9.0)) - 0.5) * 0.05;
+      R = reflect(-V, normalize(vec3(ripple.x, 1.0, ripple.y)));
+      vec3 sky = skyColor(vec3(R.x, abs(R.y), R.z));
+      sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.3) * 0.85;
+      col = mix(col * mix(1.0, 0.62, mirror), sky, clamp(mirror * 1.6, 0.0, 1.0) * (0.10 + 0.90 * pow(1.0 - max(V.y, 0.0), 3.5)));
+    } else
     col = mix(col, skyColor(R), mirror * (0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0)));
   }
   outColor = vec4(finish(col, vWorld), 1.0);
@@ -1254,12 +1349,13 @@ out vec3 vNormal;
 flat out int vPart;
 flat out float vTint;
 uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+uniform vec3 uLodAt;      // x, z, radius: where the story's own trees (wild.js) stand in for these; 0 everywhere else
 bool cleared(vec2 at) {
   for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
   return false;
 }
 void main() {
-  if (aPlace.y < 1.5 && cleared(aPlace.xz)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((aPlace.y < 1.5 && cleared(aPlace.xz)) || ((uProps != 0 || aKind.y != 2.0) && distance(aPlace.xz, uLodAt.xy) < uLodAt.z)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
   vec3 p = turn * (aPos * (uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0)));
@@ -1277,7 +1373,7 @@ void main() {
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
 
-const TREE_FS = COMMON + `
+const TREE_FS = COMMON + SURFLIB + `
 in vec3 vWorld;
 in vec3 vNormal;
 flat in int vPart;
@@ -1329,6 +1425,31 @@ void main() {
     }
     if (vPart == 10 || vPart == 11 || vPart == 15 || vPart == 18 || vPart == 25)   // courses of blocks
       albedo *= 1.0 - 0.16 * step(fract(vWorld.y / 0.24), 0.12) * fine * (1.0 - abs(N.y));
+  }
+  if (uPaint > 0.5 && uStyle > 0.5 && vPart >= 10 && vPart < 30 && vPart != 20) {               // the story: brick and mortar, stone with moss, teak, thatch, cloth
+    float flat_ = step(0.7, abs(N.y)), away_ = length(uEye - vWorld);
+    vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
+    vec2 at = flat_ > 0.5 ? vWorld.xz : vec2(dot(vWorld.xz, along), vWorld.y);
+    vec2 s = texture(uSurf, vec3(at / 1.7, 4.0)).rg;
+    bool stone = vPart == 10 || vPart == 15 || (vPart >= 22 && vPart <= 23) || vPart >= 27, laid = vPart == 18 || vPart == 25, straw = vPart == 14 || vPart == 24, wood = vPart == 12 || vPart == 26 || vPart == 21;
+    if (vPart == 10 || vPart == 23) albedo = mix(albedo, vec3(0.60, 0.57, 0.50), 0.75);                      // paras, the grey stone of the island
+    if (laid) {
+      vec2 b = at / vec2(0.23, 0.068); b.x += 0.5 * mod(floor(b.y), 2.0);
+      vec2 w = fwidth(at / vec2(0.23, 0.068));
+      float seen = 1.0 - clamp(w.y * 1.6 - 0.3, 0.0, 1.0), joint = max(band(b.x, 0.0, 0.07, w.x), band(b.y, 0.0, 0.18, w.y)), own = hash21(floor(b));
+      albedo = mix(albedo, vec3(0.63, 0.35, 0.24), vPart == 18 ? 0.55 : 0.35);
+      albedo *= 1.0 + (own - 0.5) * 0.5 * seen;
+      albedo = mix(albedo, vec3(0.60, 0.54, 0.46), joint * 0.75 * seen);
+    }
+    if (straw) albedo *= 0.75 + 0.7 * noise(vec2(at.x * 46.0, at.y * 5.0)) * (1.0 - clamp(away_ / 30.0, 0.0, 1.0)) + 0.35 * clamp(away_ / 30.0, 0.0, 1.0);
+    if (wood) albedo *= 0.72 + 0.6 * noise(vec2(at.x * 34.0, at.y * 3.2)) * fine + 0.3 * (1.0 - fine);
+    if (stone || laid) {
+      albedo *= 1.0 + (s.r - 0.5) * 0.9;
+      float damp = 1.0 - smoothstep(0.1, 1.5, vWorld.y);
+      albedo = mix(albedo, vec3(0.20, 0.22, 0.13), clamp(s.g * (0.30 + 0.45 * damp) + 0.35 * max(N.y, 0.0) * smoothstep(0.45, 0.7, noise(vWorld.xz * 1.3)), 0.0, 0.75));       // moss and what the rain leaves
+      albedo *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.35, vWorld.y));
+    }
+    if (vPart == 19) albedo = mix(albedo, vec3(dot(albedo, vec3(0.3, 0.6, 0.1))), 0.18) * (0.94 + 0.12 * noise(at * 3.0));                  // paint and cloth that have seen the sun
   }
   if (vPart >= 30) {                                                           // shared street & roof kit materials
     if (vPart == 38) {                                                       // rising street steam plume
@@ -1647,12 +1768,13 @@ layout(location = 4) in vec3 aKind;
 uniform mat4 uLight;
 uniform int uProps;
 uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+uniform vec3 uLodAt;      // x, z, radius: where the story's own trees (wild.js) stand in for these; 0 everywhere else
 bool cleared(vec2 at) {
   for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
   return false;
 }
 void main() {
-  if (aPlace.y < 1.5 && cleared(aPlace.xz)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if ((aPlace.y < 1.5 && cleared(aPlace.xz)) || ((uProps != 0 || aKind.y != 2.0) && distance(aPlace.xz, uLodAt.xy) < uLodAt.z)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float c = cos(aKind.x), s = sin(aKind.x);
   vec3 size = uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0);
   vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * size) + aPlace.xyz;
@@ -2057,7 +2179,7 @@ export class Renderer {
 
   init() {
     const gl = this.gl;
-    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null;      // whatever was added to the old context is gone with it
+    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -2627,9 +2749,11 @@ export class Renderer {
     const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 2]];
     for (const [list, range, stretched] of sets) {
       if (!list.length) continue;
+      if (stretched && this.wild) gl.uniform3fv(program.at('uLodAt'), ZERO3);
       gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y (2: and z, for a unit box)
       for (const plant of list) {
-        if (this.ownPeople && plant.name === 'farmer') continue;      // the story draws its own people
+        if (this.ownPeople && plant.name === 'farmer' || this.wild && plant.name === 'bloom') continue;      // the story draws its own people and flowers
+        if (countStat && this.refined && list === scene.props) gl.uniform3fv(program.at('uLodAt'), this.refined.has(plant.name) ? this.refined.at : ZERO3);
         gl.bindVertexArray(plant.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, plant.buffer);
         for (const part of plant.parts) {
@@ -2885,8 +3009,11 @@ export class Renderer {
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
     gl.uniform4fv(this.programs.treeShadow.at('uClear'), this.clearings || NO_CLEARINGS);
+    if (this.wild && around) this.wild.follow(around[0], around[2]);
+    gl.uniform3fv(this.programs.treeShadow.at('uLodAt'), this.wild && around ? this.wild.lod : ZERO3);
     this.drawTrees(planes);
     this.drawPlants(this.programs.treeShadow, around, planes, around ? DETAIL_RANGE : Infinity);
+    if (this.wild && around) this.wild.shadow(this, light, planes);
     if (this.layer && this.programs.modelDepth) this.layer.shadow(this, light);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindVertexArray(null);
@@ -2970,6 +3097,7 @@ export class Renderer {
     gl.uniform1i(p.at('uLampCount'), lamps);
     if (lamps) gl.uniform4fv(p.at('uLamps'), scene.lampsAt.data);
     gl.uniform4fv(p.at('uClear'), this.clearings || NO_CLEARINGS);
+    gl.uniform3fv(p.at('uLodAt'), this.wild ? this.wild.lod : ZERO3);
     const lk = scene.look;
     if (lk) {
       gl.uniform3fv(p.at('uLookWallA'), lk.wallA);
@@ -2989,10 +3117,12 @@ export class Renderer {
     if (name === 'groundRelief') gl.uniform4fv(p.at('uGrid'), scene.relief.start);
     if (name === 'ground' || name === 'groundRelief' || name === 'water') {
       gl.uniform1i(p.at('uInfo'), 2);
+      gl.uniform1i(p.at('uField'), this.field ? 12 : 2);        // without a story, any picture of the same sort: it is not read
+      gl.uniform4fv(p.at('uFieldBox'), this.field ? this.field.box : scene.box);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);
-      gl.uniform3fv(p.at('uDeep'), this.stylized ? TURQUOISE.deep : scene.deep);
-      gl.uniform3fv(p.at('uShallow'), this.stylized ? TURQUOISE.shallow : scene.shallow);
+      gl.uniform3fv(p.at('uDeep'), scene.deep);
+      gl.uniform3fv(p.at('uShallow'), scene.shallow);
       gl.uniform1f(p.at('uFoam'), scene.foam);
       gl.uniform1i(p.at('uWetMode'), scene.wetMode);
       gl.uniform1i(p.at('uFields'), scene.fields);
@@ -3133,9 +3263,14 @@ export class Renderer {
     }
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
-    gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-    const buildingProgram = this.use('building', frame);
     const planes = frame.planes || frustum(frame.viewProj);
+    if (this.wild) {                                      // the story's trees near by, first: they hide a good part of the houses
+      this.wild.follow(frame.eye[0], frame.eye[2]);
+      this.wild.draw(this, { ...frame, planes });
+    }
+    if (this.field) this.field.draw(this, { ...frame, planes });
+    if (!this.stylized) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }        // on foot in the story one looks up under the eaves
+    const buildingProgram = this.use('building', frame);
     const nearby = scene.details.filter(d => away(d, frame.eye) < DETAIL_RANGE);
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
@@ -3145,9 +3280,11 @@ export class Renderer {
     }
 
     gl.disable(gl.CULL_FACE);
+    if (this.refined) this.refined.follow(frame.eye[0], frame.eye[2]);
     const treeProg = this.use('tree', frame);
     this.drawTrees(planes, true);
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
+    if (this.refined) this.refined.draw(treeProg, planes, this.stats);
     this.drawKit(treeProg, frame.eye, planes, true);
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
     if (this.crew) this.crew.draw(this, frame);                                 // and its hero and neighbours

@@ -56,15 +56,18 @@ export class Fauna {
       if (a.kind === 'bird') { a.heading += dt * 0.35; a.x = a.home[0] + Math.cos(a.heading + a.phase * 0.002) * a.r; a.z = a.home[1] + Math.sin(a.heading) * a.r * 0.7; continue; }
       if (a.kind === 'dragonfly') { a.x = a.home[0] + Math.sin(t * 0.7 + a.phase * 0.01) * a.r + Math.sin(t * 3.1 + a.heading) * 1.2; a.z = a.home[1] + Math.cos(t * 0.5 + a.heading) * a.r; busy = busy || near < 25; continue; }
       if (a.kind === 'fish') { this.swim(a, dt); continue; }
-      busy = this.walk(a, dt, near) || busy;
+      busy = this.walk(a, dt, near, now) || busy;
     }
     return busy;
   }
 
   /// A ground animal: rests, picks a spot near home, walks there, steps aside from the visitor.
-  walk(a, dt, near) {
-    const s = this.story;
-    if (near < 1.8 && !a.fled) { a.fled = 1.2; a.goal = null; a.heading = Math.atan2(a.x - s.s.x, -(a.z - s.s.z)); }
+  walk(a, dt, near, now = 0) {
+    const s = this.story, tame = a.kind === 'dog' || a.kind === 'cat';
+    if (a.held > 0) { a.held -= dt; return true; }                          // someone is petting it
+    if (a.eats > now && a.goal && Math.hypot(a.goal[0] - a.x, a.goal[1] - a.z) < 0.4) { a.phase += dt * 6; a.pecks = true; return true; }
+    a.pecks = false;
+    if (near < 1.8 && !a.fled && !(tame && !s.running) && !(a.eats > now)) { a.fled = 1.2; a.goal = null; a.heading = Math.atan2(a.x - s.s.x, -(a.z - s.s.z)); }
     if (a.fled > 0) { a.fled -= dt; this.move(a, SPEED[a.kind] * 2.2, dt); return near < 30; }
     if (a.wait > 0) { a.wait -= dt; return false; }
     if (!a.goal) {
@@ -194,6 +197,17 @@ export class Soundscape {
     if (this.master) this.master.gain.setTargetAtTime(on ? 0 : 0.55, this.ctx.currentTime, 0.1);
   }
 
+  /// One sound made by hand: a key of bronze, a bell, grain and hens, a shoot in the mud, an animal close by.
+  play(name, freq = 0) {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    if (name === 'gangsa') for (const [k, level, length] of [[1, 0.16, 1.9], [2.76, 0.05, 0.7], [5.4, 0.02, 0.3]]) { this.tone(freq * k, length, level); this.tone(freq * k + 7, length, level * 0.8); }       // two keys a few beats apart
+    if (name === 'bell') for (const [f, l] of [[1244, 0.05], [1251, 0.04], [3320, 0.015]]) this.tone(f, 2.4, l);
+    if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
+    if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
+    if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);
+    if (name === 'sniff') for (let i = 0; i < 4; i++) setTimeout(() => this.ctx && this.tone(900, 0.06, 0.012, 'sawtooth', 1.4), i * 210);
+  }
+
   /// A looping noise, filtered, whose loudness swells and falls slowly (waves, wind).
   hum(freq, level, swell, speed, q = 0.4) {
     const c = this.ctx, src = c.createBufferSource(), filter = c.createBiquadFilter(), gain = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
@@ -291,10 +305,10 @@ export function animalBones(a, t, seed) {
     bones[7] = joint([0, 0, 0], 0, 0, flap);
     bones[8] = joint([0, 0, 0], 0, 0, -flap);
   } else if (a.kind === 'chicken') {
-    const step = moving ? 0.62 * sin(a.phase * 2.4) : 0;
+    const step = moving && !a.pecks ? 0.62 * sin(a.phase * 2.4) : 0;
     bones[2] = joint([0.038, 0.135, 0], step);
     bones[3] = joint([-0.038, 0.135, 0], -step);
-    const peck = !moving && sin(t * 1.3 + seed) > 0.1 ? 1.2 * Math.max(0, sin(t * 8 + seed)) : moving ? 0.14 * sin(a.phase * 4.8) : 0;
+    const peck = (!moving || a.pecks) && (a.pecks || sin(t * 1.3 + seed) > 0.1) ? 1.2 * Math.max(0, sin(t * 8 + seed)) : moving ? 0.14 * sin(a.phase * 4.8) : 0;
     bones[1] = joint([0, 0.24, 0.07], peck);
   } else {
     const k = a.kind === 'cat' ? 0.62 : 1, step = moving ? 0.48 * sin(a.phase * 1.8) : 0;

@@ -1,0 +1,217 @@
+// The Island Story's ground cover near the visitor: rice in its rows, lawn, reeds along the water. No list of blades is
+// kept: each tuft works out from its place on the ground whether something grows there, by the same rules that paint the
+// fields (renderer.js, RICELIB), and bends away from whoever walks through it.
+// It also draws the map those rules need: where the roads and the sand are, and how far out the sea is.
+
+import { COMMON, RICELIB } from './renderer.js';
+
+const SIZE = 2048;
+export const LAND = 20, FAR_OUT = 235;                 // the sea's distance is written from 20 m inland to 235 m out, a metre a step
+
+const MAP_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 2) in float aKind;
+uniform vec4 uBox;
+flat out float vBare;
+void main() {
+  int kind = int(aKind + 0.5);
+  vBare = kind <= 7 ? 0.2 : 1.0;                      // parks and verges grow grass, not rice; the rest is road, sand or paving
+  gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
+}`;
+const MAP_FS = `#version 300 es
+precision mediump float;
+flat in float vBare;
+out vec4 outColor;
+void main() { outColor = vec4(vBare, 0.0, 0.0, 1.0); }`;
+
+const BLADE_VS = COMMON + RICELIB + `
+layout(location = 0) in vec4 aBlade;                  // across (-1 to 1), up (0 to 1), which blade, how many there are
+uniform mat4 uViewProj;
+uniform sampler2D uInfo, uField;
+uniform vec4 uBox, uFieldBox;
+uniform vec4 uGrid;                                   // first cell x, z, cells a side, metres a cell
+uniform vec3 uReachOf;                                // from, to, and how much larger a tuft is drawn
+uniform vec2 uWalker;
+out vec3 vWorld;
+out vec3 vColour;
+out float vUp;
+void main() {
+  int n = int(uGrid.z);
+  vec2 cell = uGrid.xy + vec2(gl_InstanceID % n, gl_InstanceID / n);
+  float r1 = hash21(cell + 0.5), r2 = hash21(cell + 71.0), r3 = hash21(cell.yx + 133.0);
+  vec2 at = (cell + 0.5 + (vec2(r1, r2) - 0.5) * 0.95) * uGrid.w;
+  float away = distance(at, uEye.xz), size = 1.0 - smoothstep(uReachOf.y * 0.72, uReachOf.y, away + r3 * 3.0);
+  size *= smoothstep(uReachOf.x - 1.5, uReachOf.x + 0.5, away + r3);
+  vec4 info = textureLod(uInfo, (at - uBox.xy) * uBox.zw, 0.0);
+  float bare = textureLod(uField, (at - uFieldBox.xy) * uFieldBox.zw, 0.0).r;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (size <= 0.01 || bare > 0.30 + r1 * 0.08 || info.r > 0.30 || info.b > 0.46) return;
+  float pick, dike, open = openLand(info.r, info.b);
+  paddyAt(at, pick, dike);
+  if (bare > 0.12) open = 0.0;                         // a park, or the edge of a road: grass, never rice
+  float tall, wide = 0.010, lean = 0.30;
+  vec3 low, high;
+  if (open > 0.6 && dike < 0.5) {                      // rice, by the age of its field
+    vec3 paint = riceColour(pick);
+    if (pick >= 0.82) { tall = 0.26; if (r3 < 0.45) return; }                         // seedlings standing in water
+    else tall = pick >= 0.62 ? 0.86 : pick < 0.34 ? 0.74 : 0.60;
+    low = paint * 0.42; high = min(paint * 1.32, vec3(1.0));
+    if (pick >= 0.62 && pick < 0.82) { lean = 0.55; high = vec3(0.80, 0.66, 0.30); }   // ripe: heads heavy with grain
+  } else {                                            // grass: thick on the banks and in the open, thin between the houses
+    float yard = 1.0 - open, patchy = noise(at * 0.33);
+    float worn = max(smoothstep(0.52, 0.58, noise(at * 0.085 + 31.0)), smoothstep(0.60, 0.72, noise(at * 0.16 + 57.0))) * yard;
+    if (worn > 0.4 || r3 > 0.35 + patchy * 0.9) return;
+    tall = mix(0.24, 0.13, yard) * (0.6 + patchy * 0.9);
+    vec3 paint = mix(vec3(0.52, 0.62, 0.22), vec3(0.66, 0.68, 0.30), r2);
+    low = paint * 0.92; high = paint * 1.15; wide = 0.008; lean = 0.55;
+    if (info.b > 0.16) { tall = 0.5 + 0.9 * patchy; wide = 0.014; high = vec3(0.50, 0.54, 0.24); }                 // reeds and wild cane by the water
+  }
+  float k = aBlade.z, turn = (r1 + k / aBlade.w) * 6.2832 + r2 * 3.0, own = hash21(vec2(k, r2 * 91.0));
+  tall *= (0.65 + 0.55 * own) * size; wide *= uReachOf.z * (0.8 + 0.5 * own);
+  vec2 dir = vec2(cos(turn), sin(turn)), side = vec2(-dir.y, dir.x);
+  float up = aBlade.y, bend = lean * (0.35 + own) * up * up;
+  float gust = noise(at * 0.09 + uTime * vec2(0.42, 0.21)) - 0.35;                      // the wind goes over the field in waves
+  vec2 push = dir * bend + vec2(0.8, 0.5) * gust * 0.55 * up * up + vec2(sin(uTime * 2.6 + r1 * 40.0)) * 0.035 * up;
+  float tread = 1.0 - smoothstep(0.15, 0.85, distance(at, uWalker));
+  push += normalize(at - uWalker + 1e-3) * tread * 0.9 * up;
+  vec3 p = vec3(at.x, 0.0, at.y);
+  p.xz += dir * (0.02 + 0.055 * own) * (uGrid.w / 0.3) + push * tall;
+  p.y += tall * up * (1.0 - 0.30 * dot(push, push)) * (1.0 - 0.6 * tread);
+  vec3 toEye = uEye - p; vec2 across = normalize(vec2(-toEye.z, toEye.x));
+  p.xz += mix(side, across, 0.65) * aBlade.x * wide * (1.0 - 0.85 * up * up);
+  vWorld = p;
+  vColour = mix(low, high, up * (0.7 + 0.45 * own)) * (0.86 + 0.28 * r2);
+  vUp = up;
+  gl_Position = uViewProj * vec4(p, 1.0);
+}`;
+
+const BLADE_FS = COMMON + `
+in vec3 vWorld;
+in vec3 vColour;
+in float vUp;
+out vec4 outColor;
+void main() {
+  float shade = leafShade(vWorld);
+  vec3 V = normalize(uEye - vWorld), ambient = mix(uHorizon, uZenith, 0.5);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
+#endif
+  float deep = 0.55 + 0.45 * vUp;
+  vec3 col = lin(vColour) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.5 * deep + ambient * 0.85 * deep);
+  col += lin(vColour * vec3(1.1, 1.1, 0.7)) * uSunColor * pow(max(dot(-V, uSunDir), 0.0), 3.0) * shade * vUp * 0.9;
+  col += lin(vColour) * lamplight(vWorld, vec3(0.0, 1.0, 0.0)) * 1.8 * uNight;
+  outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+
+/// A tuft of `n` blades: five corners each, the tip a point.
+function tuft(n) {
+  const corners = [], index = [];
+  for (let k = 0; k < n; k++) {
+    const at = corners.length / 4;
+    for (const [x, y] of [[-1, 0], [1, 0], [-1, 0.52], [1, 0.52], [0, 1]]) corners.push(x, y, k, n);
+    index.push(at, at + 1, at + 2, at + 2, at + 1, at + 3, at + 2, at + 3, at + 4);
+  }
+  return { corners: new Float32Array(corners), index: new Uint16Array(index) };
+}
+
+export class Field {
+  /// `area`: the town's walkable box; `shoreline(z)`: the x of the sea's edge, or -Infinity; `floors`: laid places, [x, z, wide, deep].
+  constructor(renderer, area, shoreline, floors = []) {
+    this.renderer = renderer;
+    const small = renderer.tier?.name === 'mobile';
+    this.rings = [{ cells: small ? 72 : 96, step: 0.3, from: 0, to: small ? 10.5 : 14, wide: 1, blades: small ? 4 : 5 },
+      { cells: small ? 88 : 120, step: 0.72, from: small ? 10 : 13.5, to: small ? 31 : 44, wide: 2.3, blades: small ? 3 : 4 }];
+    renderer.programs.blade = renderer.program(BLADE_VS, BLADE_FS);
+    renderer.night.blade = [BLADE_VS, BLADE_FS];
+    renderer.programs.fieldMap = renderer.program(MAP_VS, MAP_FS);
+    const pad = 120, wide = area.maxX - area.minX + pad * 2, deep = area.maxZ - area.minZ + pad * 2;
+    this.box = new Float32Array([area.minX - pad, area.minZ - pad, 1 / wide, 1 / deep]);
+    this.map(shoreline, floors, wide, deep);
+    const gl = renderer.gl;
+    for (const ring of this.rings) {
+      const { corners, index } = tuft(ring.blades);
+      ring.vao = gl.createVertexArray(); ring.count = index.length;
+      gl.bindVertexArray(ring.vao);
+      renderer.buffer(gl.ARRAY_BUFFER, corners);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+      renderer.buffer(gl.ELEMENT_ARRAY_BUFFER, index);
+      gl.bindVertexArray(null);
+    }
+    this.walker = [1e6, 1e6];
+    renderer.field = this;
+  }
+
+  /// Red: how bare the ground is. Green: metres out to sea, from LAND inland.
+  map(shoreline, floors, wide, deep) {
+    const r = this.renderer, gl = r.gl, scene = r.scene, texture = gl.createTexture(), data = new Uint8Array(SIZE * SIZE * 2);
+    for (let j = 0; j < SIZE; j++) {
+      const edge = shoreline(this.box[1] + (j + 0.5) / SIZE * deep);
+      if (!Number.isFinite(edge)) continue;
+      for (let i = 0; i < SIZE; i++) data[(j * SIZE + i) * 2 + 1] = Math.max(0, Math.min(255, edge - (this.box[0] + (i + 0.5) / SIZE * wide) + LAND));
+    }
+    gl.activeTexture(gl.TEXTURE12);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, SIZE, SIZE);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RG, gl.UNSIGNED_BYTE, data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const target = gl.createFramebuffer(), p = r.programs.fieldMap;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    gl.viewport(0, 0, SIZE, SIZE);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
+    gl.colorMask(true, false, false, false);
+    gl.useProgram(p.program);
+    gl.uniform4fv(p.at('uBox'), this.box);
+    for (const part of scene.ground) { gl.bindVertexArray(part.vao); gl.drawElements(gl.TRIANGLES, part.count, part.type, 0); }
+    gl.enable(gl.SCISSOR_TEST); gl.clearColor(1, 0, 0, 1);
+    for (const [x, z, w, d] of floors) {
+      gl.scissor(Math.round((x - w / 2 - this.box[0]) / wide * SIZE), Math.round((z - d / 2 - this.box[1]) / deep * SIZE), Math.ceil(w / wide * SIZE), Math.ceil(d / deep * SIZE));
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.enable(gl.DITHER);
+    const back = new Uint8Array(SIZE * SIZE * 4);          // where nothing can grow for eight texels round, no blade need be tried
+    gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
+    this.green = new Uint8Array(256 * 256);
+    for (let i = 0; i < SIZE * SIZE; i++) if (back[i * 4] < 80) this.green[(i >> 14) * 256 + ((i & (SIZE - 1)) >> 3)] = 1;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(target);
+    gl.bindVertexArray(null);
+    gl.activeTexture(gl.TEXTURE0);
+    this.texture = texture;
+    scene.gpuBytes += SIZE * SIZE * 2;
+  }
+
+  /// Can something grow in the square from (x, z), `side` metres wide?
+  grows(x, z, side) {
+    const at = (v, k) => Math.max(0, Math.min(255, Math.floor((v - this.box[k]) * this.box[k + 2] * 256)));
+    for (let j = at(z, 1); j <= at(z + side, 1); j++) for (let i = at(x, 0); i <= at(x + side, 0); i++) if (this.green[j * 256 + i]) return true;
+    return false;
+  }
+
+  draw(renderer, frame) {
+    const gl = renderer.gl, p = renderer.use('blade', frame), [ex, , ez] = frame.eye;
+    const f = frame.viewProj, fx = f[3], fz = f[11], l = Math.hypot(fx, fz) || 1;        // the way one looks
+    gl.uniform1i(p.at('uInfo'), 2);
+    gl.uniform1i(p.at('uField'), 12);
+    gl.uniform4fv(p.at('uBox'), renderer.scene.box);
+    gl.uniform4fv(p.at('uFieldBox'), this.box);
+    gl.uniform2f(p.at('uWalker'), ...this.walker);
+    gl.disable(gl.CULL_FACE);
+    const planes = frame.planes, PARTS = 4;
+    for (const ring of this.rings) {
+      const n = ring.cells / PARTS, side = n * ring.step, ahead = ring.cells * ring.step / 2 * 0.55;       // most of it in front
+      const x0 = Math.floor((ex + fx / l * ahead) / ring.step - ring.cells / 2), z0 = Math.floor((ez + fz / l * ahead) / ring.step - ring.cells / 2);
+      gl.uniform3f(p.at('uReachOf'), ring.from, ring.to, ring.wide);
+      gl.bindVertexArray(ring.vao);
+      for (let i = 0; i < PARTS; i++) for (let j = 0; j < PARTS; j++) {
+        const cx = x0 + i * n, cz = z0 + j * n, x = cx * ring.step, z = cz * ring.step;
+        if (planes && !planes.every(q => q[0] * (q[0] > 0 ? x + side + 0.5 : x - 0.5) + q[1] * (q[1] > 0 ? 1.6 : 0) + q[2] * (q[2] > 0 ? z + side + 0.5 : z - 0.5) + q[3] >= 0)) continue;
+        if (Math.hypot(Math.max(x - ex, 0, ex - x - side), Math.max(z - ez, 0, ez - z - side)) > ring.to || !this.grows(x, z, side)) continue;
+        gl.uniform4f(p.at('uGrid'), cx, cz, n, ring.step);
+        gl.drawElementsInstanced(gl.TRIANGLES, ring.count, gl.UNSIGNED_SHORT, 0, n * n);
+        renderer.stats.draws++; renderer.stats.tris += ring.count / 3 * n * n;
+      }
+    }
+    gl.bindVertexArray(null);
+  }
+}
