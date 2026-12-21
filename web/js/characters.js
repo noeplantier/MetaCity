@@ -1482,6 +1482,7 @@ export class Crew {
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
       let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
+      if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
       const data = new Float32Array(13 * 16);
       bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
       const detail = away < 12;                            // detailed face strictly < 12 m

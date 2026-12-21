@@ -2009,6 +2009,35 @@ void main() {
   outColor = vec4(c + (grain - 0.5) * uGrain * (1.0 - 0.5 * dot(c, vec3(0.299, 0.587, 0.114))), 1.0);
 }`.replaceAll('LUT_SIZE', LUT);
 
+// The Island Story after a few drinks: a soft blur, stronger toward the edges, a faint second picture that drifts slowly
+// around the first, darker corners. Nothing flashes.
+const HAZE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSource;                                                    // worked out at half the size: a blur has no fine detail
+uniform vec4 uHaze;                                                           // how much; the second picture's way; how far the blur reaches
+uniform float uShape;
+in vec2 vNdc;
+out vec4 outColor;
+vec3 blurred(vec2 uv, vec2 r) {
+  return 0.25 * (texture(uSource, uv + r).rgb + texture(uSource, uv - r).rgb + texture(uSource, uv + vec2(r.x, -r.y)).rgb + texture(uSource, uv + vec2(-r.x, r.y)).rgb);
+}
+void main() {
+  vec2 uv = vNdc * 0.5 + 0.5;
+  float edge = length(vNdc * vec2(0.82, 0.72));
+  vec2 r = vec2(uShape, 1.0) * uHaze.w * uHaze.x * (0.45 + 1.5 * edge);
+  outColor = vec4(mix(blurred(uv, r), blurred(uv + uHaze.yz, r), 0.34 * uHaze.x), 1.0);
+}`;
+const DAZE_FS = `#version 300 es
+precision mediump float;
+uniform sampler2D uSource;
+uniform float uAmount;
+in vec2 vNdc;
+out vec4 outColor;                                                            // laid over the sharp picture
+void main() {
+  float edge = length(vNdc * vec2(0.82, 0.72));
+  outColor = vec4(texture(uSource, vNdc * 0.5 + 0.5).rgb * (1.0 - 0.6 * uAmount * smoothstep(0.35, 1.2, edge)), min(1.0, uAmount * 1.7));
+}`;
+
 export const GRADES = {                 // bloom threshold, bloom, vignette, contrast, colour fringes, grain
   evening: [0.64, 0.80, 0.36, 0.18, 0.008, 0.040],
   golden: [0.82, 0.45, 0.26, 0.14, 0.006, 0.028],
@@ -2055,7 +2084,7 @@ export class Renderer {
       spread: this.program(SKY_VS, SPREAD_FS),
       grade: this.program(SKY_VS, GRADE_FS),
     };
-    this.film = null;
+    this.film = null; this.haze = null; this.hazed = null;
     this.surfaces = null;
     this.looks = {};
     // The evening's own shaders, compiled the first time it falls: by day the shaders do not carry its code.
@@ -2498,6 +2527,54 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.depthMask(true);
   }
+
+  /// The last passes of a visitor who drank: `amount` 0 to 1, `time` in seconds. Not a pass, a texture or a program before that.
+  /// The picture is copied, blurred at half its size, and laid back over the sharp one.
+  blear(amount, time) {
+    const gl = this.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
+    const haze = this.programs.haze ||= this.program(SKY_VS, HAZE_FS), daze = this.programs.daze ||= this.program(SKY_VS, DAZE_FS);
+    if (this.hazed && (this.hazed.w !== w || this.hazed.h !== h)) this.dropHaze();
+    gl.activeTexture(gl.TEXTURE5);
+    if (!this.hazed) {
+      const picture = (format, width, height) => {
+        const map = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, map);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
+        for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+        return map;
+      };
+      this.hazed = { w, h, map: picture(gl.RGB8, w, h), half: picture(gl.RGBA8, hw, hh), target: gl.createFramebuffer() };
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.hazed.target);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.hazed.half, 0);
+    }
+    const { map, half, target } = this.hazed, turn = time * 0.7;            // the second picture goes round in nine seconds
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, map);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(false);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.viewport(0, 0, hw, hh);
+    gl.useProgram(haze.program);
+    gl.uniform1i(haze.at('uSource'), 5);
+    gl.uniform4f(haze.at('uHaze'), amount, Math.cos(turn) * 0.011 * amount * Math.min(1, h / w), Math.sin(turn) * 0.005 * amount, 0.0024);
+    gl.uniform1f(haze.at('uShape'), h / w);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    gl.bindTexture(gl.TEXTURE_2D, half);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(daze.program);
+    gl.uniform1i(daze.at('uSource'), 5);
+    gl.uniform1f(daze.at('uAmount'), amount);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    this.stats.draws += 2; this.stats.tris += 2;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.depthMask(true);
+  }
+
+  dropHaze() { const { map, half, target } = this.hazed; this.gl.deleteTexture(map); this.gl.deleteTexture(half); this.gl.deleteFramebuffer(target); this.hazed = null; }
 
   /// Instances of one shape, sorted by `cellSize` m squares.
   squares(shape, list, cellSize = 160, pad = 3, top = 6) {
@@ -3116,6 +3193,7 @@ export class Renderer {
     if (frame.drone) this.drawDrone(frame);
     if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
     if (film) this.develop(film);
+    if (this.haze) this.blear(...this.haze); else if (this.hazed) this.dropHaze();
     gl.bindVertexArray(null);
   }
 

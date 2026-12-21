@@ -7,6 +7,7 @@
 // A heading h looks along (sin h, -cos h), as everywhere in the story; its right is (cos h, sin h).
 
 import { KINDS, WIDTH } from './traffic.js';
+import { EXTRA, WARN, stagger, tipsy } from './drunk.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -56,7 +57,7 @@ export function advance(m, dt, input, env) {
     m.t += STEP;
     m.stun = Math.max(0, m.stun - STEP);
     m.hit = 0;
-    (TYPES[m.type].boat ? sail : roll)(m, TYPES[m.type], input, env);
+    (TYPES[m.type].boat ? sail : roll)(m, TYPES[m.type], m.b ? tipsy(m, input, STEP) : input, env);
   }
 }
 
@@ -70,7 +71,7 @@ function drive(m, k, go) {
 const dry = (m, k) => k.tank > 0 && m.fuel <= 0;
 
 function roll(m, k, input, env) {
-  const go = drive(m, k, clamp(input.go, -1, 1)), mu = env.grip(m.x, m.z), hold = mu * G;
+  const go = drive(m, k, clamp(input.go, -1, 1)), mu = env.grip(m.x, m.z) * (m.skid ? 0.5 : 1), hold = mu * G, over = 1 + EXTRA * (m.b || 0) / 100;       // m.b: how drunk the driver is (js/drunk.js)
   const top = dry(m, k) ? 1.2 : k.top, still = 0.3, drag = (k.acc - still) / (top * top);
   let push = 0;
   if (go > 0) push = m.v < -0.05 ? Math.min(k.brake * go, hold) : Math.min(k.acc * go, hold * 0.7);
@@ -90,8 +91,9 @@ function roll(m, k, input, env) {
   m.side = clamp(asked, -room, room);
   m.slip += ((Math.abs(asked) > room ? Math.min(1, Math.abs(asked) / room - 1) : 0) - m.slip) * 6 * STEP;
   const h = m.h + (Math.abs(m.v) > 0.3 ? m.side / m.v : m.v * bite / k.base) * STEP;
-  const lean = k.lean ? clamp(Math.atan(m.side / G) * (m.v < 0 ? 0.2 : 1), -0.72, 0.72) : -0.014 * m.side;
+  const lean = k.lean ? clamp(Math.atan(m.side / G) * (m.v < 0 ? 0.2 : 1), -0.72, 0.72) * over : -0.014 * m.side;
   m.roll += (lean - m.roll) * 7 * STEP;
+  if (m.b && k.lean) stagger(m, k.top, STEP);
   m.pitch += ((k.lean ? 0.008 : 0.013) * a - m.pitch) * 6 * STEP;
   const wide = h - Math.sign(m.side) * m.slip * 0.16;                  // sliding: the vehicle goes wider than it points
   move(m, m.x + Math.sin(wide) * m.v * STEP, m.z - Math.cos(wide) * m.v * STEP, h, env);
@@ -356,13 +358,15 @@ export class Drive {
   board(found) {
     const v = found.item && !found.m ? this.fromLot(found) : found, s = this.story;
     this.take(v);
+    if (v.m.down) Object.assign(v.m, { down: false, roll: 0, y: 0 });     // picked up from the ground
     this.moment = { from: [s.s.x, s.s.z, s.heading], since: s.now, off: false };
     this.riding = v;
     this.first = false;
     this.leaving = false;
     s.close();
     s.save();
-    s.toast(TYPES[v.m.type].tank ? 'Avancer et tourner : pouce gauche ou ZQSD / flèches' : 'Pédale : pouce gauche ou ZQSD / flèches', 2600);
+    if (s.drunk.b >= WARN) s.toast('Tu as trop bu pour conduire : laisse-le là et marche.', 4200);
+    else s.toast(TYPES[v.m.type].tank ? 'Avancer et tourner : pouce gauche ou ZQSD / flèches' : 'Pédale : pouce gauche ou ZQSD / flèches', 2600);
   }
 
   /// Asks to get off: the vehicle brakes first, then the first free spot beside it is taken.
@@ -371,19 +375,39 @@ export class Drive {
     this.leaving = true;
   }
 
-  alight() {
+  /// The first free spot beside the vehicle, or null.
+  beside() {
     const { m } = this.riding, k = TYPES[m.type], s = this.story, sin = Math.sin(m.h), cos = Math.cos(m.h);
-    this.leaving = false;
     for (const more of k.boat ? [0.8, 1.6, 2.6, 3.8, 5] : [0.65, 1.1, 1.8, 2.8]) for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-0.7, -1], [-0.7, 1], [0.7, -1], [0.7, 1]]) {
       const along = a * (k.half[0] + (b ? 0 : more)), across = b * (k.half[1] + more), x = m.x + sin * along + cos * across, z = m.z - cos * along + sin * across;
       if (this.bump(x, z, 0.5) || gap(m, x, z) < 0.5 || !s.open(x, z)) continue;
+      return [x, z];
+    }
+    return null;
+  }
+
+  alight() {
+    const { m } = this.riding, k = TYPES[m.type], s = this.story, to = this.beside();
+    this.leaving = false;
+    if (to) {
       const seat = this.seat();
-      this.moment = { from: [seat[0], seat[2], m.h], to: [x, z], since: s.now, off: true, lift: seat[1] - s.w.ground(m.x, m.z) };
+      this.moment = { from: [seat[0], seat[2], m.h], to, since: s.now, off: true, lift: seat[1] - s.w.ground(m.x, m.z) };
       Object.assign(m, { v: 0, u: 0, steer: 0, stun: 0 });
       this.refill(m, k);
       return;
     }
     s.toast(k.boat ? 'Rapproche-toi du rivage pour descendre' : 'Pas la place de descendre ici', 2600);
+  }
+
+  /// Off the saddle: the rider beside it, the scooter on its side until someone picks it up.
+  tumble() {
+    const { m } = this.riding, s = this.story, side = m.roll < 0 ? -1 : 1, to = this.beside();
+    if (to) [s.s.x, s.s.z] = to;
+    Object.assign(m, { v: 0, u: 0, steer: 0, stun: 0, skid: 0, fell: false, roll: 1.32 * side, pitch: 0, y: 0.24, down: true });
+    this.riding = this.moment = null;
+    this.leaving = false;
+    this.dash();
+    s.drunk.crashed(m, to && (to[0] - m.x) * Math.cos(m.h) + (to[1] - m.z) * Math.sin(m.h) < 0 ? -1 : 1);        // away from the scooter, not onto it
   }
 
   refill(m, k) {
@@ -414,7 +438,10 @@ export class Drive {
     const input = this.moment ? { go: 0, turn: 0 } : this.leaving ? { go: Math.abs(v.m.v) > 0.4 ? -Math.sign(v.m.v) : 0, turn: 0 } : this.controls();
     const was = v.m.v;
     this.refused = false;
+    v.m.b = s.drunk.b;
     advance(v.m, dt, input, this.env);
+    if (v.m.fell) { this.tumble(); return true; }
+    if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'Tu conduis ivre : arrête-toi');
     if (this.leaving && Math.abs(v.m.v) < 0.5) this.alight();
     if (this.refused && input.go) this.forbid();
     if (v.m.knock > 5 || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Choc : va moins vite' : 'Tu frôles les gens : ralentis');
