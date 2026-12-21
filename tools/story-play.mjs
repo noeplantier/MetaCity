@@ -19,7 +19,7 @@ const press = async code => { await t.key('keyDown', code); await t.key('keyUp',
 const hold = (code, ms) => t.hold(code, ms);
 try {
   await t.goto(t.base + '?story=1');
-  await t.run('localStorage.removeItem("mc-story-v1")');
+  await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
   await t.goto(t.base + '?story=1');
   const up = await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   await t.sleep(2500);
@@ -153,7 +153,7 @@ try {
   }
   const end = await state();
   check('seven of seven: free walk, gauges within 0..100', end.quest === null && end.done.length === 7 && end.gauges.every(g => g >= 0 && g <= 100), JSON.stringify([end.done.length, end.gauges]));
-  check('the save is one entry per town', await t.run('(() => { const a = JSON.parse(localStorage.getItem("mc-story-v1")); return a.v === 2 && Object.keys(a.towns).join() === "Canggu"; })()'));
+  check('the save is one entry per town', await t.run('(() => { const a = JSON.parse(localStorage.getItem("mc-story-v2")); return a.v === 2 && Object.keys(a.towns).join() === "Canggu"; })()'));
   check('HUD says free walk', await t.run('document.getElementById("story-quest").textContent') === 'Balade libre');
   await t.shot('story-shots/play-finished.png');
   await t.run('__story.save()');
@@ -168,17 +168,17 @@ try {
   await t.run('document.getElementById("story-reset").click()');
   const fresh = await state();
   check('second tap resets everything', fresh.quest === 'subak' && fresh.step === 0 && fresh.done.length === 0 && fresh.gauges.every(g => g === 50), JSON.stringify(fresh.gauges));
-  // the first version kept Canggu's save flat: it is read as Canggu's
+  // the first version kept Canggu's save flat under mc-story-v1: it is migrated to mc-story-v2 without deleting v1
   await t.goto(t.base + '?plain=1');                                     // a page that does not save the story
   await t.sleep(800);
-  await t.run('localStorage.setItem("mc-story-v1", JSON.stringify({ x: -522, z: 40, yaw: -0.82, quest: "warung", step: 1, done: ["subak"], gauges: [51, 52, 53] }))');
+  await t.run('localStorage.removeItem("mc-story-v2"); localStorage.setItem("mc-story-v1", JSON.stringify({ x: -522, z: 40, yaw: -0.82, quest: "warung", step: 1, done: ["subak"], gauges: [51, 52, 53] }))');
   await t.goto(t.base + '?story=1');
   await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   const old = await state();
-  check('an old flat save is read as Canggu’s', old.quest === 'warung' && old.step === 1 && old.gauges.join() === '51,52,53', JSON.stringify([old.quest, old.step, old.gauges]));
+  check('an old flat save is migrated to mc-story-v2', old.quest === 'warung' && old.step === 1 && old.gauges.join() === '51,52,53' && await t.run('!!localStorage.getItem("mc-story-v1") && JSON.parse(localStorage.getItem("mc-story-v2")).v === 2'), JSON.stringify([old.quest, old.step, old.gauges]));
   // damaged save falls back to a fresh game
   await t.goto(t.base + '?plain=1'); await t.sleep(800);
-  await t.run('localStorage.setItem("mc-story-v1", "{broken")');
+  await t.run('localStorage.removeItem("mc-story-v1"); localStorage.setItem("mc-story-v2", "{broken")');
   await t.goto(t.base + '?story=1');
   await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);

@@ -2,7 +2,7 @@
 // five neighbours, three gauges (Tri Hita Karana), one save per town. Everything is drawn on two small 2D canvases laid over the viewer (the people come from
 // characters.js). A town with a `scene` also gets 3D places and people, loaded after the start (models.js); the
 // flat drawings stand in for whatever does not load. Nothing needs a server.
-import { SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
+import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
 import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
@@ -149,32 +149,77 @@ export class Story {
     return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50) };
   }
 
-  /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. The first version kept Canggu's alone.
-  saves() {
+  /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
+  parseEnvelope(raw) {
     try {
-      const all = JSON.parse(this.w.store.get(SAVE_KEY) || 'null');
-      if (all && all.towns && typeof all.towns === 'object') return all;
-      if (all && Number.isFinite(all.x)) return { v: 2, towns: { Canggu: all } };
-    } catch { /* a damaged save starts the story again */ }
+      const all = JSON.parse(raw || 'null');
+      if (all && all.towns && typeof all.towns === 'object' && !Array.isArray(all.towns)) return { v: 2, towns: { ...all.towns } };
+      if (all && typeof all === 'object' && (Number.isFinite(all.x) || all.quest !== undefined || Array.isArray(all.done) || Array.isArray(all.gauges))) {
+        return { v: 2, towns: { Canggu: all } };
+      }
+    } catch { /* a damaged save is handled safely without throwing */ }
+    return null;
+  }
+
+  saves() {
+    const v2 = this.parseEnvelope(this.w.store.get(SAVE_KEY));
+    const v1 = this.parseEnvelope(this.w.store.get(LEGACY_SAVE_KEY));
+    if (v2 && v1) {
+      // Keep any towns that only exist in the legacy save so nothing is ever lost.
+      const merged = { v: 2, towns: { ...v1.towns, ...v2.towns } };
+      if (Object.keys(merged.towns).length > Object.keys(v2.towns).length) {
+        this.w.store.set(SAVE_KEY, JSON.stringify(merged));
+      }
+      return merged;
+    }
+    if (v2) return v2;
+    if (v1) {
+      // Preserve mc-story-v1 untouched as a backup while writing the versioned mc-story-v2 copy.
+      this.w.store.set(SAVE_KEY, JSON.stringify(v1));
+      return v1;
+    }
     return { v: 2, towns: {} };
+  }
+
+  normalizeSave(raw) {
+    const base = this.fresh();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const known = new Set(this.quests.map(q => q.id));
+    const done = Array.isArray(raw.done) ? [...new Set(raw.done.filter(id => known.has(id)))] : base.done;
+    const gauges = GAUGES.map((_, i) => {
+      const v = Array.isArray(raw.gauges) ? raw.gauges[i] : undefined;
+      return Number.isFinite(v) ? clamp(v, 0, 100) : base.gauges[i];
+    });
+    let quest = raw.quest === null && done.length === this.quests.length ? null
+      : (typeof raw.quest === 'string' && known.has(raw.quest) && !done.includes(raw.quest) ? raw.quest : undefined);
+    if (quest === undefined) {
+      const next = this.quests.find(q => !done.includes(q.id));
+      quest = next ? next.id : null;
+    }
+    const q = this.quests.find(x => x.id === quest);
+    const step = q ? (Number.isFinite(raw.step) ? clamp(Math.floor(raw.step), 0, q.steps.length - 1) : 0) : 0;
+    const posOk = [raw.x, raw.z, raw.yaw].every(Number.isFinite) && !this.w.solid(raw.x, raw.z) && this.land(raw.x, raw.z);
+    return {
+      x: posOk ? raw.x : base.x,
+      z: posOk ? raw.z : base.z,
+      yaw: Number.isFinite(raw.yaw) ? raw.yaw : base.yaw,
+      quest,
+      step,
+      done,
+      gauges,
+    };
   }
 
   load() {
     const saved = this.saves().towns[this.town.id];
-    if (!saved || !this.sound(saved)) return this.fresh();
-    return { ...this.fresh(), ...saved };
-  }
-
-  sound(s) {
-    const q = this.quests.find(x => x.id === s.quest);
-    return [s.x, s.z, s.yaw].every(Number.isFinite) && !this.w.solid(s.x, s.z) && this.land(s.x, s.z) &&
-      Array.isArray(s.gauges) && s.gauges.length === GAUGES.length && s.gauges.every(Number.isFinite) &&
-      Array.isArray(s.done) && (s.quest === null ? s.done.length === this.quests.length : !!q && s.step >= 0 && s.step < q.steps.length);
+    if (!saved) return this.fresh();
+    return this.normalizeSave(saved);
   }
 
   save() {
     const s = this.s, r = v => Math.round(v * 10) / 10, all = this.saves();
     this.savedAt = this.now || 0;
+    all.v = 2;
     all.towns[this.town.id] = { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 };
     this.w.store.set(SAVE_KEY, JSON.stringify(all));
   }

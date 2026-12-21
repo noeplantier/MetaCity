@@ -402,3 +402,42 @@ test('garden plants keep to open ground and only the eight nearest are drawn', (
   assert.equal(plants(beds, [20, 2, 0], () => 0).length, 8);
   for (const kind of ['banana', 'frangipani']) assert.ok(plantShape(kind).vertices.every(Number.isFinite) && plantShape(kind).vertices.length / 13 < 65536);
 });
+
+test('service worker enforces fresh cache cleanup and page reloads cleanly on update', () => {
+  const sw = read('sw.js'), main = read('js/main.js');
+  assert.match(sw, /skipWaiting\(\)/);
+  assert.match(sw, /clients\.claim\(\)/);
+  assert.match(sw, /keys\.filter\(key => key !== VERSION\)\.map\(key => caches\.delete\(key\)\)/);
+  assert.match(sw, /cache:\s*'reload'/);
+  assert.match(main, /addEventListener\('controllerchange'/);
+  assert.match(main, /location\.reload\(\)/);
+});
+
+test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without losing progress', () => {
+  const data = new Map([['mc-story-v1', JSON.stringify({ quest: 'warung', step: 1, done: ['subak'], gauges: [62] })]]);
+  const store = { get: k => data.get(k) ?? null, set: (k, v) => data.set(k, v) };
+  const quests = [
+    { id: 'subak', steps: [{}, {}, {}] },
+    { id: 'warung', steps: [{}, {}, {}] },
+    { id: 'planche', steps: [{}, {}, {}] },
+  ];
+  const ctx = {
+    w: { store, solid: () => false },
+    town: { id: 'Canggu', start: { x: -522, z: 40, yaw: -0.82 } },
+    quests,
+    land: () => true,
+    fresh: Story.prototype.fresh,
+    parseEnvelope: Story.prototype.parseEnvelope,
+    saves: Story.prototype.saves,
+    normalizeSave: Story.prototype.normalizeSave,
+  };
+  const loaded = Story.prototype.load.call(ctx);
+  assert.equal(loaded.quest, 'warung');
+  assert.equal(loaded.step, 1);
+  assert.deepEqual(loaded.done, ['subak']);
+  assert.deepEqual(loaded.gauges, [62, 50, 50]);
+  assert.equal(loaded.x, -522);
+  assert.equal(loaded.z, 40);
+  assert.ok(data.has('mc-story-v1'), 'legacy backup preserved');
+  assert.equal(JSON.parse(data.get('mc-story-v2')).v, 2);
+});

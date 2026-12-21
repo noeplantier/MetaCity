@@ -248,6 +248,11 @@ body.story header, body.story #bottom, body.story #partner, body.story #install,
 body.story #labels, body.story #flight, body.story #walk, body.story #stick-right { display: none !important; }
 @media (hover: hover) and (pointer: fine) { body.story #sticks { display: none; } }
 
+#story-fade {
+  position: fixed; inset: 0; z-index: 90; background: #071218;
+  opacity: 0; pointer-events: none; transition: opacity 260ms ease;
+}
+#story-fade.active { opacity: 1; }
 #story {
   --lagoon: rgba(8, 36, 50, 0.72); --sand: #f7efdc; --coral: #ff8a6b; --rim: rgba(255, 255, 255, 0.15);
   position: fixed; inset: 0; z-index: 1; pointer-events: none; color: var(--sand);

@@ -1,12 +1,15 @@
 // Offline support: the app shell is cached on install, each district the first time it is opened.
-const VERSION = 'metacity-web-23';   // the same name as CACHE in js/main.js
+const VERSION = 'metacity-web-24';   // the same name as CACHE in js/main.js
 const SHELL = ['./', 'index.html', 'app.css', 'business.html', 'business.css', 'stats.html', 'studio.html', 'studio.css', 'PREVIEW.md',
                'js/main.js', 'js/analytics.js', 'js/partners.js', 'js/look.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js', 'js/surfaces.js', 'js/grade.js',
                'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json', 'data/partners.json'];
 SHELL.push('js/gwangan.js');                // imported by js/worker.js, which cannot be fetched offline if it was never cached
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  // Force fresh HTTP fetches so the new cache never mixes old and new shell files.
+  event.waitUntil(caches.open(VERSION)
+    .then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -18,10 +21,11 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== location.origin) return;
-  // Network first, so an update shows at the next opening; the cached copy covers being offline.
+  if (event.request.cache === 'only-if-cached' && event.request.mode !== 'same-origin') return;
+  // Network first with HTTP revalidation, so an update never mixes stale and fresh modules.
   event.respondWith(caches.open(VERSION).then(async cache => {
     try {
-      const response = await fetch(event.request);
+      const response = await fetch(event.request, { cache: 'no-cache' });
       if (response.ok) cache.put(event.request, response.clone());
       return response;
     } catch (error) {

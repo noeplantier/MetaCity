@@ -2,7 +2,8 @@
 // Positions are metres in the town's own frame (x east, z south, like the district files). All the words are original,
 // and no real business is named: the beach clubs and the shops here are made up.
 
-export const SAVE_KEY = 'mc-story-v1';
+export const SAVE_KEY = 'mc-story-v2';
+export const LEGACY_SAVE_KEY = 'mc-story-v1';
 
 // Tri Hita Karana: three ways of keeping a village in balance.
 export const GAUGES = [

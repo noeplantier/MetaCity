@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-23';                      // the same name as in sw.js
+const CACHE = 'metacity-web-24';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -439,11 +439,22 @@ function seaAt(x, z) {
 
 /// Hands the view to the Island Story: a town, on foot, the drone and street modes switched off.
 async function startStory() {
-  const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
-  flight = null;
-  modeBlend = null;
-  story = new Story(storyWorld, TOWN, quests);
-  dirty = true;
+  const fade = $('story-fade');
+  if (fade) { fade.hidden = false; fade.offsetHeight; fade.classList.add('active'); }
+  try {
+    const [{ Story }, quests] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json())]);
+    flight = null;
+    modeBlend = null;
+    story = new Story(storyWorld, TOWN, quests);
+    dirty = true;
+    // Brief wait so the initial 3D frame / stage setup settles behind the black fade.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  } finally {
+    if (fade) {
+      fade.classList.remove('active');
+      setTimeout(() => { fade.hidden = true; }, 320);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------- camera
@@ -1465,7 +1476,17 @@ if (apple && !standalone && !store.get('mc-hint') && !EMBED) $('install').hidden
 $('install-close').onclick = () => { $('install').hidden = true; store.set('mc-hint', '1'); };
 
 if ('serviceWorker' in navigator && canCache) {
-  navigator.serviceWorker.register('sw.js').catch(error => console.warn('offline mode unavailable', error));
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    try { story?.save(); } catch { /* ignore save error on reload */ }
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js')
+    .then(reg => reg.update?.().catch(() => {}))
+    .catch(error => console.warn('offline mode unavailable', error));
 } else {
   $('offline').hidden = true;
 }
