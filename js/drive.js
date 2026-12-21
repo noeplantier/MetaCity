@@ -135,6 +135,7 @@ function move(m, x, z, h, env) {
     }
   }
   m.hit = Math.abs(m.v);
+  m.knock = Math.max(m.knock || 0, m.hit);                             // kept until someone reads it
   m.v = m.hit > 1.2 ? -m.v * 0.2 : 0;
   m.u = 0;
   m.stun = m.hit > 1.2 ? 0.25 : 0.35;
@@ -388,7 +389,15 @@ export class Drive {
   refill(m, k) {
     if (!k.tank || m.fuel > k.tank * 0.95) return;
     const host = FILL.map(f => ({ ...f, n: this.story.npc(f.who) })).find(f => f.n && f.boat === !!k.boat && Math.hypot(f.n.x - m.x, f.n.z - m.z) < f.reach);
-    if (host) { m.fuel = k.tank; this.story.toast(host.n.name + ' refait le plein.', 2600); }
+    this.toFill = host && k.tank - m.fuel > 0.2 ? { m, k, n: host.n } : null;                       // asked once one stands on the ground
+  }
+
+  /// The neighbour by whom one stopped sells what the tank lacks.
+  sell() {
+    const f = this.toFill;
+    this.toFill = null;
+    if (!f) return;
+    this.story.render(f.n, this.story.bazaar.fuel(f.n, f.k.tank - f.m.fuel, litres => { f.m.fuel = Math.min(f.k.tank, f.m.fuel + litres); }), true);
   }
 
   // ------------------------------------------------------------------------------ each frame
@@ -398,7 +407,7 @@ export class Drive {
     const s = this.story, v = this.riding;
     this.watch(dt);
     if (this.moment && s.now - this.moment.since >= MOUNT) {
-      if (this.moment.off) { [s.s.x, s.s.z] = this.moment.to; this.riding = null; this.moment = null; this.dash(); s.save(); return true; }
+      if (this.moment.off) { [s.s.x, s.s.z] = this.moment.to; this.riding = null; this.moment = null; this.dash(); s.save(); this.sell(); return true; }
       this.moment = null;
     }
     if (!v) return null;
@@ -408,6 +417,8 @@ export class Drive {
     advance(v.m, dt, input, this.env);
     if (this.leaving && Math.abs(v.m.v) < 0.5) this.alight();
     if (this.refused && input.go) this.forbid();
+    if (v.m.knock > 5 || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Choc : va moins vite' : 'Tu frôles les gens : ralentis');
+    v.m.knock = this.scare = 0;
     if (TYPES[v.m.type].tank && v.m.fuel <= 0 && input.go && s.now - this.saidAt > 9000) {
       this.saidAt = s.now;
       s.toast(TYPES[v.m.type].boat ? 'Réservoir vide : pagaie jusqu’à Gede, il fera le plein' : 'Réservoir vide : pousse jusqu’au warung d’Ayu, elle fera le plein', 4200);
@@ -458,6 +469,7 @@ export class Drive {
         list.push(n);
         const dx = n.x - x, dz = n.z - z, ahead = dx * fx + dz * fz, across = -dx * fz + dz * fx;
         if (Math.abs(m.v) < 0.6 || s.talking === n || ahead < 0 || ahead > k.half[0] + 3 + Math.abs(m.v) || Math.abs(across) > k.half[1] + 1.1) continue;
+        if (ahead < k.half[0] + 5) this.scare = Math.abs(m.v);
         const side = across < 0 ? -1 : 1, nx = n.x - fz * side * 2.4 * dt, nz = n.z + fx * side * 2.4 * dt;
         if (s.open(nx, nz)) { n.x = nx; n.z = nz; n.aside = true; }
       }

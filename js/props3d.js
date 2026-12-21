@@ -464,4 +464,23 @@ function makeSpeedboat() {
   return done(m);
 }
 
+/// A cash machine under its own little roof, looking along +z. No bank's name: just the three letters.
+function makeAtm() {
+  const m = mesh(), stone = [0.86, 0.82, 0.74], panel = [0.16, 0.2, 0.26], LIT = 7 / 8;
+  brick(m, 0, 0.06, 0, 1.3, 0.12, 1.1, [0.55, 0.52, 0.48]);
+  brick(m, 0, 1.05, -0.12, 1.0, 1.9, 0.6, stone);
+  brick(m, 0, 1.12, 0.2, 0.78, 1.1, 0.06, [1, 1, 1], TINTED);
+  brick(m, 0, 1.36, 0.24, 0.46, 0.32, 0.03, [0.55, 0.8, 0.92], LIT);
+  brick(m, 0, 1.05, 0.29, 0.5, 0.05, 0.14, panel); brick(m, 0.2, 0.92, 0.245, 0.2, 0.03, 0.03, panel); brick(m, -0.08, 0.84, 0.245, 0.36, 0.035, 0.03, panel);
+  for (let i = 0; i < 9; i++) brick(m, -0.14 + (i % 3) * 0.07, 1.085, 0.26 + Math.floor(i / 3) * 0.035, 0.045, 0.015, 0.022, [0.8, 0.82, 0.84]);
+  brick(m, 0, 1.88, 0.06, 1.1, 0.34, 0.3, panel);
+  const y0 = 1.78, y1 = 1.98, z = 0.225, white = [1, 0.98, 0.9];
+  for (const [a, b] of [[[-0.36, y0], [-0.28, y1]], [[-0.28, y1], [-0.2, y0]], [[-0.32, 1.85], [-0.24, 1.85]], [[-0.1, y1], [0.1, y1]], [[0, y0], [0, y1]], [[0.2, y0], [0.2, y1]], [[0.2, y1], [0.28, 1.86]], [[0.28, 1.86], [0.36, y1]], [[0.36, y1], [0.36, y0]]]) bar(m, [...a, z], [...b, z], 0.018, white, LIT);
+  const eave = 0.72, ridge = [[-0.3, 2.5, -0.05], [0.3, 2.5, -0.05]], low = [[-eave, 2.08, 0.5], [eave, 2.08, 0.5], [eave, 2.08, -0.6], [-eave, 2.08, -0.6]], tile = [0.72, 0.36, 0.22];
+  sheet(m, [low[0], low[1], ridge[1], ridge[0]], tile); sheet(m, [low[2], low[3], ridge[0], ridge[1]], tile);
+  sheet(m, [low[1], low[2], ridge[1], ridge[1]], tile); sheet(m, [low[3], low[0], ridge[0], ridge[0]], tile); sheet(m, low, [0.35, 0.22, 0.14]);
+  return done(m);
+}
+
+export const PLACE_PROPS = { atm: makeAtm };
 export const RIDE_PROPS = { ride_bike: makeBike, ride_bike_far: makeBikeFar, ride_speedboat: makeSpeedboat };
