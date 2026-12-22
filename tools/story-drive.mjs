@@ -38,15 +38,15 @@ export async function drives(root, check) {
       const far = await S('d.offer()?.v.id === ' + JSON.stringify(id));
       const beside = await stand(id, type === 'minibus' ? 1.5 : 1); await t.sleep(300);
       const label = await button();
+      await S('(window.__rose = false, window.__watch = setInterval(() => { if (d.moment) window.__rose = true; }, 10), 1)');      // getting on is short: watched in the page, not from here
       await press('KeyE'); await t.sleep(200);
-      const rising = await S('!!d.moment');
       await t.until('!__story.drive.moment && !!__story.drive.riding', 6000);
-      const on = await riding(), from = await S('[d.riding?.m.x, d.riding?.m.z]');
+      const rising = await S('(clearInterval(window.__watch), window.__rose)'), on = await riding(), from = await S('[d.riding?.m.x, d.riding?.m.z]');
       await t.key('keyDown', 'KeyW', 'w'); await t.sleep(type in TAIL ? 2600 : 1500);
       await t.until(`!__story.drive.riding || Math.hypot(__story.drive.riding.m.x - ${from[0]}, __story.drive.riding.m.z - ${from[1]}) > 1.1`, 6000);     // a busy computer plays slower
       await t.key('keyUp', 'KeyW', 'w');
       const m = await S('d.riding && (({ x, z, v, fuel }) => ({ x, z, v, fuel }))(d.riding.m)'), went = m ? Math.hypot(m.x - from[0], m.z - from[1]) : 0;
-      check(`${type}: offered within 2 m only, taken with E, it drives`, !far && beside && label.startsWith('Prendre') && rising && on === id && went > 1, JSON.stringify([label, on, +went.toFixed(1)]));
+      check(`${type}: offered within 2 m only, taken with E, it drives`, !far && beside && label.startsWith('Prendre') && rising && on === id && went > 1, JSON.stringify([label, on, +went.toFixed(1), far, beside, rising]));
       if (type === 'car') check('the car taken has left the traffic', await S(`d.lots.find(l => l.id === '${id}').item.free === true && !d.lots.find(l => l.id === '${id}').item.cruise`));
       if (type in TAIL) await S(`(() => { const m = d.riding.m; m.x += 6; m.v = 0; m.u = 0; return 1; })()`);        // back towards the beach: one gets off a boat there
       await press('KeyE'); await t.until('!__story.drive.riding', 6000); await t.sleep(200);
@@ -65,9 +65,8 @@ export async function drives(root, check) {
     await t.run('__story.save()'); await open();
     check('a save made while riding comes back on the vehicle', await riding() === cast.scooter);
     const reach = () => S('(() => { s.follow(); return Math.hypot(s.pose.eye[0] - s.s.x, s.pose.eye[2] - s.s.z); })()');
-    await put(cast.scooter, -500, 45, 1.2, 0); const slow = await reach();
-    await S('(d.riding.m.v = 14, 1)'); const fast = await reach();
-    await S('(d.riding.m.v = 0, 1)');
+    await put(cast.scooter, -500, 45, 1.2, 0); await t.sleep(300);
+    const [slow, fast] = await S('(() => { const at = v => { d.riding.m.v = v; s.follow(); return Math.hypot(s.pose.eye[0] - s.s.x, s.pose.eye[2] - s.s.z); }, far = [at(0), at(14)]; d.riding.m.v = 0; return far; })()');      // in one go: at 14 m/s it would be elsewhere by the next question
     check('the camera steps back with speed', fast > slow + 1.5, `${slow.toFixed(1)} m then ${fast.toFixed(1)} m`);
     await press('KeyV'); await t.sleep(200);
     check('the handlebar view sits on the scooter', await reach() < 1.2 && await S('s.actors()[0].hidden === true'));
