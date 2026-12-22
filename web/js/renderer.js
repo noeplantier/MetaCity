@@ -198,9 +198,10 @@ vec3 finish(vec3 col, vec3 world) {
   outC = clamp((outC - 0.5) * uLookAtmo.y + 0.5, 0.0, 1.0);
   if (uStyle > 0.5) {                               // the story: colours as the eye finds them, blue distance
     float luma = dot(outC, vec3(0.299, 0.587, 0.114));
-    outC = clamp(mix(vec3(luma), outC, 0.94), 0.0, 1.0);
-    outC = mix(outC, outC * outC * (3.0 - 2.0 * outC), 0.42);           // a soft S-curve: deeper shade, clearer light
-    outC += vec3(0.020, 0.018, 0.024) * (1.0 - smoothstep(0.05, 0.45, luma));
+    float green = clamp((outC.g - max(outC.r, outC.b)) * 4.0, 0.0, 1.0);     // the eye finds foliage less loud than a screen does
+    outC = clamp(mix(vec3(luma), outC, 0.94 - 0.1 * green), 0.0, 1.0);
+    outC = mix(outC, outC * outC * (3.0 - 2.0 * outC), 0.26);           // a gentle S-curve: the eye keeps detail in the shade
+    outC += vec3(0.026, 0.026, 0.032) * (1.0 - smoothstep(0.04, 0.4, luma));
     outC = mix(outC, uAway, 0.38 * (1.0 - exp(-max(d - 70.0, 0.0) / 620.0)));
   }
   return outC;
