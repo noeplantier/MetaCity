@@ -214,15 +214,38 @@ uniform sampler2D uField;        // the story's own map (field.js): bare ground,
 uniform vec4 uFieldBox;
 float seaward(vec2 p) { return texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).g * 255.0 - 20.0; }      // metres off the beach; -20 inland
 
+// What stands about water in the story, trees, walls and roofs, dark against the sky in its reflection, up to an edge
+// that rises and falls along the horizon. \`reach\`: how high that edge stands, 1 along a river.
+vec2 riverAcross = vec2(0.0);          // set by the ground before it draws a river: which way its banks lie
+vec3 skyline(vec3 R, vec3 sky, float reach) {
+  vec2 d = normalize(R.xz + 1e-4);
+  float n = noise(d * 5.0 + 7.0);                                           // one look-up: the edge, and what stands there
+  float top = 0.02 + reach * (0.05 + 0.16 * n);
+  float hide = 1.0 - smoothstep(top - 0.06, top + 0.06, R.y);
+  if (hide <= 0.0) return sky;
+  vec3 things = mix(vec3(0.08, 0.11, 0.06), vec3(0.20, 0.18, 0.13), fract(n * 5.0));
+  things = lin(things) * (uSunColor * max(uSunDir.y, 0.0) * 0.5 + mix(uHorizon, uZenith, 0.5) * 0.5);
+  return mix(sky, things, hide);
+}
+
 // The story's water: a brown-green river that the banks and the sky colour, and a sea with its swell, breakers and lace of foam.
 vec3 liveWater(vec3 world, float inner, float shade) {
   vec2 p = world.xz;
   float t = uTime, off = seaward(p), sea = smoothstep(-19.5, -12.0, off), away = length(uEye - world);
   float calm = exp(-away / 90.0), fine = exp(-away / 24.0);
   vec2 flow = mix(vec2(0.10, -0.32), vec2(0.45, 0.12), sea) * t;
+  // a river runs along its bed: across is where the distance to the banks changes, and it keeps one way down
+  vec2 across = riverAcross;
+  vec2 along = length(across) > 1e-5 ? normalize(vec2(-across.y, across.x)) : normalize(vec2(0.3, -0.95));
+  if (dot(along, vec2(0.3, -0.95)) < 0.0) along = -along;
+  vec2 side = vec2(-along.y, along.x);
+  float speed = mix(0.25, 0.9, smoothstep(0.5, 0.9, inner)) * (1.0 - sea);
+  vec2 run = vec2(dot(p, along), dot(p, side));                             // metres down and across the stream
   vec2 q = p * 0.42 + flow, r = p * 1.7 - flow * 1.6, w = p * 0.075 + vec2(t * 0.10, 0.02 * t);
+  vec2 streak = vec2(run.x * 0.3 - t * speed * 0.8, run.y * 0.9);           // ripples drawn out down the stream
   vec2 slope = vec2(0.0);
-  if (calm > 0.03) slope += (vec2(noise(q), noise(q + 41.0)) - 0.5) * 0.9 * calm;
+  if (calm > 0.03) slope += (vec2(noise(q), noise(q + 41.0)) - 0.5) * 0.9 * calm * (sea + (1.0 - sea) * 0.45);
+  if (away < 110.0 && sea < 1.0) { vec2 g = (vec2(noise(streak), noise(streak + 29.0)) - 0.5) * 1.3 * (1.0 - sea); slope += (side * g.x + along * g.y * 0.35) * exp(-away / 30.0); }
   if (fine > 0.03) slope += (vec2(noise(r), noise(r + 23.0)) - 0.5) * 0.55 * fine;
   if (sea > 0.0) slope += (vec2(noise(w), noise(w + 17.0)) - 0.5) * 0.8 * sea;
   vec3 V = normalize(uEye - world), n = normalize(vec3(slope.x * mix(0.16, 0.24, sea), 1.0, slope.y * mix(0.16, 0.24, sea)));
@@ -233,7 +256,14 @@ vec3 liveWater(vec3 world, float inner, float shade) {
   vec3 light = uSunColor * max(uSunDir.y, 0.0) * (0.45 + 0.55 * shade) + mix(uHorizon, uZenith, 0.5) * 0.55 + 0.05;
   vec3 sky = skyColor(R);
   sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.35) * mix(0.62, 0.85, sea);       // trees and haze stand in the reflection
-  vec3 col = mix(lin(body) * light, sky, clamp(fresnel, 0.0, 0.85));
+  vec3 Rs = normalize(mix(reflect(-V, vec3(0.0, 1.0, 0.0)), R, 0.1));       // the edge of the trees, not torn by each ripple
+  sky = mix(skyline(Rs, sky, 0.8), sky, sea);
+  vec3 col = mix(lin(body) * light, sky, clamp(fresnel, 0.0, mix(0.7, 0.85, sea)));
+  if (sea < 1.0 && fine > 0.02) {                     // bubbles and scraps of foam carried down, more where it runs fast
+    vec2 c = vec2(run.x - t * speed * 1.3, run.y) / vec2(0.5, 0.22), cell = floor(c);
+    float bit = step(0.992 - 0.01 * speed, hash21(cell + 3.0)) * smoothstep(0.6, 0.85, inner) * (1.0 - smoothstep(0.15, 0.4, length((fract(c) - 0.5) * vec2(1.0, 1.6))));
+    col = mix(col, lin(vec3(0.78, 0.76, 0.68)) * light, bit * fine * (1.0 - sea) * 0.55);
+  }
   col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 320.0) * shade * 2.2;
   if (sea > 0.0 && off < 110.0) {
     float along = noise(vec2(p.y * 0.018, floor(t * 0.02))) * 14.0 + noise(p * 0.05) * 6.0;
@@ -1175,11 +1205,15 @@ void main() {
   }
   bool surface = vKind == 19 || (vKind >= 1 && vKind <= 9);
   if (uWetMode != 0 && surface && info.g > 0.5) {
+    if (uWetMode == 2 && uStyle > 0.5 && out_ < -12.0) {   // a river: across it, 2 m on, a direction that does not jump from pixel to pixel
+      riverAcross = vec2(texture(uInfo, (p + vec2(2.0, 0.0) - uBox.xy) * uBox.zw).b, texture(uInfo, (p + vec2(0.0, 2.0) - uBox.xy) * uBox.zw).b) - info.b;
+    }
     if (uWetMode == 2) { outColor = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
     if (uWetMode == 1) discard;
   }
   vec3 albedo;
   float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
+  float puddle = 0.0;                                 // the story: how much of this is a puddle in the street
 
   if (vKind == 19) {                                 // open ground
     albedo = uLand * (0.90 + 0.12 * fine + 0.14 * (noise(p * 0.02) - 0.5));
@@ -1367,7 +1401,8 @@ void main() {
       float wetted = noise(p * 0.27 + 41.0) * 0.8 + noise(p * 1.1) * 0.2;
       float pool = smoothstep(0.77, 0.80, wetted);
       albedo *= 1.0 - 0.14 * smoothstep(0.70, 0.80, wetted);          // a damp ring, then the water and its sky
-      mirror = max(mirror, 0.9 * pool);
+      mirror = max(mirror, mix(0.9, 0.75, uStyle) * pool);
+      puddle = pool;
     }
     if (!road && closeUp > 0.0 && info.a > 0.02) {     // fallen leaves and frangipani, thickest under the trees
       vec2 cell = floor(a / 0.22);
@@ -1436,6 +1471,7 @@ void main() {
       R = reflect(-V, normalize(vec3(ripple.x, 1.0, ripple.y)));
       vec3 sky = skyColor(vec3(R.x, abs(R.y), R.z));
       sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.3) * 0.85;
+      if (puddle > 0.0) sky = skyline(vec3(R.x, abs(R.y), R.z), sky, 0.8) * mix(vec3(1.0), vec3(0.86, 0.80, 0.68), puddle);   // a puddle: what stands around it, and mud
       col = mix(col * mix(1.0, 0.62, mirror), sky, clamp(mirror * 1.6, 0.0, 1.0) * (0.10 + 0.90 * pow(1.0 - max(V.y, 0.0), 3.5)));
     } else
     col = mix(col, skyColor(R), mirror * (0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0)));
