@@ -2120,7 +2120,7 @@ export class Crew {
       if (body) body.used = now;
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
-        id, hero, mobile, data, ground, near, light: away > (mobile ? 5.5 : 8),
+        id, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10),
         expr: [talk, smile, surprise, blink],
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face,

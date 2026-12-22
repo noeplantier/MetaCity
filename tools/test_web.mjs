@@ -1090,3 +1090,25 @@ test('the human bodies dressed: every person in every outfit is whole, light eno
     }
   } finally { globalThis.fetch = kept; }
 });
+
+test('the neighbours of Canggu: each whole, and again in half the triangles over the same points, for distance and shadows', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { measure } = await import('../web/js/tailor.js'), { Crew } = await import('../web/js/characters.js'), { TOWNS } = await import('../web/js/story-data.js');
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  try {
+    for (const n of TOWNS.Canggu.npcs) {
+      const b = await measure(Crew.prototype.lookOf(n.id, n.tone), true), points = b.vertices.length / 13, whole = b.indices.length - b.few;
+      assert.ok(b.vertices.every(Number.isFinite) && points < 65536, n.id + ' has no broken point');
+      assert.ok(b.few % 3 === 0 && b.few > whole * 0.3 && b.few < whole * 0.62, `${n.id}: ${b.few / 3} light triangles of ${whole / 3}`);
+      let head = 0, across = 0;                                     // a triangle from the inside of a lip to its outside shows as a hole
+      for (let t = whole; t < b.indices.length; t += 3) {
+        const V = b.vertices, at = [0, 1, 2].map(k => b.indices[t + k] * 13), facing = (i, j) => V[i + 3] * V[j + 3] + V[i + 4] * V[j + 4] + V[i + 5] * V[j + 5];
+        if (V[at[0] + 1] < 1.44 || V[at[0] + 9] >= 14) continue;
+        head++;
+        if (Math.min(facing(at[0], at[1]), facing(at[1], at[2]), facing(at[2], at[0])) < -0.2) across++;
+      }
+      assert.ok(head > 3000 && across < head * 0.015, `${n.id}: ${across} of ${head} light triangles of the head join opposite sides`);
+    }
+  } finally { globalThis.fetch = kept; }
+});
