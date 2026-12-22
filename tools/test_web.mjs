@@ -803,7 +803,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the map and the kulkul
@@ -867,7 +867,7 @@ test('five people to play, each with a skin, a build and a first outfit that exi
 test('any choice is worn: a damaged one falls back, temple dress is offered to all, a woman is never bare-chested', () => {
   assert.deepEqual(chosen('nonsense'), { who: 'komang', style: 'adat' });
   assert.deepEqual(chosen(JSON.stringify({ who: 'lea', style: 'nope' })), { who: 'lea', style: 'nomade' });
-  assert.ok(classic(chosen(null)) && outfit(chosen(null)).role === 'hero');
+  assert.ok(classic(chosen(null)) && outfit(chosen(null)).role === 'player', 'all five wear the one human body');
   for (const h of HEROES) for (const s of STYLES) {
     const look = outfit({ who: h.id, style: s.id });
     assert.equal(look.body, h.body);
@@ -894,4 +894,40 @@ test('anyone met can be greeted once for a little harmony, and asked the way', (
   const way = hello.choices.find(c => c.label === 'Demander le chemin').go();
   assert.match(way.text, /Le marché.*300 m.*tout droit/);
   assert.deepEqual(story.atlas.pin, { x: 0, z: -300, title: 'Le marché' });
+});
+
+test('the human bodies: every vertex tied to a bone of the skeleton, standing on the ground, two eyes either side', async () => {
+  const { readFileSync } = await import('node:fs');
+  const buf = readFileSync(new URL('../web/assets/human/human.bin', import.meta.url)), meta = JSON.parse(readFileSync(new URL('../web/assets/human/human.json', import.meta.url), 'utf8'));
+  const [n, skin, tris] = new Uint32Array(buf.buffer, buf.byteOffset, 4);
+  assert.ok(n > 13000 && n < 65536 && skin <= n && tris > 20000);
+  const bones = new Uint8Array(buf.buffer, buf.byteOffset + 16, n * 2);
+  assert.ok(bones.every(b => b <= 12));
+  for (const build of ['man-asian', 'woman-asian', 'man-caucasian', 'woman-caucasian']) {
+    const f = readFileSync(new URL(`../web/assets/human/${build}.bin`, import.meta.url)), p = new Int16Array(f.buffer, f.byteOffset, f.length / 2);
+    assert.equal(p.length, n * 3);
+    let low = Infinity, high = -Infinity;
+    for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]); }
+    assert.ok(Math.abs(low) < 150 && high > 16500 && high < 18500, build + ' stands 1.65-1.85 m on the ground');
+    const [l, r] = meta.builds[build].eyes;
+    assert.ok(l[0] > 0.02 && r[0] < -0.02 && Math.abs(l[1] - r[1]) < 1e-3, build);
+  }
+  assert.match(readFileSync(new URL('../web/assets/LICENSES.txt', import.meta.url), 'utf8'), /human\/man-asian\.bin .*CC0 1\.0/);
+});
+
+test('the human bodies dressed: every person in every outfit is whole, light enough, and their lips are where the mouth is', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadHuman, dressHuman, buildOf } = await import('../web/js/human.js'), { Crew, npcBody, personShape } = await import('../web/js/characters.js'), cast = await import('../web/js/cast.js');
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  try {
+    for (const hero of cast.HEROES) for (const style of cast.STYLES) {
+      const look = Crew.prototype.lookOf('you', cast.outfit({ who: hero.id, style: style.id })), name = hero.id + ' ' + style.id;
+      const body = dressHuman(await loadHuman(buildOf(look)), npcBody(look, false, true), { FLAT: 6 }), all = personShape(look, true, true, false, body);
+      assert.ok(all.vertices.every(Number.isFinite), name + ' has no broken point');
+      assert.ok(all.vertices.length / 13 < 65536 && all.indices.length / 3 < 50000, name + ' stays under the index and triangle limits');
+      const [, y, , up, down] = body.meta.mouth, eye = body.meta.eyes[0][1];
+      assert.ok(eye - y > 0.06 && eye - y < 0.09 && up > 0.003 && down > 0.003, name + ': the mouth is below the nose');
+    }
+  } finally { globalThis.fetch = kept; }
 });
