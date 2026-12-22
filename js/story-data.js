@@ -21,8 +21,8 @@ export const PLAYER_TONE = { skin: 'light', hair: 'short', hairColor: '#2a1b16',
 // for the water of the district. `light` is the sky ('day' or 'golden'), `tint` a faint colour laid over the view.
 // fauna: kind, a spot, how many and how far they roam (see animals.js).
 // Canggu's places in 3D (js/models.js draws them from assets/models). `props` never move: {model, x, z, yaw, accent},
-// `afloat` for the boats. `people` are extras with one movement each. `solids` are what the visitor cannot walk into:
-// a circle {x, z, r} or a box {x, z, hw, hd}. `icon` is the flat drawing shown if the model cannot be loaded.
+// `afloat` for the boats. `people` are extras with one movement each. Whatever stands there is in the
+// way as it is drawn (obstacles.js); `solids` adds what is drawn elsewhere, as circles {x, z, r}. `icon` is the flat drawing shown if the model cannot be loaded.
 const TEDUNG = (x, z, accent) => ({ model: 'tedung', x, z, accent, icon: 'banner' });
 const STALL = (x, z, yaw, accent) => {                                        // a stall and its three baskets on the table
   const at = (u, v) => [x + u * Math.cos(yaw) - v * Math.sin(yaw), z + u * Math.sin(yaw) + v * Math.cos(yaw)];
@@ -33,7 +33,7 @@ const STALL = (x, z, yaw, accent) => {                                        //
 };
 const POST = (x, z, yaw = 0) => ({ model: 'lantern_post', x, z, yaw, icon: 'banner' });
 const EXTRA = (x, z, heading, clip, tone, y) => ({ x, z, heading, clip, tone, y });
-const FISHER = (cloth, top) => ({ skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
+const FISHER = (cloth, top) => ({ sandals: 'bare', skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
 
 // The street's clutter: [model, x, z, yaw, colour]. None of it is surveyed: it is what such a street usually holds.
 const CLUTTER = [
@@ -70,13 +70,6 @@ const CLUTTER = [
   ['penjor', -544.4, 19.6, 0], ['penjor', -536.2, 19.2, 3.14], ['canang', -541.6, 20.4, 0], ['canang', -538.4, 20.2, 0],
   ['gebogan', -543.2, 17.2, 0], ['gebogan', -536.6, 18.2, 0], ['pot_plant', -544.8, 23.4, 1], ['pot_plant', -534.9, 23.2, 2],
 ];
-// how much room each takes, round it; a sign and a span of cables stand on two posts
-const ROOM = { scooter: 0.5, parked_van: 1.7, crates: 0.6, pot_plant: 0.3, warung_table: 0.7, trash: 0.45, umbul: 0.14, tedung: 0.14, penjor: 0.14, gebogan: 0.22 };
-const POSTS = { warung_sign: 0.82, cable_span: 6 };
-const clutterSolids = CLUTTER.flatMap(([model, x, z, yaw]) => POSTS[model]
-  ? [-POSTS[model], POSTS[model]].map(a => ({ x: x + a * Math.cos(yaw), z: z - a * Math.sin(yaw), r: 0.15 }))
-  : ROOM[model] ? [{ x, z, r: ROOM[model] }] : []);
-
 const CANGGU_SCENE = {
   base: 'assets/',
   clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
@@ -112,23 +105,14 @@ const CANGGU_SCENE = {
     ...CLUTTER.map(([model, x, z, yaw, accent]) => ({ model, x, z, yaw, accent })),
   ],
   people: [
-    EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.02), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.02),
-    EXTRA(-698.6, 197.1, Math.PI, 'talk', { skin: 'medium', hairColor: '#17100d', topKind: 'kebaya', top: '#e8c53a', bottomKind: 'sarong', bottom: '#5a3a2a', accent: '#c7342f' }),
+    EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.15), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.15),
+    EXTRA(-698.6, 197.1, Math.PI, 'talk', { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e8c53a', bottomKind: 'sarong', bottom: '#5a3a2a', accent: '#c7342f' }),
     EXTRA(-694.6, 210.1, 0, 'idle', { skin: 'light', hairColor: '#1b1310', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#6b6f7a', accent: '#e8e2d2', gear: 'udeng' }),
     EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),
   ],
   sacred: [{ x: -540, z: 10.5, hw: 9, hd: 9.5 }],               // the gate and the shrine's court: no vehicle goes in
   procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-529, 37], [-535, 30], [-540, 24], [-540, 9], [-534.5, 5], [-531, 12], [-529, 22], [-527, 30]] },
-  solids: [
-    { x: -542, z: 16, hw: 1.15, hd: 0.8 }, { x: -538, z: 16, hw: 1.15, hd: 0.8 }, { x: -545.5, z: 5, hw: 1.4, hd: 1.4 },
-    { x: -544.2, z: 18.4, r: 0.45 }, { x: -535.8, z: 18.4, r: 0.45 },
-    { x: -700, z: 199, hw: 1.2, hd: 0.9 }, { x: -693, z: 199, hw: 1.2, hd: 0.9 }, { x: -700, z: 208, hw: 1.2, hd: 0.9 }, { x: -693, z: 208, hw: 1.2, hd: 0.9 },
-    { x: -377, z: -86, hw: 9, hd: 7.5 }, { x: -358.6, z: -86, hw: 9, hd: 7.5 },
-    { x: -663.5, z: 171, hw: 0.6, hd: 0.7 },
-    { x: -557, z: 22, r: 0.45 },                                       // the gangsa one may play
-    ...clutterSolids,
-    ...[[-546.6, 26], [-533.4, 35], [-545.8, 21], [-535, 20.6], [-548.4, 9], [-668, 167], [-383, -97], [-857, 794], [-1079, 715], [-1061, 710], [-704, 203.5], [-689, 203.5]].map(([x, z]) => ({ x, z, r: 0.18 })),
-  ],
+  solids: [{ x: -557, z: 22, r: 0.45 }],                            // the gangsa one may play
 };
 
 export const TOWNS = {
@@ -208,7 +192,7 @@ export const TOWNS = {
     },
     {
       id: 'nengah', name: 'Nengah', role: 'Marchande de fruits', x: -700, z: 199.45, face: 0,
-      tone: { skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
+      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
       ambient: ['Les bananes du matin, les ramboutans de midi : chaque fruit a son heure.',
                 'On paie en pièces du jeu, et on repart avec un sourire en plus.'],
       talk: {
@@ -234,7 +218,7 @@ export const TOWNS = {
     },
     {
       id: 'luh', name: 'Luh', role: 'Meneuse de procession', x: -524, z: 34, face: -0.9,
-      tone: { skin: 'light', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#f4ead2', bottomKind: 'sarong', bottom: '#7a2f4a', sandals: '#c9a56a', accent: '#e8b23c', flower: '#fff1b8' },
+      tone: { body: 'woman', skin: 'light', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#f4ead2', bottomKind: 'sarong', bottom: '#7a2f4a', sandals: '#c9a56a', accent: '#e8b23c', flower: '#fff1b8' },
       ambient: ['Les gebogan montent au temple : des fruits, des fleurs, et beaucoup de soin.',
                 'On marche au pas de la plus lente. Personne ne reste derrière.'],
       talk: {
@@ -267,7 +251,7 @@ export const TOWNS = {
       },
       {
         id: 'ayu', name: 'Ayu', role: 'Marchande du soir', x: -25, z: 18, face: -0.8, routine: { to: [-4, 5], rest: 5 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#1f8a8a', bottomKind: 'sarong', bottom: '#7a2f4f', sandals: '#c9a56a', accent: '#f1c27d', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#1f8a8a', bottomKind: 'sarong', bottom: '#7a2f4f', sandals: '#c9a56a', accent: '#f1c27d', flower: '#fff4d6' },
         ambient: ['Le marché du soir ouvre quand le soleil fatigue.', 'Un canang, ça ne se vend pas : ça se fait, ça se donne.'],
         talk: {
           text: 'Mangue, piment, fleurs… dis-moi ce qui te fait envie.',
@@ -336,7 +320,7 @@ export const TOWNS = {
       },
       {
         id: 'putu', name: 'Putu', role: 'Marchande ambulante', x: 116, z: -60, face: 2.4, routine: { to: [-5, 4], rest: 6 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'shirt', top: '#f08a5d', bottomKind: 'sarong', bottom: '#2a9d8f', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'shirt', top: '#f08a5d', bottomKind: 'sarong', bottom: '#2a9d8f', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
         ambient: ['Sarongs, eau fraîche, sourires : tout est au même prix.', 'Les enfants courent, les parents me cherchent. Ça m’arrive tous les jours.'],
         talk: {
           text: 'Une boisson fraîche ? La plage donne soif, même quand elle est belle.',
@@ -405,7 +389,7 @@ export const TOWNS = {
       },
       {
         id: 'luh', name: 'Luh', role: 'Marchande de fruits', x: 130, z: -40, face: -2.3, routine: { to: [5, 5], rest: 7 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#c64b3a', bottomKind: 'sarong', bottom: '#4a2f6b', sandals: '#c9a56a', accent: '#f2c14e', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#c64b3a', bottomKind: 'sarong', bottom: '#4a2f6b', sandals: '#c9a56a', accent: '#f2c14e', flower: '#fff4d6' },
         ambient: ['Un coco frais, et la chaleur devient un souvenir.', 'On vend aux marcheurs ce que la terre veut bien donner.'],
         talk: {
           text: 'Om Swastiastu ! Un fruit ? Ils sont gorgés de soleil, comme tout ici.',
@@ -429,7 +413,7 @@ export const TOWNS = {
       },
       {
         id: 'dewa', name: 'Dewa', role: 'Ancienne du village', x: 60, z: -140, face: -1.5, routine: { work: true },
-        tone: { skin: 'light', hair: 'bun', hairColor: '#cfcac0', topKind: 'kebaya', top: '#eadfce', bottomKind: 'sarong', bottom: '#6b3f5a', sandals: '#3a2a20', accent: '#f2c14e', flower: '#e8514a' },
+        tone: { body: 'woman', skin: 'light', hair: 'bun', hairColor: '#cfcac0', topKind: 'kebaya', top: '#eadfce', bottomKind: 'sarong', bottom: '#6b3f5a', sandals: '#3a2a20', accent: '#f2c14e', flower: '#e8514a' },
         ambient: ['J’ai vu danser le kecak avant qu’il y ait des estrades.', 'La falaise nous protège ; nous la protégeons en retour.'],
         talk: {
           text: 'Viens, petit. Le soir, le village se rassemble : veux-tu aider ?',
@@ -486,7 +470,7 @@ export const TOWNS = {
       },
       {
         id: 'sari', name: 'Sari', role: 'Marchande de petit-déjeuner', x: -5, z: -1260, face: 2.1, routine: { to: [5, -4], rest: 8 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e08a6b', bottomKind: 'sarong', bottom: '#2a6f7a', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e08a6b', bottomKind: 'sarong', bottom: '#2a6f7a', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
         ambient: ['Un thé chaud, un riz gluant : la journée commence mieux comme ça.', 'Les familles viennent tôt. Ici, on se baigne avant de parler.'],
         talk: {
           text: 'Om Swastiastu ! Le petit-déjeuner est servi, même aux lève-tard.',
@@ -498,7 +482,7 @@ export const TOWNS = {
       },
       {
         id: 'dayu', name: 'Dayu', role: 'Jeune bénévole du récif', x: -60, z: -1210, face: 2.3, routine: { to: [-4, 5], rest: 5 },
-        tone: { skin: 'light', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#4aa57a', bottomKind: 'shorts', bottom: '#f2f0e4', sandals: 'bare', accent: '#e07a5f', gear: 'bandana' },
+        tone: { body: 'woman', skin: 'light', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#4aa57a', bottomKind: 'shorts', bottom: '#f2f0e4', sandals: 'bare', accent: '#e07a5f', gear: 'bandana' },
         ambient: ['Le récif est un jardin sous l’eau : on y marche pieds nus, avec respect.', 'Chaque sac de plastique ramassé, c’est un coin de corail qui respire.'],
         talk: {
           text: 'Salut ! On nettoie le récif ce matin avec les enfants du quartier.',

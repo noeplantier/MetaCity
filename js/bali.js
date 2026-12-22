@@ -27,6 +27,28 @@ function islandProps(ground) {
   return { put, on, pack: () => Object.fromEntries(Object.entries(lists).map(([n, list]) => [n, new Float32Array(list)])) };
 }
 
+/// Where what was drawn into `mesh` since its `from`-th corner stands in a body's way: the lines on the ground, in
+/// metres, of its faces between the knee and the head, added to `out` as [ax, az, bx, bz].
+function feet(mesh, from, out) {
+  const at = new Float32Array(mesh.buffer), low = mesh.base + 0.25, high = mesh.base + 1.8, seen = new Set();
+  for (let t = from; t < mesh.index.length; t += 3) {
+    let cut = [0, 1, 2].map(k => { const o = mesh.index[t + k] * 8; return [at[o], at[o + 1], at[o + 2]]; });
+    for (const [y, side] of [[low, 1], [high, -1]]) {
+      const kept = [];
+      cut.forEach((a, i) => {
+        const b = cut[(i + 1) % cut.length], da = (a[1] - y) * side, db = (b[1] - y) * side;
+        if (da >= 0) kept.push(a);
+        if (da >= 0 !== db >= 0) { const f = da / (da - db); kept.push([a[0] + (b[0] - a[0]) * f, y, a[2] + (b[2] - a[2]) * f]); }
+      });
+      cut = kept;
+    }
+    let far = 0, line = null;
+    for (const a of cut) for (const b of cut) { const d = Math.hypot(a[0] - b[0], a[2] - b[2]); if (d > far) { far = d; line = a[0] < b[0] || (a[0] === b[0] && a[2] < b[2]) ? [a[0], a[2], b[0], b[2]] : [b[0], b[2], a[0], a[2]]; } }
+    const key = line && line.map(v => Math.round(v * 50)).join();
+    if (line && !seen.has(key)) { seen.add(key); out.push(...line); }
+  }
+}
+
 /// Drawing in a frame of its own: u along (ux, uz), w across it, towards `front` when positive.
 function local(mesh, x, z, ux, uz, front = 1) {
   const at = (u, w) => [x + ux * u - uz * w * front, z + uz * u + ux * w * front];
@@ -196,6 +218,7 @@ function baliPools(kit) {
       const far = local(mesh, x, z, ux, uz);
       far.box(0, 0, 7.6, 4.6, -0.3, 0.14, rnd() < 0.5 ? ISLE.tile : ISLE.paras, M.STONE);
       mesh.cap(far.around(-0.6, 0, 5.2, 2.9), 0.16, M.POOL, PLAIN);
+      for (const w of [-1.2, -0.6, 0, 0.6, 1.2]) kit.posts.push(...far.at(-2.95, w), ...far.at(1.75, w));    // nobody walks on the water
       const [lx, lz] = far.at(2.9, 0);                          // turned to look at the water
       props.on('loungers', lx, lz, uz, -ux, 0.7, 1, rnd());
       props.on('parasol', lx, lz, ux, uz, 1, 1, rnd());
@@ -389,7 +412,7 @@ function streetLife({ roads, free, near, props }) {
 
 /// Open country: huts on stilts, farmers under their conical hats, strings of bird-scaring flags
 /// and files of ducks. Not on the dry Bukit.
-function riceFields({ tiles, tileAt, free, near, beach, bounds, ground, props }) {
+function riceFields({ tiles, tileAt, free, near, beach, bounds, ground, props, posts }) {
   const rnd = random(7121);
   for (let gx = bounds.minX; gx < bounds.maxX; gx += 34) {
     for (let gz = bounds.minZ; gz < bounds.maxZ; gz += 34) {
@@ -399,10 +422,11 @@ function riceFields({ tiles, tileAt, free, near, beach, bounds, ground, props })
       if (what < 0.05) {                                         // pondok
         const mesh = tiles[tileAt(x, z)];
         mesh.base = ground ? ground(x, z) : 0;
-        const h = local(mesh, x, z, ux, uz);
+        const h = local(mesh, x, z, ux, uz), from = mesh.index.length;
         for (const u of [-1.1, 1.1]) for (const w of [-0.8, 0.8]) h.sides(u, w, 0.14, 0.14, 0, 2.3, ISLE.bamboo);
         h.box(0, 0, 2.6, 2.0, 0.8, 0.98, ISLE.teak);
         h.loft(0, 0, 3.6, 3.0, 2.2, 1.3, 0.1, 3.5, ISLE.ijuk, M.STONE);
+        feet(mesh, from, posts);
       } else if (what < 0.34) {
         const many = 1 + Math.floor(rnd() * 3);
         for (let k = 0; k < many; k++) props.on('farmer', x + ux * k * 1.6, z + uz * k * 1.6 + rnd(), ux, uz, 1, 1, rnd());
