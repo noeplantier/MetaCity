@@ -116,6 +116,7 @@ export function dressHuman(h, d, { FLAT }) {
       const short = wear.pants.y0 > 0.4, B = 60, A = 24, mid = new Float32Array(B * 3), r = [new Float32Array(B * A), new Float32Array(B * A)];
       for (let i = 0; i < ns; i++) if (LEGS.has(bone[i]) && bone[i] !== 0 && P[i * 3] > 0) { const k = clamp(Math.round(P[i * 3 + 1] / 0.02), 0, B - 1); mid[k * 3] += P[i * 3]; mid[k * 3 + 1] += P[i * 3 + 2]; mid[k * 3 + 2]++; }
       for (let k = 0; k < B; k++) if (mid[k * 3 + 2]) { mid[k * 3] /= mid[k * 3 + 2]; mid[k * 3 + 1] /= mid[k * 3 + 2]; } else if (k) { mid[k * 3] = mid[k * 3 - 3]; mid[k * 3 + 1] = mid[k * 3 - 2]; }
+      for (let pass = 0; pass < 24; pass++) for (let j = 0; j < 2; j++) { let last = mid[j]; for (let k = 1; k < B - 1; k++) { const was = mid[k * 3 + j]; mid[k * 3 + j] = (last + was * 2 + mid[k * 3 + 3 + j]) / 4; last = was; } }      // the line down the middle of a leg, without the grain of the mesh
       const spot = i => {
         const y = clamp(P[i * 3 + 1] / 0.02, 0, B - 1.01), k = Math.floor(y), f = y - k, side = P[i * 3] < 0 ? -1 : 1, cx = mid[k * 3] * (1 - f) + mid[k * 3 + 3] * f, cz = mid[k * 3 + 1] * (1 - f) + mid[k * 3 + 4] * f;
         const x = S[i * 3] * side - cx, z = S[i * 3 + 2] - cz;
