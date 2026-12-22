@@ -293,6 +293,7 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
 #story-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; width: 118px; pointer-events: auto; }
 #story-side button { height: 42px; border-radius: 15px; display: grid; place-items: center; color: var(--sand); font-size: 12px; font-weight: 700; }
 #story-side button svg { width: 19px; height: 19px; }
+#story-eye[aria-pressed="true"] { background: #4fb58a; color: #fff; }
 #story-bag { grid-column: 1 / -1; display: flex !important; justify-content: center; gap: 6px; }
 #story-bag[hidden] { display: none !important; }
 #story-bag b { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
