@@ -3,7 +3,8 @@
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
 import { COMMON, multiply } from './renderer.js';
-import { buildBodyLater } from './body.js';
+import { EYE, buildBodyLater, lids } from './body.js';
+import { buildOf, dressHuman, loadHuman } from './human.js';
 
 const TAU = Math.PI * 2;
 
@@ -330,7 +331,7 @@ export function drawPerson(ctx, f) {
 // Rounded figures built by code: 13 bones posed by matrices (left is +x, they face +z), painted by vertex colours and a
 // few patterns worked out in the shader. One draw call a person, one more for the shadow they throw on the ground.
 const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
-const HAIR_CARD = 7, BEARD_CARD = 8, BROW_CARD = 9, EYE_CORNEA = 10, LIP = 11, EYELID = 12;
+const HAIR_CARD = 7, BEARD_CARD = 8, BROW_CARD = 9, EYE_CORNEA = 10, LIP = 11, EYELID = 12, LID_SHUT = 13;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export class Shape {
@@ -437,6 +438,126 @@ const ROLES = {
 export const dressed = (id, tone) => ({ ...tone, ...ROLES[id] });
 
 const HERO_SKIN = '#9c6240';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/// Hair for the one played: a cap over the skull with a real hairline, and strands over it (short, a bun, or long down
+/// the back and either side of the face). Under a cap, a helmet or a headcloth only what shows below it.
+function hairOn(s, look, hi, fit = [[0, 1.618, -0.008], [0.09, 0.114, 0.106]]) {
+  const hair = rgb(look.hairColor || '#1e1511'), C = fit[0], [RX, RY, RZ] = fit[1];
+  const covered = ['cap', 'helmet', 'udeng', 'hat', 'bandana'].includes(look.gear), long = look.hair === 'long', bun = look.hair === 'bun';
+  const at = (th, ph, lift = 0) => [C[0] + (RX + lift) * Math.cos(ph) * Math.sin(th), C[1] + (RY + lift) * Math.sin(ph), C[2] + (RZ + lift) * Math.cos(ph) * Math.cos(th)];
+  const ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const hairline = th => { const c = Math.cos(th); return -0.5 + 0.7 * ease(-0.5, -0.12, c) + 0.32 * ease(0.3, 0.78, c) - 0.04 * ease(0.9, 1, c); };   // latitude where the hair starts: nape, round the ear, temple, brow
+  const around = hi ? 40 : 26, rowsN = hi ? 9 : 6, first = s.v.length / 13, capColour = hair.map(c => c * 0.8);
+  for (let r = 0; r <= rowsN; r++) for (let q = 0; q < around; q++) {       // rows from the crown down to the hairline itself, the last one in against the skin
+    const th = q / around * TAU, f = r / rowsN, line = hairline(th), p = at(th, 1.55 + (line - 1.55) * f, r === rowsN ? -0.012 : 0);
+    s.v.push(...p, 0, 0, 0, ...capColour, HAIR, 2, 2, 0); s.uv.push(q / around, 1 - f);
+  }
+  for (let r = 0; r < rowsN; r++) for (let q = 0; q < around; q++) { const a = first + r * around + q, b = first + r * around + (q + 1) % around; s.i.push(a, a + around, b, b, a + around, b + around); }
+  // strands from the crown down to the hairline, two layers, each a little turned
+  const n = hi ? 34 : 22;
+  for (let layer = 0; layer < 2; layer++) for (let i = 0; i < n; i++) {
+    const th = (i + layer * 0.5) / n * TAU, low = hairline(th), top = covered ? Math.min(1.0, low + 0.5) : 1.42;
+    if (low > top - 0.15) continue;
+    const lift = 0.002 + layer * 0.0025, rows = [];
+    for (let k = 0; k <= 4; k++) {
+      const ph = top + (low - 0.03 - top) * k / 4, p = at(th + Math.sin(i * 1.7) * 0.06 * k / 4, ph, lift + (look.hair === 'short' && k === 0 ? 0.003 : 0));
+      rows.push([p, [Math.cos(th), 0, -Math.sin(th)], 1 - 0.35 * k / 4]);
+    }
+    s.card(rows, hi ? 0.011 : 0.014, hair, HAIR_CARD, 2);
+  }
+  if (bun) {
+    const by = C[1] - 0.018, bz = C[2] - RZ - 0.008;
+    s.ball([0, by, bz], 0.046, 0.044, 0.04, 2, hair.map(c => c * 0.85), HAIR, 12, 8);
+    for (let i = 0; i < 10; i++) { const q = i / 10 * TAU; s.card([[[Math.cos(q) * 0.03, by + Math.sin(q) * 0.03, bz - 0.036], [-Math.sin(q), Math.cos(q), 0], 1], [[Math.cos(q) * 0.044, by + Math.sin(q) * 0.042, bz - 0.006], [-Math.sin(q), Math.cos(q), 0], 0.8]], 0.012, hair, HAIR_CARD, 2); }
+  }
+  if (long) {                                       // falling to the shoulder blades behind, past the ears either side
+    const zb = C[2] - RZ;
+    s.tube([[0, 1.38, zb + 0.016, 0.07, 0.022, 1], [0, 1.5, zb + 0.016, 0.082, 0.036, 1, 2, 0.5], [0, C[1] - 0.018, zb + 0.036, 0.085, 0.05, 2]], 12, hair.map(c => c * 0.7), HAIR);
+    const m = hi ? 26 : 16;
+    for (let layer = 0; layer < 2; layer++) for (let i = 0; i < m; i++) {
+      const th = Math.PI * (0.32 + 1.36 * (i + layer * 0.5) / m), side = Math.sin(th), back = -Math.cos(th);
+      const start = at(th, 0.35, 0.004 + layer * 0.003), drop = 1.36 + 0.06 * Math.abs(side) + 0.02 * Math.sin(i * 2.3);
+      const out = [Math.sin(th), 0, Math.cos(th)], flare = 0.012 + 0.01 * layer;
+      const rows = [[start, [Math.cos(th), 0, -Math.sin(th)], 1]];
+      for (const f of [0.33, 0.66, 1]) {
+        const y = start[1] + (drop - start[1]) * f, spread = 0.095 + flare * f;
+        rows.push([[side * (RX + 0.005 + flare * f) + out[0] * 0.004, y, C[2] - back * (RZ - 0.004 + 0.01 * f) + Math.cos(th) * 0.02 * f], [Math.cos(th), 0, -Math.sin(th)], 1 - 0.3 * f]);
+      }
+      s.card(rows, hi ? 0.016 : 0.02, hair, HAIR_CARD, 2, 1, Math.min(1, 0.5));
+    }
+  }
+}
+
+/// The features on a MakeHuman face (human.js): eyeballs behind its own lids, and brows over them.
+function faceHuman(s, look, meta, hi) {
+  const woman = look.body === 'woman', hair = rgb(look.hairColor || '#1e1511');
+  for (const e of meta.eyes) s.ball(e, meta.eyeR, meta.eyeR, meta.eyeR, 2, rgb(look.eyes || '#3b2314'), EYE_CORNEA, hi ? 18 : 12, hi ? 12 : 8);
+  for (const side of meta.brows) for (let layer = 0; layer < 2; layer++) {
+    let z = side.find(p => p[2] !== null)?.[2] ?? meta.eyes[0][2] + 0.012;
+    s.card(side.map((p, k) => {
+      z = p[2] ?? z;
+      const t = k / (side.length - 1);
+      return [[p[0], p[1] + (woman ? 0.0012 : 0) + (layer - 0.5) * 0.0014, z + 0.0012 + layer * 0.0005], [0, 1, 0.2], woman ? 1.05 - 0.6 * t : 1.15 - 0.55 * t];
+    }), woman ? 0.0024 : 0.0034, hair, BROW_CARD, 2);
+  }
+}
+
+/// The features set into a finely sculpted face (body.js fineFace): eyeballs behind the cut lids, a lid that comes down
+/// to blink, lashes, brows, the dark line where the lips meet, and a short beard for those who wear one.
+function faceOn(s, look, hi) {
+  const woman = look.body === 'woman', hair = rgb(look.hairColor || '#1e1511'), skin = rgb(look.skinHex || HERO_SKIN);
+  const R = EYE.r, on = (x, y, cx, cy, cz, r) => cz + Math.sqrt(Math.max(0, r * r - (x - cx) ** 2 - (y - cy) ** 2));
+  for (const side of [1, -1]) {
+    const cx = side * EYE.x, cy = EYE.y, cz = EYE.z;
+    s.ball([cx, cy, cz], R, R, R, 2, rgb(look.eyes || '#3b2314'), EYE_CORNEA, hi ? 18 : 12, hi ? 12 : 8);
+    // the closing lid: rows from the upper edge of the opening to the lower one, just over the eyeball; folded up into
+    // the upper edge (its height kept in the first uv) until a blink unfolds it
+    const cols = hi ? 8 : 6, rows = 4, base = s.v.length / 13;
+    for (let r = 0; r <= rows; r++) for (let k = 0; k <= cols; k++) {
+      const x = cx + (k / cols - 0.5) * 2 * (EYE.w + 0.0006), [up, lo] = lids((x - cx) * side, woman), y = up + (lo - up) * r / rows;
+      s.v.push(x, y, on(x, y, cx, cy, cz, R + 0.0009), 0, 0, 0, ...skin, LID_SHUT, 2, 2, 0);
+      s.uv.push(up, r / rows);
+    }
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+      const a = base + r * (cols + 1) + k, b = a + 1, c = a + cols + 1, d = c + 1;
+      s.i.push(a, c, b, b, c, d);
+    }
+    // lashes along the upper lid, longer and lifted for a woman
+    const lash = [];
+    for (let k = 0; k <= 8; k++) {
+      const x = cx + (k / 8 - 0.5) * 2 * EYE.w * 0.98, u = (x - cx) * side, [up] = lids(u, woman), y = up + (woman ? 0.0009 : 0.0004);
+      lash.push([[x, y, on(x, y, cx, cy, cz, R + 0.0024) + 0.0004], [0, 1, 0.35], 0.6 + 0.4 * Math.sin(k / 8 * Math.PI) + (woman ? 0.25 * k / 8 * (side > 0 ? 1 : 1) : 0)]);
+    }
+    s.card(lash, woman ? 0.0016 : 0.0011, rgb('#120c0a'), FLAT, 2);
+    // brows, in two layers of strands that follow the brow's arch
+    for (let layer = 0; layer < 2; layer++) {
+      const pts = [];
+      for (let k = 0; k <= 5; k++) {
+        const t = k / 5, x = side * (0.011 + t * 0.035);
+        const y = 1.6262 + Math.sin(t * Math.PI * (woman ? 0.85 : 0.75)) * (woman ? 0.0052 : 0.0034) - t * t * 0.002 + (layer - 0.5) * 0.0014;
+        pts.push([[x, y, 0.0992 + 0.0016 * Math.sin(t * Math.PI) - 0.0062 * t * t + layer * 0.0005], [0, 1, 0.2], woman ? 1.05 - 0.6 * t : 1.15 - 0.55 * t]);
+      }
+      s.card(pts, woman ? 0.0024 : 0.0034, hair, BROW_CARD, 2);
+    }
+  }
+  // the dark where the lips meet
+  const mouth = [];
+  for (let k = 0; k <= 10; k++) {
+    const x = (k / 10 - 0.5) * 2 * 0.021, c = Math.max(0, 1 - (x / 0.0222) ** 2);
+    mouth.push([[x, 1.5463 - 0.0007 * (1 - c), 0.0896 + 0.0072 * Math.sqrt(c) + 0.0006], [0, 1, 0], 0.5 + 0.5 * Math.sqrt(c)]);
+  }
+  s.card(mouth, 0.00075, rgb('#2e1614'), FLAT, 2);
+  if (look.beard === 'full') {                     // strands over the jaw and chin, and over the upper lip
+    const n = hi ? 22 : 14;
+    for (let i = 0; i < n; i++) {
+      const t = (i / (n - 1) - 0.5) * 2, q = Math.PI * 0.5 + t * 1.18;
+      const bx = Math.cos(q) * 0.066, bz = Math.sin(q) * 0.074 + 0.016, by = 1.552 - (1 - t * t) * 0.03, tx = -Math.sin(q), tz = Math.cos(q);
+      s.card([[[bx, by + 0.014, bz - 0.002], [tx, 0, tz], 0.8], [[bx * 0.96, by - 0.004, bz + 0.002], [tx, 0, tz], 1], [[bx * 0.84, by - 0.02, bz - 0.004], [tx, 0, tz], 0.6]], hi ? 0.013 : 0.017, hair, BEARD_CARD, 2);
+    }
+    for (const side of [-1, 1]) s.card([[[side * 0.003, 1.5598, 0.1012], [side * 0.92, -0.3, -0.24], 0.8], [[side * 0.014, 1.5572, 0.0985], [side * 0.92, -0.3, -0.24], 1], [[side * 0.024, 1.5505, 0.0915], [side * 0.92, -0.3, -0.24], 0.6]], 0.0062, hair, BEARD_CARD, 2);
+  }
+}
 /// Dedicated sculpted hero builder (Lot B). Respects ≤ 12 000 tris desktop, ≤ 8 000 mobile, far LOD ≥ 12 m.
 function heroShape(look, near = true, detail = near, mobile = false, body = null) {
   const s = new Shape();
@@ -609,6 +730,8 @@ function heroShape(look, near = true, detail = near, mobile = false, body = null
   s.loft(noseRings, skin, SKIN, 2, 2, 0, true, 1);
   s.ball([0, 1.576, 0.109], 0.0095, 0.0085, 0.009, 2, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
   }
+  if (body) faceOn(s, { body: 'man', skinHex: HERO_SKIN, hairColor: look.hairColor || '#1e1511', eyes: '#3b2314' }, hi);
+  else {
   for (const side of [1, -1]) {
     if (!body) s.ball([side * 0.0115, 1.571, 0.101], 0.007, 0.0065, 0.008, 2, skin, SKIN, hi ? 8 : 6, 4);
     // Dark recessed nostril opening beneath wing
@@ -619,7 +742,7 @@ function heroShape(look, near = true, detail = near, mobile = false, body = null
   for (const side of [1, -1]) {
     const ex = side * 0.0295, ey = 1.608, ez = 0.0845;
     // Recessed cornea eyeball (EYE_CORNEA shader draws sclera, limbal ring, iris striations, pupil, reflection)
-    s.ball([ex, ey, ez - (body ? 0.0016 : 0)], body ? 0.0136 : 0.0148, body ? 0.0108 : 0.0118, 0.013, 2, [0.97, 0.96, 0.94], EYE_CORNEA, hi ? 14 : 10, hi ? 10 : 7);
+    s.ball([ex, ey, ez - (body ? 0.0016 : 0)], body ? 0.0136 : 0.0148, body ? 0.0108 : 0.0118, 0.013, 2, rgb('#3b2314'), EYE_CORNEA, hi ? 14 : 10, hi ? 10 : 7);
 
     // Upper eyelid shell (animated downward by blink in vertex shader)
     const uRows = [];
@@ -691,6 +814,8 @@ function heroShape(look, near = true, detail = near, mobile = false, body = null
   // Lower lip
   s.loft([lipRow(-0.0085, 0.0075, 0, 0.018), lipRow(-0.005, 0.012, 0, 0.0195), lipRow(-0.0005, 0.0085, 0, 0.020)], lipCol, LIP, 2, 2, 0, false, 1);
 
+  }
+
   // 6) Sculpted ears (helix outer rim + recessed warm inner concha + lobe)
   if (!body) for (const side of [1, -1]) {
     s.ball([side * 0.079, 1.602, -0.005], 0.011, 0.028, 0.018, 2, skin, SKIN, hi ? 10 : 7, hi ? 7 : 5);
@@ -721,6 +846,7 @@ function heroShape(look, near = true, detail = near, mobile = false, body = null
     s.card(pts, hi ? 0.019 : 0.024, hair, HAIR_CARD, 2);
   }
 
+  if (!body) {
   // 8) Subtle trimmed beard / jaw stubble alpha-test strand cards
   const beardCards = hi ? 14 : 9;
   for (let i = 0; i < beardCards; i++) {
@@ -742,6 +868,8 @@ function heroShape(look, near = true, detail = near, mobile = false, body = null
       [[side * 0.015, 1.553, 0.094], [side * 0.92, -0.32, -0.22], 1.0],
       [[side * 0.026, 1.546, 0.086], [side * 0.92, -0.32, -0.22], 0.65],
     ], 0.0065, hair, BEARD_CARD, 2);
+  }
+
   }
 
   // 9) Folded Balinese Batik Udeng (snug pleated headband + traditional front knot)
@@ -874,7 +1002,7 @@ function addBody(s, body) {                       // the one body (body.js): ski
 }
 
 /// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
-export function npcBody(look, mobile) {
+export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const wear = {};
   if (look.topKind !== 'bare') wear.top = {
@@ -888,13 +1016,22 @@ export function npcBody(look, mobile) {
     if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
     wear.wraps.push({ y0: 0.975, y1: 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
-  return { look: { body: look.body, slim: look.slim }, cell: mobile ? 0.011 : 0.008, coarse: 2, skinMat: SKIN, skin: rgb(SKINS[look.skin] || SKINS.medium), wear };
+  const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium);
+  return { look: { body: look.body, slim: look.slim }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
+    ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
+}
+
+/// What body.js needs for a fine face: the colour of the lips, and of a beard's shadow on the skin.
+function sculptedFace(skin, woman, beard, hair) {
+  const toward = (a, b, f) => a.map((c, i) => c + (b[i] - c) * f);
+  return { face: true, lip: { colour: toward(skin, woman ? [0.62, 0.3, 0.31] : [0.5, 0.28, 0.25], woman ? 0.42 : 0.26), mat: LIP },
+    beard: beard ? { colour: hair.map(c => c * 0.62), amount: beard === 'full' ? 0.34 : 0.12 } : null };
 }
 
 /// What body.js is asked to sculpt for the hero: the same colours and cloth as above.
 export function heroBody(look, mobile) {
   return {
-    look: {}, cell: mobile ? 0.007 : 0.005, coarse: 3, skinMat: SKIN, skin: rgb(HERO_SKIN),
+    look: {}, cell: mobile ? 0.007 : 0.005, coarse: 3, skinMat: SKIN, skin: rgb(HERO_SKIN), ...sculptedFace(rgb(HERO_SKIN), false, 'stubble', rgb('#1e1511')),
     wear: {
       top: { from: 0.95, sleeve: 1.19, mat: CLOTH, colour: rgb('#c4583c') },
       wraps: [
@@ -911,8 +1048,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   const hero = false;
   const npc = !hero;
   // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
-  const s = new Shape(), n = hero ? (near ? 16 : 7) : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
-  const skin = rgb(SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
+  const s = new Shape(), n = hero ? (near ? 16 : 7) : sculpted ? 12 : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
+  const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
@@ -942,7 +1079,12 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
     s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.081, 0.112, 0.095, 2, skin, SKIN, n, lat(14));
     s.ball([0, 1.527 + hY * 0.5, 0.042 + hZ * 0.67], 0.044, 0.03, 0.046, 2, skin, SKIN, Math.max(4, n >> 1), lat(5));
   }
-  if (near) {
+  const played = one && look.role === 'player', human = played && sculpted.meta;
+  if (human) faceHuman(s, look, sculpted.meta, !mobile);
+  else if (played) faceOn(s, look, !mobile);
+  // a MakeHuman head is not where the old one was: what is worn on it is moved and sized to it
+  const fit = human ? [sculpted.meta.skullFit[0], sculpted.meta.skullFit[1].map((r, i) => r + (look.gear ? (i === 1 ? 0.003 : 0.008) : i === 1 ? 0.008 : 0.013))] : undefined;
+  if (near && !played) {
     const face = hero || detail;
     const dark = rgb('#1c1412'), white = rgb('#f2ece4'), iris = rgb(hero ? '#5a3a22' : '#3a2a1a');
     for (const side of [1, -1]) {
@@ -964,11 +1106,15 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
 
   // hair, in four cuts, then what is worn on the head
-  if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
+  if (played) hairOn(s, look, !mobile, fit);
+  else if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
   else if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
   else s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.108, 0.1, 2, hair, HAIR, 3, 2, (x, y, z) => y > (1.666 + hY) || z < (0.01 + hZ));
-  if (look.hair === 'long') s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
-  if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
+  if (look.hair === 'long' && one && !played) for (const side of [1, -1]) {      // locks that fall on either side of the face
+    s.tube([[side * 0.08, 1.665, -0.012, 0.03, 0.04, 2], [side * 0.094, 1.56, -0.02, 0.026, 0.044, 2], [side * 0.09, 1.44, -0.04, 0.03, 0.05, 1]], 8, hair, HAIR);
+  }
+  if (look.hair === 'long' && !played) s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
+  if (look.hair === 'bun' && !played) { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
   if (look.hair === 'curly') {
     const curls = (detail && hero) ? 20 : detail ? 6 : 0;
     for (let i = 0; i < curls; i++) {
@@ -977,7 +1123,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
       if (p[2] < 0.035 || p[1] > 1.675) s.ball(p, 0.028, 0.028, 0.028, 2, hair, HAIR, 4, 2);
     }
   }
-  if (look.hair === 'short' && near && (hero || detail)) { // readable short hair strands
+  if (look.hair === 'short' && near && (hero || detail) && !played) { // readable short hair strands
     const count = hero ? 9 : 3;
     for (let i = 0; i < count; i++) {
       const q = -1.0 + i * (2.0 / Math.max(1, count - 1));
@@ -986,6 +1132,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
       s.tube([[px * 0.9, 1.69, pz * 0.85, 0.011, 0.007, 2], [px, 1.64, pz, 0.012, 0.009, 2], [px * 1.02, 1.605, pz * 0.98, 0.007, 0.005, 2]], 4, hair, HAIR);
     }
   }
+  const worn = s.v.length;                       // what is worn on the head, from here
   if (look.gear === 'udeng') {
     const tie = look.role === 'guide' ? rgb('#f4f0e6') : accent, mat = look.role === 'hero' ? BATIK : CLOTH;
     s.tube([[0, 1.648, -0.002, 0.094, 0.107, 2], [0, 1.69, -0.002, 0.089, 0.1, 2], [0, 1.718, -0.006, 0.062, 0.072, 2]], n, tie, mat);
@@ -994,6 +1141,9 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
     s.tube([[0, 1.665, 0, 0.235, 0.235, 2], [0, 1.7, 0, 0.14, 0.14, 2], [0, 1.768, 0, 0.006, 0.006, 2]], n, rgb('#c9a86a'), CLOTH);
   } else if (look.gear === 'helmet') {
     s.ball([0, 1.63, -0.006], 0.104, 0.106, 0.116, 2, accent, FLAT, n, 10, (x, y, z) => y > 1.648 || (z < -0.02 && y > 1.57));
+  } else if (look.gear === 'cap') {                // a cap: the crown over the hair, a peak ahead
+    s.ball([0, 1.645, -0.008], 0.097, 0.085, 0.108, 2, accent, CLOTH, n, 7, (x, y, z) => y > 1.648);
+    s.ball([0, 1.652, 0.104], 0.074, 0.008, 0.07, 2, accent.map(c => c * 0.85), CLOTH, n, 3, (x, y, z) => z > 0.07);
   } else if (look.gear === 'bandana') {
     s.tube([[0, 1.648, -0.002, 0.093, 0.106, 2], [0, 1.678, -0.002, 0.089, 0.102, 2]], n, accent, CLOTH);
   }
@@ -1002,10 +1152,16 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
     s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 4, 2);
   }
 
+  if (human) {                                     // headwear and flowers from the old head onto this one
+    const [c, r] = sculpted.meta.skullFit, old = [0, 1.622, -0.01], R = [0.077, 0.097, 0.095];
+    for (let v = worn; v < s.v.length; v += 13) for (let j = 0; j < 3; j++) s.v[v + j] = c[j] + (s.v[v + j] - old[j]) * (r[j] + (look.gear === 'cap' || look.gear === 'helmet' ? 0.008 : 0)) / R[j] * (j === 0 && !look.gear ? 0.89 : 1);   // a flower sits in the hair, not beside it
+  }
+
   // arms and hands
   const limb = hero ? (detail ? 10 : near ? 7 : 5) : (detail ? 4 : 3);
   for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
     const x = d => side * (sw + d), sleeve = long ? body : skin, sleeveMat = long ? bodyMat : SKIN, r = woman ? 1.0 : 1.18;
+    if (human) continue;                           // MakeHuman's hands have their fingers
     if (one) {                                     // only the fingers stand out of the one body's palm
       const xs = d => side * (0.19 * k + d);
       for (const z of [-0.021, -0.007, 0.007, 0.021]) s.tube([[xs(0.026), 0.736 + Math.abs(z) * 0.35, z + 0.01, 0.0058, 0.0058, fore], [xs(0.028), 0.79, z + 0.011, 0.0072, 0.0072, fore]], 5, skin, SKIN);
@@ -1047,6 +1203,14 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
 
   // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
+  if (sarong && human) {                           // round the hips and legs of this body, swinging with the thighs
+    const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
+    const g = sculpted.girth, row = (y, more) => { const [rx, rz] = g(Math.min(y, 0.98)); return [0, y, 0, Math.max(rx, 0.13) + 0.012 + more, Math.max(rz, 0.1) + 0.016 + 0.03 * Math.max(0, 0.7 - y) + more, 0, side, give(y)]; };
+    const ys = [0.125, 0.22, 0.32, 0.4, 0.47, 0.54, 0.62, 0.75, 0.9, 0.98, 1.035];
+    s.tube(ys.map(y => row(y, 0)), 20, bottom, cloth);
+    if (look.saput) s.tube([0.7, 0.85, 1.0].map(y => row(y, 0.007)), 20, [1, 1, 1], POLENG);
+    s.tube([0.985, 1.035].map(y => row(y, 0.011)), 20, accent, CLOTH);
+  }
   if (sarong && !one) {
     const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
     const wrapSeg = hero ? (detail ? 18 : near ? 10 : 7) : (detail ? 6 : 5);
@@ -1073,7 +1237,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
 export function posture(state, look, t, ph) {
   const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.08, or: 0.08, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0 };
   if (state === 'walk' || state === 'run') {
-    const run = state === 'run', swing = (run ? 0.78 : 0.44) * (look.bottomKind === 'sarong' ? 0.62 : 1), bend = run ? 1.35 : 0.8;
+    const run = state === 'run', swing = (run ? 0.78 : 0.44) * (look.bottomKind === 'sarong' ? 0.62 : 1), bend = (run ? 1.35 : 0.8) * (look.bottomKind === 'sarong' && look.role === 'player' ? 0.45 : 1);   // short steps in a sarong
     p.tl = swing * sin(ph); p.tr = -p.tl;
     p.kl = 0.05 + bend * Math.max(0, Math.cos(ph)); p.kr = 0.05 + bend * Math.max(0, -Math.cos(ph));
     p.al = -(run ? 0.9 : 0.46) * sin(ph); p.ar = -p.al;                       // each arm against its leg
@@ -1162,6 +1326,7 @@ layout(location = 4) in vec2 aUv;
 uniform mat4 uViewProj, uBones[13];
 uniform vec4 uExpr;     // talk, smile, surprise, blink
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
+uniform vec4 uFace;     // how far this face is from the one the numbers below were written for: x unused, y and z at the eyes, w the mouth's height
 uniform float uFloor;   // the ground under the figure
 mat4 bone() { return uBones[int(aData.y)] * (1.0 - aData.w) + uBones[int(aData.z)] * aData.w; }
 // A sarong hangs from the hips and swings towards one thigh. Standing and walking it keeps that; once both thighs come
@@ -1175,6 +1340,10 @@ mat4 cloth() {
   if (int(aData.y + 0.5) != 0 || (z != 7 && z != 9)) return b;
   vec3 up = normalize(uBones[0][1].xyz);
   float raised = smoothstep(0.8, 0.42, max(dot(normalize(uBones[7][1].xyz), up), dot(normalize(uBones[9][1].xyz), up)));
+  if (abs(uFace.y) > 0.0) {                         // on the one played, the hem goes with the shins: a step carries it, and no calf comes through
+    float f = smoothstep(-0.05, 0.05, aPos.x), hem = smoothstep(0.56, 0.34, aPos.y) * (1.0 - raised) * 0.92;
+    b = b * (1.0 - hem) + (uBones[10] * (1.0 - f) + uBones[8] * f) * hem;
+  }
   draped = raised * smoothstep(0.97, 0.84, aPos.y);
   if (draped <= 0.0) return b;
   float f = clamp(0.5 + aPos.x / 0.19, 0.0, 1.0), low = smoothstep(0.6, 0.4, aPos.y);
@@ -1188,7 +1357,7 @@ vec4 dressed(mat4 m, vec3 pos) {
 }
 `;
 const CREW_VS = SKINNED + `
-out vec3 vWorld, vNormal, vColor, vLocal;
+out vec3 vWorld, vNormal, vColor, vLocal, vLocalN;
 out vec2 vUv;
 out float vMat;
 void main() {
@@ -1197,20 +1366,31 @@ void main() {
   // Subtle facial blendshapes & visemes for the hero only (no CPU vertex re-upload!)
   if (uMove.w > 0.5 && int(aData.y) == 2) {
     float talk = uExpr.x, smile = uExpr.y, surprise = uExpr.z, blink = uExpr.w;
-    if (m == 12) {                                                      // upper eyelid blink
+    if (m == 13) {                                                      // the sculpted face's lid, unfolded by a blink
+      pos.y = mix(aUv.x, pos.y, blink);
+      pos.z -= (1.0 - blink) * 0.003;
+    } else if (m == 12) {                                               // upper eyelid blink
       pos.y -= blink * 0.0115 * smoothstep(1.608, 1.622, aPos.y + 0.008);
       pos.z += blink * 0.0022;
     } else if (m == 9) {                                                // eyebrow lift on surprise/talk
-      pos.y += (surprise * 0.0065 + talk * 0.0025 * sin(uMove.z * 3.7)) * smoothstep(0.06, 0.09, aPos.z);
-    } else if (aPos.z > 0.065) {
-      float lipZone = smoothstep(0.025, 0.0, abs(aPos.x)) * smoothstep(1.560, 1.542, aPos.y) * smoothstep(1.515, 1.530, aPos.y);
+      pos.y += (surprise * 0.0065 + talk * 0.0025 * sin(uMove.z * 3.7)) * smoothstep(0.06, 0.09, aPos.z - uFace.z);
+    } else if (aPos.z - uFace.z > 0.065) {
+      float human = step(0.001, abs(uFace.y)), my = aPos.y - uFace.w;
+      float lipZone = smoothstep(0.025, 0.0, abs(aPos.x)) * smoothstep(1.560, 1.542, my) * smoothstep(1.515, 1.530, my);
       float visemeOpen = talk * (0.45 + 0.55 * abs(sin(uMove.z * 9.5 + sin(uMove.z * 4.1) * 1.4)));
-      float lowerJaw = smoothstep(1.547, 1.534, aPos.y);
+      float lowerJaw = mix(smoothstep(1.547, 1.534, my), smoothstep(1.5466, 1.5450, my), human);   // a mesh with real lips parts where they meet
       pos.y -= lowerJaw * lipZone * (visemeOpen * 0.0095 + surprise * 0.006);
       pos.z += lowerJaw * lipZone * visemeOpen * 0.0022;
-      float corner = smoothstep(0.008, 0.024, abs(aPos.x)) * smoothstep(0.022, 0.0, abs(aPos.y - 1.546));
+      float corner = smoothstep(0.008, 0.024, abs(aPos.x)) * smoothstep(0.022, 0.0, abs(my - 1.546));
       pos.y += corner * smile * 0.0038;                                 // gentle warm smile lift
       pos.x += sign(aPos.x) * corner * (smile * 0.0018 - visemeOpen * 0.0015);
+      if (human > 0.5 && blink > 0.0) {                                 // its own upper lid (and lashes) slides down over the eyeball
+        vec2 e = vec2(abs(aPos.x) - 0.0305, aPos.y - 1.607 - uFace.y);
+        float lid = blink * smoothstep(0.021, 0.013, abs(e.x)) * smoothstep(0.0135, 0.0065, e.y) * smoothstep(-0.0015, 0.0015, e.y);
+        float y = mix(e.y, -0.0045 + e.y * 0.3, lid), r2 = 0.0128 * 0.0128 - e.x * e.x - y * y;
+        pos.y += y - e.y;
+        pos.z = mix(pos.z, max(pos.z, 0.079 + uFace.z + sqrt(max(r2, 0.0))), lid);
+      }
     }
   }
   // Subtle cloth ripple while walking/running on hero sarong/poleng
@@ -1220,14 +1400,15 @@ void main() {
   }
   mat4 m4 = cloth();
   vec4 world = dressed(m4, pos);
-  vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = pos; vUv = aUv; vMat = aData.x;
+  vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = pos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
 const CREW_FS = COMMON + `
-in vec3 vWorld, vNormal, vColor, vLocal;
+in vec3 vWorld, vNormal, vColor, vLocal, vLocalN;
 in vec2 vUv;
 in float vMat;
 uniform highp sampler2DArray uHeroTex;
+uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 out vec4 outColor;
 
@@ -1254,6 +1435,14 @@ void main() {
   int m = int(vMat + 0.5);
   bool hero = uMove.w > 0.5;
   if (!gl_FrontFacing && (m == 7 || m == 8 || m == 9)) N = -N;
+  else if (hero && abs(uFace.y) > 0.0) {                              // the inside of a sleeve or a hem, seen from within, is lit as the inside
+    vec3 flat_ = cross(dFdx(vWorld), dFdy(vWorld));
+    if (dot(N, flat_) * dot(V, flat_) < 0.0) N = -N;
+    if (m == 0 || (m >= 3 && m <= 5)) {                               // cloth stretched by a stride is lit as it now lies
+      vec3 g = normalize(flat_) * sign(dot(V, flat_));
+      N = normalize(mix(g, N, smoothstep(0.15, 0.65, dot(N, g))));
+    }
+  }
   float around = atan(vLocal.x, vLocal.z) * 0.14;                     // metres round the waist
   float rough = 0.72, specStr = 0.04, sheenStr = 0.0;
 
@@ -1284,16 +1473,16 @@ void main() {
   }
 
   if (m == 10 && hero) {                                              // glossy cornea, striated iris, pupil & sky reflection
-    vec3 rel = normalize(vLocal - vec3(sign(vLocal.x) * 0.0295, 1.608, 0.0845));
+    vec3 rel = normalize(vLocalN);                                    // a ball: its normal points from its centre
     float irisR = length(rel.xy);
-    vec3 scl = vec3(0.80, 0.765, 0.73) * (0.6 + 0.4 * smoothstep(-0.35, 0.55, rel.y));  // the white of an eye is not white, and the lid shades it
+    vec3 scl = vec3(0.78, 0.74, 0.70) * (1.0 - 0.5 * smoothstep(0.0, 0.45, rel.y)) * (1.0 - 0.3 * smoothstep(0.55, 0.9, abs(rel.x)));  // not white, and shaded by the upper lid and in the corners
     scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, irisR) * 0.45);     // warm corner tint
     float ang = atan(rel.y, rel.x);
     float fiber = 0.82 + 0.34 * sin(ang * 28.0 + sin(ang * 11.0) * 1.4);
-    vec3 irisCol = mix(vec3(0.28, 0.16, 0.09), vec3(0.46, 0.29, 0.15), fiber * smoothstep(0.50, 0.18, irisR));
+    vec3 irisCol = mix(vColor * 0.55, min(vColor * 1.25 + 0.03, vec3(1.0)), fiber * smoothstep(0.50, 0.18, irisR));   // each one's own colour
     irisCol *= 1.0 - 0.55 * smoothstep(0.40, 0.52, irisR);                            // limbal ring
     float inIris = (1.0 - smoothstep(0.47, 0.52, irisR)) * step(0.0, rel.z);
-    float inPupil = (1.0 - smoothstep(0.18, 0.22, irisR)) * step(0.0, rel.z);
+    float inPupil = (1.0 - smoothstep(0.15, 0.185, irisR)) * step(0.0, rel.z);
     albedo = mix(scl, irisCol, inIris);
     albedo = mix(albedo, vec3(0.025, 0.02, 0.025), inPupil);
     vec3 L = normalize(uSunDir), H = normalize(L + V), R = reflect(-V, N);
@@ -1347,14 +1536,15 @@ void main() {
     N = perturb(N, vWorld, wuv, wv.rg * 2.0 - 1.0, 0.28);
     albedo *= 0.90 + 0.18 * wv.b;
     rough = 0.84; sheenStr = 0.24;
-  } else if ((m == 1 || m == 12) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
+  } else if ((m == 1 || m == 12 || m == 13) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
     vec2 suv = vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2);
     vec4 sk = texture(uHeroTex, vec3(suv * 6.0, 0.0));
     N = perturb(N, vWorld, suv * 6.0, sk.rg * 2.0 - 1.0, 0.18);
     albedo *= 0.94 + 0.10 * sk.a;
     // Slight T-zone shine on forehead & nose bridge/tip
-    float nose = smoothstep(0.025, 0.0, abs(vLocal.x)) * smoothstep(0.078, 0.106, vLocal.z) * smoothstep(1.56, 1.59, vLocal.y) * smoothstep(1.64, 1.61, vLocal.y);
-    float brow = smoothstep(0.055, 0.0, abs(vLocal.x)) * smoothstep(0.06, 0.09, vLocal.z) * smoothstep(1.62, 1.645, vLocal.y) * smoothstep(1.67, 1.65, vLocal.y);
+    vec3 fp = vLocal - vec3(0.0, uFace.yz);
+    float nose = smoothstep(0.025, 0.0, abs(fp.x)) * smoothstep(0.078, 0.106, fp.z) * smoothstep(1.56, 1.59, fp.y) * smoothstep(1.64, 1.61, fp.y);
+    float brow = smoothstep(0.055, 0.0, abs(fp.x)) * smoothstep(0.06, 0.09, fp.z) * smoothstep(1.62, 1.645, fp.y) * smoothstep(1.67, 1.65, fp.y);
     float tzone = clamp(nose + brow * 0.75, 0.0, 1.0);
     rough = mix(0.56 + 0.08 * sk.b, 0.34, tzone);
     specStr = mix(0.045, 0.11, tzone);
@@ -1380,7 +1570,7 @@ void main() {
   ambient *= mix(vec3(1.0), hero ? NIGHT_AMBIENT * 0.65 : NIGHT_AMBIENT, uNight);
   ambient += (hero ? vec3(0.015, 0.019, 0.036) : vec3(0.035, 0.04, 0.07)) * uNight;
 #endif
-  bool isSkin = m == 1 || m == 12 || m == 11;
+  bool isSkin = m == 1 || m == 12 || m == 13 || m == 11;
   float diffuse = isSkin ? clamp((ndl + 0.32) / 1.32, 0.0, 1.0) : max(ndl, 0.0);
   float sunGain = hero ? mix(1.18, 0.75, uNight) : 1.35;
   vec3 col = lin(albedo) * (uSunColor * diffuse * shade * sunGain + ambient * (hero ? 0.88 : 0.95) * ao);
@@ -1409,7 +1599,7 @@ uniform vec3 uSun;
 uniform float uGround;
 void main() {
   int m = int(aData.x + 0.5);
-  if (m == 7 || m == 8 || m == 9 || m == 10 || m == 12) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (m == 7 || m == 8 || m == 9 || m == 10 || m == 12 || m == 13) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 world = dressed(cloth(), aPos);
   vec3 sun = normalize(vec3(uSun.x, max(uSun.y, 0.45), uSun.z));
   world.xyz -= sun * ((world.y - uGround) / sun.y);                   // thrown flat on the ground, away from the sun
@@ -1532,34 +1722,44 @@ function buildHeroTextures(gl, mobile) {
 }
 
 function upload(gl, { vertices, indices, uvs }) {
-  const vao = gl.createVertexArray();
+  const vao = gl.createVertexArray(), made = [], buffer = () => { const b = gl.createBuffer(); made.push(b); return b; };
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   [[3, 0], [3, 12], [3, 24], [4, 36]].forEach(([size, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 52, offset); });
   if (uvs && uvs.length === (vertices.length / 13) * 2) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
     gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 8, 0);
   } else {
     gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, 0, 0);
   }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return { vao, count: indices.length };
+  return { vao, count: indices.length, buffers: made };
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 export class Crew {
   constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); }
 
+  /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
+  setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.stale = true; this.world.redraw?.(); }
+
+  lookOf(id, tone) {
+    if (id !== 'you' || !tone?.role || tone.role === 'hero') return dressed(id, tone);
+    return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
+  }
+
   /// A person's one body, sculpted in a worker the first time it is wanted up close; the older figure stands in until then.
   bodyFor(id, look, mobile) {
-    const key = id + (mobile ? 'm' : 'd') + [look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput].join();   // another outfit, another body
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hairColor, look.visitor].join();   // another outfit, another body
     if (!this.bodies.has(key)) {
       this.bodies.set(key, null);
-      buildBodyLater(id === 'you' ? heroBody(look, mobile) : npcBody(look, mobile)).then(made => { if (made.vertices.length / 13 < 40000) { this.bodies.set(key, made); this.world.redraw?.(); } });
+      (id === 'you'
+        ? loadHuman(buildOf(look)).then(h => dressHuman(h, npcBody(look, mobile, true), { FLAT })).catch(() => buildBodyLater(npcBody(look, mobile, true)))
+        : buildBodyLater(npcBody(look, mobile))).then(made => { if (made.vertices.length / 13 < 56000) { this.bodies.set(key, made); this.world.redraw?.(); } });
     }
     return this.bodies.get(key);
   }
@@ -1573,7 +1773,7 @@ export class Crew {
       a.drawn = true;
       if (away > 150 || a.hidden) continue;
       let m = this.moods.get(id);
-      if (!m) this.moods.set(id, m = { look: dressed(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
+      if (!m) this.moods.set(id, m = { look: this.lookOf(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase), mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
@@ -1611,11 +1811,13 @@ export class Crew {
       const smile = a.state === 'wave' ? 0.8 : a.state === 'talk' ? 0.35 : 0.2;
       const surprise = a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : a.state === 'walk' ? 0.55 : 0;
+      const body = near ? this.bodyFor(id, look, mobile) : null, m0 = body?.meta;
+      const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
         id, hero, mobile, data, ground, near,
         expr: [talk, smile, surprise, blink],
-        move: [speed, a.phase || 0, a.t || 0, hero ? 1 : 0],
-        body: near ? this.bodyFor(id, look, mobile) : null,
+        move: [speed, a.phase || 0, a.t || 0, hero ? 1 : 0],     // the one played: skin, eyes and lips seen close, the face that moves
+        body, face,
         build: body => personShape(look, near, detail, mobile, body),
       });
     }
@@ -1631,6 +1833,10 @@ export class Crew {
       this.meshes = new Map();
       this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
     }
+    if (this.stale && this.meshes) {                                  // the one played changed: their old meshes go
+      for (const [key, m] of this.meshes) if (key.startsWith('you')) { gl.deleteVertexArray(m.vao); m.buffers?.forEach(b => gl.deleteBuffer(b)); this.meshes.delete(key); }
+      this.stale = false;
+    }
     const meshes = this.list.map(p => {
       const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '*' : '');
       if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(p.body)));
@@ -1642,7 +1848,7 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
     const each = (program, closeOnly) => {
-      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor');
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor'), uFace = program.at('uFace');
       if (uTex) gl.uniform1i(uTex, 5);
       this.list.forEach((p, i) => {
         if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
@@ -1650,6 +1856,7 @@ export class Crew {
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
+        if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
         if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
         gl.bindVertexArray(meshes[i].vao);
         gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);

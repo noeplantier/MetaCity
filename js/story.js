@@ -2,7 +2,7 @@
 // five neighbours, three gauges (Tri Hita Karana), one save per town. Everything is drawn on two small 2D canvases laid over the viewer (the people come from
 // characters.js). A town with a `scene` also gets 3D places and people, loaded after the start (models.js); the
 // flat drawings stand in for whatever does not load. Nothing needs a server.
-import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, PLAYER_TONE, TOWNS } from './story-data.js';
+import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
 import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
 import { Drive } from './drive.js';
@@ -12,6 +12,9 @@ import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Atlas } from './atlas.js';
 import { Watch } from './kulkul.js';
+import { Wardrobe } from './wardrobe.js';
+import { outfit } from './cast.js';
+import { Folk } from './folk.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -119,6 +122,9 @@ export class Story {
     this.play = new Play(this);
     this.atlas = new Atlas(this);                         // the big map, and the green pin
     this.watch = new Watch(this);                         // the five kulkul
+    this.wardrobe = new Wardrobe(this);                   // who is played, and in what
+    this.folk = new Folk(this);                           // everyone else one meets
+    this.playerTone = outfit(this.wardrobe.choice);
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
     if (this.town.scene) this.makeStage();
@@ -139,6 +145,7 @@ export class Story {
     document.title = 'MetaCity · Island Story — ' + this.town.id;
     this.bind();
     this.atlas.bind();
+    this.wardrobe.bind();
     this.watch.ui();
     this.fitMap();
     this.ui();
@@ -293,6 +300,8 @@ export class Story {
     window.addEventListener('keydown', event => {
       if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
       if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
+      if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
+      if (event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(true); return; }
       if (event.code === 'KeyC') { event.preventDefault(); this.atlas.show(true); }
       else if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
       else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
@@ -491,6 +500,7 @@ export class Story {
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
   follow() {
+    if (this.wardrobe?.open) { this.pose = this.wardrobe.pose(); return; }
     const { x, z } = this.s, c = this.cam, w = this.w, ride = this.drive?.camera();
     if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
     if (this.eyes && !ride) { this.pose = this.eyeView(); return; }
@@ -570,6 +580,14 @@ export class Story {
     this.w.redraw();
   }
 
+  /// Plays someone else, or the same in other clothes (cast.js): seen at once, kept for next time.
+  setCast(choice) {
+    this.playerTone = outfit(choice);
+    if (this.lookOf) this.playerLook = this.lookOf(this.playerTone);
+    this.crew?.setPlayer(this.playerTone);
+    this.w.redraw();
+  }
+
   /// Follows mission `id` from now on. The one left keeps its step, to be taken up again later.
   choose(id) {
     const q = this.quests.find(x => x.id === id), s = this.s;
@@ -628,7 +646,9 @@ export class Story {
     const shot = !this.talking && this.shotReady(), found = shot ? null : this.drive?.offer(), ride = found && found.d < nearest - 0.6 ? found : null;
     const till = !best && !shot && !ride && this.bazaar.atTill(this.s.x, this.s.z);
     const could = this.talking || shot || ride || till ? null : this.play.offer(), deed = could && could.d < nearest - 0.5 ? could : null, verb = this.talking ? null : this.play.verb();
-    if (best === this.near && shot === this.shot && ride?.v === this.ride?.v && till === this.till && deed?.id === this.deed?.id && verb === this.verb && this.play.now === this.doing) { this.deed = deed; return; }
+    const other = best || shot || ride || till || deed || this.talking ? null : this.folk.nearest(this.s.x, this.s.z, REACH * 0.8);       // anyone else at hand
+    if (best === this.near && shot === this.shot && ride?.v === this.ride?.v && till === this.till && deed?.id === this.deed?.id && verb === this.verb && this.play.now === this.doing && other?.key === this.other?.key) { this.deed = deed; this.other = other; return; }
+    this.other = other;
     this.deed = deed;
     this.verb = verb;
     this.doing = this.play.now;
@@ -639,7 +659,8 @@ export class Story {
     if (this.play.now) { button.hidden = !verb; button.querySelector('span').textContent = verb || ''; return; }
     if (deed) { button.hidden = false; button.querySelector('span').textContent = this.play.label(deed); return; }
     if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = 'Prendre ' + ride.the; return; }
-    button.hidden = !best && !shot && !till;
+    button.hidden = !best && !shot && !till && !other;
+    if (other) button.querySelector('span').textContent = this.folk.label(other);
     if (till) button.querySelector('span').textContent = 'Retirer de l’argent';
     if (shot) button.querySelector('span').textContent = 'Prendre la photo';
     else if (best) button.querySelector('span').textContent = 'Parler à ' + best.name;
@@ -653,6 +674,13 @@ export class Story {
     if (this.deed && !this.talking) { const deed = this.deed; this.deed = null; this.play.begin(deed); return; }
     if (this.ride && !this.talking) { this.drive.board(this.ride.v); return; }
     if (this.till && !this.near) { this.render(TILL, this.bazaar.machine()); return; }
+    if (!this.near && this.other && !this.talking) {          // a passer-by, someone at work, the procession
+      const who = this.folk.as(this.other);
+      this.heading = Math.atan2(who.x - this.s.x, -(who.z - this.s.z));
+      this.waveUntil = this.now + 1400;
+      this.render(who, this.folk.talk(this.other));
+      return;
+    }
     if (!this.near) return;
     this.waveUntil = this.now + 1400;
     this.render(this.near, this.dialogue(this.near));
@@ -666,7 +694,7 @@ export class Story {
       return { text: o.ask, choices: [{ ...o.yes, advance: true }, { ...o.no }] };
     }
     const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : npc.talk.text;
-    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc)] };
+    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), this.folk.way()] };
   }
 
   render(npc, d, remote = false) {
@@ -802,7 +830,8 @@ export class Story {
   async makeStage() {
     try {
       const { Stage, look } = await import('./models.js');
-      this.playerLook = look(PLAYER_TONE, SKINS);
+      this.lookOf = tone => look(tone, SKINS);
+      this.playerLook = this.lookOf(this.playerTone);
       for (const n of this.crowd) n.look = look(n.tone, SKINS);
       this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { area: this.town.area, shoreline: z => this.shoreline(z) }), SKINS);
       await this.stage.load();
@@ -830,7 +859,7 @@ export class Story {
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
     const actors = this.actors();
-    this.crew ||= new Crew(this.w, PLAYER_TONE);        // the hero and the neighbours; the stage keeps the places and the passers-by
+    this.crew ||= new Crew(this.w, this.playerTone);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
     if (!this.garden && this.stage.ready) {                  // once the places are there to be kept clear of
@@ -887,7 +916,7 @@ export class Story {
     };
     for (const p of this.actors()) {
       if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
-      place(p.x, p.z, p.heading, p.npc ? p.npc.tone : PLAYER_TONE, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
+      place(p.x, p.z, p.heading, p.npc ? p.npc.tone : this.playerTone, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
     }
     for (const it of this.fauna.items()) if (!(this.crew && SOLID_ANIMALS.has(it.a.kind))) this.placeAnimal(out, view, it);
     return out;
