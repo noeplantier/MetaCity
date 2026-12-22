@@ -17,6 +17,7 @@ export const BUDGETS = {
   character: { triangles: 7500, least: 3000, texture: 512, bytes: 1 << 20 },
   far: { triangles: 2500, texture: 512, bytes: 1 << 20 },
   prop: { triangles: 1500, texture: 512, bytes: 1 << 20 },
+  close: { triangles: 6000, texture: 512, bytes: 1 << 20 },          // a prop one walks right up to
   hero: { triangles: 8000, texture: 1024, bytes: 6 << 20 },
 };
 
@@ -102,7 +103,7 @@ function license(name, { source, tool, license: terms }) {
 
 export function prep(input, options) {
   const { name, kind } = options, budget = BUDGETS[kind];
-  if (!budget || !/^[a-z0-9_]+$/.test(name || '')) throw new Error('--kind character|far|prop|hero and --name [a-z0-9_] are required');
+  if (!budget || !/^[a-z0-9_]+$/.test(name || '')) throw new Error('--kind character|far|prop|close|hero and --name [a-z0-9_] are required');
   const raw = fs.readFileSync(input);
   const gltf = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
   requireShape(gltf.json);

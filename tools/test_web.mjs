@@ -20,7 +20,7 @@ import { fineShapes } from '../web/js/refine.js';
 import { PLANTS, plant as growShape } from '../web/js/wild.js';
 import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
-import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
+import { dressed, personShape, gait, posture, skeleton } from '../web/js/characters.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
@@ -91,7 +91,7 @@ test('every model is within its budget', () => {
   for (const name of models()) {
     const file = fs.readFileSync(path.join(WEB, 'assets', 'models', name + '.glb'));
     const { json, bin } = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
-    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : 'prop';
+    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : /^(jukung|lantern_post|terrace|basket_.*)$/.test(name) ? 'close' : 'prop';
     const triangles = json.meshes.flatMap(m => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);
     assert.ok(triangles <= BUDGETS[kind].triangles && triangles >= (BUDGETS[kind].least || 0), `${name}: ${triangles} triangles`);
     assert.ok(file.length <= BUDGETS[kind].bytes, `${name}: ${file.length} bytes`);
@@ -449,7 +449,27 @@ test('a walking figure swings each arm against its leg and keeps a foot on the g
     assert.ok(p.al * p.tl <= 0 && p.ar * p.tr <= 0 && p.tl * p.tr <= 0);
     assert.ok(Math.abs(skeleton(p).sole) < 0.12);
   }
-  assert.ok(Math.abs(skeleton(posture('idle', look, 1, 0)).sole) < 1e-3);
+  for (let t = 0; t < 30; t += 0.5) {                    // at rest the weight goes from one leg to the other: both feet stay down, and where they are
+    const { bones, sole } = skeleton(posture('idle', look, t, 0));
+    for (const [m, x] of [[bones[11], 0.095], [bones[12], -0.095]]) {
+      const heel = m[1] * x - m[9] * 0.045 + m[13], toe = m[1] * x + m[9] * 0.13 + m[13];
+      assert.ok(Math.min(heel, toe) - sole < 0.005, `a foot ${Math.min(heel, toe) - sole} m off the ground`);
+      assert.ok(Math.abs(m[0] * x + m[8] * 0.04 + m[12] - x) < 0.008);
+    }
+  }
+});
+
+test('the foot on the ground hardly slides, walking or running', () => {
+  const at = (m, x, z) => [m[1] * x + m[9] * z + m[13], m[2] * x + m[10] * z + m[14]];
+  for (const [state, look, most] of [['walk', { role: 'player' }, 0.4], ['run', { role: 'player' }, 0.55], ['walk', { role: 'youth' }, 0.4], ['walk', { role: 'player', bottomKind: 'sarong' }, 0.5]]) {
+    const points = phase => { const { bones } = skeleton(posture(state, look, 1, phase)); return [[11, 0.095], [12, -0.095]].flatMap(([i, x]) => [-0.045, 0.13].map(z => at(bones[i], x, z))); };
+    let slip = 0;                                        // as a share of the speed: 1 for legs that move over the ground as if it were ice
+    for (let i = 0; i < 48; i++) {
+      const now = points(i / 48 * Math.PI * 2), next = points(i / 48 * Math.PI * 2 + 0.01), low = now.reduce((best, p, k) => (p[0] < now[best][0] ? k : best), 0);
+      slip += Math.abs((next[low][1] - now[low][1]) / 0.01 * gait(state, look).rate + 1) / 48;
+    }
+    assert.ok(slip < most, `${state} ${look.role} slips ${slip.toFixed(2)}`);
+  }
 });
 
 test('animals near the eye become solid bodies, the far ones and the small ones do not', () => {
@@ -1067,6 +1087,28 @@ test('the human bodies dressed: every person in every outfit is whole, light eno
       assert.ok(all.vertices.length / 13 < 65536 && all.indices.length / 3 < 66000, name + ' stays under the index and triangle limits');
       const [, y, , up, down] = body.meta.mouth, eye = body.meta.eyes[0][1];
       assert.ok(eye - y > 0.06 && eye - y < 0.09 && up > 0.003 && down > 0.003, name + ': the mouth is below the nose');
+    }
+  } finally { globalThis.fetch = kept; }
+});
+
+test('the neighbours of Canggu: each whole, and again in half the triangles over the same points, for distance and shadows', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { measure } = await import('../web/js/tailor.js'), { Crew } = await import('../web/js/characters.js'), { TOWNS } = await import('../web/js/story-data.js');
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  try {
+    for (const n of TOWNS.Canggu.npcs) {
+      const b = await measure(Crew.prototype.lookOf(n.id, n.tone), true), points = b.vertices.length / 13, whole = b.indices.length - b.few;
+      assert.ok(b.vertices.every(Number.isFinite) && points < 65536, n.id + ' has no broken point');
+      assert.ok(b.few % 3 === 0 && b.few > whole * 0.3 && b.few < whole * 0.62, `${n.id}: ${b.few / 3} light triangles of ${whole / 3}`);
+      let head = 0, across = 0;                                     // a triangle from the inside of a lip to its outside shows as a hole
+      for (let t = whole; t < b.indices.length; t += 3) {
+        const V = b.vertices, at = [0, 1, 2].map(k => b.indices[t + k] * 13), facing = (i, j) => V[i + 3] * V[j + 3] + V[i + 4] * V[j + 4] + V[i + 5] * V[j + 5];
+        if (V[at[0] + 1] < 1.44 || V[at[0] + 9] >= 14) continue;
+        head++;
+        if (Math.min(facing(at[0], at[1]), facing(at[1], at[2]), facing(at[2], at[0])) < -0.2) across++;
+      }
+      assert.ok(head > 3000 && across < head * 0.015, `${n.id}: ${across} of ${head} light triangles of the head join opposite sides`);
     }
   } finally { globalThis.fetch = kept; }
 });

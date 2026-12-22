@@ -15,11 +15,16 @@ export const CUTS = {
   komang: { top: 0.021, side: 0.0055, nape: 0.004, stand: 0.62, messy: 0.35, pole: [0.12, 0.82, -0.56] },
   rafi: { top: 0.032, side: 0.009, nape: 0.006, stand: 0.5, messy: 0.5, pole: [0.42, 0.86, -0.28] },
   jake: { top: 0.04, side: 0.02, nape: 0.02, stand: 0.42, messy: 0.95, pole: [-0.2, 0.9, -0.38] },
-  kadek: { top: 0.015, side: 0.009, nape: 0.007, stand: 0.55, messy: 0.16, pole: [0, 0.62, -0.78], gathered: true },
+  kadek: { top: 0.024, side: 0.014, nape: 0.008, stand: 0.62, messy: 0.12, pole: [0, 0.62, -0.78], gathered: true },
   lea: { top: 0.012, side: 0.01, nape: 0.01, stand: 0.4, messy: 0.2, pole: [0.13, 0.6, 0.79] },
 };
 const PLAIN = CUTS.komang;
-export const cutOf = who => CUTS[who] || PLAIN;
+const KINDS = {                                   // a neighbour's, by the kind of hair they have
+  bun: CUTS.kadek, long: CUTS.lea,
+  short: { top: 0.017, side: 0.007, nape: 0.005, stand: 0.55, messy: 0.35, pole: [0.2, 0.84, -0.5] },
+  curly: { top: 0.03, side: 0.017, nape: 0.013, stand: 0.85, messy: 1, pole: [0.1, 0.9, -0.42] },
+};
+export const cutOf = look => CUTS[look.who] || KINDS[look.hair] || PLAIN;
 
 /// How far inside the hairline a point of the head is, in metres (negative on bare skin). The shader has the same one.
 export function hairline(x, y, z, meta) {
@@ -28,10 +33,11 @@ export function hairline(x, y, z, meta) {
   return y - ey - line;
 }
 
-/// The hair of `look` over `head` (points P, normals N, triangles, where the ears are), added to the shape `s`.
-export function growHair(s, look, head, meta, hi, rim) {
-  const cut = cutOf(look.who), [C, R] = meta.skullFit, ey = meta.eyes[0][1], { P, N, index, ear } = head, pole = unit(cut.pole);
-  const covered = rim < 9, layers = hi ? 14 : 8;
+/// The hair of `look` over `head` (points P, normals N, triangles, where the ears are), added to the shape `s`:
+/// `deep` layers of it on the scalp.
+export function growHair(s, look, head, meta, hi, rim, deep = hi ? 14 : 8) {
+  const cut = cutOf(look), [C, R] = meta.skullFit, ey = meta.eyes[0][1], { P, N, index, ear } = head, pole = unit(cut.pole);
+  const covered = rim < 9, layers = deep;
   const at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
   const inside = i => { const [x, y, z] = at(i); return hairline(x, y, z, meta) > -0.014 && !(Math.abs(x) > ear[0] - 0.007 && Math.hypot((y - ear[1]) / 0.03, (z - ear[2]) / 0.02) < 1); };
   const grown = (list, layers, mat, reach) => {
@@ -78,7 +84,7 @@ export function growHair(s, look, head, meta, hi, rim) {
   }
 
   if (look.hair === 'bun') {                       // gathered high at the back of the head
-    const r = 0.041, c = [0, C[1] + R[1] * 0.66 + r * 0.5, C[2] - R[2] * 0.72 - r * 0.45], rows = hi ? 14 : 9, cols = hi ? 22 : 14;
+    const r = 0.047, c = [0, C[1] + R[1] * 0.88 + r * 0.5, C[2] - R[2] * 0.5 - r * 0.42], rows = hi ? 14 : 9, cols = hi ? 22 : 14;
     for (let k = 0; k < (hi ? 6 : 4); k++) {
       const f = k / (hi ? 5 : 3), base = s.v.length / 13;
       for (let j = 0; j <= rows; j++) for (let q = 0; q <= cols; q++) {

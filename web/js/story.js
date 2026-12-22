@@ -4,7 +4,7 @@
 // flat drawings stand in for whatever does not load. Nothing needs a server.
 import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
-import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
+import { drawPerson, drawProp, pill, NEAR, SKINS, Crew, gait } from './characters.js';
 import { Drive } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Drunk, sobriety } from './drunk.js';
@@ -117,7 +117,7 @@ export class Story {
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
-    this.crowd = this.town.npcs.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+    this.crowd = this.town.npcs.map(n => ({ ...n, tone: this.town.id === 'Canggu' ? n.tone : { ...n.tone, town: this.town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
     this.gone = new Set();                                // props someone drove away: no longer scenery
     this.drive = this.town.scene ? new Drive(this) : null;
     this.bazaar = new Bazaar(this);
@@ -456,7 +456,7 @@ export class Story {
     if (off) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     const speed = (this.running ? RUN : WALK) * go.mag * pace;
     this.heading = turnTo(this.heading, Math.atan2(go.dx, -go.dz), dt * 14);
-    this.phase += dt * speed * 2.1;
+    this.phase += dt * speed * gait(this.running ? 'run' : 'walk', this.playerTone).rate;
     this.slide(go.dx * speed * dt, go.dz * speed * dt);
     return true;
   }
@@ -829,7 +829,7 @@ export class Story {
       if (!this.open(nx, nz) || Math.hypot(nx - this.s.x, nz - this.s.z) < 1.1) { n.leg ^= 1; n.rest = r.rest; continue; }
       n.x = nx; n.z = nz;
       n.heading = turnTo(n.heading, Math.atan2(gx, -gz), dt * 6);
-      n.phase += dt * 1.1 * 2.1;
+      n.phase += dt * 1.1 * gait('walk', n.tone).rate;
       n.walking = true;
       busy = busy || d < 45;
     }
@@ -876,7 +876,11 @@ export class Story {
     if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
-    const actors = this.actors();
+    const actors = this.actors(), extras = (this.stage.extras || []).map((p, i) => {          // the crew draws them too, with a body as fine as the neighbours'
+      p.own = true;
+      p.npc ||= { id: 'extra' + i, tone: { ...p.tone, town: this.town.id, trade: '' } };
+      return { npc: p.npc, x: p.x, z: p.z, y: p.y, heading: p.heading, state: p.clip, phase: 0, t: this.now / 1000 + i * 2.7 };
+    });
     this.crew ||= new Crew(this.w, this.playerTone);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
@@ -885,7 +889,7 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
       if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
-    this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
+    this.crew.frame(this.now, [...actors, ...extras], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
       ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]

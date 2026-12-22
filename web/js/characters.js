@@ -4,7 +4,7 @@
 
 import { COMMON, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
-import { buildOf, dressHuman, loadHuman } from './human.js';
+import { tailored } from './tailor.js';
 import { seated } from './riding.js';
 import { paintOf } from './features.js';
 import { cutOf, growHair } from './hair.js';
@@ -334,7 +334,7 @@ export function drawPerson(ctx, f) {
 // ------------------------------------------------------------------------------ 3D people
 // Rounded figures built by code: 13 bones posed by matrices (left is +x, they face +z), painted by vertex colours and a
 // few patterns worked out in the shader. One draw call a person, one more for the shadow they throw on the ground.
-const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
+export const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
 const HAIR_CARD = 7, BEARD_CARD = 8, BROW_CARD = 9, EYE_CORNEA = 10, LIP = 11, EYELID = 12, LID_SHUT = 13, GLOSS = 17;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
@@ -430,16 +430,21 @@ export class Shape {
 /// Who wears what: the villager's own colours, with the outfit and the build of their trade.
 const ROLES = {
   you: { role: 'hero', hair: 'short', gear: 'udeng', topKind: 'shirt', bottomKind: 'sarong', bottom: '#2c3f74', sandals: '#4a3526', accent: '#e8b04a', pattern: BATIK },
-  wayan: { role: 'elder', hair: 'short', hairColor: '#bdb8b0', stoop: 0.22, stick: true, tall: 0.94, topKind: 'shirt', bottomKind: 'sarong', accent: '#d8c9a8', pattern: POLENG },
+  wayan: { role: 'elder', hair: 'short', hairColor: '#bdb8b0', stoop: 0.16, stick: true, tall: 0.94, slim: 0.92, topKind: 'shirt', bottomKind: 'sarong', accent: '#d8c9a8', pattern: POLENG, beard: 'stubble' },
   nengah: { role: 'vendor', hair: 'bun', pattern: BATIK, tall: 0.93, topKind: 'kebaya', bottomKind: 'sarong' },
   ayu: { role: 'vendor', hair: 'bun', pattern: BATIK, tall: 0.95, topKind: 'kebaya', bottomKind: 'sarong', flower: '#f2c9d8', accent: '#e8b23c' },
-  ketut: { role: 'guide', hair: 'short', pattern: BATIK, saput: true, tall: 0.99, topKind: 'shirt', bottomKind: 'sarong', gear: 'udeng' },
-  putu: { role: 'youth', hair: 'curly', tall: 0.93, slim: 0.88, topKind: 'tee', bottomKind: 'shorts', gear: 'cap', sandals: '#8a7a6a' },
-  gede: { role: 'fisher', hair: 'short', tall: 1.02, topKind: 'tee', bottomKind: 'shorts', gear: 'bandana', sandals: 'bare', accent: '#2f6a8a' },
-  made: { role: 'shaper', hair: 'short', tall: 1.0, topKind: 'tee', bottomKind: 'shorts' },
+  ketut: { role: 'guide', hair: 'short', pattern: BATIK, saput: true, tall: 0.99, topKind: 'shirt', bottomKind: 'sarong', gear: 'udeng', beard: 'stubble' },
+  putu: { role: 'youth', hair: 'curly', tall: 0.93, slim: 0.88, topKind: 'tee', bottomKind: 'shorts', gear: 'cap', sandals: '#5b4a3c' },
+  gede: { role: 'fisher', hair: 'short', tall: 1.02, topKind: 'tee', top: '#6d8796', bottomKind: 'shorts', gear: 'bandana', sandals: 'bare', accent: '#2f6a8a', beard: 'stubble' },
+  made: { role: 'shaper', hair: 'short', tall: 1.0, topKind: 'bare', bottomKind: 'shorts', beard: 'stubble' },
   luh: { role: 'leader', hair: 'bun', pattern: BATIK, tall: 0.94, topKind: 'kebaya', bottomKind: 'sarong' },
 };
-export const dressed = (id, tone) => ({ ...tone, ...ROLES[id] });
+const TRADES = [['elder', /paysan/i], ['fisher', /pêcheur/i], ['vendor', /marchand|gérant/i], ['guide', /guide/i]];
+/// Canggu's neighbours by name. In another town the same first name is someone else: their own clothes, the gestures of
+/// their trade.
+export const dressed = (id, tone) => (tone?.town ? { sandals: '#5b4a3c', pattern: tone.bottomKind === 'sarong' ? BATIK : undefined, ...tone, role: TRADES.find(([, words]) => words.test(tone.trade))?.[0] } : { ...tone, ...ROLES[id] });
+/// The neighbours' skins seen close, on the same bodies as the five one plays.
+const CLOSE_SKINS = { light: '#cf9f7c', medium: '#b27f5c', deep: '#8f6044' };
 
 const HERO_SKIN = '#9c6240';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1002,7 +1007,7 @@ function addBody(s, body) {                       // the one body (body.js): ski
 /// A dressed human body with what the shader needs to paint its head and its hair.
 export function painted(look, body) {
   body.paint = paintOf(look, body.meta, rgb(look.hairColor || '#1e1511'), rimOf(look, body.meta), look.topKind === 'shirt' ? 1 : 0);
-  const cut = cutOf(look.who), l = Math.hypot(...cut.pole);
+  const cut = cutOf(look), l = Math.hypot(...cut.pole);
   body.crown = [...cut.pole.map(v => v / l), cut.gathered ? -1 : 1];
   return body;
 }
@@ -1012,7 +1017,7 @@ export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const wear = {};
   if (look.topKind !== 'bare') wear.top = {
-    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : 0.9, open: look.topKind === 'tee' ? 0 : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', mat: look.topKind === 'kebaya' ? LACE : CLOTH, colour: top,
+    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : 0.9, open: look.topKind === 'tee' ? 0 : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya', mat: look.topKind === 'kebaya' ? LACE : CLOTH, colour: top,
     width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
   };
   if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
@@ -1047,6 +1052,24 @@ export function heroBody(look, mobile) {
       ],
     },
   };
+}
+
+/// A flip-flop, cut to the foot that wears it: the sole under it, and the strap from between the toes to either side.
+const SOLE = 0.013;
+function sandal(s, { side, line, top }, bone, colour) {
+  const n = line.length, z0 = line[0][0], z1 = line[n - 1][0], at = k => { const [z, a, b] = line[k], m = (a + b) / 2, h = Math.max(0.012, (b - a) / 2 + 0.005); return [z + (k === 0 ? -0.006 : k === n - 1 ? 0.007 : 0), m, k === 0 || k === n - 1 ? h * 0.62 : h]; };
+  const round = [...Array.from({ length: n }, (_, k) => { const [z, m, h] = at(k); return [side * (m + h), z]; }), ...Array.from({ length: n }, (_, k) => { const [z, m, h] = at(n - 1 - k); return [side * (m - h), z]; })];
+  const middle = [round.reduce((t, p) => t + p[0], 0) / round.length, (z0 + z1) / 2], ring = (y, k) => round.map(([x, z]) => [middle[0] + (x - middle[0]) * k, y, middle[1] + (z - middle[1]) * k]);
+  const dark = colour.map(c => c * 0.6);
+  s.loft([ring(-SOLE, 0.02), ring(-SOLE, 0.95), ring(-SOLE + 0.002, 0.99), ring(-0.005, 1)], dark, CLOTH, bone);
+  s.loft([ring(-0.005, 1), ring(-0.001, 0.99), ring(0.0005, 0.95), ring(0.0005, 0.02)], colour, CLOTH, bone);
+  const [, a1, b1] = line[n - 4], toe = [side * (a1 + (b1 - a1) * 0.3), z0 + (z1 - z0) * 0.86];
+  for (const out of [1, 0]) {                        // over the instep, down to each edge of the sole
+    const end = line[6], ex = side * (out ? end[2] + 0.002 : end[1] - 0.002), ez = end[0] - 0.012, pts = Array.from({ length: 8 }, (_, k) => { const t = k / 7, x = toe[0] + (ex - toe[0]) * t ** 1.15, z = toe[1] + (ez - toe[1]) * t; return [x, k === 7 ? 0 : Math.max(top(x, z) + 0.0035, 0.004), z]; });
+    for (let pass = 0; pass < 2; pass++) for (let k = 1; k < 6; k++) pts[k][1] = Math.max(pts[k][1], (pts[k - 1][1] + pts[k + 1][1]) / 2);
+    s.loft(pts.map(([x, y, z], k) => { const w = 0.0055 + 0.003 * k / 7; return [[-w, 0], [0, 0.0022], [w, 0], [0, -0.0016]].map(([d, u]) => [x, y + u, z + d]); }), colour, CLOTH, bone);
+  }
+  s.tube([[toe[0], 0, toe[1], 0.003, 0.003, bone], [toe[0], Math.max(0.012, top(toe[0], toe[1]) * 0.8), toe[1], 0.003, 0.003, bone]], 6, colour, CLOTH);
 }
 
 export function personShape(look, near = true, detail = near, mobile = false, sculpted = null) {
@@ -1085,7 +1108,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
     s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.081, 0.112, 0.095, 2, skin, SKIN, n, lat(14));
     s.ball([0, 1.527 + hY * 0.5, 0.042 + hZ * 0.67], 0.044, 0.03, 0.046, 2, skin, SKIN, Math.max(4, n >> 1), lat(5));
   }
-  const played = one && look.role === 'player', human = played && sculpted.meta;
+  const human = one && sculpted.meta, neighbour = look.role !== 'player', played = one && (human || !neighbour);
   if (human) faceHuman(s, look, sculpted.meta, !mobile);
   else if (played) faceOn(s, look, !mobile);
   if (near && !played) {
@@ -1110,7 +1133,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
 
   // hair, in four cuts, then what is worn on the head
-  if (human) growHair(s, look, sculpted.head, sculpted.meta, !mobile, rimOf(look, sculpted.meta));
+  if (human) growHair(s, look, sculpted.head, sculpted.meta, !mobile, rimOf(look, sculpted.meta), neighbour ? (mobile ? 5 : 8) : undefined);
   else if (played) hairOn(s, look, !mobile);
   else if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
   else if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
@@ -1120,7 +1143,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
   if (look.hair === 'long' && !played) s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
   if (look.hair === 'bun' && !played) { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
-  if (look.hair === 'curly') {
+  if (look.hair === 'curly' && !human) {
     const curls = (detail && hero) ? 20 : detail ? 6 : 0;
     for (let i = 0; i < curls; i++) {
       const y = 0.95 - (i + 0.5) / curls * 1.15, r = Math.sqrt(Math.max(0, 1 - y * y)), q = i * 2.4;
@@ -1185,7 +1208,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   for (const [side, thigh, shin, foot] of [[1, 7, 8, 11], [-1, 9, 10, 12]]) {
     const x = side * 0.095 * k;
     if (one) {
-      if (look.sandals !== 'bare') s.ball([x, 0.008, 0.042], 0.052, 0.009, 0.124, foot, rgb(look.sandals), FLAT, 8, 3);    // the sole under the one body's foot
+      if (human) { if (look.sandals !== 'bare') sandal(s, sculpted.feet[side > 0 ? 0 : 1], foot, rgb(look.sandals)); }
+      else if (look.sandals !== 'bare') s.ball([x, 0.008, 0.042], 0.052, 0.009, 0.124, foot, rgb(look.sandals), FLAT, 8, 3);    // the sole under the one body's foot
       continue;
     }
     if (!sarong) s.tube([[x, 0.49, 0, 0.049, 0.05, thigh, shin, 0.5], [x, 0.7, 0, 0.064, 0.066, thigh], [x, 0.88, 0, 0.078, 0.08, thigh], [x, 0.93, 0, 0.068, 0.072, thigh, 0, 0.5]], limb, trousers || shorts ? bottom : skin, trousers || shorts ? CLOTH : SKIN);
@@ -1236,24 +1260,58 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
   if (one) addBody(s, sculpted);
   if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
-  if (look.stick) s.tube([[-sw - 0.085, 0.0, 0.09, 0.011, 0.011, 0], [-sw - 0.042, 0.84, 0.012, 0.015, 0.015, 0]], 7, rgb('#6b4a2c'), CLOTH);
+  if (look.stick) s.tube([[-sw - 0.085, 0.0, 0.09, 0.011, 0.011, 0], [-sw - 0.06, 0.5, 0.05, 0.012, 0.012, 0], [-sw - 0.035, 0.9, 0.022, 0.0145, 0.0145, 0], [-sw - 0.033, 0.915, 0.02, 0.004, 0.004, 0]], 9, rgb('#6b4a2c'), CLOTH);
   return s.done();
 }
 
+/// Someone drawn on the human body, near or far.
+const human = look => look.role === 'player' || !!look.who;
+
+/// Strides, tuned together so that the foot on the ground stays where it is as well as two straight bones allow: how far
+/// the thigh swings, the knee's fold to swing through and its give under the weight, the toes up to land and the push off.
+const STRIDES = {
+  walk: { swing: 0.42, rate: 3.0, bend: 1.08, lead: 0, pow: 0.78, give: 0.15, giveAt: 2.29, giveFor: 0.41, up: 0.27, off: 0.75, offAt: 4.61 },
+  run: { swing: 0.61, rate: 2.3, bend: 1.7, lead: -0.38, pow: 0.7, give: 0.29, giveAt: 2.36, giveFor: 0.69, up: 0.07, off: 0.9, offAt: 4.77 },
+  stroll: { swing: 0.28, rate: 4.73, bend: 1, lead: -0.07, pow: 1.1, give: 0.06, giveAt: 2.3, giveFor: 0.58, up: 0.12, off: 0.6, offAt: 4.73 },
+};
+/// How far a thigh swings at each step, and how much of the walk's cycle goes by in a metre, so that feet hold the ground.
+export function gait(state, look = {}) {
+  const { swing, rate } = STRIDES[state === 'run' ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], k = look.bottomKind === 'sarong' ? 0.84 : 1;      // shorter and quicker in a sarong
+  return { swing: swing * k, rate: rate / k };
+}
+
+/// Standing at ease: the weight on one leg (`on`: 1 the left, -1 the right, between them on both), the hip out over it,
+/// the shoulders the other way, the other knee loose and that foot a little ahead; arms that hang and are never quite still.
+function stand(p, on, t) {
+  const sin = Math.sin, free = Math.abs(on), l = Math.max(0, -on), r = Math.max(0, on);
+  p.shift = 0.03 * on; p.tilt = 0.055 * on; p.ol += 0.05 * r; p.or += 0.05 * l; p.side = -0.085 * on; p.hip = 0.05 * on; p.twist = -0.03 * on;
+  p.tl += 0.17 * l; p.kl += 0.3 * l; p.tr += 0.17 * r; p.kr += 0.3 * r; p.out = 0.1 + 0.08 * free; p.lean -= 0.02;
+  if (!p.al) { p.al = 0.02 + 0.05 * l + 0.02 * sin(t * 0.9); p.el = 0.24 + 0.08 * l + 0.03 * sin(t * 0.7); }
+  if (!p.ar) { p.ar = 0.02 + 0.05 * r - 0.02 * sin(t * 0.8); p.er = 0.24 + 0.08 * r + 0.03 * sin(t * 0.6 + 1); }
+}
+
 /// Where the joints are asked to be. Angles in radians: a = arm forward, o = arm out, e = elbow, t = thigh forward,
-/// k = knee; l and r are the two sides.
+/// k = knee; l and r are the two sides. shift, tilt, hip: the pelvis sideways (metres), rolled, turned; twist, side: the
+/// chest turned, rolled; f: a foot pitched, toes down; out: toes turned out; tuck: forearms towards the body.
 export function posture(state, look, t, ph) {
-  const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.08, or: 0.08, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0 };
+  const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.075, or: 0.075, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0,
+    shift: 0, tilt: 0, twist: 0, side: 0, fl: 0, fr: 0, out: 0.1, tuck: 0.02 };
   if (state === 'walk' || state === 'run') {
-    const run = state === 'run', swing = (run ? 0.78 : 0.44) * (look.bottomKind === 'sarong' ? 0.62 : 1), bend = (run ? 1.35 : 0.8) * (look.bottomKind === 'sarong' && look.role === 'player' ? 0.45 : 1);   // short steps in a sarong
+    const run = state === 'run', { swing } = gait(state, look), sarong = look.bottomKind === 'sarong', of = STRIDES[run ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], cos = Math.cos;
+    const near = (at, wide) => { const d = ((ph - at) % TAU + TAU + Math.PI) % TAU - Math.PI; return Math.exp(-((d / wide) ** 2)); };
     p.tl = swing * sin(ph); p.tr = -p.tl;
-    p.kl = 0.05 + bend * Math.max(0, Math.cos(ph)); p.kr = 0.05 + bend * Math.max(0, -Math.cos(ph));
-    p.al = -(run ? 0.9 : 0.46) * sin(ph); p.ar = -p.al;                       // each arm against its leg
-    p.el = p.er = run ? 1.45 : 0.34; p.lean += run ? 0.2 : 0.045;
+    // a knee gives a little under the weight, then folds to swing through; a foot lands on its heel and leaves by its toes
+    const free = sarong ? 0.5 : 1;                                                    // the cloth lets a knee fold only so far
+    const knee = h => 0.05 + of.bend * free * Math.max(0, cos(ph + h + of.lead)) ** of.pow + of.give * near(of.giveAt - h, of.giveFor), foot = h => -of.up * near(1.72 - h, 0.33) + of.off * (sarong ? 0.75 : 1) * near(of.offAt - h, 0.67);
+    p.kl = knee(0); p.kr = knee(Math.PI); p.fl = foot(0); p.fr = foot(Math.PI);
+    p.al = -(run ? 0.85 : 0.75 * swing + 0.04) * sin(ph); p.ar = -p.al;                       // each arm against its leg
+    p.el = (run ? 1.4 : 0.26) + (run ? 0.25 : 0.2) * Math.max(0, p.al); p.er = (run ? 1.4 : 0.26) + (run ? 0.25 : 0.2) * Math.max(0, p.ar); p.lean += run ? 0.17 : 0.035;
+    p.shift = -(run ? 0.008 : 0.016) * cos(ph); p.tilt = -(run ? 0.05 : 0.04) * cos(ph); p.side = -p.tilt * 1.3; p.hip = -0.16 * swing * sin(ph) * (sarong ? 1.5 : 1.2); p.twist = 0.4 * swing * sin(ph); p.turn = -p.twist * 0.7;
+    p.out = 0.05; p.ol = p.or = run ? 0.12 : 0.08; p.tuck = run ? 0.25 : 0.04;
   } else if (state === 'talk') {
-    p.ar = 0.42 + 0.16 * sin(t * 2.7); p.er = 1.08 + 0.34 * sin(t * 3.9); p.al = 0.14; p.el = 0.5; p.nod = 0.07 * sin(t * 4.6); p.or = 0.18;
+    p.ar = 0.42 + 0.16 * sin(t * 2.7); p.er = 1.08 + 0.34 * sin(t * 3.9); p.al = 0.14; p.el = 0.5; p.nod = 0.07 * sin(t * 4.6); p.or = 0.18; stand(p, 1, t);
   } else if (state === 'wave') {
-    p.or = 2.3; p.er = 0.2; p.wave = 0.5 * sin(t * 9); p.turn = -0.08;
+    p.or = 2.3; p.er = 0.2; p.wave = 0.5 * sin(t * 9); p.turn = -0.08; stand(p, 1, t);
   } else if (state === 'ride') {                                                  // astride a scooter, feet on its board
     p.lean = 0.2; p.nod = -0.02; p.tl = p.tr = 1.36; p.kl = p.kr = 1.42; p.al = p.ar = 1.36; p.el = p.er = 0.16; p.ol = p.or = 0.12;
   } else if (state === 'pedal') {
@@ -1278,6 +1336,9 @@ export function posture(state, look, t, ph) {
     p.lean = -0.04; p.ar = 0.62 + 0.03 * sin(t * 1.3); p.er = 0.85; p.al = 0.8; p.el = 0.7; p.ol = -0.22; p.or = 0.02; p.tl = 0.12; p.tr = -0.08; p.nod = 0.06;
   } else if (state === 'kite') {                                                  // looking up, one hand paying out the thread
     p.lean = -0.1; p.ar = 1.7 + 0.18 * sin(t * 2.2); p.er = 0.5; p.al = 1.15 - 0.18 * sin(t * 2.2); p.el = 0.95; p.nod = -0.42; p.tl = 0.1; p.tr = -0.12;
+  } else if (state === 'sit') {                                                   // on a thwart or a low bench, hands busy between the knees
+    p.lean = 0.12 + 0.02 * sin(t * 0.6); p.tl = 1.42; p.tr = 1.36; p.kl = 1.5; p.kr = 1.42; p.fl = 0.08; p.fr = 0.06; p.out = 0.16;
+    p.al = 0.62 + 0.05 * sin(t * 2.1); p.ar = 0.6 - 0.05 * sin(t * 2.1); p.el = 0.95 + 0.12 * sin(t * 2.1); p.er = 1 + 0.12 * sin(t * 2.1 + 1.2); p.tuck = 0.35; p.nod = 0.22; p.turn = 0.12 * sin(t * 0.37);
   } else if (state === 'work' && role === 'elder') {
     p.lean = 0.6; p.al = 0.95; p.ar = 0.9; p.el = 0.3 + 0.28 * sin(t * 2.2); p.er = 0.45 + 0.28 * sin(t * 2.2 + 1); p.tl = 0.16; p.kl = p.kr = 0.26; p.nod = 0.1;
   } else if (state === 'work' && role === 'fisher') {                             // mending the net
@@ -1285,7 +1346,8 @@ export function posture(state, look, t, ph) {
   } else if (state === 'work') {                                                  // sanding, stroke after stroke
     p.lean = 0.22; p.ar = 0.8 + 0.3 * sin(t * 5.5); p.er = 0.9; p.al = 0.5; p.el = 1.15; p.nod = 0.24;
   } else {
-    p.turn = 0.2 * sin(t * 0.53) + 0.1 * sin(t * 1.31); p.al = 0.035 * sin(t * 1.7); p.ar = -p.al;
+    p.turn = 0.2 * sin(t * 0.53) + 0.1 * sin(t * 1.31); p.nod = 0.03 * sin(t * 0.71 + 1);
+    stand(p, Math.max(-1, Math.min(1, 3.2 * sin(t * 0.31 + 0.9))), t);                  // the weight goes from one leg to the other, and stays there a while
     if (role === 'vendor') { p.al = 0.42; p.el = 1.05; p.ar = 0.5 + 0.24 * sin(t * 0.9); p.er = 0.92; }
     if (role === 'guide' && sin(t * 0.55) > 0.35) { p.ar = 1.15; p.er = 0.22; p.or = 0.25; }
     if (role === 'youth' && sin(t * 0.33) > -0.25) { p.al = p.ar = 0.48; p.el = p.er = 1.55; p.nod = 0.4; p.turn = 0; p.ol = p.or = 0.02; }
@@ -1306,21 +1368,24 @@ const UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /// The 13 bone matrices of a posture, and how high the lower sole stands (the figure is set down by that much).
 export function skeleton(p, breath = 0, k = 1) {
-  const sw = 0.19 * k, hips = [...UNIT], chest = multiply(hips, joint([0, 1.02, 0], p.lean)), bones = [hips, chest];
+  const sw = 0.19 * k, shift = p.shift || 0, tilt = p.tilt || 0, hip = p.hip || 0, tuck = p.tuck || 0;
+  const hips = shift || tilt || hip ? joint([0, 0.95, 0], 0, hip, tilt) : [...UNIT];
+  hips[12] += shift;
+  const chest = multiply(hips, joint([0, 1.02, 0], p.lean, (p.twist || 0) - hip, (p.side || 0) - tilt)), bones = [hips, chest];
   chest[13] += breath;
-  bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn)));
+  bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn, -(p.side || 0) * 0.8)));
   for (const [side, a, o, e] of [[1, p.al, p.ol, p.el], [-1, p.ar, p.or, p.er]]) {
     const upper = multiply(chest, joint([side * sw, 1.38, 0], -a, 0, side * o));
-    bones.push(upper, multiply(upper, joint([side * (sw + 0.022), 1.11, 0], -e, 0, side < 0 && o > 1.5 ? -(0.6 + p.wave) : 0)));
+    bones.push(upper, multiply(upper, joint([side * (sw + 0.022), 1.11, 0], -e, 0, side < 0 && o > 1.5 ? -(0.6 + p.wave) : -side * tuck)));
   }
-  const feet = [];
+  const feet = [], plant = shift / 0.82;               // the legs lean back under a pelvis that has moved, so that feet stay where they are
   let sole = Infinity;
-  for (const [side, t, knee] of [[1, p.tl, p.kl], [-1, p.tr, p.kr]]) {
-    const thigh = multiply(hips, joint([side * 0.095 * k, 0.9, 0], -t, 0, side * (p.spread || 0))), shin = multiply(thigh, joint([side * 0.095 * k, 0.5, 0], knee));
-    const foot = multiply(shin, joint([side * 0.095 * k, 0.08, 0], t - knee));
+  for (const [side, t, knee, pitch] of [[1, p.tl, p.kl, p.fl || 0], [-1, p.tr, p.kr, p.fr || 0]]) {
+    const thigh = multiply(hips, joint([side * 0.095 * k, 0.9, 0], -t, -hip + side * (p.out || 0), side * (p.spread || 0) - plant - tilt)), shin = multiply(thigh, joint([side * 0.095 * k, 0.5, 0], knee));
+    const foot = multiply(shin, joint([side * 0.095 * k, 0.08, 0], t - knee + pitch, 0, plant));
     bones.push(thigh, shin);
     feet.push(foot);
-    sole = Math.min(sole, foot[1] * side * 0.095 * k + foot[9] * 0.04 + foot[13]);
+    for (const z of [-0.045, 0.13]) sole = Math.min(sole, foot[1] * side * 0.095 * k + foot[9] * z + foot[13]);      // its heel, its toes
   }
   return { bones: [...bones, ...feet], sole };
 }
@@ -1436,6 +1501,7 @@ float beardAt(vec3 p) {                                               // 0 to 1:
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
+float crease = 0.0;
 vec3 face(vec3 skin, vec3 p, out float lip) {
   vec3 c = skin, hair = uPaint[0].rgb;
   float ey = uPaint[7].w, ex = uPaint[7].z, px = length(fwidth(p));
@@ -1459,6 +1525,24 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     float size = 0.05 + 0.2 * hash21(id + 5.3), spot = smoothstep(size + 0.2, size, length(fract(g) - at)) * step(0.5, hash21(id + 1.9)) * (0.4 + 0.6 * hash21(id + 7.7));
     vec2 where = (q - vec2(0.022, -0.03)) / vec2(0.034, 0.02);
     c *= mix(vec3(1.0), vec3(0.8, 0.66, 0.56), spot * exp(-dot(where, where)) * uPaint[2].w * ahead);
+  }
+  // where skin folds: from the nose round the mouth on anyone, then across the forehead, out from the eyes and down
+  // the neck as the years go. crease is their depth, for the relief.
+  float old = uPaint[6].w, fine = smoothstep(0.0022, 0.0007, px);
+  if (ahead > 0.0) {
+    vec2 a = vec2(0.0165, uPaint[7].x + 0.004 - ey), b = vec2(0.0315 + 0.002 * old, uPaint[4].x - ey - 0.001 - 0.014 * old);
+    float k = clamp(dot(q - a, b - a) / dot(b - a, b - a), 0.0, 1.0), bow = 0.0032 * sin(k * 3.14159);
+    float fold = exp(-pow((length(q - mix(a, b, k) - vec2(bow, 0.0))) / 0.0021, 2.0)) * (0.2 + 0.8 * old) * smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.7, k);
+    float wander = (noise(vec2(p.x * 55.0, 3.0)) - 0.5) * 0.0042, up = q.y - 0.031 - wander + q.x * q.x * 1.6;
+    float brow_ = up > 0.0 && up < 0.034 ? pow(0.5 + 0.5 * cos(up / 0.0098 * 6.28318), 7.0) * smoothstep(0.052, 0.03, q.x) * smoothstep(0.3, 0.6, noise(vec2(p.x * 38.0, floor(up / 0.0098) * 7.0 + 1.0)) + old * 0.35) : 0.0;
+    vec2 o = q - vec2(ex + 0.0185, 0.001); float ray = atan(o.y, max(o.x, 0.0001)), out_ = length(o);
+    float crow = pow(0.5 + 0.5 * cos(ray * 8.5 + noise(o * 210.0)), 6.0) * smoothstep(0.0, 0.004, o.x) * smoothstep(0.019, 0.006, out_) * smoothstep(1.15, 0.7, abs(ray));
+    vec2 bag = vec2((q.x - ex + 0.001) / 0.0165, (q.y + 0.0185 + 1.0 * (q.x - ex) * 0.12) / 0.0018); float under = exp(-bag.y * bag.y) * smoothstep(1.0, 0.5, abs(bag.x));
+    float lines = fold + max(0.0, old - 0.15) * fine * (brow_ * 0.8 + crow * 0.75) + under * (0.1 + 0.55 * old);
+    crease = lines * ahead;
+    c *= 1.0 - vec3(0.2, 0.27, 0.29) * clamp(lines * ahead, 0.0, 1.0);
+    float spots = smoothstep(0.72, 0.8, noise(p.xy * 210.0 + 9.0)) * old * 0.5;
+    c *= 1.0 - vec3(0.14, 0.2, 0.22) * spots * ahead;
   }
   // the shadow of the roots under the hair, so that a hairline has no edge
   float roots = smoothstep(-0.009, 0.008, hairline(p) + (noise(p.xy * 300.0 + p.z * 200.0) - 0.5) * 0.008);
@@ -1544,6 +1628,8 @@ void growth(int m, vec3 N, vec3 V) {
   if (m == 15) {                                                      // short hairs, each with its own root
     float row = along / 0.0042 + r1 * 7.0; r1 = hash21(vec2(id, floor(row))); r2 = hash21(vec2(floor(row), id + 5.0));
   }
+  float each = smoothstep(w * 2.6, w * 0.9, far);                      // strands thinner than a pixel melt into one another
+  r1 = mix(0.5, r1, each); r2 = mix(0.5, r2, each);
   float lock = noise(vec2(across * 210.0 + 3.0, along * 34.0)), near = smoothstep(w * 1.5, w * 0.35, far), keep, soft = 1.0;
   if (m == 16) {                                                      // sheets: full above, each strand and lock ending at its own height
     float t = vUv.y, end = 0.8 + 0.12 * lock + 0.14 * r1 - 0.05 * lift, start = (0.02 + 0.1 * r2) * smoothstep(0.0, 0.3, lift), gap = mix(0.0, 0.42, smoothstep(0.1, 1.0, lift) * (0.35 + 0.65 * smoothstep(0.3, 1.0, t)));
@@ -1551,7 +1637,7 @@ void growth(int m, vec3 N, vec3 V) {
     keep = step(t, end) * step(start, t) * edge * step(gap, mix(0.6, r2 * 0.65 + (0.5 - abs(f)) * 0.9, near) + lock * 0.25);
   } else {
     float grown = r1 * 0.55 + 0.25 + lock * 0.42, thin = 1.0 - lift / max(grown, 0.05);
-    keep = lift < 0.02 ? step(hash21(floor(root.xy * 1900.0) + floor(root.z * 1900.0)) * 0.9 + 0.02, there) : step(0.0, thin) * step(r2 * 0.92 + 0.03, there);
+    keep = lift < 0.02 ? step(mix(0.5, hash21(floor(root.xy * 1900.0) + floor(root.z * 1900.0)), each) * 0.9 + 0.02, there) : step(0.0, thin) * step(r2 * 0.92 + 0.03, there);
     float in_ = 0.35 + thin * 1.2 - abs(f) * 2.0 * near, blur = clamp(far / w, 0.05, 1.0);
     if (lift >= 0.02) soft = mix(step(0.0, in_), smoothstep(-blur, blur, in_), uSoft);
   }
@@ -1735,6 +1821,7 @@ void main() {
     if (human && m == 1) {
       float lip = 0.0;
       albedo = face(albedo, vLocal, lip);
+      if (crease > 0.004) N = bump(N, vWorld, -crease * 0.0011);
       rough = mix(rough, 0.36, lip); specStr = mix(specStr, 0.1, lip) * smoothstep(0.3, 0.7, hollow);
     }
   } else if (m == 17) {                                               // lacquer: a helmet
@@ -1926,7 +2013,8 @@ function buildHeroTextures(gl, mobile) {
   return tex;
 }
 
-function upload(gl, { vertices, indices, uvs }) {
+/// `few`: how many of the last indices are the same shape again, in fewer triangles.
+function upload(gl, { vertices, indices, uvs, few = 0 }) {
   const vao = gl.createVertexArray(), made = [], buffer = () => { const b = gl.createBuffer(); made.push(b); return b; };
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
@@ -1942,41 +2030,58 @@ function upload(gl, { vertices, indices, uvs }) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return { vao, count: indices.length, buffers: made };
+  return { vao, count: indices.length - few, few, buffers: made };
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 export class Crew {
-  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); }
+  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.serial = 0; }
 
   /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
-  setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.stale = true; this.world.redraw?.(); }
+  setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.world.redraw?.(); }
 
   lookOf(id, tone) {
-    if (id !== 'you' || !tone?.role || tone.role === 'hero') return dressed(id, tone);
+    if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + id + (tone?.town ? '-' + tone.town : '') + (/ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
+    if (!tone?.role || tone.role === 'hero') return dressed(id, tone);
     return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
   }
 
-  /// A person's one body, sculpted in a worker the first time it is wanted up close; the older figure stands in until then.
+  /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
+  /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
   bodyFor(id, look, mobile) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hairColor, look.visitor, look.who].join();   // another outfit, another body
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who].join();   // another outfit, another body
     if (!this.bodies.has(key)) {
       this.bodies.set(key, null);
-      (id === 'you'
-        ? loadHuman(buildOf(look)).then(h => painted(look, dressHuman(h, npcBody(look, mobile, true), { FLAT }))).catch(() => buildBodyLater(npcBody(look, mobile, true)))
-        : buildBodyLater(npcBody(look, mobile))).then(made => { if (made.vertices.length / 13 < 56000) { this.bodies.set(key, made); this.world.redraw?.(); } });
+      (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
+        if (made.vertices.length / 13 >= 65536) return;
+        made.serial = ++this.serial;
+        this.bodies.set(key, made); this.last.set(id, made);
+        this.forget(mobile ? 6 : 10);
+        this.world.redraw?.();
+      });
     }
-    return this.bodies.get(key);
+    return this.bodies.get(key) || this.last.get(id) || null;
+  }
+
+  /// Keeps the `most` bodies seen last: two or three megabytes each, and a fraction of a second to make again.
+  forget(most) {
+    const made = [...this.bodies].filter(([, b]) => b).sort((a, b) => (b[1].used || Infinity) - (a[1].used || Infinity));
+    for (const [key, b] of made.slice(most)) {
+      if (b.used > this.now - 4000) continue;                      // still about
+      this.bodies.delete(key);
+      for (const [id, l] of this.last) if (l === b) this.last.delete(id);
+    }
   }
 
   /// `others` are bodies already posed by someone else (the animals).
   frame(now, actors, eye, others = []) {
-    this.list = [];
+    this.list = []; this.now = now;
     const mobile = this.world.renderer?.()?.tier?.name === 'mobile';
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
       if (away > 150 || a.hidden) continue;
+      const near = away < (mobile ? 20 : 28), detail = near;         // the human body; the simple figure further off
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: this.lookOf(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
@@ -1990,12 +2095,6 @@ export class Crew {
       const look = m.look, size = look.tall || 1;
       const breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
       const { bones, sole } = skeleton(want, breath, look.slim || 1);
-      // Hero weight transfer & subtle hip shift during idle/talk
-      if (hero && (a.state === 'idle' || a.state === 'talk')) {
-        const sway = Math.sin(a.t * 0.48) * 0.014;
-        bones[0][12] += sway;
-        bones[1][12] -= sway * 0.55;
-      }
       // Simple ground IK: keep feet planted on local slope height
       let ground = this.world.ground(a.x, a.z);
       if (hero) {
@@ -2005,13 +2104,11 @@ export class Crew {
         if (Math.abs(avg - ground) < 0.16) ground = avg;
       }
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
-      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size, a.z, 1];
+      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - sole * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
       const data = new Float32Array(13 * 16);
       bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
-      const detail = away < 12;                            // detailed face strictly < 12 m
-      const near = hero ? detail : detail;
       // Natural facial expression + periodic blink (~every 3.9 s, 0.14 s duration)
       const blinkCycle = a.t % 3.9;
       const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
@@ -2020,13 +2117,14 @@ export class Crew {
       const surprise = a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : a.state === 'walk' ? 0.55 : 0;
       const body = near ? this.bodyFor(id, look, mobile) : null, m0 = body?.meta;
+      if (body) body.used = now;
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
-        id, hero, mobile, data, ground, near,
+        id, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10),
         expr: [talk, smile, surprise, blink],
-        move: [speed, a.phase || 0, a.t || 0, hero ? 1 : 0],     // the one played: skin, eyes and lips seen close, the face that moves
+        move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face,
-        build: body => personShape(look, near, detail, mobile, body),
+        build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
       });
     }
     this.list.push(...others);
@@ -2041,15 +2139,17 @@ export class Crew {
       this.meshes = new Map();
       this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
     }
-    if (this.stale && this.meshes) {                                  // the one played changed: their old meshes go
-      for (const [key, m] of this.meshes) if (key.startsWith('you')) { gl.deleteVertexArray(m.vao); m.buffers?.forEach(b => gl.deleteBuffer(b)); this.meshes.delete(key); }
-      this.stale = false;
-    }
     const meshes = this.list.map(p => {
-      const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '*' : '');
+      const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '#' + p.body.serial : '');
       if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(p.body)));
-      return this.meshes.get(key);
+      const mesh = this.meshes.get(key);
+      mesh.seen = this.turn = (this.turn || 0) + 1;
+      return mesh;
     });
+    for (const [key, mesh] of this.meshes) {                         // bodies not drawn for a while give their memory back
+      if (!key.includes('#') || this.turn - mesh.seen < 2400) continue;
+      gl.deleteVertexArray(mesh.vao); mesh.buffers?.forEach(b => gl.deleteBuffer(b)); this.meshes.delete(key);
+    }
     const culled = gl.isEnabled(gl.CULL_FACE);
     gl.disable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE5);
@@ -2068,8 +2168,9 @@ export class Crew {
         if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
         if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
         gl.bindVertexArray(meshes[i].vao);
-        gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);
-        renderer.stats.draws++; renderer.stats.tris += meshes[i].count / 3;
+        const light = meshes[i].few && (closeOnly || p.light), count = light ? meshes[i].few : meshes[i].count;
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, light ? meshes[i].count * 2 : 0);
+        renderer.stats.draws++; renderer.stats.tris += count / 3;
       });
     };
     const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some

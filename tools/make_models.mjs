@@ -1,7 +1,7 @@
 // Authors the Island Story's own 3D models (people, boat, temple, market, offerings, rice terrace) as GLB files,
 // then hands each one to prep_asset.mjs, which checks its budget and writes it with its licence line.
 // Everything is modelled here from boxes, lofts and balls: no third-party mesh, texture or likeness.
-//   node tools/make_models.mjs
+//   node tools/make_models.mjs [names]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -102,6 +102,28 @@ class Mesh {
       const lo = ring(a), hi = ring(b), mid = a.map((v, n) => (v + b[n]) / 2);
       for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; this.tri(lo[i], lo[j], hi[j], mid); this.tri(lo[i], hi[j], hi[i], mid); }
     }
+    return this;
+  }
+
+  /// A round tube through `points`, one skin with soft light along its bends; `radii`: one, or one per point.
+  tube(points, radii, paint, seg = 8, caps = true) {
+    const at = i => (Array.isArray(radii) ? radii[i] : radii), n = points.length;
+    let x = null;
+    const rows = points.map((p, i) => {
+      const d = unit(sub(points[Math.min(n - 1, i + 1)], points[Math.max(0, i - 1)]));
+      x = unit(x ? sub(x, d.map(v => v * dot(x, d))) : cross(d, Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      const y = cross(d, x);
+      return Array.from({ length: seg + 1 }, (_, k) => { const t = k / seg * TAU; return this.vertex(add(p, [0, 1, 2].map(j => (x[j] * Math.cos(t) + y[j] * Math.sin(t)) * at(i))), [k / seg, i], paint, [0, 0, 0]); });
+    });
+    for (let i = 0; i + 1 < n; i++) { const mid = points[i].map((v, j) => (v + points[i + 1][j]) / 2); for (let k = 0; k < seg; k++) { this.tri(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], mid); this.tri(rows[i][k], rows[i + 1][k + 1], rows[i + 1][k], mid); } }
+    if (caps) for (const [i, o] of [[0, 1], [n - 1, n - 2]]) { const mid = this.vertex(points[i], [0.5, i], paint, [0, 0, 0]); for (let k = 0; k < seg; k++) this.tri(mid, rows[i][k], rows[i][k + 1], points[o]); }
+    return this;
+  }
+
+  /// A curved sheet through rows of points, one skin, seen from both sides.
+  skin(rows, paint, { region = PLAIN, tile = [1, 1] } = {}) {
+    const id = rows.map((row, j) => row.map((p, i) => this.vertex(p, [region * 10 + i / (row.length - 1) * reps(tile[0]), j / (rows.length - 1) * tile[1]], paint, [0, 0, 0])));
+    for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < rows[j].length; i++) { this.tri(id[j][i], id[j][i + 1], id[j + 1][i + 1]); this.tri(id[j][i], id[j + 1][i + 1], id[j + 1][i]); }
     return this;
   }
 
@@ -453,30 +475,43 @@ const quat = ([x, y, z]) => {                                  // x first, then 
 const wood = { color: rgb('#8a5a33') }, dark = { color: rgb('#4a2f1d') }, bamboo = { color: rgb('#c9a35c') };
 const brick = { color: rgb('#c0603f') }, stone = { color: rgb('#9a938a') }, gold = { color: rgb('#f0b62c') }, leaf = { color: rgb('#3f8f3a') };
 
-/// A jukung: a narrow painted hull, two bamboo floats on curved arms, a mast and a striped triangular sail.
+/// A smooth line through `points`, `n` steps between two of them (Catmull-Rom).
+const curve = (points, n) => points.slice(0, -1).flatMap((b, i) => {
+  const a = points[i - 1] || b, c = points[i + 1], d = points[i + 2] || c;
+  return Array.from({ length: n + (i === points.length - 2 ? 1 : 0) }, (_, k) => { const t = k / n; return b.map((v, j) => 0.5 * (2 * v + (c[j] - a[j]) * t + (2 * a[j] - 5 * v + 4 * c[j] - d[j]) * t * t + (3 * v - a[j] - 3 * c[j] + d[j]) * t ** 3)); });
+});
+
+/// A jukung: a narrow round-bellied hull painted in bands, with its eyes, two bamboo floats on bowed arms, a mast and a
+/// striped sail filled by the wind.
 function jukung() {
-  const m = new Mesh(), white = { color: rgb('#f3ecd8') }, red = { color: rgb('#c9402f') }, blue = { color: rgb('#2e6db0') }, yellow = { color: rgb('#f2b830') };
-  const at = t => ({ z: -3.5 + t * 7, w: 0.44 * Math.pow(Math.sin(Math.PI * (0.06 + t * 0.88)), 0.7), up: Math.pow(Math.abs(t - 0.5) * 2, 3) * 0.45 });
-  const stripes = [[0.02, 0.45, blue], [0.14, 0.82, white], [0.3, 0.96, yellow], [0.4, 1.0, red], [0.47, 1.03, white]];
-  for (let k = 0; k < 14; k++) for (const s of [-1, 1]) for (let j = 0; j + 1 < stripes.length; j++) {
-    const a = at(k / 14), b = at((k + 1) / 14), p = (q, [y, w]) => [s * q.w * w, y + q.up, q.z];
-    m.sheet([p(a, stripes[j]), p(b, stripes[j]), p(b, stripes[j + 1]), p(a, stripes[j + 1])], stripes[j + 1][2], { region: j === 1 ? FLORAL : PLAIN, tile: 1 });
-  }
-  for (let k = 0; k < 14; k++) { const a = at(k / 14), b = at((k + 1) / 14); m.sheet([[-a.w * 0.82, 0.14 + a.up, a.z], [a.w * 0.82, 0.14 + a.up, a.z], [b.w * 0.82, 0.14 + b.up, b.z], [-b.w * 0.82, 0.14 + b.up, b.z]], wood, { region: WEAVE }); }
-  m.rod([[0, 0.78, -3.35], [0, 1.12, -3.75], [0, 1.45, -3.72], [0, 1.5, -3.5]], 0.085, red); m.ball([0, 1.52, -3.46], [0.11, 0.13, 0.14], yellow, { seg: 8, rows: 5 });
-  m.rod([[0, 0.75, 3.35], [0, 1.15, 3.8]], 0.07, blue);
+  const m = new Mesh(), white = { color: rgb('#f3ecd8') }, red = { color: rgb('#c9402f') }, blue = { color: rgb('#2e6db0') }, yellow = { color: rgb('#f2b830') }, black = { color: rgb('#1f1a18') }, long = 24;
+  const at = t => ({ z: -3.5 + t * 7, w: 0.44 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.004 + t * 0.992))), 0.62), up: Math.pow(Math.abs(t - 0.5) * 2, 3) * 0.45 });
+  const wide = y => 1.03 * Math.sqrt(1 - (1 - Math.min(1, y / 0.47)) ** 2.6), hull = (t, y, s, out = 0) => { const q = at(t); return [s * (q.w * wide(y) + out), y + q.up, q.z]; };
   for (const s of [-1, 1]) {
-    for (const z of [-1.5, 1.6]) { const seg = [[0, 0.42, z], [s * 0.85, 0.82, z], [s * 1.6, 0.56, z], [s * 2.1, 0.12, z]]; for (let i = 0; i < 3; i++) m.rod([seg[i], seg[i + 1]], 0.055, i === 1 ? white : red, 5); }
-    m.rod([[s * 2.1, 0.08, -2.5], [s * 2.1, 0.08, 2.4], [s * 2.1, 0.2, 2.9]], 0.085, bamboo);
+    for (const [from, to, rows, paint, region] of [[0.002, 0.14, 4, blue, PLAIN], [0.14, 0.3, 2, white, FLORAL], [0.3, 0.4, 2, yellow, PLAIN], [0.4, 0.47, 2, red, PLAIN]])
+      m.skin(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: long + 1 }, (_, k) => hull(k / long, from + (to - from) * j / rows, s))), paint, { region, tile: [region === FLORAL ? 9 : 1, 1] });
+    m.tube(Array.from({ length: long / 2 + 1 }, (_, k) => hull(k / long * 2, 0.475, s)), 0.026, white, 6);
+    const eye = (t0, y0, rt, ry, out, paint) => m.skin(Array.from({ length: 4 }, (_, j) => Array.from({ length: 15 }, (_, k) => { const a = k / 14 * TAU, f = j / 3; return hull(t0 + Math.cos(a) * rt * f, y0 + Math.sin(a) * ry * f, s, out + 0.006 * (1 - f)); })), paint);
+    eye(0.115, 0.33, 0.026, 0.085, 0.004, white); eye(0.112, 0.33, 0.013, 0.05, 0.009, black); eye(0.108, 0.35, 0.004, 0.014, 0.014, white);      // the eye that sees the wave first
   }
-  for (const z of [-0.9, 0.55, 1.9]) m.box([0, 0.4, z], [0.72, 0.06, 0.26], wood, { region: WEAVE });
-  m.rod([[0, 0.2, -1.5], [0, 3.5, -1.3]], 0.05, bamboo);
-  m.rod([[0, 1.15, -1.45], [0, 1.55, 0.6]], 0.04, bamboo, 5);
-  for (let i = 0; i < 4; i++) {
-    const y = i => [0.02, 3.45 - i * 0.55, -1.32 + i * 0.03], boom = i => [0.02, 1.2 + i * 0.09, -1.35 + i * 0.47];
-    m.sheet([y(i), y(i + 1), boom(i + 1), boom(i)], i % 2 ? white : accent);
+  m.skin(Array.from({ length: 3 }, (_, j) => Array.from({ length: 15 }, (_, k) => { const q = at(k / 14); return [(j / 4 * 2 - 1) * q.w * wide(0.14) * 0.97, 0.14 + q.up, q.z]; })), wood, { region: WEAVE, tile: [9, 2] });
+  m.tube(curve([[0, 0.78, -3.3], [0, 1.02, -3.62], [0, 1.34, -3.76], [0, 1.5, -3.6], [0, 1.52, -3.42]], 5), Array.from({ length: 21 }, (_, i) => 0.1 - 0.035 * i / 20), red, 10);
+  m.ball([0, 1.53, -3.4], [0.09, 0.1, 0.13], yellow, { seg: 12, rows: 8 }); m.tube([[0, 1.52, -3.29], [0, 1.49, -3.16], [0, 1.44, -3.08]], [0.05, 0.035, 0.008], yellow, 8);      // a fish's head at the prow
+  m.tube(curve([[0, 0.75, 3.3], [0, 0.98, 3.62], [0, 1.24, 3.8]], 5), Array.from({ length: 11 }, (_, i) => 0.085 - 0.045 * i / 10), blue, 10);
+  for (const s of [-1, 1]) {
+    for (const z of [-1.5, 1.6]) {
+      const arm = curve([[0, 0.5, z], [s * 0.55, 0.77, z], [s * 1.15, 0.79, z], [s * 1.7, 0.52, z], [s * 2.1, 0.13, z]], 5), cut = [0, 8, 14, 20];
+      cut.slice(0, -1).forEach((c, i) => m.tube(arm.slice(c, cut[i + 1] + 1), arm.slice(c, cut[i + 1] + 1).map((_, k) => 0.056 - 0.001 * (c + k)), i === 1 ? white : red, 8));
+      for (const dz of [-0.03, 0.03]) m.tube(Array.from({ length: 9 }, (_, k) => { const a = k / 8 * TAU; return [s * 2.1 + Math.cos(a) * 0.094, 0.09 + Math.sin(a) * 0.092, z + dz]; }), 0.012, dark, 3, false);      // lashed with cord
+    }
+    m.tube(curve([[s * 2.1, 0.28, -2.95], [s * 2.1, 0.1, -2.4], [s * 2.1, 0.08, 0], [s * 2.1, 0.09, 2.3], [s * 2.1, 0.3, 2.95]], 5), 0.083, bamboo, 10);
   }
-  m.ball([0, 0.42, 2.45], [0.24, 0.26, 0.24], { color: rgb('#c49a55') }, { seg: 10, rows: 6, region: WEAVE });
+  for (const z of [-0.78, 0.43, 1.9]) m.box([0, 0.5, z], [0.82, 0.05, 0.28], wood, { region: WEAVE });
+  m.tube([[0, 0.2, -1.5], [0, 2.1, -1.4], [0, 4.0, -1.3]], [0.052, 0.045, 0.03], bamboo, 10);
+  m.tube([[0.02, 1.68, -1.45], [0.02, 2.02, 0.62]], [0.034, 0.024], bamboo, 8);
+  const luff = [0.03, 1.73, -1.38], head = [0.03, 3.9, -1.3], clew = [0.03, 2.05, 0.56], mix = (a, b, t) => a.map((v, j) => v + (b[j] - v) * t);
+  for (let i = 0; i < 5; i++) m.skin(Array.from({ length: 4 }, (_, r) => { const up = (i + r / 3) / 5; return Array.from({ length: 9 }, (_, k) => { const q = k / 8, p = mix(mix(luff, head, up), mix(clew, head, up), q); p[0] += 0.34 * Math.sin(Math.PI * q) * (1 - up) ** 0.7 * (0.25 + Math.min(1, up * 3) * 0.75); return p; }); }), i % 2 ? white : accent);
+  m.ball([0, 0.42, 2.45], [0.24, 0.26, 0.24], { color: rgb('#c49a55') }, { seg: 18, rows: 10, region: WEAVE });
   return m;
 }
 
@@ -525,17 +560,20 @@ function statue() {
 const glow = { slot: GLOW, color: rgb('#ffc474') };
 const frond = { color: rgb('#d9cf62') };
 
-/// A paper lantern hanging with its middle at `c`.
+/// A paper lantern hanging with its middle at `c`: paper over thin hoops, a lid, a foot and a tassel.
 function lantern(m, c, r) {
-  const ring = (y, w) => ({ c: [c[0], c[1] + y * r, c[2]], rx: w * r, rz: w * r });
-  m.loft([ring(-1.05, 0.45), ring(-0.6, 0.93), ring(0, 1.05), ring(0.6, 0.93), ring(1.05, 0.45)], 10, glow, { caps: false });
-  for (const y of [-1.12, 1.12]) m.loft([ring(y - 0.09, 0.5), ring(y + 0.09, 0.5)], 8, dark);
+  const ring = (y, w) => ({ c: [c[0], c[1] + y * r, c[2]], rx: w * r, rz: w * r }), hoops = 7, rows = hoops * 2;
+  m.loft(Array.from({ length: rows + 1 }, (_, j) => { const y = -1.05 + 2.1 * j / rows; return ring(y, 1.06 * (1 - Math.abs(y / 1.2) ** 2.4) ** 0.5 + (j % 2 ? 0 : 0.018)); }), 22, glow, { caps: false });
+  for (const y of [-1.12, 1.12]) m.loft([ring(y - 0.09, 0.52), ring(y - 0.05, 0.56), ring(y + 0.05, 0.56), ring(y + 0.09, 0.5)], 18, dark);
+  m.tube([[c[0], c[1] - 1.2 * r, c[2]], [c[0], c[1] - 1.5 * r, c[2]]], 0.03 * r, dark, 6);
+  m.loft([ring(-1.5, 0.05), ring(-1.58, 0.13), ring(-1.7, 0.11), ring(-2.3, 0.17)], 10, { color: rgb('#b3201c') });
 }
 
 function lantern_post() {
   const m = new Mesh();
-  m.rod([[0, 0, 0], [0, 2.34, 0]], 0.042, bamboo);
-  m.rod([[0, 2.3, 0], [0.46, 2.36, 0]], 0.024, bamboo);
+  m.tube([[0, 0, 0], [0, 1.2, 0], [0, 2.34, 0]], [0.046, 0.042, 0.036], bamboo, 12);
+  for (let y = 0.3; y < 2.3; y += 0.38) m.loft([[y - 0.012, 0.043], [y, 0.05], [y + 0.012, 0.043]].map(([h, r]) => ({ c: [0, h, 0], rx: r, rz: r })), 12, wood, { caps: false });      // the joints of the bamboo
+  m.tube(curve([[0, 2.2, 0], [0.2, 2.36, 0], [0.48, 2.37, 0]], 4), 0.02, bamboo, 8);
   m.rod([[0.42, 2.35, 0], [0.42, 2.15, 0]], 0.006, dark, 3);
   lantern(m, [0.42, 1.95, 0], 0.17);
   return m;
@@ -590,16 +628,42 @@ function stall() {
 }
 
 function weave(m, r, h) {
-  m.loft([[0, r * 0.72], [h * 0.55, r], [h, r * 0.96]].map(([y, w]) => ({ c: [0, y, 0], rx: w, rz: w })), 12, { color: rgb('#c99f5a') }, { caps: false, region: WEAVE, tile: [6, 1] });
-  m.ball([0, h * 0.8, 0], [r * 0.92, 0.03, r * 0.92], { color: rgb('#7c5b2c') }, { seg: 12, rows: 4 });
+  m.loft([[0, r * 0.7], [h * 0.25, r * 0.88], [h * 0.55, r], [h * 0.8, r * 1.01], [h, r * 0.96]].map(([y, w]) => ({ c: [0, y, 0], rx: w, rz: w })), 28, { color: rgb('#c99f5a') }, { caps: false, region: WEAVE, tile: [6, 1] });
+  m.tube(Array.from({ length: 29 }, (_, k) => [Math.cos(k / 28 * TAU) * r * 0.96, h, Math.sin(k / 28 * TAU) * r * 0.96]), 0.012, { color: rgb('#a87f42') }, 7, false);
+  m.ball([0, h * 0.8, 0], [r * 0.92, 0.03, r * 0.92], { color: rgb('#7c5b2c') }, { seg: 20, rows: 4 });
 }
 
 const heap = (m, n, r, y, put) => { for (let i = 0; i < n; i++) { const a = i * 2.4, d = r * Math.sqrt((i + 0.5) / n); put([Math.cos(a) * d, y + (1 - d / r) * 0.11 + (i % 3) * 0.012, Math.sin(a) * d], a, i); } };
 
+/// Soft hairs standing off a rambutan at `c`.
+function hairs(m, c, r, n, paint) {
+  for (let k = 0; k < n; k++) {
+    const y = 1 - 1.75 * (k + 0.5) / n, a = k * 2.399 + c[0] * 40, f = Math.sqrt(1 - y * y), d = [Math.cos(a) * f, y, Math.sin(a) * f], x = unit(cross(d, [0.3, 1, 0.2])), z = cross(d, x);
+    const foot = [0, 1, 2].map(j => { const t = j / 3 * TAU; return m.vertex(c.map((v, q) => v + d[q] * r * 0.94 + (x[q] * Math.cos(t) + z[q] * Math.sin(t)) * 0.006), [0, 0], paint, [0, 0, 0]); });
+    const tip = m.vertex(c.map((v, q) => v + d[q] * (r + 0.019) + x[q] * 0.006 - (q === 1 ? 0.004 : 0)), [0, 1], paint, [0, 0, 0]);
+    for (let j = 0; j < 3; j++) m.tri(foot[j], foot[(j + 1) % 3], tip, c);
+  }
+}
+
 const BASKETS = {
-  basket_banana: m => heap(m, 9, 0.21, 0.2, (p, a) => { const d = [Math.cos(a) * 0.09, 0, Math.sin(a) * 0.09]; m.rod([sub(p, d), add(p, [0, 0.045, 0]), add(p, d)], 0.026, { color: rgb('#f4c92f') }, 5); }),
-  basket_rambutan: m => heap(m, 22, 0.24, 0.21, (p, a, i) => m.ball(p, [0.05, 0.048, 0.05], { color: rgb(i % 4 ? '#d23a3a' : '#e8733a') }, { seg: 6, rows: 4 })),
-  basket_mangosteen: m => heap(m, 20, 0.24, 0.21, p => { m.ball(p, [0.055, 0.05, 0.055], { color: rgb('#5b1f4e') }, { seg: 7, rows: 5 }); m.ball(add(p, [0, 0.05, 0]), [0.028, 0.008, 0.028], leaf, { seg: 5, rows: 3 }); }),
+  basket_banana: m => {                                                    // hands of bananas, each finger bowed, square-shouldered, dark at both ends
+    for (let h = 0; h < 4; h++) {
+      const a = h * 1.571 + 0.4, out = [Math.cos(a), 0, Math.sin(a)], across = [-out[2], 0, out[0]], crown = [out[0] * 0.02, 0.36 + (h % 2) * 0.025, out[2] * 0.02], yellow = { color: rgb(['#f0c436', '#e9c02e', '#f4cc48', '#dcc23c'][h]) };
+      for (let i = 0; i < 5; i++) {
+        const q = (i - 2) * 0.05, at = (d, y, k) => [0, 1, 2].map(j => crown[j] + out[j] * d + across[j] * q * k + (j === 1 ? y : 0));
+        const line = curve([at(0.015, -0.005, 0.4), at(0.09, 0.012, 0.8), at(0.165, -0.03, 1.05), at(0.205, -0.095, 1.15)], 2);
+        m.tube(line, line.map((_, k) => 0.0215 * Math.min(1, 0.45 + k * 0.42, (line.length - k) * 0.55)), yellow, 7);
+        m.ball(line[line.length - 1], [0.007, 0.009, 0.007], dark, { seg: 4, rows: 2 });
+      }
+      m.ball(crown, [0.032, 0.02, 0.032], { color: rgb('#8a7a34') }, { seg: 9, rows: 5 });
+    }
+  },
+  basket_rambutan: m => heap(m, 20, 0.24, 0.21, (p, a, i) => { const paint = { color: rgb(['#c22f33', '#d23a3a', '#b8282f', '#dd6a35'][i % 4]) }; m.ball(p, [0.046, 0.05, 0.046], paint, { seg: 8, rows: 6 }); hairs(m, p, 0.047, 18, { color: rgb(i % 4 === 3 ? '#d9a03c' : '#d9614a') }); }),
+  basket_mangosteen: m => heap(m, 20, 0.24, 0.21, (p, a, i) => {
+    m.ball(p, [0.054, 0.049, 0.054], { color: rgb(['#4a1a3c', '#5b1f4e', '#401532'][i % 3]) }, { seg: 10, rows: 6 });
+    for (let k = 0; k < 4; k++) { const b = a + k * TAU / 4; m.ball(add(p, [Math.cos(b) * 0.021, 0.046, Math.sin(b) * 0.021]), [0.017, 0.006, 0.017], { color: rgb('#6f8f4a') }, { seg: 5, rows: 2 }); }
+    m.tube([add(p, [0, 0.047, 0]), add(p, [0.004, 0.066, 0.002])], [0.006, 0.005], wood, 3, false);
+  }),
 };
 
 /// A tedung: the ceremonial parasol, its cloth tinted per copy, with a gilded tip and fringe.
@@ -641,13 +705,26 @@ function canang() {
 
 /// Three flooded steps held by earth banks, 18 m wide and 15 m deep, rising towards +z.
 function terrace() {
-  const m = new Mesh(), earth = { color: rgb('#6f6a34') }, grass = { color: rgb('#5c9a35') }, water = { slot: WATER };
+  const m = new Mesh(), earth = { color: rgb('#6b5836') }, turf = { color: rgb('#6d8238') }, water = { slot: WATER }, tufts = ['#7c9140', '#5f7a34', '#94a24c', '#a39a50'].map(c => ({ color: rgb(c) }));
+  const wave = (a, b) => Math.sin(a * 2.3 + b * 5.1) * 0.5 + Math.sin(a * 5.7 + b * 1.7) * 0.3 + Math.sin(a * 0.9 - b) * 0.4;
+  /// A low bank of earth trodden round on top, grass growing along it: from (x0, z0) to (x1, z1), its foot at `y`.
+  const bank = (x0, z0, x1, z1, y, n) => {
+    const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, seed = x0 + z0 * 3;
+    const at = (k, across, up) => { const d = k / n * l, w = k === 0 || k === n ? 0 : wave(d, seed); return [x0 + ux * d - uz * (across * (1 + 0.16 * wave(d * 1.3, seed + 2)) + w * 0.035), y + up * (1 + 0.22 * wave(d * 0.8, seed + 4)), z0 + uz * d + ux * (across * (1 + 0.16 * wave(d * 1.3, seed + 2)) + w * 0.035)]; };
+    for (const [profile, paint] of [[[[-0.27, -0.06], [-0.21, 0.07], [-0.13, 0.135]], earth], [[[-0.13, 0.135], [0, 0.165], [0.13, 0.135]], turf], [[[0.13, 0.135], [0.21, 0.07], [0.27, -0.06]], earth]])
+      m.skin(profile.map(([a, u]) => Array.from({ length: n + 1 }, (_, k) => at(k, a, u))), paint);
+    for (let i = 0; i < l * 6.5; i++) {
+      const k = i / (l * 6.5) * n, p = at(k, wave(i * 1.7, seed) * 0.16, 0.13), a = i * 2.4, h = 0.09 + 0.07 * Math.abs(wave(i * 0.7, seed)), o = [Math.cos(a) * 0.05, h, Math.sin(a) * 0.05], q = [-Math.sin(a) * 0.012, 0, Math.cos(a) * 0.012];
+      const ids = [add(p, q), sub(p, q), add(p, o)].map((v, j) => m.vertex(v, [0, j / 2], tufts[i % 4], [0, 0, 0])); m.tri(...ids);
+    }
+  };
   for (let step = 0; step < 3; step++) {
     const z0 = -7.5 + step * 5, y = 0.16 + step * 0.42;
     m.box([0, y / 2 - 0.02, z0 + 2.5], [18, y, 5], earth);
-    m.sheet([[-8.7, y + 0.02, z0 + 0.35], [8.7, y + 0.02, z0 + 0.35], [8.7, y + 0.02, z0 + 4.75], [-8.7, y + 0.02, z0 + 4.75]], water);
-    for (const [c, s] of [[[0, y + 0.07, z0 + 0.18], [18, 0.14, 0.36]], [[-8.85, y + 0.07, z0 + 2.5], [0.3, 0.14, 5]], [[8.85, y + 0.07, z0 + 2.5], [0.3, 0.14, 5]]]) m.box(c, s, grass, { region: WEAVE, tile: 0.5 });
+    m.sheet([[-8.8, y + 0.02, z0 + 0.2], [8.8, y + 0.02, z0 + 0.2], [8.8, y + 0.02, z0 + 4.9], [-8.8, y + 0.02, z0 + 4.9]], water);
+    bank(-9, z0 + 0.2, 9, z0 + 0.2, y, 40); bank(-8.8, z0, -8.8, z0 + 5, y, 12); bank(8.8, z0, 8.8, z0 + 5, y, 12);
   }
+  bank(-9, 7.4, 9, 7.4, 1.0, 40);
   return m;
 }
 
@@ -843,13 +920,17 @@ const out = fs.mkdtempSync(path.join(os.tmpdir(), 'metacity-models-'));
 const origin = { source: 'original work of the MetaCity project', tool: 'tools/make_models.mjs', license: 'MetaCity project (all rights reserved)' };
 /// Headgear is modelled about the neck joint (0.01 below the point the head grows from).
 const fitted = mesh => { mesh.P = mesh.P.map(([x, y, z]) => [x * HEAD_SCALE, 0.01 + (y - 0.01) * HEAD_SCALE, z * HEAD_SCALE]); return mesh; };
-const PAINTED = { man: paintPeople(false), woman: paintPeople(true) };
+/// Few of them, and one walks right up to them.
+const CLOSE = new Set(['jukung', 'basket_banana', 'basket_rambutan', 'basket_mangosteen', 'lantern_post', 'terrace']);
+const only = process.argv.slice(2);                      // names, to write just those
+const PAINTED = only.length && !only.some(name => /^(man|woman)/.test(name)) ? {} : { man: paintPeople(false), woman: paintPeople(true) };
+const wanted = name => !only.length || only.includes(name);
 const jobs = [
-  ...['man', 'man_shorts', 'woman'].flatMap(kind => {
+  ...['man', 'man_shorts', 'woman'].filter(kind => wanted(kind) || wanted(kind + '_far')).flatMap(kind => {
     const atlas = PAINTED[kind === 'woman' ? 'woman' : 'man'];
     return [[kind, person(kind, 20), 'character', true, atlas], [kind + '_far', person(kind, 8), 'far', true, atlas]];
   }),
-  ...Object.entries(PROPS).map(([name, make]) => [name, name in WORN ? fitted(make()) : name === 'paving' ? make() : grounded(make()), 'prop', false]),
+  ...Object.entries(PROPS).filter(([name]) => wanted(name)).map(([name, make]) => [name, name in WORN ? fitted(make()) : name === 'paving' ? make() : grounded(make()), CLOSE.has(name) ? 'close' : 'prop', false]),
 ];
 for (const [name, mesh, kind, rigged, atlas] of jobs) {
   const file = path.join(out, name + '.glb');

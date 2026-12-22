@@ -53,6 +53,10 @@
   MakeHuman build, and the numbers the shader paints skin, brows, lips, beard and freckles with), `hair.js` (hair as
   layers grown from their own scalp), `human.js` (clothes) and `headwear.js`. The hairline is written twice, in
   `hair.js` and in the shader (`HEAD_GLSL`, `characters.js`): a unit test keeps the two alike.
+- The neighbours have the same bodies as the five: `tailor.js` makes each in a worker, with a second, lighter list of
+  triangles over the same points (`few`) for distance and shadows. Check it in a close picture: a face shows holes first.
+- The story's props come from `node tools/make_models.mjs [names]` (budgets in `prep_asset.mjs`; `close` is for what one
+  stands next to: past its budget the simplifier runs and blurs the colours, so stay under it).
 - Island Story: nothing can be walked or ridden through. `web/js/obstacles.js` works out each shape's footprint from its
   own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
   What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
