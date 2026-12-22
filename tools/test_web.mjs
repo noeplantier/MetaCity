@@ -27,6 +27,8 @@ import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
 import { fitArea, marksOf } from '../web/js/atlas.js';
 import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
+import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/js/cast.js';
+import { Folk, LOCAL_TALK, VISITOR_TALK, far, towards } from '../web/js/folk.js';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -801,7 +803,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the map and the kulkul
@@ -850,4 +852,46 @@ test('the kulkul: reckless riding near people strikes them, calm silences them, 
   assert.equal(story.drive.riding, null, 'the pecalang send the visitor on foot');
   assert.equal(drums(watch.level), 1);
   assert.match(said.at(-1), /pecalang/);
+});
+
+// ---------------------------------------------------------------------------------- who is played, and everyone else
+
+test('five people to play, each with a skin, a build and a first outfit that exists', () => {
+  assert.equal(HEROES.length, 5);
+  assert.equal(new Set(HEROES.map(h => h.id)).size, 5);
+  for (const h of HEROES) assert.ok(HERO_SKINS[h.skin] && ['man', 'woman'].includes(h.body) && STYLES.some(s => s.id === h.style), h.id);
+  assert.ok(STYLES.filter(s => s.group === 'local').length >= 4 && STYLES.filter(s => s.group === 'visitor').length >= 4);
+  for (const s of STYLES) assert.ok(s.name && s.note && s.tone.topKind && s.tone.bottomKind && s.tone.top && s.tone.bottom, s.id);
+});
+
+test('any choice is worn: a damaged one falls back, temple dress is offered to all, a woman is never bare-chested', () => {
+  assert.deepEqual(chosen('nonsense'), { who: 'komang', style: 'adat' });
+  assert.deepEqual(chosen(JSON.stringify({ who: 'lea', style: 'nope' })), { who: 'lea', style: 'nomade' });
+  assert.ok(classic(chosen(null)) && outfit(chosen(null)).role === 'hero');
+  for (const h of HEROES) for (const s of STYLES) {
+    const look = outfit({ who: h.id, style: s.id });
+    assert.equal(look.body, h.body);
+    if (h.body === 'woman') assert.notEqual(look.topKind, 'bare', h.id + ' ' + s.id);
+    if (h.body === 'woman') assert.notEqual(look.gear, 'udeng');
+  }
+  assert.equal(outfit({ who: 'jake', style: 'adat' }).bottomKind, 'sarong');
+  assert.equal(outfit({ who: 'jake', style: 'adat' }).role, 'player');
+});
+
+test('anyone met can be greeted once for a little harmony, and asked the way', () => {
+  assert.equal(towards({ x: 0, z: 0 }, 0, { x: 0, z: -10 }), 'tout droit devant toi');
+  assert.equal(towards({ x: 0, z: 0 }, 0, { x: 10, z: 0 }), 'sur ta droite');
+  assert.equal(towards({ x: 0, z: 0 }, Math.PI / 2, { x: 10, z: 0 }), 'tout droit devant toi');
+  assert.deepEqual([far(10), far(143), far(1240)], ['à deux pas', 'à 140 m', 'à 1,2 km']);
+  assert.ok(LOCAL_TALK.length >= 5 && VISITOR_TALK.length >= 4);
+  const gained = [], story = { s: { x: 0, z: 0 }, heading: 0, now: 0, stage: { extras: [{ x: 1, z: 1 }], walkers: [] }, gain: h => (gained.push(h), ['+1 Pawongan']), toast() {}, ui() {}, save() {},
+    target: () => ({ x: 0, z: -300 }), quest: () => ({ title: 'Le marché' }), atlas: { pin: null }, w: { redraw() {} } };
+  const folk = new Folk(story), p = folk.nearest(0, 0, 3);
+  assert.equal(p.kind, 'extra');
+  const hello = folk.talk(p), greet = hello.choices.find(c => c.label === 'Om Swastiastu');
+  greet.go(); greet.go();
+  assert.equal(gained.length, 1, 'kindness counts once a person');
+  const way = hello.choices.find(c => c.label === 'Demander le chemin').go();
+  assert.match(way.text, /Le marché.*300 m.*tout droit/);
+  assert.deepEqual(story.atlas.pin, { x: 0, z: -300, title: 'Le marché' });
 });
