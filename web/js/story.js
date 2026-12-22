@@ -15,12 +15,14 @@ import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
+import { Obstacles } from './obstacles.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TAU = Math.PI * 2;
 const WALK = 3.4, RUN = 7.2;      // metres per second
-const RADIUS = 0.5;               // the character's body
+const RADIUS = 0.5;               // the character's body, along a house
+const BODY = 0.3;                 // and past anything else
 const REACH = 3.8;                // how close one stands to talk
 const HEIGHT = 1.72;              // metres
 const MAP_RADIUS = 120;           // metres from the centre to the edge of the mini-map
@@ -109,6 +111,8 @@ export class Story {
     this.savedAt = 0;
     this.talking = null;
     this.near = null;
+    this.obstacles = new Obstacles(this.w, (x, z) => (this.town.scene?.clearings || []).some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
+    (this.town.scene?.solids || []).forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: this.w.ground(o.x, o.z), top: 1.2, ...o }));
     this.s = this.load();
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
@@ -168,20 +172,8 @@ export class Story {
   /// The x of the waterline at depth z; the sea is west of it. A town without a measured shore has none.
   shoreline(z) { return this.town.shore ? shoreX(this.town.shore, z) : -Infinity; }
 
-  /// Is there a wall, a roof or one of the town's things at (x, y, z)?
-  solidAt(x, y, z) {
-    if (this.w.solid(x, z) && this.w.inside(x, y, z)) return true;
-    return !!this.stage?.layer.models.size && this.solids().some(o => (o.r ? Math.hypot(x - o.x, z - o.z) < o.r + 0.05 : Math.abs(x - o.x) < o.hw && Math.abs(z - o.z) < o.hd));
-  }
-
-  /// The things one bumps into, without those that were driven away.
-  solids() {
-    if (this.solidList?.gone !== this.gone.size) {
-      const at = new Set([...this.gone].map(p => p.x + ',' + p.z));
-      this.solidList = { gone: this.gone.size, list: this.town.scene.solids.filter(o => !at.has(o.x + ',' + o.z)) };
-    }
-    return this.solidList.list;
-  }
+  /// Is there a wall, a roof or anything else at (x, y, z)?
+  solidAt(x, y, z) { return (this.w.solid(x, z) && this.w.inside(x, y, z)) || !!this.obstacles.hit(x, z, 0.05); }
 
   // ------------------------------------------------------------------------------ save and load
 
@@ -480,22 +472,38 @@ export class Story {
     }
   }
 
-  /// Is a stall, gate, statue or paddy of the town's places there, with a body's room around it?
-  blocked(x, z) {
-    if (!this.stage?.layer.models.size) return false;                     // nothing drawn, nothing to bump into
-    const inside = (o, px, pz) => (o.r ? Math.hypot(px - o.x, pz - o.z) < o.r + RADIUS : Math.abs(px - o.x) < o.hw + RADIUS && Math.abs(pz - o.z) < o.hd + RADIUS);
-    return this.solids().some(o => inside(o, x, z) && !inside(o, this.s.x, this.s.z));       // whoever is inside may walk out
-  }
-
-  /// Land with a body's room around it: no sea, no wall within reach.
-  open(x, z) {
-    if (!this.land(x, z) || this.blocked(x, z)) return false;
+  /// Land with a body's room around it: no sea, no wall, nothing standing there. `from`: where the one who asks stands.
+  open(x, z, from = null) {
+    if (!this.land(x, z) || this.obstacles.hit(x, z, BODY, from)) return false;
     for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false;
     return true;
   }
 
+  /// Whether one can get anywhere from (x, z), and is not shut in a yard whose gate is closed.
+  roams(x, z, step = 0.5, enough = 3200) {
+    const seen = new Set(['0:0']), queue = [[0, 0]];
+    while (queue.length && seen.size < enough) {
+      const [i, j] = queue.pop();
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        const key = a + ':' + b;
+        if (!seen.has(key) && this.open(x + a * step, z + b * step)) { seen.add(key); queue.push([a, b]); }
+      }
+    }
+    return seen.size >= enough;
+  }
+
+  /// The nearest spot to (x, z) one can walk away from.
+  wayOut(x, z) {
+    if (this.open(x, z) && this.roams(x, z)) return [x, z];
+    for (let r = 1; r < 60; r += 1.5) for (let k = 0; k < 12; k++) {
+      const a = k / 12 * TAU + r, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (this.open(px, pz) && this.roams(px, pz)) return [px, pz];
+    }
+    return [this.town.start.x, this.town.start.z];
+  }
+
   free(x, z) {
-    return this.open(x, z) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9) && !this.stage?.crowds(x, z, this.s.x, this.s.z) && !this.drive?.bump(x, z, RADIUS * 0.8, this.s.x, this.s.z);
+    return this.open(x, z, this.s) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9) && !this.stage?.crowds(x, z, this.s.x, this.s.z) && !this.drive?.bump(x, z, RADIUS * 0.8, this.s.x, this.s.z);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -507,11 +515,20 @@ export class Story {
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45);
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt), sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
-    let d = reach;
-    for (let t = 0.8; t <= reach; t += 0.5) {
+    // never behind a house or a gate, nor inside anything; what hides only part of them, a trunk or a post, may stand between
+    const sides = [0, 0.32, -0.32], hidden = [0, 0, 0];
+    let d = 1;
+    for (let t = 1; t; t = t < reach && Math.min(t + 0.25, reach)) {
       const at = [x - hx * cp * t, eyeLine + sp * t, z - hz * cp * t];
-      if (w.inside(...at) || (ride && at[1] < w.ground(at[0], at[2]) + 2 && this.drive.walled(at[0], at[2], 0.35))) { d = Math.max(2.2, t - 0.5); break; }
+      sides.forEach((off, i) => { hidden[i] ||= this.obstacles.inside(at[0] + hz * off, at[1], at[2] - hx * off, 0.02, false) ? t : 0; });
+      if (w.inside(...at)) { d = Math.max(1, Math.min(d, t - 0.5)); break; }
+      if (hidden.every(Boolean)) { d = Math.max(1, Math.min(d, Math.max(...hidden) - 0.4)); break; }
+      if (!this.obstacles.inside(...at)) d = t;
     }
+    // it comes in at once, and goes back out gently after having been held in
+    const was = this.held, moved = was && Math.hypot(x - was.x, z - was.z) > 3;
+    if (was && !moved && d > was.d + 0.09) d = was.d + 0.09;
+    this.held = d < reach - 0.01 ? { d, x, z } : null;
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
     this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5] };
@@ -833,8 +850,9 @@ export class Story {
       this.lookOf = tone => look(tone, SKINS);
       this.playerLook = this.lookOf(this.playerTone);
       for (const n of this.crowd) n.look = look(n.tone, SKINS);
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { area: this.town.area, shoreline: z => this.shoreline(z) }), SKINS);
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, shoreline: z => this.shoreline(z) }), SKINS);
       await this.stage.load();
+      if (!this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
     } catch (error) { this.stageError = String(error); }
   }
@@ -865,7 +883,7 @@ export class Story {
     if (!this.garden && this.stage.ready) {                  // once the places are there to be kept clear of
       const room = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
-      if (this.stage.wild) { this.garden.forEach(p => this.stage.wild.grow({ ...p, size: p.kind === 'banana' ? 1.15 : 1, y: ground(p.x, p.z) })); this.garden = []; }
+      if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
     this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());

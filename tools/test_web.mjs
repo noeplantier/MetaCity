@@ -33,6 +33,9 @@ import { CARS, carHalf } from '../web/js/cars.js';
 import { SCOOTERS } from '../web/js/scooters.js';
 import { LEFT, NAMES, RIDER_KINDS, TURN, fit, seated, typeOf } from '../web/js/riding.js';
 import { build } from '../web/js/ridework.js';
+import { Obstacles, footprint } from '../web/js/obstacles.js';
+import { ENV_PROPS, PLACE_PROPS } from '../web/js/props3d.js';
+import { islandShapes } from '../web/js/island.js';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -299,21 +302,64 @@ test('headlights are for what drives', () => {
   for (const kind of ['person', 'walker', 'train', 'boat', 'lamp']) assert.ok(!LIT.has(kind), kind);
 });
 
-test('the street clutter is solid, and walls in no neighbour and no procession', () => {
-  const { scene, npcs } = TOWNS.Canggu;
-  const loose = new Set(['scooter', 'parked_van', 'crates', 'pot_plant', 'warung_table', 'trash', 'umbul']);
-  const clutter = scene.props.filter(p => loose.has(p.model));
-  assert.ok(clutter.length >= 40, `${clutter.length} things stand about`);
-  const solids = clutter.map(p => scene.solids.find(s => s.r && s.x === p.x && s.z === p.z));
-  assert.ok(solids.every(Boolean), 'each one takes its room');
-  const path = scene.procession.path;
-  for (const s of solids) {
-    for (const n of npcs) assert.ok(Math.hypot(n.x - s.x, n.z - s.z) > s.r + 0.6, `(${s.x}, ${s.z}) crowds ${n.id}`);
-    path.forEach((a, i) => {
-      const b = path[(i + 1) % path.length], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.max(0, Math.min(1, ((s.x - a[0]) * dx + (s.z - a[1]) * dz) / (dx * dx + dz * dz)));
-      assert.ok(Math.hypot(s.x - a[0] - dx * f, s.z - a[1] - dz * f) > s.r + 0.3, `(${s.x}, ${s.z}) stands in the procession's way`);
-    });
+/// A town's own places as obstacles, from the models it is drawn with.
+function placed(scene) {
+  const flat = { things: {}, trees: new Float32Array(0), posts: new Float32Array(0), ground: () => 0 }, ways = new Obstacles(flat), feet = {};
+  for (const p of scene.props) {
+    if (p.area || p.y > 0.3 || LEFT[p.model]) continue;
+    const file = path.join(WEB, 'assets/models', p.model + '.glb'), made = { ...ENV_PROPS, ...PLACE_PROPS }[p.model];
+    if (!feet[p.model]) {
+      if (!made && !fs.existsSync(file)) continue;                    // a plant: wild.js grows it
+      const model = made ? made() : decodeModel(new Uint8Array(fs.readFileSync(file)).buffer);
+      feet[p.model] = footprint(model.position, { index: model.index });
+    }
+    ways.add(feet[p.model], p);
   }
+  return { ways, feet };
+}
+
+test('a footprint is what a body meets between the knee and the head', () => {
+  const box = (x0, x1, y0, y1, z0, z1) => { const v = [x0, x1].flatMap(x => [y0, y1].flatMap(y => [z0, z1].map(z => [x, y, z]))), out = []; for (const [a, b, c, d] of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) for (const k of [a, b, c, a, c, d]) out.push(...v[k]); return out; };
+  const [crate, ...rest] = footprint(new Float32Array(box(-0.5, 0.5, 0, 1, -0.3, 0.3)));
+  assert.equal(rest.length, 0, 'a closed box is one full block, not four sides');
+  crate.forEach((v, i) => assert.ok(Math.abs(v - [0, 0, 0.5, 0.3, 1][i]) < 0.02, crate.join()));
+  assert.deepEqual(footprint(new Float32Array(box(-2, 2, 0, 0.2, -2, 2))), [], 'a step is stepped over');
+  assert.deepEqual(footprint(new Float32Array(box(-2, 2, 2.1, 2.4, -2, 2))), [], 'a roof is walked under');
+  const posts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([x, z]) => box(x - 0.05, x + 0.05, 0, 2.2, z - 0.05, z + 0.05)), shelter = footprint(new Float32Array([...posts, ...box(-1.3, 1.3, 2.2, 2.4, -1.3, 1.3)]));
+  assert.equal(shelter.length, 4, 'four posts and room between them');
+  assert.ok(shelter.every(b => b[4] > 2.3), 'and what each one carries counts in its height');
+});
+
+test('everything the town puts on the ground stands in the way, but in nobody\'s', () => {
+  const { scene, npcs } = TOWNS.Canggu, { ways, feet } = placed(scene);
+  for (const name of ['candi_bentar', 'meru', 'statue', 'tedung', 'stall', 'crates', 'pot_plant', 'warung_table', 'trash', 'umbul', 'penjor', 'lantern_post', 'warung_sign', 'atm', 'terrace', 'jukung']) assert.ok(feet[name]?.length, `one walks through ${name}`);
+  const { path: way } = scene.procession;
+  way.forEach((a, i) => {
+    const b = way[(i + 1) % way.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2);
+    for (let k = 0; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; assert.equal(ways.hit(x, z, 0.25), null, `something stands in the procession's way at ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+  });
+  for (const n of npcs) if (n.id !== 'nengah') assert.equal(ways.hit(n.x, n.z, 0.3), null, `${n.id} is walled in`);      // she stands behind her stall
+});
+
+test('walls, gates, trunks and posts are solid as they are drawn: turned, stretched and shut', () => {
+  const fine = fineShapes(), plain = islandShapes(), at = (x, z, long, angle, tall = 1, paint = 0) => [x, 0, z, long, angle, tall, paint];
+  for (const name of ['wall', 'pillar', 'gate', 'post', 'shrine', 'parasol', 'warung', 'farmer', 'flags', 'shade', 'loungers', 'boards', 'jukung', 'penjor', 'altar', 'vendor', 'temple23', 'temple35']) assert.ok(footprint(fine[name] || plain[name], { stride: 7 }).length, name);
+  const w = { things: { wall: new Float32Array(at(100, 100, 6, Math.PI / 2)), gate: new Float32Array(at(140, 100, 1, 0)), scooter: new Float32Array(at(180, 100, 1, 0)), plinth: new Float32Array(at(220, 100, 8, 0, 0.45, 5 * 20 + 0.3)) },
+    trees: new Float32Array([100, 0, 140, 1, 0, 6, 0, 140, 0, 140, 1, 0, 5, 0]), posts: new Float32Array([200, 140, 204, 140]), ground: () => 0 };
+  const o = new Obstacles(w, (x, z) => x === 140 && z === 140);
+  for (let z = 97.2; z <= 102.8; z += 0.2) assert.ok(o.hit(100, z, 0), `the wall has a hole at ${z.toFixed(1)}`);
+  assert.equal(o.hit(100, 104, 0.3), null);
+  assert.equal(o.hit(101.5, 100, 0.3), null);
+  for (let x = 138.8; x <= 141.2; x += 0.1) assert.ok(o.hit(x, 100, 0.3), `one slips through the gate at ${x.toFixed(1)}`);
+  assert.ok(o.hit(180, 100.8, 0) && !o.hit(180.8, 100, 0.3), 'a parked scooter is long, not round');
+  assert.ok(o.hit(223.9, 102.4, 0) && !o.hit(220, 103, 0.3), 'a house\'s foot takes its own length and depth');
+  assert.ok(o.hit(100, 140.3, 0) && !o.hit(101.5, 140, 0.3), 'a trunk, not its crown');
+  assert.equal(o.hit(140, 140, 0.3), null, 'the bush the town cleared away is gone');
+  assert.ok(o.hit(202, 140.2, 0.3) && !o.hit(205, 140, 0.3));
+  assert.equal(o.hit(100.45, 100, 0.3, { x: 100.4, z: 100 }), null, 'whoever is too close may step back');
+  assert.ok(o.hit(100.35, 100, 0.3, { x: 100.4, z: 100 }), 'not closer');
+  assert.ok(o.inside(101.2, 4.5, 140) && !o.inside(101.2, 4.5, 140, 0.3, false), 'a camera keeps out of the leaves');
+  assert.ok(o.inside(140, 3.5, 100, 0.02) && !o.inside(100, 1.9, 100), 'it looks over a wall, not through a gate\'s roof');
 });
 
 test('a placed thing is drawn when one of its copies is near, wherever the others stand', () => {
@@ -363,8 +409,8 @@ test('a painted colour comes through the tone curve as it was given', () => {
   }
 });
 
-const camera = (wide, inside = () => false) => {
-  const story = { s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
+const camera = (wide, inside = () => false, things = () => false) => {
+  const story = { obstacles: { inside: things }, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
   Story.prototype.follow.call(story);
   return story.pose;
 };
@@ -381,6 +427,9 @@ test('on a wide screen the story opens to 60 degrees and the character keeps the
 
 test('the camera still comes in before a wall', () => {
   for (const wide of [false, true]) assert.ok(behind(camera(wide, (x, y, z) => z > 3)) < 3.2);
+  assert.ok(behind(camera(true, undefined, (x, y, z) => z > 3 && z < 3.4)) < 3.2, 'and before a gate, which would hide the one played');
+  assert.ok(behind(camera(false, undefined, (x, y, z) => Math.abs(x) < 0.15 && z > 3 && z < 3.4)) > 7.4, 'a post may pass between');
+  assert.ok(behind(camera(false, undefined, (x, y, z, room, leaves = true) => leaves && z > 5)) < 5.4, 'it stops short of a tree\'s leaves');
 });
 
 const islander = { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e0679a', bottomKind: 'sarong', bottom: '#2d5c8a', sandals: '#c9a56a', accent: '#ff9bb8', flower: '#fff4d6', gear: 'udeng' };

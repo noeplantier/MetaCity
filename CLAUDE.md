@@ -49,6 +49,9 @@
   family temples (`temple23` to `temple35`, also drawn into the plan map so their yards stay built
   ground), and the penjors, altars and vendor carts along the lanes (`furniture.js` hands them to
   `props`). It is typical layout, not surveyed.
+- Island Story: nothing can be walked or ridden through. `web/js/obstacles.js` works out each shape's footprint from its
+  own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
+  What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.

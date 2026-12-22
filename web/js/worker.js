@@ -2857,11 +2857,12 @@ function build(buffer, city, pois = [], profile = null) {
   const raised = bridges(tiles, tileAt, district.bridges, city, open, ground, district.roads);
   const free = raised.length ? occupancy(standing, [...district.roads, ...raised], district.water) : open;
   // in Bali the pools come first, so that nothing is planted or parked in them
+  const posts = city === BALI ? [] : null;                  // the lines on the ground nobody walks through (bali.js: feet)
   const clear = city === BALI
-    ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props }) : free;
+    ? baliPools({ tiles, tileAt, buildings: standing, free, ground, props, posts }) : free;
   const trees = plant(city, standing, district.roads, district.greens, clear, ground);
   furnishKit(kit, district.roads, free, ground, look);
-  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props });
+  furnish(details, detailAt, district.roads, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props, posts });
   const kerbMeshes = new Map();
   kerbs(kerbMeshes, detailAt, district.roads, ground, city, !!district.terrain);
   if (city === BALI) {
@@ -2870,7 +2871,7 @@ function build(buffer, city, pois = [], profile = null) {
       tiles, tileAt, props, buildings: standing, roads: district.roads, greens: district.greens,
       free: clear, ground, bounds, near: baliNeighbours(standing), paddies: !district.terrain,
       beach: (x, z) => beaches.some(g => inRing(x, z, g.ring)),
-      wet: wetness(district.water),
+      wet: wetness(district.water), posts,
     });
   }
   quays(tiles, tileAt, district.shores, city);
@@ -2946,6 +2947,7 @@ function build(buffer, city, pois = [], profile = null) {
              quays: district.shores.length > 0 },
     trees,
     props: props ? props.pack() : {},
+    posts: new Float32Array(posts || []),
     kit: kit.pack(),
     lanes: { coords: new Float32Array(lanes), starts: new Uint32Array(laneStarts), kinds: new Uint8Array(laneKinds),
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },

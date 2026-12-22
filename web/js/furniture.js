@@ -8,17 +8,21 @@ const GREEN_PARIS = [38, 74, 56], RED_LONDON = [186, 24, 30];
 /// (x, z), the way its street leaves it (dx, dz), how far back the traffic must stop, and where
 /// the red, amber and green lenses are (x, y, z each).
 function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
-  const { tube, painted, M, ROAD_WIDTH, random, props } = kit;
+  const { tube, painted, M, ROAD_WIDTH, random, props, posts } = kit;
+  const drawn = [];                                  // with `posts`: each tile drawn in, and where it stood before, to find what is in the way
   const signals = [];
   const info = { seed: 0, style: 0, flags: 0 };
   const rnd = random(4177);
   const pick = list => list[Math.floor(rnd() * list.length)];
+
+  const settle = () => { for (const [mesh, from] of drawn.splice(0)) feet(mesh, from, posts); };
 
   /// Draws at (x, z) in a frame of its own: u along the street, w towards the roadway.
   const spot = (x, z, ux, uz, wx, wz) => {
     const mesh = tiles[tileAt(x, z)];
     mesh.base = ground ? ground(x, z) : 0;
     mesh.tint = null;
+    if (posts) { settle(); drawn.push([mesh, mesh.index.length]); }
     const at = (u, w) => [x + ux * u + wx * w, z + uz * u + wz * w];
     const P = (u, y, w) => { const [px, pz] = at(u, w); return [px, y, pz]; };
     const box = (u, w, long, wide, y0, y1, colour, mat = M.LEAD) =>
@@ -279,5 +283,6 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
     }
     signals.push(node[0], node[1], dx, dz, back, ...lens.flatMap(([u, y]) => { const [px, , pz] = s.P(u, y, 0.2); return [px, s.mesh.base + y, pz]; }));
   }
+  settle();
   furnish.signals = signals;
 }
