@@ -194,9 +194,9 @@ class Plant {
 /// How each plant is built, close up (`near`) and from further off. Sizes in metres, before the plant's own size.
 const BUILD = {
   broad(p, near, rnd) {                               // a mango or a rain tree: a heavy crown on a few limbs
-    p.limb([[0, -0.15, 0, 0.44], [0.02, 0.35, 0, 0.3], [0.1, 1.4, 0.06, 0.24], [0.04, 2.5, 0.12, 0.22], [0, 3.3, 0.05, 0.2]], near ? 9 : 5, BARK, 0, 2, 2);
+    p.limb([[0, -0.15, 0, 0.44], [0.02, 0.35, 0, 0.3], [0.1, 1.4, 0.06, 0.24], [0.04, 2.5, 0.12, 0.22], [0, 3.3, 0.05, 0.2]], near ? 12 : 5, BARK, 0, 2, 2);
     const clumps = [[0, 5.5, 0, 1.75], [2.1, 4.5, 0.7, 1.45], [-1.9, 4.6, -1.0, 1.5], [0.5, 4.5, 2.1, 1.35], [-0.6, 4.7, -2.2, 1.35], [-1.5, 4.9, 1.5, 1.25], [1.5, 5.0, -1.5, 1.3], [0.7, 6.2, 0.8, 1.15], [-0.8, 6.1, -0.5, 1.1]];
-    for (const [x, y, z] of clumps.slice(0, 7)) p.limb([[0, 3.05, 0.05, 0.16], [x * 0.4, 3.75, z * 0.4, 0.11], [x * 0.85, y - 0.4, z * 0.85, 0.045]], near ? 6 : 3, BARK, 0.1, 1, 2);
+    for (const [x, y, z] of clumps.slice(0, 7)) p.limb([[0, 3.05, 0.05, 0.16], [x * 0.4, 3.75, z * 0.4, 0.11], [x * 0.85, y - 0.4, z * 0.85, 0.045]], near ? 7 : 3, BARK, 0.1, 1, 2);
     for (const [x, y, z, r] of clumps) {
       const n = near ? 17 : 4;
       for (let i = 0; i < n; i++) {
@@ -217,10 +217,10 @@ const BUILD = {
     }
   },
   frangipani(p, near, rnd) {                         // bare forked limbs, a rosette of leaves and flowers at every tip
-    p.limb([[0, -0.1, 0, 0.24], [0.03, 0.4, 0, 0.17], [0, 1.15, 0, 0.14]], near ? 8 : 5, BARK, 0, 1, 1.4);
+    p.limb([[0, -0.1, 0, 0.24], [0.03, 0.4, 0, 0.17], [0, 1.15, 0, 0.14]], near ? 12 : 5, BARK, 0, 1, 1.4);
     for (let i = 0; i < 5; i++) {
       const a = i * 1.257 + 0.3, r = 0.95 + (i % 2) * 0.3, y = 2.35 + (i % 3) * 0.28, elbow = [Math.cos(a) * r * 0.62, 1.8, Math.sin(a) * r * 0.62];
-      p.limb([[0, 1.05, 0, 0.1], [...elbow, 0.075], [Math.cos(a) * r, y, Math.sin(a) * r, 0.05]], near ? 6 : 3, BARK, 0.05, 1, 1.4);
+      p.limb([[0, 1.05, 0, 0.1], [...elbow, 0.075], [Math.cos(a) * r, y, Math.sin(a) * r, 0.05]], near ? 8 : 3, BARK, 0.05, 1, 1.4);
       for (let j = 0; j < 3; j++) {
         const b = a + (j - 1) * 0.95, tip = [Math.cos(a) * r + Math.cos(b) * 0.42, y + 0.28 + (j === 1 ? 0.2 : 0), Math.sin(a) * r + Math.sin(b) * 0.42];
         if (near) p.limb([[...elbow, 0.055], [Math.cos(a) * r * 0.9, y - 0.1, Math.sin(a) * r * 0.9, 0.05], [...tip, 0.035]], 5, BARK, 0.1, 1, 1.4);
@@ -235,7 +235,7 @@ const BUILD = {
 /// A coconut palm: a ringed trunk that swells at the foot and leans, fronds arching all round, the lowest dying back.
 function coco(p, near, rnd, tall, lean, thick, reach) {
   const trunk = Array.from({ length: near ? 9 : 4 }, (_, i, all = near ? 8 : 3) => { const t = i / all; return [lean * t * t, tall * t - (i ? 0 : 0.1), 0.1 * Math.sin(t * 4), thick * (i ? 0.86 - 0.36 * t : 1.35)]; });
-  p.limb(trunk, near ? 9 : 5, PALMBARK, 0.12, 1, 2.2);
+  p.limb(trunk, near ? 10 : 5, PALMBARK, 0.12, 1, 2.2);
   const n = near ? 20 : 11, top = [lean, tall, 0.1 * Math.sin(4)];
   for (let i = 0; i < n; i++) {
     const age = i / (n - 1), a = i * 2.399;                                             // the youngest stand up, the oldest hang
@@ -293,7 +293,9 @@ void main() {
   vNormal = turn * aNormal;
   vLook = vec4(aLook.xyz, aLight);
   vTint = aKind.y;
-  float far = uFade.y > 0.0 ? smoothstep(uFade.x, uFade.y, distance(uEye.xz, aPlace.xz)) : 0.0;
+  // each plant changes form whole, at a distance of its own within the band: no plant is left half of each, speckled
+  float own = 0.04 + 0.92 * fract(sin(dot(aPlace.xz, vec2(12.9898, 78.233))) * 43758.5453);
+  float far = uFade.y > 0.0 ? step(own, (distance(uEye.xz, aPlace.xz) - uFade.x) / (uFade.y - uFade.x)) : 0.0;
   vGone = uFade.z > 0.5 ? 1.0 - far : far;
   gl_Position = vGone > 0.999 ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProj * vec4(vWorld, 1.0);
 }`;
@@ -317,9 +319,8 @@ out vec4 outColor;
 void main() {
   vec4 t = leaf(dFdx(vLook.xy), dFdy(vLook.xy));
   if (t.a < 0.42) discard;
-  if (vGone > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < vGone) discard;
-  float near = distance(vWorld, uEye);                 // what hangs before one's eyes parts
-  if (near < 3.2 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(1.0, 3.2, near)) discard;
+  if (vGone > 0.5) discard;
+  if (distance(vWorld, uEye) < 1.7) discard;          // what would brush the eye is cut cleanly, not left as a spray of dots
   int layer = int(vLook.z + 0.5);
   bool bark = layer == 5 || layer == 6;
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld);
@@ -456,7 +457,7 @@ export class Wild {
       if (!form.list.length) return;
       this.send(form, planes);
       if (!form.count) return;
-      gl.uniform3f(program.at('uFade'), ...(fade ? [this.reach[0] - 3, this.reach[0], i] : [0, 0, 0]));
+      gl.uniform3f(program.at('uFade'), ...(fade ? [this.reach[0] - 6, this.reach[0], i] : [0, 0, 0]));
       gl.bindVertexArray(form.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, form.corners, form.count);
       if (stats) { stats.draws++; stats.tris += form.corners / 3 * form.count; }
