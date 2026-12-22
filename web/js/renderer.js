@@ -1041,6 +1041,45 @@ void main() {
 
 // Water mask. Beyond the mapped square a river runs straight on for a while, the sea for good.
 const WETLIB = `
+// The story's beach, its few centimetres of relief: wind ripples on dry sand, and people's footprints in trails that
+// wander, left and right in turn, a heel, the ball of the foot and the toes pressed in and a rim of sand pushed up.
+// \`dry\` is 1 where the swell has not been; \`fine\` the metres one pixel spans. \`print\` says how deep a foot went.
+float beachRelief(vec2 p, float dry, float fine, out float print) {
+  vec2 wind = vec2(0.8, 0.6);
+  float ph = dot(p, wind) / 0.11 + noise(p * 0.9) * 3.0 + noise(p * 3.1) * 0.6;
+  float rip = pow(0.5 + 0.5 * sin(ph * 6.2832), 1.7) * 0.007 * dry * smoothstep(0.3, 0.6, noise(p * 0.21 + 3.0) + 0.2)
+            * (1.0 - smoothstep(0.012, 0.035, fine));
+  float h = rip + (noise(p * 0.55) - 0.5) * 0.06 * (1.0 - smoothstep(0.08, 0.3, fine));
+  print = 0.0;
+  if (fine > 0.05) return h;
+  vec2 base = floor(p / 7.0 - 0.5);
+  for (int i = 0; i < 4; i++) {
+    vec2 cell = base + vec2(float(i & 1), float(i >> 1));
+    float hc = hash21(cell + 17.0);
+    if (hc < 0.42) continue;
+    float ang = hash21(cell + 5.0) * 6.2832;
+    vec2 dir = vec2(cos(ang), sin(ang)), side_ = vec2(-dir.y, dir.x);
+    vec2 q = p - (cell + 0.5 + (vec2(hash21(cell + 1.0), hash21(cell + 2.0)) - 0.5) * 0.5) * 7.0;
+    float along = dot(q, dir), across = dot(q, side_) + 0.45 * sin(along * 0.23 + hc * 9.0);
+    if (abs(along) > 5.5 || abs(across) > 0.3) continue;
+    float k = floor(along / 0.37), lr = mod(k, 2.0) * 2.0 - 1.0;
+    if (hash21(vec2(k, hc * 31.0)) > 1.0 - smoothstep(5.5, 3.0, abs(along)) * 0.92) continue;    // fewer towards the ends
+    vec2 f = vec2(along - (k + 0.5) * 0.37, (across - lr * 0.095) * lr);
+    float turn = (hash21(vec2(k, hc)) - 0.5) * 0.3;
+    f = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * f;
+    float heel = length((f - vec2(-0.085, 0.0)) / vec2(0.048, 0.037));
+    float ball = length((f - vec2(0.055, 0.01)) / vec2(0.058, 0.045));
+    float toes = length((f - vec2(0.122, 0.004)) / vec2(0.02, 0.045));
+    float bowl = 1.0 - smoothstep(0.0, 1.05, min(heel, ball));
+    float foot = max(bowl * bowl * (3.0 - 2.0 * bowl), (1.0 - smoothstep(0.0, 1.0, toes)) * 0.6);
+    float edge = min(min(heel, ball), toes);
+    float rim = smoothstep(0.8, 1.15, edge) * (1.0 - smoothstep(1.15, 1.9, edge));
+    float depth = mix(0.004, 0.008, dry);
+    h += -depth * foot + depth * 0.35 * rim;
+    print = max(print, foot);
+  }
+  return h;
+}
 float wetAt(sampler2D info, vec4 box, vec2 p) {
   float near = texture(info, (p - box.xy) * box.zw).g;
   vec2 lo = box.xy + 220.0, hi = box.xy + 1.0 / box.zw - 220.0;     // just past the last buildings
@@ -1278,14 +1317,26 @@ void main() {
         vec2 u = textureGrad(uSurf, vec3(a / 11.0, 2.0), ax / 11.0, ay / 11.0).rg;
         albedo = mix(vec3(0.62, 0.55, 0.45), vec3(0.51, 0.455, 0.38), smoothstep(0.3, 0.7, noise(p * 0.07) * 0.7 + noise(p * 0.4) * 0.3)) * (1.0 + (s.r - 0.5) * 0.75 + (u.r - 0.5) * 0.55);
         albedo = mix(albedo, vec3(0.80, 0.76, 0.68), s.g * 0.45);
-        vec2 pr = p / vec2(0.62, 0.74), pc = floor(pr), pf = (fract(pr) - 0.5 - 0.35 * (vec2(hash21(pc), hash21(pc + 3.0)) - 0.5)) * vec2(0.62, 0.74);
-        float trodden = closeUp > 0.0 ? step(0.52, noise(p * 0.13 + 7.0)) * step(0.45, hash21(pc + 9.0)) * closeUp * (1.0 - far) : 0.0;
-        if (trodden > 0.0) {
-        float ta = hash21(floor(p / 5.0)) * 6.2832; pf = mat2(cos(ta), sin(ta), -sin(ta), cos(ta)) * pf;
-        float print_ = 1.0 - smoothstep(0.6, 1.0, length(pf / vec2(0.15, 0.065)));
-        albedo *= 1.0 - trodden * (0.30 * print_ - 0.16 * (1.0 - smoothstep(0.0, 0.4, abs(length(pf / vec2(0.17, 0.08)) - 1.05))));
+        float wet = smoothstep(0.10, 0.36, info.b) * step(-19.0, out_), dry = 1.0 - smoothstep(0.04, 0.16, info.b);
+        if (closeUp > 0.0 && far < 0.9) {               // the relief, lit by the sun across its slopes
+          float fine = max(wp.x, wp.y), pr;
+          float h0 = beachRelief(p, dry, fine, pr);
+          // its slope from how it changes between neighbouring pixels: one evaluation, not three
+          mat2 J = mat2(dx, dy);
+          vec2 g = abs(determinant(J)) > 1e-12 ? inverse(transpose(J)) * vec2(dFdx(h0), dFdy(h0)) : vec2(0.0);
+          vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+          float lit = clamp(dot(n, uSunDir) / max(uSunDir.y, 0.25), 0.6, 1.4);
+          albedo *= mix(1.0, lit, closeUp * (1.0 - far));
+          albedo *= 1.0 - pr * closeUp * mix(0.05, 0.16, wet);               // a print in wet sand is darker, it holds water
+          mirror = max(mirror, pr * wet * 0.3 * closeUp);
         }
-        float wet = smoothstep(0.10, 0.36, info.b) * step(-19.0, out_);
+        // the high-water line: dried weed, bits of wood and husk; and shells, broken white, all over the dry sand
+        float line_ = smoothstep(0.03, 0.06, info.b) * (1.0 - smoothstep(0.08, 0.12, info.b)) * step(-19.0, out_);
+        float weed = smoothstep(0.55, 0.75, noise(p * 2.2) * 0.7 + noise(p * 9.0) * 0.3) * line_;
+        albedo = mix(albedo, mix(vec3(0.16, 0.14, 0.09), vec3(0.30, 0.22, 0.13), noise(p * 14.0)), weed * 0.85 * (1.0 - far));
+        vec2 sc = floor(p / 0.09);
+        float shell = step(0.995 - line_ * 0.03, hash21(sc + 61.0)) * (1.0 - smoothstep(0.3, 0.9, length(fract(p / 0.09) - 0.5) * 2.0)) * closeUp * (1.0 - far);
+        albedo = mix(albedo, vec3(0.86, 0.82, 0.74), shell * 0.6);
         albedo *= mix(vec3(1.0), vec3(0.50, 0.51, 0.54), wet);
         mirror = max(mirror, 0.62 * smoothstep(0.26, 0.44, info.b) * step(-19.0, out_));
       } else albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
