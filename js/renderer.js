@@ -473,7 +473,7 @@ void main() {
     else if (style == 13) shape = vec4(0.25, 0.75, 0.24, 0.80);
     else if (style == 7) shape = vec4(0.28, 0.72, 0.10, 0.82);
     else if (style == 3 || style == 4) shape = vec4(0.30, 0.70, 0.16, 0.84);
-    else if (style == 5 || style == 6) shape = vec4(0.30, 0.70, 0.02, 0.64);
+    else if (style == 5 || style == 6) shape = uStyle > 0.5 && uCity == 4 ? vec4(0.34, 0.66, 0.29, 0.65) : vec4(0.30, 0.70, 0.02, 0.64);   // the story: a window at sill height
     float win = band(x, shape.x, shape.y, wx) * band(y, shape.z, shape.w, wf) * inside * mix(0.45, 1.0, lodMid);
     float frame = band(x, shape.x - 0.06, shape.y + 0.06, wx) * band(y, shape.z - 0.05, shape.w + 0.05, wf) * inside - win;
     vec3 frameColor = style == 13 || style == 10 ? uLookTrim : style == 5 || style == 6 ? vec3(0.36, 0.22, 0.12) : mix(base * 0.72, uLookTrim, 0.25);
@@ -545,6 +545,77 @@ void main() {
       float frieze = 1.0 - smoothstep(0.34, 0.34 + wy, below);
       float carving = band(vUV.x / 0.36, 0.3, 0.7, wuv.x / 0.36) * band(below / 0.34, 0.25, 0.75, wy / 0.34);
       albedo = mix(albedo, mix(vec3(0.66, 0.34, 0.24), vec3(0.86, 0.66, 0.30), carving * near), frieze);
+    }
+    if (uCity == 4 && uStyle > 0.5 && near > 0.02) {
+      // The story, close by: the window as built. A wall 0.3 m thick, its sides lit or shaded by the sun, which throws
+      // the edge of the opening onto a teak frame; glass louvres before a dark room, a carved vent above them; two
+      // louvred shutters folded back against the wall, and a stone sill.
+      float hw = (shape.y - shape.x) * 0.5 * s, lo = shape.z * fh, hi = shape.w * fh;
+      vec2 at = vec2((fract(x) - 0.5) * s, fract(y) * fh);                       // metres from the middle, above the floor
+      float ax = wuv.x + 0.004, ay = wy + 0.004, D = 0.3;
+      vec2 look = slide / 0.22;                                                // how far a point 1 m back seems to move
+      float lN = dot(uSunDir, N);
+      vec2 toSun = vec2(dot(uSunDir, T), uSunDir.y) / max(lN, 0.05);
+      vec2 pin = at - look * D;                                                // where the eye meets the frame's plane
+      float hole = (1.0 - smoothstep(hw - ax, hw + ax, abs(at.x))) * smoothstep(lo - ay, lo + ay, at.y) * (1.0 - smoothstep(hi - ay, hi + ay, at.y)) * inside;
+      float back = (1.0 - smoothstep(hw - ax, hw + ax, abs(pin.x))) * smoothstep(lo - ay, lo + ay, pin.y) * (1.0 - smoothstep(hi - ay, hi + ay, pin.y));
+      // which side of the opening the eye meets first where it does not reach the frame
+      float tx = abs(pin.x) > hw ? (hw - abs(at.x)) / max(abs(look.x), 1e-3) : 9.0;
+      float ty = pin.y < lo ? (at.y - lo) / max(look.y, 1e-3) : pin.y > hi ? (hi - at.y) / max(-look.y, 1e-3) : 9.0;
+      vec3 sideN = tx < ty ? -sign(pin.x) * T : pin.y < lo ? vec3(0.0, 1.0, 0.0) : vec3(0.0, -1.0, 0.0);
+      vec3 sideC = base * (0.36 + 0.6 * max(dot(sideN, uSunDir), 0.0) * step(0.0, lN)) * (0.9 + 0.1 * noise(at * 9.0 + seed));
+      vec2 q = pin + toSun * D;                                                // the sun through the opening, onto the frame
+      float sunIn = lN > 0.0 ? (1.0 - smoothstep(hw - 0.02, hw + 0.02, abs(q.x))) * smoothstep(lo - 0.02, lo + 0.02, q.y) * (1.0 - smoothstep(hi - 0.02, hi + 0.02, q.y)) : 0.0;
+      // on the frame's plane: teak stiles and rails, a mullion between two casements, a transom under the vent
+      float pick = hash21(pane + seed * 2.3);
+      vec3 teak = pick < 0.7 ? vec3(0.40, 0.23, 0.11) : vec3(0.18, 0.30, 0.24);
+      float v = (pin.y - lo) / (hi - lo), tr = 0.74;
+      float wood = 1.0 - (1.0 - smoothstep(hw - 0.075 - ax, hw - 0.065 + ax, abs(pin.x))) * smoothstep(0.065 - ay, 0.075 + ay, pin.y - lo) * (1.0 - smoothstep(hi - 0.075 - ay, hi - 0.065 + ay, pin.y));
+      wood = max(wood, (1.0 - smoothstep(0.025 - ax, 0.025 + ax, abs(pin.x))) * step(v, tr));
+      wood = max(wood, 1.0 - smoothstep(0.022 - ay, 0.022 + ay, abs(pin.y - lo - tr * (hi - lo))));
+      vec3 frameC = teak * (0.82 + 0.3 * noise(vec2(pin.x * 3.0, pin.y * 40.0) + seed)) * (0.9 + 0.1 * sign(pin.y - lo - tr * (hi - lo)));
+      // the room behind, further back still: a dark floor and wall, and on some a curtain half drawn
+      vec2 room = at - look * 2.4;
+      vec3 inner = mix(vec3(0.035, 0.03, 0.028), vec3(0.13, 0.10, 0.075), smoothstep(-0.6, 0.8, room.y - lo + 0.9) * (1.0 - smoothstep(1.4, 2.4, room.y)));
+      float drawn = pick > 0.45 ? smoothstep(0.0, 0.03, (pick > 0.72 ? room.x : -room.x) + hw * 0.2) : 0.0;
+      inner = mix(inner, mix(vec3(0.62, 0.52, 0.36), vec3(0.42, 0.18, 0.14), fract(pick * 7.0)) * (0.55 + 0.25 * sin(room.x * 48.0)), drawn * 0.8);
+      // glass louvres: blades 0.1 m apart, each tilted, a little lighter on top, held at the ends by clips
+      float blade = fract((pin.y - lo) / 0.1), slat = smoothstep(0.0, 0.08, blade) * (1.0 - smoothstep(0.9, 1.0, blade));
+      vec3 glassC = mix(inner, inner + vec3(0.05, 0.06, 0.07), blade) * (0.55 + 0.45 * slat);
+      glassC += mix(uSkyLow, uSkyTop, 0.35) * (0.10 + 0.16 * blade) * slat + vec3(0.5) * (1.0 - smoothstep(0.0, 0.1, abs(blade - 0.12))) * 0.22;   // the sky in each blade, and its bright edge
+      glassC = mix(glassC, vec3(0.55, 0.56, 0.58), (1.0 - smoothstep(0.012, 0.02, abs(abs(pin.x) - hw + 0.11))) * (1.0 - slat * 0.6) * 0.7);
+      // the vent: a lattice of small square holes in carved wood
+      vec2 cell = fract(vec2(pin.x, pin.y - lo - tr * (hi - lo)) / 0.09) - 0.5;
+      float holeV = step(max(abs(cell.x), abs(cell.y)), 0.26) * step(abs(cell.x) + abs(cell.y), 0.36);
+      vec3 ventC = mix(frameC * 1.05, vec3(0.03), holeV);
+      vec3 frameP = mix(v < tr ? glassC : ventC, frameC, wood);
+      frameP *= mix(0.55, 1.05, sunIn);
+      float glassM = (1.0 - wood) * step(v, tr);
+      albedo = mix(albedo, mix(sideC, frameP, back), hole * near);
+      gloss = mix(gloss, back * glassM * 0.9, hole * near);
+      emissive *= mix(1.0, back * glassM, hole * near);
+      // two shutters folded back, standing 4 cm off the wall: louvres in a frame, and their shadow beside them
+      float ws = min(hw, s * 0.5 - hw - 0.06);
+      if (ws > 0.2) {
+        float sx = abs(at.x) - hw - 0.04;                                       // across a shutter from its hinge
+        float leafS = smoothstep(-ax, ax, sx) * (1.0 - smoothstep(ws - ax, ws + ax, sx)) * smoothstep(lo - ay, lo + ay, at.y) * (1.0 - smoothstep(hi - ay, hi + ay, at.y)) * inside;
+        vec2 thrown = at + clamp(toSun * 0.04, -0.07, 0.07);
+        float sxc = abs(thrown.x) - hw - 0.04;
+        float shade = lN > 0.0 ? step(0.0, sxc) * step(sxc, ws) * step(lo, thrown.y) * step(thrown.y, hi) * inside : 0.0;
+        float lou = fract((at.y - lo) / 0.055);
+        float rails = max(1.0 - smoothstep(0.045 - ax, 0.045 + ax, min(sx, ws - sx)), 1.0 - smoothstep(0.05 - ay, 0.05 + ay, min(at.y - lo, hi - at.y)));
+        vec3 shutter = teak * mix(0.62 + 0.5 * smoothstep(0.1, 0.7, lou) * (1.0 - smoothstep(0.75, 0.95, lou)), 1.0, rails);
+        albedo = mix(albedo, albedo * 0.58, shade * (1.0 - leafS) * near);
+        albedo = mix(albedo, shutter, leafS * near);
+        gloss *= 1.0 - leafS * near;
+      }
+      // the sill: a stone slab 7 cm thick standing 8 cm out, and the shadow under it
+      float sillX = 1.0 - smoothstep(hw + 0.08 - ax, hw + 0.08 + ax, abs(at.x));
+      float sill = sillX * smoothstep(lo - 0.07 - ay, lo - 0.07 + ay, at.y) * (1.0 - smoothstep(lo - ay, lo + ay, at.y)) * inside;
+      float under = sillX * (1.0 - smoothstep(0.0, clamp(0.08 * -toSun.y, 0.02, 0.1) + ay, lo - 0.07 - at.y)) * step(at.y, lo - 0.07) * inside;
+      vec3 paras = vec3(0.72, 0.68, 0.59) * (0.88 + 0.2 * noise(at * 14.0 + seed));
+      albedo = mix(albedo, albedo * 0.6, under * near);
+      albedo = mix(albedo, paras * mix(1.0, 1.18, smoothstep(lo - 0.02, lo, at.y)), sill * near);
     }
     if (style == 13 && cols > 2.5 && mod(seed, 3.0) < 0.5 && y > 1.0 && x > 0.6 && x < 2.6) {   // fire escape
       float thin = 1.0 - clamp(wy * 2.4 - 0.25, 0.0, 1.0);

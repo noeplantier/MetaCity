@@ -1094,7 +1094,30 @@ layout(location = 4) in vec2 aUv;
 uniform mat4 uViewProj, uBones[13];
 uniform vec4 uExpr;     // talk, smile, surprise, blink
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
+uniform float uFloor;   // the ground under the figure
 mat4 bone() { return uBones[int(aData.y)] * (1.0 - aData.w) + uBones[int(aData.z)] * aData.w; }
+// A sarong hangs from the hips and swings towards one thigh. Standing and walking it keeps that; once both thighs come
+// up (sitting, squatting, kneeling, astride) it lies along both thighs and wraps both shins instead, and what would go
+// under the ground rests on it. Its middle goes with the two legs at once.
+float draped = 0.0;
+mat4 cloth() {
+  mat4 b = bone();
+  draped = 0.0;
+  int z = int(aData.z + 0.5);
+  if (int(aData.y + 0.5) != 0 || (z != 7 && z != 9)) return b;
+  vec3 up = normalize(uBones[0][1].xyz);
+  float raised = smoothstep(0.8, 0.42, max(dot(normalize(uBones[7][1].xyz), up), dot(normalize(uBones[9][1].xyz), up)));
+  draped = raised * smoothstep(0.97, 0.84, aPos.y);
+  if (draped <= 0.0) return b;
+  float f = clamp(0.5 + aPos.x / 0.19, 0.0, 1.0), low = smoothstep(0.6, 0.4, aPos.y);
+  mat4 lap = uBones[9] * (1.0 - f) + uBones[7] * f, shins = uBones[10] * (1.0 - f) + uBones[8] * f;
+  return b * (1.0 - draped) + (lap * (1.0 - low) + shins * low) * draped;
+}
+vec4 dressed(mat4 m, vec3 pos) {
+  vec4 w = m * vec4(pos, 1.0);
+  if (draped > 0.0) w.y = mix(w.y, max(w.y, uFloor + 0.012), draped);
+  return w;
+}
 `;
 const CREW_VS = SKINNED + `
 out vec3 vWorld, vNormal, vColor, vLocal;
@@ -1127,8 +1150,8 @@ void main() {
     float hang = clamp((0.96 - aPos.y) / 0.85, 0.0, 1.0);
     pos.z += sin(aPos.y * 14.0 - uMove.y * 2.0 + aPos.x * 16.0) * 0.008 * hang * uMove.x;
   }
-  mat4 m4 = bone();
-  vec4 world = m4 * vec4(pos, 1.0);
+  mat4 m4 = cloth();
+  vec4 world = dressed(m4, pos);
   vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = pos; vUv = aUv; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
@@ -1319,7 +1342,7 @@ uniform float uGround;
 void main() {
   int m = int(aData.x + 0.5);
   if (m == 7 || m == 8 || m == 9 || m == 10 || m == 12) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-  vec4 world = bone() * vec4(aPos, 1.0);
+  vec4 world = dressed(cloth(), aPos);
   vec3 sun = normalize(vec3(uSun.x, max(uSun.y, 0.45), uSun.z));
   world.xyz -= sun * ((world.y - uGround) / sun.y);                   // thrown flat on the ground, away from the sun
   world.y = uGround + 0.045;
@@ -1540,11 +1563,12 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
     const each = (program, closeOnly) => {
-      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove');
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor');
       if (uTex) gl.uniform1i(uTex, 5);
       this.list.forEach((p, i) => {
         if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
         gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
+        if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
         if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
