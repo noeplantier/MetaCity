@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-41';                      // the same name as in sw.js
+const CACHE = 'metacity-web-42';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -222,6 +222,7 @@ async function open(city, district) {
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
     if (ticket !== loading) return;
     const ground = groundFrom(geo.terrain);
+    if (STORY && city.id === 'denpasar') { const [{ tidy }, { TOWNS }] = await Promise.all([import('./tidy.js'), import('./story-data.js')]); tidy(geo, ground, TOWNS[TOWN]?.area); }       // nothing stands in a wall on the island walk
     renderer.load(geo, district.mood, city.id, district.id);
     // A new district starts at the device's sharp target; it must not inherit a degraded
     // resolution/shadow/traffic budget from a heavier district visited just before it.
@@ -424,6 +425,7 @@ const storyWorld = {
   get traffic() { return traffic; },
   get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
   get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
+  get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, solid: this.solid }; },       // centre lines and houses, for the surface of the streets (roads.js)
   get posts() { return current.geo.posts; },                  // the lines on the ground nobody walks through, four numbers each
   get blooms() { return current.geo.props?.bloom; },
   get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)

@@ -15,13 +15,14 @@ import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
+import { EASY, RUN, WALK } from './gait.js';
+import { held, LASTS } from './gestures.js';
 import { Crowd } from './crowd.js';
 import { Obstacles } from './obstacles.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TAU = Math.PI * 2;
-const WALK = 3.4, RUN = 7.2;      // metres per second
 const RADIUS = 0.5;               // the character's body, along a house
 const BODY = 0.3;                 // and past anything else
 const REACH = 3.8;                // how close one stands to talk
@@ -145,6 +146,7 @@ export class Story {
     this.immersive = false;
     this.told = null;
     this.running = false;
+    this.speed = 0;                                       // metres per second, on foot
     $('story').hidden = false;
     document.querySelector('#story-hud small').textContent = 'Island Story · ' + this.town.id;
     document.title = 'MetaCity · Island Story — ' + this.town.id;
@@ -424,7 +426,7 @@ export class Story {
     this.now = now;
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, moved = driven === null ? this.walk(dt) : driven;
-    if (driven !== null) this.moving = false;
+    if (driven !== null) { this.moving = false; this.speed = 0; }
     const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
     this.sound.step(now);
     this.bazaar.step(dt);
@@ -451,14 +453,24 @@ export class Story {
   walk(dt) {
     const go = this.intent();
     const { pace, run, off } = this.drunk.gait();
-    this.moving = go.mag > 0.05 && !this.drunk.held && (!this.play.now || this.play.now.id === 'kite');
-    this.running = go.run && run;
-    if (!this.moving) { this.phase *= 0.8; return false; }
+    const held = this.drunk.held || (this.play.now && this.play.now.id !== 'kite'), wants = go.mag > 0.05 && !held;
+    if (held) this.speed = 0;
+    if (wants) this.running = go.run && run;
     if (off) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
-    const speed = (this.running ? RUN : WALK) * go.mag * pace;
-    this.heading = turnTo(this.heading, Math.atan2(go.dx, -go.dz), dt * 14);
-    this.phase += dt * speed * gait(this.running ? 'run' : 'walk', this.playerTone).rate;
-    this.slide(go.dx * speed * dt, go.dz * speed * dt);
+    // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
+    const course = wants ? Math.atan2(go.dx, -go.dz) : this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
+    const aim = wants ? (this.running ? RUN : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))) : 0;
+    this.speed += Math.max(-dt * (this.speed > 2.4 ? 10 : 5.5), Math.min(dt * (this.running ? 6.5 : 4.2), aim - this.speed));
+    this.heading = turnTo(this.heading, course, dt * (8.5 - 0.9 * Math.min(5, this.speed)));
+    this.moving = wants || this.speed > 0.08;
+    if (!this.moving) { this.speed = 0; this.running = false; return wants || aside > 0.01; }
+    const x = this.s.x, z = this.s.z, h = this.heading;
+    this.slide(Math.sin(h) * this.speed * dt, -Math.cos(h) * this.speed * dt);
+    const gone = Math.hypot(this.s.x - x, this.s.z - z);
+    this.phase += gone * gait('walk', this.playerTone, this.speed / EASY).rate;                       // legs turn with the ground covered: none against a wall
+    this.stuck = gone < this.speed * dt * 0.3 ? (this.stuck || 0) + dt : 0;
+    if (dt > 0 && gone < this.speed * dt * 0.5) this.speed = Math.max(gone / dt, this.speed - dt * 14);
+    if (this.stuck > 0.15) this.moving = false;                         // stopped by something: one stands before it, not in the middle of a step
     return true;
   }
 
@@ -468,9 +480,20 @@ export class Story {
     const climb = (x, z) => Math.abs(this.w.ground(x, z) - this.w.ground(s.x, s.z)) < 0.55;     // steeper than about 65 degrees is a wall
     for (let i = 0; i < n; i++) {
       if (this.free(s.x + sx, s.z + sz) && climb(s.x + sx, s.z + sz)) { s.x += sx; s.z += sz; }
+      else if (this.open(s.x + sx, s.z + sz, s) && this.stepRound(sx, sz, climb)) continue;
       else if (this.free(s.x + sx, s.z) && climb(s.x + sx, s.z)) s.x += sx;
       else if (this.free(s.x, s.z + sz) && climb(s.x, s.z + sz)) s.z += sz;
     }
+  }
+
+  /// Only people in the way: round them, by the side one began on.
+  stepRound(sx, sz, climb) {
+    const s = this.s, side = this.side || 1;
+    for (const a of [side * 0.7, side * 1.2, side * 1.6, -side * 0.7, -side * 1.2, -side * 1.6]) {
+      const x = s.x + sx * Math.cos(a) - sz * Math.sin(a), z = s.z + sx * Math.sin(a) + sz * Math.cos(a);
+      if (this.free(x, z) && climb(x, z)) { s.x = x; s.z = z; this.side = Math.sign(a); return true; }
+    }
+    return false;
   }
 
   /// Land with a body's room around it: no sea, no wall, nothing standing there. `from`: where the one who asks stands.
@@ -541,7 +564,7 @@ export class Story {
   eyeView() {
     const { x, z } = this.s, c = this.cam, w = this.w, yaw = c.yaw;
     const fx = Math.sin(yaw), fz = -Math.cos(yaw), look = clamp(0.3 - c.pitch, -0.85, 0.75);
-    const bob = this.moving ? 0.014 * Math.abs(Math.sin(this.phase)) : 0;
+    const bob = this.moving ? -(0.012 + 0.004 * this.speed) * Math.cos(2 * this.phase) * Math.min(1, this.speed) : 0;
     const eye = [x + fx * 0.16, w.ground(x, z) + 1.6 + bob, z + fz * 0.16];
     const pose = { eye, target: [eye[0] + fx * Math.cos(look) * 10, eye[1] + Math.sin(look) * 10, eye[2] + fz * Math.cos(look) * 10], near: 0.16 };
     if (this.play?.now?.id === 'kite') this.play.lookUp(pose);
@@ -583,8 +606,12 @@ export class Story {
     if (Math.hypot(at.x - this.s.x, at.z - this.s.z) < (st.target.r || 6)) this.advance();
   }
 
+  /// Something done with the hands, seen on the character: 'eat', 'drink', 'take', 'photo'. `hold`: what is in the palm.
+  act(state, hold = null) { this.acting = { state, hold, since: this.now, until: this.now + LASTS[state] * 1000 }; this.w.redraw(); }
+
   /// Takes the photo: a flash, then the step is done.
   shoot() {
+    this.act('photo', 'hold_phone');
     this.flashUntil = this.now + 420;
     this.advance();
   }
@@ -592,6 +619,7 @@ export class Story {
   advance() {
     const q = this.quest(), st = q.steps[this.s.step];
     if (st.found) this.toast(st.found, 5200);
+    if (st.type === 'goto' && st.prop) this.act('take');
     this.s.step++;
     if (this.s.step >= q.steps.length) this.complete(q); else this.ui();
     this.save();
@@ -820,16 +848,17 @@ export class Story {
       if (near && !n.wasNear && d > REACH * 0.8) n.waveUntil = this.now + 2200;
       n.wasNear = d < 13;
       n.walking = false;
+      const was = n.speed || 0; n.speed = Math.max(0, was - dt * 3);
       if (near || this.talking === n) { n.heading = turnTo(n.heading, Math.atan2(dx, -dz), 0.12); continue; }
       if (!r || !r.to) { n.heading = turnTo(n.heading, n.face, 0.12); continue; }
       if (n.rest > 0) { n.rest -= dt; continue; }
       const goal = n.leg ? n.home : [n.home[0] + r.to[0], n.home[1] + r.to[1]], gx = goal[0] - n.x, gz = goal[1] - n.z, gd = Math.hypot(gx, gz);
       if (gd < 0.4) { n.leg ^= 1; n.rest = r.rest; continue; }
-      const step = Math.min(gd, 1.1 * dt), nx = n.x + gx / gd * step, nz = n.z + gz / gd * step;
+      const step = Math.min(gd, (n.speed = Math.min(EASY, Math.max(0.15, 1.3 * Math.sqrt(gd)), was + dt * 1.8)) * dt), nx = n.x + gx / gd * step, nz = n.z + gz / gd * step;
       if (!this.open(nx, nz) || Math.hypot(nx - this.s.x, nz - this.s.z) < 1.1) { n.leg ^= 1; n.rest = r.rest; continue; }
       n.x = nx; n.z = nz;
       n.heading = turnTo(n.heading, Math.atan2(gx, -gz), dt * 6);
-      n.phase += dt * 1.1 * gait('walk', n.tone).rate;
+      n.phase += step * gait('walk', n.tone, n.speed / EASY).rate;
       n.walking = true;
       busy = busy || d < 45;
     }
@@ -858,13 +887,21 @@ export class Story {
   actors() {
     const t = this.now / 1000, stride = phase => phase / (Math.PI * 2) * 1.15;             // seconds into the walk clip
     const moving = state => state === 'walk' || state === 'run';
-    const mine = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
-    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, t, time: moving(mine) ? stride(this.phase) : t };
+    const mine = this.moving ? (this.speed > 2.3 ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
+    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, pace: this.speed / (mine === 'run' ? RUN : EASY), t, time: moving(mine) ? stride(this.phase) : t };
+    if (this.acting && (this.now > this.acting.until || this.speed > 0.5 || this.drive?.riding)) this.acting = null;
+    if (mine !== 'walk' && mine !== 'run') {
+      if (this.acting) Object.assign(you, { state: this.acting.state, clip: 'idle', phase: (this.now - this.acting.since) / 1000, hold: this.acting.hold });
+      else if (this.atlas?.open) Object.assign(you, { state: 'phone', clip: 'idle', hold: 'hold_phone' });
+      else if (mine === 'wave') you.phase = 1.4 - (this.waveUntil - this.now) / 1000;
+      const to = this.talking?.x !== undefined ? this.talking : this.near; if (to && to.x !== undefined && !to.till) you.gaze = to;
+    }
     const ride = this.drive?.rider();
     if (ride) Object.assign(you, ride, { clip: ride.state }); else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); }
     return [you, ...this.crowd.map((n, i) => {
       const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
-      return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: n.phase, t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9 };
+      if (state === 'idle' && n.tone?.role === 'youth' && Math.sin((t + i * 1.9) * 0.33) > -0.25) return { npc: n, x: n.x, z: n.z, heading: n.heading, state: 'phone', clip: 'idle', phase: 0, t: t + i * 1.9, time: t + i * 1.9, hold: 'hold_phone' };
+      return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: state === 'wave' ? 1.4 - (n.waveUntil - this.now) / 1000 : n.phase, pace: Math.max(0.1, (n.speed || EASY) / EASY), t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9 };
     })];
   }
 
@@ -895,7 +932,7 @@ export class Story {
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye));
     this.stage.rides?.gather(this);
-    props.push(...Crowd.loads(others));
+    props.push(...Crowd.loads(others), ...held(actors));
     this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
     this.stage.frame(this.now, this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));

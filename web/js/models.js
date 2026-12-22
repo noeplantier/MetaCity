@@ -13,6 +13,7 @@ import { footprint } from './obstacles.js';
 import { Rides } from './rides.js';
 import { LEFT } from './riding.js';
 import { PLAY_PROPS } from './activities.js';
+import { HELD_PROPS } from './gestures.js';
 import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
@@ -394,10 +395,10 @@ export class Stage {
     const names = [...new Set((this.spec.props || []).map(p => p.model).filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS })) this.layer.register(name, make());
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS, ...HELD_PROPS })) this.layer.register(name, make());
     const r = this.layer.renderer;
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
-    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden()));
+    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden()), this.world.streets);
     if (r.scene) this.refined = new Refined(r, this.world.things);
     if (r.scene) this.rides = new Rides(r);
     this.arrange();

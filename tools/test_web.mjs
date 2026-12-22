@@ -21,6 +21,8 @@ import { PLANTS, plant as growShape } from '../web/js/wild.js';
 import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
 import { dressed, personShape, gait, posture, skeleton } from '../web/js/characters.js';
+import { EASY, RUN, Steps, cycle, measured } from '../web/js/gait.js';
+import { GESTURES, PALM, wrist } from '../web/js/gestures.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { FLOATS, KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
@@ -452,11 +454,10 @@ test('a figure stays within its triangle budget, near and far', () => {
 
 test('a walking figure swings each arm against its leg and keeps a foot on the ground', () => {
   const look = dressed('putu', { ...islander, bottomKind: 'trousers' });
-  for (const phase of [0.4, 1.3, 2.9, 4.4]) {
-    const p = posture('walk', look, 1, phase);
-    assert.ok(p.al * p.tl <= 0 && p.ar * p.tr <= 0 && p.tl * p.tr <= 0);
-    assert.ok(Math.abs(skeleton(p).sole) < 0.12);
-  }
+  const steps = Array.from({ length: 48 }, (_, i) => posture('walk', look, 1, i / 48 * Math.PI * 2)), mean = k => steps.reduce((s, p) => s + p[k], 0) / 48;
+  const along = (a, b) => { const [x, y] = [mean(a), mean(b)], c = steps.reduce((s, p) => s + (p[a] - x) * (p[b] - y), 0), d = Math.sqrt(steps.reduce((s, p) => s + (p[a] - x) ** 2, 0) * steps.reduce((s, p) => s + (p[b] - y) ** 2, 0)); return c / d; };
+  assert.ok(along('al', 'tl') < -0.8 && along('ar', 'tr') < -0.8 && along('tl', 'tr') < -0.8, 'an arm goes with the other side\'s leg');
+  for (const p of steps) assert.ok(Math.abs(skeleton(p).sole) < 0.12);
   for (let t = 0; t < 30; t += 0.5) {                    // at rest the weight goes from one leg to the other: both feet stay down, and where they are
     const { bones, sole } = skeleton(posture('idle', look, t, 0));
     for (const [m, x] of [[bones[11], 0.095], [bones[12], -0.095]]) {
@@ -503,17 +504,51 @@ test('the crowd: everyone dressed and named, on their way, out of the walls, and
   assert.deepEqual(new Crowd({}, () => false).step(0, [0, 0], source([row(0, 0, 0.97)])), [], 'nobody is drawn inside a wall');
 });
 
-test('the foot on the ground hardly slides, walking or running', () => {
-  const at = (m, x, z) => [m[1] * x + m[9] * z + m[13], m[2] * x + m[10] * z + m[14]];
-  for (const [state, look, most] of [['walk', { role: 'player' }, 0.4], ['run', { role: 'player' }, 0.55], ['walk', { role: 'youth' }, 0.4], ['walk', { role: 'player', bottomKind: 'sarong' }, 0.5]]) {
-    const points = phase => { const { bones } = skeleton(posture(state, look, 1, phase)); return [[11, 0.095], [12, -0.095]].flatMap(([i, x]) => [-0.045, 0.13].map(z => at(bones[i], x, z))); };
-    let slip = 0;                                        // as a share of the speed: 1 for legs that move over the ground as if it were ice
-    for (let i = 0; i < 48; i++) {
-      const now = points(i / 48 * Math.PI * 2), next = points(i / 48 * Math.PI * 2 + 0.01), low = now.reduce((best, p, k) => (p[0] < now[best][0] ? k : best), 0);
-      slip += Math.abs((next[low][1] - now[low][1]) / 0.01 * gait(state, look).rate + 1) / 48;
-    }
-    assert.ok(slip < most, `${state} ${look.role} slips ${slip.toFixed(2)}`);
+test('the stride is a human one: hips and knees bend as measured, at a human cadence', () => {
+  const D = 180 / Math.PI;
+  for (const [v, kind, hip, knee, low, high] of [[1.1, 'walk', 4, 5, 95, 120], [1.6, 'walk', 5, 5, 115, 140], [4.8, 'run', 6, 11, 155, 185]]) {
+    const c = cycle(v), N = c.legs.length, off = (of, joint) => D * Math.sqrt(c.legs.reduce((s, l, i) => s + (l[of] - measured(kind, joint, i / N, c.off)) ** 2, 0) / N);
+    assert.ok(off('thigh', 'hip') < hip, `${v} m/s: the hip is ${off('thigh', 'hip').toFixed(1)} degrees off`);
+    assert.ok(off('knee', 'knee') < knee, `${v} m/s: the knee is ${off('knee', 'knee').toFixed(1)} degrees off`);
+    const pace = v / c.long * 120; assert.ok(pace > low && pace < high, `${v} m/s: ${pace.toFixed(0)} steps a minute`);
+    assert.ok(c.legs.every(l => l.knee > 0 && l.knee < 2.1), 'a knee never bends backwards');
   }
+  assert.ok(cycle(1.6).legs.every((l, i, all) => l.down || all[(i + 32) % 64].down), 'walking, a foot is always down');
+  assert.ok(cycle(4.8).legs.some((l, i, all) => !l.down && !all[(i + 32) % 64].down), 'running, there is a moment in the air');
+  for (let v = 0.2; v < 5.2; v += 0.1) { const a = cycle(v).long, b = cycle(v + 0.1).long; assert.ok(b > a - 0.02 && b - a < 0.24, `the stride jumps at ${v.toFixed(1)} m/s`); }
+});
+
+/// Walks someone over the ground at 60 frames a second and says how far the feet that are down slide.
+function trek(plan, look = { role: 'player' }) {
+  const feet = new Steps(), at = { x: 0, z: 0, heading: 0, size: 1, ground: 0 }, dt = 1 / 60, held = [null, null]; let phase = 0, slid = 0, sunk = 0, last = null;
+  for (const [seconds, v, turn] of plan) for (let i = 0; i < seconds * 60; i++) {
+    at.heading += turn * dt; at.x += Math.sin(at.heading) * v * dt; at.z -= Math.cos(at.heading) * v * dt; phase += v * dt * gait('walk', look, v / EASY).rate;
+    const p = posture(v > 2.3 ? 'run' : v > 0.05 ? 'walk' : 'idle', look, 1, phase, v / (v > 2.3 ? RUN : EASY)), { bones, sole } = skeleton(p), drop = feet.settle(bones, p, at, dt, () => 0);
+    const sh = Math.sin(at.heading), ch = Math.cos(at.heading);
+    [[11, 0.095], [12, -0.095]].forEach(([b, x], k) => {
+      const f = feet.feet[k], pitch = (k ? p.fr : p.fl) || 0, m = bones[b], z = pitch < 0 ? -0.045 : 0.13, q = [0, 1, 2].map(j => m[j] * x + m[8 + j] * z + m[12 + j]), w = [at.x - ch * q[0] + sh * q[2], at.z - sh * q[0] - ch * q[2]];
+      if (f.down && !f.step) { if (held[k] && Math.sign(pitch) === held[k].s) slid = Math.max(slid, Math.hypot(w[0] - held[k].w[0], w[1] - held[k].w[1])); if (!held[k] || Math.sign(pitch) !== held[k].s) held[k] = { w, s: Math.sign(pitch) }; sunk = Math.max(sunk, Math.abs(q[1] - sole - drop)); } else held[k] = null;
+    });
+    last = { feet, bones };
+  }
+  return { slid, sunk, last };
+}
+test('a foot that is down stays where it was put: straight on, in a bend, and once stopped', () => {
+  const straight = trek([[3, 1.6, 0]]), bend = trek([[1, 1.6, 0], [2, 1.6, 0.9]]), run = trek([[1, 1.6, 0], [2, 4.8, 0]]), sarong = trek([[3, 1.6, 0]], { role: 'player', bottomKind: 'sarong' });
+  for (const [name, r, most] of [['straight', straight, 0.03], ['a bend', bend, 0.05], ['running', run, 0.05], ['in a sarong', sarong, 0.03]]) {
+    assert.ok(r.slid < most, `${name}: a foot slides ${(r.slid * 100).toFixed(1)} cm`); assert.ok(r.sunk < 0.03, `${name}: a sole is ${(r.sunk * 100).toFixed(1)} cm off the ground`);
+  }
+  const stopped = trek([[1.3, 1.6, 0], [2, 0, 0]]), spun = trek([[0.5, 0, 0], [0.8, 0, 2.4], [1.6, 0, 0]]);
+  for (const { last } of [stopped, spun]) for (const f of last.feet.feet) assert.ok(!f.step && Math.hypot(f.dx, f.dz) < 0.08 && Math.abs(f.turn) < 0.45, 'both feet come back under the body');
+});
+
+test('hands reach what they are said to reach, and nothing in a posture is ever undefined', () => {
+  const hand = (state, s, side) => { const p = posture(state, {}, 0.4, s), { bones, sole } = skeleton(p), m = bones[side > 0 ? 4 : 6], q = wrist([PALM[0] * side, PALM[1], PALM[2]], side, side > 0 ? p.wl : p.wr, side > 0 ? p.hl : p.hr); return [0, 1, 2].map(k => m[k] * q[0] + m[4 + k] * q[1] + m[8 + k] * q[2] + m[12 + k] - (k === 1 ? sole : 0)); };
+  const away = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  assert.ok(away(hand('eat', 0.6, -1), [0, 1.54, 0.12]) < 0.16 && away(hand('drink', 1.4, -1), [0, 1.54, 0.12]) < 0.16);
+  assert.ok(away(hand('greet', 0.6, 1), hand('greet', 0.6, -1)) < 0.06, 'palms joined'); assert.ok(hand('take', 0.62, -1)[1] < 0.28, 'down to the ground');
+  assert.ok(away(hand('phone', 1, 1), hand('phone', 1, -1)) < 0.16);
+  for (const state of ['idle', 'talk', 'wave', 'walk', 'run', 'sit', 'rest', 'ride', ...GESTURES]) for (const v of Object.values(posture(state, { role: 'player' }, 3, 0.7))) assert.ok(Number.isFinite(v), state);
 });
 
 test('animals near the eye become solid bodies, the far ones and the small ones do not', () => {
@@ -1160,4 +1195,58 @@ test('the neighbours of Canggu: each whole, and again in half the triangles over
       assert.ok(head > 3000 && across < head * 0.015, `${n.id}: ${across} of ${head} light triangles of the head join opposite sides`);
     }
   } finally { globalThis.fetch = kept; }
+});
+
+test('the streets of a story town: one surface with round corners, narrower or to one side where a house presses, and an end where the map has one', async () => {
+  const { passage, roadMap, stations, decode, HALF } = await import('../web/js/roads.js');
+  assert.deepEqual(passage([], 2.9), [-2.9, 2.9], 'nothing in the way: the width of its class');
+  const [lo, hi] = passage([[1.6, 9]], 2.9);
+  assert.ok(hi <= 0.81 && hi - lo > 4, `a house on the right: the road moves over (${lo.toFixed(2)} to ${hi.toFixed(2)})`);
+  const [a, b] = passage([[-9, -2.4], [2.6, 9]], 2.9);
+  assert.ok(a >= -1.61 && b <= 1.81, 'between two houses it narrows');
+  // a street of 80 m from west to east, a lane ending on it from the south, and a house at the edge of the street
+  const lanes = { coords: new Float32Array([-40, 0, 0, 0, 40, 0, 0, 0, 0, 40]), starts: new Uint32Array([0, 3, 5]), kinds: new Uint8Array([2, 2]) };
+  const house = [[-30, -8], [-20, -8], [-20, -1.5], [-30, -1.5]], pick = { heights: new Float32Array([4]), starts: new Uint32Array([0, 4]), coords: new Float32Array(house.flat()) };
+  const N = 512, box = [-64, -64, 1 / 128, 1 / 128], map = roadMap(lanes, pick, box, N), at = (x, z) => decode(map[(Math.floor((z + 64) / 128 * N) * N + Math.floor((x + 64) / 128 * N)) * 2]);
+  assert.ok(Math.abs(at(20, 0) - HALF[2]) < 0.2 && at(20, 3.3) < 0 && at(20, 2.5) > 0, 'as wide as its class in the open');
+  assert.ok(at(-25, -1) < 0 && at(-25, 0.6) > 0, 'clear of the house');
+  assert.ok(at(3.3, 3.3) > at(20, 3.3) + 0.3, 'the corner of the junction is filled in');
+  assert.ok(at(0, -3.4) < 0, 'the lane does not come out on the far side of the street');
+  assert.ok(at(39, 0) > 0 && at(41, 0) < 0 && at(39.6, 2.6) < 0, 'and ends round where the map ends it');
+  assert.equal(stations(lanes, pick).length, 2);
+});
+
+test('nothing of a Balinese street stands in a wall, on the road or in something else, and what is far away is left alone', async () => {
+  const { tidy } = await import('../web/js/tidy.js');
+  const square = (x, z, h) => [x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h];
+  const row = (x, z, long = 1) => [x, 0, z, long, 0, 1, 0.5];
+  const make = () => ({
+    pick: { heights: new Float32Array([5]), starts: new Uint32Array([0, 4]), coords: new Float32Array(square(0, 0, 4)) },
+    lanes: { coords: new Float32Array([-60, 14, 60, 14]), starts: new Uint32Array([0, 2]), kinds: new Uint8Array([2]) },
+    props: { scooter: new Float32Array([...row(3.9, 0), ...row(20, 0), ...row(20.1, 0), ...row(30, 14), ...row(500, 0), ...row(500.1, 0)]), wall: new Float32Array(row(6, 0, 8)), shrine: new Float32Array(row(4.2, -3)) },
+    trees: new Float32Array([4.1, 0, 1, 1, 0, 1, 0.5, -20, 0, 14, 1, 0, 1, 0.5, -30, 0, -20, 1, 0, 1, 0.5]),
+  });
+  const geo = make(), was = make(), done = tidy(geo, () => 0, { minX: -100, maxX: 100, minZ: -100, maxZ: 100 });
+  const rows = list => Array.from({ length: list.length / 7 }, (_, i) => [...list.subarray(i * 7, i * 7 + 7)]), indoors = (x, z) => Math.abs(x) < 4 && Math.abs(z) < 4;
+  const near = rows(geo.props.scooter).filter(r => r[0] < 100);
+  assert.ok(near.every(r => !indoors(r[0], r[2]) && Math.abs(r[2] - 14) > 2.9), 'scooters: out of the house and off the road');
+  for (const a of near) for (const b of near) if (a !== b) assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) > 0.3, 'never one in another');
+  const [wall] = rows(geo.props.wall);
+  assert.ok(wall[0] - wall[3] / 2 >= 3.9 && wall[3] < 7 && done.wall.cut === 1, `the wall stops at the house (${wall[0]}, ${wall[3]} m)`);
+  assert.ok(rows(geo.trees).every(t => !indoors(t[0], t[2]) && Math.abs(t[2] - 14) > 2.9), 'trees too');
+  assert.deepEqual(rows(geo.trees).at(-1), rows(was.trees).at(-1), 'a tree in the clear stays where it was');
+  assert.deepEqual(rows(geo.props.scooter).filter(r => r[0] > 400), rows(was.props.scooter).filter(r => r[0] > 400), 'so does what nobody can walk to');
+});
+
+test('stopped by a wall one stands, not in the middle of a step; only a person in the way is walked round', async () => {
+  const { Story } = await import('../web/js/story.js'), proto = Story.prototype;
+  const walker = free => Object.assign(Object.create(proto), {
+    s: { x: 0, z: 0 }, w: { ground: () => 0 }, speed: 0, heading: 0, phase: 0, playerTone: {}, play: { now: null }, keys: new Set(),
+    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), ...free });
+  const wall = (x, z) => z > -1, a = walker({ free: wall, open: wall });
+  for (let i = 0; i < 180; i++) a.walk(1 / 60);
+  assert.ok(a.moving === false && Math.abs(a.s.z + 1) < 0.05, `stands at the wall (${a.s.z.toFixed(2)})`);
+  const b = walker({ free: (x, z) => Math.hypot(x, z + 2) > 0.9, open: () => true });
+  for (let i = 0; i < 300; i++) b.walk(1 / 60);
+  assert.ok(b.s.z < -3 && b.moving, `past the person (${b.s.x.toFixed(2)}, ${b.s.z.toFixed(2)})`);
 });

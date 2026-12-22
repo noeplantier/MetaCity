@@ -129,6 +129,7 @@ export class Drunk {
     const before = this.b;
     eco.put(id, -1);
     drink(this.s, good.alcohol);
+    st.act('drink', 'hold_bottle');
     if (good.doubt && !this.s.ill && this.dice() < DOUBT) this.s.ill = 6;
     if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'Tu parles fort, on se retourne'))) st.toast(this.b >= WARN ? 'Tu as trop bu pour conduire. De l’eau et un repas aident.' : `${good.name}. Une gorgée suffit à comprendre.`, 3200);
     this.look();
