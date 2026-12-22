@@ -248,9 +248,17 @@ vec3 liveWater(vec3 world, float inner, float shade) {
   if (calm > 0.03) slope += (vec2(noise(q), noise(q + 41.0)) - 0.5) * 0.9 * calm * (sea + (1.0 - sea) * 0.45);
   if (away < 110.0 && sea < 1.0) { vec2 g = (vec2(noise(streak), noise(streak + 29.0)) - 0.5) * 1.3 * (1.0 - sea); slope += (side * g.x + along * g.y * 0.35) * exp(-away / 30.0); }
   if (fine > 0.03) slope += (vec2(noise(r), noise(r + 23.0)) - 0.5) * 0.55 * fine;
-  if (sea > 0.0) slope += (vec2(noise(w), noise(w + 17.0)) - 0.5) * 0.8 * sea;
+  if (sea > 0.0) {
+    slope += (vec2(noise(w), noise(w + 17.0)) - 0.5) * 0.8 * sea;
+    vec2 out2 = vec2(seaward(p + vec2(2.0, 0.0)), seaward(p + vec2(0.0, 2.0))) - off;          // which way the open sea lies
+    out2 = dot(out2, out2) > 1e-4 ? normalize(out2) : vec2(-1.0, 0.0);
+    float rows = off * 0.085 + noise(vec2(dot(p, vec2(-out2.y, out2.x)) * 0.006, 3.0)) * 3.0 - t * 0.55;   // long swell, rolling in
+    slope += out2 * cos(rows) * 1.1 * sea * exp(-away / 700.0) * smoothstep(6.0, 40.0, off);         // spent where it breaks
+  }
   vec3 V = normalize(uEye - world), n = normalize(vec3(slope.x * mix(0.16, 0.24, sea), 1.0, slope.y * mix(0.16, 0.24, sea)));
   vec3 R = reflect(-V, n); R.y = abs(R.y) + 0.02;
+  vec3 Rg = R;                                         // the sun's glitter comes off the facets themselves
+  R = normalize(vec3(R.x, R.y + 0.17 * sea, R.z));     // a rough sea, seen low, shows the faces of its waves that lean toward you: higher, bluer sky
   float fresnel = 0.025 + 0.975 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
   float deep = smoothstep(4.0, 130.0, off), bank = smoothstep(0.50, 0.95, inner);
   vec3 body = mix(mix(vec3(0.40, 0.36, 0.23), vec3(0.23, 0.26, 0.16), bank), mix(mix(vec3(0.50, 0.55, 0.45), vec3(0.20, 0.47, 0.47), smoothstep(0.0, 26.0, off)), vec3(0.06, 0.24, 0.33), deep), sea);
@@ -259,20 +267,22 @@ vec3 liveWater(vec3 world, float inner, float shade) {
   sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.35) * mix(0.62, 0.85, sea);       // trees and haze stand in the reflection
   vec3 Rs = normalize(mix(reflect(-V, vec3(0.0, 1.0, 0.0)), R, 0.1));       // the edge of the trees, not torn by each ripple
   sky = mix(skyline(Rs, sky, 0.8), sky, sea);
-  vec3 col = mix(lin(body) * light, sky, clamp(fresnel, 0.0, mix(0.7, 0.85, sea)));
+  vec3 col = mix(lin(body) * light, sky, clamp(fresnel, 0.0, mix(0.7, 0.62, sea)));
   if (sea < 1.0 && fine > 0.02) {                     // bubbles and scraps of foam carried down, more where it runs fast
     vec2 c = vec2(run.x - t * speed * 1.3, run.y) / vec2(0.5, 0.22), cell = floor(c);
     float bit = step(0.992 - 0.01 * speed, hash21(cell + 3.0)) * smoothstep(0.6, 0.85, inner) * (1.0 - smoothstep(0.15, 0.4, length((fract(c) - 0.5) * vec2(1.0, 1.6))));
     col = mix(col, lin(vec3(0.78, 0.76, 0.68)) * light, bit * fine * (1.0 - sea) * 0.55);
   }
-  col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 320.0) * shade * 2.2;
+  col += uSunColor * pow(max(dot(Rg, uSunDir), 0.0), 320.0) * shade * 2.2;
   if (sea > 0.0 && off < 110.0) {
     float along = noise(vec2(p.y * 0.018, floor(t * 0.02))) * 14.0 + noise(p * 0.05) * 6.0;
     float ph = (off + along) * 0.155 + t * 0.62, crest = pow(0.5 + 0.5 * sin(ph), 9.0), behind = pow(0.5 + 0.5 * sin(ph - 0.9), 3.0);
     float surf = smoothstep(-6.0, 8.0, off) * (1.0 - smoothstep(48.0, 105.0, off)), broken = smoothstep(0.34, 0.62, noise(vec2(p.y * 0.035, floor(ph / 6.2832) * 7.0)));
     float lace = smoothstep(0.42, 0.72, noise(p * 0.9 + vec2(t * 0.25, 0.0)) * 0.6 + noise(p * 3.1 - t * 0.2) * 0.4);
     float foam = surf * broken * (crest * (0.55 + 0.45 * lace) + behind * lace * 0.55);
-    foam = max(foam, (1.0 - smoothstep(0.50, 0.66, inner + (lace - 0.5) * 0.16)) * 0.9 * (0.35 + 0.65 * lace));        // the last sheet of water on the sand
+    float sheet = 1.0 - smoothstep(0.50, 0.72, inner);                    // the last thin sheet running up the sand: the sand shows through
+    col = mix(col, mix(lin(vec3(0.42, 0.36, 0.26)) * light * 0.78, sky, 0.28), sheet * 0.8 * sea);
+    foam = max(foam, (1.0 - smoothstep(0.0, 0.03, inner - 0.5 + (lace - 0.5) * 0.04)) * 0.85 + sheet * lace * 0.3);   // a lace of foam at its front
     col += lin(vec3(0.10, 0.34, 0.30)) * uSunColor * surf * pow(0.5 + 0.5 * sin(ph + 0.7), 5.0) * 0.5 * broken;             // light through the face of a wave
     col = mix(col, lin(vec3(0.93, 0.95, 0.94)) * (uSunColor * 0.75 * (0.6 + 0.4 * shade) + mix(0.28, 0.07, uNight)), clamp(foam, 0.0, 1.0) * sea);
   } else if (sea <= 0.0) col = mix(col, lin(vec3(0.33, 0.29, 0.19)) * light, (1.0 - smoothstep(0.46, 0.60, inner)) * 0.55);                          // mud shows through at the edge
@@ -1202,7 +1212,7 @@ void main() {
     vec2 in_ = (p - uBox.xy) * uBox.zw;
     out_ = seaward(p);
     if (all(equal(in_, clamp(in_, 0.02, 0.98))))
-      info.g = info.b + (out_ > -19.0 ? 0.15 * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
+      info.g = info.b + (out_ > -19.0 ? 0.15 * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
   }
   bool surface = vKind == 19 || (vKind >= 1 && vKind <= 9);
   if (uWetMode != 0 && surface && info.g > 0.5) {
@@ -1367,8 +1377,8 @@ void main() {
         }
         // the high-water line: dried weed, bits of wood and husk; and shells, broken white, all over the dry sand
         float line_ = smoothstep(0.03, 0.06, info.b) * (1.0 - smoothstep(0.08, 0.12, info.b)) * step(-19.0, out_);
-        float weed = smoothstep(0.55, 0.75, noise(p * 2.2) * 0.7 + noise(p * 9.0) * 0.3) * line_;
-        albedo = mix(albedo, mix(vec3(0.16, 0.14, 0.09), vec3(0.30, 0.22, 0.13), noise(p * 14.0)), weed * 0.85 * (1.0 - far));
+        float weed = smoothstep(0.6, 0.72, noise(p * 1.6)) * smoothstep(0.5, 0.78, noise(p * vec2(9.0, 26.0)) * 0.6 + noise(p * 31.0) * 0.4) * line_;   // tangled strands in clumps, not stains
+        albedo = mix(albedo, mix(vec3(0.24, 0.19, 0.12), vec3(0.42, 0.33, 0.20), noise(p * 14.0)), weed * 0.7 * (1.0 - far));
         vec2 sc = floor(p / 0.09);
         float shell = step(0.995 - line_ * 0.03, hash21(sc + 61.0)) * (1.0 - smoothstep(0.3, 0.9, length(fract(p / 0.09) - 0.5) * 2.0)) * closeUp * (1.0 - far);
         albedo = mix(albedo, vec3(0.86, 0.82, 0.74), shell * 0.6);
