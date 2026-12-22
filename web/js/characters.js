@@ -874,7 +874,7 @@ function addBody(s, body) {                       // the one body (body.js): ski
 }
 
 /// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
-export function npcBody(look, mobile) {
+export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const wear = {};
   if (look.topKind !== 'bare') wear.top = {
@@ -888,7 +888,7 @@ export function npcBody(look, mobile) {
     if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
     wear.wraps.push({ y0: 0.975, y1: 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
-  return { look: { body: look.body, slim: look.slim }, cell: mobile ? 0.011 : 0.008, coarse: 2, skinMat: SKIN, skin: rgb(SKINS[look.skin] || SKINS.medium), wear };
+  return { look: { body: look.body, slim: look.slim }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin: rgb(look.skinHex || SKINS[look.skin] || SKINS.medium), wear };       // the one played is sculpted finer
 }
 
 /// What body.js is asked to sculpt for the hero: the same colours and cloth as above.
@@ -911,8 +911,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   const hero = false;
   const npc = !hero;
   // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
-  const s = new Shape(), n = hero ? (near ? 16 : 7) : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
-  const skin = rgb(SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
+  const s = new Shape(), n = hero ? (near ? 16 : 7) : sculpted ? 12 : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
+  const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
@@ -967,6 +967,9 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
   else if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
   else s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.108, 0.1, 2, hair, HAIR, 3, 2, (x, y, z) => y > (1.666 + hY) || z < (0.01 + hZ));
+  if (look.hair === 'long' && one) for (const side of [1, -1]) {      // locks that fall on either side of the face
+    s.tube([[side * 0.08, 1.665, -0.012, 0.03, 0.04, 2], [side * 0.094, 1.56, -0.02, 0.026, 0.044, 2], [side * 0.09, 1.44, -0.04, 0.03, 0.05, 1]], 8, hair, HAIR);
+  }
   if (look.hair === 'long') s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
   if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
   if (look.hair === 'curly') {
@@ -994,6 +997,9 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
     s.tube([[0, 1.665, 0, 0.235, 0.235, 2], [0, 1.7, 0, 0.14, 0.14, 2], [0, 1.768, 0, 0.006, 0.006, 2]], n, rgb('#c9a86a'), CLOTH);
   } else if (look.gear === 'helmet') {
     s.ball([0, 1.63, -0.006], 0.104, 0.106, 0.116, 2, accent, FLAT, n, 10, (x, y, z) => y > 1.648 || (z < -0.02 && y > 1.57));
+  } else if (look.gear === 'cap') {                // a cap: the crown over the hair, a peak ahead
+    s.ball([0, 1.645, -0.008], 0.097, 0.085, 0.108, 2, accent, CLOTH, n, 7, (x, y, z) => y > 1.648);
+    s.ball([0, 1.652, 0.104], 0.074, 0.008, 0.07, 2, accent.map(c => c * 0.85), CLOTH, n, 3, (x, y, z) => z > 0.07);
   } else if (look.gear === 'bandana') {
     s.tube([[0, 1.648, -0.002, 0.093, 0.106, 2], [0, 1.678, -0.002, 0.089, 0.102, 2]], n, accent, CLOTH);
   }
@@ -1532,34 +1538,42 @@ function buildHeroTextures(gl, mobile) {
 }
 
 function upload(gl, { vertices, indices, uvs }) {
-  const vao = gl.createVertexArray();
+  const vao = gl.createVertexArray(), made = [], buffer = () => { const b = gl.createBuffer(); made.push(b); return b; };
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
   [[3, 0], [3, 12], [3, 24], [4, 36]].forEach(([size, offset], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, size, gl.FLOAT, false, 52, offset); });
   if (uvs && uvs.length === (vertices.length / 13) * 2) {
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
     gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 2, gl.FLOAT, false, 8, 0);
   } else {
     gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, 0, 0);
   }
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return { vao, count: indices.length };
+  return { vao, count: indices.length, buffers: made };
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 export class Crew {
   constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); }
 
+  /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
+  setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.stale = true; this.world.redraw?.(); }
+
+  lookOf(id, tone) {
+    if (id !== 'you' || !tone?.role || tone.role === 'hero') return dressed(id, tone);
+    return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
+  }
+
   /// A person's one body, sculpted in a worker the first time it is wanted up close; the older figure stands in until then.
   bodyFor(id, look, mobile) {
-    const key = id + (mobile ? 'm' : 'd') + [look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput].join();   // another outfit, another body
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput].join();   // another outfit, another body
     if (!this.bodies.has(key)) {
       this.bodies.set(key, null);
-      buildBodyLater(id === 'you' ? heroBody(look, mobile) : npcBody(look, mobile)).then(made => { if (made.vertices.length / 13 < 40000) { this.bodies.set(key, made); this.world.redraw?.(); } });
+      buildBodyLater(id === 'you' && look.role === 'hero' ? heroBody(look, mobile) : npcBody(look, mobile, id === 'you')).then(made => { if (made.vertices.length / 13 < 40000) { this.bodies.set(key, made); this.world.redraw?.(); } });
     }
     return this.bodies.get(key);
   }
@@ -1573,7 +1587,7 @@ export class Crew {
       a.drawn = true;
       if (away > 150 || a.hidden) continue;
       let m = this.moods.get(id);
-      if (!m) this.moods.set(id, m = { look: dressed(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
+      if (!m) this.moods.set(id, m = { look: this.lookOf(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase), mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
@@ -1614,7 +1628,7 @@ export class Crew {
       this.list.push({
         id, hero, mobile, data, ground, near,
         expr: [talk, smile, surprise, blink],
-        move: [speed, a.phase || 0, a.t || 0, hero ? 1 : 0],
+        move: [speed, a.phase || 0, a.t || 0, hero && look.role === 'hero' ? 1 : 0],     // the classic hero's painted face and sarong sway
         body: near ? this.bodyFor(id, look, mobile) : null,
         build: body => personShape(look, near, detail, mobile, body),
       });
@@ -1630,6 +1644,10 @@ export class Crew {
       renderer.night.crew = [CREW_VS, CREW_FS];
       this.meshes = new Map();
       this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
+    }
+    if (this.stale && this.meshes) {                                  // the one played changed: their old meshes go
+      for (const [key, m] of this.meshes) if (key.startsWith('you')) { gl.deleteVertexArray(m.vao); m.buffers?.forEach(b => gl.deleteBuffer(b)); this.meshes.delete(key); }
+      this.stale = false;
     }
     const meshes = this.list.map(p => {
       const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '*' : '');

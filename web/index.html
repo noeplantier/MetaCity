@@ -177,6 +177,9 @@
         <button id="story-eye" aria-pressed="false" aria-label="Vue à hauteur d’yeux" title="Vue à hauteur d’yeux (V)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
+        <button id="story-who" aria-expanded="false" aria-controls="story-cast" aria-label="Personnage et tenue" title="Personnage et tenue (O)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c.6-4.6 3.3-7 7-7s6.4 2.4 7 7M9 14l3 3 3-3"/></svg>
+        </button>
         <button id="story-full" aria-label="Plein écran" title="Plein écran (H)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
         </button>
@@ -221,6 +224,24 @@
     </div>
     <button id="story-act" hidden><kbd>E</kbd><span></span></button>
     <p id="story-toast" role="status" hidden></p>
+  </div>
+
+  <div id="story-cast" role="dialog" aria-modal="false" aria-labelledby="cast-title" hidden>
+    <div id="cast-head">
+      <div><h2 id="cast-title">Personnage</h2><p id="cast-now"></p></div>
+      <button id="cast-close" aria-label="Fermer (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="cast-scroll">
+      <h3>Qui joues-tu ?</h3>
+      <div id="cast-heroes" role="radiogroup" aria-label="Personnage"></div>
+      <h3>Tenue des habitants</h3>
+      <div id="cast-local" class="cast-styles" role="radiogroup" aria-label="Tenues des habitants"></div>
+      <h3>Tenue des visiteurs</h3>
+      <div id="cast-visitor" class="cast-styles" role="radiogroup" aria-label="Tenues des visiteurs"></div>
+      <p id="cast-note"></p>
+      <p class="cast-rule">Au temple, chacun porte un sarong et une ceinture, habitant comme visiteur.</p>
+    </div>
+    <button id="cast-done">Jouer</button>
   </div>
 
   <div id="story-atlas" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
