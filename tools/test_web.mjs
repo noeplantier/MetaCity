@@ -91,7 +91,7 @@ test('every model is within its budget', () => {
   for (const name of models()) {
     const file = fs.readFileSync(path.join(WEB, 'assets', 'models', name + '.glb'));
     const { json, bin } = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
-    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : 'prop';
+    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : /^(jukung|lantern_post|terrace|basket_.*)$/.test(name) ? 'close' : 'prop';
     const triangles = json.meshes.flatMap(m => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);
     assert.ok(triangles <= BUDGETS[kind].triangles && triangles >= (BUDGETS[kind].least || 0), `${name}: ${triangles} triangles`);
     assert.ok(file.length <= BUDGETS[kind].bytes, `${name}: ${file.length} bytes`);

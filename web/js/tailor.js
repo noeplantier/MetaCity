@@ -5,10 +5,31 @@
 import { FLAT, npcBody, painted, personShape } from './characters.js';
 import { buildOf, dressHuman, loadHuman } from './human.js';
 
+/// The same body in fewer triangles, over the same vertices: those that share a small cell of space, a bone and a cloth
+/// are taken for one. Enough from a few steps away, and for a shadow.
+export function coarse({ vertices, indices }) {
+  const n = vertices.length / 13, to = new Uint32Array(n), first = new Map(), seen = new Set(), out = [];
+  for (let i = 0; i < n; i++) {
+    const v = i * 13, y = vertices[v + 1], mat = vertices[v + 9], cell = y > 1.46 ? 0.0095 : y < 0.83 && y > 0.58 && Math.abs(vertices[v]) > 0.13 ? 0.012 : 0.0165;
+    const key = [Math.round(vertices[v] / cell), Math.round(y / cell), Math.round(vertices[v + 2] / cell), mat, vertices[v + 10], mat >= 14 && mat <= 16 ? Math.round(vertices[v + 12] * 2) : 0].join();
+    if (!first.has(key)) first.set(key, i);
+    to[i] = first.get(key);
+  }
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = to[indices[t]], b = to[indices[t + 1]], c = to[indices[t + 2]];
+    if (a === b || b === c || a === c) continue;
+    const low = Math.min(a, b, c), high = Math.max(a, b, c), key = (low * n + (a + b + c - low - high)) * n + high;      // each triangle once
+    if (!seen.has(key)) { seen.add(key); out.push(a, b, c); }
+  }
+  return out;
+}
+
 /// Someone whole: the arrays of characters.js's Shape, and what the shader needs to paint them.
 export async function measure(look, mobile) {
   const body = painted(look, dressHuman(await loadHuman(buildOf(look)), npcBody(look, mobile, true), { FLAT }));
-  return { ...personShape(look, true, true, mobile, body), paint: body.paint, crown: body.crown, meta: body.meta, whole: true };
+  const shape = personShape(look, true, true, mobile, body), few = coarse(shape), indices = new Uint16Array(shape.indices.length + few.length);
+  indices.set(shape.indices); indices.set(few, shape.indices.length);
+  return { vertices: shape.vertices, uvs: shape.uvs, indices, few: few.length, paint: body.paint, crown: body.crown, meta: body.meta, whole: true };
 }
 
 let worker = null, busy = null, queue = [];

@@ -368,6 +368,10 @@ export class ModelLayer {
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm']);      // seen from anywhere in town
 
+// What stands low on the ground, too low for the shadow maps: soft shade where it touches, [along its own z, radius].
+const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], basket_banana: [[0, 0.36]], basket_rambutan: [[0, 0.36]], basket_mangosteen: [[0, 0.36]], crates: [[0, 0.75]], pot_plant: [[0, 0.32]], trash: [[0, 0.36]],
+  warung_table: [[0, 0.8]], statue: [[0, 0.62]], canang: [[0, 0.16]], lantern_post: [[0, 0.16]], umbul: [[0, 0.16]], penjor: [[0, 0.2]], tedung: [[0, 0.18]], stall: [[-0.4, 1.15], [0.3, 0.9]] };
+
 // The light each thing gives by evening: [along its own x, up, reach].
 const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]] };
 const CLIP = { idle: 'idle', walk: 'walk', run: 'walk', talk: 'talk', wave: 'wave', work: 'work', sit: 'sit', carry: 'carry' };
@@ -420,6 +424,7 @@ export class Stage {
   /// The things that stay put, one batch a model; rice shoots are strewn over each terrace.
   arrange() {
     const batches = new Map(), put = (name, copy) => (batches.get(name) || batches.set(name, []).get(name)).push(copy), lanterns = [];
+    this.rests = [];
     for (const p of this.spec.props || []) {
       if (this.wild && PLANTED[p.model] || LEFT[p.model]) continue;
       if (p.area) {                                              // a floor, laid tile by tile on the ground's own height
@@ -433,6 +438,8 @@ export class Stage {
       const y = p.afloat ? 0.02 : this.world.ground(p.x, p.z) + (p.y || 0);
       put(p.model, { x: p.x, y, z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent) });
       if (this.layer.has(p.model)) for (const [along, up, reach] of LIGHTS[p.model] || []) lanterns.push([p.x + along * Math.cos(p.yaw || 0), y + up, p.z + along * Math.sin(p.yaw || 0), reach]);
+      const foot = this.world.ground(p.x, p.z);
+      if (Math.abs(y - foot) < 0.3) for (const [along, r] of RESTS[p.model] || []) this.rests.push([p.x - Math.sin(p.yaw || 0) * along, foot + 0.035, p.z + Math.cos(p.yaw || 0) * along, r * (p.scale || 1)]);
       if (p.model !== 'terrace') continue;
       for (let step = 0; step < 3; step++) for (let i = -8; i <= 8; i += 0.8) for (let j = 0.8; j < 4.5; j += 0.8) {
         const u = i + Math.sin(i * 7 + j * 3) * 0.1, v = -7.5 + step * 5 + j, cos = Math.cos(p.yaw || 0), sin = Math.sin(p.yaw || 0);
@@ -536,7 +543,8 @@ export class Stage {
     this.layer.begin();
     this.shown = 0;
     actors.forEach((a, i) => { a.drawn = this.person({ ...a, y: this.world.ground(a.x, a.z), seed: a.npc ? i : undefined }, eye); });       // you keep your own step
-    for (const p of this.extras) this.person({ ...p, y: p.y ?? this.world.ground(p.x, p.z), clip: p.clip, time: t, seed: p.x * 13 + p.z }, eye);
+    for (const [x, y, z, r] of this.rests || []) if ((x - eye[0]) ** 2 + (z - eye[2]) ** 2 < 2500) this.layer.blob(x, y, z, r);
+    for (const p of this.extras) if (!p.own) this.person({ ...p, y: p.y ?? this.world.ground(p.x, p.z), clip: p.clip, time: t, seed: p.x * 13 + p.z }, eye);
     if (this.path.total) {
       const waiting = this.walkers.some(w => w.at && Math.hypot(w.at.x - visitor[0], w.at.z - visitor[1]) < 1.4);        // they let you by
       if (!waiting) this.walked += dt * this.spec.procession.speed;

@@ -442,7 +442,7 @@ const ROLES = {
 const TRADES = [['elder', /paysan/i], ['fisher', /pêcheur/i], ['vendor', /marchand|gérant/i], ['guide', /guide/i]];
 /// Canggu's neighbours by name. In another town the same first name is someone else: their own clothes, the gestures of
 /// their trade.
-export const dressed = (id, tone) => (tone?.town ? { pattern: tone.bottomKind === 'sarong' ? BATIK : undefined, ...tone, role: TRADES.find(([, words]) => words.test(tone.trade))?.[0] } : { ...tone, ...ROLES[id] });
+export const dressed = (id, tone) => (tone?.town ? { sandals: '#5b4a3c', pattern: tone.bottomKind === 'sarong' ? BATIK : undefined, ...tone, role: TRADES.find(([, words]) => words.test(tone.trade))?.[0] } : { ...tone, ...ROLES[id] });
 /// The neighbours' skins seen close, on the same bodies as the five one plays.
 const CLOSE_SKINS = { light: '#cf9f7c', medium: '#b27f5c', deep: '#8f6044' };
 
@@ -1336,6 +1336,9 @@ export function posture(state, look, t, ph) {
     p.lean = -0.04; p.ar = 0.62 + 0.03 * sin(t * 1.3); p.er = 0.85; p.al = 0.8; p.el = 0.7; p.ol = -0.22; p.or = 0.02; p.tl = 0.12; p.tr = -0.08; p.nod = 0.06;
   } else if (state === 'kite') {                                                  // looking up, one hand paying out the thread
     p.lean = -0.1; p.ar = 1.7 + 0.18 * sin(t * 2.2); p.er = 0.5; p.al = 1.15 - 0.18 * sin(t * 2.2); p.el = 0.95; p.nod = -0.42; p.tl = 0.1; p.tr = -0.12;
+  } else if (state === 'sit') {                                                   // on a thwart or a low bench, hands busy between the knees
+    p.lean = 0.12 + 0.02 * sin(t * 0.6); p.tl = 1.42; p.tr = 1.36; p.kl = 1.5; p.kr = 1.42; p.fl = 0.08; p.fr = 0.06; p.out = 0.16;
+    p.al = 0.62 + 0.05 * sin(t * 2.1); p.ar = 0.6 - 0.05 * sin(t * 2.1); p.el = 0.95 + 0.12 * sin(t * 2.1); p.er = 1 + 0.12 * sin(t * 2.1 + 1.2); p.tuck = 0.35; p.nod = 0.22; p.turn = 0.12 * sin(t * 0.37);
   } else if (state === 'work' && role === 'elder') {
     p.lean = 0.6; p.al = 0.95; p.ar = 0.9; p.el = 0.3 + 0.28 * sin(t * 2.2); p.er = 0.45 + 0.28 * sin(t * 2.2 + 1); p.tl = 0.16; p.kl = p.kr = 0.26; p.nod = 0.1;
   } else if (state === 'work' && role === 'fisher') {                             // mending the net
@@ -2010,7 +2013,8 @@ function buildHeroTextures(gl, mobile) {
   return tex;
 }
 
-function upload(gl, { vertices, indices, uvs }) {
+/// `few`: how many of the last indices are the same shape again, in fewer triangles.
+function upload(gl, { vertices, indices, uvs, few = 0 }) {
   const vao = gl.createVertexArray(), made = [], buffer = () => { const b = gl.createBuffer(); made.push(b); return b; };
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
@@ -2026,7 +2030,7 @@ function upload(gl, { vertices, indices, uvs }) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-  return { vao, count: indices.length, buffers: made };
+  return { vao, count: indices.length - few, few, buffers: made };
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
@@ -2052,16 +2056,26 @@ export class Crew {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
         this.bodies.set(key, made); this.last.set(id, made);
-        if (this.bodies.size > 12) for (const [old, b] of this.bodies) if (b && ![...this.last.values()].includes(b)) { this.bodies.delete(old); break; }      // outfits tried on and left
+        this.forget(mobile ? 6 : 10);
         this.world.redraw?.();
       });
     }
     return this.bodies.get(key) || this.last.get(id) || null;
   }
 
+  /// Keeps the `most` bodies seen last: two or three megabytes each, and a fraction of a second to make again.
+  forget(most) {
+    const made = [...this.bodies].filter(([, b]) => b).sort((a, b) => (b[1].used || Infinity) - (a[1].used || Infinity));
+    for (const [key, b] of made.slice(most)) {
+      if (b.used > this.now - 4000) continue;                      // still about
+      this.bodies.delete(key);
+      for (const [id, l] of this.last) if (l === b) this.last.delete(id);
+    }
+  }
+
   /// `others` are bodies already posed by someone else (the animals).
   frame(now, actors, eye, others = []) {
-    this.list = [];
+    this.list = []; this.now = now;
     const mobile = this.world.renderer?.()?.tier?.name === 'mobile';
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
@@ -2090,7 +2104,7 @@ export class Crew {
         if (Math.abs(avg - ground) < 0.16) ground = avg;
       }
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
-      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground - sole * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
+      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - sole * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
       const data = new Float32Array(13 * 16);
@@ -2103,9 +2117,10 @@ export class Crew {
       const surprise = a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : a.state === 'walk' ? 0.55 : 0;
       const body = near ? this.bodyFor(id, look, mobile) : null, m0 = body?.meta;
+      if (body) body.used = now;
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
-        id, hero, mobile, data, ground, near,
+        id, hero, mobile, data, ground, near, light: away > (mobile ? 5.5 : 8),
         expr: [talk, smile, surprise, blink],
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face,
@@ -2153,8 +2168,9 @@ export class Crew {
         if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
         if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
         gl.bindVertexArray(meshes[i].vao);
-        gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);
-        renderer.stats.draws++; renderer.stats.tris += meshes[i].count / 3;
+        const light = meshes[i].few && (closeOnly || p.light), count = light ? meshes[i].few : meshes[i].count;
+        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, light ? meshes[i].count * 2 : 0);
+        renderer.stats.draws++; renderer.stats.tris += count / 3;
       });
     };
     const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some

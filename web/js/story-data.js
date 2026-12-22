@@ -33,7 +33,7 @@ const STALL = (x, z, yaw, accent) => {                                        //
 };
 const POST = (x, z, yaw = 0) => ({ model: 'lantern_post', x, z, yaw, icon: 'banner' });
 const EXTRA = (x, z, heading, clip, tone, y) => ({ x, z, heading, clip, tone, y });
-const FISHER = (cloth, top) => ({ skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
+const FISHER = (cloth, top) => ({ sandals: 'bare', skin: 'deep', hairColor: '#191210', topKind: top, top: '#e8e2d2', bottomKind: 'shorts', bottom: cloth, accent: '#f1ece2', gear: 'udeng' });
 
 // The street's clutter: [model, x, z, yaw, colour]. None of it is surveyed: it is what such a street usually holds.
 const CLUTTER = [
@@ -105,7 +105,7 @@ const CANGGU_SCENE = {
     ...CLUTTER.map(([model, x, z, yaw, accent]) => ({ model, x, z, yaw, accent })),
   ],
   people: [
-    EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.02), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.02),
+    EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.15), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.15),
     EXTRA(-698.6, 197.1, Math.PI, 'talk', { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e8c53a', bottomKind: 'sarong', bottom: '#5a3a2a', accent: '#c7342f' }),
     EXTRA(-694.6, 210.1, 0, 'idle', { skin: 'light', hairColor: '#1b1310', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#6b6f7a', accent: '#e8e2d2', gear: 'udeng' }),
     EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),

@@ -876,7 +876,11 @@ export class Story {
     if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
-    const actors = this.actors();
+    const actors = this.actors(), extras = (this.stage.extras || []).map((p, i) => {          // the crew draws them too, with a body as fine as the neighbours'
+      p.own = true;
+      p.npc ||= { id: 'extra' + i, tone: { ...p.tone, town: this.town.id, trade: '' } };
+      return { npc: p.npc, x: p.x, z: p.z, y: p.y, heading: p.heading, state: p.clip, phase: 0, t: this.now / 1000 + i * 2.7 };
+    });
     this.crew ||= new Crew(this.w, this.playerTone);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
@@ -885,7 +889,7 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
       if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
-    this.crew.frame(this.now, actors, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
+    this.crew.frame(this.now, [...actors, ...extras], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
       ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]

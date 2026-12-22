@@ -175,7 +175,7 @@ export function dressHuman(h, d, { FLAT }) {
       if (!wear.top.fitted) for (let k = start; k >= 0; k--) for (let a = 0; a < A; a++) wide[k * A + a] = Math.max(wide[k * A + a], wide[(k + 1) * A + a] * 0.9965);      // straight down from there: cloth does not follow a waist
       for (const i of list) {
         const [d, a, k] = spot(i), k0 = Math.min(H - 2, Math.floor(k)), a0 = Math.floor(a) % A, fk = k - k0, fa = a - Math.floor(a), W = (q, b) => wide[q * A + b % A];
-        const to = (W(k0, a0) * (1 - fa) + W(k0, a0 + 1) * fa) * (1 - fk) + (W(k0 + 1, a0) * (1 - fa) + W(k0 + 1, a0 + 1) * fa) * fk, f = Math.max(1, 1 + (to / Math.max(d, 1e-4) - 1) * (wear.top.fitted ? 0.5 : 0.85) * ease(y0 + H * 0.0125, 1.12, S[i * 3 + 1]));
+        const to = (W(k0, a0) * (1 - fa) + W(k0, a0 + 1) * fa) * (1 - fk) + (W(k0 + 1, a0) * (1 - fa) + W(k0 + 1, a0 + 1) * fa) * fk, f = Math.max(1, 1 + (to / Math.max(d, 1e-4) - 1) * (wear.top.fitted ? 0.5 + 0.45 * ease(0.03, -0.05, S[i * 3 + 2] - cz) : 0.85) * ease(y0 + H * 0.0125, 1.12, S[i * 3 + 1]));
         const kept = tucked ? 1 - ease(1.085, 1.02, S[i * 3 + 1]) * 0.94 : 1, g = 1 + (f - 1) * kept;       // tucked into a sash, it comes in and spills a little over it
         S[i * 3] = cx + (S[i * 3] - cx) * g; S[i * 3 + 2] = cz + (S[i * 3 + 2] - cz) * g;
       }
@@ -255,7 +255,7 @@ export function dressHuman(h, d, { FLAT }) {
     if (w.at[i] >= 0) return w.at[i];
     const { S, g } = w, tuck = w !== worn[0] && worn[0].on[i] ? -0.008 : 0;       // and the waist of trousers under the shirt
     out.push(S[i * 3] + N[i * 3] * tuck, S[i * 3 + 1], S[i * 3 + 2] + N[i * 3 + 2] * tuck, 0, 0, 0, g.colour[0], g.colour[1], g.colour[2], g.mat, bone[i], other[i], weight[i] / 255);   // its normals come from its own triangles, in Shape.done()
-    uvs.push(w.light[i], -1);
+    uvs.push(1 - (1 - w.light[i]) * (N[i * 3 + 2] < 0 && !ARMS.has(bone[i]) ? 0.25 : 0.5), -1);        // cloth bridges what the skin under it folds into
     return w.at[i] = out.length / 13 - 1;
   };
   for (let t = 0; t < index.length; t += 3) {

@@ -72,13 +72,16 @@ export function paintLeaves(size) {
   const painters = {
     sprig(rnd) { spray(rnd, 150, 205, 84, 34, GREENS); },
     hedge(rnd) { spray(rnd, 300, 222, 46, 24, [[70, 108, 38], [88, 126, 44], [58, 92, 36]]); },
-    frond(rnd) {                                       // its foot at the bottom of the picture, leaflets either side
-      for (let side = -1; side <= 1; side += 2) for (let i = 0; i < 46; i++) {
-        const t = i / 45, y = 506 - t * 470, long = 238 * Math.pow(Math.sin(Math.PI * Math.min(0.98, 0.14 + t * 0.8)), 0.7) * (0.9 + rnd() * 0.16);
-        const a = -Math.PI / 2 + side * (1.16 - t * 0.62 + (rnd() - 0.5) * 0.1);
-        leaf(256, y, long, 15 - t * 5, a, [[84, 116, 42], [98, 128, 50], [74, 106, 40]][i % 3], 0.72 + rnd() * 0.36);
+    frond(rnd) {                                       // its foot at the bottom of the picture: a bare stalk, then narrow leaflets either side with the sky between them, shorter and closing in on the tip
+      const each = 37;
+      for (let side = -1; side <= 1; side += 2) for (let i = 0; i < each; i++) {
+        const t = (i + (side > 0 ? 0.5 : 0)) / each, y = 462 - t * 420;
+        let long = 262 * Math.sin(Math.PI * Math.min(0.97, 0.2 + t * 0.77)) ** 0.62 * (0.88 + rnd() * 0.16);
+        const off = 1.32 - 1.02 * t ** 1.5 + (rnd() - 0.5) * 0.09, a = -Math.PI / 2 + side * off;
+        while (Math.sin(off) * long > 252 * (1 - Math.max(0, (330 - y + Math.cos(off) * long) / 326) ** 2.1)) long *= 0.95;      // the frond narrows to a point
+        leaf(256, y, long, 12.5 - t * 4.5, a, [[70, 102, 44], [82, 116, 52], [60, 92, 40], [92, 122, 58]][(i * 7 + (side > 0 ? 2 : 0)) % 4], 0.74 + rnd() * 0.34);
       }
-      twig([[256, 512], [256, 30]], 7);
+      twig([[256, 512], [256, 250]], 9); twig([[256, 260], [256, 30]], 5);
     },
     banana(rnd) {
       both((g, mask) => {
@@ -98,7 +101,7 @@ export function paintLeaves(size) {
       cut.restore();
     },
     frangipani(rnd) {
-      for (let i = 0; i < 26; i++) leaf(256, 262, 176 + rnd() * 66, 52, i * 2.399 + rnd() * 0.3, [[74, 112, 44], [92, 132, 52]][i % 2], 0.5 + i / 26 * 0.62);
+      for (let i = 0; i < 26; i++) leaf(256, 262, 160 + rnd() * 70, 46, i * 2.399 + rnd() * 0.3, [[74, 112, 44], [92, 132, 52]][i % 2], 0.5 + i / 26 * 0.62);
       for (let i = 0; i < 9; i++) { const a = i * 2.1, r = 26 + (i * 37) % 74; petals(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 40, 5, 'rgb(250,244,228)', 'rgb(246,196,64)', a); }
     },
     bougainvillea(rnd) {
@@ -236,10 +239,10 @@ const BUILD = {
 function coco(p, near, rnd, tall, lean, thick, reach) {
   const trunk = Array.from({ length: near ? 9 : 4 }, (_, i, all = near ? 8 : 3) => { const t = i / all; return [lean * t * t, tall * t - (i ? 0 : 0.1), 0.1 * Math.sin(t * 4), thick * (i ? 0.86 - 0.36 * t : 1.35)]; });
   p.limb(trunk, near ? 10 : 5, PALMBARK, 0.12, 1, 2.2);
-  const n = near ? 20 : 11, top = [lean, tall, 0.1 * Math.sin(4)];
+  const n = near ? 27 : 14, top = [lean, tall, 0.1 * Math.sin(4)];
   for (let i = 0; i < n; i++) {
-    const age = i / (n - 1), a = i * 2.399;                                             // the youngest stand up, the oldest hang
-    p.blade(top, a, reach * (0.86 + rnd() * 0.22), 1.42, 2.7 - age * 2.6, 0.5 + age * 0.42 + rnd() * 0.12, 0.36 + age * 0.3, FROND, near ? 7 : 3, 1.02 - age * 0.34, 0.55);
+    const age = i / (n - 1), a = i * 2.399 + rnd() * 0.25;                              // the youngest stand up, the oldest hang; leaflets droop from the rib, more and more
+    p.blade(top, a, reach * (0.9 + rnd() * 0.24) * (0.8 + 0.2 * Math.min(1, age * 4)), 1.5, 3.1 - age * 3.1, 0.46 + age * 0.5 + rnd() * 0.14, 0.5 + age * 0.55, FROND, near ? 8 : 3, 1.04 - age * 0.34, 0.55);
   }
   if (near) for (let i = 0; i < 7; i++) {
     const a = i * 0.9, c = add(top, [Math.cos(a) * 0.3, -0.28 - (i % 2) * 0.16, Math.sin(a) * 0.3]), r = 0.15, ring = h => Array.from({ length: 7 }, (_, k) => { const b = k / 6 * TAU, f = Math.sqrt(1 - h * h), m = [Math.cos(b) * f, h, Math.sin(b) * f]; return [add(c, m, r), m, 0.5, 0.6 + k * 0.01, BANANA, 0.1, 0.8]; });
@@ -327,8 +330,9 @@ void main() {
   if (bark && dot(N, V) < 0.0) N = -N;
   vec3 albedo = t.rgb;
   float flower = clamp((max(albedo.r, albedo.b) - albedo.g) * 5.0, 0.0, 1.0);
+  if (layer == 1) albedo *= vec3(0.93, 1.0, 1.06);                                                            // coconut leaves are a colder, waxier green
   if (!bark) albedo *= mix(mix(vec3(0.84, 0.92, 0.80), vec3(1.14, 1.06, 0.86), fract(vTint * 3.7)), vec3(1.0), flower);
-  if (layer == 1) albedo = mix(albedo, albedo * vec3(1.45, 1.02, 0.72), smoothstep(0.80, 0.68, vLook.w));       // the oldest fronds dry out
+  if (layer == 1) albedo = mix(albedo, albedo * vec3(1.5, 1.12, 0.86), smoothstep(0.75, 0.69, vLook.w) * step(0.45, fract(vTint * 5.3)));       // on some palms the oldest fronds dry out
   float shade = leafShade(vWorld), sun = dot(N, uSunDir), light = vLook.w;
   float wrap = bark ? max(sun, 0.0) : max(sun * 0.62 + 0.38, 0.0);
   vec3 ambient = mix(uBounce * 0.8, mix(uHorizon, uZenith, 0.5), N.y * 0.5 + 0.5);
@@ -338,7 +342,7 @@ void main() {
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * (bark ? 1.25 : 1.4) * mix(0.55, 1.0, light) + ambient * 0.95 * light);
   if (!bark) {
     float through = pow(max(dot(-V, uSunDir), 0.0), 3.0) * 1.1 + 0.16 * max(-sun, 0.0);                          // the sun through the leaf
-    col += lin(albedo * vec3(1.18, 1.12, 0.62)) * uSunColor * through * shade * light;
+    col += lin(albedo * (layer == 1 ? vec3(1.02, 1.08, 0.7) : vec3(1.18, 1.12, 0.62))) * uSunColor * through * shade * light * (layer == 1 ? 0.7 : 1.0);
     float sheen = pow(max(dot(normalize(V + uSunDir), N), 0.0), 24.0);
     col += uSunColor * sheen * 0.05 * shade * light;
   }
