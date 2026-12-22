@@ -4,7 +4,7 @@
 // flat drawings stand in for whatever does not load. Nothing needs a server.
 import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
-import { drawPerson, drawProp, pill, NEAR, SKINS, Crew, gait } from './characters.js';
+import { drawPerson, drawProp, pill, NEAR, Crew, gait } from './characters.js';
 import { Drive } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Drunk, sobriety } from './drunk.js';
@@ -15,6 +15,7 @@ import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
+import { Crowd } from './crowd.js';
 import { Obstacles } from './obstacles.js';
 
 const $ = id => document.getElementById(id);
@@ -600,7 +601,6 @@ export class Story {
   /// Plays someone else, or the same in other clothes (cast.js): seen at once, kept for next time.
   setCast(choice) {
     this.playerTone = outfit(choice);
-    if (this.lookOf) this.playerLook = this.lookOf(this.playerTone);
     this.crew?.setPlayer(this.playerTone);
     this.w.redraw();
   }
@@ -846,11 +846,8 @@ export class Story {
   /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay.
   async makeStage() {
     try {
-      const { Stage, look } = await import('./models.js');
-      this.lookOf = tone => look(tone, SKINS);
-      this.playerLook = this.lookOf(this.playerTone);
-      for (const n of this.crowd) n.look = look(n.tone, SKINS);
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, shoreline: z => this.shoreline(z) }), SKINS);
+      const { Stage } = await import('./models.js');
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, shoreline: z => this.shoreline(z), open: (x, z) => this.open(x, z) }));
       await this.stage.load();
       if (!this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
@@ -862,12 +859,12 @@ export class Story {
     const t = this.now / 1000, stride = phase => phase / (Math.PI * 2) * 1.15;             // seconds into the walk clip
     const moving = state => state === 'walk' || state === 'run';
     const mine = this.moving ? (this.running ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
-    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, t, time: moving(mine) ? stride(this.phase) : t, look: this.playerLook };
+    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, t, time: moving(mine) ? stride(this.phase) : t };
     const ride = this.drive?.rider();
     if (ride) Object.assign(you, ride, { clip: ride.state }); else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); }
     return [you, ...this.crowd.map((n, i) => {
       const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
-      return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: n.phase, t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9, look: n.look };
+      return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: n.phase, t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9 };
     })];
   }
 
@@ -889,7 +886,8 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
       if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
-    this.crew.frame(this.now, [...actors, ...extras], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
+    const others = this.stage.company.step(this.now, [this.s.x, this.s.z], this.w.renderer().trafficSource, this.talking?.folk?.key);
+    this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
       ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]
@@ -897,7 +895,9 @@ export class Story {
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye));
     this.stage.rides?.gather(this);
-    this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z], props);
+    props.push(...Crowd.loads(others));
+    this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
+    this.stage.frame(this.now, this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
 

@@ -22,12 +22,13 @@ import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.j
 import { RIDE_PROPS } from '../web/js/props3d.js';
 import { dressed, personShape, gait, posture, skeleton } from '../web/js/characters.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
-import { KINDS } from '../web/js/traffic.js';
+import { FLOATS, KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
 import { fitArea, marksOf } from '../web/js/atlas.js';
 import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
 import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/js/cast.js';
+import { Crowd, WARDROBE, Way, called, parade, stranger } from '../web/js/crowd.js';
 import { Folk, LOCAL_TALK, VISITOR_TALK, far, towards } from '../web/js/folk.js';
 import { CARS, carHalf } from '../web/js/cars.js';
 import { SCOOTERS } from '../web/js/scooters.js';
@@ -62,9 +63,12 @@ test('everything on the offline list exists', () => {
   assert.deepEqual(missing, []);
 });
 
+// the first people of the story and what they wore: every body now comes from MakeHuman's (tailor.js), so these are not loaded
+const RETIRED = ['man', 'man_far', 'man_shorts', 'man_shorts_far', 'woman', 'woman_far', 'udeng', 'hat', 'cap', 'flower'];
+
 test('every model is on the offline list', () => {
   const listed = shell().list.filter(e => e.startsWith('assets/models/')).map(e => e.slice(14, -4)).sort();
-  assert.deepEqual(listed, models());
+  assert.deepEqual(listed, models().filter(name => !RETIRED.includes(name)));
 });
 
 test('every script a listed script imports is listed too', () => {
@@ -91,7 +95,7 @@ test('every model is within its budget', () => {
   for (const name of models()) {
     const file = fs.readFileSync(path.join(WEB, 'assets', 'models', name + '.glb'));
     const { json, bin } = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
-    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : /^(jukung|lantern_post|terrace|basket_.*)$/.test(name) ? 'close' : 'prop';
+    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : /^(jukung|lantern_post|terrace|gebogan|tedung_hand|basket_.*)$/.test(name) ? 'close' : 'prop';
     const triangles = json.meshes.flatMap(m => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);
     assert.ok(triangles <= BUDGETS[kind].triangles && triangles >= (BUDGETS[kind].least || 0), `${name}: ${triangles} triangles`);
     assert.ok(file.length <= BUDGETS[kind].bytes, `${name}: ${file.length} bytes`);
@@ -338,6 +342,10 @@ test('everything the town puts on the ground stands in the way, but in nobody\'s
     const b = way[(i + 1) % way.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2);
     for (let k = 0; k < n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n; assert.equal(ways.hit(x, z, 0.25), null, `something stands in the procession's way at ${x.toFixed(1)}, ${z.toFixed(1)}`); }
   });
+  for (const { who, path: way, back } of scene.strolls) {
+    const line = new Way(way, back);
+    for (let s = 0; s < line.length; s += 0.2) { const p = line.at(s); assert.equal(ways.hit(p.x, p.z, 0.25), null, `something stands in the way of ${who} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`); }
+  }
   for (const n of npcs) if (n.id !== 'nengah') assert.equal(ways.hit(n.x, n.z, 0.3), null, `${n.id} is walled in`);      // she stands behind her stall
 });
 
@@ -457,6 +465,42 @@ test('a walking figure swings each arm against its leg and keeps a foot on the g
       assert.ok(Math.abs(m[0] * x + m[8] * 0.04 + m[12] - x) < 0.008);
     }
   }
+});
+
+test('those who carry really hold it: a hand at the rim on the head, two hands on the pole', () => {
+  const palm = (state, side, t) => { const { bones, sole } = skeleton(posture(state, { role: 'youth', bottomKind: 'sarong' }, t, t * 5)), m = bones[side > 0 ? 4 : 6], p = [0.183 * side, 0.756, 0.053]; return [0, 1, 2].map(k => m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k] - (k === 1 ? sole : 0)); };
+  for (const [walking, still] of [['carry', 'held'], ['shade', 'shaded']]) for (const state of [walking, still]) for (let t = 0; t < 3; t += 0.35) {
+    const hands = [palm(state, 1, t), palm(state, -1, t)];
+    if (walking === 'carry') { const up = hands.filter(h => h[1] > 1.6); assert.equal(up.length, 1, `${state}: one hand up, not ${up.length}`); assert.ok(Math.abs(up[0][0]) < 0.26, `the hand is ${up[0][0].toFixed(2)} m aside`); }
+    else {
+      assert.ok(Math.hypot(hands[0][0] - hands[1][0], hands[0][2] - hands[1][2]) < 0.12, `${state}: the hands are not on one upright pole`);
+      assert.ok(Math.abs(hands[0][1] - hands[1][1]) > 0.12 && hands.every(h => h[2] > 0.2), `${state}: one above the other, in front`);
+    }
+  }
+});
+
+test('the crowd: everyone dressed and named, on their way, out of the walls, and still when spoken to', () => {
+  assert.equal(new Set(WARDROBE.map(w => w.id)).size, WARDROBE.length);
+  const met = Array.from({ length: 1000 }, (_, seed) => stranger(seed)), share = met.filter(w => w.local).length / 1000;
+  assert.ok(share > 0.6 && share < 0.8 && new Set(met).size === WARDROBE.length && met.every((w, i) => called(w, i)));
+  for (const { who } of TOWNS.Canggu.scene.strolls) for (const id of [].concat(who)) assert.ok(WARDROBE.some(w => w.id === id), `no outfit called ${id}`);
+  const round = new Way([[0, 0], [10, 0], [10, 10], [0, 10]]), there = new Way([[0, 0], [10, 0]], true);
+  assert.equal(round.total, 40); assert.equal(there.total, 20);
+  assert.ok(Math.abs(round.at(5).heading - Math.PI / 2) < 1e-6 && Math.abs(there.at(15).x - 5) < 1e-6 && Math.abs(there.at(15).heading + Math.PI / 2) < 1e-6);
+  assert.deepEqual(parade(TOWNS.Canggu.scene.procession).map(w => w.load), ['tedung', 'tedung', ...Array(6).fill('gebogan')]);
+
+  const row = (x, z, size) => [x, 0, z, size, 1, 0, 0, 0].concat(Array(16).fill(0)).slice(0, FLOATS), source = list => ({ lists: { [KINDS.indexOf('person')]: { near: { count: list.length, data: Float32Array.from(list.flat()) } } } });
+  const wall = (x, z) => !(x > 4 && x < 6 && z > -0.3), crowd = new Crowd({}, wall);
+  let seen = 0;
+  for (let i = 0; i <= 200; i++) {                       // they walk east along z = 0, where a wall comes down to z = -0.3
+    const [a] = crowd.step(i * 50, [0, 5], source([row(i * 0.05, 0, 0.97)]));
+    if (a) { seen++; assert.ok(i < 5 || wall(a.x, a.z) || a.x < 4.2 || a.x > 5.8, `in the wall at ${a.x.toFixed(2)}, ${a.z.toFixed(2)}`); }
+  }
+  assert.ok(seen > 190 && crowd.strangers()[0].x > 9, 'and get past it');
+  const { key, x } = crowd.strangers()[0];
+  for (let i = 201; i < 240; i++) crowd.step(i * 50, [9, 2], source([row(i * 0.05, 0, 0.97)]), key);
+  assert.ok(Math.abs(crowd.strangers()[0].x - x) < 0.01 && crowd.passers[0].state === 'talk', 'stands still to talk');
+  assert.deepEqual(new Crowd({}, () => false).step(0, [0, 0], source([row(0, 0, 0.97)])), [], 'nobody is drawn inside a wall');
 });
 
 test('the foot on the ground hardly slides, walking or running', () => {
@@ -1100,6 +1144,11 @@ test('the neighbours of Canggu: each whole, and again in half the triangles over
     for (const n of TOWNS.Canggu.npcs) {
       const b = await measure(Crew.prototype.lookOf(n.id, n.tone), true), points = b.vertices.length / 13, whole = b.indices.length - b.few;
       assert.ok(b.vertices.every(Number.isFinite) && points < 65536, n.id + ' has no broken point');
+      const { far } = b;                                             // the same person from across a street
+      assert.ok(far.indices.length / 3 > 1500 && far.indices.length / 3 < 7500 && far.vertices.length / 13 < 4500 && far.uvs.length / 2 === far.vertices.length / 13, `${n.id}: ${far.indices.length / 3} far triangles, ${far.vertices.length / 13} points`);
+      assert.ok(far.vertices.every(Number.isFinite) && far.indices.every(i => i < far.vertices.length / 13));
+      const tall = V => { let top = 0; for (let i = 1; i < V.length; i += 13) top = Math.max(top, V[i]); return top; };
+      assert.ok(Math.abs(tall(far.vertices) - tall(b.vertices)) < 0.03, `${n.id} changes height with distance`);
       assert.ok(b.few % 3 === 0 && b.few > whole * 0.3 && b.few < whole * 0.62, `${n.id}: ${b.few / 3} light triangles of ${whole / 3}`);
       let head = 0, across = 0;                                     // a triangle from the inside of a lip to its outside shows as a hole
       for (let t = whole; t < b.indices.length; t += 3) {

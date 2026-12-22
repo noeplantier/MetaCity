@@ -111,7 +111,16 @@ const CANGGU_SCENE = {
     EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),
   ],
   sacred: [{ x: -540, z: 10.5, hw: 9, hd: 9.5 }],               // the gate and the shrine's court: no vehicle goes in
-  procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-529, 37], [-535, 30], [-540, 24], [-540, 9], [-534.5, 5], [-531, 12], [-529, 22], [-527, 30]] },
+  procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-526, 40], [-531, 33], [-534, 31], [-540, 24], [-540, 10], [-536, 6], [-529.5, 8], [-528.8, 15], [-530.3, 21], [-528.5, 26]] },
+  // who walks here for no other reason than being out: outfits of crowd.js, one or two side by side, to and fro or round
+  strolls: [
+    { who: 'pasar', load: 'basket_mangosteen', speed: 0.85, path: [[-707, 199], [-705, 197.5], [-704.5, 197], [-702.5, 194.5], [-697, 196.8], [-695, 203.8], [-694.5, 204.3], [-689, 204.8], [-688, 203.8], [-687.5, 202.5], [-686.5, 211], [-686.5, 213.5], [-688, 215], [-688, 217], [-694.5, 215], [-700, 220], [-707, 214]] },
+    { who: ['voyageuse', 'lin'], back: true, speed: 0.95, path: [[-710.6, 177.4], [-709.1, 186.4], [-708.1, 187.4], [-700.5, 191.2], [-705, 193.7], [-706.5, 195.2], [-709, 194.7], [-712, 200], [-716, 222]] },
+    { who: ['gadis', 'pemuda'], back: true, speed: 1, path: [[-523.3, 45], [-512, 36], [-500, 34]] },
+    { who: 'kakek', back: true, speed: 0.75, path: [[-530, 44], [-538.5, 37.5], [-545, 34], [-549, 33], [-555.5, 26.5], [-556.2, 26.5], [-555.7, 21.5], [-556.2, 15], [-554.7, 12.5], [-556, 8]] },
+    { who: 'peselancar', back: true, speed: 1.15, path: [[-1066, 694], [-1064.4, 720.4], [-1061.4, 719.4], [-1050.9, 733.9], [-1044.9, 737.4], [-1040, 742]] },
+    { who: ['yogi', 'danseur'], back: true, speed: 0.9, path: [[-1058, 716], [-1058.5, 705.5], [-1064, 700], [-1072, 684], [-1076, 660]] },
+  ],
   solids: [{ x: -557, z: 22, r: 0.45 }],                            // the gangsa one may play
 };
 
