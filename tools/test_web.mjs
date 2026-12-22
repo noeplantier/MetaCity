@@ -1013,6 +1013,47 @@ test('the human bodies: every vertex tied to a bone of the skeleton, standing on
   assert.match(readFileSync(new URL('../web/assets/LICENSES.txt', import.meta.url), 'utf8'), /human\/man-asian\.bin .*CC0 1\.0/);
 });
 
+test('five people, five heads: each has a face, a hairline and clothes of their own, and no skin comes through a shirt', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { loadHuman, dressHuman, buildOf } = await import('../web/js/human.js'), { Crew, npcBody, personShape, painted } = await import('../web/js/characters.js'), cast = await import('../web/js/cast.js');
+  const { faceOf, shapeFace } = await import('../web/js/features.js'), { hairline, SHELL } = await import('../web/js/hair.js');
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  try {
+    // two who share a build do not share a face; both sides of it are alike; the eyes stay round their eyeballs
+    const h = await loadHuman('man-asian'), base = Float32Array.from(h.pos, v => v / 1e4), head = i => h.bone[i] === 2, faces = ['komang', 'rafi'].map(who => { const P = base.slice(); shapeFace(P, h.n, head, h.meta, faceOf(who)); return P; });
+    const [ex, ey, ez] = h.meta.eyes[0];
+    let apart = 0, lids = 0, skew = 0;
+    for (let i = 0; i < h.n; i++) if (head(i)) {
+      const gap = P => Math.hypot(P[i * 3] - base[i * 3], P[i * 3 + 1] - base[i * 3 + 1], P[i * 3 + 2] - base[i * 3 + 2]);
+      apart = Math.max(apart, Math.hypot(...[0, 1, 2].map(j => faces[0][i * 3 + j] - faces[1][i * 3 + j])));
+      if (Math.hypot(Math.abs(base[i * 3]) - ex, base[i * 3 + 1] - ey) < 0.011 && base[i * 3 + 2] > ez) lids = Math.max(lids, gap(faces[0]), gap(faces[1]));
+      if (Math.abs(base[i * 3]) < 1e-5) skew = Math.max(skew, Math.abs(faces[0][i * 3]), Math.abs(faces[1][i * 3]));
+    }
+    assert.ok(apart > 0.003 && lids < 0.0012 && skew < 1e-4, `apart ${apart}, lids ${lids}, skew ${skew}`);
+
+    for (const hero of cast.HEROES) for (const style of ['adat', 'nomade', 'ojek', 'harian']) {
+      const look = Crew.prototype.lookOf('you', cast.outfit({ who: hero.id, style })), name = hero.id + ' ' + style;
+      const body = painted(look, dressHuman(await loadHuman(buildOf(look)), npcBody(look, false, true), { FLAT: 6 })), { vertices: v, indices } = personShape(look, true, true, false, body);
+      assert.ok(body.paint.length === 36 && body.paint.every(Number.isFinite) && body.crown.every(Number.isFinite), name + ' can be painted');
+      const used = new Set(indices);
+      let shells = 0, low = 1, bare = 0, out = 0;
+      const [C, R] = body.meta.skullFit;
+      for (const i of used) {
+        const o = i * 13, mat = v[o + 9];
+        if (mat === SHELL) { shells++; low = Math.min(low, hairline(v[o + 6], v[o + 7], v[o + 8], body.meta)); if (look.gear === 'helmet' && v[o + 1] > C[1] + 0.05) out = Math.max(out, Math.hypot((v[o] - C[0]) / (R[0] + 0.032), (v[o + 1] - C[1]) / (R[1] + 0.032), (v[o + 2] - C[2]) / (R[2] + 0.032))); }
+        if (mat === 1 && v[o + 1] > 1.07 && v[o + 1] < 1.27 && Math.abs(v[o]) < 0.11) bare++;
+      }
+      assert.ok(shells > 800 && low > -0.0141, `${name}: hair grows from the scalp (${shells}, ${low})`);
+      assert.equal(bare, 0, name + ': no skin is drawn behind the front of a shirt');
+      assert.ok(out < 1, `${name}: hair stays inside a helmet (${out})`);
+    }
+  } finally { globalThis.fetch = kept; }
+  // the shader draws the hairline that hair.js grows it from
+  const numbers = text => text.match(/\d+\.\d+/g).join(), js = readFileSync(new URL('../web/js/hair.js', import.meta.url), 'utf8').match(/const line = (0\.064.*);/)[1], gl = readFileSync(new URL('../web/js/characters.js', import.meta.url), 'utf8').match(/float az = atan\(abs.*\n\s*float line = (0\.064.*);/);
+  assert.equal(numbers(js).replace('0.52,0.2,', ''), numbers(gl[1]), 'one hairline, written twice');
+});
+
 test('the human bodies dressed: every person in every outfit is whole, light enough, and their lips are where the mouth is', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadHuman, dressHuman, buildOf } = await import('../web/js/human.js'), { Crew, npcBody, personShape } = await import('../web/js/characters.js'), cast = await import('../web/js/cast.js');
@@ -1023,7 +1064,7 @@ test('the human bodies dressed: every person in every outfit is whole, light eno
       const look = Crew.prototype.lookOf('you', cast.outfit({ who: hero.id, style: style.id })), name = hero.id + ' ' + style.id;
       const body = dressHuman(await loadHuman(buildOf(look)), npcBody(look, false, true), { FLAT: 6 }), all = personShape(look, true, true, false, body);
       assert.ok(all.vertices.every(Number.isFinite), name + ' has no broken point');
-      assert.ok(all.vertices.length / 13 < 65536 && all.indices.length / 3 < 50000, name + ' stays under the index and triangle limits');
+      assert.ok(all.vertices.length / 13 < 65536 && all.indices.length / 3 < 66000, name + ' stays under the index and triangle limits');
       const [, y, , up, down] = body.meta.mouth, eye = body.meta.eyes[0][1];
       assert.ok(eye - y > 0.06 && eye - y < 0.09 && up > 0.003 && down > 0.003, name + ': the mouth is below the nose');
     }

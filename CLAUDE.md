@@ -49,6 +49,10 @@
   family temples (`temple23` to `temple35`, also drawn into the plan map so their yards stay built
   ground), and the penjors, altars and vendor carts along the lanes (`furniture.js` hands them to
   `props`). It is typical layout, not surveyed.
+- The five people one may play: `cast.js` (who, colours, outfits), `features.js` (each one's face as pushes on a shared
+  MakeHuman build, and the numbers the shader paints skin, brows, lips, beard and freckles with), `hair.js` (hair as
+  layers grown from their own scalp), `human.js` (clothes) and `headwear.js`. The hairline is written twice, in
+  `hair.js` and in the shader (`HEAD_GLSL`, `characters.js`): a unit test keeps the two alike.
 - Island Story: nothing can be walked or ridden through. `web/js/obstacles.js` works out each shape's footprint from its
   own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
   What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
