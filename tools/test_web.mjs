@@ -20,7 +20,7 @@ import { fineShapes } from '../web/js/refine.js';
 import { PLANTS, plant as growShape } from '../web/js/wild.js';
 import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
-import { dressed, personShape, posture, skeleton } from '../web/js/characters.js';
+import { dressed, personShape, gait, posture, skeleton } from '../web/js/characters.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
@@ -449,7 +449,27 @@ test('a walking figure swings each arm against its leg and keeps a foot on the g
     assert.ok(p.al * p.tl <= 0 && p.ar * p.tr <= 0 && p.tl * p.tr <= 0);
     assert.ok(Math.abs(skeleton(p).sole) < 0.12);
   }
-  assert.ok(Math.abs(skeleton(posture('idle', look, 1, 0)).sole) < 1e-3);
+  for (let t = 0; t < 30; t += 0.5) {                    // at rest the weight goes from one leg to the other: both feet stay down, and where they are
+    const { bones, sole } = skeleton(posture('idle', look, t, 0));
+    for (const [m, x] of [[bones[11], 0.095], [bones[12], -0.095]]) {
+      const heel = m[1] * x - m[9] * 0.045 + m[13], toe = m[1] * x + m[9] * 0.13 + m[13];
+      assert.ok(Math.min(heel, toe) - sole < 0.005, `a foot ${Math.min(heel, toe) - sole} m off the ground`);
+      assert.ok(Math.abs(m[0] * x + m[8] * 0.04 + m[12] - x) < 0.008);
+    }
+  }
+});
+
+test('the foot on the ground hardly slides, walking or running', () => {
+  const at = (m, x, z) => [m[1] * x + m[9] * z + m[13], m[2] * x + m[10] * z + m[14]];
+  for (const [state, look, most] of [['walk', { role: 'player' }, 0.4], ['run', { role: 'player' }, 0.55], ['walk', { role: 'youth' }, 0.4], ['walk', { role: 'player', bottomKind: 'sarong' }, 0.5]]) {
+    const points = phase => { const { bones } = skeleton(posture(state, look, 1, phase)); return [[11, 0.095], [12, -0.095]].flatMap(([i, x]) => [-0.045, 0.13].map(z => at(bones[i], x, z))); };
+    let slip = 0;                                        // as a share of the speed: 1 for legs that move over the ground as if it were ice
+    for (let i = 0; i < 48; i++) {
+      const now = points(i / 48 * Math.PI * 2), next = points(i / 48 * Math.PI * 2 + 0.01), low = now.reduce((best, p, k) => (p[0] < now[best][0] ? k : best), 0);
+      slip += Math.abs((next[low][1] - now[low][1]) / 0.01 * gait(state, look).rate + 1) / 48;
+    }
+    assert.ok(slip < most, `${state} ${look.role} slips ${slip.toFixed(2)}`);
+  }
 });
 
 test('animals near the eye become solid bodies, the far ones and the small ones do not', () => {

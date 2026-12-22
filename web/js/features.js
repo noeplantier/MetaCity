@@ -1,4 +1,4 @@
-// What makes each of the five their own person, over the MakeHuman builds they share (human.js): the shape of a face,
+// What makes each person their own, the five one plays and the neighbours, over the MakeHuman builds they share (human.js): the shape of a face,
 // what the light does in its hollows, and the paint of a skin (brows, lips, a beard, freckles), worked out a pixel at a
 // time in the shader from the few numbers given here. The faces are made up; none is taken from a real person.
 
@@ -8,19 +8,39 @@ const ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t *
 /// Each face: how much of each trait it has (0 is the build as it comes), and its paint.
 /// jaw, cheek, chin, nose (wings), bridge, tip, brow (its ridge), lips, eyes, round (a full face), long.
 /// arch, thick, dark: the brows. blush, freckles: 0 to 1. lip: a colour laid on the skin and how strongly.
+/// age: 0 young, 1 old: lines, hollow cheeks, looser skin. Neighbours' names start with a tilde.
 export const FACES = {
   komang: { jaw: 0.35, cheek: 0.35, chin: 0.4, nose: 0.3, bridge: 0.35, tip: 0, brow: 0.6, lips: 0.35, eyes: 0.02, round: 0, long: 0, arch: 0.0036, thick: 0.0046, dark: 0.92, blush: 0.35, freckles: 0, lip: [0.47, 0.25, 0.22, 0.42] },
   kadek: { jaw: -0.7, cheek: 0.45, chin: -0.3, nose: -0.45, bridge: 0.25, tip: -0.3, brow: -0.6, lips: 0.55, eyes: 0.1, round: 0.4, long: 0, arch: 0.0058, thick: 0.0033, dark: 0.82, blush: 0.55, freckles: 0, lip: [0.62, 0.28, 0.27, 0.5] },
   rafi: { jaw: -0.35, cheek: 0.75, chin: 0.15, nose: -0.2, bridge: 0.7, tip: 0.3, brow: 0.3, lips: 0.1, eyes: 0.03, round: -0.65, long: 0.7, arch: 0.0044, thick: 0.004, dark: 0.88, blush: 0.25, freckles: 0, lip: [0.5, 0.27, 0.24, 0.4] },
   lea: { jaw: -0.55, cheek: 0.3, chin: -0.25, nose: -0.5, bridge: 0.1, tip: 0.15, brow: -0.6, lips: 0.45, eyes: 0.09, round: 0.1, long: 0.15, arch: 0.0055, thick: 0.0036, dark: 0.75, blush: 0.6, freckles: 0.5, lip: [0.72, 0.32, 0.33, 0.6] },
+  '~wayan': { jaw: 0.1, cheek: 0.9, chin: 0.3, nose: 0.55, bridge: 0.5, tip: 0.1, brow: 0.9, lips: -0.35, eyes: -0.04, round: -0.95, long: 0.5, arch: 0.0036, thick: 0.0052, dark: 0.6, blush: 0.3, freckles: 0.15, lip: [0.42, 0.24, 0.21, 0.35], age: 1 },
+  '~ayu': { jaw: -0.45, cheek: 0.6, chin: -0.1, nose: -0.2, bridge: 0.1, tip: -0.2, brow: -0.5, lips: 0.7, eyes: 0.06, round: 0.85, long: -0.3, arch: 0.0054, thick: 0.0036, dark: 0.85, blush: 0.6, freckles: 0, lip: [0.66, 0.24, 0.27, 0.6], age: 0.25 },
+  '~made': { jaw: 0.55, cheek: 0.3, chin: 0.35, nose: 0.15, bridge: 0.6, tip: 0.15, brow: 0.5, lips: 0.25, eyes: 0.02, round: -0.3, long: 0.35, arch: 0.004, thick: 0.0047, dark: 0.9, blush: 0.45, freckles: 0.25, lip: [0.5, 0.27, 0.24, 0.4], age: 0.2 },
+  '~ketut': { jaw: 0.15, cheek: 0.1, chin: 0.15, nose: 0.5, bridge: 0.15, tip: -0.1, brow: 0.35, lips: 0.45, eyes: -0.01, round: 0.75, long: -0.2, arch: 0.0034, thick: 0.0052, dark: 0.92, blush: 0.3, freckles: 0, lip: [0.45, 0.24, 0.21, 0.42], age: 0.45 },
+  '~putu': { jaw: -0.6, cheek: 0.2, chin: -0.25, nose: 0.05, bridge: 0, tip: -0.2, brow: -0.25, lips: 0.3, eyes: 0.09, round: 0.3, long: 0.1, arch: 0.0042, thick: 0.0036, dark: 0.85, blush: 0.5, freckles: 0, lip: [0.56, 0.3, 0.27, 0.4], age: 0 },
+  '~nengah': { jaw: 0, cheek: 0.75, chin: 0, nose: 0.25, bridge: 0, tip: 0, brow: -0.1, lips: -0.1, eyes: -0.02, round: 0.45, long: -0.1, arch: 0.0046, thick: 0.0034, dark: 0.6, blush: 0.5, freckles: 0.2, lip: [0.56, 0.24, 0.25, 0.5], age: 0.85 },
+  '~gede': { jaw: 0.75, cheek: 0.55, chin: 0.55, nose: 0.4, bridge: 0.4, tip: 0.05, brow: 0.95, lips: 0.15, eyes: -0.05, round: -0.25, long: 0.1, arch: 0.003, thick: 0.0056, dark: 0.95, blush: 0.4, freckles: 0.1, lip: [0.43, 0.24, 0.21, 0.38], age: 0.55 },
+  '~luh': { jaw: -0.6, cheek: 0.55, chin: -0.05, nose: -0.55, bridge: 0.5, tip: 0.1, brow: -0.55, lips: 0.4, eyes: 0.07, round: -0.15, long: 0.45, arch: 0.0062, thick: 0.0031, dark: 0.85, blush: 0.55, freckles: 0, lip: [0.72, 0.2, 0.26, 0.68], age: 0.15 },
   jake: { jaw: 0.6, cheek: 0.2, chin: 0.6, nose: 0.1, bridge: 0.3, tip: 0.1, brow: 0.85, lips: 0, eyes: -0.02, round: -0.15, long: 0.2, arch: 0.0028, thick: 0.0048, dark: 0.62, blush: 0.6, freckles: 0.4, lip: [0.62, 0.34, 0.31, 0.38] },
 };
 const PLAIN = { jaw: 0, cheek: 0, chin: 0, nose: 0, bridge: 0, tip: 0, brow: 0, lips: 0, eyes: 0, round: 0, long: 0, arch: 0.004, thick: 0.004, dark: 0.85, blush: 0.4, freckles: 0, lip: [0.55, 0.28, 0.26, 0.45] };
-export const faceOf = who => FACES[who] || PLAIN;
+/// Someone's face; a neighbour nobody described has one drawn from their name, always the same.
+export function faceOf(who, woman = false) {
+  if (FACES[who]) return FACES[who];
+  if (!who?.startsWith('~')) return PLAIN;
+  let seed = 7;
+  for (const c of who) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
+  const any = (a, b) => { seed = Math.imul(seed ^ (seed >>> 13), 1274126177) >>> 0; return a + (b - a) * (((seed ^ (seed >>> 16)) >>> 0) / 4294967296); };
+  return { jaw: any(-0.4, 0.7) - (woman ? 0.5 : 0), cheek: any(0, 0.8), chin: any(-0.2, 0.5) - (woman ? 0.2 : 0), nose: any(-0.3, 0.5) - (woman ? 0.25 : 0), bridge: any(0, 0.6), tip: any(-0.2, 0.25), brow: any(0, 0.9) - (woman ? 0.7 : 0), lips: any(-0.1, 0.6),
+    eyes: any(-0.03, 0.06) + (woman ? 0.03 : 0), round: any(-0.6, 0.8), long: any(-0.3, 0.6), arch: any(0.003, 0.0045) + (woman ? 0.0014 : 0), thick: any(0.0042, 0.0054) - (woman ? 0.0014 : 0), dark: any(0.75, 0.95), blush: any(0.3, 0.6), freckles: 0,
+    lip: woman ? [0.66, 0.25, 0.27, 0.55] : [0.47, 0.26, 0.22, 0.4], age: who.endsWith('~old') ? 0.9 : any(0, 0.45) };
+}
 
 /// Moves the points of a head `P` (metres, three numbers each) into someone's own face, both sides alike.
 /// `head(i)`: whether point i belongs to the head. The eyes stay where the build has them.
 export function shapeFace(P, count, head, meta, f) {
+  const old = f.age || 0;
   const [ex, ey, ez] = meta.eyes[0], [, my, mz] = meta.mouth;
   let tip = [0, 0, -1], chin = 9;
   for (let i = 0; i < count; i++) if (head(i) && Math.abs(P[i * 3]) < 0.004) {
@@ -39,6 +59,9 @@ export function shapeFace(P, count, head, meta, f) {
     [f.brow, [0.02, ey + 0.021, ez + 0.02], 0.018, [0.0004, -0.001, 0.0032]],
     [f.lips, [0.006, my, mz], 0.0155, [0.0008, 0, 0.0032]],
     [f.round, [0.047, my + 0.018, mz - 0.032], 0.032, [0.0056, 0, 0.0034]],
+    [old, [0.05, my - 0.004, mz - 0.034], 0.017, [-0.0026, 0, -0.0022]],                 // cheeks that have thinned
+    [old, [0.036, my - 0.024, mz - 0.02], 0.014, [0.0024, -0.0024, 0.0012]],             // and what hangs beside the chin
+    [old, [0, tip[1] - 0.003, tip[2]], 0.012, [0, -0.0022, 0.0008]],
   ];
   const wide = 0.0305, high = 0.017;
   for (let i = 0; i < count; i++) {
@@ -105,7 +128,7 @@ export function earOf(P, count, head) {
 /// The nine vectors the shader paints a head with (characters.js, uPaint). `meta`: the landmarks as shapeFace leaves
 /// them; `rim`: the height from which something worn covers the hair (99: nothing); `shirt`: 1 with a row of buttons.
 export function paintOf(look, meta, hair, rim = 99, shirt = 0) {
-  const f = faceOf(look.who), [ex, ey] = meta.eyes[0], woman = look.body === 'woman', brow = meta.brows[0], [C, R] = meta.skullFit, ear = meta.ear || [0.09, ey - 0.005, C[2]];
+  const woman = look.body === 'woman', f = faceOf(look.who, woman), [ex, ey] = meta.eyes[0], brow = meta.brows[0], [C, R] = meta.skullFit, ear = meta.ear || [0.09, ey - 0.005, C[2]];
   const beard = look.beard === 'full' ? 1 : look.beard ? 0.3 : 0;
   return new Float32Array([
     ...hair, f.dark,                                                                   // hair, how dark the brows are
@@ -114,7 +137,7 @@ export function paintOf(look, meta, hair, rim = 99, shirt = 0) {
     ...f.lip,                                                                          // the lips' colour, and how much of it
     meta.mouth[1], meta.mouth[3], meta.mouth[4], meta.mouth[2],                       // the mouth: height, upper lip, lower lip, how far forward
     C[0], C[1], C[2], look.hair === 'long' ? 1 : 0,                                    // the skull's middle
-    R[0], R[1], R[2], woman ? 1 : 0,                                                   // and its radii
+    R[0], R[1], R[2], f.age || 0,                                                      // and its radii; how old the skin is
     meta.tip[1], meta.tip[2], ex, ey,                                                  // the tip of the nose, the eyes
     ear[1], ear[2], rim, shirt,                                                        // the ears; what covers the hair
   ]);

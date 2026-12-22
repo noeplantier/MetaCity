@@ -4,7 +4,7 @@
 // flat drawings stand in for whatever does not load. Nothing needs a server.
 import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, TOWNS } from './story-data.js';
 import { questsFor } from './story-quests.js';
-import { drawPerson, drawProp, pill, NEAR, SKINS, Crew } from './characters.js';
+import { drawPerson, drawProp, pill, NEAR, SKINS, Crew, gait } from './characters.js';
 import { Drive } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Drunk, sobriety } from './drunk.js';
@@ -117,7 +117,7 @@ export class Story {
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
-    this.crowd = this.town.npcs.map(n => ({ ...n, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+    this.crowd = this.town.npcs.map(n => ({ ...n, tone: this.town.id === 'Canggu' ? n.tone : { ...n.tone, town: this.town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
     this.gone = new Set();                                // props someone drove away: no longer scenery
     this.drive = this.town.scene ? new Drive(this) : null;
     this.bazaar = new Bazaar(this);
@@ -456,7 +456,7 @@ export class Story {
     if (off) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     const speed = (this.running ? RUN : WALK) * go.mag * pace;
     this.heading = turnTo(this.heading, Math.atan2(go.dx, -go.dz), dt * 14);
-    this.phase += dt * speed * 2.1;
+    this.phase += dt * speed * gait(this.running ? 'run' : 'walk', this.playerTone).rate;
     this.slide(go.dx * speed * dt, go.dz * speed * dt);
     return true;
   }
@@ -829,7 +829,7 @@ export class Story {
       if (!this.open(nx, nz) || Math.hypot(nx - this.s.x, nz - this.s.z) < 1.1) { n.leg ^= 1; n.rest = r.rest; continue; }
       n.x = nx; n.z = nz;
       n.heading = turnTo(n.heading, Math.atan2(gx, -gz), dt * 6);
-      n.phase += dt * 1.1 * 2.1;
+      n.phase += dt * 1.1 * gait('walk', n.tone).rate;
       n.walking = true;
       busy = busy || d < 45;
     }

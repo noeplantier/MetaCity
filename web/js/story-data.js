@@ -106,7 +106,7 @@ const CANGGU_SCENE = {
   ],
   people: [
     EXTRA(-1083.6, 719.4, 2.356, 'sit', FISHER('#8a4f7a', 'bare'), 0.02), EXTRA(-1082.6, 720.4, -0.785, 'sit', FISHER('#2f5b6e', 'bare'), 0.02),
-    EXTRA(-698.6, 197.1, Math.PI, 'talk', { skin: 'medium', hairColor: '#17100d', topKind: 'kebaya', top: '#e8c53a', bottomKind: 'sarong', bottom: '#5a3a2a', accent: '#c7342f' }),
+    EXTRA(-698.6, 197.1, Math.PI, 'talk', { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e8c53a', bottomKind: 'sarong', bottom: '#5a3a2a', accent: '#c7342f' }),
     EXTRA(-694.6, 210.1, 0, 'idle', { skin: 'light', hairColor: '#1b1310', topKind: 'shirt', top: '#f1eee4', bottomKind: 'sarong', bottom: '#6b6f7a', accent: '#e8e2d2', gear: 'udeng' }),
     EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),
   ],
@@ -192,7 +192,7 @@ export const TOWNS = {
     },
     {
       id: 'nengah', name: 'Nengah', role: 'Marchande de fruits', x: -700, z: 199.45, face: 0,
-      tone: { skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
+      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
       ambient: ['Les bananes du matin, les ramboutans de midi : chaque fruit a son heure.',
                 'On paie en pièces du jeu, et on repart avec un sourire en plus.'],
       talk: {
@@ -218,7 +218,7 @@ export const TOWNS = {
     },
     {
       id: 'luh', name: 'Luh', role: 'Meneuse de procession', x: -524, z: 34, face: -0.9,
-      tone: { skin: 'light', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#f4ead2', bottomKind: 'sarong', bottom: '#7a2f4a', sandals: '#c9a56a', accent: '#e8b23c', flower: '#fff1b8' },
+      tone: { body: 'woman', skin: 'light', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#f4ead2', bottomKind: 'sarong', bottom: '#7a2f4a', sandals: '#c9a56a', accent: '#e8b23c', flower: '#fff1b8' },
       ambient: ['Les gebogan montent au temple : des fruits, des fleurs, et beaucoup de soin.',
                 'On marche au pas de la plus lente. Personne ne reste derrière.'],
       talk: {
@@ -251,7 +251,7 @@ export const TOWNS = {
       },
       {
         id: 'ayu', name: 'Ayu', role: 'Marchande du soir', x: -25, z: 18, face: -0.8, routine: { to: [-4, 5], rest: 5 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#1f8a8a', bottomKind: 'sarong', bottom: '#7a2f4f', sandals: '#c9a56a', accent: '#f1c27d', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#1f8a8a', bottomKind: 'sarong', bottom: '#7a2f4f', sandals: '#c9a56a', accent: '#f1c27d', flower: '#fff4d6' },
         ambient: ['Le marché du soir ouvre quand le soleil fatigue.', 'Un canang, ça ne se vend pas : ça se fait, ça se donne.'],
         talk: {
           text: 'Mangue, piment, fleurs… dis-moi ce qui te fait envie.',
@@ -320,7 +320,7 @@ export const TOWNS = {
       },
       {
         id: 'putu', name: 'Putu', role: 'Marchande ambulante', x: 116, z: -60, face: 2.4, routine: { to: [-5, 4], rest: 6 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'shirt', top: '#f08a5d', bottomKind: 'sarong', bottom: '#2a9d8f', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'shirt', top: '#f08a5d', bottomKind: 'sarong', bottom: '#2a9d8f', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
         ambient: ['Sarongs, eau fraîche, sourires : tout est au même prix.', 'Les enfants courent, les parents me cherchent. Ça m’arrive tous les jours.'],
         talk: {
           text: 'Une boisson fraîche ? La plage donne soif, même quand elle est belle.',
@@ -389,7 +389,7 @@ export const TOWNS = {
       },
       {
         id: 'luh', name: 'Luh', role: 'Marchande de fruits', x: 130, z: -40, face: -2.3, routine: { to: [5, 5], rest: 7 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#c64b3a', bottomKind: 'sarong', bottom: '#4a2f6b', sandals: '#c9a56a', accent: '#f2c14e', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#c64b3a', bottomKind: 'sarong', bottom: '#4a2f6b', sandals: '#c9a56a', accent: '#f2c14e', flower: '#fff4d6' },
         ambient: ['Un coco frais, et la chaleur devient un souvenir.', 'On vend aux marcheurs ce que la terre veut bien donner.'],
         talk: {
           text: 'Om Swastiastu ! Un fruit ? Ils sont gorgés de soleil, comme tout ici.',
@@ -413,7 +413,7 @@ export const TOWNS = {
       },
       {
         id: 'dewa', name: 'Dewa', role: 'Ancienne du village', x: 60, z: -140, face: -1.5, routine: { work: true },
-        tone: { skin: 'light', hair: 'bun', hairColor: '#cfcac0', topKind: 'kebaya', top: '#eadfce', bottomKind: 'sarong', bottom: '#6b3f5a', sandals: '#3a2a20', accent: '#f2c14e', flower: '#e8514a' },
+        tone: { body: 'woman', skin: 'light', hair: 'bun', hairColor: '#cfcac0', topKind: 'kebaya', top: '#eadfce', bottomKind: 'sarong', bottom: '#6b3f5a', sandals: '#3a2a20', accent: '#f2c14e', flower: '#e8514a' },
         ambient: ['J’ai vu danser le kecak avant qu’il y ait des estrades.', 'La falaise nous protège ; nous la protégeons en retour.'],
         talk: {
           text: 'Viens, petit. Le soir, le village se rassemble : veux-tu aider ?',
@@ -470,7 +470,7 @@ export const TOWNS = {
       },
       {
         id: 'sari', name: 'Sari', role: 'Marchande de petit-déjeuner', x: -5, z: -1260, face: 2.1, routine: { to: [5, -4], rest: 8 },
-        tone: { skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e08a6b', bottomKind: 'sarong', bottom: '#2a6f7a', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
+        tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'kebaya', top: '#e08a6b', bottomKind: 'sarong', bottom: '#2a6f7a', sandals: '#c9a56a', accent: '#ffd166', flower: '#fff4d6' },
         ambient: ['Un thé chaud, un riz gluant : la journée commence mieux comme ça.', 'Les familles viennent tôt. Ici, on se baigne avant de parler.'],
         talk: {
           text: 'Om Swastiastu ! Le petit-déjeuner est servi, même aux lève-tard.',
@@ -482,7 +482,7 @@ export const TOWNS = {
       },
       {
         id: 'dayu', name: 'Dayu', role: 'Jeune bénévole du récif', x: -60, z: -1210, face: 2.3, routine: { to: [-4, 5], rest: 5 },
-        tone: { skin: 'light', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#4aa57a', bottomKind: 'shorts', bottom: '#f2f0e4', sandals: 'bare', accent: '#e07a5f', gear: 'bandana' },
+        tone: { body: 'woman', skin: 'light', hair: 'long', hairColor: '#241812', topKind: 'tee', top: '#4aa57a', bottomKind: 'shorts', bottom: '#f2f0e4', sandals: 'bare', accent: '#e07a5f', gear: 'bandana' },
         ambient: ['Le récif est un jardin sous l’eau : on y marche pieds nus, avec respect.', 'Chaque sac de plastique ramassé, c’est un coin de corail qui respire.'],
         talk: {
           text: 'Salut ! On nettoie le récif ce matin avec les enfants du quartier.',
