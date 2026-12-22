@@ -25,6 +25,8 @@ import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '
 import { KINDS } from '../web/js/traffic.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
+import { fitArea, marksOf } from '../web/js/atlas.js';
+import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -542,7 +544,16 @@ test('a save keeps where the vehicles were left, and an older one loads without 
   assert.deepEqual(load({ ...old, fleet }).fleet, fleet);
   assert.ok(!('fleet' in load(old)));
   assert.ok(!('fleet' in load({ ...old, fleet: [1] })) && !('fleet' in load({ ...old, fleet: 'x' })));
-  assert.deepEqual({ ...load(old) }, { ...old, purse: purse(), drink: sobriety(), play: habits() });
+  assert.deepEqual({ ...load(old) }, { ...old, paused: {}, purse: purse(), drink: sobriety(), play: habits() });
+});
+
+test('a mission left for another keeps its step in the save; nonsense in it is dropped', () => {
+  const quests = [{ id: 'a', steps: [{}, {}, {}] }, { id: 'b', steps: [{}, {}] }, { id: 'c', steps: [{}, {}] }], proto = Story.prototype;
+  const ctx = { w: { solid: () => false }, town: { id: 'Canggu', start: { x: 0, z: 0, yaw: 0 } }, quests, land: () => true, fresh: proto.fresh };
+  const load = raw => proto.normalizeSave.call(ctx, { x: 1, z: 2, yaw: 0, quest: 'b', step: 1, done: ['c'], gauges: [50, 50, 50], ...raw });
+  assert.deepEqual(load({ paused: { a: 2 } }).paused, { a: 2 });
+  assert.deepEqual(load({ paused: { a: 9, b: 1, c: 1, z: 1, x: 'no' } }).paused, { a: 2 });
+  assert.deepEqual(load({ paused: [1] }).paused, {});
 });
 
 test('the driving module and its shapes are in the offline list', () => {
@@ -790,5 +801,53 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js']) assert.ok(shell().list.includes(file), file);
+});
+
+// ---------------------------------------------------------------------------------- the map and the kulkul
+
+test('the map fits the whole town, and marks every mission, place to do something and neighbour', () => {
+  const area = { minX: -1280, maxX: 450, minZ: -560, maxZ: 1150 }, v = fitArea(area, 1000, 700);
+  assert.ok((area.maxX - area.minX) * v.scale <= 1000 && (area.maxZ - area.minZ) * v.scale <= 700);
+  assert.equal(v.cx, -415);
+  const quests = [{ id: 'a', giver: 'n1', title: 'A', reward: 'r', after: 'x', steps: [{ text: 'go' }, { text: 'back' }] },
+    { id: 'b', giver: 'n2', title: 'B', reward: 'r', after: 'y', steps: [{ text: 'hi' }, { text: 'bye' }] }];
+  const crowd = [{ id: 'n1', name: 'Wayan', role: 'r', x: 1, z: 2 }, { id: 'n2', name: 'Ayu', role: 'r', x: 5, z: 6 }];
+  const story = { s: { quest: 'a', step: 1, done: [], paused: {} }, quests, crowd, npc: id => crowd.find(n => n.id === id), quest: () => quests[0],
+    target: () => ({ x: 9, z: 9 }), play: { spots: { pray: { x: 3, z: 3 } } }, drive: { marks: () => [[7, 7]] } };
+  const marks = marksOf(story);
+  assert.deepEqual(marks.map(m => m.kind), ['quest', 'quest', 'act', 'ride', 'npc', 'npc']);
+  assert.deepEqual([marks[0].x, marks[0].on, marks[0].text], [9, true, 'back']);       // the mission followed points where its step does
+  assert.deepEqual([marks[1].x, marks[1].on, marks[1].sub], [5, false, 'Disponible']);
+});
+
+test('choosing a mission on the map keeps the step of the one left, and gives it back later', () => {
+  const quests = [{ id: 'a', steps: [{}, {}, {}] }, { id: 'b', steps: [{}, {}] }];
+  const story = { s: { quest: 'a', step: 2, done: [], paused: {} }, quests, ui() {}, save() {}, w: { redraw() {} } };
+  assert.ok(Story.prototype.choose.call(story, 'b'));
+  assert.deepEqual([story.s.quest, story.s.step, story.s.paused], ['b', 0, { a: 2 }]);
+  assert.ok(Story.prototype.choose.call(story, 'a'));
+  assert.deepEqual([story.s.quest, story.s.step, story.s.paused], ['a', 2, { b: 0 }].slice(0, 2).concat([{}]));
+  assert.ok(!Story.prototype.choose.call(story, 'a'), 'the one already followed');
+  story.s.done.push('b');
+  assert.ok(!Story.prototype.choose.call(story, 'b'), 'a finished one');
+});
+
+test('the kulkul: reckless riding near people strikes them, calm silences them, five bring the pecalang', () => {
+  const said = [], fines = [], walker = { x: 0, z: 3 };
+  const story = { toast: t => said.push(t), crowd: [walker], drunk: { b: 0 }, bazaar: { fine: n => (fines.push(n), 'Rp 150.000') }, ui() {}, save() {},
+    drive: { riding: { m: { x: 0, z: 0, v: 12 } }, moment: null, leave() { this.riding = null; } } };
+  const watch = new Watch(story);
+  watch.step(0.1);
+  assert.equal(drums(watch.level), 1, 'too fast beside someone');
+  watch.step(0.1);
+  assert.equal(drums(watch.level), 1, 'not again before the cool-down');
+  story.drive.riding.m.v = 3;
+  for (let t = 0; t < QUIET + 40; t += 0.1) watch.step(0.1);
+  assert.equal(drums(watch.level), 0, 'a quiet while silences it');
+  watch.raise(KULKUL, 'crash');
+  assert.deepEqual(fines, [PECALANG_FINE]);
+  assert.equal(story.drive.riding, null, 'the pecalang send the visitor on foot');
+  assert.equal(drums(watch.level), 1);
+  assert.match(said.at(-1), /pecalang/);
 });

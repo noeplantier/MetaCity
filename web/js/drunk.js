@@ -215,6 +215,7 @@ export class Drunk {
     if (friend) words.push(`${friend.name} a tout vu`);
     if (stranger) { const paid = st.bazaar.fine(FINE); words.push(paid ? `Un passant appelle le pecalang : amende de ${paid}` : 'Le pecalang te laisse partir, poches vides'); }
     st.toast([...words, ...gains].join(' · '), 6500);
+    st.watch?.raise(friend || stranger ? 2 : 1, 'crash');
     this.ui();
     st.ui();
     st.save();
