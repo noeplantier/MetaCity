@@ -3,6 +3,7 @@
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
 import { COMMON, multiply } from './renderer.js';
+import { buildBodyLater } from './body.js';
 
 const TAU = Math.PI * 2;
 
@@ -435,11 +436,12 @@ const ROLES = {
 };
 export const dressed = (id, tone) => ({ ...tone, ...ROLES[id] });
 
+const HERO_SKIN = '#9c6240';
 /// Dedicated sculpted hero builder (Lot B). Respects ≤ 12 000 tris desktop, ≤ 8 000 mobile, far LOD ≥ 12 m.
-function heroShape(look, near = true, detail = near, mobile = false) {
+function heroShape(look, near = true, detail = near, mobile = false, body = null) {
   const s = new Shape();
   const hi = near && detail && !mobile;
-  const skin = rgb(SKINS[look.skin] || SKINS.medium);
+  const skin = rgb(HERO_SKIN);                    // a Balinese man's warm brown, whatever the old tone said
   const skinDeep = skin.map(c => c * 0.86);
   const hair = rgb(look.hairColor || '#1e1511');
   const topCol = rgb('#c4583c');                  // natural terracotta linen (keeps coral hero identity without neon plastic)
@@ -486,6 +488,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   const hLats = hi ? 22 : 16;
 
   // 1) Sculpted realistic torso with V-taper, pectoral slope, clavicle & open rolled collar
+  if (!body) {   // the trunk, now part of the one body
   const torsoRows = [
     [0.985, 0.132, 0.092, 0, 1, 0.55, 0.0],
     [1.06, 0.136, 0.096, 1, 1, 0, 0.002],
@@ -510,6 +513,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
     return ring;
   });
   s.loft(torsoRings, topCol, CLOTH, 1, 1, 0, true, 1);
+  }
 
   // Shirt folded collar & front button placket + subtle buttons
   const colRings = [];
@@ -532,6 +536,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
     s.ball([0, by, bz], 0.0055, 0.0055, 0.003, 1, rgb('#e8e0cf'), FLAT, 6, 3);
   }
 
+  if (!body) {   // the neck
   // Open skin V-neck & upper chest / clavicle transition
   s.tube([
     [0, 1.38, 0.022, 0.062, 0.06, 1],
@@ -540,8 +545,10 @@ function heroShape(look, near = true, detail = near, mobile = false) {
     [0, 1.545, 0.007, 0.044, 0.045, 2],
     [0, 1.575, 0.009, 0.045, 0.047, 2],
   ], hi ? 16 : 12, skin, SKIN);
+  }
 
   // 2) Anatomical sculpted head (recessed eye sockets, brow ridge, cheekbones, jaw, chin)
+  if (!body) {   // the head
   const hc = [0, 1.608, 0.004];
   const headRings = [];
   for (let i = 0; i <= hLats; i++) {
@@ -589,8 +596,10 @@ function heroShape(look, near = true, detail = near, mobile = false) {
     headRings.push(ring);
   }
   s.loft(headRings, skin, SKIN, 2, 2, 0, true, 1);
+  }
 
   // 3) Nose: sculpted bridge, rounded tip, alar wings, dark recessed nostrils
+  if (!body) {   // the nose
   const noseRings = [
     [[0, 1.615, 0.088], [0.008, 1.615, 0.086], [0, 1.612, 0.079], [-0.008, 1.615, 0.086]],
     [[0, 1.594, 0.104], [0.009, 1.594, 0.095], [0, 1.594, 0.084], [-0.009, 1.594, 0.095]],
@@ -599,8 +608,9 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   ];
   s.loft(noseRings, skin, SKIN, 2, 2, 0, true, 1);
   s.ball([0, 1.576, 0.109], 0.0095, 0.0085, 0.009, 2, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
+  }
   for (const side of [1, -1]) {
-    s.ball([side * 0.0115, 1.571, 0.101], 0.007, 0.0065, 0.008, 2, skin, SKIN, hi ? 8 : 6, 4);
+    if (!body) s.ball([side * 0.0115, 1.571, 0.101], 0.007, 0.0065, 0.008, 2, skin, SKIN, hi ? 8 : 6, 4);
     // Dark recessed nostril opening beneath wing
     s.ball([side * 0.0075, 1.5675, 0.1015], 0.0036, 0.0022, 0.0042, 2, nostrilCol, FLAT, 6, 3);
   }
@@ -609,7 +619,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   for (const side of [1, -1]) {
     const ex = side * 0.0295, ey = 1.608, ez = 0.0845;
     // Recessed cornea eyeball (EYE_CORNEA shader draws sclera, limbal ring, iris striations, pupil, reflection)
-    s.ball([ex, ey, ez], 0.0148, 0.0118, 0.013, 2, [0.97, 0.96, 0.94], EYE_CORNEA, hi ? 14 : 10, hi ? 10 : 7);
+    s.ball([ex, ey, ez - (body ? 0.0016 : 0)], body ? 0.0136 : 0.0148, body ? 0.0108 : 0.0118, 0.013, 2, [0.97, 0.96, 0.94], EYE_CORNEA, hi ? 14 : 10, hi ? 10 : 7);
 
     // Upper eyelid shell (animated downward by blink in vertex shader)
     const uRows = [];
@@ -682,7 +692,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   s.loft([lipRow(-0.0085, 0.0075, 0, 0.018), lipRow(-0.005, 0.012, 0, 0.0195), lipRow(-0.0005, 0.0085, 0, 0.020)], lipCol, LIP, 2, 2, 0, false, 1);
 
   // 6) Sculpted ears (helix outer rim + recessed warm inner concha + lobe)
-  for (const side of [1, -1]) {
+  if (!body) for (const side of [1, -1]) {
     s.ball([side * 0.079, 1.602, -0.005], 0.011, 0.028, 0.018, 2, skin, SKIN, hi ? 10 : 7, hi ? 7 : 5);
     s.ball([side * 0.083, 1.602, -0.001], 0.0065, 0.019, 0.012, 2, skinDeep.map((c, i) => i === 0 ? Math.min(1, c * 1.12) : c), SKIN, 6, 4);
     s.ball([side * 0.077, 1.577, -0.002], 0.0085, 0.009, 0.01, 2, skin, SKIN, 6, 4);
@@ -764,7 +774,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
     const x = d => side * (sw + d);
     // Deltoid sleeve smoothly blended into chest bone (1) at shoulder top
-    s.tube([
+    if (!body) s.tube([
       [x(0.016), 1.19, 0.004, 0.049, 0.049, up],
       [x(0.010), 1.29, 0.002, 0.055, 0.054, up, 1, 0.2],
       [x(-0.004), 1.375, -0.002, 0.060, 0.057, up, 1, 0.55],
@@ -773,16 +783,16 @@ function heroShape(look, near = true, detail = near, mobile = false) {
     // Rolled sleeve cuff ring
     s.tube([[x(0.017), 1.182, 0.004, 0.052, 0.052, up], [x(0.015), 1.21, 0.004, 0.054, 0.053, up]], armSeg, topTrim, CLOTH);
     // Upper arm bare skin emerging beneath cuff to elbow
-    s.tube([[x(0.022), 1.11, 0.0, 0.038, 0.038, up, fore, 0.5], [x(0.016), 1.195, 0.003, 0.044, 0.044, up]], armSeg, skin, SKIN);
+    if (!body) s.tube([[x(0.022), 1.11, 0.0, 0.038, 0.038, up, fore, 0.5], [x(0.016), 1.195, 0.003, 0.044, 0.044, up]], armSeg, skin, SKIN);
     // Tapered forearm with subtle extensor curve to wrist
-    s.tube([
+    if (!body) s.tube([
       [x(0.027), 0.858, 0.006, 0.025, 0.021, fore],
       [x(0.026), 0.96, 0.004, 0.034, 0.032, fore],
       [x(0.024), 1.055, 0.002, 0.041, 0.039, fore],
       [x(0.022), 1.115, 0.0, 0.039, 0.039, fore, up, 0.5],
     ], armSeg, skin, SKIN);
     // Sculpted palm
-    s.ball([x(0.028), 0.818, 0.008], 0.016, 0.044, 0.033, fore, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
+    if (!body) s.ball([x(0.028), 0.818, 0.008], 0.016, 0.044, 0.033, fore, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
     // Opposable thumb (2 phalanges)
     s.tube([
       [x(0.016), 0.774, 0.044, 0.0072, 0.0072, fore],
@@ -804,14 +814,14 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   // 11) Lower legs, ankles, bare feet & realistic leather sandals
   for (const [side, shin, foot] of [[1, 8, 11], [-1, 10, 12]]) {
     const x = side * 0.095;
-    s.tube([
+    if (!body) s.tube([
       [x, 0.068, 0.002, 0.031, 0.032, shin],
       [x, 0.145, 0.0, 0.034, 0.036, shin],
       [x, 0.30, -0.008, 0.052, 0.056, shin],
     ], legSeg, skin, SKIN);
     // Rounded bare foot (heel, arch, instep, rounded toes)
-    s.ball([x, 0.045, 0.036], 0.044, 0.034, 0.096, foot, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
-    s.ball([x, 0.034, 0.105], 0.040, 0.020, 0.032, foot, skin, SKIN, hi ? 8 : 6, 4);
+    if (!body) s.ball([x, 0.045, 0.036], 0.044, 0.034, 0.096, foot, skin, SKIN, hi ? 10 : 7, hi ? 6 : 4);
+    if (!body) s.ball([x, 0.034, 0.105], 0.040, 0.020, 0.032, foot, skin, SKIN, hi ? 8 : 6, 4);
     // Sandal flat leather sole flush on ground y = 0 + instep cross strap
     s.tube([[x, 0.0, 0.044, 0.049, 0.118, foot], [x, 0.017, 0.044, 0.049, 0.118, foot]], hi ? 12 : 8, sandalSole, FLAT);
     s.tube([[x, 0.046, 0.068, 0.048, 0.024, foot], [x, 0.072, 0.060, 0.044, 0.020, foot]], hi ? 10 : 6, sandalStrap, CLOTH);
@@ -831,6 +841,7 @@ function heroShape(look, near = true, detail = near, mobile = false) {
     });
     s.loft(rings, col, mat, 0, 0, 0, true, 1);
   };
+  if (!body) {   // sarong, saput and sash
   wrapLoft([
     [0.115, 0.152, 0.108, 0.006], [0.24, 0.148, 0.107, 0.005], [0.42, 0.146, 0.108, 0.004],
     [0.62, 0.152, 0.112, 0.003], [0.80, 0.160, 0.114, 0.002], [0.93, 0.154, 0.108, 0.001], [1.005, 0.142, 0.100, 0],
@@ -842,17 +853,61 @@ function heroShape(look, near = true, detail = near, mobile = false) {
   ], 0.007, [0.95, 0.93, 0.89], POLENG);
   // Woven golden-ochre waist sash + subtle front knot drape
   wrapLoft([[0.968, 0.152, 0.108, 0.001], [1.002, 0.148, 0.105, 0.001], [1.032, 0.140, 0.101, 0]], 0.012, sash, CLOTH);
+  }
   s.card([
     [[0.025, 0.995, 0.116], [1, 0, 0], 0.9],
     [[0.032, 0.90, 0.123], [1, 0, 0], 1.0],
     [[0.038, 0.78, 0.120], [1, 0, 0], 0.75],
   ], 0.026, sash, CLOTH, 0);
 
+  if (body) addBody(s, body);
   return s.done();
 }
 
-export function personShape(look, near = true, detail = near, mobile = false) {
-  if (look.role === 'hero') return heroShape(look, near, detail, mobile);
+function addBody(s, body) {                       // the one body (body.js): skin and clothes in a single surface
+  {
+    const base = s.v.length / 13;
+    for (let i = 0; i < body.vertices.length; i++) s.v.push(body.vertices[i]);
+    for (let i = 0; i < body.indices.length; i++) s.i.push(body.indices[i] + base);
+    for (let i = 0; i < body.vertices.length / 13; i++) s.uv.push(0, 0);
+  }
+}
+
+/// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
+export function npcBody(look, mobile) {
+  const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
+  const wear = {};
+  if (look.topKind !== 'bare') wear.top = {
+    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : 0.9, mat: look.topKind === 'kebaya' ? LACE : CLOTH, colour: top,
+    width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
+  };
+  if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
+  else if (look.bottomKind === 'trousers') wear.pants = { y0: 0.09, y1: 1.03, mat: CLOTH, colour: bottom };
+  if (look.bottomKind === 'sarong') {
+    wear.wraps = [{ y0: 0.125, y1: 1.005, rx: woman ? 0.14 : 0.146, rz: 0.106, more: 0, mat: look.pattern ?? CLOTH, colour: bottom }];
+    if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
+    wear.wraps.push({ y0: 0.975, y1: 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
+  }
+  return { look: { body: look.body, slim: look.slim }, cell: mobile ? 0.011 : 0.008, coarse: 2, skinMat: SKIN, skin: rgb(SKINS[look.skin] || SKINS.medium), wear };
+}
+
+/// What body.js is asked to sculpt for the hero: the same colours and cloth as above.
+export function heroBody(look, mobile) {
+  return {
+    look: {}, cell: mobile ? 0.007 : 0.005, coarse: 3, skinMat: SKIN, skin: rgb(HERO_SKIN),
+    wear: {
+      top: { from: 0.95, sleeve: 1.19, mat: CLOTH, colour: rgb('#c4583c') },
+      wraps: [
+        { y0: 0.115, y1: 1.005, rx: 0.146, rz: 0.106, more: 0, mat: BATIK, colour: rgb(look.bottom || '#233862') },
+        { y0: 0.6, y1: 1.01, rx: 0.15, rz: 0.11, more: 0.007, mat: POLENG, colour: [0.95, 0.93, 0.89] },
+        { y0: 0.968, y1: 1.032, rx: 0.146, rz: 0.104, more: 0.012, mat: CLOTH, colour: rgb('#c9963e') },
+      ],
+    },
+  };
+}
+
+export function personShape(look, near = true, detail = near, mobile = false, sculpted = null) {
+  if (look.role === 'hero') return heroShape(look, near, detail, mobile, sculpted);
   const hero = false;
   const npc = !hero;
   // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
@@ -864,10 +919,11 @@ export function personShape(look, near = true, detail = near, mobile = false) {
   const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
   const lat = (a) => Math.max(3, Math.round((hero ? a : (detail ? a * 0.18 : a * 0.14)) * (detail ? 1 : 0.45)));
 
-  const stoop = look.stoop || 0; // elder: slight forward hunch
+  const one = !!sculpted;                           // the one body (body.js) stands for trunk, head, limbs and clothes
+  const stoop = one ? 0 : look.stoop || 0; // elder: slight forward hunch
   const hY = -stoop * 0.1, hZ = stoop * 0.18; // head offset from stoop
   // trunk, neck, head
-  if (!hero && !detail) {
+  if (one) { /* in the one body */ } else if (!hero && !detail) {
     s.tube([ring(1.0, woman ? 0.116 : 0.136, 0.096, 0, 1, 0.5), ring(1.3, woman ? 0.15 : 0.176, 0.11, 1, 1, 0, stoop * 0.05), ring(1.44 - stoop * 0.08, 0.06, 0.054, 1, 1, 0, stoop * 0.12)], 3, body, bodyMat);
     s.tube([ring(0.84, 0.1, 0.074, 0), ring(1.02, woman ? 0.14 : 0.146, 0.1, 0, 1, 0.5)], 3, bottom, sarong ? cloth : CLOTH);
     s.ball([0, 1.605 - stoop * 0.1, 0.006 + stoop * 0.18], 0.082, 0.11, 0.095, 2, skin, SKIN, 3, 2);
@@ -896,19 +952,20 @@ export function personShape(look, near = true, detail = near, mobile = false) {
       if (hero) s.ball([side * 0.0268, 1.616 + hY, 0.1004 + hZ], 0.0018, 0.0022, 0.0012, 2, rgb('#fff8ef'), FLAT, 4, 2); // eye catchlight
       s.ball([side * 0.031, 1.635 + hY, 0.093 + hZ], 0.022, 0.0048, 0.0065, 2, hair, HAIR, face ? 6 : 4, 3);
       if (hero) s.ball([side * 0.031, 1.628 + hY, 0.092 + hZ], 0.018, 0.0026, 0.005, 2, rgb('#6a4a2a'), SKIN, 5, 2); // eyelid fold
-      s.ball([side * 0.082, 1.6 + hY, -0.002 + hZ], 0.012, 0.028, 0.017, 2, skin, SKIN, face ? 5 : 4, face ? 4 : 3);
+      if (!one) s.ball([side * 0.082, 1.6 + hY, -0.002 + hZ], 0.012, 0.028, 0.017, 2, skin, SKIN, face ? 5 : 4, face ? 4 : 3);
       if (hero) s.ball([side * 0.083, 1.6 + hY, -0.002 + hZ], 0.008, 0.02, 0.011, 2, rgb('#c88f6a'), SKIN, 4, 3); // ear inner (hero only)
     }
-    s.ball([0, 1.587 + hY, 0.099 + hZ], 0.0095, 0.029, 0.011, 2, skin, SKIN, hero ? 8 : 4, hero ? 6 : 3);
-    if (face) s.ball([0, 1.576 + hY, 0.107 + hZ], 0.0085, 0.008, 0.008, 2, skin, SKIN, 5, 4); // nose tip
-    s.ball([0, 1.569 + hY, 0.102 + hZ], 0.0165, 0.01, 0.0125, 2, skin, SKIN, face ? 7 : 4, face ? 4 : 3);
+    if (!one) s.ball([0, 1.587 + hY, 0.099 + hZ], 0.0095, 0.029, 0.011, 2, skin, SKIN, hero ? 8 : 4, hero ? 6 : 3);
+    if (face && !one) s.ball([0, 1.576 + hY, 0.107 + hZ], 0.0085, 0.008, 0.008, 2, skin, SKIN, 5, 4); // nose tip
+    if (!one) s.ball([0, 1.569 + hY, 0.102 + hZ], 0.0165, 0.01, 0.0125, 2, skin, SKIN, face ? 7 : 4, face ? 4 : 3);
     if (hero) s.ball([0, 1.551 + hY, 0.096 + hZ], 0.013, 0.0032, 0.006, 2, rgb('#8b4e43'), SKIN, 5, 2); // upper lip
     s.ball([0, 1.545 + hY, 0.094 + hZ], 0.015, 0.0042, 0.007, 2, rgb(woman ? '#a8474c' : '#8a4a42'), FLAT, face ? 7 : 4, face ? 3 : 2);
     if (hero) s.ball([0, 1.541 + hY, 0.087 + hZ], 0.02, 0.005, 0.0065, 2, rgb(woman ? '#9a4250' : '#7a3e3a'), SKIN, 5, 2); // lower lip
   }
 
   // hair, in four cuts, then what is worn on the head
-  if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
+  if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
+  else if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
   else s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.108, 0.1, 2, hair, HAIR, 3, 2, (x, y, z) => y > (1.666 + hY) || z < (0.01 + hZ));
   if (look.hair === 'long') s.tube([[0, 1.33, -0.098, 0.07, 0.026, 1], [0, 1.47, -0.092, 0.084, 0.042, 1, 2, 0.5], [0, 1.6, -0.05, 0.09, 0.062, 2]], n, hair, HAIR);
   if (look.hair === 'bun') { s.ball([0, 1.592, -0.112], 0.05, 0.047, 0.043, 2, hair, HAIR, near ? 8 : 5, near ? 5 : 3); if (detail) s.tube([[0, 1.57, -0.116, 0.018, 0.01, 2], [0, 1.6, -0.124, 0.01, 0.008, 2]], 5, accent, CLOTH); }
@@ -949,6 +1006,12 @@ export function personShape(look, near = true, detail = near, mobile = false) {
   const limb = hero ? (detail ? 10 : near ? 7 : 5) : (detail ? 4 : 3);
   for (const [side, up, fore] of [[1, 3, 4], [-1, 5, 6]]) {
     const x = d => side * (sw + d), sleeve = long ? body : skin, sleeveMat = long ? bodyMat : SKIN, r = woman ? 1.0 : 1.18;
+    if (one) {                                     // only the fingers stand out of the one body's palm
+      const xs = d => side * (0.19 * k + d);
+      for (const z of [-0.021, -0.007, 0.007, 0.021]) s.tube([[xs(0.026), 0.736 + Math.abs(z) * 0.35, z + 0.01, 0.0058, 0.0058, fore], [xs(0.028), 0.79, z + 0.011, 0.0072, 0.0072, fore]], 5, skin, SKIN);
+      s.tube([[xs(0.017), 0.775, 0.044, 0.0068, 0.0068, fore], [xs(0.026), 0.826, 0.03, 0.0105, 0.0105, fore]], 5, skin, SKIN);
+      continue;
+    }
     if (hero || detail) s.ball([x(-0.008), 1.366, 0], 0.052 * r, 0.062, 0.052 * r, up, body, bodyMat, Math.max(4, n >> 1), 4);
     s.tube([[x(0.022), 1.11, 0, 0.033 * r, 0.033 * r, up, fore, 0.5], [x(0.013), 1.24, 0, 0.042 * r, 0.042 * r, up], [x(0), 1.38, 0, 0.049 * r, 0.049 * r, up]], limb, sleeve, sleeveMat);
     if (look.topKind === 'tee' && (hero || detail)) s.tube([[x(0.012), 1.25, 0, 0.047, 0.047, up], [x(0), 1.385, 0, 0.055, 0.055, up]], limb, top, CLOTH);
@@ -965,6 +1028,10 @@ export function personShape(look, near = true, detail = near, mobile = false) {
   const trousers = look.bottomKind === 'trousers', shorts = look.bottomKind === 'shorts';
   for (const [side, thigh, shin, foot] of [[1, 7, 8, 11], [-1, 9, 10, 12]]) {
     const x = side * 0.095 * k;
+    if (one) {
+      if (look.sandals !== 'bare') s.ball([x, 0.008, 0.042], 0.052, 0.009, 0.124, foot, rgb(look.sandals), FLAT, 8, 3);    // the sole under the one body's foot
+      continue;
+    }
     if (!sarong) s.tube([[x, 0.49, 0, 0.049, 0.05, thigh, shin, 0.5], [x, 0.7, 0, 0.064, 0.066, thigh], [x, 0.88, 0, 0.078, 0.08, thigh], [x, 0.93, 0, 0.068, 0.072, thigh, 0, 0.5]], limb, trousers || shorts ? bottom : skin, trousers || shorts ? CLOTH : SKIN);
     const calf = [[x, 0.065, 0, 0.029, 0.03, shin], [x, 0.16, 0, 0.031, 0.033, shin], [x, 0.34, -0.009, 0.051, 0.054, shin]];
     s.tube(sarong ? calf : [...calf, [x, 0.5, 0, 0.049, 0.05, shin, thigh, 0.5]], limb, trousers ? bottom : skin, trousers ? CLOTH : SKIN);
@@ -980,7 +1047,7 @@ export function personShape(look, near = true, detail = near, mobile = false) {
   }
 
   // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
-  if (sarong) {
+  if (sarong && !one) {
     const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
     const wrapSeg = hero ? (detail ? 18 : near ? 10 : 7) : (detail ? 6 : 5);
     const wrap = (rows, more, colour, mat) => s.tube(rows.map(([y, rx, rz]) => [0, y, 0, (rx + more) * k, (rz + more) * k, 0, side, give(y)]), wrapSeg, colour, mat);
@@ -995,6 +1062,7 @@ export function personShape(look, near = true, detail = near, mobile = false) {
     }
     wrap([[0.985, woman ? 0.155 : 0.15, 0.106], [1.035, woman ? 0.124 : 0.142, 0.102]], 0.009, accent, CLOTH);
   }
+  if (one) addBody(s, sculpted);
   if (look.extra === 'board') { s.ball([-0.5, 0.96, -0.06], 0.035, 0.96, 0.23, 0, rgb('#f1ece2'), FLAT, 12, 14); s.ball([-0.463, 0.96, -0.06], 0.006, 0.9, 0.03, 0, accent, FLAT, 6, 10); }
   if (look.stick) s.tube([[-sw - 0.085, 0.0, 0.09, 0.011, 0.011, 0], [-sw - 0.042, 0.84, 0.012, 0.015, 0.015, 0]], 7, rgb('#6b4a2c'), CLOTH);
   return s.done();
@@ -1218,7 +1286,7 @@ void main() {
   if (m == 10 && hero) {                                              // glossy cornea, striated iris, pupil & sky reflection
     vec3 rel = normalize(vLocal - vec3(sign(vLocal.x) * 0.0295, 1.608, 0.0845));
     float irisR = length(rel.xy);
-    vec3 scl = vec3(0.92, 0.90, 0.88) * (0.82 + 0.18 * smoothstep(-0.35, 0.5, rel.y)); // upper lid shadow AO
+    vec3 scl = vec3(0.80, 0.765, 0.73) * (0.6 + 0.4 * smoothstep(-0.35, 0.55, rel.y));  // the white of an eye is not white, and the lid shades it
     scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, irisR) * 0.45);     // warm corner tint
     float ang = atan(rel.y, rel.x);
     float fiber = 0.82 + 0.34 * sin(ang * 28.0 + sin(ang * 11.0) * 1.4);
@@ -1484,7 +1552,17 @@ function upload(gl, { vertices, indices, uvs }) {
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 export class Crew {
-  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; }
+  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); }
+
+  /// A person's one body, sculpted in a worker the first time it is wanted up close; the older figure stands in until then.
+  bodyFor(id, look, mobile) {
+    const key = id + (mobile ? 'm' : 'd') + [look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput].join();   // another outfit, another body
+    if (!this.bodies.has(key)) {
+      this.bodies.set(key, null);
+      buildBodyLater(id === 'you' ? heroBody(look, mobile) : npcBody(look, mobile)).then(made => { if (made.vertices.length / 13 < 40000) { this.bodies.set(key, made); this.world.redraw?.(); } });
+    }
+    return this.bodies.get(key);
+  }
 
   /// `others` are bodies already posed by someone else (the animals).
   frame(now, actors, eye, others = []) {
@@ -1537,7 +1615,8 @@ export class Crew {
         id, hero, mobile, data, ground, near,
         expr: [talk, smile, surprise, blink],
         move: [speed, a.phase || 0, a.t || 0, hero ? 1 : 0],
-        build: () => personShape(look, near, detail, mobile),
+        body: near ? this.bodyFor(id, look, mobile) : null,
+        build: body => personShape(look, near, detail, mobile, body),
       });
     }
     this.list.push(...others);
@@ -1553,8 +1632,8 @@ export class Crew {
       this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
     }
     const meshes = this.list.map(p => {
-      const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '');
-      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build()));
+      const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '*' : '');
+      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(p.body)));
       return this.meshes.get(key);
     });
     const culled = gl.isEnabled(gl.CULL_FACE);
