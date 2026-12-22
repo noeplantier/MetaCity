@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-31';                      // the same name as in sw.js
+const CACHE = 'metacity-web-32';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -502,7 +502,7 @@ function matrices() {
     target = lerp3(modeBlend.fromTarget, target);
     if (t >= 1) modeBlend = null;
   }
-  const near = story ? 0.4 : piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
+  const near = story ? (story.pose?.near || 0.4) : piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
   const far = story ? 6000 : piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
   const looking = lookAt(eye, target, up);
   const viewProj = multiply(perspective(fov, aspect, near, far), looking);

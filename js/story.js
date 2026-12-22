@@ -281,7 +281,7 @@ export class Story {
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
       else if (event.code === 'KeyP') this.picture();
       else if (event.code === 'KeyI') this.bazaar.show(!this.bazaar.open);
-      else if (event.code === 'KeyV') this.drive?.toggleView();
+      else if (event.code === 'KeyV') this.toggleEyes();
       else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Son coupé' : 'Son activé', 1600); }
       else if (/^(Digit|Numpad)[1-9]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
@@ -298,6 +298,7 @@ export class Story {
     $('story-reset').onclick = () => this.confirmReset();
     $('story-mood').onclick = () => this.cycleMood();
     $('story-full').onclick = () => this.immerse(true);
+    $('story-eye').onclick = () => this.toggleEyes();
     $('story-restore').onclick = () => this.immerse(false);
     $('story-shutter').onclick = () => this.picture();
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.tookScreen) { this.tookScreen = false; this.immerse(false); } });
@@ -380,7 +381,7 @@ export class Story {
   drag(dx, dy) {
     this.draggedAt = this.now;
     this.cam.yaw -= dx * 0.005;
-    this.cam.pitch = clamp(this.cam.pitch + dy * 0.004, 0.06, 1.15);
+    this.cam.pitch = clamp(this.cam.pitch + dy * 0.004, this.eyes ? -0.45 : 0.06, 1.15);         // one's own eyes may look up at the trees
   }
 
   zoom(factor) { this.cam.dist = clamp(this.cam.dist * factor, 3.5, 16); }
@@ -472,6 +473,7 @@ export class Story {
   follow() {
     const { x, z } = this.s, c = this.cam, w = this.w, ride = this.drive?.camera();
     if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
+    if (this.eyes && !ride) { this.pose = this.eyeView(); return; }
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45);
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt), sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
@@ -484,6 +486,29 @@ export class Story {
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
     this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5] };
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
+  }
+
+  /// On foot, as one's own eyes see: 1.6 m up and a hand's width before the face, so one's own head stays behind the
+  /// lens. The gaze goes where the camera is turned; a step lifts it a little.
+  eyeView() {
+    const { x, z } = this.s, c = this.cam, w = this.w, yaw = c.yaw;
+    const fx = Math.sin(yaw), fz = -Math.cos(yaw), look = clamp(0.3 - c.pitch, -0.85, 0.75);
+    const bob = this.moving ? 0.014 * Math.abs(Math.sin(this.phase)) : 0;
+    const eye = [x + fx * 0.16, w.ground(x, z) + 1.6 + bob, z + fz * 0.16];
+    const pose = { eye, target: [eye[0] + fx * Math.cos(look) * 10, eye[1] + Math.sin(look) * 10, eye[2] + fz * Math.cos(look) * 10], near: 0.16 };
+    if (this.play?.now?.id === 'kite') this.play.lookUp(pose);
+    return pose;
+  }
+
+  /// Between one's own eyes and the camera behind; on a scooter or a bicycle, between the handlebars and behind.
+  toggleEyes() {
+    if (this.drive?.riding) { this.drive.toggleView(); return; }
+    this.eyes = !this.eyes;
+    if (this.eyes) this.heading = this.cam.yaw; else this.cam.pitch = Math.max(this.cam.pitch, 0.06);
+    const button = $('story-eye');
+    if (button) { button.setAttribute('aria-pressed', String(this.eyes)); button.title = this.eyes ? 'Vue de derrière (V)' : 'Vue à hauteur d’yeux (V)'; }
+    this.toast(this.eyes ? 'À hauteur d’yeux' : 'Vue de derrière', 1400);
+    this.w.redraw();
   }
 
   // ------------------------------------------------------------------------------ quests
