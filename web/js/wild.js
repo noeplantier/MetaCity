@@ -320,7 +320,7 @@ void main() {
   vec4 t = leaf(dFdx(vLook.xy), dFdy(vLook.xy));
   if (t.a < 0.42) discard;
   if (vGone > 0.5) discard;
-  if (distance(vWorld, uEye) < 1.7) discard;          // what would brush the eye is cut cleanly, not left as a spray of dots
+  if (distance(vWorld, uEye) < 1.1) discard;          // what would brush the eye is cut cleanly, not left as a spray of dots
   int layer = int(vLook.z + 0.5);
   bool bark = layer == 5 || layer == 6;
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld);

@@ -78,7 +78,7 @@ export async function markets(root, check) {
     const n = await S('(({ x, z }) => [x, z])(s.npc("ayu"))');
     const id = await S(`[...s.drive.fleet.values()].find(v => v.m.type === 'scooter' && v.prop).id`), tank = await S(`(() => {
       const v = s.drive.fleet.get('${id}'), m = v.m;
-      for (let r = 2.5; r < 6; r += 0.5) for (let k = 0; k < 16; k++) { const x = ${n[0]} + Math.sin(k * Math.PI / 8) * r, z = ${n[1]} - Math.cos(k * Math.PI / 8) * r; if (s.open(x, z) && s.open(x + 1.2, z) && s.open(x - 1.2, z) && !s.drive.walled(x, z, 1)) { Object.assign(m, { x, z, h: 0 }); r = 9; break; } }
+      for (let r = 2.5; r < 6; r += 0.5) for (let k = 0; k < 16; k++) { const x = ${n[0]} + Math.sin(k * Math.PI / 8) * r, z = ${n[1]} - Math.cos(k * Math.PI / 8) * r; if (s.open(x, z) && s.open(x + 1.2, z) && s.open(x - 1.2, z) && !s.obstacles.hit(x, z, 1)) { Object.assign(m, { x, z, h: 0 }); r = 9; break; } }
       s.drive.board(v); return 1; })()`);
     await cash(100000); await t.sleep(1500);
     await S('(s.drive.riding.m.fuel = 1, 1)'); await press('KeyE'); await t.until('!__story.drive.riding && !!__story.talking', 6000);

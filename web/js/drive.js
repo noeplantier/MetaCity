@@ -191,7 +191,6 @@ export class Drive {
     dressTraffic(this.traffic);
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
     this.roads = this.pave();
-    this.walls = this.masonry();
     this.sacred = [...(story.town.scene.sacred || []).map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.env = { solid: (x, z) => this.solid(x, z), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
     this.restore(story.s.fleet);
@@ -255,22 +254,6 @@ export class Drive {
     return cells;
   }
 
-  /// The low walls round the yards and along the lanes, in the same cells: [ax, az, bx, bz]. They stop no walker.
-  masonry() {
-    const cells = new Map(), list = this.story.w.walls || [];
-    for (let i = 0; i < list.length; i += 7) {                       // x, y, z, length, angle, ...
-      const x = list[i], z = list[i + 2], ux = Math.cos(list[i + 4]) * list[i + 3] / 2, uz = -Math.sin(list[i + 4]) * list[i + 3] / 2, seg = [x - ux, z - uz, x + ux, z + uz];
-      const keys = new Set([0, 0.25, 0.5, 0.75, 1].map(t => Math.floor((seg[0] + (seg[2] - seg[0]) * t) / 16) * 100000 + Math.floor((seg[1] + (seg[3] - seg[1]) * t) / 16)));
-      for (const key of keys) (cells.get(key) || cells.set(key, []).get(key)).push(seg);
-    }
-    return cells;
-  }
-
-  walled(x, z, room = 0.18) {
-    const near = this.walls.get(Math.floor(x / 16) * 100000 + Math.floor(z / 16));
-    return !!near && near.some(([ax, az, bx, bz]) => reachTo(ax, az, bx, bz, x, z) < room);
-  }
-
   grip(x, z) {
     const near = this.roads.get(Math.floor(x / 16) * 100000 + Math.floor(z / 16));
     if (near && near.some(([ax, az, bx, bz, half]) => reachTo(ax, az, bx, bz, x, z) < half)) return GRIP.road;
@@ -301,17 +284,22 @@ export class Drive {
       if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
       return s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
     }
-    if (!s.land(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || this.temple(x, z) < 0 || this.walled(x, z) || this.bump(x, z, 0.1)) return true;
+    if (!s.land(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || this.temple(x, z) < 0 || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1)) return true;
     return this.around.some(o => o.long && Math.abs((x - o.x) * o.hx + (z - o.z) * o.hz) < o.long && Math.abs(-(x - o.x) * o.hz + (z - o.z) * o.hx) < 0.95);
   }
 
-  /// Does a vehicle someone has moved, or one of the story's own, stand at (x, z)? The scenery's have their own solids.
+  /// Does a vehicle stand at (x, z), left by someone or part of the scenery? Whoever is already against it may walk away.
   bump(x, z, room, fromX, fromZ) {
-    for (const v of this.fleet.values()) {
-      if (!v.loose || v === this.riding || Math.abs(v.m.x - x) > 6 || Math.abs(v.m.z - z) > 6) continue;
-      if (gap(v.m, x, z) < room && !(fromX !== undefined && gap(v.m, fromX, fromZ) < room)) return true;
-    }
-    return false;
+    const against = m => {
+      if (Math.abs(m.x - x) > 6 || Math.abs(m.z - z) > 6) return false;
+      const d = gap(m, x, z);
+      if (d >= room) return false;
+      if (fromX === undefined) return true;
+      const was = gap(m, fromX, fromZ);
+      return was >= room || Math.hypot(x - m.x, z - m.z) < Math.hypot(fromX - m.x, fromZ - m.z);
+    };
+    for (const v of this.fleet.values()) if (v !== this.riding && against(v.m)) return true;
+    return this.lots.some(lot => !lot.item.free && !this.fleet.has(lot.id) && lot.item.px !== undefined && Math.abs(lot.item.px - x) < 6 && Math.abs(lot.item.pz - z) < 6 && against(this.lotMachine(lot)));
   }
 
   /// The most speed allowed going `dir`: it falls to nothing before a person or the edge of a temple's ground.

@@ -6,6 +6,9 @@ import { COMMON, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { buildOf, dressHuman, loadHuman } from './human.js';
 import { seated } from './riding.js';
+import { paintOf } from './features.js';
+import { cutOf, growHair } from './hair.js';
+import { headwear } from './headwear.js';
 
 const TAU = Math.PI * 2;
 
@@ -332,7 +335,7 @@ export function drawPerson(ctx, f) {
 // Rounded figures built by code: 13 bones posed by matrices (left is +x, they face +z), painted by vertex colours and a
 // few patterns worked out in the shader. One draw call a person, one more for the shadow they throw on the ground.
 const CLOTH = 0, SKIN = 1, HAIR = 2, POLENG = 3, BATIK = 4, LACE = 5, FLAT = 6;
-const HAIR_CARD = 7, BEARD_CARD = 8, BROW_CARD = 9, EYE_CORNEA = 10, LIP = 11, EYELID = 12, LID_SHUT = 13;
+const HAIR_CARD = 7, BEARD_CARD = 8, BROW_CARD = 9, EYE_CORNEA = 10, LIP = 11, EYELID = 12, LID_SHUT = 13, GLOSS = 17;
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 export class Shape {
@@ -490,19 +493,13 @@ function hairOn(s, look, hi, fit = [[0, 1.618, -0.008], [0.09, 0.114, 0.106]]) {
   }
 }
 
-/// The features on a MakeHuman face (human.js): eyeballs behind its own lids, and brows over them.
+/// The eyeballs of a MakeHuman face (human.js), behind its own lids; its brows, lips and beard are painted (HEAD_GLSL).
 function faceHuman(s, look, meta, hi) {
-  const woman = look.body === 'woman', hair = rgb(look.hairColor || '#1e1511');
   for (const e of meta.eyes) s.ball(e, meta.eyeR, meta.eyeR, meta.eyeR, 2, rgb(look.eyes || '#3b2314'), EYE_CORNEA, hi ? 18 : 12, hi ? 12 : 8);
-  for (const side of meta.brows) for (let layer = 0; layer < 2; layer++) {
-    let z = side.find(p => p[2] !== null)?.[2] ?? meta.eyes[0][2] + 0.012;
-    s.card(side.map((p, k) => {
-      z = p[2] ?? z;
-      const t = k / (side.length - 1);
-      return [[p[0], p[1] + (woman ? 0.0012 : 0) + (layer - 0.5) * 0.0014, z + 0.0012 + layer * 0.0005], [0, 1, 0.2], woman ? 1.05 - 0.6 * t : 1.15 - 0.55 * t];
-    }), woman ? 0.0024 : 0.0034, hair, BROW_CARD, 2);
-  }
 }
+
+/// The height from which what is worn on the head hides the hair (99: bare).
+const rimOf = (look, meta) => ['cap', 'helmet', 'udeng', 'hat', 'bandana'].includes(look.gear) ? meta.skullFit[0][1] + 0.028 * meta.skullFit[1][1] / 0.097 : 99;
 
 /// The features set into a finely sculpted face (body.js fineFace): eyeballs behind the cut lids, a lid that comes down
 /// to blink, lashes, brows, the dark line where the lips meet, and a short beard for those who wear one.
@@ -998,8 +995,16 @@ function addBody(s, body) {                       // the one body (body.js): ski
     const base = s.v.length / 13;
     for (let i = 0; i < body.vertices.length; i++) s.v.push(body.vertices[i]);
     for (let i = 0; i < body.indices.length; i++) s.i.push(body.indices[i] + base);
-    for (let i = 0; i < body.vertices.length / 13; i++) s.uv.push(0, 0);
+    for (let i = 0; i < body.vertices.length / 13; i++) s.uv.push(body.uvs ? body.uvs[i * 2] : 0, body.uvs ? body.uvs[i * 2 + 1] : 0);
   }
+}
+
+/// A dressed human body with what the shader needs to paint its head and its hair.
+export function painted(look, body) {
+  body.paint = paintOf(look, body.meta, rgb(look.hairColor || '#1e1511'), rimOf(look, body.meta), look.topKind === 'shirt' ? 1 : 0);
+  const cut = cutOf(look.who), l = Math.hypot(...cut.pole);
+  body.crown = [...cut.pole.map(v => v / l), cut.gathered ? -1 : 1];
+  return body;
 }
 
 /// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
@@ -1007,7 +1012,7 @@ export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const wear = {};
   if (look.topKind !== 'bare') wear.top = {
-    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : 0.9, mat: look.topKind === 'kebaya' ? LACE : CLOTH, colour: top,
+    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : 0.9, open: look.topKind === 'tee' ? 0 : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', mat: look.topKind === 'kebaya' ? LACE : CLOTH, colour: top,
     width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
   };
   if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
@@ -1018,7 +1023,7 @@ export function npcBody(look, mobile, fine = false) {
     wear.wraps.push({ y0: 0.975, y1: 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
   const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium);
-  return { look: { body: look.body, slim: look.slim }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
+  return { look: { body: look.body, slim: look.slim, who: look.who }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
     ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
 }
 
@@ -1083,8 +1088,6 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   const played = one && look.role === 'player', human = played && sculpted.meta;
   if (human) faceHuman(s, look, sculpted.meta, !mobile);
   else if (played) faceOn(s, look, !mobile);
-  // a MakeHuman head is not where the old one was: what is worn on it is moved and sized to it
-  const fit = human ? [sculpted.meta.skullFit[0], sculpted.meta.skullFit[1].map((r, i) => r + (look.gear ? (i === 1 ? 0.003 : 0.008) : i === 1 ? 0.008 : 0.013))] : undefined;
   if (near && !played) {
     const face = hero || detail;
     const dark = rgb('#1c1412'), white = rgb('#f2ece4'), iris = rgb(hero ? '#5a3a22' : '#3a2a1a');
@@ -1107,7 +1110,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
 
   // hair, in four cuts, then what is worn on the head
-  if (played) hairOn(s, look, !mobile, fit);
+  if (human) growHair(s, look, sculpted.head, sculpted.meta, !mobile, rimOf(look, sculpted.meta));
+  else if (played) hairOn(s, look, !mobile);
   else if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
   else if (hero || detail) s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.112, 0.102, 2, hair, HAIR, n, lat(14), (x, y, z) => y > (1.662 + hY) || (z < (0.015 + hZ) && y > (1.565 + hY)) || (z < (-0.05 + hZ) && y > (1.53 + hY)));
   else s.ball([0, 1.614 + hY, -0.004 + hZ], 0.089, 0.108, 0.1, 2, hair, HAIR, 3, 2, (x, y, z) => y > (1.666 + hY) || z < (0.01 + hZ));
@@ -1133,8 +1137,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
       s.tube([[px * 0.9, 1.69, pz * 0.85, 0.011, 0.007, 2], [px, 1.64, pz, 0.012, 0.009, 2], [px * 1.02, 1.605, pz * 0.98, 0.007, 0.005, 2]], 4, hair, HAIR);
     }
   }
-  const worn = s.v.length;                       // what is worn on the head, from here
-  if (look.gear === 'udeng') {
+  if (human) headwear(s, look, sculpted.meta, !mobile, accent, { CLOTH, BATIK, GLOSS });      // made to that head
+  if (human) { /* above */ } else if (look.gear === 'udeng') {
     const tie = look.role === 'guide' ? rgb('#f4f0e6') : accent, mat = look.role === 'hero' ? BATIK : CLOTH;
     s.tube([[0, 1.648, -0.002, 0.094, 0.107, 2], [0, 1.69, -0.002, 0.089, 0.1, 2], [0, 1.718, -0.006, 0.062, 0.072, 2]], n, tie, mat);
     s.tube([[0, 1.662, 0.102, 0.027, 0.011, 2], [0, 1.712, 0.114, 0.013, 0.008, 2], [0, 1.742, 0.11, 0.003, 0.003, 2]], 8, tie, mat);
@@ -1148,14 +1152,9 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   } else if (look.gear === 'bandana') {
     s.tube([[0, 1.648, -0.002, 0.093, 0.106, 2], [0, 1.678, -0.002, 0.089, 0.102, 2]], n, accent, CLOTH);
   }
-  if (look.flower && near) {
+  if (look.flower && near && !human) {
     for (let i = 0; i < (detail ? 5 : 4); i++) s.ball([-0.092, 1.642 + 0.019 * Math.sin(i * 1.2566), 0.028 + 0.019 * Math.cos(i * 1.2566)], 0.007, 0.014, 0.014, 2, rgb(look.flower), FLAT, detail ? 5 : 4, 2);
     s.ball([-0.098, 1.642, 0.028], 0.006, 0.008, 0.008, 2, rgb('#f2b01e'), FLAT, 4, 2);
-  }
-
-  if (human) {                                     // headwear and flowers from the old head onto this one
-    const [c, r] = sculpted.meta.skullFit, old = [0, 1.622, -0.01], R = [0.077, 0.097, 0.095];
-    for (let v = worn; v < s.v.length; v += 13) for (let j = 0; j < 3; j++) s.v[v + j] = c[j] + (s.v[v + j] - old[j]) * (r[j] + (look.gear === 'cap' || look.gear === 'helmet' ? 0.008 : 0)) / R[j] * (j === 0 && !look.gear ? 0.89 : 1);   // a flower sits in the hair, not beside it
   }
 
   // arms and hands
@@ -1206,11 +1205,19 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
   if (sarong && human) {                           // round the hips and legs of this body, swinging with the thighs
     const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
-    const g = sculpted.girth, row = (y, more) => { const [rx, rz] = g(Math.min(y, 0.98)); return [0, y, 0, Math.max(rx, 0.13) + 0.012 + more, Math.max(rz, 0.1) + 0.016 + 0.03 * Math.max(0, 0.7 - y) + more, 0, side, give(y)]; };
-    const ys = [0.125, 0.22, 0.32, 0.4, 0.47, 0.54, 0.62, 0.75, 0.9, 0.98, 1.035];
-    s.tube(ys.map(y => row(y, 0)), 20, bottom, cloth);
-    if (look.saput) s.tube([0.7, 0.85, 1.0].map(y => row(y, 0.007)), 20, [1, 1, 1], POLENG);
-    s.tube([0.985, 1.035].map(y => row(y, 0.011)), 20, accent, CLOTH);
+    const g = sculpted.girth, ys = [0.125, 0.22, 0.32, 0.4, 0.47, 0.54, 0.62, 0.7, 0.78, 0.86, 0.93, 0.98, 1.015];
+    const row = (y, more) => {                      // straight down from the hips, held in at the waist, over the shirt
+      const [rx, rz, z] = g(y), hang = Math.max(0, 0.86 - y), [hx, hz, z0] = g(0.86), f = Math.min(1, hang / 0.12);
+      return [0, y, z + (z0 * 0.7 - z) * f, (rx + (Math.max(hx * (0.94 - hang * 0.12), rx) - rx) * f) + 0.009 + more, (rz + (Math.max(hz * (0.98 - hang * 0.1), rz) - rz) * f) + 0.009 + more, 0, side, give(y)];
+    };
+    const n1 = mobile ? 26 : 40;
+    s.tube(ys.map(y => row(y, 0)), n1, bottom, cloth);
+    if (look.saput) s.tube([0.66, 0.75, 0.85, 0.93, 1.0].map(y => row(y, 0.006)), n1, [1, 1, 1], POLENG);
+    s.tube([[0.966, 0.004], [0.97, 0.0095], [0.985, 0.0125], [0.997, 0.0105], [1.012, 0.0125], [1.026, 0.0095], [1.03, 0.001]].map(([y, more]) => row(y, more)), n1, accent, CLOTH);
+    // the sash is knotted on one side, its two ends hanging
+    const [kx, kz, kc] = g(1.0), q = 0.42, at = (y, o) => { const [rx, rz, z] = row(y, 0).slice(3, 5).concat(row(y, 0)[2]); return [Math.sin(q) * (rx + o), z + Math.cos(q) * (rz + o)]; }, knot = at(1.0, 0.012);
+    s.ball([knot[0], 0.999, knot[1]], 0.021, 0.017, 0.012, 0, accent, CLOTH, 12, 7);
+    for (const [d, end] of [[-0.012, 0.79], [0.014, 0.83]]) s.tube([end, end + 0.004, 0.86, 0.92, 0.98, 0.995].map((y, k) => { const p = at(Math.max(y, 0.7), 0.013 + (look.saput ? 0.006 : 0)), w = 0.017 - 0.004 * k / 5; return [p[0] + d * (1.6 - k * 0.2), y, p[1], w, 0.0028, 0, 7, give(y)(p[0]) * 0.9]; }), 8, accent.map(c => c * 0.93), CLOTH);
   }
   if (sarong && !one) {
     const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
@@ -1358,9 +1365,11 @@ vec4 dressed(mat4 m, vec3 pos) {
 }
 `;
 const CREW_VS = SKINNED + `
-out vec3 vWorld, vNormal, vColor, vLocal, vLocalN;
+uniform vec4 uPaint[9]; // the head of the one played (features.js, paintOf)
+uniform vec4 uCrown;    // where their hair springs from; w: -1 when it is gathered there
+out vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 out vec2 vUv;
-out float vMat;
+out float vMat, vLift;
 void main() {
   vec3 pos = aPos;
   int m = int(aData.x + 0.5);
@@ -1401,14 +1410,182 @@ void main() {
   }
   mat4 m4 = cloth();
   vec4 world = dressed(m4, pos);
-  vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = pos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
+  vAlong = vec3(0.0); vLift = aData.w;
+  if (m == 14) {                                                        // which way the hair lies, at its root
+    vec3 d = normalize((aColor - uPaint[5].xyz) / uPaint[6].xyz);
+    vAlong = mat3(m4) * (d * dot(d, uCrown.xyz) - uCrown.xyz) * uCrown.w;
+  } else if (m == 15) vAlong = mat3(m4) * vec3(0.0, -1.0, 0.15);
+  else if (m == 16) vAlong = mat3(m4) * aColor;
+  vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
+// The head of the one played, painted a pixel at a time from the numbers of paintOf(): hairline, brows, lips, beard,
+// freckles, and the strands of the hair grown in hair.js.
+const HEAD_GLSL = `
+float hairline(vec3 p) {                                              // metres inside the hair; hair.js has the same line
+  float az = atan(abs(p.x), p.z - uPaint[5].z), t = (az - 0.52) / 0.2;
+  float line = 0.064 + 0.006 * exp(-t * t) - 0.074 * smoothstep(0.72, 1.22, az) - 0.066 * smoothstep(1.86, 2.5, az);
+  float h = p.y - uPaint[7].w - line;
+  vec2 ear = (p.yz - uPaint[8].xy) / vec2(0.031, 0.019);
+  return min(h, abs(p.x) > 0.055 ? (length(ear) - 1.0) * 0.02 : 1.0);
+}
+float beardAt(vec3 p) {                                               // 0 to 1: along the jaw, over the lip, round the chin
+  float ax = abs(p.x), dy = p.y - uPaint[4].x;
+  float edge = ax < 0.026 ? 0.0215 : 0.001 + (ax - 0.026) * 0.62, side = uPaint[8].y + 0.012;
+  float in_ = smoothstep(-0.006, 0.022, edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1) * smoothstep(side - 0.004, side + 0.014, p.z);
+  float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
+  return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
+}
+vec3 face(vec3 skin, vec3 p, out float lip) {
+  vec3 c = skin, hair = uPaint[0].rgb;
+  float ey = uPaint[7].w, ex = uPaint[7].z, px = length(fwidth(p));
+  vec2 q = vec2(abs(p.x), p.y - ey);
+  lip = 0.0;
+  // no skin is one colour: a slow drift between redder and yellower, and a finer grain
+  float slow = noise(p.xy * 34.0 + p.z * 21.0), grain = noise(p.xy * 640.0 + p.z * 510.0);
+  c *= mix(vec3(1.035, 0.975, 0.955), vec3(0.985, 1.01, 0.985), slow) * (1.0 + (grain - 0.5) * 0.05 * smoothstep(0.0012, 0.0004, px));
+  if (p.y < uPaint[4].x - 0.075) return c;
+  float ahead = smoothstep(uPaint[4].w - 0.088, uPaint[4].w - 0.058, p.z);
+  // blood nearer the surface on cheeks, nose and ears; thinner, cooler skin under the eyes
+  vec2 ck = (q - vec2(0.041, -0.036)) / vec2(0.02, 0.017), ns = vec2(p.x / 0.0165, (p.y - uPaint[7].x) / 0.013), er = (p.yz - uPaint[8].xy) / vec2(0.034, 0.024);
+  float red = exp(-dot(ck, ck)) * uPaint[2].z + exp(-dot(ns, ns)) * smoothstep(uPaint[7].y - 0.026, uPaint[7].y - 0.008, p.z) * 0.5 + (abs(p.x) > 0.07 ? exp(-dot(er, er)) * 0.55 : 0.0);
+  c *= mix(vec3(1.0), vec3(1.05, 0.83, 0.8), clamp(red, 0.0, 1.0) * 0.75);
+  vec2 ue = (q - vec2(ex - 0.002, -0.0135)) / vec2(0.013, 0.0045), so = (q - vec2(ex, 0.0105)) / vec2(0.017, 0.005);
+  c *= mix(vec3(1.0), vec3(0.88, 0.83, 0.86), exp(-dot(ue, ue)) * 0.55 * ahead);
+  c *= mix(vec3(1.0), vec3(0.9, 0.82, 0.79), exp(-dot(so, so)) * 0.5 * ahead);
+  // freckles over the nose and the cheeks
+  if (uPaint[2].w > 0.0 && ahead > 0.0) {
+    vec2 g = p.xy / 0.0031 + vec2(noise(p.xy * 160.0), noise(p.yx * 170.0)) * 1.4, id = floor(g), at = vec2(hash21(id + 3.1), hash21(id + 8.7)) * 0.6 + 0.2;
+    float size = 0.05 + 0.2 * hash21(id + 5.3), spot = smoothstep(size + 0.2, size, length(fract(g) - at)) * step(0.5, hash21(id + 1.9)) * (0.4 + 0.6 * hash21(id + 7.7));
+    vec2 where = (q - vec2(0.022, -0.03)) / vec2(0.034, 0.02);
+    c *= mix(vec3(1.0), vec3(0.8, 0.66, 0.56), spot * exp(-dot(where, where)) * uPaint[2].w * ahead);
+  }
+  // the shadow of the roots under the hair, so that a hairline has no edge
+  float roots = smoothstep(-0.009, 0.008, hairline(p) + (noise(p.xy * 300.0 + p.z * 200.0) - 0.5) * 0.008);
+  c = mix(c, hair * 0.55, roots * 0.85);
+  // brows: short hairs, upright by the nose and lying down towards the temple
+  float t = (q.x - uPaint[1].x) / uPaint[2].x;
+  if (t > -0.12 && t < 1.12 && ahead > 0.0) {
+    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - pow((s - 0.64) / 0.64, 2.0) : 1.0 - 1.5 * pow((s - 0.64) / 0.36, 2.0);
+    float d = (q.y - uPaint[1].y - uPaint[1].z * (rise - 0.6)) / (uPaint[1].w * (0.62 + 0.38 * smoothstep(0.0, 0.3, s)) * (1.0 - 0.72 * smoothstep(0.5, 1.0, s)));
+    float turn = mix(1.15, 0.12, smoothstep(0.0, 0.55, s)) - d * 0.25;
+    vec2 lie = vec2(cos(turn), sin(turn)), r = vec2(dot(q, vec2(-lie.y, lie.x)) / 0.00062, dot(q, lie) / 0.0046);
+    float body = smoothstep(1.25, 0.2, abs(d)) * smoothstep(-0.1, 0.16, t) * smoothstep(1.1, 0.82, t);
+    float strand = mix(smoothstep(0.62, 0.3, noise(r) - body * 0.32 + 0.12), 0.8, smoothstep(0.0005, 0.0016, px));
+    c = mix(c, hair * 0.5, clamp(body * (0.35 + 0.75 * strand), 0.0, 1.0) * uPaint[0].w * ahead);
+  }
+  // lips: a bow above, fuller below, creased across, soft at the edge
+  float my = p.y - uPaint[4].x, u = q.x / 0.0255;
+  if (u < 1.1 && abs(my) < 0.026 && p.z > uPaint[4].w - 0.034) {
+    float open = sqrt(max(0.0, 1.0 - u * u)), bow = open * (0.8 + 0.2 * smoothstep(0.02, 0.3, u)) * (1.0 - 0.1 * smoothstep(0.5, 1.0, u));
+    float d = my > 0.0 ? uPaint[4].y * bow - my : uPaint[4].z * pow(open, 0.8) + my;
+    lip = smoothstep(-0.0012, 0.0016, d + (noise(p.xy * 700.0) - 0.5) * 0.0008) * smoothstep(1.02, 0.86, u) * smoothstep(uPaint[4].w - 0.034, uPaint[4].w - 0.022, p.z);
+    vec3 tint = mix(uPaint[3].rgb, c * vec3(1.0, 0.72, 0.7), 0.35) * (0.9 + 0.2 * noise(vec2(p.x * 1500.0, p.y * 90.0)));
+    c = mix(c, tint, lip * clamp(uPaint[3].w + (my > 0.0 ? 0.12 : 0.0), 0.0, 1.0));
+    c *= 1.0 - 0.6 * smoothstep(0.0016, 0.0, abs(my + 0.0006 * u)) * smoothstep(1.05, 0.9, u);
+  }
+  // a beard: its shadow in the skin, and the cut ends of the hairs
+  if (uPaint[2].y > 0.0) {
+    float grown = beardAt(p) * (1.0 - lip);
+    vec2 g = vec2(p.x + p.z * 0.8, p.y) / 0.00115, id = floor(g);
+    float dots = smoothstep(0.42, 0.2, length(fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0))));
+    dots = mix(dots, 0.36, smoothstep(0.0004, 0.0013, px));
+    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * 0.6, dots * 0.75), grown * min(1.0, uPaint[2].y * 1.35));
+  }
+  return c;
+}
+
+vec3 bump(vec3 N, vec3 p, float h) {                                  // a relief given as a height in metres
+  vec3 dx = dFdx(p), dy = dFdy(p), r1 = cross(dy, N), r2 = cross(N, dx);
+  float det = dot(dx, r1);
+  vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
+  return normalize(abs(det) * N - g);
+}
+float ridge(vec2 p) { float n = noise(p) * 2.0 - 1.0; return 1.0 - sqrt(n * n + 0.02); }
+float folds(vec3 p) {                                                 // how worn cloth creases: down the trunk, from the armpits, across a sleeve
+  float side = abs(p.x), arm = smoothstep(0.155, 0.185, side) * step(0.9, p.y), leg = smoothstep(0.98, 0.86, p.y);
+  float a = p.x * 0.8 + p.z * 0.55, swing = noise(vec2(a * 9.0, p.y * 3.0)) * 0.9;
+  float trunk = ridge(vec2(a * 32.0 + swing * 2.2, p.y * 5.0 + swing)) * 0.0034 * smoothstep(1.4, 1.05, p.y);
+  float sleeve = ridge(vec2(p.y * 38.0 + noise(p.zy * 26.0) * 1.6, atan(p.z, side - 0.19) * 0.9)) * 0.0026;
+  float cloth = ridge(vec2(atan(side - 0.1, p.z) * 3.2 + noise(p.xy * 9.0) * 1.4, p.y * 6.0)) * 0.0036;
+  return mix(mix(trunk, sleeve, arm), cloth, leg) + (noise(p.xy * 60.0 + p.z * 40.0) - 0.5) * 0.0006;
+}
+float drape(vec3 p) {                                                 // a sarong: long falls from the waist, gathered in front
+  float a = p.x * 0.85 + p.z * 0.5, swing = noise(vec2(a * 7.0, p.y * 2.2));
+  float front = exp(-pow((p.x + 0.035) / 0.05, 2.0)) * step(0.0, p.z);
+  return ridge(vec2(a * 22.0 + swing * 2.6, p.y * 1.5)) * 0.0042 + ridge(vec2(p.x * 75.0 + swing * 1.4, p.y * 0.8)) * 0.0045 * front + ridge(vec2(a * 6.0, p.y * 30.0 + swing * 3.0)) * 0.002 * smoothstep(0.84, 0.95, p.y);
+}
+vec3 buttons(vec3 c, vec3 p) {                                        // the band a shirt closes on, its seams and its buttons
+  float in_ = smoothstep(0.0138, 0.013, abs(p.x)), seam = smoothstep(0.0009, 0.0003, abs(abs(p.x) - 0.0128)) + smoothstep(0.0006, 0.0002, abs(abs(p.x) - 0.0105)) * 0.5;
+  vec2 b = vec2(p.x, mod(p.y + 0.01, 0.085) - 0.0425);
+  float disc = smoothstep(0.0056, 0.005, length(b)), eyes = smoothstep(0.0011, 0.0007, length(abs(b) - 0.0013));
+  c *= 1.0 - 0.28 * seam * in_ - 0.2 * smoothstep(0.0085, 0.0045, length(b - vec2(0.0006, -0.0012)));
+  return mix(c, mix(c * 0.4 + 0.42, vec3(0.2), eyes * 0.8), disc);
+}
+
+void growth(int m, vec3 N, vec3 V) {
+  vec3 root = vColor, hair = uPaint[0].rgb;
+  float across, along, there = 1.0, lift = vLift, far;
+  if (m == 14) {                                                      // round the crown: strands run away from it
+    float slick = step(uCrown.w, 0.0);                                // drawn back, hair starts on a cleaner line
+    there = smoothstep(-0.005 + 0.004 * slick, 0.0095 - 0.006 * slick, hairline(root) + (noise(root.xy * 420.0 + root.z * 260.0) - 0.5) * (0.009 - 0.005 * slick));
+    vec3 d = normalize((root - uPaint[5].xyz) / uPaint[6].xyz), e = normalize(cross(vec3(0.0, 0.31, 0.95), uCrown.xyz)), g = cross(uCrown.xyz, e);
+    float a = acos(clamp(dot(d, uCrown.xyz), -1.0, 1.0)), th = atan(dot(d, g), dot(d, e));
+    along = a * 0.1;
+    float wide = max(0.012, sin(a) * 0.1), turn = exp2(floor(log2(wide / 0.0125)));      // as many strands as fit, by halves
+    across = th * 0.0125 * turn;
+    far = length(fwidth(root));
+  } else if (m == 15) {
+    there = beardAt(root) * 0.9;
+    across = root.x * 0.8 + root.z * 0.7; along = root.y; far = length(fwidth(root));
+  } else { across = vUv.x; along = vUv.y * 0.3; far = fwidth(across); lift = vLift; }
+  float w = m == 15 ? 0.00085 : 0.00095, bend = (noise(vec2(across * 130.0, along * 42.0)) - 0.5) * 2.6 + (noise(vec2(across * 420.0, along * 130.0)) - 0.5) * 0.9;
+  float x = across / w + bend, id = floor(x), f = fract(x) - 0.5, r1 = hash21(vec2(id, 3.0)), r2 = hash21(vec2(id, 11.0));
+  if (m == 15) {                                                      // short hairs, each with its own root
+    float row = along / 0.0042 + r1 * 7.0; r1 = hash21(vec2(id, floor(row))); r2 = hash21(vec2(floor(row), id + 5.0));
+  }
+  float lock = noise(vec2(across * 210.0 + 3.0, along * 34.0)), near = smoothstep(w * 1.5, w * 0.35, far), keep, soft = 1.0;
+  if (m == 16) {                                                      // sheets: full above, each strand and lock ending at its own height
+    float t = vUv.y, end = 0.8 + 0.12 * lock + 0.14 * r1 - 0.05 * lift, start = (0.02 + 0.1 * r2) * smoothstep(0.0, 0.3, lift), gap = mix(0.0, 0.42, smoothstep(0.1, 1.0, lift) * (0.35 + 0.65 * smoothstep(0.3, 1.0, t)));
+    float edge = smoothstep(1.0, 0.95, abs(vUv.x) / 0.32 + (r2 - 0.5) * 0.09);
+    keep = step(t, end) * step(start, t) * edge * step(gap, mix(0.6, r2 * 0.65 + (0.5 - abs(f)) * 0.9, near) + lock * 0.25);
+  } else {
+    float grown = r1 * 0.55 + 0.25 + lock * 0.42, thin = 1.0 - lift / max(grown, 0.05);
+    keep = lift < 0.02 ? step(hash21(floor(root.xy * 1900.0) + floor(root.z * 1900.0)) * 0.9 + 0.02, there) : step(0.0, thin) * step(r2 * 0.92 + 0.03, there);
+    float in_ = 0.35 + thin * 1.2 - abs(f) * 2.0 * near, blur = clamp(far / w, 0.05, 1.0);
+    if (lift >= 0.02) soft = mix(step(0.0, in_), smoothstep(-blur, blur, in_), uSoft);
+  }
+  if (keep < 0.5 || soft < 0.12) discard;
+  vec3 T = normalize(vAlong - N * dot(vAlong, N) + 1e-5), B = cross(N, T);
+  if (m == 15) lock = 0.5;
+  N = normalize(N + B * f * 1.1 * near + B * (lock - 0.5) * 0.9 + T * 0.18);
+  float deep = m == 16 ? mix(0.5, 1.0, lift) * (0.82 + 0.3 * smoothstep(0.0, 0.5, vUv.y)) : mix(0.38, 1.08, smoothstep(0.0, 0.85, lift));
+  vec3 tone = (hair + 0.035) * (0.8 + 0.34 * r1 + 0.24 * (lock - 0.5)) * (1.0 + 0.16 * lift);
+  if (m == 15) tone = (hair + 0.03) * (0.72 + 0.32 * r1) * (1.0 + 0.16 * lift);
+  if (m == 15) tone = mix(tone, tone * vec3(1.12, 0.93, 0.8), 0.7);
+  vec3 L = normalize(uSunDir), H = normalize(L + V);
+  float ndl = dot(N, L), shade = sunShadow(vWorld, L), wrap = clamp((ndl + 0.35) / 1.35, 0.0, 1.0);
+  vec3 amb = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+  amb = amb * mix(vec3(1.0), NIGHT_AMBIENT * 0.72, uNight) + vec3(0.05, 0.052, 0.075) * uNight;
+#endif
+  float gain = mix(1.18, 0.75, uNight);
+  vec3 col = lin(tone) * deep * (uSunColor * wrap * shade * gain + amb * 0.95);
+  float t1 = dot(normalize(T + N * (0.08 + 0.16 * (r2 - 0.5))), H), t2 = dot(normalize(T - N * (0.12 + 0.2 * (r1 - 0.5))), H);      // two glints: one white, one of the hair's own colour
+  float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 26.0), lit = smoothstep(-0.1, 0.5, ndl) * shade * deep;
+  col += uSunColor * lit * (s1 * 0.055 * (0.4 + r2) + s2 * lin(tone * 1.3 + 0.05) * 0.32) * (1.0 - 0.5 * uNight);
+  col += mix(uHorizon, uZenith, 0.6) * s2 * 0.02 * deep;
+  col += lin(tone) * lamplight(vWorld, N) * 1.1 * uNight;
+  outColor = vec4(finish(col, vWorld), soft);
+}
+`;
 const CREW_FS = COMMON + `
-in vec3 vWorld, vNormal, vColor, vLocal, vLocalN;
+in vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 in vec2 vUv;
-in float vMat;
+in float vMat, vLift;
 uniform highp sampler2DArray uHeroTex;
+uniform vec4 uPaint[9], uCrown;
+uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 out vec4 outColor;
@@ -1431,10 +1608,12 @@ float ggx(float ndh, float rough) {
   return a2 / max(3.14159 * d * d, 1e-4);
 }
 
+` + HEAD_GLSL + `
 void main() {
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld), albedo = vColor;
   int m = int(vMat + 0.5);
-  bool hero = uMove.w > 0.5;
+  bool hero = uMove.w > 0.5, human = hero && abs(uFace.y) > 0.0;
+  float hollow = human && vUv.y < -0.5 ? clamp(vUv.x, 0.0, 1.1) : 1.0;   // the light that reaches a crease (human.js)
   if (!gl_FrontFacing && (m == 7 || m == 8 || m == 9)) N = -N;
   else if (hero && abs(uFace.y) > 0.0) {                              // the inside of a sleeve or a hem, seen from within, is lit as the inside
     vec3 flat_ = cross(dFdx(vWorld), dFdy(vWorld));
@@ -1445,7 +1624,12 @@ void main() {
     }
   }
   float around = atan(vLocal.x, vLocal.z) * 0.14;                     // metres round the waist
-  float rough = 0.72, specStr = 0.04, sheenStr = 0.0;
+  float rough = 0.72, specStr = 0.04, sheenStr = 0.0, oil = 0.0;
+
+  if (m >= 14 && m <= 16) {                                           // hair grown from the scalp, a short beard, falling hair
+    if (hero) growth(m, N, V); else outColor = vec4(finish(vColor, vWorld), 1.0);
+    return;
+  }
 
   if (m == 7 || m == 8 || m == 9) {                                   // alpha-test hair, beard & eyebrow strand cards
     vec4 strand = texture(uHeroTex, vec3(vUv.x, vUv.y, 2.0));
@@ -1474,7 +1658,7 @@ void main() {
   }
 
   if (m == 10 && hero) {                                              // glossy cornea, striated iris, pupil & sky reflection
-    vec3 rel = normalize(vLocalN);                                    // a ball: its normal points from its centre
+    vec3 rel = normalize(normalize(vLocalN) + vec3(0.0, human ? 0.1 : 0.0, 0.0));                                    // a ball: its normal points from its centre
     float irisR = length(rel.xy);
     vec3 scl = vec3(0.78, 0.74, 0.70) * (1.0 - 0.5 * smoothstep(0.0, 0.45, rel.y)) * (1.0 - 0.3 * smoothstep(0.55, 0.9, abs(rel.x)));  // not white, and shaded by the upper lid and in the corners
     scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, irisR) * 0.45);     // warm corner tint
@@ -1534,27 +1718,38 @@ void main() {
   } else if (m == 0 && hero) {                                        // woven cotton/linen with micro-weave & sheen
     vec2 wuv = vec2(vLocal.x + vLocal.z, vLocal.y) * 14.0;
     vec4 wv = texture(uHeroTex, vec3(wuv, 1.0));
-    N = perturb(N, vWorld, wuv, wv.rg * 2.0 - 1.0, 0.28);
+    N = perturb(N, vWorld, wuv, wv.rg * 2.0 - 1.0, human ? 0.1 : 0.28);
     albedo *= 0.90 + 0.18 * wv.b;
     rough = 0.84; sheenStr = 0.24;
   } else if ((m == 1 || m == 12 || m == 13) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
     vec2 suv = vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2);
     vec4 sk = texture(uHeroTex, vec3(suv * 6.0, 0.0));
-    N = perturb(N, vWorld, suv * 6.0, sk.rg * 2.0 - 1.0, 0.18);
-    albedo *= 0.94 + 0.10 * sk.a;
-    // Slight T-zone shine on forehead & nose bridge/tip
+    N = perturb(N, vWorld, suv * 6.0, sk.rg * 2.0 - 1.0, 0.13);
+    albedo *= 0.95 + 0.08 * sk.a;
     vec3 fp = vLocal - vec3(0.0, uFace.yz);
     float nose = smoothstep(0.025, 0.0, abs(fp.x)) * smoothstep(0.078, 0.106, fp.z) * smoothstep(1.56, 1.59, fp.y) * smoothstep(1.64, 1.61, fp.y);
     float brow = smoothstep(0.055, 0.0, abs(fp.x)) * smoothstep(0.06, 0.09, fp.z) * smoothstep(1.62, 1.645, fp.y) * smoothstep(1.67, 1.65, fp.y);
-    float tzone = clamp(nose + brow * 0.75, 0.0, 1.0);
-    rough = mix(0.56 + 0.08 * sk.b, 0.34, tzone);
-    specStr = mix(0.045, 0.11, tzone);
+    oil = clamp(nose + brow * 0.75, 0.0, 1.0);
+    rough = mix(0.55 + 0.1 * sk.b, 0.38, oil);
+    specStr = mix(0.05, 0.1, oil);
+    if (human && m == 1) {
+      float lip = 0.0;
+      albedo = face(albedo, vLocal, lip);
+      rough = mix(rough, 0.36, lip); specStr = mix(specStr, 0.1, lip) * smoothstep(0.3, 0.7, hollow);
+    }
+  } else if (m == 17) {                                               // lacquer: a helmet
+    rough = 0.2; specStr = 0.16;
   } else if (m == 11 && hero) {                                       // hydrated lips
     rough = 0.28; specStr = 0.14;
   }
 
   // Cloth animated folds (motion-reactive normal crease + gentle AO darkening)
-  if ((m == 0 || m == 3 || m == 4) && hero) {
+  if (human && (m == 0 || m == 3 || m == 4 || m == 5) && vLocal.y < 1.5) {
+    float h = vUv.y < -0.5 ? folds(vLocal) : drape(vLocal);
+    N = bump(N, vWorld, h);
+    albedo *= 0.93 + 0.07 * smoothstep(-0.004, 0.003, h);
+    if (uPaint[8].w > 0.5 && m == 0 && vLocal.z > 0.0 && vLocal.y > 0.9 && vLocal.y < 1.47) albedo = buttons(albedo, vLocal);
+  } else if ((m == 0 || m == 3 || m == 4) && hero) {
     float foldFreq = m == 0 ? 48.0 : 62.0;
     float foldWave = sin(around * foldFreq + sin(vLocal.y * 12.0 - uMove.y * (1.0 + uMove.x * 0.8)) * 2.2);
     float foldMask = vLocal.y < 1.0 ? 1.0 : 0.42;
@@ -1569,13 +1764,20 @@ void main() {
   vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
 #ifdef NIGHT
   ambient *= mix(vec3(1.0), hero ? NIGHT_AMBIENT * 0.65 : NIGHT_AMBIENT, uNight);
-  ambient += (hero ? vec3(0.015, 0.019, 0.036) : vec3(0.035, 0.04, 0.07)) * uNight;
+  ambient += (human ? vec3(0.058, 0.06, 0.085) : hero ? vec3(0.015, 0.019, 0.036) : vec3(0.035, 0.04, 0.07)) * uNight;
 #endif
   bool isSkin = m == 1 || m == 12 || m == 13 || m == 11;
   float diffuse = isSkin ? clamp((ndl + 0.32) / 1.32, 0.0, 1.0) : max(ndl, 0.0);
   float sunGain = hero ? mix(1.18, 0.75, uNight) : 1.35;
   vec3 col = lin(albedo) * (uSunColor * diffuse * shade * sunGain + ambient * (hero ? 0.88 : 0.95) * ao);
-  if (isSkin) {
+  if (human && isSkin) {                                              // light goes further into skin the redder it is, and hollows keep some of it warm
+    vec3 deep = vec3(0.34, 0.23, 0.18), lit = clamp((ndl + deep) / (1.0 + deep), 0.0, 1.0), kept = pow(vec3(hollow), vec3(0.88, 1.06, 1.12));
+    float reach = mix(shade, 1.0, 0.08);
+    col = lin(albedo) * (uSunColor * lit * lit * (3.0 - 2.0 * lit) * mix(vec3(1.0), kept, 0.6) * reach * sunGain + ambient * 0.95 * ao * kept);
+    col += lin(albedo) * vec3(0.4, 0.09, 0.04) * pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * (1.0 - ndv) * 0.35 * (1.0 - uNight * 0.7);
+  } else if (human) {
+    col = lin(albedo) * (uSunColor * diffuse * mix(1.0, hollow, 0.45) * shade * sunGain + ambient * 0.88 * ao * hollow);
+  } else if (isSkin) {
     // Subsurface scattering warm terminator + subtle ear/nose backlight glow
     float sss = smoothstep(0.45, 0.0, abs(ndl)) * (0.35 + 0.65 * shade);
     float back = pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * (1.0 - ndv) * 0.35;
@@ -1591,8 +1793,10 @@ void main() {
       col += uSunColor * pow(sinTH, 36.0) * 0.18 * shade * max(ndl, 0.0);
     }
   }
+  if (m == 17) col = mix(col, skyColor(reflect(-V, N)) * (0.8 - 0.4 * uNight), 0.05 + 0.6 * pow(1.0 - ndv, 5.0));
   col += lin(albedo) * lamplight(vWorld, N) * (hero ? 1.15 : 1.8) * uNight;
-  col += pow(1.0 - ndv, 3.0) * mix(uZenith, uSunColor, 0.3) * (hero ? (0.08 + 0.04 * uNight) : (0.11 + 0.12 * uNight));
+  if (human) col += pow(1.0 - ndv, 4.0) * mix(uHorizon, uSunColor, 0.4) * lin(mix(albedo, vec3(1.0), 0.35)) * 0.1 * hollow * smoothstep(-0.4, 0.5, N.y);   // the sky at a grazing angle, not under a jaw
+  else col += pow(1.0 - ndv, 3.0) * mix(uZenith, uSunColor, 0.3) * (hero ? (0.08 + 0.04 * uNight) : (0.11 + 0.12 * uNight));
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
 const SHADE_VS = SKINNED + `
@@ -1755,11 +1959,11 @@ export class Crew {
 
   /// A person's one body, sculpted in a worker the first time it is wanted up close; the older figure stands in until then.
   bodyFor(id, look, mobile) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hairColor, look.visitor].join();   // another outfit, another body
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hairColor, look.visitor, look.who].join();   // another outfit, another body
     if (!this.bodies.has(key)) {
       this.bodies.set(key, null);
       (id === 'you'
-        ? loadHuman(buildOf(look)).then(h => dressHuman(h, npcBody(look, mobile, true), { FLAT })).catch(() => buildBodyLater(npcBody(look, mobile, true)))
+        ? loadHuman(buildOf(look)).then(h => painted(look, dressHuman(h, npcBody(look, mobile, true), { FLAT }))).catch(() => buildBodyLater(npcBody(look, mobile, true)))
         : buildBodyLater(npcBody(look, mobile))).then(made => { if (made.vertices.length / 13 < 56000) { this.bodies.set(key, made); this.world.redraw?.(); } });
     }
     return this.bodies.get(key);
@@ -1852,7 +2056,7 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
     const each = (program, closeOnly) => {
-      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor'), uFace = program.at('uFace');
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       this.list.forEach((p, i) => {
         if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
@@ -1861,13 +2065,18 @@ export class Crew {
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
         if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
+        if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
         if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
         gl.bindVertexArray(meshes[i].vao);
         gl.drawElements(gl.TRIANGLES, meshes[i].count, gl.UNSIGNED_SHORT, 0);
         renderer.stats.draws++; renderer.stats.tris += meshes[i].count / 3;
       });
     };
-    each(renderer.use('crew', frame));
+    const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some
+    gl.uniform1f(crew.at('uSoft'), soft ? 1 : 0);
+    if (soft) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    each(crew);
+    if (soft) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     const shade = renderer.programs.crewShade;
     shade.ground = true;
     gl.useProgram(shade.program);

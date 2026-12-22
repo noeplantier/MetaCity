@@ -21,8 +21,8 @@ export const PLAYER_TONE = { skin: 'light', hair: 'short', hairColor: '#2a1b16',
 // for the water of the district. `light` is the sky ('day' or 'golden'), `tint` a faint colour laid over the view.
 // fauna: kind, a spot, how many and how far they roam (see animals.js).
 // Canggu's places in 3D (js/models.js draws them from assets/models). `props` never move: {model, x, z, yaw, accent},
-// `afloat` for the boats. `people` are extras with one movement each. `solids` are what the visitor cannot walk into:
-// a circle {x, z, r} or a box {x, z, hw, hd}. `icon` is the flat drawing shown if the model cannot be loaded.
+// `afloat` for the boats. `people` are extras with one movement each. Whatever stands there is in the
+// way as it is drawn (obstacles.js); `solids` adds what is drawn elsewhere, as circles {x, z, r}. `icon` is the flat drawing shown if the model cannot be loaded.
 const TEDUNG = (x, z, accent) => ({ model: 'tedung', x, z, accent, icon: 'banner' });
 const STALL = (x, z, yaw, accent) => {                                        // a stall and its three baskets on the table
   const at = (u, v) => [x + u * Math.cos(yaw) - v * Math.sin(yaw), z + u * Math.sin(yaw) + v * Math.cos(yaw)];
@@ -70,13 +70,6 @@ const CLUTTER = [
   ['penjor', -544.4, 19.6, 0], ['penjor', -536.2, 19.2, 3.14], ['canang', -541.6, 20.4, 0], ['canang', -538.4, 20.2, 0],
   ['gebogan', -543.2, 17.2, 0], ['gebogan', -536.6, 18.2, 0], ['pot_plant', -544.8, 23.4, 1], ['pot_plant', -534.9, 23.2, 2],
 ];
-// how much room each takes, round it; a sign and a span of cables stand on two posts
-const ROOM = { scooter: 0.5, parked_van: 1.7, crates: 0.6, pot_plant: 0.3, warung_table: 0.7, trash: 0.45, umbul: 0.14, tedung: 0.14, penjor: 0.14, gebogan: 0.22 };
-const POSTS = { warung_sign: 0.82, cable_span: 6 };
-const clutterSolids = CLUTTER.flatMap(([model, x, z, yaw]) => POSTS[model]
-  ? [-POSTS[model], POSTS[model]].map(a => ({ x: x + a * Math.cos(yaw), z: z - a * Math.sin(yaw), r: 0.15 }))
-  : ROOM[model] ? [{ x, z, r: ROOM[model] }] : []);
-
 const CANGGU_SCENE = {
   base: 'assets/',
   clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
@@ -119,16 +112,7 @@ const CANGGU_SCENE = {
   ],
   sacred: [{ x: -540, z: 10.5, hw: 9, hd: 9.5 }],               // the gate and the shrine's court: no vehicle goes in
   procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-529, 37], [-535, 30], [-540, 24], [-540, 9], [-534.5, 5], [-531, 12], [-529, 22], [-527, 30]] },
-  solids: [
-    { x: -542, z: 16, hw: 1.15, hd: 0.8 }, { x: -538, z: 16, hw: 1.15, hd: 0.8 }, { x: -545.5, z: 5, hw: 1.4, hd: 1.4 },
-    { x: -544.2, z: 18.4, r: 0.45 }, { x: -535.8, z: 18.4, r: 0.45 },
-    { x: -700, z: 199, hw: 1.2, hd: 0.9 }, { x: -693, z: 199, hw: 1.2, hd: 0.9 }, { x: -700, z: 208, hw: 1.2, hd: 0.9 }, { x: -693, z: 208, hw: 1.2, hd: 0.9 },
-    { x: -377, z: -86, hw: 9, hd: 7.5 }, { x: -358.6, z: -86, hw: 9, hd: 7.5 },
-    { x: -663.5, z: 171, hw: 0.6, hd: 0.7 },
-    { x: -557, z: 22, r: 0.45 },                                       // the gangsa one may play
-    ...clutterSolids,
-    ...[[-546.6, 26], [-533.4, 35], [-545.8, 21], [-535, 20.6], [-548.4, 9], [-668, 167], [-383, -97], [-857, 794], [-1079, 715], [-1061, 710], [-704, 203.5], [-689, 203.5]].map(([x, z]) => ({ x, z, r: 0.18 })),
-  ],
+  solids: [{ x: -557, z: 22, r: 0.45 }],                            // the gangsa one may play
 };
 
 export const TOWNS = {

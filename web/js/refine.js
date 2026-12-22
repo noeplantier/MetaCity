@@ -89,7 +89,7 @@ const FINE = {
     stack(o, 0, 0, [[0.46, 1.34], [0.54, 1.37], [0.54, 1.43], [0.64, 1.46], [0.64, 1.54], [0.5, 1.6], [0.36, 1.66]], STONE);
     flame(o, 0, 1.64, 0, 0.5, STONE);
   },
-  gate(o) {                                                    // angkul-angkul: brick jambs in steps, stone bands, a door ajar, two thatched tiers
+  gate(o) {                                                    // angkul-angkul: brick jambs in steps, stone bands, a shut door, two thatched tiers
     for (const x of [-0.98, 0.98]) {
       stack(o, x, 0, [[0.86, -0.2], [0.86, 0.22], [0.78, 0.3], [0.72, 0.4]], SHADE, 1.05);
       stack(o, x, 0, [[0.6, 0.38], [0.6, 2.1]], TBRICK, 1.15);
@@ -102,8 +102,8 @@ const FINE = {
     const roof = (y, w, d, high, w1, d1) => { const r = (a, b, h) => [[-a, h, b], [a, h, b], [a, h, -b], [-a, h, -b]], rows = [r(w * 0.94, d * 0.9, y), r(w, d, y + 0.02), r(w * 1.01, d * 1.02, y + 0.14), r((w + w1) / 2 * 0.94, (d + d1) / 2 * 0.86, y + high * 0.55), r(w1, d1, y + high)]; for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) quad(o, rows[i][k], rows[i][(k + 1) % 4], rows[i + 1][(k + 1) % 4], rows[i + 1][k], IJUK); quad(o, ...rows[4], IJUK); };
     roof(2.68, 1.78, 0.98, 0.78, 0.95, 0.3); brick(o, -0.8, 0.8, 3.42, 3.56, -0.26, 0.26, STONE); roof(3.56, 1.05, 0.56, 0.6, 0.34, 0.06);
     flame(o, 0, 4.12, 0, 0.5, BRICK);
-    for (const s of [-1, 1]) {                                  // two leaves, half open
-      const a = [s * 0.66, 0, 0], b = [s * 0.26, 0, -0.5], n = 5;
+    for (const s of [-1, 1]) {                                  // two leaves, shut: nothing shows between them
+      const a = [s * 0.68, 0, 0], b = [0, 0, 0], n = 5;
       quad(o, a, b, [b[0], 2.36, b[2]], [a[0], 2.36, a[2]], TEAK);
       for (let k = 0; k < n; k++) { const y = 0.16 + k * 0.45, p = t => [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t], c = p(0.16), d = p(0.84); quad(o, [c[0], y, c[2] + 0.02], [d[0], y, d[2] + 0.02], [d[0], y + 0.34, d[2] + 0.02], [c[0], y + 0.34, c[2] + 0.02], k % 2 ? GOLD : BRICK); }
     }

@@ -9,12 +9,12 @@ export const HEROES = [
   { id: 'komang', name: 'Komang', from: 'Balinais, né à Canggu', body: 'man', skin: 'warm', hair: 'short', hairColor: '#1e1511', eyes: '#3b2314', beard: 'stubble', tall: 1, style: 'adat' },
   { id: 'kadek', name: 'Kadek', from: 'Balinaise, d’un village près d’Ubud', body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', eyes: '#2e1d12', tall: 0.95, slim: 0.95, style: 'adat' },
   { id: 'rafi', name: 'Rafi', from: 'Javanais, venu de Surabaya pour travailler', body: 'man', skin: 'medium', hair: 'short', hairColor: '#120d0a', eyes: '#2a1a10', beard: 'stubble', tall: 0.97, slim: 0.94, style: 'ojek' },
-  { id: 'lea', visitor: true, name: 'Léa', from: 'Française, nomade numérique', body: 'woman', skin: 'light', hair: 'long', hairColor: '#5a3b24', eyes: '#5d6b3c', tall: 0.97, slim: 0.92, style: 'nomade' },
-  { id: 'jake', visitor: true, name: 'Jake', from: 'Australien, venu pour les vagues', body: 'man', skin: 'tan', hair: 'short', hairColor: '#b8915a', eyes: '#4f6f86', beard: 'full', tall: 1.03, style: 'surf' },
+  { id: 'lea', visitor: true, name: 'Léa', from: 'Française, nomade numérique', body: 'woman', skin: 'light', hair: 'long', hairColor: '#4f3727', eyes: '#5d6b3c', tall: 0.97, slim: 0.92, style: 'nomade' },
+  { id: 'jake', visitor: true, name: 'Jake', from: 'Australien, venu pour les vagues', body: 'man', skin: 'tan', hair: 'short', hairColor: '#8a7354', eyes: '#4f6f86', beard: 'full', tall: 1.03, style: 'surf' },
 ];
 
 /// Skin tones of the five, warmer and more varied than the town's three.
-export const HERO_SKINS = { warm: '#9c6240', medium: '#b9794f', light: '#e2b292', tan: '#c98e66' };
+export const HERO_SKINS = { warm: '#ab7554', medium: '#c08a66', light: '#e3b99e', tan: '#cd9f80' };
 
 /// What one may wear. `local` outfits are the island's own; `visitor` ones are those of people passing through.
 /// A woman's variant (`her`) replaces what differs.

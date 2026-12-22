@@ -9,6 +9,7 @@ import { KINDS, FLOATS } from './traffic.js';
 import { Wild } from './wild.js';
 import { Field } from './field.js';
 import { Refined } from './refine.js';
+import { footprint } from './obstacles.js';
 import { Rides } from './rides.js';
 import { LEFT } from './riding.js';
 import { PLAY_PROPS } from './activities.js';
@@ -219,7 +220,7 @@ export class ModelLayer {
       gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, STRIDE * 4, offset * 4); gl.vertexAttribDivisor(at, 1);
     }
     gl.bindVertexArray(null);
-    this.models.set(name, { vao, instances, count: model.index.length, type: model.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+    this.models.set(name, { mesh: model.rig ? null : { position: model.position, index: model.index }, vao, instances, count: model.index.length, type: model.index instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
       texture: this.shared(model.imageKey, model.bitmap), paint: model.paint, rig: model.rig, list: [], used: 0, fixed: false, at: null, reach: 0, size: Math.sqrt(model.position.reduce((most, _, i, p) => (i % 3 ? most : Math.max(most, p[i] ** 2 + p[i + 1] ** 2 + p[i + 2] ** 2)), 0)) });
     gl.activeTexture(gl.TEXTURE0);
   }
@@ -410,6 +411,7 @@ export class Stage {
     if (r.scene) this.refined = new Refined(r, this.world.things);
     if (r.scene) this.rides = new Rides(r);
     this.arrange();
+    this.settle();
     this.ready = true;
     r.ownPeople = PEOPLE.every(n => this.layer.has(n));
     if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
@@ -441,6 +443,21 @@ export class Stage {
     const floor = this.layer.models.get('paving');
     if (floor) floor.floor = true;
     this.layer.renderer.lanterns = lanterns;
+  }
+
+  /// Tells what stands in the way (obstacles.js): the places as their own triangles have it. What lies on a table, hangs
+  /// overhead or is stepped over has no part between the knee and the head, or none of its own.
+  settle() {
+    const ways = this.world.obstacles, feet = new Map();
+    for (const p of this.spec.props || []) {
+      if (!ways || p.area || p.y > 0.3 || LEFT[p.model]) continue;
+      if (PLANTED[p.model]) { ways.grow(PLANTED[p.model], p.x, p.z, p.scale); continue; }
+      const mesh = this.layer.models.get(p.model)?.mesh;
+      if (!mesh) continue;
+      if (!feet.has(p.model)) feet.set(p.model, footprint(mesh.position, { index: mesh.index }));
+      ways.add(feet.get(p.model), { x: p.x, z: p.z, yaw: p.yaw, scale: p.scale });
+    }
+    for (const model of this.layer.models.values()) model.mesh = null;
   }
 
   procession() {
