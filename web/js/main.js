@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-27';                      // the same name as in sw.js
+const CACHE = 'metacity-web-28';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -422,6 +422,9 @@ const storyWorld = {
   ambiance: setAmbiance,
   renderer: () => renderer,
   get traffic() { return traffic; },
+  get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
+  get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
+  get blooms() { return current.geo.props?.bloom; },
   get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)
   stir: () => { trafficDirty = true; dirty = true; },
   /// The walled temple grounds, as rings of [x, z]: the only outlines without a height.

@@ -1022,6 +1022,22 @@ export function posture(state, look, t, ph) {
     p.tl = 0.5 + 0.75 * turn(0); p.kl = 0.45 + 1.0 * turn(0); p.tr = 0.5 + 0.75 * turn(Math.PI); p.kr = 0.45 + 1.0 * turn(Math.PI);
   } else if (state === 'sail') {                                                  // on a bench, both hands ahead
     p.lean = 0.1; p.tl = p.tr = 1.4; p.kl = p.kr = 1.2; p.al = p.ar = 0.95; p.el = p.er = 0.55; p.ol = p.or = 0.02;
+  } else if (state === 'rest') {                                                  // on a lounger, leaning back on the hands
+    p.lean = -0.42 + 0.01 * sin(t * 1.4); p.tl = 1.5; p.tr = 1.42; p.kl = 0.12; p.kr = 0.38; p.al = p.ar = -0.35; p.el = p.er = 0.1; p.ol = p.or = 0.3; p.nod = -0.16; p.turn = 0.12 * sin(t * 0.3);
+  } else if (state === 'crouch') {                                                // one hand held out, low
+    p.lean = 0.5; p.tl = p.tr = 1.2; p.kl = p.kr = 1.62; p.ar = 0.8 + 0.1 * sin(t * 4); p.er = 0.25; p.al = 0.5; p.el = 0.9; p.nod = 0.22;
+  } else if (state === 'offer') {                                                 // down on the heels, both hands before the chest
+    p.lean = 0.46; p.tl = p.tr = 1.2; p.kl = p.kr = 1.62; p.al = 0.62; p.ar = 0.72 + 0.12 * sin(t * 1.6); p.el = p.er = 1.35; p.ol = p.or = -0.12; p.nod = 0.3;
+  } else if (state === 'mallet') {                                                // seated at the keys; `ph` is the stroke
+    p.lean = 0.2; p.tl = p.tr = 1.3; p.kl = p.kr = 0.95; p.ol = p.or = 0.1; p.ar = 0.75 + 0.35 * ph; p.er = 0.95 - 0.5 * ph; p.al = 0.7; p.el = 0.75; p.nod = 0.28;
+  } else if (state === 'plant') {                                                 // bent double over the mud
+    p.lean = 1.05; p.tl = 0.34; p.tr = 0.12; p.kl = 0.42; p.kr = 0.3; p.al = 1.25; p.el = 0.3; p.ar = 1.35 + 0.16 * sin(t * 3); p.er = 0.2 + 0.18 * sin(t * 3); p.nod = 0.1;
+  } else if (state === 'scatter') {
+    p.lean = 0.16; p.ar = 1.0 + 0.45 * sin(t * 6); p.er = 0.45; p.or = 0.3; p.al = 0.5; p.el = 1.2; p.nod = 0.2;
+  } else if (state === 'angle') {                                                 // both hands on the rod
+    p.lean = -0.04; p.ar = 0.62 + 0.03 * sin(t * 1.3); p.er = 0.85; p.al = 0.8; p.el = 0.7; p.ol = -0.22; p.or = 0.02; p.tl = 0.12; p.tr = -0.08; p.nod = 0.06;
+  } else if (state === 'kite') {                                                  // looking up, one hand paying out the thread
+    p.lean = -0.1; p.ar = 1.7 + 0.18 * sin(t * 2.2); p.er = 0.5; p.al = 1.15 - 0.18 * sin(t * 2.2); p.el = 0.95; p.nod = -0.42; p.tl = 0.1; p.tr = -0.12;
   } else if (state === 'work' && role === 'elder') {
     p.lean = 0.6; p.al = 0.95; p.ar = 0.9; p.el = 0.3 + 0.28 * sin(t * 2.2); p.er = 0.45 + 0.28 * sin(t * 2.2 + 1); p.tl = 0.16; p.kl = p.kr = 0.26; p.nod = 0.1;
   } else if (state === 'work' && role === 'fisher') {                             // mending the net

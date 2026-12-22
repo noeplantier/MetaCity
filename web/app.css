@@ -314,6 +314,9 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
   position: absolute; top: var(--top); right: max(12px, env(safe-area-inset-right)); pointer-events: auto;
   display: flex; align-items: center; gap: 9px; padding: 5px 13px 5px 6px; border-radius: 999px; color: var(--sand); text-align: left;
 }
+#story-shutter { position: absolute; right: max(16px, env(safe-area-inset-right)); top: calc(var(--top) + 54px); width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; color: var(--sand); background: rgba(8, 36, 50, 0.72); border: 2px solid rgba(255, 255, 255, 0.55); }
+#story-shutter[hidden] { display: none; }
+#story-shutter svg { width: 22px; height: 22px; }
 #story-restore svg.mc-mark { width: 28px; height: 28px; border-radius: 50%; }
 #story-restore span { display: flex; flex-direction: column; line-height: 1.1; }
 #story-restore b { font-size: 13px; font-weight: 800; color: #fff; }
