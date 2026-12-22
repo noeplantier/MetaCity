@@ -159,9 +159,13 @@
         <div class="gauge" data-gauge="palemahan" title="Palemahan : l’équilibre avec la nature"><span>Palemahan</span><b><i></i></b><em>50</em></div>
       </div>
       <p id="story-tipsy" role="status" hidden></p>
+      <div id="story-kulkul" role="status" hidden title="Kulkul : plus il en résonne, plus les pecalang te surveillent">
+        <span>Kulkul</span>
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
     </section>
     <div id="story-side">
-      <canvas id="story-map" aria-label="Mini-carte"></canvas>
+      <canvas id="story-map" role="button" tabindex="0" aria-label="Ouvrir la carte (C)" title="Ouvrir la carte (C)"></canvas>
       <div id="story-buttons">
         <button id="story-mood" class="mood" data-mood="day" aria-label="Ambiance : jour" title="Ambiance">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -217,6 +221,39 @@
     </div>
     <button id="story-act" hidden><kbd>E</kbd><span></span></button>
     <p id="story-toast" role="status" hidden></p>
+  </div>
+
+  <div id="story-atlas" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
+    <div id="atlas-panel">
+      <div id="atlas-head">
+        <h2 id="atlas-title">Carte</h2>
+        <div id="atlas-legend" role="group" aria-label="Afficher sur la carte">
+          <button data-kind="quest" aria-pressed="true"><i></i>Missions</button>
+          <button data-kind="act" aria-pressed="true"><i></i>Activités</button>
+          <button data-kind="ride" aria-pressed="true"><i></i>Véhicules</button>
+          <button data-kind="npc" aria-pressed="true"><i></i>Habitants</button>
+        </div>
+        <button id="atlas-close" aria-label="Fermer la carte (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div id="atlas-body">
+        <canvas id="atlas-canvas" aria-label="Carte de la ville : touche un repère pour le choisir"></canvas>
+        <div id="atlas-zoom">
+          <button id="atlas-plus" aria-label="Zoomer">+</button>
+          <button id="atlas-minus" aria-label="Dézoomer">−</button>
+          <button id="atlas-me" aria-label="Me centrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+        </div>
+        <article id="atlas-card" hidden>
+          <small id="atlas-card-sub"></small>
+          <h3 id="atlas-card-title"></h3>
+          <p id="atlas-card-text"></p>
+          <p id="atlas-card-reward" hidden></p>
+          <div>
+            <button id="atlas-go"></button>
+            <button id="atlas-unpin" hidden>Retirer le repère</button>
+          </div>
+        </article>
+      </div>
+    </div>
   </div>
 
   <div id="story-fade" aria-hidden="true" hidden></div>

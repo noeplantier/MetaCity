@@ -10,6 +10,8 @@ import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Drunk, sobriety } from './drunk.js';
 import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
+import { Atlas } from './atlas.js';
+import { Watch } from './kulkul.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -115,6 +117,8 @@ export class Story {
     this.drunk = new Drunk(this);
     this.fauna = new Fauna(this, this.town.fauna);
     this.play = new Play(this);
+    this.atlas = new Atlas(this);                         // the big map, and the green pin
+    this.watch = new Watch(this);                         // the five kulkul
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
     if (this.town.scene) this.makeStage();
@@ -134,6 +138,8 @@ export class Story {
     document.querySelector('#story-hud small').textContent = 'Island Story · ' + this.town.id;
     document.title = 'MetaCity · Island Story — ' + this.town.id;
     this.bind();
+    this.atlas.bind();
+    this.watch.ui();
     this.fitMap();
     this.ui();
     this.follow();
@@ -174,7 +180,7 @@ export class Story {
 
   fresh() {
     const { x, z, yaw } = this.town.start;
-    return { x, z, yaw, quest: this.quests[0].id, step: 0, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits() };
+    return { x, z, yaw, quest: this.quests[0].id, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits() };
   }
 
   /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
@@ -226,6 +232,13 @@ export class Story {
     }
     const q = this.quests.find(x => x.id === quest);
     const step = q ? (Number.isFinite(raw.step) ? clamp(Math.floor(raw.step), 0, q.steps.length - 1) : 0) : 0;
+    const paused = {};                                               // missions left for another, and the step each stood at
+    if (raw.paused && typeof raw.paused === 'object' && !Array.isArray(raw.paused)) {
+      for (const [id, at] of Object.entries(raw.paused)) {
+        const p = this.quests.find(x => x.id === id);
+        if (p && id !== quest && !done.includes(id) && Number.isFinite(at) && at >= 1) paused[id] = clamp(Math.floor(at), 1, p.steps.length - 1);
+      }
+    }
     const posOk = [raw.x, raw.z, raw.yaw].every(Number.isFinite) && !this.w.solid(raw.x, raw.z) && this.land(raw.x, raw.z);
     return {
       x: posOk ? raw.x : base.x,
@@ -233,6 +246,7 @@ export class Story {
       yaw: Number.isFinite(raw.yaw) ? raw.yaw : base.yaw,
       quest,
       step,
+      paused,
       done,
       gauges,
       purse: purse(raw.purse),                                       // a save from before the money starts with some
@@ -263,6 +277,8 @@ export class Story {
     this.bazaar.reset();
     this.drunk.reset();
     this.play.reset();
+    this.watch.reset();
+    this.atlas.pin = null;
     this.heading = this.cam.yaw = this.s.yaw;
     this.close();
     this.save();
@@ -276,7 +292,9 @@ export class Story {
     const typing = () => !$('sheet').hidden;
     window.addEventListener('keydown', event => {
       if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
+      if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
+      if (event.code === 'KeyC') { event.preventDefault(); this.atlas.show(true); }
+      else if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
       else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
       else if (event.code === 'KeyP') this.picture();
@@ -408,6 +426,8 @@ export class Story {
     const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
     this.sound.step(now);
     this.bazaar.step(dt);
+    this.watch.step(dt);
+    this.atlas.step();
     this.follow();
     this.drunk.sway(this.pose);
     if (this.stage) this.dress();
@@ -550,6 +570,21 @@ export class Story {
     this.w.redraw();
   }
 
+  /// Follows mission `id` from now on. The one left keeps its step, to be taken up again later.
+  choose(id) {
+    const q = this.quests.find(x => x.id === id), s = this.s;
+    if (!q || s.done.includes(id) || s.quest === id) return false;
+    s.paused ||= {};
+    if (s.quest && s.step > 0) s.paused[s.quest] = s.step;
+    s.quest = id;
+    s.step = s.paused[id] || 0;
+    delete s.paused[id];
+    this.ui();
+    this.save();
+    this.w.redraw();
+    return true;
+  }
+
   /// Moves the gauges by `harmony` and says how, e.g. ['+14 Palemahan'].
   gain(harmony) {
     const gains = [];
@@ -568,7 +603,8 @@ export class Story {
     this.s.done.push(q.id);
     const next = this.quests.find(x => !this.s.done.includes(x.id));
     this.s.quest = next ? next.id : null;
-    this.s.step = 0;
+    this.s.step = this.s.paused?.[this.s.quest] || 0;
+    if (this.s.paused) delete this.s.paused[this.s.quest];
     this.ui();
     this.toast(`${q.title} · terminée — ${gains.join(' · ')} — ${q.reward}`, 6500);
     const choices = q.choice.options.map(o => ({ label: o.label, reply: o.reply, harmony: o.harmony }));
@@ -724,6 +760,7 @@ export class Story {
     for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
     this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), tag);
     if (target) this.drawMarker(ctx, view, target);
+    if (this.atlas.pin) this.drawMarker(ctx, view, this.atlas.pin, LEAF);
     if (this.taking) { this.taking = false; this.develop(layer); }
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.drawMap(target); }
@@ -895,11 +932,11 @@ export class Story {
   }
 
   /// A coral diamond over the place the story asks for, with its distance.
-  drawMarker(ctx, view, target) {
+  drawMarker(ctx, view, target, colour = CORAL) {
     const gy = this.w.ground(target.x, target.z), lift = target.npc ? 2.9 : 2.6;
     const p = this.project(view, target.x, gy + lift + Math.sin(this.now / 380) * 0.12, target.z);
     if (p.q < 0.5 || p.x < 12 || p.x > view.w - 12 || p.y < 12 || p.y > view.h - 12) return;
-    ctx.fillStyle = CORAL; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
+    ctx.fillStyle = colour; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(p.x, p.y - 10); ctx.lineTo(p.x + 8, p.y); ctx.lineTo(p.x, p.y + 10); ctx.lineTo(p.x - 8, p.y); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.font = '600 11px -apple-system, system-ui, sans-serif';
@@ -982,6 +1019,7 @@ export class Story {
       if (Math.hypot(mx - r, my - r) > r - 6) continue;
       ctx.fillStyle = '#17383d'; ctx.beginPath(); ctx.arc(mx, my, r * 0.035, 0, TAU); ctx.fill();
     }
+    if (this.atlas.pin) this.mapTarget(ctx, k, r, this.atlas.pin, LEAF);
     if (target) this.mapTarget(ctx, k, r, target);
     ctx.save();                                           // the player: an arrow turned by how the body faces the camera
     ctx.translate(r, r); ctx.rotate(this.heading - this.cam.yaw);
@@ -997,11 +1035,11 @@ export class Story {
     ctx.fillText('N', r + nx / len * (r - r * 0.14), r + ny / len * (r - r * 0.14));
   }
 
-  mapTarget(ctx, k, r, target) {
+  mapTarget(ctx, k, r, target, colour = CORAL) {
     let [mx, my] = this.onMap(target.x, target.z, k, r);
     const dx = mx - r, dy = my - r, far = Math.hypot(dx, dy), edge = r - r * 0.1, s = r * 0.09;
     if (far > edge) { mx = r + dx / far * edge; my = r + dy / far * edge; }
-    ctx.fillStyle = CORAL; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
+    ctx.fillStyle = colour; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(mx, my - s * 1.3); ctx.lineTo(mx + s, my); ctx.lineTo(mx, my + s * 1.3); ctx.lineTo(mx - s, my); ctx.closePath();
     ctx.fill(); ctx.stroke();
   }
