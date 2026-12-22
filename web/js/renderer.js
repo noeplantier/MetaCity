@@ -2348,7 +2348,7 @@ export class Renderer {
 
   init() {
     const gl = this.gl;
-    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null;      // whatever was added to the old context is gone with it
+    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.rides = null;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -3457,8 +3457,9 @@ export class Renderer {
     this.drawKit(treeProg, frame.eye, planes, true);
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
     if (this.crew) this.crew.draw(this, frame);                                 // and its hero and neighbours
+    if (this.rides) this.rides.draw(this, { ...frame, planes });                // and its scooters and cars
 
-    const movers = (scene.traffic || []).filter(g => g.instances && (frame.people && !this.ownPeople || !isPerson(g.kind)));
+    const movers = (scene.traffic || []).filter(g => g.instances && (frame.people && !this.ownPeople || !isPerson(g.kind)) && !(g.detail === 'near' && this.rides?.draws(KINDS[g.kind])));
     if (movers.length) {
       const blob = this.programs.blob;
       gl.useProgram(blob.program);

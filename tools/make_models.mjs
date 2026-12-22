@@ -659,46 +659,7 @@ function sprout() {
 
 // ------------------------------------------------------------------------------------------------ the street's clutter
 
-const tyre = { color: rgb('#1d1d20') }, steel = { color: rgb('#9aa0a6') }, glass = { color: rgb('#27333f') }, red = { color: rgb('#b3201c') }, pale = { color: rgb('#f7f1d8') };
-
-/// A tyre standing along z, and its hub.
-function wheel(m, x, z, r, thick, sides) {
-  m.rod(Array.from({ length: sides + 1 }, (_, i) => [x, r + thick + Math.cos(i / sides * TAU) * r, z + Math.sin(i / sides * TAU) * r]), thick, tyre, 5);
-  m.ball([x, r + thick, z], [thick * 1.1, r * 0.45, r * 0.45], steel, { seg: 6, rows: 4 });
-}
-
-/// A parked step-through motorbike facing +z, its body tinted per copy.
-function scooter() {
-  const m = new Mesh();
-  for (const z of [-0.6, 0.62]) wheel(m, 0, z, 0.21, 0.06, 12);
-  m.box([0, 0.36, 0.04], [0.26, 0.1, 0.6], accent);
-  m.box([0, 0.54, -0.4], [0.3, 0.26, 0.64], accent);
-  m.box([0, 0.71, -0.34], [0.24, 0.09, 0.68], dark);
-  m.rod([[0, 0.3, 0.64], [0, 0.98, 0.42]], 0.035, steel, 5);
-  m.box([0, 0.64, 0.4], [0.32, 0.54, 0.07], accent);
-  m.box([0, 0.99, 0.42], [0.22, 0.15, 0.18], accent);
-  m.ball([0, 0.99, 0.52], [0.065, 0.055, 0.03], pale, { seg: 8, rows: 4 });
-  m.rod([[-0.33, 1.07, 0.38], [0.33, 1.07, 0.38]], 0.018, tyre, 5);
-  for (const s of [-1, 1]) { m.rod([[s * 0.26, 1.08, 0.38], [s * 0.3, 1.21, 0.36]], 0.008, steel, 3); m.ball([s * 0.31, 1.23, 0.36], [0.04, 0.028, 0.02], steel, { seg: 6, rows: 3 }); }
-  m.rod([[0.11, 0.25, -0.1], [0.14, 0.24, -0.86]], 0.035, steel, 5);
-  m.box([0, 0.57, -0.735], [0.14, 0.07, 0.03], red);
-  return m;
-}
-
-/// A parked minibus facing +z, its sides tinted per copy.
-function parked_van() {
-  const m = new Mesh();
-  m.box([0, 0.74, 0], [1.62, 0.72, 3.7], accent);
-  m.box([0, 1.39, -0.24], [1.56, 0.58, 3.14], accent);
-  m.box([0, 1.71, -0.24], [1.5, 0.07, 3.0], pale);
-  for (const s of [-1, 1]) for (const z of [-1.3, -0.3, 0.72]) m.box([s * 0.782, 1.44, z], [0.02, 0.36, 0.84], glass);
-  m.box([0, 1.42, 1.335], [1.38, 0.42, 0.02], glass);
-  m.box([0, 1.44, -1.815], [1.3, 0.34, 0.02], glass);
-  for (const z of [-1.87, 1.87]) m.box([0, 0.48, z], [1.62, 0.16, 0.1], dark);
-  for (const x of [-0.55, 0.55]) { m.box([x, 0.82, 1.86], [0.26, 0.15, 0.03], pale); m.box([x, 0.86, -1.86], [0.2, 0.22, 0.03], red); }
-  for (const x of [-0.74, 0.74]) for (const z of [-1.22, 1.22]) wheel(m, x, z, 0.23, 0.09, 10);
-  return m;
-}
+const red = { color: rgb('#b3201c') }, pale = { color: rgb('#f7f1d8') };
 
 /// Market crates and a sack.
 function crates() {
@@ -796,7 +757,7 @@ const WORN = {
 
 const PROPS = {
   jukung, candi_bentar: candi, meru, statue, stall, tedung, lantern_post, penjor, string_lights, paving, gebogan, canang, terrace, sprout,
-  scooter, parked_van, crates, pot_plant, warung_sign, warung_table, trash, umbul, cable_span, tedung_hand,
+  crates, pot_plant, warung_sign, warung_table, trash, umbul, cable_span, tedung_hand,
   ...Object.fromEntries(Object.entries(BASKETS).map(([name, fill]) => [name, () => { const m = new Mesh(); weave(m, 0.3, 0.24); fill(m); return m; }])),
   ...Object.fromEntries(Object.entries(WORN).map(([name, make]) => [name, () => { const m = new Mesh(); make(m); return m; }])),
 };

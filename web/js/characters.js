@@ -5,6 +5,7 @@
 import { COMMON, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { buildOf, dressHuman, loadHuman } from './human.js';
+import { seated } from './riding.js';
 
 const TAU = Math.PI * 2;
 
@@ -1308,7 +1309,7 @@ export function skeleton(p, breath = 0, k = 1) {
   const feet = [];
   let sole = Infinity;
   for (const [side, t, knee] of [[1, p.tl, p.kl], [-1, p.tr, p.kr]]) {
-    const thigh = multiply(hips, joint([side * 0.095 * k, 0.9, 0], -t)), shin = multiply(thigh, joint([side * 0.095 * k, 0.5, 0], knee));
+    const thigh = multiply(hips, joint([side * 0.095 * k, 0.9, 0], -t, 0, side * (p.spread || 0))), shin = multiply(thigh, joint([side * 0.095 * k, 0.5, 0], knee));
     const foot = multiply(shin, joint([side * 0.095 * k, 0.08, 0], t - knee));
     bones.push(thigh, shin);
     feet.push(foot);
@@ -1775,7 +1776,10 @@ export class Crew {
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: this.lookOf(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
-      const want = posture(a.state, m.look, a.t, a.phase), mix = Math.min(1, (now - m.since) / 260);
+      const want = posture(a.state, m.look, a.t, a.phase);
+      want.spread = 0;
+      if (a.on && a.state === 'ride') Object.assign(want, seated(a.on.type, a.on.steer, m.look));            // hands on the grips, feet on the board of that very scooter
+      const mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = want;
       const hero = id === 'you';
