@@ -2076,7 +2076,7 @@ export class Crew {
       (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
-        if (made.far) this.far.set(key, { ...made.far, serial: made.serial, paint: made.paint, crown: made.crown, meta: made.meta, whole: true });
+        if (made.far) this.far.set(key, made.away = { ...made.far, serial: made.serial, paint: made.paint, crown: made.crown, meta: made.meta, whole: true });
         if (away) made.used = this.now - 5000;                       // wanted for its distant self only
         this.bodies.set(key, made); this.last.set(id, made);
         this.forget(mobile ? 6 : 10);
@@ -2149,7 +2149,7 @@ export class Crew {
       }
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
-        id: dress, person: true, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10),
+        id: dress, person: true, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10) * (a.npc?.stranger ? 0.65 : 1),
         expr: [talk, smile, surprise, blink],
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face,
@@ -2170,13 +2170,15 @@ export class Crew {
     }
     const planes = frame.planes || frustum(frame.viewProj);                                     // people behind one's back are not drawn, nor the shade at their feet
     const shown = this.list.filter(p => !p.person || planes.every(q => q[0] * p.data[12] + q[1] * (p.data[13] + 0.9) + q[2] * p.data[14] + q[3] > -2.6 * Math.hypot(q[0], q[1], q[2])));
-    const meshes = shown.map(p => {
-      const key = p.id + (p.near ? '+' : p.body ? '~' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '#' + p.body.serial : '');
-      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(p.body)));
+    const meshOf = (p, body, kind) => {
+      const key = p.id + kind + (p.hero && p.mobile ? 'm' : '') + (body ? '#' + body.serial : '');
+      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(body)));
       const mesh = this.meshes.get(key);
       mesh.seen = this.turn = (this.turn || 0) + 1;
       return mesh;
-    });
+    };
+    const meshes = shown.map(p => meshOf(p, p.body, p.near ? '+' : p.body ? '~' : '-'));
+    const casts = shown.map((p, i) => (p.near && p.light && p.body?.away ? meshOf(p, p.body.away, '~') : meshes[i]));      // a few steps off, the distant body's shade is the same shade
     for (const [key, mesh] of this.meshes) {                         // bodies not drawn for a while give their memory back
       if (!key.includes('#') || this.turn - mesh.seen < 2400) continue;
       gl.deleteVertexArray(mesh.vao); mesh.buffers?.forEach(b => gl.deleteBuffer(b)); this.meshes.delete(key);
@@ -2186,7 +2188,7 @@ export class Crew {
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
-    const each = (program, closeOnly) => {
+    const each = (program, closeOnly, meshes) => {
       const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
@@ -2207,7 +2209,7 @@ export class Crew {
     const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some
     gl.uniform1f(crew.at('uSoft'), soft ? 1 : 0);
     if (soft) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    each(crew);
+    each(crew, false, meshes);
     if (soft) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     const shade = renderer.programs.crewShade;
     shade.ground = true;
@@ -2218,7 +2220,7 @@ export class Crew {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const depthTest = gl.getParameter(gl.DEPTH_FUNC);
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
-    each(shade, true);
+    each(shade, true, casts);
     gl.depthFunc(depthTest); gl.disable(gl.BLEND);
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);

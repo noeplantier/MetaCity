@@ -9,16 +9,18 @@ import { drinks } from './story-tipsy.mjs';
 import { doings } from './story-doings.mjs';
 const root = path.resolve(process.argv[2] || 'web');   // the web/ folder to play: run from the worktree
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'story-play-'));   // captures go there, never into the repository
+const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the four other suites one by one
 process.chdir(out);
 fs.mkdirSync('story-shots');
 console.log('captures in', out);
 const t = await session({ root, scale: 2 });
 const results = [];
 const check = (name, ok, detail = '') => { results.push([name, !!ok, detail]); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); };
-const driving = drives(root, check).catch(error => check('the vehicles were played to the end', false, String(error)));      // in a browser of its own, at the same time
-const trading = markets(root, check).catch(error => check('the market was played to the end', false, String(error)));
-const drinking = trading.then(() => drinks(root, check)).catch(error => check('the drinks were played to the end', false, String(error)));
-const doing = driving.then(() => doings(root, check)).catch(error => check('the activities were played to the end', false, String(error)));
+const idle = Promise.resolve();
+const driving = alone ? idle : drives(root, check).catch(error => check('the vehicles were played to the end', false, String(error)));      // in a browser of its own, at the same time
+const trading = alone ? idle : markets(root, check).catch(error => check('the market was played to the end', false, String(error)));
+const drinking = alone ? idle : trading.then(() => drinks(root, check)).catch(error => check('the drinks were played to the end', false, String(error)));
+const doing = alone ? idle : driving.then(() => doings(root, check)).catch(error => check('the activities were played to the end', false, String(error)));
 const S = expr => t.run(`(() => { const s = __story; return JSON.stringify(${expr}); })()`).then(JSON.parse);
 const tp = (x, z, yaw = 0) => t.run(`(() => { const s = __story; s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`);
 const near = async id => { const n = await S(`s.npc('${id}') && { x: s.npc('${id}').x, z: s.npc('${id}').z }`); await tp(n.x, n.z + 2.6, 0); await t.sleep(500); };

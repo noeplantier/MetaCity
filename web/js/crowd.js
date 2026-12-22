@@ -98,7 +98,7 @@ export class Crowd {
       this.walked += step;
       this.procession.forEach((w, i) => {
         const at = this.way.at(this.walked - w.gap);
-        w.npc ||= { id: w.key, tone: { ...w.tone, town: 'Canggu', trade: '' } };
+        w.npc ||= { id: w.key, stranger: true, tone: { ...w.tone, town: 'Canggu', trade: '' } };
         w.phase = (w.phase ?? i * 1.9) + step * gait(w.gait, w.tone, this.pace / 1.1).rate;
         w.at = { ...at, heading: at.heading === null ? w.at?.heading || 0 : w.at ? turnTo(w.at.heading, at.heading, dt * 2.5) : at.heading };
         add(w, i, waiting ? w.still : w.gait, this.pace / 1.1);
@@ -119,7 +119,7 @@ export class Crowd {
         }
       }
       const at = one.way.at(one.s), h = at.heading ?? w.at?.heading ?? 0;
-      w.npc ||= { id: w.key, dress: dress.id, tone: { ...dress.tone, town: 'Canggu', trade: '' } };
+      w.npc ||= { id: w.key, stranger: true, dress: dress.id, tone: { ...dress.tone, town: 'Canggu', trade: '' } };
       w.phase += one.step * gait('walk', dress.tone, one.speed / 1.1).rate;
       const x = at.x + Math.cos(h) * w.side, z = at.z + Math.sin(h) * w.side, talk = w.key === spoken;
       const face = talk ? Math.atan2(visitor[0] - x, -(visitor[1] - z)) : h;
@@ -145,7 +145,7 @@ export class Crowd {
   passer(size, x, z, heading, dt, now, spoken, visitor) {
     const seed = Math.floor((size * 977 % 1) * 1000), key = 'p' + size;
     let p = this.met.get(key);
-    if (!p) { const who = stranger(seed); this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: { id: key, dress: who.id, tone: { ...who.tone, town: 'Canggu', trade: '' } } }); }
+    if (!p) { const who = stranger(seed); this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: { id: key, stranger: true, dress: who.id, tone: { ...who.tone, town: 'Canggu', trade: '' } } }); }
     const fresh = !p.at || Math.hypot(x - p.at.x, z - p.at.z) > 14;
     if (fresh || Math.hypot(x - p.checked[0], z - p.checked[1]) > 0.35) {
       p.checked = [x, z];
