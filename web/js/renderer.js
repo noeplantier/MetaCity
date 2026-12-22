@@ -1257,8 +1257,10 @@ void main() {
       vec3 bank = mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), smoothstep(0.35, 0.65, noise(p * 0.8)));
       if (uStyle > 0.5) bank = mix(vec3(0.40, 0.33, 0.22), vec3(0.34, 0.40, 0.17), smoothstep(0.35, 0.65, noise(p * 0.8)));
       rice = mix(rice, bank, dike);
+      float trod = uStyle > 0.5 ? smoothstep(0.4, 0.85, texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).r + (noise(p * 1.9) - 0.5) * 0.35) : 0.0;      // worn bare by feet (field.js)
+      rice = mix(rice, vec3(0.44, 0.36, 0.24) * (0.85 + 0.3 * noise(p * 3.1)), trod * 0.9);
       albedo = mix(albedo, rice, open);
-      if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_);
+      if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_) * (1.0 - trod);
     } else if (uFields == 2) {                       // limestone and scrub on the Bukit
       float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
       albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
@@ -3456,7 +3458,7 @@ export class Renderer {
     if (this.refined) this.refined.draw(treeProg, planes, this.stats);
     this.drawKit(treeProg, frame.eye, planes, true);
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
-    if (this.crew) this.crew.draw(this, frame);                                 // and its hero and neighbours
+    if (this.crew) this.crew.draw(this, { ...frame, planes });                                 // and its hero and neighbours
     if (this.rides) this.rides.draw(this, { ...frame, planes });                // and its scooters and cars
 
     const movers = (scene.traffic || []).filter(g => g.instances && (frame.people && !this.ownPeople || !isPerson(g.kind)) && !(g.detail === 'near' && this.rides?.draws(KINDS[g.kind])));

@@ -2,7 +2,7 @@
 // legs, feet) kept as 3D joints, turned to the camera and drawn as rounded limbs on the story's 2D layer,
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
-import { COMMON, multiply } from './renderer.js';
+import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
 import { seated } from './riding.js';
@@ -444,7 +444,7 @@ const TRADES = [['elder', /paysan/i], ['fisher', /pêcheur/i], ['vendor', /march
 /// their trade.
 export const dressed = (id, tone) => (tone?.town ? { sandals: '#5b4a3c', pattern: tone.bottomKind === 'sarong' ? BATIK : undefined, ...tone, role: TRADES.find(([, words]) => words.test(tone.trade))?.[0] } : { ...tone, ...ROLES[id] });
 /// The neighbours' skins seen close, on the same bodies as the five one plays.
-const CLOSE_SKINS = { light: '#cf9f7c', medium: '#b27f5c', deep: '#8f6044' };
+const CLOSE_SKINS = { light: '#c08f6b', medium: '#b27f5c', deep: '#8f6044' };
 
 const HERO_SKIN = '#9c6240';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1275,8 +1275,9 @@ const STRIDES = {
   stroll: { swing: 0.28, rate: 4.73, bend: 1, lead: -0.07, pow: 1.1, give: 0.06, giveAt: 2.3, giveFor: 0.58, up: 0.12, off: 0.6, offAt: 4.73 },
 };
 /// How far a thigh swings at each step, and how much of the walk's cycle goes by in a metre, so that feet hold the ground.
-export function gait(state, look = {}) {
-  const { swing, rate } = STRIDES[state === 'run' ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], k = look.bottomKind === 'sarong' ? 0.84 : 1;      // shorter and quicker in a sarong
+/// `pace`: how fast they go, against an easy walk (1.1 m/s): slower is shorter steps as well as fewer.
+export function gait(state, look = {}, pace = 1) {
+  const { swing, rate } = STRIDES[state === 'run' ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], k = (look.bottomKind === 'sarong' ? 0.84 : 1) * Math.sqrt(pace);      // shorter and quicker in a sarong
   return { swing: swing * k, rate: rate / k };
 }
 
@@ -1290,14 +1291,33 @@ function stand(p, on, t) {
   if (!p.ar) { p.ar = 0.02 + 0.05 * r - 0.02 * sin(t * 0.8); p.er = 0.24 + 0.08 * r + 0.03 * sin(t * 0.6 + 1); }
 }
 
+const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle' };
+/// Arms worked out so that the palm comes to the rim of a basket on the head, or round a pole held in front: forward,
+/// out, elbow, elbow sideways.
+const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05], [0.68, 0.26, 0.84, -1.6]], PALM = [0.183, 0.756, 0.053];
+
 /// Where the joints are asked to be. Angles in radians: a = arm forward, o = arm out, e = elbow, t = thigh forward,
 /// k = knee; l and r are the two sides. shift, tilt, hip: the pelvis sideways (metres), rolled, turned; twist, side: the
 /// chest turned, rolled; f: a foot pitched, toes down; out: toes turned out; tuck: forearms towards the body.
-export function posture(state, look, t, ph) {
-  const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.075, or: 0.075, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0,
+export function posture(state, look, t, ph, pace = 1) {
+  if (CARRYING[state]) {                                                          // walking or waiting, with the arms taken
+    const p = posture(CARRYING[state], look, t, ph, pace);
+    if (state === 'carry' || state === 'held') {                                  // a hand to the basket on the head, which does not sway
+      const [a, o, e, b] = TO_HEAD;
+      if (look.left) Object.assign(p, { al: a, ol: o, el: e, bl: b }); else Object.assign(p, { ar: a, or: o, er: e, br: b });
+      p.lean = 0.01; p.nod = 0; p.turn = 0; p.side *= 0.25; p.twist *= 0.4;
+      p[look.left ? 'ar' : 'al'] *= 0.55;
+    } else {                                                                      // both hands round an upright pole
+      const [low, high] = ON_POLE;
+      Object.assign(p, { ar: low[0], or: low[1], er: low[2], br: low[3], al: high[0], ol: high[1], el: high[2], bl: high[3], lean: 0, tuck: 0 });
+      p.side *= 0.3; p.twist *= 0.3; p.turn *= 0.5;
+    }
+    return p;
+  }
+  const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.075, or: 0.075, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0, bl: 0, br: 0,
     shift: 0, tilt: 0, twist: 0, side: 0, fl: 0, fr: 0, out: 0.1, tuck: 0.02 };
   if (state === 'walk' || state === 'run') {
-    const run = state === 'run', { swing } = gait(state, look), sarong = look.bottomKind === 'sarong', of = STRIDES[run ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], cos = Math.cos;
+    const run = state === 'run', { swing } = gait(state, look, pace), sarong = look.bottomKind === 'sarong', of = STRIDES[run ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], cos = Math.cos;
     const near = (at, wide) => { const d = ((ph - at) % TAU + TAU + Math.PI) % TAU - Math.PI; return Math.exp(-((d / wide) ** 2)); };
     p.tl = swing * sin(ph); p.tr = -p.tl;
     // a knee gives a little under the weight, then folds to swing through; a foot lands on its heel and leaves by its toes
@@ -1374,9 +1394,9 @@ export function skeleton(p, breath = 0, k = 1) {
   const chest = multiply(hips, joint([0, 1.02, 0], p.lean, (p.twist || 0) - hip, (p.side || 0) - tilt)), bones = [hips, chest];
   chest[13] += breath;
   bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn, -(p.side || 0) * 0.8)));
-  for (const [side, a, o, e] of [[1, p.al, p.ol, p.el], [-1, p.ar, p.or, p.er]]) {
+  for (const [side, a, o, e, b] of [[1, p.al, p.ol, p.el, p.bl], [-1, p.ar, p.or, p.er, p.br]]) {
     const upper = multiply(chest, joint([side * sw, 1.38, 0], -a, 0, side * o));
-    bones.push(upper, multiply(upper, joint([side * (sw + 0.022), 1.11, 0], -e, 0, side < 0 && o > 1.5 ? -(0.6 + p.wave) : -side * tuck)));
+    bones.push(upper, multiply(upper, joint([side * (sw + 0.022), 1.11, 0], -e, 0, side < 0 && o > 1.5 && !b ? -(0.6 + p.wave) : side * ((b || 0) - tuck))));
   }
   const feet = [], plant = shift / 0.82;               // the legs lean back under a pelvis that has moved, so that feet stay where they are
   let sole = Infinity;
@@ -2035,32 +2055,35 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 export class Crew {
-  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.serial = 0; }
+  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; }
 
   /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
   setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.world.redraw?.(); }
 
   lookOf(id, tone) {
-    if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + id + (tone?.town ? '-' + tone.town : '') + (/ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
+    if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + id + (tone?.town ? '-' + tone.town : '') + (tone?.old || /ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
     if (!tone?.role || tone.role === 'hero') return dressed(id, tone);
     return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
   }
 
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
-  bodyFor(id, look, mobile) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who].join();   // another outfit, another body
+  bodyFor(id, look, mobile, away = 0) {
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who].join();
+    if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) {
       this.bodies.set(key, null);
-      (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
+      (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
+        if (made.far) this.far.set(key, made.away = { ...made.far, serial: made.serial, paint: made.paint, crown: made.crown, meta: made.meta, whole: true });
+        if (away) made.used = this.now - 5000;                       // wanted for its distant self only
         this.bodies.set(key, made); this.last.set(id, made);
         this.forget(mobile ? 6 : 10);
         this.world.redraw?.();
       });
     }
-    return this.bodies.get(key) || this.last.get(id) || null;
+    return away ? null : this.bodies.get(key) || this.last.get(id) || null;
   }
 
   /// Keeps the `most` bodies seen last: two or three megabytes each, and a fraction of a second to make again.
@@ -2081,11 +2104,11 @@ export class Crew {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
       if (away > 150 || a.hidden) continue;
-      const near = away < (mobile ? 20 : 28), detail = near;         // the human body; the simple figure further off
+      const near = away < (mobile ? 20 : 28), detail = near, dress = a.npc?.dress || id;        // the human body, further off a lighter one of the same, then the simple figure; `dress`: who shares it
       let m = this.moods.get(id);
-      if (!m) this.moods.set(id, m = { look: this.lookOf(id, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
+      if (!m) this.moods.set(id, m = { look: this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
       if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
-      const want = posture(a.state, m.look, a.t, a.phase);
+      const want = posture(a.state, m.look, a.t, a.phase, a.pace);
       want.spread = 0;
       if (a.on && a.state === 'ride') Object.assign(want, seated(a.on.type, a.on.steer, m.look));            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / 260);
@@ -2115,12 +2138,18 @@ export class Crew {
       const talk = a.state === 'talk' ? 1 : 0;
       const smile = a.state === 'wave' ? 0.8 : a.state === 'talk' ? 0.35 : 0.2;
       const surprise = a.state === 'wave' ? 0.3 : 0;
-      const speed = a.state === 'run' ? 1.0 : a.state === 'walk' ? 0.55 : 0;
-      const body = near ? this.bodyFor(id, look, mobile) : null, m0 = body?.meta;
+      const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
+      const body = near ? this.bodyFor(dress, look, mobile) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null, m0 = body?.meta;
       if (body) body.used = now;
+      if (a.load) {                                                 // where what they carry goes: over the head, or between the two palms
+        const fit = m0?.skullFit || [[0, 1.63, 0], [0.09, 0.1, 0.1]], of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); };
+        a.top = of(2, [0, fit[0][1] + fit[1][1] + 0.012, fit[0][2]]);
+        const l = of(4, PALM), r = of(6, [-PALM[0], PALM[1], PALM[2]]);
+        a.grip = [(l[0] + r[0]) / 2, ground, (l[2] + r[2]) / 2];
+      }
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
-        id, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10),
+        id: dress, person: true, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10) * (a.npc?.stranger ? 0.65 : 1),
         expr: [talk, smile, surprise, blink],
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face,
@@ -2139,13 +2168,17 @@ export class Crew {
       this.meshes = new Map();
       this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
     }
-    const meshes = this.list.map(p => {
-      const key = p.id + (p.near ? '+' : '-') + (p.hero && p.mobile ? 'm' : '') + (p.body ? '#' + p.body.serial : '');
-      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(p.body)));
+    const planes = frame.planes || frustum(frame.viewProj);                                     // people behind one's back are not drawn, nor the shade at their feet
+    const shown = this.list.filter(p => !p.person || planes.every(q => q[0] * p.data[12] + q[1] * (p.data[13] + 0.9) + q[2] * p.data[14] + q[3] > -2.6 * Math.hypot(q[0], q[1], q[2])));
+    const meshOf = (p, body, kind) => {
+      const key = p.id + kind + (p.hero && p.mobile ? 'm' : '') + (body ? '#' + body.serial : '');
+      if (!this.meshes.has(key)) this.meshes.set(key, upload(gl, p.build(body)));
       const mesh = this.meshes.get(key);
       mesh.seen = this.turn = (this.turn || 0) + 1;
       return mesh;
-    });
+    };
+    const meshes = shown.map(p => meshOf(p, p.body, p.near ? '+' : p.body ? '~' : '-'));
+    const casts = shown.map((p, i) => (p.near && p.light && p.body?.away ? meshOf(p, p.body.away, '~') : meshes[i]));      // a few steps off, the distant body's shade is the same shade
     for (const [key, mesh] of this.meshes) {                         // bodies not drawn for a while give their memory back
       if (!key.includes('#') || this.turn - mesh.seen < 2400) continue;
       gl.deleteVertexArray(mesh.vao); mesh.buffers?.forEach(b => gl.deleteBuffer(b)); this.meshes.delete(key);
@@ -2155,10 +2188,10 @@ export class Crew {
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
-    const each = (program, closeOnly) => {
+    const each = (program, closeOnly, meshes) => {
       const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
-      this.list.forEach((p, i) => {
+      shown.forEach((p, i) => {
         if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
         gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
@@ -2176,7 +2209,7 @@ export class Crew {
     const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some
     gl.uniform1f(crew.at('uSoft'), soft ? 1 : 0);
     if (soft) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
-    each(crew);
+    each(crew, false, meshes);
     if (soft) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     const shade = renderer.programs.crewShade;
     shade.ground = true;
@@ -2187,7 +2220,7 @@ export class Crew {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const depthTest = gl.getParameter(gl.DEPTH_FUNC);
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
-    each(shade, true);
+    each(shade, true, casts);
     gl.depthFunc(depthTest); gl.disable(gl.BLEND);
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);

@@ -676,23 +676,59 @@ function tedung() {
   return m;
 }
 
-/// The parasol a bearer holds: from the hands to just over the head, narrower than the standing ones.
+/// The parasol a bearer holds upright before them: a long lacquered pole, a cloth dome on its ribs, a scalloped valance with
+/// a gilt edge and tassels.
 function tedung_hand() {
-  const m = new Mesh();
-  m.rod([[0, 0.78, 0], [0, 2.4, 0]], 0.018, dark, 5);
-  m.loft([[2.12, 0.46], [2.23, 0.39], [2.37, 0.11]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 14, accent, { caps: false, region: FLORAL, tile: [8, 1] });
-  m.loft([[2.02, 0.45], [2.12, 0.465]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 14, gold, { caps: false, region: WEAVE, tile: [10, 1] });
-  m.ball([0, 2.45, 0], [0.04, 0.07, 0.04], gold, { seg: 6, rows: 4 });
+  const m = new Mesh(), n = 20, red = { color: rgb('#7d1f1c') }, ring = (r, y, wave = 0) => Array.from({ length: n + 1 }, (_, k) => { const a = k / n * TAU, f = 1 + wave * Math.cos(a * 10); return [Math.cos(a) * r * f, y, Math.sin(a) * r * f]; });
+  m.tube([[0, 0.6, 0], [0, 1.6, 0], [0, 2.62, 0]], [0.017, 0.016, 0.013], red, 8);
+  for (const y of [0.62, 0.98, 1.62, 1.9]) m.ball([0, y, 0], [0.024, 0.018, 0.024], gold, { seg: 8, rows: 4 });
+  m.loft([[2.26, 0.63], [2.36, 0.585], [2.46, 0.46], [2.54, 0.28], [2.585, 0.05]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), n, accent, { caps: false, region: FLORAL, tile: [10, 2] });
+  m.skin([ring(0.63, 2.262), ring(0.645, 2.2, 0.012), ring(0.64, 2.135, 0.022)], accent);
+  m.skin([ring(0.64, 2.137, 0.022), ring(0.643, 2.1, 0.026)], gold);
+  m.skin([ring(0.634, 2.268), ring(0.636, 2.248)], gold);
+  for (let k = 0; k < n; k++) {
+    const a = k / n * TAU, c = [Math.cos(a), 0, Math.sin(a)];
+    m.tube([[c[0] * 0.05, 2.1, c[2] * 0.05], [c[0] * 0.62, 2.262, c[2] * 0.62]].slice(0, 2), [0.004, 0.004], wood, 3, false);           // ribs, seen from under it
+    if (k % 2) { m.tube([[c[0] * 0.643, 2.1, c[2] * 0.643], [c[0] * 0.645, 2.045, c[2] * 0.645]], [0.004, 0.012], gold, 5); }
+  }
+  m.ball([0, 2.6, 0], [0.05, 0.03, 0.05], gold, { seg: 10, rows: 4 });
+  m.tube([[0, 2.6, 0], [0, 2.68, 0], [0, 2.76, 0]], [0.024, 0.03, 0.004], gold, 8);
   return m;
 }
 
-/// A gebogan: rings of fruit and flowers stacked round a trunk, crowned with a fan of young palm leaf.
+/// A gebogan: a lacquered bowl on its cloth ring, tiers of fruit and rice cakes pinned round a stem, flowers, and a fan of
+/// young palm leaf on top.
 function gebogan() {
-  const m = new Mesh(), rings = [['#e98a2b', 0.17], ['#6faf3a', 0.16], ['#d6394a', 0.145], ['#f5efdc', 0.13], ['#f4c92f', 0.11], ['#d24f97', 0.085]];
-  m.loft([[0, 0.14], [0.06, 0.19]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 10, gold, { region: WEAVE, tile: [6, 1] });
-  m.loft([[0.06, 0.07], [0.6, 0.04]].map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r })), 6, leaf);
-  rings.forEach(([hex, r], j) => { for (let i = 0; i < 7; i++) { const a = (i + j * 0.5) / 7 * TAU; m.ball([Math.cos(a) * r * 0.8, 0.11 + j * 0.092, Math.sin(a) * r * 0.8], [0.05, 0.047, 0.05], { color: rgb(hex) }, { seg: 5, rows: 4 }); } });
-  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.2, tip = [Math.sin(a) * 0.3, 0.62 + Math.cos(a) * 0.3, 0]; m.sheet([[-0.015, 0.62, 0], [0.015, 0.62, 0], add(tip, [0.028, 0, 0]), add(tip, [-0.028, 0.03, 0])], { color: rgb('#f2dc6b') }); }
+  const m = new Mesh(), lacquer = { color: rgb('#7d1f1c') }, janur = ['#e9dc9a', '#d7d583', '#f0e6b4'].map(c => ({ color: rgb(c) })), petal = { color: rgb('#fbf6ea') }, heart = { color: rgb('#f2c230') };
+  const round = list => list.map(([y, r]) => ({ c: [0, y, 0], rx: r, rz: r }));
+  m.loft(round([[-0.012, 0.075], [0.004, 0.1], [0.024, 0.092]]), 14, { color: rgb('#efe6d2') });                                        // the folded cloth on the head
+  m.loft(round([[0.02, 0.085], [0.045, 0.13], [0.075, 0.185]]), 18, lacquer, { caps: false });
+  m.loft(round([[0.072, 0.183], [0.086, 0.197], [0.094, 0.186]]), 18, gold);
+  m.loft(round([[0.06, 0.1], [0.66, 0.035]]), 8, leaf);
+  const tier = (y, r, n, turn, make) => { for (let i = 0; i < n; i++) { const a = (i + turn) / n * TAU; make([Math.cos(a) * r, y, Math.sin(a) * r], a, i); } };
+  const fruit = (size, colours, tall = 1) => (p, a, i) => { m.ball(p, [size, size * tall, size], { color: rgb(colours[i % colours.length]) }, { seg: 7, rows: 5 }); m.tube([add(p, [0, size * tall * 0.9, 0]), add(p, [0.003, size * tall + 0.011, 0.002])], [0.0025, 0.002], wood, 3, false); };
+  const cake = colours => (p, a, i) => {                                                                                                  // a fried rice cake, a ribbed disc set on edge
+    const u = [Math.cos(a), 0, Math.sin(a)], w = [-u[2], 0, u[0]], rim = (r, d) => Array.from({ length: 11 }, (_, k) => { const b = k / 10 * TAU; return [0, 1, 2].map(q => p[q] + u[q] * d + w[q] * Math.cos(b) * r + (q === 1 ? Math.sin(b) * r : 0)); });
+    m.skin([rim(0.002, 0.014), rim(0.022, 0.017), rim(0.036, 0.006), rim(0.036, -0.008)], { color: rgb(colours[i % colours.length]) });
+  };
+  tier(0.128, 0.145, 10, 0, fruit(0.043, ['#e2852a', '#e8932f'], 0.94));
+  tier(0.206, 0.132, 9, 0.5, fruit(0.042, ['#8fb440', '#9dbb4c', '#85a83a'], 1.02));
+  tier(0.284, 0.121, 9, 0, fruit(0.04, ['#b52a2e', '#c4353a', '#a82428'], 0.95));
+  tier(0.355, 0.118, 10, 0.5, cake(['#f3e3df', '#e59ab0']));
+  tier(0.425, 0.098, 8, 0, fruit(0.036, ['#e9bd3a', '#efca4e'], 1.05));
+  tier(0.49, 0.092, 8, 0.5, cake(['#f4ecd6', '#e8c46a']));
+  tier(0.552, 0.066, 7, 0, (p, a, i) => m.ball(p, [0.033, 0.026, 0.033], { color: rgb(['#ea8a1f', '#c93f7f'][i % 2]) }, { seg: 7, rows: 4 }));
+  tier(0.6, 0.036, 5, 0.3, (p, a) => {                                                                                                   // frangipani
+    for (let k = 0; k < 5; k++) { const b = k / 5 * TAU, o = [Math.cos(b) * 0.024, 0.008, Math.sin(b) * 0.024]; m.ball(add(p, o), [0.016, 0.005, 0.016], petal, { seg: 5, rows: 2 }); }
+    m.ball(add(p, [0, 0.01, 0]), [0.008, 0.006, 0.008], heart, { seg: 5, rows: 2 });
+  });
+  const strip = (from, dir, long, wide, bow, paint) => {                                                                                 // a blade of palm leaf: folded along its middle, bowing out to a point
+    const l = Math.hypot(...dir), d = dir.map(v => v / l), side = Math.abs(d[1]) > 0.98 ? [1, 0, 0] : [d[2], 0, -d[0]].map(v => v / Math.hypot(d[2], d[0])), out = [d[0], 0, d[2]];
+    const at = (f, s) => [0, 1, 2].map(q => from[q] + d[q] * long * f + out[q] * bow * f * f - (q === 1 ? bow * 0.7 * f ** 3 : 0) + side[q] * s * wide * Math.min(1, 0.55 + f * 1.3) * (f > 0.6 ? (1 - f) / 0.4 + 0.06 : 1) + (s === 0 ? out[q] * -0.006 : 0));
+    m.skin([-1, 0, 1].map(s => [0, 0.3, 0.6, 0.82, 1].map(f => at(f, s))), paint);
+  };
+  for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, lean = 0.32 + (i % 3) * 0.16; strip([Math.cos(a) * 0.02, 0.6, Math.sin(a) * 0.02], [Math.cos(a) * lean, 1, Math.sin(a) * lean], 0.25 - (i % 3) * 0.035, 0.013, 0.05 + (i % 3) * 0.03, janur[i % 3]); }
+  for (let i = 0; i < 18; i++) { const a = (i + 0.5) / 18 * TAU; strip([Math.cos(a) * 0.19, 0.09, Math.sin(a) * 0.19], [Math.cos(a) * 0.35, -1, Math.sin(a) * 0.35], 0.06, 0.017, 0.004, janur[i % 2]); }       // a fringe round the bowl
   return m;
 }
 
@@ -921,7 +957,7 @@ const origin = { source: 'original work of the MetaCity project', tool: 'tools/m
 /// Headgear is modelled about the neck joint (0.01 below the point the head grows from).
 const fitted = mesh => { mesh.P = mesh.P.map(([x, y, z]) => [x * HEAD_SCALE, 0.01 + (y - 0.01) * HEAD_SCALE, z * HEAD_SCALE]); return mesh; };
 /// Few of them, and one walks right up to them.
-const CLOSE = new Set(['jukung', 'basket_banana', 'basket_rambutan', 'basket_mangosteen', 'lantern_post', 'terrace']);
+const CLOSE = new Set(['jukung', 'basket_banana', 'basket_rambutan', 'basket_mangosteen', 'lantern_post', 'terrace', 'gebogan', 'tedung_hand']);
 const only = process.argv.slice(2);                      // names, to write just those
 const PAINTED = only.length && !only.some(name => /^(man|woman)/.test(name)) ? {} : { man: paintPeople(false), woman: paintPeople(true) };
 const wanted = name => !only.length || only.includes(name);

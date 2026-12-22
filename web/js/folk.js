@@ -1,7 +1,6 @@
 // Island Story: everyone else. The named neighbours have their own words (story-data.js); anyone else met on the way
 // (those at work in the town, the passers-by, the procession) can be greeted too, asked the way or talked with.
 // Balinese names follow the birth order (Wayan, Made, Nyoman, Ketut…); visitors have names from anywhere.
-import { KINDS, FLOATS } from './traffic.js';
 import { LABELS } from './activities.js';
 
 const LOCALS = ['Wayan', 'Made', 'Nyoman', 'Ketut', 'Putu', 'Kadek', 'Komang', 'Gede', 'Luh', 'Nengah'];
@@ -50,17 +49,9 @@ export class Folk {
   around(x, z, reach) {
     const st = this.story, out = [], near = (px, pz) => Math.hypot(px - x, pz - z) < reach;
     (st.stage?.extras || []).forEach((p, i) => { if (near(p.x, p.z)) out.push({ key: 'e' + i, kind: 'extra', x: p.x, z: p.z, seed: i * 7 + 3, local: true }); });
-    const walkers = (st.stage?.walkers || []).filter(w => w.at && near(w.at.x, w.at.z));
+    const walkers = (st.stage?.walkers || []).filter(w => w.parade && w.at && near(w.at.x, w.at.z));
     if (walkers.length) out.push({ key: 'procession', kind: 'procession', x: walkers[0].at.x, z: walkers[0].at.z, seed: 0 });
-    const source = st.stage?.layer?.renderer?.trafficSource;
-    if (source?.lists) for (const name of ['person', 'walker']) for (const list of Object.values(source.lists[KINDS.indexOf(name)] || {})) {
-      for (let i = 0; i < list.count; i++) {
-        const o = i * FLOATS, px = list.data[o], pz = list.data[o + 2];
-        if (!near(px, pz)) continue;
-        const seed = Math.floor((list.data[o + 3] * 977 % 1) * 1000);
-        out.push({ key: 'p' + seed, kind: 'passer', x: px, z: pz, seed, local: seed % 10 < 7 });
-      }
-    }
+    for (const p of st.stage?.company?.strangers() || []) if (near(p.x, p.z)) out.push({ ...p, kind: 'passer' });
     return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
   }
 
@@ -69,7 +60,7 @@ export class Folk {
   /// The person as the dialogue box needs them (a snapshot: a passer-by waits while spoken to).
   as(p) {
     if (p.kind === 'procession') return { name: 'La procession', role: 'En route vers le pura', x: p.x, z: p.z, folk: p };
-    return { name: p.local ? pick(LOCALS, p.seed) : pick(VISITORS, p.seed), role: p.local ? 'Du village' : 'De passage', x: p.x, z: p.z, folk: p };
+    return { name: p.name || (p.local ? pick(LOCALS, p.seed) : pick(VISITORS, p.seed)), role: p.local ? 'Du village' : 'De passage', x: p.x, z: p.z, folk: p };
   }
 
   /// What the button says before speaking.

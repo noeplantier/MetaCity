@@ -4,8 +4,8 @@
 // flat figures and icons for it.
 
 import { COMMON, SURFLIB } from './renderer.js';
-import { loadModels, pose, variety } from './glb.js';
-import { KINDS, FLOATS } from './traffic.js';
+import { loadModels, pose } from './glb.js';
+import { Crowd } from './crowd.js';
 import { Wild } from './wild.js';
 import { Field } from './field.js';
 import { Refined } from './refine.js';
@@ -17,7 +17,7 @@ import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
-const NEAR = 30, FAR = 120;              // full people to 30 m, simpler to 120 m, then the story's flat figures
+const FAR = 120;                          // how far the smaller things are drawn
 
 const MODEL_VS = `#version 300 es
 precision highp float;
@@ -374,50 +374,36 @@ const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0
 
 // The light each thing gives by evening: [along its own x, up, reach].
 const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]] };
-const CLIP = { idle: 'idle', walk: 'walk', run: 'walk', talk: 'talk', wave: 'wave', work: 'work', sit: 'sit', carry: 'carry' };
-const PEOPLE = ['man', 'man_shorts', 'woman'];
-const WORN = ['udeng', 'hat', 'cap', 'flower'];
-const SKIN_TONES = ['#e0ae86', '#c68a62', '#a96f4a', '#8d5a3b'].map(hex), CLOTHS = ['#3a4560', '#6b2f2a', '#5b4a35', '#2d5c8a', '#4a2a5a', '#1f6b5a'].map(hex);
-
-/// Which body and colours a person of the story wears.
-export function look(tone, skins) {
-  const woman = tone.body === 'woman' || tone.topKind === 'kebaya';
-  const body = woman ? 'woman' : tone.bottomKind === 'sarong' ? 'man' : 'man_shorts';
-  const skin = hex(skins[tone.skin] || tone.skin);
-  return { body, skin, top: tone.topKind === 'bare' ? skin : hex(tone.top), bottom: hex(tone.bottom), hair: hex(tone.hairColor), accent: hex(tone.accent),
-    worn: [tone.gear === 'udeng' && 'udeng', tone.gear === 'hat' && 'hat', tone.gear === 'cap' && 'cap', tone.flower && 'flower'].filter(Boolean), flower: tone.flower ? hex(tone.flower) : null };
-}
-
 const PLANTED = { palm: 'coconut', frangipani: 'frangipani' };        // props that wild.js grows
 
 export class Stage {
-  constructor(renderer, spec, world, skins) {
-    this.spec = spec; this.world = world; this.skins = skins;
+  constructor(renderer, spec, world) {
+    this.spec = spec; this.world = world;
     this.layer = new ModelLayer(renderer);
     renderer.stylized = true;
     renderer.clearings = new Float32Array(32);
     renderer.clearings.set((spec.clearings || []).slice(0, 8).flatMap(([x, z, r]) => [x, z, r, 0]));
-    this.extras = (spec.people || []).map(p => ({ ...p, look: look(p.tone, skins) }));
-    this.walkers = this.procession();
-    this.path = this.measure(spec.procession?.path || []);
-    this.walked = 0; this.last = 0; this.shown = 0;
+    this.extras = (spec.people || []).map(p => ({ ...p }));
+    this.company = new Crowd(spec, world.open);              // the procession, those who stroll and the traffic's passers-by
+    this.walkers = this.company.walkers;
+    this.shown = 0;
     this.ready = false;
   }
 
   async load() {
-    const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model).filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
+    const names = [...new Set((this.spec.props || []).map(p => p.model).filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS })) this.layer.register(name, make());
     const r = this.layer.renderer;
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
-    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])));
+    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden()));
     if (r.scene) this.refined = new Refined(r, this.world.things);
     if (r.scene) this.rides = new Rides(r);
     this.arrange();
     this.settle();
     this.ready = true;
-    r.ownPeople = PEOPLE.every(n => this.layer.has(n));
+    r.ownPeople = true;                                        // the crew draws everyone (characters.js)
     if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
   }
 
@@ -467,99 +453,22 @@ export class Stage {
     for (const model of this.layer.models.values()) model.mesh = null;
   }
 
-  procession() {
-    const spec = this.spec.procession;
-    if (!spec) return [];
-    const cloth = ['#f4c430', '#c93f8a', '#f1ece2', '#e8a21f', '#b8418f', '#f4c430'];
-    const porters = Array.from({ length: spec.porters }, (_, i) => ({ gap: (i + 2) * spec.gap, clip: 'carry', load: 'gebogan',
-      look: look({ skin: ['light', 'medium', 'deep'][i % 3], hairColor: '#1a100c', topKind: 'kebaya', top: cloth[i % cloth.length], bottomKind: 'sarong', bottom: i % 2 ? '#6b2f2a' : '#4a2a5a', accent: i % 2 ? '#e8b23c' : '#c7342f', flower: '#fff1b8', body: 'woman' }, this.skins) }));
-    const bearers = [['#e8a91c', 0], ['#f4f0e6', 1]].map(([cloth, i]) => ({ gap: i * spec.gap, clip: 'walk', load: 'tedung', shade: hex(cloth),
-      look: look({ skin: i ? 'deep' : 'medium', hairColor: '#1a100c', topKind: 'shirt', top: '#f4f1e8', bottomKind: 'sarong', bottom: '#efe4c4', accent: '#f0ead8', gear: 'udeng' }, this.skins) }));
-    return [...bearers, ...porters];
-  }
-
-  measure(path) {
-    const legs = path.map((a, i) => { const b = path[(i + 1) % path.length]; return { a, b, length: Math.hypot(b[0] - a[0], b[1] - a[1]) }; });
-    return { legs, total: legs.reduce((s, l) => s + l.length, 0) };
-  }
-
-  /// Where the walker `s` metres along the loop stands, and which way it goes.
-  along(s) {
-    let d = ((s % this.path.total) + this.path.total) % this.path.total;
-    for (const l of this.path.legs) {
-      if (d <= l.length) { const f = d / (l.length || 1); return { x: l.a[0] + (l.b[0] - l.a[0]) * f, z: l.a[1] + (l.b[1] - l.a[1]) * f, heading: Math.atan2(l.b[0] - l.a[0], -(l.b[1] - l.a[1])) }; }
-      d -= l.length;
-    }
-    return { x: this.path.legs[0].a[0], z: this.path.legs[0].a[1], heading: 0 };
-  }
-
   /// True where a walker of the procession stands closer to (x, z) than to (fromX, fromZ): you may leave, not push in.
   crowds(x, z, fromX, fromZ) {
     return this.walkers.some(w => w.at && Math.hypot(w.at.x - x, w.at.z - z) < 0.75 && Math.hypot(w.at.x - x, w.at.z - z) < Math.hypot(w.at.x - fromX, w.at.z - fromZ));
   }
 
-  /// One person: the near or far body by distance, its blob of shade and what it wears or carries.
-  person(p, eye) {
-    const d = Math.hypot(p.x - eye[0], p.z - eye[2]);
-    if (d > FAR || !this.layer.has(p.look.body)) return false;
-    const name = d > NEAR && this.layer.has(p.look.body + '_far') ? p.look.body + '_far' : p.look.body;
-    const { skin, top, bottom, hair, accent } = p.look;
-    const clip = CLIP[p.clip] || 'idle', own = p.seed === undefined ? { clip, time: p.time } : variety(p.seed, clip, p.time);
-    const head = this.layer.add(name, { x: p.x, y: p.y, z: p.z, yaw: p.heading, skin, top, bottom, hair, accent, clip: own.clip, time: own.time });
-    if (!head) return false;
-    this.shown++;
-    if (p.clip !== 'sit') this.layer.blob(p.x, p.y, p.z, 0.34);
-    if (d < 60) for (const worn of p.look.worn) this.layer.add(worn, { x: head.x, y: head.y, z: head.z, yaw: p.heading, accent: worn === 'flower' ? p.look.flower : worn === 'cap' ? p.look.bottom : p.look.accent });
-    if (p.load === 'gebogan') this.layer.add('gebogan', { x: head.x, y: head.y + 0.26, z: head.z, yaw: p.heading });
-    if (p.load === 'tedung') this.layer.add('tedung_hand', { x: p.x + Math.cos(p.heading) * 0.26, y: p.y, z: p.z + Math.sin(p.heading) * 0.26, accent: p.shade });
-    return true;
-  }
-
-  /// The viewer's own passers-by, with the simpler bodies, so that no block figure stands beside the new ones.
-  passers(eye, t) {
-    const source = this.layer.renderer.trafficSource;
-    if (!source || !this.layer.renderer.ownPeople) return;
-    let left = 40;
-    for (const name of ['person', 'walker']) for (const list of Object.values(source.lists[KINDS.indexOf(name)])) {
-      for (let i = 0; i < list.count && left; i++) {
-        const [x, y, z, size, hx, hz, r, g, b] = list.data.subarray(i * FLOATS, (i + 1) * FLOATS);
-        if (Math.hypot(x - eye[0], z - eye[2]) > FAR) continue;
-        const seed = (size * 977) % 1, body = PEOPLE[Math.floor(seed * 2.999)];
-        const head = this.layer.add(body + '_far', { x, y, z, yaw: Math.atan2(hx, -hz), skin: SKIN_TONES[Math.floor(seed * 17) % 4], top: [r, g, b], bottom: CLOTHS[Math.floor(seed * 31) % 6],
-          hair: [0.1, 0.07, 0.05], accent: CLOTHS[Math.floor(seed * 7) % 6], ...variety(size * 977, name === 'walker' ? 'walk' : 'idle', t) });
-        if (!head) return;
-        this.layer.blob(x, y, z, 0.3);
-        left--;
-      }
-    }
-  }
-
   /// Everything that moves, for this frame. `actors` are the story's people; those drawn here are marked.
-  frame(now, actors, eye, visitor, props = []) {
+  frame(now, eye, visitor, props = []) {
     if (!this.ready) return;
-    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000;
-    this.last = now;
     if (this.field) this.field.walker = visitor;
     this.layer.begin();
-    this.shown = 0;
-    actors.forEach((a, i) => { a.drawn = this.person({ ...a, y: this.world.ground(a.x, a.z), seed: a.npc ? i : undefined }, eye); });       // you keep your own step
     for (const [x, y, z, r] of this.rests || []) if ((x - eye[0]) ** 2 + (z - eye[2]) ** 2 < 2500) this.layer.blob(x, y, z, r);
-    for (const p of this.extras) if (!p.own) this.person({ ...p, y: p.y ?? this.world.ground(p.x, p.z), clip: p.clip, time: t, seed: p.x * 13 + p.z }, eye);
-    if (this.path.total) {
-      const waiting = this.walkers.some(w => w.at && Math.hypot(w.at.x - visitor[0], w.at.z - visitor[1]) < 1.4);        // they let you by
-      if (!waiting) this.walked += dt * this.spec.procession.speed;
-      this.walkers.forEach((w, i) => {
-        w.at = this.along(this.walked - w.gap);
-        const held = w.load === 'gebogan';                       // a porter keeps the offering on their head while waiting
-        this.person({ ...w, x: w.at.x, z: w.at.z, y: this.world.ground(w.at.x, w.at.z), heading: w.at.heading, clip: waiting && !held ? 'idle' : w.clip, time: waiting && held ? 0 : t + i * 0.37 }, eye);      // a procession keeps one bearing
-      });
-    }
     for (const p of props) {
       if (!this.layer.has(p.name)) continue;
       this.layer.add(p.name, { x: p.x, y: p.y ?? this.world.ground(p.x, p.z), z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent), pitch: p.pitch, roll: p.roll });
       if (p.shade) for (const k of [-0.55, 0, 0.55]) this.layer.blob(p.x - Math.sin(p.yaw) * p.shade[0] * k, this.world.ground(p.x, p.z), p.z + Math.cos(p.yaw) * p.shade[0] * k, Math.max(0.42, p.shade[1] * 1.1));
     }
-    this.passers(eye, t);
     this.layer.commit();
   }
 
