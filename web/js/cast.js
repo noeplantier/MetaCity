@@ -6,11 +6,11 @@ export const CAST_KEY = 'mc-story-cast';
 
 /// The five: their build, skin and hair, and what they first wear.
 export const HEROES = [
-  { id: 'komang', name: 'Komang', from: 'Balinais, né à Canggu', body: 'man', skin: 'warm', hair: 'short', hairColor: '#1e1511', tall: 1, style: 'adat' },
-  { id: 'kadek', name: 'Kadek', from: 'Balinaise, d’un village près d’Ubud', body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', tall: 0.95, slim: 0.95, style: 'adat' },
-  { id: 'rafi', name: 'Rafi', from: 'Javanais, venu de Surabaya pour travailler', body: 'man', skin: 'medium', hair: 'short', hairColor: '#120d0a', tall: 0.97, slim: 0.94, style: 'ojek' },
-  { id: 'lea', name: 'Léa', from: 'Française, nomade numérique', body: 'woman', skin: 'light', hair: 'long', hairColor: '#5a3b24', tall: 0.97, slim: 0.92, style: 'nomade' },
-  { id: 'jake', name: 'Jake', from: 'Australien, venu pour les vagues', body: 'man', skin: 'tan', hair: 'short', hairColor: '#b8915a', tall: 1.03, style: 'surf' },
+  { id: 'komang', name: 'Komang', from: 'Balinais, né à Canggu', body: 'man', skin: 'warm', hair: 'short', hairColor: '#1e1511', eyes: '#3b2314', beard: 'stubble', tall: 1, style: 'adat' },
+  { id: 'kadek', name: 'Kadek', from: 'Balinaise, d’un village près d’Ubud', body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', eyes: '#2e1d12', tall: 0.95, slim: 0.95, style: 'adat' },
+  { id: 'rafi', name: 'Rafi', from: 'Javanais, venu de Surabaya pour travailler', body: 'man', skin: 'medium', hair: 'short', hairColor: '#120d0a', eyes: '#2a1a10', beard: 'stubble', tall: 0.97, slim: 0.94, style: 'ojek' },
+  { id: 'lea', visitor: true, name: 'Léa', from: 'Française, nomade numérique', body: 'woman', skin: 'light', hair: 'long', hairColor: '#5a3b24', eyes: '#5d6b3c', tall: 0.97, slim: 0.92, style: 'nomade' },
+  { id: 'jake', visitor: true, name: 'Jake', from: 'Australien, venu pour les vagues', body: 'man', skin: 'tan', hair: 'short', hairColor: '#b8915a', eyes: '#4f6f86', beard: 'full', tall: 1.03, style: 'surf' },
 ];
 
 /// Skin tones of the five, warmer and more varied than the town's three.
@@ -68,8 +68,8 @@ export function outfit(c) {
     ...tone,
     pattern: tone.pattern || null,
     body: hero.body, skinHex: HERO_SKINS[hero.skin], skin: hero.skin === 'light' ? 'light' : hero.skin === 'warm' ? 'deep' : 'medium',
-    hair: hero.hair, hairColor: hero.hairColor, tall: hero.tall, slim: hero.slim || 1,
+    hair: hero.hair, hairColor: hero.hairColor, eyes: hero.eyes, beard: hero.beard || null, visitor: !!hero.visitor, tall: hero.tall, slim: hero.slim || 1,
     gear: woman && tone.gear === 'udeng' ? null : tone.gear,
-    role: classic(c) ? 'hero' : 'player', who: hero.id, styleId: style.id,
+    role: 'player', who: hero.id, styleId: style.id,
   };
 }
