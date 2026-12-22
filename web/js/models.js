@@ -9,6 +9,8 @@ import { KINDS, FLOATS } from './traffic.js';
 import { Wild } from './wild.js';
 import { Field } from './field.js';
 import { Refined } from './refine.js';
+import { Rides } from './rides.js';
+import { LEFT } from './riding.js';
 import { PLAY_PROPS } from './activities.js';
 import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 
@@ -363,7 +365,7 @@ export class ModelLayer {
 // ------------------------------------------------------------------------------------------------ the stage
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'parked_van', 'warung_sign', 'palm']);      // seen from anywhere in town
+const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm']);      // seen from anywhere in town
 
 // The light each thing gives by evening: [along its own x, up, reach].
 const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]] };
@@ -398,7 +400,7 @@ export class Stage {
   }
 
   async load() {
-    const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model)), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
+    const names = [...PEOPLE, ...PEOPLE.map(n => n + '_far'), ...WORN, ...new Set((this.spec.props || []).map(p => p.model).filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS })) this.layer.register(name, make());
@@ -406,6 +408,7 @@ export class Stage {
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
     if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])));
     if (r.scene) this.refined = new Refined(r, this.world.things);
+    if (r.scene) this.rides = new Rides(r);
     this.arrange();
     this.ready = true;
     r.ownPeople = PEOPLE.every(n => this.layer.has(n));
@@ -416,7 +419,7 @@ export class Stage {
   arrange() {
     const batches = new Map(), put = (name, copy) => (batches.get(name) || batches.set(name, []).get(name)).push(copy), lanterns = [];
     for (const p of this.spec.props || []) {
-      if (this.wild && PLANTED[p.model]) continue;
+      if (this.wild && PLANTED[p.model] || LEFT[p.model]) continue;
       if (p.area) {                                              // a floor, laid tile by tile on the ground's own height
         const accent = hex(p.accent);
         for (let x = 1 - p.area[0] / 2; x < p.area[0] / 2; x += 2) for (let z = 1 - p.area[1] / 2; z < p.area[1] / 2; z += 2) {
@@ -438,19 +441,6 @@ export class Stage {
     const floor = this.layer.models.get('paving');
     if (floor) floor.floor = true;
     this.layer.renderer.lanterns = lanterns;
-  }
-
-  /// Takes some of the props (a Set) out of the scenery for good: someone drives them now. Their shadows go too.
-  withdraw(gone) {
-    const touched = new Set([...gone].map(p => p.model)), r = this.layer.renderer;
-    for (const name of touched) {
-      const model = this.layer.models.get(name);
-      if (!model) continue;
-      model.list = []; model.placed = 0;
-      this.layer.place(name, this.spec.props.filter(p => p.model === name && !gone.has(p)).map(p => ({ x: p.x, y: p.afloat ? 0.02 : this.world.ground(p.x, p.z) + (p.y || 0), z: p.z, yaw: p.yaw || 0, scale: p.scale || 1, accent: p.accent && hex(p.accent) })),
-        BIG.has(name) ? 1500 : FAR);
-    }
-    if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
   }
 
   procession() {

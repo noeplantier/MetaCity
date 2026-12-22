@@ -58,6 +58,10 @@
   lens is a `lamp` mover drawn over the dark one. Crowds gather around the places named in `traffic.crowds`
   of a city's look profile (Tokyo, New York, London): `hot` people with a cap of their own in `fill`.
   Pedestrians do not wait for the signals yet.
+- The Island Story's vehicles are drawn by `web/js/rides.js` (`?story=1` only): `scooters.js` and `cars.js` build the types from
+  numbers with `ridekit.js`, in a worker (`ridework.js`), at three levels of detail. No maker's name or design may appear;
+  a test checks the names. `riding.js` says which type the n-th vehicle is (saves rely on it: never reorder `TYPES`) and
+  puts the rider's hands on the grips.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look
   profiles in `web/js/look.js`: loud vertical signboards (`shopSign` in the worker, 40 % of mid-rises), green

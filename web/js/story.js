@@ -874,6 +874,7 @@ export class Story {
       : [];
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye));
+    this.stage.rides?.gather(this);
     this.stage.frame(this.now, [], this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }

@@ -29,6 +29,10 @@ import { fitArea, marksOf } from '../web/js/atlas.js';
 import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
 import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/js/cast.js';
 import { Folk, LOCAL_TALK, VISITOR_TALK, far, towards } from '../web/js/folk.js';
+import { CARS, carHalf } from '../web/js/cars.js';
+import { SCOOTERS } from '../web/js/scooters.js';
+import { LEFT, NAMES, RIDER_KINDS, TURN, fit, seated, typeOf } from '../web/js/riding.js';
+import { build } from '../web/js/ridework.js';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -803,7 +807,52 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+});
+
+// ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
+
+test('every vehicle and rider is sound at its three levels of detail, stands on the ground and stays light', () => {
+  const most = name => (SCOOTERS[name] ? [32000, 6500, 1200] : RIDER_KINDS.includes(name) ? [10000, 3600, 1000] : [60000, 13000, 2400]);
+  for (const name of [...Object.keys(SCOOTERS), ...Object.keys(CARS), 'taxi', ...RIDER_KINDS]) for (const q of [0, 1, 2]) {
+    const { vertices, index } = build(name, q), at = new Float32Array(vertices.buffer), normal = new Int8Array(vertices.buffer), n = vertices.length / 24, low = [9, 9, 9], high = [-9, -9, -9];
+    assert.ok(index.length % 3 === 0 && index.length / 3 < most(name)[q], `${name} ${q}: ${index.length / 3} triangles`);
+    assert.ok(index.every(i => i < n), `${name} ${q}: a corner that is not there`);
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) { const v = at[i * 6 + k]; assert.ok(Number.isFinite(v)); low[k] = Math.min(low[k], v); high[k] = Math.max(high[k], v); }
+      const l = Math.hypot(normal[i * 24 + 12], normal[i * 24 + 13], normal[i * 24 + 14]); assert.ok(l > 100 && l < 140, `${name} ${q}: a normal of ${l}`);
+    }
+    if (RIDER_KINDS.includes(name)) { assert.ok(low[1] > 0.15 && high[1] < 1.85, `${name} sits from ${low[1]} to ${high[1]}`); continue; }
+    assert.ok(Math.abs(low[1]) < 0.03, `${name} ${q} stands at ${low[1]}`);
+    if (!SCOOTERS[name]) { const [l, w] = carHalf(CARS[name === 'taxi' ? 'mpv' : name]); assert.ok(high[0] - low[0] < l * 2 + 0.45 && Math.abs(high[2] + low[2]) < 0.05 && high[2] < w + 0.3, `${name} is ${high[0] - low[0]} m long`); }
+  }
+});
+
+test('the n-th vehicle of a kind is always of the same type, and every type has a name and its own size', () => {
+  for (const kind of ['scooter', 'car', 'suv', 'van', 'taxi']) for (let n = 0; n < 60; n++) { const type = typeOf(kind, n); assert.equal(type, typeOf(kind, n)); assert.ok(NAMES[type] && (SCOOTERS[type] || CARS[type] || type === 'taxi'), type); }
+  for (const type of Object.keys(SCOOTERS)) assert.ok(Array.from({ length: 60 }, (_, n) => typeOf('scooter', n)).includes(type), type + ' is never met');
+  assert.equal(typeOf('person', 3), null);
+  assert.deepEqual(TOWNS.Canggu.scene.props.filter(p => LEFT[p.model]).map(p => LEFT[p.model]).filter((k, i, a) => a.indexOf(k) === i).sort(), ['scooter', 'van']);
+  const m = Object.assign(machine('car', 0, 0, 0), fit('hatch'));
+  assert.ok(m.half[0] < TYPES.car.half[0] && outline('car', 0, 0, 0, m.half)[0][1] > outline('car', 0, 0, 0)[0][1]);
+});
+
+test('a rider of any size has both hands on the grips and both feet on the board, however the bars are turned', () => {
+  const place = (m, x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+  for (const [type, s] of Object.entries(SCOOTERS)) for (const look of [{}, { tall: 0.94, slim: 0.92 }, { tall: 1.05, slim: 1.06 }]) for (const steer of [-TURN, 0, TURN / 2]) {
+    const tall = look.tall || 1, k = look.slim || 1, { bones } = skeleton(seated(type, steer, look), 0, k), at = (b, x, y, z) => { const p = place(bones[b], x, y, z); return [p[2] * tall + s.seat[0], (p[1] - 0.86) * tall + s.seat[1], -p[0] * tall]; };
+    for (const side of [1, -1]) {
+      const hand = at(side > 0 ? 4 : 6, side * (0.19 * k + 0.024), 0.822, 0.012), foot = at(side > 0 ? 8 : 10, side * 0.095 * k, 0.08, 0);
+      if (!steer) assert.ok(Math.hypot(hand[0] - s.grip[0], hand[1] - s.grip[1] - 0.03, hand[2] + side * s.grip[2]) < 0.03, `${type}: a hand at ${hand}`);
+      else assert.ok(Math.hypot(hand[0] - s.grip[0], hand[2] + side * s.grip[2]) < 0.24);
+      assert.ok(Math.hypot(foot[0] - s.foot[0] + 0.05, foot[1] - s.foot[1] - 0.055) < 0.04, `${type}: a foot at ${foot}`);
+    }
+  }
+});
+
+test('no maker or model of vehicle is named in the game', () => {
+  const makers = /\b(honda|yamaha|suzuki|toyota|daihatsu|mitsubishi|kawasaki|nmax|vario|scoopy|lexi|avanza|xenia|innova|brio|agya|ayla|jimny|carry|gran ?max|xpander|hiace)\b/i;
+  for (const file of ['js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/rides.js', 'js/ridework.js', 'js/drive.js', 'js/story-data.js']) assert.ok(!makers.test(read(file)), `${file}: ${read(file).match(makers)?.[0]}`);
 });
 
 // ---------------------------------------------------------------------------------- the map and the kulkul
