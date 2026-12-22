@@ -17,11 +17,9 @@ models/man_far.glb | original work of the MetaCity project | tools/make_models.m
 models/man_shorts.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/man_shorts_far.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/meru.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
-models/parked_van.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/paving.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/penjor.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/pot_plant.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
-models/scooter.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/sprout.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/stall.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/statue.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19

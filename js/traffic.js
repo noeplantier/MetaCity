@@ -71,6 +71,7 @@ export class Traffic {
     this.lights = new Map();                  // junction -> its signals
     this.signs = [];
     this.touched = [];
+    this.close = [];                          // the road vehicles drawn in detail this time
     this.level = level;
     this.water = water && bounds ? new Water(water, bounds) : null;
     this.eye = [0, 1e5, 0];                   // until the camera says where it is, everything is far
@@ -477,6 +478,7 @@ export class Traffic {
     for (const list of this.lists) list.near.count = list.far.count = 0;
     const side = this.rules.left ? -1 : 1, [ex, ey, ez] = this.eye;
     this.filledAt = [ex, ey, ez];
+    this.close.length = 0;
     const maxNearVeh = Math.max(8, Math.round(40 * budget));
     const maxFarVeh = Math.max(16, Math.round(80 * budget));
     const maxNearWalk = Math.max(8, Math.round(40 * budget));
@@ -514,7 +516,7 @@ export class Traffic {
         y = (this.ground ? this.ground(x, z) : 0) + up;
       }
       if (item.ox || item.oz) { x += item.ox; z += item.oz; }          // stepping aside
-      item.px = x; item.pz = z; item.hx = dx; item.hz = dz;
+      item.px = x; item.py = y; item.pz = z; item.hx = dx; item.hz = dz;
 
       if (planes) {
         let out = false;
@@ -552,7 +554,7 @@ export class Traffic {
       d[o] = rec.x; d[o + 1] = rec.y; d[o + 2] = rec.z; d[o + 3] = rec.item.scale;
       d[o + 4] = rec.dx; d[o + 5] = rec.dz; d[o + 6] = rec.item.rgb[0]; d[o + 7] = rec.item.rgb[1]; d[o + 8] = rec.item.rgb[2];
     };
-    for (let i = 0; i < Math.min(nearVeh.length, maxNearVeh); i++) emit(nearVeh[i], true);
+    for (let i = 0; i < Math.min(nearVeh.length, maxNearVeh); i++) { emit(nearVeh[i], true); this.close.push(nearVeh[i].item); }
     for (let i = 0; i < Math.min(farVeh.length, maxFarVeh); i++) emit(farVeh[i], false);
     for (let i = 0; i < Math.min(nearWalk.length, maxNearWalk); i++) emit(nearWalk[i], true);
     for (let i = 0; i < Math.min(farWalk.length, maxFarWalk); i++) emit(farWalk[i], false);

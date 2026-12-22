@@ -176,19 +176,6 @@ const FINE = {
     rod(o, [[-1.38, 1.16, 0, 0.045], [1.38, 1.16, 0, 0.045]], BAMBOO, 8); rod(o, [[-1.3, 0.3, 0.09, 0.035], [1.3, 0.3, 0.09, 0.035]], BAMBOO, 8);
     [[BRIGHT, 1.95, 0.52, 0.7], [WHITE, 2.2, 0.55, 0.5], [GOLD, 1.8, 0.5, 0.75], [WHITE, 2.7, 0.57, 0.6], [BRIGHT, 2.05, 0.53, 0.55]].forEach(([part, long, wide, tail], k) => board(o, -0.92 + k * 0.46, 0.34 + (k % 2) * 0.05, long, wide * 0.86, 0.34, part, tail));
   },
-  scooter(o) {                                                  // a step-through at its stand, nose to +z
-    for (const z of [-0.6, 0.6]) {
-      const ring = (r, w, part) => { const n = 16, at = (k, side, q) => [side * w, 0.27 + Math.sin(k / n * TAU) * q, z + Math.cos(k / n * TAU) * q]; for (let k = 0; k < n; k++) { quad(o, at(k, -1, r), at(k + 1, -1, r), at(k + 1, 1, r), at(k, 1, r), part); for (const s of [-1, 1]) quad(o, at(k, s, r), at(k + 1, s, r), at(k + 1, s, r * 0.62), at(k, s, r * 0.62), part); } };
-      ring(0.27, 0.055, DARK); ring(0.165, 0.03, SHADE); rod(o, [[-0.07, 0.27, z, 0.05], [0.07, 0.27, z, 0.05]], SHADE, 8);
-    }
-    lump(o, 0, 0.62, -0.42, 0.17, 0.17, 0.42, BRIGHT, 6, 12); lump(o, 0, 0.83, -0.28, 0.155, 0.075, 0.42, DARK, 5, 12);
-    lump(o, 0, 0.42, -0.36, 0.13, 0.13, 0.26, SHADE, 5, 10); brick(o, -0.15, 0.15, 0.3, 0.36, -0.05, 0.38, DARK);
-    lump(o, 0, 0.68, 0.42, 0.2, 0.36, 0.075, BRIGHT, 7, 12); lump(o, 0, 0.6, 0.62, 0.075, 0.08, 0.25, BRIGHT, 5, 10);
-    rod(o, [[0, 0.95, 0.42, 0.035], [0, 0.6, 0.55, 0.03], [0.09, 0.27, 0.6, 0.022]], DARK, 6); lump(o, 0, 1.0, 0.43, 0.13, 0.1, 0.1, BRIGHT, 5, 10); lump(o, 0, 0.99, 0.52, 0.07, 0.06, 0.03, WHITE, 4, 10);
-    rod(o, [[-0.34, 1.05, 0.33, 0.022], [-0.12, 1.07, 0.42, 0.014], [0.12, 1.07, 0.42, 0.014], [0.34, 1.05, 0.33, 0.022]], DARK, 6);
-    for (const s of [-1, 1]) { rod(o, [[s * 0.2, 1.06, 0.4, 0.008], [s * 0.27, 1.24, 0.38, 0.007]], DARK, 4); lump(o, s * 0.28, 1.27, 0.38, 0.055, 0.04, 0.012, DARK, 4, 8); }
-    lump(o, 0, 0.7, -0.84, 0.07, 0.04, 0.03, BRICK, 4, 8); rod(o, [[0.17, 0.3, -0.35, 0.04], [0.19, 0.38, -0.85, 0.05]], SHADE, 8);
-  },
   warung(o) {                                                   // a street stall: counter, jars, fruit, a shelf, an awning with a slack hem
     brick(o, -1.3, 1.3, 0, 2.3, -0.56, -0.5, WALL);
     for (let k = 0; k < 9; k++) brick(o, -1.14 + k * 0.255, -0.9 + k * 0.255, 0.06, 0.86, 0.47, 0.5, TEAK);
@@ -261,11 +248,12 @@ export class Refined {
     this.reach = reach;
     this.things = new Map();
     const gl = renderer.gl;
-    for (const [name, shape] of Object.entries(fineShapes())) {
+    for (const [name, shape] of [...Object.entries(fineShapes()), ['scooter', null]]) {       // the scooters are for rides.js to draw
       const list = lists?.[name];
       if (!list?.length) continue;
       const cells = new Map();
       for (let i = 0; i < list.length; i += 7) { const key = Math.floor(list[i] / 40) + ':' + Math.floor(list[i + 2] / 40); (cells.get(key) || cells.set(key, []).get(key)).push(i); }
+      if (!shape) { this.things.set(name, { list, cells, near: [] }); continue; }
       const vao = gl.createVertexArray();
       gl.bindVertexArray(vao);
       renderer.shape({ buffer: renderer.buffer(gl.ARRAY_BUFFER, shape) });
@@ -278,7 +266,7 @@ export class Refined {
     renderer.refined = this;
   }
 
-  has(name) { return this.things.has(name); }
+  has(name) { return this.things.has(name) && (name !== 'scooter' || !!this.renderer.rides?.ready); }
 
   follow(x, z) {
     if (this.at[2] && Math.hypot(x - this.at[0], z - this.at[1]) < 4) return;
@@ -296,7 +284,7 @@ export class Refined {
     gl.uniform1i(program.at('uProps'), 2);
     gl.uniform3f(program.at('uLodAt'), 0, 0, 0);
     for (const t of this.things.values()) {
-      if (!t.near.length) continue;
+      if (!t.near.length || !t.vao) continue;
       const data = [];
       for (const k of t.near) {
         const x = t.list[k], y = t.list[k + 1] + 1.5, z = t.list[k + 2], r = 4 + t.list[k + 3] * 0.6;
