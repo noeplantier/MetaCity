@@ -174,6 +174,9 @@ const reachTo = (ax, az, bx, bz, x, z) => {
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
 };
 
+/// Agus's scooters stand here before they are sold: x, z and where they look.
+export const PARK = [-689.9, 217.5, -0.5], LOOKS = ['flat', 'city', 'sharp', 'touring'];
+
 export class Drive {
   constructor(story) {
     this.story = story;
@@ -193,6 +196,7 @@ export class Drive {
     this.roads = this.pave();
     this.sacred = [...(story.town.scene.sacred || []).map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.env = { solid: (x, z) => this.solid(x, z), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
+    this.own(story.s.city?.moto);                                     // before the saved places: it has one too
     this.restore(story.s.fleet);
   }
 
@@ -201,6 +205,15 @@ export class Drive {
     v.home = [v.m.x, v.m.z, v.m.h];
     this.fleet.set(id, v);
     return v;
+  }
+
+  /// The scooter one bought ({ look, paint }), or none. `at`: brought there, full tank; else it keeps its place.
+  own(moto, at = null) {
+    const old = this.fleet.get('mine');
+    if (!moto) { if (old) { if (this.riding === old) { this.riding = this.moment = null; this.dash(); } this.fleet.delete('mine'); } return; }
+    const m = Object.assign(machine('scooter', ...(at || (old ? [old.m.x, old.m.z, old.m.h] : PARK))), fit(moto.look));
+    if (old && !at) m.fuel = old.m.fuel;
+    if (old) { Object.assign(old.m, m); old.accent = moto.paint; if (at) this.story.save(); } else this.add('mine', { m, accent: moto.paint, loose: true, mine: true });
   }
 
   // ------------------------------------------------------------------------------ saving
@@ -332,7 +345,7 @@ export class Drive {
     for (const lot of this.lots) if (!lot.item.free && lot.item.px !== undefined && Math.hypot(lot.item.px - x, lot.item.pz - z) < 9) look(this.lotMachine(lot), lot);
     if (!best) return null;
     const m = best.m || this.lotMachine(best);
-    return { v: best, d: nearest, the: NAMES[m.look] || TYPES[m.type].the };
+    return { v: best, d: nearest, the: best.mine ? 'ton scooter' : NAMES[m.look] || TYPES[m.type].the };
   }
 
   lotMachine({ item }) {

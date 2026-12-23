@@ -213,7 +213,7 @@ void main() {
 }`;
 
 const scooter = s => ({ ...rig(s), half: [0.8, 0.16], cabin: [0, 0, 0, 0, 0, 0, 0, 0] }), car = s => ({ ...carRig(s), half: carHalf(s), cabin: cabin(s) });
-const MODELS = {
+export const MODELS = {
   ...Object.fromEntries(Object.entries(SCOOTERS).map(([name, s]) => [name, scooter(s)])),
   ...Object.fromEntries(Object.entries(CARS).map(([name, s]) => [name, car(s)])), taxi: car(CARS.mpv),
   ...Object.fromEntries(RIDER_KINDS.map(name => [name, { ...scooter(SCOOTERS.sharp), half: null, cabin: [-1, 0, 0, 0, 0, 0, 0, 0] }])),       // below 0: a person, the paint their shirt's

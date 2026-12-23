@@ -18,7 +18,8 @@ export function wrist(p, side, w, h) {
 }
 /// Arm forward, arm out, elbow, elbow sideways, forearm turned, wrist bent: found by search, so that the palm is at a place
 /// and faces the right way. Fingers at the lips; a glass one drinks from; the same before the chest; a hand flat under a
-/// plate; a phone read, and the other thumb on it; the phone at eye height; palms joined; a hand up, open.
+/// plate; a phone read, and the other thumb on it; the phone at eye height; palms joined; a hand up, open; fingers over a
+/// dish on the table; a hand resting on that table; the side of a parcel.
 export const ARMS = {
   mouth: [0.45, 0.03, 2.4, 0.55, 1.45, 0.37],
   glass: [0.56, -0.05, 2.4, 0.66, 0.57, -0.23],
@@ -32,14 +33,15 @@ export const ARMS = {
   low: [0.15, -0.02, 0.7, -0.36, -0.23, -0.21], high: [-0.28, -0.04, 2.12, 0.84, 0.54, 0.11],            // the two hands on a broom
   reach: [0.63, -0.05, 0.12, 0.01, -1.49, -0.58], belly: [-0.25, -0.04, 1.77, 0.8, 0.54, 1.05], folded: [-0.01, -0.01, 0.79, -0.51, -1.03, 0.57],
   push: [0.25, 0.42, 1.7, 0.4, -0.79, -1.09], open: [0.06, 0.06, 1.1, 0.02, 1.42, 0.37],
+  dish: [0.57, 0.13, 1, -0.9, -1.44, 0.43], table: [0.02, 0.53, 1.84, 0.77, -0.16, 0.07], box: [0.01, -0.04, 1.05, 0.17, 0.48, 0.2],
   down: [1.4, 0.02, 0.1, 0.1, -0.5, 0.3], rest: [0.03, 0.085, 0.24, 0, -0.35, 0.06],
 };
 const set = (p, side, [a, o, e, b, w, h]) => { p['a' + side] = a; p['o' + side] = o; p['e' + side] = e; p['b' + side] = b; p['w' + side] = w; p['h' + side] = h; };
 const between = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 
 /// How long each lasts, in seconds; the others go on until something else is done.
-export const LASTS = { eat: 5.2, drink: 3, take: 1.35, photo: 1.1 };
-export const GESTURES = new Set(['eat', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill']);
+export const LASTS = { eat: 5.2, dine: 5.2, drink: 3, take: 1.35, photo: 1.1 };
+export const GESTURES = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill']);
 
 /// Fills posture `p`. `s`: seconds since it began, `t`: a clock that is never quite the same for two people.
 export function gesture(p, state, s, t) {
@@ -47,6 +49,9 @@ export function gesture(p, state, s, t) {
   if (state === 'eat') {                                              // the plate in the left hand; with the right one, as one eats in Bali
     const beat = s % 1.7, f = ease(0, 0.5, beat) - ease(0.78, 1.25, beat);
     set(p, 'l', ARMS.plate); set(p, 'r', between(ARMS.cup, ARMS.mouth, f)); p.nod = 0.3 - 0.2 * f + 0.025 * sin(t * 7) * (1 - f); p.lean = 0.05;
+  } else if (state === 'dine') {                                      // at a table: the dish stays on it, the left hand rests beside it
+    const beat = s % 1.73, f = ease(0.35, 0.85, beat) - ease(1.1, 1.6, beat), pinch = ease(0, 0.2, beat) - ease(0.2, 0.4, beat);
+    set(p, 'l', ARMS.table); set(p, 'r', between(ARMS.dish, ARMS.mouth, f)); p.ar -= 0.07 * pinch; p.lean = 0.17 - 0.06 * f; p.nod = 0.27 - 0.16 * f + 0.022 * sin(t * 7) * (1 - f);
   } else if (state === 'drink') {
     const f = ease(0, 0.6, s) - ease(2.2, 2.8, s), up = ease(0.5, 0.9, s) - ease(1.9, 2.3, s);
     set(p, 'r', between(ARMS.cup, ARMS.glass, f)); p.nod = 0.06 - 0.26 * up; p.lean = -0.03 * up; p.tip = up;
@@ -123,6 +128,10 @@ export function held(actors) {
   for (const a of actors) {
     if (!a.hold || !a.palm) continue;
     const plate = a.hold === 'hold_plate', [x, y, z] = a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
+    if (a.hold === 'parcel') {                                         // between the two hands, turned as whoever carries it
+      const [r, l] = a.palm; out.push({ name: a.hold, x: (r[0] + l[0]) / 2 + fx * 0.05, y: (r[1] + l[1]) / 2 - 0.1, z: (r[2] + l[2]) / 2 + fz * 0.05, yaw: a.heading });
+      continue;
+    }
     if (a.hold === 'hold_broom') {                                     // along the line from one palm to the other, its bristles on the ground
       const low = a.palm[0], high = a.palm[1], d = [high[0] - low[0], high[1] - low[1], high[2] - low[2]], l = Math.hypot(...d) || 1, up = Math.max(0.5, d[1] / l), k = (low[1] - (a.palm.ground ?? low[1] - 0.9)) / up, back = -(d[0] * fx + d[2] * fz) / l, right = (d[0] * -fz + d[2] * fx) / l;
       out.push({ name: a.hold, x: low[0] - d[0] / l * k, y: a.palm.ground ?? low[1] - 0.9, z: low[2] - d[2] / l * k, yaw: a.heading, pitch: Math.asin(clamp(back, -0.9, 0.9)), roll: Math.atan2(-right, up) });

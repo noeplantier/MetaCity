@@ -7,7 +7,7 @@ import { ARMS, GESTURES, PALM, gesture, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
-import { seated } from './riding.js';
+import { PILLION, seated } from './riding.js';
 import { paintOf } from './features.js';
 import { cutOf, growHair } from './hair.js';
 import { headwear } from './headwear.js';
@@ -1287,7 +1287,7 @@ function stand(p, on, t) {
 
 /// Those who stand on their own two feet: their steps are worked out one foot at a time.
 const UPRIGHT = new Set(['walk', 'idle', 'talk', 'wave', 'scatter', 'angle', 'kite', ...GESTURES]);
-const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle', tray: 'walk' };
+const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle', tray: 'walk', haul: 'walk', haulstill: 'idle' };
 /// Arms worked out so that the palm comes to the rim of a basket on the head, or round a pole held in front: forward,
 /// out, elbow, elbow sideways.
 const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05], [0.68, 0.26, 0.84, -1.6]];
@@ -1298,7 +1298,9 @@ const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05]
 export function posture(state, look, t, ph, pace = 1) {
   if (CARRYING[state]) {                                                          // walking or waiting, with the arms taken
     const p = posture(CARRYING[state], look, t, ph, pace);
-    if (state === 'tray') { [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = ARMS.plate; p.nod = 0.06; } else
+    if (state === 'haul' || state === 'haulstill') {                              // a parcel held before one, in both hands
+      [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = [p.ar, p.or, p.er, p.br, p.wr, p.hr] = ARMS.box; p.lean = 0.02; p.twist *= 0.4;
+    } else if (state === 'tray') { [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = ARMS.plate; p.nod = 0.06; } else
     if (state === 'carry' || state === 'held') {                                  // a hand to the basket on the head, which does not sway
       const [a, o, e, b] = TO_HEAD;
       if (look.left) Object.assign(p, { al: a, ol: o, el: e, bl: b }); else Object.assign(p, { ar: a, or: o, er: e, br: b });
@@ -2168,7 +2170,7 @@ export class Crew {
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace);
       want.spread = 0;
-      if (a.on && a.state === 'ride') Object.assign(want, seated(a.on.type, a.on.steer, m.look));            // hands on the grips, feet on the board of that very scooter
+      if (a.on && a.state === 'ride') Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look));            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };

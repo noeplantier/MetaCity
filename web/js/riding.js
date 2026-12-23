@@ -74,6 +74,9 @@ function sit(type, steer, tall, k) {
   return out;
 }
 
+/// Someone behind the driver: hands on the thighs, feet on the pegs.
+export const PILLION = { lean: 0.06, nod: 0, tl: 1.12, tr: 1.12, kl: 1.32, kr: 1.32, al: 0.62, ar: 0.62, el: 0.75, er: 0.75, ol: -0.05, or: -0.05, spread: 0.2 };
+
 const known = new Map();
 /// The same for any turn of the bars, from three worked out once.
 export function seated(type, steer = 0, look = {}) {
@@ -97,7 +100,7 @@ const shirt = { kind: KIND.cloth, rgb: [1, 0, 0] }, trousers = { kind: KIND.clot
 export function makeRider(name, q = 0) {
   const who = RIDERS[name], look = { ...who, skin: 'medium', top: '#ff0000', bottom: '#00ff00', accent: '#0000ff', hairColor: '#1a1210' };
   const body = buildBody({ ...npcBody(look, true), cell: [0.0155, 0.026, 0.05][q], coarse: 2 }), s = SCOOTERS.sharp;
-  const pose = who.behind ? { ...posture('ride', {}, 0, 0), lean: 0.06, nod: 0, tl: 1.12, tr: 1.12, kl: 1.32, kr: 1.32, al: 0.62, ar: 0.62, el: 0.75, er: 0.75, ol: -0.05, or: -0.05, spread: 0.2 } : seated('sharp');
+  const pose = who.behind ? { ...posture('ride', {}, 0, 0), ...PILLION } : seated('sharp');
   const { bones } = skeleton(pose), dx = who.behind ? -0.6 : s.seat[0], up = (who.behind ? 0.845 : s.seat[1]) - SEAT, o = new Form(q);
   const put = (p, n, w) => {                                            // the figure looks along its z, its left is its x
     const P = [0, 0, 0], N = [0, 0, 0];
