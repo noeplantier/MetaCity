@@ -204,6 +204,8 @@ export class Soundscape {
     if (name === 'bell') for (const [f, l] of [[1244, 0.05], [1251, 0.04], [3320, 0.015]]) this.tone(f, 2.4, l);
     if (name === 'coin') for (const [f, at] of [[1760, 0], [2637, 70]]) setTimeout(() => this.ctx && this.tone(f, 0.32, 0.03, 'triangle'), at);
     if (name === 'dish') for (const [f, l] of [[2093, 0.02], [3140, 0.012]]) this.tone(f, 0.35, l);
+    if (name === 'iron') for (const [f, l] of [[523, 0.03], [1187, 0.018], [2210, 0.008]]) this.tone(f, 0.22, l, 'triangle', 0.8);
+    if (name === 'breath') this.tone(190, 0.34, 0.006 + 0.012 * freq, 'triangle', 0.55);
     if (name === 'horn') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(430, 0.12, 0.05, 'square'), at);
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);

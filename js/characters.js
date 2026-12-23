@@ -7,6 +7,7 @@ import { ARMS, GESTURES, PALM, gesture, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
+import { TRAINING, train } from './training.js';
 import { PILLION, seated } from './riding.js';
 import { paintOf } from './features.js';
 import { cutOf, growHair } from './hair.js';
@@ -1030,7 +1031,7 @@ export function npcBody(look, mobile, fine = false) {
     wear.wraps.push({ y0: 0.975, y1: 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
   const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium);
-  return { look: { body: look.body, slim: look.slim, who: look.who }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
+  return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
     ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
 }
 
@@ -1348,6 +1349,8 @@ export function posture(state, look, t, ph, pace = 1) {
     p.lean = -0.04; p.ar = 0.62 + 0.03 * sin(t * 1.3); p.er = 0.85; p.al = 0.8; p.el = 0.7; p.ol = -0.22; p.or = 0.02; p.tl = 0.12; p.tr = -0.08; p.nod = 0.06;
   } else if (state === 'kite') {                                                  // looking up, one hand paying out the thread
     p.lean = -0.1; p.ar = 1.7 + 0.18 * sin(t * 2.2); p.er = 0.5; p.al = 1.15 - 0.18 * sin(t * 2.2); p.el = 0.95; p.nod = -0.42; p.tl = 0.1; p.tr = -0.12;
+  } else if (TRAINING.has(state)) {                                               // at the gym: `ph` is how far along the movement they are
+    train(p, state, ph, t);
   } else if (state === 'sit') {                                                   // on a thwart or a low bench, hands busy between the knees
     p.lean = 0.12 + 0.02 * sin(t * 0.6); p.tl = 1.42; p.tr = 1.36; p.kl = 1.5; p.kr = 1.42; p.fl = 0.08; p.fr = 0.06; p.out = 0.16;
     p.al = 0.62 + 0.05 * sin(t * 2.1); p.ar = 0.6 - 0.05 * sin(t * 2.1); p.el = 0.95 + 0.12 * sin(t * 2.1); p.er = 1 + 0.12 * sin(t * 2.1 + 1.2); p.tuck = 0.35; p.nod = 0.22; p.turn = 0.12 * sin(t * 0.37);
@@ -2114,7 +2117,7 @@ export class Crew {
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
   bodyFor(id, look, mobile, away = 0) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who].join();
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) {
       this.bodies.set(key, null);
@@ -2179,7 +2182,11 @@ export class Crew {
       if (a.dip) want.nod += 0.24 * a.dip;
       this.gaze(m, a, want, you, dt);
       const look = m.look, size = (look.tall || 1) * (m.vary?.tall || 1), wide = size * (m.vary?.wide || 1);
-      const breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
+      let breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
+      if (a.breath?.deep > 0.02) {                                  // out of breath: the chest works, the shoulders and the head go with it
+        const { deep, at } = a.breath, puff = Math.sin(at), still = UPRIGHT.has(kind) && kind !== 'walk' ? 1 : 0.35;
+        breath = breath * (1 - deep) + 0.013 * deep * puff; want.lean += deep * (0.07 * still - 0.028 * puff); want.nod += deep * (0.05 * still + 0.03 * puff); want.ol += 0.035 * deep * (1 + puff) * still; want.or += 0.035 * deep * (1 + puff) * still;
+      }
       const { bones, sole } = skeleton(want, breath, look.slim || 1);
       const ground = this.world.ground(a.x, a.z);
       // up close, each foot stands on its own ground and stays where it was put (gait.js)

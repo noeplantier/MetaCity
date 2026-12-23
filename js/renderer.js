@@ -2378,6 +2378,33 @@ void main() {
   outColor = vec4(texture(uSource, vNdc * 0.5 + 0.5).rgb * (1.0 - 0.6 * uAmount * smoothstep(0.35, 1.2, edge)), min(1.0, uAmount * 1.7));
 }`;
 
+/// Hot air near the ground, far away: pale ripples that climb over a band around the horizon, only where what is drawn lies
+/// beyond uFar. Laid over the picture, never read back from it: copying the screen cost ten times as much.
+const SWELTER_VS = `#version 300 es
+uniform float uFar;
+out vec2 vNdc;
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0;
+  vNdc = p;
+  gl_Position = vec4(p, uFar, 1.0);
+}`;
+const SWELTER_FS = `#version 300 es
+precision highp float;
+uniform vec4 uBand;                      // from and to, in the picture (0 to 1); how much; the time
+uniform vec3 uTint;
+uniform float uShape;
+in vec2 vNdc;
+out vec4 outColor;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main() {
+  float f = (vNdc.y * 0.5 + 0.5 - uBand.x) / (uBand.y - uBand.x), k = smoothstep(0.0, 0.42, f) * (1.0 - smoothstep(0.5, 1.0, f));
+  float x = (vNdc.x * 0.5 + 0.5) * uShape, t = uBand.w;
+  float bend = soft(vec2(x * 9.0, f * 3.0 - t * 0.9)) - 0.5;
+  float a = soft(vec2(x * 26.0 + bend * 3.0, f * 15.0 - t * 3.1 + bend * 5.0)), b = soft(vec2(x * 61.0 - bend * 4.0, f * 31.0 - t * 5.2));
+  outColor = vec4(uTint, k * uBand.z * (0.05 + 0.34 * smoothstep(0.42, 0.92, a * 0.7 + b * 0.3)));
+}`;
+
 export const GRADES = {                 // bloom threshold, bloom, vignette, contrast, colour fringes, grain
   evening: [0.64, 0.80, 0.36, 0.18, 0.008, 0.040],
   golden: [0.82, 0.45, 0.26, 0.14, 0.006, 0.028],
@@ -2424,7 +2451,7 @@ export class Renderer {
       spread: this.program(SKY_VS, SPREAD_FS),
       grade: this.program(SKY_VS, GRADE_FS),
     };
-    this.film = null; this.haze = null; this.hazed = null;
+    this.film = null; this.haze = null; this.hazed = null; this.shimmer = null;
     this.surfaces = null;
     this.looks = {};
     // The evening's own shaders, compiled the first time it falls: by day the shaders do not carry its code.
@@ -2866,6 +2893,28 @@ export class Renderer {
     this.stats.draws++; this.stats.tris++;
     gl.activeTexture(gl.TEXTURE0);
     gl.depthMask(true);
+  }
+
+  /// The air that shimmers over hot ground, `amount` 0 to 1, beyond forty metres only. Not a program before the first hot day.
+  swelter({ amount }, frame) {
+    const gl = this.gl, h = gl.drawingBufferHeight, w = gl.drawingBufferWidth, m = frame.viewProj, [x, y, z] = frame.eye;
+    const l = Math.hypot(m[3], m[11]); if (l < 0.3) return;                      // looking straight down
+    const put = d => { const X = x + m[3] / l * d, Z = z + m[11] / l * d, q = m[3] * X + m[7] * y + m[11] * Z + m[15]; return [(m[1] * X + m[5] * y + m[9] * Z + m[13]) / q, (m[2] * X + m[6] * y + m[10] * Z + m[14]) / q]; };
+    const middle = put(4000)[0] * 0.5 + 0.5, from = middle - 0.055, to = middle + 0.03;
+    if (to < 0 || from > 1) return;
+    const p = this.programs.swelter ||= this.program(SWELTER_VS, SWELTER_FS);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.max(0, Math.floor(from * h)), w, Math.ceil((to - from) * h));
+    gl.bindVertexArray(null);
+    gl.useProgram(p.program);
+    gl.uniform1f(p.at('uFar'), put(40)[1]);
+    gl.uniform1f(p.at('uShape'), w / h);
+    gl.uniform3f(p.at('uTint'), 1.0, 0.965, 0.88);
+    gl.uniform4f(p.at('uBand'), from, to, amount, (performance.now() / 1000) % 1000);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+    this.stats.draws++; this.stats.tris++;
   }
 
   /// The last passes of a visitor who drank: `amount` 0 to 1, `time` in seconds. Not a pass, a texture or a program before that.
@@ -3550,6 +3599,7 @@ export class Renderer {
     if (frame.drone) this.drawDrone(frame);
     if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
     if (film) this.develop(film);
+    if (this.shimmer && !film) this.swelter(this.shimmer, frame);
     if (this.haze) this.blear(...this.haze); else if (this.hazed) this.dropHaze();
     gl.bindVertexArray(null);
   }

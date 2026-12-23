@@ -82,6 +82,13 @@ const $ = id => document.getElementById(id);
 const NOTE = { name: 'Avant de boire', role: 'Information', till: true };
 const LIE = { faint: 1e9, fall: 2600, trip: 2000 };
 
+/// What the midwife says when one comes round.
+const WHY = {
+  arak: 'Doucement. Tu as dormi des heures. L’arak sans étiquette peut contenir du méthanol, et ça peut tuer : n’y touche plus.',
+  soif: 'Doucement. Le soleil tape et tu ne buvais plus rien. Une gorgée toutes les dix minutes, même sans soif.',
+  faible: 'Doucement. Tu as tenu sur les nerfs, sans manger ni dormir. Un corps, ça se nourrit et ça se couche.',
+};
+
 export class Drunk {
   constructor(story) {
     this.story = story;
@@ -128,7 +135,7 @@ export class Drunk {
     if (!this.s.adult) { st.render(NOTE, this.notice(() => { this.sip(id, good, eco); return null; })); return false; }
     const before = this.b;
     eco.put(id, -1);
-    drink(this.s, good.alcohol);
+    drink(this.s, good.alcohol); st.body.feed(id, true);
     st.act('drink', 'hold_bottle');
     if (good.doubt && !this.s.ill && this.dice() < DOUBT) this.s.ill = 6;
     if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'Tu parles fort, on se retourne'))) st.toast(this.b >= WARN ? 'Tu as trop bu pour conduire. De l’eau et un repas aident.' : `${good.name}. Une gorgée suffit à comprendre.`, 3200);
@@ -211,7 +218,7 @@ export class Drunk {
     const friend = st.crowd.filter(n => near([n])).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
     const stranger = !friend && (near(st.drive.around) || near((st.stage?.walkers || []).filter(w => w.at)));
     this.fall('fall', side);
-    this.s.hurt = HURT;
+    this.s.hurt = HURT; st.body.hurt(14);
     const words = ['Chute. Rien de cassé, mais tu boites'], gains = st.bazaar.blame(friend ? 'seen' : 'crash');
     if (friend) words.push(`${friend.name} a tout vu`);
     if (stranger) { const paid = st.bazaar.fine(FINE); words.push(paid ? `Un passant appelle le pecalang : amende de ${paid}` : 'Le pecalang te laisse partir, poches vides'); }
@@ -226,7 +233,8 @@ export class Drunk {
   }
 
   /// Bottles without a label may hold methanol: one wakes up later, elsewhere and poorer.
-  faint() {
+  faint(why = 'arak') {
+    this.why = why;
     this.fall('faint');
     this.fainted = this.story.now;
     this.story.close();
@@ -247,7 +255,7 @@ export class Drunk {
     st.later();
     this.faded(false);
     st.render({ name: 'Bidan Sari', role: 'Sage-femme du village', till: true }, { clear: true, choices: [],
-      text: `Doucement. Tu as dormi des heures. L’arak sans étiquette peut contenir du méthanol, et ça peut tuer : n’y touche plus.${paid ? ` Les soins : ${paid}.` : ' Garde ton argent, tu n’en as pas.'}` });
+      text: `${WHY[this.why] || WHY.arak}${paid ? ` Les soins : ${paid}.` : ' Garde ton argent, tu n’en as pas.'}` });
     st.ui();
     st.save();
   }

@@ -122,11 +122,19 @@ const broom = () => model([[0.52, 0.37, 0.2], [0.7, 0.55, 0.3], [0.62, 0.16, 0.1
 const fruit = () => model([[0.36, 0.1, 0.2], GREEN], o => { lump(o, 0, 0, 0, 0.031, 0.029, 0.031, 0, 6, 10); lump(o, 0, 0.029, 0, 0.015, 0.005, 0.015, 1, 3, 6); });
 export const HELD_PROPS = { hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
 
+/// What is lifted: a bar lies across both palms, a dumbbell in each.
+function weights(a) {
+  const [r, l] = a.palm;
+  if (!a.hold.startsWith('bell_')) { const dx = l[0] - r[0], dz = l[2] - r[2], w = Math.hypot(dx, dz) || 1; return [{ name: a.hold, x: (r[0] + l[0]) / 2, y: (r[1] + l[1]) / 2, z: (r[2] + l[2]) / 2, yaw: Math.atan2(-dz, -dx), roll: Math.atan2(r[1] - l[1], w) }]; }
+  return [r, l].map(([x, y, z]) => ({ name: a.hold, x, y, z, yaw: a.heading }));
+}
+
 /// The things to draw, once the crew has said where the palms are (`a.palm`, right and left).
 export function held(actors) {
   const out = [];
   for (const a of actors) {
     if (!a.hold || !a.palm) continue;
+    if (/^(bar|bell)_|^gym_latbar$/.test(a.hold)) { out.push(...weights(a)); continue; }
     const plate = a.hold === 'hold_plate', [x, y, z] = a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
     if (a.hold === 'parcel') {                                         // between the two hands, turned as whoever carries it
       const [r, l] = a.palm; out.push({ name: a.hold, x: (r[0] + l[0]) / 2 + fx * 0.05, y: (r[1] + l[1]) / 2 - 0.1, z: (r[2] + l[2]) / 2 + fz * 0.05, yaw: a.heading });

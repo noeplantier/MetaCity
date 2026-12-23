@@ -12,6 +12,7 @@ import { Streets, lasting, metres } from './streets.js';
 import { Table } from './table.js';
 import { picture } from './townware.js';
 import { walletPage } from './wallet.js';
+import { Gym } from './gym.js';
 
 const $ = id => document.getElementById(id), count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
@@ -29,6 +30,7 @@ export class City {
     this.drawer = new Drawer(story);
     this.stores = new Stores(this);
     this.table = new Table(this);
+    this.gym = new Gym(this);
     this.hail = new Hail(this);
     this.jobs = new Jobs(this);
     this.wayAt = 0;
@@ -36,6 +38,7 @@ export class City {
 
   bind() {
     this.drawer.bind();
+    this.gym.bind();
     $('story-phone').onclick = () => this.phone();
     $('story-wheel-purse').onclick = () => this.wallet();
     $('story-trip').onclick = () => this.phone();
@@ -69,42 +72,45 @@ export class City {
   }
 
   pin(x, z, title) { this.story.atlas.pin = { x, z, title }; this.story.w.redraw(); }
-  reset() { this.drawer.hide(); this.table.now = null; this.hail.trip = null; this.hail.gone = []; this.jobs.now = null; this.story.drive?.own(null); }
+  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.hail.trip = null; this.hail.gone = []; this.jobs.now = null; this.story.drive?.own(null); }
 
   // ------------------------------------------------------------------------------ what story.js asks
 
-  /// Seated at a table or on the way somewhere: one does not walk.
-  get held() { return !!this.table.now || this.hail.aboard; }
+  /// Seated at a table, at the gym, taking a pause, asleep or on the way somewhere: one does not walk.
+  get held() { return !!this.table.now || !!this.gym.now || !!this.story.body?.held || this.hail.aboard; }
+  rest(spot) { this.story.body.sit(spot); }
 
   /// True while it needs frames; 'ride' when it moves the player.
   step(dt) {
     if (!this.live) return null;
-    const rode = this.hail.aboard, hail = this.hail.step(dt), table = this.table.step(dt);
+    const rode = this.hail.aboard, hail = this.hail.step(dt), table = this.table.step(dt), gym = this.gym.step(dt);
     if (this.jobs.now && this.jobs.carrying && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); } else if (this.hail.trip && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); if (this.drawer.page?.id === 'phone') this.drawer.draw(); }
     if (!this.hail.trip && !this.jobs.now && !$('story-trip').hidden) this.strip();
     if (this.jobs.now && $('story-trip').hidden) this.strip();
-    return rode ? 'ride' : hail || table ? true : null;
+    return rode ? 'ride' : hail || table || gym ? true : null;
   }
 
   /// What is at hand: a driver, a parcel, a stool, a shop.
   offer() {
     if (!this.live || this.held || this.drawer.open) return null;
-    const all = [this.hail.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    const all = [this.hail.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.gym.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
     return all ? { ...all, city: true, id: 'city:' + all.id + ':' + all.label } : null;
   }
 
   begin(o) {
     const kind = o.id.split(':')[1];
-    if (kind === 'hail') this.hail.begin(); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else this.stores.enter(o.store);
+    if (kind === 'hail') this.hail.begin(); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'gym') this.gym.begin(o); else this.stores.enter(o.store);
   }
 
-  verb() { return this.table.now ? this.table.verb() : this.hail.aboard ? this.hail.verb() : null; }
-  press() { if (this.table.now) this.table.press(); else this.hail.skip(); }
+  verb() { return this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
+  press() { if (this.table.now) this.table.press(); else if (this.gym.now) this.gym.press(); else if (this.hail.aboard) this.hail.skip(); else this.story.body.rise(); }
 
   camera() { return this.hail.aboard ? this.hail.camera() : null; }
   body(moving) {
     if (this.hail.aboard) return this.hail.body();
     if (this.table.now) return this.table.body();
+    if (this.gym.now) return this.gym.body3d();
+    if (this.story.body.pause) return this.story.body.body();
     return this.jobs.carrying ? { state: moving ? 'haul' : 'haulstill', hold: 'parcel' } : null;
   }
 
