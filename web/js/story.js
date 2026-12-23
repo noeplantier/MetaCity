@@ -8,6 +8,8 @@ import { drawPerson, drawProp, pill, NEAR, Crew, gait } from './characters.js';
 import { Drive } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Drunk, sobriety } from './drunk.js';
+import { Wellbeing } from './wellbeing.js';
+import { shapeOf, vitals } from './vitals.js';
 import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Atlas } from './atlas.js';
@@ -141,7 +143,8 @@ export class Story {
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.thanked = new Set();                             // errands already thanked for
     this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
-    this.playerTone = outfit(this.wardrobe.choice);
+    this.body = new Wellbeing(this);                      // hunger, thirst, breath, sleep, and what training does
+    this.playerTone = { ...outfit(this.wardrobe.choice), shape: shapeOf(this.body.f, this.body.who) };
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
     if (this.town.scene) this.makeStage();
@@ -196,7 +199,7 @@ export class Story {
 
   fresh() {
     const { x, z, yaw } = this.town.start;
-    return { x, z, yaw, quest: this.quests[0].id, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits(), social: social() };
+    return { x, z, yaw, quest: this.quests[0].id, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits(), social: social(), body: vitals() };
   }
 
   /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
@@ -269,6 +272,7 @@ export class Story {
       drink: sobriety(raw.drink),
       play: habits(raw.play),
       social: social(raw.social),
+      body: vitals(raw.body),                                          // health, hunger, thirst, training (vitals.js)
       ...(raw.city ? { city: cityLife(raw.city) } : {}),               // a scooter of one's own, meals, rides, errands
       ...(raw.fleet && typeof raw.fleet === 'object' && !Array.isArray(raw.fleet) ? { fleet: raw.fleet } : {}),       // where the vehicles were left
     };
@@ -295,6 +299,7 @@ export class Story {
     this.drive?.reset();
     this.bazaar.reset();
     this.drunk.reset();
+    this.body.reset();
     this.play.reset();
     this.watch.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000);
@@ -317,14 +322,15 @@ export class Story {
       if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
       if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
       if (event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(true); return; }
-      if (this.city.drawer.open) { if (event.code === 'Escape' || event.code === 'KeyG' || event.code === 'KeyB') { event.preventDefault(); this.city.drawer.hide(); } return; }
+      if (this.city.drawer.open) { if (event.code === 'Escape' || event.code === 'KeyG' || event.code === 'KeyB' || event.code === 'KeyJ') { event.preventDefault(); this.city.drawer.hide(); } return; }
       if (event.code === 'KeyG' && !this.talking) { event.preventDefault(); this.city.phone(); return; }
       if (event.code === 'KeyB') { event.preventDefault(); this.city.wallet(); return; }
+      if (event.code === 'KeyJ' && !this.talking) { event.preventDefault(); this.body.toggle(); return; }
       if (this.talking && event.code === 'KeyT') { event.preventDefault(); this.box.write(); return; }
       if (this.talking && event.code === 'KeyY') { event.preventDefault(); this.box.press(); return; }
       if (event.code === 'KeyC') { event.preventDefault(); this.atlas.show(true); }
       else if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
-      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
+      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.city.gym.now) this.city.gym.leave(); else if (this.body.pause) this.body.rise(); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
       else if (event.code === 'KeyP') this.picture();
       else if (event.code === 'KeyI') this.bazaar.show(!this.bazaar.open);
@@ -346,6 +352,7 @@ export class Story {
     $('story-mood').onclick = () => this.cycleMood();
     $('story-full').onclick = () => this.immerse(true);
     $('story-eye').onclick = () => this.toggleEyes();
+    $('story-vitals').onclick = () => this.body.toggle();
     $('story-restore').onclick = () => this.immerse(false);
     $('story-shutter').onclick = () => this.picture();
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.tookScreen) { this.tookScreen = false; this.immerse(false); } });
@@ -454,6 +461,7 @@ export class Story {
     const moved = driven !== null ? driven : taken || this.walk(dt);
     if (driven !== null || taken) { this.moving = false; this.speed = 0; }
     const busy = (this.lives ? this.lives.step(dt, now, this.talking && !this.remote ? this.talking.folk?.key || this.talking.id : null) : this.moveCrowd(dt)) | this.fauna.step(dt, now);
+    const spent = this.body.step(dt);
     this.bonds.pass(dt);
     this.sound.step(now);
     this.bazaar.step(dt);
@@ -468,7 +476,7 @@ export class Story {
     if (this.leaving && now > this.leaving) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
-    return moved || turned || !!busy || (this.stage?.lively || giddy || played || town ? 'alive' : false);
+    return moved || turned || !!busy || (this.stage?.lively || giddy || played || town || spent ? 'alive' : false);
   }
 
   turnCamera(dt) {
@@ -480,14 +488,14 @@ export class Story {
 
   walk(dt) {
     const go = this.intent();
-    const { pace, run, off } = this.drunk.gait();
+    const { pace: steady, run: able, off } = this.drunk.gait(), fit = this.body.gait(), pace = steady * fit.pace, run = able && fit.run;
     const held = this.drunk.held || this.city?.held || (this.play.now && this.play.now.id !== 'kite'), wants = go.mag > 0.05 && !held;
     if (held) this.speed = 0;
     if (wants) this.running = go.run && run && !this.city?.jobs.carrying;
     if (off) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
     const course = wants ? Math.atan2(go.dx, -go.dz) : this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
-    const aim = wants ? (this.running ? RUN : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))) : 0;
+    const aim = wants ? (this.running ? RUN * fit.top : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))) : 0;
     this.speed += Math.max(-dt * (this.speed > 2.4 ? 10 : 5.5), Math.min(dt * (this.running ? 6.5 : 4.2), aim - this.speed));
     this.heading = turnTo(this.heading, course, dt * (8.5 - 0.9 * Math.min(5, this.speed)));
     this.moving = wants || this.speed > 0.08;
@@ -565,7 +573,7 @@ export class Story {
     if (shown) { this.pose = shown; return; }
     const { x, z } = this.s, c = this.cam, w = this.w, ride = this.drive?.camera() || this.city?.camera();
     if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
-    if (this.eyes && !ride) { this.pose = this.eyeView(); return; }
+    if (this.eyes && !ride && !this.city.gym.now) { this.pose = this.eyeView(); return; }
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45);
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt), sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
@@ -595,7 +603,7 @@ export class Story {
     const { x, z } = this.s, c = this.cam, w = this.w, yaw = c.yaw;
     const fx = Math.sin(yaw), fz = -Math.cos(yaw), look = clamp(0.3 - c.pitch, -0.85, 0.75);
     const bob = this.moving ? -(0.012 + 0.004 * this.speed) * Math.cos(2 * this.phase) * Math.min(1, this.speed) : 0;
-    const eye = [x + fx * 0.16, w.ground(x, z) + (this.city.table.now ? 1.16 : 1.6) + bob, z + fz * 0.16];
+    const eye = [x + fx * 0.16, w.ground(x, z) + (this.city.table.now || this.body.pause ? (this.body.pause?.spot.ground ? 0.78 : 1.16) : 1.6) + bob, z + fz * 0.16];
     const pose = { eye, target: [eye[0] + fx * Math.cos(look) * 10, eye[1] + Math.sin(look) * 10, eye[2] + fz * Math.cos(look) * 10], near: 0.16 };
     if (this.play?.now?.id === 'kite') this.play.lookUp(pose);
     return pose;
@@ -658,9 +666,17 @@ export class Story {
 
   /// Plays someone else, or the same in other clothes (cast.js): seen at once, kept for next time.
   setCast(choice) {
-    this.playerTone = outfit(choice);
+    this.playerTone = { ...outfit(choice), shape: shapeOf(this.body.f, this.body.who) };
     this.crew?.setPlayer(this.playerTone);
     this.w.redraw();
+  }
+
+  /// The same person, a little stronger or rounder than yesterday.
+  setShape(shape) {
+    const was = this.playerTone.shape;
+    if (was && was.muscle === shape.muscle && was.fat === shape.fat) return;
+    this.playerTone = { ...this.playerTone, shape };
+    this.crew?.setPlayer(this.playerTone);
   }
 
   /// Follows mission `id` from now on. The one left keeps its step, to be taken up again later.
@@ -891,6 +907,7 @@ export class Story {
       el.classList.toggle('low', this.s.gauges[i] < LOW);
     });
     this.bazaar?.ui();
+    this.body?.ui();
   }
 
   // ------------------------------------------------------------------------------ painting
@@ -980,7 +997,7 @@ export class Story {
     const t = this.now / 1000, stride = phase => phase / (Math.PI * 2) * 1.15;             // seconds into the walk clip
     const moving = state => state === 'walk' || state === 'run';
     const mine = this.moving ? (this.speed > 2.3 ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? (this.saidUntil > this.now || !this.person(this.talking, this.remote) ? 'talk' : 'listen') : 'idle';
-    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, pace: this.speed / (mine === 'run' ? RUN : EASY), t, time: moving(mine) ? stride(this.phase) : t };
+    const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, breath: this.body.breath, phase: this.phase, pace: this.speed / (mine === 'run' ? RUN : EASY), t, time: moving(mine) ? stride(this.phase) : t };
     if (this.acting && (this.now > this.acting.until || this.speed > 0.5 || this.drive?.riding)) this.acting = null;
     if (mine !== 'walk' && mine !== 'run') {
       if (this.acting) Object.assign(you, { state: this.acting.state, clip: 'idle', phase: (this.now - this.acting.since) / 1000, hold: this.acting.hold });
@@ -989,7 +1006,7 @@ export class Story {
       const to = this.talking?.x !== undefined ? this.talking : this.near; if (to && to.x !== undefined && !to.till) you.gaze = to;
     }
     const ride = this.drive?.rider(), town = !ride && this.city?.body(moving(mine));
-    if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || town.sits && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); }
+    if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); }
     const speaking = this.speaking;
     return [you, ...this.crowd.map((n, i) => {
       if (n.life) { const a = this.lives.pose(n.life, t + i * 1.9, speaking); return { npc: n, ...a, clip: a.state === 'listen' ? 'idle' : a.state, time: moving(a.state) ? stride(a.phase) : a.t }; }
@@ -1036,7 +1053,7 @@ export class Story {
     props.push(...this.play.props(this.pose.eye), ...this.city.props());
     this.stage.rides?.gather(this);
     if (this.stage.rides?.ready) this.stage.rides.list.push(...this.city.rides());
-    props.push(...Crowd.loads(others), ...held([...actors, ...others]));
+    props.push(...Crowd.loads(others), ...held([...actors, ...others]), ...this.city.gym.things([...actors, ...others]));
     this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
     this.stage.frame(this.now, this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
@@ -1100,7 +1117,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;

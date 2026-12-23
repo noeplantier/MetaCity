@@ -9,9 +9,10 @@ import { drinks } from './story-tipsy.mjs';
 import { doings } from './story-doings.mjs';
 import { people } from './story-people.mjs';
 import { city } from './story-city.mjs';
+import { life } from './story-life.mjs';
 const root = path.resolve(process.argv[2] || 'web');   // the web/ folder to play: run from the worktree
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'story-play-'));   // captures go there, never into the repository
-const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the six other suites one by one
+const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the seven other suites one by one
 process.chdir(out);
 fs.mkdirSync('story-shots');
 console.log('captures in', out);
@@ -25,6 +26,7 @@ const drinking = alone ? idle : trading.then(() => drinks(root, check)).catch(er
 const doing = alone ? idle : driving.then(() => doings(root, check)).catch(error => check('the activities were played to the end', false, String(error)));
 const peopled = alone ? idle : doing.then(() => people(root, check)).catch(error => check('the people were talked with to the end', false, String(error)));
 const settling = alone ? idle : drinking.then(() => city(root, check)).catch(error => check('the town was visited to the end', false, String(error)));
+const living = alone ? idle : peopled.then(() => life(root, check)).catch(error => check('the body was looked after to the end', false, String(error)));
 const S = expr => t.run(`(() => { const s = __story; return JSON.stringify(${expr}); })()`).then(JSON.parse);
 const tp = (x, z, yaw = 0) => t.run(`(() => { const s = __story; s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`);
 const near = async id => { const n = await S(`s.npc('${id}') && { x: s.npc('${id}').x, z: s.npc('${id}').z }`); await tp(n.x, n.z + 2.6, 0); await t.sleep(500); };
@@ -199,6 +201,6 @@ try {
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);
   check('no console output in story mode', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
   check('no page errors', t.errors.length === 0, t.errors.slice(0, 3).join(' | '));
-} finally { await driving; await trading; await drinking; await doing; await peopled; await settling; await t.close(); }
+} finally { await driving; await trading; await drinking; await doing; await peopled; await settling; await living; await t.close(); }
 fs.writeFileSync('story-play.json', JSON.stringify(results, null, 1));
 console.log(results.filter(r => !r[1]).length ? 'FAILED: ' + results.filter(r => !r[1]).map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');

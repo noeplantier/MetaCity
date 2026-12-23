@@ -11,13 +11,13 @@ const TAU = Math.PI * 2, rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i
 const chance = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
 /// Colours by name, handed to `model` in the order they are first asked for.
-class Dye {
+export class Dye {
   constructor() { this.list = []; this.at = new Map(); }
   of(hex) { if (!this.at.has(hex)) { this.at.set(hex, this.list.length); this.list.push(rgb(hex)); } return this.at.get(hex); }
 }
 
 /// A soft sheet: `at(u, v)` for u and v from 0 to 1, seen from both sides, with the light of a curved thing. `dye(u, v)`: its colour.
-function sheet(o, at, nu, nv, dye) {
+export function sheet(o, at, nu, nv, dye) {
   const e = 1e-3, point = (i, j) => {
     const u = i / nu, v = j / nv, p = at(u, v), a = at(Math.min(1, u + e), v), b = at(Math.max(0, u - e), v), c = at(u, Math.min(1, v + e)), d = at(u, Math.max(0, v - e));
     const s = [0, 1, 2].map(k => a[k] - b[k]), t = [0, 1, 2].map(k => c[k] - d[k]), n = [s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]], l = Math.hypot(...n) || 1;
@@ -35,9 +35,10 @@ function sheet(o, at, nu, nv, dye) {
 const LETTERS = {
   A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110', I: '01110 00100 00100 00100 01110', J: '00111 00010 00010 10010 01100', K: '10010 10100 11000 10100 10010', M: '10001 11011 10101 10001 10001',
   O: '01110 10001 10001 10001 01110', R: '11110 10001 11110 10010 10001', S: '01111 10000 01110 00001 11110', T: '11111 00100 00100 00100 00100', U: '10001 10001 10001 10001 01110',
+  G: '01111 10000 10111 10001 01110', L: '10000 10000 10000 10000 11111', N: '10001 11001 10101 10011 10001', Y: '10001 01010 00100 00100 00100',
 };
 /// A word on the plane z = `z`, `high` tall, centred on x, its foot at y.
-function word(o, text, x, y, z, high, part) {
+export function word(o, text, x, y, z, high, part) {
   const px = high / 5, left = x - (text.length * 6 - 1) * px / 2;
   [...text].forEach((c, k) => (LETTERS[c] || '').split(' ').forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
@@ -61,7 +62,7 @@ function shirt(o, x, y, z, turn, k, dye, wood) {
 }
 
 /// A folded cloth on a pile.
-const folded = (o, x, y, z, w, d, part) => { lump(o, x, y + 0.017, z, w / 2, 0.02, d / 2, part, 4, 14); brick(o, x - w * 0.42, x + w * 0.42, y + 0.004, y + 0.032, z - d * 0.4, z + d * 0.46, part); };
+export const folded = (o, x, y, z, w, d, part) => { lump(o, x, y + 0.017, z, w / 2, 0.02, d / 2, part, 4, 14); brick(o, x - w * 0.42, x + w * 0.42, y + 0.004, y + 0.032, z - d * 0.4, z + d * 0.46, part); };
 
 /// The roof of a kiosk: palm thatch laid in courses over a light frame, its edge uneven.
 function roof(o, dye, w, front, back, high, low) {

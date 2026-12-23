@@ -90,6 +90,13 @@
 - Island Story's town life hangs from `web/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
   (`table.js`), rides (`hail.js`), errands (`jobs.js`), streets (`streets.js`), all shown in one panel (`drawer.js`).
   Notes and coins are the game's own values, never a real rupiah's; the ride company « Kaki Angin » is made up.
+- The visitor's body in the Island Story: `vitals.js` is the rules alone (hunger, thirst, breath, tiredness, health, fitness,
+  muscle, fat; no page, tested in Node), `wellbeing.js` the body in the town (rings on the card, breathing, pause, night, page
+  « Ton corps » on J), `physique.js` what training does to the figure (at 0 not a vertex moves). `body.js` is something else: the
+  sculpt. The gym is `gymyard.js` (where each machine stands), `gymware.js` (their models), `training.js` (poses; the bar
+  follows the palms), `gym.js` (pass, sets, book). A place at a machine is a `gear` spot in `GYM_SPOTS`, a movement an act with
+  `train` in `lives.js`. Any new food needs a line in `FOOD`. Suite: `node tools/story-life.mjs web`; never run two at once
+  beside each other, four 3D browsers make the machine too slow to judge.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look
   profiles in `web/js/look.js`: loud vertical signboards (`shopSign` in the worker, 40 % of mid-rises), green

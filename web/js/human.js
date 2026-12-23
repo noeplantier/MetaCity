@@ -5,6 +5,7 @@
 // normal, colour, material, bone, other bone, its weight). Hair is hair.js, what is worn on the head is headwear.js.
 
 import { earOf, faceOf, hollows, shapeFace } from './features.js';
+import { physique } from './physique.js';
 
 const BASE = new URL('../assets/human/', import.meta.url);
 let shared = null;
@@ -106,6 +107,7 @@ export function dressHuman(h, d, { FLAT }) {
     const f = isHead(i) ? 1 : k;
     P[i * 3] = pos[i * 3] / 1e4 * f; P[i * 3 + 1] = pos[i * 3 + 1] / 1e4; P[i * 3 + 2] = pos[i * 3 + 2] / 1e4 * (0.5 + 0.5 * f);
   }
+  if (d.look?.shape) physique(P, ns, bone, other, weight, d.look.shape);
   restHands(P, ns, bone, index);
   const meta = { ...h.meta, ...shapeFace(P, n, isHead, h.meta, faceOf(d.look?.who, d.look?.body === 'woman')), ear: earOf(P, ns, isHead) };      // someone's own face
   N.set(normals(P, index, lash));

@@ -6,6 +6,7 @@ import { OUTFIT_PRICE, PIECES, STYLES, mayWear } from './cast.js';
 import { NAMES } from './riding.js';
 import { button, esc } from './drawer.js';
 import { picture } from './townware.js';
+import { DESK } from './gymyard.js';
 
 /// What the warung serves, and what one is told of it.
 export const MENU = {
@@ -30,6 +31,7 @@ export const STORES = {
     motor: { name: 'Les scooters d’Agus', what: 'Scooters d’occasion', keeper: 'agus', x: -688.1, z: 218.6, r: 1.9, label: 'Voir les scooters à vendre', text: 'Un scooter à toi : il reste où tu le laisses, et Agus te le ramène.', motors: true, dear: 1 },
     papan: { name: 'L’atelier de Made', what: 'Surf', keeper: 'made', x: -860, z: 790, r: 0, text: 'Lycra, short, bandana et wax. Les planches, ce sera pour plus tard.', clothes: ['surf', 'celana-ombak', 'ikat-kepala'], goods: ['lilin', 'air'], dear: 1 },
     warung: { name: 'Le warung d’Ayu', what: 'Cuisine balinaise', keeper: 'ayu', x: -674, z: 170.5, r: 0, text: 'Assieds-toi sur un tabouret libre : la carte vient à toi, Dewi aussi.', table: true, dear: 1 },
+    sasana: { name: 'Sasana Karang', what: 'Salle de sport', keeper: 'gita', x: DESK.x, z: DESK.z, r: 1.7, label: 'Voir l’accueil', text: 'Barres, machines, tapis de course et vent du large. Un pass à la journée, à la semaine ou au mois.', gym: true, goods: ['air', 'kelapa', 'pisang'], dear: 1.1 },
   },
 };
 /// Agus's scooters: the body each has (riding.js), and what it costs second hand.
@@ -78,13 +80,13 @@ export class Stores {
     const [id, p] = Object.entries(this.list).find(([, s]) => s.keeper === (who.id || who.key)) || [];
     if (!id) return [];
     if (p.table) return [{ label: 'Manger ici', go: () => { this.city.table.keep(); return null; } }];
-    return [{ label: p.motors ? 'Tu vends des scooters ?' : p.clothes === 'all' ? 'Je peux essayer ?' : 'Voir la boutique', go: () => { this.enter(id); return null; } }];
+    return [{ label: p.gym ? 'Je voudrais un pass' : p.motors ? 'Tu vends des scooters ?' : p.clothes === 'all' ? 'Je peux essayer ?' : 'Voir la boutique', go: () => { this.enter(id); return null; } }];
   }
 
   enter(id) {
     const p = this.list[id], st = this.story;
     if (p.r) st.heading = Math.atan2(st.s.x - p.x, -(st.s.z - p.z)) + 0;
-    this.city.drawer.show(p.motors ? this.garage(id) : this.shop(id));
+    this.city.drawer.show(p.motors ? this.garage(id) : p.gym ? this.city.gym.desk(id) : this.shop(id));
   }
 
   short(ask) { this.story.toast(`Il te manque ${rp(ask - this.eco.balance)}. Le distributeur est à côté du warung.`, 3600); }

@@ -7,7 +7,7 @@ import { button, esc } from './drawer.js';
 /// What each kind of movement is called, and which filter it answers to.
 export const LABELS = {
   pay: ['Achat', 'shop'], receive: ['Reçu', 'in'], work: ['Travail', 'in'], reward: ['Récompense', 'in'], meal: ['Repas', 'food'], delivery: ['Repas livré', 'food'], clothes: ['Vêtements', 'shop'], vehicle: ['Véhicule', 'road'],
-  ride: ['Course', 'road'], fuel: ['Carburant', 'road'], tip: ['Pourboire', 'other'], gift: ['Don', 'other'], atm: ['Retrait', 'other'], fee: ['Frais', 'other'], fine: ['Amende', 'other'], care: ['Soins', 'other'],
+  gym: ['Salle de sport', 'other'], ride: ['Course', 'road'], fuel: ['Carburant', 'road'], tip: ['Pourboire', 'other'], gift: ['Don', 'other'], atm: ['Retrait', 'other'], fee: ['Frais', 'other'], fine: ['Amende', 'other'], care: ['Soins', 'other'],
 };
 export const FILTERS = [['all', 'Tout'], ['in', 'Gagné'], ['food', 'Repas'], ['shop', 'Boutiques'], ['road', 'Transport'], ['other', 'Autres']];
 

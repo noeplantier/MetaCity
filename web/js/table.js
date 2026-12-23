@@ -1,6 +1,5 @@
 // Island Story: a table at the warung. One takes a free stool, looks at the menu, orders; Dewi or Ayu brings it; one eats
-// with the right hand, as here; the bill comes when one gets up. What was eaten is written down (city.s.meals, city.s.ate),
-// for the day the game keeps count of hunger.
+// with the right hand, as here; the bill comes when one gets up. What was eaten feeds the body (wellbeing.js).
 import { GOODS, rp } from './economy.js';
 import { DRINKS, MENU } from './stores.js';
 import { button, esc } from './drawer.js';
@@ -128,7 +127,7 @@ export class Table {
     const st = this.story, drink = isDrink(plate.id);
     plate.left = drink ? 0 : plate.left - 0.5;
     if (plate.left > 0) return;
-    st.drunk.eat(drink ? 'drink' : 'food');
+    st.drunk.eat(drink ? 'drink' : 'food'); st.body.feed(plate.id);
     this.city.s.ate = Math.round(this.eco.s.clock);
     if (!drink) { this.city.s.meals++; st.toast(`${GOODS[plate.id].name} : enak !`, 2200); }
   }

@@ -1,0 +1,237 @@
+// Island Story: a body that lives. Hunger, thirst, breath, tiredness and health answer to what one does, to the hour and to
+// the heat; training, food and rest change the body itself, slowly, over days of play. This file is the rules alone: no
+// page, no picture. body.js is taken by the sculpt; the visitor's own body in the town is wellbeing.js, the gym is gym.js.
+//
+// Everything is out of a hundred. `food` and `water` are what is left (hunger and thirst are what is missing), `energy` the
+// breath one has for running or lifting, `tired` what only rest takes away. Figures are the game's, not medical advice.
+
+export const DAY = 2400;                                      // seconds of play in a day of the island
+export const LOW = 25, EMPTY = 8;
+export const SPENT = 0, FRESH = 24;                           // out of breath at nothing left; running again past this much
+const clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v));
+const HOT = { day: 1, golden: 0.62, evening: 0.3 };
+
+/// The five as they arrive: fitness, muscle and fat, each from 0 to 100.
+export const FRAMES = {
+  komang: { fit: 40, muscle: 42, fat: 34 }, kadek: { fit: 42, muscle: 36, fat: 36 }, rafi: { fit: 34, muscle: 34, fat: 30 },
+  lea: { fit: 34, muscle: 32, fat: 36 }, jake: { fit: 54, muscle: 54, fat: 28 },
+};
+const WOMEN = new Set(['kadek', 'lea']), TALL = { komang: 1.7, kadek: 1.61, rafi: 1.66, lea: 1.66, jake: 1.78 };
+
+/// What a mouthful brings: food, water, energy at once, and protein, which muscle is made of.
+export const FOOD = {
+  nasi: { food: 58, water: 6, energy: 14, protein: 30 }, sate: { food: 38, water: 3, energy: 10, protein: 46 }, betutu: { food: 52, water: 4, energy: 12, protein: 52 },
+  ikan: { food: 36, water: 5, energy: 8, protein: 48 }, tipat: { food: 42, water: 6, energy: 12, protein: 24 }, beras: { food: 40, water: 4, energy: 12, protein: 10 },
+  injin: { food: 28, water: 6, energy: 16, protein: 8 }, laklak: { food: 18, water: 2, energy: 14, protein: 4 }, keripik: { food: 14, water: -3, energy: 8, protein: 2 },
+  manggis: { food: 14, water: 12, energy: 8, protein: 2 }, pisang: { food: 18, water: 5, energy: 14, protein: 3 }, rambutan: { food: 12, water: 12, energy: 7, protein: 2 },
+  jeruk: { food: 5, water: 40, energy: 9, protein: 1 }, air: { food: 0, water: 55, energy: 4, protein: 0 }, kelapa: { food: 6, water: 52, energy: 10, protein: 1 }, kopi: { food: 1, water: 14, energy: 20, protein: 0 },
+};
+/// Alcohol fills nobody: it dries, it tires, and it is fat in the end.
+const DRUNK = { food: 2, water: -7, energy: -6, protein: 0 };
+
+const number = (v, or, a = 0, b = 100) => (Number.isFinite(v) ? clamp(v, a, b) : or);
+const object = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+/// One of the five as they are now: `lift` and `run` are the training the body has not answered yet.
+export function frame(raw, who) {
+  const r = object(raw), base = FRAMES[who] || FRAMES.komang;
+  return { fit: number(r.fit, base.fit), muscle: number(r.muscle, base.muscle), fat: number(r.fat, base.fat), lift: number(r.lift, 0, 0, 3), run: number(r.run, 0, 0, 3) };
+}
+
+/// One line of the training book: { d, ex, kg, n, m, s }: the day, the exercise, the load, how many, metres and seconds.
+const line = l => {
+  const r = object(l);
+  return typeof r.ex === 'string' && /^[a-z]{2,12}$/.test(r.ex) && Number.isFinite(r.d) ? { d: Math.max(1, Math.floor(r.d)), ex: r.ex, kg: number(r.kg, 0, 0, 400), n: Math.floor(number(r.n, 0, 0, 200)), m: Math.round(number(r.m, 0, 0, 1e5)), s: Math.round(number(r.s, 0, 0, 1e5)) } : null;
+};
+export const BOOK = 60;
+
+/// The body read back from a save. A save from before it had one starts rested and fed; anything odd falls back.
+export function vitals(raw) {
+  const r = object(raw);
+  return {
+    health: number(r.health, 100), food: number(r.food, 82), water: number(r.water, 84), energy: number(r.energy, 100), tired: number(r.tired, 12), protein: number(r.protein, 40),
+    slept: number(r.slept, 0, 0, 1e9),                                                       // seconds that went by asleep: they count as time, not as play
+    who: Object.fromEntries(Object.entries(object(r.who)).filter(([id]) => FRAMES[id]).map(([id, f]) => [id, frame(f, id)])),
+    pass: number(r.pass, 0, 0, 1e9),                                                         // the moment the gym's membership ends
+    book: Array.isArray(r.book) ? r.book.map(line).filter(Boolean).slice(-BOOK) : [],
+    best: Object.fromEntries(Object.entries(object(r.best)).filter(([ex, v]) => /^[a-z]{2,12}$/.test(ex) && Number.isFinite(v) && v > 0).map(([ex, v]) => [ex, Math.min(v, 1e5)])),
+    load: Object.fromEntries(Object.entries(object(r.load)).filter(([ex, v]) => /^[a-z]{2,12}$/.test(ex) && Number.isFinite(v) && v > 0).map(([ex, v]) => [ex, Math.min(v, 400)])),
+  };
+}
+export const frameOf = (s, who) => (s.who[who] ||= frame(null, who));
+
+/// How hot it feels, 0 to 1: the hour, and whether there is a roof overhead.
+export const heatOf = (sky, shade = false) => (HOT[sky] ?? 1) * (shade ? 0.6 : 1);
+
+/// The most breath one can get back as things stand: tiredness, hunger and thirst take their part.
+export const ceiling = s => clamp(100 - s.tired * 0.42 - Math.max(0, LOW - s.food) * 1.1 - Math.max(0, LOW - s.water) * 1.4, 18, 100);
+
+/// Lets `dt` seconds go by. `how`: { speed, running, effort (0 to 1, at the gym), rest (0 standing, 1 sitting, 2 lying), sky, shade,
+/// drunk (0 to 100) }. `f` is the frame of the one played.
+export function live(s, f, dt, how = {}) {
+  const run = how.running ? 1 : 0, walk = !run && how.speed > 0.4 ? 1 : 0, effort = clamp(how.effort || 0, 0, 1), rest = how.rest || 0, heat = heatOf(how.sky, how.shade), k = dt;
+  const burn = (rest ? 0.75 : 1) + 0.35 * walk + 1.7 * run + 1.9 * effort;
+  s.food = clamp(s.food - burn * k / 27);
+  s.water = clamp(s.water - ((rest ? 0.8 : 1) + 0.3 * walk + 2 * run + 2 * effort) * (0.7 + 0.75 * heat) * k / 28);
+  s.protein = clamp(s.protein - k / 24);
+  const top = ceiling(s), fuel = s.food > EMPTY && s.water > EMPTY ? 1 : 0.5;
+  if (run) s.energy = clamp(s.energy - k / (0.62 + f.fit * 0.0135) * (1 + 0.3 * heat));
+  else if (!effort && s.energy < top) s.energy = Math.min(top, s.energy + k / 0.62 * (0.6 + f.fit / 125) * fuel * [walk ? 0.45 : 1, 1.7, 2.2][rest]);
+  else if (s.energy > top) s.energy = Math.max(top, s.energy - k / 0.9);
+  s.tired = clamp(s.tired + (rest ? [0, -13, -22][rest] : 1 + 0.2 * walk + 2.4 * run + 1.6 * effort) * k / 54);
+  s.winded = s.energy <= SPENT + 0.5 ? true : s.energy > FRESH ? false : !!s.winded;
+  // health goes when nothing is left, and comes back with food, water and rest
+  const hurts = (s.water <= 0 ? 1.7 : 0) + (s.food <= 0 ? 1 : 0) + (s.tired >= 100 ? 0.6 : 0) + ((how.drunk || 0) > 90 ? 0.8 : 0);
+  s.health = clamp(s.health + (hurts ? -hurts : s.food > LOW && s.water > LOW && s.tired < 88 ? 1 + rest : 0) * k / 15);
+  // the body answers to what it was given: a little at a time, better fed and rested than not
+  settle(s, f, dt * (rest ? 1 + 0.5 * rest : 1));
+  const day = dt / DAY;
+  f.fit = clamp(f.fit + (run ? 0 : -0.35 * day), 5);
+  f.muscle = clamp(f.muscle - (s.food <= 0 ? 1.4 : f.lift > 0 ? 0 : 0.12) * day, 5);
+  f.fat = clamp(f.fat + ((s.food > 72 && burn <= 1 ? 0.7 : 0) - (s.food < 35 ? 0.9 : 0.15) - 26 * run - 14 * effort) * day, 3);
+  return s;
+}
+
+/// Training turns into fitness and muscle while the hours go by, `dt` seconds of them.
+export function settle(s, f, dt) {
+  const care = (s.food > LOW ? 1 : 0.35) * (0.5 + 0.5 * s.protein / 100) * (s.tired < 82 ? 1 : 0.6), rate = dt / (DAY * 0.7);
+  const lift = Math.min(f.lift, rate), run = Math.min(f.run, rate);
+  f.lift -= lift; f.run -= run;
+  f.muscle = clamp(f.muscle + lift * care * 1.9 * (1 - f.muscle / 108));
+  f.fit = clamp(f.fit + (run + lift * 0.3) * (0.6 + 0.4 * care) * 2.4 * (1 - f.fit / 108));
+}
+
+/// Eats or drinks `id`. What does not fit in is stored: that is where fat comes from. Returns what it did.
+export function eat(s, f, id, alcohol = false) {
+  const g = alcohol ? DRUNK : FOOD[id];
+  if (!g) return null;
+  const over = Math.max(0, s.food + g.food - 100), was = { food: s.food, water: s.water, energy: s.energy };
+  s.food = clamp(s.food + g.food); s.water = clamp(s.water + g.water); s.protein = clamp(s.protein + g.protein);
+  s.energy = clamp(s.energy + Math.min(g.energy, Math.max(0, ceiling(s) - s.energy) + (g.energy < 0 ? g.energy : 0)));
+  if (id === 'kopi') s.tired = clamp(s.tired - 8);
+  f.fat = clamp(f.fat + over * 0.008 + (alcohol ? 0.08 : 0), 3);
+  return { food: s.food - was.food, water: s.water - was.water, energy: s.energy - was.energy, over };
+}
+
+/// Sleeps `hours` of the island's: tiredness goes, hunger and thirst come, and the body builds.
+export function sleep(s, f, hours) {
+  const secs = hours / 24 * DAY;
+  s.slept += secs;
+  s.tired = clamp(s.tired - hours * 13); s.food = clamp(s.food - hours * 3.4, 4); s.water = clamp(s.water - hours * 4.2, 4);
+  s.health = clamp(s.health + hours * 3);
+  settle(s, f, secs * 2.2);
+  s.energy = ceiling(s); s.winded = false;
+  return s;
+}
+
+export const wound = (s, points) => { s.health = clamp(s.health - points, 1); };
+
+/// How one gets about in this state: whether one may run, how slow the walk is, how fast one is at best.
+export function gaitOf(s, f) {
+  const weak = s.food < EMPTY || s.water < EMPTY || s.health < 30 || s.tired > 93;
+  return { run: !s.winded && s.health > 18, pace: weak ? 0.84 : 1, top: 0.948 + f.fit * 0.0013 };
+}
+
+/// The body in figures: height in metres, weight, muscle in kilos, fat as a share of the weight.
+export function figures(f, who) {
+  const h = TALL[who] || 1.7, woman = WOMEN.has(who), size = (h / (woman ? 1.63 : 1.72)) ** 2.4, share = (woman ? 15.5 : 7.5) + f.fat * 0.27, muscle = (woman ? 18.6 + f.muscle * 0.105 : 25.4 + f.muscle * 0.17) * size;
+  return { height: h, muscle, share, weight: ((woman ? 20.6 : 26.6) * size + muscle) / (1 - share / 100) };
+}
+
+/// How the body shows it, for the mesh: muscle and fat from -1 to 1 around the one MakeHuman gave them, in steps too small to see.
+export const STEPS = 16;
+export function shapeOf(f, who) {
+  const base = FRAMES[who] || FRAMES.komang, step = v => Math.round(clamp(v, -1, 1) * STEPS) / STEPS;
+  return { muscle: step((f.muscle - base.muscle) / 45), fat: step((f.fat - base.fat) / 45) };
+}
+
+/// The state one is in, in a word and out of a hundred.
+export function condition(s, f) {
+  const score = Math.round(clamp(f.fit * 0.42 + f.muscle * 0.3 + (100 - Math.abs(f.fat - 28) * 1.7) * 0.28));
+  const word = s.health < 30 ? 'Mal en point' : s.tired > 85 ? 'Au bout du rouleau' : score > 74 ? 'Taille athlète' : score > 58 ? 'Très en forme' : score > 44 ? 'En forme' : 'Un peu rouillé';
+  return { score, word };
+}
+
+/// What the body asks for, the most pressing first: { id, level (1 to say, 2 to warn), text }.
+export function needs(s, drunk = 0, heat = 0) {
+  const out = [], say = (id, level, text) => out.push({ id, level, text });
+  if (s.health < 30) say('health', 2, 'Tu tiens à peine debout : mange, bois, repose-toi');
+  if (s.water < EMPTY) say('water', 2, 'Déshydratation : bois tout de suite'); else if (s.water < LOW) say('water', 1, heat > 0.6 ? 'Bouche sèche : il fait chaud, bois' : 'Tu as soif');
+  if (s.food < EMPTY) say('food', 2, 'Le ventre vide : trouve à manger'); else if (s.food < LOW) say('food', 1, 'Tu as faim');
+  if (s.tired > 90) say('tired', 2, 'Épuisement : il faut dormir'); else if (s.tired > 72) say('tired', 1, 'Tu fatigues : assieds-toi un moment');
+  if (s.winded) say('energy', 1, 'À bout de souffle');
+  if (drunk >= 50) say('drunk', 2, 'Trop bu pour conduire');
+  return out.sort((a, b) => b.level - a.level);
+}
+
+// ------------------------------------------------------------------------------------------------ training
+
+/// What one can do at the gym. `max`: the heaviest single lift as a share of the body's weight, for a man and a woman of full
+/// muscle; without it the body is the load and `reps` says how many. `group`: what it works. `step`: kilos between two loads.
+export const LIFTS = {
+  bench: { name: 'Développé couché', group: 'Pectoraux, triceps', max: [1.45, 0.86], step: 5, least: 20, gear: 'Barre' },
+  dead: { name: 'Soulevé de terre', group: 'Dos, fessiers, cuisses', max: [2.3, 1.75], step: 5, least: 30, gear: 'Barre' },
+  curl: { name: 'Curl haltères', group: 'Biceps', max: [0.3, 0.19], step: 1, least: 3, gear: 'La paire, chacun' },
+  press: { name: 'Développé militaire', group: 'Épaules', max: [0.42, 0.26], step: 1, least: 4, gear: 'La paire, chacun' },
+  pull: { name: 'Tirage vertical', group: 'Dos, biceps', max: [1.35, 0.95], step: 5, least: 15, gear: 'Poulie' },
+  legs: { name: 'Extension des jambes', group: 'Cuisses', max: [1.25, 1.0], step: 5, least: 15, gear: 'Machine' },
+  pushup: { name: 'Pompes', group: 'Pectoraux, bras', reps: [6, 0.42], gear: 'Poids du corps' },
+  crunch: { name: 'Relevés de buste', group: 'Abdominaux', reps: [12, 0.4], gear: 'Poids du corps' },
+};
+/// And what is done by the clock.
+export const TIMED = { run: { name: 'Tapis de course', group: 'Souffle' }, stretch: { name: 'Étirements', group: 'Récupération' } };
+
+/// The heaviest one could lift once, in kilos.
+export function maxOf(ex, f, who) {
+  const l = LIFTS[ex];
+  return l?.max ? figures(f, who).weight * l.max[WOMEN.has(who) ? 1 : 0] * (0.34 + 0.66 * f.muscle / 100) : 0;
+}
+
+/// How many times, fresh: with `kg` in hand, or the body alone.
+export function repsAt(ex, f, who, kg = 0) {
+  const l = LIFTS[ex];
+  if (l.reps) return Math.max(3, Math.round(l.reps[0] + f.muscle * l.reps[1] * (WOMEN.has(who) && ex === 'pushup' ? 0.6 : 1) - Math.max(0, f.fat - 40) * 0.12));
+  return Math.max(0, Math.min(30, Math.round(30 * (maxOf(ex, f, who) / kg - 1))));
+}
+
+const near = (kg, l) => Math.max(l.least, Math.round(kg / l.step) * l.step);
+/// A load for eight to ten clean ones.
+export const advised = (ex, f, who) => (LIFTS[ex].max ? near(maxOf(ex, f, who) * 0.76, LIFTS[ex]) : 0);
+/// One more or one less step of weight, never past what the body could lift once.
+export function heavier(ex, f, who, kg, by) {
+  const l = LIFTS[ex];
+  return l.max ? clamp(kg + by * l.step, l.least, Math.max(l.least, Math.floor(maxOf(ex, f, who) / l.step) * l.step)) : 0;
+}
+
+/// What one repetition costs in breath, and what it asks of the muscle. `rhythm`, 0 to 1: how well it was timed.
+export function rep(s, f, ex, who, kg, rhythm = 0.5) {
+  const n = repsAt(ex, f, who, kg), l = LIFTS[ex], hard = l.max ? clamp(kg / (maxOf(ex, f, who) || 1), 0, 1) : clamp(1 - n / 60, 0.3, 0.7);
+  if (s.energy < 4 || !n) return { done: false, hard };
+  s.energy = clamp(s.energy - 92 / (n + 0.6) * (1.12 - 0.24 * rhythm)); s.tired = clamp(s.tired + 0.16); s.water = clamp(s.water - 0.1); s.food = clamp(s.food - 0.05); f.fat = clamp(f.fat - 0.004, 3);
+  f.lift = Math.min(3, f.lift + 0.02 * (0.35 + hard) * (0.7 + 0.6 * rhythm) * (f.lift > 1.3 ? 0.25 : 1));            // past a point, more is only tiredness
+  return { done: true, hard };
+}
+
+/// `dt` seconds on the belt at `v` metres a second.
+export function treadmill(s, f, dt, v) {
+  const hard = clamp((v - 1.2) / 3.2, 0, 1.2);
+  s.energy = clamp(s.energy - dt * (hard * 100 / (70 + f.fit * 1.5)));
+  f.run = Math.min(3, f.run + dt * hard * 0.0042 * (f.run > 1.4 ? 0.25 : 1));
+  return s.energy > 1;
+}
+
+/// Writes a set down. Returns true when it is a best.
+export function note(s, l) {
+  s.book.push(l);
+  if (s.book.length > BOOK) s.book.splice(0, s.book.length - BOOK);
+  const mark = l.ex === 'run' ? l.m : l.ex === 'stretch' ? 0 : l.kg ? Math.round(l.kg * (1 + l.n / 30) * 10) / 10 : l.n, was = s.best[l.ex] || 0;
+  if (mark <= was) return false;
+  s.best[l.ex] = mark;
+  return was > 0;
+}
+
+/// The gym's prices: how many of the island's days, for how much.
+export const PASSES = { jour: { name: 'À la journée', days: 1, price: 45000 }, semaine: { name: 'La semaine', days: 7, price: 190000 }, mois: { name: 'Le mois', days: 30, price: 520000 } };
+export const dayOf = time => Math.floor(time / DAY) + 1;
+/// The membership after paying for `id` at `time`: what was left is kept.
+export const extended = (until, time, id) => Math.max(until, time) + PASSES[id].days * DAY;
