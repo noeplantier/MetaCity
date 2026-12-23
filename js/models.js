@@ -401,8 +401,8 @@ export class Stage {
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) this.layer.register(name, make());
     const r = this.layer.renderer;
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
-    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden()), this.world.streets);
-    if (r.scene) this.refined = new Refined(r, this.world.things);
+    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets);
+    if (r.scene) this.refined = new Refined(r, this.world.things, this.world.wares);
     if (r.scene) this.rides = new Rides(r);
     this.arrange();
     this.settle();

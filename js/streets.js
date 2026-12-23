@@ -9,7 +9,8 @@ export const PACE = {
   car: [0, 4, 7.5, 9.5, 11.5, 13, 13, 13, 0, 0, 0],
   foot: [1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 0],
 };
-const HALF = [0.9, 1.9, 3.25, 4.25, 5.25, 6.5, 7, 7.5, 2.75, 2, 2], CELL = 40;
+/// Half the width of each class, a little over what roads.js lays.
+const HALF = [0.9, 1.7, 2.5, 3.6, 4.5, 6.1, 6.6, 7.1, 2.75, 2, 2], CELL = 40;
 const PULL = { moto: 1.7, car: 1.4 }, BRAKE = { moto: 2.3, car: 2.1 }, SIDEWAYS = { moto: 3, car: 2.3 };        // m/s²
 
 /// A list of [cost, node] that gives back the cheapest first.
