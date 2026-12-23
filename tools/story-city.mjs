@@ -24,6 +24,7 @@ async function visit(root, check, name, mobile, play) {
 }
 
 const shops = check => async ({ t, R, J, open, click, at, E, text, rich }) => {
+  await streets(check, { R });
   await t.hold('KeyB', 40); await t.sleep(200);
   check('city: the wallet opens on its key, with made-up notes', (await text('#town-scroll')).includes('Rp 150.000') && await R('document.querySelectorAll("#town-scroll .note").length > 0'));
   await t.hold('Escape', 40); await t.sleep(150);
@@ -100,6 +101,28 @@ const roads = check => async ({ t, R, J, click, at, text, rich }) => {
   await R('(() => { const a = __story.atlas; a.select(a.marks.find(m => m.kind === "shop")); })()'); await t.sleep(300);
   check('city: the map tells what a ride to a shop costs', /Rp/.test(await text('#atlas-trip')), (await text('#atlas-trip')).slice(0, 90));
   await t.hold('Escape', 40);
+};
+
+/// The streets as they are drawn: every parked vehicle and every thing left lying about is off the road and out of the
+/// walls, no street runs through a house, and what lies there stops one.
+const streets = async (check, { R }) => {
+  const r = JSON.parse(await R(`(async () => {
+    const s = __story, w = s.w, A = s.town.area, F = __renderer().field, inA = (x, z) => x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ;
+    const [{ KINDS }, { FLAT }, { stations }] = await Promise.all([import('./js/traffic.js'), import('./js/streetware.js'), import('./js/roads.js')]), half = { scooter: [0.95, 0.34], car: [2.15, 0.9], suv: [2.35, 0.97], van: [2.45, 0.97] };
+    const P = w.streets.pick, open = (x, z) => { for (let i = 0; i + 1 < P.starts.length; i++) if (!(P.heights[i] > 0)) { let odd = false; for (let a = P.starts[i], b = P.starts[i + 1] - 1; a < P.starts[i + 1]; b = a++) { const ax = P.coords[a * 2], az = P.coords[a * 2 + 1], bx = P.coords[b * 2], bz = P.coords[b * 2 + 1]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd; } if (odd) return true; } return false; };       // a temple's ground: a street may end on it
+    const o = { things: 0, road: 0, house: 0, parked: 0, onRoad: 0, inHouse: 0, clash: 0, scooters: 0, rowsOnRoad: 0, shut: 0, lift: 0 }, sample = [];
+    for (const [name, l] of Object.entries(w.wares)) if (!FLAT.has(name)) for (let i = 0; i < l.length; i += 7) if (inA(l[i], l[i + 2])) { o.things++; if (F.road(l[i], l[i + 2]) > 0.3) o.road++; if (w.solid(l[i], l[i + 2])) o.house++; if (name === 'bensin') sample.push([l[i], l[i + 2]]); }
+    for (const it of w.traffic.items) { const p = it.spot, h = half[KINDS[it.kind]]; if (!p || !inA(p.x, p.z)) continue; o.parked++; let r = 0, b = 0, c = 0; for (const u of [-1, 0, 1]) for (const v of [-1, 1]) { const x = p.x + p.dx * h[0] * u - p.dz * h[1] * v, z = p.z + p.dz * h[0] * u + p.dx * h[1] * v; if (F.road(x, z) > 0.3) r = 1; if (w.solid(x, z)) b = 1; if (s.obstacles.hit(x, z, -0.05)) c = 1; } o.onRoad += r; o.inHouse += b; o.clash += c; }
+    const l = w.things.scooter; for (let i = 0; i < l.length; i += 7) if (inA(l[i], l[i + 2])) { o.scooters++; if (F.road(l[i], l[i + 2]) > 0.1) o.rowsOnRoad++; }
+    for (const y of stations(w.streets.lanes, w.streets.pick, w.streets.floors)) if (y.kind) for (const [x, z, nx, nz, a, b] of y.points) if (inA(x, z)) { let n = 0, k = 0; for (let q = a + 0.15; q < b; q += 0.3) { n++; if (w.solid(x + nx * q, z + nz * q) && !open(x + nx * q, z + nz * q)) k++; } if (k > n * 0.35) o.shut++; }
+    for (const v of w.streets.lanes.lift) if (v > 0 && v < 1) o.lift++;
+    o.stops = sample.filter(([x, z]) => s.obstacles.hit(x, z, 0.3)).length + '/' + sample.length; return JSON.stringify(o);
+  })()`, 30000));
+  const say = JSON.stringify(r), [stop, all] = r.stops.split('/').map(Number);
+  check('streets: what lies about is there, off the road and out of the houses', r.things > 1500 && r.road <= r.things * 0.01 && r.house === 0, say);
+  check('streets: parked vehicles stand clear of the road, the walls and everything else', r.parked > 150 && r.onRoad <= 3 && r.inHouse === 0 && r.clash === 0, say);
+  check('streets: scooters keep off the road; no street goes through a house or up onto a slab', r.scooters > 800 && r.rowsOnRoad <= 3 && r.shut === 0 && r.lift === 0, say);
+  check('streets: one walks into what one sees', all > 40 && stop === all, r.stops);
 };
 
 const phone = check => async ({ t, R, J, text }) => {

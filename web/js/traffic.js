@@ -407,6 +407,7 @@ export class Traffic {
 
   /// Where an item is and which way it looks, before `fill` has ever placed it.
   place(item) {
+    if (item.spot) return [item.spot.x, item.spot.z, item.spot.dx, item.spot.dz];
     const p = along(item.path, item.s), q = along(item.path, Math.min(item.path.length, item.s + 0.5)), r = along(item.path, Math.max(0, item.s - 0.5));
     const l = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1, dx = (q[0] - r[0]) / l * item.dir, dz = (q[1] - r[1]) / l * item.dir;
     return [p[0] - dz * item.side, p[1] + dx * item.side, dx, dz];
@@ -489,8 +490,9 @@ export class Traffic {
 
     for (const item of this.items) {
       let x, z, dx, dz, y;
-      if (item.boat || item.free) {                                   // free: taken out of the traffic by the story's visitor
-        ({ x, z, dx, dz } = item);
+      if (item.gone) continue;                                        // the story: parked, and no room for it anywhere (disorder.js)
+      if (item.boat || item.free || item.spot) {                      // free: taken out of the traffic by the story's visitor; spot: where it is really parked
+        ({ x, z, dx, dz } = item.spot && !item.free ? item.spot : item);
         y = item.boat ? this.level : this.ground ? this.ground(x, z) : 0;
       } else if (item.from) {
         dx = item.to[0] - item.from[0]; dz = item.to[1] - item.from[1];

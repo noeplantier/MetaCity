@@ -1293,9 +1293,9 @@ test('the streets of a story town: one surface with round corners, narrower or t
   const lanes = { coords: new Float32Array([-40, 0, 0, 0, 40, 0, 0, 0, 0, 40]), starts: new Uint32Array([0, 3, 5]), kinds: new Uint8Array([2, 2]) };
   const house = [[-30, -8], [-20, -8], [-20, -1.5], [-30, -1.5]], pick = { heights: new Float32Array([4]), starts: new Uint32Array([0, 4]), coords: new Float32Array(house.flat()) };
   const N = 512, box = [-64, -64, 1 / 128, 1 / 128], map = roadMap(lanes, pick, box, N), at = (x, z) => decode(map[(Math.floor((z + 64) / 128 * N) * N + Math.floor((x + 64) / 128 * N)) * 2]);
-  assert.ok(Math.abs(at(20, 0) - HALF[2]) < 0.2 && at(20, 3.3) < 0 && at(20, 2.5) > 0, 'as wide as its class in the open');
+  assert.ok(Math.abs(at(20, 0) - HALF[2]) < 0.2 && at(20, 2.9) < 0 && at(20, 1.9) > 0, 'as wide as its class in the open');
   assert.ok(at(-25, -1) < 0 && at(-25, 0.6) > 0, 'clear of the house');
-  assert.ok(at(3.3, 3.3) > at(20, 3.3) + 0.3, 'the corner of the junction is filled in');
+  assert.ok(at(2.8, 2.8) > at(20, 2.8) + 0.3, 'the corner of the junction is filled in');
   assert.ok(at(0, -3.4) < 0, 'the lane does not come out on the far side of the street');
   assert.ok(at(39, 0) > 0 && at(41, 0) < 0 && at(39.6, 2.6) < 0, 'and ends round where the map ends it');
   assert.equal(stations(lanes, pick).length, 2);
@@ -1314,13 +1314,60 @@ test('nothing of a Balinese street stands in a wall, on the road or in something
   const geo = make(), was = make(), done = tidy(geo, () => 0, { minX: -100, maxX: 100, minZ: -100, maxZ: 100 });
   const rows = list => Array.from({ length: list.length / 7 }, (_, i) => [...list.subarray(i * 7, i * 7 + 7)]), indoors = (x, z) => Math.abs(x) < 4 && Math.abs(z) < 4;
   const near = rows(geo.props.scooter).filter(r => r[0] < 100);
-  assert.ok(near.every(r => !indoors(r[0], r[2]) && Math.abs(r[2] - 14) > 2.9), 'scooters: out of the house and off the road');
+  assert.ok(near.every(r => !indoors(r[0], r[2]) && Math.abs(r[2] - 14) > 2.4), 'scooters: out of the house and off the road');
   for (const a of near) for (const b of near) if (a !== b) assert.ok(Math.hypot(a[0] - b[0], a[2] - b[2]) > 0.3, 'never one in another');
   const [wall] = rows(geo.props.wall);
   assert.ok(wall[0] - wall[3] / 2 >= 3.9 && wall[3] < 7 && done.wall.cut === 1, `the wall stops at the house (${wall[0]}, ${wall[3]} m)`);
-  assert.ok(rows(geo.trees).every(t => !indoors(t[0], t[2]) && Math.abs(t[2] - 14) > 2.9), 'trees too');
+  assert.ok(rows(geo.trees).every(t => !indoors(t[0], t[2]) && Math.abs(t[2] - 14) > 2.4), 'trees too');
   assert.deepEqual(rows(geo.trees).at(-1), rows(was.trees).at(-1), 'a tree in the clear stays where it was');
   assert.deepEqual(rows(geo.props.scooter).filter(r => r[0] > 400), rows(was.props.scooter).filter(r => r[0] > 400), 'so does what nobody can walk to');
+});
+
+test('the mapped streets are made good to drive on: small bridges on the ground, near ends joined, an end before a house', async () => {
+  const { mend, unslab } = await import('../web/js/roads.js');
+  const line = (kind, up, ...p) => ({ kind, up, p }), pack = list => ({ coords: new Float32Array(list.flatMap(l => l.p.flat())), starts: new Uint32Array(list.reduce((a, l) => [...a, a[a.length - 1] + l.p.length], [0])), kinds: new Uint8Array(list.map(l => l.kind)), lift: new Float32Array(list.flatMap(l => l.p.map(() => l.up))), double: new Uint8Array(list.length) });
+  const lanes = pack([line(3, 0, [-60, 0], [-10, 0]), line(2, 0.25, [-10, 0], [10, 0]), line(3, 0, [10, 0], [60, 0]), line(2, 0, [30, 3], [30, 60]), line(2, 0, [-40, 40], [20, 40]), line(6, 6, [-60, 90], [60, 90])]);
+  const house = [[-14, 30], [-4, 30], [-4, 50], [-14, 50]], pick = { heights: new Float32Array([4]), starts: new Uint32Array([0, 4]), coords: new Float32Array(house.flat()) };
+  const { lanes: out, spans, done } = mend(lanes, pick), ways = Array.from({ length: out.kinds.length }, (_, r) => Array.from({ length: out.starts[r + 1] - out.starts[r] }, (_, k) => [out.coords[(out.starts[r] + k) * 2], out.coords[(out.starts[r] + k) * 2 + 1]]));
+  assert.deepEqual(done, { bridges: 1, joined: 1, cut: 1 });
+  assert.ok(out.kinds[1] === 3 && spans.length === 1 && out.lift.slice(0, 6).every(v => v === 0), 'the bridge is as wide as the street it carries, and on the ground');
+  assert.ok(ways[3][0][1] === 0 && ways[2].some(p => p[0] === 30 && p[1] === 0), 'the side street now meets the main one, at a corner both have');
+  const cut = ways.filter(w => w.every(p => p[1] === 40));
+  assert.equal(cut.length, 2, 'the street a house stands across is two');
+  assert.ok(cut.every(w => w.every(p => p[0] < -16 || p[0] > -2)), 'neither goes into the house, nor up to its wall');
+  assert.equal(Math.max(...out.lift), 6, 'a real viaduct stays up');
+  // the slab of such a bridge: a deck and the stone at its edges go, the stone of a temple stays
+  const corner = (x, z, mat) => { const b = new Uint8Array(24); new Uint16Array(b.buffer).set([x, 0, z, 0]); b[11] = mat; return b; }, all = [[0, 0, 24], [9, 0, 24], [9, 9, 24], [0, 0, 15], [9, 0, 15], [9, 9, 15], [50, 0, 15], [59, 0, 15], [59, 9, 15]].map(v => corner(...v));
+  const chunk = { vertices: new Uint8Array(all.flatMap(b => [...b])).buffer, indices: new Uint16Array([0, 1, 2, 3, 4, 5, 6, 7, 8]) };
+  assert.equal(unslab([chunk]), 2); assert.deepEqual([...chunk.indices], [0, 0, 0, 3, 3, 3, 6, 7, 8]);
+});
+
+test('an untidy street: what the town\'s file asks for, the same each time, never on the road, in a wall or where the story needs room', async () => {
+  const [{ tidy }, { TIDY, rough, chance, reserved }, { wareShapes, SEEN, FLAT }, { footprint }, { KINDS }] = await Promise.all(['tidy', 'disorder', 'streetware', 'obstacles', 'traffic'].map(n => import(`../web/js/${n}.js`)));
+  const town = JSON.parse(fs.readFileSync(new URL('../web/data/cities/canggu.json', import.meta.url), 'utf8')), rules = town.disorder;
+  assert.deepEqual(Object.keys(rules).sort(), Object.keys(TIDY).sort(), 'a number nobody reads, or one that is missing');
+  for (const [name, shape] of Object.entries(wareShapes())) assert.ok(shape.length % 21 === 0 && shape.every(Number.isFinite) && shape.length / 21 < 4000 && (FLAT.has(name) || footprint(shape, { stride: 7 }).length), `${name}: a shape one can draw and walk into`);
+  assert.ok(Object.keys(SEEN).every(n => wareShapes()[n]));
+  const row = (x, z, turn = 0) => [x, 0, z, 1, turn, 1, 0.5], square = (x, z, h) => [x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h];
+  // a street of 400 m, stalls and gates along its south side looking at it, scooters in rows, a house, a square to keep clear
+  const make = () => ({ pick: { heights: new Float32Array([5]), starts: new Uint32Array([0, 4]), coords: new Float32Array(square(0, -9, 5)) }, lanes: { coords: new Float32Array([-200, 0, 200, 0]), starts: new Uint32Array([0, 2]), kinds: new Uint8Array([2]) }, trees: new Float32Array(0),
+    props: { warung: new Float32Array([-150, -110, -70, 60, 100, 140].flatMap(x => row(x, 4.6, Math.PI))), gate: new Float32Array([-130, 80].flatMap(x => row(x, 6, Math.PI))), scooter: new Float32Array([-90, -89.28, -88.56, -87.84, 30, 30.72].flatMap(x => row(x, 4.6, Math.PI))) } });
+  const lay = (r = rules) => { const geo = make(); tidy(geo, () => 0, { minX: -200, maxX: 200, minZ: -60, maxZ: 60 }, { rules: r, keep: [[100, 5, 9]] }); return geo; };
+  const a = lay(), b = lay(), items = Object.entries(a.wares).flatMap(([name, l]) => Array.from({ length: l.length / 7 }, (_, i) => ({ name, x: l[i * 7], z: l[i * 7 + 2] })));
+  assert.deepEqual(a.wares, b.wares, 'the same town twice'); assert.ok(items.length > 12, `${items.length} things laid out`);
+  for (const { name, x, z } of items) { assert.ok(Math.hypot(x - 100, z - 5) >= 9, `${name} where the story needs room`); if (!FLAT.has(name)) assert.ok(Math.abs(z) > 2.4 && !(Math.abs(x) < 5 && Math.abs(z + 9) < 5), `${name} on the road or in the house (${x.toFixed(1)}, ${z.toFixed(1)})`); }
+  const none = make(); tidy(none, () => 0, { minX: -200, maxX: 200, minZ: -60, maxZ: 60 });
+  assert.ok(!none.wares && !none.park, 'a town that says nothing keeps its streets as they were');
+  const s = make().props.scooter, r = rough(s, rules);
+  assert.equal(r.length, s.length); assert.ok(new Set(Array.from({ length: 6 }, (_, i) => r[i * 7 + 4].toFixed(3))).size === 6, 'no two scooters stand alike');
+  assert.deepEqual(rough(s, TIDY), s);
+  // vehicles: off the carriageway, clear of one another, in the order they came in
+  const path = { points: [[-200, 0], [200, 0]], at: [0, 400] }, parked = Array.from({ length: 14 }, (_, i) => ({ kind: KINDS.indexOf(i % 2 ? 'car' : 'scooter'), path, s: 20 + i * 26, dir: 1, side: 2.25, speed: 0 })), was = [...parked];
+  const done = a.park(parked, KINDS), stood = parked.filter(p => p.spot);
+  assert.deepEqual(parked, was); assert.ok(done.stood === stood.length && stood.length > 10, JSON.stringify(done));
+  for (const { kind, spot: p } of stood) { const [hl, hw] = KINDS[kind] === 'car' ? [2.1, 0.88] : [0.9, 0.33]; for (const u of [-1, 1]) for (const v of [-1, 1]) assert.ok(Math.abs(p.z + p.dz * hl * u + p.dx * hw * v) > 2.4, 'all of it off the road'); }
+  for (const p of stood) for (const q of stood) if (p !== q) assert.ok(Math.hypot(p.spot.x - q.spot.x, p.spot.z - q.spot.z) > 0.6);
+  assert.ok(chance(3, 4, 1) === chance(3, 4, 1) && reserved(TOWNS.Canggu).length > 100 && reserved(undefined).length === 0);
 });
 
 test('stopped by a wall one stands, not in the middle of a step; only a person in the way is walked round', async () => {

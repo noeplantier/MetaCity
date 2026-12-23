@@ -1,0 +1,18 @@
+{
+  "id": "canggu",
+  "town": "Canggu",
+  "note": "How untidy the streets are in the Island Story. Typical of such a place and set by eye, not surveyed. What each number does is written in js/disorder.js.",
+  "disorder": {
+    "scooterTurn": 0.5,
+    "scooterStray": 0.12,
+    "vehicleIrregularity": 0.16,
+    "stallGoods": 0.75,
+    "merchandise": 0.35,
+    "petrol": 0.35,
+    "gatePaving": 0.6,
+    "construction": 2,
+    "furniture": 17,
+    "banners": 2.2,
+    "litter": 8
+  }
+}

@@ -3,6 +3,7 @@
 // parts as there, so the tree shader paints both; within NEAR metres of the visitor these are drawn instead.
 
 import { triangle, quad, brick } from './shapes.js';
+import { REACH, SEEN, wareShapes } from './streetware.js';
 
 const STONE = 10, BRICK = 11, TEAK = 12, GOLD = 13, IJUK = 14, SHADE = 15, WHITE = 16, DARK = 17,
       WALL = 18, BRIGHT = 19, BAMBOO = 21, SLAB = 23, RIDGE = 24, TBRICK = 25, TTEAK = 26, ALTAR = 27, ALTAR_TOP = 28;
@@ -242,14 +243,16 @@ export function fineShapes() {
 
 /// Draws them round the visitor. `lists`: the district's small things by name, seven numbers each (bali.js: `put`).
 export class Refined {
-  constructor(renderer, lists, reach = renderer.tier?.name === 'mobile' ? 34 : NEAR) {
+  /// `wares`: what lies about in the streets (disorder.js), drawn from here alone: it has no plainer shape further off.
+  constructor(renderer, lists, wares = {}, reach = renderer.tier?.name === 'mobile' ? 34 : NEAR) {
     this.renderer = renderer;
+    const far = renderer.tier?.name === 'mobile' ? 0.8 : 1;
     this.at = new Float32Array([0, 0, 0]);
     this.reach = reach;
     this.things = new Map();
     const gl = renderer.gl;
-    for (const [name, shape] of [...Object.entries(fineShapes()), ['scooter', null]]) {       // the scooters are for rides.js to draw
-      const list = lists?.[name];
+    for (const [name, shape, loose] of [...Object.entries(fineShapes()), ['scooter', null], ...Object.entries(wareShapes()).map(([n, s]) => [n, s, true])]) {       // the scooters are for rides.js to draw
+      const list = (loose ? wares : lists)?.[name];
       if (!list?.length) continue;
       const cells = new Map();
       for (let i = 0; i < list.length; i += 7) { const key = Math.floor(list[i] / 40) + ':' + Math.floor(list[i + 2] / 40); (cells.get(key) || cells.set(key, []).get(key)).push(i); }
@@ -261,7 +264,7 @@ export class Refined {
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(3, 1);
       gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(4, 1);
       gl.bindVertexArray(null);
-      this.things.set(name, { list, cells, vao, places, corners: shape.length / 7, near: [], count: 0 });
+      this.things.set(name, { list, cells, vao, places, corners: shape.length / 7, near: [], count: 0, reach: loose ? (SEEN[name] || REACH) * far : 0 });
     }
     renderer.refined = this;
   }
@@ -272,30 +275,34 @@ export class Refined {
     if (this.at[2] && Math.hypot(x - this.at[0], z - this.at[1]) < 4) return;
     this.at.set([x, z, this.reach]);
     for (const t of this.things.values()) {
+      const r = t.reach ? t.reach + 4 : this.reach;
       t.near = [];
-      for (let i = Math.floor((x - this.reach) / 40); i <= Math.floor((x + this.reach) / 40); i++) for (let j = Math.floor((z - this.reach) / 40); j <= Math.floor((z + this.reach) / 40); j++)
-        for (const k of t.cells.get(i + ':' + j) || []) if (Math.hypot(t.list[k] - x, t.list[k + 2] - z) < this.reach) t.near.push(k);
+      for (let i = Math.floor((x - r) / 40); i <= Math.floor((x + r) / 40); i++) for (let j = Math.floor((z - r) / 40); j <= Math.floor((z + r) / 40); j++)
+        for (const k of t.cells.get(i + ':' + j) || []) if (Math.hypot(t.list[k] - x, t.list[k + 2] - z) < r) t.near.push(k);
     }
   }
 
-  /// With the tree program in use and its props' stretch set.
-  draw(program, planes, stats) {
+  /// With the tree program in use. Without `stats` it draws the shadows of the wares: nothing else here casts its own.
+  draw(program, planes, stats, eye = null) {
     const gl = this.renderer.gl;
     gl.uniform1i(program.at('uProps'), 2);
     gl.uniform3f(program.at('uLodAt'), 0, 0, 0);
     for (const t of this.things.values()) {
-      if (!t.near.length || !t.vao) continue;
+      if (!t.near.length || !t.vao || (!stats && !t.reach)) continue;
       const data = [];
       for (const k of t.near) {
         const x = t.list[k], y = t.list[k + 1] + 1.5, z = t.list[k + 2], r = 4 + t.list[k + 3] * 0.6;
-        if (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2]))) for (let c = 0; c < 7; c++) data.push(t.list[k + c]);
+        if (t.reach && eye) {                                 // it comes up out of nothing over its last few metres, rather than all at once
+          const up = Math.min(1, (t.reach - Math.hypot(x - eye[0], z - eye[2])) / (t.reach * 0.14));
+          if (up > 0 && (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2])))) for (let c = 0; c < 7; c++) data.push(c === 5 || c === 3 && up < 1 ? t.list[k + c] * up : t.list[k + c]);
+        } else if (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2]))) for (let c = 0; c < 7; c++) data.push(t.list[k + c]);
       }
       if (!data.length) continue;
       gl.bindVertexArray(t.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, t.places);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, t.corners, data.length / 7);
-      stats.draws++; stats.tris += t.corners / 3 * data.length / 7;
+      if (stats) { stats.draws++; stats.tris += t.corners / 3 * data.length / 7; }
     }
     gl.bindVertexArray(null);
     gl.uniform1i(program.at('uProps'), 0);

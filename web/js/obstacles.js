@@ -5,6 +5,7 @@
 import { islandShapes } from './island.js';
 import { fineShapes } from './refine.js';
 import { KIND_OF } from './wild.js';
+import { FLAT, wareShapes } from './streetware.js';
 
 const LOW = 0.25, HIGH = 1.7;             // metres over the ground: under it one steps over, above it one walks beneath
 const CELL = 16;
@@ -109,9 +110,9 @@ export class Obstacles {
     this.cells = new Map();                 // what is known of each cell, worked out the first time someone comes near
     this.waiting = new Map();               // the copies whose middle lies in it: [name or kind, index]
     this.shapes = new Map();
-    const fine = fineShapes(), plain = islandShapes();
-    for (const [name, list] of Object.entries(world.things || {})) {
-      if (FREE.has(name) || !plain[name] || !list.length) continue;
+    const fine = { ...fineShapes(), ...wareShapes() }, plain = { ...islandShapes(), ...wareShapes() };
+    for (const [name, list] of Object.entries({ ...world.things, ...world.wares })) {
+      if (FREE.has(name) || FLAT.has(name) || !plain[name] || !list.length) continue;
       this.shapes.set(name, { list, mesh: fine[name] || plain[name], boxes: new Map(), always: name === 'scooter' ? SCOOTER : null });
       for (let i = 0; i < list.length; i += 7) this.wait(list[i], list[i + 2], name, i);
     }

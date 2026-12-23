@@ -90,6 +90,9 @@
 - Island Story's town life hangs from `web/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
   (`table.js`), rides (`hail.js`), errands (`jobs.js`), streets (`streets.js`), all shown in one panel (`drawer.js`).
   Notes and coins are the game's own values, never a real rupiah's; the ride company « Kaki Angin » is made up.
+- How untidy a story town's streets are comes from `web/data/cities/<town>.json` (`city` in `story-data.js`), read by the shared
+  `web/js/disorder.js`; only Canggu has one so far, a town without it keeps tidy streets. `streetware.js` has the shapes;
+  `roads.js` `mend()` makes the OpenStreetMap lines drivable (low bridges on the ground, near ends joined, streets cut at houses).
 - The visitor's body in the Island Story: `vitals.js` is the rules alone (hunger, thirst, breath, tiredness, health, fitness,
   muscle, fat; no page, tested in Node), `wellbeing.js` the body in the town (rings on the card, breathing, pause, night, page
   « Ton corps » on J), `physique.js` what training does to the figure (at 0 not a vertex moves). `body.js` is something else: the
