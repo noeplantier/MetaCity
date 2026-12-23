@@ -87,6 +87,9 @@
   `reply({ said, scene, history })`, so another engine can be put in later; no key or paid service in this repository.
   `voice.js` opens the microphone for one sentence, only after the visitor agreed, and is off inside the iPhone app.
   Check with `node tools/story-people.mjs`.
+- Island Story's town life hangs from `web/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
+  (`table.js`), rides (`hail.js`), errands (`jobs.js`), streets (`streets.js`), all shown in one panel (`drawer.js`).
+  Notes and coins are the game's own values, never a real rupiah's; the ride company « Kaki Angin » is made up.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look
   profiles in `web/js/look.js`: loud vertical signboards (`shopSign` in the worker, 40 % of mid-rises), green

@@ -175,6 +175,9 @@ export class Lives {
 
   // ------------------------------------------------------------------------------ what next
 
+  /// Whoever has a counter to mind does not leave it for a chat.
+  keeps(p) { return this.spots.some(s => s.fixed && (s.haunt.includes('@' + p.id) || s.who?.includes(p.id))); }
+
   /// The best thing to do for `p`: { act, spot } or { act: 'chat', with }.
   choose(p, first = false) {
     const h = this.sky, wants = [], taken = new Set(this.people.filter(q => q !== p).flatMap(q => [q.spot, q.plan?.spot])), dice = this.dice;
@@ -193,7 +196,7 @@ export class Lives {
         wants.push([love * a.hour[h] * need * again * (0.45 + dice()) / (first ? 1 : way), { act, spot }]);
       }
     }
-    if (!first && !p.load && p.id !== 'nengah') for (const q of this.people) {
+    if (!first && !p.load && !this.keeps(p)) for (const q of this.people) {
       if (q === p || q.haunt !== p.haunt && d2(p.b, q.b) > 14 || q.mode !== 'do' || q.talk || q.hold > 0 || ACTS[q.act].free < 0.5 || d2(p.b, q.b) > 22 || q.id === this.spoken) continue;
       const tie = p.soul.ties?.[q.id];
       wants.push([(p.loves.chat ?? 0.7) * ACTS.chat.hour[h] * (tie ? 1.5 : 0.35) * (p.act === 'chat' ? 0.1 : 1) * (0.3 + dice()) / (1 + d2(p.b, q.b) / 25), { act: 'chat', with: q }]);

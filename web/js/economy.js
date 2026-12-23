@@ -7,7 +7,8 @@
 // Offerings are not goods. A canang is made to be given; nobody here sells one and nobody will buy one from the visitor.
 
 export const START = 150000, SAVINGS = 1500000, CEILING = 10000000, LOG = 50, FEE = 7500, MOST = 1000000, STEP = 50000;
-export const NOTES = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100];
+/// The game's own notes and coins: values no real rupiah has, drawn in wallet.js.
+export const NOTES = [200000, 80000, 40000, 8000, 4000, 800, 400, 100];
 export const TRIES = 3, LOW = 25, HIGH = 75;
 const MEMORY = 180;                                                   // seconds a seller remembers how the last bargain went
 const FADE = 150;                                                     // seconds of play for a gauge to lose one point
@@ -35,6 +36,14 @@ export const GOODS = {
   rambutan: { name: 'Ramboutans', base: 20000, kind: 'food', icon: '<circle cx="12" cy="13" r="6"/><path d="M12 3v3M4 13H2M22 13h-2M6 7L4 5M18 7l2-2M6 19l-2 2M18 19l2 2"/>' },
   beras: { name: 'Riz rouge', base: 25000, kind: 'food', hold: 'hold_plate', icon: '<path d="M7 7c-4 5-4 14 5 14s9-9 5-14zM8 3h8l-1 4H9z"/>' },
   ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12c4-7 11-7 14 0-3 7-10 7-14 0zM17 12l4-4v8zM8 11h.01"/>' },
+  sate: { name: 'Sate lilit', base: 40000, kind: 'food', hold: 'hold_plate', icon: '<path d="M4 20L14 10M8 22l8-8M10 8c2-3 5-4 7-3s2 4 0 6-4 3-6 2-2-3-1-5z"/>' },
+  betutu: { name: 'Ayam betutu', base: 55000, kind: 'food', hold: 'hold_plate', icon: '<path d="M8 15c-3-3-2-9 3-10s9 3 7 7-7 6-10 3zM8 15l-4 4M3 18l2 3"/>' },
+  tipat: { name: 'Tipat cantok', base: 20000, kind: 'food', hold: 'hold_plate', icon: '<path d="M12 3l7 7-7 7-7-7zM8.500 6.500l7 7M15.500 6.500l-7 7M4 20h16"/>' },
+  injin: { name: 'Bubur injin', base: 18000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 11h18a9 9 0 0 1-18 0zM8 8c1-2 3-1 4-3M13 8c1-1 2-1 3-2"/>' },
+  laklak: { name: 'Jaje laklak', base: 15000, kind: 'food', hold: 'hold_plate', icon: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/>' },
+  kelapa: { name: 'Kelapa muda', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 12a7 7 0 1 0 14 0c0-3-3-5-7-5s-7 2-7 5zM12 7l3-5"/>' },
+  kopi: { name: 'Kopi Bali', base: 10000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M9 3v3M13 3v3"/>' },
+  keripik: { name: 'Keripik de banane', base: 12000, kind: 'food', icon: '<path d="M6 4l12-1-1 18H7zM9 9h6M9 13h6"/>' },
   lilin: { name: 'Wax de surf', base: 25000, kind: 'thing', icon: '<path d="M5 9l7-4 7 4v7l-7 4-7-4zM5 9l7 4 7-4M12 13v7"/>' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
   tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14, icon: '<path d="M8 3h8v4l-1 1v11a2 2 0 0 1-6 0V8L8 7zM9 13h6"/>' },
@@ -68,10 +77,11 @@ const HOUR = { day: { warung: 1, market: 1.05, beach: 1, fields: 1 }, golden: { 
 export const WAGES = { Canggu: { warung: 25000, marche: 20000, filet: 30000 } };
 
 /// What one asks for `id`: the same everywhere but for the seller, the place, the hour and what they think of you.
-export function price(id, { dear = 1, zone = 'market', sky = 'day', gauge = 50 } = {}) {
-  if (!tradable(id)) return null;
+export const price = (id, how) => (tradable(id) ? asked(GOODS[id].base, how) : null);
+/// The same for anything else that has a price.
+export function asked(base, { dear = 1, zone = 'market', sky = 'day', gauge = 50 } = {}) {
   const regard = gauge < LOW ? 1.25 : gauge < 40 ? 1.1 : gauge > HIGH ? 0.9 : 1;
-  return round(GOODS[id].base * dear * (PLACE[zone] || 1) * (HOUR[sky]?.[zone] || 1) * regard);
+  return round(base * dear * (PLACE[zone] || 1) * (HOUR[sky]?.[zone] || 1) * regard);
 }
 
 /// The notes and coins that make up `n` exactly, largest first: [[value, how many], ...]. What is under a hundred
@@ -106,7 +116,10 @@ export function haggle(base, attempts = TRIES, { patience = 100, floor = 0.72 } 
 
 // ------------------------------------------------------------------------------------------------ the wallet
 
-const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care'];
+export const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care', 'meal', 'clothes', 'ride', 'delivery', 'vehicle', 'work', 'fuel', 'reward'];
+/// A movement read back: [kind, amount, who], and for the later ones what it was for and when (seconds of play).
+const entry = l => (Array.isArray(l) && KINDS.includes(l[0]) && Number.isSafeInteger(l[1]) && typeof l[2] === 'string'
+  ? [l[0], l[1], l[2], ...(typeof l[3] === 'string' && Number.isFinite(l[4]) ? [l[3].slice(0, 60), l[4]] : [])] : null);
 
 /// A wallet read back from a save: anything odd in it falls back to its default, nothing else is lost.
 export function purse(raw) {
@@ -115,7 +128,7 @@ export function purse(raw) {
   for (const id of Object.keys(GOODS)) { const n = sum(p.items?.[id], 99, 0); if (n) items[id] = n; }
   return {
     rp: sum(p.rp, CEILING, START), bank: sum(p.bank, CEILING, SAVINGS), items,
-    log: Array.isArray(p.log) ? p.log.filter(l => Array.isArray(l) && KINDS.includes(l[0]) && Number.isSafeInteger(l[1]) && typeof l[2] === 'string').map(l => l.slice(0, 3)).slice(-LOG) : [],
+    log: Array.isArray(p.log) ? p.log.map(entry).filter(Boolean).slice(-LOG) : [],
     clock: Number.isFinite(p.clock) && p.clock >= 0 ? p.clock : 0,
     deeds: Object.fromEntries(Object.entries(p.deeds && typeof p.deeds === 'object' ? p.deeds : {}).filter(([, t]) => Number.isFinite(t))),
   };
@@ -125,24 +138,25 @@ export class Economy {
   constructor(state) { this.s = state; }
   get balance() { return this.s.rp; }
 
-  write(kind, amount, who) {
-    this.s.log.push([kind, amount, String(who || '')]);
+  /// `what`: what it was for, where there is something to say; then the moment is written down too.
+  write(kind, amount, who, what = '') {
+    this.s.log.push([kind, amount, String(who || ''), ...(what ? [String(what).slice(0, 60), Math.round(this.s.clock || 0)] : [])]);
     if (this.s.log.length > LOG) this.s.log.splice(0, this.s.log.length - LOG);
   }
 
   /// Pays all of it or nothing: false when it is not a whole sum or not in the wallet.
-  pay(amount, merchant, kind = 'pay') {
+  pay(amount, merchant, kind = 'pay', what = '') {
     if (!whole(amount) || amount > this.s.rp) return false;
     this.s.rp -= amount;
-    this.write(kind, -amount, merchant);
+    this.write(kind, -amount, merchant, what);
     return true;
   }
 
   /// Takes money in, up to the ceiling. Returns how much of it was kept.
-  receive(amount, source, kind = 'receive') {
+  receive(amount, source, kind = 'receive', what = '') {
     if (!whole(amount)) return 0;
     const kept = Math.min(amount, CEILING - this.s.rp);
-    if (kept) { this.s.rp += kept; this.write(kind, kept, source); }
+    if (kept) { this.s.rp += kept; this.write(kind, kept, source, what); }
     return kept;
   }
 
@@ -162,8 +176,8 @@ export class Economy {
     if (amount + FEE > this.s.bank) return no('savings');
     if (amount > CEILING - this.s.rp) return no('full');
     this.s.bank -= amount + FEE;
-    this.receive(amount, 'Distributeur', 'atm');
-    this.write('fee', -FEE, 'Distributeur');
+    this.receive(amount, 'Distributeur', 'atm', 'Retrait');
+    this.write('fee', -FEE, 'Distributeur', 'Frais, sur le compte');
     return { ok: true, got: amount, fee: FEE };
   }
 
@@ -259,7 +273,7 @@ export class Bazaar {
 
   /// What to add to someone's small talk: their goods, a tip, a gift to the temple.
   choices(n) {
-    const out = [];
+    const out = [...(this.story.city?.stores.choices(n) || [])];
     if (this.shops[n.id]) out.push({ label: 'Voir ce que tu vends', go: () => this.shop(n) });
     if (n.id === 'ketut') out.push({ label: 'Donner pour le temple', go: () => this.give(n) });
     else if (n.id !== 'luh') out.push({ label: 'Laisser un pourboire', go: () => this.tips(n) });
@@ -313,7 +327,7 @@ export class Bazaar {
 
   buy(n, id, ask) {
     const eco = this.eco, given = eco.tender(ask);
-    if (!eco.pay(ask, n.name)) return this.short(n, ask);
+    if (!eco.pay(ask, n.name, 'pay', GOODS[id].name)) return this.short(n, ask);
     const back = eco.change(ask, given);
     eco.put(id);
     this.story.bonds?.touch(n.id, 'buy', n.name);
@@ -351,7 +365,7 @@ export class Bazaar {
 
   /// A paid errand is over.
   wage(quest, who) {
-    const got = this.eco.receive(WAGES[this.story.town.id]?.[quest], who);
+    const got = this.eco.receive(WAGES[this.story.town.id]?.[quest], who, 'work', 'Service rendu');
     if (got) this.after();
     return got;
   }
@@ -360,7 +374,7 @@ export class Bazaar {
   fuel(n, litres, fill) {
     const cost = round(litres * 12000), poor = cost > this.eco.balance;
     return { text: poor ? `Le plein ferait ${rp(cost)}. Tu n’as pas ça ? Prends un litre, tu me rendras un sourire.` : `Il manque ${litres.toFixed(1).replace('.', ',')} litres : ${rp(cost)} pour le plein.`,
-      choices: [poor ? { label: 'Merci pour le litre', go: () => { fill(1); return null; } } : { label: `Payer ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name)) { fill(litres); this.after(); } return null; } }, { label: 'Non merci', go: () => null }] };
+      choices: [poor ? { label: 'Merci pour le litre', go: () => { fill(1); return null; } } : { label: `Payer ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'fuel', 'Le plein')) { fill(litres); this.after(); } return null; } }, { label: 'Non merci', go: () => null }] };
   }
 
   // ------------------------------------------------------------------------------ the cash machine
@@ -436,6 +450,6 @@ export class Bazaar {
       el.innerHTML = `<span>${name}</span><b><i style="width:${v}%"></i></b><em>${v < LOW ? SVG(ALERT, 'alert') : ''}${Math.round(v)}</em>`;
       return el;
     }));
-    $('story-wheel-log').replaceChildren(...this.eco.s.log.slice(-4).reverse().map(([, sum, who]) => { const li = document.createElement('li'); li.innerHTML = '<span></span><b></b>'; li.firstChild.textContent = who; li.lastChild.textContent = (sum > 0 ? '+' : '') + rp(sum); return li; }));
+    $('story-wheel-log').replaceChildren(...this.eco.s.log.slice(-4).reverse().map(([, sum, who, what]) => { const li = document.createElement('li'); li.innerHTML = '<span></span><b></b>'; li.firstChild.textContent = what || who; li.lastChild.textContent = (sum > 0 ? '+' : '') + rp(sum); return li; }));
   }
 }

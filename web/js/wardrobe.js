@@ -1,6 +1,8 @@
 // Island Story: the panel where one picks who to play and what they wear. The game stays behind it; the camera turns
-// to face the one played, so every choice is seen on them at once. Kept between visits and towns.
-import { HEROES, STYLES, HERO_SKINS, CAST_KEY, chosen } from './cast.js';
+// to face the one played, so every choice is seen on them at once. Each of the five has their own clothes, the temple's
+// sarong is lent, the rest is bought at the kiosk (stores.js) and kept. Kept between visits and towns.
+import { HEROES, STYLES, HERO_SKINS, CAST_KEY, CLOSET_KEY, OUTFIT_PRICE, PIECES, chosen, closet, mayWear } from './cast.js';
+import { rp } from './economy.js';
 
 const $ = id => document.getElementById(id);
 
@@ -23,7 +25,17 @@ export class Wardrobe {
     this.story = story;
     this.open = false;
     this.choice = chosen(story.w.store.get(CAST_KEY));
+    const kept = story.w.store.get(CLOSET_KEY);
+    this.owned = closet(kept, this.choice);                   // what one wore before there were shops stays one's own
+    if (!kept) this.keep();
   }
+
+  keep() { this.story.w.store.set(CLOSET_KEY, JSON.stringify([...this.owned])); }
+  own(id) { this.owned.add(id); this.keep(); if ($('cast-pieces')) this.pieces(); }
+  /// The choice as it would be with `id` on: a whole outfit takes the place of the pieces, a piece goes over the outfit.
+  with(id) { const p = PIECES.find(x => x.id === id); return p ? { ...this.choice, [p.slot]: id } : { who: this.choice.who, style: id }; }
+  wear(id) { if (mayWear(this.owned, this.choice.who, id)) this.pick(this.with(id)); }
+  takeOff(slot) { const c = { ...this.choice }; delete c[slot]; this.pick(c); }
 
   bind() {
     const button = $('story-who');
@@ -35,7 +47,7 @@ export class Wardrobe {
       const b = document.createElement('button');
       b.className = 'cast-hero'; b.dataset.who = h.id; b.setAttribute('role', 'radio');
       b.innerHTML = `${face(h)}<b>${h.name}</b><small>${h.from}</small>`;
-      b.addEventListener('click', () => this.pick({ who: h.id, style: h.id === this.choice.who ? this.choice.style : h.style }));
+      b.addEventListener('click', () => h.id !== this.choice.who && this.pick({ who: h.id, style: h.style }));
       return b;
     }));
     for (const group of ['local', 'visitor']) {
@@ -43,13 +55,31 @@ export class Wardrobe {
         const b = document.createElement('button');
         b.className = 'cast-style'; b.dataset.style = s.id; b.setAttribute('role', 'radio');
         const top = s.tone.topKind === 'bare' ? '#c98e66' : s.tone.top;
-        b.innerHTML = `<i style="background:linear-gradient(180deg, ${top} 0 52%, ${s.tone.bottom} 52% 100%)"></i><b>${s.name}</b>`;
+        b.innerHTML = `<i style="background:linear-gradient(180deg, ${top} 0 52%, ${s.tone.bottom} 52% 100%)"></i><b>${s.name}<small></small></b>`;
         b.title = s.note;
-        b.addEventListener('click', () => this.pick({ who: this.choice.who, style: s.id }));
+        b.addEventListener('click', () => {
+          if (mayWear(this.owned, this.choice.who, s.id)) { this.wear(s.id); return; }
+          $('cast-note').textContent = `${s.name} : ${rp(OUTFIT_PRICE[s.id])} au Kios Baju, à côté du marché de Canggu. Essaie-la là-bas avant d’acheter.`;
+          this.story.toast('À acheter au Kios Baju, à côté du marché', 2600);
+        });
         return b;
       }));
     }
+    this.pieces();
     this.mark();
+  }
+
+  /// The single pieces one has bought: put on or taken off with a touch.
+  pieces() {
+    const box = $('cast-pieces'), list = PIECES.filter(p => this.owned.has(p.id));
+    box.hidden = $('cast-pieces-title').hidden = !list.length;
+    box.replaceChildren(...list.map(p => {
+      const b = document.createElement('button');
+      b.className = 'cast-style'; b.dataset.piece = p.id; b.title = p.note;
+      b.innerHTML = `<i style="background:${p.wear.top || p.wear.bottom || p.wear.accent}"></i><b>${p.name}</b>`;
+      b.addEventListener('click', () => (this.choice[p.slot] === p.id ? this.takeOff(p.slot) : this.wear(p.id)));
+      return b;
+    }));
   }
 
   /// Wears it at once, and remembers it.
@@ -62,7 +92,13 @@ export class Wardrobe {
 
   mark() {
     for (const b of document.querySelectorAll('.cast-hero')) b.setAttribute('aria-checked', String(b.dataset.who === this.choice.who));
-    for (const b of document.querySelectorAll('.cast-style')) b.setAttribute('aria-checked', String(b.dataset.style === this.choice.style));
+    for (const b of document.querySelectorAll('.cast-style[data-style]')) {
+      const id = b.dataset.style, mine = mayWear(this.owned, this.choice.who, id);
+      b.setAttribute('aria-checked', String(id === this.choice.style));
+      b.classList.toggle('shut', !mine);
+      b.querySelector('small').textContent = mine ? '' : rp(OUTFIT_PRICE[id]);
+    }
+    for (const b of document.querySelectorAll('.cast-style[data-piece]')) b.setAttribute('aria-pressed', String(Object.values(this.choice).includes(b.dataset.piece)));
     const h = HEROES.find(x => x.id === this.choice.who), s = STYLES.find(x => x.id === this.choice.style);
     const name = $('cast-now');
     if (name) name.textContent = `${h.name} · ${s.name}`;
@@ -73,12 +109,12 @@ export class Wardrobe {
   show(on) {
     const el = $('story-cast'), st = this.story;
     if (!el || on === this.open) return;
-    if (on && (st.drive?.riding || st.play?.now)) { st.toast('Descends ou termine d’abord ce que tu fais.', 2200); return; }
+    if (on && (st.drive?.riding || st.play?.now || st.city?.held)) { st.toast('Descends ou termine d’abord ce que tu fais.', 2200); return; }
     this.open = on;
     el.hidden = !on;
     $('story-who')?.setAttribute('aria-expanded', String(on));
     st.keys.clear();
-    if (on) { if (st.talking) st.close(); st.atlas?.show(false); this.mark(); requestAnimationFrame(() => el.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true })); }
+    if (on) { if (st.talking) st.close(); st.atlas?.show(false); st.city?.drawer.hide(); this.pieces(); this.mark(); requestAnimationFrame(() => el.querySelector('[aria-checked="true"]')?.focus({ preventScroll: true })); }
     else $('story-who')?.focus({ preventScroll: true });
     st.w.redraw();
   }

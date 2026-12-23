@@ -12,7 +12,7 @@ import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
-import { beer, CEILING, DEEDS, Economy, FEE, GOODS, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
+import { beer, CEILING, DEEDS, Economy, FEE, GOODS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
 import { Story } from '../web/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, SPOTS, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
@@ -756,8 +756,9 @@ test('change is exact, in notes that add up', () => {
   assert.equal(e.change(50000, 49999), null);
   assert.equal(e.change(1.5, 5000), null);
   for (const n of [0, 100, 500, 22000, 43700, 187600, 1234567]) assert.equal(notes(n).reduce((sum, [v, k]) => sum + v * k, 0), n);
-  assert.deepEqual(notes(22000), [[20000, 1], [2000, 1]]);
-  for (const [cost, held, given] of [[28000, 100000, 50000], [28000, 40000, 28000], [50000, 50000, 50000]]) assert.equal(wallet(held).tender(cost), given);
+  assert.deepEqual(notes(22000), [[8000, 2], [4000, 1], [800, 2], [400, 1]]);          // the game's own values, none of them a real note's
+  for (const real of [1000, 2000, 5000, 10000, 20000, 50000, 100000]) assert.ok(!NOTES.includes(real), String(real));
+  for (const [cost, held, given] of [[28000, 100000, 40000], [28000, 30000, 28000], [80000, 80000, 80000]]) assert.equal(wallet(held).tender(cost), given);
 });
 
 test('the cash machine takes its fee from the savings and refuses what it cannot give', () => {
