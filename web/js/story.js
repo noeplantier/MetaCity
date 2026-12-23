@@ -734,6 +734,7 @@ export class Story {
     const shot = !this.talking && this.shotReady(), found = shot ? null : this.drive?.offer(), due = best && nearest < 2.2 && this.target()?.npc === best.id;
     // a driver, a parcel, a stool, a counter: closer than whoever stands around, unless they are the one the errand asks for
     let spot = this.talking || shot ? null : this.city.offer();
+    if (spot && best && nearest < 2 && facing(best) > 0.7 && /:stool:/.test(spot.id)) spot = null;       // Ayu, faced beside a stool: she also seats one
     if (spot && (spot.d > 0.8 && spot.d > nearest || found && found.d < spot.d - 0.35 || due && /:(stool|store):/.test(spot.id))) spot = null;
     if (spot) { best = someone = null; nearest = REACH; }
     const ride = !spot && found && found.d < nearest - 0.6 ? found : null;

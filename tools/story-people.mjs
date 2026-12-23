@@ -23,7 +23,7 @@ export async function people(root, check) {
     await R('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2"); localStorage.removeItem("mc-story-voice")');
     await t.goto(t.base + '?story=1&town=Canggu');
     const up = await t.until('!!window.__story?.lives', 60000);
-    check('people: the town is lived in', up && await R('__story.lives.people.length') === 22, await R('__story.lives?.people.length') + ' people');
+    check('people: the town is lived in', up && await R('__story.lives.people.length') === 24, await R('__story.lives?.people.length') + ' people');
     check('people: every place where one may be is within reach', await R('__story.lives.spots.every(s => { const p = s.fixed ? null : __story.lives.stand(s); return !p || __story.open(p.x, p.z); })'));
 
     // ---- they live

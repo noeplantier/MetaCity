@@ -12,7 +12,7 @@ import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer } from '../web/js/models.js';
 import { TOWNS } from '../web/js/story-data.js';
-import { beer, CEILING, DEEDS, Economy, FEE, GOODS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
+import { beer, CEILING, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
 import { Story } from '../web/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, SPOTS, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
@@ -958,7 +958,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
@@ -1004,6 +1004,84 @@ test('a rider of any size has both hands on the grips and both feet on the board
 test('no maker or model of vehicle is named in the game', () => {
   const makers = /\b(honda|yamaha|suzuki|toyota|daihatsu|mitsubishi|kawasaki|nmax|vario|scoopy|lexi|avanza|xenia|innova|brio|agya|ayla|jimny|carry|gran ?max|xpander|hiace)\b/i;
   for (const file of ['js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/rides.js', 'js/ridework.js', 'js/drive.js', 'js/story-data.js']) assert.ok(!makers.test(read(file)), `${file}: ${read(file).match(makers)?.[0]}`);
+});
+
+// ---------------------------------------------------------------------------------- the town's economy and transport
+
+/// A ring road and a street across it, a short lane apart, and a bridge that must not count.
+const TOWN_PATHS = [
+  { kind: 3, points: [[0, 0], [100, 0], [200, 0], [200, 200], [100, 200], [0, 200], [0, 0]] },
+  { kind: 2, points: [[100, 0], [100, 200]] },
+  { kind: 1, points: [[400, 400], [430, 400]] },
+  { kind: 3, lift: 6, points: [[0, 100], [100, 100]] },
+];
+
+test('the streets: the shortest way, in order, and a lane apart is never where a driver is sent from', async () => {
+  const { Streets, drivable, pointAt } = await import('../web/js/streets.js'), net = new Streets(TOWN_PATHS);
+  const way = net.route({ x: 20, z: 0 }, { x: 180, z: 200 }, 'moto');
+  assert.ok(way.length >= 358 && way.length <= 362, `${way.length} m`);
+  for (let i = 1; i < way.points.length; i++) assert.ok(Math.hypot(way.points[i][0] - way.points[i - 1][0], way.points[i][1] - way.points[i - 1][1]) < 201);
+  const line = drivable(way, 'moto');
+  assert.ok(line.length > 330 && line.time > line.length / 14 && line.p.every(q => q.every(Number.isFinite)));
+  for (let i = 1; i < line.s.length; i++) assert.ok(line.s[i] > line.s[i - 1], 'the distance along the way only grows');
+  const [x, z] = pointAt(line, 0), [ex, ez] = pointAt(line, line.length + 50);
+  assert.ok(Math.hypot(x - 20, z) < 6 && Math.hypot(ex - 180, ez - 200) < 6, 'from one end to the other');
+  assert.ok(net.on(100, 40, 'moto') && !net.on(50, 100, 'moto'), 'not on the bridge');
+  const kerb = net.kerb(100, 20, () => true, 'moto');
+  assert.ok(kerb && kerb.walk === 0);
+  assert.ok(net.kerb(50, 60, () => true, 'moto').walk > 10);
+  assert.equal(net.kerb(410, 400, () => true, 'moto'), null, 'the lane apart leads nowhere');
+  assert.equal(net.kerb(50, 60, () => false, 'moto'), null, 'nowhere to walk to');
+});
+
+test('a ride: whole thousands, dearer when longer, by car and in the evening; the driver gets there and stops', async () => {
+  const { fare, roll, HELLOS } = await import('../web/js/hail.js'), { Streets, drivable } = await import('../web/js/streets.js');
+  for (const how of ['moto', 'car']) for (let d = 60; d < 2000; d += 130) {
+    assert.equal(fare(d, how) % 1000, 0);
+    assert.ok(fare(d + 400, how) > fare(d, how) && fare(d, how, 'evening') >= fare(d, how));
+    assert.ok(fare(d, 'car') > fare(d, 'moto'));
+  }
+  assert.ok(Object.values(HELLOS).flat().length >= 6, 'more than one phrase');
+  const way = new Streets(TOWN_PATHS).route({ x: 20, z: 0 }, { x: 180, z: 200 }, 'moto'), line = drivable(way, 'moto');
+  const m = { line, at: 0, v: 0, h: 0, how: 'moto', look: 'flat', steer: 0, roll: 0, pitch: 0, spin: 0 };
+  let t = 0, there = false, fastest = 0;
+  while (!there && t < 240) { there = roll(m, 1 / 30); t += 1 / 30; fastest = Math.max(fastest, m.v); assert.ok(Number.isFinite(m.x + m.z + m.h) && Math.abs(m.roll) <= 0.5); }
+  assert.ok(there && fastest < 14.1, `${t.toFixed(0)} s, ${fastest.toFixed(1)} m/s`);
+  const stuck = { ...m, at: 5, v: 5 };
+  for (let i = 0; i < 300; i++) roll(stuck, 1 / 30, 1.5);
+  assert.equal(stuck.v, 0, 'nobody is run over: it waits behind what is in the way');
+});
+
+test('errands: between places that exist, paid in whole thousands, the bonus within reach', async () => {
+  const { ERRANDS, wage } = await import('../web/js/jobs.js'), { STORES } = await import('../web/js/stores.js');
+  const places = new Set([...Object.keys(TOWNS.Canggu.scene.life.places), ...Object.keys(STORES.Canggu)]);
+  for (const [from, to, what, giver, taker] of ERRANDS) assert.ok(places.has(from) && places.has(to) && from !== to && what && giver !== taker, `${from} to ${to}`);
+  for (let d = 80; d < 1500; d += 90) { const w = wage(d, d / 8); assert.ok(w.pay % 1000 === 0 && w.bonus % 1000 === 0 && w.bonus < w.pay && w.limit > d / 8); }
+});
+
+test('the wallet: every kind of payment has a name, sums leave out the cash machine, no note looks like a real one', async () => {
+  const { LABELS, money, totals } = await import('../web/js/wallet.js');
+  for (const kind of PAYMENTS) assert.ok(LABELS[kind], kind);
+  assert.deepEqual(totals([['receive', 5000, 'a'], ['meal', -2000, 'b'], ['atm', 50000, 'c'], ['fee', -7500, 'd'], ['ride', -7000, 'e']]), { came: 5000, went: 9000 });
+  for (const v of NOTES) { const art = money(v); assert.ok(/ du jeu, /.test(art)); if (v >= 1000) assert.ok(art.includes('MONNAIE FICTIVE')); assert.ok(!/bank indonesia|garuda/i.test(art)); }
+});
+
+test('clothes: one’s own, lent or bought; what was worn before the shops opened stays; a damaged closet is empty', async () => {
+  const { closet, mayWear, PIECES, OUTFIT_PRICE, LENT } = await import('../web/js/cast.js');
+  assert.deepEqual([...closet(null, { style: 'surf' })], ['surf']);
+  assert.deepEqual([...closet('["harian", "nope", 4, "topi-anyam"]')], ['harian', 'topi-anyam']);
+  assert.deepEqual([...closet('{oops')], []);
+  const none = new Set();
+  assert.ok(mayWear(none, 'komang', 'adat') && mayWear(none, 'komang', LENT) && !mayWear(none, 'komang', 'surf') && mayWear(new Set(['surf']), 'komang', 'surf'));
+  for (const p of PIECES) assert.ok(p.price > 0 && p.price % 500 === 0 && !Object.hasOwn(OUTFIT_PRICE, p.id));
+});
+
+test('the town’s save: old ones load, damaged ones do no harm', async () => {
+  const { cityLife } = await import('../web/js/city.js'), empty = cityLife(undefined);
+  assert.equal(empty.moto, null);
+  for (const odd of [null, 3, [], 'x', { moto: { look: 'spaceship', paint: '#ffffff' }, meals: -2, rides: 1.5, jobs: 'a', ate: NaN }]) assert.deepEqual(cityLife(odd), empty, JSON.stringify(odd));
+  const kept = cityLife({ moto: { look: 'city', paint: '#2f8f86', extra: 1 }, meals: 2, rides: 3, jobs: 4 });
+  assert.deepEqual([kept.moto, kept.meals, kept.rides, kept.jobs], [{ look: 'city', paint: '#2f8f86' }, 2, 3, 4]);
 });
 
 // ---------------------------------------------------------------------------------- the map and the kulkul
