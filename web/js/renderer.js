@@ -1228,14 +1228,14 @@ void main() {
   float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
   float puddle = 0.0;                                 // the story: how much of this is a puddle in the street
   int kind = vKind;
-  float kerb_ = -4.0, trail = -4.0, sandy = 0.0;       // the story: metres to the edge of the nearest carriageway and footpath, positive on them (roads.js)
+  float kerb_ = -4.0, trail = -4.0, sandy = 0.0, worn = 0.0;       // the story: metres to the edge of the nearest carriageway and footpath, positive on them (roads.js)
   vec3 dust = vec3(0.0);
   if (uStyle > 0.5) {
     vec2 f_ = (p - uFieldBox.xy) * uFieldBox.zw;
     bool strip = vKind >= 10 && vKind <= 17;
     if (uStreets > 0.5 && all(equal(f_, clamp(f_, 0.002, 0.998)))) {
       vec4 F = texture(uField, f_);
-      kerb_ = F.b * 8.0 - 4.0; trail = F.a * 8.0 - 4.0; sandy = smoothstep(0.7, 0.95, F.r);
+      kerb_ = F.b * 8.0 - 4.0; trail = F.a * 8.0 - 4.0; sandy = smoothstep(0.7, 0.95, F.r); worn = smoothstep(0.50, 0.66, F.r + (noise(p * 1.7) - 0.5) * 0.12) * (1.0 - sandy);
     } else if (strip) { float in_ = WIDE[vKind - 10] - abs(vUV.x); if (vKind == 10) trail = in_; else kerb_ = in_; }
     if (abs(max(kerb_, trail)) < 1.2) {              // the edge itself: ragged, and earth or sand on both sides of it
       float grain = noise(p * 5.3), ragged = ((noise(p * 1.3) - 0.5) * 0.34 + (grain - 0.5) * 0.16) * (1.0 - far);
@@ -1373,7 +1373,7 @@ void main() {
     float across = abs(vUV.x);
     albedo *= 1.0 - 0.07 * (1.0 - smoothstep(0.2, 0.8, abs(across - half_ * 0.5))) * step(13.0, float(kind));   // tyre tracks
     float dash = band(vUV.y / 7.0, 0.0, 0.45, wuv.y / 7.0);
-    float centre = (1.0 - smoothstep(0.10, 0.10 + wuv.x, across)) * step(13.0, float(kind)) * dash * (uStyle > 0.5 ? step(1.8, kerb_) : 1.0);
+    float centre = (1.0 - smoothstep(0.10, 0.10 + wuv.x, across)) * step(13.0, float(kind)) * dash * (uStyle > 0.5 ? step(1.8, kerb_) * (0.45 + 0.5 * smoothstep(0.32, 0.6, noise(p * 2.3))) : 1.0);
     float edge = (1.0 - smoothstep(0.08, 0.08 + wuv.x, abs(across - half_ + 0.45))) * step(14.0, float(kind));
     float markFade = 1.0 - clamp(wuv.x * 2.0 - 0.3, 0.0, 1.0);
     vec3 paint = uCity == 3 && kind >= 14 && across > half_ - 1.0 ? vec3(0.93, 0.76, 0.16) : vec3(0.88, 0.87, 0.80);
@@ -1487,6 +1487,7 @@ void main() {
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
       if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9);
       if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
+      if (!road && kind != 10) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
       if (kind == 10) albedo = mix(dust, albedo * 0.86, smoothstep(0.0, 0.35, trail));
       if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
     }
@@ -3280,6 +3281,7 @@ export class Renderer {
     gl.uniform3fv(this.programs.treeShadow.at('uLodAt'), this.wild && around ? this.wild.lod : ZERO3);
     this.drawTrees(planes);
     this.drawPlants(this.programs.treeShadow, around, planes, around ? DETAIL_RANGE : Infinity);
+    if (this.refined && around) { this.refined.follow(around[0], around[2]); this.refined.draw(this.programs.treeShadow, planes, null); }       // while that program is still in use
     if (this.wild && around) this.wild.shadow(this, light, planes);
     if (this.layer && this.programs.modelDepth) this.layer.shadow(this, light);
     gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -3552,7 +3554,7 @@ export class Renderer {
     const treeProg = this.use('tree', frame);
     this.drawTrees(planes, true);
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
-    if (this.refined) this.refined.draw(treeProg, planes, this.stats);
+    if (this.refined) this.refined.draw(treeProg, planes, this.stats, frame.eye);
     this.drawKit(treeProg, frame.eye, planes, true);
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
     if (this.crew) this.crew.draw(this, { ...frame, planes });                                 // and its hero and neighbours

@@ -5,6 +5,9 @@
 
 import { COMMON, RICELIB } from './renderer.js';
 import { roadMap, decode } from './roads.js';
+import { KINDS } from './traffic.js';
+
+const SCOOTER = KINDS.indexOf('scooter');
 
 const SIZE = 2048;
 export const LAND = 20, FAR_OUT = 235;                 // the sea's distance is written from 20 m inland to 235 m out, a metre a step
@@ -149,7 +152,7 @@ export class Field {
     if (renderer.trafficSource && streets) { renderer.trafficSource.keep = this.keep; this.solid = streets.solid; }
   }
 
-  /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 1 for sand and paving. Green: metres out to sea,
+  /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 0.69 where feet have worn it to the earth, 1 for sand and paving. Green: metres out to sea,
   /// from LAND inland. Blue and alpha: metres to the edge of the nearest carriageway and footpath, more than half on them.
   map(shoreline, floors, wide, deep, streets) {
     const r = this.renderer, gl = r.gl, scene = r.scene, texture = gl.createTexture(), data = new Uint8Array(SIZE * SIZE * 4);
@@ -171,13 +174,14 @@ export class Field {
     gl.useProgram(p.program);
     gl.uniform4fv(p.at('uBox'), this.box);
     for (const part of scene.ground) { gl.bindVertexArray(part.vao); gl.drawElements(gl.TRIANGLES, part.count, part.type, 0); }
-    gl.enable(gl.SCISSOR_TEST); gl.clearColor(1, 0, 0, 1);
-    for (const [x, z, w, d] of floors) {
+    gl.enable(gl.SCISSOR_TEST);
+    for (const [x, z, w, d, bare = 1] of floors) {
+      gl.clearColor(bare, 0, 0, 1);
       gl.scissor(Math.round((x - w / 2 - this.box[0]) / wide * SIZE), Math.round((z - d / 2 - this.box[1]) / deep * SIZE), Math.ceil(w / wide * SIZE), Math.ceil(d / deep * SIZE));
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
     gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DITHER);
-    const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && roadMap(streets.lanes, streets.pick, this.box, SIZE);
+    const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && roadMap(streets.lanes, streets.pick, this.box, SIZE, streets.floors);
     gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
     for (let i = 0; i < SIZE * SIZE; i++) {
       const o = i * 4, near = ways ? Math.max(ways[i * 2], ways[i * 2 + 1]) : 0;          // grass, never rice, for three metres beside a street
@@ -214,9 +218,9 @@ export class Field {
     if (afoot) {                                         // people keep to the side; where a house stands there, to the edge of the road
       const out = off + Math.sign(off) * 0.4;
       if (this.solid?.(x + nx * out, z + nz * out)) for (let k = 0; k < 16 && (room(want) < -0.3 || this.solid(x + nx * want, z + nz * want)); k++) want -= Math.sign(off) * 0.4;
-    } else if (at < 0.6) {
+    } else if (at < (item.kind === SCOOTER ? 0.6 : 0.9)) {        // a car is wider: all four wheels on the road, where there is room
       let best = at;
-      for (let k = 1; k <= 8; k++) for (const o of [off - Math.sign(off) * k * 0.4, off + Math.sign(off) * k * 0.4]) { if (best >= 0.6) break; const r = room(o); if (r > best + 0.05) { best = r; want = o; } }
+      for (let k = 1; k <= 8; k++) for (const o of [off - Math.sign(off) * k * 0.4, off + Math.sign(off) * k * 0.4]) { if (best >= (item.kind === SCOOTER ? 0.6 : 0.9)) break; const r = room(o); if (r > best + 0.05) { best = r; want = o; } }
     }
     item.wanted = want;
     return this.aside(item, want, afoot);

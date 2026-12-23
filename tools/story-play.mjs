@@ -161,7 +161,7 @@ try {
     await near(giver); await press('KeyE'); await press('Digit1');
     check(id + ': accepted', (await state()).quest === id && (await state()).step === 1, JSON.stringify(await state()));
     if (via) { await near(via); await press('KeyE'); await press('Digit1'); }
-    else { const spot = await S('s.quest().steps[1].target'); await tp(spot.x + 1.5, spot.z + 1.5, 0); await t.sleep(1200); }
+    else { const spot = await S('s.quest().steps[1].target'); await tp(spot.x + 1.5, spot.z + 1.5, 0); await t.until('window.__story.s.step === 2', 5000); }
     check(id + ': the middle step is done', (await state()).step === 2);
     await near(giver); await t.sleep(1200);
     check(id + ': completed, one choice of two', (await state()).done.includes(id) && await t.run('document.querySelectorAll("#story-talk-choices button").length === 2'));
