@@ -2,14 +2,18 @@
 // vehicles and neighbours are marked on it; picking a mission makes it the one followed, picking anything else drops a
 // green pin there, shown on the mini-map and over the 3D view until one gets there.
 import { LABELS } from './activities.js';
+import { WIDTH } from './traffic.js';
+import { lasting, metres } from './streets.js';
+import { rp } from './economy.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = id => document.getElementById(id);
 export const ARRIVED = 7;                                  // metres from a pin at which it is reached
-const SEA = '#7fc4c9', LAND = '#f3e6c8', ROOF = '#2f7f84', CORAL = '#ff7f61', TEAL = '#2f9e8f', AMBER = '#e8a21f', INK = '#17383d', LEAF = '#4fb58a';
+const SEA = '#7fc4c9', LAND = '#f3e6c8', ROOF = '#2f7f84', CORAL = '#ff7f61', TEAL = '#2f9e8f', AMBER = '#e8a21f', INK = '#17383d', LEAF = '#4fb58a', PLUM = '#7a3f8f', RAILWAY = 10;
 export const KINDS = {
   quest: { label: 'Missions', colour: CORAL },
+  shop: { label: 'Commerces', colour: PLUM },
   act: { label: 'Activités', colour: TEAL },
   ride: { label: 'Véhicules', colour: AMBER },
   npc: { label: 'Habitants', colour: INK },
@@ -44,7 +48,11 @@ export function marksOf(story) {
     if (!LABELS[id]) continue;
     out.push({ kind: 'act', id, x: p.x, z: p.z, title: LABELS[id], sub: 'Activité', text: ACT_TEXT[id] || '' });
   }
-  (story.drive?.marks(1e5) || []).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
+  for (const [id, p] of Object.entries(story.city?.stores.list || {})) out.push({ kind: 'shop', id, x: p.x, z: p.z, title: p.name, sub: p.what, text: p.text });
+  const till = story.town?.scene && story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
+  if (till) out.push({ kind: 'shop', id: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
+  if (mine && mine !== story.drive.riding) out.push({ kind: 'ride', id: 'mine', x: mine.m.x, z: mine.m.z, title: 'Ton scooter', sub: 'À toi', text: 'Il est resté où tu l’as laissé. Le téléphone (G) peut le faire ramener.', mine: true });
+  (story.drive?.marks(1e5) || []).filter(([x, z]) => !mine || x !== mine.m.x || z !== mine.m.z).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
   for (const n of story.crowd || []) out.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, title: n.name, sub: n.role, text: 'Va le voir et appuie sur E pour parler.' });
   return out;
 }
@@ -78,6 +86,7 @@ export class Atlas {
     $('atlas-minus').addEventListener('click', () => this.zoom(1 / 1.6));
     $('atlas-me').addEventListener('click', () => { const v = this.view; if (v) { v.cx = this.story.s.x; v.cz = this.story.s.z; v.scale = Math.max(v.scale, this.fit().scale * 3); this.draw(); } });
     $('atlas-go').addEventListener('click', () => this.go());
+    $('atlas-trip').addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.call(b.dataset.how); });
     $('atlas-unpin').addEventListener('click', () => { this.pin = null; this.card(this.picked); this.story.w.redraw(); this.draw(); });
     for (const chip of document.querySelectorAll('#atlas-legend button')) {
       chip.addEventListener('click', () => {
@@ -208,6 +217,24 @@ export class Atlas {
     go.disabled = m.kind === 'quest' && m.done;
     go.textContent = m.kind === 'quest' ? (m.done ? 'Mission terminée' : m.on ? 'Suivre cette mission' : m.paused ? 'Reprendre la mission' : 'Commencer la mission') : pinned ? 'Repère posé' : 'Poser un repère';
     $('atlas-unpin').hidden = !this.pin;
+    this.trip(m, d);
+  }
+
+  /// How long it takes to `m` on foot, and what a driver would ask.
+  trip(m, d) {
+    const box = $('atlas-trip'), r = d > 25 && !(m.kind === 'quest' && m.done) ? this.story.city?.reach(m) : null, eco = this.story.bazaar.eco, how = (q, id, name) => (q ? `<button data-how="${id}"${q.fare > eco.balance ? ' disabled' : ''}><b>${name}</b><span>${rp(q.fare)} · ${lasting(q.time)}</span></button>` : '');
+    box.hidden = !r;
+    box.innerHTML = r ? `<p>${r.foot ? `À pied : ${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'Aucun chemin à pied par les rues'}</p>${how(r.moto, 'moto', 'Moto')}${how(r.car, 'car', 'Voiture')}` : '';
+  }
+
+  /// Calls a driver to go to the place picked.
+  call(how) {
+    const m = this.picked, s = this.story, no = m && s.city.hail.order({ x: m.x, z: m.z, title: m.title }, how);
+    if (!m) return;
+    if (no) { s.toast({ busy: 'Un pilote est déjà en route.', hands: 'Termine d’abord ce que tu fais.', poor: 'Il te manque de l’argent pour ça.' }[no] || 'Aucune rue assez près : rapproche-toi de la route.', 2600); return; }
+    this.show(false);
+    s.city.strip();
+    s.toast('Demande envoyée à Kaki Angin', 2200);
   }
 
   /// Follows the mission picked, or pins the place picked, and gives the game back.
@@ -269,6 +296,8 @@ export class Atlas {
       }
     }
     ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255, 252, 244, 0.95)'; ctx.lineJoin = ctx.lineCap = 'round';
+    for (const [wide, lines] of this.streets()) { ctx.lineWidth = Math.max(wide, px * 1.4); ctx.stroke(lines); }
     ctx.fillStyle = ROOF;
     ctx.beginPath();
     const cx = (box.minX + box.maxX) / 2, cz = (box.minZ + box.maxZ) / 2, reach = Math.max(box.maxX - box.minX, box.maxZ - box.minZ) / 2 + 20;
@@ -279,6 +308,18 @@ export class Atlas {
     });
     ctx.fill();
     ctx.lineWidth = px; ctx.strokeStyle = 'rgba(23, 56, 61, 0.35)'; ctx.stroke();
+  }
+
+  /// The streets, by width: [[metres, Path2D], ...].
+  streets() {
+    if (this.lines) return this.lines;
+    const by = new Map();
+    for (const path of this.story.w.traffic?.paths || []) {
+      if (path.kind === RAILWAY || !WIDTH[path.kind]) continue;
+      const wide = WIDTH[path.kind], p = by.get(wide) || by.set(wide, new Path2D()).get(wide);
+      path.points.forEach(([x, z], i) => (i ? p.lineTo(x, z) : p.moveTo(x, z)));
+    }
+    return (this.lines = [...by]);
   }
 
   draw() {
@@ -308,7 +349,11 @@ export class Atlas {
 
   drawMarks(ctx) {
     this.taken = []; this.waiting = [];                      // labels: written after the marks, missions first, never two on top of each other
-    const st = this.story, order = ['npc', 'ride', 'act', 'quest'];
+    const st = this.story, order = ['npc', 'ride', 'act', 'shop', 'quest'], way = st.city?.way();
+    if (way) {                                               // the way to where one is going
+      ctx.lineJoin = ctx.lineCap = 'round';
+      for (const [colour, wide] of [['#fff6e6', 7], [LEAF, 4]]) { ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.beginPath(); way.points.forEach(([x, z], i) => { const p = this.toScreen(x, z); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); }); ctx.stroke(); }
+    }
     const marks = (this.marks || []).filter(m => !this.hidden.has(m.kind)).sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind) || (p.on ? 1 : 0) - (q.on ? 1 : 0));
     ctx.lineJoin = 'round';
     for (const m of marks) {
@@ -327,8 +372,12 @@ export class Atlas {
       } else if (m.kind === 'act') {
         ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(x, y, 7 * s, 0, TAU); ctx.fill(); ctx.stroke();
         if (picked || this.view.scale > 1.6) this.label(ctx, m.title, x, y + 10 * s, false, picked ? 3 : 1);
+      } else if (m.kind === 'shop') {
+        const r = 9.5 * s; ctx.fillStyle = m.id === 'till' ? '#1f7a5c' : PLUM; ctx.beginPath(); ctx.roundRect?.(x - r, y - r, r * 2, r * 2, 5) ?? ctx.rect(x - r, y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+        this.glyph(ctx, m.id, x, y, s);
+        if (picked || this.view.scale > 1.1) this.label(ctx, m.title, x, y + 12 * s, false, picked ? 3 : 1.5);
       } else if (m.kind === 'ride') {
-        const r = 5.5 * s; ctx.fillStyle = AMBER; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2);
+        const r = (m.mine ? 8 : 5.5) * s; ctx.fillStyle = AMBER; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2);
       } else {
         ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 5 * s, 0, TAU); ctx.fill(); ctx.stroke();
         if (picked || this.view.scale > 2.2) this.label(ctx, m.title, x, y + 8 * s, false, picked ? 3 : 0);
@@ -347,6 +396,14 @@ export class Atlas {
     ctx.fillStyle = '#0c3d44'; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 9); ctx.lineTo(0, 4); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+  }
+
+  /// What a shop sells, in a few strokes.
+  glyph(ctx, id, x, y, s) {
+    if (id === 'till') { ctx.fillStyle = '#fff6e6'; ctx.font = `800 ${Math.round(9.5 * s)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Rp', x, y + 0.5); return; }
+    const d = { baju: 'M-3 -5L-6 -2.5L-4.500 0L-3 -1V5H3V-1L4.500 0L6 -2.500L3 -5L0 -3.500Z', toko: 'M-5 -1L-4 5H4L5 -1ZM-2.500 -1L0 -5L2.500 -1', motor: 'M-4 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M-2 3H1L3.500 -4H5.500M-5 0H-1', papan: 'M0 -6C3 -3 3 3 0 6C-3 3 -3 -3 0 -6ZM0 -5V5', warung: 'M-6 0H6C6 4 3 6 0 6S-6 4 -6 0ZM-2 -2.500V-5M2 -2.500V-5' }[id];
+    if (!d) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 1.5; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(new Path2D(d)); ctx.restore();
   }
 
   label(ctx, text, x, y, strong, rank) {

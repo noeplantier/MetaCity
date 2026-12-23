@@ -82,6 +82,7 @@ const LIFE = {
   haunts: {
     pasar: { name: 'au marché', x: -696.5, z: 204, r: 15 }, warung: { name: 'au warung d’Ayu', x: -674, z: 170, r: 11 }, pura: { name: 'devant le temple', x: -541, z: 25, r: 21 }, pantai: { name: 'à la plage', x: -1058, z: 715, r: 34 },
     sawah: { name: 'dans les rizières', x: -374, z: -100, r: 30 }, papan: { name: 'à son atelier de planches', x: -860, z: 790, r: 12 },
+    kios: { name: 'à son kiosque de vêtements', x: -683, z: 209, r: 6 }, toko: { name: 'à son épicerie', x: -661, z: 180, r: 6 },
   },
   // what one may ask the way to
   places: {
@@ -118,6 +119,8 @@ const LIFE = {
     SPOT('@made', ['work'], -860, 790, -2.3, { me: 'Je ponce une planche. Ne souffle pas, ça vole', they: 'ponce une planche' }), SPOT('@made', ['work'], -862.8, 787.4, -1, { me: 'Je reprends un nez de planche', they: 'reprend une planche' }), SPOT('@made', ['drink'], -856.2, 786.4, -2.6), SPOT('@made', ['sea'], -866.4, 793.4, SEAWARD),
     SPOT('@putu', ['phone'], -496, 177, -1.1, { me: 'Je regarde la prochaine adresse. Elle n’existe pas', they: 'cherche une adresse sur son téléphone' }), SPOT('@putu', ['drink'], -498.6, 175.2, 0.8), SPOT('@putu', ['watch'], -493.2, 180.2, -0.8, { me: 'J’attends une commande', they: 'attend une commande' }), SPOT('@putu', ['sit'], -499.6, 180.2, 0.4, { pose: 'squat' }),
     SPOT('@nengah', ['sell', 'phone', 'drink'], -700, 199.45, 0, { fixed: true }),
+    // behind their counters: the clothes kiosk and the corner shop
+    SPOT('kios', ['sell', 'phone', 'drink'], -682.1, 207.8, -Math.PI / 2, { fixed: true, who: ['murni'] }), SPOT('toko', ['sell', 'phone', 'drink'], -659.95, 179.6, -Math.PI / 2, { fixed: true, who: ['tono'] }),
     SPOT('@gede', ['work'], -1062, 714, -1.2, { me: 'Je recouds le filet', they: 'répare son filet' }), SPOT('@gede', ['sea'], -1067, 716.2, SEAWARD, { me: 'Je lis le vent sur l’eau', they: 'regarde la mer' }), SPOT('@gede', ['sit'], -1060.2, 711.2, SEAWARD, { pose: 'squat' }),
   ],
 };
@@ -149,6 +152,7 @@ const CANGGU_SCENE = {
     { model: 'string_lights', x: -696.5, z: 203.5, icon: 'banner' },
     // warung parasols and planted shade (procedural, story-only)
     { model: 'parasol', x: -672.2, z: 167.6, accent: '#c9402f' }, { model: 'parasol', x: -672.6, z: 173.4, accent: '#2e6db0' }, { model: 'parasol', x: -676.3, z: 170.3, accent: '#3f8f3a' },
+    { model: 'kios_baju', x: -682.2, z: 209, yaw: Math.PI / 2 }, { model: 'kios_toko', x: -660, z: 180, yaw: Math.PI / 2 }, { model: 'papan_motor', x: -688.6, z: 217.2, yaw: 0.5 },       // clothes, groceries, and Agus's scooters
     { model: 'atm', x: -663.5, z: 171, yaw: Math.PI / 2, accent: '#2f8f86' },                  // the cash machine across from the warung
     { model: 'frangipani', x: -666.5, z: 176.5, yaw: 0.3, scale: 1.0 }, { model: 'frangipani', x: -682.5, z: 160.5, yaw: 1.1, scale: 0.9 },
     { model: 'frangipani', x: -548.5, z: 12.0, yaw: 0.8, scale: 0.95 }, { model: 'frangipani', x: -531.5, z: 12.5, yaw: 2.0, scale: 0.9 },

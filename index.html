@@ -159,6 +159,7 @@
         <div class="gauge" data-gauge="palemahan" title="Palemahan : l’équilibre avec la nature"><span>Palemahan</span><b><i></i></b><em>50</em></div>
       </div>
       <p id="story-tipsy" role="status" hidden></p>
+      <button id="story-trip" hidden title="Ouvrir le téléphone (G)"><b></b><span></span></button>
       <div id="story-kulkul" role="status" hidden title="Kulkul : plus il en résonne, plus les pecalang te surveillent">
         <span>Kulkul</span>
         <i></i><i></i><i></i><i></i><i></i>
@@ -179,6 +180,9 @@
         </button>
         <button id="story-who" aria-expanded="false" aria-controls="story-cast" aria-label="Personnage et tenue" title="Personnage et tenue (O)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c.6-4.6 3.3-7 7-7s6.4 2.4 7 7M9 14l3 3 3-3"/></svg>
+        </button>
+        <button id="story-phone" hidden aria-controls="story-town" aria-label="Téléphone : courses, repas, livraisons" title="Téléphone : courses, repas, livraisons (G)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM10.500 18.500h3"/><path d="M9 12.500l2-4h2l2 4"/></svg>
         </button>
         <button id="story-full" aria-label="Plein écran" title="Plein écran (H)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -220,6 +224,7 @@
         <div id="story-wheel-ring"></div>
         <p><b id="story-wheel-sum"></b><span id="story-wheel-notes"></span><small id="story-wheel-hint"></small></p>
       </div>
+      <button id="story-wheel-purse">Portefeuille et historique</button>
       <div id="story-wheel-gauges"></div>
       <div id="story-wheel-drunk"><span></span><button id="story-calm" aria-pressed="false">Réduire les effets</button></div>
       <ul id="story-wheel-log" aria-label="Derniers mouvements"></ul>
@@ -245,10 +250,22 @@
       <div id="cast-local" class="cast-styles" role="radiogroup" aria-label="Tenues des habitants"></div>
       <h3>Tenue des visiteurs</h3>
       <div id="cast-visitor" class="cast-styles" role="radiogroup" aria-label="Tenues des visiteurs"></div>
+      <h3 id="cast-pieces-title" hidden>Mes vêtements</h3>
+      <div id="cast-pieces" class="cast-styles" role="group" aria-label="Mes vêtements" hidden></div>
       <p id="cast-note"></p>
       <p class="cast-rule">Au temple, chacun porte un sarong et une ceinture, habitant comme visiteur.</p>
     </div>
     <button id="cast-done">Jouer</button>
+  </div>
+
+  <div id="story-town" role="dialog" aria-modal="false" aria-labelledby="town-title" hidden>
+    <div id="town-head">
+      <div><h2 id="town-title"></h2><p id="town-sub"></p></div>
+      <button id="town-close" aria-label="Fermer (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="town-tabs" role="tablist" hidden></div>
+    <div id="town-scroll"></div>
+    <div id="town-foot"></div>
   </div>
 
   <div id="story-atlas" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
@@ -257,6 +274,7 @@
         <h2 id="atlas-title">Carte</h2>
         <div id="atlas-legend" role="group" aria-label="Afficher sur la carte">
           <button data-kind="quest" aria-pressed="true"><i></i>Missions</button>
+          <button data-kind="shop" aria-pressed="true"><i></i>Commerces</button>
           <button data-kind="act" aria-pressed="true"><i></i>Activités</button>
           <button data-kind="ride" aria-pressed="true"><i></i>Véhicules</button>
           <button data-kind="npc" aria-pressed="true"><i></i>Habitants</button>
@@ -275,6 +293,7 @@
           <h3 id="atlas-card-title"></h3>
           <p id="atlas-card-text"></p>
           <p id="atlas-card-reward" hidden></p>
+          <div id="atlas-trip" hidden></div>
           <div>
             <button id="atlas-go"></button>
             <button id="atlas-unpin" hidden>Retirer le repère</button>

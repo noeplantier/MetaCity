@@ -156,7 +156,7 @@ export class Folk {
 
   choices(p, c = this.scene(p)) {
     const bye = c.soul.local ? 'Suksma, sampai jumpa' : 'Merci, à plus !';
-    return [...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
+    return [...(p.live && this.story.city?.stores.choices(p) || []), ...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
   }
 
   /// The visitor says something; what comes back is what the dialogue box shows next. An engine that takes its time

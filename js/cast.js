@@ -1,8 +1,9 @@
 // Island Story: who one plays, and what they wear. Five people of today's Bali, two who live here and three who came,
-// and the outfits most often seen on the island, worn by locals or by visitors. Anyone may wear anything; temple
-// dress is offered to everyone, because a temple asks it of everyone. Names, faces and colours are made up.
+// and the outfits most often seen on the island, worn by locals or by visitors. Anyone may wear anything. Each of the five
+// has their own clothes from the start; the rest is bought in town (stores.js) and kept. The sarong and sash of a visit to
+// the temple are lent to everyone, because a temple asks it of everyone. Names, faces and colours are made up.
 
-export const CAST_KEY = 'mc-story-cast';
+export const CAST_KEY = 'mc-story-cast', CLOSET_KEY = 'mc-story-closet';
 
 /// The five: their build, skin and hair, and what they first wear.
 export const HEROES = [
@@ -44,26 +45,61 @@ export const STYLES = [
     tone: { topKind: 'tee', top: '#f1eee4', bottomKind: 'sarong', bottom: '#7a2f3a', pattern: 'batik', accent: '#e8b04a', gear: null, sandals: '#3a2a20' } },
 ];
 
+/// What each whole outfit costs in rupiah at the kiosk; what is not here is lent.
+export const OUTFIT_PRICE = { adat: 260000, harian: 140000, ojek: 210000, sawah: 120000, nelayan: 110000, surf: 160000, nomade: 230000, yoga: 180000, routard: 150000 };
+export const LENT = 'temple-visite';
+
+/// Single pieces, worn over an outfit: a top, a bottom or something on the head. `wear` replaces that part of the outfit.
+export const PIECES = [
+  { id: 'kaos-senja', slot: 'top', name: 'T-shirt Senja', note: 'Coton épais, teinté couleur coucher de soleil.', price: 75000, wear: { topKind: 'tee', top: '#e07a4a' } },
+  { id: 'kaos-laut', slot: 'top', name: 'T-shirt Laut', note: 'Bleu lagon, coupe droite. Il pâlit bien au soleil.', price: 75000, wear: { topKind: 'tee', top: '#2f8fa3' } },
+  { id: 'kemeja-daun', slot: 'top', name: 'Chemise Daun', note: 'Lin vert feuille, manches roulées.', price: 145000, wear: { topKind: 'shirt', top: '#5f8a63' } },
+  { id: 'kemeja-malam', slot: 'top', name: 'Chemise Malam', note: 'Bleu nuit, pour le soir et les photos.', price: 155000, wear: { topKind: 'shirt', top: '#22304f' } },
+  { id: 'celana-ombak', slot: 'bottom', name: 'Short Ombak', note: 'Il sèche avant toi.', price: 95000, wear: { bottomKind: 'shorts', bottom: '#d9584a', pattern: null, saput: false } },
+  { id: 'celana-pasir', slot: 'bottom', name: 'Pantalon Pasir', note: 'Toile légère couleur sable.', price: 135000, wear: { bottomKind: 'trousers', bottom: '#b79f76', pattern: null, saput: false } },
+  { id: 'kamen-manggis', slot: 'bottom', name: 'Kamen Manggis', note: 'Un batik violet mangoustan, noué comme il faut.', price: 125000, wear: { bottomKind: 'sarong', bottom: '#5b2a4e', pattern: 'batik' } },
+  { id: 'kamen-laut', slot: 'bottom', name: 'Kamen Laut', note: 'Batik bleu profond, bordure dorée.', price: 125000, wear: { bottomKind: 'sarong', bottom: '#1f4a66', pattern: 'batik' } },
+  { id: 'topi-anyam', slot: 'head', name: 'Chapeau Anyam', note: 'Tressé à la main, une demi-journée d’ombre.', price: 60000, wear: { gear: 'hat', accent: '#d9b45c' } },
+  { id: 'topi-karang', slot: 'head', name: 'Casquette Karang', note: 'Corail, visière courbée d’avance.', price: 55000, wear: { gear: 'cap', accent: '#e2694f' } },
+  { id: 'ikat-kepala', slot: 'head', name: 'Bandana Ikat', note: 'Contre le sel, le vent et les mèches.', price: 35000, wear: { gear: 'bandana', accent: '#2f6a8a' } },
+  { id: 'helm-kunyit', slot: 'head', name: 'Casque Kunyit', note: 'Jaune curcuma. À scooter, on le met avant tout le reste.', price: 185000, wear: { gear: 'helmet', accent: '#e8a21f' } },
+];
+export const SLOTS = ['top', 'bottom', 'head'];
+
 const byId = (list, id) => list.find(x => x.id === id);
+
+/// What is owned, read back from storage; what one is wearing on the very first visit is one's own.
+export function closet(raw, worn = null) {
+  let list = null;
+  try { list = JSON.parse(raw || 'null'); } catch { list = null; }
+  const known = id => typeof id === 'string' && (Object.hasOwn(OUTFIT_PRICE, id) || !!byId(PIECES, id));
+  return new Set(Array.isArray(list) ? list.filter(known) : worn && known(worn.style) ? [worn.style] : []);
+}
+
+/// Whether hero `who` may wear outfit or piece `id`: lent, their own from the start, or bought.
+export const mayWear = (owned, who, id) => id === LENT || byId(HEROES, who)?.style === id || owned.has(id);
 
 /// A choice read back from storage: an unknown or damaged one is the first hero in their own clothes.
 export function chosen(raw) {
   let c = null;
   try { c = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { c = null; }
   const hero = byId(HEROES, c?.who) || HEROES[0];
-  const style = byId(STYLES, c?.style) ? c.style : hero.style;
-  return { who: hero.id, style };
+  const style = byId(STYLES, c?.style) ? c.style : hero.style, out = { who: hero.id, style };
+  for (const slot of SLOTS) if (byId(PIECES, c?.[slot])?.slot === slot) out[slot] = c[slot];
+  return out;
 }
 
 /// Komang in temple dress is the island story's first hero, drawn by his own sculpt; everyone else is a person
 /// made from their build and their outfit.
-export const classic = c => c.who === 'komang' && c.style === 'adat';
+export const classic = c => c.who === 'komang' && c.style === 'adat' && !SLOTS.some(slot => c[slot]);
 
 /// The look of the one played, in the town's own terms (characters.js and models.js read it).
 export function outfit(c) {
   const hero = byId(HEROES, c.who) || HEROES[0], style = byId(STYLES, c.style) || STYLES[0];
   const woman = hero.body === 'woman', tone = { ...style.tone, ...(woman ? style.her || {} : {}) };
   if (woman && tone.topKind === 'bare') tone.topKind = 'tee';
+  for (const slot of SLOTS) if (c[slot]) Object.assign(tone, byId(PIECES, c[slot])?.wear);
+  if (c.head) tone.flower = undefined;
   return {
     ...tone,
     pattern: tone.pattern || null,

@@ -202,6 +202,9 @@ export class Soundscape {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     if (name === 'gangsa') for (const [k, level, length] of [[1, 0.16, 1.9], [2.76, 0.05, 0.7], [5.4, 0.02, 0.3]]) { this.tone(freq * k, length, level); this.tone(freq * k + 7, length, level * 0.8); }       // two keys a few beats apart
     if (name === 'bell') for (const [f, l] of [[1244, 0.05], [1251, 0.04], [3320, 0.015]]) this.tone(f, 2.4, l);
+    if (name === 'coin') for (const [f, at] of [[1760, 0], [2637, 70]]) setTimeout(() => this.ctx && this.tone(f, 0.32, 0.03, 'triangle'), at);
+    if (name === 'dish') for (const [f, l] of [[2093, 0.02], [3140, 0.012]]) this.tone(f, 0.35, l);
+    if (name === 'horn') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(430, 0.12, 0.05, 'square'), at);
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
     if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);
