@@ -15,7 +15,7 @@ export async function drinks(root, check) {
   const go = (x, z, yaw = 0) => S(`(s.s.x = ${x}, s.s.z = ${z}, s.heading = s.cam.yaw = ${yaw}, s.w.redraw(), 1)`);
   const meet = async id => {
     await t.run('__story.close()');
-    await S(`(() => { const n = s.npc('${id}'); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.w.redraw(); return 1; })()`);
+    await S(`(() => { const n = s.npc('${id}'); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.heading = s.cam.yaw = Math.atan2(n.x - s.s.x, -(n.z - s.s.z)); s.w.redraw(); return 1; })()`);      // one looks at whom one speaks to
     await t.sleep(400); await press('KeyE');
   };
   const sip = id => t.run(`(() => { const s = __story; s.near = null; s.bazaar.use('${id}'); })()`);

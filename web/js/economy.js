@@ -316,6 +316,7 @@ export class Bazaar {
     if (!eco.pay(ask, n.name)) return this.short(n, ask);
     const back = eco.change(ask, given);
     eco.put(id);
+    this.story.bonds?.touch(n.id, 'buy', n.name);
     this.deals.delete(n.id + ':' + id);
     this.after();
     this.story.toast(back ? `Tu donnes ${rp(given)}, on te rend ${rp(back)}` : `Payé ${rp(ask)}, compte juste`, 3600);
@@ -333,6 +334,7 @@ export class Bazaar {
   tipped(n, amount) {
     if (!this.eco.tip(amount, n.name)) return this.short(n, amount);
     this.after();
+    this.story.bonds?.touch(n.id, 'tip', n.name);
     if (!this.deed('tip', n.id, rp(amount))) return { text: 'Encore ? Garde-le, tu m’as déjà gâté. Bon… merci.', choices: [] };
     return { text: 'Terima kasih. Ça ira dans la boîte du quartier, pour l’école.', choices: [] };
   }
@@ -342,6 +344,7 @@ export class Bazaar {
       if (!this.eco.pay(v, 'Temple', 'gift')) return this.short(n, v);
       this.after();
       this.deed('gift', n.id, rp(v));
+      this.story.bonds?.touch(n.id, 'gift', n.name);
       return { text: 'Suksma. Ce sera de la palme, du bois et du temps.', choices: [] };
     } })), { label: 'Une autre fois', go: () => null }] };
   }

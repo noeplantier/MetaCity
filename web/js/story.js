@@ -15,6 +15,10 @@ import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
+import { Bonds, social } from './bonds.js';
+import { Lives } from './lives.js';
+import { plain, understand } from './parley.js';
+import { TalkBox } from './talkbox.js';
 import { EASY, RUN, WALK } from './gait.js';
 import { held, LASTS } from './gestures.js';
 import { Crowd } from './crowd.js';
@@ -94,6 +98,7 @@ function bubble(ctx, text, x, y, limit, avoid) {
   ctx.beginPath(); ctx.moveTo(base - 6, top + h - 1); ctx.lineTo(clamp(x, base - 22, base + 22), top + h + 7); ctx.lineTo(base + 6, top + h - 1); ctx.fill();
   ctx.fillStyle = '#17383d'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   lines.forEach((l, i) => ctx.fillText(l, left + 10, top + 7 + i * 16));
+  return { l: left - 4, t: top - 4, r: left + w + 4, b: top + h + 10 };
 }
 
 // ---------------------------------------------------------------------------------- the game
@@ -129,13 +134,19 @@ export class Story {
     this.atlas = new Atlas(this);                         // the big map, and the green pin
     this.watch = new Watch(this);                         // the five kulkul
     this.wardrobe = new Wardrobe(this);                   // who is played, and in what
-    this.folk = new Folk(this);                           // everyone else one meets
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000);      // what people think of the visitor
+    this.folk = new Folk(this);                           // everyone one talks with
+    this.lives = null;                                    // what they do of their own accord, once the places are there
+    this.thanked = new Set();                             // errands already thanked for
+    this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
     this.playerTone = outfit(this.wardrobe.choice);
     this.stage = null;                                    // the town's 3D places, where it has any
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
     if (this.town.scene) this.makeStage();
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
+    this.box = new TalkBox(this, { say: text => this.tell(text), leave: () => this.close() });
+    if (matchMedia('(pointer: coarse)').matches) this.folk.room = 2;
     this.waveUntil = 0;
     this.flashUntil = 0;
     this.shot = false;
@@ -182,7 +193,7 @@ export class Story {
 
   fresh() {
     const { x, z, yaw } = this.town.start;
-    return { x, z, yaw, quest: this.quests[0].id, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits() };
+    return { x, z, yaw, quest: this.quests[0].id, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits(), social: social() };
   }
 
   /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
@@ -254,6 +265,7 @@ export class Story {
       purse: purse(raw.purse),                                       // a save from before the money starts with some
       drink: sobriety(raw.drink),
       play: habits(raw.play),
+      social: social(raw.social),
       ...(raw.fleet && typeof raw.fleet === 'object' && !Array.isArray(raw.fleet) ? { fleet: raw.fleet } : {}),       // where the vehicles were left
     };
   }
@@ -280,6 +292,9 @@ export class Story {
     this.drunk.reset();
     this.play.reset();
     this.watch.reset();
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000);
+    this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
+    this.thanked.clear();
     this.atlas.pin = null;
     this.heading = this.cam.yaw = this.s.yaw;
     this.close();
@@ -297,6 +312,8 @@ export class Story {
       if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
       if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
       if (event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(true); return; }
+      if (this.talking && event.code === 'KeyT') { event.preventDefault(); this.box.write(); return; }
+      if (this.talking && event.code === 'KeyY') { event.preventDefault(); this.box.press(); return; }
       if (event.code === 'KeyC') { event.preventDefault(); this.atlas.show(true); }
       else if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
       else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
@@ -427,7 +444,8 @@ export class Story {
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, moved = driven === null ? this.walk(dt) : driven;
     if (driven !== null) { this.moving = false; this.speed = 0; }
-    const busy = this.moveCrowd(dt) | this.fauna.step(dt, now);
+    const busy = (this.lives ? this.lives.step(dt, now, this.talking && !this.remote ? this.talking.folk?.key || this.talking.id : null) : this.moveCrowd(dt)) | this.fauna.step(dt, now);
+    this.bonds.pass(dt);
     this.sound.step(now);
     this.bazaar.step(dt);
     this.watch.step(dt);
@@ -438,6 +456,7 @@ export class Story {
     this.progress();
     this.prompt();
     if (this.talking && !this.remote && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
+    if (this.leaving && now > this.leaving) this.close();
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
     return moved || turned || !!busy || (this.stage?.lively || giddy || played ? 'alive' : false);
@@ -661,6 +680,7 @@ export class Story {
 
   /// The errand is done: the gauges move, then the giver (a message, if they are far) asks one last question.
   complete(q) {
+    this.bonds.touch(q.giver, 'quest', this.npc(q.giver).name);
     const gains = this.gain(q.harmony), giver = this.npc(q.giver), wage = this.bazaar.wage(q.id, giver.name);
     if (wage) gains.push('+' + rp(wage));
     this.s.done.push(q.id);
@@ -688,10 +708,15 @@ export class Story {
       button.hidden = !!this.drive.moment;
       return;
     }
+    // anyone else at hand: the one looked in the face comes before things, and before a neighbour one has one's back to
+    const facing = p => Math.cos(Math.atan2(p.x - this.s.x, -(p.z - this.s.z)) - this.heading), off = p => Math.hypot(p.x - this.s.x, p.z - this.s.z) + 1.2 * (1 - facing(p));
+    let someone = this.talking || (best && facing(best) > 0.6) || (best && this.target()?.npc === best.id) ? null : this.folk.around(this.s.x, this.s.z, REACH * 0.8).sort((a, b) => off(a) - off(b))[0] || null;
+    if (someone && best) { if (off(someone) + 0.5 < off(best)) { best = null; nearest = REACH; } else someone = null; }
+    if (someone && facing(someone) > 0.6) nearest = Math.min(nearest, Math.hypot(someone.x - this.s.x, someone.z - this.s.z) + 0.3);
     const shot = !this.talking && this.shotReady(), found = shot ? null : this.drive?.offer(), ride = found && found.d < nearest - 0.6 ? found : null;
     const till = !best && !shot && !ride && this.bazaar.atTill(this.s.x, this.s.z);
     const could = this.talking || shot || ride || till ? null : this.play.offer(), deed = could && could.d < nearest - 0.5 ? could : null, verb = this.talking ? null : this.play.verb();
-    const other = best || shot || ride || till || deed || this.talking ? null : this.folk.nearest(this.s.x, this.s.z, REACH * 0.8);       // anyone else at hand
+    const other = shot || ride || till || deed ? null : someone;
     if (best === this.near && shot === this.shot && ride?.v === this.ride?.v && till === this.till && deed?.id === this.deed?.id && verb === this.verb && this.play.now === this.doing && other?.key === this.other?.key) { this.deed = deed; this.other = other; return; }
     this.other = other;
     this.deed = deed;
@@ -728,55 +753,79 @@ export class Story {
     }
     if (!this.near) return;
     this.waveUntil = this.now + 1400;
-    this.render(this.near, this.dialogue(this.near));
+    const c = this.folk.scene(this.near), d = this.dialogue(this.near, c);
+    this.folk.meet(c);
+    this.render(this.near, d);
   }
 
-  /// What this neighbour has to say, given where the story stands: the request, a hint or small talk.
-  dialogue(npc) {
-    const q = this.quest(), st = q && q.steps[this.s.step], done = this.quests.find(x => x.giver === npc.id && this.s.done.includes(x.id));
+  /// What this neighbour has to say, given where the story stands: the request, thanks, a hint, or a word that depends on
+  /// what they are doing and on how one stands with them (`c`: folk.js, scene).
+  dialogue(npc, c = this.folk.scene(npc)) {
+    const q = this.quest(), st = q && q.steps[this.s.step], done = this.quests.find(x => x.giver === npc.id && this.s.done.includes(x.id) && !this.thanked.has(x.id));
     if (st && st.type === 'talk' && st.target === npc.id) {
       const o = st.offer;
       return { text: o.ask, choices: [{ ...o.yes, advance: true }, { ...o.no }] };
     }
-    const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : npc.talk.text;
-    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), this.folk.way()] };
+    if (done) this.thanked.add(done.id);
+    const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : c.known || c.heard ? this.folk.hello(c) : npc.talk.text;
+    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), this.folk.way(npc)] };
   }
+
+  /// Someone one can talk with at length: not a machine, a message or a whole procession.
+  person(npc, remote) { return npc && !npc.till && !remote && npc.folk?.kind !== 'procession' ? npc : null; }
 
   render(npc, d, remote = false) {
     if (npc.till) Object.assign(npc, { x: this.s.x, z: this.s.z });
     if (this.bazaar.open) this.bazaar.show(false);
+    const who = this.person(npc, remote), clear = npc.till || d.clear;
+    if (who?.folk) { const { name, role } = this.folk.as(npc.folk); Object.assign(npc, { name, role }); }           // they may have said their name
     this.talking = npc;
     this.remote = remote;
     this.choices = d.choices;
-    $('story-talk-name').textContent = npc.name + ' · ' + npc.role;
-    $('story-talk-text').textContent = this.drunk.hears(d.text, npc.till || d.clear);
-    $('story-talk-choices').replaceChildren(...d.choices.map((c, i) => {
-      const button = document.createElement('button');
-      button.textContent = this.drunk.hears(c.label, npc.till || d.clear);
-      button.onclick = () => this.pick(i);
-      return button;
-    }));
-    $('story-talk').hidden = false;
+    this.speakUntil = Math.max(this.now, this.saidUntil) + clamp(d.text.length * 55, 1200, 8000);
+    this.leaving = d.end ? this.now + 2600 : 0;
+    this.box.show({ title: npc.name + ' · ' + npc.role, bond: who && this.folk.bond(npc), who, end: d.end, text: this.drunk.hears(d.text, clear), choices: d.choices.map((c, i) => ({ label: this.drunk.hears(c.label, clear), go: () => this.pick(i) })) });
     $('story-act').hidden = true;
   }
 
+  /// The visitor's turn: their hands move, then the other answers.
+  spoke(text) { this.box.heard(text); this.saidUntil = this.now + clamp(text.length * 50, 600, 3000); }
+
   pick(i) {
-    const c = this.talking && this.choices && this.choices[i];
+    const c = this.talking && this.choices && this.choices[i], npc = this.talking;
     if (!c) return;
-    if (c.go) {                                            // business: the next line, or the end of it
+    this.spoke(c.label);
+    if (c.go) {                                            // business, or a question: the next line, or the end of it
       const next = c.go();
       if (next === KEEP_OPEN) return;
-      if (next) this.render(this.talking, next, this.remote); else this.close();
+      if (next) this.render(npc, next, this.remote); else this.close();
       return;
     }
-    this.render(this.talking, { text: c.reply, choices: [] }, this.remote);
+    const goes = this.person(npc, this.remote) && !c.advance && !c.harmony;
+    this.render(npc, { text: c.reply, choices: goes ? this.folk.choices(npc.folk || npc) : [] }, this.remote);
     if (c.harmony) this.toast(this.gain(c.harmony).join(' · '), 4200), this.save(), this.ui();
     if (c.advance) this.advance();
   }
 
+  /// Words written or spoken: one of the answers on screen, a yes or a no to an errand, or anything else.
+  tell(text) {
+    const npc = this.talking;
+    if (!this.person(npc, this.remote) || this.leaving) return;
+    const said = plain(text), errand = this.choices.findIndex(c => c.advance), { wants } = understand(text);
+    let i = this.choices.findIndex(c => plain(c.label) === said);
+    if (i < 0 && errand >= 0) i = wants.includes('yes') ? errand : wants.includes('no') ? this.choices.findIndex(c => !c.advance) : -1;
+    if (i >= 0) { this.pick(i); return; }
+    this.spoke(text);
+    const next = this.folk.say(npc.folk || npc, text), offer = errand >= 0 && this.choices;
+    if (next) this.render(npc, offer && !next.end ? { ...next, choices: offer } : next);
+  }
+
   close() {
     this.talking = null;
-    $('story-talk').hidden = true;
+    this.leaving = 0;
+    this.folk.asked++;                                     // an answer still on its way comes too late
+    this.box.hide();
+    this.other = null;
     if (this.play?.now && ['pray', 'gamelan'].includes(this.play.now.id)) this.play.stop();
     this.near = null;
     this.prompt();
@@ -831,6 +880,7 @@ export class Story {
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
     for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else if (!f.solid) drawPerson(ctx, f); }
     for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
+    if (this.lives) this.drawVoices(ctx, view);
     this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), tag);
     if (target) this.drawMarker(ctx, view, target);
     if (this.atlas.pin) this.drawMarker(ctx, view, this.atlas.pin, LEAF);
@@ -839,7 +889,8 @@ export class Story {
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.drawMap(target); }
   }
 
-  /// Each neighbour turns to the visitor when close, greets them on arriving, and otherwise follows a small routine:
+  /// In the towns without 3D places, and until those have come (then lives.js takes over): each neighbour turns to the
+  /// visitor when close, greets them on arriving, and otherwise follows a small routine:
   /// walk to a spot and back (`routine.to`) or keep at a task (`routine.work`). True while one of them moves near.
   moveCrowd(dt) {
     let busy = false;
@@ -883,11 +934,14 @@ export class Story {
     } catch (error) { this.stageError = String(error); }
   }
 
+  /// Whether it is the other's turn to speak.
+  get speaking() { return this.now > this.saidUntil && this.now < this.speakUntil; }
+
   /// Who stands where and does what, for both the 3D bodies and the flat figures.
   actors() {
     const t = this.now / 1000, stride = phase => phase / (Math.PI * 2) * 1.15;             // seconds into the walk clip
     const moving = state => state === 'walk' || state === 'run';
-    const mine = this.moving ? (this.speed > 2.3 ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? 'talk' : 'idle';
+    const mine = this.moving ? (this.speed > 2.3 ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? (this.saidUntil > this.now || !this.person(this.talking, this.remote) ? 'talk' : 'listen') : 'idle';
     const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, phase: this.phase, pace: this.speed / (mine === 'run' ? RUN : EASY), t, time: moving(mine) ? stride(this.phase) : t };
     if (this.acting && (this.now > this.acting.until || this.speed > 0.5 || this.drive?.riding)) this.acting = null;
     if (mine !== 'walk' && mine !== 'run') {
@@ -898,8 +952,10 @@ export class Story {
     }
     const ride = this.drive?.rider();
     if (ride) Object.assign(you, ride, { clip: ride.state }); else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); }
+    const speaking = this.speaking;
     return [you, ...this.crowd.map((n, i) => {
-      const state = this.talking === n ? 'talk' : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
+      if (n.life) { const a = this.lives.pose(n.life, t + i * 1.9, speaking); return { npc: n, ...a, clip: a.state === 'listen' ? 'idle' : a.state, time: moving(a.state) ? stride(a.phase) : a.t }; }
+      const state = this.talking === n ? (speaking ? 'talk' : 'listen') : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
       if (state === 'idle' && n.tone?.role === 'youth' && Math.sin((t + i * 1.9) * 0.33) > -0.25) return { npc: n, x: n.x, z: n.z, heading: n.heading, state: 'phone', clip: 'idle', phase: 0, t: t + i * 1.9, time: t + i * 1.9, hold: 'hold_phone' };
       return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: state === 'wave' ? 1.4 - (n.waveUntil - this.now) / 1000 : n.phase, pace: Math.max(0.1, (n.speed || EASY) / EASY), t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9 };
     })];
@@ -910,10 +966,17 @@ export class Story {
     if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
-    const actors = this.actors(), extras = (this.stage.extras || []).map((p, i) => {          // the crew draws them too, with a body as fine as the neighbours'
+    if (!this.lives && this.stage.ready && this.town.scene.life) {           // the places stand: people may start living among them
+      this.lives = new Lives(this);
+      this.stage.walkers.push(...this.lives.regulars);
+      this.stage.company.standing = this.lives.people.map(p => p.b);
+    }
+    const actors = this.actors(), speaking = this.speaking, extras = (this.stage.extras || []).map((p, i) => {          // the crew draws them too, with a body as fine as the neighbours'
       p.own = true;
       p.npc ||= { id: 'extra' + i, tone: { ...p.tone, town: this.town.id, trade: '' } };
-      return { npc: p.npc, x: p.x, z: p.z, y: p.y, heading: p.heading, state: p.clip, phase: 0, t: this.now / 1000 + i * 2.7 };
+      const t = this.now / 1000 + i * 2.7, spoken = this.talking?.folk?.key === 'e' + i, free = p.clip === 'talk' || p.clip === 'idle';
+      p.turned = turnTo(p.turned ?? p.heading, spoken && free ? Math.atan2(this.s.x - p.x, -(this.s.z - p.z)) : p.heading, 0.1);
+      return { npc: p.npc, x: p.x, z: p.z, y: p.y, heading: p.turned, state: free && spoken ? (speaking ? 'talk' : 'listen') : p.clip === 'talk' && Math.sin(t * 0.7) < 0 ? 'listen' : p.clip, phase: 0, t, gaze: spoken ? this.s : null };
     });
     this.crew ||= new Crew(this.w, this.playerTone);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
@@ -923,7 +986,8 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
       if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
-    const others = this.stage.company.step(this.now, [this.s.x, this.s.z], this.w.renderer().trafficSource, this.talking?.folk?.key);
+    const others = this.stage.company.step(this.now, [this.s.x, this.s.z], this.w.renderer().trafficSource, this.talking?.folk?.key, speaking);
+    if (this.lives) others.push(...this.lives.actors(speaking));
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
@@ -932,7 +996,7 @@ export class Story {
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye));
     this.stage.rides?.gather(this);
-    props.push(...Crowd.loads(others), ...held(actors));
+    props.push(...Crowd.loads(others), ...held([...actors, ...others]));
     this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
     this.stage.frame(this.now, this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
@@ -1005,10 +1069,23 @@ export class Story {
   drawLabels(ctx, f, view, target) {
     const n = f.npc, d = Math.hypot(n.x - this.s.x, n.z - this.s.z), lift = f.h * 1.18;
     if (d < 45) tag(ctx, n.name, f.x, f.y, lift, target && target.npc === n.id ? 'quest' : 'plain');
-    if (d < 16 && !this.talking) {
+    if (d < 16 && !this.talking && !this.lives) {
       const line = n.ambient[Math.floor(this.now / 6500 + this.crowd.indexOf(n)) % 2];
       bubble(ctx, line, f.x, f.y - lift - 26, view.w, this.hudRects());
     }
+  }
+
+  /// What is being said aloud nearby, over the two closest; and the names of the regulars one has met.
+  drawVoices(ctx, view) {
+    const place = (x, z) => { const gy = this.w.ground(x, z), p = this.project(view, x, gy + 2, z); return p.q > 0.5 && p.x > -40 && p.x < view.w + 40 && !this.w.occluded(view.eye, x, gy + 1.6, z) ? p : null; };
+    for (const p of this.lives.regulars) {
+      if (!this.bonds.known(p.id) || !this.bonds.of(p.id).met || Math.hypot(p.x - this.s.x, p.z - this.s.z) > 22) continue;
+      const at = place(p.x, p.z);
+      if (at) tag(ctx, p.soul.name, at.x, at.y, 0, 'plain');
+    }
+    if (this.talking) return;
+    const full = [...this.hudRects()];                     // the second bubble steps aside for the first
+    for (const v of this.lives.voices().slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {

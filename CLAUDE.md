@@ -81,6 +81,12 @@
   joint curves, feet planted in the world), `gestures.js` (what hands do and hold), `tidy.js` (moves, cuts or leaves out what
   the worker put in a wall, on a road or in something else) and `roads.js` (the streets as one map of distances to the edge,
   drawn by the ground shader through `field.js`). The reference views must stay identical to the pixel when they change.
+- The people of the Island Story: `souls.js` says who each one is (trade, temper, ties, what they tell), `lives.js` what they do
+  of their own accord among the spots of `life` in `story-data.js` (Canggu only), `bonds.js` what they think of the visitor
+  (saved), `parley.js` finds the words by rules, with no service. `folk.engine` takes any object with
+  `reply({ said, scene, history })`, so another engine can be put in later; no key or paid service in this repository.
+  `voice.js` opens the microphone for one sentence, only after the visitor agreed, and is off inside the iPhone app.
+  Check with `node tools/story-people.mjs`.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look
   profiles in `web/js/look.js`: loud vertical signboards (`shopSign` in the worker, 40 % of mid-rises), green

@@ -3,7 +3,7 @@
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
 import { EASY, RUN, Steps, stride, strideLength } from './gait.js';
-import { GESTURES, PALM, gesture, speaking, wrist } from './gestures.js';
+import { ARMS, GESTURES, PALM, gesture, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
@@ -1287,7 +1287,7 @@ function stand(p, on, t) {
 
 /// Those who stand on their own two feet: their steps are worked out one foot at a time.
 const UPRIGHT = new Set(['walk', 'idle', 'talk', 'wave', 'scatter', 'angle', 'kite', ...GESTURES]);
-const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle' };
+const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle', tray: 'walk' };
 /// Arms worked out so that the palm comes to the rim of a basket on the head, or round a pole held in front: forward,
 /// out, elbow, elbow sideways.
 const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05], [0.68, 0.26, 0.84, -1.6]];
@@ -1298,6 +1298,7 @@ const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05]
 export function posture(state, look, t, ph, pace = 1) {
   if (CARRYING[state]) {                                                          // walking or waiting, with the arms taken
     const p = posture(CARRYING[state], look, t, ph, pace);
+    if (state === 'tray') { [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = ARMS.plate; p.nod = 0.06; } else
     if (state === 'carry' || state === 'held') {                                  // a hand to the basket on the head, which does not sway
       const [a, o, e, b] = TO_HEAD;
       if (look.left) Object.assign(p, { al: a, ol: o, el: e, bl: b }); else Object.assign(p, { ar: a, or: o, er: e, br: b });
@@ -1318,7 +1319,7 @@ export function posture(state, look, t, ph, pace = 1) {
   } else if (state === 'talk') {
     speaking(p, t); stand(p, sin(t * 0.23) > 0 ? 1 : 0.4, t);
   } else if (GESTURES.has(state) || state === 'wave') {      // in Bali one greets with joined palms; visitors raise a hand
-    gesture(p, state !== 'wave' ? state : look.bottomKind === 'sarong' && !look.stick ? 'greet' : 'hail', ph, t); if (state !== 'take') stand(p, state === 'phone' ? 0.8 * Math.sign(sin(t * 0.19)) : 0.35, t);
+    gesture(p, state !== 'wave' ? state : look.bottomKind === 'sarong' && !look.stick ? 'greet' : 'hail', ph, t); if (state === 'stretch') { p.out = 0.16; p.tl = p.tr = 0.02; } else if (state !== 'take') stand(p, state === 'phone' ? 0.8 * Math.sign(sin(t * 0.19)) : 0.35, t);
   } else if (state === 'ride') {                                                  // astride a scooter, feet on its board
     p.lean = 0.2; p.nod = -0.02; p.tl = p.tr = 1.36; p.kl = p.kr = 1.42; p.al = p.ar = 1.36; p.el = p.er = 0.16; p.ol = p.or = 0.12;
   } else if (state === 'pedal') {
@@ -1331,6 +1332,8 @@ export function posture(state, look, t, ph, pace = 1) {
     p.lean = -0.42 + 0.01 * sin(t * 1.4); p.tl = 1.5; p.tr = 1.42; p.kl = 0.12; p.kr = 0.38; p.al = p.ar = -0.35; p.el = p.er = 0.1; p.ol = p.or = 0.3; p.nod = -0.16; p.turn = 0.12 * sin(t * 0.3);
   } else if (state === 'crouch') {                                                // one hand held out, low
     p.lean = 0.5; p.tl = p.tr = 1.2; p.kl = p.kr = 1.62; p.ar = 0.8 + 0.1 * sin(t * 4); p.er = 0.25; p.al = 0.5; p.el = 0.9; p.nod = 0.22;
+  } else if (state === 'squat') {                                                 // down on one's heels, arms over the knees, as one waits here
+    p.lean = 0.42; p.tl = 1.98; p.tr = 1.92; p.kl = 2.42; p.kr = 2.36; p.out = 0.3; p.al = p.ar = 0.98 + 0.02 * sin(t * 0.8); p.el = 0.3; p.er = 0.42; p.ol = p.or = 0.12; p.nod = -0.16 + 0.04 * sin(t * 0.5); p.turn = 0.25 * sin(t * 0.33);
   } else if (state === 'offer') {                                                 // down on the heels, both hands before the chest
     p.lean = 0.46; p.tl = p.tr = 1.2; p.kl = p.kr = 1.62; p.al = 0.62; p.ar = 0.72 + 0.12 * sin(t * 1.6); p.el = p.er = 1.35; p.ol = p.or = -0.12; p.nod = 0.3;
   } else if (state === 'mallet') {                                                // seated at the keys; `ph` is the stroke
@@ -1370,6 +1373,14 @@ export function joint([x, y, z], ax = 0, ay = 0, az = 0) {
   return [a, b, c, 0, d, e, f, 0, g, h, i, 0, x - a * x - d * y - g * z, y - b * x - e * y - h * z, z - c * x - f * y - i * z, 1];
 }
 const SEAT = 0.86;                                    // metres from the sole to what one sits on
+/// Sitting down on something `h` metres high, `f` of the way (0 standing, 1 seated): the thighs come up as far as brings the
+/// feet to the ground, the hips go square; what the arms and the head do is left as it is.
+export function seatedLegs(p, h, f, flat = false) {
+  const thigh = flat ? 1.5 : Math.acos(Math.max(-0.35, Math.min(0.8, (h + 0.04 - 0.5) / 0.4))), knee = flat ? 0.14 : thigh, to = (key, v) => { p[key] = (p[key] || 0) + (v - (p[key] || 0)) * f; };
+  to('tl', thigh); to('tr', thigh - 0.04); to('kl', knee + (flat ? 0.3 : 0.06)); to('kr', knee - (flat ? 0 : 0.14)); to('fl', 0); to('fr', 0); to('out', 0.16);
+  for (const key of ['shift', 'tilt', 'hip', 'side']) to(key, 0);
+  return p;
+}
 const UNIT = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
 /// The 13 bone matrices of a posture, and how high the lower sole stands (the figure is set down by that much).
@@ -2133,7 +2144,7 @@ export class Crew {
   gaze(m, a, want, you, dt) {
     const kind = CARRYING[a.state] || a.state, to = a.gaze || (a.npc && you && kind !== 'work' && Math.hypot(you.x - a.x, you.z - a.z) < (a.npc.stranger ? 2.4 : 4) ? you : null);
     let turn = 0;
-    if (to && UPRIGHT.has(kind) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
+    if (to && (UPRIGHT.has(kind) || a.sits) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
     m.gaze = (m.gaze || 0) + (turn - (m.gaze || 0)) * Math.min(1, dt * 4.5);
     const on = Math.min(1, Math.abs(m.gaze) * 3);
     want.turn = want.turn * (1 - 0.7 * on) + m.gaze * 0.74; want.twist += m.gaze * 0.15;
@@ -2161,16 +2172,20 @@ export class Crew {
       const mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };
+      if (a.sits) seatedLegs(want, a.sits.h / (m.look.tall || 1), a.sits.f, a.state === 'rest');
+      if (a.hail) { const [f, o, e, b, w, h] = ARMS.wave, to = (key, v) => { want[key] += (v - want[key]) * a.hail; }; to('ar', f); to('or', o + 0.05 * Math.sin(a.t * 8.5)); to('er', e); to('br', b + 0.2 * Math.sin(a.t * 8.5)); to('wr', w); to('hr', h); }       // a hand up without stopping
+      if (a.dip) want.nod += 0.24 * a.dip;
       this.gaze(m, a, want, you, dt);
       const look = m.look, size = (look.tall || 1) * (m.vary?.tall || 1), wide = size * (m.vary?.wide || 1);
       const breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
       const { bones, sole } = skeleton(want, breath, look.slim || 1);
       const ground = this.world.ground(a.x, a.z);
       // up close, each foot stands on its own ground and stays where it was put (gait.js)
-      const afoot = near && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.y && !a.tilt?.y;
+      const afoot = near && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.sits && !a.y && !a.tilt?.y;
       const drop = afoot ? m.steps.settle(bones, want, { x: a.x, z: a.z, heading: a.heading, size, ground }, dt, (x, z) => this.world.ground(x, z), look.slim || 1) : (m.steps.x = undefined, 0);
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size, girth = wide / size;
       let root = [-c * girth, 0, -s * girth, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - (sole + drop) * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
+      if (a.sits) root[13] += (ground + a.sits.h - SEAT * size - root[13]) * a.sits.f;
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
       const data = new Float32Array(13 * 16);
@@ -2178,9 +2193,9 @@ export class Crew {
       // Natural facial expression + periodic blink (~every 3.9 s, 0.14 s duration)
       const blinkCycle = a.t % 3.9;
       const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
-      const talk = a.state === 'talk' ? 1 : 0;
-      const smile = a.state === 'wave' ? 0.8 : a.state === 'talk' ? 0.5 : m.smile;
-      const surprise = a.state === 'wave' ? 0.3 : 0;
+      const talk = a.state === 'talk' || a.state === 'argue' ? 1 : 0;
+      const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
+      const surprise = a.state === 'startle' ? 0.9 : a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
       let body = near ? this.bodyFor(dress, look, mobile) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
       if (body) { body.used = now; (this.models ||= {})[look.body === 'woman' ? 'woman' : 'man'] = body.away || body; }
@@ -2196,7 +2211,7 @@ export class Crew {
         const l = of(4, PALM), r = of(6, [-PALM[0], PALM[1], PALM[2]]);
         a.grip = [(l[0] + r[0]) / 2, ground, (l[2] + r[2]) / 2];
       }
-      if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr)), of(4, wrist(PALM, 1, want.wl, want.hl))]; a.palm.tip = want.tip; }
+      if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr)), of(4, wrist(PALM, 1, want.wl, want.hl))]; a.palm.tip = want.tip; a.palm.ground = ground; }
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
         id: dress, person: true, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10) * (a.npc?.stranger ? 0.65 : 1),
