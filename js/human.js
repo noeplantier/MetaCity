@@ -198,7 +198,8 @@ export function dressHuman(h, d, { FLAT }) {
       for (const i of list) {
         const o = spot(i), R = r[o.side < 0 ? 1 : 0], a0 = Math.floor(o.a) % A, fa = o.a - Math.floor(o.a), W = k => R[k * A + a0] * (1 - fa) + R[k * A + (a0 + 1) % A] * fa;
         const to = W(o.k) * (1 - o.f) + W(o.k + 1) * o.f, f = Math.max(0.96, 1 + ((to + 0.007) / Math.max(o.d, 1e-4) - 1) * ease(0.9, 0.8, P[i * 3 + 1]));
-        S[i * 3] = o.side * Math.max(0.003, o.cx + o.x * f); S[i * 3 + 2] = o.cz + o.z * f;
+        const inner = Math.max(0, -o.x / Math.max(o.d, 1e-4)), meet = 1 - ease(0.58, 0.74, P[i * 3 + 1]) * ease(0.9, 0.84, P[i * 3 + 1]) * inner * inner;      // the two legs touch under the seat: no daylight there
+        S[i * 3] = o.side * Math.max(0.003, (o.cx + o.x * f) * meet); S[i * 3 + 2] = o.cz + o.z * f;
       }
     }
   };

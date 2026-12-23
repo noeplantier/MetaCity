@@ -531,6 +531,30 @@ body.story.immersive #stick-left span { display: none; }
   background: var(--sand); border: 0; text-align: left;
 }
 #story-talk-choices:empty { display: none; }
+#story-talk-bond:not(:empty) { display: inline-block; white-space: nowrap; margin-left: 8px; padding: 2px 8px; border-radius: 9px; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--sand); background: rgba(255, 255, 255, 0.12); }
+#story-talk-log { max-height: 6.2em; margin: 5px 0 4px; overflow-y: auto; overscroll-behavior: contain; font-size: 12.5px; }
+#story-talk-log[hidden], #story-talk-say[hidden], #story-talk-ear[hidden], #story-talk-mic[hidden] { display: none; }
+#story-talk #story-talk-log p { margin: 0 0 3px; font-size: 12.5px; line-height: 1.35; color: rgba(243, 230, 200, 0.66); }
+#story-talk #story-talk-log .you { color: #9fdcd0; }
+#story-talk #story-talk-log .you::before { content: 'Toi : '; font-weight: 600; }
+#story-talk-say { display: flex; align-items: center; gap: 8px; margin-top: 9px; margin-right: -30px; }
+#story-talk-say input { flex: 1; min-width: 0; height: 40px; padding: 0 13px; border: 1px solid rgba(243, 230, 200, 0.28); border-radius: 14px; font: inherit; font-size: 16px; color: #fff; background: rgba(0, 0, 0, 0.22); }
+#story-talk-say input::placeholder { color: rgba(243, 230, 200, 0.55); }
+#story-talk-say input:focus-visible { outline: 2px solid var(--coral); outline-offset: 1px; }
+#story-talk-say button { flex: none; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; color: var(--sand); background: rgba(255, 255, 255, 0.12); }
+#story-talk-say svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#story-talk-mic[aria-pressed="true"] { color: #2b1108; background: var(--coral); }
+#story-talk #story-talk-ear { margin: 8px -30px 0 0; font-size: 12.5px; color: rgba(243, 230, 200, 0.86); }
+#story-talk-ear button { margin: 6px 8px 0 0; padding: 7px 11px; border-radius: 12px; font-size: 12.5px; font-weight: 600; color: var(--sand); background: rgba(255, 255, 255, 0.14); }
+@media (pointer: coarse) {
+  #story-talk { max-height: calc(100dvh - var(--top) - var(--bottom) - 268px); overflow-y: auto; }
+  #story-talk.person { bottom: calc(var(--bottom) + 10px); max-height: 56dvh; }
+  body.story:has(#story-talk.person:not([hidden])) #sticks { visibility: hidden; }          /* one stands still to talk */
+  #story-talk-log { max-height: 40px; }
+  #story-talk-choices { gap: 6px; }
+  #story-talk-choices button { padding: 8px 11px; font-size: 13px; }
+  #story-talk.typing { bottom: calc(var(--keys, 0px) + 10px); max-height: 46dvh; }
+}
 
 #story.immersive #story-toast { top: calc(var(--top) + 58px); }
 #story-toast {

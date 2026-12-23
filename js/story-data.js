@@ -70,6 +70,57 @@ const CLUTTER = [
   ['penjor', -544.4, 19.6, 0], ['penjor', -536.2, 19.2, 3.14], ['canang', -541.6, 20.4, 0], ['canang', -538.4, 20.2, 0],
   ['gebogan', -543.2, 17.2, 0], ['gebogan', -536.6, 18.2, 0], ['pot_plant', -544.8, 23.4, 1], ['pot_plant', -534.9, 23.2, 2],
 ];
+// Where life goes on (lives.js): the parts of town people keep to, and the spots there with what one may do at each. `face`
+// is where one looks (radians, 0 = north), `seat` the height one sits at, `who` keeps a spot for some, `haunt` with an @ is a
+// neighbour's own corner. Typical of such places, not surveyed.
+const TABLES = [[-672.4, 167.8, 0.2], [-672.8, 173.6, -0.3], [-676.5, 170.5, 0.1]];
+const STOOLS = TABLES.flatMap(([x, z, yaw]) => [1, -1].map(side => ({ haunt: 'pasar', acts: ['eat', 'drink', 'phone', 'sit'], seat: 0.465, face: side > 0 ? yaw : yaw + Math.PI,
+  x: x + 0.1 * Math.cos(yaw) - side * 0.62 * Math.sin(yaw), z: z + 0.1 * Math.sin(yaw) + side * 0.62 * Math.cos(yaw) })));
+const SPOT = (haunt, acts, x, z, face, more) => ({ haunt, acts, x, z, face, ...more }), SEAWARD = -2.1;
+const SHORE_RUN = [[-1058, 714], [-1052, 724], [-1044, 736], [-1040, 742], [-1046, 736], [-1055, 720], [-1062, 707], [-1066, 694], [-1070, 684], [-1065, 696]];
+const LIFE = {
+  haunts: {
+    pasar: { name: 'au marché', x: -696.5, z: 204, r: 15 }, warung: { name: 'au warung d’Ayu', x: -674, z: 170, r: 11 }, pura: { name: 'devant le temple', x: -541, z: 25, r: 21 }, pantai: { name: 'à la plage', x: -1058, z: 715, r: 34 },
+    sawah: { name: 'dans les rizières', x: -374, z: -100, r: 30 }, papan: { name: 'à son atelier de planches', x: -860, z: 790, r: 12 },
+  },
+  // what one may ask the way to
+  places: {
+    warung: { name: 'Le warung d’Ayu', x: -670, z: 170 }, marche: { name: 'Le marché', x: -696.5, z: 203.5 }, temple: { name: 'Le temple', x: -540, z: 24 }, plage: { name: 'La plage', x: -1058, z: 716 },
+    riziere: { name: 'Les rizières', x: -376, z: -98 }, surf: { name: 'L’atelier de Made', x: -860, z: 790 }, argent: { name: 'Le distributeur', x: -664.6, z: 171 },
+  },
+  spots: [
+    ...STOOLS,
+    // before the four stalls, the baskets within reach
+    SPOT('pasar', ['shop'], -701.1, 197.4, Math.PI), SPOT('pasar', ['shop'], -699.9, 197.2, Math.PI), SPOT('pasar', ['shop'], -693.7, 197.2, Math.PI), SPOT('pasar', ['shop'], -692.3, 197.5, Math.PI),
+    SPOT('pasar', ['shop'], -700.7, 209.9, 0), SPOT('pasar', ['shop'], -699.4, 209.9, 0), SPOT('pasar', ['shop'], -692.3, 209.9, 0),
+    SPOT('pasar', ['watch', 'phone', 'drink'], -705.4, 206.6, 1.4), SPOT('pasar', ['watch', 'photo'], -688.4, 204.6, -1.5), SPOT('pasar', ['watch', 'phone'], -697.6, 213.4, 0.1), SPOT('pasar', ['watch', 'photo'], -696.4, 192.2, 3.0),
+    SPOT('pasar', ['tinker'], -703.4, 215.1, -0.35, { who: ['agus'] }), SPOT('pasar', ['tinker'], -690.6, 214.6, 0.1, { who: ['agus'] }), SPOT('pasar', ['tinker'], -670.4, 166.3, 0.8, { who: ['agus'] }),
+    // the basket goes round
+    ...[[-704.6, 198.4, 1.6], [-696.6, 196.6, 2.6], [-696.4, 204.4, 1.2], [-688.6, 206.4, -1.4], [-689.4, 216.2, -0.7], [-698.4, 214.6, 0.3], [-705.6, 210.2, 1.3]].map(([x, z, f]) => SPOT('pasar', ['round'], x, z, f)),
+    // the warung: a counter, the tables, a floor to sweep
+    SPOT(['pasar', '@ayu'], ['serve'], -682.6, 172.2, -1.57, { counter: true, who: ['ayu', 'dewi'] }), SPOT(['pasar', '@ayu'], ['serve'], -682.6, 173.4, -1.57, { counter: true, who: ['ayu', 'dewi'] }),
+    SPOT(['pasar', '@ayu'], ['serve'], -671.1, 168.3, -1.2, { who: ['ayu', 'dewi'] }), SPOT(['pasar', '@ayu'], ['serve'], -674.3, 173.4, 1.4, { who: ['ayu', 'dewi'] }), SPOT(['pasar', '@ayu'], ['serve'], -675.2, 170.2, -1.5, { who: ['ayu', 'dewi'] }),
+    SPOT('pasar', ['sweep'], -679.2, 173.6, 1.2, { who: ['dewi'] }), SPOT('@ayu', ['watch', 'phone'], -670, 170, 0.9), SPOT('@ayu', ['watch'], -673.8, 176, 0.5),
+    // the forecourt of the temple, out of the procession's way
+    SPOT('pura', ['watch', 'phone'], -549.2, 31.2, 0.6), SPOT('pura', ['watch', 'photo'], -532.6, 39, -0.35), SPOT('pura', ['watch', 'phone'], -527.4, 41.6, -0.5), SPOT('pura', ['sit', 'watch'], -552.6, 20.4, 1.3, { pose: 'squat' }), SPOT('pura', ['sit', 'phone'], -546.5, 33.3, 0.3, { pose: 'squat' }),
+    SPOT('pura', ['pray'], -542.6, 22, 0.35), SPOT('pura', ['pray'], -537.3, 22.4, -0.4), SPOT('pura', ['stretch'], -541.6, 33.6, 3.0), SPOT('pura', ['stretch'], -536.4, 36.6, 2.6),
+    SPOT(['pura', '@ketut'], ['sweep'], -545.6, 28.6, 0.4, { who: ['nyoman', 'ketut'] }), SPOT('pura', ['sweep'], -549.4, 17, 1.9, { who: ['nyoman'] }), SPOT('pura', ['sweep'], -553.4, 26.8, 1.1, { who: ['nyoman'] }),
+    SPOT('@ketut', ['watch'], -547, 23.6, 2.2), SPOT('@ketut', ['watch'], -550.2, 27.4, 1.2),
+    SPOT('@luh', ['watch', 'phone'], -524, 34, -0.8), SPOT('@luh', ['watch'], -521.4, 37.6, -0.6), SPOT('@luh', ['watch'], -526.4, 38.6, -0.4),
+    // the sand
+    SPOT('pantai', ['sea', 'photo'], -1062.2, 722.6, SEAWARD), SPOT('pantai', ['sea', 'photo'], -1058.6, 727.2, SEAWARD), SPOT('pantai', ['sea'], -1069.4, 711.2, SEAWARD), SPOT('pantai', ['sea', 'phone'], -1064.6, 716.4, SEAWARD),
+    SPOT('pantai', ['sit', 'sea'], -1059.8, 720.4, SEAWARD, { seat: 0.1, pose: 'rest' }), SPOT('pantai', ['sit', 'sea'], -1056.4, 724.6, SEAWARD, { seat: 0.1, pose: 'rest' }), SPOT('pantai', ['sit', 'sea'], -1066.4, 708.6, SEAWARD, { seat: 0.1, pose: 'rest' }),
+    SPOT('pantai', ['stretch'], -1053.6, 719.4, -2.6), SPOT('pantai', ['stretch'], -1051.2, 723.4, -2.4), SPOT('pantai', ['stretch'], -1057.4, 709.6, -1.8), SPOT('pantai', ['drink', 'phone'], -1058.8, 704.8, -2.4), SPOT('pantai', ['drink', 'watch'], -1055.4, 713.4, -2),
+    SPOT('pantai', ['jog'], -1058, 714, SEAWARD, { loop: SHORE_RUN }), SPOT('pantai', ['jog'], -1052, 724, SEAWARD, { loop: [...SHORE_RUN].reverse() }),
+    SPOT('pantai', ['watch'], -1066.6, 713.6, SEAWARD, { who: ['wira'], me: 'Je surveille l’eau. Celui en short rouge va trop loin', they: 'surveille les baigneurs' }), SPOT('pantai', ['watch'], -1060.6, 724.8, SEAWARD, { who: ['wira'], me: 'Je surveille l’eau, toujours', they: 'surveille les baigneurs' }),
+    // each neighbour's own corner
+    SPOT('@wayan', ['work'], -380, -110, 0.6, { me: 'J’arrache les mauvaises herbes, elles aussi se lèvent tôt', they: 'désherbe sa parcelle' }), SPOT('@wayan', ['work'], -385.4, -103.9, 2, { me: 'Je dégage le canal', they: 'dégage un canal' }), SPOT('@wayan', ['drink'], -375.4, -113.6, -2.4), SPOT('@wayan', ['watch'], -372.4, -104.6, 1.8, { me: 'Je regarde le niveau de l’eau', they: 'surveille le niveau de l’eau' }),
+    SPOT('@made', ['work'], -860, 790, -2.3, { me: 'Je ponce une planche. Ne souffle pas, ça vole', they: 'ponce une planche' }), SPOT('@made', ['work'], -862.8, 787.4, -1, { me: 'Je reprends un nez de planche', they: 'reprend une planche' }), SPOT('@made', ['drink'], -856.2, 786.4, -2.6), SPOT('@made', ['sea'], -866.4, 793.4, SEAWARD),
+    SPOT('@putu', ['phone'], -496, 177, -1.1, { me: 'Je regarde la prochaine adresse. Elle n’existe pas', they: 'cherche une adresse sur son téléphone' }), SPOT('@putu', ['drink'], -498.6, 175.2, 0.8), SPOT('@putu', ['watch'], -493.2, 180.2, -0.8, { me: 'J’attends une commande', they: 'attend une commande' }), SPOT('@putu', ['sit'], -499.6, 180.2, 0.4, { pose: 'squat' }),
+    SPOT('@nengah', ['sell', 'phone', 'drink'], -700, 199.45, 0, { fixed: true }),
+    SPOT('@gede', ['work'], -1062, 714, -1.2, { me: 'Je recouds le filet', they: 'répare son filet' }), SPOT('@gede', ['sea'], -1067, 716.2, SEAWARD, { me: 'Je lis le vent sur l’eau', they: 'regarde la mer' }), SPOT('@gede', ['sit'], -1060.2, 711.2, SEAWARD, { pose: 'squat' }),
+  ],
+};
 const CANGGU_SCENE = {
   base: 'assets/',
   clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
@@ -111,7 +162,8 @@ const CANGGU_SCENE = {
     EXTRA(-367.6, -95.2, 2.6, 'work', { skin: 'deep', hairColor: '#241812', topKind: 'shirt', top: '#8f9a58', bottomKind: 'shorts', bottom: '#4a4034', accent: '#d9b45c', gear: 'hat' }),
   ],
   sacred: [{ x: -540, z: 10.5, hw: 9, hd: 9.5 }],               // the gate and the shrine's court: no vehicle goes in
-  procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-529, 37], [-535, 30], [-540, 24], [-540, 9], [-534.5, 5], [-531, 12], [-529, 22], [-527, 30]] },
+  procession: { porters: 6, gap: 2.3, speed: 0.65, path: [[-526, 40], [-531, 33], [-534, 31], [-540, 24], [-540, 10], [-536, 6], [-529.5, 8], [-528.8, 15], [-530.3, 21], [-528.5, 26]] },
+  life: LIFE,
   solids: [{ x: -557, z: 22, r: 0.45 }],                            // the gangsa one may play
 };
 
@@ -192,7 +244,7 @@ export const TOWNS = {
     },
     {
       id: 'nengah', name: 'Nengah', role: 'Marchande de fruits', x: -700, z: 199.45, face: 0,
-      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
+      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#c58a3d', bottomKind: 'sarong', bottom: '#43352a', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
       ambient: ['Les bananes du matin, les ramboutans de midi : chaque fruit a son heure.',
                 'On paie en pièces du jeu, et on repart avec un sourire en plus.'],
       talk: {

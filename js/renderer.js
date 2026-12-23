@@ -1087,9 +1087,9 @@ const WETLIB = `
 // \`dry\` is 1 where the swell has not been; \`fine\` the metres one pixel spans. \`print\` says how deep a foot went.
 float beachRelief(vec2 p, float dry, float fine, out float print) {
   vec2 wind = vec2(0.8, 0.6);
-  float ph = dot(p, wind) / 0.11 + noise(p * 0.9) * 3.0 + noise(p * 3.1) * 0.6;
-  float rip = pow(0.5 + 0.5 * sin(ph * 6.2832), 1.7) * 0.007 * dry * smoothstep(0.3, 0.6, noise(p * 0.21 + 3.0) + 0.2)
-            * (1.0 - smoothstep(0.012, 0.035, fine));
+  float ph = dot(p, wind) / 0.12 + noise(p * 0.9) * 3.4 + noise(p * 2.6) * 1.3;
+  float rip = pow(0.5 + 0.5 * sin(ph * 6.2832), 1.7) * 0.0042 * dry * smoothstep(0.42, 0.72, noise(p * 0.21 + 3.0)) * (0.4 + 0.6 * noise(p * 1.7 + 11.0))
+            * (1.0 - smoothstep(0.008, 0.022, fine));       // in patches, never row upon row across the whole beach
   float h = rip + (noise(p * 0.55) - 0.5) * 0.06 * (1.0 - smoothstep(0.08, 0.3, fine));
   print = 0.0;
   if (fine > 0.05) return h;
@@ -1157,8 +1157,10 @@ uniform sampler2D uInfo;     // r buildings around, g water, b water around, a t
 uniform vec4 uBox;
 uniform int uWetMode;        // 0 none, 1 the river lies below, 2 water at ground level, 3 water drawn apart
 uniform int uFields;         // 1 rice fields in the open, 2 dry scrub
+uniform float uStreets;      // 1 once the story's map of its streets is there (field.js)
 
 const float HALF[9] = float[9](1.9, 3.25, 4.25, 5.25, 6.5, 7.0, 7.5, 2.75, 1.0);
+const float WIDE[8] = float[8](0.9, 1.9, 3.25, 4.25, 5.25, 6.5, 7.0, 7.5);        // half of each strip as drawn, footpath to motorway
 
 // The rest of the city, only suggested: streets, blocks, roofs and a few parks, one tone far away.
 vec3 sprawl(vec2 p, float w) {
@@ -1225,8 +1227,31 @@ void main() {
   vec3 albedo;
   float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
   float puddle = 0.0;                                 // the story: how much of this is a puddle in the street
+  int kind = vKind;
+  float kerb_ = -4.0, trail = -4.0, sandy = 0.0;       // the story: metres to the edge of the nearest carriageway and footpath, positive on them (roads.js)
+  vec3 dust = vec3(0.0);
+  if (uStyle > 0.5) {
+    vec2 f_ = (p - uFieldBox.xy) * uFieldBox.zw;
+    bool strip = vKind >= 10 && vKind <= 17;
+    if (uStreets > 0.5 && all(equal(f_, clamp(f_, 0.002, 0.998)))) {
+      vec4 F = texture(uField, f_);
+      kerb_ = F.b * 8.0 - 4.0; trail = F.a * 8.0 - 4.0; sandy = smoothstep(0.7, 0.95, F.r);
+    } else if (strip) { float in_ = WIDE[vKind - 10] - abs(vUV.x); if (vKind == 10) trail = in_; else kerb_ = in_; }
+    if (abs(max(kerb_, trail)) < 1.2) {              // the edge itself: ragged, and earth or sand on both sides of it
+      float grain = noise(p * 5.3), ragged = ((noise(p * 1.3) - 0.5) * 0.34 + (grain - 0.5) * 0.16) * (1.0 - far);
+      if (uStreets > 0.5) {                          // what lies beyond the edge, three metres off: the beach comes up to a street that runs along it
+        vec2 e = vec2(1.5, 0.0);
+        vec2 up = vec2(texture(uField, f_ + e.xy * uFieldBox.zw).b - texture(uField, f_ - e.xy * uFieldBox.zw).b, texture(uField, f_ + e.yx * uFieldBox.zw).b - texture(uField, f_ - e.yx * uFieldBox.zw).b);
+        sandy = max(sandy, smoothstep(0.7, 0.95, texture(uField, f_ - up / max(length(up), 0.001) * 3.0 * uFieldBox.zw).r));
+      }
+      kerb_ += ragged; trail += ragged * 1.3;
+      dust = mix(vec3(0.47, 0.40, 0.30), vec3(0.57, 0.50, 0.41), sandy) * (0.86 + 0.28 * grain) * (1.0 + 0.30 * (noise(p * 24.0) - 0.5) * (1.0 - far));
+    }
+    // what the ground is here goes by that map, not by which strip was drawn: streets meet as one surface
+    if (vKind < 18 && vKind != 8 || vKind == 19) kind = kerb_ > 0.0 ? (vKind >= 11 && vKind <= 17 ? vKind : 12) : trail > 0.0 ? 10 : vKind == 0 || strip ? (sandy > 0.5 ? 9 : 0) : vKind;
+  }
 
-  if (vKind == 19) {                                 // open ground
+  if (kind == 19) {                                 // open ground
     albedo = uLand * (0.90 + 0.12 * fine + 0.14 * (noise(p * 0.02) - 0.5));
     if (uCity == 4) albedo = mix(albedo, vec3(0.42, 0.55, 0.24), smoothstep(0.28, 0.66, broad) * 0.85);
     else albedo *= 0.94 + 0.14 * noise(p * 0.09 + 17.0);
@@ -1234,6 +1259,7 @@ void main() {
       albedo = mix(albedo, sprawl(p, wp.x + wp.y), smoothstep(15.0, 45.0, beyondCity(p)));
     }
     float open = (1.0 - smoothstep(0.0, 0.09, info.r)) * (1.0 - smoothstep(0.0, 0.3, info.b));
+    float beside = uStyle > 0.5 ? smoothstep(-3.4, -2.7, max(kerb_, trail) + (noise(p * 0.8) - 0.5) * 0.7) : 0.0;       // the story: grass, not a crop, along a street (field.js)
     if (uFields == 1 && open > 0.0) {                // rice paddies where nothing is built
       crop = open;
       vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
@@ -1257,8 +1283,12 @@ void main() {
       vec3 bank = mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), smoothstep(0.35, 0.65, noise(p * 0.8)));
       if (uStyle > 0.5) bank = mix(vec3(0.40, 0.33, 0.22), vec3(0.34, 0.40, 0.17), smoothstep(0.35, 0.65, noise(p * 0.8)));
       rice = mix(rice, bank, dike);
+      float trod = uStyle > 0.5 ? smoothstep(0.4, 0.85, texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).r + (noise(p * 1.9) - 0.5) * 0.35) : 0.0;      // worn bare by feet (field.js)
+      rice = mix(rice, vec3(0.44, 0.36, 0.24) * (0.85 + 0.3 * noise(p * 3.1)), trod * 0.9);
+      rice = mix(rice, mix(vec3(0.47, 0.45, 0.24), vec3(0.36, 0.47, 0.19), smoothstep(0.3, 0.6, noise(p * 0.5))) * (0.85 + 0.3 * noise(p * 2.3)), beside);
       albedo = mix(albedo, rice, open);
-      if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_);
+      crop *= 1.0 - beside;
+      if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_) * (1.0 - trod) * (1.0 - beside);
     } else if (uFields == 2) {                       // limestone and scrub on the Bukit
       float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
       albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
@@ -1275,12 +1305,12 @@ void main() {
                   * (1.0 - clamp(max(wp.x, wp.y) * 4.0, 0.0, 1.0)) * (1.0 - paved) * (1.0 - uStyle);
       albedo = mix(albedo, hash21(floor(p * 3.0) + 3.0) > 0.5 ? vec3(0.95, 0.90, 0.80) : vec3(0.88, 0.30, 0.50), bloom * built);
     }
-  } else if (vKind == 0 && uCity == 4) {             // no pavements here: grass, earth and stones
+  } else if (kind == 0 && uCity == 4) {             // no pavements here: grass, earth and stones
     float tuft = noise(p * 1.7) * 0.6 + noise(p * 5.0) * 0.4;
     albedo = mix(vec3(0.62, 0.50, 0.34), vec3(0.34, 0.50, 0.18), smoothstep(0.34, 0.6, noise(p * 0.33) * 0.7 + tuft * 0.3));
     albedo *= 0.86 + 0.28 * tuft;
     albedo = mix(albedo, vec3(0.70, 0.66, 0.57), step(0.93, hash21(floor(p * 2.4))) * (1.0 - clamp(wp.x * 3.0, 0.0, 1.0)) * (1.0 - uStyle));
-  } else if (vKind == 0) {                           // pavement with paving joints and optional cobbles
+  } else if (kind == 0) {                           // pavement with paving joints and optional cobbles
     float cobble = uLookAtmo.w * (1.0 - far);
     albedo = vec3(0.68, 0.66, 0.62) * (0.95 + 0.08 * fine);
     float grid = max(band(p.x / 1.6, 0.0, 0.08, wp.x / 1.6), band(p.y / 1.6, 0.0, 0.08, wp.y / 1.6));
@@ -1288,50 +1318,65 @@ void main() {
     albedo *= 1.0 - mix(0.07 * grid, 0.15 * stone, cobble);
     float kerb = band(vUV.y / 1.8, 0.0, 0.07, wuv.y / 1.8);
     albedo *= 1.0 - 0.10 * uLookStreet.x * kerb * (1.0 - far);
-  } else if (vKind == 1) {
+  } else if (kind == 1) {
     albedo = mix(vec3(0.38, 0.55, 0.26), vec3(0.50, 0.63, 0.32), broad) * (0.9 + 0.2 * fine);
     albedo *= mix(0.95 + 0.1 * band((p.x + p.y) / 6.0, 0.0, 0.5, (wp.x + wp.y) / 6.0), 1.0, uPaint);       // mown stripes
   }
-  else if (vKind == 2) albedo = vec3(0.23, 0.38, 0.20) * (0.85 + 0.3 * fine);
-  else if (vKind == 3) albedo = mix(vec3(0.46, 0.50, 0.30), vec3(0.58, 0.56, 0.38), broad) * (0.9 + 0.2 * fine);
-  else if (vKind == 4) albedo = vec3(0.58, 0.67, 0.34) * (0.92 + 0.16 * fine);
-  else if (vKind == 5) {
+  else if (kind == 2) albedo = vec3(0.23, 0.38, 0.20) * (0.85 + 0.3 * fine);
+  else if (kind == 3) albedo = mix(vec3(0.46, 0.50, 0.30), vec3(0.58, 0.56, 0.38), broad) * (0.9 + 0.2 * fine);
+  else if (kind == 4) albedo = vec3(0.58, 0.67, 0.34) * (0.92 + 0.16 * fine);
+  else if (kind == 5) {
     float rows = band(p.x / 5.0, 0.0, 0.5, wp.x / 5.0);
-    if (uCity == 4) {                                // rice terraces
+    if (uStyle > 0.5) {                              // the story: fields left to grass between two harvests, the old banks still showing
+      float pick, dike; paddyAt(p, pick, dike);
+      albedo = mix(vec3(0.49, 0.56, 0.27), vec3(0.54, 0.57, 0.30), smoothstep(0.2, 0.8, broad)) * (0.94 + 0.08 * pick) * (0.93 + 0.14 * fine);
+      albedo = mix(albedo, vec3(0.40, 0.42, 0.20), dike * 0.45);
+    } else if (uCity == 4) {                         // rice terraces
       float dike = max(band(p.x / 23.0, 0.0, 0.04, wp.x / 23.0), band(p.y / 17.0, 0.0, 0.05, wp.y / 17.0));
       albedo = mix(mix(vec3(0.47, 0.66, 0.22), vec3(0.60, 0.74, 0.30), noise(floor(p / vec2(23.0, 17.0)) * 7.3)), vec3(0.50, 0.42, 0.28), dike);
     } else albedo = mix(vec3(0.66, 0.60, 0.40), vec3(0.73, 0.68, 0.46), rows);
-  } else if (vKind == 6 || vKind == 7) albedo = vec3(0.45, 0.56, 0.30) * (0.85 + 0.3 * fine);
-  else if (vKind == 8) {
+  } else if (kind == 6 || kind == 7) albedo = vec3(0.45, 0.56, 0.30) * (0.85 + 0.3 * fine);
+  else if (kind == 8) {
     outColor = vec4(finish(water(vWorld, 0.8, sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0);
     return;
   }
-  else if (vKind == 9) albedo = vec3(0.93, 0.85, 0.64) * (0.94 + 0.1 * fine) * (0.96 + 0.08 * noise(p * 0.2));
-  else if (vKind == 10) albedo = uCity == 4 ? vec3(0.80, 0.70, 0.52) : vec3(0.74, 0.71, 0.65);
-  else if (vKind == 18) {
+  else if (kind == 9) albedo = vec3(0.93, 0.85, 0.64) * (0.94 + 0.1 * fine) * (0.96 + 0.08 * noise(p * 0.2));
+  else if (kind == 10) albedo = uCity == 4 ? vec3(0.80, 0.70, 0.52) : vec3(0.74, 0.71, 0.65);
+  else if (kind == 18) {
     albedo = vec3(0.73, 0.69, 0.62) * (0.95 + 0.08 * fine);
     albedo *= 1.0 - 0.10 * max(band(p.x / 2.2, 0.0, 0.07, wp.x / 2.2), band(p.y / 2.2, 0.0, 0.07, wp.y / 2.2));
-  } else if (vKind == 20) {                          // zebra crossing: only the paint is drawn
+  } else if (kind == 20) {                          // zebra crossing: only the paint is drawn
     float stripe = band(vUV.x / 1.2, 0.0, 0.52, wuv.x / 1.2);
     if (stripe < 0.5 || abs(vUV.y) > 1.8) discard;
     albedo = vec3(0.90, 0.89, 0.85) * (0.9 + 0.12 * noise(p * 2.0));
-  } else if (vKind == 21) {                          // timber piers
+  } else if (kind == 21) {                          // timber piers
     albedo = vec3(0.55, 0.44, 0.31) * (1.0 - 0.3 * band(p.x / 0.4, 0.0, 0.12, wp.x / 0.4)) * (0.9 + 0.2 * fine);
   } else {                                           // carriageway: 11 service .. 17 motorway
     albedo = vec3(0.27, 0.28, 0.31) * (0.955 + 0.07 * fine);
-    if (uCity == 4 && vKind <= 12) {                 // worn asphalt, patched, dust at the edges
+    if (uStyle > 0.5) {                              // the story: grey asphalt, paler where wheels run, mended in squared cuts, crumbling into the earth beside it
+      albedo = vec3(0.335, 0.325, 0.315) * (0.94 + 0.08 * fine + 0.14 * (noise(p * 0.07) - 0.5));
+      albedo *= 1.0 + 0.07 * smoothstep(0.5, 1.1, kerb_) * (1.0 - smoothstep(1.5, 2.3, kerb_));
+      if (vKind >= 11 && vKind <= 17) {
+        vec2 c_ = vec2(vUV.x / 1.9 + 0.5, vUV.y / 7.0), cell = floor(c_), u_ = (fract(c_) - 0.5) * vec2(1.9, 7.0);
+        if (hash21(cell + 3.0) > 0.955) {
+          vec2 e_ = abs(u_) - vec2(0.35 + 0.4 * hash21(cell + 11.0), 0.5 + 2.2 * hash21(cell + 19.0));
+          float cut = max(e_.x, e_.y) + (noise(p * 6.0) - 0.5) * 0.05, w_ = max(wp.x, wp.y);
+          albedo *= 1.0 - (0.16 * (1.0 - smoothstep(-w_, 0.02 + w_, cut)) + 0.16 * (1.0 - smoothstep(0.02, 0.05 + w_, abs(cut)))) * (1.0 - far);
+        }
+      }
+    } else if (uCity == 4 && kind <= 12) {                 // worn asphalt, patched, dust at the edges
       albedo = vec3(0.36, 0.34, 0.33) * (0.9 + 0.2 * fine);
       albedo = mix(albedo, vec3(0.27, 0.26, 0.26), smoothstep(0.62, 0.68, noise(p * 0.22 + 9.0)));
-      albedo = mix(albedo, vec3(0.64, 0.52, 0.36), smoothstep(0.55, 1.0, abs(vUV.x) / HALF[vKind - 10] + (noise(p * 1.3) - 0.5) * 0.5) * 0.85);
+      albedo = mix(albedo, vec3(0.64, 0.52, 0.36), smoothstep(0.55, 1.0, abs(vUV.x) / HALF[kind - 10] + (noise(p * 1.3) - 0.5) * 0.5) * 0.85);
     }
-    float half_ = HALF[vKind - 10];
+    float half_ = HALF[kind - 10];
     float across = abs(vUV.x);
-    albedo *= 1.0 - 0.07 * (1.0 - smoothstep(0.2, 0.8, abs(across - half_ * 0.5))) * step(13.0, float(vKind));   // tyre tracks
+    albedo *= 1.0 - 0.07 * (1.0 - smoothstep(0.2, 0.8, abs(across - half_ * 0.5))) * step(13.0, float(kind));   // tyre tracks
     float dash = band(vUV.y / 7.0, 0.0, 0.45, wuv.y / 7.0);
-    float centre = (1.0 - smoothstep(0.10, 0.10 + wuv.x, across)) * step(13.0, float(vKind)) * dash;
-    float edge = (1.0 - smoothstep(0.08, 0.08 + wuv.x, abs(across - half_ + 0.45))) * step(14.0, float(vKind));
+    float centre = (1.0 - smoothstep(0.10, 0.10 + wuv.x, across)) * step(13.0, float(kind)) * dash * (uStyle > 0.5 ? step(1.8, kerb_) : 1.0);
+    float edge = (1.0 - smoothstep(0.08, 0.08 + wuv.x, abs(across - half_ + 0.45))) * step(14.0, float(kind));
     float markFade = 1.0 - clamp(wuv.x * 2.0 - 0.3, 0.0, 1.0);
-    vec3 paint = uCity == 3 && vKind >= 14 && across > half_ - 1.0 ? vec3(0.93, 0.76, 0.16) : vec3(0.88, 0.87, 0.80);
+    vec3 paint = uCity == 3 && kind >= 14 && across > half_ - 1.0 ? vec3(0.93, 0.76, 0.16) : vec3(0.88, 0.87, 0.80);
     albedo = mix(albedo, paint, max(centre, edge) * markFade);
     float wetPatch = uLookFacade.y * smoothstep(0.56, 0.76, noise(p * 0.12 + 4.0)) * (1.0 - far);
     mirror = max(mirror, wetPatch * 0.52);
@@ -1345,18 +1390,18 @@ void main() {
     }
   }
 
-  if (uPaint > 0.5 && vKind != 20 && vKind != 21) {  // the painted pictures, and what lies about on them
+  if (uPaint > 0.5 && kind != 20 && kind != 21) {  // the painted pictures, and what lies about on them
     vec2 dx = dFdx(p), dy = dFdy(p);
     mat2 askew = mat2(0.8, 0.6, -0.6, 0.8);           // turned, so no blade or leaf lines up with the streets
     vec2 a = askew * p, ax = askew * dx, ay = askew * dy;
     float closeUp = 1.0 - smoothstep(30.0, 90.0, length(vWorld - uEye));
-    bool road = vKind >= 11 && vKind <= 17;
-    bool soil = (uCity == 4 && (vKind == 19 || vKind == 0)) || (vKind >= 1 && vKind <= 7);
+    bool road = kind >= 11 && kind <= 17;
+    bool soil = (uCity == 4 && (kind == 19 || kind == 0)) || (kind >= 1 && kind <= 7);
     float green = max(smoothstep(0.01, 0.09, albedo.g - max(albedo.r, albedo.b)), crop);
     if (road) {
       vec2 s = textureGrad(uSurf, vec3(p / 3.6, 3.0), dx / 3.6, dy / 3.6).rg;
-      albedo *= (1.0 + (s.r - 0.5) * 0.8) * (1.0 - 0.10 * s.g);          // grit, cracks and mended patches
-    } else if (vKind == 9) {
+      albedo *= (1.0 + (s.r - 0.5) * mix(0.8, 0.42, uStyle)) * (1.0 - mix(0.10, 0.05, uStyle) * s.g);          // grit, cracks and mended patches
+    } else if (kind == 9) {
       vec2 s = textureGrad(uSurf, vec3(p / 3.0, 2.0), dx / 3.0, dy / 3.0).rg;
       if (uStyle > 0.5) {                                // Canggu's sand is grey-brown, from the volcano: ripples, prints, and wet where the swell has been
         vec2 u = textureGrad(uSurf, vec3(a / 11.0, 2.0), ax / 11.0, ay / 11.0).rg;
@@ -1385,7 +1430,7 @@ void main() {
         albedo *= mix(vec3(1.0), vec3(0.50, 0.51, 0.54), wet);
         mirror = max(mirror, 0.62 * smoothstep(0.26, 0.44, info.b) * step(-19.0, out_));
       } else albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
-    } else if (vKind == 10 || vKind == 18) {
+    } else if (kind == 10 || kind == 18) {
       vec2 s = textureGrad(uSurf, vec3(p / 2.4, 5.0), dx / 2.4, dy / 2.4).rg;
       albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.85), vec3(0.30, 0.38, 0.17), s.g * 0.6);
     } else if (soil) {
@@ -1399,17 +1444,18 @@ void main() {
       albedo *= 1.0 + (s.r - 0.5) * 0.6 - 0.12 * s.g;
     }
     vec2 wide = textureGrad(uSurf, vec3(a / 19.0, 4.0), ax / 19.0, ay / 19.0).rg;    // large stains, which hide the repeat
-    albedo *= 1.0 + (wide.r - 0.5) * 0.5;
+    albedo *= 1.0 + (wide.r - 0.5) * (road && uStyle > 0.5 ? 0.18 : 0.5);
     if (road) {                                        // manhole covers
       vec2 cell = floor(p / 19.0);
       float r = length(p - (cell + 0.25 + 0.5 * vec2(hash21(cell), hash21(cell + 5.0))) * 19.0);
-      if (hash21(cell + 11.0) > 0.45 && r < 0.6) {
+      if (hash21(cell + 11.0) > mix(0.45, 0.86, uStyle) && r < 0.6) {
         albedo = mix(albedo, vec3(0.25, 0.22, 0.20) * (0.85 + 0.3 * step(0.5, fract(r * 9.0))), 1.0 - smoothstep(0.37, 0.37 + wp.x, r));
         albedo *= 1.0 - 0.4 * (1.0 - smoothstep(0.015, 0.015 + wp.x, abs(r - 0.39)));
       }
     }
-    if (road || vKind == 10) {                         // puddles
+    if (road || kind == 10) {                         // puddles
       float wetted = noise(p * 0.27 + 41.0) * 0.8 + noise(p * 1.1) * 0.2;
+      if (uStyle > 0.5) wetted -= 0.09 - 0.07 * smoothstep(0.1, 0.4, kerb_) * (1.0 - smoothstep(0.7, 1.7, kerb_));       // the dry season: water left only in the low edge of a street
       float pool = smoothstep(0.77, 0.80, wetted);
       albedo *= 1.0 - 0.14 * smoothstep(0.70, 0.80, wetted);          // a damp ring, then the water and its sky
       mirror = max(mirror, mix(0.9, 0.75, uStyle) * pool);
@@ -1425,14 +1471,14 @@ void main() {
         albedo = mix(albedo, colour, (1.0 - smoothstep(0.75, 1.05, length(q / vec2(0.36, 0.17)))) * closeUp * (1.0 - far) * 0.85);
       }
     }
-    if ((road || vKind == 0 || vKind == 10) && closeUp > 0.0) {       // scraps of paper and wrappers
+    if ((road || kind == 0 || kind == 10) && closeUp > 0.0) {       // scraps of paper and wrappers
       vec2 cell = floor(p / 2.7);
-      if (hash21(cell + 23.0) > 0.88) {
+      if (hash21(cell + 23.0) > mix(0.88, 0.975, uStyle)) {
         float turn = hash21(cell + 29.0) * 3.1416;
         vec2 q = p - (cell + 0.2 + 0.6 * vec2(hash21(cell + 31.0), hash21(cell + 37.0))) * 2.7;
         q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
         vec2 inside = 1.0 - smoothstep(vec2(0.1, 0.065) - wp, vec2(0.1, 0.065) + wp, abs(q));
-        vec3 colour = hash21(cell + 41.0) > 0.8 ? vec3(0.68, 0.30, 0.26) : hash21(cell + 43.0) > 0.6 ? vec3(0.34, 0.47, 0.68) : vec3(0.82, 0.80, 0.74);
+        vec3 colour = hash21(cell + 41.0) > 0.8 ? vec3(0.68, 0.30, 0.26) : hash21(cell + 43.0) > 0.6 ? vec3(0.34, 0.47, 0.68) : mix(vec3(0.82, 0.80, 0.74), vec3(0.55, 0.50, 0.42), uStyle);
         albedo = mix(albedo, colour, inside.x * inside.y * closeUp);
       }
     }
@@ -1440,6 +1486,9 @@ void main() {
       albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
       if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9);
+      if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
+      if (kind == 10) albedo = mix(dust, albedo * 0.86, smoothstep(0.0, 0.35, trail));
+      if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
     }
   }
 
@@ -1455,7 +1504,7 @@ void main() {
   float shade = sunShadow(vWorld, N);
   // contact shadows: less sky reaches the foot of walls and the shade of trees
   float ao = (1.0 - 0.46 * smoothstep(0.02, 0.55, info.r)) * (1.0 - 0.3 * smoothstep(0.03, 0.5, info.a));
-  bool street = vKind == 0 || (vKind >= 10 && vKind <= 17);                    // pavements and carriageways
+  bool street = kind == 0 || (kind >= 10 && kind <= 17);                    // pavements and carriageways
   float near_ = 1.0 - smoothstep(25.0, 80.0, length(vWorld - uEye));
   float contact = uStyle > 0.5 ? (1.0 - 0.22 * near_ * (1.0 - smoothstep(0.0, 0.35, info.r)) * (1.0 - smoothstep(0.0, 0.25, info.a))) : 1.0;
   ao *= contact;
@@ -3288,6 +3337,7 @@ export class Renderer {
       gl.uniform1i(p.at('uInfo'), 2);
       gl.uniform1i(p.at('uField'), this.field ? 12 : 2);        // without a story, any picture of the same sort: it is not read
       gl.uniform4fv(p.at('uFieldBox'), this.field ? this.field.box : scene.box);
+      gl.uniform1f(p.at('uStreets'), this.field?.edges ? 1 : 0);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);
       gl.uniform3fv(p.at('uDeep'), scene.deep);
@@ -3456,7 +3506,7 @@ export class Renderer {
     if (this.refined) this.refined.draw(treeProg, planes, this.stats);
     this.drawKit(treeProg, frame.eye, planes, true);
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
-    if (this.crew) this.crew.draw(this, frame);                                 // and its hero and neighbours
+    if (this.crew) this.crew.draw(this, { ...frame, planes });                                 // and its hero and neighbours
     if (this.rides) this.rides.draw(this, { ...frame, planes });                // and its scooters and cars
 
     const movers = (scene.traffic || []).filter(g => g.instances && (frame.people && !this.ownPeople || !isPerson(g.kind)) && !(g.detail === 'near' && this.rides?.draws(KINDS[g.kind])));

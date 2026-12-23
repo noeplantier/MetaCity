@@ -60,7 +60,7 @@ export const catchOf = dice => Math.round(11 + 34 * Math.pow(dice(), 1.7));
 // ------------------------------------------------------------------------------------------------ things to hold
 
 /// Corners (position, normal, colour index) as a model for models.js.
-function model(palette, build) {
+export function model(palette, build) {
   const o = []; build(o);
   const n = o.length / 7, m = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), uv: new Float32Array(n * 2), color: new Float32Array(n * 4), index: new Uint16Array(n) };
   for (let i = 0; i < n; i++) { m.position.set(o.slice(i * 7, i * 7 + 3), i * 3); m.normal.set(o.slice(i * 7 + 3, i * 7 + 6), i * 3); m.color.set([...palette[o[i * 7 + 6]], 1], i * 4); m.index[i] = i; }

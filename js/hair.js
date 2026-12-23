@@ -21,6 +21,7 @@ export const CUTS = {
 const PLAIN = CUTS.komang;
 const KINDS = {                                   // a neighbour's, by the kind of hair they have
   bun: CUTS.kadek, long: CUTS.lea,
+  low: { ...CUTS.kadek, pole: [0, -0.12, -0.99] },               // the knot at the nape, which leaves room for what is carried on the head
   short: { top: 0.017, side: 0.007, nape: 0.005, stand: 0.55, messy: 0.35, pole: [0.2, 0.84, -0.5] },
   curly: { top: 0.03, side: 0.017, nape: 0.013, stand: 0.85, messy: 1, pole: [0.1, 0.9, -0.42] },
 };

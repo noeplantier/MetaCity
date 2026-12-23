@@ -510,8 +510,9 @@ export class Traffic {
         dx = (b[0] - a[0]) / l * item.dir; dz = (b[1] - a[1]) / l * item.dir;
         x = a[0] + (b[0] - a[0]) * t; z = a[1] + (b[1] - a[1]) * t;
         const up = lift ? lift[i - 1] + (lift[i] - lift[i - 1]) * t : 0;
-        const off = item.head ? (item.path.double ? side * 1.9 : 0)
+        let off = item.head ? (item.path.double ? side * 1.9 : 0)
           : isPerson(item.kind) || !item.speed && !item.cruise ? item.side : side * WIDTH[item.path.kind] * (KINDS[item.kind] === 'scooter' ? 0.3 : 0.23);
+        if (this.keep) off = this.keep(item, x, z, -dz, dx, off, isPerson(item.kind));       // the story: on the road as it is drawn (field.js), out of the houses
         x -= dz * off; z += dx * off;
         y = (this.ground ? this.ground(x, z) : 0) + up;
       }

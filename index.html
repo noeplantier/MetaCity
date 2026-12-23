@@ -197,9 +197,16 @@
     </div>
     <aside id="story-talk" role="dialog" aria-live="polite" hidden>
       <button id="story-talk-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <small id="story-talk-name"></small>
+      <small id="story-talk-name"></small><small id="story-talk-bond"></small>
+      <div id="story-talk-log" hidden></div>
       <p id="story-talk-text"></p>
       <div id="story-talk-choices"></div>
+      <form id="story-talk-say" hidden>
+        <button type="button" id="story-talk-mic" aria-pressed="false" aria-label="Parler à voix haute" title="Parler à voix haute (Y)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg></button>
+        <input id="story-talk-input" type="text" maxlength="200" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" placeholder="Dis quelque chose…" aria-label="Dire quelque chose (T)">
+        <button type="submit" aria-label="Dire" title="Dire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>
+      </form>
+      <p id="story-talk-ear" role="status" hidden></p>
     </aside>
     <button id="story-restore" hidden aria-label="Afficher l’interface">
       <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>

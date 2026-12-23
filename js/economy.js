@@ -27,14 +27,14 @@ export const DEEDS = {
 const REST = { pray: 600, tend: 240, play: 300, rest: 240, kind: 180, gift: 600, tip: 600, share: 240, help: 60, drunk: 120, tipsy: 90, reckless: 12 };      // seconds before the same deed counts again
 
 export const GOODS = {
-  nasi: { name: 'Nasi campur', base: 35000, kind: 'food', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM7 12a5 5 0 0 1 10 0M12 4v2"/>' },
-  jeruk: { name: 'Es jeruk', base: 12000, kind: 'drink', icon: '<path d="M6 7h12l-2 14H8zM7 12h10M14 7l2-5"/>' },
+  nasi: { name: 'Nasi campur', base: 35000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM7 12a5 5 0 0 1 10 0M12 4v2"/>' },
+  jeruk: { name: 'Es jeruk', base: 12000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M6 7h12l-2 14H8zM7 12h10M14 7l2-5"/>' },
   air: { name: 'Eau', base: 6000, kind: 'drink', icon: '<path d="M10 2h4v4l2 3v12H8V9l2-3zM8 13h8"/>' },
   manggis: { name: 'Mangoustans', base: 30000, kind: 'food', icon: '<circle cx="12" cy="14" r="7"/><path d="M8 7c2 2 6 2 8 0M12 3v4"/>' },
   pisang: { name: 'Bananes', base: 15000, kind: 'food', icon: '<path d="M5 5c0 9 6 14 14 13-1 2-3 3-6 3C7 21 3 14 5 5zM5 5l2-1"/>' },
   rambutan: { name: 'Ramboutans', base: 20000, kind: 'food', icon: '<circle cx="12" cy="13" r="6"/><path d="M12 3v3M4 13H2M22 13h-2M6 7L4 5M18 7l2-2M6 19l-2 2M18 19l2 2"/>' },
-  beras: { name: 'Riz rouge', base: 25000, kind: 'food', icon: '<path d="M7 7c-4 5-4 14 5 14s9-9 5-14zM8 3h8l-1 4H9z"/>' },
-  ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', icon: '<path d="M3 12c4-7 11-7 14 0-3 7-10 7-14 0zM17 12l4-4v8zM8 11h.01"/>' },
+  beras: { name: 'Riz rouge', base: 25000, kind: 'food', hold: 'hold_plate', icon: '<path d="M7 7c-4 5-4 14 5 14s9-9 5-14zM8 3h8l-1 4H9z"/>' },
+  ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12c4-7 11-7 14 0-3 7-10 7-14 0zM17 12l4-4v8zM8 11h.01"/>' },
   lilin: { name: 'Wax de surf', base: 25000, kind: 'thing', icon: '<path d="M5 9l7-4 7 4v7l-7 4-7-4zM5 9l7 4 7-4M12 13v7"/>' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
   tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14, icon: '<path d="M8 3h8v4l-1 1v11a2 2 0 0 1-6 0V8L8 7zM9 13h6"/>' },
@@ -316,6 +316,7 @@ export class Bazaar {
     if (!eco.pay(ask, n.name)) return this.short(n, ask);
     const back = eco.change(ask, given);
     eco.put(id);
+    this.story.bonds?.touch(n.id, 'buy', n.name);
     this.deals.delete(n.id + ':' + id);
     this.after();
     this.story.toast(back ? `Tu donnes ${rp(given)}, on te rend ${rp(back)}` : `Payé ${rp(ask)}, compte juste`, 3600);
@@ -333,6 +334,7 @@ export class Bazaar {
   tipped(n, amount) {
     if (!this.eco.tip(amount, n.name)) return this.short(n, amount);
     this.after();
+    this.story.bonds?.touch(n.id, 'tip', n.name);
     if (!this.deed('tip', n.id, rp(amount))) return { text: 'Encore ? Garde-le, tu m’as déjà gâté. Bon… merci.', choices: [] };
     return { text: 'Terima kasih. Ça ira dans la boîte du quartier, pour l’école.', choices: [] };
   }
@@ -342,6 +344,7 @@ export class Bazaar {
       if (!this.eco.pay(v, 'Temple', 'gift')) return this.short(n, v);
       this.after();
       this.deed('gift', n.id, rp(v));
+      this.story.bonds?.touch(n.id, 'gift', n.name);
       return { text: 'Suksma. Ce sera de la palme, du bois et du temps.', choices: [] };
     } })), { label: 'Une autre fois', go: () => null }] };
   }
@@ -389,6 +392,7 @@ export class Bazaar {
     } else if (g.kind === 'thing') { s.toast('Garde-la pour quelqu’un qui surfe.', 2600); return; } else {
       this.eco.put(id, -1);
       s.drunk.eat(g.kind);
+      s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'));
       s.toast(g.kind === 'drink' ? `${g.name} : bien frais.` : `${g.name} : enak !`, 2600);
     }
     this.after();
