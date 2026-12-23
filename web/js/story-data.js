@@ -201,7 +201,7 @@ export const TOWNS = {
     },
     {
       id: 'nengah', name: 'Nengah', role: 'Marchande de fruits', x: -700, z: 199.45, face: 0,
-      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#d8568c', bottomKind: 'sarong', bottom: '#5b4326', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
+      tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#6a625c', topKind: 'kebaya', top: '#c58a3d', bottomKind: 'sarong', bottom: '#43352a', sandals: '#c9a56a', accent: '#f2c14e', flower: '#ffd84a' },
       ambient: ['Les bananes du matin, les ramboutans de midi : chaque fruit a son heure.',
                 'On paie en pièces du jeu, et on repart avec un sourire en plus.'],
       talk: {

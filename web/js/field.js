@@ -1,9 +1,10 @@
 // The Island Story's ground cover near the visitor: rice in its rows, lawn, reeds along the water. No list of blades is
 // kept: each tuft works out from its place on the ground whether something grows there, by the same rules that paint the
 // fields (renderer.js, RICELIB), and bends away from whoever walks through it.
-// It also draws the map those rules need: where the roads and the sand are, and how far out the sea is.
+// It also draws the map those rules need: where the sand and the streets are (roads.js), and how far out the sea is.
 
 import { COMMON, RICELIB } from './renderer.js';
+import { roadMap, decode } from './roads.js';
 
 const SIZE = 2048;
 export const LAND = 20, FAR_OUT = 235;                 // the sea's distance is written from 20 m inland to 235 m out, a metre a step
@@ -15,8 +16,8 @@ uniform vec4 uBox;
 flat out float vBare;
 void main() {
   int kind = int(aKind + 0.5);
-  vBare = kind <= 7 ? 0.2 : 1.0;                      // parks and verges grow grass, not rice; the rest is road, sand or paving
-  gl_Position = vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
+  vBare = kind <= 7 ? 0.2 : 1.0;                      // parks grow grass, not rice; the rest is sand or paving
+  gl_Position = kind == 0 || kind >= 10 && kind <= 17 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);      // the streets have a map of their own
 }`;
 const MAP_FS = `#version 300 es
 precision mediump float;
@@ -43,9 +44,10 @@ void main() {
   float away = distance(at, uEye.xz), size = 1.0 - smoothstep(uReachOf.y * 0.72, uReachOf.y, away + r3 * 3.0);
   size *= smoothstep(uReachOf.x - 1.5, uReachOf.x + 0.5, away + r3);
   vec4 info = textureLod(uInfo, (at - uBox.xy) * uBox.zw, 0.0);
-  float bare = textureLod(uField, (at - uFieldBox.xy) * uFieldBox.zw, 0.0).r;
+  vec4 map_ = textureLod(uField, (at - uFieldBox.xy) * uFieldBox.zw, 0.0);
+  float bare = map_.r;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  if (size <= 0.01 || bare > 0.30 + r1 * 0.08 || info.r > 0.30 || info.b > 0.46) return;
+  if (size <= 0.01 || bare > 0.60 + r1 * 0.08 || max(map_.b, map_.a) * 8.0 - 4.0 > 0.05 - r1 * 0.5 || info.r > 0.30 || info.b > 0.46) return;
   float pick, dike, open = openLand(info.r, info.b);
   paddyAt(at, pick, dike);
   if (bare > 0.12) open = 0.0;                         // a park, or the edge of a road: grass, never rice
@@ -70,8 +72,12 @@ void main() {
   tall *= (0.65 + 0.55 * own) * size; wide *= uReachOf.z * (0.8 + 0.5 * own);
   vec2 dir = vec2(cos(turn), sin(turn)), side = vec2(-dir.y, dir.x);
   float up = aBlade.y, bend = lean * (0.35 + own) * up * up;
-  float gust = noise(at * 0.09 + uTime * vec2(0.42, 0.21)) - 0.35;                      // the wind goes over the field in waves
-  vec2 push = dir * bend + vec2(0.8, 0.5) * gust * 0.55 * up * up + vec2(sin(uTime * 2.6 + r1 * 40.0)) * 0.035 * up;
+  // The wind: a light air that swells and drops slowly from place to place and never crosses the field as a wave. Blades of
+  // one tuft move nearly together, the next tuft out of step; the foot stays put and most of the bend is at the tip.
+  float air = (0.35 + 0.65 * smoothstep(0.30, 0.72, noise(at * 0.021 + uTime * vec2(0.021, 0.013)))) * mix(0.35, 1.0, open);     // calm between the houses
+  float own_ = noise(at * 0.45) * 9.0 + 2.5 * sin(uTime * 0.13 + noise(at * 0.17 + 40.0) * 7.0) + r1 * 1.1 + own * 0.5;
+  float sway = 0.55 * sin(uTime * 1.15 + own_) + 0.30 * sin(uTime * 1.93 + own_ * 1.7) + 0.15 * sin(uTime * 3.7 + own_ * 2.9);
+  vec2 push = dir * bend + (vec2(0.85, 0.53) * (0.045 + 0.055 * sway) + vec2(-0.53, 0.85) * 0.018 * sin(uTime * 0.9 + own_ * 2.3)) * air * up * up;
   float tread = 1.0 - smoothstep(0.15, 0.85, distance(at, uWalker));
   push += normalize(at - uWalker + 1e-3) * tread * 0.9 * up;
   vec3 p = vec3(at.x, 0.0, at.y);
@@ -115,8 +121,9 @@ function tuft(n) {
 }
 
 export class Field {
-  /// `area`: the town's walkable box; `shoreline(z)`: the x of the sea's edge, or -Infinity; `floors`: laid places, [x, z, wide, deep].
-  constructor(renderer, area, shoreline, floors = []) {
+  /// `area`: the town's walkable box; `shoreline(z)`: the x of the sea's edge, or -Infinity; `floors`: laid places, [x, z, wide, deep];
+  /// `streets`: { lanes, pick }, the centre lines and the houses as the worker gives them.
+  constructor(renderer, area, shoreline, floors = [], streets = null) {
     this.renderer = renderer;
     const small = renderer.tier?.name === 'mobile';
     this.rings = [{ cells: small ? 72 : 96, step: 0.3, from: 0, to: small ? 10.5 : 14, wide: 1, blades: small ? 4 : 5 },
@@ -126,7 +133,7 @@ export class Field {
     renderer.programs.fieldMap = renderer.program(MAP_VS, MAP_FS);
     const pad = 120, wide = area.maxX - area.minX + pad * 2, deep = area.maxZ - area.minZ + pad * 2;
     this.box = new Float32Array([area.minX - pad, area.minZ - pad, 1 / wide, 1 / deep]);
-    this.map(shoreline, floors, wide, deep);
+    this.map(shoreline, floors, wide, deep, streets);
     const gl = renderer.gl;
     for (const ring of this.rings) {
       const { corners, index } = tuft(ring.blades);
@@ -139,27 +146,28 @@ export class Field {
     }
     this.walker = [1e6, 1e6];
     renderer.field = this;
+    if (renderer.trafficSource && streets) { renderer.trafficSource.keep = this.keep; this.solid = streets.solid; }
   }
 
-  /// Red: how bare the ground is. Green: metres out to sea, from LAND inland.
-  map(shoreline, floors, wide, deep) {
-    const r = this.renderer, gl = r.gl, scene = r.scene, texture = gl.createTexture(), data = new Uint8Array(SIZE * SIZE * 2);
+  /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 1 for sand and paving. Green: metres out to sea,
+  /// from LAND inland. Blue and alpha: metres to the edge of the nearest carriageway and footpath, more than half on them.
+  map(shoreline, floors, wide, deep, streets) {
+    const r = this.renderer, gl = r.gl, scene = r.scene, texture = gl.createTexture(), data = new Uint8Array(SIZE * SIZE * 4);
     for (let j = 0; j < SIZE; j++) {
       const edge = shoreline(this.box[1] + (j + 0.5) / SIZE * deep);
       if (!Number.isFinite(edge)) continue;
-      for (let i = 0; i < SIZE; i++) data[(j * SIZE + i) * 2 + 1] = Math.max(0, Math.min(255, edge - (this.box[0] + (i + 0.5) / SIZE * wide) + LAND));
+      for (let i = 0; i < SIZE; i++) data[(j * SIZE + i) * 4 + 1] = Math.max(0, Math.min(255, edge - (this.box[0] + (i + 0.5) / SIZE * wide) + LAND));
     }
     gl.activeTexture(gl.TEXTURE12);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG8, SIZE, SIZE);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RG, gl.UNSIGNED_BYTE, data);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SIZE, SIZE);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const target = gl.createFramebuffer(), p = r.programs.fieldMap;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.viewport(0, 0, SIZE, SIZE);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
-    gl.colorMask(true, false, false, false);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(p.program);
     gl.uniform4fv(p.at('uBox'), this.box);
     for (const part of scene.ground) { gl.bindVertexArray(part.vao); gl.drawElements(gl.TRIANGLES, part.count, part.type, 0); }
@@ -168,17 +176,55 @@ export class Field {
       gl.scissor(Math.round((x - w / 2 - this.box[0]) / wide * SIZE), Math.round((z - d / 2 - this.box[1]) / deep * SIZE), Math.ceil(w / wide * SIZE), Math.ceil(d / deep * SIZE));
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.enable(gl.DITHER);
-    const back = new Uint8Array(SIZE * SIZE * 4);          // where nothing can grow for eight texels round, no blade need be tried
+    gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DITHER);
+    const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && roadMap(streets.lanes, streets.pick, this.box, SIZE);
     gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
-    this.green = new Uint8Array(256 * 256);
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const o = i * 4, near = ways ? Math.max(ways[i * 2], ways[i * 2 + 1]) : 0;          // grass, never rice, for three metres beside a street
+      back[o] = Math.max(back[o], near > 128 ? 115 : near > 32 ? 51 : 0);
+      back[o + 1] = data[o + 1]; back[o + 2] = ways ? ways[i * 2] : 0; back[o + 3] = ways ? ways[i * 2 + 1] : 0;
+    }
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
+    this.edges = ways;
+    this.green = new Uint8Array(256 * 256);                // where nothing can grow for eight texels round, no blade need be tried
     for (let i = 0; i < SIZE * SIZE; i++) if (back[i * 4] < 80) this.green[(i >> 14) * 256 + ((i & (SIZE - 1)) >> 3)] = 1;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(target);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);
     this.texture = texture;
-    scene.gpuBytes += SIZE * SIZE * 2;
+    scene.gpuBytes += SIZE * SIZE * 4;
+  }
+
+  /// Metres from (x, z) to the edge of the nearest carriageway, positive on it, between -4 and 4.
+  road(x, z) {
+    const i = Math.floor((x - this.box[0]) * this.box[2] * SIZE), j = Math.floor((z - this.box[1]) * this.box[3] * SIZE);
+    return this.edges && i >= 0 && j >= 0 && i < SIZE && j < SIZE ? decode(this.edges[(j * SIZE + i) * 2]) : null;
+  }
+
+  /// For the traffic: how far to the side of its street's line something should drive or walk, `off` metres where there is
+  /// room, else as near to that as the road goes; it moves over little by little. (nx, nz) points to the side.
+  keep = (item, x, z, nx, nz, off, afoot) => {
+    // looked up again every dozen frames, not all on the same one
+    if (item.aside !== undefined && (item.looked = (item.looked || 0) + 1) % 12) return this.aside(item, item.wanted ?? off, afoot);
+    if (item.looked === undefined) item.looked = Math.floor(Math.abs(x * 7 + z)) % 12;
+    let want = off;
+    const room = o => this.road(x + nx * o, z + nz * o), at = room(off);
+    if (at === null) return off;
+    if (afoot) {                                         // people keep to the side; where a house stands there, to the edge of the road
+      const out = off + Math.sign(off) * 0.4;
+      if (this.solid?.(x + nx * out, z + nz * out)) for (let k = 0; k < 16 && (room(want) < -0.3 || this.solid(x + nx * want, z + nz * want)); k++) want -= Math.sign(off) * 0.4;
+    } else if (at < 0.6) {
+      let best = at;
+      for (let k = 1; k <= 8; k++) for (const o of [off - Math.sign(off) * k * 0.4, off + Math.sign(off) * k * 0.4]) { if (best >= 0.6) break; const r = room(o); if (r > best + 0.05) { best = r; want = o; } }
+    }
+    item.wanted = want;
+    return this.aside(item, want, afoot);
+  };
+
+  aside(item, want, afoot) {
+    const most = afoot ? 0.02 : 0.05;
+    return item.aside = item.aside === undefined ? want : item.aside + Math.max(-most, Math.min(most, want - item.aside));
   }
 
   /// Can something grow in the square from (x, z), `side` metres wide?

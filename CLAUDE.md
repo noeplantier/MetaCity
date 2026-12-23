@@ -77,6 +77,10 @@
   numbers with `ridekit.js`, in a worker (`ridework.js`), at three levels of detail. No maker's name or design may appear;
   a test checks the names. `riding.js` says which type the n-th vehicle is (saves rely on it: never reorder `TYPES`) and
   puts the rider's hands on the grips.
+- The Island Story (`?story=1`) has code of its own that no other view goes through: `gait.js` (walk and run from measured
+  joint curves, feet planted in the world), `gestures.js` (what hands do and hold), `tidy.js` (moves, cuts or leaves out what
+  the worker put in a wall, on a road or in something else) and `roads.js` (the streets as one map of distances to the edge,
+  drawn by the ground shader through `field.js`). The reference views must stay identical to the pixel when they change.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look
   profiles in `web/js/look.js`: loud vertical signboards (`shopSign` in the worker, 40 % of mid-rises), green

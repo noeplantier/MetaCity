@@ -252,9 +252,11 @@ function coco(p, near, rnd, tall, lean, thick, reach) {
 
 function bush(p, near, rnd, clumps, flowers) {
   for (const [x, y, z, r] of clumps) {
+    const low = y - r < 0.2 ? 1.72 : 1.5;                    // one that grows from the ground is leafy down to it, over a few stems
+    if (near && low > 1.6) for (const s of [-1, 1]) p.limb([[x * 0.5 + s * 0.05, -0.06, z * 0.5, 0.028], [x + s * r * 0.3, y, z - s * r * 0.2, 0.014]], 4, BARK, 0.05, 1, 1.2);
     const n = Math.round((near ? 26 : 6) * (0.5 + r));
     for (let i = 0; i < n; i++) {
-      const h = 1 - 1.5 * (i + 0.5) / n, a = i * 2.399 + x * 3, f = Math.sqrt(Math.max(0, 1 - h * h)), out = [Math.cos(a) * f, h, Math.sin(a) * f], at = add([x, y, z], out, r * (0.62 + rnd() * 0.3));
+      const h = 1 - low * (i + 0.5) / n, a = i * 2.399 + x * 3, f = Math.sqrt(Math.max(0, 1 - h * h)), out = [Math.cos(a) * f, h, Math.sin(a) * f], at = add([x, y, z], out, r * (0.62 + rnd() * 0.3));
       p.card(at, add(out, [rnd() - 0.5, rnd() - 0.4, rnd() - 0.5], 0.8), unit(add(out, [0, 0.35, 0])), r * (near ? 1.0 : 1.7) * (0.8 + rnd() * 0.4), rnd() * TAU, rnd() < flowers ? BOUGAINVILLEA : HEDGE, 0.25, 0.5 + 0.5 * Math.min(1, Math.max(0, out[1] + 0.7)));
     }
   }
@@ -288,10 +290,11 @@ void main() {
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
   vec3 p = turn * (aPos * aPlace.w);
-  float gust = 0.6 + 0.4 * sin(uTime * 0.37 + aPlace.x * 0.013 + aPlace.z * 0.017);
+  float self = fract(sin(dot(aPlace.xz, vec2(41.31, 17.77))) * 9631.13) * 6.2832;      // each plant out of step with the next
+  float gust = 0.55 + 0.25 * sin(uTime * 0.23 + self) + 0.20 * sin(uTime * 0.41 + self * 2.7);
   float w = aLook.w * aPlace.w * gust;
-  p.xz += vec2(sin(uTime * 1.1 + aPlace.x * 0.21 + p.y * 0.3), cos(uTime * 0.9 + aPlace.z * 0.19 + p.x * 0.4)) * w * 0.11;
-  p += vec3(sin(uTime * 3.7 + p.z * 5.0 + aPlace.x), sin(uTime * 4.3 + p.x * 6.0), sin(uTime * 3.1 + p.y * 5.0)) * w * 0.022;     // leaves of their own
+  p.xz += vec2(sin(uTime * 1.1 + self + p.y * 0.3), cos(uTime * 0.9 + self * 1.6 + p.x * 0.4)) * w * 0.07;
+  p += vec3(sin(uTime * 3.7 + p.z * 5.0 + self), sin(uTime * 4.3 + p.x * 6.0 + self), sin(uTime * 3.1 + p.y * 5.0 + self)) * w * 0.016;     // leaves of their own
   vWorld = p + aPlace.xyz;
   vNormal = turn * aNormal;
   vLook = vec4(aLook.xyz, aLight);

@@ -2,6 +2,8 @@
 // legs, feet) kept as 3D joints, turned to the camera and drawn as rounded limbs on the story's 2D layer,
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
+import { EASY, RUN, Steps, stride, strideLength } from './gait.js';
+import { GESTURES, PALM, gesture, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
@@ -1267,19 +1269,11 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
 /// Someone drawn on the human body, near or far.
 const human = look => look.role === 'player' || !!look.who;
 
-/// Strides, tuned together so that the foot on the ground stays where it is as well as two straight bones allow: how far
-/// the thigh swings, the knee's fold to swing through and its give under the weight, the toes up to land and the push off.
-const STRIDES = {
-  walk: { swing: 0.42, rate: 3.0, bend: 1.08, lead: 0, pow: 0.78, give: 0.15, giveAt: 2.29, giveFor: 0.41, up: 0.27, off: 0.75, offAt: 4.61 },
-  run: { swing: 0.61, rate: 2.3, bend: 1.7, lead: -0.38, pow: 0.7, give: 0.29, giveAt: 2.36, giveFor: 0.69, up: 0.07, off: 0.9, offAt: 4.77 },
-  stroll: { swing: 0.28, rate: 4.73, bend: 1, lead: -0.07, pow: 1.1, give: 0.06, giveAt: 2.3, giveFor: 0.58, up: 0.12, off: 0.6, offAt: 4.73 },
-};
-/// How far a thigh swings at each step, and how much of the walk's cycle goes by in a metre, so that feet hold the ground.
-/// `pace`: how fast they go, against an easy walk (1.1 m/s): slower is shorter steps as well as fewer.
-export function gait(state, look = {}, pace = 1) {
-  const { swing, rate } = STRIDES[state === 'run' ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], k = (look.bottomKind === 'sarong' ? 0.84 : 1) * Math.sqrt(pace);      // shorter and quicker in a sarong
-  return { swing: swing * k, rate: rate / k };
-}
+/// How fast they go for a state and a `pace`: 1 is an easy walk, or running at ease.
+const speedOf = (state, pace) => (state === 'run' ? RUN : EASY) * pace;
+const shortOf = look => (look.bottomKind === 'sarong' ? 0.86 : 1);                          // steps held in by the cloth
+/// How much of the walk's cycle (in radians) goes by in a metre, so that feet hold the ground (gait.js).
+export const gait = (state, look = {}, pace = 1) => ({ rate: TAU / strideLength(speedOf(state === 'run' ? 'run' : 'walk', pace), shortOf(look)) });
 
 /// Standing at ease: the weight on one leg (`on`: 1 the left, -1 the right, between them on both), the hip out over it,
 /// the shoulders the other way, the other knee loose and that foot a little ahead; arms that hang and are never quite still.
@@ -1287,14 +1281,16 @@ function stand(p, on, t) {
   const sin = Math.sin, free = Math.abs(on), l = Math.max(0, -on), r = Math.max(0, on);
   p.shift = 0.03 * on; p.tilt = 0.055 * on; p.ol += 0.05 * r; p.or += 0.05 * l; p.side = -0.085 * on; p.hip = 0.05 * on; p.twist = -0.03 * on;
   p.tl += 0.17 * l; p.kl += 0.3 * l; p.tr += 0.17 * r; p.kr += 0.3 * r; p.out = 0.1 + 0.08 * free; p.lean -= 0.02;
-  if (!p.al) { p.al = 0.02 + 0.05 * l + 0.02 * sin(t * 0.9); p.el = 0.24 + 0.08 * l + 0.03 * sin(t * 0.7); }
-  if (!p.ar) { p.ar = 0.02 + 0.05 * r - 0.02 * sin(t * 0.8); p.er = 0.24 + 0.08 * r + 0.03 * sin(t * 0.6 + 1); }
+  if (!p.al) { p.al = 0.02 + 0.05 * l + 0.02 * sin(t * 0.9); p.el = 0.24 + 0.08 * l + 0.03 * sin(t * 0.7); p.wl = -0.35; p.hl = 0.06; }
+  if (!p.ar) { p.ar = 0.02 + 0.05 * r - 0.02 * sin(t * 0.8); p.er = 0.24 + 0.08 * r + 0.03 * sin(t * 0.6 + 1); p.wr = -0.35; p.hr = 0.06; }
 }
 
+/// Those who stand on their own two feet: their steps are worked out one foot at a time.
+const UPRIGHT = new Set(['walk', 'idle', 'talk', 'wave', 'scatter', 'angle', 'kite', ...GESTURES]);
 const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle' };
 /// Arms worked out so that the palm comes to the rim of a basket on the head, or round a pole held in front: forward,
 /// out, elbow, elbow sideways.
-const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05], [0.68, 0.26, 0.84, -1.6]], PALM = [0.183, 0.756, 0.053];
+const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05], [0.68, 0.26, 0.84, -1.6]];
 
 /// Where the joints are asked to be. Angles in radians: a = arm forward, o = arm out, e = elbow, t = thigh forward,
 /// k = knee; l and r are the two sides. shift, tilt, hip: the pelvis sideways (metres), rolled, turned; twist, side: the
@@ -1315,23 +1311,14 @@ export function posture(state, look, t, ph, pace = 1) {
     return p;
   }
   const sin = Math.sin, role = look.role, p = { lean: look.stoop || 0, nod: 0, turn: 0, al: 0, ar: 0, ol: 0.075, or: 0.075, el: 0.18, er: 0.18, tl: 0, tr: 0, kl: 0.03, kr: 0.03, wave: 0, bl: 0, br: 0,
-    shift: 0, tilt: 0, twist: 0, side: 0, fl: 0, fr: 0, out: 0.1, tuck: 0.02 };
+    shift: 0, tilt: 0, twist: 0, side: 0, fl: 0, fr: 0, out: 0.1, tuck: 0.02, tip: 0, wl: 0, wr: 0, hl: 0, hr: 0 };
   if (state === 'walk' || state === 'run') {
-    const run = state === 'run', { swing } = gait(state, look, pace), sarong = look.bottomKind === 'sarong', of = STRIDES[run ? 'run' : look.role === 'player' ? 'walk' : 'stroll'], cos = Math.cos;
-    const near = (at, wide) => { const d = ((ph - at) % TAU + TAU + Math.PI) % TAU - Math.PI; return Math.exp(-((d / wide) ** 2)); };
-    p.tl = swing * sin(ph); p.tr = -p.tl;
-    // a knee gives a little under the weight, then folds to swing through; a foot lands on its heel and leaves by its toes
-    const free = sarong ? 0.5 : 1;                                                    // the cloth lets a knee fold only so far
-    const knee = h => 0.05 + of.bend * free * Math.max(0, cos(ph + h + of.lead)) ** of.pow + of.give * near(of.giveAt - h, of.giveFor), foot = h => -of.up * near(1.72 - h, 0.33) + of.off * (sarong ? 0.75 : 1) * near(of.offAt - h, 0.67);
-    p.kl = knee(0); p.kr = knee(Math.PI); p.fl = foot(0); p.fr = foot(Math.PI);
-    p.al = -(run ? 0.85 : 0.75 * swing + 0.04) * sin(ph); p.ar = -p.al;                       // each arm against its leg
-    p.el = (run ? 1.4 : 0.26) + (run ? 0.25 : 0.2) * Math.max(0, p.al); p.er = (run ? 1.4 : 0.26) + (run ? 0.25 : 0.2) * Math.max(0, p.ar); p.lean += run ? 0.17 : 0.035;
-    p.shift = -(run ? 0.008 : 0.016) * cos(ph); p.tilt = -(run ? 0.05 : 0.04) * cos(ph); p.side = -p.tilt * 1.3; p.hip = -0.16 * swing * sin(ph) * (sarong ? 1.5 : 1.2); p.twist = 0.4 * swing * sin(ph); p.turn = -p.twist * 0.7;
-    p.out = 0.05; p.ol = p.or = run ? 0.12 : 0.08; p.tuck = run ? 0.25 : 0.04;
+    stride(p, speedOf(state, pace), ph / TAU - 0.25, { short: shortOf(look), own: look.own || 1 });
+    if (look.stick) { p.ar *= 0.5; p.er = 0.3; }
   } else if (state === 'talk') {
-    p.ar = 0.42 + 0.16 * sin(t * 2.7); p.er = 1.08 + 0.34 * sin(t * 3.9); p.al = 0.14; p.el = 0.5; p.nod = 0.07 * sin(t * 4.6); p.or = 0.18; stand(p, 1, t);
-  } else if (state === 'wave') {
-    p.or = 2.3; p.er = 0.2; p.wave = 0.5 * sin(t * 9); p.turn = -0.08; stand(p, 1, t);
+    speaking(p, t); stand(p, sin(t * 0.23) > 0 ? 1 : 0.4, t);
+  } else if (GESTURES.has(state) || state === 'wave') {      // in Bali one greets with joined palms; visitors raise a hand
+    gesture(p, state !== 'wave' ? state : look.bottomKind === 'sarong' && !look.stick ? 'greet' : 'hail', ph, t); if (state !== 'take') stand(p, state === 'phone' ? 0.8 * Math.sign(sin(t * 0.19)) : 0.35, t);
   } else if (state === 'ride') {                                                  // astride a scooter, feet on its board
     p.lean = 0.2; p.nod = -0.02; p.tl = p.tr = 1.36; p.kl = p.kr = 1.42; p.al = p.ar = 1.36; p.el = p.er = 0.16; p.ol = p.or = 0.12;
   } else if (state === 'pedal') {
@@ -1370,7 +1357,6 @@ export function posture(state, look, t, ph, pace = 1) {
     stand(p, Math.max(-1, Math.min(1, 3.2 * sin(t * 0.31 + 0.9))), t);                  // the weight goes from one leg to the other, and stays there a while
     if (role === 'vendor') { p.al = 0.42; p.el = 1.05; p.ar = 0.5 + 0.24 * sin(t * 0.9); p.er = 0.92; }
     if (role === 'guide' && sin(t * 0.55) > 0.35) { p.ar = 1.15; p.er = 0.22; p.or = 0.25; }
-    if (role === 'youth' && sin(t * 0.33) > -0.25) { p.al = p.ar = 0.48; p.el = p.er = 1.55; p.nod = 0.4; p.turn = 0; p.ol = p.or = 0.02; }
     if (look.stick) { p.ar = 0.22; p.er = 0.28; }
   }
   return p;
@@ -1407,7 +1393,7 @@ export function skeleton(p, breath = 0, k = 1) {
     feet.push(foot);
     for (const z of [-0.045, 0.13]) sole = Math.min(sole, foot[1] * side * 0.095 * k + foot[9] * z + foot[13]);      // its heel, its toes
   }
-  return { bones: [...bones, ...feet], sole };
+  return { bones: [...bones, ...feet], sole: sole - (p.air || 0) };                    // in the air between two running steps
 }
 
 const SKINNED = `#version 300 es
@@ -1421,6 +1407,15 @@ uniform vec4 uExpr;     // talk, smile, surprise, blink
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 uniform vec4 uFace;     // how far this face is from the one the numbers below were written for: x unused, y and z at the eyes, w the mouth's height
 uniform float uFloor;   // the ground under the figure
+uniform vec2 uToes;     // how far the toes of the left and the right foot bend up from the ball
+/// A foot rolls over its ball: the toes stay on the ground while the heel lifts.
+vec3 toed(vec3 p) {
+  int b = int(aData.y + 0.5);
+  float up = (b == 11 ? uToes.x : b == 12 ? uToes.y : 0.0) * smoothstep(0.1, 0.145, p.z);
+  if (up <= 0.0) return p;
+  float y = p.y - 0.012, z = p.z - 0.118, c = cos(up), s = sin(up);
+  return vec3(p.x, 0.012 + y * c + z * s, 0.118 + z * c - y * s);
+}
 mat4 bone() { return uBones[int(aData.y)] * (1.0 - aData.w) + uBones[int(aData.z)] * aData.w; }
 // A sarong hangs from the hips and swings towards one thigh. Standing and walking it keeps that; once both thighs come
 // up (sitting, squatting, kneeling, astride) it lies along both thighs and wraps both shins instead, and what would go
@@ -1443,8 +1438,20 @@ mat4 cloth() {
   mat4 lap = uBones[9] * (1.0 - f) + uBones[7] * f, shins = uBones[10] * (1.0 - f) + uBones[8] * f;
   return b * (1.0 - draped) + (lap * (1.0 - low) + shins * low) * draped;
 }
+/// The forearm turns along its length and the hand bends at the wrist (the same as wrist() in gestures.js).
+uniform vec4 uWrist;    // turn of the left and the right, bend of the left and the right
+vec3 handed(vec3 v, bool point) {
+  int b = int(aData.y + 0.5);
+  if (b != 4 && b != 6) return v;
+  float s = b == 4 ? 1.0 : -1.0, h = s * (b == 4 ? uWrist.z : uWrist.w) * smoothstep(0.87, 0.8, aPos.y), w = s * (b == 4 ? uWrist.x : uWrist.y) * smoothstep(1.06, 0.85, aPos.y);
+  vec3 o = point ? vec3(s * 0.212, 0.845, 0.026) : vec3(0.0);
+  v -= o;
+  float c = cos(h), n = sin(h); v = vec3(c * v.x + n * v.y, c * v.y - n * v.x, v.z);
+  c = cos(w); n = sin(w); v = vec3(c * v.x + n * v.z, v.y, c * v.z - n * v.x);
+  return v + o;
+}
 vec4 dressed(mat4 m, vec3 pos) {
-  vec4 w = m * vec4(pos, 1.0);
+  vec4 w = m * vec4(handed(toed(pos), true), 1.0);
   if (draped > 0.0) w.y = mix(w.y, max(w.y, uFloor + 0.012), draped);
   return w;
 }
@@ -1501,7 +1508,7 @@ void main() {
     vAlong = mat3(m4) * (d * dot(d, uCrown.xyz) - uCrown.xyz) * uCrown.w;
   } else if (m == 15) vAlong = mat3(m4) * vec3(0.0, -1.0, 0.15);
   else if (m == 16) vAlong = mat3(m4) * aColor;
-  vWorld = world.xyz; vNormal = mat3(m4) * aNormal; vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
+  vWorld = world.xyz; vNormal = mat3(m4) * handed(aNormal, false); vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
 // The head of the one played, painted a pixel at a time from the numbers of paintOf(): hairline, brows, lips, beard,
@@ -1570,7 +1577,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   // brows: short hairs, upright by the nose and lying down towards the temple
   float t = (q.x - uPaint[1].x) / uPaint[2].x;
   if (t > -0.12 && t < 1.12 && ahead > 0.0) {
-    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - pow((s - 0.64) / 0.64, 2.0) : 1.0 - 1.5 * pow((s - 0.64) / 0.36, 2.0);
+    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - 0.6 * pow((s - 0.64) / 0.64, 2.0) : 1.0 - 1.5 * pow((s - 0.64) / 0.36, 2.0);
     float d = (q.y - uPaint[1].y - uPaint[1].z * (rise - 0.6)) / (uPaint[1].w * (0.62 + 0.38 * smoothstep(0.0, 0.3, s)) * (1.0 - 0.72 * smoothstep(0.5, 1.0, s)));
     float turn = mix(1.15, 0.12, smoothstep(0.0, 0.55, s)) - d * 0.25;
     vec2 lie = vec2(cos(turn), sin(turn)), r = vec2(dot(q, vec2(-lie.y, lie.x)) / 0.00062, dot(q, lie) / 0.0046);
@@ -1694,6 +1701,8 @@ uniform vec4 uPaint[9], uCrown;
 uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
+uniform vec3 uWas[2];   // the shirt and what is worn below as they were cut (0: leave them)
+uniform vec3 uDye[3];   // and as this person has them; then their skin, as a tint
 out vec4 outColor;
 
 // Screen-space cotangent normal perturbation (zero extra vertex tangent attribute needed).
@@ -1718,6 +1727,10 @@ float ggx(float ndh, float rough) {
 void main() {
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld), albedo = vColor;
   int m = int(vMat + 0.5);
+  if (uDye[2].x > 0.0) {
+    if (m == 1) albedo *= uDye[2];
+    else if (m == 0 || m == 4 || m == 5) for (int i = 0; i < 2; i++) if (distance(vColor, uWas[i]) < 0.05) { albedo = uDye[i] * (dot(vColor, vec3(1.0)) + 0.02) / (dot(uWas[i], vec3(1.0)) + 0.02); break; }
+  }
   bool hero = uMove.w > 0.5, human = hero && abs(uFace.y) > 0.0;
   float hollow = human && vUv.y < -0.5 ? clamp(vUv.x, 0.0, 1.1) : 1.0;   // the light that reaches a crease (human.js)
   if (!gl_FrontFacing && (m == 7 || m == 8 || m == 9)) N = -N;
@@ -1880,7 +1893,9 @@ void main() {
   if (human && isSkin) {                                              // light goes further into skin the redder it is, and hollows keep some of it warm
     vec3 deep = vec3(0.34, 0.23, 0.18), lit = clamp((ndl + deep) / (1.0 + deep), 0.0, 1.0), kept = pow(vec3(hollow), vec3(0.88, 1.06, 1.12));
     float reach = mix(shade, 1.0, 0.08);
-    col = lin(albedo) * (uSunColor * lit * lit * (3.0 - 2.0 * lit) * mix(vec3(1.0), kept, 0.6) * reach * sunGain + ambient * 0.95 * ao * kept);
+    vec3 soft = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.45), warm = lin(albedo * vec3(1.0, 0.955, 0.94));             // a high sun leaves no face in the dark: chest, ground and sky light it from below
+    col = warm * (uSunColor * soft * mix(vec3(1.0), kept, 0.6) * reach * sunGain * 0.9 + (ambient * 0.95 * ao + uSunColor * 0.075 * shade * smoothstep(0.5, -0.6, N.y)) * kept);
+    col /= 1.0 + 0.45 * max(max(col.r, col.g) - 0.42, 0.0);             // full sun does not bleach it
     col += lin(albedo) * vec3(0.4, 0.09, 0.04) * pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * (1.0 - ndv) * 0.35 * (1.0 - uNight * 0.7);
   } else if (human) {
     col = lin(albedo) * (uSunColor * diffuse * mix(1.0, hollow, 0.45) * shade * sunGain + ambient * 0.88 * ao * hollow);
@@ -2054,6 +2069,23 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
+/// What a passer-by has of their own on a body others share: cloth of another colour, a shade of skin, a build, a beard.
+const SHIRTS = ['#e9e4d6', '#2b2f38', '#7f8c7a', '#b9583f', '#4d6d86', '#c9a45a', '#8a5a6b', '#39544a', '#a7b7c0', '#6a4b3a', '#d7bfa0', '#5c5a78'], BELOW = ['#3b4452', '#6b5a45', '#26282d', '#7c7f73', '#4a3a34', '#8d7a5c', '#33505a', '#5a3440'], PLAIN_DYE = new Float32Array(9);
+function varied(id, look) {
+  const pick = (list, salt) => rgb(list[Math.floor(ownOf(id + salt) * list.length) % list.length]), skin = 0.9 + 0.16 * ownOf(id + 'k'), age = ownOf(id + 'a'), beard = ownOf(id + 'b'), woman = look.body === 'woman';
+  const was = new Float32Array([...rgb(look.top), ...rgb(look.bottom)]), dye = new Float32Array([...pick(SHIRTS, 't'), ...pick(BELOW, 'o'), skin, skin * (0.985 + 0.03 * ownOf(id + 'g')), skin]);
+  let of = null, own = null;
+  return { was, dye, tall: 0.965 + 0.065 * ownOf(id + 'h'), wide: 0.95 + 0.13 * ownOf(id + 'w'), paint: paint => {
+    if (of === paint) return own;
+    of = paint; own = paint.slice(); own[3] *= 0.8 + 0.35 * age; own[6] *= 0.85 + 0.4 * beard; own[7] *= 0.85 + 0.35 * age; own[10] *= 0.6 + 0.7 * beard; own[27] = Math.max(own[27], own[27] < 0.6 ? 0.55 * age : 0);
+    if (!woman && !own[9]) own[9] = beard > 0.62 ? 0.28 : 0;
+    return own;
+  } };
+}
+
+/// A number from 0 to 1 that is always the same for one person.
+const ownOf = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
 export class Crew {
   constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; }
 
@@ -2077,7 +2109,7 @@ export class Crew {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
         if (made.far) this.far.set(key, made.away = { ...made.far, serial: made.serial, paint: made.paint, crown: made.crown, meta: made.meta, whole: true });
-        if (away) made.used = this.now - 5000;                       // wanted for its distant self only
+        made.used = away ? this.now - 5000 : this.now;               // from afar only its distant self is wanted; from close by it must live long enough to be drawn
         this.bodies.set(key, made); this.last.set(id, made);
         this.forget(mobile ? 6 : 10);
         this.world.redraw?.();
@@ -2088,7 +2120,7 @@ export class Crew {
 
   /// Keeps the `most` bodies seen last: two or three megabytes each, and a fraction of a second to make again.
   forget(most) {
-    const made = [...this.bodies].filter(([, b]) => b).sort((a, b) => (b[1].used || Infinity) - (a[1].used || Infinity));
+    const made = [...this.bodies].filter(([, b]) => b).sort((a, b) => b[1].used - a[1].used);
     for (const [key, b] of made.slice(most)) {
       if (b.used > this.now - 4000) continue;                      // still about
       this.bodies.delete(key);
@@ -2097,37 +2129,48 @@ export class Crew {
   }
 
   /// `others` are bodies already posed by someone else (the animals).
+  /// Turns the head, and the shoulders a little, to whom one speaks with or who comes close; never further than a neck goes.
+  gaze(m, a, want, you, dt) {
+    const kind = CARRYING[a.state] || a.state, to = a.gaze || (a.npc && you && kind !== 'work' && Math.hypot(you.x - a.x, you.z - a.z) < (a.npc.stranger ? 2.4 : 4) ? you : null);
+    let turn = 0;
+    if (to && UPRIGHT.has(kind) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
+    m.gaze = (m.gaze || 0) + (turn - (m.gaze || 0)) * Math.min(1, dt * 4.5);
+    const on = Math.min(1, Math.abs(m.gaze) * 3);
+    want.turn = want.turn * (1 - 0.7 * on) + m.gaze * 0.74; want.twist += m.gaze * 0.15;
+  }
+
   frame(now, actors, eye, others = []) {
+    const dt = Math.max(0, Math.min(1, (now - (this.now ?? now)) / 1000));
     this.list = []; this.now = now;
     const mobile = this.world.renderer?.()?.tier?.name === 'mobile';
+    const you = actors.find(a => !a.npc);
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
       if (away > 150 || a.hidden) continue;
       const near = away < (mobile ? 20 : 28), detail = near, dress = a.npc?.dress || id;        // the human body, further off a lighter one of the same, then the simple figure; `dress`: who shares it
+      const hero = id === 'you';
       let m = this.moods.get(id);
-      if (!m) this.moods.set(id, m = { look: this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), state: a.state, since: -1e9, from: null, shown: null });
-      if (m.state !== a.state) { m.state = a.state; m.since = now; m.from = m.shown; }
+      if (!m) this.moods.set(id, m = { look: { ...this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), own: hero ? 1 : 0.78 + 0.44 * ownOf(id) }, state: a.state === 'run' ? 'walk' : a.state, since: -1e9, from: null, shown: null, steps: new Steps(), smile: hero ? 0.35 : 0.25 + 0.4 * ownOf(id + 's') });
+      if (a.npc?.stranger && !m.vary && !a.load) m.vary = varied(id, m.look);
+      const kind = a.state === 'run' ? 'walk' : a.state;          // one motion: gait.js goes from walking to running by itself
+      if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace);
       want.spread = 0;
       if (a.on && a.state === 'ride') Object.assign(want, seated(a.on.type, a.on.steer, m.look));            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / 260);
-      if (m.from && mix < 1) for (const key in want) want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
-      m.shown = want;
-      const hero = id === 'you';
-      const look = m.look, size = look.tall || 1;
+      if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
+      m.shown = { ...want };
+      this.gaze(m, a, want, you, dt);
+      const look = m.look, size = (look.tall || 1) * (m.vary?.tall || 1), wide = size * (m.vary?.wide || 1);
       const breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
       const { bones, sole } = skeleton(want, breath, look.slim || 1);
-      // Simple ground IK: keep feet planted on local slope height
-      let ground = this.world.ground(a.x, a.z);
-      if (hero) {
-        const fx = Math.cos(a.heading) * 0.095, fz = Math.sin(a.heading) * 0.095;
-        const gL = this.world.ground(a.x - fx, a.z - fz), gR = this.world.ground(a.x + fx, a.z + fz);
-        const avg = (gL + gR) * 0.5;
-        if (Math.abs(avg - ground) < 0.16) ground = avg;
-      }
-      const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
-      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - sole * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
+      const ground = this.world.ground(a.x, a.z);
+      // up close, each foot stands on its own ground and stays where it was put (gait.js)
+      const afoot = near && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.y && !a.tilt?.y;
+      const drop = afoot ? m.steps.settle(bones, want, { x: a.x, z: a.z, heading: a.heading, size, ground }, dt, (x, z) => this.world.ground(x, z), look.slim || 1) : (m.steps.x = undefined, 0);
+      const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size, girth = wide / size;
+      let root = [-c * girth, 0, -s * girth, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - (sole + drop) * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
       const data = new Float32Array(13 * 16);
@@ -2136,23 +2179,31 @@ export class Crew {
       const blinkCycle = a.t % 3.9;
       const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
       const talk = a.state === 'talk' ? 1 : 0;
-      const smile = a.state === 'wave' ? 0.8 : a.state === 'talk' ? 0.35 : 0.2;
+      const smile = a.state === 'wave' ? 0.8 : a.state === 'talk' ? 0.5 : m.smile;
       const surprise = a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
-      const body = near ? this.bodyFor(dress, look, mobile) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null, m0 = body?.meta;
-      if (body) body.used = now;
+      let body = near ? this.bodyFor(dress, look, mobile) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
+      if (body) { body.used = now; (this.models ||= {})[look.body === 'woman' ? 'woman' : 'man'] = body.away || body; }
+      else if (human(look) && now - (m.asked ??= now) < 9000) {          // still being cut and sewn: someone alike from afar, no one from close by
+        const alike = !near && this.models?.[look.body === 'woman' ? 'woman' : 'man'];
+        if (!alike) { a.drawn = !near ? false : a.drawn; continue; }
+        body = alike;
+      }
+      const m0 = body?.meta;
       if (a.load) {                                                 // where what they carry goes: over the head, or between the two palms
         const fit = m0?.skullFit || [[0, 1.63, 0], [0.09, 0.1, 0.1]], of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); };
         a.top = of(2, [0, fit[0][1] + fit[1][1] + 0.012, fit[0][2]]);
         const l = of(4, PALM), r = of(6, [-PALM[0], PALM[1], PALM[2]]);
         a.grip = [(l[0] + r[0]) / 2, ground, (l[2] + r[2]) / 2];
       }
+      if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr)), of(4, wrist(PALM, 1, want.wl, want.hl))]; a.palm.tip = want.tip; }
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
         id: dress, person: true, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10) * (a.npc?.stranger ? 0.65 : 1),
         expr: [talk, smile, surprise, blink],
+        toes: [want.ml || 0, want.mr || 0], wrists: [want.wl, want.wr, want.hl, want.hr],
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
-        body, face,
+        body, face, vary: m.vary,
         build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
       });
     }
@@ -2189,7 +2240,7 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
     const each = (program, closeOnly, meshes) => {
-      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
+      const uDye = program.at('uDye[0]'), uWas = program.at('uWas[0]'), uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
         if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
@@ -2197,8 +2248,11 @@ export class Crew {
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
+        if (uToes) gl.uniform2fv(uToes, p.toes || [0, 0]);
+        if (uWrist) gl.uniform4fv(uWrist, p.wrists || [0, 0, 0, 0]);
         if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
-        if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
+        if (uDye) { gl.uniform3fv(uDye, p.vary?.dye || PLAIN_DYE); if (p.vary) gl.uniform3fv(uWas, p.vary.was); }
+        if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.vary ? p.vary.paint(p.body.paint) : p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
         if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
         gl.bindVertexArray(meshes[i].vao);
         const light = meshes[i].few && (closeOnly || p.light), count = light ? meshes[i].few : meshes[i].count;
