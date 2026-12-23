@@ -16,6 +16,7 @@ import { PLAY_PROPS } from './activities.js';
 import { HELD_PROPS } from './gestures.js';
 import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 import { TOWN_PROPS } from './townware.js';
+import { GYM_WARE } from './gymware.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
@@ -368,7 +369,7 @@ export class ModelLayer {
 // ------------------------------------------------------------------------------------------------ the stage
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko']);      // seen from anywhere in town
+const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'gym_hall', 'gym_tile']);      // seen from anywhere in town
 
 // What stands low on the ground, too low for the shadow maps: soft shade where it touches, [along its own z, radius].
 const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], basket_banana: [[0, 0.36]], basket_rambutan: [[0, 0.36]], basket_mangosteen: [[0, 0.36]], crates: [[0, 0.75]], pot_plant: [[0, 0.32]], trash: [[0, 0.36]],
@@ -376,7 +377,7 @@ const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0
   kios_baju: [[-0.5, 1.7], [0.7, 1.3]], kios_toko: [[-0.4, 1.4], [0.6, 1.1]], papan_motor: [[0, 0.4]] };
 
 // The light each thing gives by evening: [along its own x, up, reach].
-const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]] };
+const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]], gym_hall: [[-5, 2.6, 7.5], [0, 2.6, 7.5], [5, 2.6, 7.5]] };
 const PLANTED = { palm: 'coconut', frangipani: 'frangipani' };        // props that wild.js grows
 
 export class Stage {
@@ -397,7 +398,7 @@ export class Stage {
     const names = [...new Set((this.spec.props || []).map(p => p.model).filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS })) this.layer.register(name, make());
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) this.layer.register(name, make());
     const r = this.layer.renderer;
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
     if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden()), this.world.streets);
@@ -436,8 +437,7 @@ export class Stage {
       }
     }
     for (const [name, copies] of batches) this.layer.place(name, copies, BIG.has(name) ? 1500 : name === 'sprout' ? 90 : FAR);
-    const floor = this.layer.models.get('paving');
-    if (floor) floor.floor = true;
+    for (const name of ['paving', 'gym_tile', 'gym_platform']) { const floor = this.layer.models.get(name); if (floor) floor.floor = true; }
     this.layer.renderer.lanterns = lanterns;
   }
 
@@ -453,6 +453,7 @@ export class Stage {
       if (!feet.has(p.model)) feet.set(p.model, footprint(mesh.position, { index: mesh.index }));
       ways.add(feet.get(p.model), { x: p.x, z: p.z, yaw: p.yaw, scale: p.scale });
     }
+    for (const o of ways ? this.spec.canopies || [] : []) ways.put({ ux: Math.cos(o.yaw), uz: Math.sin(o.yaw), ...o, y: this.world.ground(o.x, o.z) + o.y, leaves: true });      // a roof one walks under: only the camera minds it
     for (const model of this.layer.models.values()) model.mesh = null;
   }
 

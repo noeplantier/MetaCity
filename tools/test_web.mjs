@@ -25,12 +25,17 @@ import { EASY, RUN, Steps, cycle, measured } from '../web/js/gait.js';
 import { GESTURES, PALM, wrist } from '../web/js/gestures.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
 import { FLOATS, KINDS } from '../web/js/traffic.js';
+import * as V from '../web/js/vitals.js';
+import { TRAINING, routine, stance } from '../web/js/training.js';
+import { GYM_PROPS, GYM_SPOTS, STATIONS, stationOf } from '../web/js/gymyard.js';
+import { GYM_WARE, weight } from '../web/js/gymware.js';
+import { physique } from '../web/js/physique.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
 import { fitArea, marksOf } from '../web/js/atlas.js';
 import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
 import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/js/cast.js';
-import { Crowd, WARDROBE, Way, called, parade, stranger } from '../web/js/crowd.js';
+import { Crowd, SPORTSWEAR, WARDROBE, Way, called, parade, stranger } from '../web/js/crowd.js';
 import { Folk, far, towards } from '../web/js/folk.js';
 import { BANDS, Bonds, band, social } from '../web/js/bonds.js';
 import { ACTS, Lives, Paths } from '../web/js/lives.js';
@@ -486,7 +491,7 @@ test('the crowd: everyone dressed and named, on their way, out of the walls, and
   assert.equal(new Set(WARDROBE.map(w => w.id)).size, WARDROBE.length);
   const met = Array.from({ length: 1000 }, (_, seed) => stranger(seed)), share = met.filter(w => w.local).length / 1000;
   assert.ok(share > 0.6 && share < 0.8 && new Set(met).size === WARDROBE.length && met.every((w, i) => called(w, i)));
-  for (const { id, outfit } of REGULARS.Canggu) assert.ok(WARDROBE.some(w => w.id === outfit), `no outfit called ${outfit} for ${id}`);
+  for (const { id, outfit } of REGULARS.Canggu) assert.ok([...WARDROBE, ...SPORTSWEAR].some(w => w.id === outfit), `no outfit called ${outfit} for ${id}`);
   const round = new Way([[0, 0], [10, 0], [10, 10], [0, 10]]), there = new Way([[0, 0], [10, 0]], true);
   assert.equal(round.total, 40); assert.equal(there.total, 20);
   assert.ok(Math.abs(round.at(5).heading - Math.PI / 2) < 1e-6 && Math.abs(there.at(15).x - 5) < 1e-6 && Math.abs(there.at(15).heading + Math.PI / 2) < 1e-6);
@@ -700,7 +705,7 @@ test('a save keeps where the vehicles were left, and an older one loads without 
   assert.deepEqual(load({ ...old, fleet }).fleet, fleet);
   assert.ok(!('fleet' in load(old)));
   assert.ok(!('fleet' in load({ ...old, fleet: [1] })) && !('fleet' in load({ ...old, fleet: 'x' })));
-  assert.deepEqual({ ...load(old) }, { ...old, paused: {}, purse: purse(), drink: sobriety(), play: habits(), social: social() });
+  assert.deepEqual({ ...load(old) }, { ...old, paused: {}, purse: purse(), drink: sobriety(), play: habits(), social: social(), body: V.vitals() });
 });
 
 test('a mission left for another keeps its step in the save; nonsense in it is dropped', () => {
@@ -958,7 +963,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
@@ -1322,7 +1327,7 @@ test('stopped by a wall one stands, not in the middle of a step; only a person i
   const { Story } = await import('../web/js/story.js'), proto = Story.prototype;
   const walker = free => Object.assign(Object.create(proto), {
     s: { x: 0, z: 0 }, w: { ground: () => 0 }, speed: 0, heading: 0, phase: 0, playerTone: {}, play: { now: null }, keys: new Set(),
-    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), ...free });
+    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, body: { gait: () => ({ pace: 1, run: true, top: 1 }) }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), ...free });
   const wall = (x, z) => z > -1, a = walker({ free: wall, open: wall });
   for (let i = 0; i < 180; i++) a.walk(1 / 60);
   assert.ok(a.moving === false && Math.abs(a.s.z + 1) < 0.05, `stands at the wall (${a.s.z.toFixed(2)})`);
@@ -1387,8 +1392,8 @@ test('people live on their own: they change what they do, walk round things, tal
   let free = 0, lively = 0, spoke = 0, twice = 0, inside = 0, strayed = 0;
   for (const n of [1, 2, 3]) {                              // three days of five minutes, each with its own throws of the dice
     const { lives, story, live } = townsfolk([-676, 180], { dice: seeded(n * 7919) }), did = new Map(), near = p => Math.hypot(p.b.x + 676, p.b.z - 180) < 120;
-    const minds = new Set(['murni', 'tono']), post = new Map(lives.people.filter(p => minds.has(p.id)).map(p => [p.id, [p.b.x, p.b.z]]));
-    assert.deepEqual([...post.keys()].sort(), ['murni', 'tono']);
+    const minds = new Set(['murni', 'tono', 'gita']), post = new Map(lives.people.filter(p => minds.has(p.id)).map(p => [p.id, [p.b.x, p.b.z]]));
+    assert.deepEqual([...post.keys()].sort(), ['gita', 'murni', 'tono']);
     let talks = 0;
     live(300, () => {
       talks = Math.max(talks, lives.talks.length);
@@ -1527,4 +1532,103 @@ test('the microphone: one sentence, only once agreed, and words for every failur
   const near = new Voice({ scope: { SpeechRecognition: Local }, store }); assert.equal(await near.way(), 'local');
   near.listen('local', on); assert.equal(Ear.made.at(-1).processLocally, true); near.stop();
   assert.equal(await new Voice({ scope: { SpeechRecognition: class extends Ear { static async available() { return 'downloadable'; } } } }).way(), 'pack');
+});
+
+// ---------------------------------------------------------------------------------- the body and the gym (js/vitals.js, training.js, gym*.js)
+
+const fresh = (raw, who = 'komang') => { const s = V.vitals(raw); return [s, V.frameOf(s, who)]; };
+const spend = (s, f, seconds, how) => { for (let i = 0; i < seconds; i++) V.live(s, f, 1, how); return s; };
+
+test('the body answers to what one does: running empties, heat dries, food fills, rest gives back', () => {
+  const [still, fs] = fresh(), [ran, fr] = fresh();
+  spend(still, fs, 40, { sky: 'evening' }); spend(ran, fr, 40, { sky: 'evening', running: true, speed: 4 });
+  for (const k of ['food', 'water', 'energy']) assert.ok(ran[k] < still[k], k + ' goes faster when running');
+  assert.ok(ran.tired > still.tired && fr.run >= fs.run);
+  const [noon, fn] = fresh(), [roof, fo] = fresh();
+  spend(noon, fn, 300, { sky: 'day' }); spend(roof, fo, 300, { sky: 'day', shade: true });
+  assert.ok(noon.water < roof.water && roof.water < 84, 'the shade spares water');
+  const [out, fu] = fresh({ energy: 6 }); spend(out, fu, 30, { running: true, speed: 4 });
+  assert.equal(out.energy, 0); assert.equal(V.gaitOf(out, fu).run, false, 'out of breath, one walks');
+  spend(out, fu, 6, {}); assert.equal(V.gaitOf(out, fu).run, false, 'not at once either'); spend(out, fu, 60, { rest: 1 }); assert.equal(V.gaitOf(out, fu).run, true);
+  const [hungry, fh] = fresh({ food: 10, water: 10 }); const did = V.eat(hungry, fh, 'nasi'); assert.ok(did.food > 40 && hungry.food > 60); V.eat(hungry, fh, 'air'); assert.ok(hungry.water > 60);
+  const [beer, fb] = fresh({ water: 50 }); V.eat(beer, fb, 'bir', true); assert.ok(beer.water < 50, 'alcohol dries');
+  assert.equal(V.eat(beer, fb, 'canang'), null, 'an offering is not a meal');
+  const [worn, fw] = fresh({ tired: 80 }), sat = fresh({ tired: 80 }); spend(worn, fw, 60, {}); spend(sat[0], sat[1], 60, { rest: 1 }); assert.ok(sat[0].tired < 80 && worn.tired > 80);
+  V.sleep(sat[0], sat[1], 8); assert.ok(sat[0].tired < 5 && sat[0].slept === 800);
+});
+
+test('hunger and thirst are told before they hurt, and a body looked after heals', () => {
+  assert.deepEqual(V.needs(V.vitals()), []);
+  const ids = raw => V.needs(V.vitals(raw)).map(n => n.id + n.level);
+  assert.deepEqual(ids({ water: 20 }), ['water1']); assert.deepEqual(ids({ food: 5, water: 20 }), ['food2', 'water1']); assert.ok(ids({ health: 12 }).includes('health2'));
+  const [dry, fd] = fresh({ water: 0, food: 40 }); spend(dry, fd, 60, {}); assert.ok(dry.health < 100);
+  const [well, fw] = fresh({ health: 40, food: 90, water: 90 }); spend(well, fw, 200, { rest: 1, sky: 'evening' }); assert.ok(well.health > 60);
+  for (const raw of [{}, { water: 0, food: 0, tired: 100, energy: 0 }]) { const [s, f] = fresh(raw); spend(s, f, 3000, { running: true, speed: 4, sky: 'day', drunk: 100 }); for (const k of ['health', 'food', 'water', 'energy', 'tired', 'protein']) assert.ok(s[k] >= 0 && s[k] <= 100, k); }
+});
+
+test('training builds a body over days, never at once, and an idle one with too much food rounds', () => {
+  const days = (n, train, meals) => {
+    const [s, f] = fresh(); let quick = 0;
+    for (let d = 0; d < n; d++) {
+      if (train) for (const ex of ['bench', 'dead', 'pull', 'legs']) for (let set = 0; set < 3; set++) { const was = f.muscle, kg = V.advised(ex, f, 'komang'); for (let r = 0; r < 8; r++) { V.rep(s, f, ex, 'komang', kg, 0.9); } quick = Math.max(quick, f.muscle - was); spend(s, f, 70, { rest: 1 }); }
+      for (const id of meals) { V.eat(s, f, id); V.eat(s, f, 'air'); spend(s, f, 240, { rest: train ? 0 : 1 }); }
+      V.sleep(s, f, 8);
+    }
+    return { f, quick, shape: V.shapeOf(f, 'komang') };
+  };
+  const fed = ['nasi', 'sate', 'ikan'], strong = days(21, true, fed), idle = days(21, false, ['nasi', 'nasi', 'nasi', 'nasi', 'keripik', 'nasi']), from = V.FRAMES.komang;
+  assert.ok(strong.f.muscle > from.muscle + 4, `three weeks gave ${strong.f.muscle - from.muscle}`); assert.ok(strong.f.muscle < from.muscle + 40);
+  assert.ok(strong.quick < 0.6, 'a set changes nothing one can see'); assert.ok(strong.f.fit > from.fit + 3); assert.ok(strong.shape.muscle > 0);
+  assert.ok(idle.f.fat > from.fat && idle.f.muscle <= from.muscle, `${idle.f.fat} and ${idle.f.muscle}`);
+  assert.deepEqual(V.shapeOf(V.frame(null, 'lea'), 'lea'), { muscle: 0, fat: 0 }, 'one arrives as one is');
+  for (const who of Object.keys(V.FRAMES)) for (const ex of Object.keys(V.LIFTS)) { const f = V.frame(null, who), kg = V.advised(ex, f, who), n = V.repsAt(ex, f, who, kg); assert.ok(n >= 5 && n <= 40, `${who} ${ex} ${kg} kg: ${n}`); if (kg) assert.ok(V.repsAt(ex, f, who, V.heavier(ex, f, who, kg, 1)) <= n); }
+});
+
+test('the body, the membership and the training book survive the save, whatever is in it', () => {
+  const [s, f] = fresh(); V.eat(s, f, 'nasi'); V.note(s, { d: 2, ex: 'bench', kg: 45, n: 8, m: 0, s: 0 }); s.pass = V.extended(0, 100, 'semaine'); s.load.bench = 45;
+  assert.deepEqual(V.vitals(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(V.extended(s.pass, 200, 'jour'), s.pass + V.DAY, 'a day more, on top of the week');
+  for (const odd of [null, 7, 'x', [], { food: 'NaN', who: [1], book: {}, best: 3 }, { food: Infinity, health: -40, who: { nobody: {}, lea: { fit: 900 } }, book: [null, { ex: '<b>', d: 1 }, { ex: 'dead', d: 1, kg: 1e9, n: -3 }], load: { bench: -4 } }]) {
+    const v = V.vitals(odd); for (const k of ['health', 'food', 'water', 'energy', 'tired']) assert.ok(v[k] >= 0 && v[k] <= 100, k);
+    assert.ok(!v.who.nobody && v.book.every(l => V.LIFTS[l.ex] && l.kg <= 400 && l.n >= 0) && !v.load.bench);
+  }
+  for (let i = 0; i < 90; i++) V.note(s, { d: i + 1, ex: 'curl', kg: 10, n: 10 }); assert.equal(s.book.length, V.BOOK);
+  assert.ok(PAYMENTS.includes('gym'), 'the pass is a payment like the others');
+});
+
+test('the gym: every machine is there, has room around it, and its regulars know which one they use', () => {
+  const { props } = TOWNS.Canggu.scene;
+  assert.ok(GYM_PROPS.every(p => props.includes(p)));
+  for (const s of STATIONS) { assert.ok(s.ex.every(ex => V.LIFTS[ex] || V.TIMED[ex]), s.id); for (const q of STATIONS) if (q !== s) assert.ok(Math.hypot(q.x - s.x, q.z - s.z) > 1.1, `${s.id} and ${q.id}`); }
+  for (const spot of GYM_SPOTS) for (const act of spot.acts) { assert.ok(ACTS[act], act); if (spot.gear) assert.ok(stationOf(spot.gear).ex.includes(ACTS[act].train || act), `${act} on ${spot.gear}`); }
+  for (const [name, m] of [...Object.entries(GYM_WARE).map(([n, make]) => [n, typeof make === 'function' ? make() : make]), ...['bar_20', 'bar_60', 'bar_140', 'bell_6', 'bell_20'].map(n => [n, weight(n)])]) { assert.ok(m.position.length > 0 && m.position.every(Number.isFinite), name); assert.ok(m.position.length / 9 < 21800, name); }
+});
+
+test('every exercise bends the body smoothly, and nobody sinks into the floor', () => {
+  for (const state of TRAINING) {
+    let last = null;
+    for (let u = 0; u <= 1.0001; u += 0.05) {
+      const p = { hips: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0] }, now = stance(state, u);
+      for (const v of [now.back, now.pitch]) assert.ok(Number.isFinite(v), state);
+      if (now.y !== null) assert.ok(now.y > 0.1 && now.y < 1.1, `${state} at ${now.y}`);
+      if (last) assert.ok(Math.abs(now.back - last.back) < 0.12 && Math.abs(now.pitch - last.pitch) < 0.12, state + ' jumps');
+      last = now;
+    }
+  }
+  for (const ex of Object.keys(V.LIFTS)) for (let t = 0, was = null; t < 60; t += 0.1) { const r = routine(ex, t); assert.ok(TRAINING.has(r.state) || r.state === 'sit' || r.state === 'idle', r.state); assert.ok(r.u >= 0 && r.u <= 1, `${ex} ${r.u}`); if (was && was.state === r.state) assert.ok(Math.abs(r.u - was.u) < 0.35, `${ex} jumps at ${t}`); was = r; }
+});
+
+test('the shape of a body: nothing moves at zero, the hands and the head stay, muscle and fat show where they should', () => {
+  // a plain figure: a trunk, two arms, two legs, in rings
+  const P = [], bone = [], ring = (b, cx, y, r, rz = r) => { for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; P.push(cx + Math.cos(a) * r, y, Math.sin(a) * rz); bone.push(b); } };
+  for (let y = 0.9; y < 1.42; y += 0.02) ring(y < 1.05 ? 0 : 1, 0, y, 0.15, 0.1);
+  for (const s of [1, -1]) { for (let y = 0.8; y < 1.38; y += 0.02) ring(s > 0 ? (y > 1.1 ? 3 : 4) : y > 1.1 ? 5 : 6, s * 0.21, y, 0.045); for (let y = 0.04; y < 0.88; y += 0.02) ring(s > 0 ? (y > 0.5 ? 7 : 8) : y > 0.5 ? 9 : 10, s * 0.09, y, 0.07); }
+  for (let y = 1.5; y < 1.7; y += 0.02) ring(2, 0, y, 0.08);
+  const n = bone.length, still = Float32Array.from(P), other = new Uint8Array(n), weight0 = new Uint8Array(n), go = shape => physique(Float32Array.from(P), n, bone, other, weight0, shape);
+  assert.deepEqual(go({ muscle: 0, fat: 0 }), still); assert.deepEqual(go(undefined), still);
+  const wide = (A, b, y, axis = 0) => { let lo = 9, hi = -9; for (let i = 0; i < n; i++) if (bone[i] === b && Math.abs(A[i * 3 + 1] - y) < 0.011) { lo = Math.min(lo, A[i * 3 + axis]); hi = Math.max(hi, A[i * 3 + axis]); } return hi - lo; };
+  const strong = go({ muscle: 1, fat: 0 }), round = go({ muscle: 0, fat: 1 }), thin = go({ muscle: -1, fat: -1 });
+  assert.ok(wide(strong, 3, 1.24) > wide(still, 3, 1.24) * 1.15, 'arms'); assert.ok(wide(strong, 1, 1.3) > wide(still, 1, 1.3) * 1.04, 'chest'); assert.ok(wide(round, 0, 1.04, 2) > wide(still, 0, 1.04, 2) * 1.12, 'belly');
+  assert.ok(wide(thin, 3, 1.24) < wide(still, 3, 1.24) && wide(thin, 0, 1.04) < wide(still, 0, 1.04));
+  for (const A of [strong, round, thin]) for (let i = 0; i < n; i++) { const y = still[i * 3 + 1]; assert.equal(A[i * 3 + 1], y); if (bone[i] === 2 || y < 0.12) assert.ok(A[i * 3] === still[i * 3] && A[i * 3 + 2] === still[i * 3 + 2], 'head and feet'); if ([7, 8].includes(bone[i])) assert.ok(A[i * 3] > 0, 'the legs do not cross'); }
 });

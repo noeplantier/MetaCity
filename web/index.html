@@ -146,6 +146,7 @@
 
   <div id="story" hidden>
     <canvas id="story-world" aria-hidden="true"></canvas>
+    <div id="story-veil" aria-hidden="true"></div>
     <section id="story-hud" aria-label="Journal de quête">
       <div id="story-brand">
         <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>
@@ -158,6 +159,8 @@
         <div class="gauge" data-gauge="pawongan" title="Pawongan : la relation à la communauté"><span>Pawongan</span><b><i></i></b><em>50</em></div>
         <div class="gauge" data-gauge="palemahan" title="Palemahan : l’équilibre avec la nature"><span>Palemahan</span><b><i></i></b><em>50</em></div>
       </div>
+      <button id="story-vitals" title="Ton corps (J)"></button>
+      <p id="story-need" role="status" hidden></p>
       <p id="story-tipsy" role="status" hidden></p>
       <button id="story-trip" hidden title="Ouvrir le téléphone (G)"><b></b><span></span></button>
       <div id="story-kulkul" role="status" hidden title="Kulkul : plus il en résonne, plus les pecalang te surveillent">
@@ -234,6 +237,7 @@
       <u aria-label="Carburant" title="Carburant"><i></i></u>
       <button id="story-view" aria-label="Vue guidon" title="Vue guidon (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c3 0 4 3 8 3s5-3 8-3M4 8v3M20 8v3M12 11v8M9 19h6"/></svg></button>
     </div>
+    <section id="story-gym" aria-label="Exercice" hidden></section>
     <button id="story-act" hidden><kbd>E</kbd><span></span></button>
     <p id="story-toast" role="status" hidden></p>
   </div>

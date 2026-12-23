@@ -116,7 +116,7 @@ export function haggle(base, attempts = TRIES, { patience = 100, floor = 0.72 } 
 
 // ------------------------------------------------------------------------------------------------ the wallet
 
-export const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care', 'meal', 'clothes', 'ride', 'delivery', 'vehicle', 'work', 'fuel', 'reward'];
+export const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care', 'meal', 'clothes', 'ride', 'delivery', 'vehicle', 'work', 'fuel', 'reward', 'gym'];
 /// A movement read back: [kind, amount, who], and for the later ones what it was for and when (seconds of play).
 const entry = l => (Array.isArray(l) && KINDS.includes(l[0]) && Number.isSafeInteger(l[1]) && typeof l[2] === 'string'
   ? [l[0], l[1], l[2], ...(typeof l[3] === 'string' && Number.isFinite(l[4]) ? [l[3].slice(0, 60), l[4]] : [])] : null);
@@ -405,7 +405,7 @@ export class Bazaar {
       if (!this.deed('share', n.id, `${g.name} pour ${n.name}`)) s.toast(`${g.name} pour ${n.name}. Terima kasih !`, 2600);
     } else if (g.kind === 'thing') { s.toast('Garde-la pour quelqu’un qui surfe.', 2600); return; } else {
       this.eco.put(id, -1);
-      s.drunk.eat(g.kind);
+      s.drunk.eat(g.kind); s.body.feed(id);
       s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'));
       s.toast(g.kind === 'drink' ? `${g.name} : bien frais.` : `${g.name} : enak !`, 2600);
     }

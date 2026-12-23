@@ -2,6 +2,8 @@
 // Positions are metres in the town's own frame (x east, z south, like the district files). All the words are original,
 // and no real business is named: the beach clubs and the shops here are made up.
 
+import { DESK, GYM, GYM_CLEARING, GYM_PROPS, GYM_ROOF, GYM_SPOTS } from './gymyard.js';
+
 export const SAVE_KEY = 'mc-story-v2';
 export const LEGACY_SAVE_KEY = 'mc-story-v1';
 
@@ -82,15 +84,16 @@ const LIFE = {
   haunts: {
     pasar: { name: 'au marché', x: -696.5, z: 204, r: 15 }, warung: { name: 'au warung d’Ayu', x: -674, z: 170, r: 11 }, pura: { name: 'devant le temple', x: -541, z: 25, r: 21 }, pantai: { name: 'à la plage', x: -1058, z: 715, r: 34 },
     sawah: { name: 'dans les rizières', x: -374, z: -100, r: 30 }, papan: { name: 'à son atelier de planches', x: -860, z: 790, r: 12 },
-    kios: { name: 'à son kiosque de vêtements', x: -683, z: 209, r: 6 }, toko: { name: 'à son épicerie', x: -661, z: 180, r: 6 },
+    kios: { name: 'à son kiosque de vêtements', x: -683, z: 209, r: 6 }, toko: { name: 'à son épicerie', x: -661, z: 180, r: 6 }, sasana: { name: 'à la salle de sport', x: GYM.x, z: GYM.z, r: 9 },
   },
   // what one may ask the way to
   places: {
     warung: { name: 'Le warung d’Ayu', x: -670, z: 170 }, marche: { name: 'Le marché', x: -696.5, z: 203.5 }, temple: { name: 'Le temple', x: -540, z: 24 }, plage: { name: 'La plage', x: -1058, z: 716 },
-    riziere: { name: 'Les rizières', x: -376, z: -98 }, surf: { name: 'L’atelier de Made', x: -860, z: 790 }, argent: { name: 'Le distributeur', x: -664.6, z: 171 },
+    riziere: { name: 'Les rizières', x: -376, z: -98 }, surf: { name: 'L’atelier de Made', x: -860, z: 790 }, argent: { name: 'Le distributeur', x: -664.6, z: 171 }, sport: { name: 'La salle de sport', x: DESK.x, z: DESK.z },
   },
   spots: [
     ...STOOLS,
+    ...GYM_SPOTS,
     // before the four stalls, the baskets within reach
     SPOT('pasar', ['shop'], -701.1, 197.4, Math.PI), SPOT('pasar', ['shop'], -699.9, 197.2, Math.PI), SPOT('pasar', ['shop'], -693.7, 197.2, Math.PI), SPOT('pasar', ['shop'], -692.3, 197.5, Math.PI),
     SPOT('pasar', ['shop'], -700.7, 209.9, 0), SPOT('pasar', ['shop'], -699.4, 209.9, 0), SPOT('pasar', ['shop'], -692.3, 209.9, 0),
@@ -126,7 +129,8 @@ const LIFE = {
 };
 const CANGGU_SCENE = {
   base: 'assets/',
-  clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9]],
+  clearings: [[-540, 15, 15], [-533, 27, 13], [-697, 204, 14], [-376, -86, 13], [-357, -86, 13], [-1064, 718, 9], GYM_CLEARING],
+  canopies: [GYM_ROOF],
   props: [
     // brick floors: the market square and the temple forecourt
     { model: 'paving', x: -696.5, z: 206.5, area: [20, 22], accent: '#c08a66' },
@@ -157,6 +161,7 @@ const CANGGU_SCENE = {
     { model: 'frangipani', x: -666.5, z: 176.5, yaw: 0.3, scale: 1.0 }, { model: 'frangipani', x: -682.5, z: 160.5, yaw: 1.1, scale: 0.9 },
     { model: 'frangipani', x: -548.5, z: 12.0, yaw: 0.8, scale: 0.95 }, { model: 'frangipani', x: -531.5, z: 12.5, yaw: 2.0, scale: 0.9 },
     { model: 'palm', x: -1060.0, z: 706.0, yaw: 0.2, scale: 1.0 }, { model: 'palm', x: -1055.0, z: 712.0, yaw: 1.4, scale: 0.92 }, { model: 'palm', x: -1072.0, z: 706.0, yaw: 2.1, scale: 1.05 },
+    ...GYM_PROPS,                                                                              // Sasana Karang, the open-air gym west of the market
     ...CLUTTER.map(([model, x, z, yaw, accent]) => ({ model, x, z, yaw, accent })),
   ],
   people: [

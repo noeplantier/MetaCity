@@ -22,6 +22,13 @@ export const WARDROBE = [
   { id: 'danseur', tone: { visitor: true, skin: 'deep', skinHex: '#6e4a35', hair: 'curly', hairColor: '#120d0b', topKind: 'tee', top: '#d9b23c', bottomKind: 'trousers', bottom: '#5b5f52', accent: '#c7342f', tall: 1.01, beard: 'stubble' } },
   { id: 'yogi', tone: { body: 'woman', skin: 'light', skinHex: '#bd8b68', hair: 'bun', hairColor: '#1a1310', topKind: 'tee', top: '#93a890', bottomKind: 'trousers', bottom: '#2f3440', accent: '#b98aa8', tall: 0.95, slim: 0.9 } },
 ];
+/// What one wears at the gym: for those who are there by name, not for passers-by.
+export const SPORTSWEAR = [
+  { id: 'pelatih', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#120d0a', topKind: 'tee', top: '#d9604a', bottomKind: 'shorts', bottom: '#22272c', accent: '#f0b64e', tall: 1.0, beard: 'stubble', shape: { muscle: 0.9, fat: -0.35 } } },
+  { id: 'resepsi', local: true, tone: { body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', topKind: 'tee', top: '#2f7f84', bottomKind: 'trousers', bottom: '#2b2f38', accent: '#f3ead4', flower: '#fff1b8', tall: 0.94 } },
+  { id: 'atlet', local: true, tone: { body: 'woman', skin: 'deep', hair: 'low', hairColor: '#17100d', topKind: 'tee', top: '#7a4f86', bottomKind: 'trousers', bottom: '#23262e', accent: '#e8b23c', tall: 0.96, shape: { muscle: 0.55, fat: -0.4 } } },
+  { id: 'atlit', local: true, tone: { skin: 'medium', hair: 'curly', hairColor: '#17100d', topKind: 'tee', top: '#e6e2d8', bottomKind: 'shorts', bottom: '#2f5fa8', accent: '#2b3340', tall: 1.0, shape: { muscle: 0.2, fat: 0.35 } } },
+];
 const NAMES = { local: [[...LOCAL, 'Gede'], [...LOCAL, 'Luh']], visitor: [['Sam', 'Tom', 'Luca', 'Jonas', 'Malik'], ['Mia', 'Hana', 'Noor', 'Ana', 'Priya', 'Yuki']] };
 
 const LOCALS = WARDROBE.filter(w => w.local), VISITORS = WARDROBE.filter(w => !w.local);

@@ -8,10 +8,11 @@
 // the visitor do not walk at all, they are simply somewhere else later.
 
 import { gait } from './characters.js';
-import { WARDROBE } from './crowd.js';
+import { SPORTSWEAR, WARDROBE } from './crowd.js';
 import { LASTS } from './gestures.js';
 import { chatter, hailing } from './parley.js';
 import { REGULARS, SOULS, soulOf } from './souls.js';
+import { between, placed, routine, stance } from './training.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bend = a => Math.atan2(Math.sin(a), Math.cos(a)), turn = (from, to, by) => from + clamp(bend(to - from), -by, by), face = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
@@ -19,6 +20,8 @@ const FAR = 130, STROLL = 1.2, JOG = 2.9;               // metres from the visit
 
 /// What one may be doing. `free`, 0 to 1: how easily one leaves it for a word. `last`: seconds. `hour`: how much it tempts by
 /// day, at sunset, in the evening. `me` and `they`: how it is told, by them and of them.
+/// A spot one gets onto and off again: a seat, or a machine.
+const holds = spot => !!spot && !!(spot.seat || spot.gear);
 export const ACTS = {
   idle: { pose: 'idle', free: 1, last: [6, 14], hour: [0.5, 0.5, 0.5], me: 'Rien, une petite pause', they: 'fait une pause' },
   eat: { pose: 'eat', hold: 'hold_plate', free: 0.6, last: [24, 44], hour: [0.8, 0.8, 1.8], feeds: 1, me: 'Je mange, comme tu vois. Nasi campur', they: 'mange un nasi campur' },
@@ -39,6 +42,15 @@ export const ACTS = {
   work: { pose: 'work', free: 0.7, last: [20, 40], hour: [1.4, 1, 0.7], me: 'Je travaille', they: 'travaille' },
   sell: { pose: 'idle', free: 1, last: [14, 30], hour: [1.4, 1.2, 1], me: 'Je tiens l’étal', they: 'tient son étal' },
   serve: { pose: 'idle', free: 0.6, last: [2.5, 4], hour: [1.2, 1.2, 1.6], me: 'Je sers. Une table attend déjà', they: 'sert les tables' },
+  // at the gym: `train` is the movement (training.js)
+  bench: { pose: 'sit', train: 'bench', free: 0.2, last: [44, 70], hour: [1, 1.4, 1.2], me: 'Je pousse, là. Attends la fin de la série', they: 'fait du développé couché' },
+  deadlift: { pose: 'idle', train: 'dead', free: 0.2, last: [40, 62], hour: [1, 1.4, 1.2], me: 'Je soulève. Le dos droit, toujours', they: 'soulève une barre' },
+  curl: { pose: 'idle', train: 'curl', free: 0.4, last: [36, 56], hour: [1, 1.2, 1.2], me: 'Les bras, pour la fin de séance', they: 'fait des haltères' },
+  pulldown: { pose: 'sit', train: 'pull', free: 0.2, last: [40, 60], hour: [1, 1.3, 1.1], me: 'Le tirage, pour le dos', they: 'tire la barre haute' },
+  legs: { pose: 'sit', train: 'legs', free: 0.3, last: [40, 60], hour: [1, 1.2, 1], me: 'Les cuisses. Demain, je descends les marches à reculons', they: 'travaille ses cuisses' },
+  crunch: { pose: 'sit', train: 'crunch', free: 0.3, last: [34, 50], hour: [1, 1.2, 0.9], me: 'Les abdos. Ne me fais pas rire', they: 'fait des relevés de buste' },
+  tread: { pose: 'idle', train: 'run', free: 0.2, last: [50, 90], hour: [1.2, 1.2, 1], me: 'Je cours sans avancer, c’est très philosophique', they: 'court sur le tapis' },
+  coach: { pose: 'idle', free: 0.9, last: [14, 28], hour: [1, 1.3, 1], me: 'Je regarde les dos. Surtout les dos', they: 'surveille les séries' },
   chat: { pose: 'talk', free: 0.7, last: [16, 30], hour: [1, 1, 1.2], me: 'On discute', they: 'discute' },
 };
 const HOURS = ['day', 'golden', 'evening'];
@@ -158,7 +170,7 @@ export class Lives {
     this.spots = this.spots.filter(s => !s.lounger || this.paths.foot(s.x, s.z));                  // one that cannot be walked up to is nobody's
     this.parade = (story.stage?.walkers || []).filter(w => w.parade);
     this.regulars = (REGULARS[story.town.id] || []).map((r, i) => {
-      const dress = WARDROBE.find(w => w.id === r.outfit), p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
+      const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
       return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, dress: dress.id, tone: { ...dress.tone, town: story.town.id, trade: '' } } });
     });
     this.neighbours = story.crowd.filter(n => SOULS[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...SOULS[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
@@ -190,7 +202,7 @@ export class Lives {
       if (!spot.haunt.includes(p.haunt) || taken.has(spot) || spot.shut > this.now || (spot.who && !spot.who.includes(p.id)) || (spot.lounger && this.story.play?.now?.at === spot.lounger)) continue;
       for (const act of spot.acts) {
         if (act === 'serve' && !spot.counter) continue;
-        const a = ACTS[act], love = p.loves[act] ?? (spot.who || p.load || spot.haunt[0] === '@' + p.id ? 1 : { sweep: 0, serve: 0, jog: 0, tinker: 0, stretch: 0, pray: 0.12, photo: p.soul.local ? 0 : 0.4, work: 0 }[act] ?? 0.5);
+        const a = ACTS[act], love = p.loves[act] ?? (spot.who || p.load || spot.haunt[0] === '@' + p.id ? 1 : { sweep: 0, serve: 0, jog: 0, tinker: 0, stretch: 0, coach: 0, pray: 0.12, photo: p.soul.local ? 0 : 0.4, work: 0 }[act] ?? (a.train ? 0 : 0.5));
         if (!love || !a.hour[h] || (p.load ? act !== 'round' : act === 'round')) continue;
         const need = a.feeds ? 0.25 + 2.6 * p.hunger * p.hunger : 1, way = 1 + d2(p.b, spot) / 40, again = spot === p.spot ? (spot.who ? 0.7 : 0.15) : act === p.act ? 0.45 : 1;
         wants.push([love * a.hour[h] * need * again * (0.45 + dice()) / (first ? 1 : way), { act, spot }]);
@@ -207,9 +219,9 @@ export class Lives {
   /// Already there: the start of the visit, or someone nobody was looking at.
   settle(p, { act, spot }) {
     if (act === 'chat') act = 'idle';
-    if (spot) { const at = spot.seat ? spot : this.stand(spot); p.b.x = at.x; p.b.z = at.z; p.b.heading = spot.face ?? p.b.heading; p.out = spot.seat ? this.stand(spot) : null; p.spot0 = spot.seat ? spot : null; } else p.spot0 = null;
+    if (spot) { const at = holds(spot) ? spot : this.stand(spot); p.b.x = at.x; p.b.z = at.z; p.b.heading = spot.face ?? p.b.heading; p.out = holds(spot) ? this.stand(spot) : null; p.spot0 = holds(spot) ? spot : null; } else p.spot0 = null;
     this.begin(p, act, spot);
-    p.seated = spot?.seat ? 1 : 0;
+    p.seated = holds(spot) ? 1 : 0;
     p.until = this.now + (p.until - this.now) * this.dice();
   }
 
@@ -217,7 +229,7 @@ export class Lives {
   stand(spot) {
     if (spot.fixed) return spot;
     if (spot.foot) return spot.foot;
-    if (spot.seat) for (const r of [0.6, 0.8, 1, 1.2]) for (const k of [Math.PI, 2.5, -2.5, 1.9, -1.9, 1.5, -1.5]) {
+    if (holds(spot)) for (const r of spot.gear ? [0.7, 0.9, 1.1, 1.3, 1.5, 1.7] : [0.6, 0.8, 1, 1.2]) for (const k of [Math.PI, 2.5, -2.5, 1.9, -1.9, 1.5, -1.5]) {
       const x = spot.x + Math.sin(spot.face + k) * r, z = spot.z - Math.cos(spot.face + k) * r, f = this.story.open(x, z) && this.paths.foot(x, z);
       if (f && this.paths.wide(...f)) return (spot.foot = { x, z });
     }
@@ -319,7 +331,7 @@ export class Lives {
     p.seated = clamp(p.seated + (down ? dt : -dt) / 0.75, 0, 1);
     const f = p.seated * p.seated * (3 - 2 * p.seated);
     p.b.x = out.x + (spot.x - out.x) * f; p.b.z = out.z + (spot.z - out.z) * f; p.b.heading = turn(p.b.heading, spot.face, dt * 5);
-    if (down && p.seated >= 1) { p.mode = 'do'; p.b.heading = spot.face; } else if (!down && p.seated <= 0) { p.mode = 'go'; p.spot0 = null; }
+    if (down && p.seated >= 1) { p.mode = 'do'; p.b.heading = spot.face; } else if (!down && p.seated <= 0) { p.mode = 'go'; p.spot0 = null; p.lay = undefined; }
   }
 
   walk(p, dt) {
@@ -345,7 +357,7 @@ export class Lives {
 
   sitOr(p) {
     const plan = p.plan, spot = plan?.spot;
-    if (spot?.seat && plan.act !== 'chat') { p.out = { x: p.b.x, z: p.b.z }; this.arrive(p, plan); p.mode = 'settle'; p.spot0 = spot; return; }
+    if (holds(spot) && plan.act !== 'chat') { p.out = { x: p.b.x, z: p.b.z }; this.arrive(p, plan); p.mode = 'settle'; p.spot0 = spot; return; }
     p.out = null; this.arrive(p, plan || { act: 'idle', spot: null });
   }
 
@@ -471,6 +483,8 @@ export class Lives {
     if (p.look && this.now < p.look.until) out.gaze = p.look.live ? this.you() : p.look;
     if (this.now - (p.nod ?? -9) < 0.9) out.dip = Math.sin((this.now - p.nod) / 0.9 * Math.PI);
     const spoken = p.id === this.spoken, walks = p.mode === 'go' && b.speed > 0.06 && !(p.hold > 0) && !spoken;
+    const gear = still?.gear ? still : p.mode === 'do' && p.spot?.gear && a.train ? p.spot : null;
+    if (gear && !walks) { if (this.trains(p, a, gear, out, still)) return out; }
     if (p.load) { out.state = walks ? 'carry' : 'held'; out.pace = Math.max(0.1, b.speed / 1.1); if (spoken || p.look) out.gaze ||= this.you(); return out; }
     if (spoken) { out.state = speaking ? 'talk' : 'listen'; out.gaze = this.you(); return out; }
     if (p.jolt) { out.state = 'startle'; out.phase = 0.75 - p.jolt.left; return out; }
@@ -483,7 +497,7 @@ export class Lives {
     }
     if (wave >= 0 && wave < 1.4 && !p.talk && !(p.seated > 0) && (p.mode !== 'do' || a.free > 0.45)) { out.state = 'wave'; out.phase = wave; return out; }
     if (p.talk) { const mine = (p.talk.turn || 0) === (p.talk.b === p ? 1 : 0); out.state = mine ? (p.talk.heat ? 'argue' : 'talk') : 'listen'; out.gaze = this.other(p).b; return out; }
-    if (p.mode !== 'do' && p.mode !== 'settle') { out.state = p.seated > 0 ? 'sit' : 'idle'; return out; }
+    if (p.mode !== 'do' && p.mode !== 'settle') { if (p.seated > 0 && !still?.seat) { out.state = 'walk'; out.pace = 0.5; out.phase = p.seated * 4; } else out.state = p.seated > 0 ? 'sit' : 'idle'; return out; }
     if (p.mode === 'settle' && a.hold) { out.state = 'sit'; return out; }
     out.state = p.spot?.pose || (a.pose === 'run' ? 'idle' : a.pose); out.hold = p.spot?.pose ? null : a.hold;
     if (p.spot?.pose && a.hold) { out.state = a.pose; out.hold = a.hold; }
@@ -496,6 +510,25 @@ export class Lives {
   actors(speaking) {
     const t = this.now;
     return this.regulars.map((p, i) => ({ npc: p.npc, ...this.pose(p, t + i * 2.3, speaking) }));
+  }
+
+  /// Someone at a machine: gets on it, trains, sits up to talk. False when this is not the moment for it.
+  trains(p, a, spot, out, still) {
+    const busy = a.train && p.mode === 'do' && p.id !== this.spoken && !p.talk && !(p.hold > 0) && !(this.now - (p.laugh ?? -9) < 2.4), g = this.story.w.ground(spot.x, spot.z), dt = clamp(this.now - (p.laidAt ?? this.now), 0, 0.2), k = p.id.length % 3;
+    p.laidAt = this.now; p.lay = clamp((p.lay ?? (busy ? 1 : 0)) + (busy ? dt : -dt) / 0.9, 0, 1);
+    out.gear = spot.gear; out.kg = p.soul.woman ? [25, 30, 35][k] : [45, 60, 50][k];
+    if (a.train === 'run') {
+      if (!busy) { out.y = (spot.y || 0) * (still ? p.seated : 1); return false; }
+      const v = 2.5 + 0.35 * k; p.belt = (p.belt || 0) + (v - (p.belt || 0)) * Math.min(1, dt * 1.2); p.b.phase = (p.b.phase || 0) + p.belt * dt * gait('walk', p.npc?.tone, p.belt / 1.1).rate;
+      Object.assign(out, { y: spot.y, state: p.belt > 2.2 ? 'run' : 'walk', pace: p.belt > 2.2 ? p.belt / 4.6 : Math.max(0.1, p.belt / 1.1), phase: p.b.phase }); return true;
+    }
+    if (p.lay <= 0) { p.lay = busy ? p.lay : undefined; return false; }
+    const now = routine(a.train, this.now - p.since), seated = { back: 0, y: spot.seat ?? null, pitch: 0 }, to = placed(between(seated, stance(now.state, now.u), p.lay), spot, g);
+    out.sits = undefined; out.gaze = null;
+    Object.assign(out, to, { state: p.lay < 0.45 && spot.seat ? 'sit' : now.state, phase: now.u, hold: now.on && p.lay >= 1 ? { bench: 'bar_' + out.kg, dead: 'bar_' + (out.kg + 20), curl: 'bell_' + (p.soul.woman ? 6 : 10 + 2 * k), pull: 'gym_latbar' }[a.train] || null : null });
+    if (a.train === 'dead') out.kg += 20;
+    if (out.hold) this.story.city?.gym.ready(out.hold);
+    return true;
   }
 
   /// Who is saying something aloud within `reach` of the visitor, the nearest first: { x, z, text }.
