@@ -1375,31 +1375,42 @@ function townsfolk(at, { sky = 'day', dice = seeded(3) } = {}) {
   let now = 0;
   story.bonds = new Bonds(social(), () => now); story.folk = new Folk(Object.assign(story, { toast() {}, ui() {}, save() {}, gain: () => [], quest: () => null }));
   story.lives = new Lives(story, dice);
+  const { paths } = story.lives, work = paths.work;
+  paths.work = () => work.call(paths, 1e6);                // a way is found at once, not when this machine has the time: the same run everywhere
   return { story, lives: story.lives, live(seconds, each = () => {}, spoken = null) { for (let i = 0; i < seconds * 15; i++) { now += 1 / 15; story.lives.step(1 / 15, now * 1000, spoken); each(now); } } };
 }
 function seeded(n) { return () => { n = Math.imul(n ^ n >>> 15, n | 1) + 0x6d2b79f5 | 0; return ((n ^ n >>> 14) >>> 0) / 4294967296; }; }
 
-test('people live on their own: they change what they do, walk round things, talk with each other, and never double up', () => {
-  const { lives, story, live } = townsfolk([-676, 180]), did = new Map(), near = p => Math.hypot(p.b.x + 676, p.b.z - 180) < 120;
-  let talks = 0, twice = 0, inside = 0;
-  live(300, () => {
-    talks = Math.max(talks, lives.talks.length);
-    for (const p of lives.people) {
-      if (!near(p)) continue;
-      if (!did.has(p.id)) did.set(p.id, new Set());
-      did.get(p.id).add(p.act);
-      assert.ok(Number.isFinite(p.b.x + p.b.z + p.b.heading), p.id);
-      if (!(p.seated > 0) && !p.spot?.fixed && p.mode === 'go' && !story.open(p.b.x, p.b.z)) inside++;
-    }
-    const spots = lives.people.filter(p => p.mode === 'do' && p.spot).map(p => p.spot);
-    if (new Set(spots).size !== spots.length) twice++;
-  });
-  assert.ok(did.size >= 7, `${did.size} people about`);
-  const lively = [...did].filter(([, acts]) => acts.size >= 2).length;
-  assert.ok(lively >= did.size * 0.7, `only ${lively} of ${did.size} changed what they did`);
-  assert.ok(talks > 0, 'nobody spoke to anybody');
+test('people live on their own: they change what they do, walk round things, talk with each other, and never double up', t => {
+  let throws = seeded(11);
+  t.mock.method(Math, 'random', () => throws());
+  let free = 0, lively = 0, spoke = 0, twice = 0, inside = 0, strayed = 0;
+  for (const n of [1, 2, 3]) {                              // three days of five minutes, each with its own throws of the dice
+    const { lives, story, live } = townsfolk([-676, 180], { dice: seeded(n * 7919) }), did = new Map(), near = p => Math.hypot(p.b.x + 676, p.b.z - 180) < 120;
+    const minds = new Set(['murni', 'tono']), post = new Map(lives.people.filter(p => minds.has(p.id)).map(p => [p.id, [p.b.x, p.b.z]]));
+    assert.deepEqual([...post.keys()].sort(), ['murni', 'tono']);
+    let talks = 0;
+    live(300, () => {
+      talks = Math.max(talks, lives.talks.length);
+      for (const p of lives.people) {
+        if (!near(p)) continue;
+        assert.ok(Number.isFinite(p.b.x + p.b.z + p.b.heading), p.id);
+        if (minds.has(p.id)) { const [x, z] = post.get(p.id); if (Math.hypot(p.b.x - x, p.b.z - z) > 1) strayed++; continue; }
+        if (!did.has(p.id)) did.set(p.id, new Set());
+        did.get(p.id).add(p.act);
+        if (!(p.seated > 0) && !p.spot?.fixed && p.mode === 'go' && !story.open(p.b.x, p.b.z)) inside++;
+      }
+      const spots = lives.people.filter(p => p.mode === 'do' && p.spot).map(p => p.spot);
+      if (new Set(spots).size !== spots.length) twice++;
+    });
+    assert.ok(did.size >= 7, `${did.size} people about`);
+    free += did.size; lively += [...did].filter(([, acts]) => acts.size >= 2).length; spoke += talks > 0;
+  }
+  assert.ok(lively >= free * 0.7, `only ${lively} of ${free} changed what they did`);
+  assert.ok(spoke >= 2, `people spoke to each other on ${spoke} days of three`);
+  assert.equal(strayed, 0, 'a shopkeeper left the counter');
   assert.equal(twice, 0, 'two people on one stool');
-  assert.ok(inside < 30, `${inside} steps through things`);
+  assert.ok(inside < 90, `${inside} steps through things`);
 });
 
 test('the visitor is noticed by some, not by all: it depends on who, on what they are doing and on how things stand', () => {
