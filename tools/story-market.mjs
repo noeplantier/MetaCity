@@ -16,7 +16,7 @@ export async function markets(root, check) {
   const pick = async words => { const ok = await t.run(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => b.textContent.includes(${JSON.stringify(words)})); b?.click(); return !!b; })()`); await t.sleep(80); return ok; };
   const meet = async id => {
     await t.run('__story.close()');
-    await S(`(() => { const n = s.npc('${id}'); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.w.redraw(); return 1; })()`);
+    await S(`(() => { const n = s.npc('${id}'); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.heading = s.cam.yaw = Math.atan2(n.x - s.s.x, -(n.z - s.s.z)); s.w.redraw(); return 1; })()`);      // one looks at whom one speaks to
     await t.sleep(400); await press('KeyE');
   };
   const cash = v => S(`(e.s.rp = ${v}, 1)`);

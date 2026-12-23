@@ -217,6 +217,8 @@ export class Drunk {
     if (stranger) { const paid = st.bazaar.fine(FINE); words.push(paid ? `Un passant appelle le pecalang : amende de ${paid}` : 'Le pecalang te laisse partir, poches vides'); }
     st.toast([...words, ...gains].join(' · '), 6500);
     st.watch?.raise(friend || stranger ? 2 : 1, 'crash');
+    st.bonds?.touch(friend?.id || null, 'crash');
+    st.lives?.stir('crash', m.x, m.z);
     this.ui();
     st.ui();
     st.save();

@@ -1,5 +1,5 @@
-// Island Story: the people one does not know by name. Those the viewer's traffic sends along the streets, a few more who
-// stroll where the story is played, and the procession on its way to the temple. This file says who they are, what they
+// Island Story: the people one does not know by name. Those the viewer's traffic sends along the streets, and the
+// procession on its way to the temple (those who live here all day are in lives.js). This file says who they are, what they
 // wear, where they stand and how fast their feet go; characters.js gives them the same bodies as the neighbours.
 // Several strangers may wear the same clothes: a body is made once for each outfit, not for each person.
 
@@ -24,7 +24,7 @@ export const WARDROBE = [
 ];
 const NAMES = { local: [[...LOCAL, 'Gede'], [...LOCAL, 'Luh']], visitor: [['Sam', 'Tom', 'Luca', 'Jonas', 'Malik'], ['Mia', 'Hana', 'Noor', 'Ana', 'Priya', 'Yuki']] };
 
-const byId = id => WARDROBE.find(w => w.id === id), LOCALS = WARDROBE.filter(w => w.local), VISITORS = WARDROBE.filter(w => !w.local);
+const LOCALS = WARDROBE.filter(w => w.local), VISITORS = WARDROBE.filter(w => !w.local);
 /// Who the stranger numbered `seed` (0 to 999) is: seven in ten live here.
 export const stranger = seed => { const list = seed % 10 < 7 ? LOCALS : VISITORS; return list[Math.floor(seed / 10) % list.length]; };
 /// A first name that goes with them.
@@ -68,29 +68,26 @@ export class Way {
 }
 
 export class Crowd {
-  /// `spec`: the town's `procession` and `strolls`; `open(x, z)`: whether there is room to stand there.
+  /// `spec`: the town's `procession`; `open(x, z)`: whether there is room to stand there.
   constructor(spec, open = () => true) {
     this.open = open;
     this.way = new Way(spec.procession?.path || []);
     this.pace = spec.procession?.speed || 0; this.walked = 0;
     this.procession = parade(spec.procession);
-    this.strollers = (spec.strolls || []).flatMap((s, i) => {
-      const way = new Way(s.path, s.back), one = { way, speed: s.speed || 1.05, s: (i * 0.37 % 1) * way.total, rest: 0 };
-      return [].concat(s.who).map((id, j) => ({ key: 's' + i + (j ? 'b' : ''), one, first: !j, side: j ? 0.72 : 0, who: byId(id), load: s.load, seed: i * 37 + j * 11 + 5, phase: i + j * 2 }));
-    });
-    this.walkers = [...this.procession, ...this.strollers];
+    this.walkers = [...this.procession];
+    this.standing = [];                      // others who may stand in a passer-by's way: things with x and z
     this.met = new Map();                    // the traffic's passers-by: where they were last, and how far their step had got
     this.passers = [];
     this.last = 0;
   }
 
   /// Everyone's place at `now` (ms), as the crew wants them. `visitor`: [x, z]; `source`: the traffic; `spoken`: the key of
-  /// whoever the visitor is talking to, who stands still and faces them.
-  step(now, visitor, source = null, spoken = null) {
+  /// whoever the visitor is talking to, who stands still and faces them; `speaking`: it is their turn.
+  step(now, visitor, source = null, spoken = null, speaking = true) {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000, out = [];
     this.last = now;
     const near = (x, z, r) => Math.hypot(x - visitor[0], z - visitor[1]) < r;
-    const add = (p, i, state, pace) => out.push({ npc: p.npc, x: p.at.x, z: p.at.z, heading: p.at.heading, state, pace, phase: p.phase, t: t + i * 1.7, load: p.load, shade: p.shade });
+    const add = (p, i, state, pace) => out.push({ npc: p.npc, x: p.at.x, z: p.at.z, heading: p.at.heading, state, pace, phase: p.phase, t: t + i * 1.7, load: p.load, shade: p.shade, hail: p.wave && t - p.wave < 1.6 ? Math.sin((t - p.wave) / 1.6 * Math.PI) ** 0.6 : 0 });
 
     if (this.way.total) {
       const waiting = this.procession.some(w => w.at && near(w.at.x, w.at.z, 1.4));             // they let you by
@@ -105,34 +102,12 @@ export class Crowd {
       });
     }
 
-    this.strollers.forEach((w, i) => {
-      const { one } = w, dress = w.who;
-      if (w.first) {
-        const held = this.strollers.some(o => o.one === one && (o.key === spoken || (o.at && near(o.at.x, o.at.z, 1.25))));
-        one.step = 0;
-        if (held) one.still = true;
-        else if (one.rest > 0) { one.rest -= dt; one.still = true; }
-        else {
-          one.still = false; one.step = dt * one.speed;
-          const before = one.s; one.s += one.step;
-          if (one.way.back && Math.floor(before / one.way.length) !== Math.floor(one.s / one.way.length)) { one.rest = 7; one.step = 0; one.still = true; }      // a moment at the end before turning back
-        }
-      }
-      const at = one.way.at(one.s), h = at.heading ?? w.at?.heading ?? 0;
-      w.npc ||= { id: w.key, stranger: true, dress: dress.id, tone: { ...dress.tone, town: 'Canggu', trade: '' } };
-      w.phase += one.step * gait('walk', dress.tone, one.speed / 1.1).rate;
-      const x = at.x + Math.cos(h) * w.side, z = at.z + Math.sin(h) * w.side, talk = w.key === spoken;
-      const face = talk ? Math.atan2(visitor[0] - x, -(visitor[1] - z)) : h;
-      w.at = { x: w.at ? w.at.x + Math.max(-dt * 2, Math.min(dt * 2, x - w.at.x)) : x, z: w.at ? w.at.z + Math.max(-dt * 2, Math.min(dt * 2, z - w.at.z)) : z, heading: w.at ? turnTo(w.at.heading, face, dt * 3.5) : face };
-      add(w, i + 9, w.load ? (talk || one.still ? 'held' : 'carry') : talk ? 'talk' : one.still ? 'idle' : 'walk', one.speed / 1.1);
-    });
-
     this.passers = [];
     if (source?.lists) for (const name of ['person', 'walker']) for (const list of Object.values(source.lists[KINDS.indexOf(name)] || {})) {
       for (let i = 0; i < list.count && this.passers.length < 40; i++) {
         const o = i * FLOATS, d = list.data, size = d[o + 3], x = d[o], z = d[o + 2];
         if (!near(x, z, 150)) continue;
-        this.passers.push(this.passer(size, x, z, Math.atan2(d[o + 4], -d[o + 5]), dt, now, spoken, visitor));
+        this.passers.push(this.passer(size, x, z, Math.atan2(d[o + 4], -d[o + 5]), dt, now, spoken, visitor, speaking));
       }
     }
     for (const [key, p] of this.met) if (p.seen !== now && now - p.seen > 8000) this.met.delete(key);
@@ -142,14 +117,14 @@ export class Crowd {
   }
 
   /// One of the traffic's people. They keep to their street, step round what stands in it, and stop when spoken to.
-  passer(size, x, z, heading, dt, now, spoken, visitor) {
+  passer(size, x, z, heading, dt, now, spoken, visitor, speaking = true) {
     const seed = Math.floor((size * 977 % 1) * 1000), key = 'p' + size;
     let p = this.met.get(key);
     if (!p) { const who = stranger(seed); this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: { id: key, stranger: true, dress: who.id, tone: { ...who.tone, town: 'Canggu', trade: '' } } }); }
     const fresh = !p.at || Math.hypot(x - p.at.x, z - p.at.z) > 14;
     if (fresh || Math.hypot(x - p.checked[0], z - p.checked[1]) > 0.35) {
       p.checked = [x, z];
-      const rx = Math.cos(heading), rz = Math.sin(heading), room = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7].map(k => k + 0).sort((a, b) => Math.abs(a - p.aside) * 0.4 + Math.abs(a) - Math.abs(b - p.aside) * 0.4 - Math.abs(b)).find(k => [-0.5, 0, 0.5, 1].every(d => this.open(x + rx * k + rz * d, z + rz * k - rx * d)));
+      const rx = Math.cos(heading), rz = Math.sin(heading), room = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7].map(k => k + 0).sort((a, b) => Math.abs(a - p.aside) * 0.4 + Math.abs(a) - Math.abs(b - p.aside) * 0.4 - Math.abs(b)).find(k => [-0.5, 0, 0.5, 1].every(d => this.open(x + rx * k + rz * d, z + rz * k - rx * d) && !this.standing.some(s => Math.hypot(s.x - x - rx * k - rz * d, s.z - z - rz * k + rx * d) < 0.55)));
       p.inside = room === undefined;
       if (!p.inside) p.aside = room;
     }
@@ -161,7 +136,7 @@ export class Crowd {
     if (gap > 1e-4) { p.at.x += dx / gap * step; p.at.z += dz / gap * step; }
     p.pace += (Math.min(1.5, Math.max(0.5, speed / 1.1)) - p.pace) * Math.min(1, dt * 3);
     p.phase += step * gait('walk', p.who.tone, p.pace).rate;
-    p.state = talk ? 'talk' : speed > 0.12 ? 'walk' : 'idle';
+    p.state = talk ? (speaking ? 'talk' : 'listen') : speed > 0.12 ? 'walk' : 'idle';
     p.at.heading = turnTo(p.at.heading, talk ? Math.atan2(visitor[0] - p.at.x, -(visitor[1] - p.at.z)) : gap > 0.6 ? Math.atan2(dx, -dz) : heading, dt * 4);
     return p;
   }
@@ -173,7 +148,7 @@ export class Crowd {
 
   /// Those one may speak to, for folk.js.
   strangers() {
-    return [...this.passers, ...this.strollers.filter(w => w.at)].map(p => ({ key: p.key, x: p.at.x, z: p.at.z, seed: p.seed, local: !!p.who.local, name: called(p.who, p.seed) }));
+    return this.passers.map(p => ({ key: p.key, x: p.at.x, z: p.at.z, seed: p.seed, local: !!p.who.local, who: p.who, name: called(p.who, p.seed) }));
   }
 
   /// What the procession holds, once the crew has posed it: on the heads, and between the hands.

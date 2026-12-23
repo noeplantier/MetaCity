@@ -44,6 +44,8 @@ export class Watch {
     const st = this.story, paid = st.bazaar?.fine(PECALANG_FINE);
     if (st.drive?.riding) st.drive.leave();
     this.level = 1;
+    st.bonds?.touch(null, 'drums');
+    if (st.s) st.lives?.stir('drums', st.s.x, st.s.z);
     st.toast?.(`${SAY[why] || 'Trop c’est trop'} : cinq kulkul. Les pecalang t’arrêtent${paid ? `, amende de ${paid}` : ', poches vides'}. Continue à pied, calmement.`, 6500);
     st.ui?.();
     st.save?.();
