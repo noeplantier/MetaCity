@@ -89,15 +89,17 @@ metres between it and where people stand, or the button will speak to them inste
 - `regulars`: people with a day of their own: `outfit` (an id of `WARDROBE`), `haunt`, the ids of three places for the day,
   the golden hour and the evening, `loves` (what they would rather do), `wear` (`top`, `bottom`, `accent` and `hairColor` as
   colours, `gear`, `old`: what is their own on that outfit), and the same fields as a `soul`. With `own: true`, `wear` may say
-  much more, for someone known from afar: skin, eyes, hair, beard, glasses, hat and its brim, chain, flower, print, `shape`
-  `{fat, muscle}`, `tall`… (`OWN` in `web/js/cities.js`).
+  much more, for someone known from afar: skin, eyes, hair (`crop`, clipped at the sides…), beard (`thick`, a dense one…),
+  glasses, hat and its brim, chain, flower, print, `sweat` for a sweatshirt, `denim` for washed jeans, `watch` (the colour of its
+  strap), `shape` `{fat, muscle}`, `tall`… (`OWN` in `web/js/cities.js`).
 - `extras`: people of the scenery, who do not move. `experts` `{subject: id}`: who to send a question to.
 - `sayings`: what anyone here answers: `where`, `price`, `hungry`, `eaten`, `advice` `{day, golden, evening, dawn}`, `clothes`;
   `host` and `hostEaten` for who keeps the warung. In a town with no warung, `feeds` is the neighbour who sells something to eat.
   Nobody is given a line with their own name in it.
 
-Nobody here is anyone real, and nobody stands for a nation. The house and the regulars of put.in (Biaung) carry first names that
-the maker of the game chose; their faces, words, habits and stories are made up.
+Nobody here is anyone real, and nobody stands for a nation. The house and the regulars of put.in (Biaung) carry the first names of
+people who agreed to it (`web/data/clearances.json`); their faces, words, habits and stories are made up. One of them has the
+haircut, the beard and the clothes of a photo given for that: the face is the game's own, and the photo is not in the repository.
 
 ## scene.json
 

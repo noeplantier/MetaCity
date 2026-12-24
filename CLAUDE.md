@@ -106,9 +106,11 @@
   Its code in the ground's and the water's shaders stands behind `SURF` (`forSurf`, `OPEN_BEACH`) and is compiled only for such a
   town: written into everybody's, unused, it cost Canggu 1.5 to 2 ms a frame. Time any addition to those two shaders on Canggu.
 - put.in, the bar of Biaung: `barware.js` has its shapes, modelled by hand. Photos of the place were only looked at: none is in
-  the repository, nor its logo. Its real sign shows only once `web/data/clearances.json` says `cleared` with a `proof`; a plain
-  « KOPI » until then. The first names of its people come from the maker of the game; faces, words and stories are made up and
-  stay kind: no crime story about anyone there.
+  the repository. Its round sign is drawn stroke by stroke (`plate`) and shown, as is its name on a surfboard, because
+  `web/data/clearances.json` says `cleared` with a `proof` (the user's word, 2026-12-25); `withSigns` in `models.js` puts plain
+  ones back without it. The first names of its people are agreed to as well; faces, words and stories are made up and stay kind: no
+  crime story about anyone there. Noé has the haircut, the dense beard (it must not meet the hair), the sweatshirt, the washed
+  jeans and the watch of a photo the user gave for it; the face is not a portrait, and the photo stays out of the repository.
 - The sea and the rivers of a story town: `coast.js`. `Coast.off(x, z)` is metres out at sea (negative on land), whichever way
   the coast faces; `Inland` is where a river or a pond stops one on foot, streets that cross left open.
 - A town's seafront is data too: `beach`, `coast.reef` (a calm lagoon, no swell on the beach), `coast.piers` (groynes one walks

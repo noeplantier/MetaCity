@@ -1,6 +1,6 @@
 // What the one played wears on their head, shaped to that very head (the skull of human.js) rather than set on a ball:
 // a temple udeng, a cap, a scooter helmet, a rice-field hat, a fisherman's band, a straw hat with a wide brim. And what is
-// worn on the face and at the neck: spectacles, dark glasses, a chain. Plain, without a mark or a name.
+// worn on the face, at the neck and round the wrist: spectacles, dark glasses, a chain, a watch. Plain, without a mark or a name.
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -136,6 +136,21 @@ export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }, bod
   if (look.earrings) {                               // a hoop at each ear, hanging from the lobe
     const gold = hex(look.earrings), [far, y, z] = meta.ear || [0.09, C[1] - 0.02, C[2]], r = look.hoop || 0.017, n = hi ? 22 : 14;
     for (const side of [1, -1]) cord2(s, Array.from({ length: n }, (_, q) => { const a = q / n * TAU; return [side * (far - 0.004 + 0.002 * Math.cos(a)), y - 0.027 - r + Math.cos(a) * r, z + 0.006 + Math.sin(a) * r]; }), 0.0017, gold, GLOSS, true);
+  }
+  if (look.watch) {                                  // round the right wrist, just below the cuff: a leather strap, a steel case, a dark dial
+    const strap = hex(look.watch), steel = [0.78, 0.75, 0.72], y = 0.868, n = hi ? 20 : 12, bone = 6, pts = [];
+    for (let i = 0; i < body.length; i += 13) if (body[i] < -0.12 && Math.abs(body[i + 1] - y) < 0.012 && (body[i + 10] === bone || body[i + 11] === bone) && body[i + 9] === 1) pts.push([body[i], body[i + 2]]);
+    if (pts.length > 5) {
+      const lo = [0, 1].map(j => Math.min(...pts.map(p => p[j]))), up_ = [0, 1].map(j => Math.max(...pts.map(p => p[j]))), mid = lo.map((v, j) => (v + up_[j]) / 2), r = lo.map((v, j) => (up_[j] - v) / 2 + 0.0012);
+      const round = (h, e) => Array.from({ length: n }, (_, k) => { const a = k / n * TAU; return [mid[0] + Math.cos(a) * (r[0] + e), y + h, mid[1] + Math.sin(a) * (r[1] + e)]; });
+      s.loft([[-0.0088, -0.001], [-0.0088, 0.0016], [-0.0078, 0.0024], [0.0078, 0.0024], [0.0088, 0.0016], [0.0088, -0.001]].map(([h, e]) => round(h, e)), strap, CLOTH, bone);
+      const x = mid[0] - r[0], disc = (rad, out_, m = n) => Array.from({ length: m }, (_, k) => { const a = -k / m * TAU; return [x - out_, y + Math.sin(a) * rad, mid[1] + Math.cos(a) * rad]; });
+      s.loft([disc(0.0175, -0.002), disc(0.0188, 0.0012), disc(0.0188, 0.0062), disc(0.0172, 0.0078), disc(0.0162, 0.0072)], steel, GLOSS, bone);
+      s.loft([disc(0.0162, 0.0072), disc(0.008, 0.0074), disc(0.0004, 0.0074)], [0.2, 0.09, 0.075], GLOSS, bone);
+      if (hi) for (const [a, from, to, w] of [...Array.from({ length: 12 }, (_, k) => [k / 12 * TAU, 0.0118, 0.0146, 0.0005]), [0.9, -0.002, 0.0085, 0.0007], [2.6, -0.003, 0.0125, 0.0005]]) {      // the hours, and the two hands
+        const c = Math.cos(a), i = Math.sin(a), at = (d, e) => [x - 0.0079, y + i * d + c * e, mid[1] + c * d - i * e]; s.loft([[at(from, -w), at(from, w)], [at(to, -w), at(to, w)]], [0.9, 0.86, 0.8], GLOSS, bone, bone, 0, false);
+      }
+    }
   }
   if (look.chain) {                                  // round the neck, down to the breastbone, lying on whatever is there
     const gold = hex(look.chain), n = hi ? 26 : 16, drop = look.bodice || 0.112;

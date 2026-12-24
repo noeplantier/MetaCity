@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
-import { ModelLayer, PLANTED } from '../web/js/models.js';
+import { ModelLayer, PLANTED, withSigns } from '../web/js/models.js';
 import { IDS, QUARTERS, TOWNS, everyone, groundOf, mapOf, partsOf } from './cities-lib.mjs';
 import { FACES, INTERACTIONS, LANDS, PARTS, PLAYS, SHOWN, STREETS, assemble, check, folder } from '../web/js/cities.js';
 import { named, of, shown } from '../web/js/town.js';
@@ -1313,6 +1313,26 @@ test('the neighbours of Canggu: each whole, and again in half the triangles over
   } finally { globalThis.fetch = kept; }
 });
 
+test('one known from afar by their clothes: a dense beard that stops short of the hair, a long-sleeved sweatshirt, washed jeans, a watch on the right wrist', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { measure } = await import('../web/js/tailor.js'), { Crew } = await import('../web/js/characters.js'), { SHELL, STUBBLE, hairline } = await import('../web/js/hair.js');
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  try {
+    const { tone } = townsfolk([113, -110], { town: 'Biaung' }).lives.find('noe').npc; assert.deepEqual([tone.beard, tone.hair, tone.topKind, tone.denim], ['thick', 'crop', 'sweat', true]);
+    let meta = null; const made = async more => { const { vertices: v, indices, few, ...rest } = await measure(Crew.prototype.lookOf('noe', { ...tone, ...more }), false), used = [...new Set(indices.subarray(0, indices.length - few))]; assert.ok(v.every(Number.isFinite) && v.length / 13 < 65536); meta = rest.meta; return used.map(i => v.subarray(i * 13, i * 13 + 13)); };
+    const points = await made({}), hex = (c, h) => [1, 3, 5].every((at, j) => Math.abs(c[6 + j] - parseInt(h.slice(at, at + 2), 16) / 255) < 0.004), roots = mat => points.filter(p => p[9] === mat && p[12] === 0).map(p => p.slice(6, 9));
+    // the skin between the beard and the hair, before the ear
+    const beard = roots(STUBBLE), hair = roots(SHELL).filter(p => p[2] > meta.ear[2] && hairline(...p, meta) > -0.005); let gap = 9; for (const a of beard) for (const b of hair) gap = Math.min(gap, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]));
+    assert.ok(beard.length > 200 && hair.length > 100 && gap > 0.014 && gap < 0.03, `${beard.length} points of beard, ${(gap * 1000).toFixed(1)} mm from the hair`);
+    // sleeves to the wrist, the same on both sides, and the trousers to the ankle
+    const low = (test, list = points) => Math.min(...list.filter(test).map(p => p[1])), sleeve = side => low(p => hex(p, tone.top) && p[0] * side > 0.15); assert.ok(sleeve(1) > 0.84 && sleeve(1) < 0.9 && Math.abs(sleeve(1) - sleeve(-1)) < 0.012, `${sleeve(1)} ${sleeve(-1)}`);
+    const legs = points.filter(p => p[9] === 0 && p[10] >= 7 && p[10] <= 10 && p[1] < 0.8 && p[1] > 0.12), light = p => p[6] + p[7] + p[8], ahead = p => p[5] / Math.hypot(p[3], p[4], p[5]), of = test => { const l = legs.filter(test); return l.reduce((s, p) => s + light(p), 0) / l.length; };
+    assert.ok(low(() => true, legs) < 0.14 && of(p => ahead(p) > 0.8 && p[1] > 0.62) > of(p => Math.abs(ahead(p)) < 0.3) * 1.15, 'paler on the front of the thighs than along the seams'); assert.ok(new Set((await made({ denim: undefined })).filter(p => p[9] === 0 && p[10] >= 7 && p[10] <= 10 && p[1] < 0.8 && p[1] > 0.12).map(light)).size === 1, 'other trousers are of one colour');
+    const strap = points.filter(p => hex(p, tone.watch)); assert.ok(strap.length > 40 && strap.every(p => p[0] < -0.12 && p[10] === 6 && p[1] > 0.85 && p[1] < 0.885)); assert.equal((await made({ watch: undefined })).filter(p => hex(p, tone.watch)).length, 0);
+  } finally { globalThis.fetch = kept; }
+});
+
 test('the streets of a story town: one surface with round corners, narrower or to one side where a house presses, and an end where the map has one', async () => {
   const { passage, roadMap, stations, decode, HALF } = await import('../web/js/roads.js');
   assert.deepEqual(passage([], 2.9), [-2.9, 2.9], 'nothing in the way: the width of its class');
@@ -1860,6 +1880,7 @@ test('each town of the story is a folder of five files with nothing wrong in the
   wrong('Sanur', p => { p.city.beach.shade = 3; }, /share of the parasols/);
   wrong('Sanur', p => { delete p.people.sayings.advice.dawn; }, /while the sun rises/);
   wrong('Sanur', p => { p.people.regulars.find(r => r.wear).wear.shoes = '#ffffff'; }, /an outfit/);
+  for (const [k, v] of [['watch', 'gold'], ['denim', 'blue'], ['beard', 'long'], ['topKind', 'jacket']]) wrong('Biaung', p => { p.people.regulars.find(r => r.own).wear[k] = v; }, /an outfit/);
   wrong('Sanur', p => { Object.values(p.places.vehicles).find(v => v[5])[5].from = 'nobody'; }, /for hire a price and someone/);
   wrong('Sanur', p => { p.places.places.find(q => q.called).called = []; }, /what else it is called/);
   wrong('Sanur', p => { delete p.places.places.find(q => q.geo).geo; }, /latitude and longitude/);
@@ -2041,6 +2062,8 @@ test('what stands at the bar: whole, on the ground, light enough; its real sign 
   const word = JSON.parse(read('data/clearances.json')).putin, yes = { mark: 'x', cleared: true, proof: 'letter of 1 January' };
   assert.ok(cleared({ a: yes }, 'a') && !cleared({ a: { ...yes, proof: ' ' } }, 'a') && !cleared({ a: { ...yes, cleared: 'true' } }, 'a') && !cleared({}, 'a') && !cleared(null, 'a')); assert.ok(word.mark && (!word.cleared || word.proof), 'nothing is cleared without its proof');
   const signs = partsOf('Biaung').scene.sets.flatMap(s => s.things).filter(r => r[5]?.sign); assert.ok(signs.length && signs.every(r => r[5].sign === 'putin' && r[0] + '_own' in BAR_PROPS));
+  const props = TOWNS.Biaung.scene.props, shown = clearances => withSigns(props, clearances).filter(p => p.sign).map(p => p.model).sort(), plain = signs.map(r => r[0]).sort();
+  assert.deepEqual(shown({ putin: { ...word, cleared: true, proof: 'a letter' } }), plain.map(m => m + '_own')); for (const none of [null, {}, { putin: { ...word, cleared: false } }, { putin: { ...word, cleared: true, proof: '' } }]) assert.deepEqual(shown(none), plain, 'without their word, plain ones');
   for (const text of ['BIAUNG', 'SANUR', 'NUSA PENIDA']) { const m = roadSign(text), xs = m.position.filter((_, i) => i % 3 === 0), wide = Math.max(...xs) - Math.min(...xs); assert.ok(wide > span(text) * 0.045 + 0.3 && m.index.length / 3 < 600, `${text}: ${wide.toFixed(2)} m`); }
   assert.ok(writable('NUSA PENIDA') && !writable('É') && !writable('x'));
 });
