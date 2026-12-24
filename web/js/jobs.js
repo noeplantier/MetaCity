@@ -1,19 +1,9 @@
 // Island Story: small deliveries, paid work anyone can take: fetch a parcel in one place, hand it over in another, more
-// for whoever is quick. On foot one carries it before one, and walks; on a scooter it goes behind the saddle.
+// for whoever is quick. On foot one carries it before one, and walks; on a scooter it goes behind the saddle. Which ones a
+// town has is in its places.json, `errands`: [from, to, what it is, who gives it, who gets it], places by their ids.
 import { rp } from './economy.js';
 import { drivable, lasting } from './streets.js';
 
-/// [from, to, what it is, who gives it, who gets it]: places of the town (city.js, places).
-export const ERRANDS = [
-  ['warung', 'plage', 'Trois nasi campur encore chauds', 'Ayu', 'Gede'],
-  ['marche', 'temple', 'Des fruits pour les gebogan', 'Nengah', 'Ketut'],
-  ['toko', 'marche', 'Du café et des bougies', 'Pak Tono', 'Nengah'],
-  ['baju', 'temple', 'Un sarong recousu', 'Bu Murni', 'Ketut'],
-  ['riziere', 'warung', 'Un sac de riz rouge', 'Wayan', 'Ayu'],
-  ['surf', 'plage', 'Une leash réparée', 'Made', 'Wira'],
-  ['marche', 'riziere', 'Des plants et du fil', 'Nengah', 'Wayan'],
-  ['warung', 'surf', 'Le déjeuner de l’atelier', 'Ayu', 'Made'],
-];
 const NEAR = 5;
 
 /// What an errand of `length` metres pays, and the seconds under which there is a bonus. In whole thousands.
@@ -24,8 +14,9 @@ export class Jobs {
 
   /// The three errands on offer; others come once one is done.
   list() {
-    const n = this.city.s.jobs, all = this.city.places;
-    return [0, 1, 2].map(k => ERRANDS[(n * 2 + k * 3) % ERRANDS.length]).filter(e => all[e[0]] && all[e[1]]).map(e => this.terms(e)).filter(Boolean);
+    const n = this.city.s.jobs, all = this.city.places, { errands } = this.story.town;
+    if (!errands.length) return [];
+    return [...new Set([0, 1, 2].map(k => errands[(n * 2 + k * 3) % errands.length]))].filter(e => all[e[0]] && all[e[1]]).map(e => this.terms(e)).filter(Boolean);
   }
 
   terms(e) {

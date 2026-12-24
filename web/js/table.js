@@ -1,10 +1,12 @@
-// Island Story: a table at the warung. One takes a free stool, looks at the menu, orders; Dewi or Ayu brings it; one eats
-// with the right hand, as here; the bill comes when one gets up. What was eaten feeds the body (wellbeing.js).
+// Island Story: a table at the town's warung (the place whose store has tables: `eats`). One takes a free stool, looks at
+// the menu, orders; someone of the house (`staff`) brings it; one eats with the right hand, as here; the bill comes when
+// one gets up. What was eaten feeds the body (wellbeing.js).
 import { GOODS, rp } from './economy.js';
 import { DRINKS, MENU } from './stores.js';
 import { button, esc } from './drawer.js';
 import { picture, ware } from './townware.js';
 import { LASTS } from './gestures.js';
+import { named } from './town.js';
 
 export const TOP = 0.745;                                     // metres: the top of the warung's tables
 const COOK = [4, 7], PATIENCE = 24000;                        // seconds in the kitchen; ms after which it is on the table whoever carried it
@@ -14,6 +16,9 @@ export class Table {
   constructor(city) { this.city = city; this.story = city.story; this.now = null; this.left = []; }
 
   get eco() { return this.story.bazaar.eco; }
+  /// The house, and who keeps it: null in a town where one does not eat out.
+  get house() { const { town } = this.story; return town.stores[town.eats] || null; }
+  get cook() { return named(this.story.town, this.house.keeper); }
   stools() { return (this.stoolList ||= (this.story.lives?.spots || []).filter(s => s.seat === 0.465 && s.acts.includes('eat'))); }
   free(s) { const st = this.story; return !st.lives.people.some(p => p.spot === s || p.plan?.spot === s || p.spot0 === s && p.seated > 0 || Math.hypot(p.b.x - s.x, p.b.z - s.z) < 0.45); }
 
@@ -21,12 +26,12 @@ export class Table {
   offer() {
     const { x, z } = this.story.s;
     let best = null;
-    if (this.now || !this.story.lives) return null;
+    if (this.now || !this.story.lives || !this.house) return null;
     for (const s of this.stools()) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.5 && (!best || d < best.d) && this.free(s)) best = { id: 'stool', d, at: s, label: 'S’asseoir à table' }; }
     return best;
   }
 
-  /// Ayu keeps one a place: a green pin on it.
+  /// One is kept a place: a green pin on it.
   keep() {
     const { x, z } = this.story.s, s = this.stools().filter(q => this.free(q)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
     if (!s) { this.story.toast('Toutes les places sont prises. Reviens dans un moment.', 2600); return; }
@@ -45,12 +50,12 @@ export class Table {
   }
 
   total() { return this.now ? this.now.bill.reduce((sum, b) => sum + b.ask, 0) : 0; }
-  ask(id) { return this.city.stores.ask('warung', GOODS[id].base); }
+  ask(id) { return this.city.stores.ask(this.story.town.eats, GOODS[id].base); }
 
   menu() {
     const page = {
       id: 'menu', tab: 'food', tabs: [['food', 'À manger'], ['drink', 'À boire']],
-      title: () => 'Warung Ayu', sub: () => (this.total() ? `L’ardoise : ${rp(this.total())}` : `Tu as ${rp(this.eco.balance)} · on paie en partant`),
+      title: () => this.house.sign || this.house.name, sub: () => (this.total() ? `L’ardoise : ${rp(this.total())}` : `Tu as ${rp(this.eco.balance)} · on paie en partant`),
       body: () => `<ul class="cards menu">${Object.keys(MENU).filter(id => isDrink(id) === (page.tab === 'drink')).map(id => { const ask = this.ask(id), off = ask + this.total() > this.eco.balance || !!this.waiting(isDrink(id)); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${esc(MENU[id])}</small></p>${button(`<strong>${rp(ask)}</strong>`, 'order', id, { off })}</li>`; }).join('')}</ul>`,
       foot: () => { const w = this.waiting(page.tab === 'drink'); return `${w ? `<p>${esc(GOODS[w.id].name)} ${w.state === 'table' ? 'est devant toi.' : 'arrive.'}</p>` : ''}${this.now?.bill.length ? button('Reposer la carte', 'shut', '', { kind: 'main' }) : button('Juste s’asseoir un moment', 'shut')}`; },
       on: (act, v) => { if (act === 'order') { this.order(v); this.city.drawer.draw(); } if (act === 'shut') this.city.drawer.hide(); },
@@ -76,7 +81,7 @@ export class Table {
 
   /// Someone of the warung comes with it.
   send(plate) {
-    const L = this.story.lives, spot = this.now.spot, who = ['dewi', 'ayu'].map(id => L.find(id)).filter(p => p && !p.talk && L.spoken !== p.id && !(p.seated > 0) && !p.plan?.errand && Math.hypot(p.b.x - spot.x, p.b.z - spot.z) < 45).sort((a, b) => Math.hypot(a.b.x - spot.x, a.b.z - spot.z) - Math.hypot(b.b.x - spot.x, b.b.z - spot.z))[0];
+    const L = this.story.lives, spot = this.now.spot, who = (this.house.staff || [this.house.keeper]).map(id => L.find(id)).filter(p => p && !p.talk && L.spoken !== p.id && !(p.seated > 0) && !p.plan?.errand && Math.hypot(p.b.x - spot.x, p.b.z - spot.z) < 45).sort((a, b) => Math.hypot(a.b.x - spot.x, a.b.z - spot.z) - Math.hypot(b.b.x - spot.x, b.b.z - spot.z))[0];
     plate.state = 'coming'; plate.since = this.story.now;
     if (!who) return;
     const side = [1, -1, 0].map(k => [spot.x + Math.cos(spot.face) * 0.95 * k - Math.sin(spot.face) * (k ? 0.1 : 0.95), spot.z + Math.sin(spot.face) * 0.95 * k + Math.cos(spot.face) * (k ? 0.1 : 0.95)]).find(([x, z]) => this.story.open(x, z));
@@ -137,17 +142,17 @@ export class Table {
     const n = this.now, st = this.story, total = this.total();
     if (!total) return this.rise();
     const waits = n.plates.some(p => p.state === 'kitchen' || p.state === 'coming'), pay = tip => ({ label: tip ? `Payer et laisser ${rp(tip)} de plus` : `Payer ${rp(total)}`, go: () => { this.pay(tip); return null; } });
-    st.render({ name: 'Ayu', role: 'L’addition', till: true }, { text: `${n.bill.map(b => `${GOODS[b.id].name} ${rp(b.ask)}`).join(', ')}. ${n.bill.length > 1 ? `Ça fait ${rp(total)}. ` : ''}${waits ? 'Il reste quelque chose en cuisine, tu es sûr de toi ?' : 'C’était bon ?'}`, clear: true,
+    st.render({ name: this.cook, role: 'L’addition', till: true }, { text: `${n.bill.map(b => `${GOODS[b.id].name} ${rp(b.ask)}`).join(', ')}. ${n.bill.length > 1 ? `Ça fait ${rp(total)}. ` : ''}${waits ? 'Il reste quelque chose en cuisine, tu es sûr de toi ?' : 'C’était bon ?'}`, clear: true,
       choices: [pay(0), ...(total + 5000 <= this.eco.balance ? [pay(5000)] : []), { label: 'Rester encore', go: () => null }] });
   }
 
   pay(tip = 0) {
-    const n = this.now, st = this.story, total = this.total(), due = Math.min(total, this.eco.balance);
-    this.eco.pay(due, 'Ayu', 'meal', n.bill.map(b => GOODS[b.id].name).join(', '));
-    if (tip && this.eco.tip(tip, 'Ayu')) { st.bonds.touch('ayu', 'tip', 'Ayu'); st.bazaar.deed('tip', 'ayu'); }
-    st.bonds.touch('ayu', 'buy', 'Ayu');
+    const n = this.now, st = this.story, total = this.total(), due = Math.min(total, this.eco.balance), who = this.house.keeper, name = this.cook;
+    this.eco.pay(due, name, 'meal', n.bill.map(b => GOODS[b.id].name).join(', '));
+    if (tip && this.eco.tip(tip, name)) { st.bonds.touch(who, 'tip', name); st.bazaar.deed('tip', who); }
+    st.bonds.touch(who, 'buy', name);
     st.sound.play?.('coin');
-    st.toast(due < total ? 'Ayu note le reste dans son cahier. Terima kasih !' : `Payé ${rp(due + tip)}. Terima kasih, à demain !`, 3200);
+    st.toast(due < total ? `${name} note le reste dans son cahier. Terima kasih !` : `Payé ${rp(due + tip)}. Terima kasih, à demain !`, 3200);
     this.rise();
     st.bazaar.after();
   }

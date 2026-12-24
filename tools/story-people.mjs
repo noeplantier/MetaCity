@@ -27,7 +27,7 @@ export async function people(root, check) {
     check('people: every place where one may be is within reach', await R('__story.lives.spots.every(s => { const p = s.fixed ? null : __story.lives.stand(s); return !p || __story.open(p.x, p.z); })'));
 
     // ---- they live
-    const look = () => R(`(() => { const s = __story, c = s.lives.life.haunts.pasar; return JSON.stringify(s.lives.people.map(p => [p.id, p.act, p.b.x, p.b.z, Math.hypot(p.b.x - c.x, p.b.z - c.z) < 60])); })()`).then(JSON.parse);
+    const look = () => R(`(() => { const s = __story, c = s.lives.life.haunts.marche; return JSON.stringify(s.lives.people.map(p => [p.id, p.act, p.b.x, p.b.z, Math.hypot(p.b.x - c.x, p.b.z - c.z) < 60])); })()`).then(JSON.parse);
     await R(`(() => { const s = __story; s.s.x = -684; s.s.z = 186; s.w.redraw(); })()`); await t.sleep(500);
     const before = await look(); await t.sleep(14000); const after = await look();
     const near = before.filter(p => p[4]).length, moved = before.filter((p, i) => p[4] && (Math.hypot(p[2] - after[i][2], p[3] - after[i][3]) > 1 || p[1] !== after[i][1])).length;

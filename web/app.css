@@ -481,6 +481,7 @@ body.story:has(#story-cast:not([hidden])) #story-hud, body.story:has(#story-cast
 #atlas-legend [data-kind="quest"] i { background: #ff7f61; border-radius: 2px; transform: rotate(45deg); }
 #atlas-legend [data-kind="act"] i { background: #2f9e8f; }
 #atlas-legend [data-kind="shop"] i { background: #7a3f8f; border-radius: 3px; }
+#atlas-legend [data-kind="place"] i { background: #3a6ea5; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
 #atlas-legend [data-kind="ride"] i { background: #e8a21f; border-radius: 2px; }
 #atlas-legend [data-kind="npc"] i { background: #17383d; }
 #atlas-close { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #f7efdc; background: rgba(255, 255, 255, 0.1); }
@@ -503,6 +504,7 @@ body.story:has(#story-cast:not([hidden])) #story-hud, body.story:has(#story-cast
 #atlas-card[data-kind="quest"] { border-top-color: #ff7f61; }
 #atlas-card[data-kind="act"] { border-top-color: #2f9e8f; }
 #atlas-card[data-kind="shop"] { border-top-color: #b07bc4; }
+#atlas-card[data-kind="place"] { border-top-color: #7fa9d6; }
 #atlas-card[data-kind="ride"] { border-top-color: #e8a21f; }
 #atlas-card small { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #ff8a6b; font-variant-numeric: tabular-nums; }
 #atlas-card h3 { margin: 0; font-size: 17px; font-weight: 800; color: #fff; text-wrap: balance; }
@@ -510,7 +512,7 @@ body.story:has(#story-cast:not([hidden])) #story-hud, body.story:has(#story-cast
 #atlas-card-reward { color: #ffcf7a !important; font-weight: 600; }
 #atlas-card div { display: flex; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
 #atlas-go { flex: 1; min-height: 42px; padding: 0 16px; border-radius: 13px; font-size: 14px; font-weight: 800; color: #2b1108; background: #ff8a6b; }
-#atlas-card[data-kind="act"] #atlas-go, #atlas-card[data-kind="shop"] #atlas-go, #atlas-card[data-kind="ride"] #atlas-go, #atlas-card[data-kind="npc"] #atlas-go { background: #6fcf8b; color: #0b2a1c; }
+#atlas-card[data-kind="act"] #atlas-go, #atlas-card[data-kind="place"] #atlas-go, #atlas-card[data-kind="shop"] #atlas-go, #atlas-card[data-kind="ride"] #atlas-go, #atlas-card[data-kind="npc"] #atlas-go { background: #6fcf8b; color: #0b2a1c; }
 #atlas-go:disabled { background: rgba(255, 255, 255, 0.14); color: rgba(247, 239, 220, 0.6); }
 #atlas-unpin { min-height: 42px; padding: 0 14px; border-radius: 13px; font-size: 13px; font-weight: 700; color: #f7efdc; background: rgba(255, 255, 255, 0.1); }
 #atlas-unpin[hidden] { display: none; }

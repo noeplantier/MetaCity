@@ -1,0 +1,201 @@
+[
+  {
+    "id": "nuit",
+    "title": "La nuit de Seminyak",
+    "giver": "komang",
+    "hint": "Komang l’a sans doute oublié sur un banc, à l’est, derrière les terrasses.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "komang",
+        "text": "Parle à Komang, le jeune musicien.",
+        "offer": {
+          "ask": "J’ai perdu mon suling, la flûte de bambou de mon grand-père, juste avant le concert de ce soir. Je crois l’avoir posé sur un banc, près des terrasses. Tu veux bien aller voir ?",
+          "yes": {
+            "label": "Je le cherche.",
+            "reply": "Merci. C’est vers l’est, derrière les terrasses : un banc, sous une lampe."
+          },
+          "no": {
+            "label": "Plus tard.",
+            "reply": "D’accord, mais le concert commence quand le soleil se couche."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 58,
+          "z": -72,
+          "r": 8
+        },
+        "prop": "flute",
+        "text": "Cherche le suling près des terrasses.",
+        "found": "Le suling est sur le banc, intact. Quelqu’un l’avait posé bien en vue, sans y toucher."
+      },
+      {
+        "type": "return",
+        "target": "komang",
+        "text": "Rapporte le suling à Komang."
+      }
+    ],
+    "thanks": "Mon suling ! Ce soir, la rue aura sa musique.",
+    "after": "La nuit commence mieux quand on a sa mélodie.",
+    "reward": "Une chanson dédiée",
+    "harmony": {
+      "pawongan": 12,
+      "parahyangan": 4
+    },
+    "choice": {
+      "ask": "Je joue où ce soir : dans la rue, pour tout le monde, ou devant le petit temple, pour la cérémonie ?",
+      "options": [
+        {
+          "label": "Dans la rue, pour tous",
+          "reply": "Alors la nuit sera à tout le monde.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Devant le temple, doucement",
+          "reply": "Un air calme, sans micro. Ça plaira aux dieux comme aux voisins.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "marche",
+    "title": "Le marché du soir",
+    "giver": "ayu",
+    "hint": "Le marché du soir est au sud-est, entre les étals de fruits. Ayu t’y attend.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "ayu",
+        "text": "Parle à Ayu, au coin de la rue.",
+        "offer": {
+          "ask": "Ce soir, je porte mes paniers au marché. Des visiteurs veulent photographier mes canang pour les revendre en ligne : je refuse. Tu m’accompagnes, juste pour porter ?",
+          "yes": {
+            "label": "Je porte.",
+            "reply": "Merci. Le marché est au sud-est, après le carrefour. Je te suis de loin."
+          },
+          "no": {
+            "label": "Plus tard.",
+            "reply": "Ça va, mes bras sont solides. Mais la nuit tombe vite."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 41,
+          "z": 91,
+          "r": 8
+        },
+        "prop": "basket",
+        "text": "Porte le panier jusqu’au marché du soir.",
+        "found": "Tu poses le panier sur l’étal. Les fleurs sentent bon. Personne n’achète une offrande : on en reçoit une avec son riz."
+      },
+      {
+        "type": "return",
+        "target": "ayu",
+        "text": "Retourne voir Ayu."
+      }
+    ],
+    "thanks": "Le panier est arrivé, les fleurs aussi, et les offrandes restent des offrandes.",
+    "after": "Mes bras te remercient. Mes dieux aussi.",
+    "reward": "Un bouquet de frangipanier",
+    "harmony": {
+      "parahyangan": 10,
+      "pawongan": 6
+    },
+    "choice": {
+      "ask": "Un visiteur propose de payer pour poser avec les offrandes. Je lui dis quoi ?",
+      "options": [
+        {
+          "label": "Refuser avec le sourire",
+          "reply": "On ne vend pas un merci. Mais je lui offre un thé.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        },
+        {
+          "label": "Lui apprendre à faire un canang",
+          "reply": "Un geste qu’on apprend vaut mieux qu’une photo qu’on achète.",
+          "harmony": {
+            "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "sunset",
+    "title": "Le dernier sunset",
+    "giver": "gede",
+    "hint": "Au bout des rizières, à l’ouest : le sentier de la plage. Des piquets orange y ont poussé.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "gede",
+        "text": "Parle à Gede, le doyen du banjar.",
+        "offer": {
+          "ask": "Un projet immobilier veut fermer le sentier qui mène à la plage, là où tout le quartier regarde le soleil tomber. On ne se bat pas : on parle. Va voir le sentier, que je sache de quoi je parle.",
+          "yes": {
+            "label": "J’y vais.",
+            "reply": "Prends le chemin des rizières, à l’ouest. Le sentier est tout au bout."
+          },
+          "no": {
+            "label": "Plus tard.",
+            "reply": "Le sentier sera là. Pour combien de temps ?"
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -320,
+          "z": 70,
+          "r": 9
+        },
+        "prop": "banner",
+        "text": "Va voir le sentier de la plage, à l’ouest.",
+        "found": "Des piquets orange barrent un tiers du sentier. Tu notes, tu regardes, sans toucher à rien."
+      },
+      {
+        "type": "return",
+        "target": "gede",
+        "text": "Raconte ce que tu as vu à Gede."
+      }
+    ],
+    "thanks": "Avec ce que tu as vu, le banjar a de quoi parler calmement avec le projet.",
+    "after": "Le sentier reste ouvert. Le soleil te remercie.",
+    "reward": "Une place au banjar, un soir de coucher de soleil",
+    "harmony": {
+      "pawongan": 10,
+      "palemahan": 6,
+      "parahyangan": 2
+    },
+    "choice": {
+      "ask": "À la réunion du banjar, on demande un sentier garanti ouvert, ou une rangée d’arbres tout du long ?",
+      "options": [
+        {
+          "label": "Un sentier garanti ouvert",
+          "reply": "Oui : le passage d’abord, les discours ensuite.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Des arbres le long du sentier",
+          "reply": "De l’ombre pour les marcheurs, des racines pour la terre.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  }
+]

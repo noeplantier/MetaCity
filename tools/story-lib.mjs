@@ -39,11 +39,19 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
   const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--use-angle=metal',
       '--ignore-gpu-blocklist', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
-  let port;
-  for (let i = 0; i < 150 && !port; i++) { await sleep(100); try { port = fs.readFileSync(profile + '/DevToolsActivePort', 'utf8').split('\n')[0]; } catch { /* not yet */ } }
-  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page');
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(r => { ws.onopen = r; });
+  const end = async () => {
+    chrome.kill();
+    server.close();
+    await sleep(600);
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } finally { leave(); }      // Chrome may still be writing its last files
+  };
+  let port, ws;
+  try {
+    for (let i = 0; i < 300 && !port; i++) { await sleep(100); try { port = fs.readFileSync(profile + '/DevToolsActivePort', 'utf8').split('\n')[0]; } catch { /* not yet */ } }
+    const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(15000) })).json()).find(t => t.type === 'page');
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((yes, no) => { ws.onopen = yes; ws.onerror = no; setTimeout(no, 15000, new Error('no answer')); });
+  } catch (error) { await end(); throw new Error('the browser did not start: ' + (error?.message || error)); }      // rather than wait for it for ever
   let id = 0;
   const waiting = new Map(), errors = [], logs = [];
   ws.onmessage = e => {
@@ -54,7 +62,13 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
   };
   const GONE = { exceptionDetails: { text: 'the browser is gone' } };         // closed or crashed: say so at once, or a suite would wait for ever
   ws.onclose = () => { for (const r of waiting.values()) r(GONE); };
-  const send = (method, params = {}) => new Promise(r => { if (ws.readyState !== WebSocket.OPEN) { r(GONE); return; } waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const DEAF = { exceptionDetails: { text: 'the page has not answered for a minute and a half' } };       // hung: the same
+  const send = (method, params = {}) => new Promise(r => {
+    if (ws.readyState !== WebSocket.OPEN) { r(GONE); return; }
+    const n = ++id, late = setTimeout(() => { waiting.delete(n); r(DEAF); }, 90000);
+    waiting.set(n, v => { clearTimeout(late); waiting.delete(n); r(v); });
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
   const run = async expression => {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -78,10 +92,7 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
   const hold = async (code, ms) => { await key('keyDown', code); await sleep(ms); await key('keyUp', code); };
   const close = async () => {
     try { ws.close(); } catch { /* closed */ }
-    chrome.kill();
-    server.close();
-    await sleep(600);
-    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } finally { leave(); }      // Chrome may still be writing its last files
+    await end();
   };
   return { base, run, send, goto, until, shot, key, hold, close, errors, logs, sleep };
 }

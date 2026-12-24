@@ -1,7 +1,8 @@
 // The untidiness of a Balinese street, for the Island Story: scooters left at all angles, a stall's gas bottles and
 // stools, petrol by the bottle, sand and bricks before a house being built, vehicles pulled up on the verge. One set of
-// rules for every town; how much of it there is comes from the town's own file (data/cities/*.json, `disorder`), and a
-// town without one keeps tidy streets. Nothing here is left to luck twice: the same place always gets the same things.
+// rules for every town; how much of it there is comes from the town's own file (data/cities/<town>/city.json,
+// `streets.disorder`), and what it does not say stays tidy. Nothing here is left to luck twice: the same place always
+// gets the same things.
 // Each thing is tried where it would be, against the houses, the street and what already stands there (tidy.js), and is
 // left out when it does not fit: never on the carriageway, in a wall, before a gate or in the rice.
 
@@ -149,11 +150,12 @@ const at = ({ path: { points, at: run }, s, dir, side }) => {
   return [a[0] + (b[0] - a[0]) * t - dz * side, a[1] + (b[1] - a[1]) * t + dx * side];
 };
 
-/// The places the story needs clear, as [x, z, radius]: its squares, its models, where people stand and walk.
-export function reserved({ scene, npcs = [], start } = {}) {
+/// The places the story needs clear, as [x, z, radius]: its squares, its models, where people stand and walk, and whatever
+/// `places` of the town one is sent to.
+export function reserved({ scene, places = {}, npcs = [], start } = {}) {
   if (!scene) return start ? [[start.x, start.z, 3]] : [];
   const { clearings = [], props = [], people = [], life, sacred = [], procession } = scene;
   return [...clearings.map(([x, z, r]) => [x, z, r + 1]), ...props.filter(p => !p.area).map(p => [p.x, p.z, 1.8]), ...people.map(p => [p.x, p.z, 1.5]), ...(life?.spots || []).map(p => [p.x, p.z, 1.3]),
-    ...Object.values(life?.places || {}).map(p => [p.x, p.z, 3]), ...npcs.flatMap(n => [[n.x, n.z, 2], ...(n.home ? [[...n.home, 2]] : [])]), ...sacred.map(b => [b.x, b.z, Math.hypot(b.hw, b.hd)]),
+    ...Object.values(places).filter(p => p.shown.includes('talk')).map(p => [p.x, p.z, 3]), ...npcs.flatMap(n => [[n.x, n.z, 2], ...(n.home ? [[...n.home, 2]] : [])]), ...sacred.map(b => [b.x, b.z, Math.hypot(b.hw, b.hd)]),
     ...(procession?.path || []).map(([x, z]) => [x, z, 3]), ...(start ? [[start.x, start.z, 3]] : [])].filter(p => p.every(Number.isFinite));
 }

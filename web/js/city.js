@@ -1,12 +1,14 @@
 // Island Story: the town as a place where one lives: what holds the wallet, the shops, the table at the warung, the rides,
 // the errands and the streets together, and what story.js asks of them (what is at hand, what the button does, what is
-// drawn). Only a town with places in 3D has the shops and the rides; the wallet is everywhere.
-import { MENU, STORES, Stores, DRINKS } from './stores.js';
+// drawn). The wallet, the phone and its rides are everywhere; the shops, the table, the gym, the deliveries and the scooter
+// seller are where the town's folder has them.
+import { MENU, Stores, DRINKS } from './stores.js';
+import { named, of, shown } from './town.js';
 import { GOODS, rp } from './economy.js';
 import { BRAND, DELIVERY, Hail } from './hail.js';
 import { Drawer, button, esc } from './drawer.js';
 import { Jobs } from './jobs.js';
-import { LOOKS, PARK } from './drive.js';
+import { LOOKS } from './drive.js';
 import { MODELS } from './rides.js';
 import { Streets, lasting, metres } from './streets.js';
 import { Table } from './table.js';
@@ -42,12 +44,12 @@ export class City {
     $('story-phone').onclick = () => this.phone();
     $('story-wheel-purse').onclick = () => this.wallet();
     $('story-trip').onclick = () => this.phone();
-    $('story-phone').hidden = !this.story.town.scene;
+    $('story-phone').hidden = false;
   }
 
   get s() { return (this.story.s.city ||= cityLife()); }
-  /// Whether the town lives: its people are there, its streets known.
-  get live() { return !!this.story.lives && !!this.story.w.traffic?.paths?.length; }
+  /// Whether the town lives: its people are in their places, where they have any, and its streets are known.
+  get live() { return this.story.settled && !!this.story.w.traffic?.paths?.length; }
   get streets() {
     const st = this.story;
     if (!this.net && st.w.traffic?.paths?.length && st.stage?.ready) this.net = new Streets(st.w.traffic.paths, (x, z) => st.w.solid(x, z) || !!st.obstacles.hit(x, z, 0.3));
@@ -55,13 +57,9 @@ export class City {
   }
 
   /// Where one may want to go: { id: { x, z, title } }.
-  get places() {
-    if (this.placeList) return this.placeList;
-    const out = {}, { life } = this.story.town.scene || {};
-    for (const [id, p] of Object.entries(life?.places || {})) out[id] = { x: p.x, z: p.z, title: p.name };
-    for (const [id, p] of Object.entries(STORES[this.story.town.id] || {})) if (p.r) out[id] = { x: p.x, z: p.z, title: p.name };
-    return (this.placeList = out);
-  }
+  get places() { return (this.placeList ||= Object.fromEntries(shown(this.story.town, 'phone').map(p => [p.id, { x: p.x, z: p.z, title: p.name }]))); }
+  /// Who sells scooters here, by name; '' where nobody does.
+  get seller() { const { town } = this.story; return town.garage ? named(town, town.stores[town.garage].keeper) : ''; }
 
   person(id) { const p = this.story.lives?.find(id), n = this.story.npc(id); return p || n ? { id, name: n?.name || p?.soul.name || p?.soul.what } : null; }
 
@@ -116,8 +114,8 @@ export class City {
 
   actors() { return this.live ? this.hail.actors() : []; }
   rides() {
-    const out = this.live ? this.hail.rides() : [], d = this.stores.demo, at = PARK;
-    if (d) out.push({ name: d.look, x: at[0], y: this.story.w.ground(at[0], at[1]), z: at[1], h: at[2], pitch: 0, roll: -0.11, steer: -0.34, spin: 0, paint: hex(d.paint), seed: 0.4, parked: true });
+    const out = this.live ? this.hail.rides() : [], d = this.stores.demo, at = this.story.drive?.stand;
+    if (d && at) out.push({ name: d.look, x: at[0], y: this.story.w.ground(at[0], at[1]), z: at[1], h: at[2], pitch: 0, roll: -0.11, steer: -0.34, spin: 0, paint: hex(d.paint), seed: 0.4, parked: true });
     return out;
   }
 
@@ -185,16 +183,15 @@ export class City {
   pose() { return this.drawer.page?.pose?.() || null; }
 
   showroom() {
-    const [x, z, h] = PARK, w = this.story.w, g = w.ground(x, z), narrow = (w.canvas?.clientWidth || 1000) < 700, a = h + 0.95, d = narrow ? 3.7 : 3.4, ex = x + Math.sin(a) * d, ez = z - Math.cos(a) * d, side = narrow ? 0 : 0.75;
+    const [x, z, h] = this.story.drive.stand, w = this.story.w, g = w.ground(x, z), narrow = (w.canvas?.clientWidth || 1000) < 700, a = h + 0.95, d = narrow ? 3.7 : 3.4, ex = x + Math.sin(a) * d, ez = z - Math.cos(a) * d, side = narrow ? 0 : 0.75;
     return { eye: [ex, g + 1.35, ez], target: [x + Math.cos(a) * -side, g + (narrow ? 0.1 : 0.5), z + Math.sin(a) * -side] };
   }
 
   /// The scooter one has bought: `at` moves it there, full tank.
   garageMoto(at) { this.story.drive?.own(this.s.moto, at); }
-  demoSpot() { return PARK; }
+  demoSpot() { return this.story.drive.stand; }
 
   phone(tab = null) {
-    if (!this.story.town.scene) return;
     if (this.drawer.page?.id === 'phone') { this.drawer.hide(); return; }
     if (!this.live || !this.streets) { this.story.toast('Pas encore de réseau. Une seconde.', 1800); return; }
     const page = this.phonePage();
@@ -203,9 +200,10 @@ export class City {
   }
 
   phonePage() {
-    const st = this.story, page = {
-      id: 'phone', tab: this.jobs.now && !this.hail.trip ? 'work' : 'go', tabs: [['go', 'Courses'], ['eat', 'Repas'], ['work', 'Livrer'], ['moto', 'Mon scooter']], to: null,
-      title: () => BRAND, sub: () => `Moto, voiture, repas · tu as ${rp(st.bazaar.eco.balance)}`,
+    const st = this.story, { eats, errands, garage } = st.town, page = {
+      id: 'phone', tab: this.jobs.now && !this.hail.trip ? 'work' : 'go', to: null,
+      tabs: [['go', 'Courses'], eats && ['eat', 'Repas'], errands.length && ['work', 'Livrer'], garage && ['moto', 'Mon scooter']].filter(Boolean),
+      title: () => BRAND, sub: () => `Moto, voiture${eats ? ', repas' : ''} · tu as ${rp(st.bazaar.eco.balance)}`,
       body: () => ({ go: () => this.goBody(page), eat: () => this.eatBody(), work: () => this.workBody(), moto: () => this.motoBody() }[page.tab]()),
       foot: () => ({ go: () => this.goFoot(page), eat: () => '', work: () => '', moto: () => '' }[page.tab]()),
       on: (act, v) => this.tap(page, act, v),
@@ -234,7 +232,7 @@ export class City {
   goBody(page) {
     if (this.hail.trip) return this.tripCard();
     const { x, z } = this.story.s;
-    return `<h3>Où va-t-on ?</h3><ul class="cards aims">${this.aims().map(a => `<li class="${page.to?.id === a.id ? 'on' : ''}"><button class="try" data-do="aim" data-v="${a.id}" aria-pressed="${page.to?.id === a.id}"><p><b>${esc(a.title)}</b><small>${a.note || 'Un lieu de Canggu'}</small></p><em>${metres(Math.hypot(a.x - x, a.z - z))}</em></button></li>`).join('')}</ul>`;
+    return `<h3>Où va-t-on ?</h3><ul class="cards aims">${this.aims().map(a => `<li class="${page.to?.id === a.id ? 'on' : ''}"><button class="try" data-do="aim" data-v="${a.id}" aria-pressed="${page.to?.id === a.id}"><p><b>${esc(a.title)}</b><small>${a.note || `Un lieu ${of(this.story.town.name)}`}</small></p><em>${metres(Math.hypot(a.x - x, a.z - z))}</em></button></li>`).join('')}</ul>`;
   }
 
   goFoot(page) {
@@ -242,12 +240,14 @@ export class City {
     if (t) return t.state === 'ride' ? button('Passer le trajet', 'skip', '', { kind: 'main', off: !this.hail.verb() }) : this.hail.aboard ? '' : button(t.goods ? 'Annuler la commande' : 'Annuler la course', 'cancel');
     if (!page.to) return '<p>Choisis où aller : le prix et la durée s’affichent avant de partir.</p>';
     const { moto, car } = page.to.quote, one = (q, how, name) => (q ? `<button class="fare" data-do="call" data-v="${how}"${q.fare > this.story.bazaar.eco.balance ? ' disabled' : ''}><b>${name}</b><strong>${rp(q.fare)}</strong><small>${lasting(q.time)} · ${metres(q.length)}</small></button>` : '');
-    return moto || car ? `<div class="fares">${one(moto, 'moto', 'Moto')}${one(car, 'car', 'Voiture')}</div>` : '<p>C’est à deux pas : à pied, tu y es plus vite.</p>';
+    const left = Math.min(moto?.walk ?? 1e9, car?.walk ?? 1e9);                                      // the edge of a cliff, a field: no street goes there
+    return moto || car ? `<div class="fares">${one(moto, 'moto', 'Moto')}${one(car, 'car', 'Voiture')}</div>${left > 60 ? `<p>La rue n’y va pas : il reste ${metres(left)} à pied.</p>` : ''}` : '<p>C’est à deux pas : à pied, tu y es plus vite.</p>';
   }
 
   eatBody() {
     if (this.hail.trip) return this.tripCard();
-    return `<p class="tell">La cuisine d’Ayu vient à toi. ${rp(DELIVERY)} de livraison, à payer à l’arrivée.</p><ul class="cards menu">${Object.keys(MENU).filter(id => !DRINKS.includes(id) || id === 'jeruk').map(id => { const ask = this.stores.ask('warung', GOODS[id].base); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${rp(ask)} + livraison</small></p>${button(`<strong>${rp(ask + DELIVERY)}</strong>`, 'meal', id, { off: ask + DELIVERY > this.story.bazaar.eco.balance })}</li>`; }).join('')}</ul>`;
+    const { town } = this.story;
+    return `<p class="tell">La cuisine ${of(esc(named(town, town.stores[town.eats].keeper)))} vient à toi. ${rp(DELIVERY)} de livraison, à payer à l’arrivée.</p><ul class="cards menu">${Object.keys(MENU).filter(id => !DRINKS.includes(id) || id === 'jeruk').map(id => { const ask = this.stores.ask(town.eats, GOODS[id].base); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${rp(ask)} + livraison</small></p>${button(`<strong>${rp(ask + DELIVERY)}</strong>`, 'meal', id, { off: ask + DELIVERY > this.story.bazaar.eco.balance })}</li>`; }).join('')}</ul>`;
   }
 
   workBody() {
@@ -257,10 +257,10 @@ export class City {
   }
 
   motoBody() {
-    const m = this.s.moto, v = this.story.drive?.fleet.get('mine'), shop = this.places.motor;
-    if (!m || !v) return `<p class="tell">Tu n’as pas encore de scooter. Agus en vend d’occasion, à côté du marché.</p>${button('Montrer où', 'show', 'motor', { kind: 'main' })}`;
+    const m = this.s.moto, v = this.story.drive?.fleet.get('mine'), { garage, stores } = this.story.town, shop = this.places[garage];
+    if (!m || !v) return `<p class="tell">Tu n’as pas encore de scooter. ${esc(this.seller)} en vend d’occasion, ${esc(stores[garage].at)}.</p>${button('Montrer où', 'show', garage, { kind: 'main' })}`;
     const d = Math.hypot(v.m.x - this.story.s.x, v.m.z - this.story.s.z);
-    return `<div class="trip"><p><b>Ton scooter</b><small>Garé à ${metres(d)}</small></p></div><div class="stack">${button('Où est-il ?', 'mine', '', { kind: 'main' })}${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { off: d < 25 || TOW > this.story.bazaar.eco.balance })}${shop ? button('Retourner chez Agus', 'show', 'motor') : ''}</div>`;
+    return `<div class="trip"><p><b>Ton scooter</b><small>Garé à ${metres(d)}</small></p></div><div class="stack">${button('Où est-il ?', 'mine', '', { kind: 'main' })}${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { off: d < 25 || TOW > this.story.bazaar.eco.balance })}${shop ? button(`Retourner chez ${esc(this.seller)}`, 'show', garage) : ''}</div>`;
   }
 
   tap(page, act, v) {
@@ -277,16 +277,16 @@ export class City {
     this.drawer.draw();
   }
 
-  /// Agus's nephew brings the scooter to the nearest kerb.
+  /// The nephew of whoever sold it brings the scooter to the nearest kerb.
   tow() {
     const st = this.story, k = this.hail.kerb(st.s.x, st.s.z, 'moto');
     if (!k) return st.toast('Aucune rue assez près d’ici.', 2400);
-    if (!st.bazaar.eco.pay(TOW, 'Agus', 'vehicle', 'Scooter ramené')) return st.toast('Il te manque de l’argent pour ça.', 2400);
+    if (!st.bazaar.eco.pay(TOW, this.seller, 'vehicle', 'Scooter ramené')) return st.toast('Il te manque de l’argent pour ça.', 2400);
     const e = this.streets.near(k.x, k.z)[0], h = Math.atan2(e.x - k.x, -(e.z - k.z)) + Math.PI / 2;
     st.drive.own(this.s.moto, [k.x, k.z, h]);
     st.sound.play?.('horn'); st.bazaar.after();
     this.pin(k.x, k.z, 'Ton scooter');
     this.drawer.hide();
-    st.toast('Le neveu d’Agus l’a posé au bord de la route, plein fait.', 3200);
+    st.toast(`Le neveu ${of(this.seller)} l’a posé au bord de la route, plein fait.`, 3200);
   }
 }

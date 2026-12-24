@@ -1,0 +1,36 @@
+{
+  "id": "Canggu",
+  "name": "Canggu",
+  "area": { "minX": -1280, "maxX": 450, "minZ": -560, "maxZ": 1150 },
+  "start": { "x": -522, "z": 40, "yaw": -0.82 },
+  "coast": {
+    "faces": "west",
+    "surf": 14,
+    "sand": 75,
+    "line": [[-700, -1900], [290, -1610], [410, -1450], [470, -1350], [530, -1300], [590, -1230], [650, -1110], [710, -1090], [770, -1030], [830, -930], [890, -890], [950, -830], [1010, -750], [1070, -630], [1150, -600]]
+  },
+  "land": "rice",
+  "ambiance": { "light": "day", "tint": [255, 214, 120, 0], "sound": ["surf", "birds", "scooters"] },
+  "fauna": [
+    { "kind": "dog", "at": [-640, 150], "n": 2, "r": 30 },
+    { "kind": "chicken", "at": [-690, 190], "n": 4, "r": 8 },
+    { "kind": "bird", "at": [-400, -60], "n": 5, "r": 120 },
+    { "kind": "dragonfly", "at": [-360, -90], "n": 6, "r": 30 },
+    { "kind": "chicken", "at": [-696.5, 196], "n": 3, "r": 3 },
+    { "kind": "dog", "at": [-543.5, 25], "n": 1, "r": 2 }
+  ],
+  "streets": {
+    "traffic": { "vehicles": 1, "parked": 1, "people": 1 },
+    "disorder": { "scooterTurn": 0.5, "scooterStray": 0.12, "vehicleIrregularity": 0.16, "stallGoods": 0.75, "merchandise": 0.35, "petrol": 0.35, "gatePaving": 0.6, "construction": 2, "furniture": 17, "banners": 2.2, "litter": 8 },
+    "living": { "dogs": 9, "sellers": 0.85, "stools": 0.5, "benches": 0.45, "talkers": 0.07, "riders": 0.3, "attendants": 0.6, "workers": 0.8, "walkers": 18, "crossings": 5, "calls": 4, "evening": 1 }
+  },
+  "population": { "visitors": 0.3 },
+  "events": [
+    {
+      "id": "procession",
+      "name": "La procession des gebogan",
+      "when": ["day", "golden", "evening"],
+      "procession": { "porters": 6, "gap": 2.3, "speed": 0.65, "path": [[-526, 40], [-531, 33], [-534, 31], [-540, 24], [-540, 10], [-536, 6], [-529.5, 8], [-528.8, 15], [-530.3, 21], [-528.5, 26]] }
+    }
+  ]
+}

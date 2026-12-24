@@ -1,6 +1,6 @@
 // The Island Story's 3D models: draws the GLB files of assets/models inside the viewer's own frame (same depth
 // buffer, sun, sky, shadows and haze), skins the people on the GPU and draws every repeated thing as instances.
-// Stage lays out a town's places from story-data.js. A missing file is simply not drawn: the story keeps its
+// Stage lays out a town's places from its scene.json. A missing file is simply not drawn: the story keeps its
 // flat figures and icons for it.
 
 import { COMMON, SURFLIB } from './renderer.js';
@@ -388,7 +388,7 @@ export class Stage {
     renderer.clearings = new Float32Array(32);
     renderer.clearings.set((spec.clearings || []).slice(0, 8).flatMap(([x, z, r]) => [x, z, r, 0]));
     this.extras = (spec.people || []).map(p => ({ ...p }));
-    this.company = new Crowd(spec, world.open);              // the procession, those who stroll and the traffic's passers-by
+    this.company = new Crowd(spec, world.open, world.population);        // the procession, those who stroll and the traffic's passers-by
     this.walkers = this.company.walkers;
     this.shown = 0;
     this.ready = false;
@@ -401,7 +401,7 @@ export class Stage {
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) this.layer.register(name, make());
     const r = this.layer.renderer;
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
-    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.shoreline, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets);
+    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.coast, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets);
     if (r.scene) this.refined = new Refined(r, this.world.things, this.world.wares);
     if (r.scene) this.rides = new Rides(r);
     this.arrange();

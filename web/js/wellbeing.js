@@ -5,7 +5,6 @@
 
 import { FRAMES, LOW, ceiling, condition, dayOf, eat, figures, frameOf, gaitOf, heatOf, live, needs, shapeOf, sleep, vitals, wound } from './vitals.js';
 import { placed, stance } from './training.js';
-import { GYM } from './gymyard.js';
 import { button, esc } from './drawer.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = v => v * v * (3 - 2 * v);
@@ -45,7 +44,7 @@ export class Wellbeing {
   // ------------------------------------------------------------------------------ each frame
 
   /// Under the gym's roof, or seated at the warung: out of the sun.
-  get shade() { const { x, z } = this.story.s; return (x < GYM.x - 0.6 && Math.abs(x - GYM.x + 3) < 3 && Math.abs(z - GYM.z) < 7.6) || !!this.story.city?.table.now; }
+  get shade() { const { x, z } = this.story.s; return !!this.story.town.gym?.shades(x, z) || !!this.story.city?.table.now; }
 
   step(dt) {
     const st = this.story, s = this.s, f = this.f, gym = st.city.gym, ride = !!st.drive?.riding || st.city.hail.aboard;
@@ -174,7 +173,7 @@ export class Wellbeing {
     const n = this.night, st = this.story, t = st.now - n.since;
     if (!n.done && t > 700) {
       n.done = true;
-      const was = this.s.tired, bed = st.town.scene ? { x: -655, z: 176, yaw: -1.2 } : st.town.start, [x, z] = st.wayOut(bed.x, bed.z);
+      const was = this.s.tired, bed = st.town.bed || st.town.start, [x, z] = st.wayOut(bed.x, bed.z);
       sleep(this.s, this.f, was > 60 ? NIGHT + 1 : NIGHT);
       Object.assign(st.drunk.s, { b: Math.max(0, st.drunk.s.b - 90), hurt: 0 });
       Object.assign(st.s, { x, z }); st.heading = st.cam.yaw = bed.yaw ?? st.heading;
@@ -194,8 +193,8 @@ export class Wellbeing {
       id: 'body', tab: 'now', tabs: [['now', 'Maintenant'], ['shape', 'Silhouette'], ['book', 'Carnet']],
       title: () => 'Ton corps', sub: () => { const c = condition(this.s, this.f); return `${c.word} · jour ${dayOf(this.time)}`; },
       body: () => ({ now: () => this.state(), shape: () => this.build(), book: () => st.city.gym.book() }[page.tab]()),
-      foot: () => (page.tab === 'now' ? `${button(this.pause ? 'Se lever' : 'S’asseoir et souffler', 'sit', '', { off: !this.pause && (st.city.held || !!st.drive?.riding) })}${button('Dormir jusqu’au matin', 'bed', '', { kind: this.s.tired > 60 ? 'main' : '', off: this.s.tired < 22 || !!st.drive?.riding || st.city.hail.aboard })}` : page.tab === 'shape' && st.town.scene ? button(this.s.pass > this.time ? 'Où est la salle ?' : 'Trouver une salle de sport', 'gym') : ''),
-      on: act => { if (act === 'sit') { st.city.drawer.hide(); if (this.pause) this.rise(); else this.sit(); } if (act === 'bed') this.bed(); if (act === 'gym') { st.city.drawer.hide(); const p = st.city.places.sasana; if (p) { st.city.pin(p.x, p.z, p.title); st.toast('Sasana Karang : suis le repère vert.', 2600); } } },
+      foot: () => (page.tab === 'now' ? `${button(this.pause ? 'Se lever' : 'S’asseoir et souffler', 'sit', '', { off: !this.pause && (st.city.held || !!st.drive?.riding) })}${button('Dormir jusqu’au matin', 'bed', '', { kind: this.s.tired > 60 ? 'main' : '', off: this.s.tired < 22 || !!st.drive?.riding || st.city.hail.aboard })}` : page.tab === 'shape' && st.town.gym ? button(this.s.pass > this.time ? 'Où est la salle ?' : 'Trouver une salle de sport', 'gym') : ''),
+      on: act => { if (act === 'sit') { st.city.drawer.hide(); if (this.pause) this.rise(); else this.sit(); } if (act === 'bed') this.bed(); if (act === 'gym') { st.city.drawer.hide(); const { gym } = st.town; st.city.pin(gym.desk.x, gym.desk.z, gym.name); st.toast(`${gym.name} : suis le repère vert.`, 2600); } },
       pose: () => (page.tab === 'shape' && !this.held ? st.wardrobe.pose() : null),
     };
     return page;

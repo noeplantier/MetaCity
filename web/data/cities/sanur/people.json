@@ -1,0 +1,226 @@
+{
+  "neighbours": [
+    {
+      "id": "bagus",
+      "name": "Bagus",
+      "role": "Guide des bateaux rapides",
+      "x": 95,
+      "z": -1300,
+      "face": 2.4,
+      "routine": { "to": [-4, 3], "rest": 6 },
+      "tone": { "skin": "medium", "hair": "short", "hairColor": "#1d1511", "topKind": "shirt", "top": "#1f6f8b", "bottomKind": "trousers", "bottom": "#d9d3c4", "sandals": "#3a2a20", "accent": "#ffd166", "gear": "cap", "role": "guide" },
+      "gauge": 1,
+      "fuel": { "reach": 16, "boat": true, "out": "Réservoir vide : va voir Bagus, il a toujours un bidon pour les bateaux" },
+      "ambient": ["Les bateaux partent quand la mer le permet, pas quand l’horloge le demande.", "Nusa Penida est à une demi-heure d’ici, si le ciel reste calme."],
+      "talk": {
+        "text": "Om Swastiastu ! Le ponton est tout près : les bateaux partent d’ici pour l’île d’en face.",
+        "choices": [
+          { "label": "La mer est-elle toujours calme ?", "reply": "Le matin, oui. L’après-midi, elle se réveille, et nous aussi." },
+          { "label": "Que fait-on des bateaux la nuit ?", "reply": "On les tire sur le sable, côte à côte, comme des enfants qui dorment." }
+        ]
+      },
+      "soul": {
+        "job": "guide des bateaux",
+        "does": "J’appelle les départs, je porte les sacs, je rassure ceux qui n’aiment pas l’eau. Il y en a un par bateau.",
+        "from": "De Serangan, l’île au bout de la route. On y répare les bateaux et on y surveille les tortues.",
+        "temper": [0.8, 0.65, 0.7, 0.75],
+        "likes": ["mer", "touristes"],
+        "ties": {
+          "agung": ["aîné", 0.7, "Agung n’a jamais pris un bateau à moteur. Il dit qu’on n’a pas le temps de saluer les poissons."],
+          "sari": ["amie", 0.8, "Sari me garde un riz gluant à cinq heures. À cinq heures cinq, elle l’a vendu."]
+        },
+        "about": {
+          "mer": "Entre ici et l’île d’en face, le courant passe comme dans une rue. Les capitaines la traversent en biais.",
+          "touristes": "Un petit sac, un vêtement sec, et regarde l’horizon. Avec ça, tout le monde arrive de bonne humeur.",
+          "travail": "On monte par la plage, les pieds dans l’eau. Alors les chaussures, à la main."
+        }
+      }
+    },
+    {
+      "id": "agung",
+      "name": "Agung",
+      "role": "Pêcheur",
+      "x": 210,
+      "z": -1400,
+      "face": 2,
+      "routine": { "work": true },
+      "tone": { "skin": "deep", "hair": "short", "hairColor": "#241812", "topKind": "tee", "top": "#c5cfd2", "bottomKind": "shorts", "bottom": "#2f5b6e", "sandals": "bare", "accent": "#d9b45c", "gear": "hat", "role": "fisher" },
+      "gauge": 2,
+      "shop": { "goods": ["ikan"], "dear": 0.95, "zone": "beach", "bargains": true, "hello": "Il y a deux sortes de poissons : ceux de ce matin, et ceux qui courent encore." },
+      "ambient": ["À l’aube, la mer est une page blanche. On y écrit avec des filets.", "Mon père pêchait ici. Il disait : on emprunte la mer, on ne la possède pas."],
+      "talk": {
+        "text": "Om Swastiastu. Le jour se lève tôt pour ceux qui vivent de la mer.",
+        "choices": [
+          { "label": "Que pêchez-vous ?", "reply": "Des sardines, des thons, parfois un barracuda qui nous rend modestes." },
+          { "label": "Les bateaux ont-ils un nom ?", "reply": "Oui : jukung, avec un balancier de bambou et des yeux peints pour voir les vagues." }
+        ]
+      },
+      "soul": {
+        "job": "pêcheur",
+        "does": "Je pousse la barque avant le jour et je rentre avec la marée. Le reste du temps, je recouds ce que les rochers ont ouvert.",
+        "from": "De Sanur. La maison est à cinquante pas de l’eau, et c’est déjà loin.",
+        "temper": [0.6, 0.9, 0.4, 0.6],
+        "likes": ["mer", "meteo"],
+        "ties": { "darma": ["ami", 0.8, "Darma bénissait déjà la barque de mon père. Elle flotte encore."], "bagus": ["voisin", 0.6, "Bagus va plus vite que moi. Je rentre plus souvent les mains pleines."] },
+        "about": {
+          "mer": "Le récif casse la houle au large. Ici, l’eau est un lac qui monte et qui descend.",
+          "meteo": "Si le volcan est dégagé au lever du jour, on a jusqu’à midi. S’il se cache, on reste à terre.",
+          "animaux": "Les yeux peints sur la proue, c’est pour que la barque voie la nuit. Et ça marche."
+        }
+      }
+    },
+    {
+      "id": "sari",
+      "name": "Sari",
+      "role": "Marchande de petit-déjeuner",
+      "x": -5,
+      "z": -1260,
+      "face": 2.1,
+      "routine": { "to": [5, -4], "rest": 8 },
+      "tone": {
+        "body": "woman",
+        "skin": "medium",
+        "hair": "bun",
+        "hairColor": "#17100d",
+        "topKind": "kebaya",
+        "top": "#e08a6b",
+        "bottomKind": "sarong",
+        "bottom": "#2a6f7a",
+        "sandals": "#c9a56a",
+        "accent": "#ffd166",
+        "flower": "#fff4d6",
+        "role": "vendor",
+        "pattern": "batik"
+      },
+      "gauge": 1,
+      "shop": { "goods": ["laklak", "injin", "kopi", "air"], "dear": 1, "zone": "warung", "hello": "Le petit-déjeuner, ici, c’est jusqu’à ce qu’il n’y en ait plus." },
+      "ambient": ["Un thé chaud, un riz gluant : la journée commence mieux comme ça.", "Les familles viennent tôt. Ici, on se baigne avant de parler."],
+      "talk": {
+        "text": "Om Swastiastu ! Le petit-déjeuner est servi, même aux lève-tard.",
+        "choices": [
+          { "label": "Que recommandes-tu ?", "reply": "Du riz gluant au coco, et un thé sucré. Le reste est un luxe." },
+          { "label": "La plage est-elle toujours aussi calme ?", "reply": "À cette heure, oui. À midi, elle devient un grand salon." }
+        ]
+      },
+      "soul": {
+        "job": "marchande de petit-déjeuner",
+        "does": "Je cuis à trois heures, je vends à cinq, je dors à midi. Ma journée est à l’envers, mais elle sent le coco.",
+        "from": "D’Intaran, le vieux quartier. On y porte encore les offrandes à pied.",
+        "temper": [0.9, 0.7, 0.55, 0.75],
+        "likes": ["cuisine", "famille"],
+        "ties": { "bagus": ["ami", 0.8, "Bagus arrive toujours cinq minutes trop tard. Je lui en cache un."], "dayu": ["nièce", 0.8, "Dayu ramasse des sacs plastiques. Depuis, j’emballe dans des feuilles."] },
+        "about": {
+          "cuisine": "Riz gluant, coco râpé, sucre de palme. Trois choses, et il faut les trois.",
+          "famille": "Ma mère vendait au même endroit. Les clients me demandent encore de ses nouvelles.",
+          "marche": "Le marché d’avant l’aube est le vrai. À sept heures, il ne reste que des prix."
+        }
+      }
+    },
+    {
+      "id": "dayu",
+      "name": "Dayu",
+      "role": "Jeune bénévole du récif",
+      "x": -60,
+      "z": -1210,
+      "face": 2.3,
+      "routine": { "to": [-4, 5], "rest": 5 },
+      "tone": {
+        "body": "woman",
+        "skin": "light",
+        "hair": "long",
+        "hairColor": "#241812",
+        "topKind": "tee",
+        "top": "#4aa57a",
+        "bottomKind": "shorts",
+        "bottom": "#f2f0e4",
+        "sandals": "bare",
+        "accent": "#e07a5f",
+        "gear": "bandana",
+        "role": "youth"
+      },
+      "gauge": 2,
+      "ambient": ["Le récif est un jardin sous l’eau : on y marche pieds nus, avec respect.", "Chaque sac de plastique ramassé, c’est un coin de corail qui respire."],
+      "talk": {
+        "text": "Salut ! On nettoie le récif ce matin avec les enfants du quartier.",
+        "choices": [
+          { "label": "Pourquoi un récif ici ?", "reply": "Il protège la plage. Quand il va bien, la mer est plus douce pour tout le monde." },
+          { "label": "Les enfants aident vraiment ?", "reply": "Ils trouvent des choses que les adultes ne voient plus. Et ils racontent ensuite." }
+        ]
+      },
+      "soul": {
+        "job": "bénévole du récif",
+        "does": "On compte les coraux, on ramasse ce que la marée rend, et on parle aux enfants. Eux retiennent.",
+        "from": "D’ici. J’étudie la biologie à Denpasar, et je révise les pieds dans l’eau.",
+        "temper": [0.85, 0.6, 0.85, 0.6],
+        "likes": ["mer", "animaux"],
+        "ties": { "sari": ["tante", 0.8, "Ma tante Sari nourrit toute l’équipe. Sans elle, le récif serait en retard."], "darma": ["aîné", 0.7, "Darma se souvient du récif d’avant. C’est notre meilleure carte."] },
+        "about": {
+          "animaux": "Un poisson-perroquet mange du corail et rend du sable. Cette plage, c’est un peu lui.",
+          "mer": "On ne marche pas sur le corail, même à marée basse. Il pousse d’un doigt par an.",
+          "travail": "Un sac par personne et par matin. Au bout d’un an, ça fait un camion qu’on ne voit pas."
+        }
+      }
+    },
+    {
+      "id": "darma",
+      "name": "Darma",
+      "role": "Ancien du village",
+      "x": -150,
+      "z": -1170,
+      "face": 2.2,
+      "routine": { "to": [4, 3], "rest": 9 },
+      "tone": {
+        "skin": "deep",
+        "hair": "short",
+        "hairColor": "#cfcac0",
+        "topKind": "shirt",
+        "top": "#f1eee4",
+        "bottomKind": "sarong",
+        "bottom": "#2f4f6e",
+        "sandals": "#3a2a20",
+        "accent": "#d9a441",
+        "gear": "udeng",
+        "role": "elder",
+        "pattern": "poleng"
+      },
+      "gauge": 0,
+      "ambient": ["La mer reprend ce qu’on lui jette. Mieux vaut ne rien lui jeter.", "On venait ici bénir les bateaux avant chaque saison."],
+      "talk": {
+        "text": "Om Swastiastu. Assieds-toi : l’histoire de la plage se raconte lentement.",
+        "choices": [
+          { "label": "Comment était Sanur avant ?", "reply": "Quelques maisons, des cocotiers, et un récif où jouaient les enfants. Il joue encore." },
+          { "label": "Que souhaites-tu à la plage ?", "reply": "Qu’elle reste un lieu pour tous : ceux qui y habitent, et ceux qui y rêvent." }
+        ]
+      },
+      "soul": {
+        "job": "ancien du village",
+        "does": "Je m’assieds ici le matin. Les gens passent, me saluent, et la journée est faite.",
+        "from": "De Sanur, depuis toujours. Mon père peignait des poissons sur du tissu, moi je les regarde.",
+        "temper": [0.75, 0.95, 0.5, 0.2],
+        "likes": ["village", "temple"],
+        "ties": { "agung": ["ami", 0.8, "Le père d’Agung chantait en ramant. Agung, lui, rame en silence. Mais il rame bien."], "dayu": ["élève", 0.7, "Dayu me pose des questions et écrit les réponses. À mon âge, c’est un cadeau."] },
+        "about": {
+          "village": "Sanur se lève tôt et se couche tôt. C’est pour ça qu’on l’a gardée.",
+          "temple": "Pour la fête du temple, on descend à la mer en blanc, avant le soleil. Tout le monde marche au pas des plus vieux.",
+          "musique": "La nuit de pleine lune, on entend le gamelan depuis la plage. Il arrive avec la marée."
+        }
+      }
+    }
+  ],
+  "regulars": [],
+  "extras": [],
+  "experts": { "mer": "agung", "meteo": "agung", "touristes": "bagus", "travail": "bagus", "cuisine": "sari", "marche": "sari", "famille": "sari", "animaux": "dayu", "village": "darma", "temple": "darma", "musique": "darma" },
+  "sayings": {
+    "clothes": "au Kios Baju, à côté du marché de Canggu",
+    "where": { "text": "Tu cherches quoi, exactement ? La plage, une rue, quelqu’un ?", "suggest": ["Où est la plage ?", "Où est Jalan Cemara ?", "Où est Agung ?"] },
+    "price": "Pour le petit-déjeuner, vois Sari.",
+    "feeds": "sari",
+    "hungry": ["Va voir Sari : riz gluant, coco, sucre de palme. S’il en reste."],
+    "eaten": "Pas encore ? Alors file chez Sari avant que ce soit fini.",
+    "advice": {
+      "day": ["Marche le long de l’eau vers le nord, sans te presser. Ici, c’est la seule règle."],
+      "golden": ["Le soleil se couche derrière toi, ici. Regarde plutôt la mer changer de couleur."],
+      "evening": ["Couche-toi tôt et reviens avant le jour : c’est là que Sanur est la plus belle."]
+    }
+  }
+}

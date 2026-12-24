@@ -5,7 +5,8 @@
 import { LABELS } from './activities.js';
 import { BANDS, band } from './bonds.js';
 import { LOCAL, ideas, opening } from './parley.js';
-import { EXTRAS, SOULS, soulOf } from './souls.js';
+import { soulOf } from './souls.js';
+import { shown } from './town.js';
 
 const SIDES = ['tout droit devant toi', 'devant, sur ta droite', 'sur ta droite', 'derrière toi, à droite', 'derrière toi', 'derrière toi, à gauche', 'sur ta gauche', 'devant, sur ta gauche'];
 /// How one speaks of someone whose name one does not know: by what they wear.
@@ -37,14 +38,12 @@ export class Folk {
     this.room = 3;                                         // how many things to say are offered at once
   }
 
-  get town() { return this.story.town?.id; }
-
   // ------------------------------------------------------------------------------ who is there
 
   /// Everyone within `reach` who is not a named neighbour, nearest first: {key, kind, x, z, seed}. Those who pray are left alone.
   around(x, z, reach) {
     const st = this.story, out = [], near = (px, pz) => Math.hypot(px - x, pz - z) < reach;
-    (st.stage?.extras || []).forEach((p, i) => { if (near(p.x, p.z)) out.push({ key: 'e' + i, kind: 'extra', x: p.x, z: p.z, seed: i * 7 + 3, local: true, base: EXTRAS[this.town]?.[i] }); });
+    (st.stage?.extras || []).forEach((p, i) => { if (near(p.x, p.z)) out.push({ key: 'e' + i, kind: 'extra', x: p.x, z: p.z, seed: i * 7 + 3, local: true, base: st.town.extras[i] }); });
     for (const p of st.lives?.regulars || []) if (near(p.x, p.z) && !(p.act === 'pray' && p.mode === 'do') && !p.run) out.push({ key: p.id, kind: 'regular', x: p.x, z: p.z, seed: 0, local: p.soul.local, live: p });
     const walkers = (st.stage?.walkers || []).filter(w => w.parade && w.at && near(w.at.x, w.at.z));
     if (walkers.length) out.push({ key: 'procession', kind: 'procession', x: walkers[0].at.x, z: walkers[0].at.z, seed: 0 });
@@ -63,7 +62,7 @@ export class Folk {
       const what = p.base?.what || LOOKS[p.who?.id] || (p.local ? 'quelqu’un du village' : 'quelqu’un de passage');
       return { id: p.key.replace(/[^a-z0-9.]/g, ''), soul: this.soul(p.key, () => ({ ...soulOf(p.base || null, p.seed, p.local !== false, (p.who?.tone.body || (p.kind === 'extra' && this.story.stage?.extras?.[+p.key.slice(1)]?.tone?.body)) === 'woman'), name: p.base?.name || p.name || null, what })), x: p.x, z: p.z, live: null, npc: null };
     }
-    return { id: p.id, soul: this.soul(p.id, () => soulOf({ job: (p.role || 'voisin').toLowerCase(), does: p.ambient?.[0], ...SOULS[this.town === 'Canggu' ? p.id : ''], name: p.name }, 11, true, p.tone?.body === 'woman')), x: p.x, z: p.z, live: null, npc: p };
+    return { id: p.id, soul: this.soul(p.id, () => soulOf({ job: (p.role || 'voisin').toLowerCase(), does: p.ambient?.[0], ...this.story.town.souls[p.id], name: p.name }, 11, true, p.tone?.body === 'woman')), x: p.x, z: p.z, live: null, npc: p };
   }
 
   soul(key, make) { this.souls ||= new Map(); if (!this.souls.has(key)) this.souls.set(key, make()); return this.souls.get(key); }
@@ -103,24 +102,25 @@ export class Folk {
     return { name: soul.name, job: soul.job, they: soul.woman ? 'elle' : 'il', doing: seen?.doing || 'est à son travail', at: (seen?.place ? seen.place + ', ' : '') + (d < 6 ? 'juste à côté' : `${far(d)}, ${towards(me, st.heading, b)}`), pin: d > 8 ? { x: b.x, z: b.z, title: soul.name } : null };
   }
 
-  /// A place of the town one may ask for, likewise.
+  /// A place of the town one may ask for, likewise: the one called `id`, else the nearest of that kind.
   spot(id) {
-    const st = this.story, p = st.town?.scene?.life?.places[id];
+    const st = this.story, me = { x: st.s.x, z: st.s.z }, off = p => Math.hypot(p.x - me.x, p.z - me.z), all = shown(st.town, 'talk'), p = all.find(q => q.id === id) || all.filter(q => q.kind === id).sort((a, b) => off(a) - off(b))[0];
     if (!p) return null;
-    const me = { x: st.s.x, z: st.s.z }, d = Math.hypot(p.x - me.x, p.z - me.z);
+    const d = off(p);
     return { name: p.name, at: d < 8 ? 'tu y es' : `${far(d)}, ${towards(me, st.heading, p)}`, pin: d > 8 ? { x: p.x, z: p.z, title: p.name } : null };
   }
 
   /// All that the words may depend on (see parley.js).
   scene(p) {
-    const st = this.story, who = this.person(p), { live, soul, id } = who, bonds = st.bonds, b = bonds?.known(id) ? bonds.of(id) : null, seen = live && st.lives.whereabouts(live), q = st.quest?.();
+    const st = this.story, { town } = st, who = this.person(p), { live, soul, id } = who, bonds = st.bonds, b = bonds?.known(id) ? bonds.of(id) : null, seen = live && st.lives.whereabouts(live), q = st.quest?.();
     if (!this.minds.has(id)) this.minds.set(id, {});
     const friend = live && Object.keys(soul.ties || {}).map(k => st.lives.find(k)).filter(f => f && f !== live).sort(() => this.dice() - 0.5)[0], about = friend && st.lives.whereabouts(friend);
     const told = bonds?.s.me.name && !b?.told && Object.keys(soul.ties || {}).find(k => bonds.known(k) && bonds.of(k).told);
     return {
       id, soul, names: this.names(), known: !!b && b.n > 0, named: this.named(who), me: b?.told ? bonds.s.me : {}, sky: st.sky || 'day', doing: seen?.me || (who.npc?.routine?.work ? 'Je travaille, comme tu vois' : soul.does || 'Rien de spécial, je regarde passer les gens'),
       with: live?.talk ? st.lives.other(live).soul.name : null, regard: bonds?.regard(id) ?? 0, rep: bonds?.s.rep ?? 0, level: band(b?.t ?? 0), rumour: bonds?.rumour() || null, tipsy: st.drunk?.b || 0, hurt: (st.drunk?.s?.hurt || 0) > 20, mood: live?.mood ?? 0.2, hunger: live?.hunger ?? 0.3,
-      busy: soul.temper.busy > 0.55, dice: this.dice, memory: this.minds.get(id), where: k => this.where(k), spot: k => this.spot(k), sells: !!st.bazaar?.shops?.[who.npc?.id], home: this.town === 'Canggu',
+      busy: soul.temper.busy > 0.55, dice: this.dice, memory: this.minds.get(id), where: k => this.where(k), spot: k => this.spot(k), sells: !!st.bazaar?.shops?.[who.npc?.id],
+      town: town.sayings, here: town.name, places: Object.fromEntries(shown(town, 'talk').map(p => [p.id, p.name])), experts: town.experts, host: town.stores[town.eats]?.keeper || null, sunset: town.coast?.faces === 'west',
       quest: q ? { giver: q.giver, name: st.npc?.(q.giver)?.name || '', title: q.title } : null, heard: told ? { name: bonds.s.me.name, from: st.lives?.find(told)?.soul.name || this.names()[told] } : null,
       gossip: friend && Math.hypot(friend.b.x - who.x, friend.b.z - who.z) > 12 ? `${friend.soul.name} ${about.doing}${about.place ? ', ' + about.place : ''}. ${friend.mood < -0.3 ? 'Pas dans son meilleur jour.' : friend.mood > 0.45 ? 'Et de très bonne humeur.' : 'Comme d’habitude.'}` : null,
     };

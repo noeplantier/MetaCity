@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-48';                      // the same name as in sw.js
+const CACHE = 'metacity-web-49';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -83,6 +83,7 @@ const keys = new Set();
 const sticks = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
 let hintTimer = 0, readAt = 0;
 let story = null;              // the Island Story mode, loaded only with ?story=1
+let town = null;               // and its town, from data/cities/ (cities.js)
 
 // ---------------------------------------------------------------------------------- loading
 
@@ -209,25 +210,28 @@ async function open(city, district) {
   closeSheet();
   progress('Chargement de ' + district.name + '…', 0.15);
   try {
-    const [buffer, meta] = await Promise.all([
+    const island = STORY && city.id === 'denpasar';
+    const [buffer, meta, cities] = await Promise.all([
       fetchChecked(`data/${district.id}.bin`).then(r => r.arrayBuffer()),
       fetchChecked(`data/${district.id}.json`).then(r => r.json()),
+      island ? import('./cities.js').then(async m => ({ ...m, town: await m.loadCity(TOWN, path => fetchChecked(path).then(r => r.json())) })) : null,
     ]);
     if (ticket !== loading) return;
     progress('Construction de ' + district.name + '…', 0.55);
     const lookProfile = getLookProfile(city.id, district.id);
-    const geo = await build(buffer, city.id, meta.pois, lookProfile, STORY && city.id === 'denpasar');
+    const geo = await build(buffer, city.id, meta.pois, lookProfile, island);
     if (ticket !== loading) return;
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
     if (ticket !== loading) return;
     const ground = groundFrom(geo.terrain);
-    if (STORY && city.id === 'denpasar') {        // on the island walk nothing stands in a wall, and the streets are as untidy as the town's own file says
-      const [{ tidy }, { reserved }, { TOWNS }] = await Promise.all([import('./tidy.js'), import('./disorder.js'), import('./story-data.js')]), town = TOWNS[TOWN];
-      const own = town?.city ? await fetchChecked(town.city).then(r => r.json()).catch(() => null) : null;
-      tidy(geo, ground, town?.area, { rules: own?.disorder, living: own?.living, keep: reserved(town) });
+    if (island) {                                 // on the island walk nothing stands in a wall, and the streets are as untidy as the town's own file says
+      const [{ tidy }, { reserved }] = await Promise.all([import('./tidy.js'), import('./disorder.js')]);
+      town = cities.town;
+      tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town) });
     }
     renderer.load(geo, district.mood, city.id, district.id);
+    if (island) renderer.scene.fields = cities.LANDS[town.land];
     // A new district starts at the device's sharp target; it must not inherit a degraded
     // resolution/shadow/traffic budget from a heavier district visited just before it.
     quality = TIER.initQ;
@@ -238,7 +242,7 @@ async function open(city, district) {
     avgFrameMs = 14;
     recoveryStreak = 0;
     traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
-                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals });
+                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals, density: island ? town.streets.traffic : null });
     if (geo.park) { geo.park(traffic.items, KINDS); geo.park = null; }
     lastPlanes = null;
     traffic.fill(null, trafficBudget);
@@ -393,7 +397,7 @@ const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds(
 function insideVolume(x, y, z) {
   const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (y > bases[i] - 1 && y < topOf(i) && insideRing(x, z, geo.pick, i)) return true;
+    if (y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1 && insideRing(x, z, geo.pick, i)) return true;       // on a slope, its walls go down to the ground
   }
   return false;
 }
@@ -467,12 +471,12 @@ async function startStory() {
   const fade = $('story-fade');
   if (fade) { fade.hidden = false; fade.offsetHeight; fade.classList.add('active'); }
   try {
-    const [{ Story }, quests, clearances] = await Promise.all([import('./story.js'), fetchChecked('data/story/quests.json').then(r => r.json()),
+    const [{ Story }, clearances] = await Promise.all([import('./story.js'),
       fetchChecked('data/clearances.json').then(r => r.json()).catch(() => null)]);       // without it, no real brand
     storyWorld.clearances = clearances;
     flight = null;
     modeBlend = null;
-    story = new Story(storyWorld, TOWN, quests);
+    story = new Story(storyWorld, town);
     dirty = true;
     // Brief wait so the initial 3D frame / stage setup settles behind the black fade.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

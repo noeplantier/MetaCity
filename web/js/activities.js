@@ -2,22 +2,17 @@
 // plant rice, answer a phrase on the gangsa, fly a kite, fish from the shore, feed the hens, let a dog come close, take
 // a picture. One button does it all: it says what it does, and says something else while the thing goes on.
 //
-// None of it is sold. The canang is given by Luh and laid down, not bought; small fish go back to the sea.
+// None of it is sold. The canang is given and laid down, not bought; small fish go back to the sea. Where each can be done
+// is in the town's folder (places.json, by its `interaction`), and `with` whom.
 
 import { rod, lump, stack, turned } from './refine.js';
 import { quad, triangle, brick } from './shapes.js';
 import { perlin, ease } from './drunk.js';
+import { named } from './town.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export const SPOTS = { Canggu: {
-  pray: { x: -540, z: 20.6, r: 2.6 },                          // before the split gate, on the paving
-  gamelan: { x: -557, z: 22, yaw: 1.2, r: 2.3 },
-  rice: { x: -371, z: -117, r: 4 },
-  kite: { x: -1040, z: 726, r: 2.6 },
-  fish: { x: -892.8, z: 864, r: 3 },                         // a stretch of shore without boats
-} };
 export const LABELS = { pray: 'Déposer un canang', gamelan: 'Jouer du gangsa', rice: 'Repiquer du riz', kite: 'Lancer le cerf-volant', fish: 'Pêcher à la ligne', sit: 'S’asseoir', pet: 'Tendre la main', feed: 'Nourrir les poules' };
 const NAMES = { pray: 'Offrande', gamelan: 'Gangsa', rice: 'Rizière', kite: 'Cerf-volant', fish: 'Pêche' };
 export const SHOOTS = 12, FIELDFUL = 72;                      // shoots in one go, and what the saved patch holds
@@ -106,7 +101,7 @@ export const PLAY_PROPS = { play_gangsa: gangsa, play_kite: kite, play_rod: pole
 export class Play {
   constructor(story) {
     this.story = story;
-    this.spots = SPOTS[story.town.id] || {};
+    this.spots = story.town.plays;                              // where: { pray: { x, z, r, … }, … }, what the town has
     this.now = null;                                            // what is going on: { id, since, ... }
     this.laid = [];                                             // offerings of this visit
     this.grains = [];
@@ -115,6 +110,8 @@ export class Play {
   }
 
   get s() { return this.story.s.play; }
+  /// Who shows one how, by name; '' where one is alone.
+  teacher(id) { return named(this.story.town, this.spots[id]?.with); }
   reset() { this.now = null; this.laid = []; this.grains = []; }
 
   /// Counts it, and lets the gauges answer now and then (economy.js keeps the deeds apart in time).
@@ -141,7 +138,7 @@ export class Play {
   /// The nearest thing one could do here, or null: { id, d, at }.
   offer() {
     const st = this.story, { x, z } = st.s;
-    if (this.now || !this.spots.pray || !st.stage?.ready) return null;
+    if (this.now || !st.stage?.ready) return null;
     let best = null;
     const take = (id, d, reach, at) => { if (d < reach && (!best || d < best.d)) best = { id, d, at }; };
     for (const [id, p] of Object.entries(this.spots)) take(id, Math.hypot(p.x - x, p.z - z), p.r, p);
@@ -250,14 +247,14 @@ export class Play {
     if (k === FLOWERS.length) {
       const p = this.now.at, i = this.laid.length, x = p.x + ((i % 5) - 2) * 0.42, z = p.z - 1.1 - Math.floor(i / 5) % 3 * 0.4;
       this.laid.push({ x, z, since: st.now });
-      const text = 'Un peu de riz, une pincée de sel, l’encens. Luh te montre : la main droite fait monter la fumée, trois fois. C’est un merci, rien d’autre.';
+      const text = `Un peu de riz, une pincée de sel, l’encens. ${this.teacher('pray') || 'On'} te montre : la main droite fait monter la fumée, trois fois. C’est un merci, rien d’autre.`;
       this.s.done.pray = this.s.done.pray || 0;
       this.story.sound.play?.('bell');
       this.reward('pray', 'pray', 'Offrande déposée');
       return this.show(CANANG, { text, choices: [{ label: 'Se relever', go: () => null }] });
     }
     const [side, why] = FLOWERS[k];
-    this.show(CANANG, { text: `${wrong ? 'Pas celle-là : regarde encore. ' : k ? '' : 'Luh te tend un canang tressé ce matin ; on ne le vend pas, on le donne. '}Vers ${side}, ${why} : quelle fleur ?`,
+    this.show(CANANG, { text: `${wrong ? 'Pas celle-là : regarde encore. ' : k ? '' : `${this.teacher('pray') || 'On'} te tend un canang tressé ce matin ; on ne le vend pas, on le donne. `}Vers ${side}, ${why} : quelle fleur ?`,
       choices: COLOURS.map(c => ({ label: 'La ' + c, go: () => { const ok = c === FLOWERS[k][2]; this.canang(ok ? k + 1 : k, !ok); return KEEP_OPEN; } })) });
   }
 
@@ -311,7 +308,7 @@ export class Play {
     st.sound.play?.('plop');
     if (n.k < SHOOTS) return;
     this.stop();
-    this.reward('rice', 'tend', 'Douze touffes, bien droites. Wayan hoche la tête');
+    this.reward('rice', 'tend', `Douze touffes, bien droites${this.teacher('rice') ? `. ${this.teacher('rice')} hoche la tête` : ''}`);
   }
 
   // ---- the kite
@@ -345,11 +342,12 @@ export class Play {
 
   cast() {
     const st = this.story, n = this.now;
-    st.heading = -Math.PI / 2;                                     // the sea is to the west
+    const h = st.coast.seaward(st.s.x, st.s.z), fx = Math.sin(h), fz = -Math.cos(h), side = this.dice() * 2 - 1, sea = d => st.w.sea(n.float.x + fx * d, n.float.z + fz * d);
+    st.heading = h;
     n.shown = null; n.bite = 0; n.since = st.now;
     n.due = st.now + 3000 + this.dice() * 6000;
-    n.float = { x: st.s.x - 6, z: st.s.z - 1 + this.dice() * 2 };
-    for (let k = 0; k < 40 && !(st.w.sea(n.float.x + 3, n.float.z) && st.w.sea(n.float.x, n.float.z)); k++) n.float.x -= 1;       // past the foam
+    n.float = { x: st.s.x + fx * 6 - fz * side, z: st.s.z + fz * 6 + fx * side };
+    for (let k = 0; k < 40 && !(sea(-3) && sea(0)); k++) { n.float.x += fx; n.float.z += fz; }       // past the foam
     st.toast('La ligne est à l’eau. Attends que le bouchon plonge.', 3200);
   }
 
@@ -384,13 +382,12 @@ export class Play {
   props(eye) {
     const st = this.story, out = [], near = (p, r) => Math.hypot(p.x - eye[0], p.z - eye[2]) < r, put = (name, p, more) => out.push({ name, x: p.x, z: p.z, ...more });
     const { gamelan, kite, rice } = this.spots, n = this.now;
-    if (!gamelan) return out;
-    if (near(gamelan, 90)) put('play_gangsa', gamelan, { yaw: gamelan.yaw });
-    if (near(rice, 60)) for (let k = 0; k < this.s.rice; k++) put('sprout', this.shoot(k), { yaw: k * 2.4, scale: 1.0 });
+    if (gamelan && near(gamelan, 90)) put('play_gangsa', gamelan, { yaw: gamelan.yaw });
+    if (rice && near(rice, 60)) for (let k = 0; k < this.s.rice; k++) put('sprout', this.shoot(k), { yaw: k * 2.4, scale: 1.0 });
     for (const l of this.laid) if (near(l, 60)) put('canang', l, { yaw: 0 });
     for (const g of this.grains) if (near(g, 25)) put('play_grain', g, { yaw: g.yaw });
     if (n?.id === 'kite') { const k = this.aloft(); put('play_kite', k, { y: k.y, yaw: k.yaw + Math.PI, roll: k.roll, pitch: -0.55, scale: 1.25 }); }
-    else if (near(kite, 90)) put('play_kite', kite, { y: st.w.ground(kite.x, kite.z) + 0.16, yaw: 0.6, pitch: -1.45 });
+    else if (kite && near(kite, 90)) put('play_kite', kite, { y: st.w.ground(kite.x, kite.z) + 0.16, yaw: 0.6, pitch: -1.45 });
     if (n?.id === 'fish') {
       put('play_rod', { x: st.s.x, z: st.s.z }, { yaw: st.heading, pitch: n.bite ? 0.12 * Math.sin(st.now / 30) : 0 });
       if (n.shown) { const h = st.heading; put('play_fish', { x: st.s.x + Math.sin(h) * 0.55, z: st.s.z - Math.cos(h) * 0.55 }, { y: st.w.ground(st.s.x, st.s.z) + 1.15, yaw: h + Math.PI / 2, scale: n.shown / 100, roll: 0.25 * Math.sin(st.now / 60) }); }

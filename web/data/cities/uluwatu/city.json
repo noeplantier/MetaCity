@@ -1,0 +1,23 @@
+{
+  "id": "Uluwatu",
+  "name": "Uluwatu",
+  "area": { "minX": -110, "maxX": 520, "minZ": -720, "maxZ": 140 },
+  "start": { "x": 70, "z": -70, "yaw": -1.4 },
+  "coast": { "faces": "west", "surf": 8, "sand": 0, "sea": [-400, -100] },
+  "land": "scrub",
+  "ambiance": { "light": "day", "tint": [255, 225, 170, 0], "sound": ["wind", "birds", "bells"] },
+  "fauna": [
+    { "kind": "monkey", "at": [-27, -63], "n": 4, "r": 16 },
+    { "kind": "dog", "at": [110, -80], "n": 2, "r": 30 },
+    { "kind": "chicken", "at": [250, -145], "n": 3, "r": 10 },
+    { "kind": "bird", "at": [40, -100], "n": 5, "r": 100 },
+    { "kind": "fish", "at": [-60, -60], "n": 5, "r": 40 }
+  ],
+  "streets": {
+    "traffic": { "vehicles": 0.75, "parked": 0.8, "people": 0.6 },
+    "disorder": { "scooterTurn": 0.45, "scooterStray": 0.15, "vehicleIrregularity": 0.2, "stallGoods": 0.55, "merchandise": 0.25, "petrol": 0.5, "gatePaving": 0.3, "construction": 2, "furniture": 6, "banners": 1.2, "litter": 4 },
+    "living": { "dogs": 8, "sellers": 0.8, "stools": 0.35, "benches": 0.35, "talkers": 0.05, "riders": 0.15, "attendants": 0.4, "workers": 0.8, "walkers": 8, "crossings": 2, "calls": 2, "evening": 0.5 }
+  },
+  "population": { "visitors": 0.5 },
+  "events": []
+}

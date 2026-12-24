@@ -1,0 +1,255 @@
+{
+  "neighbours": [
+    {
+      "id": "arya",
+      "name": "Arya",
+      "role": "Jeune surfeur",
+      "x": 110,
+      "z": -90,
+      "face": -1.6,
+      "routine": { "to": [-6, 4], "rest": 5 },
+      "tone": {
+        "skin": "medium",
+        "hair": "long",
+        "hairColor": "#241812",
+        "topKind": "tee",
+        "top": "#2f6f8f",
+        "bottomKind": "shorts",
+        "bottom": "#f2c14e",
+        "sandals": "bare",
+        "accent": "#e07a5f",
+        "gear": "bandana",
+        "extra": "board",
+        "role": "youth"
+      },
+      "gauge": 2,
+      "ambient": ["Les vagues d’ici ne pardonnent pas : on apprend vite, ou on regarde.", "Le matin, la falaise sent la pierre chaude et l’embrun."],
+      "talk": {
+        "text": "Salut ! Si tu cherches du calme, descends plutôt vers le chemin du temple.",
+        "choices": [
+          { "label": "Surfer ici, c’est dangereux ?", "reply": "Seulement pour ceux qui oublient l’humilité. Les rochers, eux, n’oublient rien." },
+          { "label": "Où regarder les vagues ?", "reply": "Depuis la falaise, à l’ombre. Le spectacle est gratuit, et on n’y mouille personne." }
+        ]
+      },
+      "soul": {
+        "job": "surfeur",
+        "does": "Je surfe quand la marée veut bien, et je répare des planches le reste du temps. Il y a plus de reste que de marée.",
+        "from": "De Pecatu, là-haut. On voit la mer de partout, et on met une heure à y descendre.",
+        "temper": [0.75, 0.6, 0.7, 0.5],
+        "likes": ["surf", "mer"],
+        "ties": { "nyoman": ["voisin", 0.7, "Nyoman prie pour nous quand la houle monte. Moi, je rame."], "luh": ["cousine", 0.8, "Luh me donne les fruits qu’elle ne vend pas. Je lui dis qu’ils étaient les meilleurs."] },
+        "about": {
+          "surf": "Ici, la vague casse sur la roche. Regarde une heure avant d’y aller, et si tu hésites, regarde une heure de plus.",
+          "mer": "À marée basse, le corail affleure. On rentre par le chenal, ou on rentre abîmé.",
+          "meteo": "Le vent de terre se lève tôt et tombe à midi. Après, la mer se froisse."
+        }
+      }
+    },
+    {
+      "id": "luh",
+      "name": "Luh",
+      "role": "Marchande de fruits",
+      "x": 130,
+      "z": -40,
+      "face": -2.3,
+      "routine": { "to": [5, 5], "rest": 7 },
+      "tone": {
+        "body": "woman",
+        "skin": "medium",
+        "hair": "bun",
+        "hairColor": "#17100d",
+        "topKind": "kebaya",
+        "top": "#c64b3a",
+        "bottomKind": "sarong",
+        "bottom": "#4a2f6b",
+        "sandals": "#c9a56a",
+        "accent": "#f2c14e",
+        "flower": "#fff4d6",
+        "role": "vendor",
+        "pattern": "batik"
+      },
+      "gauge": 1,
+      "shop": { "goods": ["kelapa", "pisang", "manggis", "air"], "dear": 1.15, "zone": "market", "bargains": true, "hello": "Un coco frais ? Je l’ouvre devant toi, et tu bois à l’ombre." },
+      "fuel": { "reach": 16, "boat": false, "out": "Réservoir vide : pousse jusqu’à Luh, elle garde quelques bouteilles d’essence" },
+      "ambient": ["Un coco frais, et la chaleur devient un souvenir.", "On vend aux marcheurs ce que la terre veut bien donner."],
+      "talk": {
+        "text": "Om Swastiastu ! Un fruit ? Ils sont gorgés de soleil, comme tout ici.",
+        "choices": [
+          { "label": "Les singes dérangent-ils ?", "reply": "Ils sont chez eux. On range les lunettes et on garde un sourire poli." },
+          { "label": "Que me conseilles-tu ?", "reply": "Un chapeau, de l’eau, et du temps. Ici personne ne court." }
+        ]
+      },
+      "soul": {
+        "job": "marchande de fruits",
+        "does": "Je coupe des cocos et des mangues pour ceux qui remontent du temple. Ils descendent en parlant et remontent en silence.",
+        "from": "De Pecatu. Ma mère avait déjà ce coin d’ombre.",
+        "temper": [0.9, 0.7, 0.6, 0.65],
+        "likes": ["marche", "animaux"],
+        "ties": { "arya": ["cousin", 0.8, "Arya mange plus de fruits qu’il n’en porte. Mais il porte."], "gusti": ["fournisseur", 0.7, "Les papayes viennent de chez Gusti. Il les appelle par leur nom, je crois."] },
+        "about": {
+          "marche": "Un coco se choisit à l’oreille : tu le secoues, et s’il répond, il est vieux.",
+          "animaux": "Les singes ouvrent les sacs mieux que toi. Pas de lunettes sur la tête, pas de bouteille à la main.",
+          "touristes": "Ils demandent la route de la falaise. Je réponds : tout droit, et arrête-toi avant."
+        }
+      }
+    },
+    {
+      "id": "nyoman",
+      "name": "Nyoman",
+      "role": "Guide du temple",
+      "x": -20,
+      "z": -80,
+      "face": 1.2,
+      "routine": { "to": [4, -4], "rest": 7 },
+      "tone": {
+        "skin": "deep",
+        "hair": "short",
+        "hairColor": "#241812",
+        "topKind": "shirt",
+        "top": "#f1eee4",
+        "bottomKind": "sarong",
+        "bottom": "#8c2f39",
+        "sandals": "#3a2a20",
+        "accent": "#d9a441",
+        "gear": "udeng",
+        "role": "guide",
+        "pattern": "poleng"
+      },
+      "gauge": 0,
+      "thanks": "temple",
+      "guards": true,
+      "ambient": ["Ici, on ôte son orgueil à l’entrée, comme ses chaussures à la porte.", "Le temple n’est pas un décor : c’est une maison, et on y est invité."],
+      "talk": {
+        "text": "Om Swastiastu. Je veille sur le chemin du temple et sur ceux qui le suivent.",
+        "choices": [
+          { "label": "Comment se comporter ?", "reply": "Un sarong à la taille, une voix basse, et la permission de rester en retrait." },
+          { "label": "Pourquoi tant de singes ?", "reply": "Ils sont les gardiens depuis toujours. On ne les nourrit pas : ils choisissent leurs invités." }
+        ]
+      },
+      "soul": {
+        "job": "guide du temple",
+        "does": "Je prête les sarongs, je montre le chemin et je rappelle qu’on baisse la voix. Le reste, le lieu le fait tout seul.",
+        "from": "De ce village. Ma famille prend son tour pour les fêtes du temple.",
+        "temper": [0.7, 0.9, 0.5, 0.5],
+        "likes": ["temple", "village"],
+        "ties": { "dewa": ["tante", 0.8, "Dewa m’a appris les pas du kecak et la patience. Je n’ai gardé qu’un des deux."], "arya": ["voisin", 0.7, "Arya salue le temple avant de descendre à l’eau. C’est bien."] },
+        "about": {
+          "temple": "Le temple regarde le sud-ouest, là où la mer est la plus grande. Il garde l’île de ce côté-là.",
+          "animaux": "Les singes vivent ici depuis plus longtemps que nous. S’ils te prennent quelque chose, ne tire pas : appelle-moi.",
+          "touristes": "Sarong noué, épaules couvertes, et on ne dépasse pas ceux qui prient. Voilà, tu sais tout."
+        }
+      }
+    },
+    {
+      "id": "dewa",
+      "name": "Dewa",
+      "role": "Ancienne du village",
+      "x": 60,
+      "z": -140,
+      "face": -1.5,
+      "routine": { "work": true },
+      "tone": {
+        "body": "woman",
+        "skin": "light",
+        "hair": "bun",
+        "hairColor": "#cfcac0",
+        "topKind": "kebaya",
+        "top": "#eadfce",
+        "bottomKind": "sarong",
+        "bottom": "#6b3f5a",
+        "sandals": "#3a2a20",
+        "accent": "#f2c14e",
+        "flower": "#e8514a",
+        "role": "elder",
+        "pattern": "batik"
+      },
+      "gauge": 1,
+      "ambient": ["J’ai vu danser le kecak avant qu’il y ait des estrades.", "La falaise nous protège ; nous la protégeons en retour."],
+      "talk": {
+        "text": "Viens, petit. Le soir, le village se rassemble : veux-tu aider ?",
+        "choices": [
+          { "label": "Que raconte la danse ?", "reply": "Une vieille histoire : un prince, une princesse, une armée de singes alliés. On la dit avec la voix." },
+          { "label": "Peut-on regarder sans déranger ?", "reply": "Oui : assis, silencieux, en laissant les premiers rangs aux anciens." }
+        ]
+      },
+      "soul": {
+        "job": "ancienne du village",
+        "does": "Je garde les costumes de la danse et la mémoire des pas. Les deux demandent du fil et du temps.",
+        "from": "De la maison derrière les frangipaniers. J’y suis née, j’y danse encore un peu.",
+        "temper": [0.8, 0.85, 0.6, 0.3],
+        "likes": ["musique", "famille"],
+        "ties": { "nyoman": ["neveu", 0.8, "Nyoman marche trop vite pour un guide. Les visiteurs voient surtout son dos."], "gusti": ["ami", 0.7, "Gusti m’apporte du maïs et repart sans un mot. C’est de l’affection, chez lui."] },
+        "about": {
+          "musique": "Le kecak n’a pas d’instrument : cent voix, assises en rond, et chacune tient son bout de rythme.",
+          "famille": "Mes petites-filles dansent. L’une veut être vétérinaire, l’autre veut être moi. Je conseille vétérinaire.",
+          "village": "Ici, l’eau montait sur nos têtes, dans des jarres. Quand le robinet est arrivé, on a fait une fête de trois jours.",
+          "soir": "Le soir, on danse face au couchant. Le soleil arrive toujours à l’heure, lui."
+        }
+      }
+    },
+    {
+      "id": "gusti",
+      "name": "Gusti",
+      "role": "Paysan",
+      "x": 250,
+      "z": -150,
+      "face": 0.9,
+      "routine": { "work": true },
+      "tone": { "skin": "deep", "hair": "short", "hairColor": "#241812", "topKind": "shirt", "top": "#9a8a62", "bottomKind": "trousers", "bottom": "#4a4034", "sandals": "bare", "accent": "#d9b45c", "gear": "hat", "role": "elder" },
+      "gauge": 2,
+      "shop": { "goods": ["pisang", "keripik"], "dear": 0.9, "zone": "fields", "hello": "Ce que la terre a bien voulu donner cette semaine." },
+      "ambient": ["La terre est sèche : on plante ce qui aime le soleil.", "Les nuages passent sans promettre. On s’y fait."],
+      "talk": {
+        "text": "Om Swastiastu. Avec peu d’eau, on apprend à tout économiser.",
+        "choices": [
+          { "label": "Que cultivez-vous ?", "reply": "Du manioc, du maïs, quelques chèvres. Ce que la pierre veut bien nourrir." },
+          { "label": "La falaise change-t-elle ?", "reply": "Un peu chaque année. Alors on laisse de la place aux arbres et on ne bâtit pas au bord." }
+        ]
+      },
+      "soul": {
+        "job": "paysan",
+        "does": "Du manioc, du maïs, des papayes et trois chèvres. Sur cette terre-là, on ne fait pas pousser : on demande.",
+        "from": "De la colline d’en face. La terre y est aussi sèche, mais c’est la mienne.",
+        "temper": [0.5, 0.9, 0.35, 0.65],
+        "likes": ["animaux", "meteo"],
+        "ties": { "luh": ["cliente", 0.7, "Luh vend mes papayes plus cher que moi. Elle sourit mieux, il faut dire."], "dewa": ["amie", 0.7, "Dewa connaît toutes les chansons de semis. Je les chante faux, le maïs s’en remet."] },
+        "about": {
+          "animaux": "Une chèvre, ça mange tout sauf ce que tu lui donnes.",
+          "meteo": "Ici, la pluie se mérite. Quand elle vient, on s’arrête tous pour l’écouter.",
+          "riz": "Du riz, ici ? La pierre boit tout. On l’achète à ceux d’en bas, et on leur vend du soleil.",
+          "travail": "On pose les murets à la main, sans ciment. Mon grand-père en a fait la moitié, moi un quart."
+        }
+      }
+    }
+  ],
+  "regulars": [],
+  "extras": [],
+  "experts": {
+    "surf": "arya",
+    "mer": "arya",
+    "marche": "luh",
+    "animaux": "luh",
+    "temple": "nyoman",
+    "touristes": "nyoman",
+    "musique": "dewa",
+    "famille": "dewa",
+    "village": "dewa",
+    "soir": "dewa",
+    "meteo": "gusti",
+    "riz": "gusti",
+    "travail": "gusti"
+  },
+  "sayings": {
+    "clothes": "au Kios Baju, à côté du marché de Canggu",
+    "where": { "text": "Tu cherches quoi, exactement ? Le temple, la falaise, quelqu’un ?", "suggest": ["Où est le temple ?", "Où est la falaise ?", "Où est Arya ?"] },
+    "price": "Pour les fruits, vois Luh.",
+    "feeds": "luh",
+    "hungry": ["Luh ouvre des cocos, et ses bananes tiennent au ventre."],
+    "eaten": "Pas encore ? Alors passe voir Luh.",
+    "advice": {
+      "day": ["Va regarder la mer depuis la falaise, et compte les vagues avant de compter les photos."],
+      "golden": ["Va vers le temple avec un sarong. À cette heure-ci, la pierre devient orange."],
+      "evening": ["Demande à Dewa ce qui se prépare. Le soir, c’est toujours elle qui sait."]
+    }
+  }
+}

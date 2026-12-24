@@ -2273,9 +2273,9 @@ function makeKit() {
       const a = lists[name];
       if (a) a.push(x, y, z, scale, rot, type, tint);
     },
-    pack() {
+    pack(without = []) {
       const out = {};
-      for (const [k, v] of Object.entries(lists)) if (v.length) out[k] = new Float32Array(v);
+      for (const [k, v] of Object.entries(lists)) if (v.length && !without.includes(k)) out[k] = new Float32Array(v);
       return out;
     },
   };
@@ -2950,7 +2950,7 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
     trees,
     props: props ? props.pack() : {},
     posts: new Float32Array(posts || []),
-    kit: kit.pack(),
+    kit: kit.pack(walk ? ['cable'] : []),                 // on foot, one sees that those hang from nothing: the poles have wires of their own (furniture.js)
     lanes: { coords: new Float32Array(lanes), starts: new Uint32Array(laneStarts), kinds: new Uint8Array(laneKinds),
              lift: new Float32Array(laneLift), double: new Uint8Array(laneDouble) },
     pick: { heights, bases, starts, ranges, coords: new Float32Array(coords) },
