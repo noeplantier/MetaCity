@@ -89,12 +89,13 @@ export class Crowd {
   }
 
   /// Everyone's place at `now` (ms), as the crew wants them. `visitor`: [x, z]; `source`: the traffic; `spoken`: the key of
-  /// whoever the visitor is talking to, who stands still and faces them; `speaking`: it is their turn.
-  step(now, visitor, source = null, spoken = null, speaking = true) {
+  /// whoever the visitor is talking to, who stands still and faces them; `speaking`: it is their turn;
+  /// `duty`: those who have something to do in the street (streetlife.js), who are strangers like the rest.
+  step(now, visitor, source = null, spoken = null, speaking = true, duty = []) {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000, out = [];
     this.last = now;
     const near = (x, z, r) => Math.hypot(x - visitor[0], z - visitor[1]) < r;
-    const add = (p, i, state, pace) => out.push({ npc: p.npc, x: p.at.x, z: p.at.z, heading: p.at.heading, state, pace, phase: p.phase, t: t + i * 1.7, load: p.load, shade: p.shade, hail: p.wave && t - p.wave < 1.6 ? Math.sin((t - p.wave) / 1.6 * Math.PI) ** 0.6 : 0 });
+    const add = (p, i, state, pace) => out.push({ npc: p.npc, x: p.at.x, z: p.at.z, heading: p.at.heading, state, pace, phase: p.phase, t: t + i * 1.7, load: p.load, shade: p.shade, hail: p.wave && t - p.wave < 1.6 ? Math.sin((t - p.wave) / 1.6 * Math.PI) ** 0.6 : 0, ...p.more });
 
     if (this.way.total) {
       const waiting = this.procession.some(w => w.at && near(w.at.x, w.at.z, 1.4));             // they let you by
@@ -118,7 +119,7 @@ export class Crowd {
       }
     }
     for (const [key, p] of this.met) if (p.seen !== now && now - p.seen > 8000) this.met.delete(key);
-    this.passers = this.passers.filter(Boolean);
+    this.passers = this.passers.filter(Boolean).concat(duty);
     this.passers.forEach((p, i) => add(p, i + 23, p.state, p.pace));
     return out;
   }
@@ -155,7 +156,7 @@ export class Crowd {
 
   /// Those one may speak to, for folk.js.
   strangers() {
-    return this.passers.map(p => ({ key: p.key, x: p.at.x, z: p.at.z, seed: p.seed, local: !!p.who.local, who: p.who, name: called(p.who, p.seed) }));
+    return this.passers.map(p => ({ key: p.key, x: p.at.x, z: p.at.z, seed: p.seed, local: !!p.who.local, who: p.who, base: p.base, name: called(p.who, p.seed) }));
   }
 
   /// What the procession holds, once the crew has posed it: on the heads, and between the hands.

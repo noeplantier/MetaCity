@@ -1679,3 +1679,71 @@ test('the shape of a body: nothing moves at zero, the hands and the head stay, m
   assert.ok(wide(thin, 3, 1.24) < wide(still, 3, 1.24) && wide(thin, 0, 1.04) < wide(still, 0, 1.04));
   for (const A of [strong, round, thin]) for (let i = 0; i < n; i++) { const y = still[i * 3 + 1]; assert.equal(A[i * 3 + 1], y); if (bone[i] === 2 || y < 0.12) assert.ok(A[i * 3] === still[i * 3] && A[i * 3 + 2] === still[i * 3 + 2], 'head and feet'); if ([7, 8].includes(bone[i])) assert.ok(A[i * 3] > 0, 'the legs do not cross'); }
 });
+
+test('a street dog: one closed skin on its bones, feet that stay where they are put, and every posture a real one', async () => {
+  const [{ BONES, BUILDS, dogMesh }, { Body, POSTURES, gaitOf }] = await Promise.all(['dogform', 'dogmotion'].map(n => import(`../web/js/${n}.js`)));
+  for (const build of Object.keys(BUILDS)) {
+    const m = dogMesh(build, 3), f = new Float32Array(m.vertices.buffer), b = m.vertices, edges = new Map(); let top = 0;
+    for (let i = 0; i < m.points; i++) { for (let q = 0; q < 3; q++) assert.ok(Number.isFinite(f[i * 7 + q])); top = Math.max(top, f[i * 7 + 1]); const at = i * 28 + 20; for (let q = 0; q < 4; q++) assert.ok(b[at + q] < BONES || !b[at + 4 + q], 'a bone it has'); assert.ok(Math.abs(b[at + 4] + b[at + 5] + b[at + 6] + b[at + 7] - 255) < 6, 'held by its bones, all of it'); }
+    assert.ok(top > 0.3 && top < 0.95 && m.count / 3 < 5000 && m.index.every(i => i < m.points), `${build}: ${top.toFixed(2)} m, ${m.count / 3} triangles`);
+  }
+  const flat = () => 0, legs = v => { const b = new Body(0.3); let z = 0, last = null, slide = 0, held = 0; for (let i = 0; i < 300; i++) { z -= v / 60; b.pose({ x: 0, z, heading: 0, posture: 'walk', speed: v }, 1 / 60, flat); const now = b.feet.map(p => [p.x, p.z, p.lift]); if (i > 60) now.forEach((p, k) => { if (!p[2] && !last[k][2]) { held++; slide = Math.max(slide, Math.hypot(p[0] - last[k][0], p[1] - last[k][1])); } }); last = now; } return [slide, held]; };
+  for (const v of [0.6, 1, 2.2, 5]) { const [slide, held] = legs(v); assert.ok(slide < 1e-4 && held > 100, `at ${v} m/s a foot slides ${slide}`); }
+  assert.ok(gaitOf(5).rate > gaitOf(1).rate, 'quicker steps when it runs');
+  for (const posture of Object.keys(POSTURES)) { const b = new Body(0.7); for (let i = 0; i < 240; i++) b.pose({ x: 3, z: 4, heading: 2, posture, speed: 0 }, 1 / 60, flat); assert.ok([...b.bones].every(v => Number.isFinite(v) && Math.abs(v) < 3), posture); }
+});
+
+test('dogs lead their own lives: they sleep off the road, keep about home, make way, and come to a table', async () => {
+  const { Fauna } = await import('../web/js/animals.js'), noise = [], wheels = [];
+  let state = 5; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
+  try {
+    const s = { s: { x: 60, z: 60 }, open: (x, z) => Math.hypot(x - 3, z) > 0.8, land: () => true, kerb: (x, z) => 2 - Math.abs(z - 9), w: { solid: () => false, ground: () => 0, sea: () => false, traffic: { close: wheels } }, sound: { play: n => noise.push(n) } };
+    const f = new Fauna(s, [{ kind: 'dog', at: [0, 0], n: 3, r: 14 }, { kind: 'chicken', at: [30, -8], n: 2, r: 4 }]); f.settle([[-20, 9, 0.4]]);
+    assert.ok(f.pack.length === 4 && f.items().length === 2 && f.items(true).length === 6, 'the kennel draws them, the flat pictures only where there is none');
+    const seen = new Set(); let now = 0;
+    const live = (seconds, each = () => {}) => { for (let i = 0; i < seconds * 30; i++) { now += 1000 / 30; const was = f.pack.map(a => [a.x, a.z]); f.step(1 / 30, now); f.pack.forEach((a, k) => { seen.add(a.act); assert.ok(Math.hypot(a.x - was[k][0], a.z - was[k][1]) < (now < 100 ? 12 : 0.4), 'no leaps'); if (a.act === 'sleep') assert.ok(s.kerb(a.x, a.z) <= 0, 'asleep on the road'); assert.ok(Math.hypot(a.x - a.home[0], a.z - a.home[1]) < 40); }); each(); } };
+    live(600); for (const act of ['sleep', 'lie', 'sit', 'sniff', 'stroll']) assert.ok(seen.has(act), `none was ever seen to ${act}`);
+    const d = f.pack[0]; Object.assign(d, { x: 0, z: 9, goal: null, act: 'stand', wait: 20, going: 0 }); s.s.x = 0; s.s.z = 20;
+    const car = { px: -14, pz: 9, hx: 1, hz: 0, speed: 7, cruise: 7, kind: 0 }; wheels.push(car); let least = 9; live(4, () => { car.px += 7 / 30; least = Math.min(least, Math.hypot(d.x - car.px, d.z - car.pz)); }); wheels.length = 0;
+    assert.ok(least > 0.8, `it lets the car go over it (${least.toFixed(2)} m)`);
+    assert.ok(noise.every(n => n === 'bark'));
+  } finally { Math.random = chance; }
+});
+
+test('the people of a street: each where their work is, off the road, the same ones each time, and only where a town asks for them', async () => {
+  const [{ tidy }, { LIVING, Streetlife, curve, places }, { Traffic, KINDS: MOVERS }] = await Promise.all(['tidy', 'streetlife', 'traffic'].map(n => import(`../web/js/${n}.js`)));
+  const town = JSON.parse(fs.readFileSync(new URL('../web/data/cities/canggu.json', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(town.living).sort(), Object.keys(LIVING).sort(), 'a number nobody reads, or one that is missing'); assert.ok(places);
+  const row = (x, z, turn = 0) => [x, 0, z, 1, turn, 1, 0.5], south = Math.PI, stalls = Array.from({ length: 12 }, (_, i) => -275 + i * 50);
+  const make = () => ({ pick: { heights: new Float32Array([5]), starts: new Uint32Array([0, 4]), coords: new Float32Array([-5, -14, 5, -14, 5, -6, -5, -6]) }, lanes: { coords: new Float32Array([-300, 0, 300, 0]), starts: new Uint32Array([0, 2]), kinds: new Uint8Array([3]) }, trees: new Float32Array(0),
+    props: { warung: new Float32Array(stalls.flatMap(x => row(x, 6.4, south))), gate: new Float32Array(stalls.slice(0, 11).flatMap(x => row(x + 25, 8, south))), scooter: new Float32Array(stalls.flatMap(x => [0, 0.72, 1.44, 2.16, 2.88].flatMap(k => row(x + 9 + k, 6.2, south)))) } });
+  const all = { ...town.living, sellers: 1, stools: 1, benches: 1, riders: 1, attendants: 1, workers: 1, talkers: 1, dogs: 40 }, lay = living => { const geo = make(); tidy(geo, () => 0, { minX: -300, maxX: 300, minZ: -60, maxZ: 60 }, { rules: { ...town.disorder, construction: 30 }, living, keep: [[-25, 6, 9]] }); return geo; };
+  const a = lay(all), kinds = Object.groupBy(a.street.posts, p => p.kind); assert.deepEqual(a.street, lay(all).street, 'the same town twice'); assert.equal(lay(null).street, undefined, 'a town that says nothing has nobody more');
+  for (const k of ['seller', 'table', 'rider', 'minder', 'site', 'chat']) assert.ok(kinds[k]?.length, `nobody to ${k}`); assert.ok(a.street.stops.length > 3 && a.street.dogs.length > 3);
+  for (const p of a.street.posts) for (const q of p.people) { assert.ok(Math.abs(q.z) > 3.2, `${p.kind} on the road at ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`); assert.ok(Number.isFinite(q.h) && !(Math.abs(q.x) < 5 && q.z > -14 && q.z < -6)); }
+  for (const s of a.street.stops) assert.ok(Math.abs(s.z) > 3.6 && Math.abs(s.dx) > 0.9, 'a scooter stops along the street, off it');
+  assert.ok(!a.street.posts.some(p => Math.hypot(p.x + 25, p.z - 6) < 9 && p.kind !== 'minder'), 'where the story needs room');
+  // the bend a scooter takes leaves one way and arrives the other, at an even pace
+  const c = curve({ x: 0, z: 0, dx: 1, dz: 0 }, { x: 10, z: 4, dx: 1, dz: 0 }), from = c.at(0), to = c.at(1); assert.ok(Math.hypot(from.x, from.z) < 1e-6 && Math.hypot(to.x - 10, to.z - 4) < 1e-6 && from.dx > 0.99 && to.dx > 0.99 && c.length > 10.7 && c.length < 12);
+  for (let u = 0.1; u <= 1; u += 0.1) { const p = c.at(u), q = c.at(u - 0.1); assert.ok(Math.abs(Math.hypot(p.x - q.x, p.z - q.z) - c.length / 10) < 0.05); }
+
+  // two minutes of it, with the viewer's own traffic
+  let state = 11; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+  const T = new Traffic(a.lanes, { city: 'denpasar', districtId: 'canggu', ground: () => 0 }), whistles = [], scooter = MOVERS.indexOf('scooter');
+  for (let k = 0; k < 14; k++) T.items.push({ kind: scooter, path: T.paths[0], s: 20 + k * 40, dir: k % 2 ? 1 : -1, seg: 1, scale: 1 + k / 100, speed: 6, cruise: 6, side: 0, rgb: [1, 1, 1] });
+  const walkers = Array.from({ length: 30 }, (_, k) => ({ kind: MOVERS.indexOf('person'), path: T.paths[0], s: 1 + k * 0.2, dir: 1, seg: 1, scale: 0.9 + k / 200, speed: 1.2, side: 5.8, rgb: [1, 1, 1] })); T.items = T.items.filter(i => i.kind === scooter && i.cruise).concat(walkers);
+  T.lists[MOVERS.indexOf('person')] = { total: 30, near: { data: new Float32Array(30 * FLOATS), count: 0 }, far: { data: new Float32Array(30 * FLOATS), count: 0 } }; T.lists[scooter] = { total: 20, near: { data: new Float32Array(400 * FLOATS), count: 0 }, far: { data: new Float32Array(400 * FLOATS), count: 0 } };
+  const you = [75, 3.8], story = { open: (x, z) => Math.abs(z) < 5.6, w: { traffic: T }, cam: { yaw: 0 }, sound: { play: n => whistles.push(n) } }, L = new Streetlife(story, a.street, { WARDROBE, stranger }, { ...all, calls: 30, crossings: 30, walkers: 12 }, dice);
+  const was = new Map(), did = { in: 0, wait: 0, out: 0, over: new Set(), signal: 0 }, about = i => Math.hypot(i.px - you[0], i.pz - you[1]) < 105; let people = [];
+  T.eye = [75, 2, 3]; for (let k = 1; k <= 120 * 20; k++) {
+    T.step(0.05, null, 1); const calls = new Set(L.calls.keys()); people = L.step(0.05, k * 50, you, null, true, 14);
+    for (const v of T.items) { const p = was.get(v); if (p && v.kind === scooter && Math.hypot(v.px - you[0], v.pz - you[1]) < 90) assert.ok(Math.hypot(v.px - p[0], v.pz - p[1]) < 1.2, 'a scooter leaps'); was.set(v, [v.px, v.pz]); }
+    for (const c of L.calls.values()) { if (!calls.has(c.item)) did.in++; if (c.state === 'wait') { did.wait++; assert.ok(Math.hypot(c.item.spot.x - c.at.x, c.item.spot.z - c.at.z) < 0.4); } if (c.state === 'out') did.out++; }
+    for (const p of L.crossing) did.over.add(p); if (people.some(p => p.state === 'signal')) did.signal++;
+  }
+  assert.ok(did.in >= 2 && did.wait > 100 && did.out > 10, `scooters pull in and set off again: ${JSON.stringify({ ...did, over: did.over.size })}`);
+  assert.ok(did.over.size >= 3 && walkers.every(p => p.over || p.speed > 1), 'people cross, and walk on at their own pace'); assert.ok(walkers.filter(about).length >= 6, `${walkers.filter(about).length} people about`);
+  assert.ok(people.length > 5 && people.length < 20 && new Set(people.map(p => p.key)).size === people.length); for (const p of people) assert.ok(p.npc.tone.skin && Number.isFinite(p.at.heading) && (!p.home.seat || p.more.sits), p.key);
+  const s = people.find(p => p.post.kind === 'seller'), told = L.step(0.05, 121000, you, s.key, true).find(p => p.key === s.key); assert.ok(told.state === 'talk' && told.more.gaze.x === you[0], 'they stop what they do and look at who speaks to them');
+  assert.ok(soulOf(s.base, s.seed, true).does && s.base.what.startsWith('la personne'));
+});

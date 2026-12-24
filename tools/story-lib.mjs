@@ -72,7 +72,7 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
     chrome.kill();
     server.close();
     await sleep(600);
-    fs.rmSync(profile, { recursive: true, force: true });
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });      // Chrome may still be writing its last files
   };
   return { base, run, send, goto, until, shot, key, hold, close, errors, logs, sleep };
 }
