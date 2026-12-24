@@ -265,7 +265,7 @@ try {
                        return q > 0 && Math.hypot(x - S.s.x, z - S.s.z) < 60
                          && Math.abs((m[0] * x + m[4] * y + m[8] * z + m[12]) / q) <= 1 && Math.abs((m[1] * x + m[5] * y + m[9] * z + m[13]) / q) <= 1;
                      };
-                     let count = S.fauna.items().filter(a => seen(a.x, a.y + 0.3, a.z)).length;
+                     let count = S.fauna.items(true).filter(a => seen(a.x, a.y + 0.3, a.z)).length;
                      for (const [name, model] of S.stage.layer.models) {
                        if (/^(man|woman|paving|sprout|udeng|hat|cap|flower)/.test(name)) continue;
                        // as the build itself decides what to draw; older builds went by the middle of a model's copies

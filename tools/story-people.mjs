@@ -75,6 +75,17 @@ export async function people(root, check) {
     await meet('luh'); await R(`${$('story-talk-mic')}.click()`); await t.sleep(200); await R(`${$('story-talk-ear')}.querySelector('button').click()`); await t.sleep(150);
     check('voice: consent can be taken back', await R('__ear.open') === 0 && !await R(`localStorage.getItem('mc-story-voice')`));
 
+    // ---- the street: those who work, eat and wait in it, and its dogs
+    await R(`(() => { const s = __story; s.close(); s.s.x = 268; s.s.z = 826; s.w.redraw(); })()`);
+    check('street: the stalls are kept and people sit at their tables', await t.until(`(() => { const k = new Set((__story.streetlife?.about || []).map(p => p.post.kind)); return k.has('seller') && k.has('table') && __story.stage.company.passers.filter(p => p.duty).length >= 6; })()`, 8000), await R(`JSON.stringify(__story.streetlife?.about.map(p => p.post.kind + ':' + p.act))`));
+    check('street: each with a body of their own, seated on what they sit on', await t.until(`__story.crew.list.filter(p => p.person && p.body && p.near).length >= 4`, 15000) && await R(`__story.stage.company.passers.filter(p => p.duty && p.home.seat).every(p => p.more.sits.h === p.home.seat)`));
+    await R(`(() => { const s = __story, p = s.streetlife.about.find(p => p.post.kind === 'rider') || s.streetlife.about[0]; s.drive.offer = s.play.offer = () => null; s.city.offer = () => null; const at = [[0, 1.2], [1.2, 0], [-1.2, 0], [0, -1.2], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].map(([a, b]) => [p.at.x + a, p.at.z + b]).find(q => s.open(...q)); [s.s.x, s.s.z] = at; s.heading = s.cam.yaw = Math.atan2(p.at.x - at[0], -(p.at.z - at[1])); s.w.redraw(); })()`); await t.sleep(400);
+    await t.hold('KeyE', 40); await t.sleep(300); const trade = await write('c’est quoi ton métier ?');
+    check('street: one may talk with them, about what they do', trade.length > 12 && await R('!!__story.talking?.folk'), `${await name()}: ${trade}`); await R('(delete __story.city.offer, __story.close())');
+    check('street: one does not walk through them', await R(`(() => { const s = __story, x = s.s.x, z = s.s.z, all = s.streetlife.about.filter(p => s.open(p.at.x, p.at.z)); const ok = all.length > 0 && all.every(p => { s.s.x = p.at.x + 0.9; s.s.z = p.at.z; return !s.free(p.at.x + 0.3, p.at.z); }); s.s.x = x; s.s.z = z; return ok; })()`));
+    check('street: they cost next to nothing', await R(`(() => { const s = __story, L = s.streetlife, t = performance.now(); for (let i = 0; i < 300; i++) L.step(1 / 60, s.now, [s.s.x, s.s.z]); return (performance.now() - t) / 300; })()`) < 0.5);
+    check('street: dogs lie about in the town, none of them on the carriageway', await R(`(() => { const s = __story, p = s.fauna.pack; return p.length > 15 && p.filter(d => d.placed).every(d => !['sleep', 'lie'].includes(d.act) || !(s.kerb(d.x, d.z) > 0)); })()`), await R(`(() => { const s = __story; return s.fauna.pack.length + ' dogs ' + JSON.stringify(s.fauna.pack.filter(d => d.placed && s.kerb(d.x, d.z) > 0).map(d => [d.act, +s.kerb(d.x, d.z).toFixed(2), +d.x.toFixed(1), +d.z.toFixed(1)])); })()`));
+
     // ---- kept, and gone
     await R('__story.save()'); await t.goto(t.base + '?story=1&town=Canggu'); await t.until('!!window.__story?.lives', 60000);
     check('people: they remember after a reload', await R(`__story.s.social.me.name === 'Noé' && __story.s.social.bonds.nyoman.met`));

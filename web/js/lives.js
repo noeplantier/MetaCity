@@ -465,7 +465,7 @@ export class Lives {
     for (const p of this.story.stage?.company?.passers || []) {
       if (p.says && now > p.says.until) p.says = null;
       if (p.asked > now || Math.hypot(p.at.x - you.x, p.at.z - you.z) > 4.5 || this.story.talking) continue;
-      p.asked = now + 60000; p.soul ||= soulOf(null, p.seed, !!p.who.local, p.who.tone.body === 'woman');
+      p.asked = now + 60000; p.soul ||= soulOf(p.base || null, p.seed, !!p.who.local, p.who.tone.body === 'woman');
       if (this.dice() > p.soul.temper.warm * 0.7) continue;
       p.wave = now / 1000;
       const line = hailing({ regard: this.story.bonds?.s.rep || 0, soul: p.soul, sky: HOURS[this.sky], me: {}, known: false }, this.dice);

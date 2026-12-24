@@ -2103,7 +2103,7 @@ function varied(id, look) {
 const ownOf = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 export class Crew {
-  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; }
+  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; this.wants = new Map(); this.sewing = 0; }
 
   /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
   setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.world.redraw?.(); }
@@ -2116,11 +2116,18 @@ export class Crew {
 
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
-  bodyFor(id, look, mobile, away = 0) {
+  bodyFor(id, look, mobile, away = 0, gap = away) {
     const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
-    if (!this.bodies.has(key)) {
-      this.bodies.set(key, null);
+    if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
+    return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again
+  }
+
+  /// Bodies are cut and sewn one after the other: the nearest of those wanted goes first, two at a time.
+  sew() {
+    for (const [key, { away, id, look, mobile }] of [...this.wants].sort((a, b) => a[1].gap - b[1].gap)) {
+      if (this.sewing >= 2) break;
+      this.bodies.set(key, null); this.sewing++;
       (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
@@ -2129,9 +2136,9 @@ export class Crew {
         this.bodies.set(key, made); this.last.set(id, made);
         this.forget(mobile ? 6 : 10);
         this.world.redraw?.();
-      });
+      }).finally(() => { this.sewing--; });
     }
-    return away ? null : this.bodies.get(key) || this.last.get(id) || null;
+    this.wants.clear();
   }
 
   /// Keeps the `most` bodies seen last: two or three megabytes each, and a fraction of a second to make again.
@@ -2206,7 +2213,7 @@ export class Crew {
       const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
       const surprise = a.state === 'startle' ? 0.9 : a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
-      let body = near ? this.bodyFor(dress, look, mobile) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
+      let body = near ? this.bodyFor(dress, look, mobile, 0, away) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
       if (body) { body.used = now; (this.models ||= {})[look.body === 'woman' ? 'woman' : 'man'] = body.away || body; }
       else if (human(look) && now - (m.asked ??= now) < 9000) {          // still being cut and sewn: someone alike from afar, no one from close by
         const alike = !near && this.models?.[look.body === 'woman' ? 'woman' : 'man'];
@@ -2231,6 +2238,7 @@ export class Crew {
         build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
       });
     }
+    this.sew();
     this.list.push(...others);
   }
 
@@ -2300,6 +2308,7 @@ export class Crew {
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
     each(shade, true, casts);
     gl.depthFunc(depthTest); gl.disable(gl.BLEND);
+    this.kennel?.draw(renderer, frame);                            // the dogs (kennel.js)
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);
   }

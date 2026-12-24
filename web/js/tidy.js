@@ -7,6 +7,7 @@
 
 import { Obstacles, footprint } from './obstacles.js';
 import { Disorder, rough } from './disorder.js';
+import { places } from './streetlife.js';
 import { wareShapes } from './streetware.js';
 import { mend, unslab, stations } from './roads.js';
 
@@ -41,7 +42,7 @@ const within = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return b.r ? dx 
 /// `rules`: how untidy this town is (disorder.js); with them it also writes geo.wares, what lies about in the streets, by
 /// name like geo.props; geo.worn, the ground worn bare; and geo.park(items, kinds), for the traffic's parked vehicles.
 /// `keep`: places to leave clear, [x, z, radius].
-export function tidy(geo, ground, area = null, { rules = null, keep = [] } = {}) {
+export function tidy(geo, ground, area = null, { rules = null, living = null, keep = [] } = {}) {
   const beyond = (x, z) => area !== null && (x < area.minX - 80 || x > area.maxX + 80 || z < area.minZ - 80 || z > area.maxZ + 80);
   const { pick } = geo, houses = new Cells(), streets = new Cells(), solid = new Cells(), done = {};
   const count = (name, what) => { (done[name] ||= { moved: 0, cut: 0, out: 0 })[what]++; };
@@ -195,6 +196,7 @@ export function tidy(geo, ground, area = null, { rules = null, keep = [] } = {})
   geo.props = props; geo.trees = new Float32Array(kept);
   if (mess) {
     mess.verges(ways);
+    if (living) { geo.street = { rules: living, ...places(living, lend, rowsOf, wares, ways) }; done.street = { posts: geo.street.posts.length, stops: geo.street.stops.length, dogs: geo.street.dogs.length }; }
     geo.wares = Object.fromEntries(Object.entries(wares).map(([name, rows]) => [name, new Float32Array(rows)])); geo.worn = mess.worn;
     geo.park = (items, kinds) => mess.park(items, kinds);
     done.wares = Object.fromEntries(Object.entries(wares).map(([name, rows]) => [name, rows.length / 7]));

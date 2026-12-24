@@ -12,6 +12,7 @@ import { Wellbeing } from './wellbeing.js';
 import { shapeOf, vitals } from './vitals.js';
 import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
+import { Kennel } from './kennel.js';
 import { Atlas } from './atlas.js';
 import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
@@ -24,7 +25,8 @@ import { plain, understand } from './parley.js';
 import { TalkBox } from './talkbox.js';
 import { EASY, RUN, WALK } from './gait.js';
 import { held, LASTS } from './gestures.js';
-import { Crowd } from './crowd.js';
+import { Crowd, WARDROBE, stranger } from './crowd.js';
+import { Streetlife } from './streetlife.js';
 import { Obstacles } from './obstacles.js';
 
 const $ = id => document.getElementById(id);
@@ -188,6 +190,9 @@ export class Story {
     if (shore && x <= shoreX(shore, z) + 14) return false;
     return !(this.town.sea && SEA_RING.some(([ox, oz]) => this.w.sea(x + ox, z + oz)));
   }
+
+  /// Metres from (x, z) to the edge of the nearest carriageway, positive on it; null until the streets are drawn.
+  kerb(x, z) { return this.stage?.field?.road(x, z) ?? null; }
 
   /// The x of the waterline at depth z; the sea is west of it. A town without a measured shore has none.
   shoreline(z) { return this.town.shore ? shoreX(this.town.shore, z) : -Infinity; }
@@ -593,7 +598,7 @@ export class Story {
     this.held = d < reach - 0.01 ? { d, x, z } : null;
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
-    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5] };
+    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4) };       // held in by a wall, the lens must not cut through them
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
   }
 
@@ -1023,7 +1028,7 @@ export class Story {
     }
     if (!this.lives && this.stage.ready && this.town.scene.life) {           // the places stand: people may start living among them
       this.lives = new Lives(this);
-      this.stage.walkers.push(...this.lives.regulars);
+      this.stage.company.walkers.push(...this.lives.regulars);
       this.stage.company.standing = this.lives.people.map(p => p.b);
     }
     const actors = this.actors(), speaking = this.speaking, extras = (this.stage.extras || []).map((p, i) => {          // the crew draws them too, with a body as fine as the neighbours'
@@ -1041,9 +1046,16 @@ export class Story {
       this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
       if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
-    const others = this.stage.company.step(this.now, [this.s.x, this.s.z], this.w.renderer().trafficSource, this.talking?.folk?.key, speaking);
+    const you = [this.s.x, this.s.z], spoken = this.talking?.folk?.key;
+    if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, { WARDROBE, stranger }, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
+    const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
+    const duty = this.streetlife?.about; if (duty && this.stage.duty !== duty) { this.stage.duty = duty; this.stage.walkers = this.stage.company.walkers.concat(duty); }       // nobody walks or rides through them
+    const others = this.stage.company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, this.streetlife?.step(since, this.now, you, spoken, speaking, this.w.renderer().tier?.name === 'mobile' ? 9 : 14));
     if (this.lives) others.push(...this.lives.actors(speaking));
     others.push(...this.city.actors());
+    this.kennel ||= new Kennel(this.w);
+    this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
+    this.crew.kennel = this.kennel;
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
@@ -1099,7 +1111,7 @@ export class Story {
       if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
       place(p.x, p.z, p.heading, p.npc ? p.npc.tone : this.playerTone, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
     }
-    for (const it of this.fauna.items()) if (!(this.crew && SOLID_ANIMALS.has(it.a.kind))) this.placeAnimal(out, view, it);
+    for (const it of this.fauna.items(!this.crew)) if (!(this.crew && SOLID_ANIMALS.has(it.a.kind))) this.placeAnimal(out, view, it);
     return out;
   }
 

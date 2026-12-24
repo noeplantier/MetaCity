@@ -41,7 +41,7 @@ const between = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 
 /// How long each lasts, in seconds; the others go on until something else is done.
 export const LASTS = { eat: 5.2, dine: 5.2, drink: 3, take: 1.35, photo: 1.1 };
-export const GESTURES = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill']);
+export const GESTURES = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig']);
 
 /// Fills posture `p`. `s`: seconds since it began, `t`: a clock that is never quite the same for two people.
 export function gesture(p, state, s, t) {
@@ -87,6 +87,14 @@ export function gesture(p, state, s, t) {
   } else if (state === 'startle') {                                   // back on one's heels, both hands up
     const f = ease(0, 0.14, s) - ease(0.42, 0.8, s);
     set(p, 'r', between(ARMS.rest, ARMS.push, f)); set(p, 'l', between(ARMS.rest, ARMS.push, 0.85 * f)); p.lean = -0.14 * f; p.nod = -0.08 * f;
+  } else if (state === 'signal') {                                    // one arm out to say where, the other beckons, then a flat palm: stop there
+    const c = s % 5.2, stop = ease(3.4, 3.8, c) - ease(4.8, 5.2, c), beat = 0.5 + 0.5 * sin(s * 7.4);
+    p.al = 0.25; p.ol = 1.28 - 0.5 * stop; p.el = 0.14; p.bl = 0; p.wl = -0.4; p.hl = 0;
+    set(p, 'r', between([1.15, 0.12, 0.45 + 1.25 * beat, 0.35, 1.2, 0.2 + 0.3 * beat], [1.5, 0.05, 0.22, 0, -1.45, -1.15], stop)); p.turn = 0.12 * sin(s * 0.9); p.nod = -0.03; p.lean = 0.02;
+  } else if (state === 'dig') {                                       // the blade into the sand, up, and a throw to the side
+    const c = s % 3.1, in_ = ease(0, 0.55, c) - ease(0.9, 1.5, c), up = ease(0.95, 1.6, c) - ease(2.1, 2.9, c), cast = ease(1.45, 1.85, c) - ease(2.15, 3, c);
+    set(p, 'r', ARMS.low); set(p, 'l', ARMS.high); p.lean = 0.3 + 0.24 * in_ - 0.1 * up; p.nod = 0.22; p.twist = 0.55 * cast; p.turn = 0.2 * cast; p.ar += 0.1 * in_ + 0.5 * up; p.er += 0.25 * up; p.al -= 0.12 * in_ - 0.3 * up; p.or += 0.1 * cast;
+    p.tl = 0.42 + 0.12 * in_; p.kl = 0.5 + 0.16 * in_; p.tr = 0.02; p.kr = 0.3 + 0.1 * in_; p.out = 0.17;
   } else if (state === 'traystill') {                                 // a plate about to be set down
     set(p, 'r', ARMS.rest); set(p, 'l', ARMS.plate); const f = ease(0.5, 1.2, s) - ease(1.7, 2.3, s); p.lean = 0.3 * f; p.nod = 0.12 + 0.12 * f; p.al += 0.35 * f; p.el -= 0.2 * f;
   } else {                                                            // palms joined, a small bow of the head: om swastyastu
@@ -120,7 +128,14 @@ const broom = () => model([[0.52, 0.37, 0.2], [0.7, 0.55, 0.3], [0.62, 0.16, 0.1
   for (let k = 0; k < 15; k++) { const a = k * 2.4, w = 0.35 + 0.65 * (k % 5) / 4; rod(o, [[0.012 * Math.cos(a), 0.37, 0.01 * Math.sin(a), 0.0055], [0.1 * w * Math.cos(a), 0.005, 0.045 * w * Math.sin(a), 0.0035]], 1, 4); }
 });
 const fruit = () => model([[0.36, 0.1, 0.2], GREEN], o => { lump(o, 0, 0, 0, 0.031, 0.029, 0.031, 0, 6, 10); lump(o, 0, 0.029, 0, 0.015, 0.005, 0.015, 1, 3, 6); });
-export const HELD_PROPS = { hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
+/// A spade: its blade at the origin, the handle up.
+const spade = () => model([[0.46, 0.32, 0.18], [0.36, 0.37, 0.39], [0.62, 0.55, 0.42]], o => {
+  rod(o, [[0, 0.22, 0, 0.016], [0, 1.16, 0, 0.0145]], 0, 7); rod(o, [[-0.06, 1.17, 0, 0.014], [0.06, 1.17, 0, 0.014]], 0, 6); rod(o, [[0, 0.17, 0, 0.022], [0, 0.32, 0, 0.018]], 1, 7);
+  const rim = [[-0.1, 0.24, 0.018], [-0.105, 0.1, 0.01], [-0.06, 0, 0], [0.06, 0, 0], [0.105, 0.1, 0.01], [0.1, 0.24, 0.018]], dip = [0, 0.13, -0.012];
+  for (let k = 0; k < 6; k++) { const a = rim[k], b = rim[(k + 1) % 6]; quad(o, a, b, dip, dip, 1); quad(o, b, a, dip, dip, 1); }
+  lump(o, 0, 0.1, 0.022, 0.07, 0.085, 0.022, 2, 4, 9);
+});
+export const HELD_PROPS = { hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
 
 /// What is lifted: a bar lies across both palms, a dumbbell in each.
 function weights(a) {
@@ -143,6 +158,9 @@ export function held(actors) {
     if (a.hold === 'hold_broom') {                                     // along the line from one palm to the other, its bristles on the ground
       const low = a.palm[0], high = a.palm[1], d = [high[0] - low[0], high[1] - low[1], high[2] - low[2]], l = Math.hypot(...d) || 1, up = Math.max(0.5, d[1] / l), k = (low[1] - (a.palm.ground ?? low[1] - 0.9)) / up, back = -(d[0] * fx + d[2] * fz) / l, right = (d[0] * -fz + d[2] * fx) / l;
       out.push({ name: a.hold, x: low[0] - d[0] / l * k, y: a.palm.ground ?? low[1] - 0.9, z: low[2] - d[2] / l * k, yaw: a.heading, pitch: Math.asin(clamp(back, -0.9, 0.9)), roll: Math.atan2(-right, up) });
+    } else if (a.hold === 'hold_spade') {                              // the same line, the blade as far below the lower hand as the handle is long
+      const low = a.palm[0], high = a.palm[1], d = [high[0] - low[0], high[1] - low[1], high[2] - low[2]], l = Math.hypot(...d) || 1, k = 0.66 / l, back = -(d[0] * fx + d[2] * fz) / l, right = (d[0] * -fz + d[2] * fx) / l;
+      out.push({ name: a.hold, x: low[0] - d[0] * k, y: low[1] - d[1] * k, z: low[2] - d[2] * k, yaw: a.heading, pitch: Math.asin(clamp(back, -0.95, 0.95)), roll: Math.atan2(-right, Math.max(0.2, d[1] / l)) });
     } else if (plate) out.push({ name: a.hold, x: x + fx * 0.02, y: y + 0.012, z: z + fz * 0.02, yaw: a.heading });
     else if (a.hold === 'hold_phone') { const up = a.state === 'photo'; out.push({ name: a.hold, x: x + fx * 0.012, y: y + 0.035, z: z + fz * 0.012, yaw: a.heading, pitch: up ? 0 : -0.75, roll: up ? Math.PI / 2 : 0 }); }
     else out.push({ name: a.hold, x: x + fx * 0.02, y: y + 0.01, z: z + fz * 0.02, yaw: a.heading, pitch: 0.95 * tip });

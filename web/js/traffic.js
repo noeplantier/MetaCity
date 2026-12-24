@@ -345,7 +345,7 @@ export class Traffic {
   drive(dt) {
     const lanes = this.touched;
     for (const item of this.items) {
-      if (!item.cruise) continue;
+      if (!item.cruise || item.spot) continue;                         // `spot`: the story has it out of its lane (streetlife.js)
       const lane = item.dir > 0 ? (item.path.fwd || (item.path.fwd = [])) : (item.path.rev || (item.path.rev = []));
       if (!lane.length) lanes.push(lane);
       lane.push(item);
@@ -368,7 +368,7 @@ export class Traffic {
         // keep a second and a bit behind the one ahead, and two metres when it stops
         if (lead) target = Math.min(target, Math.max(0, (gap - (LENGTH[lead.kind] + LENGTH[item.kind]) / 2 - 2) / 1.3));
         if (item.path.stops) target = Math.min(target, this.obey(item));
-        if (item.hold) target = 0;
+        if (item.hold || item.wait > this.time) target = 0;
         const change = target - item.speed;
         item.speed += change > 0 ? Math.min(change, 2.5 * dt) : Math.max(change, -6 * dt);
         if (item.speed < 0.05 && target < 0.05) item.speed = 0;
@@ -460,7 +460,7 @@ export class Traffic {
         if (item.t > 1) { item.t -= 1; [item.from, item.to] = [item.to, item.from]; }
         continue;
       }
-      if (!item.speed) continue;
+      if (!item.speed || item.spot) continue;
       item.s += item.dir * item.speed * dt;
       if (item.hi !== undefined) {                                    // a crowd stays about its place
         if (item.s > item.hi) { item.s = item.hi; item.dir = -1; } else if (item.s < item.lo) { item.s = item.lo; item.dir = 1; }
