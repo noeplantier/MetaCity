@@ -65,14 +65,30 @@ function wrap(ctx, text, width) {
   return lines;
 }
 
-function tag(ctx, text, x, y, lift, style) {
+/// Where a name `w` wide goes over the head at (x, top) of a screen `limit` wide: above the names it would lie on, or just below the
+/// HUD's edge, never far from its head. `taken`: those boxes as {l, t, r, b}, a name's with `name`. `sought`: one the story sends
+/// to, who steps out from behind the HUD even further.
+export function namePlace(x, top, w, limit, taken, sought = false) {
+  const left = x > 0 && x < limit ? clamp(x - w / 2, 4, Math.max(4, limit - w - 4)) : x - w / 2;
+  let at = top, down = false;
+  for (let k = 0, on; k < 6 && (on = taken.find(r => left < r.r && left + w > r.l && at < r.b && at + 20 > r.t)); k++) { down ||= !on.name; at = down ? on.b : on.t - 20; }
+  if (Math.abs(at - top) <= 48) return { left, top: at };
+  if (!sought || x < 0 || x > limit) return { left, top };
+  const spot = bubbleSpot(x, top, w, 20, limit, taken);
+  return Math.abs(spot.left - left) + Math.abs(spot.top - top) < 150 ? spot : { left, top };
+}
+
+/// A name over a head, `lift` pixels above the feet at (x, y); `taken` as above, and its own box joins them.
+function tag(ctx, text, x, y, lift, style, taken = [], limit = 1e5) {
   ctx.font = '600 12px -apple-system, system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 16;
+  const w = ctx.measureText(text).width + 16, { left, top } = namePlace(x, y - lift - 20, w, limit, taken, style === 'quest');
+  taken.push({ l: left - 2, t: top - (style === 'quest' ? 28 : 2), r: left + w + 2, b: top + 22, name: true, sought: style === 'quest' });      // the diamond stands on the one to find
   ctx.fillStyle = style === 'quest' ? CORAL : 'rgba(7, 44, 50, 0.84)';
-  pill(ctx, x - w / 2, y - lift - 20, w, 20, 10); ctx.fill();
+  pill(ctx, left, top, w, 20, 10); ctx.fill();
   ctx.fillStyle = style === 'quest' ? '#2b1108' : SAND;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y - lift - 10);
+  ctx.fillText(text, left + w / 2, top + 10);
+  return { x: left + w / 2, top };
 }
 
 /// Where a bubble of size w by h goes: centred over its speaker, or, when that lands under the HUD
@@ -167,7 +183,7 @@ export class Story {
     this.running = false;
     this.speed = 0;                                       // metres per second, on foot
     $('story').hidden = false;
-    document.querySelector('#story-hud small').textContent = 'Island Story · ' + town.name;
+    document.querySelector('#story-hud small').textContent = 'Island Story · ' + (town.short || town.name);
     document.title = 'MetaCity · Island Story — ' + town.name;
     this.bind();
     this.atlas.bind();
@@ -609,7 +625,7 @@ export class Story {
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
     if (w.eaves) eye[1] = Math.min(eye[1], Math.max(eyeLine, w.eaves(eye[0], eye[2]) - 0.1));
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
-    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4) };       // held in by a wall, the lens must not cut through them
+    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4), seen: [x, w.ground(x, z) + 0.95, z, ride ? 2 : 1.2] };       // held in by a wall, the lens must not cut through them; `seen`: the leaves before it part (wild.js)
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
   }
 
@@ -948,9 +964,11 @@ export class Story {
     if (target && target.prop) this.drawProp(ctx, view, target);
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
     for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else if (!f.solid) drawPerson(ctx, f); }
-    for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
-    this.drawVoices(ctx, view);
-    this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), tag);
+    const taken = [...this.hudRects()], sought = f => !!target && target.npc === f.npc.id;                  // the one to find has the first place, then the nearest
+    this.flag = null;
+    for (const f of seen.filter(f => f.npc).reverse().sort((a, b) => sought(b) - sought(a))) this.drawLabels(ctx, f, view, sought(f), taken);
+    this.drawVoices(ctx, view, taken);
+    this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), (...what) => tag(...what, taken, w));
     if (target) this.drawMarker(ctx, view, target);
     if (this.atlas.pin) this.drawMarker(ctx, view, this.atlas.pin, LEAF);
     const errand = this.city.jobs.goal(), cab = this.city.hail.trip?.state === 'here' && this.city.hail.trip.m;
@@ -1089,6 +1107,7 @@ export class Story {
     if (this.stage.rides?.ready) this.stage.rides.list.push(...this.city.rides());
     props.push(...Crowd.loads(others), ...held([...actors, ...others]), ...this.city.gym.things([...actors, ...others]));
     this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
+    this.w.renderer().seen = this.pose.seen;
     this.stage.frame(this.now, this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
@@ -1158,9 +1177,10 @@ export class Story {
     return this.hud;
   }
 
-  drawLabels(ctx, f, view, target) {
+  /// `sought`: the one the story sends to; how far that is stands beside the name.
+  drawLabels(ctx, f, view, sought, taken) {
     const n = f.npc, d = Math.hypot(n.x - this.s.x, n.z - this.s.z), lift = f.h * 1.18;
-    if (d < 45) tag(ctx, n.name, f.x, f.y, lift, target && target.npc === n.id ? 'quest' : 'plain');
+    if (d < 45) { const at = tag(ctx, sought && d > 3 ? `${n.name} · ${Math.round(d)} m` : n.name, f.x, f.y, lift, sought ? 'quest' : 'plain', taken, view.w); if (sought) this.flag = at; }
     if (d < 16 && !this.talking && !this.lives) {
       const line = n.ambient[Math.floor(this.now / 6500 + this.crowd.indexOf(n)) % 2];
       bubble(ctx, line, f.x, f.y - lift - 26, view.w, this.hudRects());
@@ -1168,15 +1188,15 @@ export class Story {
   }
 
   /// What is being said aloud nearby, over the two closest; and the names of the regulars one has met.
-  drawVoices(ctx, view) {
+  drawVoices(ctx, view, taken) {
     const place = (x, z) => { const gy = this.w.ground(x, z), p = this.project(view, x, gy + 2, z); return p.q > 0.5 && p.x > -40 && p.x < view.w + 40 && !this.w.occluded(view.eye, x, gy + 1.6, z) ? p : null; };
     for (const p of this.lives?.regulars || []) {
       if (!this.bonds.known(p.id) || !this.bonds.of(p.id).met || Math.hypot(p.x - this.s.x, p.z - this.s.z) > 22) continue;
       const at = place(p.x, p.z);
-      if (at) tag(ctx, p.soul.name, at.x, at.y, 0, 'plain');
+      if (at) tag(ctx, p.soul.name, at.x, at.y, 0, 'plain', taken, view.w);
     }
     if (this.talking) return;
-    const full = [...this.hudRects()];                     // the second bubble steps aside for the first
+    const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
     for (const v of [...this.city.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
@@ -1189,14 +1209,16 @@ export class Story {
     if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, prop, foot.x, foot.y, foot.y - top.y);
   }
 
-  /// A coral diamond over the place the story asks for, with its distance.
+  /// A coral diamond over the place the story asks for, with its distance; over the name of somebody whose name is written, which has it.
   drawMarker(ctx, view, target, colour = CORAL) {
-    const gy = this.w.ground(target.x, target.z), lift = target.npc ? 2.9 : 2.6;
-    const p = this.project(view, target.x, gy + lift + Math.sin(this.now / 380) * 0.12, target.z);
+    const gy = this.w.ground(target.x, target.z), lift = target.npc ? 2.9 : 2.6, flag = target.npc && colour === CORAL ? this.flag : null;
+    const p = flag ? { q: 1, x: flag.x, y: flag.top - 14 + Math.sin(this.now / 380) * 2 } : this.project(view, target.x, gy + lift + Math.sin(this.now / 380) * 0.12, target.z);
     if (p.q < 0.5 || p.x < 12 || p.x > view.w - 12 || p.y < 12 || p.y > view.h - 12) return;
+    if (flag && this.hudRects().some(r => p.x > r.l && p.x < r.r && p.y - 12 < r.b && p.y + 10 > r.t)) return;      // half behind the card, it says nothing
     ctx.fillStyle = colour; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(p.x, p.y - 10); ctx.lineTo(p.x + 8, p.y); ctx.lineTo(p.x, p.y + 10); ctx.lineTo(p.x - 8, p.y); ctx.closePath();
     ctx.fill(); ctx.stroke();
+    if (flag) return;
     ctx.font = '600 11px -apple-system, system-ui, sans-serif';
     ctx.fillStyle = '#fff6e6'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.shadowColor = 'rgba(0, 30, 36, 0.8)'; ctx.shadowBlur = 4;

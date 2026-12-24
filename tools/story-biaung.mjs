@@ -128,6 +128,8 @@ const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
 
   // back on a hired scooter, from the sign
   await S('(() => { const k = s.town.ways[0]; s.s.x = k.x; s.s.z = k.z; s.w.redraw(); return 1; })()'); await t.sleep(400); say('on foot, the road sign calls a driver', await button() === 'Aller à Pantai Biaung', await button());
+  await press('KeyE', 400); const chosen = await t.run('(() => { const box = document.getElementById("town-scroll").getBoundingClientRect(), on = document.querySelector("#town-scroll .on"), r = on?.getBoundingClientRect(); return JSON.stringify([on?.innerText.split("\\n")[0], !!r && r.top >= box.top && r.bottom <= box.bottom + 1, document.querySelectorAll("#town-foot .fare").length]); })()');
+  say('and its page shows where one is going, with the fares', chosen === '["Pantai Biaung",true,2]', chosen); await S('(s.city.drawer.hide(), 1)');
   await S(`(() => { d.fleet.get('scooter1').hired = true; return 1; })()`); await gate('scooter1'); const tank = await S('d.riding.m.fuel'), back = await roll('Biaung');
   const on = await S('({ id: d.riding?.id || null, fuel: d.riding?.m.fuel, at: s.town.ways[0] && [s.s.x, s.s.z], open: s.w.solid(s.s.x, s.s.z) === false, step: s.s.step, purse: eco.balance })');
   say('on a scooter one is asked, then rides it over', back.word === 'Vers Pantai Biaung' && /8,9 km par le bypass Ngurah Rai/.test(back.card) && back.there && on.id === 'Sanur:scooter1' && on.fuel < tank - 0.5 && on.open && on.step === 1 && on.purse === now.purse, { word: back.word, card: back.card.replace(/\s+/g, ' '), tank, ...on });

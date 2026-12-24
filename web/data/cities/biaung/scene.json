@@ -216,7 +216,7 @@
     ["putin", ["sea", "photo"], 119.07, -107.49, 1.97, { "who": ["elsa", "marijeanne", "tomas"] }],
     ["putin", ["watch", "phone"], 107.6, -110.67, 1.13, { "who": ["tomas"], "me": "Je lis le poteau. Dix flèches, et la mienne n’y est pas", "they": "lit les flèches du poteau" }],
     ["putin", ["tinker"], 122.08, -128.18, -0.44, { "who": ["pakde"], "me": "Je répare une radio. Elle capte déjà la mer, c’est un début", "they": "répare une radio, le nez dessus" }],
-    ["@arik", ["watch", "drink"], 112.55, -123.31, 2.7, { "me": "Je regarde si tout le monde a son café. Il en manque toujours un : le mien", "they": "surveille le jardin" }],
+    ["@arik", ["watch", "drink"], 114.85, -120.09, 2.7, { "me": "Je regarde si tout le monde a son café. Il en manque toujours un : le mien", "they": "surveille le jardin" }],
     ["@arik", ["phone"], 120.63, -127.49, 1.13, { "me": "Je note une réservation. Vingt personnes, et une chanson", "they": "note une réservation" }],
     ["@arik", ["tinker"], 104.64, -115.02, -2.01, { "me": "Je recloue une planche. Le vent et moi, on se relaie", "they": "recloue la clôture" }],
     ["@arik", ["sea"], 116.1, -106.74, 1.97],

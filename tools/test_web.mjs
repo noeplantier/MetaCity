@@ -17,7 +17,7 @@ import { named, of, shown } from '../web/js/town.js';
 import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/js/coast.js';
 import { beer, CEILING, cleared, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
-import { Story } from '../web/js/story.js';
+import { Story, namePlace } from '../web/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
 import { fineShapes } from '../web/js/refine.js';
 import { PLANTS, plant as growShape } from '../web/js/wild.js';
@@ -1122,6 +1122,19 @@ test('the map fits the whole town, and marks every mission, place to do somethin
   assert.deepEqual(marks.map(m => m.kind), ['quest', 'quest', 'act', 'ride', 'npc', 'npc']);
   assert.deepEqual([marks[0].x, marks[0].on, marks[0].text], [9, true, 'back']);       // the mission followed points where its step does
   assert.deepEqual([marks[1].x, marks[1].on, marks[1].sub], [5, false, 'Disponible']);
+  const beyond = { ...story, town: { area }, drive: { marks: () => [[7, 7], [900, 7], [0, -700]] } };
+  assert.deepEqual(marksOf(beyond).filter(m => m.kind === 'ride').map(m => m.x), [7], 'nothing to ride where one cannot go');
+});
+
+test('a name keeps off the HUD and off the names before it, and stays by its head', () => {
+  const card = { l: 6, t: 6, r: 248, b: 228 }, side = { l: 260, t: 6, r: 390, b: 380 }, first = { l: 68, t: 298, r: 132, b: 322, name: true }, at = (x, top, taken, sought) => namePlace(x, top, 60, 390, taken, sought);
+  assert.deepEqual(at(100, 300, [card, side]), { left: 70, top: 300 }, 'room enough: right over the head');
+  assert.deepEqual(at(200, 215, [card]), { left: 170, top: 228 }, 'at the edge of the card: just below');
+  assert.deepEqual(at(110, 300, [first]), { left: 80, top: 278 }, 'above the name it would lie on');
+  assert.equal(at(110, 210, [card, { ...first, t: 226, b: 250 }]).top, 250, 'below the card and the name that is there already');
+  assert.deepEqual(at(100, 60, [card]), { left: 70, top: 60 }, 'behind the card with its head, not dragged away');
+  assert.equal(at(270, 250, [side]).left, 240); assert.equal(at(270, 250, [side], true).left, 200, 'whom one looks for steps out');
+  assert.equal(at(2, 300, []).left, 4, 'whole at the edge of the screen'); assert.equal(at(-40, 300, []).left, -70, 'gone with who is gone');
 });
 
 test('choosing a mission on the map keeps the step of the one left, and gives it back later', () => {

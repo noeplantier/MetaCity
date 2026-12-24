@@ -122,7 +122,9 @@
   `roads.js` `mend()` makes the OpenStreetMap lines drivable (low bridges on the ground, near ends joined, streets cut at houses).
 - On foot, a bridge over water is a street between two low walls: for `?story=1` the worker is asked for Bali with `walk` and
   answers these bridges as lines (`geo.spans`) instead of drawing them; `tidy.js` builds the walls, in every story town.
-  `storyWorld.eaves(x, z)` tells how high the edge of a roof hangs, so that the camera passes under it.
+  `storyWorld.eaves(x, z)` tells how high the edge of a roof hangs, so that the camera passes under it. Leaves between it and
+  whom it follows thin out (`pose.seen` in `story.js`, `uSeen` in `wild.js`). `namePlace` keeps the names over heads off the HUD
+  and off each other. Look at any change of the interface at 390 × 844 too: the card and the buttons cover the top third there.
 - The story suites (`tools/story-*.mjs`) open several browsers at once. On a busy Mac the page then waits for the graphics
   card and checks fail for no reason: run them with `STORY_BROWSERS=1`, which opens one at a time.
 - Who is about in a story town's streets comes from the same file (`streets.living`), read by `web/js/streetlife.js`: `places` finds

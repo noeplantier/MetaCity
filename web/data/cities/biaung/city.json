@@ -1,6 +1,7 @@
 {
   "id": "Biaung",
   "name": "Pantai Biaung",
+  "short": "Biaung",
   "area": { "minX": -330, "maxX": 640, "minZ": -660, "maxZ": 60 },
   "start": { "x": 138, "z": -127.2, "yaw": -2.11 },
   "coast": { "faces": "southeast", "tone": "#4b4845", "surf": 8, "sand": 60, "sea": [400, 100], "breaks": 32, "river": 10 },
