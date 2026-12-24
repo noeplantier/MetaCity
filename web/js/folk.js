@@ -152,6 +152,10 @@ export class Folk {
     if (!bonds) return;
     bonds.meet(c.id);
     if (c.heard) bonds.of(c.id).told = true;
+    // someone who keeps a house says who is who in it
+    const all = this.names(), guests = (this.story.npc?.(c.id)?.introduces || []).filter(id => all[id] && !(bonds.known(id) && bonds.of(id).met)), names = guests.map(id => all[id]);
+    for (const id of guests) bonds.of(id).met = true;
+    if (guests.length) this.story.toast(`${c.soul.name} te présente ${names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' : ''}${names.at(-1)}.`, 5200);
   }
 
   choices(p, c = this.scene(p)) {

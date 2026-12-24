@@ -199,10 +199,16 @@ export const DISHES = {
   betutu: { on: 'ingke', what: [['leg', 2.4, -0.6, 0, '#a35a22'], ['pile', -5, 0.4, 3.6, 3.5, 3.1, RICE, '#fffaf0'], ['bits', 2.6, -5.8, 3, 18, 0.45, TURMERIC, CHILLI], ['pile', -1.6, 6, 2.6, 1.4, 1, LEAFY, '#8fbf5a'], ['bits', 6.4, 4.6, 1.7, 14, 0.45, CHILLI, '#e8c060']] },
   tipat: { on: 'ingke', what: [...[[-3.4, -2.6], [0.4, -3.4], [3.8, -1.6], [-4.4, 1.4], [-0.4, 0.8], [3.4, 2.4], [-1.6, 4.6]].map(([x, z]) => ['disc', x, z, 1.7, 2, '#eee6cc', '#e6dcb8']), ['pile', 0, 0, 5.4, 4.8, 1.5, PEANUT, '#c48a4c'], ['bits', 0, 0, 5.8, 34, 0.5, '#7fae5a', '#e9efd0'], ['bits', 0.6, 0.4, 4.6, 16, 0.4, CHILLI, '#d8a060']] },
   injin: { on: 'bowl', what: [['pile', 0, 0, 6.6, 6.6, 1.2, '#2a1620', '#4a2636'], ['pile', 1.2, -0.4, 3.4, 2.4, 1.5, COCONUT, '#ffffff'], ['bits', -2.6, 2.4, 2.2, 10, 0.5, COCONUT, '#e8dcc0'], ['disc', -3, -2.4, 1.2, 2.2, '#f0d890', '#f6e6b0'], ['disc', -1, -3.6, 1.2, 2.2, '#f0d890', '#f6e6b0']] },
+  serundeng: { on: 'enamel', what: [['pile', -3.6, 0.4, 4, 4, 3.4, RICE, '#fffaf0'], ['leg', 3.6, -2, 0, '#b5702c'], ['bits', 1.6, -1.2, 4.4, 60, 0.5, '#d9a44c', '#b57f30'], ['disc', 4.4, 4.4, 1.6, 0.8, '#9fc070', '#cfe0a0'], ['disc', 2.2, 5.6, 1.6, 0.8, '#9fc070', '#cfe0a0'], ['pile', -4.6, -5, 1.8, 1.5, 0.9, CHILLI, '#d9503a']] },
+  mie: { on: 'enamel', what: [['pile', 0, 0, 6.2, 5.6, 2.6, '#c98f3f', '#e6b765'], ['logs', 0, 0, 5.6, 44, 4.4, 0.22, '#dca550', '#b97c30', 2.2], ['bits', 0, 0, 5.4, 26, 0.5, '#7fae5a', '#e08a4a'], ['disc', 1.8, -1.4, 3.1, 0.8, '#fbf6ea', '#fbf6ea'], ['disc', 2, -1.4, 1.2, 2.4, '#eda52e', '#f2b84a']] },
+  kentang: { on: 'basket', what: [['logs', 0, 0, 5, 52, 5.4, 0.42, '#edc25a', '#d99f38', 3], ['pile', 6.6, 4.4, 1.7, 1.7, 0.9, '#c9402f', '#e06a4a']] },
+  gorengan: { on: 'basket', what: [['logs', 0, 0, 3.8, 9, 7, 1.15, '#d08a34', '#b9702a', 2.4], ['bits', 0, 0, 4.4, 24, 0.5, '#5a3216', '#f3e2c0']] },
+  roti: { on: 'basket', what: [['slices', -2, 0.6, 7.4, 7, 1.5, '#a9682c', '#e2b36a', 0.2], ['slices', 2, -0.8, 7.2, 6.8, 1.5, '#a9682c', '#dca85c', -0.25, 1.6], ['bits', 1.6, -0.8, 3.2, 26, 0.55, '#4a2414', '#f6ecd8', 3.2]] },
+  jagung: { on: 'ingke', what: [['cob', 0, 0, 0.5, '#e3b33a', '#9a5a20']] },
   laklak: { on: 'ingke', what: [...[[-3.6, -3], [0.6, -3.6], [4.4, -2], [-4.6, 1.4], [-0.4, 0.8], [3.8, 2.4], [-2, 5]].map(([x, z]) => ['disc', x, z, 2, 1, '#8fbf6a', '#a8d080']), ['bits', 0, 0.4, 5.6, 60, 0.42, COCONUT, '#ffffff'], ['bits', 0.2, 0.2, 5, 18, 0.55, SUGAR, '#7a4522']] },
 };
 /// The drinks: a tumbler, a small glass on a saucer, a young coconut with its lid cut off.
-export const CUPS = { jeruk: '#f0a02c', air: '#cfe6ee', kopi: '#2a1710', kelapa: '#5f9a48' };
+export const CUPS = { jeruk: '#f0a02c', air: '#cfe6ee', kopi: '#2a1710', kelapa: '#5f9a48', americano: '#2a1710', cappuccino: '#d9b88a', kopisusu: '#b98458' };
 
 const WEAVE = ['#c9a56a', '#b18c52', '#a07c46'];
 /// A mound on a flat place: the upper half of a lump.
@@ -216,6 +222,12 @@ export function dish(id, left = 1) {
   const dye = new Dye(), d = DISHES[id], cm = 0.0108, K = d.on === 'bowl' ? 0.024 : 0.011;
   return model(dye.list, o => {
     if (d.on === 'bowl') { const shell = dye.of('#4a3120'), rim = dye.of('#6b4a30'); turned(o, 0, 0, [[0.03, 0], [0.034, 0.004], [0.062, 0.018], [0.08, 0.044], [0.083, 0.048], [0.078, 0.047], [0.06, 0.022], [0.001, 0.014]], shell, 24); turned(o, 0, 0, [[0.0835, 0.0465], [0.082, 0.05], [0.078, 0.047]], rim, 24); }
+    else if (d.on === 'enamel') { const white = dye.of('#f1efe7'), blue = dye.of('#2f5f9a'); turned(o, 0, 0, [[0.05, 0], [0.086, 0.006], [0.128, 0.02], [0.128, 0.0225], [0.086, 0.0095], [0.001, 0.0085]], white, 36); turned(o, 0, 0, [[0.1265, 0.0195], [0.131, 0.021], [0.131, 0.0235], [0.1265, 0.0235]], blue, 36); }
+    else if (d.on === 'basket') {                      // a small dark basket, a sheet of paper in it, its corners up
+      const w = ['#24211e', '#332e29', '#1b1917'].map(h => dye.of(h)), paper = dye.of('#efe6d2'), fold = dye.of('#dccfb4');
+      for (let r = 0; r < 5; r++) { const y = 0.002 + r * 0.0095, p = 0.098 + r * 0.0065; turned(o, 0, 0, [[p, y], [p + 0.0045, y + 0.0048], [p, y + 0.0096], [p - 0.003, y + 0.0048], [p, y]], w[r % 3], 28); } turned(o, 0, 0, [[0.1, 0.002], [0.001, 0.003]], w[1], 24);
+      sheet(o, (u, v) => { const a = u * TAU, r = v * (0.118 + 0.03 * Math.max(0, Math.cos(a * 4)) ** 3); return [Math.cos(a) * r, 0.007 + 0.05 * Math.max(0, (r - 0.078) / 0.05) ** 1.4, Math.sin(a) * r]; }, 48, 6, (u, v) => (Math.cos(u * TAU * 4) > 0.75 && v > 0.8 ? fold : paper));
+    }
     else {
       const w = WEAVE.map(h => dye.of(h)), leaf = dye.of('#4c8a3a'), vein = dye.of('#6fae50');
       for (let r = 0; r < 7; r++) for (let k = 0; k < 40; k++) { const a = k / 40 * TAU, b = (k + 1) / 40 * TAU, p = 0.026 + r * 0.0165, q = p + 0.0165, h = t => 0.004 + 0.02 * Math.max(0, (t - 0.09) / 0.052) ** 1.6; quad(o, [Math.cos(b) * p, h(p) + 0.001 * ((k + r) % 2), Math.sin(b) * p], [Math.cos(b) * q, h(q), Math.sin(b) * q], [Math.cos(a) * q, h(q), Math.sin(a) * q], [Math.cos(a) * p, h(p) + 0.001 * ((k + r) % 2), Math.sin(a) * p], w[(k + r) % 2 + (r === 6 ? 1 : 0)]); }
@@ -237,6 +249,16 @@ export function dish(id, left = 1) {
         const [turn, colour] = a, stalk = dye.of('#b9c88a'), end = dye.of('#dfe6c0'), c = Math.sin(turn), s = Math.cos(turn), at = t => [X + c * t, K + 0.012, Z - s * t];
         rod(o, [[...at(-0.035), 0.0035], [...at(0.03), 0.004], [...at(0.085), 0.0045]], stalk, 6); rod(o, [[...at(0.085), 0.0046], [...at(0.1), 0.004]], end, 6);
         if (keep) for (let k = 0; k < 6; k++) { const [px, py, pz] = at(-0.04 + k * 0.012); lump(o, px, py, pz, 0.0115 - 0.001 * Math.abs(k - 2.5), 0.0105, 0.0115, k % 2 ? dye.of(colour) : dye.of('#8a4a20'), 5, 9); }
+      } else if (shape === 'logs') {                     // chips, noodles, fritters: short rods thrown one over another
+        const [r, many, long, fat, c1, c2, high] = a, A = dye.of(c1), B = dye.of(c2);
+        for (let k = 0; k < Math.round(many * left); k++) { const u = chance(k * 3 + n) * TAU, q = Math.sqrt(chance(k * 5 + 2)) * r * cm, t = chance(k * 7 + 4) * TAU, h = K + fat * cm + high * cm * (1 - q / (r * cm)) * chance(k + 60) * left, l = long * cm * (0.38 + 0.18 * chance(k + 8)), tip = 0.006 * (chance(k + 31) - 0.5), x0 = X + Math.cos(u) * q, z0 = Z + Math.sin(u) * q; rod(o, [[x0 - Math.cos(t) * l, h - tip, z0 - Math.sin(t) * l, fat * cm * 0.8], [x0, h + fat * cm * 0.3, z0, fat * cm], [x0 + Math.cos(t) * l, h + tip, z0 + Math.sin(t) * l, fat * cm * 0.75]], k % 3 ? A : B, fat > 0.6 ? 8 : 4); }
+      } else if (shape === 'slices' && keep) {
+        const [w, deep, high, crust, top, turn, lift = 0] = a, c = Math.cos(turn), s = Math.sin(turn), y = K + lift * cm, at = (u, v, h) => [X + (u * c - v * s) * cm, y + h * cm, Z + (u * s + v * c) * cm], P = [[-w / 2, -deep / 2], [w / 2, -deep / 2], [w / 2, deep / 2], [-w / 2, deep / 2]], C = dye.of(crust), T = dye.of(top);
+        quad(o, at(...P[3], high), at(...P[2], high), at(...P[1], high), at(...P[0], high), T); P.forEach((p, i) => { const q = P[(i + 1) % 4]; quad(o, at(...p, 0), at(...p, high), at(...q, high), at(...q, 0), C); quad(o, at(...q, 0), at(...q, high), at(...p, high), at(...p, 0), C); });
+      } else if (shape === 'cob') {
+        const [turn, grain, burnt] = a, G = dye.of(grain), D = dye.of(burnt), stem = dye.of('#c9b98a'), c = Math.sin(turn), s = Math.cos(turn), at = t => [X + c * t, K + 0.022, Z - s * t];
+        rod(o, [[...at(-0.13), 0.005], [...at(-0.07), 0.008]], stem, 7); if (left > 0) rod(o, [[...at(-0.075), 0.017], [...at(-0.04), 0.0225], [...at(0.05), 0.0215], [...at(0.095), 0.008]], G, 14); else rod(o, [[...at(-0.075), 0.011], [...at(0.09), 0.008]], stem, 8);
+        for (let k = 0; k < 90 * left; k++) { const t = -0.065 + 0.145 * chance(k * 3), u = chance(k * 7) * Math.PI, [x, y, z] = at(t), q = 0.0215; lump(o, x + Math.cos(u) * q * s, y + Math.sin(u) * q, z + Math.cos(u) * q * c, 0.0042, 0.003, 0.0042, k % 3 ? D : G, 3, 5); }
       } else if (shape === 'leg' && left > 0) {
         const skin = dye.of(a[1]), char = dye.of('#7a3c14'), bone = dye.of('#efe2c4');
         rod(o, [[X + 0.028, K + 0.016, Z + 0.012, 0.006], [X + 0.052, K + 0.014, Z + 0.026, 0.0055]], bone, 7); lump(o, X + 0.056, K + 0.014, Z + 0.028, 0.008, 0.007, 0.008, bone, 4, 8);
@@ -259,6 +281,13 @@ export function cup(id, left = 1) {
       turned(o, 0, 0, [[0.045, 0], [0.072, 0.02], [0.083, 0.07], [0.078, 0.115], [0.058, 0.142]], husk, 18); turned(o, 0, 0, [[0.058, 0.142], [0.046, 0.15], [0.04, 0.147]], pale, 18); turned(o, 0, 0, [[0.04, 0.147], [0.036, 0.13], [0.03, 0.12]], flesh, 18); turned(o, 0, 0, [[0.034, 0.12 + 0.012 * left], [0.0005, 0.12 + 0.012 * left]], left ? water : flesh, 18);
       rod(o, [[0.012, 0.1, 0.004, 0.0032], [0.03, 0.19, 0.008, 0.0032], [0.052, 0.215, 0.01, 0.0032]], straw, 6); return;
     }
+    if (id === 'americano' || id === 'cappuccino') {      // a cup on a round of wood, a small spoon
+      const wood = dye.of('#b98a54'), bark = dye.of('#5a3d26'), clay = dye.of(id === 'cappuccino' ? '#e9e4d8' : '#39433f'), top = dye.of(id === 'cappuccino' ? '#e6cfa6' : '#3a2114'), heart = dye.of('#a9744a');
+      turned(o, 0, 0, [[0.064, 0], [0.066, 0.002], [0.066, 0.011], [0.064, 0.012]], bark, 24); turned(o, 0, 0, [[0.064, 0.012], [0.0005, 0.0122]], wood, 24);
+      turned(o, 0, 0, [[0.022, 0.0125], [0.034, 0.019], [0.042, 0.04], [0.0435, 0.062], [0.041, 0.062], [0.038, 0.04], [0.02, 0.022]], clay, 22); rod(o, Array.from({ length: 7 }, (_, k) => { const a = -1.25 + k * 0.42; return [0.040 + Math.cos(a) * 0.021, 0.042 + Math.sin(a) * 0.016, 0, 0.0036]; }), clay, 6);
+      if (left) { turned(o, 0, 0, [[0.0405, 0.056], [0.0005, 0.0565]], top, 22); if (id === 'cappuccino') { turned(o, 0.002, 0.002, [[0.013, 0.0572], [0.0005, 0.0576]], heart, 12); turned(o, 0.016, 0.006, [[0.007, 0.0572], [0.0005, 0.0575]], heart, 10); } } else turned(o, 0, 0, [[0.03, 0.028], [0.0005, 0.0282]], dye.of('#4a2a18'), 16);
+      rod(o, [[-0.02, 0.0145, 0.052, 0.0022], [0.045, 0.0145, 0.044, 0.0022]], dye.of('#b9bfc2'), 5); lump(o, 0.052, 0.0145, 0.043, 0.009, 0.0022, 0.006, dye.of('#b9bfc2'), 3, 8); return;
+    }
     if (id === 'kopi') {
       const plate = dye.of('#efe9da'), grounds = dye.of('#1a0e08');
       turned(o, 0, 0, [[0.03, 0], [0.058, 0.007], [0.062, 0.011], [0.056, 0.01], [0.0005, 0.005]], plate, 22);
@@ -268,6 +297,7 @@ export function cup(id, left = 1) {
     turned(o, 0, 0, [[0.03, 0], [0.032, 0.006]], glass, 16);
     if (left) { turned(o, 0, 0, [[0.032, 0.006], [0.037, 0.1]], full, 16); turned(o, 0, 0, [[0.037, 0.1], [0.0005, 0.1]], full, 16); for (let k = 0; k < 4; k++) lump(o, 0.016 * Math.cos(k * 1.7), 0.1, 0.016 * Math.sin(k * 1.7), 0.011, 0.007, 0.01, glass, 3, 6); }
     turned(o, 0, 0, [[0.0375, 0.1], [0.039, 0.125], [0.0365, 0.125], [0.0355, 0.1]], glass, 16);
+    if (id === 'kopisusu') { if (left) turned(o, 0, 0, [[0.0325, 0.0065], [0.0338, 0.03]], dye.of('#5a3018'), 16); rod(o, [[0.004, 0.02, 0, 0.003], [-0.024, 0.168, 0.008, 0.003]], dye.of('#2f6f5a'), 6); }
     if (id === 'jeruk') { rod(o, [[0.006, 0.02, 0, 0.003], [0.03, 0.17, 0.006, 0.003]], straw, 6); turned(o, 0.036, 0, [[0.0005, 0.118], [0.02, 0.119], [0.021, 0.122], [0.0005, 0.123]], dye.of('#f2b23c'), 12); }
   });
 }
@@ -278,6 +308,7 @@ export function picture(id) {
   if (!DISHES[id]) {
     const c = CUPS[id] || '#e8a21f';
     if (id === 'kelapa') return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 24c0-9 6-13 15-13s15 4 15 13-6 19-15 19S9 33 9 24z" fill="${c}"/><ellipse cx="24" cy="15" rx="10" ry="4.500" fill="#e9e2c4"/><ellipse cx="24" cy="15" rx="7" ry="3" fill="#fbf8ee"/><path d="M26 15l6-12 5-1" stroke="#c9402f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+    if (id === 'americano' || id === 'cappuccino') return `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="23" cy="38" rx="19" ry="5" fill="#b98a54"/><path d="M9 17h28v7a13 13 0 0 1-13 13h-2A13 13 0 0 1 9 24z" fill="${id === 'cappuccino' ? '#e9e4d8' : '#4a5651'}"/><path d="M37 20h3a5 5 0 0 1 0 10h-4" stroke="${id === 'cappuccino' ? '#e9e4d8' : '#4a5651'}" stroke-width="2.500" fill="none"/><ellipse cx="23" cy="17" rx="14" ry="4" fill="${id === 'cappuccino' ? '#e6cfa6' : '#2a1710'}"/></svg>`;
     if (id === 'kopi') return `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="39" rx="17" ry="4" fill="#efe9da"/><path d="M14 12h20l-2.500 26h-15z" fill="#dce9ea" opacity="0.55"/><path d="M15 18h18l-2 20H17z" fill="${c}"/><path d="M20 9c-2-3 2-4 0-7M27 9c-2-3 2-4 0-7" stroke="#f3ead4" stroke-width="1.600" fill="none" opacity="0.7"/></svg>`;
     return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 8h22l-3 34H16z" fill="#dce9ea" opacity="0.55"/><path d="M14 15h20l-2.400 26H16.400z" fill="${c}"/><path d="M26 30l6-26" stroke="#c9402f" stroke-width="2" stroke-linecap="round"/></svg>`;
   }
@@ -289,9 +320,12 @@ export function picture(id) {
     if (shape === 'bits') for (let k = 0; k < Math.min(18, a[1]); k++) { const u = chance(k * 3 + n * 11) * TAU, q = Math.sqrt(chance(k * 5 + n)) * a[0] * s; out.push(circle(at(x) + Math.cos(u) * q, at(z) + Math.sin(u) * q, Math.max(0.8, a[2] * s * 0.8), a[k % 2 ? 3 : 4])); }
     if (shape === 'stick') out.push(`<g transform="translate(${at(x).toFixed(1)} ${at(z).toFixed(1)}) rotate(${(a[0] * 57).toFixed(0)})"><path d="M0 7V-18" stroke="#b9c88a" stroke-width="1.800" stroke-linecap="round"/><rect x="-2.500" y="-6" width="5" height="14" rx="2.500" fill="${a[1]}"/></g>`);
     if (shape === 'leg') out.push(`<ellipse cx="${(at(x) - 2).toFixed(1)}" cy="${(at(z) - 1).toFixed(1)}" rx="8" ry="6" fill="${a[1]}"/><path d="M${at(x + 2).toFixed(1)} ${at(z + 1).toFixed(1)}l6 4" stroke="#efe2c4" stroke-width="3" stroke-linecap="round"/>`);
+    if (shape === 'logs') for (let k = 0; k < Math.min(26, a[1]); k++) { const u = chance(k * 3 + n) * TAU, q = Math.sqrt(chance(k * 5 + 2)) * a[0] * s, t = chance(k * 7 + 4) * TAU, l = a[2] * s * 0.42, px = at(x) + Math.cos(u) * q, py = at(z) + Math.sin(u) * q; out.push(`<path d="M${(px - Math.cos(t) * l).toFixed(1)} ${(py - Math.sin(t) * l).toFixed(1)}L${(px + Math.cos(t) * l).toFixed(1)} ${(py + Math.sin(t) * l).toFixed(1)}" stroke="${a[k % 3 ? 4 : 5]}" stroke-width="${Math.max(1.3, a[3] * s * 1.8).toFixed(1)}" stroke-linecap="round"/>`); }
+    if (shape === 'slices') out.push(`<g transform="translate(${at(x).toFixed(1)} ${at(z).toFixed(1)}) rotate(${(a[5] * 57).toFixed(0)})"><rect x="${(-a[0] * s / 2).toFixed(1)}" y="${(-a[1] * s / 2).toFixed(1)}" width="${(a[0] * s).toFixed(1)}" height="${(a[1] * s).toFixed(1)}" rx="3" fill="${a[4]}" stroke="${a[3]}" stroke-width="2"/></g>`);
+    if (shape === 'cob') out.push(`<g transform="rotate(35 24 24)"><path d="M24 40v6" stroke="#c9b98a" stroke-width="3" stroke-linecap="round"/><rect x="18" y="6" width="12" height="35" rx="6" fill="${a[1]}"/><path d="M21 12v2M26 16v2M22 21v2M26 26v2M21 31v2" stroke="${a[2]}" stroke-width="2.500" stroke-linecap="round"/></g>`);
     if (shape === 'disc') out.push(circle(at(x), at(z), a[0] * s, a[2]), circle(at(x), at(z), a[0] * s * 0.7, a[3]));
   }
-  const bowl = DISHES[id].on === 'bowl';
+  const { on } = DISHES[id], bowl = on === 'bowl'; if (on === 'enamel' || on === 'basket') return `<svg viewBox="0 0 48 48" aria-hidden="true">${circle(24, 24, 23, on === 'enamel' ? '#2f5f9a' : '#24211e')}${circle(24, 24, 21.5, on === 'enamel' ? '#f1efe7' : '#3a342e')}${on === 'basket' ? circle(24, 24, 18.5, '#efe6d2') : ''}${out.join('')}</svg>`;
   return `<svg viewBox="0 0 48 48" aria-hidden="true">${circle(24, 24, 23, bowl ? '#5a3c28' : '#b18c52')}${circle(24, 24, bowl ? 19 : 20.5, bowl ? '#2a1620' : '#c9a56a')}${bowl ? '' : circle(24, 24, 18.5, '#4c8a3a')}${out.join('')}</svg>`;
 }
 

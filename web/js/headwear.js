@@ -1,5 +1,6 @@
 // What the one played wears on their head, shaped to that very head (the skull of human.js) rather than set on a ball:
-// a temple udeng, a cap, a scooter helmet, a rice-field hat, a fisherman's band. Plain, without a mark or a name.
+// a temple udeng, a cap, a scooter helmet, a rice-field hat, a fisherman's band, a straw hat with a wide brim. And what is
+// worn on the face and at the neck: spectacles, dark glasses, a chain. Plain, without a mark or a name.
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -8,7 +9,7 @@ const bell = (v, at, wide) => Math.exp(-(((v - at) / wide) ** 2));
 const off = az => Math.abs(((az % TAU) + TAU + Math.PI) % TAU - Math.PI);                     // 0 ahead, pi behind
 
 /// Adds it to the shape `s`. `mats`: { CLOTH, BATIK, GLOSS } of characters.js; `accent`: its colour.
-export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }) {
+export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }, body = s.v) {
   const [C, R] = meta.skullFit, around = hi ? 48 : 30, up = R[1] / 0.1165, dark = accent.map(c => c * 0.55);
   const on = (az, y, e) => { const la = Math.asin(clamp((y - C[1]) / (R[1] + e), -0.98, 1)), c = Math.cos(la); return [C[0] + (R[0] + e) * c * Math.sin(az), y, C[2] + (R[2] + e) * c * Math.cos(az)]; };
   const ring = f => Array.from({ length: around }, (_, q) => f(q / around * TAU));
@@ -101,5 +102,56 @@ export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }) {
     const f = on(0, base(0) + tall(0) * 0.62, 0.02);
     s.ball(f, 0.015, 0.011, 0.008, 2, accent, BATIK, 12, 7);
     for (const d of [-1, 1]) cord([f, [f[0] + d * 0.009, f[1] + 0.02, f[2] + 0.004], [f[0] + d * 0.017, f[1] + 0.038, f[2] - 0.002], [f[0] + d * 0.02, f[1] + 0.05, f[2] - 0.012]].map((p, k) => p), 0.0022, 0.0085, accent.map(c => c * 0.94), BATIK, false);
+  } else if (look.gear === 'panama') {               // straw, a crown pinched in front and creased along the top, a brim that dips before the eyes
+    const straw = hex(look.hat || '#ece2cb'), y0 = C[1] + 0.044 * up, top = C[1] + R[1] + 0.017, foot = az => on(az, y0, 0.0115), weave = (az, k) => 0.0006 * Math.cos(az * 60 + k * Math.PI);
+    const rim = az => { const p = foot(az), pinch = 0.013 * bell(off(az), 0.62, 0.3); return [C[0] + (p[0] - C[0]) * (0.86 - pinch * 5), 0, C[2] + (p[2] - C[2]) * (0.88 - pinch * 3)]; };
+    const lie = (x, z) => 0.021 * Math.exp(-((x / 0.022) ** 2)) * ease(-R[2] * 1.05, -R[2] * 0.4, z - C[2]);
+    const rows = [0.02, 0.3, 0.55, 0.78, 0.93, 1].map((f, k) => ring(az => { const p = rim(az), x = C[0] + (p[0] - C[0]) * f, z = C[2] + (p[2] - C[2]) * f; return [x, top - lie(x, z) * (1 - 0.45 * f ** 4) - 0.0075 * f ** 5 + weave(az, k), z]; }));
+    for (const t of [0.12, 0.35, 0.6, 0.82, 1]) rows.push(ring(az => { const a = rim(az), b = foot(az), hold = 0.0035 * bell(t, 0.3, 0.25) * bell(off(az), 0.62, 0.4); return [a[0] + (b[0] - a[0]) * t ** 0.9 - Math.sin(az) * hold, top - 0.0165 - (top - 0.0165 - y0) * t, a[2] + (b[2] - a[2]) * t ** 0.9 - Math.cos(az) * hold]; }));
+    s.loft(rows, straw, CLOTH, 2);
+    const wide = look.brim || 0.082, brim = (f, thick) => ring(az => { const p = foot(az), c = Math.cos(az), i = Math.sin(az); return [p[0] + i * wide * f, y0 + (0.02 * i * i - 0.017 * Math.max(0, c) ** 2 - 0.004) * f * f - thick, p[2] + c * wide * f * 1.04]; });
+    s.loft([0, 0.25, 0.5, 0.75, 1].map(f => brim(f, 0)), straw, CLOTH, 2); s.loft([1, 0.75, 0.5, 0.25, 0].map(f => brim(f, 0.0024)), straw.map(c => c * 0.72), CLOTH, 2);
+    cord(brim(1, 0.0012), 0.0019, 0.0019, straw.map(c => c * 0.9), CLOTH);
+    s.loft([0.0005, 0.004, 0.022, 0.0255].map((d, k) => ring(az => { const p = foot(az), t = d / (top - 0.0165 - y0), a = rim(az), e = k === 0 || k === 3 ? 0.0004 : 0.0022; return [p[0] + (a[0] - p[0]) * t + Math.sin(az) * e, y0 + d, p[2] + (a[2] - p[2]) * t + Math.cos(az) * e]; })).reverse(), accent, CLOTH, 2);
   }
+
+  // where the skin or the cloth is, read from the body itself: the furthest forward at (x, y), the furthest out at (y, z)
+  const surface = (axis, keep) => { let far = -1; for (let i = 0; i < body.length; i += 13) if (keep(body[i], body[i + 1], body[i + 2], body[i + 9]) && body[i + axis] > far) far = body[i + axis]; return far; };
+  if (look.glasses) {
+    const [x0, ey, ez] = meta.eyes[0], big = look.glasses === 'round', dark = look.glasses === 'dark', ex = x0 + (big ? 0.0045 : 0.002), rx = big ? 0.0322 : 0.0272, ry = big ? 0.0305 : 0.0215, frame = hex(look.frame || (dark ? '#15130f' : '#1d1a18')), fat = big ? 0.0034 : 0.0021;
+    const ahead = Math.max(ez + meta.eyeR + 0.0125, surface(2, (x, y) => Math.abs(Math.abs(x) - ex) < 0.02 && y > ey - ry - 0.004 && y < ey + ry) + 0.0035), z = x => ahead - 2.4 * Math.max(0, Math.abs(x) - 0.012) ** 2, cy = ey - (big ? 0.0035 : 0.002);
+    const ear = meta.ear || [0.09, ey, C[2]];
+    for (const side of [1, -1]) {
+      const at = (a, f) => { const x = side * ex + Math.cos(a) * rx * f, y = cy + Math.sin(a) * ry * f * (dark && Math.sin(a) > 0 ? 0.86 : 1); return [x, y, z(x)]; }, n = hi ? 26 : 16, loop = Array.from({ length: n }, (_, q) => at(q / n * TAU, 1));
+      cord2(s, loop, fat, frame, GLOSS, true);
+      if (dark) s.loft([1, 0.7, 0.35, 0.02].map((f, k) => loop.map((_, q) => { const p = at(q / n * TAU, f); p[2] += 0.0016 * (1 - f * f) - 0.0004; return p; })), [0.035, 0.032, 0.03], GLOSS, 2);
+      // the arm: from the hinge along the temple, over the ear, and down behind it
+      const hinge = [side * (ex + rx * 0.98), cy + ry * 0.35, z(ex + rx) - 0.001], out = zz => surface(0, (x, y, w, mat) => mat < 14 && Math.abs(y - ear[1] - 0.022) < 0.012 && Math.abs(w - zz) < 0.012) + 0.0022, arm = [hinge];
+      for (const t of [0.12, 0.35, 0.6, 0.85, 1]) { const zz = hinge[2] + (ear[2] + 0.004 - hinge[2]) * t; arm.push([side * Math.max(Math.abs(hinge[0]) + 0.002, Math.min(out(zz), ear[0])), hinge[1] + (ear[1] + 0.024 - hinge[1]) * t, zz]); }
+      const last = arm[arm.length - 1]; arm.push([last[0], last[1] - 0.012, last[2] - 0.014], [last[0] - side * 0.002, last[1] - 0.03, last[2] - 0.018]);
+      cord2(s, arm, fat * 0.85, frame, GLOSS, false);
+    }
+    const inner = ex - rx; cord2(s, [-1, -0.4, 0, 0.4, 1].map(u => [u * inner, cy + ry * 0.3 + 0.0045 * (1 - u * u), z(0) + 0.001 * (1 - u * u)]), fat, frame, GLOSS, false);
+  }
+  if (look.earrings) {                               // a hoop at each ear, hanging from the lobe
+    const gold = hex(look.earrings), [far, y, z] = meta.ear || [0.09, C[1] - 0.02, C[2]], r = look.hoop || 0.017, n = hi ? 22 : 14;
+    for (const side of [1, -1]) cord2(s, Array.from({ length: n }, (_, q) => { const a = q / n * TAU; return [side * (far - 0.004 + 0.002 * Math.cos(a)), y - 0.027 - r + Math.cos(a) * r, z + 0.006 + Math.sin(a) * r]; }), 0.0017, gold, GLOSS, true);
+  }
+  if (look.chain) {                                  // round the neck, down to the breastbone, lying on whatever is there
+    const gold = hex(look.chain), n = hi ? 26 : 16, drop = look.bodice || 0.112;
+    cord2(s, Array.from({ length: n + 1 }, (_, k) => { const a = (k / n - 0.5) * Math.PI, x = 0.071 * Math.sin(a), y = 1.482 - drop * Math.max(0, Math.cos(a)) ** 1.25; return [x, y, surface(2, (px, py, pz, mat) => mat < 14 && Math.abs(px - x) < 0.012 && Math.abs(py - y) < 0.013) + 0.0032]; }), 0.0024, gold, GLOSS, false, 1);
+  }
+}
+
+const hex = v => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255);
+/// A round cord `r` thick along the points of `line`, whichever way it turns.
+function cord2(s, line, r, colour, mat, closed, bone = 2) {
+  const n = line.length, sides = 6;
+  const rings = line.map((p, q) => {
+    const b = line[closed ? (q + 1) % n : Math.min(n - 1, q + 1)], a = line[closed ? (q + n - 1) % n : Math.max(0, q - 1)], t = b.map((v, j) => v - a[j]), l = Math.hypot(...t) || 1, d = t.map(v => v / l);
+    const w = Math.abs(d[2]) > 0.8 ? [0, 1, 0] : [0, 0, 1], u = [d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]], m = Math.hypot(...u) || 1, e = u.map(v => v / m), f = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
+    return Array.from({ length: sides }, (_, k) => { const c = Math.cos(k / sides * TAU) * r, i = Math.sin(k / sides * TAU) * r; return p.map((v, j) => v + e[j] * c + f[j] * i); });
+  });
+  if (closed) rings.push(rings[0]);
+  s.loft(rings, colour, mat, bone);
 }

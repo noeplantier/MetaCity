@@ -18,7 +18,7 @@ const TOLD = {
   insult: w => [`tu as mal parlé à ${w}`, `quelqu’un a mal parlé à ${w}`], rude: w => [`tu as manqué de respect à ${w}`, `quelqu’un a manqué de respect à ${w}`], crash: () => ['ta chute en scooter a fait du bruit', 'encore une chute en scooter, là-bas'],
   drums: () => ['tu as eu affaire aux pecalang', 'les pecalang ont arrêté quelqu’un'], fast: () => ['tu roules trop vite près des gens', 'il y a un scooter qui roule bien trop vite'], tipsy: () => ['tu avais bu', 'quelqu’un titubait dans la rue'], aid: w => [`tu as rendu service à ${w}`, `quelqu’un a rendu service à ${w}`],
 };
-const MOST = 40, NEWS = 5;
+const MOST = 80, NEWS = 5;
 
 const word = v => (typeof v === 'string' ? v.replace(/[^\p{L}\p{M}' ’-]/gu, '').trim().slice(0, 24) : '');
 

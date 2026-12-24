@@ -20,6 +20,7 @@ import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
 import { City, cityLife } from './city.js';
+import { joined, parted, without } from './quarters.js';
 import { Bonds, social } from './bonds.js';
 import { Lives } from './lives.js';
 import { plain, understand } from './parley.js';
@@ -176,6 +177,7 @@ export class Story {
     this.fitMap();
     this.ui();
     this.follow();
+    this.city.quarters.hello(this.came);
   }
 
   get x() { return this.s.x; }
@@ -279,8 +281,9 @@ export class Story {
   }
 
   load() {
-    const saved = this.saves().towns[this.town.id];
+    const saved = joined(this.saves().towns, this.town);
     if (!saved) return this.fresh();
+    this.came = saved.came;                                          // from another quarter, just now (quarters.js)
     return this.normalizeSave(saved);
   }
 
@@ -289,11 +292,14 @@ export class Story {
     this.savedAt = this.now || 0;
     all.v = 2;
     if (this.drive) { const fleet = this.drive.dump(); if (fleet) s.fleet = fleet; else delete s.fleet; }
-    all.towns[this.town.id] = { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 };
-    this.w.store.set(SAVE_KEY, JSON.stringify(all));
+    all.towns = parted(all.towns, this.town, { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 });
+    this.keep(all);
   }
+  keep(all) { this.w.store.set(SAVE_KEY, JSON.stringify(all)); }
 
   reset() {
+    const all = this.saves();
+    this.keep({ ...all, towns: without(all.towns, this.town) });     // its other quarters with it: it is one life
     this.s = this.fresh();
     this.city.reset();
     this.drive?.reset();
@@ -741,8 +747,9 @@ export class Story {
     }
     const button = $('story-act'), riding = this.drive?.riding;
     if (riding) {                                          // on a vehicle the button only gets one off
-      if (this.near !== riding) { this.near = riding; this.shot = false; this.ride = null; button.querySelector('span').textContent = 'Descendre'; }
-      button.hidden = !!this.drive.moment;
+      const word = this.city.quarters.verb() || 'Descendre';          // or, by the sign of the big road, takes one further
+      if (this.near !== riding || this.verb !== word) { this.near = riding; this.verb = word; this.shot = false; this.ride = null; button.querySelector('span').textContent = word; }
+      button.hidden = !!this.drive.moment || !!this.talking && !this.remote || this.city.held;
       return;
     }
     if (this.city.held) {                                  // at a table, or on the way with a driver
@@ -791,7 +798,7 @@ export class Story {
 
   interact() {
     if (this.drunk.held) return;
-    if (this.drive?.riding) { this.drive.leave(); return; }
+    if (this.drive?.riding) { if (this.talking && !this.remote || this.city.held) return; if (this.city.quarters.verb()) this.city.quarters.ask(); else this.drive.leave(); return; }
     if (this.play.now) { if (!this.talking) this.play.press(); return; }
     if (this.city.held) { if (!this.talking) this.city.press(); return; }
     if (this.shot) { this.shoot(); return; }
@@ -991,13 +998,15 @@ export class Story {
     return { x: (sx + 1) / 2 * view.w, y: (1 - sy) / 2 * view.h, q };
   }
 
-  /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay.
-  async makeStage() {
+  /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay. `was`: the stage whose
+  /// 3D context went away, as a telephone does; those who were about in it go on from where they were, and nothing is put twice.
+  async makeStage(was = null) {
     try {
       const { Stage } = await import('./models.js');
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) }));
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: was?.ready ? null : this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) }));
+      if (was) for (const kept of ['company', 'walkers', 'extras']) this.stage[kept] = was[kept];
       await this.stage.load();
-      if (!this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
+      if (!was?.ready && !this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
     } catch (error) { this.stageError = String(error); }
   }
@@ -1031,7 +1040,7 @@ export class Story {
   /// Poses the 3D people for this frame and remembers who was drawn.
   dress() {
     if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
-      this.stage = null; this.inModel = new Set(); this.makeStage(); return;
+      const was = this.stage; this.stage = null; this.inModel = new Set(); this.makeStage(was); return;
     }
     if (!this.settled && this.stage.ready) {               // the places stand: people may start living among them
       this.lives = new Lives(this);
@@ -1048,11 +1057,13 @@ export class Story {
     this.crew ||= new Crew(this.w, this.playerTone);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
-    if (!this.garden && this.stage.ready) {                  // once the places are there to be kept clear of
-      const room = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
-      this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
-      if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
+    if (!this.yard && this.stage.ready) {                    // once the places are there to be kept clear of
+      const bare = this.coast?.breaks ? (x, z) => this.coast.off(x, z) > -this.coast.sand : () => false;      // nobody gardens on the sand of an open beach
+      const room = (x, z) => !bare(x, z) && [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
+      this.yard = garden(this.crowd.map(n => n.home || [n.x, n.z]), room).map(p => ({ ...p, size: p.kind === 'banana' ? 1.15 : 1, y: ground(p.x, p.z) }));
+      if (this.stage.wild) this.yard.forEach(p => this.obstacles.grow(p.kind, p.x, p.z, p.size));
     }
+    if (this.yard && this.stage.wild && !this.stage.sown) { this.stage.sown = true; this.yard.forEach(p => this.stage.wild.grow(p)); }      // and again in a stage made anew
     const you = [this.s.x, this.s.z], spoken = this.talking?.folk?.key;
     if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, this.stage.company.folk, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
@@ -1066,7 +1077,7 @@ export class Story {
     this.kennel ||= new Kennel(this.w);
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.crew.kennel = this.kennel;
-    this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
+    this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
       ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]

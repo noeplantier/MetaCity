@@ -201,7 +201,7 @@
     },
     { "place": "nid", "things": [["turtle_nest", 360.77, -1516.03, 2.28]] },
     { "place": "vent", "things": [["umbul", -577.27, -971.93, 0, "#c9402f"], ["umbul", -561.49, -969.1, 3.14, "#f2b830"], ["crates", -564.9, -970.1, 0.4], ["play_kite", -564.67, -972.89, 0.9, null, { "y": 0.62 }]] },
-    { "place": null, "things": [["stall", 7.08, -1248.53, -0.66, "#e08a6b"], ["basket_banana", 8.14, -1249.61, 0.4], ["bench_sea", 24.1, -1250.03, -0.66], ["bench_sea", 64.22, -1291.67, -0.66]] }
+    { "place": null, "things": [["stall", 7.08, -1248.53, -0.66, "#e08a6b"], ["basket_banana", 8.14, -1249.61, 0.4], ["bench_sea", 24.1, -1250.03, -0.66], ["bench_sea", 64.22, -1291.67, -0.66], ["road_sign", 158, -1928.2, 0.82, null, { "text": "BIAUNG" }]] }
   ],
   "spots": [
     ["@@stools", "warung"],

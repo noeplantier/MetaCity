@@ -5,7 +5,8 @@ One engine plays every town. What makes a town itself is in its own folder here,
 the console, and `node tools/test_web.mjs` fails.
 
 The houses, streets, trees, water and relief are **not** here. They are the district's own (`web/data/<Town>.bin`, built from
-OpenStreetMap by `tools/build_web_data.py`), the same as in the viewer.
+OpenStreetMap by `tools/build_web_data.py`), the same as in the viewer. A quarter too far from its town to walk to has a ground
+that only the story opens (`web/data/story/<Quarter>.bin`, built by `tools/build_story_grounds.py`): see “A quarter of a town”.
 
 Coordinates are metres from the district's anchor: `x` to the east, `z` to the **south**. A heading is in radians, 0 to the
 north, a quarter turn (1.57) to the east.
@@ -29,6 +30,10 @@ north, a quarter turn (1.57) to the east.
   - `reef`, 60 to 900 metres: how far out a reef lies. The swell breaks there and the water before the beach is a calm, clear
     lagoon. Left out, the swell comes in to the beach. `tone`: the colour of the sand.
   - `piers`: groynes one walks out on, each a line of points. No boat goes through one.
+  - `breaks`, 20 to 60 metres, for an open beach (never with a `reef`): that far out the waves stand up, then break and climb
+    the sand (`web/js/breakers.js`). `river`: water that is nowhere further than this many metres from a bank is a river, not the
+    sea, when the shore is looked for.
+- `of`, `ways`: a quarter and the roads between quarters, told below.
 - `beach`: what the district's own beach has too much of. `none`, the names left out (`boards`, `surfer`, `rider`, `jukung`…),
   `shade`, the share of its parasols that are kept.
 - `horizon` `[[bearing, degrees high]]`, 24 points at most, bearings going up from 0 (north): the far land seen over the sea.
@@ -62,7 +67,8 @@ north, a quarter turn (1.57) to the east.
 - `shown`: where one is told of it: `talk` (people one asks), `phone` (destinations), `map`.
 - `haunt` `{name, r}` (and `x`, `z` when it is not the place's own point): regulars go there, and `name` says so: « au marché ».
 - `store`: `keeper` (someone of `people.json`), `what`, `text`, `r` and `label` (0: no counter to walk up to), `dear` (1 is
-  the usual price), `goods` (ids of `GOODS` in `web/js/economy.js`), `clothes` (`all`, or a list), `sign`, `staff`, `coach`.
+  the usual price), `goods` (ids of `GOODS` in `web/js/economy.js`), `clothes` (`all`, or a list), `sign`, `staff`, `coach`,
+  `menu` (ids of `SERVED` in `web/js/stores.js`: the card of a house that has its own).
 
 `errands` `[[from, to, what, giver, taker]]`: parcels to carry between two places.
 `vehicles` `{id: [type, x, z, yaw, paint, more]}`: `bike`, `scooter`, `jukung`, `kayak` or `speedboat`. The ids are kept in the
@@ -76,25 +82,35 @@ metres between it and where people stand, or the button will speak to them inste
   `pattern` the cloth: batik or poleng); `ambient`, two lines said in passing; `talk`, what a tap on them opens; `soul`, who
   they are when one talks freely: `job`, `does`, `from`, `temper` `[warm, calm, curious, busy]`, `likes`, `bores`, `ties`
   `{id: [relation, how close, what they say of them]}`, `about` `{subject: line}` (subjects: `SUBJECTS` in `web/js/souls.js`).
-  Some also have `gauge` (0 parahyangan, 1 pawongan, 2 palemahan: what they judge by), `shop` `{goods, dear, zone, hello}`,
+  Some also have `introduces`, ids of people whose names one learns on meeting them (one calls the others by what they do until
+  they say their name), `gauge` (0 parahyangan, 1 pawongan, 2 palemahan: what they judge by), `shop` `{goods, dear, zone, hello}`,
   `fuel` `{reach, boat, out}`, `thanks` (`temple`: one gives for the temple instead of a tip, `none`: neither) and
   `guards` (looks after the temple).
 - `regulars`: people with a day of their own: `outfit` (an id of `WARDROBE`), `haunt`, the ids of three places for the day,
   the golden hour and the evening, `loves` (what they would rather do), `wear` (`top`, `bottom`, `accent` and `hairColor` as
-  colours, `gear`, `old`: what is their own on that outfit), and the same fields as a `soul`.
+  colours, `gear`, `old`: what is their own on that outfit), and the same fields as a `soul`. With `own: true`, `wear` may say
+  much more, for someone known from afar: skin, eyes, hair, beard, glasses, hat and its brim, chain, flower, print, `shape`
+  `{fat, muscle}`, `tall`… (`OWN` in `web/js/cities.js`).
 - `extras`: people of the scenery, who do not move. `experts` `{subject: id}`: who to send a question to.
 - `sayings`: what anyone here answers: `where`, `price`, `hungry`, `eaten`, `advice` `{day, golden, evening, dawn}`, `clothes`;
   `host` and `hostEaten` for who keeps the warung. In a town with no warung, `feeds` is the neighbour who sells something to eat.
   Nobody is given a line with their own name in it.
 
-Nobody here is anyone real, and nobody stands for a nation.
+Nobody here is anyone real, and nobody stands for a nation. The house and the regulars of put.in (Biaung) carry first names that
+the maker of the game chose; their faces, words, habits and stories are made up.
 
 ## scene.json
 
 - `sets` `[{place, things: [[model, x, z, yaw, accent, more]]}]`: what stands there. `@stall` and `@gym` are kits
-  (`web/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves.
-- `spots` `[[place or places, what one may do, x, z, facing, more]]`: where regulars settle. `@@stools` and `@@gym` are ready
-  made. A town without spots has no regulars; it is played all the same.
+  (`web/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves. `more` may
+  also have `y` (metres off the ground), `scale`, `text` (what a `road_sign` says, in capitals: `web/js/signs.js`) and `sign`, an
+  id of `web/data/clearances.json`: the house's real sign (`<model>_own`) only once it is cleared there, a plain one until then.
+  `palm`, `frangipani`, `ketapang` and `palem` grow where they are put, even in a clearing.
+- `spots` `[[place or places, what one may do, x, z, facing, more]]`: where regulars settle. `@@stools`, `@@gym` and `@@seats`
+  (every seat of the furniture within that place's `haunt`: `SEATS` in `web/js/kits.js`) are ready made. `more`: `who`, the only
+  ones it is for; `seat`, how high one sits; for a seat one may eat at, `top` (the height of the table or counter before it) and
+  `reach`, or `board` `[x, z, height]`, the low table beside it; `back`, how far one leans back, in radians; `label`, what the
+  button says; `me` and `they`, what one says of it. A town without spots has no regulars; it is played all the same.
 - `lines` `{name: [[x, z], …]}`: ways that rows and people follow, such as a promenade.
 - `rows`: what the town sets out along a line, as one plants trees or draws boats up: `what` (a model, a plant, or several to
   take turns), `along` (a line, or its name) and `span` (from and to, in metres of it), `every`, `aside` (metres to its right,
@@ -110,6 +126,19 @@ Nobody here is anyone real, and nobody stands for a nation.
 A list of three missions or more: `id`, `title`, `giver`, `hint`, `reward`, `thanks`, `after`, `harmony` (how the three gauges
 move), `pay` for a paid errand, two or three `steps` (`talk`, `goto`, `photo` or `return`, each with a `target`) and one
 `choice` at the end. `checkQuests` in `web/js/story-quests.js` says what each needs.
+
+## A quarter of a town
+
+A quarter is one more folder, with the same five files, for a part of a town that is too far to walk to. Its `city.json` says
+which town it is `of`; one leads one life in all of them (purse, friends, health, own scooter: `LIFE` in `web/js/quarters.js`),
+while each keeps where one stands in it, its missions and its vehicles. So nobody may have the id of somebody of another quarter.
+
+`ways` `[{to, name, by, km, x, z, r, there}]`, in both `city.json`s: the road out begins `r` metres around `x`, `z`; it is `km`
+long, `by` such a road, and one comes in at `there` `[x, z, heading]`, beside the other's own way out. By the sign of the road
+one calls a driver, or drives on.
+
+Its ground: `python3 tools/build_story_grounds.py` (what it reads is told at its top). Its id goes in `STORY_QUARTERS`
+(`web/js/main.js`) with its town's, whose light it has.
 
 ## Adding a town
 

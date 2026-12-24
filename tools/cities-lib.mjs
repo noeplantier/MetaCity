@@ -4,8 +4,13 @@ import { PARTS, assemble, folder } from '../web/js/cities.js';
 
 const WEB = new URL('../web/', import.meta.url), text = file => fs.readFileSync(new URL(file, WEB), 'utf8');
 
-/// The towns that have an Island Story, in the order of main.js.
-export const IDS = /STORY_TOWNS = \[([^\]]+)\]/.exec(text('js/main.js'))[1].match(/\w+/g);
+/// The quarters that have a ground of their own, not a district of the viewer: { id: the town it belongs to }.
+export const QUARTERS = Object.fromEntries([.../STORY_QUARTERS = \{([^}]+)\}/.exec(text('js/main.js'))[1].matchAll(/(\w+): '(\w+)'/g)].map(([, id, of]) => [id, of]));
+/// The towns that have an Island Story, in the order of main.js, then their quarters.
+export const IDS = [.../STORY_TOWNS = \[([^\]]+)\]/.exec(text('js/main.js'))[1].match(/\w+/g), ...Object.keys(QUARTERS)];
+/// Where the ground of a town is under web/ (.bin and .json), and the map it was made from.
+export const groundOf = id => (id in QUARTERS ? 'data/story/' : 'data/') + id;
+export const mapOf = id => new URL(id in QUARTERS ? `./story_grounds/${id}.json` : `../MetaCity/Resources/Districts/${id}.json`, import.meta.url);
 /// The five files of a town, as they are written.
 export const partsOf = id => Object.fromEntries(PARTS.map(part => [part, JSON.parse(text(`${folder(id)}${part}.json`))]));
 /// Each of them as the modules use it.

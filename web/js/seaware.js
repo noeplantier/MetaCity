@@ -13,10 +13,10 @@ const TAU = Math.PI * 2;
 const chance = n => { const v = Math.sin(n * 91.7 + 47.3) * 43758.5453; return v - Math.floor(v); };
 
 /// How a part is coloured: its own paint, the copy's accent, lit by evening, or a cloth that moves in the wind.
-const OWN = 0, ACCENT = 5 / 8, LIT = 7 / 8, CLOTH = 1;
+export const OWN = 0, ACCENT = 5 / 8, LIT = 7 / 8, CLOTH = 1;
 /// `model` with some of its colours told apart: `ways` maps a colour's number to one of the above (OWN when it is left out).
 /// `loose(x, y, z)`, 0 to 1: how freely a cloth moves there.
-function made(dye, build, ways = {}, loose = null) {
+export function made(dye, build, ways = {}, loose = null) {
   const parts = [], m = model(dye.list, o => { build(o); for (let i = 6; i < o.length; i += 7) parts.push(o[i]); });
   parts.forEach((part, i) => { m.color[i * 4 + 3] = ways[part] ?? OWN; });
   if (loose) { m.uv = new Float32Array(parts.length * 2); parts.forEach((part, i) => { if (ways[part] === CLOTH) m.uv[i * 2 + 1] = loose(m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2]); }); }

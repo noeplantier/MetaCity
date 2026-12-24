@@ -3,6 +3,7 @@
 // in the district's own water (OpenStreetMap), and a river that runs into it is left out. Everything that needs the sea
 // asks here: the swell and the foam (field.js), the wet sand under the wheels (drive.js), how far one may walk (story.js).
 // A coast may lie behind a reef (`reef`, metres out): the swell breaks there and the water before the beach is a calm lagoon.
+// Or it is open (`breaks`): the waves stand up so many metres out and break on the beach itself (WAVELIB of renderer.js, breakers.js).
 // `Inland` is the rest of the water, rivers and ponds: nobody walks on them, but for the streets that cross.
 
 /// The way to the open sea, as [x, z], from a coast that faces so.
@@ -10,7 +11,7 @@ const HALF = Math.SQRT1_2;
 export const OPEN = { west: [-1, 0], south: [0, 1], east: [1, 0], north: [0, -1], southwest: [-HALF, HALF], southeast: [HALF, HALF], northeast: [HALF, -HALF], northwest: [-HALF, -HALF] };
 /// Behind a reef the sea's distance is written with longer steps past `KNEE` metres, so that the map reaches beyond the reef.
 export const KNEE = 135, FAR_STEP = 9;
-const CELL = 4, PAD = 170, NARROW = 14, SURF = 8;             // metres: a step of the map of the shore; round the town; half the width under which water is a river; how near the sea one walks
+const CELL = 4, PAD = 170, NARROW = 14, SURF = 8;             // metres: a step of the map of the shore; round the town; half the width under which water is a river (a coast's own `river`); how near the sea one walks
 const PIER = 1.05;                                             // half the width of the way on top of a groyne, metres
 const PAINTED = [0.62, 0.55, 0.45];                            // the grey-brown sand the ground is painted with (renderer.js)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -69,6 +70,16 @@ export function inWater({ points, rings }, x, z) {
   return wet;
 }
 
+/// Evens a grid out along one of its ways: each cell becomes the mean of the two before it, itself and the two after. `along`: from one cell to the next; `n`: how many in a row; `rows`, `down`: the rows.
+function even(data, along, n, rows, down) {
+  const row = new Float32Array(n);
+  for (let r = 0; r < rows; r++) {
+    const at = r * down;
+    for (let i = 0; i < n; i++) row[i] = data[at + i * along];
+    for (let i = 0; i < n; i++) { let sum = 0; for (let k = -2; k <= 2; k++) sum += row[Math.max(0, Math.min(n - 1, i + k))]; data[at + i * along] = sum / 5; }
+  }
+}
+
 export class Inland {
   /// `area`: where one may walk; `streets`: the lines that cross, { points: [[x, z], ...], kind }; `wide`: metres of each kind.
   constructor(area, water, streets = [], wide = []) {
@@ -101,8 +112,9 @@ export class Coast {
     this.surf = spec?.surf ?? SURF;                           // and of foam before it, where nobody walks
     this.piers = spec?.piers || [];                           // what one may walk out to sea on: lines of points
     this.reef = spec?.reef || 0;                              // how far out the reef lies that keeps the swell away; 0: none
+    this.breaks = spec?.breaks || 0;                          // how far out the waves of an open beach rise; 0: the shore has no waves that stand up
     this.tone = spec?.tone ? new Float32Array(PAINTED.map((v, i) => parseInt(spec.tone.slice(1 + i * 2, 3 + i * 2), 16) / 255 / v)) : null;      // its sand, against the one that is painted
-    if (!this.line && spec?.sea && water?.rings.length) this.survey(spec.sea, area, water);
+    if (!this.line && spec?.sea && water?.rings.length) this.survey(spec.sea, area, water, spec.river || NARROW);
   }
 
   get known() { return !!(this.line || this.grid); }
@@ -143,9 +155,9 @@ export class Coast {
   }
 
   /// The open sea in cells of four metres, from the point given: water wide enough, then what touches it.
-  survey([sx, sz], area, water) {
+  survey([sx, sz], area, water, narrow) {
     const x0 = Math.min(area.minX, sx) - PAD, z0 = Math.min(area.minZ, sz) - PAD, w = Math.ceil((Math.max(area.maxX, sx) + PAD - x0) / CELL), h = Math.ceil((Math.max(area.maxZ, sz) + PAD - z0) / CELL), wet = flooded(water, x0, z0, w, h, CELL);
-    const land = distances(wet.map(v => 1 - v), w, h), reach = NARROW / CELL, sea = new Uint8Array(w * h), start = clamp(Math.floor((sz - z0) / CELL), 0, h - 1) * w + clamp(Math.floor((sx - x0) / CELL), 0, w - 1), left = [start];
+    const land = distances(wet.map(v => 1 - v), w, h), reach = narrow / CELL, sea = new Uint8Array(w * h), start = clamp(Math.floor((sz - z0) / CELL), 0, h - 1) * w + clamp(Math.floor((sx - x0) / CELL), 0, w - 1), left = [start];
     if (land[start] <= reach) return;                         // the point given is not out at sea: better no coast than a wrong one
     sea[start] = 1;
     while (left.length) {
@@ -156,14 +168,43 @@ export class Coast {
     for (let k = 0; k < sea.length; k++) if (wet[k] && near[k] <= reach + 1) sea[k] = 1;      // and back up to its edge
     const inland = distances(sea, w, h), out = distances(sea.map(v => 1 - v), w, h), off = new Float32Array(w * h);
     for (let k = 0; k < off.length; k++) off[k] = (sea[k] ? out[k] - 0.5 : 0.5 - inland[k]) * CELL;
+    if (this.breaks) for (let pass = 0; pass < 2; pass++) for (const [along, n] of [[1, w], [w, h]]) even(off, along, n, w * h / n, along === 1 ? w : 1);      // waves come in on a line without corners
     this.grid = { x0, z0, w, h, off };
+    this.from = [sx, sz];
   }
 
-  /// Writes the sea's distance into every fourth byte of `data`, `size` by `size` over the box from (x0, z0), `wide` by `deep`
-  /// metres: `inland` metres before the shore are 0, the shore is `inland`, a metre a step (behind a reef: FAR_STEP metres past KNEE).
+  /// The shore as points `step` metres apart, each with the way out to sea there: [x, z, east, south], the sea on their right.
+  shoreline(step = 2) {
+    if (!this.grid) return [];
+    const { x0, z0, w, h } = this.grid, inside = (x, z) => x > x0 + 20 && z > z0 + 20 && x < x0 + w * CELL - 20 && z < z0 + h * CELL - 20;
+    const out = (x, z) => { const a = this.off(x + 6, z) - this.off(x - 6, z), b = this.off(x, z + 6) - this.off(x, z - 6), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
+    let [x, z] = this.from;
+    for (let k = 0; k < 3000 && this.off(x, z) > 0; k++) { const [nx, nz] = out(x, z); x -= nx * 0.8; z -= nz * 0.8; }
+    const follow = way => {
+      const list = [];
+      for (let px = x, pz = z; list.length < 4000 && inside(px, pz);) {
+        for (let k = 0; k < 3; k++) { const [nx, nz] = out(px, pz), off = this.off(px, pz); px -= nx * off; pz -= nz * off; }
+        const [nx, nz] = out(px, pz);
+        if (nx * this.open[0] + nz * this.open[1] < 0.25) break;      // it turns away from the open sea: a river mouth, a bay
+        list.push([px, pz, nx, nz]);
+        px += nz * way * step; pz -= nx * way * step;
+      }
+      return list;
+    };
+    return [...follow(-1).reverse(), ...follow(1).slice(1)];
+  }
+
+  /// `off` metres out to sea as the map has it, in a byte: `inland` metres before the shore are 0, then a metre a step (behind a
+  /// reef: FAR_STEP metres past KNEE). An open beach is measured closely, four steps a metre as far as 40 m out, then 13 m a step: its waves climb the sand by hand's breadths.
+  code(off, inland) {
+    const step = this.breaks ? (off < 40 ? (off + inland) * 4 : (40 + inland) * 4 + (off - 40) / 13) : (this.reef > 0 && off > KNEE ? KNEE + (off - KNEE) / FAR_STEP : off) + inland;
+    return Math.max(0, Math.min(255, step));
+  }
+
+  /// Writes the sea's distance (`code`) into every fourth byte of `data`, `size` by `size` over the box from (x0, z0), `wide` by `deep` metres.
   write(data, size, [x0, z0], wide, deep, inland) {
     if (!this.known) return;
-    const far = this.reef > 0, put = (j, i, off) => { data[(j * size + i) * 4 + 1] = Math.max(0, Math.min(255, (far && off > KNEE ? KNEE + (off - KNEE) / FAR_STEP : off) + inland)); };
+    const put = (j, i, off) => { data[(j * size + i) * 4 + 1] = this.code(off, inland); };
     for (let j = 0; j < size; j++) {
       const z = z0 + (j + 0.5) / size * deep;
       if (this.line) { const edge = shoreX(this.line, z); for (let i = 0; i < size; i++) put(j, i, edge - (x0 + (i + 0.5) / size * wide)); continue; }

@@ -16,16 +16,17 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-50';                      // the same name as in sw.js
+const CACHE = 'metacity-web-51';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
-const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
+const districtFiles = ({ id, ground = id }) => [`data/${ground}.bin`, `data/${ground}.json`];
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
 const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through a Bali town (js/story.js)
 const STORY_TOWNS = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'];     // the Bali districts that have an Island Story
-const TOWN = STORY_TOWNS.find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
+const STORY_QUARTERS = { Biaung: 'Sanur' };     // quarters too far to walk to, and the town each belongs to: a ground of their own (data/story/), no district of the viewer
+const TOWN = [...STORY_TOWNS, ...Object.keys(STORY_QUARTERS)].find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
 if (STORY) document.body.classList.add('story');
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
@@ -57,7 +58,7 @@ let mode = 'overview';
 let dirty = true;
 let selected = -1;             // building index
 let openPlace = null;
-let lost = false;
+let lost = false, own = null;             // `own`: what the scene of a story town has besides the district's, given again with a new 3D context
 let loadToken = 0;
 let traffic = null;
 let trafficDirty = false;      // the simulation moved since the last instance-buffer upload
@@ -136,6 +137,12 @@ function findDistrict(path) {
   return { city, district };
 }
 
+/// The ground of the story: its town's district, or that of a quarter, opened the same way under its town's light.
+function storyGround() {
+  const town = STORY_QUARTERS[TOWN], { city, district } = findDistrict('denpasar/' + (town || TOWN));
+  return { city, district: town ? { ...district, id: TOWN, name: TOWN, ground: 'story/' + TOWN, home: town } : district };
+}
+
 // Partner card: one compact CTA per district, loaded once without delaying the 3D boot.
 async function loadPartners() {
   await loadPartnerConfig();
@@ -187,7 +194,7 @@ let loading = 0, lastLoadMs = 0;
 const prefetched = new Set();
 
 function prefetchNext(city, district) {
-  if (!index || !canCache) return;
+  if (!index || !canCache || district.home) return;
   const i = city.districts.indexOf(district);
   let next = city.districts[i + 1];
   if (!next) {
@@ -212,8 +219,8 @@ async function open(city, district) {
   try {
     const island = STORY && city.id === 'denpasar';
     const [buffer, meta, cities] = await Promise.all([
-      fetchChecked(`data/${district.id}.bin`).then(r => r.arrayBuffer()),
-      fetchChecked(`data/${district.id}.json`).then(r => r.json()),
+      fetchChecked(districtFiles(district)[0]).then(r => r.arrayBuffer()),
+      fetchChecked(districtFiles(district)[1]).then(r => r.json()),
       island ? import('./cities.js').then(async m => ({ ...m, town: await m.loadCity(TOWN, path => fetchChecked(path).then(r => r.json())) })) : null,
     ]);
     if (ticket !== loading) return;
@@ -232,7 +239,8 @@ async function open(city, district) {
       town.scene.props.push(...geo.rows);
     }
     renderer.load(geo, district.mood, city.id, district.id);
-    if (island) Object.assign(renderer.scene, { fields: cities.LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) });
+    own = island ? { fields: cities.LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) } : null;
+    Object.assign(renderer.scene, own);
     // A new district starts at the device's sharp target; it must not inherit a degraded
     // resolution/shadow/traffic budget from a heavier district visited just before it.
     quality = TIER.initQ;
@@ -252,7 +260,7 @@ async function open(city, district) {
     lastLoadMs = Math.round(performance.now() - loadStart);
     touched = performance.now();
     if (!STORY) store.set('mc-last', city.id + '/' + district.id);
-    history.replaceState(null, '', '#' + city.id + '/' + district.id);
+    history.replaceState(null, '', '#' + city.id + '/' + (district.home || district.id));
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
     offerStory(city, district);
@@ -1019,7 +1027,7 @@ function frame(now) {
   if (!busy && elapsed > 4 && elapsed < 100) cadence = Math.min(34, cadence + (elapsed - cadence) * 0.1);
   busy = false;
   const dt = Math.min(0.05, elapsed / 1000);
-  if (!current || lost || document.hidden) return;
+  if (!current || lost || document.hidden || renderer.gl.isContextLost()) return;       // a frame may come before the word that the 3D is gone
   let moving = false, fast = false;
   if (modeBlend) { moving = true; fast = true; }
   if (flight) {
@@ -1320,6 +1328,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   lost = false;
   if (current) {
     renderer.load(current.geo, current.district.mood, current.city.id, current.district.id);
+    if (own) { Object.assign(renderer.scene, own); renderer.setAmbiance(ambiance); }
     renderer.setTraffic(traffic);
   }
   dirty = true;
@@ -1543,8 +1552,8 @@ if ('serviceWorker' in navigator && canCache) {
     progress('Impossible de joindre MetaCity. Vérifiez la connexion et rouvrez la page.', 0);
     return;
   }
-  const startPath = STORY ? 'denpasar/' + TOWN : PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
-  const { city, district } = findDistrict(startPath);
+  const startPath = PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
+  const { city, district } = STORY ? storyGround() : findDistrict(startPath);
   await open(city, district);
   if (STORY && current) await startStory().catch(error => console.error(error));
 })();

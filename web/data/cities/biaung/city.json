@@ -1,0 +1,28 @@
+{
+  "id": "Biaung",
+  "name": "Pantai Biaung",
+  "area": { "minX": -330, "maxX": 640, "minZ": -660, "maxZ": 60 },
+  "start": { "x": 138, "z": -127.2, "yaw": -2.11 },
+  "coast": { "faces": "southeast", "tone": "#4b4845", "surf": 8, "sand": 60, "sea": [400, 100], "breaks": 32, "river": 10 },
+  "beach": { "none": ["boards", "surfer", "rider", "jukung", "shade", "loungers"], "shade": 0 },
+  "land": "grass",
+  "ambiance": { "light": "golden", "golden": "dawn", "tint": [255, 205, 190, 0.02], "sound": ["surf", "birds", "music"] },
+  "horizon": [[97, 0], [98, 0.15], [100.1, 0.2], [101.4, 0.18], [102, 0.26], [103.3, 0.38], [105.3, 0.6], [107.4, 0.79], [109, 0.85], [113.3, 0.77], [119, 0.6], [123.3, 0.48], [126.9, 0.37], [128, 0], [186, 0]],
+  "fauna": [
+    { "kind": "dog", "at": [119.6, -112.4], "n": 2, "r": 16 },
+    { "kind": "dog", "at": [103.1, -91.3], "n": 2, "r": 20 },
+    { "kind": "dog", "at": [147.8, -113.6], "n": 2, "r": 26 },
+    { "kind": "cat", "at": [104.6, -119.2], "n": 1, "r": 7 },
+    { "kind": "chicken", "at": [83.9, -113.1], "n": 5, "r": 8 },
+    { "kind": "bird", "at": [139.6, -107.5], "n": 7, "r": 110 }
+  ],
+  "streets": {
+    "traffic": { "vehicles": 0.55, "parked": 0.65, "people": 0.55 },
+    "disorder": { "scooterTurn": 0.22, "scooterStray": 0.08, "vehicleIrregularity": 0.07, "stallGoods": 0.55, "merchandise": 0.2, "petrol": 0.3, "gatePaving": 0.85, "construction": 0.8, "furniture": 14, "banners": 1.6, "litter": 5 },
+    "living": { "dogs": 10, "sellers": 0.7, "stools": 0.6, "benches": 0.6, "talkers": 0.1, "riders": 0.12, "attendants": 0.4, "workers": 0.6, "walkers": 8, "crossings": 2, "calls": 2, "evening": 0.6 }
+  },
+  "population": { "visitors": 0.1 },
+  "events": [],
+  "of": "Sanur",
+  "ways": [{ "to": "Sanur", "name": "Sanur", "by": "le bypass Ida Bagus Mantra", "km": 8, "x": 38, "z": -602, "r": 9, "there": [159.9, -1921.8, -2.39] }]
+}
