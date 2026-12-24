@@ -1485,7 +1485,7 @@ void main() {
     if (uStyle > 0.5) {                                // the story: greens as grass is, and wet earth along the river
       albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
-      if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9);
+      if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
       if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
       if (!road && kind != 10) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
       if (kind == 10) albedo = mix(dust, albedo * 0.86, smoothstep(0.0, 0.35, trail));

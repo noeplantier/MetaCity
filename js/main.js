@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-46';                      // the same name as in sw.js
+const CACHE = 'metacity-web-48';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -95,11 +95,11 @@ worker.onmessage = event => {
   if (job) error ? job.reject(new Error(error)) : job.resolve(district);
 };
 
-function build(buffer, city, pois, profile) {
+function build(buffer, city, pois, profile, walk = false) {
   return new Promise((resolve, reject) => {
     const id = ++loadToken;
     pending.set(id, { resolve, reject });
-    worker.postMessage({ id, buffer, city, pois, profile }, [buffer]);
+    worker.postMessage({ id, buffer, city, pois, profile, walk }, [buffer]);
   });
 }
 
@@ -216,7 +216,7 @@ async function open(city, district) {
     if (ticket !== loading) return;
     progress('Construction de ' + district.name + '…', 0.55);
     const lookProfile = getLookProfile(city.id, district.id);
-    const geo = await build(buffer, city.id, meta.pois, lookProfile);
+    const geo = await build(buffer, city.id, meta.pois, lookProfile, STORY && city.id === 'denpasar');
     if (ticket !== loading) return;
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
@@ -225,7 +225,7 @@ async function open(city, district) {
     if (STORY && city.id === 'denpasar') {        // on the island walk nothing stands in a wall, and the streets are as untidy as the town's own file says
       const [{ tidy }, { reserved }, { TOWNS }] = await Promise.all([import('./tidy.js'), import('./disorder.js'), import('./story-data.js')]), town = TOWNS[TOWN];
       const own = town?.city ? await fetchChecked(town.city).then(r => r.json()).catch(() => null) : null;
-      tidy(geo, ground, town?.area, { rules: own?.disorder, keep: reserved(town) });
+      tidy(geo, ground, town?.area, { rules: own?.disorder, living: own?.living, keep: reserved(town) });
     }
     renderer.load(geo, district.mood, city.id, district.id);
     // A new district starts at the device's sharp target; it must not inherit a degraded
@@ -419,6 +419,8 @@ const storyWorld = {
   ground: (x, z) => current.ground(x, z),
   get bounds() { return current.geo.bounds; },
   solid: (x, z) => buildingAt(x, z) >= 0,
+  /// How high the edge of a roof hangs here, metres in the world; Infinity where none does (bali.js: it reaches 0.8 m past its walls, a little lower than their top).
+  eaves(x, z) { let low = Infinity; for (let k = 0; k < 8; k++) { const i = buildingAt(x + Math.cos(k * Math.PI / 4), z + Math.sin(k * Math.PI / 4)); if (i >= 0) { const { heights, bases } = current.geo.pick; low = Math.min(low, bases[i] + Math.max(2.5, heights[i] * 0.68) - 0.8); } } return low; },
   inside: insideVolume,
   eachRing,
   occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
@@ -430,6 +432,7 @@ const storyWorld = {
   get traffic() { return traffic; },
   get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
   get wares() { return current.geo.wares; },                  // what lies about in the streets, by name (disorder.js)
+  get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
   get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]
   get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
   get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: this.solid }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)

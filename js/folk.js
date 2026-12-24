@@ -9,7 +9,7 @@ import { EXTRAS, SOULS, soulOf } from './souls.js';
 
 const SIDES = ['tout droit devant toi', 'devant, sur ta droite', 'sur ta droite', 'derrière toi, à droite', 'derrière toi', 'derrière toi, à gauche', 'sur ta gauche', 'devant, sur ta gauche'];
 /// How one speaks of someone whose name one does not know: by what they wear.
-const LOOKS = { pasar: 'la dame du marché', bapak: 'le monsieur au sarong', pemuda: 'le jeune homme', gadis: 'la jeune femme', tukang: 'l’homme à la casquette', ibu: 'la dame en kebaya', kakek: 'le vieux monsieur', peselancar: 'le surfeur', voyageuse: 'la voyageuse', lin: 'le voyageur à la casquette', danseur: 'le voyageur en jaune', yogi: 'la femme en tenue de yoga' };
+const LOOKS = { pasar: 'la dame du marché', bapak: 'le monsieur au sarong', pemuda: 'le jeune homme', gadis: 'la jeune femme', tukang: 'l’homme à la casquette', ibu: 'la dame en kebaya', kakek: 'le vieux monsieur', peselancar: 'le surfeur', voyageuse: 'la voyageuse', lin: 'le voyageur à la casquette', danseur: 'le voyageur en jaune', yogi: 'la femme en tenue de yoga', kurir: 'le livreur', jukir: 'le gardien de parking' };
 const WAIT = 8000;                                          // ms an engine may take before the town's own answers instead
 
 /// Which way `to` lies for someone at `from` facing `heading` (radians, 0 = north), in words.

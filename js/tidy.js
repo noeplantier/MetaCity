@@ -7,6 +7,7 @@
 
 import { Obstacles, footprint } from './obstacles.js';
 import { Disorder, rough } from './disorder.js';
+import { places } from './streetlife.js';
 import { wareShapes } from './streetware.js';
 import { mend, unslab, stations } from './roads.js';
 
@@ -41,7 +42,7 @@ const within = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return b.r ? dx 
 /// `rules`: how untidy this town is (disorder.js); with them it also writes geo.wares, what lies about in the streets, by
 /// name like geo.props; geo.worn, the ground worn bare; and geo.park(items, kinds), for the traffic's parked vehicles.
 /// `keep`: places to leave clear, [x, z, radius].
-export function tidy(geo, ground, area = null, { rules = null, keep = [] } = {}) {
+export function tidy(geo, ground, area = null, { rules = null, living = null, keep = [] } = {}) {
   const beyond = (x, z) => area !== null && (x < area.minX - 80 || x > area.maxX + 80 || z < area.minZ - 80 || z > area.maxZ + 80);
   const { pick } = geo, houses = new Cells(), streets = new Cells(), solid = new Cells(), done = {};
   const count = (name, what) => { (done[name] ||= { moved: 0, cut: 0, out: 0 })[what]++; };
@@ -144,13 +145,23 @@ export function tidy(geo, ground, area = null, { rules = null, keep = [] } = {})
       const row = [x + to[0], ground(x + to[0], z + to[1]), z + to[1], 1, angle, 1, paint ?? Math.min(0.99, Math.abs(Math.sin(x * 7.1 + z * 3.3)))];
       shift(b, to); put(name, row); return row;
     },
-    pave: (x, z, angle, wide, deep, tint) => put('apron', [x, ground(x, z), z, wide, angle, 0.045, Math.max(1, Math.round(deep * 20)) + tint * 0.9]),
+    pave(x, z, angle, wide, deep, tint) {                         // one slab after another, each on the ground where it lies: a single one would hang over a slope
+      const n = Math.max(1, Math.round(deep / 0.75)), long = deep / n, fx = Math.sin(angle), fz = Math.cos(angle);
+      for (let k = 0; k < n; k++) { const v = (k + 0.5) * long - deep / 2, px = x + fx * v, pz = z + fz * v, w = wide / 2, l = long / 2, low = Math.min(...[[w, l], [w, -l], [-w, l], [-w, -l]].map(([a, b]) => ground(px + fz * a + fx * b, pz - fx * a + fz * b))); put('apron', [px, (ground(px, pz) + low) / 2, pz, wide, angle, 0.045, Math.max(1, Math.round((long - 0.03) * 20)) + tint * 0.9]); }
+    },
     wall(x, z, angle, long) { if (indoors(x, z) || street(x, z, 0.3) || taken(x, z, ground(x, z))) return; const b = { x, z, ux: Math.cos(angle), uz: -Math.sin(angle), hw: long / 2, hd: 0.12, y: ground(x, z) }; settle(b); put('parapet', [x, b.y, z, long, angle, 1, 0.5]); },
     room: (x, z, dx, dz, hl, hw) => !points({ x, z, ux: dx, uz: dz, hw: hl, hd: hw }, 0.12).some(([px, pz]) => full(px, pz, ground(x, z))),
     take: (x, z, dx, dz, hl, hw) => settle({ x, z, ux: dx, uz: dz, hw: hl, hd: hw, y: ground(x, z) }),
   };
   const mess = rules && new Disorder(rules, lend), rowsOf = name => { const l = props[name] || NONE, out = []; for (let i = 0; i < l.length; i += 7) if (!beyond(l[i], l[i + 2])) out.push(l.subarray(i, i + 7)); return out; };
-  if (mess) { before('gate', 0.4, 3.4, 0.85); before('steps', 0.6, 1.9, 0.8); mess.bridges(mended.spans); }
+  if (mess) { before('gate', 0.4, 3.4, 0.85); before('steps', 0.6, 1.9, 0.8); }
+  // the low walls of the bridges, over ditches and over water, in every town: as wide apart as the street that crosses there
+  const spans = mended.spans.concat((geo.spans || []).map(({ points: p }) => {
+    const [a, b] = p.length === 2 ? p : [p[(p.length >> 1) - 1], p[p.length >> 1]], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; let kind = 0, least = 5;
+    for (const w of ways) for (const [px, pz] of w.points) { const d = Math.hypot(px - x, pz - z); if (d < least) { least = d; kind = w.kind; } }
+    return { kind, points: p };
+  }));
+  (mess || new Disorder(null, lend)).bridges(spans); done.streets.water = (geo.spans || []).length;
 
   for (const [name, room] of PUT) { if (name === 'scooter' && mess) { mess.stalls(rowsOf('warung')); mess.stalls(rowsOf('vendor'), true); mess.gates(rowsOf('gate')); } each(name, (i, row) => {
     const b = boxes(name, i), to = aside(b, row[0], row[2], room);
@@ -193,11 +204,13 @@ export function tidy(geo, ground, area = null, { rules = null, keep = [] } = {})
     kept.push(px, to[0] || to[1] ? y + ground(px, pz) - ground(x, z) : y, pz, trees[i + 3], trees[i + 4], trees[i + 5], trees[i + 6]);
   }
   geo.props = props; geo.trees = new Float32Array(kept);
+  if (mess) mess.verges(ways);
+  if (mess || wares.parapet) geo.wares = {};
   if (mess) {
-    mess.verges(ways);
-    geo.wares = Object.fromEntries(Object.entries(wares).map(([name, rows]) => [name, new Float32Array(rows)])); geo.worn = mess.worn;
+    if (living) { geo.street = { rules: living, ...places(living, lend, rowsOf, wares, ways) }; done.street = { posts: geo.street.posts.length, stops: geo.street.stops.length, dogs: geo.street.dogs.length }; }
+    geo.worn = mess.worn;
     geo.park = (items, kinds) => mess.park(items, kinds);
-    done.wares = Object.fromEntries(Object.entries(wares).map(([name, rows]) => [name, rows.length / 7]));
   }
+  for (const [name, rows] of Object.entries(wares)) { geo.wares[name] = new Float32Array(rows); (done.wares ||= {})[name] = rows.length / 7; }
   return done;
 }

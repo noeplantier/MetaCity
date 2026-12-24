@@ -1288,6 +1288,7 @@ function stand(p, on, t) {
 
 /// Those who stand on their own two feet: their steps are worked out one foot at a time.
 const UPRIGHT = new Set(['walk', 'idle', 'talk', 'wave', 'scatter', 'angle', 'kite', ...GESTURES]);
+const STRANGE = [10, 16];            // metres, phone and computer: how close a stranger must be for a body as fine as the neighbours'
 const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle', tray: 'walk', haul: 'walk', haulstill: 'idle' };
 /// Arms worked out so that the palm comes to the rim of a basket on the head, or round a pole held in front: forward,
 /// out, elbow, elbow sideways.
@@ -2103,7 +2104,7 @@ function varied(id, look) {
 const ownOf = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 export class Crew {
-  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; }
+  constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; this.wants = new Map(); this.sewing = 0; }
 
   /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
   setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.world.redraw?.(); }
@@ -2116,11 +2117,18 @@ export class Crew {
 
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
-  bodyFor(id, look, mobile, away = 0) {
+  bodyFor(id, look, mobile, away = 0, gap = away) {
     const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
-    if (!this.bodies.has(key)) {
-      this.bodies.set(key, null);
+    if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
+    return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again
+  }
+
+  /// Bodies are cut and sewn one after the other: the nearest of those wanted goes first, two at a time.
+  sew() {
+    for (const [key, { away, id, look, mobile }] of [...this.wants].sort((a, b) => a[1].gap - b[1].gap)) {
+      if (this.sewing >= 2) break;
+      this.bodies.set(key, null); this.sewing++;
       (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
@@ -2129,9 +2137,9 @@ export class Crew {
         this.bodies.set(key, made); this.last.set(id, made);
         this.forget(mobile ? 6 : 10);
         this.world.redraw?.();
-      });
+      }).finally(() => { this.sewing--; });
     }
-    return away ? null : this.bodies.get(key) || this.last.get(id) || null;
+    this.wants.clear();
   }
 
   /// Keeps the `most` bodies seen last: two or three megabytes each, and a fraction of a second to make again.
@@ -2164,7 +2172,7 @@ export class Crew {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
       if (away > 150 || a.hidden) continue;
-      const near = away < (mobile ? 20 : 28), detail = near, dress = a.npc?.dress || id;        // the human body, further off a lighter one of the same, then the simple figure; `dress`: who shares it
+      const shade = away < (mobile ? 20 : 28), near = shade && (!a.npc?.stranger || away < (mobile ? STRANGE[0] : STRANGE[1])), detail = near, dress = a.npc?.dress || id;        // the human body, further off a lighter one of the same (sooner for a stranger: a street has many), then the simple figure; `dress`: who shares it
       const hero = id === 'you';
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: { ...this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), own: hero ? 1 : 0.78 + 0.44 * ownOf(id) }, state: a.state === 'run' ? 'walk' : a.state, since: -1e9, from: null, shown: null, steps: new Steps(), smile: hero ? 0.35 : 0.25 + 0.4 * ownOf(id + 's') });
@@ -2206,7 +2214,7 @@ export class Crew {
       const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
       const surprise = a.state === 'startle' ? 0.9 : a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
-      let body = near ? this.bodyFor(dress, look, mobile) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
+      let body = near ? this.bodyFor(dress, look, mobile, 0, away) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
       if (body) { body.used = now; (this.models ||= {})[look.body === 'woman' ? 'woman' : 'man'] = body.away || body; }
       else if (human(look) && now - (m.asked ??= now) < 9000) {          // still being cut and sewn: someone alike from afar, no one from close by
         const alike = !near && this.models?.[look.body === 'woman' ? 'woman' : 'man'];
@@ -2223,7 +2231,7 @@ export class Crew {
       if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr)), of(4, wrist(PALM, 1, want.wl, want.hl))]; a.palm.tip = want.tip; a.palm.ground = ground; }
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
-        id: dress, person: true, hero, mobile, data, ground, near, light: away > (mobile ? 7 : 10) * (a.npc?.stranger ? 0.65 : 1),
+        id: dress, person: true, hero, mobile, data, ground, near, shade, light: away > (a.npc?.stranger ? (mobile ? 3 : 6.5) : mobile ? 7 : 10),
         expr: [talk, smile, surprise, blink],
         toes: [want.ml || 0, want.mr || 0], wrists: [want.wl, want.wr, want.hl, want.hr],
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
@@ -2231,6 +2239,7 @@ export class Crew {
         build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
       });
     }
+    this.sew();
     this.list.push(...others);
   }
 
@@ -2267,7 +2276,7 @@ export class Crew {
       const uDye = program.at('uDye[0]'), uWas = program.at('uWas[0]'), uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
-        if (closeOnly && !p.near) return;                        // far shadows are not worth a draw call
+        if (closeOnly && !p.near && !p.shade) return;                        // far shadows are not worth a draw call
         gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
@@ -2300,6 +2309,7 @@ export class Crew {
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
     each(shade, true, casts);
     gl.depthFunc(depthTest); gl.disable(gl.BLEND);
+    this.kennel?.draw(renderer, frame);                            // the dogs (kennel.js)
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);
   }

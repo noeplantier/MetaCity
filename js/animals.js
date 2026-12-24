@@ -5,6 +5,7 @@
 
 import { Shape, joint } from './characters.js';
 import { multiply } from './renderer.js';
+import { Dogs } from './doglife.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -21,11 +22,20 @@ export class Fauna {
   /// `story` answers open(x, z) (land with room around it), land(x, z), w.solid, w.sea and w.ground.
   constructor(story, spec) {
     this.story = story;
+    this.dogs = new Dogs(story);
     this.list = [];
     for (const group of spec || []) for (let i = 0; i < group.n; i++) {
       const a = this.spawn(group);
+      if (a?.kind === 'dog') this.dogs.born(a, (Math.abs(group.at[0] * 0.137 + group.at[1] * 0.071 + i * 0.381) % 1));
       if (a) this.list.push(a);
     }
+    this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog');
+  }
+
+  /// More dogs, each about its own place: [x, z, 0 to 1], what one is like coming with the place (disorder.js).
+  settle(places) {
+    for (const [x, z, seed] of places || []) { const a = this.spawn({ kind: 'dog', at: [x, z], r: 3 }); if (a) this.list.push(this.dogs.born(Object.assign(a, { r: 13 }), seed)); }
+    this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog');
   }
 
   /// A place for one animal of `group`: on open ground within its range (or in the water, for fish), or nothing.
@@ -56,6 +66,7 @@ export class Fauna {
       if (a.kind === 'bird') { a.heading += dt * 0.35; a.x = a.home[0] + Math.cos(a.heading + a.phase * 0.002) * a.r; a.z = a.home[1] + Math.sin(a.heading) * a.r * 0.7; continue; }
       if (a.kind === 'dragonfly') { a.x = a.home[0] + Math.sin(t * 0.7 + a.phase * 0.01) * a.r + Math.sin(t * 3.1 + a.heading) * 1.2; a.z = a.home[1] + Math.cos(t * 0.5 + a.heading) * a.r; busy = busy || near < 25; continue; }
       if (a.kind === 'fish') { this.swim(a, dt); continue; }
+      if (a.kind === 'dog') { busy = this.dogs.step(a, dt, near, now) || busy; continue; }
       busy = this.walk(a, dt, near, now) || busy;
     }
     return busy;
@@ -95,10 +106,11 @@ export class Fauna {
     if (s.w.sea(x, z) && Math.hypot(x - a.home[0], z - a.home[1]) < a.r) { a.x = x; a.z = z; } else a.heading += Math.PI * 0.6;
   }
 
-  /// Items to draw this frame: world position, height above the ground and the animal itself.
-  items() {
+  /// Items to draw this frame: world position, height above the ground and the animal itself. `dogs`: them too, where
+  /// kennel.js does not draw them.
+  items(dogs = false) {
     const s = this.story;
-    return this.list.map(a => ({ a, x: a.x, z: a.z, y: s.w.ground(a.x, a.z) + a.alt }));
+    return this.list.filter(a => dogs || a.kind !== 'dog').map(a => ({ a, x: a.x, z: a.z, y: s.w.ground(a.x, a.z) + a.alt }));
   }
 }
 
@@ -198,7 +210,7 @@ export class Soundscape {
   }
 
   /// One sound made by hand: a key of bronze, a bell, grain and hens, a shoot in the mud, an animal close by.
-  play(name, freq = 0) {
+  play(name, freq = 0, level = 1) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     if (name === 'gangsa') for (const [k, level, length] of [[1, 0.16, 1.9], [2.76, 0.05, 0.7], [5.4, 0.02, 0.3]]) { this.tone(freq * k, length, level); this.tone(freq * k + 7, length, level * 0.8); }       // two keys a few beats apart
     if (name === 'bell') for (const [f, l] of [[1244, 0.05], [1251, 0.04], [3320, 0.015]]) this.tone(f, 2.4, l);
@@ -207,6 +219,8 @@ export class Soundscape {
     if (name === 'iron') for (const [f, l] of [[523, 0.03], [1187, 0.018], [2210, 0.008]]) this.tone(f, 0.22, l, 'triangle', 0.8);
     if (name === 'breath') this.tone(190, 0.34, 0.006 + 0.012 * freq, 'triangle', 0.55);
     if (name === 'horn') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(430, 0.12, 0.05, 'square'), at);
+    if (name === 'bark') { this.tone(freq * 1.5, 0.15, 0.10 * level, 'sawtooth', 0.42); this.tone(freq * 0.8, 0.13, 0.09 * level, 'square', 0.5); }
+    if (name === 'whistle') for (const at of [0, 260]) setTimeout(() => this.ctx && this.tone(2350, 0.16, 0.022, 'triangle', 1.12), at);
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
     if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);
