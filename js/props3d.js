@@ -398,44 +398,7 @@ function brick(m, x, y, z, sx, sy, sz, c, paint = PLAIN) {
   for (let i = from + 3; i < m.color.length; i += 4) m.color[i] = paint;
 }
 
-const TYRE = [0.07, 0.07, 0.08], STEEL = [0.62, 0.64, 0.67], LEATHER = [0.2, 0.12, 0.08];
-
-function makeBike() {
-  const m = mesh(), R = 0.33, front = 0.54, back = -0.5, frame = [1, 1, 1];
-  for (const z of [front, back]) {
-    for (let i = 0; i < 16; i++) {
-      const p = k => [0, R + Math.sin(k / 16 * TAU) * (R - 0.02), z + Math.cos(k / 16 * TAU) * (R - 0.02)];
-      bar(m, p(i), p(i + 1), 0.026, TYRE);
-      if (i % 2) bar(m, [0, R, z], p(i), 0.004, STEEL);
-    }
-    bar(m, [-0.05, R, z], [0.05, R, z], 0.025, STEEL);
-  }
-  const crank = [0, 0.29, -0.06], seat = [0, 0.82, -0.23], head = [0, 0.88, 0.36], low = [0, 0.72, 0.41];
-  for (const [a, b, r] of [[crank, low, 0.022], [crank, seat, 0.02], [seat, head, 0.018], [head, low, 0.024], [low, [0, R, front], 0.017], [crank, [0, R, back], 0.013], [seat, [0, R, back], 0.012]]) bar(m, a, b, r, frame, TINTED);
-  bar(m, seat, [0, 0.9, -0.255], 0.014, STEEL); bar(m, head, [0, 1.0, 0.33], 0.014, STEEL);
-  brick(m, 0, 0.925, -0.26, 0.15, 0.05, 0.25, LEATHER);
-  bar(m, [-0.27, 1.02, 0.28], [0.27, 1.02, 0.28], 0.012, STEEL);
-  for (const s of [-1, 1]) {
-    bar(m, [s * 0.27, 1.02, 0.28], [s * 0.26, 1.0, 0.16], 0.017, LEATHER);
-    bar(m, [s * 0.04, 0.29, -0.06], [s * 0.05, 0.29 - s * 0.15, -0.06 + s * 0.05], 0.011, STEEL);
-    brick(m, s * 0.1, 0.29 - s * 0.15, -0.06 + s * 0.05, 0.1, 0.022, 0.08, TYRE);
-  }
-  for (const [x, z, sx, sz] of [[0, 0.44, 0.3, 0.012], [0, 0.68, 0.3, 0.012], [-0.15, 0.56, 0.012, 0.24], [0.15, 0.56, 0.012, 0.24]]) brick(m, x, 0.88, z, sx, 0.2, sz, [0.62, 0.45, 0.26]);       // a woven basket
-  brick(m, 0, 0.785, 0.56, 0.3, 0.012, 0.24, [0.55, 0.4, 0.23]);
-  brick(m, 0, 0.72, -0.52, 0.02, 0.05, 0.03, [0.8, 0.1, 0.08]);
-  return done(m);
-}
-
-function makeBikeFar() {
-  const m = mesh();
-  for (const z of [0.54, -0.5]) for (let i = 0; i < 6; i++) {
-    const p = k => [0, 0.33 + Math.sin(k / 6 * TAU) * 0.31, z + Math.cos(k / 6 * TAU) * 0.31];
-    bar(m, p(i), p(i + 1), 0.03, TYRE);
-  }
-  for (const [a, b] of [[[0, 0.29, -0.06], [0, 0.72, 0.41]], [[0, 0.29, -0.06], [0, 0.9, -0.25]], [[0, 0.82, -0.23], [0, 0.88, 0.36]], [[0, 1, 0.33], [0, 0.33, 0.54]]]) bar(m, a, b, 0.024, [1, 1, 1], TINTED);
-  brick(m, 0, 1.02, 0.28, 0.54, 0.03, 0.03, STEEL); brick(m, 0, 0.88, 0.56, 0.3, 0.2, 0.24, [0.6, 0.43, 0.25]);
-  return done(m);
-}
+const STEEL = [0.62, 0.64, 0.67];
 
 /// A small open motor boat: a hard-chined hull, a foredeck, a console behind its screen, two benches and an outboard.
 function makeSpeedboat() {
@@ -483,4 +446,4 @@ function makeAtm() {
 }
 
 export const PLACE_PROPS = { atm: makeAtm };
-export const RIDE_PROPS = { ride_bike: makeBike, ride_bike_far: makeBikeFar, ride_speedboat: makeSpeedboat };
+export const RIDE_PROPS = { ride_speedboat: makeSpeedboat };

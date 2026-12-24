@@ -35,6 +35,7 @@ export function sheet(o, at, nu, nv, dye) {
 const LETTERS = {
   A: '01110 10001 11111 10001 10001', B: '11110 10001 11110 10001 11110', I: '01110 00100 00100 00100 01110', J: '00111 00010 00010 10010 01100', K: '10010 10100 11000 10100 10010', M: '10001 11011 10101 10001 10001',
   O: '01110 10001 10001 10001 01110', R: '11110 10001 11110 10010 10001', S: '01111 10000 01110 00001 11110', T: '11111 00100 00100 00100 00100', U: '10001 10001 10001 10001 01110',
+  E: '11111 10000 11110 10000 11111', W: '10001 10001 10101 11011 10001', P: '11110 10001 11110 10000 10000', D: '11110 10001 10001 10001 11110',
   G: '01111 10000 10111 10001 01110', L: '10000 10000 10000 10000 11111', N: '10001 11001 10101 10011 10001', Y: '10001 01010 00100 00100 00100',
 };
 /// A word on the plane z = `z`, `high` tall, centred on x, its foot at y.
@@ -65,7 +66,7 @@ function shirt(o, x, y, z, turn, k, dye, wood) {
 export const folded = (o, x, y, z, w, d, part) => { lump(o, x, y + 0.017, z, w / 2, 0.02, d / 2, part, 4, 14); brick(o, x - w * 0.42, x + w * 0.42, y + 0.004, y + 0.032, z - d * 0.4, z + d * 0.46, part); };
 
 /// The roof of a kiosk: palm thatch laid in courses over a light frame, its edge uneven.
-function roof(o, dye, w, front, back, high, low) {
+export function roof(o, dye, w, front, back, high, low) {
   const straw = ['#b89a63', '#a88a55', '#c4a872', '#96794a'].map(h => dye.of(h)), pole = dye.of('#7a5c36');
   for (let row = 0; row < 7; row++) {
     const a = row / 7, b = (row + 1.55) / 7;

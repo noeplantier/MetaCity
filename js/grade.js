@@ -7,6 +7,7 @@ export const LUT = 16;        // steps along each of red, green and blue
 // colour is kept. Teal shadows under warm lights: the dusk of the films.
 export const LOOKS = {
   golden: { shadow: [-0.014, 0.006, 0.024], middle: [0.018, 0.002, -0.016], light: [0.034, 0.010, -0.026], saturation: 1.02 },
+  dawn: { shadow: [-0.006, 0.004, 0.018], middle: [0.012, 0.002, -0.006], light: [0.022, 0.008, -0.010], saturation: 1.03 },
   evening: { shadow: [-0.030, 0.008, 0.030], middle: [0.060, 0.000, -0.052], light: [0.085, 0.022, -0.062], saturation: 1.04 },
 };
 

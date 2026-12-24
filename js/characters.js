@@ -1319,9 +1319,13 @@ export function posture(state, look, t, ph, pace = 1) {
   } else if (state === 'pedal') {
     const turn = s => (1 + sin(ph + s)) / 2;
     p.lean = 0.42; p.al = p.ar = 1.36; p.el = p.er = 0.2; p.ol = p.or = 0.06;
-    p.tl = 0.5 + 0.75 * turn(0); p.kl = 0.45 + 1.0 * turn(0); p.tr = 0.5 + 0.75 * turn(Math.PI); p.kr = 0.45 + 1.0 * turn(Math.PI);
+    p.tl = 0.5 + 0.75 * turn(0); p.kl = 0.45 + 1.0 * turn(0.6); p.tr = 0.5 + 0.75 * turn(Math.PI); p.kr = 0.45 + 1.0 * turn(Math.PI + 0.6);       // the knee ahead of the thigh, so that the foot goes round
   } else if (state === 'sail') {                                                  // on a bench, both hands ahead
     p.lean = 0.1; p.tl = p.tr = 1.4; p.kl = p.kr = 1.2; p.al = p.ar = 0.95; p.el = p.er = 0.55; p.ol = p.or = 0.02;
+  } else if (state === 'paddle') {                                                // sitting low in a kayak, legs ahead: one blade goes in on one side, then the other
+    const s = sin(ph), c = Math.cos(ph);
+    p.lean = 0.1 + 0.03 * c * c; p.twist = 0.3 * c; p.tl = p.tr = 1.86; p.kl = p.kr = 0.88; p.out = 0.08; p.fl = p.fr = 0.1; p.nod = 0.02;
+    p.ar = 1.02 - 0.34 * s + 0.12 * c; p.er = 0.72 + 0.3 * s; p.al = 1.02 + 0.34 * s - 0.12 * c; p.el = 0.72 - 0.3 * s; p.or = p.ol = 0.34;
   } else if (state === 'rest') {                                                  // on a lounger, leaning back on the hands
     p.lean = -0.42 + 0.01 * sin(t * 1.4); p.tl = 1.5; p.tr = 1.42; p.kl = 0.12; p.kr = 0.38; p.al = p.ar = -0.35; p.el = p.er = 0.1; p.ol = p.or = 0.3; p.nod = -0.16; p.turn = 0.12 * sin(t * 0.3);
   } else if (state === 'crouch') {                                                // one hand held out, low
@@ -2078,9 +2082,9 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 /// What a passer-by has of their own on a body others share: cloth of another colour, a shade of skin, a build, a beard.
 const SHIRTS = ['#e9e4d6', '#2b2f38', '#7f8c7a', '#b9583f', '#4d6d86', '#c9a45a', '#8a5a6b', '#39544a', '#a7b7c0', '#6a4b3a', '#d7bfa0', '#5c5a78'], BELOW = ['#3b4452', '#6b5a45', '#26282d', '#7c7f73', '#4a3a34', '#8d7a5c', '#33505a', '#5a3440'], PLAIN_DYE = new Float32Array(9);
-function varied(id, look) {
+function varied(id, look, wear) {
   const pick = (list, salt) => rgb(list[Math.floor(ownOf(id + salt) * list.length) % list.length]), skin = 0.9 + 0.16 * ownOf(id + 'k'), age = ownOf(id + 'a'), beard = ownOf(id + 'b'), woman = look.body === 'woman';
-  const was = new Float32Array([...rgb(look.top), ...rgb(look.bottom)]), dye = new Float32Array([...pick(SHIRTS, 't'), ...pick(BELOW, 'o'), skin, skin * (0.985 + 0.03 * ownOf(id + 'g')), skin]);
+  const was = new Float32Array([...rgb(look.top), ...rgb(look.bottom)]), dye = new Float32Array([...(wear?.top ? rgb(wear.top) : pick(SHIRTS, 't')), ...(wear?.bottom ? rgb(wear.bottom) : pick(BELOW, 'o')), skin, skin * (0.985 + 0.03 * ownOf(id + 'g')), skin]);
   let of = null, own = null;
   return { was, dye, tall: 0.965 + 0.065 * ownOf(id + 'h'), wide: 0.95 + 0.13 * ownOf(id + 'w'), paint: paint => {
     if (of === paint) return own;
@@ -2166,7 +2170,7 @@ export class Crew {
       const hero = id === 'you';
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: { ...this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), own: hero ? 1 : 0.78 + 0.44 * ownOf(id) }, state: a.state === 'run' ? 'walk' : a.state, since: -1e9, from: null, shown: null, steps: new Steps(), smile: hero ? 0.35 : 0.25 + 0.4 * ownOf(id + 's') });
-      if (a.npc?.stranger && !m.vary && !a.load) m.vary = varied(id, m.look);
+      if (a.npc?.stranger && !m.vary && !a.load) m.vary = varied(id, m.look, a.npc.wear);
       const kind = a.state === 'run' ? 'walk' : a.state;          // one motion: gait.js goes from walking to running by itself
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace);

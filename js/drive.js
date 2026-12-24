@@ -8,7 +8,10 @@
 
 import { KINDS, WIDTH } from './traffic.js';
 import { EXTRA, WARN, stagger, tipsy } from './drunk.js';
+import { CADENCE, SADDLE, bicycle } from './bicycle.js';
+import { rp } from './economy.js';
 import { LEFT, NAMES, TURN, dressTraffic, fit, typeOf } from './riding.js';
+import { named } from './town.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -22,10 +25,11 @@ export const GRIP = { road: 1.0, soil: 0.8, wet: 0.7, sand: 0.55 };
 /// burn: seconds of full throttle in a tank (none: no engine). cam: how far and how high the camera stands.
 export const TYPES = {
   scooter: { name: 'scooter', the: 'le scooter', half: [0.89, 0.36], base: 1.22, steer: 0.62, ease: 6, top: 15, acc: 3.6, brake: 6.5, lean: true, seat: [-0.26, 0.77], tank: 5, burn: 900, cam: [4.6, 0.1, 1.15] },
-  bike: { name: 'vélo', the: 'le vélo', half: [0.86, 0.3], base: 1.04, steer: 0.7, ease: 4.5, top: 7, acc: 1.7, brake: 4.5, lean: true, seat: [-0.24, 0.93], tank: 0, burn: 0, cam: [4.6, 0.12, 1.25] },
+  bike: { name: 'vélo', the: 'le vélo', half: [0.86, 0.3], base: 1.04, steer: 0.7, ease: 4.5, top: 7, acc: 1.7, brake: 4.5, lean: true, seat: SADDLE, tank: 0, burn: 0, cam: [4.6, 0.12, 1.25] },
   car: { name: 'voiture', the: 'la voiture', half: [2.25, 0.92], base: 2.75, steer: 0.6, ease: 8, top: 20, acc: 3.4, brake: 8, under: 0.004, tank: 40, burn: 1500, cam: [7.2, 0.2, 1.5] },
   minibus: { name: 'minibus', the: 'le minibus', half: [1.95, 0.86], base: 2.44, steer: 0.56, ease: 7, top: 17, acc: 2.5, brake: 7, under: 0.006, tank: 45, burn: 1500, cam: [7.8, 0.22, 1.9] },
   jukung: { name: 'jukung', the: 'le jukung', boat: true, half: [3.7, 1.9], top: 5.5, acc: 1.3, rudder: 0.6, seat: [-1.7, 0.5], tank: 12, burn: 1500, cam: [9, 0.26, 1.6] },
+  kayak: { name: 'kayak', the: 'le kayak', boat: true, half: [1.55, 0.4], draught: 0.15, top: 2.3, acc: 0.8, rudder: 1.15, seat: [-0.34, 0.17], tank: 0, burn: 0, cam: [5.2, 0.2, 1.3] },
   speedboat: { name: 'speedboat', the: 'le speedboat', boat: true, half: [2.7, 0.95], top: 16, acc: 4, rudder: 0.95, seat: [-0.35, 0.62], tank: 60, burn: 1100, cam: [8.4, 0.2, 1.5] },
 };
 
@@ -104,7 +108,7 @@ function roll(m, k, input, env) {
 }
 
 function sail(m, k, input, env) {
-  const go = drive(m, k, clamp(input.go, -1, 1)), deep = env.deep(m.x, m.z), top = !deep ? 3.6 : dry(m, k) ? 1.2 : k.top;
+  const go = drive(m, k, clamp(input.go, -1, 1)), deep = env.deep(m.x, m.z), top = dry(m, k) && deep ? 1.2 : deep ? k.top : Math.min(3.6, k.top);
   const push = (go > 0 ? k.acc : k.acc * 0.4) * go, still = deep ? 0.05 : 0.5, drag = Math.max(0.02, k.acc - still) / (top * top);
   m.v += push * STEP;
   const rest = (still + drag * m.v * m.v) * STEP;
@@ -154,8 +158,9 @@ const MOUNT = 620;                                                    // millise
 const PROPS = { scooter: 'scooter', parked_van: 'minibus' };          // the street's own, already standing there
 const PARKED = { car: 'car', suv: 'car', taxi: 'car', van: 'minibus' };         // and the traffic's
 const FLIP = { jukung: -1 };                                          // the models look along +z, the outrigger along -z
-const MODEL = { jukung: 'jukung', bike: 'ride_bike', speedboat: 'ride_speedboat' };
-const REACH = { bike: 90, speedboat: 320, jukung: 320 };
+const MODEL = { jukung: 'jukung', bike: 'ride_bike', speedboat: 'ride_speedboat', kayak: 'kayak' };       // a bicycle is drawn in its parts (bicycle.js)
+const REACH = { bike: 90, speedboat: 320, jukung: 320, kayak: 160 };
+const STROKE = 1.35;                                                  // how far round the paddle has gone for each metre of water
 const HUNDRED = v => Math.round(v * 100) / 100;
 
 const inside = (ring, x, z) => {
@@ -184,7 +189,8 @@ export class Drive {
     this.fleet = new Map();
     this.around = [];
     this.saidAt = -1e9;
-    Object.entries(story.town.vehicles).forEach(([id, [type, x, z, h, accent]], i) => this.add(id, { m: Object.assign(machine(type, x, z, h), type === 'scooter' ? fit(typeOf(type, i)) : null), accent, loose: true }));
+    this.paid = new Set();                                            // what one has hired: it is one's own from then on
+    Object.entries(story.town.vehicles).forEach(([id, [type, x, z, h, accent, more]], i) => this.add(id, { m: Object.assign(machine(type, x, z, h), type === 'scooter' ? fit(typeOf(type, i)) : null), accent, loose: true, ...more }));
     for (const p of story.town.scene.props) {                        // still part of the scenery until someone takes one
       if (PROPS[p.model]) this.add(p.id, { m: Object.assign(machine(PROPS[p.model], p.x, p.z, (p.yaw || 0) + Math.PI), fit(typeOf(LEFT[p.model], +p.id.slice(1)))), accent: p.accent, prop: p });
     }
@@ -218,17 +224,18 @@ export class Drive {
 
   // ------------------------------------------------------------------------------ saving
 
-  /// Every vehicle that was moved or used: {on: the one being ridden, at: {id: [x, z, heading, fuel]}}.
+  /// Every vehicle that was moved or used: {on: the one being ridden, at: {id: [x, z, heading, fuel]}, paid: the ones hired}.
   dump() {
     const at = {};
     for (const [id, { m, home }] of this.fleet)
       if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
     const on = this.riding && !this.moment?.off ? this.riding.id : null;
-    return on || Object.keys(at).length ? { on, at } : null;
+    return on || Object.keys(at).length || this.paid.size ? { on, at, ...(this.paid.size ? { paid: [...this.paid] } : {}) } : null;
   }
 
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
+    if (Array.isArray(saved.paid)) this.paid = new Set(saved.paid.filter(id => this.fleet.get(id)?.hire));
     for (const [id, place] of Object.entries(saved.at || {})) {
       if (!Array.isArray(place) || place.length !== 4 || !place.every(Number.isFinite)) continue;
       const lot = this.lots.find(l => l.id === id), v = this.fleet.get(id) || (lot && this.fromLot(lot));
@@ -242,7 +249,7 @@ export class Drive {
 
   /// Everything back where it stood, with a full tank.
   reset() {
-    this.riding = this.moment = null;
+    this.riding = this.moment = null; this.paid.clear();
     for (const v of this.fleet.values()) { const fresh = machine(v.m.type, ...v.home); Object.assign(v.m, fresh); }
     this.dash();
   }
@@ -294,7 +301,7 @@ export class Drive {
     if (me && TYPES[me.type].boat) {
       const wet = s.coast.off(x, z) > 1 - s.coast.surf || this.deep(x, z);
       if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
-      return s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
+      return s.coast.pier(x, z, 2.6) || s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
     }
     if (!s.land(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || this.temple(x, z) < 0 || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1)) return true;
     return this.around.some(o => o.long && Math.abs((x - o.x) * o.hx + (z - o.z) * o.hz) < o.long && Math.abs(-(x - o.x) * o.hz + (z - o.z) * o.hx) < 0.95);
@@ -344,8 +351,11 @@ export class Drive {
     for (const lot of this.lots) if (!lot.item.free && lot.item.px !== undefined && Math.hypot(lot.item.px - x, lot.item.pz - z) < 9) look(this.lotMachine(lot), lot);
     if (!best) return null;
     const m = best.m || this.lotMachine(best);
-    return { v: best, d: nearest, the: best.mine ? 'ton scooter' : NAMES[m.look] || TYPES[m.type].the };
+    return { v: best, d: nearest, the: best.mine ? 'ton scooter' : NAMES[m.look] || TYPES[m.type].the, fee: this.fee(best) };
   }
+
+  /// What it costs to take, for one that is for hire and not paid yet.
+  fee(v) { return v.hire && !this.paid.has(v.id) ? v.hire : 0; }
 
   lotMachine({ item }) {
     const at = item.px !== undefined ? [item.px, item.pz, item.hx, item.hz] : this.traffic.place(item);
@@ -363,7 +373,12 @@ export class Drive {
   }
 
   board(found) {
-    const v = found.item && !found.m ? this.fromLot(found) : found, s = this.story;
+    const v = found.item && !found.m ? this.fromLot(found) : found, s = this.story, fee = this.fee(v);
+    if (fee) {
+      const { eco } = s.bazaar, k = TYPES[v.m.type];
+      if (!eco.pay(fee, named(s.town, v.from) || 'La location', 'ride', `Location : ${k.the}`)) { s.toast(`Il te manque ${rp(fee - eco.balance)} pour louer ${k.the}.`, 3000); return; }
+      this.paid.add(v.id); s.bazaar.ui();
+    }
     this.take(v);
     if (v.m.down) Object.assign(v.m, { down: false, roll: 0, y: 0 });     // picked up from the ground
     this.moment = { from: [s.s.x, s.s.z, s.heading], since: s.now, off: false };
@@ -373,6 +388,8 @@ export class Drive {
     s.close();
     s.save();
     if (s.drunk.b >= WARN) s.toast('Tu as trop bu pour conduire : laisse-le là et marche.', 4200);
+    else if (fee) s.toast(`Payé, ${rp(fee)} : ${TYPES[v.m.type].the} est à toi pour le séjour.`, 3600);
+    else if (v.m.type === 'kayak') s.toast('Pagaie : pouce gauche ou ZQSD / flèches. Reviens au bord pour descendre.', 3200);
     else s.toast(TYPES[v.m.type].tank ? 'Avancer et tourner : pouce gauche ou ZQSD / flèches' : 'Pédale : pouce gauche ou ZQSD / flèches', 2600);
   }
 
@@ -572,21 +589,27 @@ export class Drive {
     const off = this.moment?.off, in_ = off ? 1 - soft : soft, ground = s.w.ground(m.x, m.z);
     if (!k.seat && !this.moment || this.first && t === 1) return { hidden: true };
     const seat = this.seat(), foot = off ? this.moment.to : this.moment?.from || [seat[0], seat[2]], hop = Math.sin(t * Math.PI) * 0.22;
-    const state = in_ < 0.4 ? 'walk' : !k.seat ? 'idle' : k.boat ? 'sail' : m.type === 'bike' ? 'pedal' : 'ride';
-    return { x: foot[0] + (seat[0] - foot[0]) * in_, z: foot[1] + (seat[2] - foot[1]) * in_, state, phase: m.type === 'bike' ? this.pedal(m) : s.now / 160, heading: m.h, on: m.seat ? { type: m.look, steer: clamp(m.steer, -TURN, TURN) } : null,
+    const state = in_ < 0.4 ? 'walk' : !k.seat ? 'idle' : m.type === 'kayak' ? 'paddle' : k.boat ? 'sail' : m.type === 'bike' ? 'pedal' : 'ride';
+    return { x: foot[0] + (seat[0] - foot[0]) * in_, z: foot[1] + (seat[2] - foot[1]) * in_, state, phase: state === 'pedal' || m.type === 'bike' ? this.pedal(m, CADENCE) : m.type === 'kayak' ? this.pedal(m, STROKE) : s.now / 160, hold: state === 'paddle' ? 'hold_paddle' : undefined, heading: m.h, on: m.seat ? { type: m.look, steer: clamp(m.steer, -TURN, TURN) } : null,
              seat: in_ < 0.4 ? null : { y: ground + (seat[1] - ground) * in_ + hop * (1 - in_), roll: m.roll * in_, pitch: m.pitch * in_ } };
   }
 
-  pedal(m) { this.turned = (this.turned || 0) + Math.max(0, m.v) * 0.022; return this.turned; }
+  /// How far the pedals, or the paddle, have gone round: as one has gone along, and not when one rolls back. `rate`: for a metre.
+  pedal(m, rate) {
+    const [x, z] = this.rolled || [m.x, m.z], gone = (m.x - x) * Math.sin(m.h) - (m.z - z) * Math.cos(m.h);
+    this.rolled = [m.x, m.z]; if (gone > 0 && gone < 1) m.turned = (m.turned || 0) + gone * rate;
+    return m.turned || 0;
+  }
 
   /// The bicycles and the boats near enough to be seen, for the stage; what has an engine and wheels is drawn by rides.js.
   props(eye) {
     const out = [], stage = this.story.stage;
     for (const { m, accent } of this.fleet.values()) {
-      const name = MODEL[m.type], away = Math.hypot(m.x - eye[0], m.z - eye[2]);
+      const name = m.type === 'kayak' && m === this.riding?.m && !this.moment ? 'kayak_bare' : MODEL[m.type], away = Math.hypot(m.x - eye[0], m.z - eye[2]);      // the paddle is in one's hands
       if (!name || away > REACH[m.type]) continue;
       const k = TYPES[m.type], s = FLIP[m.type] || 1, ground = this.story.w.ground(m.x, m.z), afloat = k.boat && this.deep(m.x, m.z);
-      out.push({ name: away > 40 && stage?.layer.has(name + '_far') ? name + '_far' : name, x: m.x, z: m.z, y: ground + m.y + (afloat ? -0.08 : 0), yaw: m.h + (s > 0 ? Math.PI : 0),
+      if (m.type === 'bike') { out.push(...bicycle({ x: m.x, y: ground + m.y, z: m.z, h: m.h, roll: m.roll, pitch: -m.pitch, turned: m.turned, accent, away, shade: k.half })); continue; }
+      out.push({ name: away > 40 && stage?.layer.has(name + '_far') ? name + '_far' : name, x: m.x, z: m.z, y: ground + m.y - (afloat ? k.draught || 0.08 : 0), yaw: m.h + (s > 0 ? Math.PI : 0),
                  roll: m.roll * s, pitch: -m.pitch * s, accent, shade: afloat ? 0 : k.half });
     }
     return out;

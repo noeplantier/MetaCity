@@ -38,10 +38,18 @@ export const unTone = hex => srgb(hex).map(shown => {
   return (-b + Math.sqrt(b * b + 4 * a * 0.14 * y)) / (2 * a);
 });
 const skyOf = (top, mid, low, away, haze) => ({ top: unTone(top), mid: unTone(mid), low: unTone(low), away: srgb(away), haze });
-/// The painted skies, and how much thicker the air is under each.
+/// The painted skies, and how much thicker the air is under each. `glow`: what a low sun adds round its bearing; `under`: the
+/// clouds it lights from below, away from it and toward it; `disc`: how high it is drawn, against the light it stands for.
 export const SKIES = {
-  golden: skyOf('#4a659c', '#c98385', '#eea262', '#dd9a72', 1.6),
-  evening: skyOf('#140c42', '#2c246c', '#685694', '#3a3470', 1.5),
+  golden: { ...skyOf('#4a659c', '#c98385', '#eea262', '#dd9a72', 1.6), glow: [0.55, 0.20, 0.03], under: [0.70, 0.28, 0.24, 1.6, 0.58, 0.13], disc: 1 },
+  dawn: { ...skyOf('#5f95cf', '#d6cbc8', '#fbd2a0', '#d9c6ba', 1.2), glow: [0.46, 0.22, 0.06], under: [0.84, 0.56, 0.50, 1.5, 0.84, 0.46], disc: 0.5 },
+  evening: { ...skyOf('#140c42', '#2c246c', '#685694', '#3a3470', 1.5), glow: [0, 0, 0], under: [0, 0, 0, 0, 0, 0], disc: 1 },
+};
+/// The low light of the day: where the sun stands and its colours. Late in the day it goes down in the west; in a town that
+/// looks east (`dawn`) it has just come up over the sea, and the air is clearer and cooler. `air`: how much light the sky itself gives.
+const LOW = {
+  golden: { elevation: 14, azimuth: 256, sun: '#ffb866', force: 1.28, zenith: '#46629c', horizon: '#f2a868', bounce: '#8f6544', tint: '#efaa6c', air: 1 },
+  dawn: { elevation: 14, azimuth: 113, sun: '#ffcd98', force: 1.5, zenith: '#8fb0da', horizon: '#ffdfc6', bounce: '#a89280', tint: '#e9cdb8', air: 1.42 },
 };
 const AWAY = [0.60, 0.72, 0.88];
 
@@ -214,9 +222,15 @@ uniform float uFoam;
 uniform sampler2D uField;        // the story's own map (field.js): bare ground, and how far out the sea is
 uniform vec4 uFieldBox;
 uniform vec2 uOpen;              // which way the open sea lies
+uniform vec2 uReef;              // a coast behind a reef: how far out it lies (0: none), and the metres of a step of the map past 135 m (coast.js)
+uniform vec3 uSand;              // the story's sand, against Canggu's: 1 for the same
 /// Metres off the beach; -20 inland. Past the edge of the map the sea only gets wider.
 float seaward(vec2 p) {
   float off = texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).g * 255.0 - 20.0;
+  if (uReef.x > 0.0) {                                  // along the coast the reef keeps its distance: only the way out counts
+    if (off > 135.0) off = 135.0 + (off - 135.0) * uReef.y;
+    return off < -19.0 ? off : off + max(dot(max(p - uFieldBox.xy - 1.0 / uFieldBox.zw, 0.0) - max(uFieldBox.xy - p, 0.0), uOpen), 0.0);
+  }
   return off < -19.0 ? off : off + length(max(max(uFieldBox.xy - p, p - uFieldBox.xy - 1.0 / uFieldBox.zw), 0.0));
 }
 
@@ -298,8 +312,72 @@ vec3 liveWater(vec3 world, float inner, float shade) {
   return col;
 }
 
+// A coast behind a reef: a lagoon, clear and shallow, over sand, weed and coral, with bars where it is ankle deep; ripples in
+// patches of light air, and a thin lace where it laps the beach. The swell breaks far out on the reef, and the deep sea begins there.
+/// The sky as a hardly ruffled sea gives it back. Under a painted sky, when the sun is low, that is less than the sky itself, whose
+/// brightness would wash the water out: peach far out, silver, then blue near by.
+vec3 givenBack(vec3 R, float low) {
+  vec3 sky = skyColor(R);
+  sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.22) * 0.90;
+  if (low <= 0.0) return sky;
+  vec3 dim = uSkyLow / (1.0 + 0.85 * dot(uSkyLow, vec3(0.3, 0.6, 0.1))), high = uSkyTop * 1.2, silver = vec3(1.05, 1.0, 0.96) * dot(dim + high, vec3(0.15, 0.30, 0.05));
+  return mix(sky, mix(mix(dim, silver, smoothstep(0.02, 0.17, R.y)), high, smoothstep(0.17, 0.46, R.y)) + uSunColor * pow(max(dot(R, uSunDir), 0.0), 14.0) * 0.14, low);
+}
+float reefAt(vec2 p) { return uReef.x + (noise(p * 0.0045 + 3.0) - 0.5) * 130.0 + (noise(p * 0.021) - 0.5) * 26.0; }
+vec3 lagoon(vec3 world, float inner, float shade, float off) {
+  vec2 p = world.xz, ray = p - uEye.xz, coastwise = vec2(-uOpen.y, uOpen.x);
+  float t = uTime, away = length(uEye - world), calm = exp(-away / 80.0), fine = exp(-away / 22.0), low = 1.0 - smoothstep(0.22, 0.55, uSunDir.y);
+  float past = off - reefAt(p), sea = smoothstep(-6.0, 50.0, past);
+  float breeze = mix(0.30, 1.0, smoothstep(0.34, 0.68, noise(p * 0.017 + t * vec2(0.021, 0.013))));       // cat's paws: glassy here, ruffled there
+  vec2 air = vec2(0.24, 0.10) * t, slope = (vec2(noise(p * 0.16 + air * 0.5), noise(p * 0.16 + air * 0.5 + 17.0)) - 0.5) * 0.34;
+  if (calm > 0.03) slope += (vec2(noise(p * 0.75 + air), noise(p * 0.75 + air + 41.0)) - 0.5) * 0.62 * calm * breeze;
+  if (fine > 0.03) slope += (vec2(noise(p * 2.7 - air * 1.8), noise(p * 2.7 - air * 1.8 + 23.0)) - 0.5) * 0.46 * fine * breeze;
+  float ph = (off + noise(p * 0.10) * 6.0) * 0.78 + t * 0.85, edge = smoothstep(0.0, 3.0, off) * (1.0 - smoothstep(8.0, 20.0, off));       // wavelets a hand high, coming in
+  slope -= uOpen * cos(ph) * 0.55 * edge * calm;
+  if (sea > 0.0) slope += uOpen * cos(dot(p, uOpen) * 0.085 + noise(vec2(dot(p, coastwise) * 0.006, 3.0)) * 3.0 - t * 0.55) * 1.1 * sea * exp(-away / 900.0);
+  vec3 V = normalize(uEye - world), n = normalize(vec3(slope.x * 0.17, 1.0, slope.y * 0.17)), R = reflect(-V, n);
+  R.y = abs(R.y) + 0.02;
+  vec3 Rg = R;
+  R = normalize(vec3(R.x, R.y + mix(0.05, 0.13, low) + 0.12 * sea, R.z));
+  float fresnel = 0.022 + 0.978 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  // what lies under it
+  float bar = smoothstep(0.54, 0.74, noise(p * 0.0125 + 5.0)) * smoothstep(40.0, 100.0, off) * (1.0 - smoothstep(-110.0, -40.0, past));
+  float depth = max(min(max(off, 0.0) * 0.045, 1.15) + 0.85 * smoothstep(40.0, 170.0, off) - 1.5 * bar, 0.03) + 14.0 * smoothstep(-8.0, 70.0, past);
+  float weed = smoothstep(0.49, 0.60, noise(p * 0.027 + 11.0) * 0.64 + noise(p * 0.12) * 0.36) * smoothstep(16.0, 36.0, off) * (1.0 - bar);
+  float coral = smoothstep(-200.0, -60.0, past) * smoothstep(0.42, 0.58, noise(p * 0.055 + 3.0) * 0.55 + noise(p * 0.19) * 0.45);
+  vec3 sand = lin(vec3(0.60, 0.565, 0.47) * uSand) * (0.90 + 0.2 * noise(p * 0.5));
+  sand *= mix(0.60, 1.0, smoothstep(0.50, 0.74, inner));                                                  // as dark as the wet sand it goes on from
+  vec3 bottom = mix(mix(sand, lin(vec3(0.24, 0.31, 0.16)), weed * 0.82), lin(vec3(0.35, 0.30, 0.19)), coral * 0.75);
+  if (fine > 0.05 && low < 0.99) {                      // the sun's net of light on the sand
+    float net = 1.0 - 3.4 * abs(noise(p * 3.1 + vec2(t * 0.55, t * 0.22)) - noise(p * 3.9 - vec2(t * 0.43, t * 0.48) + 40.0));
+    bottom *= 1.0 + 0.95 * net * net * step(0.0, net) * fine * shade * (1.0 - low) * smoothstep(0.03, 0.30, depth);
+  }
+  vec3 through = exp(-vec3(1.45, 0.29, 0.20) * depth), body = bottom * through + lin(mix(vec3(0.07, 0.46, 0.50), vec3(0.045, 0.215, 0.335), sea)) * (1.0 - through);
+  vec3 light = uSunColor * max(uSunDir.y, 0.0) * (0.45 + 0.55 * shade) + mix(uHorizon, uZenith, 0.5) * 0.55 + 0.05;
+  vec3 sky = givenBack(R, low);
+  vec3 col = mix(body * light, sky, clamp(fresnel, 0.0, mix(mix(0.36, 0.28, sea), 0.80, low)) * smoothstep(0.0, 0.05, depth));
+  col += uSunColor * pow(max(dot(Rg, uSunDir), 0.0), mix(320.0, 150.0, low)) * shade * mix(1.9, 1.5, low);
+  // the lace: where it laps the sand, on the wavelets, and out on the reef
+  float lace = mix(0.35, smoothstep(0.42, 0.72, noise(p * 1.1 + vec2(t * 0.2, 0.0)) * 0.6 + noise(p * 3.6 - t * 0.16) * 0.4), calm);
+  float foam = (1.0 - smoothstep(0.0, 0.020, inner - 0.5 + (lace - 0.5) * 0.030)) * 0.62;
+  foam = max(foam, pow(0.5 + 0.5 * sin(ph + 0.4), 12.0) * edge * lace * 0.55 * smoothstep(0.40, 0.62, noise(vec2(dot(p, coastwise) * 0.07, floor((ph + 0.4) / 6.2832) * 7.0))));
+  if (past > -70.0) {
+    foam = max(foam, smoothstep(-65.0, -2.0, past) * (1.0 - smoothstep(2.0, 26.0, past)) * smoothstep(0.38, 0.70, noise(vec2(dot(p, coastwise) * 0.03, off * 0.09 + t * 0.10))) * 0.75);
+    if (past > 0.0) {                                   // a breaker on the reef stands before what lies behind it: how high the line of sight passes there
+      vec2 out2 = (vec2(seaward(p + vec2(24.0, 0.0)), seaward(p + vec2(0.0, 24.0))) - off) / 24.0;
+      float d = length(ray), back = min(past / max(dot(ray / d, out2), 0.10), d), high = (uEye.y - world.y) * back / d, at = dot(p - ray / d * back, coastwise);
+      float wave = 2.6 * smoothstep(0.36, 0.78, noise(vec2(at * 0.011, t * 0.10)) * 0.6 + noise(vec2(at * 0.045 + 9.0, t * 0.22)) * 0.4);
+      foam = max(foam, (1.0 - smoothstep(wave * 0.72, wave, high)) * smoothstep(0.15, 0.7, wave) * 0.95);
+    }
+  }
+  return mix(col, lin(vec3(0.93, 0.95, 0.94)) * (uSunColor * 0.75 * (0.6 + 0.4 * shade) + mix(0.28, 0.07, uNight)), clamp(foam, 0.0, 1.0));
+}
+
 vec3 water(vec3 world, float inner, float shade) {
-  if (uStyle > 0.5) return liveWater(world, inner, shade);
+  if (uStyle > 0.5) {
+    if (uReef.x > 0.0) { float off = seaward(world.xz); if (off > -19.0) return lagoon(world, inner, shade, off); }
+    return liveWater(world, inner, shade);
+  }
   vec2 p = world.xz;
   float fade = clamp(max(fwidth(p.x), fwidth(p.y)) * 0.25, 0.0, 1.0);
   float t = uTime;
@@ -338,7 +416,7 @@ void paddyAt(vec2 p, out float pick, out float dike) {
 }
 `;
 
-const NO_CLEARINGS = new Float32Array(32);
+const NO_CLEARINGS = new Float32Array(32), NO_REEF = new Float32Array(2);
 
 /// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
 const ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
@@ -1223,7 +1301,7 @@ void main() {
     vec2 in_ = (p - uBox.xy) * uBox.zw;
     out_ = seaward(p);
     if (all(equal(in_, clamp(in_, 0.02, 0.98))))
-      info.g = info.b + (out_ > -19.0 ? 0.15 * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
+      info.g = info.b + (out_ > -19.0 ? (uReef.x > 0.0 ? 0.04 : 0.15) * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
   }
   bool surface = vKind == 19 || (vKind >= 1 && vKind <= 9);
   if (uWetMode != 0 && surface && info.g > 0.5) {
@@ -1257,7 +1335,7 @@ void main() {
       dust = mix(vec3(0.47, 0.40, 0.30), vec3(0.57, 0.50, 0.41), sandy) * (0.86 + 0.28 * grain) * (1.0 + 0.30 * (noise(p * 24.0) - 0.5) * (1.0 - far));
     }
     // what the ground is here goes by that map, not by which strip was drawn: streets meet as one surface
-    if (vKind < 18 && vKind != 8 || vKind == 19) kind = kerb_ > 0.0 ? (vKind >= 11 && vKind <= 17 ? vKind : 12) : trail > 0.0 ? 10 : vKind == 0 || strip ? (sandy > 0.5 ? 9 : 0) : vKind;
+    if (vKind < 18 && vKind != 8 || vKind == 19) kind = kerb_ > 0.0 ? (vKind >= 11 && vKind <= 17 ? vKind : 12) : trail > 0.0 ? 10 : vKind == 0 || strip || uReef.x > 0.0 && vKind == 19 ? (sandy > 0.5 ? 9 : vKind == 19 ? 19 : 0) : vKind;
   }
 
   if (kind == 19) {                                 // open ground
@@ -1414,9 +1492,10 @@ void main() {
       vec2 s = textureGrad(uSurf, vec3(p / 3.0, 2.0), dx / 3.0, dy / 3.0).rg;
       if (uStyle > 0.5) {                                // Canggu's sand is grey-brown, from the volcano: ripples, prints, and wet where the swell has been
         vec2 u = textureGrad(uSurf, vec3(a / 11.0, 2.0), ax / 11.0, ay / 11.0).rg;
-        albedo = mix(vec3(0.62, 0.55, 0.45), vec3(0.51, 0.455, 0.38), smoothstep(0.3, 0.7, noise(p * 0.07) * 0.7 + noise(p * 0.4) * 0.3)) * (1.0 + (s.r - 0.5) * 0.75 + (u.r - 0.5) * 0.55);
+        float lagoon_ = step(0.001, uReef.x);            // behind a reef the water hardly moves: a narrow wet edge
+        albedo = mix(vec3(0.62, 0.55, 0.45), vec3(0.51, 0.455, 0.38), smoothstep(0.3, 0.7, noise(p * 0.07) * 0.7 + noise(p * 0.4) * 0.3)) * uSand * (1.0 + (s.r - 0.5) * 0.75 + (u.r - 0.5) * 0.55);
         albedo = mix(albedo, vec3(0.80, 0.76, 0.68), s.g * 0.45);
-        float wet = smoothstep(0.10, 0.36, info.b) * step(-19.0, out_), dry = 1.0 - smoothstep(0.04, 0.16, info.b);
+        float wet = smoothstep(mix(0.10, 0.27, lagoon_), mix(0.36, 0.46, lagoon_), info.b) * step(-19.0, out_), dry = 1.0 - smoothstep(0.04, 0.16, info.b);
         if (closeUp > 0.0 && far < 0.9) {               // the relief, lit by the sun across its slopes
           float fine = max(wp.x, wp.y), pr;
           float h0 = beachRelief(p, dry, fine, pr);
@@ -1436,8 +1515,8 @@ void main() {
         vec2 sc = floor(p / 0.09);
         float shell = step(0.995 - line_ * 0.03, hash21(sc + 61.0)) * (1.0 - smoothstep(0.3, 0.9, length(fract(p / 0.09) - 0.5) * 2.0)) * closeUp * (1.0 - far);
         albedo = mix(albedo, vec3(0.86, 0.82, 0.74), shell * 0.6);
-        albedo *= mix(vec3(1.0), vec3(0.50, 0.51, 0.54), wet);
-        mirror = max(mirror, 0.62 * smoothstep(0.26, 0.44, info.b) * step(-19.0, out_));
+        albedo *= mix(vec3(1.0), mix(vec3(0.50, 0.51, 0.54), vec3(0.64, 0.65, 0.67), lagoon_), wet);
+        mirror = max(mirror, mix(0.62, 0.34, lagoon_) * smoothstep(mix(0.26, 0.38, lagoon_), mix(0.44, 0.50, lagoon_), info.b) * step(-19.0, out_));
       } else albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
     } else if (kind == 10 || kind == 18) {
       vec2 s = textureGrad(uSurf, vec3(p / 2.4, 5.0), dx / 2.4, dy / 2.4).rg;
@@ -1496,7 +1575,7 @@ void main() {
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
       if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
       if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
-      if (!road && kind != 10) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
+      if (!road && kind != 10 && kind != 18) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
       if (kind == 10) albedo = mix(dust, albedo * 0.86, smoothstep(0.0, 0.35, trail));
       if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
     }
@@ -1541,6 +1620,7 @@ void main() {
       R = reflect(-V, normalize(vec3(ripple.x, 1.0, ripple.y)));
       vec3 sky = skyColor(vec3(R.x, abs(R.y), R.z));
       sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.3) * 0.85;
+      if (uReef.x > 0.0 && kind == 9) sky = givenBack(normalize(vec3(R.x, abs(R.y) + 0.13, R.z)), 1.0 - smoothstep(0.22, 0.55, uSunDir.y));      // wet sand goes on from the lagoon
       if (puddle > 0.0) sky = skyline(vec3(R.x, abs(R.y), R.z), sky, 0.8) * mix(vec3(1.0), vec3(0.86, 0.80, 0.68), puddle);   // a puddle: what stands around it, and mud
       col = mix(col * mix(1.0, 0.62, mirror), sky, clamp(mirror * 1.6, 0.0, 1.0) * (0.10 + 0.90 * pow(1.0 - max(V.y, 0.0), 3.5)));
     } else
@@ -1888,6 +1968,8 @@ void main() {
 const SKY_FS = COMMON + `
 in vec2 vNdc;
 uniform mat4 uInverse;
+uniform vec2 uRidge[24];         // the far land of the story's horizon: bearings and heights in degrees, one after the other
+uniform int uRidges;
 out vec4 outColor;
 float clouds(vec2 q) {
   float s = 0.0, a = 0.5;
@@ -1895,15 +1977,16 @@ float clouds(vec2 q) {
   return s;
 }
 #ifdef DUSK
-uniform vec3 uSkyMid;
+uniform vec3 uSkyMid, uGlow, uUnder[2];
+uniform float uDisc;
 // The sky of golden hour and evening, painted: three bands, the sun or the moon, stars, and long clouds
 // that catch the low light from underneath.
 vec3 duskSky(vec3 d) {
-  float h = max(d.y, 0.0), s = max(dot(d, uSunDir), 0.0);
+  float h = max(d.y, 0.0), s = max(dot(d, uDisc < 1.0 ? normalize(uSunDir * vec3(1.0, uDisc, 1.0)) : uSunDir), 0.0);
   vec3 col = mix(mix(uSkyLow, uSkyMid, smoothstep(0.0, 0.17, h)), uSkyTop, smoothstep(0.10, 0.55, h));
   vec2 bearing = d.xz / max(length(d.xz), 1e-4), sunward = normalize(uSunDir.xz);
   float west = pow(max(-bearing.x, 0.0), 3.0), towards = pow(max(dot(bearing, sunward), 0.0), 4.0);
-  col += (uNight > 0.0 ? vec3(0.30, 0.070, 0.038) * west : vec3(0.55, 0.20, 0.03) * towards) * exp(-h * 11.0);
+  col += (uNight > 0.0 ? vec3(0.30, 0.070, 0.038) * west : uGlow * towards) * exp(-h * 11.0);
   if (uNight > 0.0) {
     vec3 a = floor(d * 330.0), b = floor(d * 610.0);            // two sizes of star; the larger ones twinkle
     float ha = hash21(a.xy + a.z * 17.31), hb = hash21(b.yz + b.x * 29.7);
@@ -1929,7 +2012,7 @@ vec3 duskSky(vec3 d) {
     float cloud = smoothstep(cover, cover + 0.20, body) * smoothstep(0.015, 0.11, d.y);
     if (cloud > 0.0) {
       float under = clamp((body - clouds(q * 1.03 + 0.09)) * 4.5 + 0.45, 0.0, 1.0);           // the side the low light reaches
-      vec3 lit = uNight > 0.0 ? uSkyLow * 1.45 + vec3(0.050, 0.012, 0.014) * west : mix(vec3(0.70, 0.28, 0.24), vec3(1.6, 0.58, 0.13), towards);
+      vec3 lit = uNight > 0.0 ? uSkyLow * 1.45 + vec3(0.050, 0.012, 0.014) * west : mix(uUnder[0], uUnder[1], towards);
       vec3 dark = uNight > 0.0 ? mix(uSkyTop, uSkyMid, 0.5) * 1.35 : mix(uSkyTop, uSkyMid, 0.6) * 0.80;
       col = mix(col, mix(dark, lit, under), cloud * 0.82);
     }
@@ -1961,6 +2044,13 @@ void main() {
     col = mix(col, tint, cloud * smoothstep(0.0, 0.16, d.y) * 0.9);
   }
 #endif
+  if (uRidges > 0 && d.y > -0.01 && d.y < 0.05) {        // the story: the land one sees across the water, as the town gives it
+    float bearing_ = degrees(atan(d.x, -d.z)), high = 0.0;
+    if (bearing_ < 0.0) bearing_ += 360.0;
+    for (int i = 1; i < uRidges; i++) if (bearing_ >= uRidge[i - 1].x && bearing_ < uRidge[i].x) high = mix(uRidge[i - 1].y, uRidge[i].y, (bearing_ - uRidge[i - 1].x) / (uRidge[i].x - uRidge[i - 1].x));
+    high = radians(high) * (0.93 + 0.14 * noise(vec2(bearing_ * 0.9, 6.0)));
+    if (high > 0.0004) col = mix(col, mix(uSkyLow, uSkyTop, 0.40) * 0.66, (1.0 - smoothstep(high - 0.0012, high + 0.0004, d.y)) * 0.62);
+  }
   if (d.y > -0.01 && d.y < 0.14 && uLookAwning.x + uLookAwning.y + uLookAwning.z > -1.0) {
     float az = atan(d.z, d.x);
     if (uCity == 4) {                                 // distant Balinese volcano silhouette
@@ -2418,6 +2508,7 @@ void main() {
 export const GRADES = {                 // bloom threshold, bloom, vignette, contrast, colour fringes, grain
   evening: [0.64, 0.80, 0.36, 0.18, 0.008, 0.040],
   golden: [0.82, 0.45, 0.26, 0.14, 0.006, 0.028],
+  dawn: [0.86, 0.40, 0.18, 0.10, 0.004, 0.018],
 };
 
 export class Renderer {
@@ -2768,16 +2859,17 @@ export class Renderer {
   applyLighting(golden) {
     const scene = this.scene;
     if (!scene) return;
-    const mood = scene.mood, prof = scene.profile, evening = this.evening;
-    const elev = evening ? 38 : golden ? 14 : mood.elevation;
-    const azim = evening ? 128 : golden ? 256 : mood.azimuth;
+    const mood = scene.mood, prof = scene.profile, evening = this.evening, name = evening ? 'evening' : golden ? scene.low || 'golden' : null, low = LOW[scene.low || 'golden'];
+    const elev = evening ? 38 : golden ? low.elevation : mood.elevation;
+    const azim = evening ? 128 : golden ? low.azimuth : mood.azimuth;
     const e = elev * Math.PI / 180, a = azim * Math.PI / 180;
     scene.sun = [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)];
-    scene.sunColor = linear(evening ? '#93a9e8' : golden ? '#ffb866' : mood.sun).map(v => v * (evening ? 0.3 : golden ? 1.28 : 1.15));   // by evening: the moon
-    scene.zenith = linear(evening ? '#1d3372' : golden ? '#46629c' : mood.zenith);
-    scene.horizon = linear(evening ? '#8272ae' : golden ? '#f2a868' : mood.horizon);
-    scene.bounce = linear(evening ? '#6c4b50' : golden ? '#8f6544' : mood.bounce);
-    const sky = evening ? SKIES.evening : golden ? SKIES.golden : null;
+    scene.sunColor = linear(evening ? '#93a9e8' : golden ? low.sun : mood.sun).map(v => v * (evening ? 0.3 : golden ? low.force : 1.15));   // by evening: the moon
+    const air = golden && !evening ? low.air : 1;
+    scene.zenith = linear(evening ? '#1d3372' : golden ? low.zenith : mood.zenith).map(v => v * air);
+    scene.horizon = linear(evening ? '#8272ae' : golden ? low.horizon : mood.horizon).map(v => v * air);
+    scene.bounce = linear(evening ? '#6c4b50' : golden ? low.bounce : mood.bounce).map(v => v * air);
+    const sky = scene.painting = name ? SKIES[name] : null;
     scene.skyTop = sky ? sky.top : scene.zenith;
     scene.skyMid = sky ? sky.mid : scene.zenith;
     scene.skyLow = sky ? sky.low : scene.horizon;
@@ -2786,7 +2878,7 @@ export class Renderer {
     scene.fill = scene.profile.atmosphere.fill || 0;
     scene.look.atmo[0] = golden ? Math.max(prof.facade.emissive, 0.72) : prof.facade.emissive;
     scene.look.atmo[2] = golden ? Math.max(prof.atmosphere.hazeWarmth, 0.42) : prof.atmosphere.hazeWarmth;
-    scene.look.depthTint = evening ? hexLinear('#413b78') : golden ? hexLinear('#efaa6c') : hexLinear(prof.atmosphere.depthTint || mood.horizon);
+    scene.look.depthTint = evening ? hexLinear('#413b78') : golden ? hexLinear(low.tint) : hexLinear(prof.atmosphere.depthTint || mood.horizon);
   }
 
   setGoldenHour(enabled) { this.setAmbiance(enabled ? 'golden' : 'day'); }
@@ -2858,7 +2950,7 @@ export class Renderer {
   }
 
   develop(film) {
-    const gl = this.gl, mood = this.evening ? 'evening' : 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
+    const gl = this.gl, mood = this.evening ? 'evening' : this.scene.low || 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, film.target);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, film.flat.target);
     gl.blitFramebuffer(0, 0, film.w, film.h, 0, 0, film.w, film.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -3398,6 +3490,8 @@ export class Renderer {
       gl.uniform1i(p.at('uField'), this.field ? 12 : 2);        // without a story, any picture of the same sort: it is not read
       gl.uniform4fv(p.at('uFieldBox'), this.field ? this.field.box : scene.box);
       gl.uniform2fv(p.at('uOpen'), this.field?.open || [-1, 0]);
+      gl.uniform2fv(p.at('uReef'), this.field?.reef || NO_REEF);
+      gl.uniform3fv(p.at('uSand'), this.field?.sand || ONE3);
       gl.uniform1f(p.at('uStreets'), this.field?.edges ? 1 : 0);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);
@@ -3506,7 +3600,14 @@ export class Renderer {
     const painting = this.evening || this.goldenHour;
     if (painting) this.programs.skyDusk ||= this.program(SKY_VS, SKY_FS.replace('#version 300 es', '#version 300 es\n#define DUSK 1'));
     const sky = this.use(painting ? 'skyDusk' : 'sky', frame);
-    if (painting) gl.uniform3fv(sky.at('uSkyMid'), scene.skyMid);
+    if (painting) {
+      gl.uniform3fv(sky.at('uSkyMid'), scene.skyMid);
+      gl.uniform3fv(sky.at('uGlow'), scene.painting.glow);
+      gl.uniform3fv(sky.at('uUnder[0]'), scene.painting.under);
+      gl.uniform1f(sky.at('uDisc'), scene.painting.disc);
+    }
+    gl.uniform1i(sky.at('uRidges'), scene.ridge ? scene.ridge.length / 2 : 0);
+    if (scene.ridge) gl.uniform2fv(sky.at('uRidge[0]'), scene.ridge);
     gl.bindVertexArray(null);
     gl.uniformMatrix4fv(sky.at('uInverse'), false, invert(frame.viewProj));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
