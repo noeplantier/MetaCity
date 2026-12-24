@@ -201,6 +201,6 @@ try {
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);
   check('no console output in story mode', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
   check('no page errors', t.errors.length === 0, t.errors.slice(0, 3).join(' | '));
-} finally { await driving; await trading; await drinking; await doing; await peopled; await settling; await living; await t.close(); }
+} finally { await t.close(); await Promise.all([driving, trading, drinking, doing, peopled, settling, living]); }      // its own browser first: with STORY_BROWSERS=1 the others wait for that place
 fs.writeFileSync('story-play.json', JSON.stringify(results, null, 1));
 console.log(results.filter(r => !r[1]).length ? 'FAILED: ' + results.filter(r => !r[1]).map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');

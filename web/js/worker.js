@@ -2579,7 +2579,7 @@ importScripts('gwangan.js');         // the great bridges: decks with a height o
 
 /// Bridges over water get sides and piers; viaducts get a deck in the air, on pillars, that comes
 /// down to the street where a road viaduct ends. Returns the lines vehicles and trains follow up there.
-function bridges(tiles, tileAt, list, city, free, ground, roads) {
+function bridges(tiles, tileAt, list, city, free, ground, roads, spans) {
   const mat = city === 'newyork' || city === 'tokyo' ? M.STEEL : M.STONE;
   const key = p => Math.round(p[0] / 2) + ':' + Math.round(p[1] / 2);
   const shared = new Map();
@@ -2594,6 +2594,7 @@ function bridges(tiles, tileAt, list, city, free, ground, roads) {
       if (bridge.level === 125) greatSpan(tiles, tileAt, bridge);
       continue;
     }
+    if (!bridge.level && spans && !bridge.rail) { spans.push({ width: bridge.width, points: bridge.points }); continue; }      // the island walk builds these itself, to be seen on foot (tidy.js)
     if (!bridge.level) { waterBridge(tiles, tileAt, bridge, mat); continue; }
     const half = bridge.width / 2, line = densified(bridge.points, 9);
     const run = [0];
@@ -2750,7 +2751,8 @@ function focuses(city, pois) {
   return city === 'newyork' ? pois.filter(p => /times square/i.test(p.name)) : [];
 }
 
-function build(buffer, city, pois = [], profile = null) {
+/// `walk`: for the Island Story, where one goes on foot; it answers the bridges over water as lines (`spans`) instead of drawing them.
+function build(buffer, city, pois = [], profile = null, walk = false) {
   const look = profile || defaultProfile(city);
   const district = parse(buffer);
   const all = district.buildings;
@@ -2854,7 +2856,7 @@ function build(buffer, city, pois = [], profile = null) {
 
   const standing = all.filter(b => b.ring);
   const open = occupancy(standing, district.roads, district.water);
-  const raised = bridges(tiles, tileAt, district.bridges, city, open, ground, district.roads);
+  const spans = walk ? [] : null, raised = bridges(tiles, tileAt, district.bridges, city, open, ground, district.roads, spans);
   const free = raised.length ? occupancy(standing, [...district.roads, ...raised], district.water) : open;
   // in Bali the pools come first, so that nothing is planted or parked in them
   const posts = city === BALI ? [] : null;                  // the lines on the ground nobody walks through (bali.js: feet)
@@ -2956,15 +2958,16 @@ function build(buffer, city, pois = [], profile = null) {
     signals: new Float32Array(furnish.signals || []),        // where furnish put the signals
     center,
     bounds,
+    ...(spans && { spans }),
     openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
   };
 }
 
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
   self.onmessage = event => {
-    const { id, buffer, city, pois, profile } = event.data;
+    const { id, buffer, city, pois, profile, walk } = event.data;
     try {
-      const out = build(buffer, city, pois, profile);
+      const out = build(buffer, city, pois, profile, walk);
       const transfer = [out.trees.buffer,
                         out.pick.heights.buffer, out.pick.bases.buffer, out.pick.starts.buffer,
                         out.pick.ranges.buffer, out.pick.coords.buffer, out.walk.coords.buffer,

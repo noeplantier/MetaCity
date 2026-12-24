@@ -93,6 +93,11 @@
 - How untidy a story town's streets are comes from `web/data/cities/<town>.json` (`city` in `story-data.js`), read by the shared
   `web/js/disorder.js`; only Canggu has one so far, a town without it keeps tidy streets. `streetware.js` has the shapes;
   `roads.js` `mend()` makes the OpenStreetMap lines drivable (low bridges on the ground, near ends joined, streets cut at houses).
+- On foot, a bridge over water is a street between two low walls: for `?story=1` the worker is asked for Bali with `walk` and
+  answers these bridges as lines (`geo.spans`) instead of drawing them; `tidy.js` builds the walls, in every story town.
+  `storyWorld.eaves(x, z)` tells how high the edge of a roof hangs, so that the camera passes under it.
+- The story suites (`tools/story-*.mjs`) open several browsers at once. On a busy Mac the page then waits for the graphics
+  card and checks fail for no reason: run them with `STORY_BROWSERS=1`, which opens one at a time.
 - Who is about in a story town's streets comes from the same file (`living`), read by `web/js/streetlife.js`: `places` finds
   once, among the stalls, benches and works, where a seller, a customer, a delivery rider, a parking attendant or a mason may
   be and where a scooter may pull in; `Streetlife` then plays only those near the visitor. A town without `living` has none.

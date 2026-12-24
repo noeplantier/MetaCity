@@ -15,7 +15,7 @@ import { KINDS, WIDTH } from './traffic.js';
 ///   benches, talkers      chance that each half of a bench is taken; that two people chat before a gate
 ///   riders, attendants    chance of a delivery rider waiting by a stall's scooters; of someone minding a row of them
 ///   workers               chance that a building site is at work
-///   walkers               how many people on foot there are within a hundred metres
+///   walkers               how many people on foot there are within a hundred metres (a phone shows two thirds of them)
 ///   crossings, calls      how many times a minute somebody near by crosses the street; a scooter pulls in at a stall
 export const LIVING = { dogs: 0, sellers: 0, stools: 0, benches: 0, talkers: 0, riders: 0, attendants: 0, workers: 0, walkers: 0, crossings: 0, calls: 0 };
 /// The heights one sits at: a stool, a bench of bamboo, the seat of a scooter.
@@ -151,7 +151,7 @@ export class Streetlife {
       for (const [, post] of near) { if (n >= most) break; post.people.forEach((h, i) => { const key = post.x + ':' + post.z + ':' + i; if (!this.people.has(key)) this.people.set(key, this.hire(post, i)); this.about.push(this.people.get(key)); n++; }); }
       for (const [key, p] of this.people) if (d(p.home) > 160) this.people.delete(key);
     }
-    this.traffic(dt, visitor);
+    this.traffic(dt, visitor, most);
     const out = [], you = { x: visitor[0], z: visitor[1] };
     for (const p of this.about) {
       if (!(p.until > this.now)) this.choose(p);
@@ -173,10 +173,10 @@ export class Streetlife {
 
   // ------------------------------------------------------------------------------ on foot, and on two wheels
 
-  traffic(dt, [x, z]) {
+  traffic(dt, [x, z], most) {
     const T = this.story.w?.traffic; if (!T?.paths) return;
     this.wheels = (T.close || []).filter(v => v.speed > 0.8 && !v.free && v.px !== undefined && Math.abs(v.px - x) < 90 && Math.abs(v.pz - z) < 90);
-    if (this.now > this.next.gather) { this.next.gather = this.now + 0.7; if (this.rules.walkers) this.gather(T, x, z); }
+    if (this.now > this.next.gather) { this.next.gather = this.now + 0.7; if (this.rules.walkers) this.gather(T, x, z, this.rules.walkers * Math.min(1, most / 14)); }
     if (this.now > this.next.cross) { this.next.cross = this.now + 60 / Math.max(0.01, this.rules.crossings) * this.between(0.6, 1.4); if (this.rules.crossings) this.cross(T, x, z); }
     if (this.now > this.next.call) { this.next.call = this.now + 1.1; if (this.rules.calls) this.pull(T, x, z); }
     this.over(T, dt);
@@ -185,7 +185,7 @@ export class Streetlife {
 
   /// People on foot are spread over the whole district: the furthest, whom nobody sees, are put on a street sixty to a
   /// hundred metres from the visitor until there are as many about as the town has.
-  gather(T, x, z) {
+  gather(T, x, z, goal) {
     if (!this.walks) {
       this.walks = [];
       for (const path of T.paths) if (!path.lift && (path.kind <= 5 || path.kind === 8)) for (let s = 6; s < path.length; s += 14) { const [px, pz] = pointOn(path, s); this.walks.push([px, pz, path, s]); }
@@ -193,7 +193,7 @@ export class Streetlife {
     }
     let about = 0; const spare = [];
     for (const i of this.walkers) { if (i.px === undefined) continue; const d = Math.hypot(i.px - x, i.pz - z); if (d < 105) about++; else if (d > 190) spare.push(i); }
-    for (let need = Math.min(3, this.rules.walkers - about); need > 0 && spare.length; need--) {
+    for (let need = Math.min(3, goal - about); need > 0 && spare.length; need--) {
       const look = this.story.cam?.yaw || 0, spots = this.walks.filter(([px, pz]) => { const d = Math.hypot(px - x, pz - z), ahead = ((px - x) * Math.sin(look) - (pz - z) * Math.cos(look)) / d; return d > (ahead > 0.4 ? 84 : 45) && d < 104; });       // further off where one is looking if (!spots.length) return;
       const [, , path, s] = spots[Math.floor(this.dice() * spots.length)], item = spare.splice(Math.floor(this.dice() * spare.length), 1)[0];
       Object.assign(item, { path, s, seg: 1, dir: this.dice() < 0.5 ? 1 : -1, side: path.kind >= 2 && path.kind <= 5 ? (WIDTH[path.kind] / 2 + 1.5) * (this.dice() < 0.5 ? 1 : -1) : (this.dice() - 0.5) * WIDTH[path.kind] * 0.8, aside: undefined, looked: undefined, wanted: undefined, px: undefined });

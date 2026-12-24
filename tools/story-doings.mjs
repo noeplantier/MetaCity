@@ -70,7 +70,8 @@ export async function doings(root, check) {
 
     // ---- the animals
     const spot = await S(`(() => { const a = s.fauna.list.find(a => a.kind === 'dog'); a.goal = null; a.wait = 99; for (let k = 0; k < 16; k++) { const x = a.x + Math.sin(k * 0.39) * 1.5, z = a.z - Math.cos(k * 0.39) * 1.5; if (s.open(x, z)) return [x, z]; } })()`);
-    await go(...spot); check('a dog may be approached', await button() === 'Tendre la main'); await press('KeyE');
+    await go(...spot); const said = await button();           // someone walking by may be closer than the dog: they are gone a moment later
+    check('a dog may be approached', await t.until(`document.querySelector('#story-act span').textContent === 'Tendre la main'`, 8000), said); await press('KeyE');
     check('it stays while it is petted, and the button is put away', await S('p.now.at.held > 0') && await button() === ''); await t.sleep(2700);
     check('then it goes on its way', await S('p.now === null && s.s.play.done.pet === 1'));
     await S('(() => { const a = s.fauna.list.find(a => a.kind === "chicken"); for (let k = 0; k < 16; k++) { const x = a.x + Math.sin(k * 0.39) * 3, z = a.z - Math.cos(k * 0.39) * 3; if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.w.redraw(); return 1; })()'); await t.sleep(300);
@@ -78,7 +79,7 @@ export async function doings(root, check) {
     check('and come for the grain', await S('[p.grains.length > 20, s.fauna.list.some(a => a.kind === "chicken" && a.eats > s.now)]').then(v => v[0] && v[1]));
 
     // ---- the picture
-    await S('(p.stop(), 1)'); await t.run('HTMLAnchorElement.prototype.click = function () { window.__saved = this.download; }'); await press('KeyP'); await t.until('!!window.__saved', 5000);
+    await S('(p.stop(), 1)'); await t.run('HTMLAnchorElement.prototype.click = function () { window.__saved = this.download; }'); await press('KeyP'); await t.until('!!window.__saved', 20000);
     check('P takes a picture of the view', await t.run('window.__saved') === 'metacity-canggu.png' && await S('s.photo.size > 40000 && s.photo.width >= 640'), await S('s.photo.size').then(v => Math.round(v / 1000) + ' KB'));
 
     // ---- kept
