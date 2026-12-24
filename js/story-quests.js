@@ -1,4 +1,4 @@
-// Island Story: the errands, read from data/story/quests.json (keyed by district) and checked before use.
+// Island Story: the missions, read from each town's folder (data/cities/<town>/quests.json) and checked with it (cities.js).
 // A quest has at most three steps; each step is talk (press E near someone), goto (walk to a spot), photo (walk to a
 // spot and press the button) or return (walk back to the giver). One choice at the end moves the gauges a little more.
 
@@ -20,6 +20,7 @@ export function checkQuests(quests, npcIds) {
     if (![q.title, q.hint, q.thanks, q.after, q.reward].every(text)) bad.push(at + 'title, hint, thanks, after and reward are words');
     if (!npcIds.includes(q.giver)) bad.push(at + 'giver is not a neighbour');
     if (!harmony(q.harmony)) bad.push(at + 'harmony moves only the three gauges');
+    if (q.pay !== undefined && !(Number.isSafeInteger(q.pay) && q.pay > 0)) bad.push(at + 'pay is a whole sum, or not there at all');
     if (!Array.isArray(q.steps) || q.steps.length < 2 || q.steps.length > 3) { bad.push(at + 'two or three steps'); continue; }
     const first = q.steps[0];
     if (first.type !== 'talk' || first.target !== q.giver || !text(first.offer && first.offer.ask) || !answer(first.offer.yes) || !answer(first.offer.no)) bad.push(at + 'the first step is the giver’s request, with a yes and a no');
@@ -33,11 +34,4 @@ export function checkQuests(quests, npcIds) {
     if (!c || !text(c.ask) || !Array.isArray(c.options) || c.options.length !== 2 || !c.options.every(o => answer(o) && harmony(o.harmony))) bad.push(at + 'one choice, two answers, each moving a gauge');
   }
   return bad;
-}
-
-/// The quests of `town`, or an error that says what is wrong with them.
-export function questsFor(all, town, npcIds) {
-  const list = all && all[town], bad = checkQuests(list, npcIds);
-  if (bad.length) throw new Error(`data/story/quests.json, ${town}: ${bad.join('; ')}`);
-  return list;
 }

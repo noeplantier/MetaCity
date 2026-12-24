@@ -213,7 +213,12 @@ uniform vec3 uDeep, uShallow;
 uniform float uFoam;
 uniform sampler2D uField;        // the story's own map (field.js): bare ground, and how far out the sea is
 uniform vec4 uFieldBox;
-float seaward(vec2 p) { return texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).g * 255.0 - 20.0; }      // metres off the beach; -20 inland
+uniform vec2 uOpen;              // which way the open sea lies
+/// Metres off the beach; -20 inland. Past the edge of the map the sea only gets wider.
+float seaward(vec2 p) {
+  float off = texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).g * 255.0 - 20.0;
+  return off < -19.0 ? off : off + length(max(max(uFieldBox.xy - p, p - uFieldBox.xy - 1.0 / uFieldBox.zw), 0.0));
+}
 
 // What stands about water in the story, trees, walls and roofs, dark against the sky in its reflection, up to an edge
 // that rises and falls along the horizon. \`reach\`: how high that edge stands, 1 along a river.
@@ -250,10 +255,14 @@ vec3 liveWater(vec3 world, float inner, float shade) {
   if (fine > 0.03) slope += (vec2(noise(r), noise(r + 23.0)) - 0.5) * 0.55 * fine;
   if (sea > 0.0) {
     slope += (vec2(noise(w), noise(w + 17.0)) - 0.5) * 0.8 * sea;
-    vec2 out2 = vec2(seaward(p + vec2(2.0, 0.0)), seaward(p + vec2(0.0, 2.0))) - off;          // which way the open sea lies
-    out2 = dot(out2, out2) > 1e-4 ? normalize(out2) : vec2(-1.0, 0.0);
-    float rows = off * 0.085 + noise(vec2(dot(p, vec2(-out2.y, out2.x)) * 0.006, 3.0)) * 3.0 - t * 0.55;   // long swell, rolling in
-    slope += out2 * cos(rows) * 1.1 * sea * exp(-away / 700.0) * smoothstep(6.0, 40.0, off);         // spent where it breaks
+    // long swell, rolling in: out at sea straight from the open, near the shore turned to meet it, spent where it breaks
+    float near = 1.0 - smoothstep(60.0, 150.0, off), high = 1.1 * sea * exp(-away / 700.0) * smoothstep(6.0, 40.0, off);
+    if (near > 0.0) {
+      vec2 out2 = vec2(seaward(p + vec2(16.0, 0.0)), seaward(p + vec2(0.0, 16.0))) - off;          // measured over sixteen metres: the map only knows whole ones
+      out2 = dot(out2, out2) > 1e-4 ? normalize(out2) : uOpen;
+      slope += out2 * cos(off * 0.085 + noise(vec2(dot(p, vec2(-out2.y, out2.x)) * 0.006, 3.0)) * 3.0 - t * 0.55) * high * near;
+    }
+    if (near < 1.0) slope += uOpen * cos(dot(p, uOpen) * 0.085 + noise(vec2(dot(p, vec2(-uOpen.y, uOpen.x)) * 0.006, 3.0)) * 3.0 - t * 0.55) * high * (1.0 - near);
   }
   vec3 V = normalize(uEye - world), n = normalize(vec3(slope.x * mix(0.16, 0.24, sea), 1.0, slope.y * mix(0.16, 0.24, sea)));
   vec3 R = reflect(-V, n); R.y = abs(R.y) + 0.02;
@@ -3388,6 +3397,7 @@ export class Renderer {
       gl.uniform1i(p.at('uInfo'), 2);
       gl.uniform1i(p.at('uField'), this.field ? 12 : 2);        // without a story, any picture of the same sort: it is not read
       gl.uniform4fv(p.at('uFieldBox'), this.field ? this.field.box : scene.box);
+      gl.uniform2fv(p.at('uOpen'), this.field?.open || [-1, 0]);
       gl.uniform1f(p.at('uStreets'), this.field?.edges ? 1 : 0);
       gl.uniform4fv(p.at('uBox'), scene.box);
       gl.uniform1fv(p.at('uReach'), scene.reach);

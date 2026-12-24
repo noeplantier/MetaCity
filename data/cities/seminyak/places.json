@@ -1,0 +1,11 @@
+{
+  "places": [
+    { "id": "kayuaya", "name": "Jalan Kayu Aya", "kind": "rue", "x": 2, "z": -113, "source": "osm:way/794247510", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "drupadi", "name": "Jalan Drupadi", "kind": "rue", "x": 306, "z": 88, "source": "osm:way/338498207", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "kahyangan", "name": "Gang Kahyangan", "kind": "rue", "x": 7, "z": 132, "source": "osm:way/338498262", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "wirasaba", "name": "Jalan Wirasaba", "kind": "rue", "x": 107, "z": -315, "source": "osm:way/280680348", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "riziere", "name": "Les rizières de Nyoman", "kind": "riziere", "x": -290, "z": -20, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] }
+  ],
+  "errands": [],
+  "vehicles": { "scooter1": ["scooter", -55.6, -97, -1.2, "#b8563f"] }
+}

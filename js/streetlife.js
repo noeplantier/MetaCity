@@ -1,9 +1,10 @@
 // The people of a Balinese street, for the Island Story, besides its neighbours (lives.js) and its passers-by (crowd.js):
 // those who keep a stall, eat at its table, wait for an order beside their scooter, look after a row of parked ones, shovel
 // sand before a house being built, sit on a bench, chat at a gate. Where each may be is found once, among the stalls and
-// benches of the town (`places`, called by tidy.js); how many there are comes from the town's own file (data/cities/*.json,
-// `living`), and a town without one has none of them. Here too: people on foot who come and go near the visitor instead of
-// at the other end of the district, those who cross the street, and scooters that pull in at a stall and set off again.
+// benches of the town (`places`, called by tidy.js); how many there are comes from the town's own file
+// (data/cities/<town>/city.json, `streets.living`), and a town that says nothing has none of them. Here too: people on
+// foot who come and go near the visitor instead of at the other end of the district, those who cross the street, and
+// scooters that pull in at a stall and set off again.
 // All of it is a typical street, not a survey, and nobody in it is anyone real.
 
 import { chance } from './disorder.js';
@@ -17,7 +18,8 @@ import { KINDS, WIDTH } from './traffic.js';
 ///   workers               chance that a building site is at work
 ///   walkers               how many people on foot there are within a hundred metres (a phone shows two thirds of them)
 ///   crossings, calls      how many times a minute somebody near by crosses the street; a scooter pulls in at a stall
-export const LIVING = { dogs: 0, sellers: 0, stools: 0, benches: 0, talkers: 0, riders: 0, attendants: 0, workers: 0, walkers: 0, crossings: 0, calls: 0 };
+///   evening               how many people on foot there are once it is dark, against the day: 1 as many, 0.5 half
+export const LIVING = { dogs: 0, sellers: 0, stools: 0, benches: 0, talkers: 0, riders: 0, attendants: 0, workers: 0, walkers: 0, crossings: 0, calls: 0, evening: 1 };
 /// The heights one sits at: a stool, a bench of bamboo, the seat of a scooter.
 const STOOL = 0.45, BENCH = 0.45, SADDLE = 0.76;
 const SCOOTER = KINDS.indexOf('scooter'), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -117,10 +119,10 @@ const WORDS = {
 };
 
 export class Streetlife {
-  /// `story`: open, kerb, w; `where`: what `places` found; `crowd`: who strangers are (crowd.js: { WARDROBE, stranger });
+  /// `story`: open, kerb, w; `where`: what `places` found; `folk`: who the town's strangers are (crowd.js, Population);
   /// `rules`: the town's `living`.
-  constructor(story, where, crowd, rules, dice = Math.random) {
-    Object.assign(this, { story, crowd, dice, rules: { ...LIVING, ...rules }, posts: where?.posts || [], stops: where?.stops || [], now: 0 });
+  constructor(story, where, folk, rules, dice = Math.random) {
+    Object.assign(this, { story, folk, dice, rules: { ...LIVING, ...rules }, posts: where?.posts || [], stops: where?.stops || [], now: 0 });
     this.people = new Map(); this.calls = new Map(); this.crossing = []; this.next = { look: 0, gather: 0, cross: 4, call: 6 }; this.about = [];
   }
 
@@ -128,10 +130,10 @@ export class Streetlife {
 
   /// Who has this post: always the same person.
   hire(post, i) {
-    const p = post.people[i], seed = Math.floor(chance(p.x, p.z, 120) * 1000), key = 'd' + Math.round(p.x * 10) + '.' + Math.round(p.z * 10), { WARDROBE, stranger } = this.crowd;
-    const locals = WARDROBE.filter(w => w.local), of = id => WARDROBE.find(w => w.id === id);
-    const who = post.kind === 'rider' ? TRADES[0] : post.kind === 'minder' ? TRADES[1] : post.kind === 'site' ? of(i ? 'pemuda' : 'tukang') : post.kind === 'seller' ? of(['pasar', 'ibu', 'bapak', 'gadis'][seed % 4]) || locals[0] : post.kind === 'chat' ? locals[seed % locals.length] : stranger(seed);
-    return { key, seed, who, post, i, home: p, duty: true, base: WORDS[post.kind]?.[seed % WORDS[post.kind].length], phase: 0, pace: 1, t0: this.now, seen: 0, at: { x: p.x, z: p.z, heading: p.h }, npc: { id: key, stranger: true, dress: who.id, tone: { ...who.tone, town: 'Canggu', trade: '' } } };
+    const p = post.people[i], seed = Math.floor(chance(p.x, p.z, 120) * 1000), key = 'd' + Math.round(p.x * 10) + '.' + Math.round(p.z * 10), { locals } = this.folk;
+    const of = id => locals.find(w => w.id === id) || locals[seed % locals.length];
+    const who = post.kind === 'rider' ? TRADES[0] : post.kind === 'minder' ? TRADES[1] : post.kind === 'site' ? of(i ? 'pemuda' : 'tukang') : post.kind === 'seller' ? of(['pasar', 'ibu', 'bapak', 'gadis'][seed % 4]) : post.kind === 'chat' ? locals[seed % locals.length] : this.folk.who(seed);
+    return { key, seed, who, post, i, home: p, duty: true, base: WORDS[post.kind]?.[seed % WORDS[post.kind].length], phase: 0, pace: 1, t0: this.now, seen: 0, at: { x: p.x, z: p.z, heading: p.h }, npc: { id: key, stranger: true, dress: who.id, tone: this.folk.dress(who.tone) } };
   }
 
   /// What comes next for them.
@@ -176,7 +178,7 @@ export class Streetlife {
   traffic(dt, [x, z], most) {
     const T = this.story.w?.traffic; if (!T?.paths) return;
     this.wheels = (T.close || []).filter(v => v.speed > 0.8 && !v.free && v.px !== undefined && Math.abs(v.px - x) < 90 && Math.abs(v.pz - z) < 90);
-    if (this.now > this.next.gather) { this.next.gather = this.now + 0.7; if (this.rules.walkers) this.gather(T, x, z, this.rules.walkers * Math.min(1, most / 14)); }
+    if (this.now > this.next.gather) { this.next.gather = this.now + 0.7; if (this.rules.walkers) this.gather(T, x, z, this.rules.walkers * Math.min(1, most / 14) * (this.story.sky === 'evening' ? this.rules.evening : 1)); }
     if (this.now > this.next.cross) { this.next.cross = this.now + 60 / Math.max(0.01, this.rules.crossings) * this.between(0.6, 1.4); if (this.rules.crossings) this.cross(T, x, z); }
     if (this.now > this.next.call) { this.next.call = this.now + 1.1; if (this.rules.calls) this.pull(T, x, z); }
     this.over(T, dt);

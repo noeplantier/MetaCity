@@ -1,0 +1,12 @@
+{
+  "places": [
+    { "id": "temple", "name": "Pura Luhur Uluwatu", "kind": "temple", "x": -20, "z": -80, "source": "osm:way/707659668", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "entree", "name": "L’entrée du temple", "kind": "temple", "x": 146, "z": -67, "source": "osm:way/165273903", "interaction": "visit", "hours": null, "shown": ["phone", "map"] },
+    { "id": "falaise", "name": "Le bord de la falaise", "kind": "falaise", "x": -5, "z": -150, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "rayauluwatu", "name": "Jalan Raya Uluwatu", "kind": "rue", "x": 396, "z": -175, "source": "osm:way/1271120980", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "labuansait", "name": "Jalan Labuan Sait", "kind": "rue", "x": 391, "z": -413, "source": "osm:way/796756246", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "batujaran", "name": "Jalan Batu Jaran", "kind": "rue", "x": 303, "z": -663, "source": "osm:way/220700854", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] }
+  ],
+  "errands": [],
+  "vehicles": { "scooter1": ["scooter", 64.4, -73, -1.7, "#6d7f58"] }
+}

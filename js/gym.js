@@ -1,14 +1,14 @@
-// Island Story: training at Sasana Karang. One pays at the desk, walks up to a machine, picks a weight, and does the
+// Island Story: training in the town's gym, where it has one. One pays at the desk, walks up to a machine, picks a weight, and does the
 // repetitions oneself: one press each, better when it comes just as the last one ends. Breath runs out, one rests, the set
-// goes down in the book. The rules of the body are vitals.js, the movements training.js, the places gymyard.js.
+// goes down in the book. The rules of the body are vitals.js, the movements training.js, the hall gymyard.js.
 
-import { DESK, SEATS, STATIONS } from './gymyard.js';
 import { HOME, RACKED, TEMPO, between, moment, placed, stance } from './training.js';
 import { DAY, LIFTS, PASSES, TIMED, advised, dayOf, extended, heavier, note, rep, repsAt, treadmill } from './vitals.js';
 import { weight } from './gymware.js';
 import { gait } from './characters.js';
 import { rp } from './economy.js';
 import { button, esc } from './drawer.js';
+import { named, of } from './town.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HANG = 3.6, WINDOW = 0.75, SLOW = 1.25, FAST = 4.6;                // seconds a set waits for the next one; seconds a repetition may follow the last; metres a second on the belt
@@ -20,7 +20,12 @@ export const nameOf = ex => (LIFTS[ex] || TIMED[ex]).name;
 export const told = l => (l.ex === 'run' ? `${l.m >= 1000 ? KM(l.m / 1000) + ' km' : l.m + ' m'} en ${Math.floor(l.s / 60)} min ${String(l.s % 60).padStart(2, '0')}` : l.ex === 'stretch' ? `${l.s} s` : l.kg ? `${l.n} × ${l.kg} kg` : `${l.n} fois`);
 
 export class Gym {
-  constructor(city) { this.city = city; this.story = city.story; this.now = null; this.open = !!this.story.town.scene?.life?.haunts?.sasana; this.used = []; }
+  constructor(city) { this.city = city; this.story = city.story; this.now = null; this.used = []; this.hall = this.story.town.gym; }
+
+  get open() { return !!this.hall; }
+  /// Its shop side: the desk, who keeps it, who coaches.
+  get house() { return this.story.town.stores[this.hall.id]; }
+  get coach() { return named(this.story.town, this.house.coach) || 'quelqu’un'; }
 
   get body() { return this.story.body; }
   get member() { return this.body.s.pass > this.body.time; }
@@ -32,17 +37,17 @@ export class Gym {
   /// The machine one stands by, or a place on the bench.
   offer() {
     const { x, z } = this.story.s;
-    if (this.now || !this.open || Math.hypot(DESK.x - x, DESK.z - z) > 26) return null;
+    if (this.now || !this.open || Math.hypot(this.hall.desk.x - x, this.hall.desk.z - z) > 26) return null;
     let best = null;
-    for (const s of STATIONS) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.room && (!best || d < best.d) && this.free(s)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, label: this.member ? { bells1: 'Prendre des haltères', bells2: 'Prendre des haltères', mat1: 'Un tapis libre', mat2: 'Un tapis libre', mat3: 'Un tapis libre' }[s.id] || nameOf(s.ex[0]) : `${s.ex.length > 1 ? 'S’entraîner' : nameOf(s.ex[0])} · pass requis` }; }
-    for (const s of SEATS) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.1 && (!best || d < best.d) && !this.story.lives?.people.some(p => p.seated > 0 && Math.hypot(p.b.x - s.x, p.b.z - s.z) < 0.5)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, bench: true, label: 'Souffler sur le banc' }; }
+    for (const s of this.hall.stations) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.room && (!best || d < best.d) && this.free(s)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, label: this.member ? { bells1: 'Prendre des haltères', bells2: 'Prendre des haltères', mat1: 'Un tapis libre', mat2: 'Un tapis libre', mat3: 'Un tapis libre' }[s.id] || nameOf(s.ex[0]) : `${s.ex.length > 1 ? 'S’entraîner' : nameOf(s.ex[0])} · pass requis` }; }
+    for (const s of this.hall.seats) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.1 && (!best || d < best.d) && !this.story.lives?.people.some(p => p.seated > 0 && Math.hypot(p.b.x - s.x, p.b.z - s.z) < 0.5)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, bench: true, label: 'Souffler sur le banc' }; }
     return best;
   }
 
   begin(o) {
     if (o.bench) { this.city.rest(o.at); return; }
-    if (!this.member) { this.story.toast('Il faut un pass : c’est à l’accueil, le comptoir de bambou.', 3000); this.city.pin(DESK.x, DESK.z, 'L’accueil de Sasana Karang'); return; }
-    if (this.story.drunk.b >= 45) { this.story.toast('Pas dans cet état : Bayu te fait signe de t’asseoir et de boire de l’eau.', 3200); return; }
+    if (!this.member) { this.story.toast('Il faut un pass : c’est à l’accueil, le comptoir de bambou.', 3000); this.city.pin(this.hall.desk.x, this.hall.desk.z, `L’accueil ${of(this.hall.name)}`); return; }
+    if (this.story.drunk.b >= 45) { this.story.toast(`Pas dans cet état : ${this.coach} te fait signe de t’asseoir et de boire de l’eau.`, 3200); return; }
     this.take(o.at, o.at.ex[0]);
   }
 
@@ -50,7 +55,7 @@ export class Gym {
   take(s, ex) {
     const st = this.story;
     st.keys.clear(); st.close();
-    if (st.atlas.pin && Math.hypot(st.atlas.pin.x - DESK.x, st.atlas.pin.z - DESK.z) < 15) st.atlas.pin = null;
+    if (st.atlas.pin && Math.hypot(st.atlas.pin.x - this.hall.desk.x, st.atlas.pin.z - this.hall.desk.z) < 15) st.atlas.pin = null;
     this.now = { s, ex, kg: this.load(ex), from: [st.s.x, st.s.z, st.heading], in: 0, lay: 0, out: false, rep: null, home: st.now, set: null, sets: 0, v: 2.4, belt: 0, phase: 0, sum: 0, cam: { yaw: st.cam.yaw, pitch: st.cam.pitch, dist: st.cam.dist }, since: st.now, says: '' };
     st.speed = 0; st.moving = false;
     st.cam.yaw = s.face + Math.PI + (ex === 'pull' ? Math.PI + 0.75 : -0.85); st.cam.pitch = 0.16; st.cam.dist = 4.4;             // seen from three quarters, face on
@@ -198,8 +203,8 @@ export class Gym {
   /// What moves on the machines and what waits on the racks, for whoever is there: `actors` say which one they are on (`gear`).
   things(actors) {
     const st = this.story, { x, z } = st.s, out = [];
-    if (!this.open || !st.stage?.ready || Math.hypot(DESK.x - x, DESK.z - z) > 38) return out;
-    for (const s of STATIONS) {
+    if (!this.open || !st.stage?.ready || Math.hypot(this.hall.desk.x - x, this.hall.desk.z - z) > 38) return out;
+    for (const s of this.hall.stations) {
       const a = actors.find(o => o.gear === s.id), ex = s.ex[0], g = st.w.ground(s.x, s.z), fx = Math.sin(s.face), fz = -Math.cos(s.face), busy = a?.state === 'lift_' + ex, u = busy ? clamp(a.phase, 0, 1) : 0, put = (name, ahead, up, more = {}) => out.push({ name, x: s.x + fx * ahead, z: s.z + fz * ahead, y: g + up, yaw: s.face + Math.PI, ...more });
       const kilos = this.now?.s === s ? this.now.kg : a?.kg || { bench1: 40, bench2: 55, dead: 70 }[s.id];
       if ((ex === 'bench' || ex === 'dead') && !(busy && a.palm)) put(this.ready('bar_' + kilos), RACKED[ex].ahead, RACKED[ex].up + (ex === 'dead' ? 0.04 : 0));
@@ -264,9 +269,9 @@ export class Gym {
   desk(id) {
     const st = this.story, shop = this.city.stores, page = {
       id: 'store-' + id, tab: 'pass', tabs: [['pass', 'Le pass'], ['goods', 'À boire'], ['book', 'Mon carnet']],
-      title: () => 'Sasana Karang', sub: () => `${this.left()} · tu as ${rp(this.eco.balance)}`,
-      body: () => (page.tab === 'goods' ? shop.goods(id) : page.tab === 'book' ? this.book() : `<ul class="cards passes">${Object.entries(PASSES).map(([k, p]) => `<li><p><b>${esc(p.name)}</b><small>${p.days === 1 ? 'Toutes les machines, un jour de l’île' : `${p.days} jours de l’île, soit ${rp(Math.round(p.price / p.days / 100) * 100)} par jour`}</small></p>${button(rp(p.price), 'pass', k, { kind: 'main', off: p.price > this.eco.balance })}</li>`).join('')}</ul><p class="tell">Serviette comprise, eau fraîche à la fontaine. Bayu passe entre les machines et corrige les dos ronds.</p>`),
-      foot: () => button('Discuter avec Gita', 'talk'),
+      title: () => this.hall.name, sub: () => `${this.left()} · tu as ${rp(this.eco.balance)}`,
+      body: () => (page.tab === 'goods' ? shop.goods(id) : page.tab === 'book' ? this.book() : `<ul class="cards passes">${Object.entries(PASSES).map(([k, p]) => `<li><p><b>${esc(p.name)}</b><small>${p.days === 1 ? 'Toutes les machines, un jour de l’île' : `${p.days} jours de l’île, soit ${rp(Math.round(p.price / p.days / 100) * 100)} par jour`}</small></p>${button(rp(p.price), 'pass', k, { kind: 'main', off: p.price > this.eco.balance })}</li>`).join('')}</ul><p class="tell">Serviette comprise, eau fraîche à la fontaine. ${esc(this.coach)} passe entre les machines et corrige les dos ronds.</p>`),
+      foot: () => button(`Discuter avec ${esc(shop.who(id))}`, 'talk'),
       on: (act, v) => { if (act === 'pass') { this.join(v); this.city.drawer.draw(); } else shop.deal(id, page, act, v); },
     };
     return page;
@@ -276,9 +281,9 @@ export class Gym {
   join(id) {
     const p = PASSES[id], b = this.body, st = this.story;
     if (!p) return false;
-    if (!this.eco.pay(p.price, 'Sasana Karang', 'gym', `Pass : ${p.name.toLowerCase()}`)) { this.city.stores.short(p.price); return false; }
+    if (!this.eco.pay(p.price, this.hall.name, 'gym', `Pass : ${p.name.toLowerCase()}`)) { this.city.stores.short(p.price); return false; }
     b.s.pass = extended(b.s.pass, b.time, id);
-    st.bonds.touch('gita', 'buy', 'Gita'); st.sound.play?.('coin'); st.bazaar.after(); st.save();
+    st.bonds.touch(this.house.keeper, 'buy', named(st.town, this.house.keeper)); st.sound.play?.('coin'); st.bazaar.after(); st.save();
     st.toast(`Bienvenue. ${this.left()}. Choisis une machine.`, 3000);
     return true;
   }

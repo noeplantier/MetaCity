@@ -7,7 +7,7 @@ import { FLOATS, KINDS } from './traffic.js';
 import { gait } from './characters.js';
 
 const LOCAL = ['Wayan', 'Made', 'Nyoman', 'Ketut', 'Putu', 'Kadek', 'Komang'];
-/// Outfits seen in the streets of Canggu, with the face and build of who wears them. `local`: lives here.
+/// Outfits seen in the streets of these towns, with the face and build of who wears them. `local`: lives here.
 export const WARDROBE = [
   { id: 'pasar', local: true, tone: { body: 'woman', skin: 'deep', hair: 'low', hairColor: '#2a211c', topKind: 'tee', top: '#8f3f52', bottomKind: 'sarong', bottom: '#5b4028', accent: '#d9b45c', tall: 0.92, old: true } },
   { id: 'bapak', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#1b1411', topKind: 'shirt', top: '#5d7487', bottomKind: 'sarong', bottom: '#4a2f3a', accent: '#c9a24c', tall: 0.97, beard: 'stubble' } },
@@ -32,8 +32,20 @@ export const SPORTSWEAR = [
 const NAMES = { local: [[...LOCAL, 'Gede'], [...LOCAL, 'Luh']], visitor: [['Sam', 'Tom', 'Luca', 'Jonas', 'Malik'], ['Mia', 'Hana', 'Noor', 'Ana', 'Priya', 'Yuki']] };
 
 const LOCALS = WARDROBE.filter(w => w.local), VISITORS = WARDROBE.filter(w => !w.local);
-/// Who the stranger numbered `seed` (0 to 999) is: seven in ten live here.
-export const stranger = seed => { const list = seed % 10 < 7 ? LOCALS : VISITORS; return list[Math.floor(seed / 10) % list.length]; };
+const wear = (list, ids) => (ids?.length ? ids.map(id => list.find(w => w.id === id)).filter(Boolean) : list);
+
+/// The strangers of a town, as its city.json has them (`population`): `visitors`, their share, in tenths; `locals` and
+/// `guests`, the outfits one sees there (ids of WARDROBE; every one of them when the town does not say).
+export class Population {
+  constructor({ id = '', population: { visitors = 0.3, locals, guests } = {} } = {}) {
+    Object.assign(this, { town: id, here: 10 - Math.round(visitors * 10), locals: wear(LOCALS, locals), guests: wear(VISITORS, guests) });
+  }
+
+  /// Who the stranger numbered `seed` (0 to 999) is.
+  who(seed) { const list = seed % 10 < this.here ? this.locals : this.guests; return list[Math.floor(seed / 10) % list.length]; }
+  /// The same clothes, on someone of this town.
+  dress(tone) { return { ...tone, town: this.town, trade: '' }; }
+}
 /// A first name that goes with them.
 export const called = (who, seed) => { const list = NAMES[who.local ? 'local' : 'visitor'][who.tone.body === 'woman' ? 1 : 0]; return list[seed % list.length]; };
 
@@ -75,9 +87,10 @@ export class Way {
 }
 
 export class Crowd {
-  /// `spec`: the town's `procession`; `open(x, z)`: whether there is room to stand there.
-  constructor(spec, open = () => true) {
-    this.open = open;
+  /// `spec`: the town's `procession`, with the skies it goes out under (`when`; any of them when it does not say);
+  /// `open(x, z)`: whether there is room to stand there; `folk`: who its strangers are.
+  constructor(spec, open = () => true, folk = new Population()) {
+    this.open = open; this.folk = folk; this.when = spec.procession?.when || null;
     this.way = new Way(spec.procession?.path || []);
     this.pace = spec.procession?.speed || 0; this.walked = 0;
     this.procession = parade(spec.procession);
@@ -91,19 +104,20 @@ export class Crowd {
   /// Everyone's place at `now` (ms), as the crew wants them. `visitor`: [x, z]; `source`: the traffic; `spoken`: the key of
   /// whoever the visitor is talking to, who stands still and faces them; `speaking`: it is their turn;
   /// `duty`: those who have something to do in the street (streetlife.js), who are strangers like the rest.
-  step(now, visitor, source = null, spoken = null, speaking = true, duty = []) {
+  step(now, visitor, source = null, spoken = null, speaking = true, duty = [], sky = 'day') {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000, out = [];
     this.last = now;
     const near = (x, z, r) => Math.hypot(x - visitor[0], z - visitor[1]) < r;
     const add = (p, i, state, pace) => out.push({ npc: p.npc, x: p.at.x, z: p.at.z, heading: p.at.heading, state, pace, phase: p.phase, t: t + i * 1.7, load: p.load, shade: p.shade, hail: p.wave && t - p.wave < 1.6 ? Math.sin((t - p.wave) / 1.6 * Math.PI) ** 0.6 : 0, ...p.more });
 
-    if (this.way.total) {
+    if (this.when && !this.when.includes(sky)) for (const w of this.procession) w.at = null;       // gone home
+    else if (this.way.total) {
       const waiting = this.procession.some(w => w.at && near(w.at.x, w.at.z, 1.4));             // they let you by
       const step = waiting ? 0 : dt * this.pace;
       this.walked += step;
       this.procession.forEach((w, i) => {
         const at = this.way.at(this.walked - w.gap);
-        w.npc ||= { id: w.key, stranger: true, tone: { ...w.tone, town: 'Canggu', trade: '' } };
+        w.npc ||= { id: w.key, stranger: true, tone: this.folk.dress(w.tone) };
         w.phase = (w.phase ?? i * 1.9) + step * gait(w.gait, w.tone, this.pace / 1.1).rate;
         w.at = { ...at, heading: at.heading === null ? w.at?.heading || 0 : w.at ? turnTo(w.at.heading, at.heading, dt * 2.5) : at.heading };
         add(w, i, waiting ? w.still : w.gait, this.pace / 1.1);
@@ -128,7 +142,7 @@ export class Crowd {
   passer(size, x, z, heading, dt, now, spoken, visitor, speaking = true) {
     const seed = Math.floor((size * 977 % 1) * 1000), key = 'p' + size;
     let p = this.met.get(key);
-    if (!p) { const who = stranger(seed); this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: { id: key, stranger: true, dress: who.id, tone: { ...who.tone, town: 'Canggu', trade: '' } } }); }
+    if (!p) { const who = this.folk.who(seed); this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: { id: key, stranger: true, dress: who.id, tone: this.folk.dress(who.tone) } }); }
     const fresh = !p.at || Math.hypot(x - p.at.x, z - p.at.z) > 14;
     if (fresh || Math.hypot(x - p.checked[0], z - p.checked[1]) > 0.35) {
       p.checked = [x, z];

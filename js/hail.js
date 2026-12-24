@@ -27,10 +27,10 @@ export const HELLOS = {
   golden: ['Selamat sore ! {to}, on arrive avant le soleil.', 'Bike, bike ! La lumière est belle, on prend la petite route.', 'Halo ! {to} ? Tout le monde y va à cette heure.', '{who}, enchanté. On y va pelan-pelan, doucement.'],
   evening: ['Selamat malam ! {to} ? Phare allumé, on file.', 'Bike, bike ! Tu as de la chance, je rentrais.', 'Halo, malam-malam begini ! {to}, d’accord.', 'Om swastyastu. {who}. La route est à nous.'],
 };
-const FOOD_HELLOS = ['Permisi ! Une commande de chez Ayu, encore chaude.', 'Halo, le repas ! J’ai roulé droit pour la soupe.', 'Bike, bike… et à manger, cette fois.'];
+const FOOD_HELLOS = ['Permisi ! Une commande de {shop}, encore chaude.', 'Halo, le repas ! J’ai roulé droit pour la soupe.', 'Bike, bike… et à manger, cette fois.'];
 const CHAT = ['À gauche, toujours à gauche. Ici, c’est la règle.', 'Ce carrefour, on klaxonne pour dire bonjour.', 'Sing kenken : pas de souci, je connais le raccourci.', 'Attention au chien, il croit que la rue est à lui.', 'Mon cousin tient un warung par là. Tout le monde a un cousin par là.', 'Quand il pleut, je m’arrête et j’attends. La pluie finit toujours avant moi.', 'Penjor à droite ! Ils les ont posés ce matin.'];
 const BYES = ['Voilà, {to}. Suksma !', 'On y est. Hati-hati, regarde avant de traverser.', 'Arrivé ! La prochaine fois, je te montre la rizière.', 'Terima kasih. Bonne balade !'];
-const fill = (text, { to, who }) => { const s = text.replace('{to}', to).replace('{who}', who); return s[0].toUpperCase() + s.slice(1); };
+const fill = (text, { to, who, shop }) => { const s = text.replace('{to}', to).replace('{who}', who).replace('{shop}', shop); return s[0].toUpperCase() + s.slice(1); };
 
 /// What a ride costs: getting in, then by the metre; a little more once it is dark. In whole thousands.
 export function fare(length, how, sky = 'day') {
@@ -80,7 +80,7 @@ export class Hail {
     const st = this.story;
     if (this.trip) return 'busy';
     if (st.drive?.riding || st.play.now || this.city.table.now) return 'hands';
-    const q = goods ? null : this.quote(to, how), cost = goods ? goods.reduce((sum, id) => sum + this.city.stores.ask('warung', GOODS[id].base), DELIVERY) : q?.fare;
+    const q = goods ? null : this.quote(to, how), cost = goods ? goods.reduce((sum, id) => sum + this.city.stores.ask(st.town.eats, GOODS[id].base), DELIVERY) : q?.fare;
     if (!cost || !this.kerb(st.s.x, st.s.z, how)) return 'far';
     if (cost > this.eco.balance) return 'poor';
     const sort = this.dice() < 0.62 ? 'man' : 'woman', name = pick(PEOPLE[sort].names, this.dice);
@@ -199,7 +199,7 @@ export class Hail {
     if (t.state === 'coming') {
       if (Math.hypot(st.s.x - t.kerb.x, st.s.z - t.kerb.z) > 40 && st.now - (t.asked || 0) > 4000) this.follow();
       if (roll(t.m, dt, this.ahead(t.m))) {
-        this.speak(fill(pick(t.goods ? FOOD_HELLOS : HELLOS[st.sky] || HELLOS.day, this.dice), { to: t.to?.title || '', who: t.who.name }), 6500);
+        this.speak(fill(pick(t.goods ? FOOD_HELLOS : HELLOS[st.sky] || HELLOS.day, this.dice), { to: t.to?.title || '', who: t.who.name, shop: st.town.stores[st.town.eats]?.at || 'la cuisine' }), 6500);
         this.say('here');
         st.toast(t.goods ? `${t.who.name} est là avec ta commande.` : `${t.who.name} est là, au bord de la route.`, 3000);
         st.sound.play?.('horn');

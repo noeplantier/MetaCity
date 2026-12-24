@@ -4,11 +4,12 @@
 // said before and what is told of the visitor. When it is not understood, it says so.
 //
 // Another engine can take its place: anything with `reply(turn)` returning the same thing, or a promise of it.
-//   turn = { said, scene, history }      history: [{ you, they }], the oldest first
+//   turn = { said, scene, history }      history: [{ you, they }], the oldest first; scene: folk.js, with `town`, what is
+//     said in this one alone (`sayings` in its people.json); where a town says nothing of its own, the lines here serve
 //   → { text, deeds, facts, pin, end, suggest }      only `text` is needed; deeds are those of bonds.js, facts what one
 //     learnt of the visitor ({ name, from }), pin a place for the map, end closes, suggest what one might say next
 
-import { CALLED, EXPERT } from './souls.js';
+import { CALLED } from './souls.js';
 
 /// Lower case, no accents, plain apostrophes and single spaces.
 export const plain = text => String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’`´]/g, "'").replace(/œ/g, 'oe').replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -49,11 +50,12 @@ const ABOUT = {
   riz: /\b(riz|rizieres?|subak|recoltes?|sawah|champs?|padi)\b/, cuisine: /\b(cuisin\w*|recettes?|plats?|nasi|mie|goreng|sambal|epic\w*|repas|nourriture|manger|restaurants?)\b/, surf: /\b(surf\w*|vagues?|planches?|swell|houle)\b/, mer: /\b(mer|ocean|peche\w*|poissons?|bateaux?|jukung|courants?|nager|baignade|plage)\b/,
   temple: /\b(temples?|pura|offrandes?|canang|prier\w*|prieres?|ceremonies?|dieux?|religion|sarong|procession)\b/, musique: /\b(musique|gamelan|gangsa|gong|danse\w*|concerts?|chant\w*|legong)\b/, marche: /\b((?:le|du|au|ce|un|de) marche|fruits?|mangues?|mangoustans?|legumes|ramboutans?|bananes?)\b/, scooter: /\b(scooters?|motos?|circulation|route|conduire|permis|casque|essence|moteur|trafic)\b/,
   famille: /\b(famille|enfants?|freres?|soeurs?|parents?|mere|pere|mari|femme|fils|fille)\b/, touristes: /\b(touristes?|visiteurs?|etrangers?|voyageurs?|expats?|bule)\b/, meteo: /\b(temps qu'il|meteo|pluie|pleut|pleuvoir|chaud|chaleur|soleil|orage|mousson|vent)\b/, animaux: /\b(animaux|chiens?|chats?|poules?|canards?|singes?|coqs?)\b/,
-  travail: /\b(travail|boulot|salaire|argent|patron|bureau)\b/, village: /\b(village|quartier|canggu|bali|banjar|avant|changer?|villas?)\b/, sport: /\b(sport|yoga|courir|jogging|muscu\w*|salle|gym|forme physique|etirements?)\b/, soir: /\b(soirees?|sortir|bars?|fetes?|danser|ce soir|biere|nuit)\b/,
+  travail: /\b(travail|boulot|salaire|argent|patron|bureau)\b/, village: /\b(village|quartier|bali|banjar|avant|changer?|villas?)\b/, sport: /\b(sport|yoga|courir|jogging|muscu\w*|salle|gym|forme physique|etirements?)\b/, soir: /\b(soirees?|sortir|bars?|fetes?|danser|ce soir|biere|nuit)\b/,
 };
 const PLACES = {
-  warung: /\b(warung|manger|resto|restaurant|dejeuner|diner|boire|cafe|ayu)\b/, marche: /\b((?:le|du|au|ce|un|de) marche|fruits?|nengah)\b/, temple: /\b(temple|pura|porte|ketut)\b/, plage: /\b(plage|mer|ocean|sable|nager|pantai|coucher de soleil)\b/, riziere: /\b(rizieres?|riz|champs?|subak|wayan)\b/,
-  surf: /\b(planches?|shaper|surf|made)\b/, argent: /\b(distributeur|argent|retirer|banque|atm|billets?)\b/,
+  warung: /\b(warung|manger|resto|restaurant|dejeuner|diner|boire|cafe)\b/, marche: /\b((?:le|du|au|ce|un|de) marche|fruits?)\b/, temple: /\b(temple|pura|porte)\b/, plage: /\b(plage|mer|ocean|sable|nager|pantai|coucher de soleil)\b/, riziere: /\b(rizieres?|riz|champs?|subak)\b/,
+  surf: /\b(planches?|shaper|surf)\b/, argent: /\b(distributeur|argent|retirer|banque|atm|billets?)\b/,
+  sport: /\b(salle|gym|muscu\w*)\b/, banjar: /\bbanjar\b/, falaise: /\b(falaises?|point de vue|panorama)\b/, rue: /\b(rue|avenue|boutiques?|shopping)\b/,
 };
 const WORDS = { merci: ['suksma', 'en balinais, et « terima kasih » en indonésien'], bonjour: ['Om Swastiastu', 'en balinais. Pour un simple bonjour du matin, « selamat pagi »'], 'au revoir': ['sampai jumpa', 'en indonésien'], pardon: ['maaf', 'en indonésien. Pour passer devant quelqu’un : « permisi »'], 's\'il te plait': ['tolong', 'en indonésien'],
   'c\'est bon': ['enak', 'si ça se mange, « bagus » pour le reste'], delicieux: ['enak', 'en indonésien'], ami: ['teman', 'en indonésien'], eau: ['air', 'et ça se prononce « a-yer »'], riz: ['nasi', 'quand il est cuit, « padi » quand il pousse'], plage: ['pantai', 'en indonésien'], attention: ['hati-hati', 'en indonésien'], doucement: ['pelan-pelan', 'en indonésien'],
@@ -78,8 +80,9 @@ const mended = s => s.split(' ').map(w => (w.length < 5 || VOCABULARY.includes(w
 
 const letters = "[\\p{L}\\p{M}'’-]", first = raw => raw && raw[0].toUpperCase() + raw.slice(1);
 
-/// What `text` wants: { wants: [...], about: [...], person, place, name, from, word, text }. `names`: { id: first name }.
-export function understand(text, names = {}) {
+/// What `text` wants: { wants: [...], about: [...], person, place, name, from, word, text }. `names`: { id: first name };
+/// `here`: the town, whose name stands for the neighbourhood; `places`: { id: name }, those one may ask for by name.
+export function understand(text, names = {}, here = '', places = {}) {
   const raw = String(text).trim(), s = mended(plain(raw)), u = { text: raw, wants: [], about: [], person: null, place: null, name: null, from: null, word: null };
   const called = raw.match(new RegExp(`(?:je m[’']appelle|moi,? c[’']est|mon (?:pr[ée]nom|nom)(?: est|,? c[’']est)|nama saya|my name is)\\s+(${letters}{2,20})`, 'iu')) || raw.match(new RegExp(`(?:^|[\\s,.!])je suis\\s+(\\p{Lu}${letters}{1,20})`, 'u'));
   if (called && !NOT_NAMES.has(plain(called[1]))) u.name = first(called[1].replace(/['’-]+$/, ''));
@@ -90,8 +93,13 @@ export function understand(text, names = {}) {
   for (const [id, name] of Object.entries(names)) { const n = plain(name).replace(/^(pak|kakek|ibu|bu) /, ''); if (new RegExp(`\\b${n}\\b`).test(s)) { u.person = id; break; } }
   if (u.name && u.person && plain(names[u.person]).endsWith(plain(u.name))) u.person = null;            // they share a first name
   for (const [want, sign] of WANTS) if (sign.test(s)) u.wants.push(want);
-  for (const [id, sign] of Object.entries(PLACES)) if (sign.test(s)) { u.place = id; break; }
-  for (const [id, sign] of Object.entries(ABOUT)) if (sign.test(s)) u.about.push(id);
+  const flat = ` ${s.replace(/'/g, ' ')} `;
+  for (const [id, name] of Object.entries(places)) {                          // “Jalan Kayu Aya”, or “Kayu Aya”; what goes by one plain word is found by its kind
+    const n = plain(name).replace(/'/g, ' ').replace(/^(le|la|les|l) /, ''), short = n.replace(/^(jalan|gang) /, '');
+    if (n.includes(' ') && [n, short].some(w => flat.includes(` ${w} `))) { u.place = id; if (u.person && new RegExp(`\\b${plain(names[u.person])}\\b`).test(n)) u.person = null; break; }      // Ayu's warung is not Ayu
+  }
+  if (!u.place) for (const [id, sign] of Object.entries(PLACES)) if (sign.test(s)) { u.place = id; break; }
+  for (const [id, sign] of Object.entries(ABOUT)) if (sign.test(s) || id === 'village' && here && ` ${s} `.includes(` ${plain(here)} `)) u.about.push(id);
   const word = s.match(/(?:comment (?:on |tu |vous )?(?:dit|dis|dites|dire)|veut dire|signifie)(?: -?on)?\s+(.+?)(?: en (?:balinais|indonesien))?$/);
   if (word) u.word = word[1].replace(/^(le mot |l'|un |une |la |le )/, '').trim();
   if (u.name) u.wants.unshift('intro');
@@ -114,6 +122,10 @@ function fresh(scene, key, list) {
   return line;
 }
 const pickOf = (scene, key, list) => fresh(scene, key, list) || list[Math.floor(scene.dice() * list.length)];
+/// Of the town's own `lines`, those this person can say: nobody sends one to themselves. Null when none is left.
+const theirs = (c, lines) => { const left = (lines || []).filter(l => !c.soul.name || !l.includes(c.soul.name)); return left.length ? left : null; };
+/// Where one eats: the warung, or in a town without one, whoever has something to eat (`feeds`).
+const table = c => c.spot('warung') || (c.town.feeds ? c.where(c.town.feeds) : null);
 
 /// What someone says of a subject: what they know, what they like, or who would know better.
 function on(subject, c, more = false) {
@@ -121,7 +133,7 @@ function on(subject, c, more = false) {
   if (told) return { text: told, deeds: ['interest'] };
   if (own && more) { const next = Object.keys(soul.about).find(s => !c.memory.said?.has(soul.about[s])); if (next) { c.memory.about = next; return on(next, c); } }
   if (own) return { text: pickOf(c, 'again', ['Je t’ai dit tout ce que j’en sais. Le reste, il faut aller voir.', 'Là-dessus, je me répète déjà. Viens un matin, tu comprendras mieux.', 'Ah, tu veux que je le redise ? C’était mieux la première fois.']) };
-  const wise = EXPERT[subject], who = wise !== c.id && c.where(wise);
+  const wise = c.experts?.[subject], who = wise !== c.id && c.where(wise);
   if (soul.bores?.includes(subject)) return { text: `${first(CALLED[subject])} ? Ce n’est pas mon truc.` + (who ? ` Demande plutôt à ${who.name}, ${who.at}.` : ''), pin: who?.pin };
   if (who) return { text: (soul.likes?.includes(subject) ? 'J’aime ça, oui. ' : '') + pickOf(c, 'sent', [`${first(CALLED[subject])} ? ${who.name} t’en parlera mieux que moi. ${first(who.at)}.`, `Pour ça, va voir ${who.name} : ${who.at}. Dis que tu viens de ma part.`]), pin: who.pin };
   return { text: soul.likes?.includes(subject) ? `${first(CALLED[subject])}, j’aime ça. Mais je n’ai rien de malin à en dire.` : `${first(CALLED[subject])} ? Je n’y connais pas grand-chose, honnêtement.` };
@@ -146,16 +158,16 @@ const SAY = {
     return { text: (line || (tie ? `${w.name} ? Je t’en ai parlé.` : `${w.name} ? ${first(w.job)}. On se salue, c’est tout.`)) + ` En ce moment, ${w.they} ${w.doing}, ${w.at}.`, deeds: line ? ['interest'] : [], pin: w.pin };
   },
   where: (c, u) => {
+    if (u.person && u.person === c.id) return { text: 'Juste devant toi. C’est moi.', met: true };
     if (u.person && u.person !== c.id) { const w = c.where(u.person); if (w) return { text: `${w.name} ? ${first(w.at)}. ${first(w.they)} ${w.doing}.` + (w.pin ? ' Je te le marque.' : ''), pin: w.pin }; }
     const p = c.spot(u.place);
     if (p) return { text: `${p.name} ? ${first(p.at)}.` + (p.pin ? ' Je te le marque sur la carte.' : ''), pin: p.pin };
-    if (!c.home) return { text: 'Je t’indiquerais bien, mais c’est plus simple avec la carte. Demande-moi plutôt le chemin de ce que tu fais en ce moment.' };
-    return { text: 'Tu cherches quoi, exactement ? Le marché, le warung, la plage, le temple ?', suggest: ['Où est le warung ?', 'Où est la plage ?', 'Où est le marché ?'] };
+    return c.town.where || { text: 'Je t’indiquerais bien, mais c’est plus simple avec la carte. Demande-moi plutôt le chemin de ce que tu fais en ce moment.' };
   },
-  price: c => (c.sells ? { text: 'Regarde ce que j’ai, on parlera du prix après.', shop: true } : { text: `Moi, je ne vends rien.${c.home ? ' Pour les fruits, Nengah ; pour manger, Ayu.' : ''} Et demande toujours le prix avant.`, pin: c.spot('marche')?.pin }),
-  hungry: c => { const p = c.spot('warung'); return { text: c.id === 'ayu' ? 'Alors assieds-toi. Nasi campur, et tu me diras.' : pickOf(c, 'hungry', c.home ? ['Va chez Ayu : nasi campur, et le sambal à part si tu tiens à ta langue.', 'Le warung d’Ayu. Si Dewi sourit, c’est qu’il reste du poulet.'] : ['Cherche un warung avec beaucoup de scooters devant. C’est le meilleur guide.', 'Nasi campur, n’importe où où ça sent bon.']) + (p ? ` ${first(p.at)}.` : ''), pin: c.id === 'ayu' ? null : p?.pin, shop: c.id === 'ayu' }; },
-  time: c => ({ text: { day: 'Le matin, encore. Le soleil n’est pas méchant.', golden: 'Bientôt le coucher du soleil. Si tu veux une place sur le sable, c’est maintenant.', evening: 'La nuit est tombée. L’heure de manger, ou de se taire.' }[c.sky] }),
-  advice: c => ({ text: pickOf(c, 'advice', { day: [...(c.home ? ['Va voir l’eau entrer dans les rizières avant midi. C’est là que tout commence.'] : []), 'Assieds-toi au marché dix minutes sans rien acheter. C’est mieux que la visite.', 'Passe au temple avec un sarong, et demande avant de photographier.'], golden: ['La plage, tout de suite. Tu me remercieras dans vingt minutes.', 'Achète un maïs, et regarde les gens regarder le soleil.'], evening: [c.home ? 'Mange chez Ayu, puis écoute : le gamelan répète souvent près du temple.' : 'Suis le bruit du gamelan : quelque part, un banjar répète.', 'Marche doucement et regarde où tu poses les pieds : les offrandes brûlent encore.'] }[c.sky]), deeds: ['chat'] }),
+  price: c => (c.sells ? { text: 'Regarde ce que j’ai, on parlera du prix après.', shop: true } : { text: `Moi, je ne vends rien.${c.town.price ? ' ' + c.town.price : ''} Et demande toujours le prix avant.`, pin: c.spot('marche')?.pin }),
+  hungry: c => { const p = table(c), host = !!c.host && c.id === c.host; if (c.id === c.town.feeds) return { text: 'Alors regarde ce que j’ai.', shop: true }; return { text: host ? c.town.host || 'Alors assieds-toi. Je te sers quoi ?' : pickOf(c, 'hungry', theirs(c, c.town.hungry) || ['Cherche un warung avec beaucoup de scooters devant. C’est le meilleur guide.', 'Nasi campur, n’importe où où ça sent bon.']) + (p ? ` ${first(p.at)}.` : ''), pin: host ? null : p?.pin, shop: host }; },
+  time: c => ({ text: { day: 'Le matin, encore. Le soleil n’est pas méchant.', golden: c.sunset ? 'Bientôt le coucher du soleil. Si tu veux une place sur le sable, c’est maintenant.' : 'Bientôt le coucher du soleil. Il part derrière les toits, et la rue respire enfin.', evening: 'La nuit est tombée. L’heure de manger, ou de se taire.' }[c.sky] }),
+  advice: c => ({ text: pickOf(c, 'advice', { day: [...(theirs(c, c.town.advice?.day) || []), ...(c.spot('marche') ? ['Assieds-toi au marché dix minutes sans rien acheter. C’est mieux que la visite.'] : []), 'Passe au temple avec un sarong, et demande avant de photographier.'], golden: theirs(c, c.town.advice?.golden) || (c.sunset ? ['La plage, tout de suite. Tu me remercieras dans vingt minutes.', 'Achète un maïs, et regarde les gens regarder le soleil.'] : ['Marche un peu : c’est l’heure où il fait bon et où tout le monde sort.', 'Achète un maïs, et regarde la rue changer de couleur.']), evening: [...(theirs(c, c.town.advice?.evening) || ['Suis le bruit du gamelan : quelque part, un banjar répète.']), 'Marche doucement et regarde où tu poses les pieds : les offrandes brûlent encore.'] }[c.sky]), deeds: ['chat'] }),
   news: c => {
     const heard = c.rumour, own = c.gossip && fresh(c, 'gossip', [c.gossip]);
     if (heard && !c.memory.told) return { text: `On raconte que ${heard[0]}.` + (c.rep >= 0 ? ' C’est bien.' : ' Les nouvelles vont vite, ici.'), did: 'told' };
@@ -166,7 +178,7 @@ const SAY = {
   praise: c => ({ text: pickOf(c, 'praise', c.soul.temper.warm > 0.7 ? ['Oh, suksma ! Tu vas me faire rougir.', 'C’est gentil. Je le répéterai à tout le monde.'] : ['Merci. Je fais ce que je peux.', 'Suksma. Ça fait plaisir.']), deeds: ['compliment'] }),
   thanks: c => ({ text: c.soul.local ? pickOf(c, 'thanks', ['Suksma mewali.', 'Sama-sama, de rien.']) : 'De rien !', deeds: ['thanks'] }),
   sorry: c => ({ text: c.regard < -10 ? 'Bon. On oublie, mais je m’en souviens.' : pickOf(c, 'sorry', ['Tidak apa-apa, ce n’est rien.', 'Il n’y a pas de mal.']), deeds: ['sorry'] }),
-  help: c => { const w = c.spot('warung'); return { text: c.hurt ? 'Tu boites ! Assieds-toi, bois de l’eau, et ne remonte pas tout de suite sur un scooter.' : `Respire. Dis-moi ce que tu cherches. Si les rues se ressemblent trop, commence par le warung${w ? ' : ' + w.at : ''}.`, pin: c.hurt ? null : w?.pin }; },
+  help: c => { const w = c.spot('warung'); return { text: c.hurt ? 'Tu boites ! Assieds-toi, bois de l’eau, et ne remonte pas tout de suite sur un scooter.' : `Respire. Dis-moi ce que tu cherches. Si les rues se ressemblent trop, ${w ? `commence par le warung : ${w.at}` : 'ouvre ta carte : tout y est'}.`, pin: c.hurt ? null : w?.pin }; },
   offer: c => (c.quest?.giver === c.id ? { text: 'Justement, oui. Attends, je t’explique.', menu: true } : c.quest ? { text: `Moi, ça va. Mais ${c.quest.name} attend toujours quelque chose de toi, non ?`, deeds: ['chat'], pin: c.where(c.quest.giver)?.pin } : { text: pickOf(c, 'offer', ['C’est gentil. Aujourd’hui, je m’en sors.', 'Reviens un jour de cérémonie : là, on a toujours besoin de bras.']), deeds: ['chat'] }),
   flirt: c => ({ text: pickOf(c, 'flirt', ['C’est gentil, mais non. On peut parler d’autre chose ?', 'On se connaît à peine ! Restons-en là, tu veux bien.', 'Non, merci. Et ce n’est pas une question d’insister.']), deeds: ['flirt'] }),
   joke: c => ({ text: fresh(c, 'joke', JOKES) || 'Je n’en ai plus. À ton tour.', deeds: ['chat'], laugh: true }),
@@ -182,7 +194,7 @@ const SAY = {
 const HEARD = {
   name: (c, u) => { const m = u.text.match(new RegExp(`^\\s*(?:c[’']est\\s+)?(${letters}{2,20})[\\s.!]*$`, 'iu')); return m && !u.wants.length && !NOT_NAMES.has(plain(m[1])) ? SAY.intro(c, { name: first(m[1]) }) : null; },
   from: (c, u) => { const m = u.text.match(new RegExp(`^\\s*(?:de |du |d[’']|des )?(?:la |l[’'])?(\\p{Lu}${letters}{2,20}(?:[ -]\\p{Lu}${letters}+)?)[\\s.!]*$`, 'u')); return m && !u.person ? SAY.origin(c, { from: m[1] }) : null; },
-  eaten: (c, u) => (u.wants.includes('no') ? { text: c.id === 'ayu' ? 'Pas encore ? Assieds-toi. Je m’en occupe.' : c.home ? `Pas encore ? Alors file chez Ayu avant que ce soit fini. ${first(c.spot('warung')?.at || 'C’est tout près')}.` : 'Pas encore ? Alors va manger, on parlera après.', pin: c.spot('warung')?.pin, deeds: ['chat'] } : u.wants.includes('yes') ? { text: 'Bien. Un ventre vide dit des bêtises.', deeds: ['chat'] } : null),
+  eaten: (c, u) => (u.wants.includes('no') ? c.id === c.town.feeds ? { text: 'Pas encore ? Alors regarde ce que j’ai.', shop: true, deeds: ['chat'] } : { text: c.host && c.id === c.host ? c.town.hostEaten || 'Pas encore ? Assieds-toi. Je m’en occupe.' : c.town.eaten ? `${c.town.eaten} ${first(table(c)?.at || 'C’est tout près')}.` : 'Pas encore ? Alors va manger, on parlera après.', pin: table(c)?.pin, deeds: ['chat'] } : u.wants.includes('yes') ? { text: 'Bien. Un ventre vide dit des bêtises.', deeds: ['chat'] } : null),
   why: (c, u) => {
     const s = plain(u.text), then = /vacances|repos|voyage|decouvr|visit/.test(s) ? 'Des vacances. Alors ne remplis pas tes journées : ici, le meilleur arrive quand on attend.' : /travail|boulot|bosse|projet/.test(s) ? 'Pour travailler ? Alors apprends d’abord à t’arrêter à midi.' : /je sais pas|sais pas|aucune idee|rien|hasard/.test(s) ? 'Au moins, c’est honnête. Assieds-toi quelque part, ça viendra.' : null;
     return then ? { text: then, deeds: ['interest'] } : u.about[0] && !u.wants.length ? { text: `Pour ${CALLED[u.about[0]]} ! ` + on(u.about[0], c).text, deeds: ['interest'] } : null;
@@ -206,7 +218,7 @@ export function ideas(c) {
 
 /// The town's own engine: rules, a memory, no service.
 export const LOCAL = { id: 'local', reply({ said, scene: c }) {
-  const u = understand(said, c.names), m = c.memory, parts = [], out = { text: '', deeds: [], facts: {}, pin: null, end: false, suggest: null, shop: false, menu: false, met: false, laugh: false };
+  const u = understand(said, c.names, c.here, c.places), m = c.memory, parts = [], out = { text: '', deeds: [], facts: {}, pin: null, end: false, suggest: null, shop: false, menu: false, met: false, laugh: false };
   const done = m.done ||= new Set();
   u.wants.forEach(w => done.add(w)); if (u.person) done.add(u.person);
   m.turns = (m.turns || 0) + 1;

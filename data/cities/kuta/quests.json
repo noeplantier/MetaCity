@@ -1,0 +1,201 @@
+[
+  {
+    "id": "vague",
+    "title": "La première vague",
+    "giver": "kadek",
+    "hint": "Rejoins la zone des débutants, au bord de l’eau, devant l’école de Kadek.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "kadek",
+        "text": "Parle à Kadek, le moniteur de surf.",
+        "offer": {
+          "ask": "Tu veux essayer ? Je t’ai gardé une planche de débutant. D’abord, rejoins la zone des débutants, au bord de l’eau : on y apprend à ramer sans se faire peur.",
+          "yes": {
+            "label": "Je me lance.",
+            "reply": "Bien ! Observe d’abord les vagues : la mer parle avant de pousser."
+          },
+          "no": {
+            "label": "Un autre jour.",
+            "reply": "Pas de souci. Elle sera encore là."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 16,
+          "z": -5,
+          "r": 8
+        },
+        "prop": "board",
+        "text": "Rejoins la zone des débutants, au bord de l’eau.",
+        "found": "Tu te couches sur la planche, tu rames, tu te lèves… et tu tombes en riant. La mer t’a poussé juste ce qu’il fallait."
+      },
+      {
+        "type": "return",
+        "target": "kadek",
+        "text": "Retourne voir Kadek."
+      }
+    ],
+    "thanks": "Debout, deux secondes entières ! La mer t’a accepté.",
+    "after": "Reviens à l’aube : la vague sera plus douce.",
+    "reward": "Un cours de surf offert",
+    "harmony": {
+      "parahyangan": 4,
+      "pawongan": 6,
+      "palemahan": 8
+    },
+    "choice": {
+      "ask": "Pour finir la leçon : on ramasse ce que la mer a laissé sur le sable, ou on lui offre une fleur pour dire merci ?",
+      "options": [
+        {
+          "label": "Ramasser les déchets de la plage",
+          "reply": "Bonne idée. Une plage propre, c’est une vague de plus pour tout le monde.",
+          "harmony": {
+            "palemahan": 6
+          }
+        },
+        {
+          "label": "Une fleur pour la mer",
+          "reply": "Alors je la pose avec toi, doucement, sans bruit.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "sauveteur",
+    "title": "Le sauveteur",
+    "giver": "putu",
+    "hint": "L’enfant est quelque part sur la plage, vers le sud : cherche un petit seau bleu.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "putu",
+        "text": "Parle à Putu, à son étal.",
+        "offer": {
+          "ask": "Ma petite nièce a lâché ma main près de mon étal et je ne la vois plus ! Elle avait un seau bleu. Tu peux regarder le long de la plage, vers le sud ?",
+          "yes": {
+            "label": "Je la cherche.",
+            "reply": "Merci ! Elle porte un chapeau rouge. Elle n’a pas peur : elle est surtout curieuse."
+          },
+          "no": {
+            "label": "Je ne peux pas.",
+            "reply": "Je comprends. Je vais prévenir le poste de sauveteurs."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 37,
+          "z": 140,
+          "r": 8
+        },
+        "prop": "bucket",
+        "text": "Cherche l’enfant au seau bleu, vers le sud de la plage.",
+        "found": "Elle construit un château de sable, très concentrée. Tu l’accompagnes jusqu’à l’étal, la main dans la main."
+      },
+      {
+        "type": "return",
+        "target": "putu",
+        "text": "Ramène l’enfant à Putu."
+      }
+    ],
+    "thanks": "Elle est là ! Merci. Je ne lâcherai plus sa main.",
+    "after": "Un petit seau bleu, et tout un quartier de gens attentifs.",
+    "reward": "Un jus de fruit frais offert",
+    "harmony": {
+      "pawongan": 14,
+      "parahyangan": 2
+    },
+    "choice": {
+      "ask": "Pour que ça n’arrive plus : un bracelet avec un numéro de téléphone, ou apprendre aux enfants ce que veulent dire les drapeaux de plage ?",
+      "options": [
+        {
+          "label": "Un bracelet avec un numéro",
+          "reply": "Simple et efficace. J’en fais un pour chaque petit du quartier.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Apprendre les drapeaux aux enfants",
+          "reply": "Oui. Un enfant qui comprend la mer a déjà fait la moitié du chemin.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "memoire",
+    "title": "La mémoire de Kuta",
+    "giver": "ngurah",
+    "hint": "La vieille boutique est au sud-est, derrière la rue des surfeurs. La photo est dans une vitrine.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "ngurah",
+        "text": "Écoute Ngurah, l’ancien sauveteur.",
+        "offer": {
+          "ask": "J’ai perdu la photo de ma première équipe de sauveteurs, du temps où Kuta n’avait qu’une rue. Je crois qu’elle est restée dans une vieille boutique, au sud-est. Tu veux bien la chercher ?",
+          "yes": {
+            "label": "Je la trouve.",
+            "reply": "Merci. Elle est sans doute dans la vitrine, entre les masques et les cartes postales."
+          },
+          "no": {
+            "label": "Un autre jour.",
+            "reply": "Les souvenirs savent attendre. Les vieux un peu moins."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 120,
+          "z": -300,
+          "r": 8
+        },
+        "prop": "frame",
+        "text": "Cherche la photo dans la vieille boutique, au sud-est.",
+        "found": "La voilà : six jeunes sauveteurs en short rouge devant un unique drapeau. Tu la prends avec précaution."
+      },
+      {
+        "type": "return",
+        "target": "ngurah",
+        "text": "Rapporte la photo à Ngurah."
+      }
+    ],
+    "thanks": "Ils sont tous là… même celui qui riait toujours. Merci de me les avoir rendus.",
+    "after": "Un souvenir de plus, et pas un seul de perdu.",
+    "reward": "Une histoire de la plage, racontée au coucher du soleil",
+    "harmony": {
+      "pawongan": 10,
+      "parahyangan": 6
+    },
+    "choice": {
+      "ask": "Où accrocher la photo : au poste de sauvetage, pour que chacun la voie, ou dans le petit temple de la famille ?",
+      "options": [
+        {
+          "label": "Au poste de sauvetage",
+          "reply": "Oui. Les jeunes sauveteurs sauront d’où ils viennent.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Dans le temple familial",
+          "reply": "Alors ils veilleront sur nous, comme avant.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  }
+]

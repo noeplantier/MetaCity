@@ -1,9 +1,10 @@
-// Island Story: a walk through a Bali town in the third person (Canggu, Seminyak, Kuta, Uluwatu, Sanur). Three errands,
-// five neighbours, three gauges (Tri Hita Karana), one save per town. Everything is drawn on two small 2D canvases laid over the viewer (the people come from
-// characters.js). A town with a `scene` also gets 3D places and people, loaded after the start (models.js); the
-// flat drawings stand in for whatever does not load. Nothing needs a server.
-import { SAVE_KEY, LEGACY_SAVE_KEY, GAUGES, TOWNS } from './story-data.js';
-import { questsFor } from './story-quests.js';
+// Island Story: a walk through a Bali town in the third person. Three errands, its neighbours, three gauges (Tri Hita
+// Karana), one save per town. The town itself, its places and its people come from its own folder (cities.js): nothing here
+// knows which one it is. The interface and the map are drawn on two small 2D canvases laid over the viewer; the 3D places
+// and people load after the start (models.js), and flat drawings stand in for whatever does not. Nothing needs a server.
+import { SAVE_KEY, LEGACY_SAVE_KEY, LEGACY_TOWN, GAUGES } from './story-data.js';
+import { Coast, Inland } from './coast.js';
+import { WIDTH } from './traffic.js';
 import { drawPerson, drawProp, pill, NEAR, Crew, gait } from './characters.js';
 import { Drive } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
@@ -25,7 +26,7 @@ import { plain, understand } from './parley.js';
 import { TalkBox } from './talkbox.js';
 import { EASY, RUN, WALK } from './gait.js';
 import { held, LASTS } from './gestures.js';
-import { Crowd, WARDROBE, stranger } from './crowd.js';
+import { Crowd, Population } from './crowd.js';
 import { Streetlife } from './streetlife.js';
 import { Obstacles } from './obstacles.js';
 
@@ -44,14 +45,8 @@ const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7],
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
 const MOOD_KEY = 'mc-story-mood';
 const MOODS = { day: 'jour', golden: 'doré', evening: 'soir' };
-const SEA_RING = [[0, 0], [8, 0], [-8, 0], [0, 8], [0, -8]];       // the water is felt 8 m away
-/// The x of the shoreline at depth z, given as [z, x] points: the sea is to its west.
-function shoreX(shore, z) {
-  for (let i = 1; i < shore.length; i++) {
-    if (z <= shore[i][0]) { const t = clamp((z - shore[i - 1][0]) / (shore[i][0] - shore[i - 1][0]), 0, 1); return shore[i - 1][1] + (shore[i][1] - shore[i - 1][1]) * t; }
-  }
-  return shore[shore.length - 1][1];
-}
+/// The flat drawing that stands in for a model of the scenery that could not be loaded.
+const ICONS = { candi_bentar: 'offering', meru: 'offering', tedung: 'banner', penjor: 'banner', lantern_post: 'banner', string_lights: 'banner', stall: 'basket', jukung: 'jukung' };
 const TILL = { name: 'Distributeur', role: 'Argent du jeu', x: 0, z: 0, till: true };
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turnTo = (from, to, k) => from + (((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI) * clamp(k, 0, 1);
@@ -109,10 +104,13 @@ function bubble(ctx, text, x, y, limit, avoid) {
 // ---------------------------------------------------------------------------------- the game
 
 export class Story {
-  constructor(world, townId, quests) {
+  /// `town`: as cities.js puts it together.
+  constructor(world, town) {
     this.w = world;
-    this.town = TOWNS[townId] || TOWNS.Canggu;
-    this.quests = questsFor(quests, this.town.id, this.town.npcs.map(n => n.id));
+    this.town = town;
+    this.coast = new Coast(town.coast, town.area, world.water);
+    this.inland = new Inland(town.area, world.water, world.traffic?.paths, WIDTH);
+    this.quests = town.quests;
     this.keys = new Set();
     this.cam = { yaw: 0, pitch: 0.3, dist: 7.5 };
     this.pose = { eye: [0, 5, 0], target: [0, 1, 0] };
@@ -123,15 +121,15 @@ export class Story {
     this.savedAt = 0;
     this.talking = null;
     this.near = null;
-    this.obstacles = new Obstacles(this.w, (x, z) => (this.town.scene?.clearings || []).some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
-    (this.town.scene?.solids || []).forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: this.w.ground(o.x, o.z), top: 1.2, ...o }));
+    this.obstacles = new Obstacles(this.w, (x, z) => town.scene.clearings.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
+    town.scene.solids.forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: this.w.ground(o.x, o.z), top: 1.2, ...o }));
     this.s = this.load();
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
-    this.crowd = this.town.npcs.map(n => ({ ...n, tone: this.town.id === 'Canggu' ? n.tone : { ...n.tone, town: this.town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+    this.crowd = this.town.npcs.map(n => ({ ...n, tone: { ...n.tone, town: town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
     this.gone = new Set();                                // props someone drove away: no longer scenery
-    this.drive = this.town.scene ? new Drive(this) : null;
+    this.drive = new Drive(this);
     this.bazaar = new Bazaar(this);
     this.drunk = new Drunk(this);
     this.fauna = new Fauna(this, this.town.fauna);
@@ -147,9 +145,9 @@ export class Story {
     this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
     this.body = new Wellbeing(this);                      // hunger, thirst, breath, sleep, and what training does
     this.playerTone = { ...outfit(this.wardrobe.choice), shape: shapeOf(this.body.f, this.body.who) };
-    this.stage = null;                                    // the town's 3D places, where it has any
+    this.stage = null;                                    // the town's 3D places
     this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
-    if (this.town.scene) this.makeStage();
+    this.makeStage();
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
     this.box = new TalkBox(this, { say: text => this.tell(text), leave: () => this.close() });
@@ -166,8 +164,8 @@ export class Story {
     this.running = false;
     this.speed = 0;                                       // metres per second, on foot
     $('story').hidden = false;
-    document.querySelector('#story-hud small').textContent = 'Island Story · ' + this.town.id;
-    document.title = 'MetaCity · Island Story — ' + this.town.id;
+    document.querySelector('#story-hud small').textContent = 'Island Story · ' + town.name;
+    document.title = 'MetaCity · Island Story — ' + town.name;
     this.bind();
     this.atlas.bind();
     this.wardrobe.bind();
@@ -185,17 +183,12 @@ export class Story {
 
   /// Whether one may stand at (x, z): inside the town's box, off the sea, and not in the surf.
   land(x, z) {
-    const a = this.town.area, shore = this.town.shore;
-    if (!(x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ)) return false;
-    if (shore && x <= shoreX(shore, z) + 14) return false;
-    return !(this.town.sea && SEA_RING.some(([ox, oz]) => this.w.sea(x + ox, z + oz)));
+    const a = this.town.area;
+    return x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ && this.coast.dry(x, z) && !this.inland.at(x, z);
   }
 
   /// Metres from (x, z) to the edge of the nearest carriageway, positive on it; null until the streets are drawn.
   kerb(x, z) { return this.stage?.field?.road(x, z) ?? null; }
-
-  /// The x of the waterline at depth z; the sea is west of it. A town without a measured shore has none.
-  shoreline(z) { return this.town.shore ? shoreX(this.town.shore, z) : -Infinity; }
 
   /// Is there a wall, a roof or anything else at (x, y, z)?
   solidAt(x, y, z) { return (this.w.solid(x, z) && this.w.inside(x, y, z)) || !!this.obstacles.hit(x, z, 0.05); }
@@ -213,7 +206,7 @@ export class Story {
       const all = JSON.parse(raw || 'null');
       if (all && all.towns && typeof all.towns === 'object' && !Array.isArray(all.towns)) return { v: 2, towns: { ...all.towns } };
       if (all && typeof all === 'object' && (Number.isFinite(all.x) || all.quest !== undefined || Array.isArray(all.done) || Array.isArray(all.gauges))) {
-        return { v: 2, towns: { Canggu: all } };
+        return { v: 2, towns: { [LEGACY_TOWN]: all } };
       }
     } catch { /* a damaged save is handled safely without throwing */ }
     return null;
@@ -413,7 +406,7 @@ export class Story {
     g.drawImage(from, 0, 0);
     g.font = `700 ${Math.round(c.width / 48)}px -apple-system, system-ui, sans-serif`; g.textAlign = 'right'; g.fillStyle = 'rgba(255, 255, 255, 0.85)';
     g.shadowColor = 'rgba(0, 20, 30, 0.6)'; g.shadowBlur = 6;
-    g.fillText('MetaCity · ' + this.town.id, c.width * 0.975, c.height * 0.965);
+    g.fillText('MetaCity · ' + this.town.name, c.width * 0.975, c.height * 0.965);
     c.toBlob(async blob => {
       if (!blob) return;
       this.photo = { size: blob.size, width: c.width, height: c.height };
@@ -590,7 +583,7 @@ export class Story {
     const sides = [0, 0.32, -0.32], hidden = [0, 0, 0];
     let d = 1;
     for (let t = 1; t; t = t < reach && Math.min(t + 0.25, reach)) {
-      const at = [x - hx * cp * t, eyeLine + sp * t, z - hz * cp * t];
+      const ax = x - hx * cp * t, az = z - hz * cp * t, at = [ax, Math.max(eyeLine + sp * t, w.ground(ax, az) + 0.7), az];       // up a slope, the camera stays above the ground
       sides.forEach((off, i) => { hidden[i] ||= this.obstacles.inside(at[0] + hz * off, at[1], at[2] - hx * off, 0.02, false) ? t : 0; });
       if (w.inside(...at)) { d = Math.max(1, Math.min(d, t - 0.5)); break; }
       if (hidden.every(Boolean)) { d = Math.max(1, Math.min(d, Math.max(...hidden) - 0.4)); break; }
@@ -718,7 +711,7 @@ export class Story {
   /// The errand is done: the gauges move, then the giver (a message, if they are far) asks one last question.
   complete(q) {
     this.bonds.touch(q.giver, 'quest', this.npc(q.giver).name);
-    const gains = this.gain(q.harmony), giver = this.npc(q.giver), wage = this.bazaar.wage(q.id, giver.name);
+    const gains = this.gain(q.harmony), giver = this.npc(q.giver), wage = this.bazaar.wage(q.pay, giver.name);
     if (wage) gains.push('+' + rp(wage));
     this.s.done.push(q.id);
     const next = this.quests.find(x => !this.s.done.includes(x.id));
@@ -937,12 +930,12 @@ export class Story {
     ctx.fillStyle = `rgba(${tint[0]}, ${tint[1]}, ${tint[2]}, ${tint[3]})`; ctx.fillRect(0, 0, w, h);
     const view = { m, eye, w, h };
     const target = this.target();
-    if (this.town.scene) this.drawStandIns(ctx, view);
+    this.drawStandIns(ctx, view);
     if (target && target.prop) this.drawProp(ctx, view, target);
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
     for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else if (!f.solid) drawPerson(ctx, f); }
     for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
-    if (this.lives) this.drawVoices(ctx, view);
+    this.drawVoices(ctx, view);
     this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), tag);
     if (target) this.drawMarker(ctx, view, target);
     if (this.atlas.pin) this.drawMarker(ctx, view, this.atlas.pin, LEAF);
@@ -953,6 +946,9 @@ export class Story {
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.drawMap(target); }
   }
+
+  /// True once those who live here are in their places; at once in a town whose folder has no places for them.
+  get settled() { return !!this.lives || !this.town.scene.life.spots.length; }
 
   /// In the towns without 3D places, and until those have come (then lives.js takes over): each neighbour turns to the
   /// visitor when close, greets them on arriving, and otherwise follows a small routine:
@@ -992,7 +988,7 @@ export class Story {
   async makeStage() {
     try {
       const { Stage } = await import('./models.js');
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, shoreline: z => this.shoreline(z), open: (x, z) => this.open(x, z) }));
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z) }));
       await this.stage.load();
       if (!this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
@@ -1021,7 +1017,6 @@ export class Story {
     return [you, ...this.crowd.map((n, i) => {
       if (n.life) { const a = this.lives.pose(n.life, t + i * 1.9, speaking); return { npc: n, ...a, clip: a.state === 'listen' ? 'idle' : a.state, time: moving(a.state) ? stride(a.phase) : a.t }; }
       const state = this.talking === n ? (speaking ? 'talk' : 'listen') : n.waveUntil > this.now ? 'wave' : n.walking ? 'walk' : n.routine && n.routine.work && d2(n, this.s) > 9 ? 'work' : 'idle';
-      if (state === 'idle' && n.tone?.role === 'youth' && Math.sin((t + i * 1.9) * 0.33) > -0.25) return { npc: n, x: n.x, z: n.z, heading: n.heading, state: 'phone', clip: 'idle', phase: 0, t: t + i * 1.9, time: t + i * 1.9, hold: 'hold_phone' };
       return { npc: n, x: n.x, z: n.z, heading: n.heading, state, clip: state, phase: state === 'wave' ? 1.4 - (n.waveUntil - this.now) / 1000 : n.phase, pace: Math.max(0.1, (n.speed || EASY) / EASY), t: t + i * 1.9, time: moving(state) ? stride(n.phase) : t + i * 1.9 };
     })];
   }
@@ -1031,7 +1026,7 @@ export class Story {
     if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
       this.stage = null; this.inModel = new Set(); this.makeStage(); return;
     }
-    if (!this.lives && this.stage.ready && this.town.scene.life) {           // the places stand: people may start living among them
+    if (!this.settled && this.stage.ready) {               // the places stand: people may start living among them
       this.lives = new Lives(this);
       this.stage.company.walkers.push(...this.lives.regulars);
       this.stage.company.standing = this.lives.people.map(p => p.b);
@@ -1052,10 +1047,10 @@ export class Story {
       if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
     }
     const you = [this.s.x, this.s.z], spoken = this.talking?.folk?.key;
-    if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, { WARDROBE, stranger }, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
+    if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, this.stage.company.folk, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
     const duty = this.streetlife?.about; if (duty && this.stage.duty !== duty) { this.stage.duty = duty; this.stage.walkers = this.stage.company.walkers.concat(duty); }       // nobody walks or rides through them
-    const others = this.stage.company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, this.streetlife?.step(since, this.now, you, spoken, speaking, this.w.renderer().tier?.name === 'mobile' ? 9 : 14));
+    const others = this.stage.company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, this.streetlife?.step(since, this.now, you, spoken, speaking, this.w.renderer().tier?.name === 'mobile' ? 9 : 14), this.sky);
     if (this.lives) others.push(...this.lives.actors(speaking));
     others.push(...this.city.actors());
     this.kennel ||= new Kennel(this.w);
@@ -1079,9 +1074,10 @@ export class Story {
   /// The flat drawings of the places whose model could not be loaded.
   drawStandIns(ctx, view) {
     for (const p of this.town.scene.props) {
-      if (!p.icon || (this.stage && this.stage.layer.has(p.model))) continue;
+      const icon = ICONS[p.model];
+      if (!icon || (this.stage && this.stage.layer.has(p.model))) continue;
       const gy = this.w.ground(p.x, p.z), foot = this.project(view, p.x, gy, p.z), top = this.project(view, p.x, gy + 1.6, p.z);
-      if (foot.q > 0.5 && foot.q < 140 && !this.w.occluded(view.eye, p.x, gy + 1, p.z)) drawProp(ctx, p.icon, foot.x, foot.y, foot.y - top.y);
+      if (foot.q > 0.5 && foot.q < 140 && !this.w.occluded(view.eye, p.x, gy + 1, p.z)) drawProp(ctx, icon, foot.x, foot.y, foot.y - top.y);
     }
   }
 
@@ -1152,14 +1148,14 @@ export class Story {
   /// What is being said aloud nearby, over the two closest; and the names of the regulars one has met.
   drawVoices(ctx, view) {
     const place = (x, z) => { const gy = this.w.ground(x, z), p = this.project(view, x, gy + 2, z); return p.q > 0.5 && p.x > -40 && p.x < view.w + 40 && !this.w.occluded(view.eye, x, gy + 1.6, z) ? p : null; };
-    for (const p of this.lives.regulars) {
+    for (const p of this.lives?.regulars || []) {
       if (!this.bonds.known(p.id) || !this.bonds.of(p.id).met || Math.hypot(p.x - this.s.x, p.z - this.s.z) > 22) continue;
       const at = place(p.x, p.z);
       if (at) tag(ctx, p.soul.name, at.x, at.y, 0, 'plain');
     }
     if (this.talking) return;
     const full = [...this.hudRects()];                     // the second bubble steps aside for the first
-    for (const v of [...this.city.voices(), ...this.lives.voices()].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...this.city.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {
@@ -1221,20 +1217,7 @@ export class Story {
     const { x, z } = this.s, reach = MAP_RADIUS * 1.5;
     ctx.fillStyle = '#7fc4c9';                            // the sea
     ctx.beginPath();
-    if (this.town.shore) {                                // west of the measured shoreline
-      ctx.moveTo(x - reach - 3000, z - reach);
-      for (let zz = z - reach; zz <= z + reach + 40; zz += 40) ctx.lineTo(shoreX(this.town.shore, zz), zz);
-      ctx.lineTo(x - reach - 3000, z + reach + 40);
-      ctx.closePath();
-    } else if (this.town.sea) {                           // or the water of the district
-      const { points, rings } = this.w.water;
-      for (let r = 0; r < rings.length; r++) {
-        const a = rings[r], b = r + 1 < rings.length ? rings[r + 1] : points.length / 2;
-        ctx.moveTo(points[a * 2], points[a * 2 + 1]);
-        for (let i = a + 1; i < b; i++) ctx.lineTo(points[i * 2], points[i * 2 + 1]);
-        ctx.closePath();
-      }
-    }
+    this.coast.trace(ctx, x - reach, z - reach, z + reach);
     ctx.fill('evenodd');
     ctx.fillStyle = '#2f7f84';
     ctx.beginPath();

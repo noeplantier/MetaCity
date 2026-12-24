@@ -430,22 +430,12 @@ export class Shape {
   }
 }
 
-/// Who wears what: the villager's own colours, with the outfit and the build of their trade.
-const ROLES = {
-  you: { role: 'hero', hair: 'short', gear: 'udeng', topKind: 'shirt', bottomKind: 'sarong', bottom: '#2c3f74', sandals: '#4a3526', accent: '#e8b04a', pattern: BATIK },
-  wayan: { role: 'elder', hair: 'short', hairColor: '#bdb8b0', stoop: 0.16, stick: true, tall: 0.94, slim: 0.92, topKind: 'shirt', bottomKind: 'sarong', accent: '#d8c9a8', pattern: POLENG, beard: 'stubble' },
-  nengah: { role: 'vendor', hair: 'bun', pattern: BATIK, tall: 0.93, topKind: 'kebaya', bottomKind: 'sarong' },
-  ayu: { role: 'vendor', hair: 'bun', pattern: BATIK, tall: 0.95, topKind: 'kebaya', bottomKind: 'sarong', flower: '#f2c9d8', accent: '#e8b23c' },
-  ketut: { role: 'guide', hair: 'short', pattern: BATIK, saput: true, tall: 0.99, topKind: 'shirt', bottomKind: 'sarong', gear: 'udeng', beard: 'stubble' },
-  putu: { role: 'youth', hair: 'curly', tall: 0.93, slim: 0.88, topKind: 'tee', bottomKind: 'shorts', gear: 'cap', sandals: '#5b4a3c' },
-  gede: { role: 'fisher', hair: 'short', tall: 1.02, topKind: 'tee', top: '#6d8796', bottomKind: 'shorts', gear: 'bandana', sandals: 'bare', accent: '#2f6a8a', beard: 'stubble' },
-  made: { role: 'shaper', hair: 'short', tall: 1.0, topKind: 'bare', bottomKind: 'shorts', beard: 'stubble' },
-  luh: { role: 'leader', hair: 'bun', pattern: BATIK, tall: 0.94, topKind: 'kebaya', bottomKind: 'sarong' },
-};
-const TRADES = [['elder', /paysan/i], ['fisher', /pêcheur/i], ['vendor', /marchand|gérant/i], ['guide', /guide/i]];
-/// Canggu's neighbours by name. In another town the same first name is someone else: their own clothes, the gestures of
-/// their trade.
-export const dressed = (id, tone) => (tone?.town ? { sandals: '#5b4a3c', pattern: tone.bottomKind === 'sarong' ? BATIK : undefined, ...tone, role: TRADES.find(([, words]) => words.test(tone.trade))?.[0] } : { ...tone, ...ROLES[id] });
+/// The one played, as they first come; cast.js has the others.
+const HERO = { role: 'hero', hair: 'short', gear: 'udeng', topKind: 'shirt', bottomKind: 'sarong', bottom: '#2c3f74', sandals: '#4a3526', accent: '#e8b04a', pattern: BATIK };
+const TRADES = [['elder', /paysan/i], ['fisher', /pêcheur/i], ['vendor', /marchand|gérant/i], ['guide', /guide/i]], CLOTHS = { batik: BATIK, poleng: POLENG };
+/// What someone wears, as their town has it (`tone`, in its people.json). They have the gestures of their trade unless a
+/// `role` says which (elder, vendor, guide, youth, fisher, shaper, leader), and a sarong is batik unless its `pattern` is another.
+export const dressed = (id, tone) => (id === 'you' ? { ...tone, ...HERO } : { sandals: '#5b4a3c', ...tone, pattern: CLOTHS[tone?.pattern] ?? tone?.pattern ?? (tone?.bottomKind === 'sarong' ? BATIK : undefined), role: tone?.role || TRADES.find(([, words]) => words.test(tone?.trade))?.[0] });
 /// The neighbours' skins seen close, on the same bodies as the five one plays.
 const CLOSE_SKINS = { light: '#c08f6b', medium: '#b27f5c', deep: '#8f6044' };
 
@@ -2110,7 +2100,7 @@ export class Crew {
   setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.world.redraw?.(); }
 
   lookOf(id, tone) {
-    if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + id + (tone?.town ? '-' + tone.town : '') + (tone?.old || /ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
+    if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + (tone?.face || id + (tone?.town ? '-' + tone.town : '')) + (tone?.old || /ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
     if (!tone?.role || tone.role === 'hero') return dressed(id, tone);
     return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
   }

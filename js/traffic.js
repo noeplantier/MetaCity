@@ -11,6 +11,8 @@ export const isPerson = kind => kind === PERSON || kind === WALKER;
 // how close to the eye each kind is drawn in detail, in metres
 const DETAIL = KINDS.map(kind => ({ person: 110, walker: 110, scooter: 130, train: 420, boat: 600 })[kind] || 190);
 export const FLOATS = 9;       // x, y, z, scale, heading x, heading z, r, g, b
+/// How many of each the streets have, against what their length calls for: the Island Story's towns each have their own.
+export const DENSITY = { vehicles: 1, parked: 1, people: 1 };
 
 export const WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5, 4, 4];      // 10 is a railway
 const BUSY = [0, 0.06, 0.3, 0.7, 0.9, 1, 1, 1, 0, 0, 0];              // share of traffic per road kind
@@ -57,8 +59,9 @@ function random(seed) {
 }
 
 export class Traffic {
-  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals }) {
+  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals, density }) {
     this.city = city;
+    this.density = { ...DENSITY, ...density };
     this.heads = [];
     this.rules = getLookProfile(city, districtId).traffic;
     this.ground = ground;
@@ -180,7 +183,7 @@ export class Traffic {
     };
 
     const moving = this.sampler(p => p.length * BUSY[p.kind]);
-    const count = moving.total ? Math.min(1200, Math.round(moving.total / rules.spacing)) : 0;
+    const count = moving.total ? Math.min(1200, Math.round(moving.total / rules.spacing * this.density.vehicles)) : 0;
     for (let n = 0; n < count; n++) {
       const path = moving.pick();
       let kind = choose();
@@ -194,7 +197,7 @@ export class Traffic {
     for (const item of this.items) if (item.cruise) this.route(item);
     // parked along the quiet streets
     const quiet = this.sampler(p => p.kind === 2 && !p.lift ? p.length : 0);
-    const parked = quiet.total ? Math.min(600, Math.round(quiet.total / 38)) : 0;
+    const parked = quiet.total ? Math.min(600, Math.round(quiet.total / 38 * this.density.parked)) : 0;
     for (let n = 0; n < parked; n++) {
       const path = quiet.pick();
       let kind = choose();
@@ -211,7 +214,7 @@ export class Traffic {
     };
     const walked = this.sampler(p => p.lift ? 0
       : p.length * (p.kind === 8 ? 3 : p.kind === 0 ? 0.8 : p.kind >= 2 && p.kind <= 5 ? 0.6 : 0) * near(p));
-    const people = walked.total ? Math.min(900, Math.round(walked.total / 45 * (rules.pedestrianScale ?? 1))) : 0;
+    const people = walked.total ? Math.min(900, Math.round(walked.total / 45 * (rules.pedestrianScale ?? 1) * this.density.people)) : 0;
     const either = () => rnd() < 0.45 ? WALKER : PERSON;
     for (let n = 0; n < people; n++) {
       const path = walked.pick();
@@ -259,7 +262,7 @@ export class Traffic {
     }
     const total = spots.reduce((sum, spot) => sum + spot.weight, 0);
     if (!total) return;
-    for (let n = 0; n < people; n++) {
+    for (let n = 0, most = Math.round(people * this.density.people); n < most; n++) {
       let goal = rnd() * total, spot = spots[0];
       for (const candidate of spots) { spot = candidate; goal -= candidate.weight; if (goal <= 0) break; }
       const { path } = spot, kind = path.kind;

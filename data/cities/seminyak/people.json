@@ -1,0 +1,238 @@
+{
+  "neighbours": [
+    {
+      "id": "komang",
+      "name": "Komang",
+      "role": "Jeune musicien",
+      "x": -115,
+      "z": -45,
+      "face": 0.9,
+      "routine": { "to": [6, 5], "rest": 7 },
+      "tone": { "skin": "light", "hair": "long", "hairColor": "#1d1511", "topKind": "tee", "top": "#f2c14e", "bottomKind": "trousers", "bottom": "#2b3a55", "sandals": "#3a2a20", "accent": "#e56b4e", "role": "youth" },
+      "gauge": 1,
+      "ambient": ["Le soir, la rue devient une scène. Il suffit d’un rythme.", "Un suling, c’est du bambou et du souffle. Rien d’autre."],
+      "talk": {
+        "text": "Salut ! Le quartier ne dort jamais vraiment, alors je joue.",
+        "choices": [
+          { "label": "Tu joues quoi ?", "reply": "Du gamelan en version de poche, du reggae, ce qu’on me demande. Mais jamais pendant une cérémonie." },
+          { "label": "Où écouter de la musique ici ?", "reply": "Là où les lampes sont chaudes : les terrasses, la nuit. Tu les entendras avant de les voir." }
+        ]
+      },
+      "soul": {
+        "job": "musicien",
+        "does": "Je joue le soir, dans la rue ou pour une fête. Le matin, je répète, et les voisins ont la gentillesse de dormir.",
+        "from": "Je suis né deux ruelles plus loin. Mon grand-père y accordait déjà les gangsa du banjar.",
+        "temper": [0.8, 0.5, 0.8, 0.4],
+        "likes": ["musique", "soir"],
+        "ties": { "gede": ["aîné", 0.7, "Gede m’a appris à écouter avant de jouer. Il trouve encore que je joue trop vite."], "ayu": ["amie", 0.8, "Ayu me garde une mangue les soirs de concert. Je lui garde un air."] },
+        "about": {
+          "musique": "Un gamelan se joue à deux : un son et son ombre, un peu plus haut. Tout seul, il manque la moitié.",
+          "soir": "Le soir, ici, les restaurants montent le son. Alors moi, je le baisse. On m’entend mieux.",
+          "famille": "Mon grand-père m’a laissé un suling et des conseils. Je n’ai perdu que le suling."
+        }
+      }
+    },
+    {
+      "id": "ayu",
+      "name": "Ayu",
+      "role": "Marchande du soir",
+      "x": -25,
+      "z": 18,
+      "face": -0.8,
+      "routine": { "to": [-4, 5], "rest": 5 },
+      "tone": {
+        "body": "woman",
+        "skin": "medium",
+        "hair": "bun",
+        "hairColor": "#17100d",
+        "topKind": "kebaya",
+        "top": "#1f8a8a",
+        "bottomKind": "sarong",
+        "bottom": "#7a2f4f",
+        "sandals": "#c9a56a",
+        "accent": "#f1c27d",
+        "flower": "#fff4d6",
+        "role": "vendor",
+        "pattern": "batik"
+      },
+      "gauge": 1,
+      "shop": { "goods": ["manggis", "pisang", "rambutan", "kelapa", "air"], "dear": 1.15, "zone": "market", "bargains": true, "hello": "Des fruits du matin, vendus le soir : ils ont eu toute la journée pour mûrir.", "canang": true },
+      "fuel": { "reach": 16, "boat": false, "out": "Réservoir vide : pousse jusqu’à Ayu, elle vend de l’essence à la bouteille" },
+      "ambient": ["Le marché du soir ouvre quand le soleil fatigue.", "Un canang, ça ne se vend pas : ça se fait, ça se donne."],
+      "talk": {
+        "text": "Mangue, piment, fleurs… dis-moi ce qui te fait envie.",
+        "choices": [
+          { "label": "Les fleurs, c’est pour quoi ?", "reply": "Pour les offrandes du matin. Frangipanier, hibiscus, et du temps." },
+          { "label": "Il y a foule le soir ?", "reply": "Dès que les lampes s’allument. Reste près de moi, on ne se perd pas." }
+        ]
+      },
+      "soul": {
+        "job": "marchande du soir",
+        "does": "Je prépare mes paniers l’après-midi et je m’installe quand la chaleur tombe. Fruits, piment, fleurs.",
+        "from": "De Kerobokan. C’est à dix minutes, ou à une heure, selon la circulation.",
+        "temper": [0.85, 0.7, 0.6, 0.7],
+        "likes": ["marche", "cuisine"],
+        "ties": { "komang": ["ami", 0.8, "Komang joue pour moi quand je remballe. Ça ne va pas plus vite, mais c’est plus joli."], "nyoman": ["fournisseur", 0.7, "Nyoman me garde ses poissons de rizière. Petits, mais honnêtes."] },
+        "about": {
+          "marche": "Au marché, touche avant d’acheter et demande avant de photographier. Dans cet ordre, tout va bien.",
+          "cuisine": "Le piment, tu le mets à la fin. Au début, il commande ; à la fin, il obéit.",
+          "touristes": "Beaucoup me demandent si c’est bio. C’est mon oncle. Il est très bio."
+        }
+      }
+    },
+    {
+      "id": "wayan",
+      "name": "Wayan",
+      "role": "Guide culturel",
+      "x": -150,
+      "z": -150,
+      "face": 2.2,
+      "routine": { "to": [8, 6], "rest": 6 },
+      "tone": {
+        "skin": "medium",
+        "hair": "short",
+        "hairColor": "#191210",
+        "topKind": "shirt",
+        "top": "#f4efe6",
+        "bottomKind": "sarong",
+        "bottom": "#3d2b6b",
+        "sandals": "#4a3526",
+        "accent": "#d9a441",
+        "gear": "udeng",
+        "role": "guide",
+        "pattern": "poleng"
+      },
+      "gauge": 0,
+      "ambient": ["Un temple se visite avec les oreilles autant qu’avec les yeux.", "Ici, on laisse le téléphone dans la poche pendant la prière."],
+      "talk": {
+        "text": "Om Swastiastu. Je guide ceux qui veulent comprendre, pas seulement voir.",
+        "choices": [
+          { "label": "Que faire à l’entrée d’un temple ?", "reply": "Un sarong, une ceinture, un sourire. Et on laisse passer les familles en prière." },
+          { "label": "Pourquoi les offrandes au sol ?", "reply": "Un merci quotidien. On les contourne, on ne les pousse pas du pied." }
+        ]
+      },
+      "soul": {
+        "job": "guide culturel",
+        "does": "J’explique ce qu’on voit en marchant : les offrandes, les portes, les jours de fête. Je parle moins que tu ne crois.",
+        "from": "De Kapal, sur la route de Mengwi. Là-bas, on taille la pierre des temples.",
+        "temper": [0.7, 0.85, 0.7, 0.5],
+        "likes": ["temple", "village"],
+        "ties": { "gede": ["aîné", 0.8, "Quand je ne sais pas, je demande à Gede. Quand Gede ne sait pas, on demande au prêtre."] },
+        "about": {
+          "temple": "Une porte fendue, un candi bentar, ne se ferme pas : elle sépare deux mondes et te laisse passer entre les deux.",
+          "village": "Seminyak était un hameau de rizières. Les rues ont gardé le tracé des digues, c’est pour ça qu’elles tournent.",
+          "touristes": "La meilleure question qu’on m’ait posée : « où est-ce que je ne dérange pas ? »"
+        }
+      }
+    },
+    {
+      "id": "nyoman",
+      "name": "Nyoman",
+      "role": "Pêcheur de rizière",
+      "x": -290,
+      "z": -20,
+      "face": 1.4,
+      "routine": { "work": true },
+      "tone": { "skin": "deep", "hair": "short", "hairColor": "#241812", "topKind": "tee", "top": "#4a7fa5", "bottomKind": "shorts", "bottom": "#8a6f4a", "sandals": "bare", "accent": "#d9b45c", "gear": "hat", "role": "fisher" },
+      "gauge": 2,
+      "shop": { "goods": ["ikan", "beras"], "dear": 1, "zone": "fields", "hello": "Un poisson de rizière, c’est petit, mais ça n’a connu que de l’eau propre." },
+      "ambient": ["Des poissons dans le riz : le riz les nourrit, ils nourrissent le riz.", "Les restaurants veulent du frais. Moi, je veux que la rizière reste en vie."],
+      "talk": {
+        "text": "Les rizières d’ici ont vu passer la ville. Elles tiennent bon.",
+        "choices": [
+          { "label": "Comment élève-t-on des poissons dans un champ ?", "reply": "On creuse un petit bassin, on lâche des alevins. Le champ fait le reste." },
+          { "label": "Pourquoi les rizières reculent ?", "reply": "On vend, on construit, on regrette. Pas toujours dans cet ordre." }
+        ]
+      },
+      "soul": {
+        "job": "éleveur de poissons de rizière",
+        "does": "Je tiens une parcelle et son bassin. Les poissons mangent les insectes, le riz fait de l’ombre. Moi, je surveille.",
+        "from": "D’ici. La parcelle était à mon père ; la villa d’à côté aussi, avant.",
+        "temper": [0.55, 0.9, 0.4, 0.6],
+        "likes": ["riz", "animaux"],
+        "ties": { "ayu": ["cliente", 0.7, "Ayu m’achète tout ce que je sors. Elle dit que c’est peu. Elle a raison."], "gede": ["aîné", 0.6, "Gede défend le chemin d’eau au banjar. Sans lui, je ferais pousser des cailloux."] },
+        "about": {
+          "riz": "Une rizière, c’est de l’eau qui voyage. Si quelqu’un construit au-dessus, elle ne sait plus où aller.",
+          "animaux": "Les hérons viennent tôt. Ils prennent leur part. On s’entend.",
+          "meteo": "Quand les grenouilles se taisent d’un coup, rentre le linge.",
+          "travail": "On m’a proposé de vendre trois fois. J’ai proposé trois fois du thé."
+        }
+      }
+    },
+    {
+      "id": "gede",
+      "name": "Gede",
+      "role": "Doyen du banjar",
+      "x": -233,
+      "z": -102,
+      "face": 0.5,
+      "routine": {},
+      "tone": {
+        "skin": "deep",
+        "hair": "short",
+        "hairColor": "#b9b2a6",
+        "topKind": "shirt",
+        "top": "#e8e1d0",
+        "bottomKind": "sarong",
+        "bottom": "#5a3a22",
+        "sandals": "#4a3526",
+        "accent": "#c9a227",
+        "gear": "udeng",
+        "role": "elder",
+        "pattern": "poleng"
+      },
+      "gauge": 1,
+      "ambient": ["J’ai vu cette route devenir sentier, puis rue, puis embouteillage.", "Le banjar décide ensemble : c’est lent, mais c’est solide."],
+      "talk": {
+        "text": "Assieds-toi un instant. Le temps, ici, ne se presse pas.",
+        "choices": [
+          { "label": "Qu’est-ce qu’un banjar ?", "reply": "La communauté du quartier : les voisins, le temple, les fêtes, et les décisions qu’on prend en commun." },
+          { "label": "Comment c’était avant ?", "reply": "Du riz, des cocotiers, et la mer qu’on entendait la nuit. On l’entend encore, si on se tait." }
+        ]
+      },
+      "soul": {
+        "job": "doyen du banjar",
+        "does": "Je réunis les voisins. On parle du temple, des fêtes, du bruit et des scooters. Surtout des scooters.",
+        "from": "De cette rue. Elle a changé trois fois de nom, moi pas.",
+        "temper": [0.7, 0.9, 0.5, 0.3],
+        "likes": ["village", "famille"],
+        "ties": { "wayan": ["élève", 0.8, "Wayan raconte bien. Il me demande encore les dates, et je les invente à peine."], "komang": ["élève", 0.7, "Komang a l’oreille de son grand-père. Et sa ponctualité, hélas."] },
+        "about": {
+          "village": "Un banjar, c’est simple : ce que tu ne peux pas porter seul, tu le portes avec la rue.",
+          "famille": "J’ai sept petits-enfants. Trois travaillent dans les hôtels, un répare les ordinateurs, et les autres courent.",
+          "scooter": "Avant, on entendait les grenouilles. Maintenant, on entend quand il n’y a plus de scooters."
+        }
+      }
+    }
+  ],
+  "regulars": [],
+  "extras": [],
+  "experts": {
+    "musique": "komang",
+    "soir": "komang",
+    "marche": "ayu",
+    "cuisine": "ayu",
+    "touristes": "ayu",
+    "temple": "wayan",
+    "village": "gede",
+    "famille": "gede",
+    "scooter": "gede",
+    "riz": "nyoman",
+    "animaux": "nyoman",
+    "meteo": "nyoman",
+    "travail": "nyoman"
+  },
+  "sayings": {
+    "clothes": "au Kios Baju, à côté du marché de Canggu",
+    "where": { "text": "Tu cherches quoi, exactement ? Les boutiques, les rizières, quelqu’un ?", "suggest": ["Où sont les boutiques ?", "Où sont les rizières ?", "Où est Komang ?"] },
+    "price": "Pour les fruits, vois Ayu.",
+    "feeds": "ayu",
+    "hungry": ["Va voir Ayu : des mangoustans et un coco, ça tient jusqu’au dîner."],
+    "eaten": "Pas encore ? Alors passe voir Ayu.",
+    "advice": {
+      "day": ["Descends Jalan Kayu Aya à pied, le matin. À midi, ce sont les voitures qui la visitent."],
+      "golden": ["Va jusqu’aux rizières de Nyoman pendant qu’il reste de la lumière. Il n’en reste pas beaucoup. Des rizières non plus."],
+      "evening": ["Reste dans la rue et tends l’oreille : Komang joue quelque part."]
+    }
+  }
+}
