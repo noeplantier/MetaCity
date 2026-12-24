@@ -122,7 +122,7 @@ export function check(parts, known = null) {
   for (const part of PARTS) if (!parts[part] || typeof parts[part] !== 'object') return [`${part}.json is missing`];
   const a = city.area || {}, inside = p => number(p.x) && number(p.z) && p.x > a.minX && p.x < a.maxX && p.z > a.minZ && p.z < a.maxZ;
 
-  say(text(city.id) && text(city.name), 'city: an id and a name');
+  say(text(city.id) && text(city.name) && (city.short === undefined || text(city.short)), 'city: an id and a name');
   say([a.minX, a.maxX, a.minZ, a.maxZ].every(number) && a.minX < a.maxX && a.minZ < a.maxZ, 'city: an area with a size');
   say(city.start && inside(city.start) && number(city.start.yaw), 'city: one arrives inside the area');
   say(city.land in LANDS, `city: land is one of ${Object.keys(LANDS)}`);

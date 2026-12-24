@@ -21,7 +21,7 @@ north, a quarter turn (1.57) to the east.
 
 ## city.json
 
-- `id`, `name`: the district (`web/data/<id>.bin`), and what people call it.
+- `id`, `name`: the district (`web/data/<id>.bin`), and what people call it; `short`, for the header, when that is too long there.
 - `area` `{minX, maxX, minZ, maxZ}`: where one may walk. `start` `{x, z, yaw}`: where one arrives.
 - `coast`, left out in a town that has no sea in its area: `faces` (`west`, `southwest`, `south`, `southeast`, `east`,
   `northeast`, `north` or `northwest`: where the open sea is; the sun sets over a western one), `surf` (metres of foam nobody walks in), `sand` (metres of beach), and either `sea`

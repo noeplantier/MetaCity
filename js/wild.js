@@ -321,6 +321,7 @@ vec4 leaf(vec2 dx, vec2 dy) {
 const LEAF_FS = COMMON + CUT + `
 in vec3 vWorld, vNormal;
 flat in float vTint, vGone;
+uniform vec4 uSeen;                                   // whom the camera follows, at the waist, and how much room to leave round them; 0: nobody
 out vec4 outColor;
 void main() {
   vec4 t = leaf(dFdx(vLook.xy), dFdy(vLook.xy));
@@ -329,6 +330,14 @@ void main() {
   if (distance(vWorld, uEye) < 1.1) discard;          // what would brush the eye is cut cleanly, not left as a spray of dots
   int layer = int(vLook.z + 0.5);
   bool bark = layer == 5 || layer == 6;
+  if (uSeen.w > 0.0 && !bark) {                       // leaves thin out where they would hide them; the branches stay
+    vec3 line = uSeen.xyz - uEye;
+    float along = dot(vWorld - uEye, line) / dot(line, line);
+    if (along < 0.96) {
+      float off = distance(vWorld, uEye + line * along) / max(along, 0.05);           // as far beside them as it looks from here
+      if (t.a * (0.8 + 0.4 * fract(vLook.w * 37.0 + vTint * 11.0)) < mix(0.3, 1.25, smoothstep(uSeen.w * 1.35, uSeen.w * 0.85, off))) discard;
+    }
+  }
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld);
   if (bark && dot(N, V) < 0.0) N = -N;
   vec3 albedo = t.rgb;
@@ -472,7 +481,11 @@ export class Wild {
     gl.bindVertexArray(null);
   }
 
-  draw(renderer, frame) { this.each(renderer.use('leaf', frame), frame.planes, renderer.stats, true); }
+  draw(renderer, frame) {
+    const program = renderer.use('leaf', frame);
+    renderer.gl.uniform4f(program.at('uSeen'), ...(renderer.seen || [0, 0, 0, 0]));
+    this.each(program, frame.planes, renderer.stats, true);
+  }
 
   /// Into the sharp shadow map: the light forms alone, whose holes let the sun through.
   shadow(renderer, light, planes) {

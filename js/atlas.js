@@ -74,7 +74,8 @@ export function marksOf(story) {
   const till = story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
   if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
   if (mine && mine !== story.drive.riding) out.push({ kind: 'ride', id: 'mine', x: mine.m.x, z: mine.m.z, title: 'Ton scooter', sub: 'À toi', text: 'Il est resté où tu l’as laissé. Le téléphone (G) peut le faire ramener.', mine: true });
-  (story.drive?.marks(1e5) || []).filter(([x, z]) => !mine || x !== mine.m.x || z !== mine.m.z).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
+  const { minX, maxX, minZ, maxZ } = story.town?.area || { minX: -1e5, maxX: 1e5, minZ: -1e5, maxZ: 1e5 };                     // the streets go on past the town; one does not
+  (story.drive?.marks(1e5) || []).filter(([x, z]) => (!mine || x !== mine.m.x || z !== mine.m.z) && x > minX && x < maxX && z > minZ && z < maxZ).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
   for (const n of story.crowd || []) out.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, title: n.name, sub: n.role, text: 'Va le voir et appuie sur E pour parler.' });
   return out;
 }

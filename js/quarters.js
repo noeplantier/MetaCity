@@ -77,7 +77,7 @@ export class Quarters {
     const w = !this.city.hail.trip && this.here();
     return w ? { id: 'way', d: Math.hypot(w.x - this.story.s.x, w.z - this.story.s.z), label: `Aller à ${w.name}`, way: w } : null;
   }
-  begin(w) { this.city.phone('go'); if (this.city.drawer.page?.id === 'phone') this.city.tap(this.city.drawer.page, 'aim', 'way:' + w.to); }
+  begin(w) { this.city.phone('go'); if (this.city.drawer.page?.id === 'phone') { this.city.tap(this.city.drawer.page, 'aim', 'way:' + w.to); this.city.drawer.reveal(); } }
 
   /// On a vehicle with wheels: what the button says there.
   verb() { const v = this.story.drive?.riding, w = v && !TYPES[v.m.type].boat && this.here(); return w ? `Vers ${w.name}` : null; }
