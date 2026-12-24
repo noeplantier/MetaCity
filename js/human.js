@@ -109,7 +109,7 @@ export function dressHuman(h, d, { FLAT }) {
   }
   if (d.look?.shape) physique(P, ns, bone, other, weight, d.look.shape);
   restHands(P, ns, bone, index);
-  const meta = { ...h.meta, ...shapeFace(P, n, isHead, h.meta, faceOf(d.look?.who, d.look?.body === 'woman')), ear: earOf(P, ns, isHead) };      // someone's own face
+  const meta = { ...h.meta, ...shapeFace(P, n, isHead, h.meta, faceOf(d.look?.who, d.look?.body === 'woman', d.look?.traits)), ear: earOf(P, ns, isHead) };      // someone's own face
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.

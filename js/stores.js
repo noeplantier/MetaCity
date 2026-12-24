@@ -22,7 +22,21 @@ export const MENU = {
   kelapa: 'Une noix ouverte d’un coup de lame. On la boit, puis on racle.',
   air: 'Bien fraîche.',
 };
-export const DRINKS = ['kopi', 'jeruk', 'kelapa', 'air'];
+/// What other houses serve, those whose store has a `menu` of its own (places.json); MENU for the rest.
+export const SERVED = { ...MENU,
+  serundeng: 'Poulet frit, coco râpé et grillé aux épices, riz et sambal.',
+  mie: 'Nouilles sautées au wok, chou, œuf au plat, une poignée de keripik.',
+  kentang: 'Dans leur panier, avec du papier et une sauce qui pique un peu.',
+  gorengan: 'Bananes en beignet, brûlantes, sucre de palme par-dessus.',
+  roti: 'Pain grillé au beurre, chocolat et lait concentré. On partage, ou on fait semblant.',
+  americano: 'Allongé, sans détour. La mer fait le reste.',
+  cappuccino: 'Mousse épaisse, servie sur une rondelle de bois.',
+  kopisusu: 'Café, lait, sucre de palme et beaucoup de glaçons.',
+  jagung: 'Grillé sur la braise, beurre, piment et citron vert.',
+};
+export const DRINKS = ['kopi', 'jeruk', 'kelapa', 'air', 'americano', 'cappuccino', 'kopisusu'];
+/// What one may order in the house `store`.
+export const menuOf = store => store?.menu || Object.keys(MENU);
 
 /// Second-hand scooters: the body each has (riding.js), and what it costs second hand.
 export const MOTORS = { flat: 1150000, city: 1250000, sharp: 1400000, touring: 1650000 };
@@ -100,7 +114,7 @@ export class Stores {
   }
 
   goods(id) {
-    return `<ul class="cards">${this.list[id].goods.map(g => { const ask = this.ask(id, GOODS[g].base), have = this.eco.hold(g); return `<li><span class="pic">${MENU[g] ? picture(g) : `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${GOODS[g].icon}</svg>`}</span><p><b>${esc(GOODS[g].name)}</b><small>${have ? `${have} dans le sac` : GOODS[g].kind === 'thing' ? 'Pour quelqu’un qui surfe' : GOODS[g].kind === 'drink' ? 'À boire en route' : 'À manger en route'}</small></p>${button(price(ask), 'good', g, { off: ask > this.eco.balance })}</li>`; }).join('')}</ul>`;
+    return `<ul class="cards">${this.list[id].goods.map(g => { const ask = this.ask(id, GOODS[g].base), have = this.eco.hold(g); return `<li><span class="pic">${SERVED[g] ? picture(g) : `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${GOODS[g].icon}</svg>`}</span><p><b>${esc(GOODS[g].name)}</b><small>${have ? `${have} dans le sac` : GOODS[g].kind === 'thing' ? 'Pour quelqu’un qui surfe' : GOODS[g].kind === 'drink' ? 'À boire en route' : 'À manger en route'}</small></p>${button(price(ask), 'good', g, { off: ask > this.eco.balance })}</li>`; }).join('')}</ul>`;
   }
 
   /// The clothes this shop has for the tab one looks at: whole outfits, or pieces.

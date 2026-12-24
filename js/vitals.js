@@ -24,6 +24,8 @@ export const FOOD = {
   ikan: { food: 36, water: 5, energy: 8, protein: 48 }, tipat: { food: 42, water: 6, energy: 12, protein: 24 }, beras: { food: 40, water: 4, energy: 12, protein: 10 },
   injin: { food: 28, water: 6, energy: 16, protein: 8 }, laklak: { food: 18, water: 2, energy: 14, protein: 4 }, keripik: { food: 14, water: -3, energy: 8, protein: 2 },
   manggis: { food: 14, water: 12, energy: 8, protein: 2 }, pisang: { food: 18, water: 5, energy: 14, protein: 3 }, rambutan: { food: 12, water: 12, energy: 7, protein: 2 },
+  serundeng: { food: 56, water: 4, energy: 14, protein: 38 }, mie: { food: 50, water: 6, energy: 13, protein: 16 }, kentang: { food: 34, water: -2, energy: 10, protein: 5 }, gorengan: { food: 26, water: 1, energy: 14, protein: 4 }, roti: { food: 30, water: 0, energy: 15, protein: 7 }, jagung: { food: 22, water: 6, energy: 10, protein: 5 },
+  americano: { food: 1, water: 18, energy: 20, protein: 0 }, cappuccino: { food: 6, water: 16, energy: 18, protein: 4 }, kopisusu: { food: 7, water: 24, energy: 20, protein: 3 },
   jeruk: { food: 5, water: 40, energy: 9, protein: 1 }, air: { food: 0, water: 55, energy: 4, protein: 0 }, kelapa: { food: 6, water: 52, energy: 10, protein: 1 }, kopi: { food: 1, water: 14, energy: 20, protein: 0 },
 };
 /// Alcohol fills nobody: it dries, it tires, and it is fat in the end.

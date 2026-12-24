@@ -251,6 +251,7 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
 #story-fade {
   position: fixed; inset: 0; z-index: 90; background: #071218;
   opacity: 0; pointer-events: none; transition: opacity 260ms ease;
+  display: grid; place-items: center; padding: 24px; text-align: center; color: #f7efdc; font: 600 17px/1.5 -apple-system, system-ui, sans-serif;
 }
 #story-fade.active { opacity: 1; }
 #story {

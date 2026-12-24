@@ -57,6 +57,9 @@ const AWAY = [0.60, 0.72, 0.88];
 
 /// The painted pictures (surfaces.js), for the shaders that lay them on what they draw.
 export const forNight = source => source.replace('#version 300 es', '#version 300 es\n#define NIGHT 1');
+/// The same with what an open beach asks for (WAVELIB): only a town that has one draws with it. Left in the others' shaders, where
+/// nothing calls it, it still made every pixel of their ground dearer.
+export const forSurf = source => source.replace('#version 300 es', '#version 300 es\n#define SURF 1');
 
 export const SURFLIB = `
 uniform mediump sampler2DArray uSurf;   // tone and marks: grass 0, earth 1, sand 2, asphalt 3, plaster 4, paving 5
@@ -216,19 +219,55 @@ vec3 finish(vec3 col, vec3 world) {
 }
 `;
 
-const WATERLIB = `
+/// The swell of an open beach, told once: the sand, the water and the waves that stand up (breakers.js) all ask here where one is.
+export const WAVELIB = `
+uniform vec2 uOpen;              // which way the open sea lies
+uniform vec2 uReef;              // a coast behind a reef: how far out it lies (0: none), and the metres of a step of the map past 135 m (coast.js); below 0, the metres out where the waves of an open beach rise
+// Waves come one after the other, each with a number of its own; one end of it lands before the other.
+const int WAVES = 4;                                     // as many as can be told apart at once, the last ones only by what they left on the sand
+const float EVERY = 8.0, CLIMB = 2.9;                    // seconds from one to the next; seconds a sheet of water takes to climb the sand
+struct Wave { float off, strong, breaks, broken, landed, reach; };      // metres off the shore, below 0 where its water has climbed the sand; 0 to 1; metres off the shore where it breaks; how far broken, 0 to 1; seconds since it landed, negative before; how far up it runs
+Wave waveAt(int i, float q) {                            // q: metres along the coast
+  float n = floor(uTime / EVERY) - float(i), rise = -uReef.x, takes = rise / 3.15;
+  float s = uTime - n * EVERY - 3.5 - (noise(vec2(q * 0.012 + n * 5.1, n * 1.7)) - 0.5) * 5.5 - (noise(vec2(q * 0.06, n * 2.3)) - 0.5) * 1.4;
+  Wave w;
+  w.strong = (0.55 + 0.45 * hash21(vec2(n, 3.0))) * (0.30 + 0.70 * smoothstep(0.20, 0.60, noise(vec2(q * 0.014 + n * 9.7, n * 0.9))));
+  w.landed = s - takes;
+  w.reach = 2.0 + 4.6 * w.strong;
+  if (w.landed < 0.0) w.off = rise - s * (4.3 - 1.15 / takes * s);
+  else {                                                 // up the sand and back, slower and slower
+    float t = w.landed / CLIMB - 1.0;
+    w.reach *= 0.75 + 0.5 * noise(vec2(q * 0.09, n * 3.1));
+    w.off = -w.reach * max(1.0 - t * t, 0.0);
+  }
+  w.breaks = 7.0 + 11.0 * w.strong;
+  w.broken = 1.0 - smoothstep(w.breaks - 4.5, w.breaks, w.off);
+  return w;
+}
+/// Metres from the still water to its crest.
+float waveHeight(Wave w) {
+  float up = 1.0 - smoothstep(w.breaks + 2.0, -uReef.x, w.off);
+  return (0.30 + 0.95 * w.strong) * mix(0.10, 1.0, up * up) * mix(0.42, 1.0, smoothstep(0.0, w.breaks, w.off)) * smoothstep(-0.2, 3.0, w.off);
+}
+`;
+
+export const WATERLIB = WAVELIB + `
+#ifdef SURF
+#define OPEN_BEACH (uReef.x < 0.0)
+#else
+#define OPEN_BEACH false
+#endif
 uniform vec3 uDeep, uShallow;
 uniform float uFoam;
 uniform sampler2D uField;        // the story's own map (field.js): bare ground, and how far out the sea is
 uniform vec4 uFieldBox;
-uniform vec2 uOpen;              // which way the open sea lies
-uniform vec2 uReef;              // a coast behind a reef: how far out it lies (0: none), and the metres of a step of the map past 135 m (coast.js)
 uniform vec3 uSand;              // the story's sand, against Canggu's: 1 for the same
 /// Metres off the beach; -20 inland. Past the edge of the map the sea only gets wider.
 float seaward(vec2 p) {
   float off = texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).g * 255.0 - 20.0;
-  if (uReef.x > 0.0) {                                  // along the coast the reef keeps its distance: only the way out counts
-    if (off > 135.0) off = 135.0 + (off - 135.0) * uReef.y;
+  if (OPEN_BEACH) { off += 20.0; off = off < 240.0 ? off * 0.25 - 20.0 : 40.0 + (off - 240.0) * 13.0; }          // an open beach is measured closely (coast.js)
+  if (uReef.x != 0.0) {                                 // along the coast the reef keeps its distance: only the way out counts
+    if (uReef.x > 0.0 && off > 135.0) off = 135.0 + (off - 135.0) * uReef.y;
     return off < -19.0 ? off : off + max(dot(max(p - uFieldBox.xy - 1.0 / uFieldBox.zw, 0.0) - max(uFieldBox.xy - p, 0.0), uOpen), 0.0);
   }
   return off < -19.0 ? off : off + length(max(max(uFieldBox.xy - p, p - uFieldBox.xy - 1.0 / uFieldBox.zw), 0.0));
@@ -373,8 +412,81 @@ vec3 lagoon(vec3 world, float inner, float shade, float off) {
   return mix(col, lin(vec3(0.93, 0.95, 0.94)) * (uSunColor * 0.75 * (0.6 + 0.4 * shade) + mix(0.28, 0.07, uNight)), clamp(foam, 0.0, 1.0));
 }
 
+// An open beach the swell breaks on: dark water with sand in it, foam left behind each wave that has broken, and the sheet that
+// climbs the beach. The waves themselves stand up near by (breakers.js); further off they are painted here.
+vec3 openBody(float off) {
+  vec3 sand = vec3(0.63, 0.57, 0.475) * uSand * 0.62;                  // seen through a hand's depth of water
+  return mix(mix(mix(sand, vec3(0.245, 0.305, 0.29), smoothstep(-0.5, 7.0, off)), vec3(0.115, 0.30, 0.325), smoothstep(4.0, 34.0, off)), vec3(0.045, 0.19, 0.285), smoothstep(26.0, 150.0, off));
+}
+// The net that foam makes on water: threads round cells of no one shape, 1 on a thread. And how white it is there where foam lies so thick, 0 to 1.
+float foamNet(vec2 p) {
+  vec2 q = p + (vec2(noise(p * 0.8), noise(p * 0.8 + 19.0)) - 0.5) * 1.5;
+  return max(1.0 - abs(noise(q * 1.3) * 2.0 - 1.0), (1.0 - abs(noise(q * 3.7 + 7.0) * 2.0 - 1.0)) * 0.97) - 0.075 * noise(p * 5.5 + 3.0) - 0.05 * noise(p * 17.0);        // and the threads are bubbles: they thin and break
+}
+// No sheet of water ends in a line: how far ahead of itself it is here, metres.
+float ragged(vec2 p) { return (noise(p * 0.55) - 0.5) * 1.5 + (noise(p * 2.3) - 0.5) * 0.45; }
+float foamOn(float net, float thick) { return smoothstep(0.93 - thick, 0.96 - thick * 0.5, net) * smoothstep(0.0, 0.05, thick) * mix(0.72, 1.0, smoothstep(0.05, 0.4, thick)); }
+vec3 foamLight(float shade) { return lin(vec3(0.93, 0.95, 0.94)) * (uSunColor * 0.75 * (0.6 + 0.4 * shade) + mix(0.28, 0.07, uNight)); }
+/// The water alone; face: how much of a wave's dark front is painted on it.
+vec3 openWater(vec3 world, float shade, float off, float face) {
+  vec2 p = world.xz, flow = vec2(0.30, 0.10) * uTime;
+  float t = uTime, q = dot(p, vec2(-uOpen.y, uOpen.x)), rise = -uReef.x, away = length(uEye - world), calm = exp(-away / 90.0), fine = exp(-away / 24.0), low = 1.0 - smoothstep(0.22, 0.55, uSunDir.y);
+  vec2 slope = (vec2(noise(p * 0.10 + flow * 0.3), noise(p * 0.10 + flow * 0.3 + 17.0)) - 0.5) * 0.8;
+  if (calm > 0.03) slope += (vec2(noise(p * 0.46 + flow), noise(p * 0.46 + flow + 41.0)) - 0.5) * 0.85 * calm;
+  if (fine > 0.03) slope += (vec2(noise(p * 1.9 - flow * 1.5), noise(p * 1.9 - flow * 1.5 + 23.0)) - 0.5) * 0.55 * fine;
+  slope += uOpen * cos(dot(p, uOpen) * 0.17 + noise(vec2(q * 0.007, 3.0)) * 4.0 + t * 0.785) * 0.85 * smoothstep(rise * 0.6, rise * 1.4, off) * exp(-away / 800.0);
+  vec3 V = normalize(uEye - world), n = normalize(vec3(slope.x * 0.22, 1.0, slope.y * 0.22)), R = reflect(-V, n);
+  R.y = abs(R.y) + 0.02;
+  vec3 Rg = R;
+  R = normalize(vec3(R.x, R.y + 0.14, R.z));
+  float fresnel = 0.025 + 0.975 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+  vec3 light = uSunColor * max(uSunDir.y, 0.0) * (0.45 + 0.55 * shade) + mix(uHorizon, uZenith, 0.5) * 0.55 + 0.05;
+  vec3 col = mix(lin(openBody(off)) * light, givenBack(R, low), clamp(fresnel, 0.0, mix(0.60, 0.80, low)));
+  col = mix(col, lin(vec3(0.11, 0.27, 0.27)) * light, clamp(face, 0.0, 0.8));
+  return col + uSunColor * pow(max(dot(Rg, uSunDir), 0.0), mix(320.0, 160.0, low)) * shade * 1.8;
+}
+vec3 openSea(vec3 world, float shade, float off) {
+  vec2 p = world.xz;
+  float foam = 0.0, face = 0.0, q = dot(p, vec2(-uOpen.y, uOpen.x)), rise = -uReef.x;
+  if (off < rise + 10.0) {
+    float away = length(uEye - world), flat_ = smoothstep(105.0, 145.0, away), thick = 0.04 * (1.0 - smoothstep(4.0, 20.0, off)), ahead = off < rise ? ragged(p) : 0.0;       // what is left between two waves
+    for (int i = 0; i < WAVES; i++) {
+      Wave w = waveAt(i, q);
+      if (w.landed > 3.0 || w.off > rise) continue;
+      float d = off - w.off, fresh = 1.0 - smoothstep(0.0, 6.0 + 15.0 * w.strong, d), spent = 1.0 - smoothstep(0.4, 3.0, w.landed);
+      thick = max(thick, w.broken * smoothstep(-0.12, 0.12, d + ahead) * (0.10 * fresh + 0.75 * fresh * fresh * fresh * fresh) * spent);
+      if (flat_ > 0.0) {                                 // too far for one that stands up: its dark face, its white top
+        float high = waveHeight(w);
+        face = max(face, flat_ * high * exp(-(d + 0.9) * (d + 0.9) * 0.9));
+        foam = max(foam, flat_ * max(w.broken, 0.6 * smoothstep(0.6, 1.1, high)) * exp(-d * d * 0.7) * spent);
+      }
+    }
+    foam = max(foam, foamOn(foamNet(p + uOpen * uTime * 0.12), thick) * 0.92);
+  }
+  return mix(openWater(world, shade, off, face), foamLight(shade), clamp(foam, 0.0, 1.0));
+}
+/// What the waves that have landed do to the sand, up metres above the shore: x a sheet of water over it, y foam, z how wet it is.
+vec3 swash(vec2 p, float up) {
+  float q = dot(p, vec2(-uOpen.y, uOpen.x)), net = foamNet(p + uOpen * uTime * 0.12), thick = 0.0;
+  up -= ragged(p);
+  vec3 r = vec3(0.0);
+  for (int i = 0; i < WAVES; i++) {
+    Wave w = waveAt(i, q);
+    if (w.off > 1.2) continue;                         // still out at sea
+    float t = max(w.landed, 0.0) / CLIMB, front = -w.off, most = t < 1.0 ? front : w.reach;
+    float under = 1.0 - smoothstep(most - 0.10, most + 0.06, up);
+    float film = under * (1.0 - smoothstep(front - 0.8, front + 0.5, up)) * (1.0 - smoothstep(1.85, 2.2, t));
+    float rim = under * smoothstep(most - mix(0.50, 0.12, min(t, 1.0)), most - 0.03, up) * (1.0 - smoothstep(1.1, 2.6, t));        // the edge it pushes before it, and leaves behind
+    thick = max(thick, under * (0.42 * exp(-max(front - up, 0.0) * 1.1) * (1.0 - 0.8 * min(t, 1.0)) + 0.075) * (1.0 - smoothstep(0.9, 2.0, t)) * w.broken);
+    r = max(r, vec3(film, rim * smoothstep(0.35, 0.75, net), under * (1.0 - smoothstep(1.3, 4.0, t))));
+  }
+  r.y = max(r.y, foamOn(net, thick));
+  return r;
+}
+
 vec3 water(vec3 world, float inner, float shade) {
   if (uStyle > 0.5) {
+    if (OPEN_BEACH) { float off = seaward(world.xz); if (off > -19.0) return openSea(world, shade, off); }
     if (uReef.x > 0.0) { float off = seaward(world.xz); if (off > -19.0) return lagoon(world, inner, shade, off); }
     return liveWater(world, inner, shade);
   }
@@ -1300,7 +1412,8 @@ void main() {
   if (uStyle > 0.5) {
     vec2 in_ = (p - uBox.xy) * uBox.zw;
     out_ = seaward(p);
-    if (all(equal(in_, clamp(in_, 0.02, 0.98))))
+    if (OPEN_BEACH && out_ > -19.0) info.g = 0.5 + clamp(out_, -0.5, 0.5);          // an open beach: the shore as the coast has it (coast.js), and what the waves do above it
+    else if (all(equal(in_, clamp(in_, 0.02, 0.98))))
       info.g = info.b + (out_ > -19.0 ? (uReef.x > 0.0 ? 0.04 : 0.15) * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
   }
   bool surface = vKind == 19 || (vKind >= 1 && vKind <= 9);
@@ -1316,7 +1429,8 @@ void main() {
   float puddle = 0.0;                                 // the story: how much of this is a puddle in the street
   int kind = vKind;
   float kerb_ = -4.0, trail = -4.0, sandy = 0.0, worn = 0.0;       // the story: metres to the edge of the nearest carriageway and footpath, positive on them (roads.js)
-  vec3 dust = vec3(0.0);
+  float black = OPEN_BEACH ? 1.0 - smoothstep(0.4, 0.9, uSand.g) : 0.0;         // a beach of black sand: no pale grains, and a path over it is only trodden sand
+  vec3 dust = vec3(0.0), swept = vec3(0.0);
   if (uStyle > 0.5) {
     vec2 f_ = (p - uFieldBox.xy) * uFieldBox.zw;
     bool strip = vKind >= 10 && vKind <= 17;
@@ -1333,9 +1447,10 @@ void main() {
       }
       kerb_ += ragged; trail += ragged * 1.3;
       dust = mix(vec3(0.47, 0.40, 0.30), vec3(0.57, 0.50, 0.41), sandy) * (0.86 + 0.28 * grain) * (1.0 + 0.30 * (noise(p * 24.0) - 0.5) * (1.0 - far));
+      dust = mix(dust, vec3(0.63, 0.57, 0.475) * uSand * (0.88 + 0.24 * grain), black * sandy);
     }
     // what the ground is here goes by that map, not by which strip was drawn: streets meet as one surface
-    if (vKind < 18 && vKind != 8 || vKind == 19) kind = kerb_ > 0.0 ? (vKind >= 11 && vKind <= 17 ? vKind : 12) : trail > 0.0 ? 10 : vKind == 0 || strip || uReef.x > 0.0 && vKind == 19 ? (sandy > 0.5 ? 9 : vKind == 19 ? 19 : 0) : vKind;
+    if (vKind < 18 && vKind != 8 || vKind == 19) kind = kerb_ > 0.0 ? (vKind >= 11 && vKind <= 17 ? vKind : 12) : trail > 0.0 ? 10 : vKind == 0 || strip || uReef.x != 0.0 && vKind == 19 ? (sandy > 0.5 ? 9 : vKind == 19 ? 19 : 0) : vKind;
   }
 
   if (kind == 19) {                                 // open ground
@@ -1494,8 +1609,16 @@ void main() {
         vec2 u = textureGrad(uSurf, vec3(a / 11.0, 2.0), ax / 11.0, ay / 11.0).rg;
         float lagoon_ = step(0.001, uReef.x);            // behind a reef the water hardly moves: a narrow wet edge
         albedo = mix(vec3(0.62, 0.55, 0.45), vec3(0.51, 0.455, 0.38), smoothstep(0.3, 0.7, noise(p * 0.07) * 0.7 + noise(p * 0.4) * 0.3)) * uSand * (1.0 + (s.r - 0.5) * 0.75 + (u.r - 0.5) * 0.55);
-        albedo = mix(albedo, vec3(0.80, 0.76, 0.68), s.g * 0.45);
-        float wet = smoothstep(mix(0.10, 0.27, lagoon_), mix(0.36, 0.46, lagoon_), info.b) * step(-19.0, out_), dry = 1.0 - smoothstep(0.04, 0.16, info.b);
+        albedo = mix(albedo, mix(vec3(0.80, 0.76, 0.68), albedo * 1.55, black), s.g * 0.45);
+        float wet = smoothstep(mix(0.10, 0.27, lagoon_), mix(0.36, 0.46, lagoon_), info.b) * step(-19.0, out_);
+        if (OPEN_BEACH) { if (out_ > -10.0) swept = swash(p, -out_); wet = max(smoothstep(-8.5, -3.0, out_ + (noise(p * 0.21) - 0.5) * 3.0) * 0.85, swept.z); }
+        float dry = 1.0 - smoothstep(0.04, 0.16, info.b);
+        if (black > 0.0) {                              // wind and sea sort volcanic sand: pale grains drift over the heavy dark ones, and lie in streaks along the ripples
+          float drift = smoothstep(0.40, 0.74, noise(p * 0.13 + 7.0) * 0.58 + noise(p * 0.5 + 1.7) * 0.28 + noise(p * 2.3) * 0.14);
+          albedo = mix(albedo, vec3(0.44, 0.40, 0.35) * (0.82 + 0.36 * s.r), drift * 0.44 * black * (1.0 - wet));
+          float ph = dot(p, vec2(0.8, 0.6)) / 0.12 + noise(p * 0.9) * 3.4 + noise(p * 2.6) * 1.3;
+          albedo *= 1.0 + 0.15 * black * dry * sin(ph * 6.2832 + 0.9) * smoothstep(0.36, 0.66, noise(p * 0.21 + 3.0)) * closeUp * (1.0 - far) * (1.0 - smoothstep(0.008, 0.022, max(wp.x, wp.y)));
+        }
         if (closeUp > 0.0 && far < 0.9) {               // the relief, lit by the sun across its slopes
           float fine = max(wp.x, wp.y), pr;
           float h0 = beachRelief(p, dry, fine, pr);
@@ -1513,10 +1636,11 @@ void main() {
         float weed = smoothstep(0.6, 0.72, noise(p * 1.6)) * smoothstep(0.5, 0.78, noise(p * vec2(9.0, 26.0)) * 0.6 + noise(p * 31.0) * 0.4) * line_;   // tangled strands in clumps, not stains
         albedo = mix(albedo, mix(vec3(0.24, 0.19, 0.12), vec3(0.42, 0.33, 0.20), noise(p * 14.0)), weed * 0.7 * (1.0 - far));
         vec2 sc = floor(p / 0.09);
-        float shell = step(0.995 - line_ * 0.03, hash21(sc + 61.0)) * (1.0 - smoothstep(0.3, 0.9, length(fract(p / 0.09) - 0.5) * 2.0)) * closeUp * (1.0 - far);
+        float shell = (1.0 - 0.7 * black) * step(0.995 - line_ * 0.03, hash21(sc + 61.0)) * (1.0 - smoothstep(0.3, 0.9, length(fract(p / 0.09) - 0.5) * 2.0)) * closeUp * (1.0 - far);
         albedo = mix(albedo, vec3(0.86, 0.82, 0.74), shell * 0.6);
         albedo *= mix(vec3(1.0), mix(vec3(0.50, 0.51, 0.54), vec3(0.64, 0.65, 0.67), lagoon_), wet);
         mirror = max(mirror, mix(0.62, 0.34, lagoon_) * smoothstep(mix(0.26, 0.38, lagoon_), mix(0.44, 0.50, lagoon_), info.b) * step(-19.0, out_));
+        if (OPEN_BEACH) mirror = max(mirror * step(5.0, -out_ + 5.0 * swept.z), 0.34 * smoothstep(0.55, 1.0, wet) * (1.0 - swept.x));
       } else albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.6), vec3(0.98, 0.95, 0.86), s.g * 0.6);
     } else if (kind == 10 || kind == 18) {
       vec2 s = textureGrad(uSurf, vec3(p / 2.4, 5.0), dx / 2.4, dy / 2.4).rg;
@@ -1576,7 +1700,7 @@ void main() {
       if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
       if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
       if (!road && kind != 10 && kind != 18) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
-      if (kind == 10) albedo = mix(dust, albedo * 0.86, smoothstep(0.0, 0.35, trail));
+      if (kind == 10) albedo = mix(dust, mix(albedo * 0.86, vec3(0.63, 0.57, 0.475) * uSand * (0.84 + 0.32 * noise(p * 1.4)), black * sandy), smoothstep(0.0, 0.35, trail));
       if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
     }
   }
@@ -1620,11 +1744,16 @@ void main() {
       R = reflect(-V, normalize(vec3(ripple.x, 1.0, ripple.y)));
       vec3 sky = skyColor(vec3(R.x, abs(R.y), R.z));
       sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))), 0.3) * 0.85;
-      if (uReef.x > 0.0 && kind == 9) sky = givenBack(normalize(vec3(R.x, abs(R.y) + 0.13, R.z)), 1.0 - smoothstep(0.22, 0.55, uSunDir.y));      // wet sand goes on from the lagoon
+      if (uReef.x != 0.0 && kind == 9) sky = givenBack(normalize(vec3(R.x, abs(R.y) + 0.13, R.z)), 1.0 - smoothstep(0.22, 0.55, uSunDir.y));      // wet sand goes on from the lagoon
+      sky = mix(sky, vec3(dot(sky, vec3(0.3, 0.6, 0.1))) * vec3(1.02, 1.0, 0.98), black * sandy * 0.6);          // over black sand it is silver, not blue
       if (puddle > 0.0) sky = skyline(vec3(R.x, abs(R.y), R.z), sky, 0.8) * mix(vec3(1.0), vec3(0.86, 0.80, 0.68), puddle);   // a puddle: what stands around it, and mud
       col = mix(col * mix(1.0, 0.62, mirror), sky, clamp(mirror * 1.6, 0.0, 1.0) * (0.10 + 0.90 * pow(1.0 - max(V.y, 0.0), 3.5)));
     } else
     col = mix(col, skyColor(R), mirror * (0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0)));
+  }
+  if (OPEN_BEACH) {
+    if (swept.x > 0.0) col = mix(col, openWater(vWorld, shade, 0.0, 0.0), swept.x);
+    if (swept.y > 0.0) col = mix(col, foamLight(shade), min(swept.y, 0.92));
   }
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
@@ -2525,7 +2654,7 @@ export class Renderer {
 
   init() {
     const gl = this.gl;
-    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.rides = null;      // whatever was added to the old context is gone with it
+    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.rides = null; this.breakers = null;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -2662,6 +2791,16 @@ export class Renderer {
     const cache = new Map();
     return { program, at: name => cache.has(name) ? cache.get(name)
                                   : cache.set(name, gl.getUniformLocation(program, name)).get(name) };
+  }
+
+  /// The ground and the water of a town on an open beach: the same shaders, with the code for it.
+  surf() {
+    for (const [name, vs, fs] of [['ground', GROUND_VS, GROUND_FS], ['groundRelief', RELIEF_VS(GROUND_VS), GROUND_FS], ['water', GROUND_VS, WATER_FS]]) {
+      this.gl.deleteProgram(this.programs[name].program);
+      this.programs[name] = this.program(vs, forSurf(fs));
+      if (this.night[name]) this.night[name] = [vs, forSurf(fs)];
+      delete this.programs[name + 'Night'];
+    }
   }
 
   buffer(target, data, usage) {
@@ -3709,6 +3848,7 @@ export class Renderer {
       drawEls(count, start * chunk.bytes, chunk.type);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
+    if (this.breakers) this.breakers.draw(this, { ...frame, planes });           // the waves of an open beach, over whoever stands in them
     if (frame.drone) this.drawDrone(frame);
     if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
     if (film) this.develop(film);

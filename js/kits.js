@@ -22,4 +22,23 @@ export const POSTS = {
   stools: (haunt, town) => town.scene.props.filter(p => p.model === 'warung_table').flatMap(({ x, z, yaw }) => [1, -1].map(side => ({ haunt, acts: ['eat', 'drink', 'phone', 'sit'], seat: 0.465, face: side > 0 ? yaw : yaw + Math.PI,
     x: x + 0.1 * Math.cos(yaw) - side * 0.62 * Math.sin(yaw), z: z + 0.1 * Math.sin(yaw) + side * 0.62 * Math.cos(yaw) }))),
   gym: (haunt, town) => town.gym.spots,
+  /// The seats of everything that has some (SEATS), among what stands within that haunt.
+  seats: (haunt, town) => town.scene.props.filter((h => p => Math.hypot(p.x - h.x, p.z - h.z) < h.r)({ ...town.places[haunt], ...town.places[haunt].haunt })).flatMap(p => { const s = SEATS[p.model]; return s ? s.at.map(([u, v, du, dv]) => {
+    const yaw = p.yaw || 0, [x, z] = turned(p.x, p.z, yaw, u, v), [fx, fz] = turned(0, 0, yaw, du, dv), low = s.low && town.scene.props.filter(q => LOW[q.model]).map(q => ({ q, d: Math.hypot(q.x - x, q.z - z) })).filter(q => q.d < 1.35).sort((a, b) => a.d - b.d)[0]?.q;
+    return { haunt, acts: s.low && !low ? s.acts.filter(a => a !== 'eat') : s.acts, seat: s.seat, x, z, face: Math.atan2(fx, -fz), ...(s.top ? { top: s.top } : {}), ...(s.reach ? { reach: s.reach } : {}), ...(low ? { board: [low.x, low.z, LOW[low.model]] } : {}), ...(s.label ? { label: s.label } : {}), ...(s.pose ? { pose: s.pose } : {}), ...(s.back ? { back: s.back } : {}) };
+  }) : []; }),
 };
+
+/// Where one sits on a piece of furniture: [along its x, along its z, the way one looks (x, z)], how high; `top`: the height of
+/// the table or counter it goes with, `reach`: how far ahead a plate is set down; `low`: the low table nearby is the one used;
+/// `back`: how far one leans back in it, in radians.
+const AT = ['eat', 'drink', 'phone', 'sit'];
+const SEATS = {
+  table_slab: { seat: 0.465, top: 0.745, acts: [...AT, 'code'], at: [[-0.42, 0.64, 0, -1], [0.42, 0.64, 0, -1], [-0.42, -0.64, 0, 1], [0.42, -0.64, 0, 1]] },
+  table_boat: { seat: 0.465, top: 0.64, reach: 0.6, acts: AT, label: 'S’asseoir à la barque', at: [[-1, 0.915, 0, -1], [0.15, 0.915, 0, -1], [1.25, 0.915, 0, -1], [-1, -0.915, 0, 1], [0.15, -0.915, 0, 1], [1.25, -0.915, 0, 1]] },
+  stool_high: { seat: 0.75, top: 1.045, reach: 0.72, acts: AT, label: 'S’asseoir au comptoir', at: [[0, 0, 0, 1]] },
+  chair_beach: { seat: 0.28, back: 0.4, low: true, acts: [...AT, 'sea'], label: 'S’asseoir face à la mer', at: [[0, 0.02, 0, 1]] },
+  bench_bamboo: { seat: 0.41, acts: ['sit', 'phone', 'drink', 'sea'], at: [[-0.6, 0.04, 0, 1], [0.1, 0.04, 0, 1], [0.7, 0.04, 0, 1]] },
+  stool_stump: { seat: 0.465, acts: ['sit', 'drink', 'phone', 'watch'], pose: 'sit', at: [[0, 0, 0, 1]] },
+};
+const LOW = { table_mosaic: 0.5, table_hole: 0.5, table_painted: 0.5 };

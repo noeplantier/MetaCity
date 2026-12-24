@@ -26,7 +26,9 @@ export const FACES = {
 };
 const PLAIN = { jaw: 0, cheek: 0, chin: 0, nose: 0, bridge: 0, tip: 0, brow: 0, lips: 0, eyes: 0, round: 0, long: 0, arch: 0.004, thick: 0.004, dark: 0.85, blush: 0.4, freckles: 0, lip: [0.55, 0.28, 0.26, 0.45] };
 /// Someone's face; a neighbour nobody described has one drawn from their name, always the same.
-export function faceOf(who, woman = false) {
+/// `traits`: what their town says of it (people.json), over that.
+export function faceOf(who, woman = false, traits = null) {
+  if (traits) return { ...faceOf(who, woman), ...traits };
   if (FACES[who]) return FACES[who];
   if (!who?.startsWith('~')) return PLAIN;
   let seed = 7;
@@ -128,15 +130,15 @@ export function earOf(P, count, head) {
 /// The nine vectors the shader paints a head with (characters.js, uPaint). `meta`: the landmarks as shapeFace leaves
 /// them; `rim`: the height from which something worn covers the hair (99: nothing); `shirt`: 1 with a row of buttons.
 export function paintOf(look, meta, hair, rim = 99, shirt = 0) {
-  const woman = look.body === 'woman', f = faceOf(look.who, woman), [ex, ey] = meta.eyes[0], brow = meta.brows[0], [C, R] = meta.skullFit, ear = meta.ear || [0.09, ey - 0.005, C[2]];
-  const beard = look.beard === 'full' ? 1 : look.beard ? 0.3 : 0;
+  const woman = look.body === 'woman', f = faceOf(look.who, woman, look.traits), [ex, ey] = meta.eyes[0], brow = meta.brows[0], [C, R] = meta.skullFit, ear = meta.ear || [0.09, ey - 0.005, C[2]];
+  const beard = look.beard === 'full' ? 1 : look.beard === 'moustache' ? -1 : look.beard ? 0.3 : 0;
   return new Float32Array([
     ...hair, f.dark,                                                                   // hair, how dark the brows are
     brow[0][0] - 0.002, brow[0][1] - ey + (woman ? 0.0025 : 0), f.arch, f.thick,      // where a brow starts, from the eye's height; its arch and thickness
     (woman ? 0.0385 : 0.04) + (ex - 0.03), beard, f.blush, f.freckles,               // how long it is; beard, blush, freckles
     ...f.lip,                                                                          // the lips' colour, and how much of it
     meta.mouth[1], meta.mouth[3], meta.mouth[4], meta.mouth[2],                       // the mouth: height, upper lip, lower lip, how far forward
-    C[0], C[1], C[2], look.hair === 'long' ? 1 : 0,                                    // the skull's middle
+    C[0], C[1], C[2], look.hair === 'afro' ? 2 : look.hair === 'long' ? 1 : 0,           // the skull's middle; 2: hair in tight curls
     R[0], R[1], R[2], f.age || 0,                                                      // and its radii; how old the skin is
     meta.tip[1], meta.tip[2], ex, ey,                                                  // the tip of the nose, the eyes
     ear[1], ear[2], rim, shirt,                                                        // the ears; what covers the hair
