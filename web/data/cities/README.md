@@ -22,12 +22,19 @@ north, a quarter turn (1.57) to the east.
 
 - `id`, `name`: the district (`web/data/<id>.bin`), and what people call it.
 - `area` `{minX, maxX, minZ, maxZ}`: where one may walk. `start` `{x, z, yaw}`: where one arrives.
-- `coast`, left out in a town that has no sea in its area: `faces` (`west`, `south`, `east` or `north`: where the open sea is;
-  the sun sets over a western one), `surf` (metres of foam nobody walks in), `sand` (metres of beach), and either `sea`
+- `coast`, left out in a town that has no sea in its area: `faces` (`west`, `southwest`, `south`, `southeast`, `east`,
+  `northeast`, `north` or `northwest`: where the open sea is; the sun sets over a western one), `surf` (metres of foam nobody walks in), `sand` (metres of beach), and either `sea`
   `[x, z]`, one point of the open water (the shore is then found in the district's own water, rivers left out), or `line`, a
   measured shore `[z, x]` from north to south with the sea to its west.
+  - `reef`, 60 to 900 metres: how far out a reef lies. The swell breaks there and the water before the beach is a calm, clear
+    lagoon. Left out, the swell comes in to the beach. `tone`: the colour of the sand.
+  - `piers`: groynes one walks out on, each a line of points. No boat goes through one.
+- `beach`: what the district's own beach has too much of. `none`, the names left out (`boards`, `surfer`, `rider`, `jukung`…),
+  `shade`, the share of its parasols that are kept.
+- `horizon` `[[bearing, degrees high]]`, 24 points at most, bearings going up from 0 (north): the far land seen over the sea.
 - `land`: what grows where nothing is built: `grass`, `rice` or `scrub`.
-- `ambiance`: `light` (`day`, `golden`, `evening`: the sky one arrives under), `tint` of the page, `sound`.
+- `ambiance`: `light` (`day`, `golden`, `evening`: the sky one arrives under), `tint` of the page, `sound`. `golden`: whose low
+  sun it is, the evening's (`golden`, when left out) or the morning's (`dawn`, over an eastern sea).
 - `fauna` `[{kind, at: [x, z], n, r}]`: dog, chicken, bird, dragonfly, fish.
 - `streets`: every number must be there, and none that nobody reads.
   - `traffic` (1 is what the length of the streets calls for): `vehicles`, `parked`, `people`.
@@ -44,11 +51,13 @@ north, a quarter turn (1.57) to the east.
 `places` is a list, and its order is the one of the phone:
 
 - `id`, `name`, `kind` (`PLACE_KINDS` in `cities.js`: the words that ask for it, and its mark on the map), `x`, `z`.
+- `called`, when people have other words for it than its name: `["la digue", "jetée"]`.
 - `source`: `osm:way/<number>` for a place OpenStreetMap has (the test finds it in the district's data, near these metres and
-  under this name), or `game` for one that is made up. **Never a real business as a made-up one, and no brand names**: use a
+  under this name), the `https://` page that publishes where it is, with `geo` `[latitude, longitude]` as given there, or
+  `game` for one that is made up. **Never a real business as a made-up one, and no brand names**: use a
   generic label.
 - `interaction`: `visit`, `store`, `table`, `motors`, `gym`, `till`, `sleep`, or one of the activities `pray`, `gamelan`,
-  `rice`, `kite`, `fish` (one of each a town, with `r`, how near one must be).
+  `rice`, `kite`, `fish` (one of each a town, with `r`, how near one must be; `yaw`, which way one faces to pray).
 - `hours`: `[from, to]` in hours of the day, or `null` when nobody knows. Do not guess those of a real place.
 - `shown`: where one is told of it: `talk` (people one asks), `phone` (destinations), `map`.
 - `haunt` `{name, r}` (and `x`, `z` when it is not the place's own point): regulars go there, and `name` says so: « au marché ».
@@ -56,8 +65,9 @@ north, a quarter turn (1.57) to the east.
   the usual price), `goods` (ids of `GOODS` in `web/js/economy.js`), `clothes` (`all`, or a list), `sign`, `staff`, `coach`.
 
 `errands` `[[from, to, what, giver, taker]]`: parcels to carry between two places.
-`vehicles` `{id: [type, x, z, yaw, paint]}`: `bike`, `scooter`, `jukung` or `speedboat`. The ids are kept in the saves: never
-rename one.
+`vehicles` `{id: [type, x, z, yaw, paint, more]}`: `bike`, `scooter`, `jukung`, `kayak` or `speedboat`. The ids are kept in the
+saves: never rename one. `more` is `{hire, from}` for one that is hired: its price, paid once, and who is paid. Leave two
+metres between it and where people stand, or the button will speak to them instead.
 
 ## people.json
 
@@ -70,9 +80,10 @@ rename one.
   `fuel` `{reach, boat, out}`, `thanks` (`temple`: one gives for the temple instead of a tip, `none`: neither) and
   `guards` (looks after the temple).
 - `regulars`: people with a day of their own: `outfit` (an id of `WARDROBE`), `haunt`, the ids of three places for the day,
-  the golden hour and the evening, `loves` (what they would rather do), and the same fields as a `soul`.
+  the golden hour and the evening, `loves` (what they would rather do), `wear` (`top`, `bottom`, `accent` and `hairColor` as
+  colours, `gear`, `old`: what is their own on that outfit), and the same fields as a `soul`.
 - `extras`: people of the scenery, who do not move. `experts` `{subject: id}`: who to send a question to.
-- `sayings`: what anyone here answers: `where`, `price`, `hungry`, `eaten`, `advice` `{day, golden, evening}`, `clothes`;
+- `sayings`: what anyone here answers: `where`, `price`, `hungry`, `eaten`, `advice` `{day, golden, evening, dawn}`, `clothes`;
   `host` and `hostEaten` for who keeps the warung. In a town with no warung, `feeds` is the neighbour who sells something to eat.
   Nobody is given a line with their own name in it.
 
@@ -84,6 +95,13 @@ Nobody here is anyone real, and nobody stands for a nation.
   (`web/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves.
 - `spots` `[[place or places, what one may do, x, z, facing, more]]`: where regulars settle. `@@stools` and `@@gym` are ready
   made. A town without spots has no regulars; it is played all the same.
+- `lines` `{name: [[x, z], …]}`: ways that rows and people follow, such as a promenade.
+- `rows`: what the town sets out along a line, as one plants trees or draws boats up: `what` (a model, a plant, or several to
+  take turns), `along` (a line, or its name) and `span` (from and to, in metres of it), `every`, `aside` (metres to its right,
+  from and to; negative to its left), `turn`, `loose`, `gaps`, `size`, `paint`, `room`, `afloat`, `over`: told at `setOut` in
+  `web/js/seafront.js`. What would stand in a house, on a way or in another thing is left out.
+- `promenade` `{line, wide, bikes, runners}`: who rides and runs along one of the `lines`: how many by day, in the low sun and
+  in the evening.
 - `clearings` `[[x, z, r]]`: kept free of trees and street things. `sacred` `[{x, z, hw, hd}]`: no vehicle, no fight.
   `solids` `[{x, z, r}]`: what one cannot walk through.
 

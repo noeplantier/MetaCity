@@ -20,6 +20,8 @@ import { SPORTSWEAR, WARDROBE } from './crowd.js';
 import { checkQuests } from './story-quests.js';
 import { SUBJECTS } from './souls.js';
 import { PLACE, tradable } from './economy.js';
+import { checkFront } from './seafront.js';
+import { checkPromenade } from './promenade.js';
 
 export const PARTS = ['city', 'places', 'people', 'scene', 'quests'];
 export const folder = id => `data/cities/${id.toLowerCase()}/`;
@@ -58,6 +60,7 @@ const spot = ([haunt, acts, x, z, face, more]) => ({ haunt, acts, x, z, face, ..
 /// The five files as one town.
 export function assemble({ city, places, people, scene, quests }) {
   const town = { ...city, quests, streets: Object.fromEntries(Object.entries(STREETS).map(([part, all]) => [part, { ...all, ...city.streets?.[part] }])), population: { visitors: 0.3, ...city.population } };
+  town.dawn = city.ambiance?.golden === 'dawn';                                               // it looks east: the low light is the morning's
   const all = places.places || [], neighbours = people.neighbours || [], open = p => p.store && { name: p.name, kind: p.kind, hours: p.hours, x: p.x, z: p.z, ...p.store, ...(['table', 'motors', 'gym'].includes(p.interaction) ? { [p.interaction]: true } : {}) };
 
   // the gym first: its desk is where its place is
@@ -91,6 +94,7 @@ export function assemble({ city, places, people, scene, quests }) {
   town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], sacred: scene.sacred || [], solids: scene.solids || [],
     people: (people.extras || []).map(({ who, ...e }) => e) };
   town.scene.props = (scene.sets || []).flatMap(set => set.things.flatMap(row => { const [name, x, z, yaw, accent] = row; return name[0] === '@' ? KITS[name.slice(1)](x, z, yaw, accent, town) : [thing(row)]; }));
+  town.scene.lines = scene.lines || {}; town.scene.rows = scene.rows || []; town.scene.promenade = scene.promenade || null;                                                          // set out by tidy.js, once the houses and the streets are known
   const rite = (town.events || []).find(e => e.procession);
   if (rite) town.scene.procession = { ...rite.procession, when: rite.when };
   town.scene.life = {
@@ -103,7 +107,9 @@ export function assemble({ city, places, people, scene, quests }) {
 // ------------------------------------------------------------------------------------------------ is it sound?
 
 const number = v => typeof v === 'number' && Number.isFinite(v), text = v => typeof v === 'string' && v.trim().length > 0;
-const OUTFITS = Object.fromEntries([...WARDROBE, ...SPORTSWEAR].map(w => [w.id, w]));
+const OUTFITS = Object.fromEntries([...WARDROBE, ...SPORTSWEAR].map(w => [w.id, w])), HEX = /^#[0-9a-f]{6}$/i, VEHICLES = ['bike', 'jukung', 'speedboat', 'scooter', 'kayak'];
+/// What a regular may wear otherwise than their outfit has it.
+const colour = v => HEX.test(v), WEAR = { top: colour, bottom: colour, accent: colour, hairColor: colour, gear: v => ['cap', 'hat', 'bandana', 'udeng'].includes(v), old: v => v === true };
 /// The trades that have gestures of their own (characters.js), and the parts of the scenery one may drive away (drive.js).
 const GESTURES = ['elder', 'vendor', 'guide', 'youth', 'fisher', 'shaper', 'leader'], LEFT = new Set(['scooter', 'parked_van']);
 
@@ -119,9 +125,13 @@ export function check(parts, known = null) {
   say(city.land in LANDS, `city: land is one of ${Object.keys(LANDS)}`);
   const c = city.coast;
   say(!c || Array.isArray(c.line) !== Array.isArray(c.sea) && [c.sand, c.surf].every(v => number(v) && v >= 0) && FACES.includes(c.faces), 'city: the coast is a line or a point at sea, has so much surf and so much sand, and faces somewhere');
+  say(!c || (c.reef === undefined || c.reef >= 60 && c.reef <= 900) && (c.tone === undefined || HEX.test(c.tone)) && (c.piers || []).every(l => l.length > 1 && l.every(p => p.length === 2 && p.every(number))), 'city: the reef lies so many metres out, the sand has a colour, what one walks out on is a line');
   if (c?.line) say(c.line.length > 1 && c.line.every((p, i) => p.every(number) && (!i || p[0] > c.line[i - 1][0])), 'city: the shoreline runs north to south');
   const l = city.ambiance || {};
   say(SKIES.includes(l.light) && l.tint?.length === 4 && l.tint.every(number) && Array.isArray(l.sound), 'city: a light, a tint, sounds');
+  say([undefined, 'golden', 'dawn'].includes(l.golden), 'city: the low sun is the evening’s (golden) or the morning’s (dawn)');
+  const ridge = city.horizon || [];
+  say(ridge.length <= 24 && ridge.every((p, i) => p.length === 2 && p.every(number) && p[0] >= 0 && p[0] <= 360 && p[1] >= 0 && p[1] <= 10 && (!i || p[0] > ridge[i - 1][0])), 'city: the horizon is 24 points at most, [bearing, degrees high], the bearings going up');
   for (const [name, all] of Object.entries(STREETS)) {
     for (const k of Object.keys(all)) say(number(city.streets?.[name]?.[k]) && city.streets[name][k] >= 0, `city: streets.${name}.${k} is a number`);
     for (const k of Object.keys(city.streets?.[name] || {})) say(k in all, `city: streets.${name} knows no ${k}`);
@@ -135,6 +145,7 @@ export function check(parts, known = null) {
   const folk = new Set(), ids = new Set(), haunts = new Set(), once = new Set();
   for (const p of [...(people.neighbours || []), ...(people.regulars || [])]) { say(text(p.id) && !folk.has(p.id) && text(p.name), `people: ${p.id} is there once, with a name`); folk.add(p.id); }
   for (const p of places.places || []) {
+    say(p.called === undefined || Array.isArray(p.called) && p.called.length > 0 && p.called.every(text), `place ${p.id}: what else it is called`);
     const at = `place ${p.id}: `;
     say(text(p.id) && !ids.has(p.id), at + 'an id of its own'); ids.add(p.id); if (p.haunt) haunts.add(p.id);
     say(text(p.name), at + 'a name');
@@ -143,7 +154,7 @@ export function check(parts, known = null) {
     say(inside(p.gym || p), at + 'inside the area');
     say(Array.isArray(p.shown) && p.shown.every(s => SHOWN.includes(s)), at + 'where it is told of');
     say(p.hours === null || p.hours?.length === 2 && p.hours.every(h => number(h) && h >= 0 && h <= 24) && p.hours[0] !== p.hours[1], at + 'hours as [from, to], or null when they are not known');
-    say(p.source === 'game' || /^osm:(way|relation|node)\/\d+$/.test(p.source || ''), at + 'made up (game), or in OpenStreetMap (osm:way/…)');
+    say(p.source === 'game' || /^osm:(way|relation|node)\/\d+$/.test(p.source || '') || /^https:\/\/\S+$/.test(p.source || '') && p.geo?.length === 2 && p.geo.every(number), at + 'made up (game), in OpenStreetMap (osm:way/…), or published with its latitude and longitude (https://…, geo)');
     if (PLAYS.includes(p.interaction)) { say(number(p.r) && p.r > 1, at + 'how near one must be'); say(!once.has(p.interaction), at + `one place to ${p.interaction} a town`); once.add(p.interaction); }
     if (p.interaction === 'gym') say(p.gym && number(p.gym.yaw), at + 'where the hall stands');
     if (['store', 'table', 'motors', 'gym'].includes(p.interaction)) say(p.store && folk.has(p.store.keeper) && text(p.store.what) && text(p.store.text) && number(p.store.r) && p.store.dear > 0 && (!p.store.r || text(p.store.label)), at + 'a keeper who lives here, what it sells, its prices');
@@ -151,8 +162,9 @@ export function check(parts, known = null) {
     if (p.interaction === 'motors') say(p.store?.stand?.length === 3 && p.store.stand.every(number), at + 'where a scooter is shown');
     for (const who of [...(p.store?.staff || []), ...(p.store?.coach ? [p.store.coach] : [])]) say(folk.has(who), at + `${who} does not live here`);
   }
-  for (const [from, to, what, giver, taker] of places.errands || []) say(ids.has(from) && ids.has(to) && from !== to && [what, giver, taker].every(text), `errand ${what}: from one place to another, from someone to someone`);
-  for (const [id, v] of Object.entries(places.vehicles || {})) say(['bike', 'jukung', 'speedboat', 'scooter'].includes(v[0]) && v.slice(1, 4).every(number) && /^#[0-9a-f]{6}$/i.test(v[4]), `vehicle ${id}`);
+  const listed = new Set((places.places || []).filter(p => p.shown?.includes('phone')).map(p => p.id));
+  for (const [from, to, what, giver, taker] of places.errands || []) say(listed.has(from) && listed.has(to) && from !== to && [what, giver, taker].every(text), `errand ${what}: from one place of the phone to another, from someone to someone`);
+  for (const [id, v] of Object.entries(places.vehicles || {})) say(VEHICLES.includes(v[0]) && v.slice(1, 4).every(number) && HEX.test(v[4]) && (v[5] === undefined || Number.isSafeInteger(v[5].hire) && v[5].hire > 0 && folk.has(v[5].from)), `vehicle ${id}: a kind, a place, a colour, and when it is for hire a price and someone who lives here`);
 
   for (const n of people.neighbours || []) {
     const at = `neighbour ${n.id}: `;
@@ -165,10 +177,11 @@ export function check(parts, known = null) {
     if (n.fuel) say(n.fuel.reach > 0 && typeof n.fuel.boat === 'boolean' && text(n.fuel.out), at + 'fuel');
     if (n.soul) say(n.soul.temper?.length === 4 && text(n.soul.job) && text(n.soul.does), at + 'who they are');
   }
-  for (const r of people.regulars || []) say(r.haunt?.length === 3 && r.haunt.every(h => haunts.has(h)) && OUTFITS[r.outfit] && r.temper?.length === 4 && text(r.job) && text(r.does), `regular ${r.id}: three haunts of the town, an outfit, a temper`);
+  for (const r of people.regulars || []) say(r.haunt?.length === 3 && r.haunt.every(h => haunts.has(h)) && OUTFITS[r.outfit] && r.temper?.length === 4 && text(r.job) && text(r.does) && Object.entries(r.wear || {}).every(([k, v]) => WEAR[k]?.(v)), `regular ${r.id}: three haunts of the town, an outfit, a temper`);
   for (const p of [...(people.neighbours || []).map(n => ({ id: n.id, ties: n.soul?.ties })), ...(people.regulars || [])]) for (const other of Object.keys(p.ties || {})) say(folk.has(other), `people: ${p.id} knows ${other}, who does not live here`);
   for (const [subject, who] of Object.entries(people.experts || {})) say(SUBJECTS.includes(subject) && folk.has(who), `people: ${who} knows most about ${subject}`);
   say(people.sayings?.feeds === undefined || (people.neighbours || []).some(n => n.id === people.sayings.feeds && n.shop), `people: ${people.sayings?.feeds} feeds people, with something to sell`);
+  say(l.golden !== 'dawn' || !people.sayings?.advice || people.sayings.advice.dawn?.length, 'people: sayings.advice.dawn, what to do while the sun rises');
   for (const p of [...(people.neighbours || []).map(n => n.soul && { id: n.id, ...n.soul }).filter(Boolean), ...(people.regulars || [])]) say([...(p.likes || []), ...(p.bores || []), ...Object.keys(p.about || {})].every(s => SUBJECTS.includes(s)), `people: ${p.id} speaks of things everyone has a word for`);
   for (const e of people.extras || []) say(inside(e) && number(e.heading) && text(e.clip) && e.tone && text(e.who?.what), `extra at ${e.x}, ${e.z}`);
 
@@ -190,5 +203,6 @@ export function check(parts, known = null) {
     say(row[1]?.length && row.slice(2, 5).every(number), `scene: a spot at ${row[0]}`);
     for (const who of row[5]?.who || []) say(folk.has(who), `scene: a spot kept for ${who}, who does not live here`);
   }
+  bad.push(...checkFront(city.beach, scene.rows, scene.lines), ...checkPromenade(scene.promenade, scene.lines));
   return [...bad, ...checkQuests(quests, (people.neighbours || []).map(n => n.id)).map(words => 'quests: ' + words)];
 }

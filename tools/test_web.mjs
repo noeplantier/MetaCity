@@ -18,10 +18,14 @@ import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/js/coast.js';
 import { beer, CEILING, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
 import { Story } from '../web/js/story.js';
-import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
+import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
 import { fineShapes } from '../web/js/refine.js';
 import { PLANTS, plant as growShape } from '../web/js/wild.js';
-import { GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
+import { Drive, GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
+import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/js/bicycle.js';
+import { SEA_PROPS } from '../web/js/seaware.js';
+import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/js/seafront.js';
+import { Promenade, beside, checkPromenade } from '../web/js/promenade.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
 import { dressed, personShape, gait, posture, skeleton } from '../web/js/characters.js';
 import { EASY, RUN, Steps, cycle, measured } from '../web/js/gait.js';
@@ -112,7 +116,7 @@ test('every model is within its budget', () => {
   for (const name of models()) {
     const file = fs.readFileSync(path.join(WEB, 'assets', 'models', name + '.glb'));
     const { json, bin } = parseGLB(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
-    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : /^(jukung|lantern_post|terrace|gebogan|tedung_hand|basket_.*)$/.test(name) ? 'close' : 'prop';
+    const kind = name.endsWith('_far') ? 'far' : /^(man|woman)(_|$)/.test(name) ? 'character' : /^(jukung|jukung_beached|lantern_post|terrace|gebogan|tedung_hand|basket_.*)$/.test(name) ? 'close' : 'prop';
     const triangles = json.meshes.flatMap(m => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);
     assert.ok(triangles <= BUDGETS[kind].triangles && triangles >= (BUDGETS[kind].least || 0), `${name}: ${triangles} triangles`);
     assert.ok(file.length <= BUDGETS[kind].bytes, `${name}: ${file.length} bytes`);
@@ -279,10 +283,10 @@ test('the night changes nothing by day or by golden hour', () => {
 
 test('the cinema colours: teal shadows, warm lights, and no colour turned inside out', () => {
   for (const [name, look] of Object.entries(LOOKS)) {
-    const dark = graded([0.15, 0.15, 0.15], look), mid = graded([0.5, 0.5, 0.5], look), bright = graded([0.85, 0.85, 0.85], look);
-    assert.ok(dark[2] > dark[0] + 0.02, `${name}: shadows lean blue-green`);
-    assert.ok(mid[0] > mid[2] + 0.03, `${name}: middle tones are warm`);
-    assert.ok(bright[0] > bright[2] + 0.05, `${name}: lights are warm`);
+    const dark = graded([0.15, 0.15, 0.15], look), mid = graded([0.5, 0.5, 0.5], look), bright = graded([0.85, 0.85, 0.85], look), much = name === 'dawn' ? 0.5 : 1;       // the morning's colours are the quieter ones
+    assert.ok(dark[2] > dark[0] + 0.02 * much, `${name}: shadows lean blue-green`);
+    assert.ok(mid[0] > mid[2] + 0.03 * much, `${name}: middle tones are warm`);
+    assert.ok(bright[0] > bright[2] + 0.05 * much, `${name}: lights are warm`);
     let last = -1;
     for (let i = 0; i <= 32; i++) {
       const y = luma(graded([i / 32, i / 32, i / 32], look));
@@ -300,7 +304,8 @@ test('the finishing is for the golden hour and the evening only', () => {
   const renderer = read('js/renderer.js');
   assert.match(renderer, /const film = scene && \(this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
   assert.match(renderer, /if \(film\) this\.develop\(film\);/);
-  assert.deepEqual(Object.keys(GRADES).sort(), ['evening', 'golden']);
+  assert.deepEqual(Object.keys(GRADES).sort(), ['dawn', 'evening', 'golden']);
+  assert.deepEqual([Object.keys(LOOKS).sort(), Object.keys(SKIES).sort()], [Object.keys(GRADES).sort(), Object.keys(GRADES).sort()], 'each sky with its colours and its finishing');
   assert.match(renderer, /this\.looks\[mood\] \|\|= this\.lookTexture\(mood\)/);
   assert.match(renderer, /c = texture\(uLook, /);                                   // the table is read, not only made
 });
@@ -328,7 +333,7 @@ function placed(scene) {
   const flat = { things: {}, trees: new Float32Array(0), posts: new Float32Array(0), ground: () => 0 }, ways = new Obstacles(flat), feet = {};
   for (const p of scene.props) {
     if (p.area || p.y > 0.3 || LEFT[p.model]) continue;
-    const file = path.join(WEB, 'assets/models', p.model + '.glb'), made = { ...ENV_PROPS, ...PLACE_PROPS }[p.model];
+    const file = path.join(WEB, 'assets/models', p.model + '.glb'), made = { ...ENV_PROPS, ...PLACE_PROPS, ...SEA_PROPS }[p.model];
     if (!feet[p.model]) {
       if (!made && !fs.existsSync(file)) continue;                    // a plant: wild.js grows it
       const model = made ? made() : decodeModel(new Uint8Array(fs.readFileSync(file)).buffer);
@@ -394,9 +399,9 @@ test('a placed thing is drawn when one of its copies is near, wherever the other
   for (const x of [300, 800, -200]) assert.ok(!layer.shown(crates, [x, 2, 0]), `from ${x}`);
 });
 
-const lit = (evening, golden) => {
+const lit = (evening, golden, low) => {
   const scene = { mood: { elevation: 40, azimuth: 200, sun: '#fff2d0', zenith: '#4a8ad8', horizon: '#c8dcea', bounce: '#8a8a70' },
-    profile: { atmosphere: { depthDensity: 0.0003, hazeWarmth: 0.2 }, facade: { emissive: 0.1 } }, look: { atmo: [0, 1, 0, 0], depth: [0.0003, 0.008] } };
+    profile: { atmosphere: { depthDensity: 0.0003, hazeWarmth: 0.2 }, facade: { emissive: 0.1 } }, look: { atmo: [0, 1, 0, 0], depth: [0.0003, 0.008] }, low };
   Renderer.prototype.applyLighting.call({ scene, evening }, golden);
   return scene;
 };
@@ -421,6 +426,10 @@ test('golden hour and evening have painted skies of their own, and thicker air',
   const [r, , b] = SKIES.evening.top;
   assert.ok(b > r * 4, 'the evening zenith is navy');
   assert.ok(SKIES.golden.low[0] > SKIES.golden.low[2] * 2, 'the golden horizon is warm');
+  const dawn = lit(false, true, 'dawn'), dusk = lit(false, true);
+  assert.equal(dawn.painting, SKIES.dawn); assert.ok(dawn.sun[0] > 0.8 && dusk.sun[0] < -0.8, 'the morning’s sun is in the east, the evening’s in the west');
+  assert.ok(luma(dawn.zenith) > luma(dusk.zenith) * 1.5 && SKIES.dawn.haze < SKIES.golden.haze, 'and the air is clearer');
+  assert.equal(lit(true, false, 'dawn').painting, SKIES.evening); assert.equal(lit(false, false, 'dawn').painting, null, 'by day it changes nothing');
 });
 
 test('a painted colour comes through the tone curve as it was given', () => {
@@ -620,7 +629,7 @@ test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without l
 // ---------------------------------------------------------------------------------- driving (js/drive.js)
 
 const OPEN = { solid: () => false, grip: () => GRIP.road, limit: () => Infinity, deep: () => true, swell: () => 0 };
-const LAND = ['scooter', 'bike', 'car', 'minibus'], AFLOAT = ['jukung', 'speedboat'];
+const LAND = ['scooter', 'bike', 'car', 'minibus'], AFLOAT = ['jukung', 'speedboat', 'kayak'];
 /// Drives for `seconds` at `fps` and returns the vehicle.
 function ride(type, input, seconds, env = {}, { fps = 60, from = {} } = {}) {
   const m = Object.assign(machine(type, 0, 0, 0), from), all = { ...OPEN, ...env };
@@ -1431,9 +1440,9 @@ test('a way goes round what stands there, a little at a time, and there may be n
 });
 
 /// The town's people over a bare ground where only what stands there is in the way.
-function townsfolk(at, { sky = 'day', dice = seeded(3) } = {}) {
-  const { scene, npcs } = TOWNS.Canggu, { ways } = placed(scene), s = { x: at[0], z: at[1] };
-  const story = { town: TOWNS.Canggu, s, sky, heading: 0, speed: 0, open: (x, z) => ways.hit(x, z, 0.25) === null, w: { ground: () => 0 }, crowd: npcs.map(n => ({ ...n, heading: n.heading || 0, speed: 0, phase: 0 })), drunk: { b: 0 }, stage: { extras: [], walkers: [], company: { passers: [], strangers: () => [] } } };
+function townsfolk(at, { sky = 'day', dice = seeded(3), town = 'Canggu' } = {}) {
+  const { scene, npcs } = TOWNS[town], { ways } = placed(scene), s = { x: at[0], z: at[1] };
+  const story = { town: TOWNS[town], s, sky, heading: 0, speed: 0, open: (x, z) => ways.hit(x, z, 0.25) === null, w: { ground: () => 0 }, crowd: npcs.map(n => ({ ...n, heading: n.heading || 0, speed: 0, phase: 0 })), drunk: { b: 0 }, stage: { extras: [], walkers: [], company: { passers: [], strangers: () => [] } } };
   let now = 0;
   story.bonds = new Bonds(social(), () => now); story.folk = new Folk(Object.assign(story, { toast() {}, ui() {}, save() {}, gain: () => [], quest: () => null }));
   story.lives = new Lives(story, dice);
@@ -1786,7 +1795,7 @@ const clone = v => JSON.parse(JSON.stringify(v)), inWeb = (...at) => path.join(W
 test('each town of the story is a folder of five files with nothing wrong in them, and what would be wrong is found', () => {
   const folders = fs.readdirSync(inWeb('data', 'cities'), { withFileTypes: true }).filter(d => d.isDirectory());
   assert.deepEqual(folders.map(d => d.name).sort(), IDS.map(id => id.toLowerCase()).sort());
-  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE].flatMap(Object.keys)]);
+  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS].flatMap(Object.keys)]);
   for (const id of IDS) {
     assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), PARTS.map(p => p + '.json').sort(), id);
     assert.deepEqual(check(partsOf(id), known), [], id); assert.equal(TOWNS[id].id, id);
@@ -1810,6 +1819,19 @@ test('each town of the story is a folder of five files with nothing wrong in the
   wrong('Canggu', p => { p.people.regulars[0].haunt[0] = 'nowhere'; }, /three haunts/);
   wrong('Kuta', p => { p.scene.sets.push({ place: null, things: [['spaceship', 1, 1]] }); }, /no model spaceship/);
   wrong('Canggu', p => { const all = p.scene.sets.flatMap(s => s.things).filter(t => t[0] === 'scooter'); all[1][5].id = all[0][5].id; }, /an id of its own/);
+  wrong('Sanur', p => { p.city.coast.reef = 12; }, /the reef lies/);
+  wrong('Sanur', p => { p.city.coast.piers[0].length = 1; }, /walks out on is a line/);
+  wrong('Sanur', p => { p.city.ambiance.golden = 'noon'; }, /low sun/);
+  wrong('Sanur', p => { p.city.horizon.reverse(); }, /bearings going up/);
+  wrong('Sanur', p => { p.city.beach.shade = 3; }, /share of the parasols/);
+  wrong('Sanur', p => { delete p.people.sayings.advice.dawn; }, /while the sun rises/);
+  wrong('Sanur', p => { p.people.regulars.find(r => r.wear).wear.shoes = '#ffffff'; }, /an outfit/);
+  wrong('Sanur', p => { Object.values(p.places.vehicles).find(v => v[5])[5].from = 'nobody'; }, /for hire a price and someone/);
+  wrong('Sanur', p => { p.places.places.find(q => q.called).called = []; }, /what else it is called/);
+  wrong('Sanur', p => { delete p.places.places.find(q => q.geo).geo; }, /latitude and longitude/);
+  wrong('Sanur', p => { p.places.places.find(q => q.id === p.places.errands[0][0]).shown = ['talk']; }, /one place of the phone/);
+  wrong('Sanur', p => { p.scene.rows[0].along = 'nowhere'; }, /something to set out, a line/);
+  wrong('Sanur', p => { p.scene.promenade.line = 'nowhere'; }, /follows one of the lines/);
 });
 
 /// A module without its comments.
@@ -1834,6 +1856,10 @@ test('a place that is not made up is where OpenStreetMap has it, under the same 
     let real = 0;
     for (const p of Object.values(TOWNS[id].places)) {
       if (p.source === 'game') continue;
+      if (p.source.startsWith('https:')) {                             // published by somebody else, as a latitude and a longitude
+        const { anchorLatitude: lat, anchorLongitude: lon } = d, x = (p.geo[1] - lon) * 111320 * Math.cos(lat * Math.PI / 180), z = (lat - p.geo[0]) * 111320;
+        assert.ok(Math.hypot(x - p.x, z - p.z) < 40, `${id}: ${p.name} is ${Math.hypot(x - p.x, z - p.z).toFixed(0)} m from where ${p.source} has it`); real++; continue;
+      }
       const e = osm.get(p.source.split('/')[1]); assert.ok(e, `${id}: ${p.name}, ${p.source} is not in the district`); real++;
       const n = e.points.length, away = Math.min(...e.points.map((a, i) => { const b = e.points[(i + 1) % n]; if (!e.closed && i === n - 1) return Infinity; const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - p.x, a[1] + dz * t - p.z); }));
       const inside = e.closed && e.points.reduce((c, a, i) => { const b = e.points[(i + n - 1) % n]; return (a[1] > p.z) !== (b[1] > p.z) && p.x < (b[0] - a[0]) * (p.z - a[1]) / (b[1] - a[1]) + a[0] ? !c : c; }, false);
@@ -1845,7 +1871,7 @@ test('a place that is not made up is where OpenStreetMap has it, under the same 
 });
 
 test('the coast of a town: which way the sea is, how far, and a river is not the sea', () => {
-  for (const [side, [x, z]] of Object.entries(SEAWARD)) assert.ok(Math.hypot(x, z) === 1 && FACES.includes(side));
+  for (const [side, [x, z]] of Object.entries(SEAWARD)) assert.ok(Math.abs(Math.hypot(x, z) - 1) < 1e-12 && FACES.includes(side));
   const ring = (...p) => p, sea = ring(100, -500, 1500, -500, 1500, 500, 100, 500), river = ring(-300, -6, 101, -6, 101, 6, -300, 6), pond = ring(-140, -220, -100, -220, -100, -180, -140, -180);
   const flat = [...sea, ...river, ...pond], water = { points: Float32Array.from(flat), rings: [0, 4, 8] }, area = { minX: -300, maxX: 160, minZ: -300, maxZ: 300 };
   const c = new Coast({ faces: 'east', surf: 4, sand: 30, sea: [600, 100] }, area, water), about = (a, b, by = 4) => Math.abs(a - b) <= by;
@@ -1893,4 +1919,134 @@ test('the towns are not equally busy: Kuta and Canggu are the untidy ones, Sanur
   for (const id of IDS) if (id !== 'Sanur') assert.ok(mess('Sanur') < mess(id), `Sanur is less tidy than ${id}`);
   assert.ok(mess('Kuta') > mess('Seminyak') && mess('Canggu') > mess('Sanur') * 1.5 && new Set(IDS.map(busy)).size === IDS.length);
   const plain = { ...clone(partsOf('Kuta')) }; delete plain.city.streets.living.dogs; assert.equal(assemble(plain).streets.living.dogs, STREETS.living.dogs, 'what a town does not say is what the engine does by itself');
+});
+
+// ------------------------------------------------------------------------------------------------ a seafront
+
+/// A town's district as the page builds it, without a browser: { geo, ground, water }.
+async function district(id) {
+  const [{ tidy }, { reserved }, { getLookProfile }] = await Promise.all(['tidy', 'disorder', 'look'].map(n => import(`../web/js/${n}.js`))), town = TOWNS[id];
+  const box = vm.createContext({ module: { exports: {} }, console, performance }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js'), box);
+  const b = fs.readFileSync(inWeb('data', id + '.bin')), geo = box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', JSON.parse(read(`data/${id}.json`)).pois, getLookProfile('denpasar', id), true), ground = () => 0;
+  tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines });
+  return { town, geo, ground, coast: new Coast(town.coast, town.area, geo.water) };
+}
+
+test('the things of the seafront and the bicycle: whole, on the ground, light enough, and lighter still from afar', () => {
+  const size = {};
+  for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BICYCLE })) {
+    const m = make(), p = m.position; let low = Infinity, high = -Infinity; size[name] = m.index.length / 3;
+    for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]); }
+    assert.ok(p.every(Number.isFinite) && m.color.every(Number.isFinite) && size[name] > 0 && size[name] < 21800, `${name}: ${size[name]} triangles`);
+    if (!['ride_wheel', 'ride_crank', 'ride_bike'].includes(name)) assert.ok(low > -0.1 && low < 0.06 && high < 3.4, `${name} stands from ${low.toFixed(2)} to ${high.toFixed(2)} m`);
+  }
+  assert.ok(size.groyne_far < size.groyne / 3 && size.ride_bike_far < (size.ride_bike + 2 * size.ride_wheel + size.ride_crank) / 10);
+  // the wheels stand on the road wherever the bicycle goes, and turn as far as it has gone
+  assert.ok(Math.abs(CADENCE * GEAR * 0.33 - 1) < 1e-9, 'a wheel slides on the road');
+  for (const h of [0, 0.7, 2.5, -1.9]) for (const roll of [0, 0.2]) {
+    const [body, front, back, pedals, ...rest] = bicycle({ x: 10, y: 1, z: -4, h, roll, turned: 3, away: 5 }), on = w => (w.x - 10) * Math.sin(h) - (w.z + 4) * Math.cos(h);
+    assert.ok(!rest.length && Math.abs(front.y - 1 - 0.33 * Math.cos(roll)) < 1e-9 && Math.abs(on(front) - 0.56) < 1e-9 && Math.abs(on(back) + 0.5) < 1e-9 && on(pedals) > on(back) && front.pitch > body.pitch, `heading ${h}, leaning ${roll}`);
+  }
+  assert.deepEqual(bicycle({ x: 0, y: 0, z: 0, h: 0, away: 60 }).map(p => p.name), ['ride_bike_far']);
+});
+
+test('what a town sets out along a line: in turn, a little uneven, the same each time; and what it has not is not there', () => {
+  assert.deepEqual(stretch([[0, 0], [10, 0], [10, 10]], [5, 15]), [[5, 0], [10, 0], [10, 5]]); assert.deepEqual(stretch([[0, 0], [10, 0]]), [[0, 0], [10, 0]]);
+  const rows = [{ what: ['kelapa', 'bench_sea'], along: 'path', span: [10, 90], every: 10, aside: [4, 6], loose: 0.5 }, { what: 'jukung_beached', along: [[0, 0], [0, 30]], every: 10, aside: [-3, -3], turn: 0.4, paint: ['#ffffff'], afloat: true }], out = setOut(rows, { path: [[0, 0], [100, 0]] });
+  assert.deepEqual(out, setOut(rows, { path: [[0, 0], [100, 0]] }), 'the same town twice'); assert.equal(out.length, 11);
+  const [walk, boats] = [out.slice(0, 8), out.slice(8)];
+  assert.ok(walk.every((p, i) => (i % 2 ? p.model === 'bench_sea' : p.plant === ROWED.kelapa) && p.x > 10 && p.x < 90 && p.z >= 4 && p.z <= 6), 'to the right of a way east is the south');
+  assert.ok(new Set(walk.map(p => (p.x % 10).toFixed(2))).size > 5, 'as if by hand'); assert.ok(boats.every(p => Math.abs(p.x - 3) < 1e-9 && p.afloat && p.accent === '#ffffff' && Math.abs(Math.sin(p.yaw - Math.PI - 0.4)) < 1e-9), 'to the left of a way south is the east, and a boat looks along its bow');
+  assert.equal(setOut([{ ...rows[0], gaps: 1 }], { path: [[0, 0], [100, 0]] }).length, 0);
+  const shade = new Float32Array(Array.from({ length: 400 }, (_, i) => [i * 3.1, 0, i % 7, 1, 0, 1, 0]).flat()), all = { shade, boards: shade, wall: shade }, left = thinned(all, { none: ['boards'], shade: 0.35 });
+  assert.ok(!('boards' in left) && 'boards' in all && left.wall === shade && Math.abs(left.shade.length / shade.length - 0.35) < 0.08, 'a third of the parasols, and nobody else’s list is touched');
+});
+
+test('Sanur by the sea: boats on the sand and boats afloat, trees and lamps beside the promenade, and nothing on it', async () => {
+  const { town, geo, coast } = await district('Sanur'), line = town.scene.lines.promenade, { pick } = geo, half = town.scene.promenade.wide / 2; assert.ok(coast.known && coast.reef > 0);
+  const indoors = (x, z) => { for (let r = 0; r + 1 < pick.starts.length; r++) { let c = false; for (let k = pick.starts[r], e = pick.starts[r + 1], p = e - 1; k < e; p = k++) { const ax = pick.coords[k * 2], az = pick.coords[k * 2 + 1], bx = pick.coords[p * 2], bz = pick.coords[p * 2 + 1]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } if (c) return true; } return false; };
+  const of = name => geo.rows.filter(p => p.model === name), boats = of('jukung_beached'), up = boats.filter(p => !p.afloat), out = boats.filter(p => p.afloat);
+  assert.ok(up.length > 25 && out.length > 25 && of('lamp_path').length > 25 && of('bench_sea').length > 15 && of('groyne').length > 15, JSON.stringify(Object.groupBy(geo.rows, p => p.model), (k, v) => (Array.isArray(v) ? v.length : v)));
+  for (const p of up) assert.ok(coast.off(p.x, p.z) < 0, `a beached boat is in the water at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`); for (const p of out) assert.ok(coast.off(p.x, p.z) > 3 && !coast.pier(p.x, p.z, 4), `a boat afloat is aground at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+  for (const p of geo.rows) if (!p.afloat && !p.over) assert.ok(beside(line, p.x, p.z)[1] > half + 0.2 && !indoors(p.x, p.z), `${p.model} on the promenade or indoors, at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+  const A = town.area; let near = 0; for (let i = 0; i < geo.trees.length; i += 7) { const [x, , z] = geo.trees.subarray(i, i + 3); if (x < A.minX || x > A.maxX || z < A.minZ || z > A.maxZ) continue; const [, d] = beside(line, x, z); if (d < 9) near++; assert.ok(d > half, `a trunk on the promenade at ${x.toFixed(1)}, ${z.toFixed(1)}: ${d.toFixed(2)} m from its middle`); }
+  assert.ok(near > 200, `${near} trees along the promenade`); for (const name of ['boards', 'surfer', 'rider', 'jukung']) assert.ok(!geo.props[name], `${name} on this beach`);
+  // on foot: from the promenade to the end of each groyne, the sea on either side; and the start is on dry land
+  assert.ok(coast.dry(town.start.x, town.start.z)); for (const pier of town.coast.piers) for (let i = 1; i < pier.length; i++) { const [ax, az] = pier[i - 1], [bx, bz] = pier[i]; for (let u = 0; u <= 1; u += 0.02) assert.ok(coast.dry(ax + (bx - ax) * u, az + (bz - az) * u)); }
+  const [ex, ez] = town.coast.piers[0].at(-1), [px, pz] = town.coast.piers[0].at(-2), l = Math.hypot(ex - px, ez - pz), n = [-(ez - pz) / l, (ex - px) / l]; for (const s of [-1, 1]) assert.ok(!coast.dry(ex + n[0] * 1.6 * s, ez + n[1] * 1.6 * s) && coast.pier(ex + n[0] * 1.6 * s, ez + n[1] * 1.6 * s, 2.6), 'one falls off its side');
+  const { ways } = placed(town.scene); for (const s of town.scene.life.spots) { assert.ok(coast.dry(s.x, s.z), `someone would stand in the sea at ${s.x}, ${s.z} to ${s.acts[0]}`); if (!s.seat && !s.fixed) assert.equal(ways.hit(s.x, s.z, 0.25), null, `nobody can stand at ${s.x}, ${s.z} to ${s.acts[0]}`); }
+  for (const [name, v] of Object.entries(town.vehicles)) if (TYPES[v[0]].boat) assert.ok(coast.off(v[1], v[2]) > 1 - coast.surf, `${name} is on dry land`); else assert.ok(coast.dry(v[1], v[2]), `${name} is in the water`);
+});
+
+test('along the promenade: they keep to their right, go round who stands there, stop for who speaks to them, and nobody appears close by', () => {
+  const line = [[0, 0], [260, 0], [520, 60]], rung = [], story = { open: () => true, w: { ground: () => 0 }, sound: { play: n => rung.push(n) } }, still = [{ x: 128, z: 1.2 }, { x: 150, z: -1.4 }], you = [140, 0.9];
+  const P = new Promenade(story, line, { wide: 4.6, bikes: [4, 4, 1], runners: [3, 4, 0] }, new Population(), seeded(8)), was = new Map(), dt = 1 / 30; let seen = 0, touched = 0, right = 0, stood = 0;
+  assert.deepEqual(beside(line, 130, 3), [130, 3]);
+  for (let k = 0; k < 240 / dt; k++) for (const p of P.step(dt, k * dt * 1000, you, 'golden', null, true, still)) {
+    const o = was.get(p.key), side = p.kind === 'bike' ? p.wheel : p.at; seen++;
+    if (o) assert.ok(Math.hypot(side.x - o[0], side.z - o[1]) < 0.4, 'someone leaps'); else if (k > 1) assert.ok(Math.hypot(side.x - you[0], side.z - you[1]) > 25, 'someone appears close by');
+    was.set(p.key, [side.x, side.z]); assert.ok(Math.abs(p.side) < 2.3 && Number.isFinite(p.at.heading), 'off the paving'); right += p.side > 0; stood += p.v < 0.2;
+    for (const s of [...still, { x: you[0], z: you[1] }]) if (Math.hypot(s.x - side.x, s.z - side.z) < 0.45) touched++;
+  }
+  assert.ok(seen / (240 / dt) > 5 && right / seen > 0.85 && stood / seen < 0.03 && touched / seen < 0.0003, `${(seen / 240 * dt).toFixed(1)} about, ${(right / seen * 100).toFixed(0)} % on their right, ${(stood / seen * 100).toFixed(1)} % standing, ${(touched / seen * 100).toFixed(2)} % touching`);
+  assert.ok(P.props([140, 2, 5]).some(p => p.name === 'ride_wheel') && rung.every(n => n === 'ring'));
+  const at = P.people.find(p => p.kind === 'run') || P.people[0], close = [at.at.x + 1, at.at.z + 1]; for (let k = 0; k < 90; k++) P.step(dt, 240000 + k * dt * 1000, close, 'golden', at.key, true, []);
+  assert.ok(at.v < 0.1 && at.more.gaze && (at.kind === 'bike' || at.state === 'talk'), 'stops and looks at who speaks'); for (let k = 0; k < 120; k++) P.step(dt, 243000 + k * dt * 1000, close, 'golden', null, true, []); assert.ok(at.v > 1, 'and goes on');
+  const evening = new Promenade(story, line, P.rules, new Population(), seeded(5)); evening.step(dt, 1000, you, 'evening'); assert.ok(evening.people.length <= 1); assert.equal(P.step(dt, 300000, [140, 400], 'golden').length, 0, 'nobody where nobody looks');
+  // the way is shut from edge to edge: they stop before it and turn round, rather than wait there for ever
+  const shut = new Promenade({ ...story, open: x => Math.abs(x - 170) > 1 }, line, P.rules, new Population(), seeded(3)), since = new Map(); let turned = 0;
+  for (let k = 0; k < 120 / dt; k++) for (const p of shut.step(dt, k * dt * 1000, you, 'golden', null, true, [])) {
+    const o = since.get(p.key) || { dir: p.dir, still: 0 }; o.still = p.v < 0.1 ? o.still + dt : 0; turned += o.dir !== p.dir; o.dir = p.dir; since.set(p.key, o);
+    assert.ok(o.still < 8, `${p.key} stands before it for good`); assert.ok(Math.abs((p.kind === 'bike' ? p.wheel : p.at).x - 170) > 0.6, `${p.key} goes through it`);
+  }
+  assert.ok(turned > 0, 'nobody met it');
+  assert.deepEqual(checkPromenade({ line: 'x', bikes: [1, 1, 1], runners: [1, 1, 1] }, {}).length, 1);
+});
+
+/// Sanur's fleet without a browser: its own coast, bare ground, `rupiah` in one's pocket.
+class Fleet extends Drive { dash() {} watch() { this.around = []; } }
+async function fleet({ rupiah = 100000, saved = null, at = [0, 0] } = {}) {
+  const { town, coast } = fleet.of ||= await district('Sanur'), told = [], eco = wallet(rupiah);
+  const s = { town, coast, s: { x: at[0], z: at[1], fleet: saved }, now: 0, heading: 0, cam: { yaw: 0 }, crowd: [], drunk: { b: 0 }, gone: new Set(), bazaar: { eco, ui() {} }, toast: t => told.push(t), close() {}, save() {}, solidAt: () => false, obstacles: { hit: () => null }, land: (x, z) => coast.dry(x, z), open: (x, z) => coast.dry(x, z),
+    w: { traffic: null, ground: () => 0, sea: (x, z) => coast.off(x, z) > 0, bounds: { minX: -1100, maxX: 1200, minZ: -2100, maxZ: 0 } }, npc: () => null };
+  return { d: new Fleet(s), s, eco, told, town };
+}
+
+test('for hire: the price is told, paid once and to the one who hires out; the save keeps it; without the money one stays on foot', async () => {
+  const { town } = await fleet(), hired = Object.entries(town.vehicles).filter(([, v]) => v[5]?.hire); assert.ok(hired.length >= 5 && hired.some(([, v]) => v[0] === 'kayak'));
+  for (const [id, [type, x, z, , , { hire, from }]] of hired) {
+    const { d, s, eco, told } = await fleet({ rupiah: 200000, at: [x + 0.7, z] }), v = d.fleet.get(id), o = d.offer(); assert.equal(o?.fee, hire, id);
+    d.board(v); assert.ok(eco.balance === 200000 - hire && d.riding === v && d.fee(v) === 0 && told.at(-1).includes(rp(hire)), id); const [kind, sum, who] = eco.s.log.at(-1); assert.ok(kind === 'ride' && sum === -hire && who === named(town, from), `${id}: ${who}`);
+    d.riding = d.moment = null; d.board(v); assert.equal(eco.balance, 200000 - hire, 'paid twice');
+    const kept = JSON.parse(JSON.stringify(d.dump())); assert.deepEqual(kept.paid, [id]); assert.equal((await fleet({ saved: kept })).d.fee(v), 0); assert.equal(s.s.fleet, null);
+  }
+  const [id] = hired[0], poor = await fleet({ rupiah: 1000 }); poor.d.board(poor.d.fleet.get(id)); assert.ok(!poor.d.riding && poor.eco.balance === 1000 && /Il te manque/.test(poor.told[0]));
+  const odd = await fleet({ saved: { on: null, at: {}, paid: ['scooter1', 'nothing', 7] } }); assert.equal(odd.d.paid.size, 0, 'only what is for hire'); assert.equal(odd.d.dump(), null); odd.d.paid.add(id); odd.d.reset(); assert.equal(odd.d.paid.size, 0);
+});
+
+test('a kayak: on the water, never up the beach nor through a groyne, at the pace of who paddles; its paddle is in their hands', async () => {
+  const { d, s, town } = await fleet({ rupiah: 500000 }), v = [...d.fleet.values()].find(q => q.m.type === 'kayak'), { m } = v, [end] = town.coast.piers.map(p => p.at(-1)); d.riding = v;
+  assert.ok(!d.solid(m.x, m.z) && d.solid(town.start.x, town.start.z) && d.solid(...end), 'water, a beach, rocks');
+  const home = [m.x, m.z], input = { go: 1, turn: 0 }; let most = 0;
+  for (const h of [0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6]) { Object.assign(m, machine('kayak', ...home, h)); for (let k = 0; k < 30 * 40; k++) { advance(m, 1 / 30, input, d.env); most = Math.max(most, m.v); assert.ok(s.coast.off(m.x, m.z) > 0 && !s.coast.pier(m.x, m.z, 2), `heading ${h}: at ${m.x.toFixed(1)}, ${m.z.toFixed(1)}`); } }
+  assert.ok(most > 2 && most <= TYPES.kayak.top + 0.01, `${most} m/s`); Object.assign(m, machine('kayak', ...home, 0));
+  const drawn = () => d.props([home[0], 2, home[1]]).filter(p => /^kayak/.test(p.name) && Math.hypot(p.x - m.x, p.z - m.z) < 1).map(p => p.name); assert.deepEqual(drawn(), ['kayak_bare']); const r = d.rider?.() || d.pose?.(); if (r) assert.equal(r.hold, 'hold_paddle'); d.riding = null; assert.deepEqual(drawn(), ['kayak']);
+});
+
+test('people name a place by other words than its sign, are where they are said to be, and wear what is theirs', () => {
+  for (const town of Object.values(TOWNS)) { const told = shown(town, 'talk'), names = Object.fromEntries(told.map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])); for (const p of told) for (const word of p.called || []) assert.equal(understand(`Où est ${word} ?`, {}, town.name, names).place, p.id, `${town.id}: ${word}`); }
+  const { lives } = townsfolk([40, -1270], { town: 'Sanur', sky: 'golden' }), life = TOWNS.Sanur.scene.life, stall = life.haunts.warung, beach = life.haunts.plage; assert.ok(stall && beach);
+  const p = lives.regulars[0]; Object.assign(p, { mode: 'do', act: 'idle', spot: null, talk: null }); Object.assign(p.b, { x: stall.x, z: stall.z }); assert.equal(lives.whereabouts(p).place, stall.name, 'at the stall, not on the beach it stands by');
+  const inside = Object.values(life.haunts).filter(h => Math.hypot(h.x - p.b.x, h.z - p.b.z) < h.r); assert.ok(inside.every(h => h.r >= stall.r)); p.b.x += 5000; assert.equal(lives.whereabouts(p).place, null);
+  for (const r of TOWNS.Sanur.regulars) if (r.wear) { const { npc } = lives.find(r.id), dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit).tone; assert.ok(npc.wear.top === r.wear.top && npc.tone.top === dress.top && npc.tone.hairColor === (r.wear.hairColor || dress.hairColor), `${r.id}: the shared body keeps its cloth, theirs is dyed`); }
+});
+
+test('the people of Sanur live on their own through a dawn: they fish, stretch, pray, sell and talk', t => {
+  let throws = seeded(23); t.mock.method(Math, 'random', () => throws()); const did = new Set();
+  for (const at of [[60, -1280], [300, -1450]]) { const { lives, live } = townsfolk(at, { town: 'Sanur', sky: 'golden', dice: seeded(at[0]) }); let twice = 0; live(150, () => { for (const p of lives.people) if (p.mode === 'do') did.add(p.act); const spots = lives.people.filter(p => p.mode === 'do' && p.spot).map(p => p.spot); twice += new Set(spots).size !== spots.length; }); assert.equal(twice, 0, 'two people on one spot'); }
+  for (const act of ['fish', 'stretch', 'pray', 'sell', 'sea', 'chat']) assert.ok(did.has(act), `nobody was seen to ${act}, only ${[...did]}`);
+});
+
+test('an offering is laid before the shrine, whichever way it looks', () => {
+  for (const yaw of [0, Math.PI / 2, -2.2]) { const laid = [], me = { story: { now: 0, toast() {}, s: {}, sound: {}, ui() {}, save() {} }, now: { at: { x: 10, z: 20, yaw } }, laid, s: { done: {} }, teacher: () => '', reward() {} }; try { Play.prototype.canang.call(me, FLOWERS.length); } catch (e) { if (!laid.length) throw e; } const { x, z } = laid[0], on = (x - 10) * Math.sin(yaw) - (z - 20) * Math.cos(yaw); assert.ok(on > 1 && on < 1.2, `${on.toFixed(2)} m ahead`); }
 });

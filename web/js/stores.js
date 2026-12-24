@@ -95,7 +95,7 @@ export class Stores {
       closed: () => { if (page.tried) st.setCast(this.wardrobe.choice); },
       pose: p.clothes ? () => this.wardrobe.pose() : null,
     };
-    if (p.clothes === 'all') { page.tabs = [['set', 'Tenues'], ['top', 'Hauts'], ['bottom', 'Bas'], ['head', 'Tête']]; page.tab = 'set'; } else if (p.clothes) { page.tabs = [['set', 'Vêtements'], ['goods', 'Matériel']]; page.tab = 'set'; }
+    if (p.clothes === 'all') { page.tabs = [['set', 'Tenues'], ['top', 'Hauts'], ['bottom', 'Bas'], ['head', 'Tête']]; page.tab = 'set'; } else if (p.clothes) { if (p.goods?.length) page.tabs = [['set', 'Vêtements'], ['goods', 'Matériel']]; page.tab = 'set'; }
     return page;
   }
 

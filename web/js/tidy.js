@@ -10,6 +10,8 @@ import { Disorder, rough } from './disorder.js';
 import { places } from './streetlife.js';
 import { wareShapes } from './streetware.js';
 import { mend, unslab, stations } from './roads.js';
+import { setOut, thinned } from './seafront.js';
+import { inWater } from './coast.js';
 
 const CELL = 5;
 const TRUNK = [0.3, 0.28, 0.3, 0.3, 0.24, 0.6, 0.34, 0.27];                    // by type of plant, as in worker.js
@@ -25,7 +27,7 @@ class Cells {
   add(item, x0, z0, x1, z1) { for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = i * 100003 + j, l = this.map.get(k); l ? l.push(item) : this.map.set(k, [item]); } }
   at(x, z) { return this.map.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL)) || NONE; }
 }
-const NONE = [];
+const NONE = [], chance = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
 /// The points of a box to try: its rim and its middle, half a metre apart at most.
 function points(b, room = 0) {
@@ -41,8 +43,9 @@ const within = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return b.r ? dx 
 /// raised floors of the houses, as rings) for the streets, and answers how many things of each kind were moved, cut and left out.
 /// `rules`: how untidy this town is (disorder.js); with them it also writes geo.wares, what lies about in the streets, by
 /// name like geo.props; geo.worn, the ground worn bare; and geo.park(items, kinds), for the traffic's parked vehicles.
-/// `keep`: places to leave clear, [x, z, radius].
-export function tidy(geo, ground, area = null, { rules = null, living = null, keep = [] } = {}) {
+/// `keep`: places to leave clear, [x, z, radius]. `beach` and `rows`: how the town furnishes its seafront (seafront.js); what it sets
+/// out and finds room is written in geo.rows, and its trees join the others.
+export function tidy(geo, ground, area = null, { rules = null, living = null, keep = [], beach = null, rows = [], lines = {} } = {}) {
   const beyond = (x, z) => area !== null && (x < area.minX - 80 || x > area.maxX + 80 || z < area.minZ - 80 || z > area.maxZ + 80);
   const { pick } = geo, houses = new Cells(), streets = new Cells(), solid = new Cells(), done = {};
   const count = (name, what) => { (done[name] ||= { moved: 0, cut: 0, out: 0 })[what]++; };
@@ -60,7 +63,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
     }
     return false;
   };
-  const things = rules && geo.props.scooter ? { ...geo.props, scooter: rough(geo.props.scooter, rules) } : geo.props;
+  const own = beach ? thinned(geo.props, beach) : geo.props, things = rules && own.scooter ? { ...own, scooter: rough(own.scooter, rules) } : own;
   const kit = new Obstacles({ things, trees: [], posts: [], ground }), props = { ...things };
   const boxes = (name, i) => { const out = []; if (kit.shapes.has(name)) kit.stand(name, i, b => out.push(b)); return out; };
   // the streets first: what a house is drawn on counts as the house, or its veranda would stand on the road
@@ -184,8 +187,22 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
     row[0] += to[0]; row[2] += to[1]; row[1] = ground(row[0], row[2]); shift(foot, to); return row;
   });
 
+  // what the town sets out itself: it gives way to all that, and to those who walk
+  const walks = new Cells(), rowed = setOut(rows, lines);
+  if (rowed.length) for (let r = 0; r + 1 < lanes.starts.length; r++) {
+    const half = [1.1, 0, 0, 0, 0, 0, 0, 0, 2.85][lanes.kinds[r]]; if (!half) continue;
+    for (let k = lanes.starts[r]; k + 1 < lanes.starts[r + 1]; k++) { const [ax, az, bx, bz] = lanes.coords.subarray(k * 2, k * 2 + 4), l = Math.hypot(bx - ax, bz - az), w = half + 1; if (l > 0.05) walks.add({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / l, uz: (bz - az) / l, hw: l / 2 + 0.3, hd: half }, Math.min(ax, bx) - w, Math.min(az, bz) - w, Math.max(ax, bx) + w, Math.max(az, bz) + w); }
+  }
+  const clear = ({ x, z, room }) => !keep.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2] * 0.6 + room) && points({ x, z, r: room }).every(([px, pz]) => !indoors(px, pz) && !street(px, pz, 0.2) && !taken(px, pz, ground(x, z)) && !walks.at(px, pz).some(w => within(w, px, pz)));
+  const moored = p => !geo.water || [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].every(([a, b]) => inWater(geo.water, p.x + a, p.z + b));      // with water all round, or it would lie on the beach
+  geo.rows = rowed.filter(p => {
+    if (p.plant !== undefined) return false;
+    if (p.afloat ? !moored(p) : !p.over && !clear(p)) { count(p.model, 'out'); return false; }
+    settle({ x: p.x, z: p.z, r: p.room, y: ground(p.x, p.z) }); return true;
+  });
+
   // plants last: a trunk needs the ground it grows from, clear of what was built and of the next trunk
-  const trees = geo.trees, kept = [];
+  const planted = rowed.filter(p => p.plant !== undefined && (clear(p) || (count('tree', 'out'), false))), kept = [], trees = planted.length ? new Float32Array([...geo.trees, ...planted.flatMap(p => [p.x, ground(p.x, p.z), p.z, p.scale, p.yaw, p.plant, chance(p.x + p.z)])]) : geo.trees;
   for (let i = 0; i + 6 < trees.length; i += 7) {
     const [x, y, z, size, , type] = trees.subarray(i, i + 7), r = (TRUNK[type] || 0.3) * size, gap = (SPREAD[type] || 1) * size * 0.8;
     const clash = (px, pz) => {

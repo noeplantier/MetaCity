@@ -25,6 +25,7 @@ const PEOPLE = {
 export const HELLOS = {
   day: ['Bike, bike ! C’est toi pour {to} ?', 'Om swastyastu ! {to}, c’est ça ?', 'Halo, selamat siang ! Grimpe, l’ombre est de l’autre côté.', 'Mau ke mana ? Ah oui : {to}. Ayo !', '{who}, Kaki Angin. Tiens-toi bien, pas trop.'],
   golden: ['Selamat sore ! {to}, on arrive avant le soleil.', 'Bike, bike ! La lumière est belle, on prend la petite route.', 'Halo ! {to} ? Tout le monde y va à cette heure.', '{who}, enchanté. On y va pelan-pelan, doucement.'],
+  dawn: ['Selamat pagi ! {to}, la route est vide à cette heure.', 'Bike, bike ! On part avant la chaleur.', 'Halo, pagi ! {to} ? Tiens-toi bien, on a le soleil dans les yeux.', '{who}, enchanté. La première course du jour porte chance.'],
   evening: ['Selamat malam ! {to} ? Phare allumé, on file.', 'Bike, bike ! Tu as de la chance, je rentrais.', 'Halo, malam-malam begini ! {to}, d’accord.', 'Om swastyastu. {who}. La route est à nous.'],
 };
 const FOOD_HELLOS = ['Permisi ! Une commande de {shop}, encore chaude.', 'Halo, le repas ! J’ai roulé droit pour la soupe.', 'Bike, bike… et à manger, cette fois.'];
@@ -199,7 +200,7 @@ export class Hail {
     if (t.state === 'coming') {
       if (Math.hypot(st.s.x - t.kerb.x, st.s.z - t.kerb.z) > 40 && st.now - (t.asked || 0) > 4000) this.follow();
       if (roll(t.m, dt, this.ahead(t.m))) {
-        this.speak(fill(pick(t.goods ? FOOD_HELLOS : HELLOS[st.sky] || HELLOS.day, this.dice), { to: t.to?.title || '', who: t.who.name, shop: st.town.stores[st.town.eats]?.at || 'la cuisine' }), 6500);
+        this.speak(fill(pick(t.goods ? FOOD_HELLOS : HELLOS[st.hour || st.sky] || HELLOS.day, this.dice), { to: t.to?.title || '', who: t.who.name, shop: st.town.stores[st.town.eats]?.at || 'la cuisine' }), 6500);
         this.say('here');
         st.toast(t.goods ? `${t.who.name} est là avec ta commande.` : `${t.who.name} est là, au bord de la route.`, 3000);
         st.sound.play?.('horn');

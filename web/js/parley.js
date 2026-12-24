@@ -81,7 +81,8 @@ const mended = s => s.split(' ').map(w => (w.length < 5 || VOCABULARY.includes(w
 const letters = "[\\p{L}\\p{M}'’-]", first = raw => raw && raw[0].toUpperCase() + raw.slice(1);
 
 /// What `text` wants: { wants: [...], about: [...], person, place, name, from, word, text }. `names`: { id: first name };
-/// `here`: the town, whose name stands for the neighbourhood; `places`: { id: name }, those one may ask for by name.
+/// `here`: the town, whose name stands for the neighbourhood; `places`: { id: name }, those one may ask for by name, or
+/// { id: [name, …] } with what else they are called (“la digue”).
 export function understand(text, names = {}, here = '', places = {}) {
   const raw = String(text).trim(), s = mended(plain(raw)), u = { text: raw, wants: [], about: [], person: null, place: null, name: null, from: null, word: null };
   const called = raw.match(new RegExp(`(?:je m[’']appelle|moi,? c[’']est|mon (?:pr[ée]nom|nom)(?: est|,? c[’']est)|nama saya|my name is)\\s+(${letters}{2,20})`, 'iu')) || raw.match(new RegExp(`(?:^|[\\s,.!])je suis\\s+(\\p{Lu}${letters}{1,20})`, 'u'));
@@ -94,10 +95,12 @@ export function understand(text, names = {}, here = '', places = {}) {
   if (u.name && u.person && plain(names[u.person]).endsWith(plain(u.name))) u.person = null;            // they share a first name
   for (const [want, sign] of WANTS) if (sign.test(s)) u.wants.push(want);
   const flat = ` ${s.replace(/'/g, ' ')} `;
-  for (const [id, name] of Object.entries(places)) {                          // “Jalan Kayu Aya”, or “Kayu Aya”; what goes by one plain word is found by its kind
-    const n = plain(name).replace(/'/g, ' ').replace(/^(le|la|les|l) /, ''), short = n.replace(/^(jalan|gang) /, '');
+  const bare = name => plain(name).replace(/'/g, ' ').replace(/^(le|la|les|l) /, '');
+  for (const [id, called] of Object.entries(places)) {                        // “Jalan Kayu Aya”, or “Kayu Aya”; what goes by one plain word is found by its kind
+    const n = bare([called].flat()[0]), short = n.replace(/^(jalan|gang) /, '');
     if (n.includes(' ') && [n, short].some(w => flat.includes(` ${w} `))) { u.place = id; if (u.person && new RegExp(`\\b${plain(names[u.person])}\\b`).test(n)) u.person = null; break; }      // Ayu's warung is not Ayu
   }
+  if (!u.place) u.place = Object.keys(places).find(id => Array.isArray(places[id]) && places[id].slice(1).some(w => flat.includes(` ${bare(w)} `))) || null;
   if (!u.place) for (const [id, sign] of Object.entries(PLACES)) if (sign.test(s)) { u.place = id; break; }
   for (const [id, sign] of Object.entries(ABOUT)) if (sign.test(s) || id === 'village' && here && ` ${s} `.includes(` ${plain(here)} `)) u.about.push(id);
   const word = s.match(/(?:comment (?:on |tu |vous )?(?:dit|dis|dites|dire)|veut dire|signifie)(?: -?on)?\s+(.+?)(?: en (?:balinais|indonesien))?$/);
@@ -111,7 +114,7 @@ export function understand(text, names = {}, here = '', places = {}) {
 }
 
 const lower = t => t[0].toLowerCase() + t.slice(1), stop = t => (/[.!?…]$/.test(t) ? t : t + '.');
-const HELLO = { day: ['Selamat pagi', 'Halo', 'Pagi'], golden: ['Selamat sore', 'Halo', 'Sore'], evening: ['Selamat malam', 'Halo', 'Malam'] };
+const HELLO = { day: ['Selamat pagi', 'Halo', 'Pagi'], dawn: ['Selamat pagi', 'Halo', 'Pagi'], golden: ['Selamat sore', 'Halo', 'Sore'], evening: ['Selamat malam', 'Halo', 'Malam'] };
 
 /// A line of `list` not yet said in this conversation, or null.
 function fresh(scene, key, list) {
@@ -166,8 +169,8 @@ const SAY = {
   },
   price: c => (c.sells ? { text: 'Regarde ce que j’ai, on parlera du prix après.', shop: true } : { text: `Moi, je ne vends rien.${c.town.price ? ' ' + c.town.price : ''} Et demande toujours le prix avant.`, pin: c.spot('marche')?.pin }),
   hungry: c => { const p = table(c), host = !!c.host && c.id === c.host; if (c.id === c.town.feeds) return { text: 'Alors regarde ce que j’ai.', shop: true }; return { text: host ? c.town.host || 'Alors assieds-toi. Je te sers quoi ?' : pickOf(c, 'hungry', theirs(c, c.town.hungry) || ['Cherche un warung avec beaucoup de scooters devant. C’est le meilleur guide.', 'Nasi campur, n’importe où où ça sent bon.']) + (p ? ` ${first(p.at)}.` : ''), pin: host ? null : p?.pin, shop: host }; },
-  time: c => ({ text: { day: 'Le matin, encore. Le soleil n’est pas méchant.', golden: c.sunset ? 'Bientôt le coucher du soleil. Si tu veux une place sur le sable, c’est maintenant.' : 'Bientôt le coucher du soleil. Il part derrière les toits, et la rue respire enfin.', evening: 'La nuit est tombée. L’heure de manger, ou de se taire.' }[c.sky] }),
-  advice: c => ({ text: pickOf(c, 'advice', { day: [...(theirs(c, c.town.advice?.day) || []), ...(c.spot('marche') ? ['Assieds-toi au marché dix minutes sans rien acheter. C’est mieux que la visite.'] : []), 'Passe au temple avec un sarong, et demande avant de photographier.'], golden: theirs(c, c.town.advice?.golden) || (c.sunset ? ['La plage, tout de suite. Tu me remercieras dans vingt minutes.', 'Achète un maïs, et regarde les gens regarder le soleil.'] : ['Marche un peu : c’est l’heure où il fait bon et où tout le monde sort.', 'Achète un maïs, et regarde la rue changer de couleur.']), evening: [...(theirs(c, c.town.advice?.evening) || ['Suis le bruit du gamelan : quelque part, un banjar répète.']), 'Marche doucement et regarde où tu poses les pieds : les offrandes brûlent encore.'] }[c.sky]), deeds: ['chat'] }),
+  time: c => ({ text: { day: 'Le matin, encore. Le soleil n’est pas méchant.', dawn: 'Le soleil sort à peine de l’eau. C’est l’heure des pêcheurs, des coureurs et du premier café.', golden: c.sunset ? 'Bientôt le coucher du soleil. Si tu veux une place sur le sable, c’est maintenant.' : 'Bientôt le coucher du soleil. Il part derrière les toits, et la rue respire enfin.', evening: 'La nuit est tombée. L’heure de manger, ou de se taire.' }[c.sky] }),
+  advice: c => ({ text: pickOf(c, 'advice', { day: [...(theirs(c, c.town.advice?.day) || []), ...(c.spot('marche') ? ['Assieds-toi au marché dix minutes sans rien acheter. C’est mieux que la visite.'] : []), 'Passe au temple avec un sarong, et demande avant de photographier.'], dawn: theirs(c, c.town.advice?.dawn) || ['Marche maintenant : dans deux heures, il fera chaud.', 'Bois un café debout, face au soleil. C’est comme ça qu’on commence, ici.'], golden: theirs(c, c.town.advice?.golden) || (c.sunset ? ['La plage, tout de suite. Tu me remercieras dans vingt minutes.', 'Achète un maïs, et regarde les gens regarder le soleil.'] : ['Marche un peu : c’est l’heure où il fait bon et où tout le monde sort.', 'Achète un maïs, et regarde la rue changer de couleur.']), evening: [...(theirs(c, c.town.advice?.evening) || ['Suis le bruit du gamelan : quelque part, un banjar répète.']), 'Marche doucement et regarde où tu poses les pieds : les offrandes brûlent encore.'] }[c.sky]), deeds: ['chat'] }),
   news: c => {
     const heard = c.rumour, own = c.gossip && fresh(c, 'gossip', [c.gossip]);
     if (heard && !c.memory.told) return { text: `On raconte que ${heard[0]}.` + (c.rep >= 0 ? ' C’est bien.' : ' Les nouvelles vont vite, ici.'), did: 'told' };
@@ -283,6 +286,6 @@ export function chatter(a, b, { sky, rumour, dice, heat = false }) {
   if (rumour && dice() < 0.4) return [[0, `Tu as su ? ${first(rumour[1])}.`], [1, pick(['Non ! Qui ça ?', 'Déjà au courant.', 'Tout se sait, ici.'])], [0, pick(['Tu verras bien.', 'Attends la suite.'])]];
   if (both && a.about?.[both]) out.push([0, a.about[both]], [1, pick(['Ça, c’est vrai.', 'Tu dis ça tous les jours.', 'Ha ! Et tu as raison.', 'Moi, je dis le contraire, mais bon.'])]);
   else out.push(...pick([[[0, 'Sudah makan ?'], [1, 'Belum. Pas encore. On y va ?'], [0, 'Cinq minutes, je termine.']], [[0, 'Il fait chaud, non ?'], [1, 'Il fait toujours chaud.'], [0, 'Oui, mais aujourd’hui on le remarque.']], [[0, 'Tu viens au banjar, ce soir ?'], [1, 'S’il y a du café.'], [0, 'Il y a du café.']]]));
-  if (sky === 'golden' && dice() < 0.5) out.push([0, 'Regarde ce ciel.']);
+  if ((sky === 'golden' || sky === 'dawn') && dice() < 0.5) out.push([0, 'Regarde ce ciel.']);
   return out;
 }

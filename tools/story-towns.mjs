@@ -1,5 +1,5 @@
 // The four towns beside Canggu in the Island Story, in headless Chrome with real keys and clicks. Each opens from its own
-// folder (web/data/cities) and plays with the one engine: everyone in place, the three missions, a drink from whoever sells
+// folder (web/data/cities) and plays with the one engine: everyone in place, its missions, a drink from whoever sells
 // one, a ride, a scooter, the map, the way asked, the sea that stops one, its streets, the save. story-play.mjs runs it
 // beside the quests; alone: node tools/story-towns.mjs web   (two browsers, about a minute)
 import path from 'node:path';
@@ -7,12 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
 import { streets } from './story-city.mjs';
 
-/// What the streets of each hold at the very least, and the side its open sea is on.
+/// What the streets of each hold at the very least, the side its open sea is on, and how far one may have to walk to a scooter (12 m).
 const TOWNS = {
   Seminyak: { sea: null, least: { things: 500, parked: 250, scooters: 550, fuel: 6, under: 100 } },
   Kuta: { sea: [-1, 0], least: { things: 280, parked: 70, scooters: 230, fuel: 9, under: 10 } },
   Uluwatu: { sea: [-1, 0], least: { things: 55, parked: 20, scooters: 80, fuel: 4, under: 20 } },
-  Sanur: { sea: [1, 0], least: { things: 70, parked: 15, scooters: 80, fuel: 2, under: 4 } },
+  Sanur: { sea: [1, 0], ride: 70, least: { things: 70, parked: 15, scooters: 80, fuel: 2, under: 4 } },      // one starts on the promenade, where no scooter goes
 };
 
 async function visit(t, town, check) {
@@ -36,16 +36,16 @@ async function visit(t, town, check) {
   const from = await J('[__story.s.x, __story.s.z]'); await t.key('keyDown', 'KeyW', 'w'); await t.sleep(900); await t.key('keyUp', 'KeyW', 'w');
   const to = await J('[__story.s.x, __story.s.z]'); say('one walks', Math.hypot(to[0] - from[0], to[1] - from[1]) > 0.7, Math.hypot(to[0] - from[0], to[1] - from[1]).toFixed(1) + ' m');
 
-  // ---- the three missions, from the first word to the thanks
-  const played = [];
-  for (let i = 0; i < 3; i++) {
+  // ---- its missions, from the first word to the thanks
+  const played = [], missions = await R('__story.quests.length');
+  for (let i = 0; i < missions; i++) {
     const q = await J('(({ id, giver, steps }) => ({ id, giver, target: steps[1].target, last: steps[2].type }))(__story.quest())'), met = await meet(q.giver); await press('Digit1');
     const began = await J('__story.s.step') === 1; await put(q.target.x + 1.5, q.target.z + 1.5); const there = await t.until('__story.s.step === 2', 4000);
     if (q.last === 'photo') { await put(q.target.x + 1, q.target.z + 1); await press('KeyE'); } else await meet(q.giver, false);
     const done = await t.until(`__story.s.done.includes(${JSON.stringify(q.id)})`, 4000), asks = await J('document.querySelectorAll("#story-talk-choices button").length'); await press('Digit1');
     played.push(`${q.id}${met && began && there && done && asks === 2 ? '' : ' ' + JSON.stringify({ met, began, there, done, asks })}`);
   }
-  say('its three missions are played to the end', played.every(p => !p.includes('{')) && await R('__story.quest() === null && __story.s.done.length === 3'), played.join(', '));
+  say(`its ${missions} missions are played to the end`, missions >= 3 && played.every(p => !p.includes('{')) && await R(`__story.quest() === null && __story.s.done.length === ${missions}`), played.join(', '));
 
   // ---- something to drink, from whoever sells some here
   await R('__story.bazaar.eco.receive(400000, "essai", "reward", "essai")');
@@ -73,7 +73,7 @@ async function visit(t, town, check) {
   const drawn = await R('(m => !!m && __story.stage.rides.list.some(v => Math.hypot(v.x - m.x, v.z - m.z) < 0.1))(__story.drive.fleet.get("scooter1")?.m)');
   await press('KeyE'); await t.until('!__story.drive.moment && !!__story.drive.riding', 6000); const seat = await J('(m => m ? [m.x, m.z] : null)(__story.drive.riding?.m)'), mine = await J('__story.drive.riding?.id || null');
   await t.key('keyDown', 'KeyW', 'w'); const rode = !!seat && await t.until(`!!__story.drive.riding && Math.hypot(__story.drive.riding.m.x - ${seat?.[0]}, __story.drive.riding.m.z - ${seat?.[1]}) > 2`, 6000); await t.key('keyUp', 'KeyW', 'w'); await press('KeyE'); const off = await t.until('!__story.drive.riding', 6000);
-  say('a scooter stands near where one starts; one rides it and gets off on open ground', !!beside && beside[0] < 12 && !beside[1] && drawn && mine === 'scooter1' && rode && off && await R('__story.open(__story.s.x, __story.s.z)'), JSON.stringify([beside, drawn, mine, rode, off]));
+  say('a scooter stands near where one starts; one rides it and gets off on open ground', !!beside && beside[0] < (TOWNS[town].ride || 12) && !beside[1] && drawn && mine === 'scooter1' && rode && off && await R('__story.open(__story.s.x, __story.s.z)'), JSON.stringify([beside, drawn, mine, rode, off]));
 
   // ---- the sea is on its side, and one does not walk into it
   const { sea, least } = TOWNS[town];
@@ -95,7 +95,7 @@ export async function towns(root, check) {
       await t.goto(t.base + '?plain=1'); await t.sleep(300); await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
       for (const name of names) await visit(t, name, check);
       const kept = JSON.parse(await t.run('JSON.stringify(Object.entries(JSON.parse(localStorage.getItem("mc-story-v2")).towns).map(([id, s]) => [id, s.done.length]))'));
-      check(`${names.join(' and ')}: each keeps its own story in the save`, JSON.stringify(kept.sort()) === JSON.stringify(names.map(n => [n, 3]).sort()), JSON.stringify(kept));
+      check(`${names.join(' and ')}: each keeps its own story in the save`, JSON.stringify(kept.map(([n]) => n).sort()) === JSON.stringify([...names].sort()) && kept.every(([, done]) => done >= 3), JSON.stringify(kept));
       check(`${names.join(' and ')}: no page errors`, !t.errors.length, t.errors.join(' | '));
     } finally { await t.close(); }
   };

@@ -17,6 +17,8 @@ models/flower.glb | original work of the MetaCity project | tools/make_models.mj
 models/gebogan.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/hat.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/jukung.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
+models/jukung_beached.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-24
+models/jukung_beached_far.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-24
 models/lantern_post.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/man.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/man_far.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19

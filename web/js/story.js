@@ -28,6 +28,7 @@ import { EASY, RUN, WALK } from './gait.js';
 import { held, LASTS } from './gestures.js';
 import { Crowd, Population } from './crowd.js';
 import { Streetlife } from './streetlife.js';
+import { Promenade } from './promenade.js';
 import { Obstacles } from './obstacles.js';
 
 const $ = id => document.getElementById(id);
@@ -44,7 +45,7 @@ const CORAL = '#ff7f61', LAGOON = '#0c3d44', SAND = '#f3e6c8', LEAF = '#6fcf8b',
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
 const MOOD_KEY = 'mc-story-mood';
-const MOODS = { day: 'jour', golden: 'doré', evening: 'soir' };
+const MOODS = { day: 'jour', golden: 'doré', evening: 'soir' }, FROM_DAWN = { golden: 'aube', day: 'jour', evening: 'soir' };      // a town that looks east begins with the dawn
 /// The flat drawing that stands in for a model of the scenery that could not be loaded.
 const ICONS = { candi_bentar: 'offering', meru: 'offering', tedung: 'banner', penjor: 'banner', lantern_post: 'banner', string_lights: 'banner', stall: 'basket', jukung: 'jukung' };
 const TILL = { name: 'Distributeur', role: 'Argent du jeu', x: 0, z: 0, till: true };
@@ -88,6 +89,7 @@ function bubbleSpot(x, top, w, h, limit, avoid) {
   return { left: home, top };
 }
 
+const NOBODY = [];
 function bubble(ctx, text, x, y, limit, avoid) {
   ctx.font = '500 12.5px -apple-system, system-ui, sans-serif';
   const lines = wrap(ctx, text, 168), w = Math.min(190, Math.max(...lines.map(l => ctx.measureText(l).width)) + 20);
@@ -388,12 +390,17 @@ export class Story {
     this.w.redraw();
   }
 
+  /// The skies of the day in the order they come, each with its name.
+  get moods() { return this.town.dawn ? FROM_DAWN : MOODS; }
+  /// The hour as people speak of it: where the sun comes up over the sea, the low light is the dawn.
+  get hour() { return this.sky === 'golden' && this.town.dawn ? 'dawn' : this.sky || 'day'; }
+  get nextMood() { const order = Object.keys(this.moods); return order[(order.indexOf(this.sky) + 1) % order.length]; }
+
   cycleMood() {
-    const order = Object.keys(MOODS);
-    this.mood = order[(order.indexOf(this.sky) + 1) % order.length];
+    this.mood = this.nextMood;
     this.w.store.set(MOOD_KEY, this.mood);
     this.paintSky();
-    this.toast('Ambiance : ' + MOODS[this.mood], 1600);
+    this.toast('Ambiance : ' + this.moods[this.mood], 1600);
   }
 
   /// A picture of what is on screen, without the interface. It never leaves the device unless the visitor shares it.
@@ -420,12 +427,12 @@ export class Story {
   }
 
   /// Hours have gone by: the sky moves on, until the visitor or the errand says otherwise.
-  later() { const order = Object.keys(MOODS); this.mood = order[(order.indexOf(this.sky) + 1) % order.length]; this.paintSky(); }
+  later() { this.mood = this.nextMood; this.paintSky(); }
 
   paintSky() {
     const want = this.mood || (this.golden ? 'golden' : 'day'), button = $('story-mood');
     button.dataset.mood = want;
-    button.setAttribute('aria-label', 'Ambiance : ' + MOODS[want]);
+    button.setAttribute('aria-label', 'Ambiance : ' + this.moods[want]);
     $('story').classList.toggle('evening', want === 'evening');
     if (want !== this.sky) { this.sky = want; this.w.ambiance(want); }
   }
@@ -774,7 +781,7 @@ export class Story {
     if (this.play.now) { button.hidden = !verb; button.querySelector('span').textContent = verb || ''; return; }
     if (spot) { button.hidden = false; button.querySelector('span').textContent = spot.label; return; }
     if (deed) { button.hidden = false; button.querySelector('span').textContent = this.play.label(deed); return; }
-    if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = 'Prendre ' + ride.the; return; }
+    if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = ride.fee ? `Louer ${ride.the} · ${rp(ride.fee)}` : 'Prendre ' + ride.the; return; }
     button.hidden = !best && !shot && !till && !other;
     if (other) button.querySelector('span').textContent = this.folk.label(other);
     if (till) button.querySelector('span').textContent = 'Retirer de l’argent';
@@ -896,7 +903,7 @@ export class Story {
   ui() {
     const q = this.quest(), st = q && q.steps[this.s.step];
     $('story-quest').textContent = q ? q.title : 'Balade libre';
-    $('story-step').textContent = st ? st.text : 'Les trois histoires sont racontées. Flâne, salue, respire.';
+    $('story-step').textContent = st ? st.text : `${this.town.quests.length === 3 ? 'Les trois' : 'Toutes les'} histoires sont racontées. Flâne, salue, respire.`;
     const golden = st ? !!st.golden || this.town.ambiance.light === 'golden' : this.town.ambiance.light === 'golden';
     this.golden = golden;
     this.paintSky();
@@ -988,7 +995,7 @@ export class Story {
   async makeStage() {
     try {
       const { Stage } = await import('./models.js');
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z) }));
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) }));
       await this.stage.load();
       if (!this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
@@ -1049,8 +1056,11 @@ export class Story {
     const you = [this.s.x, this.s.z], spoken = this.talking?.folk?.key;
     if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, this.stage.company.folk, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
-    const duty = this.streetlife?.about; if (duty && this.stage.duty !== duty) { this.stage.duty = duty; this.stage.walkers = this.stage.company.walkers.concat(duty); }       // nobody walks or rides through them
-    const others = this.stage.company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, this.streetlife?.step(since, this.now, you, spoken, speaking, this.w.renderer().tier?.name === 'mobile' ? 9 : 14), this.sky);
+    const small = this.w.renderer().tier?.name === 'mobile', { lines, promenade } = this.town.scene, company = this.stage.company;
+    if (!this.promenade && promenade) this.promenade = new Promenade(this, lines[promenade.line], promenade, company.folk);
+    const going = this.promenade?.step(since, this.now, you, this.sky, spoken, speaking, [...company.passers.filter(p => !p.cruise).map(p => p.at), ...(this.lives?.people || []).map(p => p.b), ...this.crowd, ...this.fauna.pack], small ? 0.7 : 1) || NOBODY;
+    const duty = this.streetlife?.about; if (duty && (this.stage.duty !== duty || this.stage.going !== going)) { Object.assign(this.stage, { duty, going, walkers: company.walkers.concat(duty, going) }); }       // nobody walks or rides through them
+    const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky);
     if (this.lives) others.push(...this.lives.actors(speaking));
     others.push(...this.city.actors());
     this.kennel ||= new Kennel(this.w);
@@ -1062,6 +1072,7 @@ export class Story {
       ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]
       : [];
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
+    if (this.promenade) props.push(...this.promenade.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye), ...this.city.props());
     this.stage.rides?.gather(this);
     if (this.stage.rides?.ready) this.stage.rides.list.push(...this.city.rides());

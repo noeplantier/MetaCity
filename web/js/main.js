@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-49';                      // the same name as in sw.js
+const CACHE = 'metacity-web-50';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = district => [`data/${district.id}.bin`, `data/${district.id}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -228,10 +228,11 @@ async function open(city, district) {
     if (island) {                                 // on the island walk nothing stands in a wall, and the streets are as untidy as the town's own file says
       const [{ tidy }, { reserved }] = await Promise.all([import('./tidy.js'), import('./disorder.js')]);
       town = cities.town;
-      tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town) });
+      tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines });
+      town.scene.props.push(...geo.rows);
     }
     renderer.load(geo, district.mood, city.id, district.id);
-    if (island) renderer.scene.fields = cities.LANDS[town.land];
+    if (island) Object.assign(renderer.scene, { fields: cities.LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) });
     // A new district starts at the device's sharp target; it must not inherit a degraded
     // resolution/shadow/traffic budget from a heavier district visited just before it.
     quality = TIER.initQ;
