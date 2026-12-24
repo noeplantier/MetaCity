@@ -515,6 +515,43 @@ function jukung() {
   return m;
 }
 
+/// The same boat drawn up on a quiet beach: a colour of its own (the accent) under flowers of that colour, its sail rolled round
+/// the two spars and laid along the boat, the mast left standing. `fine`: seen close to; else what is left of it forty metres off.
+function beached(fine) {
+  const m = new Mesh(), own = { slot: ACCENT }, white = { color: rgb('#f3ecd8') }, yellow = { color: rgb('#f2b830') }, black = { color: rgb('#1f1a18') }, long = fine ? 16 : 7, n = (a, b) => (fine ? a : b);
+  const at = t => ({ z: -3.5 + t * 7, w: 0.44 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.004 + t * 0.992))), 0.62), up: Math.pow(Math.abs(t - 0.5) * 2, 3) * 0.45 });
+  const wide = y => 1.03 * Math.sqrt(1 - (1 - Math.min(1, y / 0.47)) ** 2.6), hull = (t, y, s, out = 0) => { const q = at(t); return [s * (q.w * wide(y) + out), y + q.up, q.z]; };
+  for (const s of [-1, 1]) {
+    for (const [from, to, rows, paint, region] of fine ? [[0.002, 0.15, 3, own, PLAIN], [0.15, 0.3, 1, white, FLORAL], [0.3, 0.36, 1, yellow, PLAIN], [0.36, 0.47, 1, own, PLAIN]] : [[0.002, 0.15, 2, own, PLAIN], [0.15, 0.36, 1, white, PLAIN], [0.36, 0.47, 1, own, PLAIN]])
+      m.skin(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: long + 1 }, (_, k) => hull(k / long, from + (to - from) * j / rows, s))), paint, { region, tile: [region === FLORAL ? 9 : 1, 1] });
+    if (fine) {
+      m.tube(Array.from({ length: 9 }, (_, k) => hull(k / 8, 0.475, s)), 0.028, white, 5);
+      const eye = (t0, y0, rt, ry, out, paint) => m.skin(Array.from({ length: 3 }, (_, j) => Array.from({ length: 11 }, (_, k) => { const a = k / 10 * TAU, f = j / 2; return hull(t0 + Math.cos(a) * rt * f, y0 + Math.sin(a) * ry * f, s, out + 0.006 * (1 - f)); })), paint);
+      eye(0.115, 0.33, 0.026, 0.085, 0.004, white); eye(0.112, 0.33, 0.013, 0.05, 0.009, black);
+    }
+  }
+  m.skin(Array.from({ length: n(3, 2) }, (_, j) => Array.from({ length: n(9, 5) }, (_, k) => { const q = at(k / n(8, 4)); return [(j / n(2, 1) * 2 - 1) * q.w * wide(0.14) * 0.97, 0.14 + q.up, q.z]; })), wood, { region: fine ? WEAVE : PLAIN, tile: [9, 2] });
+  const prow = curve([[0, 0.78, -3.3], [0, 1.02, -3.62], [0, 1.34, -3.76], [0, 1.5, -3.6], [0, 1.52, -3.42]], n(3, 1)), stern = curve([[0, 0.75, 3.3], [0, 0.98, 3.62], [0, 1.24, 3.8]], n(3, 1));
+  m.tube(prow, prow.map((_, i) => 0.1 - 0.035 * i / (prow.length - 1)), own, n(8, 4)); m.tube(stern, stern.map((_, i) => 0.085 - 0.045 * i / (stern.length - 1)), own, n(8, 4));
+  if (fine) { m.ball([0, 1.53, -3.4], [0.09, 0.1, 0.13], yellow, { seg: 9, rows: 6 }); m.tube([[0, 1.52, -3.29], [0, 1.49, -3.16], [0, 1.44, -3.08]], [0.05, 0.035, 0.008], yellow, 6); }
+  for (const s of [-1, 1]) {
+    for (const z of [-1.5, 1.6]) {
+      const arm = curve([[0, 0.5, z], [s * 0.55, 0.77, z], [s * 1.15, 0.79, z], [s * 1.7, 0.52, z], [s * 2.1, 0.13, z]], n(3, 1)), cut = fine ? [0, 5, 9, 12] : [0, 1, 3, 4];
+      cut.slice(0, -1).forEach((c, i) => m.tube(arm.slice(c, cut[i + 1] + 1), 0.05, i === 1 ? white : own, n(6, 3), false));
+      if (fine) m.tube(Array.from({ length: 7 }, (_, k) => { const a = k / 6 * TAU; return [s * 2.1 + Math.cos(a) * 0.096, 0.09 + Math.sin(a) * 0.094, z]; }), 0.022, dark, 3, false);      // lashed with cord
+    }
+    m.tube(curve([[s * 2.1, 0.28, -2.95], [s * 2.1, 0.1, -2.4], [s * 2.1, 0.08, 0], [s * 2.1, 0.09, 2.3], [s * 2.1, 0.3, 2.95]], n(3, 1)), 0.083, bamboo, n(8, 4));
+  }
+  for (const z of [-0.78, 0.43, 1.9]) m.box([0, 0.5, z], [0.82, 0.05, 0.28], wood, { region: fine ? WEAVE : PLAIN });
+  m.tube([[0, 0.2, -1.5], [0, 1.8, -1.42], [0, 3.3, -1.34]], [0.05, 0.043, 0.03], bamboo, n(8, 3));
+  for (const s of [-1, 1]) m.tube([[s * 0.2, 0.5, 2.3], [s * 0.02, 1.12, 2.3], [s * -0.07, 1.27, 2.3]], 0.022, bamboo, n(5, 3));      // the crossed sticks it rests on
+  const roll = t => [0.05 + 0.02 * Math.sin(t * 9), 0.92 + 0.42 * t + 0.03 * Math.sin(t * Math.PI), -2.75 + 6.1 * t], thick = t => 0.045 + 0.085 * Math.sin(Math.PI * Math.min(1, 0.08 + t * 0.95)) * (0.9 + 0.1 * Math.sin(t * 40)), stripes = n(9, 5);
+  for (let i = 0; i < stripes; i++) { const steps = n(3, 1), part = Array.from({ length: steps + 1 }, (_, k) => (i + k / steps) / stripes); m.tube(part.map(roll), part.map(thick), i % 2 ? own : white, n(8, 4), i === 0 || i === stripes - 1); }
+  for (const s of fine ? [-1, 1] : []) m.tube([[s * 0.03, 0.9, -2.95], [s * 0.05, 1.42, 3.62]], 0.02, bamboo, 5);
+  if (fine) for (const t of [0.12, 0.36, 0.62, 0.86]) { const c = roll(t), r = thick(t) + 0.012; m.tube(Array.from({ length: 7 }, (_, k) => { const a = k / 6 * TAU; return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2]]; }), 0.011, dark, 3, false); }
+  return m;
+}
+
 /// The split gate: two mirrored brick halves stepping down outwards, banded and crowned with stone.
 function candi() {
   const m = new Mesh();
@@ -869,7 +906,7 @@ const WORN = {
 };
 
 const PROPS = {
-  jukung, candi_bentar: candi, meru, statue, stall, tedung, lantern_post, penjor, string_lights, paving, gebogan, canang, terrace, sprout,
+  jukung, jukung_beached: () => beached(true), jukung_beached_far: () => beached(false), candi_bentar: candi, meru, statue, stall, tedung, lantern_post, penjor, string_lights, paving, gebogan, canang, terrace, sprout,
   crates, pot_plant, warung_sign, warung_table, trash, umbul, cable_span, tedung_hand,
   ...Object.fromEntries(Object.entries(BASKETS).map(([name, fill]) => [name, () => { const m = new Mesh(); weave(m, 0.3, 0.24); fill(m); return m; }])),
   ...Object.fromEntries(Object.entries(WORN).map(([name, make]) => [name, () => { const m = new Mesh(); make(m); return m; }])),
@@ -957,7 +994,7 @@ const origin = { source: 'original work of the MetaCity project', tool: 'tools/m
 /// Headgear is modelled about the neck joint (0.01 below the point the head grows from).
 const fitted = mesh => { mesh.P = mesh.P.map(([x, y, z]) => [x * HEAD_SCALE, 0.01 + (y - 0.01) * HEAD_SCALE, z * HEAD_SCALE]); return mesh; };
 /// Few of them, and one walks right up to them.
-const CLOSE = new Set(['jukung', 'basket_banana', 'basket_rambutan', 'basket_mangosteen', 'lantern_post', 'terrace', 'gebogan', 'tedung_hand']);
+const CLOSE = new Set(['jukung', 'jukung_beached', 'basket_banana', 'basket_rambutan', 'basket_mangosteen', 'lantern_post', 'terrace', 'gebogan', 'tedung_hand']);
 const only = process.argv.slice(2);                      // names, to write just those
 const PAINTED = only.length && !only.some(name => /^(man|woman)/.test(name)) ? {} : { man: paintPeople(false), woman: paintPeople(true) };
 const wanted = name => !only.length || only.includes(name);

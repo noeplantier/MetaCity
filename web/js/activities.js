@@ -174,7 +174,7 @@ export class Play {
     if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('Rien ne presse. Écoute.', 2600); }
     if (o.id === 'pet') { face(at.x, at.z); at.held = 3; at.goal = null; at.fled = 0; at.heading = Math.atan2(st.s.x - at.x, -(st.s.z - at.z)); st.sound.play?.(at.kind === 'cat' ? 'purr' : 'sniff'); }
     if (o.id === 'feed') this.scatter();
-    if (o.id === 'pray') { face(at.x, at.z - 4); this.canang(0); }
+    if (o.id === 'pray') { const a = at.yaw || 0; face(at.x + Math.sin(a) * 4, at.z - Math.cos(a) * 4); this.canang(0); }
     if (o.id === 'gamelan') { const c = Math.cos(at.yaw), s = Math.sin(at.yaw); st.s.x = at.x - s * 0.74; st.s.z = at.z + c * 0.74; st.heading = at.yaw; this.listen(3); }
     if (o.id === 'rice') { Object.assign(this.now, { k: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = 0; st.toast('Trois brins par touffe, à un empan l’une de l’autre. On recule en plantant.', 4200); }
     if (o.id === 'kite') { Object.assign(this.now, { up: 6, v: 2, held: 0, clock: 0 }); st.cam.yaw = 0.95; st.cam.dist = Math.max(st.cam.dist, 8); st.toast('Le bebean prend le vent. Tire quand il retombe, laisse filer quand il tient.', 4600); }
@@ -245,7 +245,7 @@ export class Play {
   canang(k, wrong = false) {
     const st = this.story;
     if (k === FLOWERS.length) {
-      const p = this.now.at, i = this.laid.length, x = p.x + ((i % 5) - 2) * 0.42, z = p.z - 1.1 - Math.floor(i / 5) % 3 * 0.4;
+      const p = this.now.at, i = this.laid.length, a = p.yaw || 0, side = ((i % 5) - 2) * 0.42, on = 1.1 + Math.floor(i / 5) % 3 * 0.4, x = p.x + Math.cos(a) * side + Math.sin(a) * on, z = p.z + Math.sin(a) * side - Math.cos(a) * on;
       this.laid.push({ x, z, since: st.now });
       const text = `Un peu de riz, une pincée de sel, l’encens. ${this.teacher('pray') || 'On'} te montre : la main droite fait monter la fumée, trois fois. C’est un merci, rien d’autre.`;
       this.s.done.pray = this.s.done.pray || 0;

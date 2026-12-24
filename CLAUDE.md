@@ -83,7 +83,7 @@
   the worker put in a wall, on a road or in something else) and `roads.js` (the streets as one map of distances to the edge,
   drawn by the ground shader through `field.js`). The reference views must stay identical to the pixel when they change.
 - The people of the Island Story: `souls.js` says who each one is (trade, temper, ties, what they tell), `lives.js` what
-  they do of their own accord among the spots of the town's `scene.json` (Canggu only so far; `story.settled` says that
+  they do of their own accord among the spots of the town's `scene.json` (Canggu and Sanur so far; `story.settled` says that
   people are in their places, or that the town has no spots), `bonds.js` what they think of the visitor (saved), `parley.js`
   finds the words by rules, with no service. `folk.engine` takes any object with `reply({ said, scene, history })`, so
   another engine can be put in later; no key or paid service in this repository. `voice.js` opens the microphone for one
@@ -98,6 +98,12 @@
   `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs web` plays the four others.
 - The sea and the rivers of a story town: `coast.js`. `Coast.off(x, z)` is metres out at sea (negative on land), whichever way
   the coast faces; `Inland` is where a river or a pond stops one on foot, streets that cross left open.
+- A town's seafront is data too: `beach`, `coast.reef` (a calm lagoon, no swell on the beach), `coast.piers` (groynes one walks
+  out on), `horizon` and `ambiance.golden: "dawn"` in its `city.json`; `lines`, `rows` and `promenade` in its `scene.json`.
+  `seafront.js` sets the rows out and `tidy.js` keeps what finds room; `promenade.js` runs the joggers and the cyclists, who
+  judge what is ahead by the way's direction, never by the turned heading of a bicycle (they got stuck); `bicycle.js` is every
+  bicycle of the story, `seaware.js` the shapes, made only in the towns that use them (`needs` in `story.js`: a vehicle whose
+  model the scene does not hold must be asked for there, or it is not drawn). Suite: `node tools/story-sanur.mjs web`.
 - How untidy a story town's streets are comes from its `city.json` (`streets.disorder`), read by `web/js/disorder.js`; how
   many vehicles and passers-by there are, from `streets.traffic`. `streetware.js` has the shapes;
   `roads.js` `mend()` makes the OpenStreetMap lines drivable (low bridges on the ground, near ends joined, streets cut at houses).

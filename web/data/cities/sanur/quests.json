@@ -1,19 +1,19 @@
 [
   {
     "id": "speedboat",
-    "title": "Le speedboat pour Nusa Penida",
+    "title": "Le colis pour Nusa Penida",
     "giver": "bagus",
-    "hint": "Le ponton est sur le bord de la plage, au sud-est, devant les bateaux.",
+    "hint": "Le bateau du dispensaire est amarré au bout de la digue, en face du chemin.",
     "steps": [
       {
         "type": "talk",
         "target": "bagus",
         "text": "Parle à Bagus, le guide des bateaux.",
         "offer": {
-          "ask": "Un colis doit partir pour l’île d’en face avant que le ciel change : des médicaments pour un dispensaire. Il me faut quelqu’un qui prenne le billet et le remette au capitaine. Tu veux bien ?",
+          "ask": "Un colis doit partir pour l’île d’en face avant que le vent se lève : des médicaments pour un dispensaire. Le capitaine attend au bout de la digue, et moi j’ai douze passagers. Tu le lui portes ?",
           "yes": {
             "label": "Je m’en charge.",
-            "reply": "Merci. Le ponton est vers le sud-est. Reviens vite : le ciel prépare quelque chose."
+            "reply": "Merci. Tout droit sur la digue, jusqu’au bateau blanc. C’est Joni."
           },
           "no": {
             "label": "Je ne peux pas.",
@@ -24,21 +24,21 @@
       {
         "type": "goto",
         "target": {
-          "x": 135,
-          "z": -1330,
-          "r": 8
+          "x": 100.28,
+          "z": -1235.26,
+          "r": 3.5
         },
         "prop": "parcel",
-        "text": "Rejoins le ponton : prends le billet et remets le colis au capitaine.",
-        "found": "Tu achètes le billet, tu confies le colis, le capitaine le range sous son siège. Le ciel, derrière, commence à se charger."
+        "text": "Porte le colis à Pak Joni, au bout de la digue.",
+        "found": "Joni range le colis sous son siège, au sec. Il regarde le large, compte trois vagues, et sourit : ça passe."
       },
       {
         "type": "return",
         "target": "bagus",
-        "text": "Reviens voir Bagus avant l’orage."
+        "text": "Reviens voir Bagus, à l’entrée de la digue."
       }
     ],
-    "thanks": "Juste à temps : le premier grain tombe. Le colis est parti, merci.",
+    "thanks": "Juste à temps : le vent se lève à peine. Le colis part, merci.",
     "after": "Quand la mer est calme, on part. Quand elle gronde, on attend.",
     "reward": "Un billet offert pour un autre jour",
     "harmony": {
@@ -46,11 +46,11 @@
       "parahyangan": 2
     },
     "choice": {
-      "ask": "Le bateau suivant est complet. Tu cèdes ta place à une famille avec des enfants, ou tu proposes d’attendre le prochain avec eux ?",
+      "ask": "Le bateau suivant est complet, et une famille reste sur le sable. Tu leur cèdes ta place, ou tu proposes d’attendre le prochain avec eux ?",
       "options": [
         {
           "label": "Céder ma place à la famille",
-          "reply": "Alors ils t’en seront reconnaissants, et les petits aussi.",
+          "reply": "Ils s’en souviendront. Et moi aussi.",
           "harmony": {
             "pawongan": 6
           }
@@ -69,14 +69,14 @@
     "id": "aube",
     "title": "L’aube de Sanur",
     "giver": "agung",
-    "hint": "Sa barque est tirée sur le sable, à l’est, au bord de l’eau.",
+    "hint": "Sa barque est tirée sur le sable, à côté de lui, en suivant la promenade vers l’est.",
     "steps": [
       {
         "type": "talk",
         "target": "agung",
         "text": "Parle à Agung, le pêcheur.",
         "offer": {
-          "ask": "Ma barque doit être poussée à l’eau avant le lever du soleil, et mon dos n’est plus ce qu’il était. Tu m’aides ? Ensuite, prends une photo du soleil : il sort toujours d’un seul coup.",
+          "ask": "Ma barque doit être à l’eau avant que le soleil sorte, et mon dos n’est plus ce qu’il était. Tu m’aides à la pousser ? Ensuite, prends une photo : ici, le soleil sort de la mer d’un seul coup.",
           "yes": {
             "label": "Avec plaisir.",
             "reply": "Merci. Pousse doucement : la barque a le dos fragile, elle aussi."
@@ -90,20 +90,20 @@
       {
         "type": "goto",
         "target": {
-          "x": 232,
-          "z": -1428,
-          "r": 9
+          "x": 227,
+          "z": -1402.6,
+          "r": 5
         },
         "prop": "jukung",
-        "text": "Aide Agung à pousser sa barque, sur le sable à l’est.",
-        "found": "La barque glisse, le balancier lui fait comme des bras. La lumière devient dorée."
+        "text": "Aide Agung à pousser sa barque, sur le sable.",
+        "found": "La barque glisse, ses balanciers lui font comme des bras. L’eau prend la couleur du ciel."
       },
       {
         "type": "photo",
         "target": {
-          "x": 232,
-          "z": -1428,
-          "r": 9
+          "x": 227,
+          "z": -1402.6,
+          "r": 6
         },
         "golden": true,
         "text": "Prends la photo du lever de soleil.",
@@ -118,11 +118,11 @@
       "pawongan": 6
     },
     "choice": {
-      "ask": "Avant de partir, il laisse sur le sable un petit panier de fleurs pour la mer. Tu l’accompagnes, ou tu l’aides à ranger ses filets ?",
+      "ask": "Avant de partir, il pose sur le sable un petit panier de fleurs pour la mer. Tu l’accompagnes, ou tu l’aides à ranger ses filets ?",
       "options": [
         {
-          "label": "L’accompagner pour la prière",
-          "reply": "Alors nous la posons ensemble, avant que la mer ne se réveille.",
+          "label": "L’accompagner",
+          "reply": "Alors nous le posons ensemble, avant que la mer se réveille.",
           "harmony": {
             "parahyangan": 6
           }
@@ -139,19 +139,19 @@
   },
   {
     "id": "recif",
-    "title": "Le récif",
+    "title": "Ce que la marée rend",
     "giver": "dayu",
-    "hint": "Le groupe d’enfants est sur la plage, devant le récif, au nord-ouest du ponton.",
+    "hint": "Le seau est sur le sable, un peu plus à l’est que Dayu, devant la petite digue.",
     "steps": [
       {
         "type": "talk",
         "target": "dayu",
-        "text": "Parle à Dayu, la jeune bénévole.",
+        "text": "Parle à Dayu, qui nettoie la plage.",
         "offer": {
-          "ask": "Chaque matin, la marée rapporte des plastiques sur la plage. Aujourd’hui, les enfants du quartier vont les ramasser avec moi. Tu viens ? Ça prend un quart d’heure, et on repart avec le sourire.",
+          "ask": "Chaque matin, la marée rapporte des plastiques, et s’ils restent, ils repartent sur le récif. Il me manque deux mains. Tu prends le seau, là-bas ? Un quart d’heure, et on repart avec le sourire.",
           "yes": {
-            "label": "Je viens avec vous.",
-            "reply": "Super. Ils sont déjà sur la plage, un seau à la main. Ils connaissent les bons coins."
+            "label": "Je viens t’aider.",
+            "reply": "Super. Le seau est un peu plus loin sur le sable, devant la petite digue. Je finis ici."
           },
           "no": {
             "label": "Pas aujourd’hui.",
@@ -162,21 +162,21 @@
       {
         "type": "goto",
         "target": {
-          "x": -50,
-          "z": -1225,
-          "r": 8
+          "x": -32.2,
+          "z": -1201.2,
+          "r": 4
         },
         "prop": "bucket",
-        "text": "Rejoins les enfants sur la plage, devant le récif.",
-        "found": "Vous ramassez ensemble : bouteilles, cordes, bouts de filet. Les enfants rient et comptent à voix haute. Le sable respire."
+        "text": "Remplis le seau, sur le sable devant la petite digue.",
+        "found": "Des bouchons, un bout de filet, une chaussure, toujours une seule. Le seau est plein et le sable respire."
       },
       {
         "type": "return",
         "target": "dayu",
-        "text": "Retourne voir Dayu."
+        "text": "Rapporte le seau à Dayu."
       }
     ],
-    "thanks": "Un seau plein, et pas un enfant qui se soit plaint. Merci d’être venu.",
+    "thanks": "Un seau plein ! C’est autant de moins sur le récif. Merci.",
     "after": "Un récif propre, c’est une plage qui dure.",
     "reward": "Un badge de bénévole du récif",
     "harmony": {
@@ -184,20 +184,87 @@
       "pawongan": 4
     },
     "choice": {
-      "ask": "Pour finir : on trie les déchets sur place avec les enfants, ou on les emporte à la collecte du village ?",
+      "ask": "Pour finir : on trie ici, sur le sable, ou on porte tout à la collecte du quartier ?",
       "options": [
         {
-          "label": "Trier avec les enfants",
-          "reply": "Alors ils apprennent en faisant. C’est la meilleure façon.",
+          "label": "Trier ici",
+          "reply": "Bonne idée : ceux qui passent regardent, et demain ils ramassent.",
           "harmony": {
             "palemahan": 6
           }
         },
         {
-          "label": "Les porter à la collecte du village",
-          "reply": "Bonne idée : le village s’en occupe, et chacun voit le résultat.",
+          "label": "Porter à la collecte",
+          "reply": "Parfait : le quartier s’en occupe, et chacun voit le résultat.",
           "harmony": {
             "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "bubur",
+    "title": "Le petit-déjeuner de la gardienne",
+    "giver": "sari",
+    "hint": "Nia est à Semawang, après la rangée de barques, près de la clôture du nid. À vélo, c’est deux minutes.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "sari",
+        "text": "Parle à Sari, qui vend le petit-déjeuner.",
+        "offer": {
+          "ask": "Nia garde le nid de tortue depuis hier soir, à Semawang, et elle ne peut pas quitter son poste. Je lui ai mis un bubur de côté, dans une feuille. Tu le lui portes tant qu’il est tiède ? Made te louera un vélo.",
+          "yes": {
+            "label": "J’y vais.",
+            "reply": "Suis la promenade vers l’est, la mer à ta droite. Et n’en goûte pas trop."
+          },
+          "no": {
+            "label": "Une autre fois.",
+            "reply": "Je le garde au chaud. Encore un peu."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 356.7,
+          "z": -1516.8,
+          "r": 4
+        },
+        "prop": "parcel",
+        "text": "Porte le petit-déjeuner à Nia, près du nid de tortue, à Semawang.",
+        "found": "Nia ouvre la feuille, et la vapeur sent le coco. Derrière la clôture, le sable ne bouge pas. Pas encore."
+      },
+      {
+        "type": "return",
+        "target": "sari",
+        "text": "Reviens dire à Sari que c’est livré."
+      }
+    ],
+    "thanks": "Elle a mangé ? Alors tout va bien. Merci, tu as de bonnes jambes.",
+    "after": "Le jour où ils sortiront du sable, je fermerai l’étal et je courrai comme tout le monde.",
+    "reward": "Un gâteau de riz mis de côté pour toi",
+    "pay": 30000,
+    "harmony": {
+      "pawongan": 8,
+      "palemahan": 6
+    },
+    "choice": {
+      "ask": "Nia passe encore une nuit dehors. On lui porte une couverture, ou on prend une heure de garde à sa place ?",
+      "options": [
+        {
+          "label": "Lui porter une couverture",
+          "reply": "Je la prends chez moi, elle sent le riz. Elle dormira bien.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Prendre une heure de garde",
+          "reply": "Le nid s’en portera bien, et toi aussi : la nuit, la plage est à personne.",
+          "harmony": {
+            "palemahan": 6
           }
         }
       ]

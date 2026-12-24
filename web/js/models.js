@@ -16,6 +16,8 @@ import { PLAY_PROPS } from './activities.js';
 import { HELD_PROPS } from './gestures.js';
 import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 import { TOWN_PROPS } from './townware.js';
+import { SEA_PROPS } from './seaware.js';
+import { BICYCLE } from './bicycle.js';
 import { GYM_WARE } from './gymware.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
@@ -253,7 +255,7 @@ export class ModelLayer {
   /// Copies that never move: {x, y, z, yaw, scale, accent...}. Drawn while the camera is within `reach` metres of one.
   place(name, copies, reach = 1500) {
     const model = this.models.get(name);
-    if (!model || !copies.length) return;
+    if (!model || !copies.length && !model.fixed) return;
     model.list = []; for (const c of copies) this.pack(model.list, c, 0);
     model.fixed = true; model.reach = reach;
     model.placed = model.list.length;                            // copies added later in a frame go after these
@@ -369,15 +371,16 @@ export class ModelLayer {
 // ------------------------------------------------------------------------------------------------ the stage
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
-const BIG = new Set(['jukung', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'gym_hall', 'gym_tile']);      // seen from anywhere in town
+const CLOSE_UP = 42;                      // how far a thing that also has a light form (its name and _far) is drawn in full
+const BIG = new Set(['jukung', 'jukung_beached', 'groyne', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'warung_pantai', 'sarong_line', 'pelinggih', 'gym_hall', 'gym_tile']);      // seen from anywhere in town
 
 // What stands low on the ground, too low for the shadow maps: soft shade where it touches, [along its own z, radius].
-const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], basket_banana: [[0, 0.36]], basket_rambutan: [[0, 0.36]], basket_mangosteen: [[0, 0.36]], crates: [[0, 0.75]], pot_plant: [[0, 0.32]], trash: [[0, 0.36]],
+const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], jukung_beached: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], kayak: [[-0.8, 0.42], [0, 0.5], [0.8, 0.42]], bench_sea: [[0, 0.62]], traps: [[0, 0.6]], net: [[0, 0.7]], lamp_path: [[0, 0.2]], warung_pantai: [[-0.5, 1.7], [0.5, 1.5]], sarong_line: [[0.7, 1.1]], paint_tins: [[0, 0.6]], turtle_nest: [[0, 0.85]], pelinggih: [[0, 0.95]], basket_banana: [[0, 0.36]], basket_rambutan: [[0, 0.36]], basket_mangosteen: [[0, 0.36]], crates: [[0, 0.75]], pot_plant: [[0, 0.32]], trash: [[0, 0.36]],
   warung_table: [[0, 0.8]], statue: [[0, 0.62]], canang: [[0, 0.16]], lantern_post: [[0, 0.16]], umbul: [[0, 0.16]], penjor: [[0, 0.2]], tedung: [[0, 0.18]], stall: [[-0.4, 1.15], [0.3, 0.9]],
   kios_baju: [[-0.5, 1.7], [0.7, 1.3]], kios_toko: [[-0.4, 1.4], [0.6, 1.1]], papan_motor: [[0, 0.4]] };
 
 // The light each thing gives by evening: [along its own x, up, reach].
-const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]], gym_hall: [[-5, 2.6, 7.5], [0, 2.6, 7.5], [5, 2.6, 7.5]] };
+const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], lamp_path: [[0, 2.9, 11]], warung_pantai: [[0.1, 2.1, 6.5]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]], gym_hall: [[-5, 2.6, 7.5], [0, 2.6, 7.5], [5, 2.6, 7.5]] };
 const PLANTED = { palm: 'coconut', frangipani: 'frangipani' };        // props that wild.js grows
 
 export class Stage {
@@ -388,6 +391,7 @@ export class Stage {
     renderer.clearings = new Float32Array(32);
     renderer.clearings.set((spec.clearings || []).slice(0, 8).flatMap(([x, z, r]) => [x, z, r, 0]));
     this.extras = (spec.people || []).map(p => ({ ...p }));
+    this.twins = [];                                           // what has a light form as well: { name, copies }
     this.company = new Crowd(spec, world.open, world.population);        // the procession, those who stroll and the traffic's passers-by
     this.walkers = this.company.walkers;
     this.shown = 0;
@@ -395,10 +399,12 @@ export class Stage {
   }
 
   async load() {
-    const names = [...new Set((this.spec.props || []).map(p => p.model).filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'];
+    const needs = this.world.needs || [], names = [...new Set([...(this.spec.props || []).map(p => p.model), ...needs].filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'].flatMap(name => (name === 'jukung_beached' ? [name, name + '_far'] : [name]));
     await this.layer.load(this.spec.base, [...new Set(names)]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) this.layer.register(name, make());
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) this.layer.register(name, make());
+    const used = new Set([...this.spec.props.map(p => p.model), ...needs]);
+    for (const [name, make] of Object.entries(SEA_PROPS)) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) this.layer.register(name, make());      // only in the towns that have them
     const r = this.layer.renderer;
     if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
     if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.coast, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets);
@@ -436,9 +442,23 @@ export class Stage {
         put('sprout', { x: p.x + u * cos - v * sin, y: y + 0.17 + step * 0.42, z: p.z + u * sin + v * cos, yaw: i * 3 + j, scale: 0.85 + 0.3 * Math.abs(Math.sin(i * 5 + j)) });
       }
     }
-    for (const [name, copies] of batches) this.layer.place(name, copies, BIG.has(name) ? 1500 : name === 'sprout' ? 90 : FAR);
+    for (const [name, copies] of batches) {
+      if (this.layer.has(name + '_far')) this.twins.push({ name, copies });
+      else this.layer.place(name, copies, BIG.has(name) ? 1500 : name === 'sprout' ? 90 : FAR);
+    }
     for (const name of ['paving', 'gym_tile', 'gym_platform']) { const floor = this.layer.models.get(name); if (floor) floor.floor = true; }
     this.layer.renderer.lanterns = lanterns;
+  }
+
+  /// Shares the things that have a light form out between the two, by how far they are; again once the eye has moved a little.
+  share(eye) {
+    if (!this.twins.length || this.shared && Math.hypot(eye[0] - this.shared[0], eye[2] - this.shared[1]) < 4) return;
+    this.shared = [eye[0], eye[2]];
+    for (const { name, copies } of this.twins) {
+      const near = [], far = [];
+      for (const c of copies) (Math.hypot(c.x - eye[0], c.z - eye[2]) < CLOSE_UP ? near : far).push(c);
+      this.layer.place(name, near, BIG.has(name) ? 1500 : FAR); this.layer.place(name + '_far', far, BIG.has(name) ? 1500 : FAR);
+    }
   }
 
   /// Tells what stands in the way (obstacles.js): the places as their own triangles have it. What lies on a table, hangs
@@ -466,6 +486,7 @@ export class Stage {
   frame(now, eye, visitor, props = []) {
     if (!this.ready) return;
     if (this.field) this.field.walker = visitor;
+    this.share(eye);
     this.layer.begin();
     for (const [x, y, z, r] of this.rests || []) if ((x - eye[0]) ** 2 + (z - eye[2]) ** 2 < 2500) this.layer.blob(x, y, z, r);
     for (const p of props) {

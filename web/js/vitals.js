@@ -9,7 +9,7 @@ export const DAY = 2400;                                      // seconds of play
 export const LOW = 25, EMPTY = 8;
 export const SPENT = 0, FRESH = 24;                           // out of breath at nothing left; running again past this much
 const clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v));
-const HOT = { day: 1, golden: 0.62, evening: 0.3 };
+const HOT = { day: 1, golden: 0.62, dawn: 0.34, evening: 0.3 };
 
 /// The five as they arrive: fitness, muscle and fat, each from 0 to 100.
 export const FRAMES = {

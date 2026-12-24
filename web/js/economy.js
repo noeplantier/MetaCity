@@ -63,7 +63,7 @@ export const tradable = id => !RITUAL.includes(id) && Object.hasOwn(GOODS, id);
 /// How prices stand where a seller is (a shop's `zone`, in people.json). Who sells what in a town is there too.
 export const PLACE = { warung: 1, market: 0.95, beach: 1.2, fields: 0.9 };
 /// The market is dearest while the fruit is fresh and clears its tables by evening; the beach does the opposite.
-const HOUR = { day: { warung: 1, market: 1.05, beach: 1, fields: 1 }, golden: { warung: 1, market: 0.95, beach: 1.15, fields: 1 }, evening: { warung: 1.05, market: 0.8, beach: 1.05, fields: 1 } };
+const HOUR = { day: { warung: 1, market: 1.05, beach: 1, fields: 1 }, dawn: { warung: 1, market: 1.05, beach: 0.95, fields: 1 }, golden: { warung: 1, market: 0.95, beach: 1.15, fields: 1 }, evening: { warung: 1.05, market: 0.8, beach: 1.05, fields: 1 } };
 
 /// What one asks for `id`: the same everywhere but for the seller, the place, the hour and what they think of you.
 export const price = (id, how) => (tradable(id) ? asked(GOODS[id].base, how) : null);
@@ -271,7 +271,7 @@ export class Bazaar {
     return out;
   }
 
-  asks(n, id) { const { dear, zone } = this.shops[n.id]; return price(id, { dear, zone, sky: this.story.sky || 'day', gauge: this.gaugeOf(n) }); }
+  asks(n, id) { const { dear, zone } = this.shops[n.id]; return price(id, { dear, zone, sky: this.story.hour || this.story.sky || 'day', gauge: this.gaugeOf(n) }); }
 
   shop(n) {
     const shop = this.shops[n.id];

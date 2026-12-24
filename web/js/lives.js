@@ -37,6 +37,7 @@ export const ACTS = {
   sweep: { pose: 'sweep', hold: 'hold_broom', free: 0.7, last: [18, 34], hour: [1, 0.8, 0.2], me: 'Je balaie. Les feuilles ont de l’avance', they: 'balaie' },
   stretch: { pose: 'stretch', free: 0.7, last: [18, 32], hour: [1, 1.4, 0.2], me: 'Je m’étire avant que mon dos décide à ma place', they: 's’étire' },
   jog: { pose: 'run', free: 0.1, last: [30, 50], hour: [0.8, 1.3, 0], me: 'Je cours ! Enfin, je courais', they: 'court sur le sable' },
+  fish: { pose: 'angle', hold: 'play_rod', free: 0.8, last: [50, 100], hour: [0.9, 1.6, 0.9], me: 'J’attends que ça morde. C’est le métier', they: 'pêche à la ligne' },
   rest: { pose: 'rest', free: 0.8, last: [30, 60], hour: [0.8, 1, 0.1], me: 'Je fais la sieste. Enfin, je faisais', they: 'fait la sieste au bord de l’eau' },
   tinker: { pose: 'crouch', free: 0.6, last: [14, 28], hour: [1, 0.7, 0.2], me: 'Je resserre une vis. Toujours la même', they: 'répare un scooter' },
   work: { pose: 'work', free: 0.7, last: [20, 40], hour: [1.4, 1, 0.7], me: 'Je travaille', they: 'travaille' },
@@ -172,8 +173,8 @@ export class Lives {
     this.parade = (story.stage?.walkers || []).filter(w => w.parade);
     const { regulars, souls } = story.town;
     this.regulars = regulars.map((r, i) => {
-      const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
-      return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, dress: dress.id, tone: { ...dress.tone, town: story.town.id, trade: '' } } });
+      const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), { top, bottom, ...rest } = r.wear || {}, p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
+      return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, dress: dress.id, wear: { top, bottom }, tone: { ...dress.tone, ...rest, town: story.town.id, trade: '' } } });
     });
     this.neighbours = story.crowd.filter(n => souls[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...souls[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
     this.people = [...this.neighbours, ...this.regulars];
@@ -184,6 +185,7 @@ export class Lives {
   }
 
   get sky() { return Math.max(0, HOURS.indexOf(this.story.sky || 'day')); }
+  get hour() { return this.story.hour || HOURS[this.sky]; }
   find(id) { return this.people.find(p => p.id === id) || null; }
   you() { return this.story.s; }
 
@@ -204,7 +206,7 @@ export class Lives {
       if (!spot.haunt.includes(p.haunt) || taken.has(spot) || spot.shut > this.now || (spot.who && !spot.who.includes(p.id)) || (spot.lounger && this.story.play?.now?.at === spot.lounger)) continue;
       for (const act of spot.acts) {
         if (act === 'serve' && !spot.counter) continue;
-        const a = ACTS[act], love = p.loves[act] ?? (spot.who || p.load || spot.haunt[0] === '@' + p.id ? 1 : { sweep: 0, serve: 0, jog: 0, tinker: 0, stretch: 0, coach: 0, pray: 0.12, photo: p.soul.local ? 0 : 0.4, work: 0 }[act] ?? (a.train ? 0 : 0.5));
+        const a = ACTS[act], love = p.loves[act] ?? (spot.who || p.load || spot.haunt[0] === '@' + p.id ? 1 : { sweep: 0, serve: 0, jog: 0, fish: 0, tinker: 0, stretch: 0, coach: 0, pray: 0.12, photo: p.soul.local ? 0 : 0.4, work: 0 }[act] ?? (a.train ? 0 : 0.5));
         if (!love || !a.hour[h] || (p.load ? act !== 'round' : act === 'round')) continue;
         const need = a.feeds ? 0.25 + 2.6 * p.hunger * p.hunger : 1, way = 1 + d2(p.b, spot) / 40, again = spot === p.spot ? (spot.who ? 0.7 : 0.15) : act === p.act ? 0.45 : 1;
         wants.push([love * a.hour[h] * need * again * (0.45 + dice()) / (first ? 1 : way), { act, spot }]);
@@ -276,7 +278,7 @@ export class Lives {
       const q = plan.with;
       if (q.mode !== 'do' || q.talk || q.id === this.spoken || d2(p.b, q.b) > 2.2) { this.begin(p, 'idle', null); return; }
       this.begin(p, 'chat', null);
-      const heat = (p.soul.ties?.[q.id]?.[1] ?? 1) < 0.35 && this.dice() < 0.5, talk = { a: p, b: q, heat, lines: chatter(p.soul, q.soul, { sky: HOURS[this.sky], rumour: this.story.bonds?.rumour(), dice: this.dice, heat }), k: -1, next: this.now + 0.6, until: p.until };
+      const heat = (p.soul.ties?.[q.id]?.[1] ?? 1) < 0.35 && this.dice() < 0.5, talk = { a: p, b: q, heat, lines: chatter(p.soul, q.soul, { sky: this.hour, rumour: this.story.bonds?.rumour(), dice: this.dice, heat }), k: -1, next: this.now + 0.6, until: p.until };
       p.talk = q.talk = talk; q.until = Math.max(q.until, p.until); this.talks.push(talk);
       if (heat) for (const o of this.people) if (o !== p && o !== q && d2(o.b, p.b) < 9) this.glance(o, p.b, 3);
       return;
@@ -400,7 +402,7 @@ export class Lives {
   greet(p, you, regard, will) {
     p.cool = 45 + this.dice() * 50;
     this.glance(p, you, 2.6);
-    const line = hailing(this.story.folk?.scene?.(p) || { regard, soul: p.soul, sky: HOURS[this.sky], me: {}, known: false }, this.dice);
+    const line = hailing(this.story.folk?.scene?.(p) || { regard, soul: p.soul, sky: this.hour, me: {}, known: false }, this.dice);
     if (line && will > 0.45) p.say(line, this.now * 1000, 2400);
     if (will <= 0.35 || p.seated > 0) { p.nod = this.now; if (p.seated > 0) return; }
     if (will <= 0.35) return;
@@ -470,7 +472,7 @@ export class Lives {
       p.asked = now + 60000; p.soul ||= soulOf(p.base || null, p.seed, !!p.who.local, p.who.tone.body === 'woman');
       if (this.dice() > p.soul.temper.warm * 0.7) continue;
       p.wave = now / 1000;
-      const line = hailing({ regard: this.story.bonds?.s.rep || 0, soul: p.soul, sky: HOURS[this.sky], me: {}, known: false }, this.dice);
+      const line = hailing({ regard: this.story.bonds?.s.rep || 0, soul: p.soul, sky: this.hour, me: {}, known: false }, this.dice);
       if (line) p.says = { text: line, until: now + 2200 };
     }
   }
@@ -539,11 +541,11 @@ export class Lives {
     return all.filter(([b, s]) => s && d2(b, you) < reach).sort((a, b) => d2(a[0], you) - d2(b[0], you)).map(([b, s]) => ({ x: b.x, z: b.z, text: s.text }));
   }
 
-  /// Where someone is and what they are at, in words, for those who are asked about them.
+  /// Where someone is and what they are at, in words, for those who are asked about them. On a beach, at a stall: at the stall.
   whereabouts(p) {
-    const area = Object.values(this.life.haunts).filter(h => h.name).map(h => [Math.hypot(h.x - p.b.x, h.z - p.b.z) - h.r, h.name]).sort((a, b) => a[0] - b[0])[0], walks = p.mode !== 'do' && p.plan?.act;
+    const area = Object.values(this.life.haunts).filter(h => h.name && Math.hypot(h.x - p.b.x, h.z - p.b.z) < h.r).sort((a, b) => a.r - b.r)[0], walks = p.mode !== 'do' && p.plan?.act;
     const told = p.talk ? `discute avec ${this.other(p).soul.name}` : p.spot?.they || ACTS[p.act].they;
-    return { place: area && area[0] < 0 ? area[1] : null, doing: walks ? 'marche par là' : told, me: this.now - p.since < 0.2 || walks ? 'Je passe, je vais un peu plus loin' : (p.spot?.acts.includes(p.act) && p.spot.me) || ACTS[p.act].me };
+    return { place: area?.name || null, doing: walks ? 'marche par là' : told, me: this.now - p.since < 0.2 || walks ? 'Je passe, je vais un peu plus loin' : (p.spot?.acts.includes(p.act) && p.spot.me) || ACTS[p.act].me };
   }
 }
 const GESTURED = new Set(['eat', 'drink', 'phone', 'photo', 'stretch', 'browse', 'sweep']);

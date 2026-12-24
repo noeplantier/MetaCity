@@ -135,7 +135,15 @@ const spade = () => model([[0.46, 0.32, 0.18], [0.36, 0.37, 0.39], [0.62, 0.55, 
   for (let k = 0; k < 6; k++) { const a = rim[k], b = rim[(k + 1) % 6]; quad(o, a, b, dip, dip, 1); quad(o, b, a, dip, dip, 1); }
   lump(o, 0, 0.1, 0.022, 0.07, 0.085, 0.022, 2, 4, 9);
 });
-export const HELD_PROPS = { hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
+/// A paddle with a blade at each end, along x, held in the middle.
+const paddle = () => model([[0.15, 0.17, 0.19], [0.86, 0.42, 0.16]], o => {
+  rod(o, [[-0.82, 0, 0, 0.015], [0.82, 0, 0, 0.015]], 0, 7);
+  for (const s of [-1, 1]) for (const face of [1, -1]) for (let k = 0; k < 6; k++) {
+    const wide = t => 0.095 * Math.sin(Math.PI * (0.10 + 0.78 * t)) ** 0.6, at = (t, v) => [s * (0.76 + t * 0.42), v * wide(t), face * 0.006 + 0.022 * (1 - v * v) * Math.sin(Math.PI * t)], a = k / 6, b = (k + 1) / 6;
+    quad(o, at(a, -1), at(b, -1), at(b, 0), at(a, 0), 1); quad(o, at(a, 0), at(b, 0), at(b, 1), at(a, 1), 1);
+  }
+});
+export const HELD_PROPS = { hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
 
 /// What is lifted: a bar lies across both palms, a dumbbell in each.
 function weights(a) {
@@ -149,7 +157,8 @@ export function held(actors) {
   const out = [];
   for (const a of actors) {
     if (!a.hold || !a.palm) continue;
-    if (/^(bar|bell)_|^gym_latbar$/.test(a.hold)) { out.push(...weights(a)); continue; }
+    if (a.hold === 'play_rod') { out.push({ name: a.hold, x: a.x, z: a.z, yaw: a.heading }); continue; }      // it stands as whoever fishes does
+    if (/^(bar|bell)_|^gym_latbar$|^hold_paddle$/.test(a.hold)) { out.push(...weights(a)); continue; }
     const plate = a.hold === 'hold_plate', [x, y, z] = a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
     if (a.hold === 'parcel') {                                         // between the two hands, turned as whoever carries it
       const [r, l] = a.palm; out.push({ name: a.hold, x: (r[0] + l[0]) / 2 + fx * 0.05, y: (r[1] + l[1]) / 2 - 0.1, z: (r[2] + l[2]) / 2 + fz * 0.05, yaw: a.heading });
