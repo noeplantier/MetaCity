@@ -1,0 +1,485 @@
+[
+  {
+    "id": "subak",
+    "title": "L’eau du subak",
+    "giver": "wayan",
+    "hint": "Descends vers le sud-est, jusqu’à la rivière, près du marché : le canal y rejoint l’eau.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "wayan",
+        "text": "Parle à Wayan, au bord des rizières.",
+        "offer": {
+          "ask": "L’eau n’arrive plus à mon dernier champ. Je crois qu’une feuille ou une pierre bouche le canal, en aval. Peux-tu aller voir ?",
+          "yes": {
+            "label": "Je m’en occupe.",
+            "reply": "Merci. Descends vers le sud-est : le canal rejoint la rivière, près du marché."
+          },
+          "no": {
+            "label": "Pas maintenant.",
+            "reply": "Quand tu veux. L’eau, elle, ne se presse pas."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -292,
+          "z": 92,
+          "r": 9
+        },
+        "prop": "sluice",
+        "text": "Trouve le canal du subak.",
+        "found": "Une feuille de bananier coince la vanne. Tu la dégages : l’eau repart."
+      },
+      {
+        "type": "return",
+        "target": "wayan",
+        "text": "Retourne voir Wayan."
+      }
+    ],
+    "thanks": "Je l’entends d’ici : l’eau chante de nouveau. Les champs te remercient.",
+    "after": "L’eau passe, le riz pousse. Merci encore.",
+    "reward": "Un bracelet tridatu",
+    "harmony": {
+      "parahyangan": 4,
+      "pawongan": 4,
+      "palemahan": 14
+    },
+    "choice": {
+      "ask": "Il me reste une heure de jour : l’offrande à la source du subak, ou curer le canal de mon voisin ?",
+      "options": [
+        {
+          "label": "L’offrande à la source",
+          "reply": "Alors va. L’eau aime qu’on la remercie avant de la demander.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        },
+        {
+          "label": "Curer le canal voisin",
+          "reply": "Bien vu : l’eau partagée ne reste jamais dans un seul champ.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "warung",
+    "title": "Le warung de Canggu",
+    "giver": "ayu",
+    "hint": "Putu traîne sur la route, à l’est, avec son scooter. Il porte un casque.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "ayu",
+        "text": "Parle à Ayu, au warung.",
+        "offer": {
+          "ask": "Deux nasi campur sont prêts pour Putu, qui livre dans le quartier. Mon scooter est en panne et le riz refroidit. Tu peux les lui remettre ?",
+          "yes": {
+            "label": "Je les porte.",
+            "reply": "Merci ! Putu n’est jamais loin de la route, vers l’est. Reviens me dire que c’était chaud."
+          },
+          "no": {
+            "label": "Plus tard.",
+            "reply": "D’accord. Le riz attendra, mais pas longtemps."
+          }
+        }
+      },
+      {
+        "type": "talk",
+        "target": "putu",
+        "text": "Remets la commande à Putu.",
+        "offer": {
+          "ask": "Tu as quelque chose pour moi ? Ça sent le sambal d’Ayu d’ici !",
+          "yes": {
+            "label": "Voici la commande.",
+            "reply": "Parfait, je file. Dis à Ayu que c’est arrivé chaud."
+          },
+          "no": {
+            "label": "Je reviens.",
+            "reply": "Je ne bouge pas. Enfin… pas trop."
+          }
+        }
+      },
+      {
+        "type": "return",
+        "target": "ayu",
+        "text": "Retourne voir Ayu."
+      }
+    ],
+    "thanks": "Chaud, le riz ? Parfait. Prends un nasi campur, c’est la maison qui offre.",
+    "after": "Le quartier mange mieux grâce à toi.",
+    "reward": "Un nasi campur offert",
+    "pay": 25000,
+    "harmony": {
+      "pawongan": 14,
+      "palemahan": -3
+    },
+    "choice": {
+      "ask": "Il reste du riz du matin. On le partage avec la famille d’à côté, ou on en fait l’offrande du petit temple ?",
+      "options": [
+        {
+          "label": "Le partager avec la famille voisine",
+          "reply": "Tu as raison : on ne jette pas, on partage.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "L’offrande du petit temple",
+          "reply": "Alors je la prépare tout de suite, avec une fleur.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "planche",
+    "title": "Le sunset du beach club",
+    "giver": "made",
+    "hint": "Longe le sable vers l’ouest : le beach club est au bord de la plage, la planche doit y arriver avant le coucher du soleil.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "made",
+        "text": "Parle à Made, à l’atelier de shape.",
+        "offer": {
+          "ask": "Une planche de démonstration doit arriver au beach club avant le coucher du soleil, et je suis cloué à l’atelier. Tu la portes, puis tu prends la photo du soir pour moi ?",
+          "yes": {
+            "label": "Je m’en charge.",
+            "reply": "Merci. Le club est sur la plage, à l’ouest. Avant la mer, salue-la : un petit geste suffit."
+          },
+          "no": {
+            "label": "Plus tard.",
+            "reply": "Pas de souci. Le soleil, lui, ne rate jamais son rendez-vous."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -1066,
+          "z": 706,
+          "r": 9
+        },
+        "prop": "board",
+        "text": "Apporte la planche au beach club, sur la plage.",
+        "found": "Tu poses la planche contre le comptoir du club. La lumière devient dorée."
+      },
+      {
+        "type": "photo",
+        "target": {
+          "x": -1066,
+          "z": 706,
+          "r": 9
+        },
+        "golden": true,
+        "text": "Prends la photo du coucher de soleil.",
+        "found": "Clic. Le ciel est en feu et la mer reprend tout."
+      }
+    ],
+    "thanks": "Elle est arrivée, et la photo est magnifique ! Les vagues te doivent un matin tranquille.",
+    "after": "Passe à l’aube : je te prête une planche.",
+    "reward": "Une leçon de surf à l’aube",
+    "harmony": {
+      "parahyangan": 14,
+      "pawongan": 4,
+      "palemahan": 3
+    },
+    "choice": {
+      "ask": "La plage sera pleine demain. Je monte un petit cours sur la mer pour les enfants, ou je dépose une offrande avant la session de l’aube ?",
+      "options": [
+        {
+          "label": "Un cours sur la mer pour les enfants",
+          "reply": "Oui. Ceux qui comprennent la mer la respectent.",
+          "harmony": {
+            "palemahan": 6
+          }
+        },
+        {
+          "label": "Une offrande avant l’aube",
+          "reply": "Alors je me lève plus tôt. Un merci, ça ne coûte qu’un matin.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "canang",
+    "title": "Les canang du matin",
+    "giver": "ketut",
+    "hint": "La porte fendue est à deux pas, devant le petit temple.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "ketut",
+        "text": "Parle à Ketut, près de la porte du temple.",
+        "offer": {
+          "ask": "Il reste un canang à poser au pied de la porte, avant que les porteuses arrivent. Veux-tu le faire, avec douceur ?",
+          "yes": {
+            "label": "Avec plaisir.",
+            "reply": "Merci. Des deux mains, et on ne passe pas devant quelqu’un qui prie."
+          },
+          "no": {
+            "label": "Pas maintenant.",
+            "reply": "Il attendra un peu. Les fleurs, moins."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -540,
+          "z": 20,
+          "r": 3.5
+        },
+        "prop": "offering",
+        "text": "Pose le canang au pied de la porte fendue.",
+        "found": "Tu le déposes sans bruit. Une fumée d’encens monte droit."
+      },
+      {
+        "type": "return",
+        "target": "ketut",
+        "text": "Retourne voir Ketut."
+      }
+    ],
+    "thanks": "Bien posé. Le temple est prêt à recevoir le village.",
+    "after": "Chaque matin recommence, et chaque merci aussi.",
+    "reward": "Une ceinture de temple prêtée",
+    "harmony": {
+      "parahyangan": 12,
+      "pawongan": 2
+    },
+    "choice": {
+      "ask": "Et le panier vide : tu le laisses au gardien, ou tu le rends à la famille qui l’a tressé ?",
+      "options": [
+        {
+          "label": "Le laisser au gardien",
+          "reply": "Il servira demain matin, au même endroit.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        },
+        {
+          "label": "Le rendre à la famille",
+          "reply": "Ils seront touchés que tu y aies pensé.",
+          "harmony": {
+            "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "procession",
+    "title": "La procession",
+    "giver": "luh",
+    "hint": "Le bord de l’allée, côté ouest de la porte, d’où l’on voit sans gêner.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "luh",
+        "text": "Parle à Luh, la meneuse de procession.",
+        "offer": {
+          "ask": "Les porteuses font le tour avant d’entrer. Il faut quelqu’un sur le côté pour garder le passage libre. Tu veux bien ?",
+          "yes": {
+            "label": "Je m’en occupe.",
+            "reply": "Merci. Tiens-toi à l’écart, et salue d’un signe de tête."
+          },
+          "no": {
+            "label": "Je préfère regarder.",
+            "reply": "Alors regarde de loin, c’est très bien aussi."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -546,
+          "z": 30,
+          "r": 4
+        },
+        "prop": "banner",
+        "text": "Place-toi sur le côté de l’allée, à l’ouest, sans couper le passage.",
+        "found": "Les parasols passent, puis les gebogan, très droits. Personne n’a eu à s’arrêter."
+      },
+      {
+        "type": "return",
+        "target": "luh",
+        "text": "Retourne voir Luh."
+      }
+    ],
+    "thanks": "Le passage est resté libre du début à la fin. Merci pour ta patience.",
+    "after": "La procession repassera : elle ne se presse jamais.",
+    "reward": "Un fruit béni, partagé après la prière",
+    "harmony": {
+      "pawongan": 10,
+      "parahyangan": 6
+    },
+    "choice": {
+      "ask": "Un visiteur veut se glisser devant les porteuses pour une photo. Tu lui expliques, ou tu préviens Luh ?",
+      "options": [
+        {
+          "label": "Lui expliquer gentiment",
+          "reply": "Il a compris, et il recule. C’est mieux venant d’un voisin.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Prévenir Luh",
+          "reply": "Elle lui offre une place à l’ombre, d’où il verra tout sans gêner.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "marche",
+    "title": "Le panier du marché",
+    "giver": "nengah",
+    "hint": "Le warung d’Ayu est un peu au nord du marché.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "nengah",
+        "text": "Parle à Nengah, au marché.",
+        "offer": {
+          "ask": "Ayu attend ses fruits pour le déjeuner et je ne peux pas quitter mon étal. Tu lui portes ce panier ?",
+          "yes": {
+            "label": "Donne, j’y vais.",
+            "reply": "Merci ! Tiens-le par le fond, les mangoustans n’aiment pas les secousses."
+          },
+          "no": {
+            "label": "Plus tard.",
+            "reply": "Les ramboutans ne te le diront pas, mais ils sont pressés."
+          }
+        }
+      },
+      {
+        "type": "talk",
+        "target": "ayu",
+        "text": "Porte le panier à Ayu.",
+        "offer": {
+          "ask": "Les fruits de Nengah ! Pose-les là. Dis-lui que je la paie à la fin de la semaine, comme toujours ?",
+          "yes": {
+            "label": "Je lui dirai.",
+            "reply": "Parfait. Entre nous, la parole suffit."
+          },
+          "no": {
+            "label": "Dis-le-lui toi-même.",
+            "reply": "Je passerai ce soir, alors."
+          }
+        }
+      },
+      {
+        "type": "return",
+        "target": "nengah",
+        "text": "Retourne voir Nengah."
+      }
+    ],
+    "thanks": "À la fin de la semaine, bien sûr. Ici on se connaît, c’est notre monnaie.",
+    "after": "Le marché ferme quand le dernier voisin a mangé.",
+    "reward": "Une feuille pliée pleine de fruits",
+    "pay": 20000,
+    "harmony": {
+      "pawongan": 12,
+      "palemahan": 2
+    },
+    "choice": {
+      "ask": "Pour emballer tes fruits : une feuille de bananier, ou un sac que l’on garde et rapporte ?",
+      "options": [
+        {
+          "label": "La feuille de bananier",
+          "reply": "Elle retourne à la terre. Rien à jeter.",
+          "harmony": {
+            "palemahan": 6
+          }
+        },
+        {
+          "label": "Un sac qu’on rapporte",
+          "reply": "Alors tu reviendras me le montrer. Bonne raison de se revoir.",
+          "harmony": {
+            "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "filet",
+    "title": "Le filet du jukung",
+    "giver": "gede",
+    "hint": "La barque est échouée sur le sable, juste en contrebas de Gede.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "gede",
+        "text": "Parle à Gede, sur la plage.",
+        "offer": {
+          "ask": "Un bout de filet perdu s’est pris près du jukung. Si la marée l’emporte, il continuera de pêcher tout seul. Tu m’aides à le sortir ?",
+          "yes": {
+            "label": "Allons-y.",
+            "reply": "Merci. Tire doucement : s’il résiste, c’est qu’il tient à quelque chose."
+          },
+          "no": {
+            "label": "Pas tout de suite.",
+            "reply": "La marée, elle, ne demande pas."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -1072,
+          "z": 710,
+          "r": 4
+        },
+        "prop": "basket",
+        "text": "Sors le filet perdu, sur le sable près du jukung.",
+        "found": "Un filet, deux bouchons, et un petit crabe que tu portes jusqu’à l’eau."
+      },
+      {
+        "type": "return",
+        "target": "gede",
+        "text": "Retourne voir Gede."
+      }
+    ],
+    "thanks": "Voilà un filet qui ne piégera plus personne. La mer te remercie à sa façon.",
+    "after": "Reviens à l’aube : on te fera une place sur le banc.",
+    "reward": "Une promesse de sortie en jukung",
+    "pay": 30000,
+    "harmony": {
+      "palemahan": 12,
+      "pawongan": 2
+    },
+    "choice": {
+      "ask": "Le vieux filet : on le répare pour s’en resservir, ou on le porte à la collecte du village ?",
+      "options": [
+        {
+          "label": "Le réparer",
+          "reply": "Une soirée de nœuds et de bavardage : je ne dis pas non.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Le porter à la collecte",
+          "reply": "Au moins il ne retournera pas à l’eau.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  }
+]

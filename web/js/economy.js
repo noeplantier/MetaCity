@@ -60,21 +60,10 @@ export const RITUAL = ['canang', 'gebogan', 'offrande', 'banten'];
 /// May this be bought or sold at all? Never what is meant for a rite.
 export const tradable = id => !RITUAL.includes(id) && Object.hasOwn(GOODS, id);
 
-/// Who sells what in a town, how dear they are, and whether they bargain. `gauge` is the one they judge by.
-const SHOPS = { Canggu: {
-  ayu: { goods: ['nasi', 'jeruk', 'air', 'bir'], dear: 1, zone: 'warung', gauge: 1, hello: 'Le tableau dit tout : ici les prix sont les mêmes pour tout le monde.' },
-  nengah: { goods: ['manggis', 'pisang', 'rambutan'], dear: 1.1, zone: 'market', gauge: 1, bargains: true, hello: 'Touche, sens, choisis. Le prix, on en parle.' },
-  made: { goods: ['lilin'], dear: 1.15, zone: 'beach', gauge: 2, bargains: true, hello: 'La wax, je la fais moi-même. Cire d’abeille et coco.' },
-  gede: { goods: ['ikan', 'arak'], dear: 0.95, zone: 'beach', gauge: 2, bargains: true, hello: 'Pris ce matin, à la ligne. Les petits sont repartis à l’eau.' },
-  putu: { goods: ['arakgelap'], dear: 1, zone: 'market', gauge: 1, hello: 'On m’a laissé un carton de bouteilles sans étiquette. Moi, je n’en bois pas. Si tu insistes…' },
-  wayan: { goods: ['beras', 'tuak'], dear: 0.9, zone: 'fields', gauge: 2, hello: 'Du riz de cette parcelle. Le prix paie l’eau, le grain et le dos.' },
-} };
-const GAUGE_OF = { ketut: 0, luh: 0, wayan: 2, gede: 2, made: 2 };
-const PLACE = { warung: 1, market: 0.95, beach: 1.2, fields: 0.9 };
+/// How prices stand where a seller is (a shop's `zone`, in people.json). Who sells what in a town is there too.
+export const PLACE = { warung: 1, market: 0.95, beach: 1.2, fields: 0.9 };
 /// The market is dearest while the fruit is fresh and clears its tables by evening; the beach does the opposite.
 const HOUR = { day: { warung: 1, market: 1.05, beach: 1, fields: 1 }, golden: { warung: 1, market: 0.95, beach: 1.15, fields: 1 }, evening: { warung: 1.05, market: 0.8, beach: 1.05, fields: 1 } };
-/// Paid errands. Those about water, offerings and the procession are not paid: one helps, that is all.
-export const WAGES = { Canggu: { warung: 25000, marche: 20000, filet: 30000 } };
 
 /// What one asks for `id`: the same everywhere but for the seller, the place, the hour and what they think of you.
 export const price = (id, how) => (tradable(id) ? asked(GOODS[id].base, how) : null);
@@ -216,8 +205,8 @@ export class Bazaar {
     this.story = story;
     GOODS.bir.name = beer(story.w.clearances);
     this.eco = new Economy(story.s.purse);
-    this.shops = SHOPS[story.town.id] || {};
-    this.till = story.town.scene?.props.find(p => p.model === 'atm') || null;
+    this.shops = story.town.shops;
+    this.till = story.town.till && (story.town.scene.props.find(p => p.model === 'atm') || story.town.till);     // the machine itself
     this.open = false;
     this.deals = new Map();
     this.bind();
@@ -261,11 +250,13 @@ export class Bazaar {
     return true;
   }
 
-  gaugeOf(n) { return this.story.s.gauges[this.shops[n.id]?.gauge ?? GAUGE_OF[n.id] ?? 1]; }
+  /// Which of the three gauges `n` judges by: 0 the temple, 1 the people, 2 the land.
+  judges(n) { return this.story.town.gauges[n.id] ?? 1; }
+  gaugeOf(n) { return this.story.s.gauges[this.judges(n)]; }
 
   /// How someone greets the visitor once the village has made up its mind; nothing in between.
   greeting(n) {
-    const i = this.shops[n.id]?.gauge ?? GAUGE_OF[n.id] ?? 1, v = this.story.s.gauges[i];
+    const i = this.judges(n), v = this.story.s.gauges[i];
     return v < LOW ? COLD[i] + ' ' : v > HIGH ? WARM[i] + ' ' : '';
   }
 
@@ -273,10 +264,10 @@ export class Bazaar {
 
   /// What to add to someone's small talk: their goods, a tip, a gift to the temple.
   choices(n) {
-    const out = [...(this.story.city?.stores.choices(n) || [])];
+    const out = [...(this.story.city?.stores.choices(n) || [])], thanks = this.story.town.thanks[n.id];
     if (this.shops[n.id]) out.push({ label: 'Voir ce que tu vends', go: () => this.shop(n) });
-    if (n.id === 'ketut') out.push({ label: 'Donner pour le temple', go: () => this.give(n) });
-    else if (n.id !== 'luh') out.push({ label: 'Laisser un pourboire', go: () => this.tips(n) });
+    if (thanks === 'temple') out.push({ label: 'Donner pour le temple', go: () => this.give(n) });
+    else if (thanks !== 'none') out.push({ label: 'Laisser un pourboire', go: () => this.tips(n) });
     return out;
   }
 
@@ -285,7 +276,7 @@ export class Bazaar {
   shop(n) {
     const shop = this.shops[n.id];
     const goods = shop.goods.map(id => ({ label: `${GOODS[id].name} · ${rp(this.asks(n, id))}`, go: () => this.bid(n, id) }));
-    const extra = n.id === 'nengah' ? [{ label: 'Des canang, à revendre ?', go: () => this.refuse(n) }] : [];
+    const extra = shop.canang ? [{ label: 'Des canang, à revendre ?', go: () => this.refuse(n) }] : [];
     return { text: this.greeting(n) + shop.hello, choices: [...goods, ...extra, { label: 'Rien, merci', go: () => null }] };
   }
 
@@ -338,7 +329,7 @@ export class Bazaar {
   }
 
   short(n, ask) {
-    return { text: `Il te manque ${rp(ask - this.eco.balance)}. ${this.till ? 'Le distributeur est à côté du warung.' : 'Reviens quand tu veux.'}`, choices: [{ label: 'D’accord', go: () => null }] };
+    return { text: `Il te manque ${rp(ask - this.eco.balance)}. ${this.till ? `Le distributeur est ${this.story.town.till.at}.` : 'Reviens quand tu veux.'}`, choices: [{ label: 'D’accord', go: () => null }] };
   }
 
   tips(n) {
@@ -363,9 +354,10 @@ export class Bazaar {
     } })), { label: 'Une autre fois', go: () => null }] };
   }
 
-  /// A paid errand is over.
-  wage(quest, who) {
-    const got = this.eco.receive(WAGES[this.story.town.id]?.[quest], who, 'work', 'Service rendu');
+  /// What a paid errand brings (`pay` in the town's quests.json). Those about water, offerings and the procession have
+  /// none: one helps, that is all.
+  wage(pay, who) {
+    const got = this.eco.receive(pay, who, 'work', 'Service rendu');
     if (got) this.after();
     return got;
   }

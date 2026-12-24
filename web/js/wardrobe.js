@@ -59,8 +59,9 @@ export class Wardrobe {
         b.title = s.note;
         b.addEventListener('click', () => {
           if (mayWear(this.owned, this.choice.who, s.id)) { this.wear(s.id); return; }
-          $('cast-note').textContent = `${s.name} : ${rp(OUTFIT_PRICE[s.id])} au Kios Baju, à côté du marché de Canggu. Essaie-la là-bas avant d’acheter.`;
-          this.story.toast('À acheter au Kios Baju, à côté du marché', 2600);
+          const where = this.story.town.sayings.clothes || 'dans un kiosque de vêtements';
+          $('cast-note').textContent = `${s.name} : ${rp(OUTFIT_PRICE[s.id])} ${where}. Essaie-la là-bas avant d’acheter.`;
+          this.story.toast(`À acheter ${where}`, 2600);
         });
         return b;
       }));

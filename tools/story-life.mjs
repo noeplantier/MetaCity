@@ -25,7 +25,7 @@ async function visit(root, check, name, mobile, play) {
 }
 
 /// Clears the machine `id` of whoever is on it, and walks up to it.
-const clear = id => `(async () => { const s = __story, { stationOf } = await import('./js/gymyard.js'), st = stationOf('${id}'); for (const p of s.lives.people) if (p.spot?.gear === st.id || Math.hypot(p.b.x - st.x, p.b.z - st.z) < 1.6) { p.spot = p.spot0 = p.plan = null; p.seated = 0; p.mode = 'do'; p.act = 'idle'; p.until = 1e9; p.b.x = -735; p.b.z = 236; } return { x: st.x, z: st.z, face: st.face }; })()`;
+const clear = id => `(async () => { const s = __story, st = s.town.gym.stations.find(g => g.id === '${id}'); for (const p of s.lives.people) if (p.spot?.gear === st.id || Math.hypot(p.b.x - st.x, p.b.z - st.z) < 1.6) { p.spot = p.spot0 = p.plan = null; p.seated = 0; p.mode = 'do'; p.act = 'idle'; p.until = 1e9; p.b.x = -735; p.b.z = 236; } return { x: st.x, z: st.z, face: st.face }; })()`;
 
 const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   await t.hold('KeyJ', 40); await t.sleep(250);
@@ -37,7 +37,7 @@ const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   const bench = JSON.parse(await R(`${clear('bench1')}.then(JSON.stringify)`));
   await at(bench.x + 1, bench.z, 0); const offer = await text('#story-act span'); await E();
   check('life: without a pass one is sent to the desk', offer.length > 3 && !(await R('!!__story.city.gym.now')), offer);
-  await R('(() => { const d = __story.city.places.sasana; __story.close(); __story.s.x = d.x; __story.s.z = d.z; return 1; })()'); await t.sleep(350);
+  await R('(() => { const d = __story.city.places.sport; __story.close(); __story.s.x = d.x; __story.s.z = d.z; return 1; })()'); await t.sleep(350);
   const desk = await text('#story-act span'); await E(); const purse = await J('__story.s.purse.rp'); await click('[data-do=pass][data-v=jour]');
   check('life: the day pass is paid and written in the wallet', await J('__story.s.purse.rp') === purse - 45000 && await J('__story.s.purse.log.at(-1)[0]') === 'gym' && await R('__story.city.gym.member'), desk);
 
@@ -66,7 +66,7 @@ const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   // every machine takes one and gives one back
   for (const id of ['dead', 'pull', 'legs', 'bells2', 'mat2']) {
     const s = JSON.parse(await R(`${clear(id)}.then(JSON.stringify)`)); await at(s.x, s.z, s.face);
-    await R(`import('./js/gymyard.js').then(m => __story.city.gym.begin({ at: m.stationOf('${id}') })).then(() => 1)`);
+    await R(`(() => { __story.city.gym.begin({ at: __story.town.gym.stations.find(g => g.id === '${id}') }); return 1; })()`);
     const on = await t.until('__story.city.gym.now?.in >= 1', 5000); await t.until('(__story.city.gym.now?.lay ?? 1) >= 1', 3000); await t.hold('KeyE', 40); const lifts = await t.until('!!__story.city.gym.now?.rep || __story.city.gym.now?.set?.n > 0', 6000);
     await R('__story.city.gym.leave()'); const off = await t.until('!__story.city.gym.now', 7000);
     check(`life: ${id}: on, one movement, off again`, on && lifts && off && await R('__story.open(__story.s.x, __story.s.z)'));
@@ -109,7 +109,7 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
 };
 
 const phone = check => async ({ t, R, J, at, text }) => {
-  await at(-700, 217); await R(`${clear('dead')}.then(() => import('./js/gymyard.js')).then(m => { __story.s.body.pass = 1e8; __story.city.gym.begin({ at: m.stationOf('dead') }); return 1; })`); await t.until('__story.city.gym.now?.in >= 1', 5000); await t.sleep(400);
+  await at(-700, 217); await R(`${clear('dead')}.then(() => { __story.s.body.pass = 1e8; __story.city.gym.begin({ at: __story.town.gym.stations.find(g => g.id === 'dead') }); return 1; })`); await t.until('__story.city.gym.now?.in >= 1', 5000); await t.sleep(400);
   const box = await J('(() => { const r = id => { const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }, all = [...document.querySelectorAll("#story-gym button")].map(b => b.getBoundingClientRect()); return { gym: r("story-gym"), act: r("story-act"), hud: r("story-hud"), w: innerWidth, h: innerHeight, small: all.filter(b => b.width < 32 || b.height < 32).length }; })()');
   const apart = (a, b) => a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
   check('life: on a phone the exercise card fits, clear of the button and of the card above', box.gym[0] >= 0 && box.gym[2] <= box.w && box.gym[3] <= box.h && apart(box.gym, box.act) && apart(box.gym, box.hud) && box.small === 0, JSON.stringify(box));

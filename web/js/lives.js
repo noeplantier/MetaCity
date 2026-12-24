@@ -11,7 +11,7 @@ import { gait } from './characters.js';
 import { SPORTSWEAR, WARDROBE } from './crowd.js';
 import { LASTS } from './gestures.js';
 import { chatter, hailing } from './parley.js';
-import { REGULARS, SOULS, soulOf } from './souls.js';
+import { soulOf } from './souls.js';
 import { between, placed, routine, stance } from './training.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -166,14 +166,16 @@ export class Lives {
     this.life = story.town.scene.life;
     this.paths = new Paths((x, z) => story.open(x, z), (x, z) => (this.kerb?.(x, z) > 0.3 ? 2.4 : 1));
     this.spots = this.life.spots.map(s => ({ ...s, haunt: [].concat(s.haunt) }));
-    for (const p of story.play?.seats?.() || []) if (Math.hypot(p.x - this.life.haunts.pantai.x, p.z - this.life.haunts.pantai.z) < 40) this.spots.push({ haunt: ['pantai'], acts: ['rest'], x: p.x, z: p.z, seat: p.y - story.w.ground(p.x, p.z), face: p.yaw, lounger: p });
+    const beaches = Object.entries(this.life.haunts).filter(([, h]) => h.loungers);              // how far from its middle a beach has the loungers of the district
+    for (const p of beaches.length ? story.play?.seats?.() || [] : []) for (const [id, h] of beaches) if (Math.hypot(p.x - h.x, p.z - h.z) < h.loungers) this.spots.push({ haunt: [id], acts: ['rest'], x: p.x, z: p.z, seat: p.y - story.w.ground(p.x, p.z), face: p.yaw, lounger: p });
     this.spots = this.spots.filter(s => !s.lounger || this.paths.foot(s.x, s.z));                  // one that cannot be walked up to is nobody's
     this.parade = (story.stage?.walkers || []).filter(w => w.parade);
-    this.regulars = (REGULARS[story.town.id] || []).map((r, i) => {
+    const { regulars, souls } = story.town;
+    this.regulars = regulars.map((r, i) => {
       const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
       return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, dress: dress.id, tone: { ...dress.tone, town: story.town.id, trade: '' } } });
     });
-    this.neighbours = story.crowd.filter(n => SOULS[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...SOULS[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
+    this.neighbours = story.crowd.filter(n => souls[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...souls[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
     this.people = [...this.neighbours, ...this.regulars];
     this.talks = [];
     this.trouble = null;

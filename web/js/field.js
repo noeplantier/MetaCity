@@ -35,6 +35,7 @@ uniform sampler2D uInfo, uField;
 uniform vec4 uBox, uFieldBox;
 uniform vec4 uGrid;                                   // first cell x, z, cells a side, metres a cell
 uniform vec3 uReachOf;                                // from, to, and how much larger a tuft is drawn
+uniform int uFields;                                  // what the open land grows (cities.js, LANDS): 1 rice, 2 dry scrub, else grass
 uniform vec2 uWalker;
 out vec3 vWorld;
 out vec3 vColour;
@@ -56,7 +57,7 @@ void main() {
   if (bare > 0.12) open = 0.0;                         // a park, or the edge of a road: grass, never rice
   float tall, wide = 0.010, lean = 0.30;
   vec3 low, high;
-  if (open > 0.6 && dike < 0.5) {                      // rice, by the age of its field
+  if (uFields == 1 && open > 0.6 && dike < 0.5) {      // rice, by the age of its field
     vec3 paint = riceColour(pick);
     if (pick >= 0.82) { tall = 0.26; if (r3 < 0.45) return; }                         // seedlings standing in water
     else tall = pick >= 0.62 ? 0.86 : pick < 0.34 ? 0.74 : 0.60;
@@ -68,6 +69,11 @@ void main() {
     if (worn > 0.4 || r3 > 0.35 + patchy * 0.9) return;
     tall = mix(0.24, 0.13, yard) * (0.6 + patchy * 0.9);
     vec3 paint = mix(vec3(0.52, 0.62, 0.22), vec3(0.66, 0.68, 0.30), r2);
+    if (uFields == 2 && open > 0.3) {                  // on the limestone: straw, thicker where the ground is painted with bushes
+      float bush = smoothstep(0.52, 0.66, noise(at * 0.11) * 0.6 + noise(at * 0.37) * 0.4);
+      if (r3 > 0.14 + bush * 0.7) return;
+      paint = mix(vec3(0.68, 0.61, 0.36), vec3(0.45, 0.51, 0.24), bush * (0.6 + 0.4 * r2)); tall *= 0.75 + bush;
+    }
     low = paint * 0.92; high = paint * 1.15; wide = 0.008; lean = 0.55;
     if (info.b > 0.16) { tall = 0.5 + 0.9 * patchy; wide = 0.014; high = vec3(0.50, 0.54, 0.24); }                 // reeds and wild cane by the water
   }
@@ -124,9 +130,9 @@ function tuft(n) {
 }
 
 export class Field {
-  /// `area`: the town's walkable box; `shoreline(z)`: the x of the sea's edge, or -Infinity; `floors`: laid places, [x, z, wide, deep];
+  /// `area`: the town's walkable box; `coast`: where its sea is (coast.js); `floors`: laid places, [x, z, wide, deep];
   /// `streets`: { lanes, pick }, the centre lines and the houses as the worker gives them.
-  constructor(renderer, area, shoreline, floors = [], streets = null) {
+  constructor(renderer, area, coast, floors = [], streets = null) {
     this.renderer = renderer;
     const small = renderer.tier?.name === 'mobile';
     this.rings = [{ cells: small ? 72 : 96, step: 0.3, from: 0, to: small ? 10.5 : 14, wide: 1, blades: small ? 4 : 5 },
@@ -136,7 +142,8 @@ export class Field {
     renderer.programs.fieldMap = renderer.program(MAP_VS, MAP_FS);
     const pad = 120, wide = area.maxX - area.minX + pad * 2, deep = area.maxZ - area.minZ + pad * 2;
     this.box = new Float32Array([area.minX - pad, area.minZ - pad, 1 / wide, 1 / deep]);
-    this.map(shoreline, floors, wide, deep, streets);
+    this.open = coast?.open;
+    this.map(coast, floors, wide, deep, streets);
     const gl = renderer.gl;
     for (const ring of this.rings) {
       const { corners, index } = tuft(ring.blades);
@@ -154,13 +161,9 @@ export class Field {
 
   /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 0.69 where feet have worn it to the earth, 1 for sand and paving. Green: metres out to sea,
   /// from LAND inland. Blue and alpha: metres to the edge of the nearest carriageway and footpath, more than half on them.
-  map(shoreline, floors, wide, deep, streets) {
+  map(coast, floors, wide, deep, streets) {
     const r = this.renderer, gl = r.gl, scene = r.scene, texture = gl.createTexture(), data = new Uint8Array(SIZE * SIZE * 4);
-    for (let j = 0; j < SIZE; j++) {
-      const edge = shoreline(this.box[1] + (j + 0.5) / SIZE * deep);
-      if (!Number.isFinite(edge)) continue;
-      for (let i = 0; i < SIZE; i++) data[(j * SIZE + i) * 4 + 1] = Math.max(0, Math.min(255, edge - (this.box[0] + (i + 0.5) / SIZE * wide) + LAND));
-    }
+    coast?.write(data, SIZE, this.box, wide, deep, LAND);
     gl.activeTexture(gl.TEXTURE12);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SIZE, SIZE);
@@ -246,6 +249,7 @@ export class Field {
     gl.uniform4fv(p.at('uBox'), renderer.scene.box);
     gl.uniform4fv(p.at('uFieldBox'), this.box);
     gl.uniform2f(p.at('uWalker'), ...this.walker);
+    gl.uniform1i(p.at('uFields'), renderer.scene.fields);
     gl.disable(gl.CULL_FACE);
     const planes = frame.planes, PARTS = 4;
     for (const ring of this.rings) {

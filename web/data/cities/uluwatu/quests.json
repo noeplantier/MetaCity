@@ -1,0 +1,200 @@
+[
+  {
+    "id": "vague",
+    "title": "La vague du temple",
+    "giver": "arya",
+    "hint": "Le surfeur est assis près du chemin qui mène à la falaise, vers le nord-ouest.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "arya",
+        "text": "Parle à Arya, le jeune surfeur.",
+        "offer": {
+          "ask": "Un surfeur s’est écorché les pieds sur la roche, juste sous la falaise. Il est assis près du chemin et n’ose plus bouger. Tu peux aller le voir ? Je préviens les autres.",
+          "yes": {
+            "label": "J’y vais.",
+            "reply": "Merci. Dis-lui de respirer lentement : la peur fait plus mal que la coupure."
+          },
+          "no": {
+            "label": "Je ne peux pas.",
+            "reply": "Pas de souci, je vais y aller moi-même."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 20,
+          "z": -30,
+          "r": 8
+        },
+        "prop": "board",
+        "text": "Rejoins le surfeur blessé, près du chemin de la falaise.",
+        "found": "Il est pâle mais calme. Tu l’aides à poser sa planche, à nettoyer la coupure et à remonter doucement."
+      },
+      {
+        "type": "return",
+        "target": "arya",
+        "text": "Retourne voir Arya."
+      }
+    ],
+    "thanks": "Il va bien : juste de la peur et un pansement. Merci d’être allé si vite.",
+    "after": "La falaise avertit ; ce sont les gens qui répondent.",
+    "reward": "Un cours offert par Arya",
+    "harmony": {
+      "pawongan": 12,
+      "parahyangan": 2
+    },
+    "choice": {
+      "ask": "Il veut remercier la mer et le temple, mais aussi apprendre. Que lui proposes-tu ?",
+      "options": [
+        {
+          "label": "Déposer une offrande avec lui",
+          "reply": "Alors nous la poserons ensemble, sans bruit, devant le chemin.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        },
+        {
+          "label": "Lui montrer les vagues sûres",
+          "reply": "Bonne idée : savoir où ne pas aller est la moitié du métier.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "gardien",
+    "title": "Le gardien du temple",
+    "giver": "nyoman",
+    "hint": "Les fleurs sont dans un petit jardin du village, à l’est du chemin du temple.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "nyoman",
+        "text": "Parle à Nyoman, le guide du temple.",
+        "offer": {
+          "ask": "Une cérémonie se prépare. Il me faut des fleurs fraîches et des feuilles de palme pour les offrandes. Va les chercher dans le petit jardin, à l’est du chemin. Tu veux bien ?",
+          "yes": {
+            "label": "Avec plaisir.",
+            "reply": "Merci. Choisis celles qui sont fermées : elles ouvriront pour la prière."
+          },
+          "no": {
+            "label": "Un autre jour.",
+            "reply": "Les offrandes sont patientes. Reviens quand tu veux."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 170,
+          "z": -200,
+          "r": 8
+        },
+        "prop": "offering",
+        "text": "Cueille les fleurs dans le jardin, à l’est.",
+        "found": "Le jardinier t’en donne une brassée, avec un sourire. Tu les portes comme on porte un secret."
+      },
+      {
+        "type": "return",
+        "target": "nyoman",
+        "text": "Rapporte les fleurs à Nyoman."
+      }
+    ],
+    "thanks": "Elles sont parfaites. Grâce à toi, les offrandes seront prêtes avant la prière.",
+    "after": "Le temple s’occupe de ceux qui s’en occupent.",
+    "reward": "Un sarong prêté pour la cérémonie",
+    "harmony": {
+      "parahyangan": 12,
+      "pawongan": 4
+    },
+    "choice": {
+      "ask": "Pendant la cérémonie, tu restes avec les villageois, ou tu laisses l’espace aux visiteurs, à distance ?",
+      "options": [
+        {
+          "label": "Rester avec les villageois",
+          "reply": "Alors viens : on t’apprendra à tenir tes mains et à baisser les yeux.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Observer à distance, en silence",
+          "reply": "C’est une façon de respect aussi. Le silence prie lui aussi.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "kecak",
+    "title": "Le kecak du soir",
+    "giver": "dewa",
+    "hint": "L’amphithéâtre est au sud, sur la terrasse près du bord de la falaise.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "dewa",
+        "text": "Écoute Dewa, l’ancienne du village.",
+        "offer": {
+          "ask": "Ce soir, les jeunes dansent le kecak. Il manque des torches à l’amphithéâtre, sur la terrasse au sud. Peux-tu aller voir si on les a bien installées ?",
+          "yes": {
+            "label": "J’y vais.",
+            "reply": "Merci. Les flammes doivent rester loin des feuilles : on danse, on ne brûle rien."
+          },
+          "no": {
+            "label": "Je ne peux pas.",
+            "reply": "Ce n’est pas grave. Les jeunes se débrouilleront."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": -5,
+          "z": -150,
+          "r": 8
+        },
+        "prop": "torch",
+        "text": "Rejoins l’amphithéâtre, sur la terrasse au sud.",
+        "found": "Les torches sont là, droites, bien espacées. Les musiciens accordent déjà leurs voix, à voix basse."
+      },
+      {
+        "type": "return",
+        "target": "dewa",
+        "text": "Retourne voir Dewa."
+      }
+    ],
+    "thanks": "Alors tout est prêt. La nuit peut venir : le village a sa lumière.",
+    "after": "Le kecak est une prière qui danse.",
+    "reward": "Une place assise pour le spectacle",
+    "harmony": {
+      "pawongan": 10,
+      "parahyangan": 6
+    },
+    "choice": {
+      "ask": "Pour les places : tu gardes les premiers rangs aux anciens, ou tu en réserves aussi aux enfants du village ?",
+      "options": [
+        {
+          "label": "Aux anciens d’abord",
+          "reply": "Voilà qui plaira à tout le monde. On leur apportera du thé.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Aux enfants aussi",
+          "reply": "Les enfants verront ce qu’ils seront. C’est une belle idée.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  }
+]

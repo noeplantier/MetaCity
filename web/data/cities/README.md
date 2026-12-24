@@ -1,0 +1,100 @@
+# The towns of the Island Story
+
+One engine plays every town. What makes a town itself is in its own folder here, five JSON files, and nowhere in the code:
+`web/js/cities.js` reads them, checks them (`check`) and puts them together (`assemble`). A town that breaks a rule says so in
+the console, and `node tools/test_web.mjs` fails.
+
+The houses, streets, trees, water and relief are **not** here. They are the district's own (`web/data/<Town>.bin`, built from
+OpenStreetMap by `tools/build_web_data.py`), the same as in the viewer.
+
+Coordinates are metres from the district's anchor: `x` to the east, `z` to the **south**. A heading is in radians, 0 to the
+north, a quarter turn (1.57) to the east.
+
+| File | What it says |
+| --- | --- |
+| `city.json` | bounds, arrival, coast, land, light, animals, how busy and untidy the streets are, who one meets, events |
+| `places.json` | the places: what each is, where, when it is open, what one does there; small deliveries; vehicles one may take |
+| `people.json` | neighbours, regulars, people of the scenery, what the town says of itself |
+| `scene.json` | what stands at each place, and where people sit, work or watch |
+| `quests.json` | the missions |
+
+## city.json
+
+- `id`, `name`: the district (`web/data/<id>.bin`), and what people call it.
+- `area` `{minX, maxX, minZ, maxZ}`: where one may walk. `start` `{x, z, yaw}`: where one arrives.
+- `coast`, left out in a town that has no sea in its area: `faces` (`west`, `south`, `east` or `north`: where the open sea is;
+  the sun sets over a western one), `surf` (metres of foam nobody walks in), `sand` (metres of beach), and either `sea`
+  `[x, z]`, one point of the open water (the shore is then found in the district's own water, rivers left out), or `line`, a
+  measured shore `[z, x]` from north to south with the sea to its west.
+- `land`: what grows where nothing is built: `grass`, `rice` or `scrub`.
+- `ambiance`: `light` (`day`, `golden`, `evening`: the sky one arrives under), `tint` of the page, `sound`.
+- `fauna` `[{kind, at: [x, z], n, r}]`: dog, chicken, bird, dragonfly, fish.
+- `streets`: every number must be there, and none that nobody reads.
+  - `traffic` (1 is what the length of the streets calls for): `vehicles`, `parked`, `people`.
+  - `disorder`: `scooterTurn`, `scooterStray`, `vehicleIrregularity`, `stallGoods`, `merchandise`, `petrol`, `gatePaving`,
+    `construction`, `furniture`, `banners`, `litter`: told one by one at the top of `web/js/disorder.js`.
+  - `living`: `dogs`, `sellers`, `stools`, `benches`, `talkers`, `riders`, `attendants`, `workers`, `walkers`, `crossings`,
+    `calls`, `evening`: told at the top of `web/js/streetlife.js`.
+- `population`: `visitors`, their share among the strangers of the streets, in tenths; `locals` and `guests`, the outfits one
+  sees there (ids of `WARDROBE` in `web/js/crowd.js`), all of them when left out.
+- `events` `[{id, name, when: [skies], procession?}]`. A `procession` has `path`, `porters`, `gap`, `speed`.
+
+## places.json
+
+`places` is a list, and its order is the one of the phone:
+
+- `id`, `name`, `kind` (`PLACE_KINDS` in `cities.js`: the words that ask for it, and its mark on the map), `x`, `z`.
+- `source`: `osm:way/<number>` for a place OpenStreetMap has (the test finds it in the district's data, near these metres and
+  under this name), or `game` for one that is made up. **Never a real business as a made-up one, and no brand names**: use a
+  generic label.
+- `interaction`: `visit`, `store`, `table`, `motors`, `gym`, `till`, `sleep`, or one of the activities `pray`, `gamelan`,
+  `rice`, `kite`, `fish` (one of each a town, with `r`, how near one must be).
+- `hours`: `[from, to]` in hours of the day, or `null` when nobody knows. Do not guess those of a real place.
+- `shown`: where one is told of it: `talk` (people one asks), `phone` (destinations), `map`.
+- `haunt` `{name, r}` (and `x`, `z` when it is not the place's own point): regulars go there, and `name` says so: « au marché ».
+- `store`: `keeper` (someone of `people.json`), `what`, `text`, `r` and `label` (0: no counter to walk up to), `dear` (1 is
+  the usual price), `goods` (ids of `GOODS` in `web/js/economy.js`), `clothes` (`all`, or a list), `sign`, `staff`, `coach`.
+
+`errands` `[[from, to, what, giver, taker]]`: parcels to carry between two places.
+`vehicles` `{id: [type, x, z, yaw, paint]}`: `bike`, `scooter`, `jukung` or `speedboat`. The ids are kept in the saves: never
+rename one.
+
+## people.json
+
+- `neighbours`: `id`, `name`, `role`, `x`, `z`, `face`; `routine` (`{work: true}`, or `{to: [dx, dz], rest}` to walk to and
+  fro); `tone`, their body and clothes (`role` gives the gestures: elder, vendor, guide, youth, fisher, shaper or leader;
+  `pattern` the cloth: batik or poleng); `ambient`, two lines said in passing; `talk`, what a tap on them opens; `soul`, who
+  they are when one talks freely: `job`, `does`, `from`, `temper` `[warm, calm, curious, busy]`, `likes`, `bores`, `ties`
+  `{id: [relation, how close, what they say of them]}`, `about` `{subject: line}` (subjects: `SUBJECTS` in `web/js/souls.js`).
+  Some also have `gauge` (0 parahyangan, 1 pawongan, 2 palemahan: what they judge by), `shop` `{goods, dear, zone, hello}`,
+  `fuel` `{reach, boat, out}`, `thanks` (`temple`: one gives for the temple instead of a tip, `none`: neither) and
+  `guards` (looks after the temple).
+- `regulars`: people with a day of their own: `outfit` (an id of `WARDROBE`), `haunt`, the ids of three places for the day,
+  the golden hour and the evening, `loves` (what they would rather do), and the same fields as a `soul`.
+- `extras`: people of the scenery, who do not move. `experts` `{subject: id}`: who to send a question to.
+- `sayings`: what anyone here answers: `where`, `price`, `hungry`, `eaten`, `advice` `{day, golden, evening}`, `clothes`;
+  `host` and `hostEaten` for who keeps the warung. In a town with no warung, `feeds` is the neighbour who sells something to eat.
+  Nobody is given a line with their own name in it.
+
+Nobody here is anyone real, and nobody stands for a nation.
+
+## scene.json
+
+- `sets` `[{place, things: [[model, x, z, yaw, accent, more]]}]`: what stands there. `@stall` and `@gym` are kits
+  (`web/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves.
+- `spots` `[[place or places, what one may do, x, z, facing, more]]`: where regulars settle. `@@stools` and `@@gym` are ready
+  made. A town without spots has no regulars; it is played all the same.
+- `clearings` `[[x, z, r]]`: kept free of trees and street things. `sacred` `[{x, z, hw, hd}]`: no vehicle, no fight.
+  `solids` `[{x, z, r}]`: what one cannot walk through.
+
+## quests.json
+
+A list of three missions or more: `id`, `title`, `giver`, `hint`, `reward`, `thanks`, `after`, `harmony` (how the three gauges
+move), `pay` for a paid errand, two or three `steps` (`talk`, `goto`, `photo` or `return`, each with a `target`) and one
+`choice` at the end. `checkQuests` in `web/js/story-quests.js` says what each needs.
+
+## Adding a town
+
+1. Its district must be in `web/data/` (`tools/build_web_data.py`).
+2. Make the folder and its five files; put its id in `STORY_TOWNS` (`web/js/main.js`) and its files in `SHELL` (`web/sw.js`).
+3. `node tools/test_web.mjs` says what is wrong, then `node tools/story-towns.mjs web` plays it once it has a line there.

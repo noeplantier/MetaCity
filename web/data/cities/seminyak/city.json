@@ -1,0 +1,16 @@
+{
+  "id": "Seminyak",
+  "name": "Seminyak",
+  "area": { "minX": -340, "maxX": 340, "minZ": -440, "maxZ": 440 },
+  "start": { "x": -60, "z": -96, "yaw": 1.4 },
+  "land": "rice",
+  "ambiance": { "light": "golden", "tint": [255, 176, 110, 0.035], "sound": ["music", "crickets", "scooters"] },
+  "fauna": [{ "kind": "dog", "at": [-40, 0], "n": 3, "r": 40 }, { "kind": "cat", "at": [-110, -50], "n": 2, "r": 15 }, { "kind": "chicken", "at": [-145, -140], "n": 3, "r": 10 }, { "kind": "bird", "at": [-200, -60], "n": 4, "r": 140 }],
+  "streets": {
+    "traffic": { "vehicles": 1.1, "parked": 1.1, "people": 1.15 },
+    "disorder": { "scooterTurn": 0.3, "scooterStray": 0.08, "vehicleIrregularity": 0.1, "stallGoods": 0.45, "merchandise": 0.45, "petrol": 0.1, "gatePaving": 0.85, "construction": 1.5, "furniture": 24, "banners": 1.2, "litter": 4 },
+    "living": { "dogs": 5, "sellers": 0.75, "stools": 0.4, "benches": 0.45, "talkers": 0.1, "riders": 0.4, "attendants": 0.8, "workers": 0.7, "walkers": 19, "crossings": 5, "calls": 4, "evening": 1 }
+  },
+  "population": { "visitors": 0.5 },
+  "events": []
+}

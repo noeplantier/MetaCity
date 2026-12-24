@@ -1,12 +1,13 @@
 // Island Story: the shops of the town. Each keeps something one can really use: clothes one tries on before buying and
 // keeps for good, drinks and snacks for the road, surf things, a scooter of one's own, a table at the warung (table.js).
-// Prices are the game's; the shops, their keepers and what they sell are made up.
+// Which shops a town has is in its folder (places.json, `store`): `x`, `z`, `r`: where one stands before it; `keeper`: who
+// holds it; `dear`: how its prices compare with the market's. Prices are the game's; shops, keepers and goods are made up.
 import { GOODS, asked, rp } from './economy.js';
 import { OUTFIT_PRICE, PIECES, STYLES, mayWear } from './cast.js';
 import { NAMES } from './riding.js';
 import { button, esc } from './drawer.js';
 import { picture } from './townware.js';
-import { DESK } from './gymyard.js';
+import { named, of } from './town.js';
 
 /// What the warung serves, and what one is told of it.
 export const MENU = {
@@ -23,22 +24,11 @@ export const MENU = {
 };
 export const DRINKS = ['kopi', 'jeruk', 'kelapa', 'air'];
 
-/// `x`, `z`, `r`: where one stands before it. `keeper`: who holds it. `dear`: how its prices compare with the market's.
-export const STORES = {
-  Canggu: {
-    baju: { name: 'Kios Baju', what: 'Vêtements', keeper: 'murni', x: -684.95, z: 209, r: 1.75, label: 'Regarder les vêtements', text: 'Sarongs, chemises, chapeaux et tenues complètes. On essaie avant d’acheter.', clothes: 'all', dear: 1 },
-    toko: { name: 'Toko de Pak Tono', what: 'Épicerie', keeper: 'tono', x: -662.95, z: 179.6, r: 1.75, label: 'Entrer au toko', text: 'De l’eau, du café, des chips de banane : de quoi tenir jusqu’au soir.', goods: ['air', 'kopi', 'keripik', 'laklak', 'pisang', 'jeruk'], dear: 0.9 },
-    motor: { name: 'Les scooters d’Agus', what: 'Scooters d’occasion', keeper: 'agus', x: -688.1, z: 218.6, r: 1.9, label: 'Voir les scooters à vendre', text: 'Un scooter à toi : il reste où tu le laisses, et Agus te le ramène.', motors: true, dear: 1 },
-    papan: { name: 'L’atelier de Made', what: 'Surf', keeper: 'made', x: -860, z: 790, r: 0, text: 'Lycra, short, bandana et wax. Les planches, ce sera pour plus tard.', clothes: ['surf', 'celana-ombak', 'ikat-kepala'], goods: ['lilin', 'air'], dear: 1 },
-    warung: { name: 'Le warung d’Ayu', what: 'Cuisine balinaise', keeper: 'ayu', x: -674, z: 170.5, r: 0, text: 'Assieds-toi sur un tabouret libre : la carte vient à toi, Dewi aussi.', table: true, dear: 1 },
-    sasana: { name: 'Sasana Karang', what: 'Salle de sport', keeper: 'gita', x: DESK.x, z: DESK.z, r: 1.7, label: 'Voir l’accueil', text: 'Barres, machines, tapis de course et vent du large. Un pass à la journée, à la semaine ou au mois.', gym: true, goods: ['air', 'kelapa', 'pisang'], dear: 1.1 },
-  },
-};
-/// Agus's scooters: the body each has (riding.js), and what it costs second hand.
+/// Second-hand scooters: the body each has (riding.js), and what it costs second hand.
 export const MOTORS = { flat: 1150000, city: 1250000, sharp: 1400000, touring: 1650000 };
 export const PAINTS = [['#c9402f', 'rouge sambal'], ['#2f8f86', 'vert rizière'], ['#e8a21f', 'curcuma'], ['#2b3340', 'bleu nuit'], ['#efe9dc', 'blanc riz']];
 export const REPAINT = 90000, TRADE = 0.4;
-const NOTES_ON = { flat: 'Plateau plat : le marché tient entre tes pieds.', city: 'Léger, il se faufile partout.', sharp: 'Nerveux. Agus a changé la courroie.', touring: 'Large et doux, fait pour les longues routes.' };
+const NOTES_ON = { flat: 'Plateau plat : le marché tient entre tes pieds.', city: 'Léger, il se faufile partout.', sharp: 'Nerveux. La courroie est neuve.', touring: 'Large et doux, fait pour les longues routes.' };
 const price = v => `<strong>${rp(v)}</strong>`, plainName = look => NAMES[look].replace(/^l[ea] /, '').replace(/^./, c => c.toUpperCase());
 
 /// What a garment looks like on its card, in its own colours.
@@ -59,13 +49,15 @@ export function garment(id) {
 const scooter = paint => `<svg viewBox="0 0 64 40" aria-hidden="true"><circle cx="14" cy="30" r="7" fill="none" stroke="#1d2226" stroke-width="3.500"/><circle cx="50" cy="30" r="7" fill="none" stroke="#1d2226" stroke-width="3.500"/><path d="M8 20c2-6 10-8 18-7l4 9h9l5-15h4l3 8 2 11-7 1-3 5H22c-2-6-8-9-14-6z" fill="${paint}"/><path d="M9 13c4-3 13-3 17 0l-2 3H11z" fill="#23272c"/><path d="M42 7l-5-3M46 7l3-3" stroke="#1d2226" stroke-width="2.200" stroke-linecap="round"/></svg>`;
 
 export class Stores {
-  constructor(city) { this.city = city; this.story = city.story; this.list = STORES[this.story.town.id] || {}; this.demo = null; }
+  constructor(city) { this.city = city; this.story = city.story; this.list = this.story.town.stores; this.demo = null; }
 
   get eco() { return this.story.bazaar.eco; }
   get wardrobe() { return this.story.wardrobe; }
   /// What `base` costs here today: a little less for someone the town likes.
   ask(id, base) { return asked(base, { dear: this.list[id].dear, sky: 'day', gauge: this.story.s.gauges[1] }); }
   keeper(id) { return this.city.person(this.list[id].keeper); }
+  /// The keeper's name, whether they are about or not.
+  who(id) { return named(this.story.town, this.list[id].keeper); }
 
   /// The shop one stands before, if any.
   offer() {
@@ -89,7 +81,7 @@ export class Stores {
     this.city.drawer.show(p.motors ? this.garage(id) : p.gym ? this.city.gym.desk(id) : this.shop(id));
   }
 
-  short(ask) { this.story.toast(`Il te manque ${rp(ask - this.eco.balance)}. Le distributeur est à côté du warung.`, 3600); }
+  short(ask) { const { till } = this.story.town; this.story.toast(`Il te manque ${rp(ask - this.eco.balance)}.${till ? ` Le distributeur est ${till.at}.` : ''}`, 3600); }
 
   // ------------------------------------------------------------------------------ goods and clothes
 
@@ -164,12 +156,12 @@ export class Stores {
   // ------------------------------------------------------------------------------ a scooter of one's own
 
   garage(id) {
-    const mine = this.city.s.moto, page = {
+    const mine = this.city.s.moto, seller = esc(this.who(id)), page = {
       id: 'store-motor', look: mine?.look || 'city', paint: mine?.paint || PAINTS[1][0],
       title: () => this.list[id].name, sub: () => `Tu as ${rp(this.eco.balance)}`,
       body: () => `<ul class="cards motors">${Object.keys(MOTORS).map(k => `<li class="${page.look === k ? 'on' : ''}"><button class="try" data-do="look" data-v="${k}" aria-pressed="${page.look === k}"><span class="pic wide">${scooter(page.look === k ? page.paint : '#8d989c')}</span><p><b>${esc(plainName(k))}</b><small>${esc(NOTES_ON[k])}</small></p><em>${this.city.s.moto?.look === k ? 'À toi' : rp(this.motorPrice(id, k))}</em></button></li>`).join('')}</ul>
         <h3>Couleur</h3><div class="paints">${PAINTS.map(([hex, name]) => `<button data-do="paint" data-v="${hex}" aria-pressed="${page.paint === hex}" aria-label="${name}" title="${name}" style="background:${hex}"></button>`).join('')}</div>
-        ${this.city.s.moto ? `<p class="tell">Agus reprend l’ancien pour ${rp(this.tradeIn())}, déjà déduit du prix des autres.</p>` : '<p class="tell">Plein fait, papiers du jeu compris. Le prix tient jusqu’à la prochaine blague d’Agus.</p>'}`,
+        ${this.city.s.moto ? `<p class="tell">${seller} reprend l’ancien pour ${rp(this.tradeIn())}, déjà déduit du prix des autres.</p>` : `<p class="tell">Plein fait, papiers du jeu compris. Le prix tient jusqu’à la prochaine blague ${of(seller)}.</p>`}`,
       foot: () => this.offerMotor(id, page), on: (act, v) => this.motorDeal(id, page, act, v),
       closed: () => { this.demo = null; }, pose: () => this.city.showroom(),
     };
@@ -181,10 +173,10 @@ export class Stores {
   motorPrice(id, look) { const m = this.city.s.moto; return m?.look === look ? 0 : Math.max(50000, this.ask(id, MOTORS[look]) - this.tradeIn()); }
 
   offerMotor(id, page) {
-    const m = this.city.s.moto, ask = m?.look === page.look ? (m.paint === page.paint ? 0 : REPAINT) : this.motorPrice(id, page.look), bank = this.eco.s.bank;
-    if (!ask) return `<p>C’est le tien.</p>${button('Discuter avec Agus', 'talk')}`;
-    const lacks = ask > this.eco.balance ? `<p>Il te manque ${rp(ask - this.eco.balance)} en poche${bank > ask - this.eco.balance ? ', mais tu les as sur le compte : passe au distributeur' : ''}.</p>` : '';
-    return `${lacks}${button(`${m?.look === page.look ? 'Repeindre' : m ? 'Échanger' : 'Acheter'} · ${rp(ask)}`, 'motor', '', { kind: 'main', off: ask > this.eco.balance })}${lacks ? button('Montrer le distributeur', 'atm') : button('Discuter avec Agus', 'talk')}`;
+    const m = this.city.s.moto, ask = m?.look === page.look ? (m.paint === page.paint ? 0 : REPAINT) : this.motorPrice(id, page.look), bank = this.eco.s.bank, talk = button(`Discuter avec ${esc(this.who(id))}`, 'talk'), till = this.story.bazaar.till;
+    if (!ask) return `<p>C’est le tien.</p>${talk}`;
+    const lacks = ask > this.eco.balance ? `<p>Il te manque ${rp(ask - this.eco.balance)} en poche${till && bank > ask - this.eco.balance ? ', mais tu les as sur le compte : passe au distributeur' : ''}.</p>` : '';
+    return `${lacks}${button(`${m?.look === page.look ? 'Repeindre' : m ? 'Échanger' : 'Acheter'} · ${rp(ask)}`, 'motor', '', { kind: 'main', off: ask > this.eco.balance })}${lacks && till ? button('Montrer le distributeur', 'atm') : talk}`;
   }
 
   motorDeal(id, page, act, v) {
@@ -194,13 +186,13 @@ export class Stores {
     if (act === 'talk') { box.hide(); this.city.talkTo(this.list[id].keeper); return; }
     if (act === 'atm') { const t = st.bazaar.till; box.hide(); this.city.pin(t.x, t.z, 'Le distributeur'); return; }
     if (act === 'motor') {
-      const same = m?.look === page.look, ask = same ? REPAINT : this.motorPrice(id, page.look), name = same ? 'Peinture du scooter' : plainName(page.look);
-      if (!this.eco.pay(ask, 'Agus', 'vehicle', name)) return this.short(ask);
+      const same = m?.look === page.look, ask = same ? REPAINT : this.motorPrice(id, page.look), name = same ? 'Peinture du scooter' : plainName(page.look), seller = this.who(id);
+      if (!this.eco.pay(ask, seller, 'vehicle', name)) return this.short(ask);
       this.city.s.moto = { look: page.look, paint: page.paint };
       this.city.garageMoto(same ? null : this.city.demoSpot());
-      st.bonds.touch('agus', 'buy', 'Agus'); st.bazaar.after(); st.sound.play?.('coin');
+      st.bonds.touch(this.list[id].keeper, 'buy', seller); st.bazaar.after(); st.sound.play?.('coin');
       box.hide();
-      st.toast(same ? 'Repeint. Laisse sécher en roulant doucement.' : 'Il est à toi. Il t’attend devant l’étal d’Agus, plein fait.', 3800);
+      st.toast(same ? 'Repeint. Laisse sécher en roulant doucement.' : `Il est à toi. Il t’attend devant l’étal ${of(seller)}, plein fait.`, 3800);
       return;
     }
     box.draw(); st.w.redraw();

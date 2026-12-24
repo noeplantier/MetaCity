@@ -105,8 +105,8 @@ const roads = check => async ({ t, R, J, click, at, text, rich }) => {
 };
 
 /// The streets as they are drawn: every parked vehicle and every thing left lying about is off the road and out of the
-/// walls, no street runs through a house, and what lies there stops one.
-const streets = async (check, { R }) => {
+/// walls, no street runs through a house, and what lies there stops one. `least`: how much of it the town has at least.
+export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 40, under: 20 }) => {
   const r = JSON.parse(await R(`(async () => {
     const s = __story, w = s.w, A = s.town.area, F = __renderer().field, inA = (x, z) => x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ;
     const [{ KINDS }, { FLAT }, { stations }] = await Promise.all([import('./js/traffic.js'), import('./js/streetware.js'), import('./js/roads.js')]), half = { scooter: [0.95, 0.34], car: [2.15, 0.9], suv: [2.35, 0.97], van: [2.45, 0.97] };
@@ -120,17 +120,17 @@ const streets = async (check, { R }) => {
     o.stops = sample.filter(([x, z]) => s.obstacles.hit(x, z, 0.3)).length + '/' + sample.length; return JSON.stringify(o);
   })()`, 30000));
   const say = JSON.stringify(r), [stop, all] = r.stops.split('/').map(Number);
-  check('streets: what lies about is there, off the road and out of the houses', r.things > 1500 && r.road <= r.things * 0.01 && r.house === 0, say);
-  check('streets: parked vehicles stand clear of the road, the walls and everything else', r.parked > 150 && r.onRoad <= 3 && r.inHouse === 0 && r.clash === 0, say);
-  check('streets: scooters keep off the road; no street goes through a house or up onto a slab', r.scooters > 800 && r.rowsOnRoad <= 3 && r.shut === 0 && r.lift === 0, say);
-  check('streets: one walks into what one sees', all > 40 && stop === all, r.stops);
+  check(`${name}: what lies about is there, off the road and out of the houses`, r.things > least.things && r.road <= Math.max(1, r.things * 0.01) && r.house === 0, say);
+  check(`${name}: parked vehicles stand clear of the road, the walls and everything else`, r.parked > least.parked && r.onRoad <= 3 && r.inHouse === 0 && r.clash === 0, say);
+  check(`${name}: scooters keep off the road; no street goes through a house or up onto a slab`, r.scooters > least.scooters && r.rowsOnRoad <= 3 && r.shut === 0 && r.lift === 0, say);
+  check(`${name}: one walks into what one sees`, all > least.fuel && stop === all, r.stops);
   // the camera, wherever one stands in a street and whichever way one looks: under the edge of the roofs, never in them
   const cam = JSON.parse(await R(`(() => {
     const s = __story, w = s.w, T = w.traffic, A = s.town.area, was = [s.s.x, s.s.z, s.cam.yaw], o = { looks: 0, roof: 0, low: 0, under: 0 }; let r = 5; const d = () => (r = r * 16807 % 2147483647) / 2147483647;
     while (o.looks < 1500) { const p = T.paths[Math.floor(d() * T.paths.length)].points, [x, z] = p[Math.floor(d() * p.length)]; if (x < A.minX || x > A.maxX || z < A.minZ || z > A.maxZ || !s.open(x, z)) continue;
       s.s.x = x; s.s.z = z; s.cam.yaw = d() * 6.28; s.ducked = null; s.follow(); const e = s.pose.eye, eaves = w.eaves(e[0], e[2]), g = w.ground(e[0], e[2]); o.looks++; if (s.ducked.k < 1) o.under++; if (e[1] > eaves + 0.05 && e[1] < eaves + 1.2) o.roof++; if (e[1] < g + 0.6) o.low++; }
     [s.s.x, s.s.z, s.cam.yaw] = was; s.ducked = null; s.follow(); return JSON.stringify(o); })()`, 30000));
-  check('streets: the camera goes under the roofs, not into them', cam.roof <= cam.looks * 0.01 && cam.low === 0 && cam.under > 20, JSON.stringify(cam));
+  check(`${name}: the camera goes under the roofs, not into them`, cam.roof <= cam.looks * 0.01 && cam.low === 0 && cam.under > least.under, JSON.stringify(cam));
 };
 
 const phone = check => async ({ t, R, J, text }) => {

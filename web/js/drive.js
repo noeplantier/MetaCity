@@ -156,9 +156,6 @@ const PARKED = { car: 'car', suv: 'car', taxi: 'car', van: 'minibus' };         
 const FLIP = { jukung: -1 };                                          // the models look along +z, the outrigger along -z
 const MODEL = { jukung: 'jukung', bike: 'ride_bike', speedboat: 'ride_speedboat' };
 const REACH = { bike: 90, speedboat: 320, jukung: 320 };
-/// The story's own vehicles: type, x, z, heading, colour.
-const OWN = { bike1: ['bike', -514, 44, 0.6, '#2f8f86'], bike2: ['bike', -686.5, 216.5, -0.5, '#c9402f'], jukung: ['jukung', -1047, 742, -Math.PI / 2, '#2e8fb0'], speedboat: ['speedboat', -1031.5, 758, -Math.PI / 2, '#e8e4da'] };
-const FILL = [{ who: 'ayu', reach: 16, boat: false }, { who: 'gede', reach: 75, boat: true }];      // who fills a tank
 const HUNDRED = v => Math.round(v * 100) / 100;
 
 const inside = (ring, x, z) => {
@@ -174,8 +171,8 @@ const reachTo = (ax, az, bx, bz, x, z) => {
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
 };
 
-/// Agus's scooters stand here before they are sold: x, z and where they look.
-export const PARK = [-689.9, 217.5, -0.5], LOOKS = ['flat', 'city', 'sharp', 'touring'];
+/// The four scooters one may buy (scooters.js draws them).
+export const LOOKS = ['flat', 'city', 'sharp', 'touring'];
 
 export class Drive {
   constructor(story) {
@@ -187,14 +184,14 @@ export class Drive {
     this.fleet = new Map();
     this.around = [];
     this.saidAt = -1e9;
-    for (const [id, [type, x, z, h, accent]] of Object.entries(story.town.id === 'Canggu' ? OWN : {})) this.add(id, { m: machine(type, x, z, h), accent, loose: true });
-    story.town.scene.props.forEach((p, i) => {                       // still part of the scenery until someone takes one
-      if (PROPS[p.model]) this.add('p' + i, { m: Object.assign(machine(PROPS[p.model], p.x, p.z, (p.yaw || 0) + Math.PI), fit(typeOf(LEFT[p.model], i))), accent: p.accent, prop: p });
-    });
+    Object.entries(story.town.vehicles).forEach(([id, [type, x, z, h, accent]], i) => this.add(id, { m: Object.assign(machine(type, x, z, h), type === 'scooter' ? fit(typeOf(type, i)) : null), accent, loose: true }));
+    for (const p of story.town.scene.props) {                        // still part of the scenery until someone takes one
+      if (PROPS[p.model]) this.add(p.id, { m: Object.assign(machine(PROPS[p.model], p.x, p.z, (p.yaw || 0) + Math.PI), fit(typeOf(LEFT[p.model], +p.id.slice(1)))), accent: p.accent, prop: p });
+    }
     dressTraffic(this.traffic);
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
     this.roads = this.pave();
-    this.sacred = [...(story.town.scene.sacred || []).map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
+    this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.env = { solid: (x, z) => this.solid(x, z), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
     this.own(story.s.city?.moto);                                     // before the saved places: it has one too
     this.restore(story.s.fleet);
@@ -207,11 +204,14 @@ export class Drive {
     return v;
   }
 
+  /// Where a scooter for sale stands: x, z and where it looks.
+  get stand() { const { stores, garage, start } = this.story.town; return stores[garage]?.stand || [start.x, start.z, start.yaw]; }
+
   /// The scooter one bought ({ look, paint }), or none. `at`: brought there, full tank; else it keeps its place.
   own(moto, at = null) {
     const old = this.fleet.get('mine');
     if (!moto) { if (old) { if (this.riding === old) { this.riding = this.moment = null; this.dash(); } this.fleet.delete('mine'); } return; }
-    const m = Object.assign(machine('scooter', ...(at || (old ? [old.m.x, old.m.z, old.m.h] : PARK))), fit(moto.look));
+    const m = Object.assign(machine('scooter', ...(at || (old ? [old.m.x, old.m.z, old.m.h] : this.stand))), fit(moto.look));
     if (old && !at) m.fuel = old.m.fuel;
     if (old) { Object.assign(old.m, m); old.accent = moto.paint; if (at) this.story.save(); } else this.add('mine', { m, accent: moto.paint, loose: true, mine: true });
   }
@@ -270,9 +270,8 @@ export class Drive {
   grip(x, z) {
     const near = this.roads.get(Math.floor(x / 16) * 100000 + Math.floor(z / 16));
     if (near && near.some(([ax, az, bx, bz, half]) => reachTo(ax, az, bx, bz, x, z) < half)) return GRIP.road;
-    const shore = this.story.shoreline(z);
-    if (x < shore + 20) return GRIP.wet;
-    return x < shore + 75 ? GRIP.sand : GRIP.soil;
+    const { coast } = this.story, off = coast.off(x, z);
+    return off > -coast.surf - 6 ? GRIP.wet : off > -coast.sand ? GRIP.sand : GRIP.soil;
   }
 
   /// Water a hull floats on. Between it and the dry beach lies a strip where a boat is pushed rather than sailed.
@@ -293,7 +292,7 @@ export class Drive {
   solid(x, z) {
     const s = this.story, me = this.riding?.m;
     if (me && TYPES[me.type].boat) {
-      const shore = s.shoreline(z), wet = x < shore + 13 || this.deep(x, z);
+      const wet = s.coast.off(x, z) > 1 - s.coast.surf || this.deep(x, z);
       if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
       return s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
     }
@@ -418,9 +417,12 @@ export class Drive {
     s.drunk.crashed(m, to && (to[0] - m.x) * Math.cos(m.h) + (to[1] - m.z) * Math.sin(m.h) < 0 ? -1 : 1);        // away from the scooter, not onto it
   }
 
+  /// Who sells petrol here, for what floats or for the rest: near enough to `m`, or wherever they are.
+  pump(k, m = null) { return this.story.town.fuel.map(f => ({ ...f, n: this.story.npc(f.who) })).find(f => f.n && f.boat === !!k.boat && (!m || Math.hypot(f.n.x - m.x, f.n.z - m.z) < f.reach)); }
+
   refill(m, k) {
     if (!k.tank || m.fuel > k.tank * 0.95) return;
-    const host = FILL.map(f => ({ ...f, n: this.story.npc(f.who) })).find(f => f.n && f.boat === !!k.boat && Math.hypot(f.n.x - m.x, f.n.z - m.z) < f.reach);
+    const host = this.pump(k, m);
     this.toFill = host && k.tank - m.fuel > 0.2 ? { m, k, n: host.n } : null;                       // asked once one stands on the ground
   }
 
@@ -456,7 +458,7 @@ export class Drive {
     v.m.knock = this.scare = 0;
     if (TYPES[v.m.type].tank && v.m.fuel <= 0 && input.go && s.now - this.saidAt > 9000) {
       this.saidAt = s.now;
-      s.toast(TYPES[v.m.type].boat ? 'Réservoir vide : pagaie jusqu’à Gede, il fera le plein' : 'Réservoir vide : pousse jusqu’au warung d’Ayu, elle fera le plein', 4200);
+      s.toast(this.pump(TYPES[v.m.type])?.out || 'Réservoir vide', 4200);
     }
     this.sync();
     if (!s.draggedAt || s.now - s.draggedAt > 1400) {
@@ -521,7 +523,7 @@ export class Drive {
     const s = this.story;
     if (s.now - this.saidAt < 7000) return;
     this.saidAt = s.now;
-    const n = s.npc('ketut') || { name: 'Un voisin', role: 'Gardien du temple' };
+    const n = s.npc(s.town.guardian) || { name: 'Un voisin', role: 'Gardien du temple' };
     s.render(n, { text: 'Ici, le moteur s’arrête : la cour du temple se traverse à pied, sarong noué. Laisse le véhicule devant, personne n’y touchera.', choices: [] }, true);
     clearTimeout(this.hush);
     this.hush = setTimeout(() => { if (s.talking === n && s.remote) s.close(); }, 5200);

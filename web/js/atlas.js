@@ -10,9 +10,10 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = id => document.getElementById(id);
 export const ARRIVED = 7;                                  // metres from a pin at which it is reached
-const SEA = '#7fc4c9', LAND = '#f3e6c8', ROOF = '#2f7f84', CORAL = '#ff7f61', TEAL = '#2f9e8f', AMBER = '#e8a21f', INK = '#17383d', LEAF = '#4fb58a', PLUM = '#7a3f8f', RAILWAY = 10;
+const SEA = '#7fc4c9', LAND = '#f3e6c8', ROOF = '#2f7f84', CORAL = '#ff7f61', TEAL = '#2f9e8f', AMBER = '#e8a21f', BLUE = '#3a6ea5', INK = '#17383d', LEAF = '#4fb58a', PLUM = '#7a3f8f', RAILWAY = 10;
 export const KINDS = {
   quest: { label: 'Missions', colour: CORAL },
+  place: { label: 'Lieux', colour: BLUE },
   shop: { label: 'Commerces', colour: PLUM },
   act: { label: 'Activités', colour: TEAL },
   ride: { label: 'Véhicules', colour: AMBER },
@@ -28,6 +29,21 @@ const ACT_TEXT = {
   pet: 'Des animaux qui viennent si l’on tend la main.',
   feed: 'Des poules à nourrir.',
 };
+/// What a place one visits is, and what one finds there, when its file has no words of its own (data/cities/<town>/places.json).
+const PLACE_TEXT = {
+  marche: ['Marché', 'Des étals, des fruits, et les nouvelles du matin.'],
+  temple: ['Lieu sacré', 'On s’y tient couvert et à voix basse. Pendant une prière, on reste sur le côté.'],
+  plage: ['Plage', 'Du sable, l’eau, et le temps qu’on y passe.'],
+  riziere: ['Rizières', 'On marche sur les digues, jamais dans les plants.'],
+  banjar: ['Banjar', 'La maison du quartier : c’est là que les habitants décident ensemble.'],
+  falaise: ['Falaise', 'La vue est grande, le bord aussi : reste sur le chemin.'],
+  rue: ['Rue', 'Des façades, des scooters et du monde à toute heure.'],
+};
+const clock = h => `${Math.floor(h)} h${h % 1 ? ' ' + String(Math.round(h % 1 * 60)).padStart(2, '0') : ''}`;
+/// When a place is open: '' when nobody knows.
+export const openAt = hours => (!hours ? '' : hours[0] === 0 && hours[1] === 24 ? 'jour et nuit' : `de ${clock(hours[0])} à ${clock(hours[1])}`);
+/// Which small drawing tells what a shop is.
+const sells = p => (p.table ? 'bowl' : p.motors ? 'scooter' : p.gym ? 'weights' : p.clothes === 'all' ? 'shirt' : p.kind === 'surf' ? 'board' : 'basket');
 
 /// Everything the map shows, as {kind, id, x, z, title, sub, text, ...}: built from the story as it stands.
 export function marksOf(story) {
@@ -48,9 +64,14 @@ export function marksOf(story) {
     if (!LABELS[id]) continue;
     out.push({ kind: 'act', id, x: p.x, z: p.z, title: LABELS[id], sub: 'Activité', text: ACT_TEXT[id] || '' });
   }
-  for (const [id, p] of Object.entries(story.city?.stores.list || {})) out.push({ kind: 'shop', id, x: p.x, z: p.z, title: p.name, sub: p.what, text: p.text });
-  const till = story.town?.scene && story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
-  if (till) out.push({ kind: 'shop', id: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
+  for (const p of Object.values(story.town?.places || {})) {
+    if (p.interaction !== 'visit' || !p.shown.includes('map')) continue;
+    const [sub, text] = PLACE_TEXT[p.kind] || ['Lieu', ''];
+    out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub, hours: openAt(p.hours), text: p.text || text });
+  }
+  for (const [id, p] of Object.entries(story.city?.stores.list || {})) out.push({ kind: 'shop', id, x: p.x, z: p.z, title: p.name, sub: p.what, hours: openAt(p.hours), text: p.text, glyph: sells(p) });
+  const till = story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
+  if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
   if (mine && mine !== story.drive.riding) out.push({ kind: 'ride', id: 'mine', x: mine.m.x, z: mine.m.z, title: 'Ton scooter', sub: 'À toi', text: 'Il est resté où tu l’as laissé. Le téléphone (G) peut le faire ramener.', mine: true });
   (story.drive?.marks(1e5) || []).filter(([x, z]) => !mine || x !== mine.m.x || z !== mine.m.z).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
   for (const n of story.crowd || []) out.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, title: n.name, sub: n.role, text: 'Va le voir et appuie sur E pour parler.' });
@@ -114,6 +135,7 @@ export class Atlas {
     if (on) {
       if (this.story.talking) this.story.close();
       this.marks = marksOf(this.story);
+      for (const chip of document.querySelectorAll('#atlas-legend button')) chip.hidden = !this.marks.some(m => m.kind === chip.dataset.kind);   // no shops here, no chip for them
       const active = this.marks.find(m => m.kind === 'quest' && m.on);
       if (!this.view) { this.view = this.fit(); this.view.cx = this.story.s.x; this.view.cz = this.story.s.z; this.view.scale *= 2.2; }
       this.select(active || null);
@@ -208,7 +230,7 @@ export class Atlas {
     if (!m) return;
     const d = Math.round(Math.hypot(m.x - this.story.s.x, m.z - this.story.s.z));
     box.dataset.kind = m.kind;
-    $('atlas-card-sub').textContent = m.sub + ' · ' + (d < 1000 ? d + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
+    $('atlas-card-sub').textContent = [m.sub, m.hours].filter(Boolean).join(' · ') + ' · ' + (d < 1000 ? d + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
     $('atlas-card-title').textContent = m.title;
     $('atlas-card-text').textContent = m.text;
     $('atlas-card-reward').textContent = m.reward ? 'Récompense : ' + m.reward : '';
@@ -281,20 +303,7 @@ export class Atlas {
     ctx.fillStyle = LAND; ctx.fillRect(box.minX, box.minZ, box.maxX - box.minX, box.maxZ - box.minZ);
     ctx.fillStyle = SEA;
     ctx.beginPath();
-    if (st.town.shore) {
-      ctx.moveTo(box.minX - 5000, box.minZ - 40);
-      for (let z = box.minZ - 40; z <= box.maxZ + 80; z += 20) ctx.lineTo(st.shoreline(z), z);
-      ctx.lineTo(box.minX - 5000, box.maxZ + 80);
-      ctx.closePath();
-    } else if (st.town.sea && w.water) {
-      const { points, rings } = w.water;
-      for (let r = 0; r < rings.length; r++) {
-        const a = rings[r], b = r + 1 < rings.length ? rings[r + 1] : points.length / 2;
-        ctx.moveTo(points[a * 2], points[a * 2 + 1]);
-        for (let i = a + 1; i < b; i++) ctx.lineTo(points[i * 2], points[i * 2 + 1]);
-        ctx.closePath();
-      }
-    }
+    st.coast.trace(ctx, box.minX - 2000, box.minZ - 40, box.maxZ + 80);
     ctx.fill('evenodd');
     ctx.strokeStyle = 'rgba(255, 252, 244, 0.95)'; ctx.lineJoin = ctx.lineCap = 'round';
     for (const [wide, lines] of this.streets()) { ctx.lineWidth = Math.max(wide, px * 1.4); ctx.stroke(lines); }
@@ -349,7 +358,7 @@ export class Atlas {
 
   drawMarks(ctx) {
     this.taken = []; this.waiting = [];                      // labels: written after the marks, missions first, never two on top of each other
-    const st = this.story, order = ['npc', 'ride', 'act', 'shop', 'quest'], way = st.city?.way();
+    const st = this.story, order = ['npc', 'ride', 'place', 'act', 'shop', 'quest'], way = st.city?.way();
     if (way) {                                               // the way to where one is going
       ctx.lineJoin = ctx.lineCap = 'round';
       for (const [colour, wide] of [['#fff6e6', 7], [LEAF, 4]]) { ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.beginPath(); way.points.forEach(([x, z], i) => { const p = this.toScreen(x, z); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); }); ctx.stroke(); }
@@ -372,9 +381,13 @@ export class Atlas {
       } else if (m.kind === 'act') {
         ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(x, y, 7 * s, 0, TAU); ctx.fill(); ctx.stroke();
         if (picked || this.view.scale > 1.6) this.label(ctx, m.title, x, y + 10 * s, false, picked ? 3 : 1);
+      } else if (m.kind === 'place') {                         // a drop, its point on the place
+        ctx.fillStyle = BLUE; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 8.5 * s, y - 9 * s, x - 7.5 * s, y - 18 * s, x, y - 18 * s); ctx.bezierCurveTo(x + 7.5 * s, y - 18 * s, x + 8.5 * s, y - 9 * s, x, y); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.arc(x, y - 11.5 * s, 2.6 * s, 0, TAU); ctx.fill();
+        if (picked || this.view.scale > 0.45) this.label(ctx, m.title, x, y + 4, false, picked ? 3 : 2);
       } else if (m.kind === 'shop') {
         const r = 9.5 * s; ctx.fillStyle = m.id === 'till' ? '#1f7a5c' : PLUM; ctx.beginPath(); ctx.roundRect?.(x - r, y - r, r * 2, r * 2, 5) ?? ctx.rect(x - r, y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
-        this.glyph(ctx, m.id, x, y, s);
+        this.glyph(ctx, m.glyph, x, y, s);
         if (picked || this.view.scale > 1.1) this.label(ctx, m.title, x, y + 12 * s, false, picked ? 3 : 1.5);
       } else if (m.kind === 'ride') {
         const r = (m.mine ? 8 : 5.5) * s; ctx.fillStyle = AMBER; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2);
@@ -401,7 +414,7 @@ export class Atlas {
   /// What a shop sells, in a few strokes.
   glyph(ctx, id, x, y, s) {
     if (id === 'till') { ctx.fillStyle = '#fff6e6'; ctx.font = `800 ${Math.round(9.5 * s)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Rp', x, y + 0.5); return; }
-    const d = { baju: 'M-3 -5L-6 -2.5L-4.500 0L-3 -1V5H3V-1L4.500 0L6 -2.500L3 -5L0 -3.500Z', toko: 'M-5 -1L-4 5H4L5 -1ZM-2.500 -1L0 -5L2.500 -1', motor: 'M-4 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M-2 3H1L3.500 -4H5.500M-5 0H-1', papan: 'M0 -6C3 -3 3 3 0 6C-3 3 -3 -3 0 -6ZM0 -5V5', warung: 'M-6 0H6C6 4 3 6 0 6S-6 4 -6 0ZM-2 -2.500V-5M2 -2.500V-5' }[id];
+    const d = { shirt: 'M-3 -5L-6 -2.5L-4.500 0L-3 -1V5H3V-1L4.500 0L6 -2.500L3 -5L0 -3.500Z', basket: 'M-5 -1L-4 5H4L5 -1ZM-2.500 -1L0 -5L2.500 -1', scooter: 'M-4 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M-2 3H1L3.500 -4H5.500M-5 0H-1', board: 'M0 -6C3 -3 3 3 0 6C-3 3 -3 -3 0 -6ZM0 -5V5', bowl: 'M-6 0H6C6 4 3 6 0 6S-6 4 -6 0ZM-2 -2.500V-5M2 -2.500V-5', weights: 'M-6.5 -1.5V1.5M-4.5 -4V4M-4.5 0H4.5M4.5 -4V4M6.5 -1.5V1.5' }[id];
     if (!d) return;
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 1.5; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(new Path2D(d)); ctx.restore();
   }

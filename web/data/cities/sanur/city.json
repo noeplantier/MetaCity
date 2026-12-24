@@ -1,0 +1,22 @@
+{
+  "id": "Sanur",
+  "name": "Sanur",
+  "area": { "minX": -300, "maxX": 360, "minZ": -1520, "maxZ": -1050 },
+  "start": { "x": 30, "z": -1290, "yaw": 2.2 },
+  "coast": { "faces": "east", "surf": 5, "sand": 30, "sea": [420, -1200] },
+  "land": "grass",
+  "ambiance": { "light": "day", "tint": [255, 195, 185, 0.02], "sound": ["surf", "birds", "music"] },
+  "fauna": [
+    { "kind": "dog", "at": [30, -1290], "n": 2, "r": 30 },
+    { "kind": "chicken", "at": [-60, -1205], "n": 3, "r": 10 },
+    { "kind": "bird", "at": [100, -1350], "n": 6, "r": 110 },
+    { "kind": "fish", "at": [164, -1326], "n": 6, "r": 50 }
+  ],
+  "streets": {
+    "traffic": { "vehicles": 0.55, "parked": 0.6, "people": 0.75 },
+    "disorder": { "scooterTurn": 0.22, "scooterStray": 0.05, "vehicleIrregularity": 0.07, "stallGoods": 0.55, "merchandise": 0.2, "petrol": 0.2, "gatePaving": 0.85, "construction": 0.8, "furniture": 14, "banners": 2.6, "litter": 3 },
+    "living": { "dogs": 6, "sellers": 0.8, "stools": 0.45, "benches": 0.6, "talkers": 0.1, "riders": 0.12, "attendants": 0.4, "workers": 0.6, "walkers": 11, "crossings": 2, "calls": 2, "evening": 0.6 }
+  },
+  "population": { "visitors": 0.3 },
+  "events": []
+}

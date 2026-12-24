@@ -1,0 +1,10 @@
+{
+  "places": [
+    { "id": "plage", "name": "La plage de Sanur", "kind": "plage", "x": 100, "z": -1330, "source": "osm:way/68360944", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "cemara", "name": "Jalan Cemara", "kind": "rue", "x": -211, "z": -1389, "source": "osm:way/34326630", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "cemaranord", "name": "Jalan Cemara, côté nord", "kind": "rue", "x": -265, "z": -1203, "source": "osm:way/37375321", "interaction": "visit", "hours": null, "shown": ["map"] },
+    { "id": "kesumasari", "name": "Jalan Kesumasari", "kind": "rue", "x": 223, "z": -1498, "source": "osm:way/47994701", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] }
+  ],
+  "errands": [],
+  "vehicles": { "scooter1": ["scooter", 33.7, -1284.9, 1.9, "#d9a63a"], "bike1": ["bike", 32.7, -1281.9, 1.9, "#2f8f86"] }
+}
