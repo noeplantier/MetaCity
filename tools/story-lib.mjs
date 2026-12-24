@@ -26,7 +26,14 @@ export function serve(root, inject = true) {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, base: `http://127.0.0.1:${server.address().port}/` })));
 }
 
+/// How many browsers a suite may have open at once: STORY_BROWSERS=1 on a busy machine, where two wait for the same graphics
+/// card until the page no longer answers. The others queue until one closes.
+const room = { free: Number(process.env.STORY_BROWSERS) || Infinity, queue: [] };
+const enter = () => room.free > 0 ? (room.free--, null) : new Promise(r => { room.queue.push(r); });
+const leave = () => { const next = room.queue.shift(); if (next) next(); else room.free++; };
+
 export async function session({ root, mobile = true, width = 390, height = 844, scale = 2 }) {
+  await enter();
   const { server, base } = await serve(root);
   const profile = fs.mkdtempSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'chrome-story-'));
   const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -45,7 +52,9 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
     if (m.method === 'Runtime.consoleAPICalled') logs.push(m.params.type + ': ' + m.params.args.map(a => a.value ?? a.description).join(' '));
     waiting.get(m.id)?.(m.result ?? m.error);
   };
-  const send = (method, params = {}) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  const GONE = { exceptionDetails: { text: 'the browser is gone' } };         // closed or crashed: say so at once, or a suite would wait for ever
+  ws.onclose = () => { for (const r of waiting.values()) r(GONE); };
+  const send = (method, params = {}) => new Promise(r => { if (ws.readyState !== WebSocket.OPEN) { r(GONE); return; } waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   const run = async expression => {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -72,7 +81,7 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
     chrome.kill();
     server.close();
     await sleep(600);
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });      // Chrome may still be writing its last files
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } finally { leave(); }      // Chrome may still be writing its last files
   };
   return { base, run, send, goto, until, shot, key, hold, close, errors, logs, sleep };
 }

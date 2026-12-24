@@ -79,9 +79,10 @@ const roads = check => async ({ t, R, J, click, at, text, rich }) => {
     const said = await R('__story.city.hail.trip?.kerb && Math.hypot(__story.city.hail.trip.m.x - __story.city.hail.trip.kerb.x, __story.city.hail.trip.m.z - __story.city.hail.trip.kerb.z)');
     check(`city: the ${word} stops by the kerb`, here && said < 6, `${Number(said).toFixed(1)} m`);
     await R('(() => { const s = __story, k = s.city.hail.trip.kerb; s.city.drawer.hide(); s.s.x = k.x; s.s.z = k.z; s.city.hail.begin(); })()');
-    const off = await t.until('__story.city.hail.trip?.state === "ride" && __story.city.hail.trip.m.v > 1', 12000), a = await J('[__story.s.x, __story.s.z]'); await t.sleep(1200);
-    const b = await J('[__story.s.x, __story.s.z]');
-    check(`city: aboard the ${word}, one is carried along`, off && Math.hypot(b[0] - a[0], b[1] - a[1]) > 1.5, `${Math.hypot(b[0] - a[0], b[1] - a[1]).toFixed(1)} m in 1.2 s`);
+    const off = await t.until('__story.city.hail.trip?.state === "ride" && __story.city.hail.trip.m.v > 1', 12000), a = await J('[__story.s.x, __story.s.z, __story.city.hail.trip?.m.at ?? 0]');
+    await t.until(`__story.city.hail.trip?.m.at > ${a[2] + 4}`, 8000);                                          // four metres of road, not of time: it may set off in a bend, and a busy computer plays slower
+    const b = await J('(({ x, z }, m) => [x, z, m ? Math.hypot(x - m.x, z - m.z) : 99])(__story.s, __story.city.hail.trip?.m)'), gone = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    check(`city: aboard the ${word}, one is carried along`, off && gone > 1.5 && b[2] < 1.2, `${gone.toFixed(1)} m away after 4 m of road, ${b[2].toFixed(1)} m from its middle`);
     await R('__story.city.press()'); await t.until('!__story.city.hail.trip', 20000);
     const end = await J('[__story.s.purse.log.at(-1), __story.open(__story.s.x, __story.s.z), Math.hypot(__story.s.x - __story.city.places.temple.x, __story.s.z - __story.city.places.temple.z)]');
     check(`city: the ${word} sets one down on open ground, and is paid the fare told`, end[0][0] === 'ride' && end[0][1] === -fare && end[1] && end[2] < 80, `${end[0][1]}, ${Math.round(end[2])} m from the temple`);
@@ -123,6 +124,13 @@ const streets = async (check, { R }) => {
   check('streets: parked vehicles stand clear of the road, the walls and everything else', r.parked > 150 && r.onRoad <= 3 && r.inHouse === 0 && r.clash === 0, say);
   check('streets: scooters keep off the road; no street goes through a house or up onto a slab', r.scooters > 800 && r.rowsOnRoad <= 3 && r.shut === 0 && r.lift === 0, say);
   check('streets: one walks into what one sees', all > 40 && stop === all, r.stops);
+  // the camera, wherever one stands in a street and whichever way one looks: under the edge of the roofs, never in them
+  const cam = JSON.parse(await R(`(() => {
+    const s = __story, w = s.w, T = w.traffic, A = s.town.area, was = [s.s.x, s.s.z, s.cam.yaw], o = { looks: 0, roof: 0, low: 0, under: 0 }; let r = 5; const d = () => (r = r * 16807 % 2147483647) / 2147483647;
+    while (o.looks < 1500) { const p = T.paths[Math.floor(d() * T.paths.length)].points, [x, z] = p[Math.floor(d() * p.length)]; if (x < A.minX || x > A.maxX || z < A.minZ || z > A.maxZ || !s.open(x, z)) continue;
+      s.s.x = x; s.s.z = z; s.cam.yaw = d() * 6.28; s.ducked = null; s.follow(); const e = s.pose.eye, eaves = w.eaves(e[0], e[2]), g = w.ground(e[0], e[2]); o.looks++; if (s.ducked.k < 1) o.under++; if (e[1] > eaves + 0.05 && e[1] < eaves + 1.2) o.roof++; if (e[1] < g + 0.6) o.low++; }
+    [s.s.x, s.s.z, s.cam.yaw] = was; s.ducked = null; s.follow(); return JSON.stringify(o); })()`, 30000));
+  check('streets: the camera goes under the roofs, not into them', cam.roof <= cam.looks * 0.01 && cam.low === 0 && cam.under > 20, JSON.stringify(cam));
 };
 
 const phone = check => async ({ t, R, J, text }) => {

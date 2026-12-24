@@ -1747,3 +1747,20 @@ test('the people of a street: each where their work is, off the road, the same o
   const s = people.find(p => p.post.kind === 'seller'), told = L.step(0.05, 121000, you, s.key, true).find(p => p.key === s.key); assert.ok(told.state === 'talk' && told.more.gaze.x === you[0], 'they stop what they do and look at who speaks to them');
   assert.ok(soulOf(s.base, s.seed, true).does && s.base.what.startsWith('la personne'));
 });
+
+test('the bridges of Bali on foot: a street from bank to bank between low walls, nothing standing on it; the district views keep theirs', async () => {
+  const { default: vm } = await import('node:vm'), W = new URL('../web/', import.meta.url), read = f => fs.readFileSync(new URL(f, W), 'utf8');
+  const [{ tidy }, { getLookProfile }, { TOWNS }] = await Promise.all(['tidy', 'look', 'story-data'].map(n => import(`../web/js/${n}.js`)));
+  const box = vm.createContext({ module: { exports: {} }, console, performance }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js'), box);
+  const make = (town, walk) => { const b = fs.readFileSync(new URL(`data/${town}.bin`, W)); return box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', JSON.parse(read(`data/${town}.json`)).pois, getLookProfile('denpasar', town), walk); };
+  const at = (T, x, z) => { if (!T) return 0; const c = (v, n) => Math.max(0, Math.min(n - 1.001, v)), u = c((x - T.x0) / T.step, T.nx), v = c((z - T.z0) / T.step, T.nz), i = Math.floor(u), j = Math.floor(v), k = j * T.nx + i, s = u - i, t = v - j, h = T.heights; return (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) + (h[k + T.nx] * (1 - s) + h[k + T.nx + 1] * s) * t; };
+  const plain = make('Canggu', false), geo = make('Canggu', true), sum = g => g.chunks.reduce((s, c) => s + c.indices.length, 0);
+  assert.ok(!('spans' in plain) && geo.spans.length >= 4 && sum(plain) > sum(geo), 'only the walk builds its own');
+  const T = geo.terrain, ground = (x, z) => at(T, x, z), done = tidy(geo, ground, TOWNS.Canggu.area), A = TOWNS.Canggu.area, walls = geo.wares.parapet; assert.equal(done.streets.water, geo.spans.length);
+  let seen = 0; for (const { points: p } of geo.spans) for (let i = 1; i < p.length; i++) {
+    const [ax, az] = p[i - 1], [bx, bz] = p[i], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, x = (ax + bx) / 2, z = (az + bz) / 2; if (l < 6 || x < A.minX || x > A.maxX || z < A.minZ || z > A.maxZ) continue; seen++;
+    const sides = [0, 0]; for (let k = 0; k < walls.length; k += 7) { const u = (walls[k] - ax) * dx + (walls[k + 2] - az) * dz, v = (walls[k + 2] - az) * dx - (walls[k] - ax) * dz; if (u > 0 && u < l && Math.abs(v) < 6) { assert.ok(Math.abs(v) > 1.4, 'a wall on the road'); assert.ok(Math.abs(walls[k + 1] - ground(walls[k], walls[k + 2])) < 1e-3, 'on the ground it stands on'); sides[v > 0 ? 1 : 0]++; } }
+    assert.ok(Math.min(...sides) > l / 1.5 * 0.5, `walls along both sides of the bridge at ${x.toFixed(0)}, ${z.toFixed(0)}: ${sides}`);
+  }
+  assert.ok(seen >= 1, 'no bridge in the walkable area'); assert.ok(geo.street === undefined && geo.park === undefined && geo.worn === undefined, 'a town without a file of its own has the walls and nothing more');
+});

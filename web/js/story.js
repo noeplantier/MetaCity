@@ -580,8 +580,12 @@ export class Story {
     if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
     if (this.eyes && !ride && !this.city.gym.now) { this.pose = this.eyeView(); return; }
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45);
-    const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt), sp = Math.sin(tilt);
+    const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
+    // a roof hangs over the edge of many a street: the camera goes down under it, gently, and comes up again after it
+    let low = 1; if (w.eaves && sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = w.eaves(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
+    const far = !this.ducked || Math.hypot(x - this.ducked.x, z - this.ducked.z) > 3, k = far ? low : this.ducked.k + clamp(low - this.ducked.k, -0.05, 0.025);
+    this.ducked = { k, x, z }; sp *= k;
     // never behind a house or a gate, nor inside anything; what hides only part of them, a trunk or a post, may stand between
     const sides = [0, 0.32, -0.32], hidden = [0, 0, 0];
     let d = 1;
@@ -597,6 +601,7 @@ export class Story {
     if (was && !moved && d > was.d + 0.09) d = was.d + 0.09;
     this.held = d < reach - 0.01 ? { d, x, z } : null;
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
+    if (w.eaves) eye[1] = Math.min(eye[1], Math.max(eyeLine, w.eaves(eye[0], eye[2]) - 0.1));
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
     this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4) };       // held in by a wall, the lens must not cut through them
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
