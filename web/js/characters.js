@@ -52,7 +52,7 @@ function palette(t) {
 // Lengths are in hundredths of the person's height. x is to its right, y up, z ahead.
 
 const THIGH = 24, SHIN = 24, ANKLE = 4, UPPER = 17, FORE = 16, TRUNK = 29, NECK = 41.5, HEAD_R = 6.9, HIP = 5, SHOULDER = 12.5;
-const SLEEVE = { tee: 11, shirt: 26, kebaya: 33, bare: 0 };
+const SLEEVE = { tee: 11, shirt: 26, sweat: 33, kebaya: 33, bare: 0 };
 
 // the camera around the body: cosine and sine of its angle from the front (0: seen from the front)
 let C = 1, S = 0;
@@ -1008,13 +1008,13 @@ export function painted(look, body) {
 /// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
 export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
-  const wear = {};
+  const wear = {}, knit = look.topKind === 'sweat';
   if (look.topKind !== 'bare') wear.top = {
-    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : 0.9, open: look.topKind === 'tee' ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print ? BATIK : CLOTH, colour: top,
+    from: look.bottomKind === 'sarong' ? 0.95 : knit ? 0.92 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : knit ? 0.888 : 0.9, rib: knit, open: look.topKind === 'tee' || knit ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print ? BATIK : CLOTH, colour: top,
     width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
   };
   if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
-  else if (look.bottomKind === 'trousers') wear.pants = { y0: 0.09, y1: 1.03, mat: CLOTH, colour: bottom };
+  else if (look.bottomKind === 'trousers') wear.pants = { y0: 0.09, y1: 1.03, mat: CLOTH, colour: bottom, denim: !!look.denim };
   if (look.bottomKind === 'sarong') {
     wear.wraps = [{ y0: 0.125, y1: 1.005, rx: woman ? 0.14 : 0.146, rz: 0.106, more: 0, mat: look.pattern ?? CLOTH, colour: bottom }];
     if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
@@ -1029,7 +1029,7 @@ export function npcBody(look, mobile, fine = false) {
 function sculptedFace(skin, woman, beard, hair) {
   const toward = (a, b, f) => a.map((c, i) => c + (b[i] - c) * f);
   return { face: true, lip: { colour: toward(skin, woman ? [0.62, 0.3, 0.31] : [0.5, 0.28, 0.25], woman ? 0.42 : 0.26), mat: LIP },
-    beard: beard ? { colour: hair.map(c => c * 0.62), amount: beard === 'full' ? 0.34 : 0.12 } : null };
+    beard: beard ? { colour: hair.map(c => c * 0.62), amount: beard === 'thick' ? 0.75 : beard === 'full' ? 0.34 : 0.12 } : null };
 }
 
 /// What body.js is asked to sculpt for the hero: the same colours and cloth as above.
@@ -1072,7 +1072,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
   const s = new Shape(), n = hero ? (near ? 16 : 7) : sculpted ? 12 : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
   const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
-  const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'kebaya';
+  const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'sweat' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
   const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
@@ -1542,8 +1542,9 @@ float beardAt(vec3 p) {                                               // 0 to 1:
     float low = uPaint[4].y * (1.0 - ax / 0.034) + 0.0005 - 0.021 * smoothstep(0.02, 0.034, ax), top = uPaint[4].y + 0.0105 - 0.006 * smoothstep(0.008, 0.036, ax) - 0.0035 * smoothstep(0.005, 0.0, ax);
     return smoothstep(low - 0.0012, low + 0.0018, dy) * smoothstep(top + 0.0015, top - 0.0015, dy) * smoothstep(0.041, 0.037, ax) * smoothstep(uPaint[4].w - 0.045, uPaint[4].w - 0.03, p.z);
   }
-  float edge = ax < 0.026 ? 0.0215 : 0.001 + (ax - 0.026) * 0.62, side = uPaint[8].y + 0.012;
-  float in_ = smoothstep(-0.006, 0.022, edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1) * smoothstep(side - 0.004, side + 0.014, p.z);
+  float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), edge = ax < 0.026 ? 0.0215 : mix(0.001, 0.002, dense) + (ax - 0.026) * mix(0.62, 0.88, dense), side = uPaint[8].y + 0.012;
+  if (dense > 0.0 && ax > 0.026) edge = min(edge, 0.037 - 0.4 * max(0.0, p.z - side));
+  float in_ = smoothstep(-0.006, mix(0.022, 0.008, dense), edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1) * smoothstep(side - 0.004, side + 0.014, p.z);
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
@@ -1620,7 +1621,8 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     vec2 g = vec2(p.x + p.z * 0.8, p.y) / 0.00115, id = floor(g);
     float dots = smoothstep(0.42, 0.2, length(fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0))));
     dots = mix(dots, 0.36, smoothstep(0.0004, 0.0013, px));
-    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * 0.6, dots * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
+    float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0);
+    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * mix(0.6, 0.3, dense), mix(dots, 1.25, dense) * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
   }
   return c;
 }
@@ -1699,7 +1701,7 @@ void growth(int m, vec3 N, vec3 V) {
   float deep = m == 16 ? mix(0.5, 1.0, lift) * (0.82 + 0.3 * smoothstep(0.0, 0.5, vUv.y)) : mix(0.38, 1.08, smoothstep(0.0, 0.85, lift));
   vec3 tone = (hair + 0.035) * (0.8 + 0.34 * r1 + 0.24 * (lock - 0.5)) * (1.0 + 0.16 * lift);
   if (m == 15) tone = (hair + 0.03) * (0.72 + 0.32 * r1) * (1.0 + 0.16 * lift);
-  if (m == 15) tone = mix(tone, tone * vec3(1.12, 0.93, 0.8), 0.7);
+  if (m == 15) tone = mix(mix(tone, tone * vec3(1.12, 0.93, 0.8), 0.7), vec3(dot(tone, vec3(0.17))) + tone * vec3(0.24, 0.17, 0.13), clamp(uPaint[2].y - 1.0, 0.0, 1.0));      // a dense one is darker than the hair
   vec3 L = normalize(uSunDir), H = normalize(L + V);
   float ndl = dot(N, L), shade = sunShadow(vWorld, L), wrap = clamp((ndl + 0.35) / 1.35, 0.0, 1.0);
   vec3 amb = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -2126,7 +2128,7 @@ export class Crew {
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
   bodyFor(id, look, mobile, away = 0, gap = away) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck])].join();
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch])].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
     return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again

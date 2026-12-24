@@ -387,9 +387,12 @@ const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0
 const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], lamp_path: [[0, 2.9, 11]], warung_pantai: [[0.1, 2.1, 6.5]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]], gym_hall: [[-5, 2.6, 7.5], [0, 2.6, 7.5], [5, 2.6, 7.5]], ...BAR_LIGHTS };
 export const PLANTED = { palm: 'coconut', frangipani: 'frangipani', ketapang: 'broad', palem: 'palm' };        // props that wild.js grows
 
+/// The props as they are set out: a real sign only once its owners have agreed, and what says something is a model for each text.
+export const withSigns = (props, clearances) => props.map(p => (p.sign && cleared(clearances, p.sign) ? { ...p, model: p.model + '_own' } : p.text ? { ...p, model: `${p.model}:${p.text}` } : p));
+
 export class Stage {
   constructor(renderer, spec, world) {
-    this.spec = spec = { ...spec, props: (spec.props || []).map(p => (p.sign && cleared(world.clearances, p.sign) ? { ...p, model: p.model + '_own' } : p.text ? { ...p, model: `${p.model}:${p.text}` } : p)) }; this.world = world;      // a real sign only once its owners have agreed; what says something is a model for each text
+    this.spec = spec = { ...spec, props: withSigns(spec.props || [], world.clearances) }; this.world = world;
     this.layer = new ModelLayer(renderer);
     renderer.stylized = true;
     renderer.clearings = new Float32Array(32);

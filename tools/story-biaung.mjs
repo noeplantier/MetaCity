@@ -64,7 +64,7 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
   await S('(eco.receive(600000, "essai", "reward", "essai"), 1)');
   const known = await S(`({ arik: s.npc('arik')?.name, ...Object.fromEntries(${JSON.stringify([...Object.keys(HOUSE), ...Object.keys(REGULARS)])}.map(id => [id, s.lives.find(id)?.soul?.name || s.town.regulars.find(r => r.id === id)?.name])) })`);
   say('put.in is kept by Arik, Olin, Oka and Redo, and its regulars are there', known.arik === 'Arik' && Object.entries({ ...HOUSE, ...REGULARS }).every(([id, name]) => known[id] === name), known);
-  const sign = await S('({ models: s.stage.spec.props.filter(p => p.sign).map(p => p.model), cleared: s.w.clearances?.putin?.cleared ?? null })'); say('its sign stays a plain one until the house agrees', sign.models.length > 0 && sign.cleared !== null && sign.models.every(m => /_own$/.test(m) === !!sign.cleared), sign);
+  const sign = await S('({ models: s.stage.spec.props.filter(p => p.sign).map(p => p.model), cleared: s.w.clearances?.putin?.cleared ?? null })'); say('its real sign shows because the house agreed, and only then', sign.models.length > 0 && sign.cleared !== null && sign.models.every(m => /_own$/.test(m) === !!sign.cleared), sign);
 
   // nobody's name is known, but Arik's; he says who is who
   const nameless = await S(`s.folk.label(s.folk.around ? { kind: 'live', id: 'elsa', key: 'elsa', x: 0, z: 0, ...s.lives.find('elsa') } : null)`).catch(() => ''), host = await S(`(() => { const n = s.npc('arik'); n.routine = null; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.5, z = n.z - Math.cos(a) * 1.5; if (s.open(x, z)) return [x, z, Math.atan2(n.x - x, -(n.z - z))]; } return null; })()`);
