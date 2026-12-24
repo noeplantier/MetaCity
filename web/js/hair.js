@@ -24,6 +24,8 @@ const KINDS = {                                   // a neighbour's, by the kind 
   low: { ...CUTS.kadek, pole: [0, -0.12, -0.99] },               // the knot at the nape, which leaves room for what is carried on the head
   short: { top: 0.017, side: 0.007, nape: 0.005, stand: 0.55, messy: 0.35, pole: [0.2, 0.84, -0.5] },
   curly: { top: 0.03, side: 0.017, nape: 0.013, stand: 0.85, messy: 1, pole: [0.1, 0.9, -0.42] },
+  wavy: { top: 0.046, side: 0.026, nape: 0.024, stand: 0.36, messy: 0.8, pole: [-0.34, 0.86, 0.1] },
+  afro: { top: 0.052, side: 0.05, nape: 0.044, stand: 1, messy: 0.12, pole: [0, 1, -0.1] },
 };
 export const cutOf = look => CUTS[look.who] || KINDS[look.hair] || PLAIN;
 
@@ -38,7 +40,7 @@ export function hairline(x, y, z, meta) {
 /// `deep` layers of it on the scalp.
 export function growHair(s, look, head, meta, hi, rim, deep = hi ? 14 : 8) {
   const cut = cutOf(look), [C, R] = meta.skullFit, ey = meta.eyes[0][1], { P, N, index, ear } = head, pole = unit(cut.pole);
-  const covered = rim < 9, layers = deep;
+  const covered = rim < 9, layers = look.hair === 'afro' ? Math.round(deep * 1.75) : deep;
   const at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
   const inside = i => { const [x, y, z] = at(i); return hairline(x, y, z, meta) > -0.014 && !(Math.abs(x) > ear[0] - 0.007 && Math.hypot((y - ear[1]) / 0.03, (z - ear[2]) / 0.02) < 1); };
   const grown = (list, layers, mat, reach) => {
@@ -82,6 +84,11 @@ export function growHair(s, look, head, meta, hi, rim, deep = hi ? 14 : 8) {
       const along = unit([nrm[0] * nrm[1], nrm[1] * nrm[1] - 1, nrm[2] * nrm[1] + 0.15]), low = ease(0.01, -0.03, p[1] - my);
       return { length: 0.0032 + 0.0045 * low * ease(mz - 0.09, mz - 0.03, p[2]), along, stand: 0.6 };
     });
+  }
+
+  if (look.beard === 'moustache') {                // over the lip and down past its corners, combed outwards
+    const [, my, mz, high] = meta.mouth, lip = i => { const [x, y, z] = at(i), ax = Math.abs(x), dy = y - my; return z > mz - 0.05 && ax < 0.046 && dy > (ax < 0.022 ? 0.001 : -0.028) && dy < high + 0.016; };
+    grown(pick(lip), hi ? 7 : 4, STUBBLE, (i, p, nrm) => { const sd = Math.sign(p[0]) || 1, u = Math.min(1, Math.abs(p[0]) / 0.034), t = [sd * (1 - 0.5 * u), -0.35 - 0.9 * u, 0], d = t[0] * nrm[0] + t[1] * nrm[1]; return { length: 0.0068, along: unit(t.map((v, j) => v - nrm[j] * d)), stand: 0.62 }; });
   }
 
   if (look.hair === 'bun') {                       // gathered high at the back of the head

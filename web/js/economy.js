@@ -43,6 +43,15 @@ export const GOODS = {
   laklak: { name: 'Jaje laklak', base: 15000, kind: 'food', hold: 'hold_plate', icon: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/>' },
   kelapa: { name: 'Kelapa muda', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 12a7 7 0 1 0 14 0c0-3-3-5-7-5s-7 2-7 5zM12 7l3-5"/>' },
   kopi: { name: 'Kopi Bali', base: 10000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M9 3v3M13 3v3"/>' },
+  americano: { name: 'Americano', base: 15000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3"/>' },
+  cappuccino: { name: 'Cappuccino', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 12h2a2 2 0 0 1 0 5h-2M5 10c0-4 11-4 11 0"/>' },
+  kopisusu: { name: 'Es kopi susu', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M7 6h10l-1 15H8zM7.500 12h9M14 6l2-4"/>' },
+  serundeng: { name: 'Nasi ayam serundeng', base: 35000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM6 12a4 4 0 0 1 8 0M16 11l3-5"/>' },
+  mie: { name: 'Mie goreng', base: 28000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM6 12c1-4 3-4 4 0M10 12c1-4 3-4 4 0M14 12c1-4 3-4 4 0"/>' },
+  kentang: { name: 'Frites', base: 22000, kind: 'food', hold: 'hold_plate', icon: '<path d="M6 11h12l-2 10H8zM8 11V5M11 11V3M14 11V4M17 11V6"/>' },
+  gorengan: { name: 'Pisang goreng', base: 18000, kind: 'food', hold: 'hold_plate', icon: '<path d="M4 15c6 2 11 0 14-7 3 8-6 15-14 7zM5 10c4 1 7-1 9-5"/>' },
+  roti: { name: 'Roti bakar', base: 20000, kind: 'food', hold: 'hold_plate', icon: '<path d="M5 9a3 3 0 0 1 3-4h8a3 3 0 0 1 3 4v11H5zM8 11h8M8 15h8"/>' },
+  jagung: { name: 'Maïs grillé', base: 15000, kind: 'food', hold: 'hold_fruit', icon: '<path d="M9 21c-2-6-1-14 3-18 4 4 5 12 3 18zM12 5v15M9 10h6M9 15h6"/>' },
   keripik: { name: 'Keripik de banane', base: 12000, kind: 'food', icon: '<path d="M6 4l12-1-1 18H7zM9 9h6M9 13h6"/>' },
   lilin: { name: 'Wax de surf', base: 25000, kind: 'thing', icon: '<path d="M5 9l7-4 7 4v7l-7 4-7-4zM5 9l7 4 7-4M12 13v7"/>' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
@@ -51,11 +60,10 @@ export const GOODS = {
   arakgelap: { name: 'Arak sans étiquette', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true, icon: '<path d="M10 2h4v5l3 4v10H7V11l3-4zM10.5 14a1.5 1.5 0 1 1 1.5 1.6v.9M12 18.5h.01"/>' },
   bir: { name: 'Lintang Lager', base: 35000, kind: 'alcohol', alcohol: 12, icon: '<path d="M10 2h4v6l2 3v11H8V11l2-3zM8 14h8M12 16l.6 1.2 1.4.2-1 1 .2 1.4-1.2-.7-1.2.7.2-1.4-1-1 1.4-.2z"/>' },
 };
-/// The name on the beer: the real brand only with a written agreement (data/clearances.json), else a made-up one.
-export function beer(clearances) {
-  const c = clearances?.beer;
-  return c && c.cleared === true && typeof c.proof === 'string' && c.proof.trim() && typeof c.mark === 'string' ? c.mark : 'Lintang Lager';
-}
+/// Whether a real name, brand or sign may be shown as it is: only with a written agreement (data/clearances.json).
+export const cleared = (clearances, id) => { const c = clearances?.[id]; return !!c && c.cleared === true && typeof c.proof === 'string' && !!c.proof.trim() && typeof c.mark === 'string'; };
+/// The name on the beer: the real brand once cleared, else a made-up one.
+export const beer = clearances => (cleared(clearances, 'beer') ? clearances.beer.mark : 'Lintang Lager');
 export const RITUAL = ['canang', 'gebogan', 'offrande', 'banten'];
 /// May this be bought or sold at all? Never what is meant for a rite.
 export const tradable = id => !RITUAL.includes(id) && Object.hasOwn(GOODS, id);
@@ -227,9 +235,9 @@ export class Bazaar {
     this.story.ui();
   }
 
-  /// Seconds that go by while the visitor is out of it.
-  wait(seconds) {
-    for (let left = seconds; left > 0; left -= FADE) if (this.eco.pass(Math.min(left, FADE))) this.story.s.gauges = moved(this.story.s.gauges, { parahyangan: -1, pawongan: -1, palemahan: -1 });
+  /// Seconds that go by while the visitor is out of it; `calm`: on the big road, where harmony neither grows nor fades.
+  wait(seconds, calm = false) {
+    for (let left = seconds; left > 0; left -= FADE) if (this.eco.pass(Math.min(left, FADE)) && !calm) this.story.s.gauges = moved(this.story.s.gauges, { parahyangan: -1, pawongan: -1, palemahan: -1 });
   }
 
   /// A deed that always counts: its effect, in words, for whoever is telling it.

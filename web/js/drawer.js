@@ -53,6 +53,12 @@ export class Drawer {
     this.story.w.redraw();
   }
 
+  /// Brings the line that is chosen into view: whatever is offered at the foot is about it.
+  reveal() {
+    const box = $('town-scroll'), on = box.querySelector('.on')?.getBoundingClientRect(), { top } = box.getBoundingClientRect();
+    if (on) box.scrollTop += on.top - top - (box.clientHeight - on.height) / 2;
+  }
+
   /// Written again after anything has changed; whoever uses a keyboard keeps their place.
   draw() {
     const p = this.page;

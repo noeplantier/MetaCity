@@ -144,7 +144,7 @@ export class Field {
     const pad = 120, wide = area.maxX - area.minX + pad * 2, deep = area.maxZ - area.minZ + pad * 2;
     this.box = new Float32Array([area.minX - pad, area.minZ - pad, 1 / wide, 1 / deep]);
     this.open = coast?.open;
-    this.reef = new Float32Array([coast?.reef || 0, FAR_STEP]);
+    this.reef = new Float32Array([coast?.reef || -(coast?.breaks || 0), FAR_STEP]);
     this.sand = coast?.tone;
     this.map(coast, floors, wide, deep, streets);
     const gl = renderer.gl;
@@ -189,9 +189,10 @@ export class Field {
     gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DITHER);
     const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && roadMap(streets.lanes, streets.pick, this.box, SIZE, streets.floors);
     gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
+    const strand = coast?.reef || coast?.breaks ? coast.code(-STRAND, LAND) : 255;
     for (let i = 0; i < SIZE * SIZE; i++) {
       const o = i * 4, near = ways ? Math.max(ways[i * 2], ways[i * 2 + 1]) : 0;          // grass, never rice, for three metres beside a street
-      back[o] = Math.max(back[o], near > 128 ? 115 : near > 32 ? 51 : 0, coast?.reef && data[o + 1] > LAND - STRAND ? 255 : 0);       // behind a reef sand goes down to the water, whatever the map leaves between
+      back[o] = Math.max(back[o], near > 128 ? 115 : near > 32 ? 51 : 0, data[o + 1] > strand ? 255 : 0);       // behind a reef, and where the swell breaks, sand goes down to the water, whatever the map leaves between
       back[o + 1] = data[o + 1]; back[o + 2] = ways ? ways[i * 2] : 0; back[o + 3] = ways ? ways[i * 2 + 1] : 0;
     }
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);

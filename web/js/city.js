@@ -2,7 +2,7 @@
 // the errands and the streets together, and what story.js asks of them (what is at hand, what the button does, what is
 // drawn). The wallet, the phone and its rides are everywhere; the shops, the table, the gym, the deliveries and the scooter
 // seller are where the town's folder has them.
-import { MENU, Stores, DRINKS } from './stores.js';
+import { Stores, DRINKS, menuOf } from './stores.js';
 import { named, of, shown } from './town.js';
 import { GOODS, rp } from './economy.js';
 import { BRAND, DELIVERY, Hail } from './hail.js';
@@ -15,15 +15,16 @@ import { Table } from './table.js';
 import { picture } from './townware.js';
 import { walletPage } from './wallet.js';
 import { Gym } from './gym.js';
+import { Quarters, homeOf } from './quarters.js';
 
 const $ = id => document.getElementById(id), count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 export const TOW = 15000;                                     // to have one's scooter brought
 
-/// What is kept in the save: the scooter one owns, how many meals, rides and errands, and when one last ate (seconds of play).
+/// What is kept in the save: the scooter one owns (and `in` which quarter it stands, once it has left the one it was bought in), how many meals, rides and errands, and when one last ate (seconds of play).
 export function cityLife(raw) {
   const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, m = c.moto;
-  return { moto: m && LOOKS.includes(m.look) && /^#[0-9a-f]{6}$/i.test(m.paint) ? { look: m.look, paint: m.paint } : null, meals: count(c.meals), rides: count(c.rides), jobs: count(c.jobs), ate: Number.isFinite(c.ate) && c.ate >= 0 ? c.ate : null };
+  return { moto: m && LOOKS.includes(m.look) && /^#[0-9a-f]{6}$/i.test(m.paint) ? { look: m.look, paint: m.paint, ...(typeof m.in === 'string' ? { in: m.in } : {}) } : null, meals: count(c.meals), rides: count(c.rides), jobs: count(c.jobs), ate: Number.isFinite(c.ate) && c.ate >= 0 ? c.ate : null };
 }
 
 export class City {
@@ -35,6 +36,7 @@ export class City {
     this.gym = new Gym(this);
     this.hail = new Hail(this);
     this.jobs = new Jobs(this);
+    this.quarters = new Quarters(this);
     this.wayAt = 0;
   }
 
@@ -74,8 +76,8 @@ export class City {
 
   // ------------------------------------------------------------------------------ what story.js asks
 
-  /// Seated at a table, at the gym, taking a pause, asleep or on the way somewhere: one does not walk.
-  get held() { return !!this.table.now || !!this.gym.now || !!this.story.body?.held || this.hail.aboard; }
+  /// Seated at a table, at the gym, taking a pause, asleep, on the way somewhere or leaving for another quarter: one does not walk.
+  get held() { return !!this.table.now || !!this.gym.now || !!this.story.body?.held || this.hail.aboard || !!this.quarters.off; }
   rest(spot) { this.story.body.sit(spot); }
 
   /// True while it needs frames; 'ride' when it moves the player.
@@ -91,13 +93,13 @@ export class City {
   /// What is at hand: a driver, a parcel, a stool, a shop.
   offer() {
     if (!this.live || this.held || this.drawer.open) return null;
-    const all = [this.hail.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.gym.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    const all = [this.hail.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.gym.offer(), this.quarters.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
     return all ? { ...all, city: true, id: 'city:' + all.id + ':' + all.label } : null;
   }
 
   begin(o) {
     const kind = o.id.split(':')[1];
-    if (kind === 'hail') this.hail.begin(); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'gym') this.gym.begin(o); else this.stores.enter(o.store);
+    if (kind === 'hail') this.hail.begin(); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else this.stores.enter(o.store);
   }
 
   verb() { return this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
@@ -188,7 +190,7 @@ export class City {
   }
 
   /// The scooter one has bought: `at` moves it there, full tank.
-  garageMoto(at) { this.story.drive?.own(this.s.moto, at); }
+  garageMoto(at) { const { moto } = this.s; if (at && moto && !this.quarters.keeps(moto)) moto.in = this.story.town.id; this.story.drive?.own(moto, at); }
   demoSpot() { return this.story.drive.stand; }
 
   phone(tab = null) {
@@ -202,7 +204,7 @@ export class City {
   phonePage() {
     const st = this.story, { eats, errands, garage } = st.town, page = {
       id: 'phone', tab: this.jobs.now && !this.hail.trip ? 'work' : 'go', to: null,
-      tabs: [['go', 'Courses'], eats && ['eat', 'Repas'], errands.length && ['work', 'Livrer'], garage && ['moto', 'Mon scooter']].filter(Boolean),
+      tabs: [['go', 'Courses'], eats && ['eat', 'Repas'], errands.length && ['work', 'Livrer'], (garage || this.s.moto) && ['moto', 'Mon scooter']].filter(Boolean),
       title: () => BRAND, sub: () => `Moto, voiture${eats ? ', repas' : ''} · tu as ${rp(st.bazaar.eco.balance)}`,
       body: () => ({ go: () => this.goBody(page), eat: () => this.eatBody(), work: () => this.workBody(), moto: () => this.motoBody() }[page.tab]()),
       foot: () => ({ go: () => this.goFoot(page), eat: () => '', work: () => '', moto: () => '' }[page.tab]()),
@@ -211,7 +213,7 @@ export class City {
     return page;
   }
 
-  /// Where a driver may take one, the nearest first; the pin and the mission's next step before all.
+  /// Where a driver may take one, the nearest first; the pin and the mission's next step before all, the other quarters of the town (`way`) last.
   aims() {
     const st = this.story, { x, z } = st.s, q = st.target?.(), j = this.jobs.goal(), pin = st.atlas.pin, far = p => Math.hypot(p.x - x, p.z - z), out = [];
     const put = (id, p, note) => { if (far(p) > 70 && !out.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 12)) out.push({ id, x: p.x, z: p.z, title: p.title, note }); };
@@ -219,7 +221,7 @@ export class City {
     if (j) put('job', { ...j, title: j.title.replace(/^[^:]+: /, '') }, 'La livraison');
     if (q) put('quest', { ...q, title: st.quest().title }, 'La mission');
     for (const [id, p] of Object.entries(this.places).sort((a, b) => far(a[1]) - far(b[1]))) put(id, p, '');
-    return out;
+    return [...out, ...this.quarters.aims()];
   }
 
   tripCard() {
@@ -231,8 +233,8 @@ export class City {
 
   goBody(page) {
     if (this.hail.trip) return this.tripCard();
-    const { x, z } = this.story.s;
-    return `<h3>Où va-t-on ?</h3><ul class="cards aims">${this.aims().map(a => `<li class="${page.to?.id === a.id ? 'on' : ''}"><button class="try" data-do="aim" data-v="${a.id}" aria-pressed="${page.to?.id === a.id}"><p><b>${esc(a.title)}</b><small>${a.note || `Un lieu ${of(this.story.town.name)}`}</small></p><em>${metres(Math.hypot(a.x - x, a.z - z))}</em></button></li>`).join('')}</ul>`;
+    const { x, z } = this.story.s, all = this.aims(), list = some => `<ul class="cards aims">${some.map(a => `<li class="${page.to?.id === a.id ? 'on' : ''}"><button class="try" data-do="aim" data-v="${a.id}" aria-pressed="${page.to?.id === a.id}"><p><b>${esc(a.title)}</b><small>${a.note || `Un lieu ${of(this.story.town.name)}`}</small></p><em>${metres(a.way ? a.way.km * 1000 : Math.hypot(a.x - x, a.z - z))}</em></button></li>`).join('')}</ul>`, away = all.filter(a => a.way);
+    return `<h3>Où va-t-on ?</h3>${list(all.filter(a => !a.way))}${away.length ? `<h3>Plus loin</h3>${list(away)}` : ''}`;
   }
 
   goFoot(page) {
@@ -247,7 +249,7 @@ export class City {
   eatBody() {
     if (this.hail.trip) return this.tripCard();
     const { town } = this.story;
-    return `<p class="tell">La cuisine ${of(esc(named(town, town.stores[town.eats].keeper)))} vient à toi. ${rp(DELIVERY)} de livraison, à payer à l’arrivée.</p><ul class="cards menu">${Object.keys(MENU).filter(id => !DRINKS.includes(id) || id === 'jeruk').map(id => { const ask = this.stores.ask(town.eats, GOODS[id].base); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${rp(ask)} + livraison</small></p>${button(`<strong>${rp(ask + DELIVERY)}</strong>`, 'meal', id, { off: ask + DELIVERY > this.story.bazaar.eco.balance })}</li>`; }).join('')}</ul>`;
+    return `<p class="tell">La cuisine ${of(esc(named(town, town.stores[town.eats].keeper)))} vient à toi. ${rp(DELIVERY)} de livraison, à payer à l’arrivée.</p><ul class="cards menu">${menuOf(town.stores[town.eats]).filter(id => !DRINKS.includes(id) || id === 'jeruk').map(id => { const ask = this.stores.ask(town.eats, GOODS[id].base); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${rp(ask)} + livraison</small></p>${button(`<strong>${rp(ask + DELIVERY)}</strong>`, 'meal', id, { off: ask + DELIVERY > this.story.bazaar.eco.balance })}</li>`; }).join('')}</ul>`;
   }
 
   workBody() {
@@ -258,7 +260,8 @@ export class City {
 
   motoBody() {
     const m = this.s.moto, v = this.story.drive?.fleet.get('mine'), { garage, stores } = this.story.town, shop = this.places[garage];
-    if (!m || !v) return `<p class="tell">Tu n’as pas encore de scooter. ${esc(this.seller)} en vend d’occasion, ${esc(stores[garage].at)}.</p>${button('Montrer où', 'show', garage, { kind: 'main' })}`;
+    if (m && !v) return `<p class="tell">Ton scooter est resté ${m.in ? 'dans l’autre quartier' : `à ${esc(homeOf(this.story.town))}`}.</p>${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { kind: 'main', off: TOW > this.story.bazaar.eco.balance })}`;
+    if (!v) return `<p class="tell">Tu n’as pas encore de scooter. ${esc(this.seller)} en vend d’occasion, ${esc(stores[garage].at)}.</p>${button('Montrer où', 'show', garage, { kind: 'main' })}`;
     const d = Math.hypot(v.m.x - this.story.s.x, v.m.z - this.story.s.z);
     return `<div class="trip"><p><b>Ton scooter</b><small>Garé à ${metres(d)}</small></p></div><div class="stack">${button('Où est-il ?', 'mine', '', { kind: 'main' })}${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { off: d < 25 || TOW > this.story.bazaar.eco.balance })}${shop ? button(`Retourner chez ${esc(this.seller)}`, 'show', garage) : ''}</div>`;
   }
@@ -281,12 +284,12 @@ export class City {
   tow() {
     const st = this.story, k = this.hail.kerb(st.s.x, st.s.z, 'moto');
     if (!k) return st.toast('Aucune rue assez près d’ici.', 2400);
-    if (!st.bazaar.eco.pay(TOW, this.seller, 'vehicle', 'Scooter ramené')) return st.toast('Il te manque de l’argent pour ça.', 2400);
+    if (!st.bazaar.eco.pay(TOW, this.seller || BRAND, 'vehicle', 'Scooter ramené')) return st.toast('Il te manque de l’argent pour ça.', 2400);
     const e = this.streets.near(k.x, k.z)[0], h = Math.atan2(e.x - k.x, -(e.z - k.z)) + Math.PI / 2;
-    st.drive.own(this.s.moto, [k.x, k.z, h]);
+    this.garageMoto([k.x, k.z, h]);
     st.sound.play?.('horn'); st.bazaar.after();
     this.pin(k.x, k.z, 'Ton scooter');
     this.drawer.hide();
-    st.toast(`Le neveu ${of(this.seller)} l’a posé au bord de la route, plein fait.`, 3200);
+    st.toast(`${this.seller ? `Le neveu ${of(this.seller)}` : `Un pilote de ${BRAND}`} l’a posé au bord de la route, plein fait.`, 3200);
   }
 }

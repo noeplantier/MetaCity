@@ -76,7 +76,7 @@ export function assemble({ city, places, people, scene, quests }) {
   town.eats = Object.keys(town.stores).find(id => town.stores[id].table) || null;            // the store whose tables one sits at
   town.garage = Object.keys(town.stores).find(id => town.stores[id].motors) || null;         // the one that sells scooters
   town.wardrobe = Object.keys(town.stores).find(id => town.stores[id].clothes === 'all') || null;      // the one that sells whole outfits
-  town.errands = places.errands || [];
+  town.errands = places.errands || []; town.ways = city.ways || [];                            // the roads to its other quarters (quarters.js)
   town.vehicles = places.vehicles || {};
 
   town.npcs = neighbours.map(({ soul: _, shop, gauge, thanks, fuel, guards, ...n }) => n);
@@ -108,8 +108,11 @@ export function assemble({ city, places, people, scene, quests }) {
 
 const number = v => typeof v === 'number' && Number.isFinite(v), text = v => typeof v === 'string' && v.trim().length > 0;
 const OUTFITS = Object.fromEntries([...WARDROBE, ...SPORTSWEAR].map(w => [w.id, w])), HEX = /^#[0-9a-f]{6}$/i, VEHICLES = ['bike', 'jukung', 'speedboat', 'scooter', 'kayak'];
-/// What a regular may wear otherwise than their outfit has it.
-const colour = v => HEX.test(v), WEAR = { top: colour, bottom: colour, accent: colour, hairColor: colour, gear: v => ['cap', 'hat', 'bandana', 'udeng'].includes(v), old: v => v === true };
+/// What a regular may wear otherwise than their outfit has it; and, for one with `own`, all that makes them known from afar.
+const colour = v => HEX.test(v), one = (...list) => v => list.includes(v), within = (a, b) => v => number(v) && v >= a && v <= b;
+const WEAR = { top: colour, bottom: colour, accent: colour, hairColor: colour, gear: one('cap', 'hat', 'bandana', 'udeng', 'panama', null), old: one(true) };
+const OWN = { ...WEAR, skinHex: colour, eyes: colour, hat: colour, frame: colour, chain: colour, flower: colour, sandals: v => v === 'bare' || HEX.test(v), hair: one('short', 'curly', 'wavy', 'afro', 'long', 'bun', 'low'), topKind: one('tee', 'shirt', 'kebaya'), bottomKind: one('shorts', 'trousers', 'sarong'), pattern: one('batik', 'poleng', 'plain'),
+  beard: one('stubble', 'full', 'moustache', null), glasses: one('round', 'dark'), print: one(true), fitted: one(true), sleeve: one('short'), belt: one(true), earrings: colour, brim: within(0.04, 0.12), visitor: one(true, false), tall: within(0.8, 1.12), slim: within(0.8, 1.2), neck: one('open'), shape: v => within(-1, 2.4)(v?.fat ?? 0) && within(-1, 1.5)(v?.muscle ?? 0), traits: v => v && Object.values(v).every(t => number(t) || Array.isArray(t)) };
 /// The trades that have gestures of their own (characters.js), and the parts of the scenery one may drive away (drive.js).
 const GESTURES = ['elder', 'vendor', 'guide', 'youth', 'fisher', 'shaper', 'leader'], LEFT = new Set(['scooter', 'parked_van']);
 
@@ -119,14 +122,17 @@ export function check(parts, known = null) {
   for (const part of PARTS) if (!parts[part] || typeof parts[part] !== 'object') return [`${part}.json is missing`];
   const a = city.area || {}, inside = p => number(p.x) && number(p.z) && p.x > a.minX && p.x < a.maxX && p.z > a.minZ && p.z < a.maxZ;
 
-  say(text(city.id) && text(city.name), 'city: an id and a name');
+  say(text(city.id) && text(city.name) && (city.short === undefined || text(city.short)), 'city: an id and a name');
   say([a.minX, a.maxX, a.minZ, a.maxZ].every(number) && a.minX < a.maxX && a.minZ < a.maxZ, 'city: an area with a size');
   say(city.start && inside(city.start) && number(city.start.yaw), 'city: one arrives inside the area');
   say(city.land in LANDS, `city: land is one of ${Object.keys(LANDS)}`);
   const c = city.coast;
   say(!c || Array.isArray(c.line) !== Array.isArray(c.sea) && [c.sand, c.surf].every(v => number(v) && v >= 0) && FACES.includes(c.faces), 'city: the coast is a line or a point at sea, has so much surf and so much sand, and faces somewhere');
   say(!c || (c.reef === undefined || c.reef >= 60 && c.reef <= 900) && (c.tone === undefined || HEX.test(c.tone)) && (c.piers || []).every(l => l.length > 1 && l.every(p => p.length === 2 && p.every(number))), 'city: the reef lies so many metres out, the sand has a colour, what one walks out on is a line');
+  say(!c || (c.breaks === undefined || c.breaks >= 20 && c.breaks <= 60 && !c.reef && Array.isArray(c.sea)) && (c.river === undefined || c.river >= 4 && c.river <= 40), 'city: waves stand up so many metres out, off a surveyed coast without a reef; a river is so narrow');
   if (c?.line) say(c.line.length > 1 && c.line.every((p, i) => p.every(number) && (!i || p[0] > c.line[i - 1][0])), 'city: the shoreline runs north to south');
+  say(city.of === undefined || text(city.of) && city.of !== city.id && (city.ways || []).some(w => w.to === city.of), 'city: a quarter of another town, with a road to it');
+  for (const w of city.ways || []) say(text(w.to) && w.to !== city.id && text(w.name) && text(w.by) && w.km >= 1 && w.km <= 80 && inside(w) && w.r >= 4 && w.r <= 20 && w.there?.length === 3 && w.there.every(number), `city: the road to ${w.to}: a name, by which way, how many kilometres, where it leaves the area and where it comes in there`);
   const l = city.ambiance || {};
   say(SKIES.includes(l.light) && l.tint?.length === 4 && l.tint.every(number) && Array.isArray(l.sound), 'city: a light, a tint, sounds');
   say([undefined, 'golden', 'dawn'].includes(l.golden), 'city: the low sun is the evening’s (golden) or the morning’s (dawn)');
@@ -173,11 +179,12 @@ export function check(parts, known = null) {
     say([undefined, 'temple', 'none'].includes(n.thanks), at + 'thanks');
     say(n.ambient?.length === 2 && n.ambient.every(text) && text(n.talk?.text) && n.talk.choices?.length && n.talk.choices.every(o => text(o.label) && text(o.reply)), at + 'things to say');
     if (n.gauge !== undefined) say([0, 1, 2].includes(n.gauge), at + 'one of the three gauges');
+    if (n.introduces) say(Array.isArray(n.introduces) && n.introduces.length && n.introduces.every(id => id !== n.id && [...people.neighbours, ...people.regulars || []].some(p => p.id === id)), at + 'introduces people of the town');
     if (n.shop) say(n.shop.goods?.length && n.shop.goods.every(tradable) && n.shop.dear > 0 && n.shop.zone in PLACE && text(n.shop.hello), at + 'a shop, with goods one may sell');
     if (n.fuel) say(n.fuel.reach > 0 && typeof n.fuel.boat === 'boolean' && text(n.fuel.out), at + 'fuel');
     if (n.soul) say(n.soul.temper?.length === 4 && text(n.soul.job) && text(n.soul.does), at + 'who they are');
   }
-  for (const r of people.regulars || []) say(r.haunt?.length === 3 && r.haunt.every(h => haunts.has(h)) && OUTFITS[r.outfit] && r.temper?.length === 4 && text(r.job) && text(r.does) && Object.entries(r.wear || {}).every(([k, v]) => WEAR[k]?.(v)), `regular ${r.id}: three haunts of the town, an outfit, a temper`);
+  for (const r of people.regulars || []) say(r.haunt?.length === 3 && r.haunt.every(h => haunts.has(h)) && OUTFITS[r.outfit] && r.temper?.length === 4 && text(r.job) && text(r.does) && Object.entries(r.wear || {}).every(([k, v]) => (r.own ? OWN : WEAR)[k]?.(v)), `regular ${r.id}: three haunts of the town, an outfit, a temper`);
   for (const p of [...(people.neighbours || []).map(n => ({ id: n.id, ties: n.soul?.ties })), ...(people.regulars || [])]) for (const other of Object.keys(p.ties || {})) say(folk.has(other), `people: ${p.id} knows ${other}, who does not live here`);
   for (const [subject, who] of Object.entries(people.experts || {})) say(SUBJECTS.includes(subject) && folk.has(who), `people: ${who} knows most about ${subject}`);
   say(people.sayings?.feeds === undefined || (people.neighbours || []).some(n => n.id === people.sayings.feeds && n.shop), `people: ${people.sayings?.feeds} feeds people, with something to sell`);

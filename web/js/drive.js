@@ -153,6 +153,7 @@ function move(m, x, z, h, env) {
 
 // ------------------------------------------------------------------------------------------------ in the town
 
+const AWAY = 1e6;                                                     // metres: where what went to another quarter stands
 const NEAR = 2;                                                       // metres from its side: close enough to get on
 const MOUNT = 620;                                                    // milliseconds to get on or off
 const PROPS = { scooter: 'scooter', parked_van: 'minibus' };          // the street's own, already standing there
@@ -199,7 +200,8 @@ export class Drive {
     this.roads = this.pave();
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.env = { solid: (x, z) => this.solid(x, z), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
-    this.own(story.s.city?.moto);                                     // before the saved places: it has one too
+    const { moto } = story.s.city || {};
+    if (moto && (moto.in || story.town.of || story.town.id) === story.town.id) this.own(moto);      // before the saved places: it has one too; unless it stands in another quarter (quarters.js)
     this.restore(story.s.fleet);
   }
 
@@ -224,17 +226,24 @@ export class Drive {
 
   // ------------------------------------------------------------------------------ saving
 
-  /// Every vehicle that was moved or used: {on: the one being ridden, at: {id: [x, z, heading, fuel]}, paid: the ones hired}.
+  /// Every vehicle that was moved or used: {on: the one being ridden, at: {id: [x, z, heading, fuel]}, paid: the ones hired,
+  /// guests: {id: what came from another quarter of the town}}.
   dump() {
-    const at = {};
+    const at = {}, guests = {};
+    for (const [id, { guest }] of this.fleet) if (guest) guests[id] = guest;
     for (const [id, { m, home }] of this.fleet)
-      if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
+      if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id]) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
     const on = this.riding && !this.moment?.off ? this.riding.id : null;
-    return on || Object.keys(at).length || this.paid.size ? { on, at, ...(this.paid.size ? { paid: [...this.paid] } : {}) } : null;
+    return on || Object.keys(at).length || this.paid.size ? { on, at, ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
   }
 
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
+    for (const [id, g] of Object.entries(saved.guests || {})) {
+      const type = g && Object.hasOwn(TYPES, g.type) && !TYPES[g.type].boat && g.type, place = saved.at?.[id];
+      if (!type || !/^#[0-9a-f]{6}$/i.test(g.accent) || !Array.isArray(place) || !place.every(Number.isFinite)) continue;
+      this.add(id, { m: Object.assign(machine(type, ...place), Object.hasOwn(NAMES, g.look || '') ? fit(g.look) : null), accent: g.accent, loose: true, guest: { type, ...(g.look ? { look: g.look } : {}), accent: g.accent } });
+    }
     if (Array.isArray(saved.paid)) this.paid = new Set(saved.paid.filter(id => this.fleet.get(id)?.hire));
     for (const [id, place] of Object.entries(saved.at || {})) {
       if (!Array.isArray(place) || place.length !== 4 || !place.every(Number.isFinite)) continue;
@@ -247,9 +256,17 @@ export class Drive {
     if (on) { this.take(on); this.riding = on; this.first = false; this.sync(); this.story.cam.yaw = on.m.h; }
   }
 
+  /// What one drives goes off to another quarter with its rider: here it is out of sight until it comes back.
+  send(v) {
+    this.riding = this.moment = null; this.leaving = false;
+    if (v.id === 'mine' || v.guest) this.fleet.delete(v.id); else Object.assign(v.m, { x: AWAY, z: AWAY, v: 0, u: 0 });
+    this.dash();
+  }
+
   /// Everything back where it stood, with a full tank.
   reset() {
     this.riding = this.moment = null; this.paid.clear();
+    for (const [id, v] of this.fleet) if (v.guest) this.fleet.delete(id);
     for (const v of this.fleet.values()) { const fresh = machine(v.m.type, ...v.home); Object.assign(v.m, fresh); }
     this.dash();
   }

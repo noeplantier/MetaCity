@@ -251,6 +251,7 @@ body.story #labels, body.story #flight, body.story #walk, body.story #stick-righ
 #story-fade {
   position: fixed; inset: 0; z-index: 90; background: #071218;
   opacity: 0; pointer-events: none; transition: opacity 260ms ease;
+  display: grid; place-items: center; padding: 24px; text-align: center; color: #f7efdc; font: 600 17px/1.5 -apple-system, system-ui, sans-serif;
 }
 #story-fade.active { opacity: 1; }
 #story {
@@ -558,7 +559,7 @@ body.story.immersive #stick-left span { display: none; }
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font: 700 13px/1 inherit;
   background: var(--coral); color: #2b1108;
 }
-@media (pointer: coarse) { #story-act kbd { display: none; } }
+@media (pointer: coarse) { #story-act kbd { display: none; } #story-act { max-width: calc(100vw - 160px); text-align: center; line-height: 1.25; } }      /* two lines rather than over the stick */
 
 #story-wheel {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(100vw - 24px), 344px); z-index: 2;

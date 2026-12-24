@@ -7,6 +7,7 @@ import { MODELS } from './rides.js';
 import { SCOOTERS } from './scooters.js';
 import { TURN } from './riding.js';
 import { KINDS } from './traffic.js';
+import { PACE } from './quarters.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), pick = (list, dice) => list[Math.floor(dice() * list.length)];
@@ -69,10 +70,12 @@ export class Hail {
     return this.kerbs.get(key);
   }
 
-  /// What going to (x, z) takes from where one stands: { fare, time, length, walk } or null.
+  /// What going to (x, z) takes from where one stands: { fare, time, length, walk } or null. To another quarter (`way`,
+  /// quarters.js) the big road is counted with it.
   quote(to, how, from = this.story.s) {
     const a = this.kerb(from.x, from.z, how), b = this.kerb(to.x, to.z, how) || { x: to.x, z: to.z, walk: 0 };
     const way = a && this.city.streets.route(a, b, how), line = way && drivable(way, how);
+    if (to.way) { const far = to.way.km * 1000, near = line?.length || 0; return a && { fare: fare(near + far, how, this.story.sky), time: (line?.time || 0) + far / PACE[how], length: near + far, walk: 0 }; }
     return line && line.length > 60 ? { fare: fare(line.length, how, this.story.sky), time: line.time, length: line.length, walk: Math.round(Math.hypot(to.x - way.to.x, to.z - way.to.z)) } : null;
   }
 
@@ -107,7 +110,7 @@ export class Hail {
   say(state) { Object.assign(this.trip, { state, since: this.story.now }); this.refresh(); }
 
   /// Seconds left of what the trip is at.
-  left() { const m = this.trip?.m; return m ? m.line.time * (1 - m.at / m.line.length) : null; }
+  left() { const t = this.trip, m = t?.m; return m ? m.line.time * (1 - m.at / m.line.length) + (t.to?.way && t.state === 'ride' ? t.to.way.km * 1000 / PACE[t.how] : 0) : null; }
 
   cancel(why = '') {
     const t = this.trip;
@@ -158,8 +161,8 @@ export class Hail {
       return;
     }
     const b = this.kerb(t.to.x, t.to.z, t.how) || t.to, way = this.city.streets.route(t.m, b, t.how), line = way && drivable(way, t.how);
-    if (!line) return this.cancel('La route est barrée. Course annulée, sans frais.');
-    t.next = line; t.foot = [st.s.x, st.s.z];
+    if (!line && !t.to.way) return this.cancel('La route est barrée. Course annulée, sans frais.');
+    t.next = line || null;                                  // null: already where the big road begins t.foot = [st.s.x, st.s.z];
     if (st.atlas.pin && Math.hypot(st.atlas.pin.x - t.m.x, st.atlas.pin.z - t.m.z) < 6) st.atlas.pin = null;
     this.say('mount');
   }
@@ -213,13 +216,14 @@ export class Hail {
       if (age > WAITS) this.cancel(`${t.who.name} est reparti. Rien à payer.`);
       return true;
     }
-    if (t.state === 'mount') { if (age > HOP) { Object.assign(t.m, { line: t.next, at: 0 }); t.talk = st.now + 9000; st.cam.yaw = t.m.h; this.say('ride'); } this.sit(); return true; }
+    if (t.state === 'mount') { if (age > HOP) { if (!t.next) { this.sit(); this.far(); return true; } Object.assign(t.m, { line: t.next, at: 0 }); t.talk = st.now + 9000; st.cam.yaw = t.m.h; this.say('ride'); } this.sit(); return true; }
     if (t.state === 'ride') {
+      if (this.city.quarters.off) { this.sit(); return true; }
       const end = roll(t.m, dt, this.ahead(t.m));
       this.sit();
       if (!st.draggedAt || st.now - st.draggedAt > 1400) st.cam.yaw += wrap(t.m.h - st.cam.yaw) * Math.min(1, dt * 2.6);
       if (st.now > t.talk && this.left() > 14) { this.speak(pick(CHAT.filter(c => c !== t.last), this.dice), 5200); t.last = this.said.text; t.talk = st.now + 17000 + 9000 * this.dice(); }
-      if (end) { t.foot = this.beside(t.m, t.to); this.say('stop'); }
+      if (end && t.to.way) this.far(); else if (end) { t.foot = this.beside(t.m, t.to); this.say('stop'); }
       return true;
     }
     if (t.state === 'stop' && age > HOP) this.drop();
@@ -261,11 +265,22 @@ export class Hail {
     st.bazaar.after(); this.refresh();
   }
 
+  /// Where the big road begins, on the way to another quarter: it is paid now, and that quarter opens.
+  far() {
+    const t = this.trip, st = this.story, due = Math.min(t.fare, this.eco.balance);
+    if (this.city.quarters.off) return;
+    this.eco.pay(due, `${t.who.name} · ${BRAND}`, 'ride', `${t.how === 'car' ? 'Voiture' : 'Moto'} : ${t.to.title}`);
+    this.city.s.rides++;
+    st.sound.play?.('coin');
+    this.city.quarters.leave(t.to.way, t);
+  }
+
   /// Closes one's eyes until the last corner.
   skip() {
     const t = this.trip, st = this.story;
     if (t?.state !== 'ride' || t.skipped || this.left() < 8) return false;
     t.skipped = true;
+    if (t.to.way) { st.bazaar.wait(this.left() - t.to.way.km * 1000 / PACE[t.how]); this.far(); return true; }
     st.drunk.faded(true);
     setTimeout(() => {
       if (this.trip === t && t.state === 'ride') { st.bazaar.wait(this.left()); t.m.at = Math.max(t.m.at, t.m.line.length - 16); t.m.v = 4; [t.m.x, t.m.z] = pointAt(t.m.line, t.m.at); const b = pointAt(t.m.line, t.m.at + 2); t.m.h = Math.atan2(b[0] - t.m.x, -(b[1] - t.m.z)); this.sit(); st.cam.yaw = t.m.h; st.held = null; }

@@ -83,7 +83,7 @@
   the worker put in a wall, on a road or in something else) and `roads.js` (the streets as one map of distances to the edge,
   drawn by the ground shader through `field.js`). The reference views must stay identical to the pixel when they change.
 - The people of the Island Story: `souls.js` says who each one is (trade, temper, ties, what they tell), `lives.js` what
-  they do of their own accord among the spots of the town's `scene.json` (Canggu and Sanur so far; `story.settled` says that
+  they do of their own accord among the spots of the town's `scene.json` (Canggu, Sanur and Biaung so far; `story.settled` says that
   people are in their places, or that the town has no spots), `bonds.js` what they think of the visitor (saved), `parley.js`
   finds the words by rules, with no service. `folk.engine` takes any object with `reply({ said, scene, history })`, so
   another engine can be put in later; no key or paid service in this repository. `voice.js` opens the microphone for one
@@ -91,11 +91,24 @@
 - Island Story's town life hangs from `web/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
   (`table.js`), rides (`hail.js`), errands (`jobs.js`), streets (`streets.js`), all shown in one panel (`drawer.js`).
   Notes and coins are the game's own values, never a real rupiah's; the ride company « Kaki Angin » is made up.
-- **One engine, five towns.** What makes a story town itself is in `web/data/cities/<town>/` and nowhere else: `city.json`,
+- **One engine, five towns and a quarter.** What makes a story town itself is in `web/data/cities/<town>/` and nowhere else: `city.json`,
   `places.json`, `people.json`, `scene.json`, `quests.json` (every field: `web/data/cities/README.md`). `cities.js` loads,
   checks and assembles them; `town.js` is what any module may ask of the result. No shared module may name a town or someone
   who lives there: a unit test looks. A place is `osm:way/<n>` (the test finds it in the district's data) or `game` (made up).
-  `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs web` plays the four others.
+  `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs web` plays all but Canggu.
+- A quarter of a town (Biaung, `of` Sanur) is one more folder there, not another town: `quarters.js` keeps one life in both (`LIFE`:
+  purse, friends, body…) and each one's own place, missions and vehicles; no two people of a town and its quarters may share an
+  id. `STORY_QUARTERS` in `main.js` names it. Its ground is made by `/usr/bin/python3 tools/build_story_grounds.py` into
+  `web/data/story/`, out of `index.json`: neither the viewer nor the app lists it. The road between them is each `city.json`'s
+  `ways`; `signs.js` writes its sign. Suite: `node tools/story-biaung.mjs web`.
+- An open beach (`coast.breaks`): `breakers.js` draws the waves that stand up, break and climb the sand, in the calm rhythm of its
+  own swell; `Coast.shoreline()` is the line they follow. `coast.tone` darkens the sand (Biaung's is volcanic).
+  Its code in the ground's and the water's shaders stands behind `SURF` (`forSurf`, `OPEN_BEACH`) and is compiled only for such a
+  town: written into everybody's, unused, it cost Canggu 1.5 to 2 ms a frame. Time any addition to those two shaders on Canggu.
+- put.in, the bar of Biaung: `barware.js` has its shapes, modelled by hand. Photos of the place were only looked at: none is in
+  the repository, nor its logo. Its real sign shows only once `web/data/clearances.json` says `cleared` with a `proof`; a plain
+  « KOPI » until then. The first names of its people come from the maker of the game; faces, words and stories are made up and
+  stay kind: no crime story about anyone there.
 - The sea and the rivers of a story town: `coast.js`. `Coast.off(x, z)` is metres out at sea (negative on land), whichever way
   the coast faces; `Inland` is where a river or a pond stops one on foot, streets that cross left open.
 - A town's seafront is data too: `beach`, `coast.reef` (a calm lagoon, no swell on the beach), `coast.piers` (groynes one walks
@@ -109,7 +122,9 @@
   `roads.js` `mend()` makes the OpenStreetMap lines drivable (low bridges on the ground, near ends joined, streets cut at houses).
 - On foot, a bridge over water is a street between two low walls: for `?story=1` the worker is asked for Bali with `walk` and
   answers these bridges as lines (`geo.spans`) instead of drawing them; `tidy.js` builds the walls, in every story town.
-  `storyWorld.eaves(x, z)` tells how high the edge of a roof hangs, so that the camera passes under it.
+  `storyWorld.eaves(x, z)` tells how high the edge of a roof hangs, so that the camera passes under it. Leaves between it and
+  whom it follows thin out (`pose.seen` in `story.js`, `uSeen` in `wild.js`). `namePlace` keeps the names over heads off the HUD
+  and off each other. Look at any change of the interface at 390 × 844 too: the card and the buttons cover the top third there.
 - The story suites (`tools/story-*.mjs`) open several browsers at once. On a busy Mac the page then waits for the graphics
   card and checks fail for no reason: run them with `STORY_BROWSERS=1`, which opens one at a time.
 - Who is about in a story town's streets comes from the same file (`streets.living`), read by `web/js/streetlife.js`: `places` finds

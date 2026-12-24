@@ -2,7 +2,7 @@
 // the menu, orders; someone of the house (`staff`) brings it; one eats with the right hand, as here; the bill comes when
 // one gets up. What was eaten feeds the body (wellbeing.js).
 import { GOODS, rp } from './economy.js';
-import { DRINKS, MENU } from './stores.js';
+import { DRINKS, SERVED, menuOf } from './stores.js';
 import { button, esc } from './drawer.js';
 import { picture, ware } from './townware.js';
 import { LASTS } from './gestures.js';
@@ -19,7 +19,9 @@ export class Table {
   /// The house, and who keeps it: null in a town where one does not eat out.
   get house() { const { town } = this.story; return town.stores[town.eats] || null; }
   get cook() { return named(this.story.town, this.house.keeper); }
-  stools() { return (this.stoolList ||= (this.story.lives?.spots || []).filter(s => s.seat === 0.465 && s.acts.includes('eat'))); }
+  /// Where one may sit down to eat: the stools of a table, or the seats that have a counter (`top`, its height) or a low table (`board`: where, how high) before them;
+  /// not those of someone else's stall.
+  stools() { const { stores, eats } = this.story.town; return (this.stoolList ||= (this.story.lives?.spots || []).filter(s => (s.seat === 0.465 || s.top || s.board) && s.acts.includes('eat') && ![s.haunt].flat().some(id => id !== eats && stores[id]))); }
   free(s) { const st = this.story; return !st.lives.people.some(p => p.spot === s || p.plan?.spot === s || p.spot0 === s && p.seated > 0 || Math.hypot(p.b.x - s.x, p.b.z - s.z) < 0.45); }
 
   /// The free stool one stands by.
@@ -27,7 +29,7 @@ export class Table {
     const { x, z } = this.story.s;
     let best = null;
     if (this.now || !this.story.lives || !this.house) return null;
-    for (const s of this.stools()) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.5 && (!best || d < best.d) && this.free(s)) best = { id: 'stool', d, at: s, label: 'S’asseoir à table' }; }
+    for (const s of this.stools()) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.5 && (!best || d < best.d) && this.free(s)) best = { id: 'stool', d, at: s, label: s.label || 'S’asseoir à table' }; }
     return best;
   }
 
@@ -56,7 +58,7 @@ export class Table {
     const page = {
       id: 'menu', tab: 'food', tabs: [['food', 'À manger'], ['drink', 'À boire']],
       title: () => this.house.sign || this.house.name, sub: () => (this.total() ? `L’ardoise : ${rp(this.total())}` : `Tu as ${rp(this.eco.balance)} · on paie en partant`),
-      body: () => `<ul class="cards menu">${Object.keys(MENU).filter(id => isDrink(id) === (page.tab === 'drink')).map(id => { const ask = this.ask(id), off = ask + this.total() > this.eco.balance || !!this.waiting(isDrink(id)); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${esc(MENU[id])}</small></p>${button(`<strong>${rp(ask)}</strong>`, 'order', id, { off })}</li>`; }).join('')}</ul>`,
+      body: () => `<ul class="cards menu">${menuOf(this.house).filter(id => isDrink(id) === (page.tab === 'drink')).map(id => { const ask = this.ask(id), off = ask + this.total() > this.eco.balance || !!this.waiting(isDrink(id)); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${esc(SERVED[id])}</small></p>${button(`<strong>${rp(ask)}</strong>`, 'order', id, { off })}</li>`; }).join('')}</ul>`,
       foot: () => { const w = this.waiting(page.tab === 'drink'); return `${w ? `<p>${esc(GOODS[w.id].name)} ${w.state === 'table' ? 'est devant toi.' : 'arrive.'}</p>` : ''}${this.now?.bill.length ? button('Reposer la carte', 'shut', '', { kind: 'main' }) : button('Juste s’asseoir un moment', 'shut')}`; },
       on: (act, v) => { if (act === 'order') { this.order(v); this.city.drawer.draw(); } if (act === 'shut') this.city.drawer.hide(); },
     };
@@ -185,14 +187,16 @@ export class Table {
 
   body() {
     const n = this.now, t = this.story.now, a = n.act;
-    return { state: a ? a.state : 'sit', phase: a ? (t - a.since) / 1000 : 0, hold: a?.state === 'drink' ? 'hold_glass' : null, sits: { h: n.spot.seat, f: 1 } };
+    return { state: a ? a.state : 'sit', phase: a ? (t - a.since) / 1000 : 0, hold: a?.state === 'drink' ? 'hold_glass' : null, sits: { h: n.spot.seat, f: 1, back: a?.state === 'dine' ? 0 : n.spot.back } };
   }
 
   model(p) { const drink = isDrink(p.id); return (drink ? 'cup_' : 'food_') + p.id + (p.left <= 0 ? '_done' : !drink && p.left < 1 ? '_half' : ''); }
   /// The dish straight before one, the drink to its right.
   place(p) {
-    const { x, z, face } = this.now.spot, [ahead, right] = isDrink(p.id) ? [0.5, 0.24] : [0.43, 0.02], px = x + Math.sin(face) * ahead + Math.cos(face) * right, pz = z - Math.cos(face) * ahead + Math.sin(face) * right;
-    return { x: px, z: pz, y: this.story.w.ground(x, z) + TOP, yaw: face + Math.PI };
+    const { x, z, face, top = TOP, board, reach = 0.43 } = this.now.spot, drink = isDrink(p.id), ground = this.story.w.ground(x, z);
+    if (board) { const k = drink ? 0.17 : -0.09; return { x: board[0] + Math.cos(face) * k, z: board[1] + Math.sin(face) * k, y: ground + board[2], yaw: face + Math.PI }; }
+    const [ahead, right] = drink ? [reach + 0.07, 0.24] : [reach, 0.02], px = x + Math.sin(face) * ahead + Math.cos(face) * right, pz = z - Math.cos(face) * ahead + Math.sin(face) * right;
+    return { x: px, z: pz, y: ground + top, yaw: face + Math.PI };
   }
 
   props() {

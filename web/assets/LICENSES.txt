@@ -42,3 +42,5 @@ models/warung_sign.glb | original work of the MetaCity project | tools/make_mode
 models/warung_table.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/woman.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
 models/woman_far.glb | original work of the MetaCity project | tools/make_models.mjs | MetaCity project (all rights reserved) | 2026-12-19
+../data/story/Biaung.bin | map data © OpenStreetMap contributors (openstreetmap.org/copyright), Overpass API extract of 2026-12-24; the strip of sand behind the shore is typical, not surveyed | tools/build_story_grounds.py | Open Database License (ODbL) 1.0 | 2026-12-25
+../data/story/Biaung.json | map data © OpenStreetMap contributors (openstreetmap.org/copyright), Overpass API extract of 2026-12-24 | tools/build_story_grounds.py | Open Database License (ODbL) 1.0 | 2026-12-25

@@ -1,4 +1,4 @@
-// The four towns beside Canggu in the Island Story, in headless Chrome with real keys and clicks. Each opens from its own
+// The four towns beside Canggu in the Island Story, and Sanur's other quarter, in headless Chrome with real keys and clicks. Each opens from its own
 // folder (web/data/cities) and plays with the one engine: everyone in place, its missions, a drink from whoever sells
 // one, a ride, a scooter, the map, the way asked, the sea that stops one, its streets, the save. story-play.mjs runs it
 // beside the quests; alone: node tools/story-towns.mjs web   (two browsers, about a minute)
@@ -13,6 +13,7 @@ const TOWNS = {
   Kuta: { sea: [-1, 0], least: { things: 280, parked: 70, scooters: 230, fuel: 9, under: 10 } },
   Uluwatu: { sea: [-1, 0], least: { things: 55, parked: 20, scooters: 80, fuel: 4, under: 20 } },
   Sanur: { sea: [1, 0], ride: 70, least: { things: 70, parked: 15, scooters: 80, fuel: 2, under: 4 } },      // one starts on the promenade, where no scooter goes
+  Biaung: { sea: [1, 0], least: { things: 40, parked: 8, scooters: 40, fuel: 1, under: 2 } },                  // a quarter of Sanur, with streets of its own
 };
 
 async function visit(t, town, check) {
@@ -22,11 +23,12 @@ async function visit(t, town, check) {
   const click = async q => { const done = await R(`(() => { const b = document.querySelector(${JSON.stringify(q)}); if (!b || b.disabled) return false; b.click(); return true; })()`); await t.sleep(120); return done; };
   const open = async () => { await t.goto(t.base + '?story=1&town=' + town); const up = await t.until('!!window.__story?.city?.streets && !document.getElementById("story").hidden', 60000); await t.sleep(300); return up; };
   const put = async (x, z, yaw = 0) => { await R(`(() => { const s = __story; s.close(); s.city.drawer.hide(); s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`); await t.sleep(300); };
-  /// Two steps from someone, facing them; E speaks to them.
-  const meet = async (id, speak = true) => {
+  /// Two steps from someone, facing them; E speaks to them. They have a day of their own: gone or in company, one walks up again.
+  const meet = async (id, speak = true) => { for (let k = 0; k < 3; k++) if (await reach(id, speak)) return true; return false; };
+  const reach = async (id, speak) => {
     const at = await J(`(() => { const s = __story, n = s.npc('${id}'); n.routine = null; for (let r = 1.7; r < 3; r += 0.4) for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * r, z = n.z - Math.cos(a) * r; if (s.open(x, z)) return [x, z, Math.atan2(n.x - x, -(n.z - z))]; } return null; })()`);
     if (!at) return false;
-    await put(...at); if (!speak) return true; await R('__story.drive.offer = () => null'); await t.sleep(100); await press('KeyE'); await R('delete __story.drive.offer');
+    await put(...at); if (!speak) return true; await R('__story.drive.offer = () => null'); await t.until(`__story.near?.id === '${id}' && !document.getElementById('story-act').hidden`, 3000); await press('KeyE'); await R('delete __story.drive.offer');
     return (await R('__story.talking?.id || ""')) === id;
   };
   const pick = async words => { const ok = await R(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => b.textContent.includes(${JSON.stringify(words)})); b?.click(); return !!b; })()`); await t.sleep(100); return ok; };
@@ -39,8 +41,8 @@ async function visit(t, town, check) {
   // ---- its missions, from the first word to the thanks
   const played = [], missions = await R('__story.quests.length');
   for (let i = 0; i < missions; i++) {
-    const q = await J('(({ id, giver, steps }) => ({ id, giver, target: steps[1].target, last: steps[2].type }))(__story.quest())'), met = await meet(q.giver); await press('Digit1');
-    const began = await J('__story.s.step') === 1; await put(q.target.x + 1.5, q.target.z + 1.5); const there = await t.until('__story.s.step === 2', 4000);
+    const q = await J('(({ id, giver, steps }) => ({ id, giver, target: steps[1].target, midway: steps[1].type, last: steps[2].type }))(__story.quest())'), met = await meet(q.giver); await press('Digit1');
+    const began = await J('__story.s.step') === 1; await put(q.target.x + 1.5, q.target.z + 1.5); if (q.midway === 'photo') await press('KeyE'); const there = await t.until('__story.s.step === 2', 4000);
     if (q.last === 'photo') { await put(q.target.x + 1, q.target.z + 1); await press('KeyE'); } else await meet(q.giver, false);
     const done = await t.until(`__story.s.done.includes(${JSON.stringify(q.id)})`, 4000), asks = await J('document.querySelectorAll("#story-talk-choices button").length'); await press('Digit1');
     played.push(`${q.id}${met && began && there && done && asks === 2 ? '' : ' ' + JSON.stringify({ met, began, there, done, asks })}`);
@@ -94,12 +96,12 @@ export async function towns(root, check) {
     try {
       await t.goto(t.base + '?plain=1'); await t.sleep(300); await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
       for (const name of names) await visit(t, name, check);
-      const kept = JSON.parse(await t.run('JSON.stringify(Object.entries(JSON.parse(localStorage.getItem("mc-story-v2")).towns).map(([id, s]) => [id, s.done.length]))'));
+      const kept = JSON.parse(await t.run('JSON.stringify(Object.entries(JSON.parse(localStorage.getItem("mc-story-v2")).towns).filter(([, s]) => s.done).map(([id, s]) => [id, s.done.length]))'));
       check(`${names.join(' and ')}: each keeps its own story in the save`, JSON.stringify(kept.map(([n]) => n).sort()) === JSON.stringify([...names].sort()) && kept.every(([, done]) => done >= 3), JSON.stringify(kept));
       check(`${names.join(' and ')}: no page errors`, !t.errors.length, t.errors.join(' | '));
     } finally { await t.close(); }
   };
-  for (const h of await Promise.allSettled([pair('Seminyak', 'Kuta'), pair('Uluwatu', 'Sanur')])) if (h.status === 'rejected') check('the towns were visited to the end', false, String(h.reason));
+  for (const h of await Promise.allSettled([pair('Seminyak', 'Kuta'), pair('Uluwatu', 'Sanur', 'Biaung')])) if (h.status === 'rejected') check('the towns were visited to the end', false, String(h.reason));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

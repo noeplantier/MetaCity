@@ -20,6 +20,7 @@ import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
 import { City, cityLife } from './city.js';
+import { joined, parted, without } from './quarters.js';
 import { Bonds, social } from './bonds.js';
 import { Lives } from './lives.js';
 import { plain, understand } from './parley.js';
@@ -64,14 +65,30 @@ function wrap(ctx, text, width) {
   return lines;
 }
 
-function tag(ctx, text, x, y, lift, style) {
+/// Where a name `w` wide goes over the head at (x, top) of a screen `limit` wide: above the names it would lie on, or just below the
+/// HUD's edge, never far from its head. `taken`: those boxes as {l, t, r, b}, a name's with `name`. `sought`: one the story sends
+/// to, who steps out from behind the HUD even further.
+export function namePlace(x, top, w, limit, taken, sought = false) {
+  const left = x > 0 && x < limit ? clamp(x - w / 2, 4, Math.max(4, limit - w - 4)) : x - w / 2;
+  let at = top, down = false;
+  for (let k = 0, on; k < 6 && (on = taken.find(r => left < r.r && left + w > r.l && at < r.b && at + 20 > r.t)); k++) { down ||= !on.name; at = down ? on.b : on.t - 20; }
+  if (Math.abs(at - top) <= 48) return { left, top: at };
+  if (!sought || x < 0 || x > limit) return { left, top };
+  const spot = bubbleSpot(x, top, w, 20, limit, taken);
+  return Math.abs(spot.left - left) + Math.abs(spot.top - top) < 150 ? spot : { left, top };
+}
+
+/// A name over a head, `lift` pixels above the feet at (x, y); `taken` as above, and its own box joins them.
+function tag(ctx, text, x, y, lift, style, taken = [], limit = 1e5) {
   ctx.font = '600 12px -apple-system, system-ui, sans-serif';
-  const w = ctx.measureText(text).width + 16;
+  const w = ctx.measureText(text).width + 16, { left, top } = namePlace(x, y - lift - 20, w, limit, taken, style === 'quest');
+  taken.push({ l: left - 2, t: top - (style === 'quest' ? 28 : 2), r: left + w + 2, b: top + 22, name: true, sought: style === 'quest' });      // the diamond stands on the one to find
   ctx.fillStyle = style === 'quest' ? CORAL : 'rgba(7, 44, 50, 0.84)';
-  pill(ctx, x - w / 2, y - lift - 20, w, 20, 10); ctx.fill();
+  pill(ctx, left, top, w, 20, 10); ctx.fill();
   ctx.fillStyle = style === 'quest' ? '#2b1108' : SAND;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, x, y - lift - 10);
+  ctx.fillText(text, left + w / 2, top + 10);
+  return { x: left + w / 2, top };
 }
 
 /// Where a bubble of size w by h goes: centred over its speaker, or, when that lands under the HUD
@@ -166,7 +183,7 @@ export class Story {
     this.running = false;
     this.speed = 0;                                       // metres per second, on foot
     $('story').hidden = false;
-    document.querySelector('#story-hud small').textContent = 'Island Story · ' + town.name;
+    document.querySelector('#story-hud small').textContent = 'Island Story · ' + (town.short || town.name);
     document.title = 'MetaCity · Island Story — ' + town.name;
     this.bind();
     this.atlas.bind();
@@ -176,6 +193,7 @@ export class Story {
     this.fitMap();
     this.ui();
     this.follow();
+    this.city.quarters.hello(this.came);
   }
 
   get x() { return this.s.x; }
@@ -279,8 +297,9 @@ export class Story {
   }
 
   load() {
-    const saved = this.saves().towns[this.town.id];
+    const saved = joined(this.saves().towns, this.town);
     if (!saved) return this.fresh();
+    this.came = saved.came;                                          // from another quarter, just now (quarters.js)
     return this.normalizeSave(saved);
   }
 
@@ -289,11 +308,14 @@ export class Story {
     this.savedAt = this.now || 0;
     all.v = 2;
     if (this.drive) { const fleet = this.drive.dump(); if (fleet) s.fleet = fleet; else delete s.fleet; }
-    all.towns[this.town.id] = { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 };
-    this.w.store.set(SAVE_KEY, JSON.stringify(all));
+    all.towns = parted(all.towns, this.town, { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 });
+    this.keep(all);
   }
+  keep(all) { this.w.store.set(SAVE_KEY, JSON.stringify(all)); }
 
   reset() {
+    const all = this.saves();
+    this.keep({ ...all, towns: without(all.towns, this.town) });     // its other quarters with it: it is one life
     this.s = this.fresh();
     this.city.reset();
     this.drive?.reset();
@@ -603,7 +625,7 @@ export class Story {
     const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
     if (w.eaves) eye[1] = Math.min(eye[1], Math.max(eyeLine, w.eaves(eye[0], eye[2]) - 0.1));
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
-    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4) };       // held in by a wall, the lens must not cut through them
+    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4), seen: [x, w.ground(x, z) + 0.95, z, ride ? 2 : 1.2] };       // held in by a wall, the lens must not cut through them; `seen`: the leaves before it part (wild.js)
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
   }
 
@@ -741,8 +763,9 @@ export class Story {
     }
     const button = $('story-act'), riding = this.drive?.riding;
     if (riding) {                                          // on a vehicle the button only gets one off
-      if (this.near !== riding) { this.near = riding; this.shot = false; this.ride = null; button.querySelector('span').textContent = 'Descendre'; }
-      button.hidden = !!this.drive.moment;
+      const word = this.city.quarters.verb() || 'Descendre';          // or, by the sign of the big road, takes one further
+      if (this.near !== riding || this.verb !== word) { this.near = riding; this.verb = word; this.shot = false; this.ride = null; button.querySelector('span').textContent = word; }
+      button.hidden = !!this.drive.moment || !!this.talking && !this.remote || this.city.held;
       return;
     }
     if (this.city.held) {                                  // at a table, or on the way with a driver
@@ -791,7 +814,7 @@ export class Story {
 
   interact() {
     if (this.drunk.held) return;
-    if (this.drive?.riding) { this.drive.leave(); return; }
+    if (this.drive?.riding) { if (this.talking && !this.remote || this.city.held) return; if (this.city.quarters.verb()) this.city.quarters.ask(); else this.drive.leave(); return; }
     if (this.play.now) { if (!this.talking) this.play.press(); return; }
     if (this.city.held) { if (!this.talking) this.city.press(); return; }
     if (this.shot) { this.shoot(); return; }
@@ -941,9 +964,11 @@ export class Story {
     if (target && target.prop) this.drawProp(ctx, view, target);
     const seen = this.figures(view, target).sort((a, b) => b.q - a.q);
     for (const f of seen) { if (f.animal) drawAnimal(ctx, f.animal, f.x, f.y, f.u, f.dir, f.moving); else if (!f.solid) drawPerson(ctx, f); }
-    for (const f of seen) if (f.npc) this.drawLabels(ctx, f, view, target);
-    this.drawVoices(ctx, view);
-    this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), tag);
+    const taken = [...this.hudRects()], sought = f => !!target && target.npc === f.npc.id;                  // the one to find has the first place, then the nearest
+    this.flag = null;
+    for (const f of seen.filter(f => f.npc).reverse().sort((a, b) => sought(b) - sought(a))) this.drawLabels(ctx, f, view, sought(f), taken);
+    this.drawVoices(ctx, view, taken);
+    this.play.paint(ctx, (x, y, z) => this.project(view, x, y, z), (...what) => tag(...what, taken, w));
     if (target) this.drawMarker(ctx, view, target);
     if (this.atlas.pin) this.drawMarker(ctx, view, this.atlas.pin, LEAF);
     const errand = this.city.jobs.goal(), cab = this.city.hail.trip?.state === 'here' && this.city.hail.trip.m;
@@ -991,13 +1016,15 @@ export class Story {
     return { x: (sx + 1) / 2 * view.w, y: (1 - sy) / 2 * view.h, q };
   }
 
-  /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay.
-  async makeStage() {
+  /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay. `was`: the stage whose
+  /// 3D context went away, as a telephone does; those who were about in it go on from where they were, and nothing is put twice.
+  async makeStage(was = null) {
     try {
       const { Stage } = await import('./models.js');
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) }));
+      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: was?.ready ? null : this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) }));
+      if (was) for (const kept of ['company', 'walkers', 'extras']) this.stage[kept] = was[kept];
       await this.stage.load();
-      if (!this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
+      if (!was?.ready && !this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
     } catch (error) { this.stageError = String(error); }
   }
@@ -1031,7 +1058,7 @@ export class Story {
   /// Poses the 3D people for this frame and remembers who was drawn.
   dress() {
     if (this.stage.layer.renderer.layer !== this.stage.layer) {          // the WebGL context was lost and restored
-      this.stage = null; this.inModel = new Set(); this.makeStage(); return;
+      const was = this.stage; this.stage = null; this.inModel = new Set(); this.makeStage(was); return;
     }
     if (!this.settled && this.stage.ready) {               // the places stand: people may start living among them
       this.lives = new Lives(this);
@@ -1048,11 +1075,13 @@ export class Story {
     this.crew ||= new Crew(this.w, this.playerTone);        // the hero and the neighbours; the stage keeps the places and the passers-by
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
-    if (!this.garden && this.stage.ready) {                  // once the places are there to be kept clear of
-      const room = (x, z) => [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
-      this.garden = garden(this.crowd.map(n => n.home || [n.x, n.z]), room);
-      if (this.stage.wild) { this.garden.forEach(p => { const size = p.kind === 'banana' ? 1.15 : 1; this.stage.wild.grow({ ...p, size, y: ground(p.x, p.z) }); this.obstacles.grow(p.kind, p.x, p.z, size); }); this.garden = []; }
+    if (!this.yard && this.stage.ready) {                    // once the places are there to be kept clear of
+      const bare = this.coast?.breaks ? (x, z) => this.coast.off(x, z) > -this.coast.sand : () => false;      // nobody gardens on the sand of an open beach
+      const room = (x, z) => !bare(x, z) && [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
+      this.yard = garden(this.crowd.map(n => n.home || [n.x, n.z]), room).map(p => ({ ...p, size: p.kind === 'banana' ? 1.15 : 1, y: ground(p.x, p.z) }));
+      if (this.stage.wild) this.yard.forEach(p => this.obstacles.grow(p.kind, p.x, p.z, p.size));
     }
+    if (this.yard && this.stage.wild && !this.stage.sown) { this.stage.sown = true; this.yard.forEach(p => this.stage.wild.grow(p)); }      // and again in a stage made anew
     const you = [this.s.x, this.s.z], spoken = this.talking?.folk?.key;
     if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, this.stage.company.folk, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
@@ -1066,7 +1095,7 @@ export class Story {
     this.kennel ||= new Kennel(this.w);
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.crew.kennel = this.kennel;
-    this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(this.garden || [], this.pose.eye, ground)]);
+    this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const qp = this.questProp(this.target());
     const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
       ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]
@@ -1078,6 +1107,7 @@ export class Story {
     if (this.stage.rides?.ready) this.stage.rides.list.push(...this.city.rides());
     props.push(...Crowd.loads(others), ...held([...actors, ...others]), ...this.city.gym.things([...actors, ...others]));
     this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
+    this.w.renderer().seen = this.pose.seen;
     this.stage.frame(this.now, this.pose.eye, [this.s.x, this.s.z], props);
     this.inModel = new Set(actors.filter(a => a.drawn).map(a => a.npc || 'player'));
   }
@@ -1147,9 +1177,10 @@ export class Story {
     return this.hud;
   }
 
-  drawLabels(ctx, f, view, target) {
+  /// `sought`: the one the story sends to; how far that is stands beside the name.
+  drawLabels(ctx, f, view, sought, taken) {
     const n = f.npc, d = Math.hypot(n.x - this.s.x, n.z - this.s.z), lift = f.h * 1.18;
-    if (d < 45) tag(ctx, n.name, f.x, f.y, lift, target && target.npc === n.id ? 'quest' : 'plain');
+    if (d < 45) { const at = tag(ctx, sought && d > 3 ? `${n.name} · ${Math.round(d)} m` : n.name, f.x, f.y, lift, sought ? 'quest' : 'plain', taken, view.w); if (sought) this.flag = at; }
     if (d < 16 && !this.talking && !this.lives) {
       const line = n.ambient[Math.floor(this.now / 6500 + this.crowd.indexOf(n)) % 2];
       bubble(ctx, line, f.x, f.y - lift - 26, view.w, this.hudRects());
@@ -1157,15 +1188,15 @@ export class Story {
   }
 
   /// What is being said aloud nearby, over the two closest; and the names of the regulars one has met.
-  drawVoices(ctx, view) {
+  drawVoices(ctx, view, taken) {
     const place = (x, z) => { const gy = this.w.ground(x, z), p = this.project(view, x, gy + 2, z); return p.q > 0.5 && p.x > -40 && p.x < view.w + 40 && !this.w.occluded(view.eye, x, gy + 1.6, z) ? p : null; };
     for (const p of this.lives?.regulars || []) {
       if (!this.bonds.known(p.id) || !this.bonds.of(p.id).met || Math.hypot(p.x - this.s.x, p.z - this.s.z) > 22) continue;
       const at = place(p.x, p.z);
-      if (at) tag(ctx, p.soul.name, at.x, at.y, 0, 'plain');
+      if (at) tag(ctx, p.soul.name, at.x, at.y, 0, 'plain', taken, view.w);
     }
     if (this.talking) return;
-    const full = [...this.hudRects()];                     // the second bubble steps aside for the first
+    const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
     for (const v of [...this.city.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
@@ -1178,14 +1209,16 @@ export class Story {
     if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, prop, foot.x, foot.y, foot.y - top.y);
   }
 
-  /// A coral diamond over the place the story asks for, with its distance.
+  /// A coral diamond over the place the story asks for, with its distance; over the name of somebody whose name is written, which has it.
   drawMarker(ctx, view, target, colour = CORAL) {
-    const gy = this.w.ground(target.x, target.z), lift = target.npc ? 2.9 : 2.6;
-    const p = this.project(view, target.x, gy + lift + Math.sin(this.now / 380) * 0.12, target.z);
+    const gy = this.w.ground(target.x, target.z), lift = target.npc ? 2.9 : 2.6, flag = target.npc && colour === CORAL ? this.flag : null;
+    const p = flag ? { q: 1, x: flag.x, y: flag.top - 14 + Math.sin(this.now / 380) * 2 } : this.project(view, target.x, gy + lift + Math.sin(this.now / 380) * 0.12, target.z);
     if (p.q < 0.5 || p.x < 12 || p.x > view.w - 12 || p.y < 12 || p.y > view.h - 12) return;
+    if (flag && this.hudRects().some(r => p.x > r.l && p.x < r.r && p.y - 12 < r.b && p.y + 10 > r.t)) return;      // half behind the card, it says nothing
     ctx.fillStyle = colour; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(p.x, p.y - 10); ctx.lineTo(p.x + 8, p.y); ctx.lineTo(p.x, p.y + 10); ctx.lineTo(p.x - 8, p.y); ctx.closePath();
     ctx.fill(); ctx.stroke();
+    if (flag) return;
     ctx.font = '600 11px -apple-system, system-ui, sans-serif';
     ctx.fillStyle = '#fff6e6'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.shadowColor = 'rgba(0, 30, 36, 0.8)'; ctx.shadowBlur = 4;

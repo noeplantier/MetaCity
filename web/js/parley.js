@@ -76,7 +76,8 @@ function near(a, b) {
   }
   return slips + (a.length - i) + (b.length - j) <= 1;
 }
-const mended = s => s.split(' ').map(w => (w.length < 5 || VOCABULARY.includes(w) || w.endsWith('s') && VOCABULARY.includes(w.slice(0, -1)) ? w : VOCABULARY.find(v => v.length > 4 && v[0] === w[0] && near(w, v)) || w)).join(' ');
+/// `own`: the words of the town's own places, which are right as they are (a “rivière” is no “rizière”).
+const mended = (s, own) => s.split(' ').map(w => (w.length < 5 || own.has(w.replace(/^[a-z]'/, '')) || VOCABULARY.includes(w) || w.endsWith('s') && VOCABULARY.includes(w.slice(0, -1)) ? w : VOCABULARY.find(v => v.length > 4 && v[0] === w[0] && near(w, v)) || w)).join(' ');
 
 const letters = "[\\p{L}\\p{M}'’-]", first = raw => raw && raw[0].toUpperCase() + raw.slice(1);
 
@@ -84,7 +85,7 @@ const letters = "[\\p{L}\\p{M}'’-]", first = raw => raw && raw[0].toUpperCase(
 /// `here`: the town, whose name stands for the neighbourhood; `places`: { id: name }, those one may ask for by name, or
 /// { id: [name, …] } with what else they are called (“la digue”).
 export function understand(text, names = {}, here = '', places = {}) {
-  const raw = String(text).trim(), s = mended(plain(raw)), u = { text: raw, wants: [], about: [], person: null, place: null, name: null, from: null, word: null };
+  const raw = String(text).trim(), own = new Set(Object.values(places).flat().flatMap(n => plain(n).split(/[ ']/))), s = mended(plain(raw), own), u = { text: raw, wants: [], about: [], person: null, place: null, name: null, from: null, word: null };
   const called = raw.match(new RegExp(`(?:je m[’']appelle|moi,? c[’']est|mon (?:pr[ée]nom|nom)(?: est|,? c[’']est)|nama saya|my name is)\\s+(${letters}{2,20})`, 'iu')) || raw.match(new RegExp(`(?:^|[\\s,.!])je suis\\s+(\\p{Lu}${letters}{1,20})`, 'u'));
   if (called && !NOT_NAMES.has(plain(called[1]))) u.name = first(called[1].replace(/['’-]+$/, ''));
   const home = raw.match(new RegExp(`(?:je viens|j[’']arrive|je suis|j[’']habite)\\s+(?:tout juste\\s+)?(?:de |du |des |d[’']|à |au |en )(?:la |l[’'])?(\\p{Lu}${letters}{2,20}(?:[ -]\\p{Lu}${letters}+)?)`, 'u'));

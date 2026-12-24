@@ -10,20 +10,24 @@ import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
-import { ModelLayer } from '../web/js/models.js';
-import { IDS, TOWNS, everyone, partsOf } from './cities-lib.mjs';
+import { ModelLayer, PLANTED } from '../web/js/models.js';
+import { IDS, QUARTERS, TOWNS, everyone, groundOf, mapOf, partsOf } from './cities-lib.mjs';
 import { FACES, INTERACTIONS, LANDS, PARTS, PLAYS, SHOWN, STREETS, assemble, check, folder } from '../web/js/cities.js';
 import { named, of, shown } from '../web/js/town.js';
 import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/js/coast.js';
-import { beer, CEILING, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
+import { beer, CEILING, cleared, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/js/drunk.js';
-import { Story } from '../web/js/story.js';
+import { Story, namePlace } from '../web/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/js/activities.js';
 import { fineShapes } from '../web/js/refine.js';
 import { PLANTS, plant as growShape } from '../web/js/wild.js';
 import { Drive, GRIP, TYPES, advance, machine, outline, swell } from '../web/js/drive.js';
 import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/js/bicycle.js';
 import { SEA_PROPS } from '../web/js/seaware.js';
+import { BAR_BIG, BAR_LIGHTS, BAR_PROPS, BAR_RESTS } from '../web/js/barware.js';
+import { WRITTEN, roadSign, span, writable } from '../web/js/signs.js';
+import { LIFE, PACE, arrival, called as ridden, joined, parted, without } from '../web/js/quarters.js';
+import { DRINKS, SERVED, menuOf } from '../web/js/stores.js';
 import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/js/seafront.js';
 import { Promenade, beside, checkPromenade } from '../web/js/promenade.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
@@ -1118,6 +1122,19 @@ test('the map fits the whole town, and marks every mission, place to do somethin
   assert.deepEqual(marks.map(m => m.kind), ['quest', 'quest', 'act', 'ride', 'npc', 'npc']);
   assert.deepEqual([marks[0].x, marks[0].on, marks[0].text], [9, true, 'back']);       // the mission followed points where its step does
   assert.deepEqual([marks[1].x, marks[1].on, marks[1].sub], [5, false, 'Disponible']);
+  const beyond = { ...story, town: { area }, drive: { marks: () => [[7, 7], [900, 7], [0, -700]] } };
+  assert.deepEqual(marksOf(beyond).filter(m => m.kind === 'ride').map(m => m.x), [7], 'nothing to ride where one cannot go');
+});
+
+test('a name keeps off the HUD and off the names before it, and stays by its head', () => {
+  const card = { l: 6, t: 6, r: 248, b: 228 }, side = { l: 260, t: 6, r: 390, b: 380 }, first = { l: 68, t: 298, r: 132, b: 322, name: true }, at = (x, top, taken, sought) => namePlace(x, top, 60, 390, taken, sought);
+  assert.deepEqual(at(100, 300, [card, side]), { left: 70, top: 300 }, 'room enough: right over the head');
+  assert.deepEqual(at(200, 215, [card]), { left: 170, top: 228 }, 'at the edge of the card: just below');
+  assert.deepEqual(at(110, 300, [first]), { left: 80, top: 278 }, 'above the name it would lie on');
+  assert.equal(at(110, 210, [card, { ...first, t: 226, b: 250 }]).top, 250, 'below the card and the name that is there already');
+  assert.deepEqual(at(100, 60, [card]), { left: 70, top: 60 }, 'behind the card with its head, not dragged away');
+  assert.equal(at(270, 250, [side]).left, 240); assert.equal(at(270, 250, [side], true).left, 200, 'whom one looks for steps out');
+  assert.equal(at(2, 300, []).left, 4, 'whole at the edge of the screen'); assert.equal(at(-40, 300, []).left, -70, 'gone with who is gone');
 });
 
 test('choosing a mission on the map keeps the step of the one left, and gives it back later', () => {
@@ -1484,6 +1501,23 @@ test('people live on their own: they change what they do, walk round things, tal
   assert.ok(inside < 90, `${inside} steps through things`);
 });
 
+test('one who finds something in the way gets round it at a walk, hands a plate over a chair, and gives up before a wall', () => {
+  // a bare place, somebody walking eight metres straight on; `solid` is what stands there
+  const walk = (solid, { plan = { act: 'idle', spot: null }, posted = false, seconds = 40 } = {}) => {
+    const { lives, story } = townsfolk([-540, 30]), [p, q] = lives.regulars, start = [-540, 40]; let t = 0, done = null;
+    story.open = (x, z) => !solid(x + 540, 40 - z); story.s.x = -500;
+    lives.people = [p, q]; Object.assign(q.b, posted ? { x: -540, z: 36 } : { x: -400, z: 40 }); Object.assign(q, { mode: 'do', act: 'watch', seated: 0 });
+    Object.assign(p.b, { x: start[0], z: start[1], heading: 0, speed: 0 }); Object.assign(p, { mode: 'go', way: [start, [-540, 32]], leg: 1, plan, seated: 0, hold: 0, pace: 1, hurry: 1, wait: 0, side: 1 });
+    for (; p.mode === 'go' && t < seconds; t += 1 / 60) { lives.now = t; lives.walk(p, 1 / 60); assert.ok(story.open(p.b.x, p.b.z), 'inside what stands there'); }
+    return { t, left: Math.hypot(p.b.x + 540, p.b.z - 32), mode: p.mode };
+  };
+  const free = walk(() => false); assert.ok(free.t < 9 && free.left < 0.2, JSON.stringify(free));
+  const person = walk(() => false, { posted: true }); assert.ok(person.t < free.t + 2 && person.left < 0.2, `round somebody: ${JSON.stringify(person)}`);
+  const crate = walk((x, z) => Math.abs(x) < 0.5 && Math.abs(z - 4) < 0.4); assert.ok(crate.t < free.t + 3 && crate.left < 0.2, `round a crate: ${JSON.stringify(crate)}`);
+  let handed = 0; const table = walk((x, z) => Math.hypot(x, z - 8) < 0.6, { plan: { act: 'serve', spot: null, errand: () => { handed++; } }, seconds: 14 }); assert.ok(handed === 1 && table.left < 0.9, `a plate over a chair: ${handed} ${JSON.stringify(table)}`);
+  const wall = walk((x, z) => Math.abs(z - 4) < 0.4 && Math.abs(x) < 30); assert.ok(wall.mode !== 'go' && wall.t < 16, `a wall: ${JSON.stringify(wall)}`);
+});
+
 test('the visitor is noticed by some, not by all: it depends on who, on what they are doing and on how things stand', () => {
   const one = townsfolk([-676, 180]);
   const waves = (t, warm) => { let n = 0; for (let k = 0; k < 40; k++) { const { lives, story } = one, p = lives.find('dewi'); lives.dice = seeded(k * 977 + 1); p.wave = p.look = undefined; p.soul = { ...p.soul, temper: { ...p.soul.temper, warm } }; Object.assign(p, { mode: 'do', act: 'watch', spot: null, talk: null, cool: 0 }); p.b.x = -676; p.b.z = 176; p.b.heading = Math.PI; story.bonds.of('dewi').t = t; lives.now = 10; lives.notice(p, story.s, 4); if (p.wave === 10) n++; } return n; };
@@ -1795,7 +1829,7 @@ const clone = v => JSON.parse(JSON.stringify(v)), inWeb = (...at) => path.join(W
 test('each town of the story is a folder of five files with nothing wrong in them, and what would be wrong is found', () => {
   const folders = fs.readdirSync(inWeb('data', 'cities'), { withFileTypes: true }).filter(d => d.isDirectory());
   assert.deepEqual(folders.map(d => d.name).sort(), IDS.map(id => id.toLowerCase()).sort());
-  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS].flatMap(Object.keys)]);
+  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, WRITTEN, PLANTED].flatMap(Object.keys)]);
   for (const id of IDS) {
     assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), PARTS.map(p => p + '.json').sort(), id);
     assert.deepEqual(check(partsOf(id), known), [], id); assert.equal(TOWNS[id].id, id);
@@ -1850,7 +1884,7 @@ test('one engine for every town: no module knows a town or somebody who lives th
 test('a place that is not made up is where OpenStreetMap has it, under the same name', () => {
   const temples = JSON.parse(fs.readFileSync(new URL('./web_temples.json', import.meta.url), 'utf8')).districts;
   for (const id of IDS) {
-    const d = JSON.parse(fs.readFileSync(new URL(`../MetaCity/Resources/Districts/${id}.json`, import.meta.url), 'utf8')), osm = new Map();
+    const d = JSON.parse(fs.readFileSync(mapOf(id), 'utf8')), osm = new Map();
     for (const e of [...d.buildings, ...d.roads, ...(d.greenZones || [])]) if (e.osmID) osm.set(String(e.osmID), { name: e.name, points: (e.points || e.polygon).map(p => [p.x, p.z]), closed: !!e.polygon });
     for (const t of temples[id] || []) osm.set(String(t.osm), { name: t.name, points: Array.from({ length: t.r.length / 2 }, (_, i) => [t.r[i * 2] / 10, t.r[i * 2 + 1] / 10]), closed: true });
     let real = 0;
@@ -1908,7 +1942,7 @@ test('in every town one is told the way by name, and sent to eat where there is 
     for (const who of folk) {
       const r = ask(sceneFor(who, { spot }, town), 'J’ai faim'), feeds = town.sayings.feeds;
       assert.ok(r.text.length > 5 && !/undefined|null/.test(r.text), r.text);
-      if (feeds === who) assert.ok(r.shop, `${who} has something to sell`); else if (feeds) assert.ok(r.pin?.title === feeds || told.some(p => p.name === r.pin?.title), `${town.id}: ${who} sends one nowhere: ${r.text}`);
+      if (feeds === who) assert.ok(r.shop, `${who} has something to sell`); else if (town.eats && town.stores[town.eats].keeper === who) assert.match(r.text, /assieds/i, `${town.id}: ${who} has tables`); else if (feeds) assert.ok(r.pin?.title === feeds || told.some(p => p.name === r.pin?.title), `${town.id}: ${who} sends one nowhere: ${r.text}`);
     }
   }
 });
@@ -1927,7 +1961,7 @@ test('the towns are not equally busy: Kuta and Canggu are the untidy ones, Sanur
 async function district(id) {
   const [{ tidy }, { reserved }, { getLookProfile }] = await Promise.all(['tidy', 'disorder', 'look'].map(n => import(`../web/js/${n}.js`))), town = TOWNS[id];
   const box = vm.createContext({ module: { exports: {} }, console, performance }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js'), box);
-  const b = fs.readFileSync(inWeb('data', id + '.bin')), geo = box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', JSON.parse(read(`data/${id}.json`)).pois, getLookProfile('denpasar', id), true), ground = () => 0;
+  const b = fs.readFileSync(inWeb(groundOf(id) + '.bin')), geo = box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', JSON.parse(read(groundOf(id) + '.json')).pois, getLookProfile('denpasar', QUARTERS[id] || id), true), ground = () => 0;
   tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines });
   return { town, geo, ground, coast: new Coast(town.coast, town.area, geo.water) };
 }
@@ -1948,6 +1982,81 @@ test('the things of the seafront and the bicycle: whole, on the ground, light en
     assert.ok(!rest.length && Math.abs(front.y - 1 - 0.33 * Math.cos(roll)) < 1e-9 && Math.abs(on(front) - 0.56) < 1e-9 && Math.abs(on(back) + 0.5) < 1e-9 && on(pedals) > on(back) && front.pitch > body.pitch, `heading ${h}, leaning ${roll}`);
   }
   assert.deepEqual(bicycle({ x: 0, y: 0, z: 0, h: 0, away: 60 }).map(p => p.name), ['ride_bike_far']);
+});
+
+// ------------------------------------------------------------------------------------------------ another quarter, a black beach, a bar
+
+test('a quarter belongs to its town, with a road there and back, a ground of its own, and nobody called like somebody next door', () => {
+  assert.ok(Object.keys(QUARTERS).length >= 1); const listed = JSON.parse(read('data/index.json')).cities.flatMap(c => c.districts.map(d => d.id));
+  const inside = ({ minX, maxX, minZ, maxZ }, x, z) => x > minX && x < maxX && z > minZ && z < maxZ, folk = t => [...t.npcs, ...t.regulars].map(p => p.id);
+  for (const [id, of] of Object.entries(QUARTERS)) {
+    const here = TOWNS[id], there = TOWNS[of]; assert.equal(here.of, of); assert.ok(!there.of, 'a quarter of a town, not of a quarter'); assert.ok(!listed.includes(id), 'no district of the viewer');
+    for (const ext of ['.bin', '.json']) assert.ok(fs.existsSync(inWeb(groundOf(id) + ext)), groundOf(id) + ext);
+    for (const [from, to] of [[here, there], [there, here]]) {
+      const way = from.ways.find(w => w.to === to.id), back = to.ways.find(w => w.to === from.id); assert.ok(way && back, `from ${from.id} to ${to.id}`);
+      assert.ok(inside(to.area, way.there[0], way.there[1]) && Math.hypot(way.there[0] - back.x, way.there[1] - back.z) < 25 && Math.abs(way.km - back.km) < 2, 'one comes in where one goes out');
+      const sign = from.scene.props.find(p => p.model === 'road_sign' && Math.hypot(p.x - way.x, p.z - way.z) < 16); assert.ok(sign && writable(sign.text), `the sign of the road to ${to.id}`);
+    }
+    assert.deepEqual(folk(here).filter(k => folk(there).includes(k)), [], 'whoever one knows in one is not somebody else in the other');
+  }
+  for (const [spoil, words] of [[p => { delete p.city.ways; }, /a road to it/], [p => { p.city.ways[0].x = 9000; }, /the road to/], [p => { p.city.ways[0].km = 0; }, /the road to/], [p => { p.city.coast.breaks = 200; }, /waves/], [p => { p.people.neighbours[0].introduces = ['nobody']; }, /introduces/], [p => { p.people.regulars.find(r => r.own && r.wear).wear.tall = 3; }, /regular/]]) {
+    const parts = clone(partsOf('Biaung')); spoil(parts); const bad = check(parts); assert.ok(bad.some(w => words.test(w)), `not found: ${words}, only ${bad}`);
+  }
+});
+
+test('one life in all the quarters of a town: what one is and has goes along, where one stands and what one drives stay', () => {
+  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, life = { gauges: [61, 50, 40], purse: { balance: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, paused: false, done: ['b'], fleet: { at: {}, on: null } };
+  assert.deepEqual(Object.keys(life).sort(), [...LIFE].sort());
+  let towns = parted({ Canggu: { x: 9 } }, quarter, { ...life, ...place });
+  assert.deepEqual(towns, { Canggu: { x: 9 }, Pasir: { ...place, of: 'Kota' }, Kota: life }); assert.deepEqual(joined(towns, quarter), { ...place, of: 'Kota', ...life });
+  towns = parted(towns, town, { ...life, purse: { balance: 10 }, x: 7, z: 8, quest: null, done: [] }); const again = joined(towns, quarter); assert.ok(again.purse.balance === 10 && again.x === 1 && again.quest === 'a', 'spent in one, spent in the other');
+  assert.ok(joined({}, town) === null && joined({}, quarter) === null); assert.deepEqual(joined({ Kota: { ...life, x: 5 } }, quarter), life, 'a first visit to the quarter'); assert.equal(joined(towns, town).x, 7);
+  for (const t of [town, quarter]) assert.deepEqual(without(towns, t), { Canggu: { x: 9 } }, 'to begin again is to begin the town again');
+
+  assert.deepEqual([ridden('scooter1', 'Kota', 'Pasir'), ridden('Kota:scooter1', 'Pasir', 'Kota'), ridden('mine', 'Kota', 'Pasir'), ridden('Kota:scooter1', 'Pasir', 'Third')], ['Kota:scooter1', 'scooter1', 'mine', 'Kota:scooter1']);
+  const way = { to: 'Pasir', name: 'Pasir', km: 8, there: [30, 40, 0.5] }, v = { id: 'scooter1', type: 'scooter', look: 'city', accent: '#c9402f', fuel: 3.2 }, over = arrival(towns.Pasir, way, town, v);
+  assert.deepEqual([over.x, over.z, over.yaw, over.quest, over.step, over.of], [30, 40, 0.5, 'a', 1, 'Kota']); assert.deepEqual(over.came, { from: 'Kota', km: 8 });
+  assert.deepEqual(over.fleet, { at: { 'Kota:scooter1': [30, 40, 0.5, 3.2] }, on: 'Kota:scooter1', guests: { 'Kota:scooter1': { type: 'scooter', look: 'city', accent: '#c9402f' } } });
+  const home = arrival(towns.Kota, { ...way, to: 'Kota' }, quarter, { ...v, id: 'Kota:scooter1' }); assert.ok(home.of === undefined && home.fleet.on === 'scooter1' && home.fleet.at.scooter1 && !home.fleet.guests, 'back where it belongs, it is no guest');
+  const set = arrival(null, way, town); assert.ok(set.x === undefined && set.fleet.on === null && set.of === 'Kota', 'a driver sets one down at the usual place');
+  for (const [type, pace] of Object.entries(PACE)) assert.ok(pace * 3.6 > 15 && pace * 3.6 < 45, `${type}: ${(pace * 3.6).toFixed(0)} km/h through the town`);
+});
+
+test('an open beach: waves that rise well out and break on an even shore, and everyone on dry sand', async () => {
+  const { town, coast } = await district('Biaung'); assert.ok(coast.known && coast.breaks === town.coast.breaks && !coast.reef);
+  const shore = coast.shoreline(4); assert.ok(shore.length > 100, `${shore.length} points`); let turns = 0;
+  for (let i = 1; i < shore.length; i++) { const [x, z, nx, nz] = shore[i], [px, pz, mx, mz] = shore[i - 1]; assert.ok(Math.abs(coast.off(x, z)) < 1.2 && Math.abs(Math.hypot(nx, nz) - 1) < 1e-6 && nx * SEAWARD.southeast[0] + nz * SEAWARD.southeast[1] > 0.2, `${x.toFixed(0)}, ${z.toFixed(0)}`); assert.ok(Math.hypot(x - px, z - pz) < 7); if (nx * mx + nz * mz < 0.9) turns++; }
+  assert.ok(turns <= shore.length * 0.02, `${turns} corners`);
+  const wet = [...town.scene.life.spots, ...town.scene.props.filter(p => !['play_kite'].includes(p.model)), ...town.npcs].filter(p => coast.off(p.x, p.z) > -2); assert.deepEqual(wet, []);
+  assert.ok(coast.off(town.places.plage.x, town.places.plage.z) < -30 && coast.off(town.start.x, town.start.z) < -20 && coast.off(...town.coast.sea) > 100);
+  assert.deepEqual(new Coast(town.coast, town.area, null).shoreline(4), [], 'no map of the water, no shore');
+});
+
+test('what stands at the bar: whole, on the ground, light enough; its real sign only with a written word', () => {
+  for (const [name, make] of Object.entries(BAR_PROPS)) {
+    const m = make(), p = m.position, n = m.index.length / 3; let low = Infinity, high = -Infinity; for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]); }
+    assert.ok(p.every(Number.isFinite) && m.normal.every(Number.isFinite) && m.color.every(Number.isFinite) && n > 0 && n < 21800, `${name}: ${n} triangles`); assert.ok(low > -0.25 && low < 0.06 && high < 3.7, `${name} stands from ${low.toFixed(2)} to ${high.toFixed(2)} m`);
+  }
+  for (const list of [Object.keys(BAR_RESTS), Object.keys(BAR_LIGHTS), BAR_BIG]) for (const name of list) assert.ok(name in BAR_PROPS, name);
+  const word = JSON.parse(read('data/clearances.json')).putin, yes = { mark: 'x', cleared: true, proof: 'letter of 1 January' };
+  assert.ok(cleared({ a: yes }, 'a') && !cleared({ a: { ...yes, proof: ' ' } }, 'a') && !cleared({ a: { ...yes, cleared: 'true' } }, 'a') && !cleared({}, 'a') && !cleared(null, 'a')); assert.ok(word.mark && (!word.cleared || word.proof), 'nothing is cleared without its proof');
+  const signs = partsOf('Biaung').scene.sets.flatMap(s => s.things).filter(r => r[5]?.sign); assert.ok(signs.length && signs.every(r => r[5].sign === 'putin' && r[0] + '_own' in BAR_PROPS));
+  for (const text of ['BIAUNG', 'SANUR', 'NUSA PENIDA']) { const m = roadSign(text), xs = m.position.filter((_, i) => i % 3 === 0), wide = Math.max(...xs) - Math.min(...xs); assert.ok(wide > span(text) * 0.045 + 0.3 && m.index.length / 3 < 600, `${text}: ${wide.toFixed(2)} m`); }
+  assert.ok(writable('NUSA PENIDA') && !writable('É') && !writable('x'));
+});
+
+test('at put.in one sits where there is something to put a plate on, orders from its own card, and hears who is who', () => {
+  const town = TOWNS.Biaung, house = town.stores[town.eats], { haunt } = town.places[town.eats], seats = town.scene.life.spots.filter(s => s.haunt === town.eats && s.seat), eat = seats.filter(s => s.acts.includes('eat'));
+  assert.ok(eat.length > 25 && seats.every(s => Math.hypot(s.x - haunt.x, s.z - haunt.z) < haunt.r + 1.5), 'none of the stumps by the corn');
+  for (const s of eat) assert.ok(s.top > 0.6 && s.top < 1.1 || s.board && Math.hypot(s.board[0] - s.x, s.board[1] - s.z) < 1.35 && s.board[2] < 0.6, JSON.stringify(s));
+  seats.forEach((a, i) => seats.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.42, `two seats in one: ${JSON.stringify([a, b])}`))); assert.ok(new Set(eat.map(s => s.label || '')).size === 4);
+  const card = menuOf(house); assert.ok(card.length > 5 && card.every(id => SERVED[id] && GOODS[id] && tradable(id)) && card.some(id => DRINKS.includes(id)) && card.some(id => !DRINKS.includes(id)) && !card.includes('bir'));
+  assert.ok(menuOf(TOWNS.Canggu.stores.warung).includes('nasi') && !menuOf(TOWNS.Canggu.stores.warung).includes('serundeng'), 'the warung keeps its own');
+
+  // Arik names his people, once
+  const { story, lives } = townsfolk([113, -110], { town: 'Biaung', sky: 'golden' }), said = []; story.toast = t => said.push(t); story.npc = id => town.npcs.find(n => n.id === id); assert.ok(lives.regulars.length === town.regulars.length);
+  const arik = { ...story.npc('arik'), key: 'arik' }, folk = story.folk, elsa = lives.find('elsa'), seen = () => folk.named(folk.person({ ...elsa, key: 'elsa', x: elsa.b.x, z: elsa.b.z }));
+  const c = folk.scene(arik); assert.ok(!story.bonds.known('elsa') || !story.bonds.of('elsa').met); folk.meet(c); assert.equal(said.length, 1); assert.match(said[0], /^Arik te présente Olin, Oka, Redo, Noé, Elsa, Tomas, Marijeanne, Pakde et Pak Mangku\.$/); assert.ok(story.bonds.of('elsa').met && story.bonds.of('noe').met); folk.meet(c); assert.equal(said.length, 1, 'once is enough');
 });
 
 test('what a town sets out along a line: in turn, a little uneven, the same each time; and what it has not is not there', () => {

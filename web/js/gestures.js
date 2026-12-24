@@ -41,7 +41,7 @@ const between = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 
 /// How long each lasts, in seconds; the others go on until something else is done.
 export const LASTS = { eat: 5.2, dine: 5.2, drink: 3, take: 1.35, photo: 1.1 };
-export const GESTURES = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig']);
+export const GESTURES = new Set(['type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig']);
 
 /// Fills posture `p`. `s`: seconds since it began, `t`: a clock that is never quite the same for two people.
 export function gesture(p, state, s, t) {
@@ -52,6 +52,11 @@ export function gesture(p, state, s, t) {
   } else if (state === 'dine') {                                      // at a table: the dish stays on it, the left hand rests beside it
     const beat = s % 1.73, f = ease(0.35, 0.85, beat) - ease(1.1, 1.6, beat), pinch = ease(0, 0.2, beat) - ease(0.2, 0.4, beat);
     set(p, 'l', ARMS.table); set(p, 'r', between(ARMS.dish, ARMS.mouth, f)); p.ar -= 0.07 * pinch; p.lean = 0.17 - 0.06 * f; p.nod = 0.27 - 0.16 * f + 0.022 * sin(t * 7) * (1 - f);
+  } else if (state === 'type') {                                      // both hands over the keys, a pause now and then to read what came out
+    const read = ease(0.55, 0.9, sin(t * 0.43)), tap = side => 0.028 * Math.max(0, sin(t * (side > 0 ? 9.7 : 11.3) + side)) * (1 - read);
+    set(p, 'l', ARMS.dish); set(p, 'r', ARMS.dish); p.al += 0.06 + tap(1); p.ar += 0.06 + tap(-1); p.bl += 0.12; p.br += 0.12; p.lean = 0.13 + 0.05 * read; p.nod = 0.2 - 0.05 * read; p.turn = 0.05 * sin(t * 0.31);
+  } else if (state === 'sing') {                                      // the microphone before the lips, the other hand marks the time
+    set(p, 'r', ARMS.glass); p.ar -= 0.1; p.er -= 0.12; set(p, 'l', between(ARMS.rest, ARMS.open, 0.35 + 0.35 * sin(t * 1.15))); p.lean = -0.03 + 0.03 * sin(t * 1.15); p.side += 0.05 * sin(t * 1.15); p.nod = -0.05 + 0.05 * sin(t * 2.3); p.turn = 0.16 * sin(t * 0.4);
   } else if (state === 'drink') {
     const f = ease(0, 0.6, s) - ease(2.2, 2.8, s), up = ease(0.5, 0.9, s) - ease(1.9, 2.3, s);
     set(p, 'r', between(ARMS.cup, ARMS.glass, f)); p.nod = 0.06 - 0.26 * up; p.lean = -0.03 * up; p.tip = up;
@@ -143,7 +148,19 @@ const paddle = () => model([[0.15, 0.17, 0.19], [0.86, 0.42, 0.16]], o => {
     quad(o, at(a, -1), at(b, -1), at(b, 0), at(a, 0), 1); quad(o, at(a, 0), at(b, 0), at(b, 1), at(a, 1), 1);
   }
 });
-export const HELD_PROPS = { hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
+/// A laptop, open: its hinge along x, the keys towards +z (whoever types), the screen leaning away from them.
+const laptop = () => model([[0.5, 0.52, 0.55], [0.12, 0.13, 0.15], [0.09, 0.12, 0.17], [0.45, 0.78, 0.6], [0.85, 0.6, 0.35], [0.62, 0.66, 0.72]], o => {
+  brick(o, -0.158, 0.158, 0, 0.012, 0, 0.222, 0);
+  for (let r = 0; r < 5; r++) for (let k = 0; k < 13; k++) brick(o, -0.142 + k * 0.022, -0.123 + k * 0.022, 0.012, 0.0138, 0.03 + r * 0.021, 0.047 + r * 0.021, 1);
+  quad(o, [-0.045, 0.0126, 0.205], [0.045, 0.0126, 0.205], [0.045, 0.0126, 0.146], [-0.045, 0.0126, 0.146], 5);
+  const c = Math.cos(0.3), s = Math.sin(0.3), at = (x, u, d) => [x, 0.012 + u * c + d * s, -u * s + d * c];                  // up the screen, and out of it
+  quad(o, at(-0.158, 0, 0), at(0.158, 0, 0), at(0.158, 0.212, 0), at(-0.158, 0.212, 0), 1); quad(o, at(0.158, 0, -0.006), at(-0.158, 0, -0.006), at(-0.158, 0.212, -0.006), at(0.158, 0.212, -0.006), 0);
+  quad(o, at(-0.15, 0.01, 0.0008), at(0.15, 0.01, 0.0008), at(0.15, 0.204, 0.0008), at(-0.15, 0.204, 0.0008), 2);
+  for (let r = 0; r < 12; r++) { const x0 = -0.138 + 0.014 * ((r * 5) % 4), w = 0.05 + 0.016 * ((r * 7) % 9); quad(o, at(x0, 0.186 - r * 0.0145, 0.0016), at(x0 + w, 0.186 - r * 0.0145, 0.0016), at(x0 + w, 0.192 - r * 0.0145, 0.0016), at(x0, 0.192 - r * 0.0145, 0.0016), r % 3 === 1 ? 4 : r % 4 === 2 ? 5 : 3); }
+});
+/// A microphone, its head up.
+const mic = () => model([[0.1, 0.1, 0.11], [0.62, 0.63, 0.65]], o => { turned(o, 0, 0, [[0.011, -0.1], [0.0135, -0.02], [0.018, 0.045], [0.021, 0.055]], 0, 12); lump(o, 0, 0.075, 0, 0.0255, 0.028, 0.0255, 1, 7, 12); });
+export const HELD_PROPS = { hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
 
 /// What is lifted: a bar lies across both palms, a dumbbell in each.
 function weights(a) {
@@ -159,6 +176,7 @@ export function held(actors) {
     if (!a.hold || !a.palm) continue;
     if (a.hold === 'play_rod') { out.push({ name: a.hold, x: a.x, z: a.z, yaw: a.heading }); continue; }      // it stands as whoever fishes does
     if (/^(bar|bell)_|^gym_latbar$|^hold_paddle$/.test(a.hold)) { out.push(...weights(a)); continue; }
+    if (a.hold === 'hold_laptop') { const d = 0.42; out.push({ name: a.hold, x: a.x + Math.sin(a.heading) * d, y: (a.palm.ground ?? 0) + (a.board ?? 0.745), z: a.z - Math.cos(a.heading) * d, yaw: a.heading }); continue; }      // on the table before whoever types
     const plate = a.hold === 'hold_plate', [x, y, z] = a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
     if (a.hold === 'parcel') {                                         // between the two hands, turned as whoever carries it
       const [r, l] = a.palm; out.push({ name: a.hold, x: (r[0] + l[0]) / 2 + fx * 0.05, y: (r[1] + l[1]) / 2 - 0.1, z: (r[2] + l[2]) / 2 + fz * 0.05, yaw: a.heading });
