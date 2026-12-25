@@ -22,7 +22,7 @@
     "disorder": { "scooterTurn": 0.22, "scooterStray": 0.08, "vehicleIrregularity": 0.07, "stallGoods": 0.55, "merchandise": 0.2, "petrol": 0.3, "gatePaving": 0.85, "construction": 0.8, "furniture": 14, "banners": 1.6, "litter": 5 },
     "living": { "dogs": 10, "sellers": 0.7, "stools": 0.6, "benches": 0.6, "talkers": 0.1, "riders": 0.12, "attendants": 0.4, "workers": 0.6, "walkers": 8, "crossings": 2, "calls": 2, "evening": 0.6 }
   },
-  "population": { "visitors": 0.1 },
+  "population": { "visitors": 0.1, "kin": {"warga": 24, "keluarga": 16, "hotel": 3, "monitor": 3, "plage": 3} },
   "events": [],
   "of": "Sanur",
   "ways": [{ "to": "Sanur", "name": "Sanur", "by": "le bypass Ida Bagus Mantra", "km": 8, "x": 38, "z": -602, "r": 9, "there": [159.9, -1921.8, -2.39] }]

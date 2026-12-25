@@ -150,7 +150,7 @@ try {
   check('reload restores quest, step, gauges and position', after.quest === 'planche' && after.step === 1 && JSON.stringify(after.gauges) === JSON.stringify(before.gauges) && Math.abs(after.x - before.x) < 2 && Math.abs(after.z - before.z) < 2, JSON.stringify({ before: [before.quest, before.step, before.x, before.z], after: [after.quest, after.step, after.x, after.z] }));
 
   // ---- quest 3
-  await tp(q3.x + 5, q3.z + 3, -2.4); await t.sleep(1200);
+  await tp(q3.x + 5, q3.z + 3, -2.4); await t.until('window.__story.s.step === 2', 16000); await t.sleep(300);      // one steps up to it and puts it down
   check('board delivered: step 2 is the photo', (await state()).step === 2);
   check('the photo step brings the golden hour', await S('s.golden') === true);
   check('the button says Prendre la photo', await t.run('!document.getElementById("story-act").hidden && document.querySelector("#story-act span").textContent') === 'Prendre la photo');

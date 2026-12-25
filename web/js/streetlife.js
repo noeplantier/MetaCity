@@ -9,6 +9,7 @@
 
 import { chance } from './disorder.js';
 import { KINDS, WIDTH } from './traffic.js';
+import { WARDROBE } from './crowd.js';
 
 /// What a town's file may say, and a town that says nothing.
 ///   dogs                  how many a kilometre of street
@@ -105,10 +106,10 @@ const DOES = {
   dig: [[6, 'dig', 'hold_spade'], [1, 'idle'], [1, 'drink', 'hold_bottle']],
   lay: [[5, 'crouch'], [2, 'squat'], [1, 'idle']],
 };
-const TRADES = [
-  { id: 'kurir', local: true, tone: { skin: 'medium', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: '#c98a2b', bottomKind: 'trousers', bottom: '#2f3844', accent: '#5b2a4e', gear: 'helmet', tall: 0.98 } },
-  { id: 'jukir', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#2a211c', topKind: 'shirt', top: '#d8662c', bottomKind: 'trousers', bottom: '#3c3f44', accent: '#e8d44c', gear: 'cap', tall: 0.95, beard: 'stubble' } },
-];
+const TRADES = {
+  rider: { id: 'kurir', local: true, tone: { skin: 'medium', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: '#c98a2b', bottomKind: 'trousers', bottom: '#2f3844', accent: '#5b2a4e', gear: 'helmet', tall: 0.98 } },
+  minder: { id: 'jukir', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#2a211c', topKind: 'shirt', top: '#d8662c', bottomKind: 'trousers', bottom: '#3c3f44', accent: '#e8d44c', gear: 'cap', tall: 0.95, beard: 'stubble' } },
+};
 const PAIRS = new Set(['table', 'bench', 'chat']);
 /// What those who are at work say of it (souls.js: `what` they are to someone who does not know them, their job, what they do).
 const WORDS = {
@@ -130,10 +131,9 @@ export class Streetlife {
 
   /// Who has this post: always the same person.
   hire(post, i) {
-    const p = post.people[i], seed = Math.floor(chance(p.x, p.z, 120) * 1000), key = 'd' + Math.round(p.x * 10) + '.' + Math.round(p.z * 10), { locals } = this.folk;
-    const of = id => locals.find(w => w.id === id) || locals[seed % locals.length];
-    const who = post.kind === 'rider' ? TRADES[0] : post.kind === 'minder' ? TRADES[1] : post.kind === 'site' ? of(i ? 'pemuda' : 'tukang') : post.kind === 'seller' ? of(['pasar', 'ibu', 'bapak', 'gadis'][seed % 4]) : post.kind === 'chat' ? locals[seed % locals.length] : this.folk.who(seed);
-    return { key, seed, who, post, i, home: p, duty: true, base: WORDS[post.kind]?.[seed % WORDS[post.kind].length], phase: 0, pace: 1, t0: this.now, seen: 0, at: { x: p.x, z: p.z, heading: p.h }, npc: { id: key, stranger: true, dress: who.id, tone: this.folk.dress(who.tone) } };
+    const p = post.people[i], seed = Math.floor(chance(p.x, p.z, 120) * 1000), key = 'd' + Math.round(p.x * 10) + '.' + Math.round(p.z * 10), { folk } = this, about = new Set([...this.people.values()].map(o => o.who.id));
+    const who = TRADES[post.kind] ? folk.as(TRADES[post.kind], seed) : post.kind === 'site' ? folk.as(WARDROBE.find(w => w.id === (i ? 'pemuda' : 'tukang')), seed) : post.kind === 'seller' ? folk.of(['warung', 'toko'], seed) : folk.who(post.kind === 'chat' ? seed - seed % 10 : seed, about);
+    return { key, seed, who, post, i, home: p, duty: true, base: WORDS[post.kind]?.[seed % WORDS[post.kind].length], phase: 0, pace: 1, t0: this.now, seen: 0, at: { x: p.x, z: p.z, heading: p.h }, npc: folk.npc(key, who) };
   }
 
   /// What comes next for them.

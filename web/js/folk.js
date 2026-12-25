@@ -59,8 +59,8 @@ export class Folk {
     const live = p.live || p.life || (p.soul && p.b ? p : null);
     if (live) return { id: live.id, soul: live.soul, x: live.b.x, z: live.b.z, live, npc: live.b === live ? null : live.b };
     if (p.kind) {
-      const what = p.base?.what || LOOKS[p.who?.id] || (p.local ? 'quelqu’un du village' : 'quelqu’un de passage');
-      return { id: p.key.replace(/[^a-z0-9.]/g, ''), soul: this.soul(p.key, () => ({ ...soulOf(p.base || null, p.seed, p.local !== false, (p.who?.tone.body || (p.kind === 'extra' && this.story.stage?.extras?.[+p.key.slice(1)]?.tone?.body)) === 'woman'), name: p.base?.name || p.name || null, what })), x: p.x, z: p.z, live: null, npc: null };
+      const what = p.base?.what || p.who?.what || LOOKS[p.who?.outfit] || (p.local ? 'quelqu’un du village' : 'quelqu’un de passage');
+      return { id: p.key.replace(/[^a-z0-9.]/g, ''), soul: this.soul(p.key, () => ({ ...soulOf(p.base || null, p.seed, p.local !== false, (p.who?.tone.body || (p.kind === 'extra' && this.story.stage?.extras?.[+p.key.slice(1)]?.tone?.body)) === 'woman', p.who?.does), name: p.base?.name || p.name || null, what })), x: p.x, z: p.z, live: null, npc: null };
     }
     return { id: p.id, soul: this.soul(p.id, () => soulOf({ job: (p.role || 'voisin').toLowerCase(), does: p.ambient?.[0], ...this.story.town.souls[p.id], name: p.name }, 11, true, p.tone?.body === 'woman')), x: p.x, z: p.z, live: null, npc: p };
   }

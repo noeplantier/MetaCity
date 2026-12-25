@@ -29,8 +29,10 @@ export function passing(seed, local, woman) {
   return { job, does, from: (local ? 'Je viens ' : 'J’arrive ') + of(TOWNS_OF[side], 2) + '.', likes: [like], bores: [], ties: {}, about: {}, temper: temper(0.2 + 0.75 * part(seed, 3), 0.3 + 0.65 * part(seed, 4), 0.2 + 0.6 * part(seed, 5), 0.2 + 0.7 * part(seed, 6)), passing: true };
 }
 
-/// Everything about one person: what is written of them, with what is missing filled in.
-export function soulOf(base, seed = 7, local = true, woman = false) {
-  const light = passing(seed, local, woman), own = Object.fromEntries(Object.entries(base || {}).filter(([, v]) => v !== undefined));
+/// Everything about one person: what is written of them, with what is missing filled in. `does`: what the kind of people
+/// they are lives from and is like (looks.js, KIN).
+export function soulOf(base, seed = 7, local = true, woman = false, does = null) {
+  const light = passing(seed, local, woman); if (does) { const { temper: [w, c, q, b], ...rest } = does, near = (v, i) => Math.max(0.05, Math.min(0.98, v + 0.3 * (Object.values(light.temper)[i] - 0.5))); Object.assign(light, rest, { temper: temper(near(w, 0), near(c, 1), near(q, 2), near(b, 3)) }); }
+  const own = Object.fromEntries(Object.entries(base || {}).filter(([, v]) => v !== undefined));
   return { ...light, ...own, passing: !base, local, woman, name: own.name || null };
 }

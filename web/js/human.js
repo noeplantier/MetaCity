@@ -120,7 +120,7 @@ export function dressHuman(h, d, { FLAT }) {
   if (wear.pants) garments.push({ ...wear.pants, push: 0.006, hang: 0.04,
     field: (i, x, y) => ARMS.has(bone[i]) || bone[i] === 2 ? -0.02 : Math.min(y - wear.pants.y0, wear.pants.y1 - y) });
   const wraps = wear.wraps || [], under = wraps.length ? [Math.min(...wraps.map(w => w.y0)) + 0.03, Math.max(...wraps.map(w => w.y1)) - 0.025] : null;
-  const hidden = (i, y) => under && y > under[0] && y < under[1] && (LEGS.has(bone[i]) || bone[i] === 1) && !ARMS.has(bone[i]);   // inside the sarong, whose hem goes with the shins
+  const hidden = (i, y) => under && y > under[0] && y < under[1] && (LEGS.has(bone[i]) || bone[i] === 1) && !ARMS.has(bone[i]) || wear.shoes && y < 0.074 && (bone[i] > 10 || LEGS.has(bone[i]));   // inside the sarong, whose hem goes with the shins; or inside a shoe
 
   const out = [], tris = [], uvs = [];
   const put = (i, c, mat, push) => {
@@ -335,7 +335,14 @@ export function dressHuman(h, d, { FLAT }) {
     const mine = []; for (let i = 0; i < ns; i++) if (P[i * 3] * side > 0 && P[i * 3 + 1] < 0.13) mine.push(i);
     let z0 = 9, z1 = -9; for (const i of mine) if (P[i * 3 + 1] < 0.03) { z0 = Math.min(z0, P[i * 3 + 2]); z1 = Math.max(z1, P[i * 3 + 2]); }
     const line = Array.from({ length: 13 }, (_, k) => { const z = z0 + (z1 - z0) * (0.5 - 0.5 * Math.cos(k / 12 * Math.PI)); let a = 9, b = -9; for (const i of mine) if (P[i * 3 + 1] < 0.04 && Math.abs(P[i * 3 + 2] - z) < 0.013) { a = Math.min(a, P[i * 3] * side); b = Math.max(b, P[i * 3] * side); } return [z, a, b]; });
-    return { side, line, top: (x, z) => { let y = 0; for (const i of mine) if (Math.hypot(P[i * 3] - x, P[i * 3 + 2] - z) < 0.009) y = Math.max(y, P[i * 3 + 1]); return y; } };
+    // and, for a closed shoe, the outline of the foot at each height with all that stands above it, and the leather round it
+    const A = 30, low = P.length ? mine.filter(i => P[i * 3 + 1] < 0.1) : [], rings = !wear.shoes ? null : [[0.012, 0], [0.022, 0], [0.032, 0.007], [0.04, 0.02], [0.05, 0.035], [0.062, 0.05], [0.075, 0.063], [0.088, 0.076]].map(([y, from], j) => {
+      const up = low.filter(i => P[i * 3 + 1] >= from), far = Array.from({ length: A }, (_, k) => { const a = k / A * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a); let m = -9; for (const i of up) m = Math.max(m, P[i * 3] * dx + P[i * 3 + 2] * dz); return m; });
+      for (let pass = 0; pass < 2; pass++) { const was = far.slice(); for (let k = 0; k < A; k++) far[k] = (was[k] * 2 + was[(k + 1) % A] + was[(k + A - 1) % A]) / 4; }      // no toe stands out of it
+      const more = [0.0065, 0.0075, 0.0045, 0.0055, 0.006, 0.0055, 0.005, 0.0045][j], d = 2 * Math.PI / A;
+      return { y, at: far.map((_, k) => { const p = far[k] + more, q = far[(k + 1) % A] + more, a = k * d, b = a + d, s = Math.sin(d); return [(p * Math.sin(b) - q * Math.sin(a)) / s, (q * Math.cos(a) - p * Math.cos(b)) / s]; }) };
+    });
+    return { side, line, rings, top: (x, z) => { let y = 0; for (const i of mine) if (Math.hypot(P[i * 3] - x, P[i * 3 + 2] - z) < 0.009) y = Math.max(y, P[i * 3 + 1]); return y; } };
   });
   const headTris = [];
   for (let t = 0; t < index.length; t += 3) if (isHead(index[t]) && isHead(index[t + 1]) && isHead(index[t + 2])) headTris.push(index[t], index[t + 1], index[t + 2]);

@@ -55,9 +55,13 @@
   `hair.js` and in the shader (`HEAD_GLSL`, `characters.js`): a unit test keeps the two alike.
 - The neighbours have the same bodies as the five: `tailor.js` makes each in a worker, with a second, lighter list of
   triangles over the same points (`few`) for distance and shadows. Check it in a close picture: a face shows holes first.
-- The people without a name (traffic's passers-by, strollers, the procession) are in `web/js/crowd.js`: `WARDROBE` holds
-  their outfits, one body per outfit shared by all who wear it; `Population` picks who one meets from the town's
-  `population`, and a procession is an event of its `city.json`. They too are drawn by the crew of `characters.js`: full
+- Who the people without a name are is in `web/js/looks.js`: `KIN` lists the kinds of people one meets in Bali (what they
+  do there, never where they are from), `someone()` draws one from a kind (age, height, build, face, hair, clothes, shoes,
+  how they stand and walk), `cast()` the 50 of a town, always the same and no two alike. Each has a body of their own, and
+  is an adult. Named people get what their town's file leaves out from `bodied()`.
+- `web/js/crowd.js`: `Population` picks who one meets from the town's cast (weights in `population.kin` of its
+  `city.json`), never somebody already in sight; `WARDROBE` holds the outfits of a trade, worn by four different people
+  each; a procession is an event of the town's `city.json`. They too are drawn by the crew of `characters.js`: full
   body near, `few` further, `distant()` from 28 m (20 on a phone) to 80 m. The old rigged `man*`/`woman*` files are no
   longer loaded.
 - The story's props come from `node tools/make_models.mjs [names]` (budgets in `prep_asset.mjs`; `close` is for what one

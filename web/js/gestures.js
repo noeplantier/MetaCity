@@ -39,6 +39,16 @@ export const ARMS = {
   dish: [0.57, 0.13, 1, -0.9, -1.44, 0.43], table: [0.02, 0.53, 1.84, 0.77, -0.16, 0.07], box: [0.01, -0.04, 1.05, 0.17, 0.48, 0.2],
   down: [1.4, 0.02, 0.1, 0.1, -0.5, 0.3], rest: [0.03, 0.085, 0.24, 0, -0.35, 0.06],
 };
+/// What the arms do while one waits (looks.js, `rest`), the left then the right: a hand on the hip, or both; folded before
+/// the chest; behind the back; one hand in the other. And how wide a belly each still goes round.
+const HIP = [-0.45, 0.95, 0.12, -1.7, -0.47, -0.05], BEHIND = [-0.48, 0.28, 0.05, -1.14, -1.5, -0.03];
+export const AT_REST = { hip: [null, HIP, 2], hips: [HIP, HIP, 2], fold: [[0.18, 0.07, 0.15, -1.53, -1.37, 0], [0.33, 0.01, 0.17, -1.48, -1.07, -0.01], 0.35], back: [BEHIND, [-0.5, 0.3, 0.12, -1.02, -1.5, -0.03], 0.8], clasp: [ARMS.folded, ARMS.folded, 0.35] };
+/// Brings the arms of `p` there now and then, for as much of the time as is theirs. `t`: their own clock.
+export function atRest(p, { rest, often, beat, phase }, fat, t) {
+  const at = AT_REST[rest]; if (!at || fat > at[2]) return;
+  const least = Math.cos(Math.PI * often), f = ease(least, least + 0.22, Math.sin(t * 0.17 * beat + phase)); if (!f) return;
+  at.slice(0, 2).forEach((arm, i) => { const s = i ? 'r' : 'l'; if (arm) ['a', 'o', 'e', 'b', 'w', 'h'].forEach((k, j) => { p[k + s] += (arm[j] - p[k + s]) * f; }); });
+}
 const set = (p, side, [a, o, e, b, w, h]) => { p['a' + side] = a; p['o' + side] = o; p['e' + side] = e; p['b' + side] = b; p['w' + side] = w; p['h' + side] = h; };
 const between = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 

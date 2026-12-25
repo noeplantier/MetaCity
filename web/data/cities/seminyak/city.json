@@ -11,6 +11,6 @@
     "disorder": { "scooterTurn": 0.3, "scooterStray": 0.08, "vehicleIrregularity": 0.1, "stallGoods": 0.45, "merchandise": 0.45, "petrol": 0.1, "gatePaving": 0.85, "construction": 1.5, "furniture": 24, "banners": 1.2, "litter": 4 },
     "living": { "dogs": 5, "sellers": 0.75, "stools": 0.4, "benches": 0.45, "talkers": 0.1, "riders": 0.4, "attendants": 0.8, "workers": 0.7, "walkers": 19, "crossings": 5, "calls": 4, "evening": 1 }
   },
-  "population": { "visitors": 0.5 },
+  "population": { "visitors": 0.5, "kin": {"hotel": 14, "resto": 14, "monitor": 3, "plage": 26, "creator": 18, "surfeur": 8} },
   "events": []
 }
