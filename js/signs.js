@@ -33,6 +33,8 @@ const PEN = {
 const GAP = 1.7, wide = c => Math.max(0, ...(PEN[c] || []).flat().map(p => p[0]));
 /// Whether a text can be written: every letter of it has its strokes.
 export const writable = text => [...text].every(c => c === ' ' || Object.hasOwn(PEN, c));
+/// A letter's strokes, 6 high; and how far on the next one starts.
+export const pen = c => PEN[c] || [], advance = c => (c === ' ' ? 2.4 : wide(c) + GAP);
 /// How long a text is, for letters 6 high.
 export const span = text => [...text].reduce((sum, c) => sum + (c === ' ' ? 2.4 : wide(c) + GAP), -GAP);
 

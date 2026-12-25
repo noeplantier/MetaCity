@@ -524,6 +524,10 @@ export class Drive {
   /// Who is near enough to matter, once a frame; those in the way step aside, and the traffic stops for a vehicle.
   watch(dt) {
     const s = this.story, m = this.riding?.m, { x, z } = m || s.s, list = this.around = [];
+    if (this.traffic) {                                              // on foot one is seen too: the traffic stops, and lets one know
+      this.traffic.walker = m || s.city?.hail?.aboard || !s.settled ? null : s.s;
+      if (this.traffic.calls) { this.traffic.calls = false; s.sound?.play?.('horn'); }
+    }
     if (!m && ![...this.fleet.values()].some(v => v.item?.free)) { if (this.kept) { this.kept = false; this.traffic?.yieldTo(null, dt); } }
     for (const v of this.fleet.values()) if (v.item?.free && v !== this.riding) Object.assign(v.item, { x: v.m.x, z: v.m.z, dx: Math.sin(v.m.h), dz: -Math.cos(v.m.h) });
     if (m) {

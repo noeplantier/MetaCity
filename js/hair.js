@@ -23,6 +23,7 @@ const KINDS = {                                   // a neighbour's, by the kind 
   bun: CUTS.kadek, long: CUTS.lea,
   low: { ...CUTS.kadek, pole: [0, -0.12, -0.99] },               // the knot at the nape, which leaves room for what is carried on the head
   short: { top: 0.017, side: 0.007, nape: 0.005, stand: 0.55, messy: 0.35, pole: [0.2, 0.84, -0.5] },
+  crop: { top: 0.0155, side: 0.0036, nape: 0.0028, stand: 0.6, messy: 0.3, pole: [0.62, 0.3, 0.72] },      // clipped at the sides, brushed up and across from one temple
   curly: { top: 0.03, side: 0.017, nape: 0.013, stand: 0.85, messy: 1, pole: [0.1, 0.9, -0.42] },
   wavy: { top: 0.046, side: 0.026, nape: 0.024, stand: 0.36, messy: 0.8, pole: [-0.34, 0.86, 0.1] },
   afro: { top: 0.052, side: 0.05, nape: 0.044, stand: 1, messy: 0.12, pole: [0, 1, -0.1] },
@@ -77,12 +78,15 @@ export function growHair(s, look, head, meta, hi, rim, deep = hi ? 14 : 8) {
     return { length, along, stand: cut.stand };
   });
 
-  if (look.beard === 'full') {                     // a short beard, grown the same way over jaw, chin and lip
-    const [, my, mz] = meta.mouth;
-    const jaw = i => { const [x, y, z] = at(i), ax = Math.abs(x), dy = y - my; return z > C[2] - 0.004 && ax < 0.086 && dy > -0.075 && dy < (ax < 0.03 ? 0.026 : 0.012 + (ax - 0.03) * 1.3) && !(ax < 0.026 && Math.abs(dy) < 0.006); };
-    grown(pick(jaw), hi ? 6 : 3, STUBBLE, (i, p, nrm) => {
-      const along = unit([nrm[0] * nrm[1], nrm[1] * nrm[1] - 1, nrm[2] * nrm[1] + 0.15]), low = ease(0.01, -0.03, p[1] - my);
-      return { length: 0.0032 + 0.0045 * low * ease(mz - 0.09, mz - 0.03, p[2]), along, stand: 0.6 };
+  if (look.beard === 'full' || look.beard === 'thick') {      // a beard, grown the same way over jaw, chin and lip: short, or dense and fuller at the chin
+    const [, my, mz] = meta.mouth, thick = look.beard === 'thick';
+    const cheek = (ax, z) => ax < 0.03 ? 0.026 : thick ? Math.min(0.039 - 0.4 * Math.max(0, z - ear[2] - 0.012), 0.006 + (ax - 0.03) * 0.9 + (ax - 0.03) ** 2 * 11) : 0.012 + (ax - 0.03) * 1.3;      // up to where it grows: a dense one is shaved to a line from the ear to the lip, and stops short of the hair
+    const jaw = i => { const [x, y, z] = at(i), ax = Math.abs(x), dy = y - my; return z > C[2] - 0.004 && ax < 0.086 && dy > -0.075 && dy < cheek(ax, z) && !(ax < 0.026 && Math.abs(dy) < 0.006); };
+    grown(pick(jaw), (hi ? 6 : 3) + (thick ? 3 : 0), STUBBLE, (i, p, nrm) => {
+      const along = unit([nrm[0] * nrm[1], nrm[1] * nrm[1] - 1, nrm[2] * nrm[1] + 0.15]), low = ease(0.01, -0.03, p[1] - my), ahead = ease(mz - 0.09, mz - 0.03, p[2]);
+      if (!thick) return { length: 0.0032 + 0.0045 * low * ahead, along, stand: 0.6 };
+      const ax = Math.abs(p[0]), dy = p[1] - my, in_ = Math.min(cheek(ax, p[2]) - dy, dy + 0.075);      // trimmed close where it starts, on the cheek and under the jaw
+      return { length: (0.0042 + 0.005 * low * (0.3 + 0.7 * ahead)) * (0.3 + 0.7 * ease(0, 0.013, in_)), along, stand: 0.62 };
     });
   }
 

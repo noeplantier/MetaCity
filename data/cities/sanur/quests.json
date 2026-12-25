@@ -29,6 +29,7 @@
           "r": 3.5
         },
         "prop": "parcel",
+        "do": "put",
         "text": "Porte le colis à Pak Joni, au bout de la digue.",
         "found": "Joni range le colis sous son siège, au sec. Il regarde le large, compte trois vagues, et sourit : ça passe."
       },
@@ -95,6 +96,7 @@
           "r": 5
         },
         "prop": "jukung",
+        "do": "push",
         "text": "Aide Agung à pousser sa barque, sur le sable.",
         "found": "La barque glisse, ses balanciers lui font comme des bras. L’eau prend la couleur du ciel."
       },
@@ -167,6 +169,7 @@
           "r": 4
         },
         "prop": "bucket",
+        "do": "fill",
         "text": "Remplis le seau, sur le sable devant la petite digue.",
         "found": "Des bouchons, un bout de filet, une chaussure, toujours une seule. Le seau est plein et le sable respire."
       },
@@ -233,6 +236,7 @@
           "r": 4
         },
         "prop": "parcel",
+        "do": "put",
         "text": "Porte le petit-déjeuner à Nia, près du nid de tortue, à Semawang.",
         "found": "Nia ouvre la feuille, et la vapeur sent le coco. Derrière la clôture, le sable ne bouge pas. Pas encore."
       },

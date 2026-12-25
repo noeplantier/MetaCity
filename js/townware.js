@@ -208,6 +208,9 @@ export const DISHES = {
   laklak: { on: 'ingke', what: [...[[-3.6, -3], [0.6, -3.6], [4.4, -2], [-4.6, 1.4], [-0.4, 0.8], [3.8, 2.4], [-2, 5]].map(([x, z]) => ['disc', x, z, 2, 1, '#8fbf6a', '#a8d080']), ['bits', 0, 0.4, 5.6, 60, 0.42, COCONUT, '#ffffff'], ['bits', 0.2, 0.2, 5, 18, 0.55, SUGAR, '#7a4522']] },
 };
 /// The drinks: a tumbler, a small glass on a saucer, a young coconut with its lid cut off.
+/// How wide a dish is where two hands take it, and how high up it, by what it is served on.
+export const RIMS = { ingke: [0.143, 0.024], bowl: [0.083, 0.042], enamel: [0.13, 0.021], basket: [0.128, 0.03] };
+export const widthOf = id => RIMS[DISHES[id]?.on || 'ingke'];
 export const CUPS = { jeruk: '#f0a02c', air: '#cfe6ee', kopi: '#2a1710', kelapa: '#5f9a48', americano: '#2a1710', cappuccino: '#d9b88a', kopisusu: '#b98458' };
 
 const WEAVE = ['#c9a56a', '#b18c52', '#a07c46'];
@@ -272,9 +275,10 @@ export function dish(id, left = 1) {
   });
 }
 
-/// The drink `id` on the table: `left` 1 full, 0 empty.
-export function cup(id, left = 1) {
-  const dye = new Dye(), glass = dye.of('#dce9ea'), full = dye.of(CUPS[id]), straw = dye.of('#c9402f');
+/// The drink `id` on the table: `left` 1 full, 0 empty. `only`: 'up', what the hand takes to the lips; 'under', what stays
+/// on the table meanwhile (a saucer, a round of wood, a spoon).
+export function cup(id, left = 1, only = '') {
+  const dye = new Dye(), glass = dye.of('#dce9ea'), full = dye.of(CUPS[id]), straw = dye.of('#c9402f'), up = only !== 'under', under = only !== 'up';
   return model(dye.list, o => {
     if (id === 'kelapa') {
       const husk = full, pale = dye.of('#e9e2c4'), flesh = dye.of('#fbf8ee'), water = dye.of('#dfe6d6');
@@ -283,16 +287,19 @@ export function cup(id, left = 1) {
     }
     if (id === 'americano' || id === 'cappuccino') {      // a cup on a round of wood, a small spoon
       const wood = dye.of('#b98a54'), bark = dye.of('#5a3d26'), clay = dye.of(id === 'cappuccino' ? '#e9e4d8' : '#39433f'), top = dye.of(id === 'cappuccino' ? '#e6cfa6' : '#3a2114'), heart = dye.of('#a9744a');
-      turned(o, 0, 0, [[0.064, 0], [0.066, 0.002], [0.066, 0.011], [0.064, 0.012]], bark, 24); turned(o, 0, 0, [[0.064, 0.012], [0.0005, 0.0122]], wood, 24);
+      if (under) { turned(o, 0, 0, [[0.064, 0], [0.066, 0.002], [0.066, 0.011], [0.064, 0.012]], bark, 24); turned(o, 0, 0, [[0.064, 0.012], [0.0005, 0.0122]], wood, 24); }
+      if (under) { rod(o, [[-0.02, 0.0145, 0.052, 0.0022], [0.045, 0.0145, 0.044, 0.0022]], dye.of('#b9bfc2'), 5); lump(o, 0.052, 0.0145, 0.043, 0.009, 0.0022, 0.006, dye.of('#b9bfc2'), 3, 8); }
+      if (!up) return;
       turned(o, 0, 0, [[0.022, 0.0125], [0.034, 0.019], [0.042, 0.04], [0.0435, 0.062], [0.041, 0.062], [0.038, 0.04], [0.02, 0.022]], clay, 22); rod(o, Array.from({ length: 7 }, (_, k) => { const a = -1.25 + k * 0.42; return [0.040 + Math.cos(a) * 0.021, 0.042 + Math.sin(a) * 0.016, 0, 0.0036]; }), clay, 6);
       if (left) { turned(o, 0, 0, [[0.0405, 0.056], [0.0005, 0.0565]], top, 22); if (id === 'cappuccino') { turned(o, 0.002, 0.002, [[0.013, 0.0572], [0.0005, 0.0576]], heart, 12); turned(o, 0.016, 0.006, [[0.007, 0.0572], [0.0005, 0.0575]], heart, 10); } } else turned(o, 0, 0, [[0.03, 0.028], [0.0005, 0.0282]], dye.of('#4a2a18'), 16);
-      rod(o, [[-0.02, 0.0145, 0.052, 0.0022], [0.045, 0.0145, 0.044, 0.0022]], dye.of('#b9bfc2'), 5); lump(o, 0.052, 0.0145, 0.043, 0.009, 0.0022, 0.006, dye.of('#b9bfc2'), 3, 8); return;
+      return;
     }
     if (id === 'kopi') {
       const plate = dye.of('#efe9da'), grounds = dye.of('#1a0e08');
-      turned(o, 0, 0, [[0.03, 0], [0.058, 0.007], [0.062, 0.011], [0.056, 0.01], [0.0005, 0.005]], plate, 22);
+      if (under) { turned(o, 0, 0, [[0.03, 0], [0.058, 0.007], [0.062, 0.011], [0.056, 0.01], [0.0005, 0.005]], plate, 22); rod(o, [[0.034, 0.012, 0.03, 0.0022], [0.052, 0.014, -0.012, 0.0022]], dye.of('#b9bfc2'), 5); }
+      if (!up) return;
       turned(o, 0, 0, [[0.026, 0.008], [0.028, 0.012], [0.028, 0.02]], grounds, 16); if (left) { turned(o, 0, 0, [[0.028, 0.02], [0.032, 0.072]], full, 16); turned(o, 0, 0, [[0.032, 0.072], [0.0005, 0.072]], dye.of('#4a2a18'), 16); }
-      turned(o, 0, 0, [[0.0325, 0.074], [0.0338, 0.088], [0.031, 0.088], [0.0302, 0.074]], glass, 16); rod(o, [[0.034, 0.012, 0.03, 0.0022], [0.052, 0.014, -0.012, 0.0022]], dye.of('#b9bfc2'), 5); return;
+      turned(o, 0, 0, [[0.0325, 0.074], [0.0338, 0.088], [0.031, 0.088], [0.0302, 0.074]], glass, 16); return;
     }
     turned(o, 0, 0, [[0.03, 0], [0.032, 0.006]], glass, 16);
     if (left) { turned(o, 0, 0, [[0.032, 0.006], [0.037, 0.1]], full, 16); turned(o, 0, 0, [[0.037, 0.1], [0.0005, 0.1]], full, 16); for (let k = 0; k < 4; k++) lump(o, 0.016 * Math.cos(k * 1.7), 0.1, 0.016 * Math.sin(k * 1.7), 0.011, 0.007, 0.01, glass, 3, 6); }
@@ -330,10 +337,39 @@ export function picture(id) {
 }
 
 /// What stands in town, made with the other places.
-export const TOWN_PROPS = { kios_baju: kiosk, kios_toko: corner, papan_motor: board, parcel };
-/// What is only made once somebody orders it: `food_nasi`, `food_nasi_half`, `food_nasi_done`, `cup_kopi`, `cup_kopi_done`.
+/// A coil of cable, a knot every metre; a grey log the sea has smoothed.
+const coil = () => { const dye = new Dye(), black = dye.of('#24262a'), plug = dye.of('#a9adb0'); return model(dye.list, o => {
+  for (let k = 0; k < 4; k++) rod(o, Array.from({ length: 23 }, (_, i) => { const a = (i + k * 5) / 22 * Math.PI * 2, r = 0.105 + 0.012 * Math.sin(k * 2.3 + i * 0.3); return [Math.cos(a) * r, 0.009 + k * 0.0135 + 0.003 * Math.sin(i * 1.7 + k), Math.sin(a) * r, 0.0068]; }), black, 6);
+  for (const a of [0.7, 2.9, 4.8]) lump(o, Math.cos(a) * 0.106, 0.055, Math.sin(a) * 0.106, 0.014, 0.012, 0.014, black, 4, 8); rod(o, [[0.1, 0.05, 0.03, 0.007], [0.15, 0.03, 0.05, 0.0095], [0.19, 0.012, 0.06, 0.0095]], plug, 8);
+}); };
+const driftwood = () => { const dye = new Dye(), grey = dye.of('#a59c8e'), pale = dye.of('#c3baa9'), dark = dye.of('#7d7468'); return model(dye.list, o => {
+  rod(o, [[-0.37, 0.05, 0.02, 0.03], [-0.3, 0.052, 0.012, 0.046], [-0.12, 0.05, -0.012, 0.05], [0.08, 0.054, -0.02, 0.047], [0.25, 0.052, 0.004, 0.05], [0.34, 0.05, 0.016, 0.042], [0.37, 0.05, 0.02, 0.03]], grey, 12);
+  rod(o, [[0.04, 0.07, -0.03, 0.022], [0.09, 0.1, -0.09, 0.015], [0.11, 0.118, -0.13, 0.008]], grey, 8); for (const [x, z] of [[-0.2, 0.034], [0.02, 0.026], [0.2, 0.036]]) lump(o, x, 0.075, z, 0.07, 0.006, 0.006, dark, 3, 7); for (const x of [-0.372, 0.372]) lump(o, x, 0.05, 0.02, 0.004, 0.026, 0.026, pale, 3, 10);
+}); };
+/// The gate of a subak channel, stood in its bank: two posts, boards that slide between them, and the leaf that jams it.
+const gate = () => { const dye = new Dye(), wood = dye.of('#5f4732'), pale = dye.of('#86694a'), planks = ['#75593d', '#7d6145', '#6c5239', '#806548'].map(c => dye.of(c)), stone = dye.of('#8b887e'), moss = dye.of('#6c7752'), leaf = dye.of('#5d9a3a'), rib = dye.of('#b3c46a'), dry = dye.of('#a88f4c'); return model(dye.list, o => {
+  for (const x of [-0.45, 0.45]) { brick(o, x - 0.052, x + 0.052, -0.9, 1.0, -0.052, 0.052, wood); brick(o, x - 0.095, x + 0.095, -0.9, 0.16, -0.12, 0.3, stone); lump(o, x, 0.155, 0.09, 0.085, 0.022, 0.19, moss, 4, 10); }
+  brick(o, -0.6, 0.6, 1.0, 1.1, -0.062, 0.062, pale); brick(o, -0.4, 0.4, 0.64, 0.7, -0.034, 0.034, pale); rod(o, [[0, 0.6, 0, 0.02], [0, 1.0, 0, 0.02]], wood, 8);
+  planks.forEach((c, k) => brick(o, -0.392 + k * 0.197, -0.204 + k * 0.197, -0.7, 0.58 + 0.014 * (k % 2) - 0.02 * (k === 3), -0.021, 0.021, c));
+  for (const x of [-0.45, 0.45]) for (const z of [-0.053, 0.053]) lump(o, x, 1.05, z * 1.2, 0.011, 0.011, 0.006, wood, 3, 8);
+  sheet(o, (u, v) => { const w = 0.15 * Math.pow(Math.sin(Math.PI * (0.04 + 0.92 * u)), 0.6), s = v - 0.5; return [0.62 - 1.05 * u, 0.42 - 0.62 * u * u + 0.16 * Math.sin(u * 3) + s * w * 1.5, 0.075 + 0.16 * Math.sin(u * 2.6) + 0.1 * Math.abs(s) * w * 8 * 0.5]; }, 14, 6, (u, v) => (Math.abs(v - 0.5) < 0.1 ? rib : u > 0.86 || Math.abs(v - 0.5) > 0.42 && u % 0.3 > 0.2 ? dry : leaf));
+}); };
+/// What one who fishes from the beach carries: woven bamboo, a handle over it, a bit of net and its floats.
+const creel = () => { const dye = new Dye(), cane = dye.of('#b08b52'), split = dye.of('#c9a86a'), dark = dye.of('#7d5d33'), nets = [dye.of('#3f7d6a'), dye.of('#2f6152')], float = dye.of('#e0632d'), white = dye.of('#e8e3d4'); return model(dye.list, o => {
+  const girth = y => 0.205 + 0.055 * Math.sin(Math.min(1, y / 0.33) * 1.9); turned(o, 0, 0, [[0, 0.012], [0.19, 0.012], [girth(0), 0], [girth(0.08), 0.08], [girth(0.17), 0.17], [girth(0.26), 0.26], [girth(0.33), 0.33], [girth(0.33) - 0.012, 0.33], [girth(0.2) - 0.012, 0.2], [0, 0.18]], cane, 22);
+  for (let r = 0; r < 7; r++) { const y = 0.025 + r * 0.045; rod(o, Array.from({ length: 45 }, (_, k) => { const a = k / 44 * Math.PI * 2, d = girth(y) + 0.0035 * Math.sin(a * 11 + r * Math.PI); return [Math.cos(a) * d, y, Math.sin(a) * d, 0.0085]; }), r % 2 ? split : cane, 4); }
+  for (let k = 0; k < 22; k++) { const a = (k + 0.5) / 22 * Math.PI * 2; rod(o, [0, 0.11, 0.22, 0.33].map(y => [Math.cos(a) * (girth(y) + 0.003), y, Math.sin(a) * (girth(y) + 0.003), 0.0055]), dark, 4); }
+  rod(o, Array.from({ length: 29 }, (_, k) => { const a = k / 28 * Math.PI * 2; return [Math.cos(a) * girth(0.33), 0.335, Math.sin(a) * girth(0.33), 0.0125]; }), dark, 7);
+  for (const z of [-0.008, 0.008]) rod(o, Array.from({ length: 17 }, (_, k) => { const a = k / 16 * Math.PI; return [Math.cos(a) * 0.248, 0.24 + Math.pow(Math.sin(a), 0.7) * 0.44, z + 0.004 * Math.sin(k * 1.7), 0.0095]; }), split, 7);
+  sheet(o, (u, v) => { const a = u * Math.PI * 2, r = 0.232 * v, y = 0.335 - 0.05 * v * v + 0.022 * Math.sin(a * 3 + v * 5) * (1 - v * 0.5) + 0.012 * Math.sin(a * 7 - v * 9); return [Math.cos(a) * r, y, Math.sin(a) * r]; }, 30, 8, (u, v) => nets[(Math.floor(u * 30) + Math.floor(v * 8)) % 2]);
+  for (const [x, y, z, c] of [[0.09, 0.36, 0.06, float], [-0.07, 0.355, -0.1, white]]) lump(o, x, y, z, 0.036, 0.03, 0.036, c, 7, 12);
+  sheet(o, (u, v) => { const a = 2.2 + (v - 0.5) * 0.7, out = u < 0.3 ? 0.2 + u * 0.26 : 0.278 + 0.012 * Math.sin(v * 9), y = u < 0.3 ? 0.33 + 0.035 * Math.sin(u / 0.3 * Math.PI) : 0.33 - (u - 0.3) * 0.3; return [Math.cos(a) * out, y, Math.sin(a) * out]; }, 8, 6, (u, v) => nets[(Math.floor(u * 8) + Math.floor(v * 6)) % 2]);
+}); };
+export const TOWN_PROPS = { kios_baju: kiosk, kios_toko: corner, papan_motor: board, parcel, cable: coil, driftwood, sluice: gate, basket: creel };
+/// What is only made once somebody orders it: `food_nasi`, `food_nasi_half`, `food_nasi_done`, `cup_kopi`, `cup_kopi_done`,
+/// and, while one drinks, `cup_kopi_up` and `cup_kopi_under`.
 export function ware(name) {
-  const [, kind, id, state] = /^(food|cup)_([a-z]+?)(?:_(half|done))?$/.exec(name) || [];
+  const [, kind, id, state, only] = /^(food|cup)_([a-z]+?)(?:_(half|done))?(?:_(up|under))?$/.exec(name) || [];
   if (kind === 'food' && DISHES[id]) return dish(id, state === 'half' ? 0.5 : state === 'done' ? 0 : 1);
-  return kind === 'cup' && CUPS[id] ? cup(id, state ? 0 : 1) : null;
+  return kind === 'cup' && CUPS[id] ? cup(id, state ? 0 : 1, only) : null;
 }

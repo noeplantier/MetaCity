@@ -55,14 +55,28 @@ function reach(at, v, goal, low, high) {
   return v;
 }
 
+/// The two grips of a scooter whose handlebars are turned by `steer`: ahead, up, to the right. Turned about the steering
+/// axis: the foot of each grip on that axis stays, the rest swings.
+function gripsOf(s, steer) {
+  const [ax, ay, dx, dy] = [s.front[0] + 0.09, 0, -Math.sin(26 * Math.PI / 180), Math.cos(26 * Math.PI / 180)];
+  return [1, -1].map(side => {
+    const x = s.grip[0] - ax, y = s.grip[1] - ay, along = x * dx + y * dy, fx = x - dx * along, fy = y - dy * along, z = -side * s.grip[2], c = Math.cos(-steer), n = Math.sin(-steer);
+    return [ax + dx * along + fx * c + dy * z * n, ay + dy * along + fy * c - dx * z * n, z * c + (dx * fy - dy * fx) * n];
+  });
+}
+/// Where those grips are for someone `tall` who sits on it, as their hands want it told (hands.js): for the left and the
+/// right hand, the middle of the grip and the way it goes, towards the thumb.
+export function bars(type, steer = 0, tall = 1) {
+  const s = SCOOTERS[type], [l, r] = gripsOf(s, Math.max(-TURN, Math.min(TURN, steer))).map(([a, up, right]) => [-right / tall, SEAT + (up - s.seat[1]) / tall, (a - s.seat[0]) / tall]), d = r.map((v, i) => v - l[i]), n = Math.hypot(...d), way = d.map(v => v / n);
+  return [[l, way], [r, way.map(v => -v)]];
+}
+
 /// How someone `tall` times the common height, of build `k`, sits on a scooter with its handlebars turned by `steer`.
 function sit(type, steer, tall, k) {
   const s = SCOOTERS[type], base = { ...posture('ride', {}, 0, 0), lean: 0.13 + Math.abs(steer) * 0.3, nod: 0.02 }, spot = (a, up, side) => [side / tall, SEAT + (up - s.seat[1]) / tall, (a - s.seat[0]) / tall];
-  const out = { ...base }, [ax, ay, dx, dy] = [s.front[0] + 0.09, 0, -Math.sin(26 * Math.PI / 180), Math.cos(26 * Math.PI / 180)];
+  const out = { ...base }, grips = gripsOf(s, steer);
   for (const [side, up, away, bend] of [[1, 'al', 'ol', 'el'], [-1, 'ar', 'or', 'er']]) {
-    // the grip, turned about the steering axis: its foot on the axis stays, the rest swings
-    const x = s.grip[0] - ax, y = s.grip[1] - ay, along = x * dx + y * dy, fx = x - dx * along, fy = y - dy * along, z = -side * s.grip[2], c = Math.cos(-steer), n = Math.sin(-steer);
-    const gx = ax + dx * along + fx * c + dy * z * n, gy = ay + dy * along + fy * c - dx * z * n, gz = z * c + (dx * fy - dy * fx) * n;
+    const [gx, gy, gz] = grips[side > 0 ? 0 : 1];
     const at = v => { const { bones } = skeleton({ ...base, [up]: v[0], [away]: v[1], [bend]: v[2] }, 0, k); return place(bones[side > 0 ? 4 : 6], side * (0.19 * k + HAND[0]), HAND[1], HAND[2]); };
     [out[up], out[away], out[bend]] = reach(at, [0.8, 0.3, 0.8], spot(gx - 0.01, gy + 0.03, -gz), [0, -0.3, 0.05], [2, 1.1, 2.2]);
   }

@@ -77,6 +77,13 @@ export class Folk {
     return this.named(who) && who.soul.name ? { name: who.soul.name, role: who.soul.job[0].toUpperCase() + who.soul.job.slice(1), x: p.x, z: p.z, folk: p } : { name: what[0].toUpperCase() + what.slice(1), role: p.local ? 'Du village' : 'De passage', x: p.x, z: p.z, folk: p };
   }
 
+  /// Where they are now; null once they are gone.
+  stands(p) {
+    const st = this.story;
+    if (p.live) return st.lives?.regulars.includes(p.live) ? p.live : null;
+    return p.kind === 'passer' ? st.stage?.company?.strangers().find(q => q.key === p.key) || null : p;
+  }
+
   /// What the button says before speaking.
   label(p) {
     if (p.kind === 'procession') return 'Saluer la procession';

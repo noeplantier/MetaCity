@@ -95,6 +95,7 @@
           "r": 8
         },
         "prop": "basket",
+        "do": "put",
         "text": "Porte le panier jusqu’au marché du soir.",
         "found": "Tu poses le panier sur l’étal. Les fleurs sentent bon. Personne n’achète une offrande : on en reçoit une avec son riz."
       },
@@ -161,6 +162,7 @@
           "r": 9
         },
         "prop": "banner",
+        "do": "look",
         "text": "Va voir le sentier de la plage, à l’ouest.",
         "found": "Des piquets orange barrent un tiers du sentier. Tu notes, tu regardes, sans toucher à rien."
       },

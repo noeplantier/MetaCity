@@ -29,6 +29,7 @@
           "r": 9
         },
         "prop": "sluice",
+        "yaw": -1.18,
         "text": "Trouve le canal du subak.",
         "found": "Une feuille de bananier coince la vanne. Tu la dégages : l’eau repart."
       },
@@ -168,6 +169,7 @@
           "r": 9
         },
         "prop": "board",
+        "do": "put",
         "text": "Apporte la planche au beach club, sur la plage.",
         "found": "Tu poses la planche contre le comptoir du club. La lumière devient dorée."
       },
@@ -240,7 +242,8 @@
           "z": 20,
           "r": 3.5
         },
-        "prop": "offering",
+        "prop": "canang",
+        "do": "put",
         "text": "Pose le canang au pied de la porte fendue.",
         "found": "Tu le déposes sans bruit. Une fumée d’encens monte droit."
       },
@@ -307,6 +310,7 @@
           "r": 4
         },
         "prop": "banner",
+        "do": "look",
         "text": "Place-toi sur le côté de l’allée, à l’ouest, sans couper le passage.",
         "found": "Les parasols passent, puis les gebogan, très droits. Personne n’a eu à s’arrêter."
       },

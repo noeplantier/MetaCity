@@ -1,6 +1,8 @@
 // What people do with their hands: eat, drink, look at a phone, take a picture, pick something up, greet. Each one is a
 // few arm poses worked out so that the palm really gets to the mouth, the chest or the ground, with a beginning, a middle
-// and an end; characters.js blends in and out of them. And the small things they hold, drawn in the palm.
+// and an end; characters.js blends in and out of them. And the small things they hold, drawn in the palm. For whoever
+// stands near, hands.js then takes over the two arms, so that the hand really is on the thing: what the back, the legs and
+// the head do, and when, is here for both.
 
 import { brick, quad } from './shapes.js';
 import { lump, rod, turned } from './refine.js';
@@ -10,10 +12,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { co
 /// The middle of the left palm, on the figure standing with its arms down.
 export const PALM = [0.183, 0.756, 0.053];
 /// A point of a hand once the forearm is turned along its length by `w` and the hand bent by `h` towards the palm (the
-/// shader of characters.js does the same). `side`: 1 the left, -1 the right.
-export function wrist(p, side, w, h) {
+/// shader of characters.js does the same). `side`: 1 the left, -1 the right; `d`: leant towards the thumb.
+export function wrist(p, side, w, h, d = 0) {
   const y = p[1]; let [x, v, z] = [p[0] - side * 0.212, y - 0.845, p[2] - 0.026], c = Math.cos(side * h * ease(0.87, 0.8, y)), n = Math.sin(side * h * ease(0.87, 0.8, y));
-  [x, v] = [c * x + n * v, c * v - n * x]; c = Math.cos(side * w * ease(1.06, 0.85, y)); n = Math.sin(side * w * ease(1.06, 0.85, y));
+  [x, v] = [c * x + n * v, c * v - n * x]; if (d) { c = Math.cos(d * ease(0.87, 0.8, y)); n = Math.sin(d * ease(0.87, 0.8, y)); [v, z] = [c * v + n * z, c * z - n * v]; }
+  c = Math.cos(side * w * ease(1.06, 0.85, y)); n = Math.sin(side * w * ease(1.06, 0.85, y));
   return [c * x + n * z + side * 0.212, v + 0.845, c * z - n * x + 0.026];
 }
 /// Arm forward, arm out, elbow, elbow sideways, forearm turned, wrist bent: found by search, so that the palm is at a place
@@ -40,33 +43,84 @@ const set = (p, side, [a, o, e, b, w, h]) => { p['a' + side] = a; p['o' + side] 
 const between = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 
 /// How long each lasts, in seconds; the others go on until something else is done.
-export const LASTS = { eat: 5.2, dine: 5.2, drink: 3, take: 1.35, photo: 1.1 };
-export const GESTURES = new Set(['type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig']);
+export const LASTS = { eat: 5.2, dine: 5.2, drink: 3.6, take: 1.85, put: 1.85, photo: 1.7, hand: 1.65, gather: 3.7, heave: 2.55 };
+/// A drink, moment by moment. `how`: 'table' it stands there and goes back to its place, 'bag' it comes out of the bag and
+/// goes back in, 'on' it stays in the hand from one sip to the next. k: how much the hand is on it; shut: how closed; held:
+/// it goes with the hand; f: on its way to the lips; up: tipped; out: out of the bag.
+export function sips(s, how = 'on') {
+  if (how === 'table') return { k: ease(0, 0.5, s) - ease(3.12, 3.58, s), shut: ease(0.36, 0.54, s) - ease(3, 3.16, s), held: s > 0.5 && s < 3.08, f: ease(0.55, 1.2, s) - ease(2.35, 3, s), up: ease(1.1, 1.45, s) - ease(2.05, 2.4, s), out: 1 };
+  if (how === 'bag') return { k: ease(0, 0.38, s) - ease(3.08, 3.5, s), shut: ease(0.2, 0.4, s) - ease(3.04, 3.2, s), held: true, f: ease(0.45, 1.12, s) - ease(2.3, 2.95, s), up: ease(1, 1.35, s) - ease(2, 2.32, s), out: ease(0.26, 0.42, s) - ease(2.98, 3.14, s) };
+  const b = s % 9; return { k: 1, shut: 1, held: true, f: ease(0, 0.75, b) - ease(2.3, 3, b), up: ease(0.65, 1.02, b) - ease(1.9, 2.25, b), out: 1 };
+}
+/// A mouthful taken with the fingers, as one eats here, every `long` seconds. dip: the fingers go down into the dish; shut:
+/// they hold something; f: on the way to the lips; full: how much there is between them; off: they leave the lips; chew.
+export function bites(s, long) {
+  const n = Math.floor(s / long), b = s - n * long;
+  return { n, dip: ease(0, 0.14, b) - ease(0.24, 0.42, b), shut: ease(0.1, 0.26, b) - ease(1, 1.12, b), f: ease(0.3, 0.84, b) - ease(1.12, 1.6, b), full: ease(0.14, 0.24, b) - ease(0.92, 1.02, b), off: ease(1.02, 1.12, b), chew: n || b > 1 ? 1 - ease(0.6, 0.85, b) + ease(1, 1.15, b) : 0 };
+}
+/// A plate that is set down, or taken up from a counter (`fetch`). f: over there; k, shut: as for a drink; held: in the hands.
+export function serving(s, fetch) {
+  return fetch ? { f: 1 - ease(0.7, 1.35, s), k: ease(0, 0.55, s), shut: ease(0.5, 0.68, s), held: s > 0.68 } : { f: ease(0.1, 0.74, s), k: 1 - ease(0.95, 1.4, s), shut: 1 - ease(0.8, 0.95, s), held: s < 0.8 };
+}
+/// A dish taken on one's knees from a table beside the chair, and put back at the end. f: 0 there, 1 before one; k: the hand
+/// that fetches it.
+export function fetched(s) { return { f: ease(0.4, 0.95, s) - ease(LASTS.eat - 0.95, LASTS.eat - 0.4, s), k: ease(0, 0.36, s) - ease(0.95, 1.2, s) + ease(LASTS.eat - 1.2, LASTS.eat - 0.95, s) - ease(LASTS.eat - 0.36, LASTS.eat - 0.05, s) }; }
+/// Picking up what lies about, twice, into something beside one. n: which one; f: from the ground to over the bucket; shut:
+/// the fingers hold it; held: there is something in them; k: the hands are at it.
+export function gathering(s) {
+  const t = Math.max(0, s - 0.55), n = Math.min(1, Math.floor(t / 1.25)), b = t - n * 1.25;
+  return { n, k: ease(0.05, 0.55, s) - ease(3.05, 3.5, s), f: ease(0.38, 0.8, b) - (n ? 0 : ease(0.98, 1.24, b)), shut: ease(0.1, 0.3, b) - ease(0.86, 0.96, b), held: b > 0.24 && b < 0.9 };
+}
+/// How deep one goes down for something `low` metres from the ground, so that it is just within the arm's reach: 0 leaning
+/// over it, 1 on one's heels.
+export const depth = low => 1 - clamp((low - 0.06) / 0.92, 0, 1) ** 1.365;
+/// How much lower the hips are on knees bent that deep, and how far one bows from there to have both hands `away` metres
+/// ahead, `up` metres above the ground: no more than it takes.
+const sunk = q => 0.4 * (1 - Math.cos(1.9 * q)) + 0.42 * (1 - Math.cos(0.4 * q));
+export function bow(away, up, q = 0) { let l = 0.1; while (l < 1.05 && Math.hypot(1.02 + 0.36 * Math.cos(l) - up - sunk(q), away - 0.36 * Math.sin(l)) > 0.585) l += 0.03; return l; }
+/// A glass is brought in one hand, a plate in both.
+export const single = a => !!a?.hold && !a.wide && !/plate|food/.test(a.hold);
+export const GESTURES = new Set(['hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig']);
 
-/// Fills posture `p`. `s`: seconds since it began, `t`: a clock that is never quite the same for two people.
-export function gesture(p, state, s, t) {
-  const sin = Math.sin;
+/// Fills posture `p`. `s`: seconds since it began, `t`: a clock that is never quite the same for two people, `a`: who does it,
+/// for what lies before them (characters.js).
+export function gesture(p, state, s, t, a = null) {
+  const sin = Math.sin, far = q => Math.hypot(q.x - a.x, q.z - a.z), over = (d, from, least) => clamp(least + (d - from) * 1.15, 0.05, 0.62);      // how far one leans over a table for something `d` away
   if (state === 'eat') {                                              // the plate in the left hand; with the right one, as one eats in Bali
-    const beat = s % 1.7, f = ease(0, 0.5, beat) - ease(0.78, 1.25, beat);
-    set(p, 'l', ARMS.plate); set(p, 'r', between(ARMS.cup, ARMS.mouth, f)); p.nod = 0.3 - 0.2 * f + 0.025 * sin(t * 7) * (1 - f); p.lean = 0.05;
+    const plate = !a?.hold || /plate|food/.test(a.hold), own = a?.plate, e = own ? fetched(s) : null, { f, chew } = own ? bites(Math.max(0, s - 1), 1.6) : bites(s, 1.7), out = own ? 1 - e.f : 0;
+    if (plate) set(p, 'l', ARMS.plate); set(p, 'r', between(ARMS.cup, ARMS.mouth, f)); p.nod = 0.3 - 0.2 * f + 0.02 * sin(t * 7) * chew; p.lean = 0.05 + 0.16 * out;
+    p.fed = f; p.chew = chew * (1 - out);
+    if (own) { p.twist = (own.left ? 0.4 : -0.4) * out; p.side = (own.left ? 0.16 : -0.16) * out; p.turn = (own.left ? 0.35 : -0.35) * out; p.up = 0.4 * out; }
   } else if (state === 'dine') {                                      // at a table: the dish stays on it, the left hand rests beside it
-    const beat = s % 1.73, f = ease(0.35, 0.85, beat) - ease(1.1, 1.6, beat), pinch = ease(0, 0.2, beat) - ease(0.2, 0.4, beat);
-    set(p, 'l', ARMS.table); set(p, 'r', between(ARMS.dish, ARMS.mouth, f)); p.ar -= 0.07 * pinch; p.lean = 0.17 - 0.06 * f; p.nod = 0.27 - 0.16 * f + 0.022 * sin(t * 7) * (1 - f);
+    const { f, dip: pinch, chew } = bites(s, 1.73);
+    set(p, 'l', ARMS.table); set(p, 'r', between(ARMS.dish, ARMS.mouth, f)); p.ar -= 0.07 * pinch; const lean = over(a?.dish ? far(a.dish) : a?.reach ?? 0.43, 0.43, 0.17); p.lean = lean - (0.03 + 0.5 * Math.max(0, lean - 0.2)) * f; p.nod = 0.27 - 0.16 * f + 0.02 * sin(t * 7) * chew; p.fed = f; p.chew = chew;
   } else if (state === 'type') {                                      // both hands over the keys, a pause now and then to read what came out
     const read = ease(0.55, 0.9, sin(t * 0.43)), tap = side => 0.028 * Math.max(0, sin(t * (side > 0 ? 9.7 : 11.3) + side)) * (1 - read);
     set(p, 'l', ARMS.dish); set(p, 'r', ARMS.dish); p.al += 0.06 + tap(1); p.ar += 0.06 + tap(-1); p.bl += 0.12; p.br += 0.12; p.lean = 0.13 + 0.05 * read; p.nod = 0.2 - 0.05 * read; p.turn = 0.05 * sin(t * 0.31);
   } else if (state === 'sing') {                                      // the microphone before the lips, the other hand marks the time
     set(p, 'r', ARMS.glass); p.ar -= 0.1; p.er -= 0.12; set(p, 'l', between(ARMS.rest, ARMS.open, 0.35 + 0.35 * sin(t * 1.15))); p.lean = -0.03 + 0.03 * sin(t * 1.15); p.side += 0.05 * sin(t * 1.15); p.nod = -0.05 + 0.05 * sin(t * 2.3); p.turn = 0.16 * sin(t * 0.4);
   } else if (state === 'drink') {
-    const f = ease(0, 0.6, s) - ease(2.2, 2.8, s), up = ease(0.5, 0.9, s) - ease(1.9, 2.3, s);
-    set(p, 'r', between(ARMS.cup, ARMS.glass, f)); p.nod = 0.06 - 0.26 * up; p.lean = -0.03 * up; p.tip = up;
+    const { f, up, k } = sips(s, a?.cup ? 'table' : a?.bag ? 'bag' : 'on'), low = a?.cup || a?.board ? 1 : 0;
+    const straw = /glass|jeruk|kopisusu|kelapa/.test(a?.cup?.name || a?.hold), bottle = /bottle/.test(a?.hold);      // one bends to a straw, and leans back with a bottle
+    const side = a?.cup?.left ? 'l' : 'r', beside = a?.sits?.back && a?.cup ? (a.cup.left ? 1 : -1) : 0, there = low * k * (1 - f), lean = beside ? 0.12 : a?.cup ? over(far(a.cup), 0.555, 0.19) : over((a?.reach ?? 0.43) + 0.07, 0.5, 0.19);
+    set(p, side, between(ARMS.cup, ARMS.glass, f)); p.nod = 0.06 + 0.16 * there + (straw ? 0.08 : bottle ? -0.36 : -0.2) * up; p.lean = lean * there + (straw ? 0.02 : -0.03) * up; p.tip = straw ? 0 : up; p.fed = f;
+    if (beside) { p.twist = 0.32 * beside * there; p.side = 0.14 * beside * there; p.turn = 0.34 * beside * there; p.up = there; }       // from a low table beside the chair, one sits up for it
   } else if (state === 'phone') {                                     // read in one hand, the other thumb now and then
-    set(p, 'r', ARMS.phone); set(p, 'l', between(ARMS.rest, ARMS.tap, 0.93 + 0.05 * sin(t * 5.1) * ease(0, 0.5, sin(t * 0.7)))); p.nod = 0.42 - 0.3 * ease(0.93, 0.99, sin(t * 0.41)); p.turn = 0.05 * sin(t * 0.5);
+    set(p, 'r', ARMS.phone); set(p, 'l', between(ARMS.rest, ARMS.tap, 0.93 + 0.05 * sin(t * 5.1) * ease(0, 0.5, sin(t * 0.7)))); p.nod = 0.36 - 0.3 * ease(0.93, 0.99, sin(t * 0.41)); p.turn = -0.12 + 0.05 * sin(t * 0.5);
   } else if (state === 'photo') {
-    set(p, 'r', ARMS.eyes); set(p, 'l', ARMS.eyes); p.nod = 0.02;
-  } else if (state === 'take') {                                      // down on bent knees, the back following, one hand to the ground
-    const f = ease(0, 0.5, s) - ease(0.75, 1.3, s);
-    p.lean = 1.15 * f; p.tl = 1.32 * f; p.kl = 1.78 * f + 0.03; p.tr = 1.12 * f; p.kr = 1.8 * f + 0.03; set(p, 'r', between(ARMS.rest, ARMS.down, f)); p.al = 0.35 * f; p.el = 0.2 + 0.6 * f; p.nod = 0.25 * f; p.out = 0.16;
+    set(p, 'r', ARMS.eyes); set(p, 'l', a ? ARMS.rest : ARMS.eyes); p.nod = 0.06; p.lean = -0.02;
+  } else if (state === 'gather') {                                    // on one's heels for a while, turning from what lies there to the bucket
+    const e = gathering(s), f = ease(0, 0.55, s) - ease(3.05, 3.6, s), q = f * depth(0.08); set(p, 'r', between(ARMS.rest, ARMS.down, f)); p.al = 0.35 * f; p.el = 0.2 + 0.6 * f;
+    p.lean = (0.3 + depth(0.08)) * f - 0.16 * e.f * f; p.tl = 1.9 * q; p.kl = 2.3 * q + 0.03; p.tr = 1.75 * q; p.kr = 2.21 * q + 0.03; p.out = 0.16; p.nod = 0.05 * f; p.turn = (0.3 * e.f - 0.12) * f; p.twist = (0.16 * e.f - 0.06) * f;
+  } else if (state === 'heave') {                                     // a boat to be pushed: low, long steps, straight arms
+    const f = ease(0, 0.5, s) - ease(2.05, 2.5, s), w = 0.4 + ease(0.5, 2.05, s) * 4.6, c = Math.cos(w), up = Math.max(0, sin(w)), down = Math.max(0, -sin(w)), arms = between(ARMS.rest, ARMS.push, f); set(p, 'r', arms); set(p, 'l', arms);
+    p.lean = 0.62 * f; p.nod = -0.32 * f; p.tl = (0.34 + 0.5 * c) * f; p.tr = (0.34 - 0.5 * c) * f; p.kl = 0.03 + (0.32 + 0.2 * c + 0.45 * down) * f; p.kr = 0.03 + (0.32 - 0.2 * c + 0.45 * up) * f; p.out = 0.12;
+  } else if (state === 'take' || state === 'put') {                   // down on bent knees, the back following, one hand to the ground; the same backwards
+    if (state === 'put') s = LASTS.put - s;
+    const f = ease(0, 0.5, s) - ease(0.75, 1.35, s), q = depth(a?.low ?? 0.05), deep = q * f;
+    p.lean = (0.3 + q) * f; p.tl = 1.9 * deep; p.kl = 2.3 * deep + 0.03; p.tr = 1.75 * deep; p.kr = 2.21 * deep + 0.03; set(p, 'r', between(ARMS.rest, ARMS.down, f)); p.al = 0.35 * f; p.el = 0.2 + 0.6 * f; p.nod = 0.25 * f - 0.2 * deep; p.out = 0.16 + 0.17 * deep;      // the knees apart, for the arms to go between them
+  } else if (state === 'hand') {                                      // something goes from one to the other
+    const f = ease(0, 0.5, s) - ease(0.75, 1.35, s); set(p, 'r', ARMS.box); set(p, 'l', ARMS.box); p.ar += 0.35 * f; p.al += 0.35 * f; p.lean = 0.03 + 0.12 * f; p.nod = 0.1 + 0.06 * f;
   } else if (state === 'hail') {                                      // a hand up, open, that swings from the elbow
     set(p, 'r', ARMS.wave); p.br += 0.2 * sin(s * 8.5); p.or += 0.05 * sin(s * 8.5 - 0.5); p.turn = -0.06;
   } else if (state === 'listen') {                                    // hands together before one, or hanging; the head follows what is said
@@ -100,8 +154,9 @@ export function gesture(p, state, s, t) {
     const c = s % 3.1, in_ = ease(0, 0.55, c) - ease(0.9, 1.5, c), up = ease(0.95, 1.6, c) - ease(2.1, 2.9, c), cast = ease(1.45, 1.85, c) - ease(2.15, 3, c);
     set(p, 'r', ARMS.low); set(p, 'l', ARMS.high); p.lean = 0.3 + 0.24 * in_ - 0.1 * up; p.nod = 0.22; p.twist = 0.55 * cast; p.turn = 0.2 * cast; p.ar += 0.1 * in_ + 0.5 * up; p.er += 0.25 * up; p.al -= 0.12 * in_ - 0.3 * up; p.or += 0.1 * cast;
     p.tl = 0.42 + 0.12 * in_; p.kl = 0.5 + 0.16 * in_; p.tr = 0.02; p.kr = 0.3 + 0.1 * in_; p.out = 0.17;
-  } else if (state === 'traystill') {                                 // a plate about to be set down
-    set(p, 'r', ARMS.rest); set(p, 'l', ARMS.plate); const f = ease(0.5, 1.2, s) - ease(1.7, 2.3, s); p.lean = 0.3 * f; p.nod = 0.12 + 0.12 * f; p.al += 0.35 * f; p.el -= 0.2 * f;
+  } else if (state === 'traystill') {                                 // a plate set down, or taken from the counter
+    const e = serving(s, a?.fetch), f = Math.min(e.f, e.k), up = a?.low ?? 0.76, deep = up < 0.6 ? depth(up) : 0, q = deep * f;
+    const one = single(a); set(p, 'r', ARMS.box); set(p, 'l', one ? ARMS.rest : ARMS.box); p.lean = bow(a?.at ? far(a.at) : 0.5, up, deep) * f; p.nod = 0.1 + 0.12 * f - 0.15 * q; p.ar = 0.01 + 0.5 * f; p.al = one ? 0.03 + 0.2 * f : p.ar; if (q) { p.tl = 1.9 * q; p.kl = 2.3 * q + 0.03; p.tr = 1.75 * q; p.kr = 2.21 * q + 0.03; p.out = 0.16; }
   } else {                                                            // palms joined, a small bow of the head: om swastyastu
     set(p, 'r', ARMS.palms); set(p, 'l', ARMS.palms); const bow = ease(0.15, 0.5, s) - ease(0.85, 1.25, s); p.nod = 0.06 + 0.2 * bow; p.lean = 0.02 + 0.07 * bow;
   }
@@ -125,13 +180,17 @@ const phone = () => model([DARK, SCREEN, [0.86, 0.9, 0.92]], o => {
   lump(o, -0.02, 0.058, -0.006, 0.009, 0.009, 0.003, 0, 3, 8);
 });
 const glass = () => model([GLASS, ORANGE, STRAW], o => { turned(o, 0, 0, [[0.027, -0.055], [0.029, -0.05], [0.032, 0.035]], 1, 12); turned(o, 0, 0, [[0.0325, 0.03], [0.034, 0.058], [0.031, 0.056], [0.0305, 0.032]], 0, 12); rod(o, [[0.01, -0.02, 0, 0.0028], [0.024, 0.1, 0.004, 0.0028]], 2, 5); });
-const bottle = () => model([CLEAR, CAP, WHITE], o => { turned(o, 0, 0, [[0.029, -0.085], [0.031, -0.08], [0.031, 0.05], [0.026, 0.072], [0.012, 0.094], [0.012, 0.104]], 0, 12); turned(o, 0, 0, [[0.0318, -0.03], [0.0318, 0.025]], 2, 12); turned(o, 0, 0, [[0.0145, 0.102], [0.0145, 0.118], [0.004, 0.12]], 1, 10); });
+const bottle = () => model([CLEAR, CAP, WHITE], o => { turned(o, 0, 0, [[0.029, -0.085], [0.031, -0.08], [0.031, 0.05], [0.026, 0.072], [0.012, 0.094], [0.012, 0.104]], 0, 12); turned(o, 0, 0, [[0.0318, -0.03], [0.0318, 0.025]], 2, 12); turned(o, 0, 0, [[0.0135, 0.094], [0.0135, 0.097], [0.012, 0.098]], 1, 10); });
 const plate = () => model([LEAF, RICE, CHILLI, GREEN, [0.5, 0.3, 0.14]], o => { turned(o, 0, 0, [[0.05, 0], [0.1, 0.012], [0.112, 0.02], [0.1, 0.019], [0.05, 0.008], [0.002, 0.008]], 0, 18); lump(o, 0, 0.022, 0, 0.045, 0.026, 0.045, 1, 5, 10); lump(o, 0.058, 0.02, 0.02, 0.024, 0.012, 0.02, 4, 4, 8); lump(o, -0.055, 0.019, 0.025, 0.024, 0.01, 0.022, 3, 4, 8); lump(o, 0.005, 0.02, -0.06, 0.022, 0.01, 0.015, 2, 4, 8); });
 /// A broom as they are here: a bundle of palm ribs tied to a long handle. It stands on its bristles, the handle up.
 const broom = () => model([[0.52, 0.37, 0.2], [0.7, 0.55, 0.3], [0.62, 0.16, 0.12]], o => {
   rod(o, [[0, 0.34, 0, 0.013], [0.004, 1.42, 0, 0.011]], 0, 6); turned(o, 0, 0, [[0.024, 0.3], [0.026, 0.36], [0.016, 0.42]], 2, 8);
   for (let k = 0; k < 15; k++) { const a = k * 2.4, w = 0.35 + 0.65 * (k % 5) / 4; rod(o, [[0.012 * Math.cos(a), 0.37, 0.01 * Math.sin(a), 0.0055], [0.1 * w * Math.cos(a), 0.005, 0.045 * w * Math.sin(a), 0.0035]], 1, 4); }
 });
+/// What two fingers and a thumb take from a dish: rice pressed together, a little of the rest.
+const bite = () => model([RICE, CHILLI, GREEN], o => { lump(o, 0, 0, 0, 0.0085, 0.0075, 0.0095, 0, 5, 8); lump(o, 0.004, 0.005, 0.002, 0.004, 0.0025, 0.004, 1, 3, 6); lump(o, -0.004, 0.0045, -0.003, 0.0045, 0.002, 0.003, 2, 3, 6); });
+/// What the sea leaves on a beach: a cap, a bit of net.
+const scrap = () => model([[0.16, 0.4, 0.66], [0.3, 0.46, 0.34]], o => { turned(o, 0, 0, [[0, -0.007], [0.014, -0.007], [0.0155, 0.004], [0.013, 0.007], [0, 0.007]], 0, 12); rod(o, [[-0.012, -0.004, 0.006, 0.0025], [0.002, -0.013, 0.013, 0.0025], [0.013, -0.02, 0.004, 0.002], [0.004, -0.034, -0.004, 0.002]], 1, 5); });
 const fruit = () => model([[0.36, 0.1, 0.2], GREEN], o => { lump(o, 0, 0, 0, 0.031, 0.029, 0.031, 0, 6, 10); lump(o, 0, 0.029, 0, 0.015, 0.005, 0.015, 1, 3, 6); });
 /// A spade: its blade at the origin, the handle up.
 const spade = () => model([[0.46, 0.32, 0.18], [0.36, 0.37, 0.39], [0.62, 0.55, 0.42]], o => {
@@ -160,7 +219,7 @@ const laptop = () => model([[0.5, 0.52, 0.55], [0.12, 0.13, 0.15], [0.09, 0.12, 
 });
 /// A microphone, its head up.
 const mic = () => model([[0.1, 0.1, 0.11], [0.62, 0.63, 0.65]], o => { turned(o, 0, 0, [[0.011, -0.1], [0.0135, -0.02], [0.018, 0.045], [0.021, 0.055]], 0, 12); lump(o, 0, 0.075, 0, 0.0255, 0.028, 0.0255, 1, 7, 12); });
-export const HELD_PROPS = { hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_broom: broom };
+export const HELD_PROPS = { hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_bite: bite, hold_scrap: scrap, hold_broom: broom };
 
 /// What is lifted: a bar lies across both palms, a dumbbell in each.
 function weights(a) {
@@ -169,15 +228,21 @@ function weights(a) {
   return [r, l].map(([x, y, z]) => ({ name: a.hold, x, y, z, yaw: a.heading }));
 }
 
-/// The things to draw, once the crew has said where the palms are (`a.palm`, right and left).
+/// How a thing whose own axes are X, Y and Z is turned, as the layer that draws it wants it told (models.js).
+const told = ({ X, Y, Z }) => { const s = Math.sign(X[1]); return Math.abs(X[1]) > 0.9995 ? { roll: s * Math.PI / 2, pitch: 0, yaw: Math.atan2(-s * Y[2], -s * Y[0]) } : { roll: Math.asin(X[1]), pitch: Math.atan2(-Z[1], Y[1]), yaw: Math.atan2(X[2], X[0]) }; };
+
+/// The things to draw, once the crew has said where they are (`a.things`, hands.js) or, further off, where the palms are
+/// (`a.palm`, right and left).
 export function held(actors) {
   const out = [];
   for (const a of actors) {
-    if (!a.hold || !a.palm) continue;
+    if (a.things) for (const t of a.things) out.push({ name: t.name, x: t.at[0], y: t.at[1], z: t.at[2], scale: t.scale, ...(t.X ? told(t) : { yaw: t.yaw }) });
+    if (a.at?.name && !a.placed && a.state !== 'heave') { const s = a.phase || 0; if (a.state === 'put' ? s > 1.1 : a.state !== 'take' || s < 0.7) out.push({ name: a.at.name, x: a.at.x, y: a.at.y, z: a.at.z, yaw: a.at.yaw }); }      // the hands are not drawn yet
+    if (!a.hold || !a.palm || a.placed || a.done) continue;
     if (a.hold === 'play_rod') { out.push({ name: a.hold, x: a.x, z: a.z, yaw: a.heading }); continue; }      // it stands as whoever fishes does
     if (/^(bar|bell)_|^gym_latbar$|^hold_paddle$/.test(a.hold)) { out.push(...weights(a)); continue; }
     if (a.hold === 'hold_laptop') { const d = 0.42; out.push({ name: a.hold, x: a.x + Math.sin(a.heading) * d, y: (a.palm.ground ?? 0) + (a.board ?? 0.745), z: a.z - Math.cos(a.heading) * d, yaw: a.heading }); continue; }      // on the table before whoever types
-    const plate = a.hold === 'hold_plate', [x, y, z] = a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
+    const plate = /^(hold_plate|food_)/.test(a.hold), served = a.state === 'tray' || a.state === 'traystill', [x, y, z] = plate && served ? a.palm[0].map((v, i) => (v + a.palm[1][i]) / 2) : a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
     if (a.hold === 'parcel') {                                         // between the two hands, turned as whoever carries it
       const [r, l] = a.palm; out.push({ name: a.hold, x: (r[0] + l[0]) / 2 + fx * 0.05, y: (r[1] + l[1]) / 2 - 0.1, z: (r[2] + l[2]) / 2 + fz * 0.05, yaw: a.heading });
       continue;

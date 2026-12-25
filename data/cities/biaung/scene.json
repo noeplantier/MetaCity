@@ -99,7 +99,7 @@
         ["bench_bamboo", 104.03, -117.94, 0.06],
         ["fence_pallet", 101.83, -117.67, -2.01],
         ["fence_pallet", 103.94, -113.25, -2.01],
-        ["surf_painted", 102.98, -115.67, -2.01],
+        ["surf_painted", 102.98, -115.67, -2.01, null, { "sign": "putin" }],
         ["signpost", 107.07, -108.76, -0.44],
         ["song_corner", 109.3, -108.49, -2.8],
         ["fence_picket", 109.27, -105.05, -0.44],
@@ -197,7 +197,7 @@
   "spots": [
     ["@@seats", "putin"],
     ["putin", ["sell", "phone", "drink"], 108.34, -124.25, 2.7, { "fixed": true, "who": ["olin"], "me": "Je fais quatre cafés et une addition. L’addition, c’est le plus long", "they": "tient le comptoir" }],
-    ["putin", ["serve"], 111.64, -123.82, -0.44, { "counter": true, "who": ["okap", "redo"] }],
+    ["putin", ["serve"], 111.64, -123.82, -0.44, { "counter": 1.045, "who": ["okap", "redo"] }],
     ["putin", ["serve"], 108.43, -118.7, 2.7, { "who": ["okap", "redo"] }],
     ["putin", ["serve"], 112.65, -119.82, 2.7, { "who": ["okap", "redo"] }],
     ["putin", ["serve"], 107.93, -113.7, 2.7, { "who": ["okap", "redo"] }],

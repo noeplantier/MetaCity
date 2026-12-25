@@ -3,13 +3,15 @@
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
 import { EASY, RUN, Steps, stride, strideLength } from './gait.js';
-import { ARMS, GESTURES, PALM, gesture, speaking, wrist } from './gestures.js';
+import { ARMS, GESTURES, PALM, gesture, single, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
 import { TRAINING, train } from './training.js';
-import { PILLION, seated } from './riding.js';
+import { PILLION, bars, seated } from './riding.js';
 import { paintOf } from './features.js';
+import { FINGERS_GLSL, packed } from './fingers.js';
+import { Hands } from './hands.js';
 import { cutOf, growHair } from './hair.js';
 import { headwear } from './headwear.js';
 
@@ -52,7 +54,7 @@ function palette(t) {
 // Lengths are in hundredths of the person's height. x is to its right, y up, z ahead.
 
 const THIGH = 24, SHIN = 24, ANKLE = 4, UPPER = 17, FORE = 16, TRUNK = 29, NECK = 41.5, HEAD_R = 6.9, HIP = 5, SHOULDER = 12.5;
-const SLEEVE = { tee: 11, shirt: 26, kebaya: 33, bare: 0 };
+const SLEEVE = { tee: 11, shirt: 26, sweat: 33, kebaya: 33, bare: 0 };
 
 // the camera around the body: cosine and sine of its angle from the front (0: seen from the front)
 let C = 1, S = 0;
@@ -1008,13 +1010,13 @@ export function painted(look, body) {
 /// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
 export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
-  const wear = {};
+  const wear = {}, knit = look.topKind === 'sweat';
   if (look.topKind !== 'bare') wear.top = {
-    from: look.bottomKind === 'sarong' ? 0.95 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : 0.9, open: look.topKind === 'tee' ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print ? BATIK : CLOTH, colour: top,
+    from: look.bottomKind === 'sarong' ? 0.95 : knit ? 0.92 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : knit ? 0.888 : 0.9, rib: knit, open: look.topKind === 'tee' || knit ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print ? BATIK : CLOTH, colour: top,
     width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
   };
   if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
-  else if (look.bottomKind === 'trousers') wear.pants = { y0: 0.09, y1: 1.03, mat: CLOTH, colour: bottom };
+  else if (look.bottomKind === 'trousers') wear.pants = { y0: 0.09, y1: 1.03, mat: CLOTH, colour: bottom, denim: !!look.denim };
   if (look.bottomKind === 'sarong') {
     wear.wraps = [{ y0: 0.125, y1: 1.005, rx: woman ? 0.14 : 0.146, rz: 0.106, more: 0, mat: look.pattern ?? CLOTH, colour: bottom }];
     if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
@@ -1029,7 +1031,7 @@ export function npcBody(look, mobile, fine = false) {
 function sculptedFace(skin, woman, beard, hair) {
   const toward = (a, b, f) => a.map((c, i) => c + (b[i] - c) * f);
   return { face: true, lip: { colour: toward(skin, woman ? [0.62, 0.3, 0.31] : [0.5, 0.28, 0.25], woman ? 0.42 : 0.26), mat: LIP },
-    beard: beard ? { colour: hair.map(c => c * 0.62), amount: beard === 'full' ? 0.34 : 0.12 } : null };
+    beard: beard ? { colour: hair.map(c => c * 0.62), amount: beard === 'thick' ? 0.75 : beard === 'full' ? 0.34 : 0.12 } : null };
 }
 
 /// What body.js is asked to sculpt for the hero: the same colours and cloth as above.
@@ -1072,7 +1074,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
   const s = new Shape(), n = hero ? (near ? 16 : 7) : sculpted ? 12 : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
   const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
-  const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'kebaya';
+  const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'sweat' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
   const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
@@ -1291,12 +1293,12 @@ const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05]
 /// Where the joints are asked to be. Angles in radians: a = arm forward, o = arm out, e = elbow, t = thigh forward,
 /// k = knee; l and r are the two sides. shift, tilt, hip: the pelvis sideways (metres), rolled, turned; twist, side: the
 /// chest turned, rolled; f: a foot pitched, toes down; out: toes turned out; tuck: forearms towards the body.
-export function posture(state, look, t, ph, pace = 1) {
+export function posture(state, look, t, ph, pace = 1, a = null) {
   if (CARRYING[state]) {                                                          // walking or waiting, with the arms taken
     const p = posture(CARRYING[state], look, t, ph, pace);
     if (state === 'haul' || state === 'haulstill') {                              // a parcel held before one, in both hands
       [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = [p.ar, p.or, p.er, p.br, p.wr, p.hr] = ARMS.box; p.lean = 0.02; p.twist *= 0.4;
-    } else if (state === 'tray') { [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = ARMS.plate; p.nod = 0.06; } else
+    } else if (state === 'tray') { if (!single(a)) [p.al, p.ol, p.el, p.bl, p.wl, p.hl] = ARMS.box; [p.ar, p.or, p.er, p.br, p.wr, p.hr] = ARMS.box; p.nod = 0.06; } else
     if (state === 'carry' || state === 'held') {                                  // a hand to the basket on the head, which does not sway
       const [a, o, e, b] = TO_HEAD;
       if (look.left) Object.assign(p, { al: a, ol: o, el: e, bl: b }); else Object.assign(p, { ar: a, or: o, er: e, br: b });
@@ -1317,7 +1319,7 @@ export function posture(state, look, t, ph, pace = 1) {
   } else if (state === 'talk') {
     speaking(p, t); stand(p, sin(t * 0.23) > 0 ? 1 : 0.4, t);
   } else if (GESTURES.has(state) || state === 'wave') {      // in Bali one greets with joined palms; visitors raise a hand
-    gesture(p, state !== 'wave' ? state : look.bottomKind === 'sarong' && !look.stick ? 'greet' : 'hail', ph, t); if (state === 'stretch') { p.out = 0.16; p.tl = p.tr = 0.02; } else if (state !== 'take') stand(p, state === 'phone' ? 0.8 * Math.sign(sin(t * 0.19)) : 0.35, t);
+    gesture(p, state !== 'wave' ? state : look.bottomKind === 'sarong' && !look.stick ? 'greet' : 'hail', ph, t, a); if (state === 'stretch') { p.out = 0.16; p.tl = p.tr = 0.02; } else if (state !== 'take') stand(p, state === 'phone' ? 0.8 * Math.sign(sin(t * 0.19)) : 0.35, t);
   } else if (state === 'ride') {                                                  // astride a scooter, feet on its board
     p.lean = 0.2; p.nod = -0.02; p.tl = p.tr = 1.36; p.kl = p.kr = 1.42; p.al = p.ar = 1.36; p.el = p.er = 0.16; p.ol = p.or = 0.12;
   } else if (state === 'pedal') {
@@ -1422,7 +1424,7 @@ uniform vec4 uExpr;     // talk, smile, surprise, blink
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 uniform vec4 uFace;     // how far this face is from the one the numbers below were written for: x unused, y and z at the eyes, w the mouth's height
 uniform float uFloor;   // the ground under the figure
-uniform vec2 uToes;     // how far the toes of the left and the right foot bend up from the ball
+uniform vec3 uToes;     // how far the toes of the left and the right foot bend up from the ball; how wide the skeleton is, 0 for a beast's
 /// A foot rolls over its ball: the toes stay on the ground while the heel lifts.
 vec3 toed(vec3 p) {
   int b = int(aData.y + 0.5);
@@ -1431,7 +1433,27 @@ vec3 toed(vec3 p) {
   float y = p.y - 0.012, z = p.z - 0.118, c = cos(up), s = sin(up);
   return vec3(p.x, 0.012 + y * c + z * s, 0.118 + z * c - y * s);
 }
-mat4 bone() { return uBones[int(aData.y)] * (1.0 - aData.w) + uBones[int(aData.z)] * aData.w; }
+/// Where the bone of a child joins its parent's (the joints of skeleton()).
+vec3 jointOf(int b) {
+  float s = (b < 7 ? b < 5 : b == 7 || b == 8 || b == 11) ? uToes.z : -uToes.z;
+  if (b < 3) return vec3(0.0, b == 1 ? 1.02 : 1.46, 0.0);
+  if (b < 7) return b == 3 || b == 5 ? vec3(s * 0.19, 1.38, 0.0) : vec3(s * (0.19 + 0.022 / uToes.z), 1.11, 0.0);
+  return vec3(s * 0.095, b > 10 ? 0.08 : b == 8 || b == 10 ? 0.5 : 0.9, 0.0);
+}
+/// The skin between two bones turns part of the way about the joint they share. The plain average of the two cuts the
+/// corner: a knee bent to 130 degrees kept two fifths of its thickness and opened like a cup. It is right in the crease
+/// though, behind a knee and inside an elbow, where the skin has to go in.
+mat4 bone() {
+  int i = int(aData.y), j = int(aData.z);
+  mat4 a = uBones[i], b = uBones[j], m = a * (1.0 - aData.w) + b * aData.w;
+  if (uToes.z <= 0.0 || aData.w <= 0.0 || aData.w >= 1.0) return m;
+  float size = length(a[0].xyz);
+  vec3 o = jointOf(max(i, j)), x = normalize(m[0].xyz), y = normalize(m[1].xyz - x * dot(x, m[1].xyz)), at = (m * vec4(o, 1.0)).xyz;
+  mat3 r = mat3(x, y, cross(x, y)) * size;
+  int k = max(i, j);
+  float crease = k == 8 || k == 10 ? smoothstep(-0.01, -0.06, aPos.z) : k == 4 || k == 6 ? smoothstep(0.02, 0.055, aPos.z) : 0.0;
+  return mat4(vec4(r[0], 0.0), vec4(r[1], 0.0), vec4(r[2], 0.0), vec4(at - r * o, 1.0)) * (1.0 - crease) + m * crease;
+}
 // A sarong hangs from the hips and swings towards one thigh. Standing and walking it keeps that; once both thighs come
 // up (sitting, squatting, kneeling, astride) it lies along both thighs and wraps both shins instead, and what would go
 // under the ground rests on it. Its middle goes with the two legs at once.
@@ -1453,7 +1475,9 @@ mat4 cloth() {
   mat4 lap = uBones[9] * (1.0 - f) + uBones[7] * f, shins = uBones[10] * (1.0 - f) + uBones[8] * f;
   return b * (1.0 - draped) + (lap * (1.0 - low) + shins * low) * draped;
 }
-/// The forearm turns along its length and the hand bends at the wrist (the same as wrist() in gestures.js).
+${FINGERS_GLSL}
+/// The forearm turns along its length and the hand bends at the wrist, and leans towards the thumb (the same as wrist() in
+/// gestures.js).
 uniform vec4 uWrist;    // turn of the left and the right, bend of the left and the right
 vec3 handed(vec3 v, bool point) {
   int b = int(aData.y + 0.5);
@@ -1462,11 +1486,13 @@ vec3 handed(vec3 v, bool point) {
   vec3 o = point ? vec3(s * 0.212, 0.845, 0.026) : vec3(0.0);
   v -= o;
   float c = cos(h), n = sin(h); v = vec3(c * v.x + n * v.y, c * v.y - n * v.x, v.z);
+  float d = (b == 4 ? uGrip[3].w : uGrip[7].w) * smoothstep(0.87, 0.8, aPos.y);
+  c = cos(d); n = sin(d); v = vec3(v.x, c * v.y + n * v.z, c * v.z - n * v.y);
   c = cos(w); n = sin(w); v = vec3(c * v.x + n * v.z, v.y, c * v.z - n * v.x);
   return v + o;
 }
 vec4 dressed(mat4 m, vec3 pos) {
-  vec4 w = m * vec4(handed(toed(pos), true), 1.0);
+  vec4 w = m * vec4(handed(fingered(toed(pos), true), true), 1.0);
   if (draped > 0.0) w.y = mix(w.y, max(w.y, uFloor + 0.012), draped);
   return w;
 }
@@ -1523,7 +1549,7 @@ void main() {
     vAlong = mat3(m4) * (d * dot(d, uCrown.xyz) - uCrown.xyz) * uCrown.w;
   } else if (m == 15) vAlong = mat3(m4) * vec3(0.0, -1.0, 0.15);
   else if (m == 16) vAlong = mat3(m4) * aColor;
-  vWorld = world.xyz; vNormal = mat3(m4) * handed(aNormal, false); vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
+  vWorld = world.xyz; vNormal = mat3(m4) * handed(fingered(aNormal, false), false); vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
 // The head of the one played, painted a pixel at a time from the numbers of paintOf(): hairline, brows, lips, beard,
@@ -1542,8 +1568,9 @@ float beardAt(vec3 p) {                                               // 0 to 1:
     float low = uPaint[4].y * (1.0 - ax / 0.034) + 0.0005 - 0.021 * smoothstep(0.02, 0.034, ax), top = uPaint[4].y + 0.0105 - 0.006 * smoothstep(0.008, 0.036, ax) - 0.0035 * smoothstep(0.005, 0.0, ax);
     return smoothstep(low - 0.0012, low + 0.0018, dy) * smoothstep(top + 0.0015, top - 0.0015, dy) * smoothstep(0.041, 0.037, ax) * smoothstep(uPaint[4].w - 0.045, uPaint[4].w - 0.03, p.z);
   }
-  float edge = ax < 0.026 ? 0.0215 : 0.001 + (ax - 0.026) * 0.62, side = uPaint[8].y + 0.012;
-  float in_ = smoothstep(-0.006, 0.022, edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1) * smoothstep(side - 0.004, side + 0.014, p.z);
+  float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), edge = ax < 0.026 ? 0.0215 : mix(0.001, 0.002, dense) + (ax - 0.026) * mix(0.62, 0.88, dense), side = uPaint[8].y + 0.012;
+  if (dense > 0.0 && ax > 0.026) edge = min(edge, 0.037 - 0.4 * max(0.0, p.z - side));
+  float in_ = smoothstep(-0.006, mix(0.022, 0.008, dense), edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1) * smoothstep(side - 0.004, side + 0.014, p.z);
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
@@ -1620,7 +1647,8 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     vec2 g = vec2(p.x + p.z * 0.8, p.y) / 0.00115, id = floor(g);
     float dots = smoothstep(0.42, 0.2, length(fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0))));
     dots = mix(dots, 0.36, smoothstep(0.0004, 0.0013, px));
-    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * 0.6, dots * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
+    float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0);
+    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * mix(0.6, 0.3, dense), mix(dots, 1.25, dense) * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
   }
   return c;
 }
@@ -1699,7 +1727,7 @@ void growth(int m, vec3 N, vec3 V) {
   float deep = m == 16 ? mix(0.5, 1.0, lift) * (0.82 + 0.3 * smoothstep(0.0, 0.5, vUv.y)) : mix(0.38, 1.08, smoothstep(0.0, 0.85, lift));
   vec3 tone = (hair + 0.035) * (0.8 + 0.34 * r1 + 0.24 * (lock - 0.5)) * (1.0 + 0.16 * lift);
   if (m == 15) tone = (hair + 0.03) * (0.72 + 0.32 * r1) * (1.0 + 0.16 * lift);
-  if (m == 15) tone = mix(tone, tone * vec3(1.12, 0.93, 0.8), 0.7);
+  if (m == 15) tone = mix(mix(tone, tone * vec3(1.12, 0.93, 0.8), 0.7), vec3(dot(tone, vec3(0.17))) + tone * vec3(0.24, 0.17, 0.13), clamp(uPaint[2].y - 1.0, 0.0, 1.0));      // a dense one is darker than the hair
   vec3 L = normalize(uSunDir), H = normalize(L + V);
   float ndl = dot(N, L), shade = sunShadow(vWorld, L), wrap = clamp((ndl + 0.35) / 1.35, 0.0, 1.0);
   vec3 amb = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -2095,7 +2123,7 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
 /// What a passer-by has of their own on a body others share: cloth of another colour, a shade of skin, a build, a beard.
-const SHIRTS = ['#e9e4d6', '#2b2f38', '#7f8c7a', '#b9583f', '#4d6d86', '#c9a45a', '#8a5a6b', '#39544a', '#a7b7c0', '#6a4b3a', '#d7bfa0', '#5c5a78'], BELOW = ['#3b4452', '#6b5a45', '#26282d', '#7c7f73', '#4a3a34', '#8d7a5c', '#33505a', '#5a3440'], PLAIN_DYE = new Float32Array(9);
+const SHIRTS = ['#e9e4d6', '#2b2f38', '#7f8c7a', '#b9583f', '#4d6d86', '#c9a45a', '#8a5a6b', '#39544a', '#a7b7c0', '#6a4b3a', '#d7bfa0', '#5c5a78'], NO_HAND = new Float32Array(40), NO_GRIP = new Float32Array(32), BELOW = ['#3b4452', '#6b5a45', '#26282d', '#7c7f73', '#4a3a34', '#8d7a5c', '#33505a', '#5a3440'], PLAIN_DYE = new Float32Array(9);
 function varied(id, look, wear) {
   const pick = (list, salt) => rgb(list[Math.floor(ownOf(id + salt) * list.length) % list.length]), skin = 0.9 + 0.16 * ownOf(id + 'k'), age = ownOf(id + 'a'), beard = ownOf(id + 'b'), woman = look.body === 'woman';
   const was = new Float32Array([...rgb(look.top), ...rgb(look.bottom)]), dye = new Float32Array([...(wear?.top ? rgb(wear.top) : pick(SHIRTS, 't')), ...(wear?.bottom ? rgb(wear.bottom) : pick(BELOW, 'o')), skin, skin * (0.985 + 0.03 * ownOf(id + 'g')), skin]);
@@ -2126,7 +2154,7 @@ export class Crew {
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
   bodyFor(id, look, mobile, away = 0, gap = away) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck])].join();
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch])].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
     return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again
@@ -2168,7 +2196,8 @@ export class Crew {
     if (to && (UPRIGHT.has(kind) || a.sits) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
     m.gaze = (m.gaze || 0) + (turn - (m.gaze || 0)) * Math.min(1, dt * 4.5);
     const on = Math.min(1, Math.abs(m.gaze) * 3);
-    want.turn = want.turn * (1 - 0.7 * on) + m.gaze * 0.74; want.twist += m.gaze * 0.15;
+    const free = 1 - 0.8 * (want.fed || 0);                          // one does not look round with a glass at the lips
+    want.turn = want.turn * (1 - 0.7 * on * free) + m.gaze * 0.74 * free; want.twist += m.gaze * 0.15 * free;
   }
 
   frame(now, actors, eye, others = []) {
@@ -2187,14 +2216,14 @@ export class Crew {
       if (a.npc?.stranger && !a.npc.own && !m.vary && !a.load) m.vary = varied(id, m.look, a.npc.wear);
       const kind = a.state === 'run' ? 'walk' : a.state;          // one motion: gait.js goes from walking to running by itself
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
-      const want = posture(a.state, m.look, a.t, a.phase, a.pace);
+      const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
       want.spread = 0;
-      if (a.on && a.state === 'ride') Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look));            // hands on the grips, feet on the board of that very scooter
+      if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); }            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };
       if (a.sits) seatedLegs(want, a.sits.h / (m.look.tall || 1), a.sits.f, a.state === 'rest');
-      if (a.sits?.back) { const back = a.sits.back * a.sits.f; want.lean = (want.lean || 0) - back; want.nod = (want.nod || 0) + back * 0.32; }      // into the canvas of a beach chair
+      if (a.sits?.back) { const back = a.sits.back * a.sits.f * (1 - (want.up || 0)); want.lean = (want.lean || 0) - back; want.nod = (want.nod || 0) + back * 0.32; }      // into the canvas of a beach chair
       if (a.hail) { const [f, o, e, b, w, h] = ARMS.wave, to = (key, v) => { want[key] += (v - want[key]) * a.hail; }; to('ar', f); to('or', o + 0.05 * Math.sin(a.t * 8.5)); to('er', e); to('br', b + 0.2 * Math.sin(a.t * 8.5)); to('wr', w); to('hr', h); }       // a hand up without stopping
       if (a.dip) want.nod += 0.24 * a.dip;
       this.gaze(m, a, want, you, dt);
@@ -2214,12 +2243,10 @@ export class Crew {
       if (a.sits) root[13] += (ground + a.sits.h - SEAT * size - root[13]) * a.sits.f;
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
-      const data = new Float32Array(13 * 16);
-      bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
       // Natural facial expression + periodic blink (~every 3.9 s, 0.14 s duration)
       const blinkCycle = a.t % 3.9;
       const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
-      const talk = a.state === 'talk' || a.state === 'argue' || a.state === 'sing' ? 1 : 0;
+      const talk = a.state === 'talk' || a.state === 'argue' || a.state === 'sing' ? 1 : 0.3 * (want.chew || 0) * (0.5 + 0.5 * Math.sin(a.t * 7));
       const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
       const surprise = a.state === 'startle' ? 0.9 : a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
@@ -2230,19 +2257,26 @@ export class Crew {
         if (!alike) { a.drawn = !near ? false : a.drawn; continue; }
         body = alike;
       }
-      const m0 = body?.meta;
+      const m0 = body?.meta, fingers = near && m0?.hand;
+      if (fingers) {                                                 // close by, the hands are where what they hold is (hands.js)
+        const now_ = now / 1000, inside = ([x, y, z]) => { const v = [x - root[12], y - root[13], z - root[14]]; return [0, 4, 8].map(i => (v[0] * root[i] + v[1] * root[i + 1] + v[2] * root[i + 2]) / (root[i] ** 2 + root[i + 1] ** 2 + root[i + 2] ** 2)); };
+        const c = { a, state: a.state === 'wave' ? (look.bottomKind === 'sarong' && !look.stick ? 'greet' : 'hail') : a.state, s: a.phase || 0, t: a.t || 0, want, bones, j: fingers, mouth: m0.mouth, eyes: [0, m0.eyes[0][1], m0.eyes[0][2]], k: look.slim || 1, size, floor: sole + drop, now: now_, inside, level: h => (ground + h - root[13]) / size, then: s => { const { bones: [, chest], sole: floor } = skeleton(posture(a.state, look, a.t, s, a.pace, a), 0, look.slim || 1); return { chest, floor }; } };
+        const own = (m.hands ||= new Hands()); own.pose(c); a.things = own.where(c, root); a.placed = own.things !== null; m0.packed ||= packed(fingers);
+      } else { m.hands = undefined; a.things = null; a.placed = false; }
+      const data = new Float32Array(13 * 16);
+      bones.forEach((b, i) => data.set(multiply(root, b), i * 16));
       if (a.load) {                                                 // where what they carry goes: over the head, or between the two palms
         const fit = m0?.skullFit || [[0, 1.63, 0], [0.09, 0.1, 0.1]], of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); };
         a.top = of(2, [0, fit[0][1] + fit[1][1] + 0.012, fit[0][2]]);
         const l = of(4, PALM), r = of(6, [-PALM[0], PALM[1], PALM[2]]);
         a.grip = [(l[0] + r[0]) / 2, ground, (l[2] + r[2]) / 2];
       }
-      if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr)), of(4, wrist(PALM, 1, want.wl, want.hl))]; a.palm.tip = want.tip; a.palm.ground = ground; }
+      if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; const lean = fingers ? m.hands.grip : NO_GRIP; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr, lean[31])), of(4, wrist(PALM, 1, want.wl, want.hl, lean[15]))]; a.palm.tip = want.tip; a.palm.ground = ground; }
       const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
         id: dress, person: true, hero, mobile, data, ground, near, shade, light: away > (a.npc?.stranger ? (mobile ? 3 : 6.5) : mobile ? 7 : 10),
         expr: [talk, smile, surprise, blink],
-        toes: [want.ml || 0, want.mr || 0], wrists: [want.wl, want.wr, want.hl, want.hr],
+        toes: [want.ml || 0, want.mr || 0, look.slim || 1], wrists: [want.wl, want.wr, want.hl, want.hr], hand: fingers ? m0.packed : null, grip: fingers ? m.hands.grip : null,
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face, vary: m.vary,
         build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
@@ -2282,7 +2316,7 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
     const each = (program, closeOnly, meshes) => {
-      const uDye = program.at('uDye[0]'), uWas = program.at('uWas[0]'), uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
+      const uDye = program.at('uDye[0]'), uWas = program.at('uWas[0]'), uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
         if (closeOnly && !p.near && !p.shade) return;                        // far shadows are not worth a draw call
@@ -2290,8 +2324,9 @@ export class Crew {
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
-        if (uToes) gl.uniform2fv(uToes, p.toes || [0, 0]);
+        if (uToes) gl.uniform3fv(uToes, p.toes || [0, 0, 0]);
         if (uWrist) gl.uniform4fv(uWrist, p.wrists || [0, 0, 0, 0]);
+        if (uHand) { gl.uniform4fv(uHand, p.hand || NO_HAND); gl.uniform4fv(uGrip, p.grip || NO_GRIP); }
         if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
         if (uDye) { gl.uniform3fv(uDye, p.vary?.dye || PLAIN_DYE); if (p.vary) gl.uniform3fv(uWas, p.vary.was); }
         if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.vary ? p.vary.paint(p.body.paint) : p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }

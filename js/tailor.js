@@ -5,6 +5,9 @@
 import { FLAT, npcBody, painted, personShape } from './characters.js';
 import { buildOf, dressHuman, loadHuman } from './human.js';
 
+/// Which finger a point of a hand is on, 0 elsewhere: fingers bend, and those that touch must not be sewn together.
+const fingerOf = (vertices, v) => ((vertices[v + 10] === 4 || vertices[v + 10] === 6) && !vertices[v + 12] ? Math.min(5, Math.round(vertices[v + 11])) : 0);
+
 /// The same body in fewer triangles, over the same vertices: those that share a small cell of space, a bone and a cloth
 /// are taken for one, if they face the same way: the two sides of a lip or of a finger stay apart. Enough from a dozen
 /// steps away, and for a shadow.
@@ -12,7 +15,7 @@ export function coarse({ vertices, indices }) {
   const n = vertices.length / 13, to = new Uint32Array(n), first = new Map(), seen = new Set(), out = [];
   for (let i = 0; i < n; i++) {
     const v = i * 13, y = vertices[v + 1], mat = vertices[v + 9], cell = y > 1.46 ? 0.0095 : y < 0.83 && y > 0.58 && Math.abs(vertices[v]) > 0.13 ? 0.012 : 0.0165;
-    const key = [Math.round(vertices[v] / cell), Math.round(y / cell), Math.round(vertices[v + 2] / cell), mat, vertices[v + 10], Math.round(vertices[v + 3] * 1.2), Math.round(vertices[v + 4] * 1.2), Math.round(vertices[v + 5] * 1.2), mat >= 14 && mat <= 16 ? Math.round(vertices[v + 12] * 2) : 0].join();
+    const key = [Math.round(vertices[v] / cell), Math.round(y / cell), Math.round(vertices[v + 2] / cell), mat, vertices[v + 10], fingerOf(vertices, v), Math.round(vertices[v + 3] * 1.2), Math.round(vertices[v + 4] * 1.2), Math.round(vertices[v + 5] * 1.2), mat >= 14 && mat <= 16 ? Math.round(vertices[v + 12] * 2) : 0].join();
     if (!first.has(key)) first.set(key, i);
     to[i] = first.get(key);
   }

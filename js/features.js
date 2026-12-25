@@ -131,7 +131,7 @@ export function earOf(P, count, head) {
 /// them; `rim`: the height from which something worn covers the hair (99: nothing); `shirt`: 1 with a row of buttons.
 export function paintOf(look, meta, hair, rim = 99, shirt = 0) {
   const woman = look.body === 'woman', f = faceOf(look.who, woman, look.traits), [ex, ey] = meta.eyes[0], brow = meta.brows[0], [C, R] = meta.skullFit, ear = meta.ear || [0.09, ey - 0.005, C[2]];
-  const beard = look.beard === 'full' ? 1 : look.beard === 'moustache' ? -1 : look.beard ? 0.3 : 0;
+  const beard = look.beard === 'thick' ? 2 : look.beard === 'full' ? 1 : look.beard === 'moustache' ? -1 : look.beard ? 0.3 : 0;
   return new Float32Array([
     ...hair, f.dark,                                                                   // hair, how dark the brows are
     brow[0][0] - 0.002, brow[0][1] - ey + (woman ? 0.0025 : 0), f.arch, f.thick,      // where a brow starts, from the eye's height; its arch and thickness

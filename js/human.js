@@ -5,6 +5,7 @@
 // normal, colour, material, bone, other bone, its weight). Hair is hair.js, what is worn on the head is headwear.js.
 
 import { earOf, faceOf, hollows, shapeFace } from './features.js';
+import { jointed } from './fingers.js';
 import { physique } from './physique.js';
 
 const BASE = new URL('../assets/human/', import.meta.url);
@@ -34,8 +35,38 @@ export async function loadHuman(build) {
     return { n, skin, bone, other, weight, index, lash, info };
   })();
   const s = await shared;
-  if (!builds.has(build)) builds.set(build, bytes(build + '.bin').then(b => new Int16Array(b)));
-  return { ...s, pos: await builds.get(build), meta: s.info.builds[build] };
+  if (!builds.has(build)) builds.set(build, bytes(build + '.bin').then(b => { const pos = new Int16Array(b); return { pos, ...folded(s, pos) }; }));
+  return { ...s, ...await builds.get(build), meta: s.info.builds[build] };
+}
+
+/// Where the skin of a limb folds: the two bones, the height of their joint, how far above and below it the skin turns.
+/// MakeHuman's own weights fold the knee five centimetres below the joint the game bends, and the elbow three: the skin
+/// between the two was pulled into a cup as soon as someone sat on their heels.
+const FOLDS = [[7, 8, 0.5, 0.075], [9, 10, 0.5, 0.075], [3, 4, 1.11, 0.055], [5, 6, 1.11, 0.055]];
+const SHOULDER = [1.2, 1.5, 12];                       // from and up to which height, how many times over
+export function folded({ n, skin, index, bone, other, weight }, pos) {
+  bone = bone.slice(); other = other.slice(); weight = weight.slice();
+  for (const [up, low, joint, half] of FOLDS) for (let i = 0; i < n; i++) {
+    const y = pos[i * 3 + 1] / 1e4 - joint, mine = b => b === up || b === low;
+    if (!mine(bone[i]) || Math.abs(y) > 0.2 || (weight[i] && !mine(other[i]))) continue;
+    const f = Math.min(1, Math.max(0, 0.5 - y / half / 2)), share = f * f * (3 - 2 * f);       // how much it goes with the lower bone
+    if (share > 0.5) { bone[i] = low; other[i] = up; weight[i] = Math.round((1 - share) * 255); } else { bone[i] = up; other[i] = low; weight[i] = Math.round(share * 255); }
+  }
+  // On top of a shoulder it goes from the chest to the arm within a finger's width, and folds over as soon as the arm comes
+  // forward. Spread over a hand's width, it slides.
+  const near = Array.from({ length: skin }, () => []);
+  for (let t = 0; t < index.length; t += 3) if (index[t] < skin) for (let j = 0; j < 3; j++) near[index[t + j]].push(index[t + (j + 1) % 3], index[t + (j + 2) % 3]);
+  for (const arm of [3, 5]) {
+    const free = [], share = new Float32Array(skin);
+    for (let i = 0; i < skin; i++) {
+      share[i] = bone[i] === arm ? 1 - (weight[i] && other[i] === 1 ? weight[i] / 255 : 0) : bone[i] === arm + 1 ? 1 : bone[i] === 1 && weight[i] && other[i] === arm ? weight[i] / 255 : 0;
+      const y = pos[i * 3 + 1] / 1e4, ours = bone[i] === arm ? !weight[i] || other[i] === 1 : bone[i] === 1 && (!weight[i] || other[i] === arm);
+      if (ours && y > SHOULDER[0] && y < SHOULDER[1] && Math.abs(pos[i * 3] / 1e4) > 0.07 && near[i].length) free.push(i);
+    }
+    for (let k = 0; k < SHOULDER[2]; k++) { const was = share.slice(); for (const i of free) { let m = 0; for (const q of near[i]) m += was[q]; share[i] = (was[i] + m / near[i].length) / 2; } }
+    for (const i of free) if (share[i] > 0.5) { bone[i] = arm; other[i] = 1; weight[i] = Math.round((1 - share[i]) * 255); } else { bone[i] = 1; other[i] = arm; weight[i] = Math.round(share[i] * 255); }
+  }
+  return { bone, other, weight };
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -56,48 +87,6 @@ function normals(P, ...lists) {
 
 const LEGS = new Set([0, 7, 8, 9, 10]), ARMS = new Set([3, 4, 5, 6]);
 
-/// Hands at rest. MakeHuman's are spread flat like a mannequin's: here the fingers come together, each bends towards
-/// the palm (the little one most), and the thumb lies along the hand.
-const BEND = [1.15, 1.05, 0.9, 0.7];                // radians from knuckle to tip, from the little finger to the forefinger
-export function restHands(P, count, bone, index) {
-  const apart = 0.699, root = 0.724;                 // below the first the fingers are separate pieces; they bend from the second
-  const hand = i => bone[i] === 4 || bone[i] === 6, is = i => i < count && hand(i) && P[i * 3 + 1] < apart;
-  const up = new Int32Array(count).map((_, i) => i), find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
-  for (let t = 0; t < index.length; t += 3) for (let j = 0; j < 3; j++) { const a = index[t + j], b = index[t + (j + 1) % 3]; if (is(a) && is(b)) up[find(a)] = find(b); }
-  const all = new Map();
-  for (let i = 0; i < count; i++) if (is(i)) { const r = find(i); (all.get(r) || all.set(r, []).get(r)).push(i); }
-  for (const side of [1, -1]) {
-    const fingers = [...all.values()].filter(f => f.length > 40 && P[f[0] * 3] * side > 0).map(list => {
-      let y0 = 9; for (const i of list) y0 = Math.min(y0, P[i * 3 + 1]);
-      const mean = (lo, hi) => { let x = 0, z = 0, c = 0; for (const i of list) if (P[i * 3 + 1] >= lo && P[i * 3 + 1] <= hi) { x += P[i * 3] * side; z += P[i * 3 + 2]; c++; } return [x / (c || 1), z / (c || 1)]; };
-      const top = mean(apart - 0.012, apart), tip = mean(y0, y0 + 0.012), run = apart - 0.006 - y0 - 0.006, sx = (tip[0] - top[0]) / run, sz = (tip[1] - top[1]) / run, back = root - apart + 0.006;
-      return { list, long: root - y0, sx, sz, x: top[0] - sx * back, z: top[1] - sz * back };
-    }).sort((a, b) => a.z - b.z);
-    if (fingers.length !== 4) continue;               // a hand whose fingers cannot be told apart is left as it is
-    const middle = (fingers[1].z + fingers[2].z) / 2, own = new Map();
-    fingers.forEach((f, k) => { for (const i of f.list) own.set(i, k); });
-    const moved = (i, k) => {
-      const f = fingers[k], s = root - P[i * 3 + 1], bend = BEND[k] / f.long, u = P[i * 3] * side - f.x - f.sx * s, a = bend * s;
-      return [f.x + f.sx * s * 0.4 - (1 - Math.cos(a)) / bend + u * Math.cos(a), root - Math.sin(a) / bend - u * Math.sin(a), P[i * 3 + 2] + ((middle - f.z) * 1.6 - f.sz) * s];
-    };
-    for (let i = 0; i < count; i++) {
-      if (!hand(i) || P[i * 3] * side < 0 || P[i * 3 + 1] >= root) continue;
-      let to = [0, 0, 0];
-      if (own.has(i)) to = moved(i, own.get(i));
-      else {                                          // the knuckles: between the fingers they join
-        let sum = 0; const z = P[i * 3 + 2], w = fingers.map(f => { const v = Math.exp(-(((z - f.z) / 0.009) ** 2)) + 1e-6; sum += v; return v; });
-        if (z > fingers[3].z + 0.022) continue;       // the thumb's side
-        w.forEach((v, k) => { const m = moved(i, k); for (let j = 0; j < 3; j++) to[j] += m[j] * v / sum; });
-      }
-      P[i * 3] = to[0] * side; P[i * 3 + 1] = to[1]; P[i * 3 + 2] = to[2];
-    }
-    for (let i = 0; i < count; i++) if (hand(i) && P[i * 3] * side > 0 && P[i * 3 + 1] < 0.825 && !own.has(i)) {      // the thumb, brought in along the hand
-      const w = ease(fingers[3].z + 0.012, fingers[3].z + 0.05, P[i * 3 + 2]) * ease(0.825, 0.775, P[i * 3 + 1]);
-      P[i * 3 + 2] -= 0.026 * w; P[i * 3 + 1] -= 0.008 * w; P[i * 3] -= side * 0.006 * w;
-    }
-  }
-}
-
 /// The body dressed: `d` as characters.js npcBody() describes someone (skin, lip, beard, wear: top, pants, wraps), plus
 /// the materials. Returns { vertices, indices, girth(y) → [rx, rz, the middle's z] round hips and legs (for a sarong), meta }.
 export function dressHuman(h, d, { FLAT }) {
@@ -108,8 +97,8 @@ export function dressHuman(h, d, { FLAT }) {
     P[i * 3] = pos[i * 3] / 1e4 * f; P[i * 3 + 1] = pos[i * 3 + 1] / 1e4; P[i * 3 + 2] = pos[i * 3 + 2] / 1e4 * (0.5 + 0.5 * f);
   }
   if (d.look?.shape) physique(P, ns, bone, other, weight, d.look.shape);
-  restHands(P, ns, bone, index);
-  const meta = { ...h.meta, ...shapeFace(P, n, isHead, h.meta, faceOf(d.look?.who, d.look?.body === 'woman', d.look?.traits)), ear: earOf(P, ns, isHead) };      // someone's own face
+  const fingers = jointed(P, ns, bone, index), own = i => (weight[i] ? other[i] : i < ns && fingers ? fingers.slot[i] : 0);      // hands that close (fingers.js): a point tied to one bone says there which finger it is of
+  const meta = { ...h.meta, hand: fingers?.joints || null, ...shapeFace(P, n, isHead, h.meta, faceOf(d.look?.who, d.look?.body === 'woman', d.look?.traits)), ear: earOf(P, ns, isHead) };      // someone's own face
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.
@@ -126,7 +115,7 @@ export function dressHuman(h, d, { FLAT }) {
   for (let i = 0; i < ns; i++) if (Math.abs(P[i * 3 + 1] - 1.47) < 0.012 && Math.abs(P[i * 3]) < 0.07) { neckZ += P[i * 3 + 2]; necks++; }
   neckZ /= necks || 1;
   if (wear.top) garments.push({ ...wear.top, push: 0.0095, hang: 0.045,
-    field: (i, x, y, z) => bone[i] === 2 || y > 1.52 ? -0.02 : Math.min(y - wear.top.from, Math.hypot(x, (y - 1.485) * 0.9, z - neckZ - 0.012) - (wear.top.open ? 0.08 : 0.084) + 0.022 * clamp((neckZ - z) / 0.05, 0, 1),
+    field: (i, x, y, z) => bone[i] === 2 || y > 1.52 ? -0.02 : Math.min(wear.top.rib && ARMS.has(bone[i]) ? 1 : y - wear.top.from, Math.hypot(x, (y - (wear.top.rib ? 1.497 : 1.485)) * 0.9, z - neckZ - (wear.top.rib ? 0.006 : 0.012)) - (wear.top.open ? 0.08 : wear.top.rib ? 0.07 : 0.084) + 0.022 * clamp((neckZ - z) / 0.05, 0, 1),
       wear.top.open && z > neckZ ? Math.abs(x) - (y - wear.top.open) * 0.36 : 1, ARMS.has(bone[i]) ? y - (wear.top.sleeve || 1.19) : 1) });
   if (wear.pants) garments.push({ ...wear.pants, push: 0.006, hang: 0.04,
     field: (i, x, y) => ARMS.has(bone[i]) || bone[i] === 2 ? -0.02 : Math.min(y - wear.pants.y0, wear.pants.y1 - y) });
@@ -135,7 +124,7 @@ export function dressHuman(h, d, { FLAT }) {
 
   const out = [], tris = [], uvs = [];
   const put = (i, c, mat, push) => {
-    out.push(P[i * 3] + N[i * 3] * push, P[i * 3 + 1] + N[i * 3 + 1] * push, P[i * 3 + 2] + N[i * 3 + 2] * push, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], c[0], c[1], c[2], mat, bone[i], other[i], weight[i] / 255);
+    out.push(P[i * 3] + N[i * 3] * push, P[i * 3 + 1] + N[i * 3 + 1] * push, P[i * 3 + 2] + N[i * 3 + 2] * push, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], c[0], c[1], c[2], mat, bone[i], own(i), weight[i] / 255);
     uvs.push(i < ns ? light[i] : 1, -1);              // -1: the first number is light, not a place on a cloth
     return out.length / 13 - 1;
   };
@@ -181,6 +170,7 @@ export function dressHuman(h, d, { FLAT }) {
         const kept = tucked ? 1 - ease(1.085, 1.02, S[i * 3 + 1]) * 0.94 : 1, g = 1 + (f - 1) * kept;       // tucked into a sash, it comes in and spills a little over it
         S[i * 3] = cx + (S[i * 3] - cx) * g; S[i * 3 + 2] = cz + (S[i * 3 + 2] - cz) * g;
       }
+      if (wear.top.rib) for (const i of list) { const f = 1 - 0.055 * ease(wear.top.from + 0.085, wear.top.from + 0.045, S[i * 3 + 1]); S[i * 3] = cx + (S[i * 3] - cx) * f; S[i * 3 + 2] = cz + (S[i * 3 + 2] - cz) * f; }      // gathered into its ribbed hem
       sleeves(S, has);
     } else if (g.y1 === wear.pants?.y1) {            // trouser legs are wider than legs, more and more towards a short hem
       const short = wear.pants.y0 > 0.4, B = 60, A = 24, mid = new Float32Array(B * 3), r = [new Float32Array(B * A), new Float32Array(B * A)];
@@ -194,7 +184,7 @@ export function dressHuman(h, d, { FLAT }) {
       }, list = [];
       for (let i = 0; i < ns; i++) if (has(i) && LEGS.has(bone[i]) && P[i * 3 + 1] < 0.93) { list.push(i); const o = spot(i), R = r[o.side < 0 ? 1 : 0], at = Math.round(o.y) * A + Math.round(o.a) % A; if (P[i * 3 + 1] < 0.86) R[at] = Math.max(R[at], o.d); }
       for (const R of r) {                          // straight down from the thigh: each height as wide as the one above, or nearly
-        for (let k = B - 2; k >= 0; k--) for (let a = 0; a < A; a++) R[k * A + a] = Math.max(R[k * A + a], R[(k + 1) * A + a] * (short ? 0.998 : 0.986));
+        for (let k = B - 2; k >= 0; k--) for (let a = 0; a < A; a++) R[k * A + a] = Math.max(R[k * A + a], R[(k + 1) * A + a] * (short ? 0.998 : wear.pants.denim ? 0.97 : 0.986));
         for (let pass = 0; pass < 18; pass++) { const was = R.slice(); for (let k = 1; k < B - 1; k++) for (let a = 0; a < A; a++) { const q = [was[k * A + (a + 1) % A], was[k * A + (a + A - 1) % A], was[(k + 1) * A + a] || was[k * A + a], was[(k - 1) * A + a]]; R[k * A + a] = (was[k * A + a] * 2 + q[0] + q[1] + q[2] + q[3]) / 6; } }
       }
       for (const i of list) {
@@ -254,10 +244,15 @@ export function dressHuman(h, d, { FLAT }) {
   });
   const skinAt = new Int32Array(n).fill(-1), lashColour = d.skin.map(c => c * (d.look?.body === 'woman' ? 0.14 : 0.3));
   const skinV = i => skinAt[i] >= 0 ? skinAt[i] : (skinAt[i] = put(i, colour[i] || lashColour, i < ns ? d.skinMat : FLAT, i < ns && worn.some(w => w.on[i]) ? -0.007 : 0));   // drawn in a little under cloth
+  const bell = (v, at, wide) => Math.exp(-(((v - at) / wide) ** 2));
+  const washed = (c, i) => {                        // jeans go pale where they are worn: the front of the thighs, the knees, the seat; and stay dark along the seams
+    const y = P[i * 3 + 1], front = Math.max(0, N[i * 3 + 2]), back = Math.max(0, -N[i * 3 + 2]), pale = 0.42 * front * bell(y, 0.7, 0.14) + 0.26 * front * bell(y, 0.49, 0.05) + 0.26 * back * bell(y, 0.86, 0.07) + 0.14 * back * bell(y, 0.52, 0.05), seam = 0.2 * (1 - Math.max(front, back)) ** 2;
+    return c.map((v, j) => (v + ([0.8, 0.83, 0.86][j] - v) * pale) * (1 - seam));
+  };
   const cloth = (w, i) => {
     if (w.at[i] >= 0) return w.at[i];
-    const { S, g } = w, tuck = w !== worn[0] && worn[0].on[i] ? -0.008 : 0;       // and the waist of trousers under the shirt
-    out.push(S[i * 3] + N[i * 3] * tuck, S[i * 3 + 1], S[i * 3 + 2] + N[i * 3 + 2] * tuck, 0, 0, 0, g.colour[0], g.colour[1], g.colour[2], g.mat, bone[i], other[i], weight[i] / 255);   // its normals come from its own triangles, in Shape.done()
+    const { S, g } = w, tuck = w !== worn[0] && worn[0].on[i] ? -0.008 : 0, c = g.denim ? washed(g.colour, i) : g.colour;       // and the waist of trousers under the shirt
+    out.push(S[i * 3] + N[i * 3] * tuck, S[i * 3 + 1], S[i * 3 + 2] + N[i * 3 + 2] * tuck, 0, 0, 0, c[0], c[1], c[2], g.mat, bone[i], weight[i] ? other[i] : 0, weight[i] / 255);   // its normals come from its own triangles, in Shape.done()
     uvs.push(1 - (1 - w.light[i]) * (N[i * 3 + 2] < 0 && !ARMS.has(bone[i]) ? 0.25 : 0.5), -1);        // cloth bridges what the skin under it folds into
     return w.at[i] = out.length / 13 - 1;
   };
@@ -301,7 +296,7 @@ export function dressHuman(h, d, { FLAT }) {
       const off = [t[1] * o.n[2] - t[2] * o.n[1], t[2] * o.n[0] - t[0] * o.n[2], t[0] * o.n[1] - t[1] * o.n[0]];      // from the cloth out past its edge
       for (const [past, up, tall = 0, out_ = 0, shade = 1] of profile(o.a)) {
         const c = w.g.edge || w.g.colour, rx = Math.sin(o.a), rz = Math.cos(o.a);
-        out.push(o.p[0] - off[0] * past * w.sense + o.n[0] * up + rx * out_, o.p[1] - off[1] * past * w.sense + o.n[1] * up + tall, o.p[2] - off[2] * past * w.sense + o.n[2] * up + rz * out_, 0, 0, 0, c[0], c[1], c[2], w.g.mat, bone[o.i], other[o.i], weight[o.i] / 255);
+        out.push(o.p[0] - off[0] * past * w.sense + o.n[0] * up + rx * out_, o.p[1] - off[1] * past * w.sense + o.n[1] * up + tall, o.p[2] - off[2] * past * w.sense + o.n[2] * up + rz * out_, 0, 0, 0, c[0], c[1], c[2], w.g.mat, bone[o.i], weight[o.i] ? other[o.i] : 0, weight[o.i] / 255);
         uvs.push(shade, -1);
       }
     });
@@ -311,6 +306,8 @@ export function dressHuman(h, d, { FLAT }) {
       tris.push(a, a + 1, b, b, a + 1, b + 1);
     }
   };
+  const knit = (tall, steps) => a => { const k = Math.round(a / (Math.PI * 2) * steps) % 2, s = k ? 0.8 : 1, d = k ? 0 : 0.0009; return [[0, 0, -0.001, -0.001, 0.6], [0, 0, -0.002, 0.0026 + d, 0.8 * s], [0, 0, tall * 0.2, 0.0042 + d, s], [0, 0, tall * 0.8, 0.0042 + d, s], [0, 0, tall * 0.97, 0.0032 + d, 0.8 * s], [0, 0, tall, -0.001, 0.6]]; };      // a ribbed band, straight up from the edge
+  const crew = wide => a => { const k = Math.round(a / (Math.PI * 2) * 96) % 2, s = k ? 0.8 : 1, d = k ? 0 : 0.0007; return [[0.004, -0.003, 0, 0, 0.55], [0.0062, 0.0008 + d, 0, 0, 0.85 * s], [0.003, 0.0034 + d, 0, 0, s], [-wide * 0.75, 0.0036 + d, 0, 0, s], [-wide, 0.0022, 0, 0, 0.6], [-wide - 0.0022, 0.0004, 0, 0, 0.5]]; };      // a crew neck
   const ribbing = wide => () => [[0.003, -0.002, 0, 0, 0.7], [0.0042, 0.0006, 0, 0, 0.95], [0.0026, 0.0026], [-wide * 0.6, 0.0028], [-wide, 0.0012, 0, 0, 0.85], [-wide - 0.0012, -0.0012, 0, 0, 0.7]];
   if (wear.top) {
     const w = worn[0], atNeck = (i, x, y, z) => !ARMS.has(bone[i]) && y > (wear.top.open ? wear.top.open - 0.02 : 1.36) && Math.abs(x) < 0.14;
@@ -319,9 +316,9 @@ export function dressHuman(h, d, { FLAT }) {
       const point = Math.exp(-(((Math.PI - Math.abs(a - Math.PI)) - 0.42) ** 2) / 0.05);
       return [[0, -0.002, 0, 0, 0.6], [0, 0.001, 0.009, -0.003, 0.7], [0, 0.002, 0.021, -0.005, 0.9], [0, 0.003, 0.0245, -0.001], [0, 0.004, 0.021, 0.004], [0, 0.005, 0.003, 0.009], [0, 0.006, -0.012 - 0.018 * point, 0.013 + 0.006 * point, 0.95], [0, 0.0045, -0.012 - 0.018 * point, 0.011 + 0.006 * point, 0.6]];
     }, { gap: 0.4, width: 0.2 });
-    band(w, atNeck, ribbing(wear.top.collar ? 0.005 : 0.0105), { width: wear.top.open ? 0.1 : 0.17, steps: 72 });
-    for (const side of [1, -1]) band(w, (i, x, y) => ARMS.has(bone[i]) && x * side > 0 && y < (wear.top.sleeve || 1.19) + 0.05, ribbing(0.008), { width: 0.45, steps: 28 });
-    if (!wraps.length) band(w, (i, x, y) => !ARMS.has(bone[i]) && y < wear.top.from + 0.05, ribbing(0.009), { width: 0.2 });      // tucked in under a sarong
+    band(w, atNeck, wear.top.rib ? crew(0.0195) : ribbing(wear.top.collar ? 0.005 : 0.0105), { width: wear.top.open ? 0.1 : 0.17, steps: wear.top.rib ? 96 : 72 });
+    for (const side of [1, -1]) band(w, (i, x, y) => ARMS.has(bone[i]) && x * side > 0 && y < (wear.top.sleeve || 1.19) + 0.05, wear.top.rib ? knit(0.052, 40) : ribbing(0.008), { width: 0.45, steps: wear.top.rib ? 40 : 28 });
+    if (!wraps.length) band(w, (i, x, y) => !ARMS.has(bone[i]) && y < wear.top.from + 0.05, wear.top.rib ? knit(0.055, 120) : ribbing(0.009), { width: 0.2, steps: wear.top.rib ? 120 : 56 });      // tucked in under a sarong
   }
   if (wear.pants) for (const side of [1, -1]) { const w = worn.find(o => o.g.y1 === wear.pants.y1); w.sense = 1; band(w, (i, x, y) => x * side > 0 && y < wear.pants.y0 + 0.05, ribbing(0.012), { width: 0.4, steps: 32 }); }
 

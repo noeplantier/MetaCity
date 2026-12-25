@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on install, each district the first time it is opened.
-const VERSION = 'metacity-web-52';   // the same name as CACHE in js/main.js
+const VERSION = 'metacity-web-54';   // the same name as CACHE in js/main.js
 const SHELL = ['./', 'index.html', 'app.css', 'business.html', 'business.css', 'stats.html', 'studio.html', 'studio.css', 'PREVIEW.md',
                'js/main.js', 'js/analytics.js', 'js/partners.js', 'js/look.js', 'js/renderer.js', 'js/worker.js', 'js/traffic.js', 'js/drone.js', 'js/shapes.js', 'js/vehicles.js', 'js/water.js', 'js/furniture.js', 'js/bali.js', 'js/island.js', 'js/surfaces.js', 'js/grade.js',
                'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json', 'data/partners.json'];
@@ -37,6 +37,7 @@ self.addEventListener('fetch', event => {
 });
 SHELL.push('js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js');   // the body and the gym
 SHELL.push('js/lct.js');                    // imported by js/worker.js
+SHELL.push('js/fingers.js', 'js/arms.js', 'js/hands.js', 'js/engage.js', 'js/pickup.js');      // hands that hold, and what one is in the middle of
 SHELL.push('js/barware.js', 'js/breakers.js', 'js/quarters.js', 'js/signs.js');      // a bar on a black beach, its waves, and the road to another quarter
 SHELL.push('js/seafront.js', 'js/promenade.js', 'js/bicycle.js', 'js/seaware.js', 'assets/models/jukung_beached.glb', 'assets/models/jukung_beached_far.glb');   // a seafront: what stands along it, who goes by
 SHELL.push('js/town.js', 'js/cities.js', 'js/kits.js', 'js/coast.js', ...['canggu', 'seminyak', 'kuta', 'uluwatu', 'sanur', 'biaung'].flatMap(town => ['city', 'places', 'people', 'scene', 'quests'].map(part => `data/cities/${town}/${part}.json`)));   // the towns of the story, each in its folder

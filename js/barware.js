@@ -1,13 +1,14 @@
 // Island Story: a bar built by hand on the black sand of Biaung, after the user's own pictures of put.in: a long white hut
 // open to the sea, a roof beside it, and a garden of odd tables and beach chairs between painted pallets. What was looked at
 // is the arrangement, the shapes and the colours; every thing here is modelled anew, and its paintings are drawn for the game.
-// Nothing is measured on the spot. The boards carry plain words: the bar's own sign is only shown once its owners have agreed
-// (data/clearances.json).
+// Nothing is measured on the spot. The bar's own sign and its name on a board (`…_own`) are only shown once its owners have
+// agreed (data/clearances.json); plain ones stand in for them until then.
 // All stand on y = 0 and look along their +z.
 
 import { brick, quad, triangle } from './shapes.js';
 import { lump, rod, turned } from './refine.js';
 import { Dye, sheet, word } from './townware.js';
+import { advance, pen, span } from './signs.js';
 import { ACCENT, CLOTH, LIT, OWN, made } from './seaware.js';
 
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
@@ -340,7 +341,7 @@ function signs() {
   });
 }
 
-/// The oval by the way in, green with white letters, a cup under the word. `name`: what it may say.
+/// The plain one that stands by the way in until then: an oval, green with white letters, a cup under the word.
 function sign(name) {
   const dye = new Dye(), green = dye.of('#23493a'), edge = dye.of('#f1ecdd'), post = dye.of('#7a5a3c');
   return made(dye, o => {
@@ -355,8 +356,60 @@ function sign(name) {
   });
 }
 
+/// The house's own sign, drawn by hand after it: a round green plate, « put.in Coffee » in broad round letters, a line, a cup
+/// that steams, a fork and a spoon. The plate is one unit across; x to the right, y up, from its middle.
+function plate(q, z, dyes) {
+  const { green, white } = dyes, B = 0.034, X = 0.143, foot = -0.076, T = 0.0065;      // a letter's stroke, its height, the line it stands on; the fine line of the drawings
+  const arc = (x, y, rx, ry, w, from, to, n) => { const at = (k, d) => { const a = (from + (to - from) * k / n) * Math.PI / 180; return [x + Math.cos(a) * (rx - d), y + Math.sin(a) * (ry - d), z + 0.003]; }; for (let k = 0; k < n; k++) quad(q, at(k, 0), at(k + 1, 0), at(k + 1, w), at(k, w), white); };
+  const bar = (x0, x1, y0, y1) => quad(q, [x0, y0, z + 0.003], [x1, y0, z + 0.003], [x1, y1, z + 0.003], [x0, y1, z + 0.003], white);
+  const pen = (points, w = T) => { for (let i = 1; i < points.length; i++) { const [a, b] = points[i - 1], [c, d] = points[i], l = Math.hypot(c - a, d - b) || 1, u = (c - a) / l * w / 2, v = (d - b) / l * w / 2; quad(q, [a - u * 0.6 + v, b - v * 0.6 - u, z + 0.003], [c + u * 0.6 + v, d + v * 0.6 - u, z + 0.003], [c + u * 0.6 - v, d + v * 0.6 + u, z + 0.003], [a - u * 0.6 - v, b - v * 0.6 + u, z + 0.003], white); } };
+  patch(q, ring(0, 0, 0.5, 0.5, 56), green, z);
+  arc(0, 0, 0.494, 0.494, 0.014, 0, 360, 56);
+  // Coffee
+  arc(-0.3385, foot + 0.1085, 0.1105, 0.1105, B, 42, 318, 22);
+  arc(-0.165, foot + X / 2, 0.076, 0.0745, B, 0, 360, 24);
+  for (const x of [-0.05, 0.034]) { bar(x, x + B, foot, foot + 0.181); arc(x + 0.054, foot + 0.181, 0.054, 0.054, B, 82, 180, 8); }
+  bar(-0.076, 0.098, foot + X - 0.03, foot + X);
+  for (const x of [0.189, 0.357]) { arc(x, foot + X / 2, 0.076, 0.0745, B, 0, 318, 22); bar(x - 0.05, x + 0.074, foot + X / 2 - 0.0135, foot + X / 2 + 0.0135); }
+  // put.in, small, above
+  const b = 0.0105, x = 0.041, on = 0.185, round = (cx, from, to) => arc(cx, on + x / 2, 0.021, 0.0212, b, from, to, 14), hump = (cx, up) => arc(cx, up ? on + x - 0.0195 : on + 0.0195, 0.0205, 0.0205, b, up ? 0 : 180, up ? 180 : 360, 9);
+  bar(-0.414, -0.414 + b, on - 0.018, on + x); round(-0.391, 0, 360);
+  hump(-0.338, false); bar(-0.3585, -0.3585 + b, on + 0.0195, on + x); bar(-0.3175 - b, -0.3175, on, on + x);
+  bar(-0.3005, -0.3005 + b, on + 0.004, on + x + 0.015); bar(-0.309, -0.2785, on + x - 0.0095, on + x); arc(-0.2865, on + 0.0135, 0.014, 0.0135, b, 180, 285, 5);
+  arc(-0.262, on + 0.0068, 0.0068, 0.0068, 0.0066, 0, 360, 9);
+  bar(-0.245, -0.245 + b, on, on + x); arc(-0.23975, on + x + 0.0125, 0.0066, 0.0066, 0.0064, 0, 360, 9);
+  hump(-0.2065, true); bar(-0.227, -0.227 + b, on, on + x); bar(-0.186 - b, -0.186, on, on + x - 0.0195);
+  bar(-0.41, 0.44, -0.113, -0.097);
+  // the cup and its saucer
+  const cx = -0.085, side = 0.0575, top = -0.235, low = -0.351;
+  pen([[cx - side, top], [cx + side, top]]); pen([[cx - side, top], ...Array.from({ length: 7 }, (_, k) => { const a = Math.PI * (1 + k / 12); return [cx - side + 0.034 + Math.cos(a) * 0.034, low + 0.034 + Math.sin(a) * 0.034]; }), ...Array.from({ length: 7 }, (_, k) => { const a = Math.PI * (1.5 + k / 12); return [cx + side - 0.034 + Math.cos(a) * 0.034, low + 0.034 + Math.sin(a) * 0.034]; }), [cx + side, top]]);
+  pen([[cx - side + 0.012, top - 0.022], [cx + side - 0.012, top - 0.022]]);
+  arc(cx + side, top - 0.043, 0.0285, 0.0285, T, -88, 88, 10);
+  pen([[cx - 0.078, low - 0.012], [cx + 0.078, low - 0.012]]); pen([[cx - 0.05, low - 0.025], [cx + 0.05, low - 0.025]]);
+  for (const s of [-0.031, 0, 0.031]) pen(Array.from({ length: 9 }, (_, k) => [cx + s + 0.0065 * Math.sin(k / 8 * TAU), top + 0.014 + k / 8 * 0.055]));
+  // a fork and a spoon, crossed
+  const mid = [0.207, -0.256], lean = 0.52, tip = (way, u, v) => [mid[0] + way * (u * Math.sin(lean)) + v * Math.cos(lean), mid[1] + u * Math.cos(lean) - way * v * Math.sin(lean)];
+  pen(Array.from({ length: 17 }, (_, k) => { const a = k / 16 * TAU; return tip(1, 0.083 + Math.sin(a) * 0.031, Math.cos(a) * 0.0205); })); for (const v of [-0.0055, 0.0055]) pen([tip(1, 0.053, v), tip(1, -0.112, v)]); pen([tip(1, -0.112, -0.0055), tip(1, -0.112, 0.0055)]);
+  pen([tip(-1, 0.114, -0.021), tip(-1, 0.066, -0.021), tip(-1, 0.05, -0.0055), tip(-1, -0.112, -0.0055), tip(-1, -0.112, 0.0055), tip(-1, 0.05, 0.0055), tip(-1, 0.066, 0.021), tip(-1, 0.114, 0.021)]); for (const v of [-0.007, 0.007]) pen([tip(-1, 0.114, v), tip(-1, 0.07, v)]);
+}
+/// It hangs from a beam between two posts, a bulb over it for the evening, and is read from either side.
+function ownSign() {
+  const dye = new Dye(), green = dye.of('#2b5a43'), rim = dye.of('#1a3427'), white = dye.of('#f6f3ea'), light = dye.of('#ffdc9a'), cap = dye.of('#2c2b2a'), post = dye.of('#7a5a3c'), beam = dye.of('#6a4d33'), rope = dye.of('#c9b68c'), D = 1.12, y = 1.66;
+  return made(dye, o => {
+    for (const x of [-0.72, 0.72]) rod(o, [[x, -0.05, 0, 0.047], [x * 0.985, 1.3, 0.006, 0.042], [x * 0.98, 2.5, 0, 0.037]], post, 9);
+    rod(o, [[-0.9, 2.43, 0, 0.034], [0, 2.41, 0, 0.037], [0.9, 2.43, 0, 0.033]], beam, 9);
+    for (const x of [-0.71, 0.71]) for (const h of [2.39, 2.42, 2.45]) rod(o, ring(x, h, 0.046, 0.046, 10).map(([a], k) => [a, h + 0.012 * Math.sin(k), Math.sin(k / 10 * TAU) * 0.047, 0.008]), rope, 4);
+    for (const x of [-0.27, 0.27]) rod(o, [[x, 2.42, 0.036, 0.007], [x, 2.38, 0.03, 0.007], [x, y + Math.sqrt(0.25 * D * D - x * x) - 0.03, 0, 0.007]], rope, 5);
+    const scaled = (turn, z) => placed(o, [0, y, 0], turn, 0, q => { const flat = []; plate(flat, 0, { green, white }); for (let i = 0; i < flat.length; i += 7) q.push(flat[i] * D, flat[i + 1] * D, z + flat[i + 2], flat[i + 3], flat[i + 4], flat[i + 5], flat[i + 6]); });
+    scaled(0, 0.014); scaled(Math.PI, 0.014);
+    rod(o, [[0, 2.41, 0, 0.006], [0, 2.355, 0, 0.006]], cap, 5); turned(o, 0, 0, [[0.014, 2.33], [0.017, 2.345], [0.014, 2.365], [0.001, 2.368]], cap, 10); lump(o, 0, 2.304, 0, 0.03, 0.036, 0.03, light, 7, 10);
+    const edge = ring(0, y, D / 2, D / 2, 56); edge.forEach((p, i) => { const n = edge[(i + 1) % 56]; quad(o, [p[0], p[1], -0.014], [n[0], n[1], -0.014], [n[0], n[1], 0.014], [p[0], p[1], 0.014], rim); });
+  }, { [light]: LIT });
+}
+
 /// Two boards against the fence: the big one painted with a palm, the sun and the sea, the other yellowed by the years.
-function boards() {
+/// `name`: what the big one also says, on its painted sea.
+function boards(name = '') {
   const dye = new Dye(), blue = dye.of('#2f7fae'), deep = dye.of('#1f5a84'), cream = dye.of('#f1e8d2'), sand = dye.of('#e3c58d'), gold = dye.of('#eaa62f'), leaf_ = dye.of('#2f6f4a'), trunk = dye.of('#6b4528'), red = dye.of('#cf4f35'), wax = dye.of('#e2cf9a'), edge = dye.of('#b88a4a'), dark = dye.of('#2c2b2a');
   const half = (t, w) => w * Math.pow(Math.sin(Math.PI * (0.035 + 0.945 * t)), 0.6), THIN = 0.085;
   const one = (q, long, w, part, foot) => { turned(q, 0, 0, [[0, 0.015], ...Array.from({ length: 21 }, (_, k) => [half(k / 20, w), 0.02 + k / 20 * long]), [0, long + 0.022]], part, 22, THIN); if (foot) for (const x of [-0.12, 0, 0.12]) brick(q, x - 0.005, x + 0.005, 0.10 + Math.abs(x) * 0.6, 0.26 + Math.abs(x) * 0.6, -0.13, -0.015, dark); };
@@ -365,9 +418,10 @@ function boards() {
       const L = 2.75, W = 0.31, z = (x, y) => { const w = half(Math.min(1, Math.max(0, (y - 0.02) / L)), W); return THIN * Math.sqrt(Math.max(0, w * w - x * x)) + 0.004; }, in_ = (y, k = 0.97) => half((y - 0.02) / L, W) * k;
       one(q, L, W, cream, true);
       const band_ = (y0, y1, part, curl) => { const n = 10; for (let j = 0; j < 5; j++) { const a = lerp(y0, y1, j / 5), b = lerp(y0, y1, (j + 1) / 5); for (let k = 0; k < n; k++) { const u = k / n * 2 - 1, v = (k + 1) / n * 2 - 1, p = (s, y, up) => { const yy = y + (up ? curl * Math.sin(s * 5.5) : 0), x = s * in_(yy); return [x, yy, z(x, yy) + 0.001]; }; quad(q, p(u, a, j === 0 ? 0 : 0), p(v, a, 0), p(v, b, j === 4), p(u, b, j === 4), part); } } };
-      band_(0.12, 0.98, deep, 0.05); band_(0.98, 1.34, blue, 0.05); const w2 = (x, y) => z(x, y) + 0.004;
-      for (const [y, c] of [[0.42, blue], [0.64, cream], [0.86, blue], [1.14, cream], [1.28, cream]]) waves(q, -in_(y, 0.86), in_(y, 0.86), y, 0.028, 0.2, 0.024, c, w2);
+      band_(0.12, 0.98, deep, 0); band_(0.98, 1.34, blue, 0.05); const w2 = (x, y) => z(x, y) + 0.004;
+      for (const [y, c] of [[0.42, blue], [name ? 0.56 : 0.64, cream], [name ? 0.92 : 0.86, blue], [1.14, cream], [1.28, cream]]) waves(q, -in_(y, 0.86), in_(y, 0.86), y, 0.028, 0.2, 0.024, c, w2);
       patch(q, [[-0.24, 1.42], [0.02, 1.40], [0.24, 1.44], [0.14, 1.53], [-0.1, 1.55]], sand, z); palm(q, -0.09, 1.50, 0.92, trunk, leaf_, w2); sun(q, 0.12, 2.05, 0.13, gold, z); fish(q, 0.03, 0.27, 0.085, gold, deep, w2); drops(q, -0.13, 1.03, 0.045, red, w2); stroke(q, [[-0.05, 2.5], [0.0, 2.54], [0.05, 2.5]], 0.012, dark, z); stroke(q, [[0.06, 2.42], [0.1, 2.45], [0.14, 2.42]], 0.012, dark, z);
+      const k = 0.0168; let at = -span(name) / 2 * k; for (const c of name) { for (const line of pen(c)) stroke(q, line.map(([a, b]) => [at + a * k, 0.69 + b * k]), 0.026, gold, w2); at += advance(c) * k; }
     });
     placed(o, [0.92, 0, 0.36], -0.1, -0.15, q => { one(q, 2.35, 0.27, wax, true); const z = (x, y) => THIN * Math.sqrt(Math.max(0, half((y - 0.02) / 2.35, 0.27) ** 2 - x * x)) + 0.004; stroke(q, [[0, 0.1], [0, 1.2], [0, 2.3]], 0.014, edge, z); stroke(q, [[-0.2, 1.72], [0.21, 1.86]], 0.05, red, z); stroke(q, [[-0.2, 1.62], [0.21, 1.76]], 0.025, blue, z); });
   });
@@ -494,13 +548,13 @@ function candle() {
 /// Soft shade under what stands low ([along its own z, radius]), the light each gives by evening ([along its own x, up, reach]),
 /// and what is seen from anywhere on the beach. models.js has the same for the rest of the towns' things.
 export const BAR_RESTS = { bar_hut: [[-3, 2.9], [-0.4, 2.4]], bar_terrace: [[-3.2, 2.2], [-0.8, 2.2]], table_slab: [[-0.5, 0.75], [0.5, 0.75]], table_boat: [[-0.7, 1.2], [0.7, 1.2]], table_mosaic: [[0, 0.55]], table_hole: [[0, 0.55]], table_painted: [[0, 0.55]], chair_beach: [[-0.1, 0.42]], stool_stump: [[0, 0.3]], stool_high: [[0, 0.26]],
-  bench_bamboo: [[0, 0.75]], fence_pallet: [[0, 0.5]], signpost: [[0, 0.22]], tub_tree: [[0, 0.45]], driftwood: [[0, 0.75]], song_corner: [[-0.4, 0.9], [0.4, 0.9]], cart_corn: [[0, 0.95]], wall_broken: [[0, 1.3], [1.1, 1]], bar_sign: [[0, 0.3]], bar_sign_own: [[0, 0.3]], surf_painted: [[0.1, 0.5]] };
-export const BAR_LIGHTS = { bar_hut: [[-3.8, 2.2, 6.5], [0, 2.2, 6.5], [3.7, 2.1, 5.5]], bar_terrace: [[-1.6, 2.3, 6], [1.6, 2.3, 6]], cart_corn: [[0.3, 1.6, 5.5]], song_corner: [[0, 2, 6.5]] };
-export const BAR_BIG = ['bar_hut', 'bar_terrace', 'fence_pallet', 'fence_branch', 'sail_shade', 'signpost', 'surf_painted', 'cart_corn', 'swing', 'wall_broken'];
+  bench_bamboo: [[0, 0.75]], fence_pallet: [[0, 0.5]], signpost: [[0, 0.22]], tub_tree: [[0, 0.45]], driftwood: [[0, 0.75]], song_corner: [[-0.4, 0.9], [0.4, 0.9]], cart_corn: [[0, 0.95]], wall_broken: [[0, 1.3], [1.1, 1]], bar_sign: [[0, 0.3]], bar_sign_own: [[-0.7, 0.24], [0.7, 0.24]], surf_painted: [[0.1, 0.5]], surf_painted_own: [[0.1, 0.5]] };
+export const BAR_LIGHTS = { bar_sign_own: [[0, 2.28, 4.5]], bar_hut: [[-3.8, 2.2, 6.5], [0, 2.2, 6.5], [3.7, 2.1, 5.5]], bar_terrace: [[-1.6, 2.3, 6], [1.6, 2.3, 6]], cart_corn: [[0.3, 1.6, 5.5]], song_corner: [[0, 2, 6.5]] };
+export const BAR_BIG = ['bar_hut', 'bar_terrace', 'fence_pallet', 'fence_branch', 'sail_shade', 'signpost', 'surf_painted', 'surf_painted_own', 'bar_sign_own', 'cart_corn', 'swing', 'wall_broken'];
 
 export const BAR_PROPS = {
   wall_broken: broken, jar_candle: candle,
   bar_hut: hut, bar_terrace: terrace, table_slab: slab, table_boat: boat, table_mosaic: () => low('mosaic'), table_hole: () => low('hole'), table_painted: () => low('painted'), chair_beach: chair, stool_stump: stump, stool_high: high, bench_bamboo: lounge,
-  fence_pallet: pallets, fence_picket: pickets, fence_branch: branches, signpost: signs, bar_sign: () => sign('KOPI'), bar_sign_own: () => sign('PUT IN'), surf_painted: boards, seesaw, swing, sail_shade: sail, tub_tree: tub, driftwood: () => drift(1), driftwood_small: () => drift(0),
+  fence_pallet: pallets, fence_picket: pickets, fence_branch: branches, signpost: signs, bar_sign: () => sign('KOPI'), bar_sign_own: ownSign, surf_painted: () => boards(), surf_painted_own: () => boards('PUT IN'), seesaw, swing, sail_shade: sail, tub_tree: tub, driftwood: () => drift(1), driftwood_small: () => drift(0),
   creeper: () => creeper(120), creeper_far: () => creeper(34), song_corner: corner, cart_corn: cart,
 };

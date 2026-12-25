@@ -19,6 +19,7 @@ const BUSY = [0, 0.06, 0.3, 0.7, 0.9, 1, 1, 1, 0, 0, 0];              // share o
 const SPEED = [0, 3, 5, 7, 8, 9, 11, 13, 0, 0, 14];                   // metres per second
 const RAILWAY = 10, CAR = 20.6;                                       // coach length with its coupling
 const LENGTH = [4.5, 4.5, 4.8, 4.6, 10.4, 10.8, 1.8];                 // road vehicles, bumper to bumper
+const GIRTH = [0.92, 0.98, 1, 0.92, 1.28, 1.28, 0.38];                 // and half their width
 // A signal: one street in two has green at a time, with amber and a moment of red for all between.
 const GREEN = 11, AMBER = 3, CLEAR = 2, HALF = GREEN + AMBER + CLEAR, CYCLE = HALF * 2;
 const LENS = [[1, 0.13, 0.1], [1, 0.72, 0.1], [0.2, 1, 0.55]];        // red, amber, green
@@ -372,13 +373,29 @@ export class Traffic {
         if (lead) target = Math.min(target, Math.max(0, (gap - (LENGTH[lead.kind] + LENGTH[item.kind]) / 2 - 2) / 1.3));
         if (item.path.stops) target = Math.min(target, this.obey(item));
         if (item.hold || item.wait > this.time) target = 0;
+        let brakes = 6;
+        if (this.walker) {
+          const free = this.spare(item);
+          if (free < target) { target = free; brakes = 9; }
+          item.kept = free === 0 && item.speed < 0.3 ? (item.kept || 0) + dt : 0;
+          if (item.kept > 3) { this.calls = true; item.kept = -7; }    // a short horn, and again if nothing moves
+        }
         const change = target - item.speed;
-        item.speed += change > 0 ? Math.min(change, 2.5 * dt) : Math.max(change, -6 * dt);
+        item.speed += change > 0 ? Math.min(change, 2.5 * dt) : Math.max(change, -brakes * dt);
         if (item.speed < 0.05 && target < 0.05) item.speed = 0;
       }
     }
     for (const lane of lanes) lane.length = 0;
     lanes.length = 0;
+  }
+
+  /// The speed that lets it stop short of the story's visitor on foot (`walker`), wherever they are on its way.
+  spare(item) {
+    const rx = this.walker.x - item.px, rz = this.walker.z - item.pz;
+    if (!(Math.abs(rx) < 32 && Math.abs(rz) < 32)) return Infinity;
+    const long = LENGTH[item.kind], ahead = rx * item.hx + rz * item.hz - long / 2, off = Math.abs(rz * item.hx - rx * item.hz);
+    if (ahead < -long || off > GIRTH[item.kind] + 0.45) return Infinity;
+    return Math.sqrt(2 * 3.4 * Math.max(0, ahead - 1.2));
   }
 
   /// The speed the signals ahead allow: brake for red, and for amber unless it is too late to stop.
