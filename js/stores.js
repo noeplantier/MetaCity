@@ -6,7 +6,7 @@ import { GOODS, asked, rp } from './economy.js';
 import { OUTFIT_PRICE, PIECES, STYLES, mayWear } from './cast.js';
 import { NAMES } from './riding.js';
 import { button, esc } from './drawer.js';
-import { picture } from './townware.js';
+import { art } from './goods-art.js';
 import { named, of } from './town.js';
 
 /// What the warung serves, and what one is told of it.
@@ -114,7 +114,7 @@ export class Stores {
   }
 
   goods(id) {
-    return `<ul class="cards">${this.list[id].goods.map(g => { const ask = this.ask(id, GOODS[g].base), have = this.eco.hold(g); return `<li><span class="pic">${SERVED[g] ? picture(g) : `<svg class="line" viewBox="0 0 24 24" aria-hidden="true">${GOODS[g].icon}</svg>`}</span><p><b>${esc(GOODS[g].name)}</b><small>${have ? `${have} dans le sac` : GOODS[g].kind === 'thing' ? 'Pour quelqu’un qui surfe' : GOODS[g].kind === 'drink' ? 'À boire en route' : 'À manger en route'}</small></p>${button(price(ask), 'good', g, { off: ask > this.eco.balance })}</li>`; }).join('')}</ul>`;
+    return `<ul class="cards">${this.list[id].goods.map(g => { const ask = this.ask(id, GOODS[g].base), have = this.eco.hold(g); return `<li><span class="pic">${art(g)}</span><p><b>${esc(GOODS[g].name)}</b><small>${have ? `${have} dans le sac` : GOODS[g].kind === 'thing' ? 'Pour quelqu’un qui surfe' : GOODS[g].kind === 'drink' ? 'À boire en route' : 'À manger en route'}</small></p>${button(price(ask), 'good', g, { off: ask > this.eco.balance })}</li>`; }).join('')}</ul>`;
   }
 
   /// The clothes this shop has for the tab one looks at: whole outfits, or pieces.

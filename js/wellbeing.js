@@ -99,8 +99,8 @@ export class Wellbeing {
     const el = $('story-need'), top = list[0];
     const text = top ? top.text : '';
     if (el.textContent !== text) { el.textContent = text; el.hidden = !text; el.dataset.level = top?.level || 0; }
-    // the card says it all the time; aloud, once, and only when it matters
-    if (top?.level > 1 && !this.said[top.id] && !st.talking) { this.said[top.id] = 1; st.toast(top.text, 3200); }
+    // that line stays on screen; while the interface is away it is told once, and only when it matters
+    if (st.immersive && top?.level > 1 && !this.said[top.id] && !st.talking) { this.said[top.id] = 1; st.toast(top.text, 3200); }
     for (const id of Object.keys(this.said)) if (!list.some(n => n.id === id)) delete this.said[id];
   }
 

@@ -2,15 +2,17 @@
 // vehicles and neighbours are marked on it; picking a mission makes it the one followed, picking anything else drops a
 // green pin there, shown on the mini-map and over the 3D view until one gets there.
 import { LABELS } from './activities.js';
-import { WIDTH } from './traffic.js';
+import { glyph, glyphSvg } from './glyphs.js';
+import { Chart } from './chart.js';
 import { lasting, metres } from './streets.js';
 import { rp } from './economy.js';
+import { metresAway as away } from './hud.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = id => document.getElementById(id);
 export const ARRIVED = 7;                                  // metres from a pin at which it is reached
-const SEA = '#7fc4c9', LAND = '#f3e6c8', ROOF = '#2f7f84', CORAL = '#ff7f61', TEAL = '#2f9e8f', AMBER = '#e8a21f', BLUE = '#3a6ea5', INK = '#17383d', LEAF = '#4fb58a', PLUM = '#7a3f8f', RAILWAY = 10;
+const CREAM = '#fff8ea', CORAL = '#f4694a', TEAL = '#1f8f84', AMBER = '#c9811a', BLUE = '#2f6ba8', INK = '#10323c', LEAF = '#2e9d64', PLUM = '#7a3f8f', DONE = '#93a19c';
 export const KINDS = {
   quest: { label: 'Missions', colour: CORAL },
   place: { label: 'Lieux', colour: BLUE },
@@ -62,14 +64,14 @@ export function marksOf(story) {
   }
   for (const [id, p] of Object.entries(story.play?.spots || {})) {
     if (!LABELS[id]) continue;
-    out.push({ kind: 'act', id, x: p.x, z: p.z, title: LABELS[id], sub: 'Activité', text: ACT_TEXT[id] || '' });
+    out.push({ kind: 'act', id, x: p.x, z: p.z, title: LABELS[id], sub: 'Activité', text: ACT_TEXT[id] || '', glyph: id });
   }
   for (const p of Object.values(story.town?.places || {})) {
     if (p.interaction !== 'visit' || !p.shown.includes('map')) continue;
     const [sub, text] = PLACE_TEXT[p.kind] || ['Lieu', ''];
-    out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub, hours: openAt(p.hours), text: p.text || text });
+    out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub, hours: openAt(p.hours), text: p.text || text, glyph: p.kind });
   }
-  for (const a of story.city?.quarters.aims() || []) out.push({ kind: 'place', id: a.id, x: a.x, z: a.z, title: 'Vers ' + a.title, sub: 'Route', way: a.way, text: `${a.note[0].toUpperCase() + a.note.slice(1)}. Un pilote t’y emmène d’où tu veux ; sur ton véhicule, va jusqu’au panneau.` });
+  for (const a of story.city?.quarters.aims() || []) out.push({ kind: 'place', id: a.id, x: a.x, z: a.z, title: 'Vers ' + a.title, sub: 'Route', way: a.way, glyph: 'route', text: `${a.note[0].toUpperCase() + a.note.slice(1)}. Un pilote t’y emmène d’où tu veux ; sur ton véhicule, va jusqu’au panneau.` });
   for (const [id, p] of Object.entries(story.city?.stores.list || {})) out.push({ kind: 'shop', id, x: p.x, z: p.z, title: p.name, sub: p.what, hours: openAt(p.hours), text: p.text, glyph: sells(p) });
   const till = story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
   if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
@@ -86,6 +88,12 @@ export function fitArea(area, w, h) {
   return { scale: Math.min(w / aw, h / ah) * 0.94, cx: (area.minX + area.maxX) / 2, cz: (area.minZ + area.maxZ) / 2 };
 }
 
+const RANK = { npc: 0, ride: 1, act: 2, place: 3, shop: 4, quest: 5 }, COLOUR = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.colour]));
+const NEAR = 32, CLOSEST = 7;                                // pixels at which two marks become one; the most pixels a metre
+const GROUPS = [['quest', 'Missions'], ['place', 'Lieux'], ['shop', 'Commerces'], ['act', 'À faire'], ['ride', 'Véhicules'], ['npc', 'Habitants']];
+const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const signOf = m => (m.kind === 'ride' ? 'scooter' : m.kind === 'npc' ? 'person' : m.glyph);
+
 export class Atlas {
   constructor(story) {
     this.story = story;
@@ -95,36 +103,46 @@ export class Atlas {
     this.hidden = new Set();                                  // kinds switched off in the legend
     this.picked = null;
     this.touches = new Map();
-    this.base = null;                                         // the town, drawn once
+    this.spots = [];                                          // what is drawn where: {m, x, y, more}
+    this.chart = new Chart(story);                            // the ground, for this map and for the small one
+    this.chart.ready = () => this.draw();
   }
 
   bind() {
-    const map = $('story-map'), close = $('atlas-close'), canvas = $('atlas-canvas');
+    const map = $('story-map'), canvas = $('atlas-canvas');
     if (!canvas) return;
     map?.addEventListener('click', () => this.show(true));
     map?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.show(true); } });
-    close.addEventListener('click', () => this.show(false));
+    $('atlas-close').addEventListener('click', () => this.show(false));
     $('story-atlas').addEventListener('click', e => { if (e.target.id === 'story-atlas') this.show(false); });
-    $('atlas-plus').addEventListener('click', () => this.zoom(1.6));
-    $('atlas-minus').addEventListener('click', () => this.zoom(1 / 1.6));
-    $('atlas-me').addEventListener('click', () => { const v = this.view; if (v) { v.cx = this.story.s.x; v.cz = this.story.s.z; v.scale = Math.max(v.scale, this.fit().scale * 3); this.draw(); } });
+    $('atlas-plus').addEventListener('click', () => this.zoom(1.7, undefined, undefined, true));
+    $('atlas-minus').addEventListener('click', () => this.zoom(1 / 1.7, undefined, undefined, true));
+    $('atlas-me').addEventListener('click', () => { const { x, z } = this.story.s; this.fly(x, z, Math.max(this.view.scale, 1.5)); });
     $('atlas-go').addEventListener('click', () => this.go());
+    $('atlas-back').addEventListener('click', () => { this.select(null); this.ask(); });
     $('atlas-trip').addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.call(b.dataset.how); });
-    $('atlas-unpin').addEventListener('click', () => { this.pin = null; this.card(this.picked); this.story.w.redraw(); this.draw(); });
+    $('atlas-unpin').addEventListener('click', () => { this.pin = null; this.card(this.picked); this.story.w.redraw(); this.ask(); });
+    $('atlas-list').addEventListener('click', e => { const b = e.target.closest('button[data-i]'), m = b && this.marks[+b.dataset.i]; if (m) { this.select(m); this.fly(m.x, m.z, Math.max(this.view.scale, 1.7)); } });
+    const side = $('atlas-side'), grip = $('atlas-grip'), tall = on => { side.classList.toggle('tall', on); grip.setAttribute('aria-expanded', String(on)); };
+    let from = null;                                          // the sheet of a phone: pulled up or down, or tapped
+    grip.addEventListener('pointerdown', e => { from = e.clientY; grip.setPointerCapture?.(e.pointerId); });
+    grip.addEventListener('pointerup', e => { const d = from === null ? 0 : e.clientY - from; from = null; if (Math.abs(d) > 14) { this.pulled = true; tall(d < 0); } });
+    grip.addEventListener('click', () => { if (this.pulled) this.pulled = false; else tall(!side.classList.contains('tall')); });
     for (const chip of document.querySelectorAll('#atlas-legend button')) {
       chip.addEventListener('click', () => {
         const k = chip.dataset.kind, off = !this.hidden.has(k);
         if (off) this.hidden.add(k); else this.hidden.delete(k);
         chip.setAttribute('aria-pressed', String(!off));
         if (this.picked && this.hidden.has(this.picked.kind)) this.select(null);
-        this.draw();
+        this.list();
+        this.ask();
       });
     }
     canvas.addEventListener('pointerdown', e => this.down(e));
     canvas.addEventListener('pointermove', e => this.move(e));
     for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => this.up(e));
     canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); this.zoom(Math.exp(-e.deltaY * 0.0016), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-    window.addEventListener('resize', () => { if (this.open) this.draw(); });
+    window.addEventListener('resize', () => this.ask());
   }
 
   /// Opens or closes the map; the game keeps going behind it, but the character stands still.
@@ -136,16 +154,26 @@ export class Atlas {
     this.story.keys.clear();
     if (on) {
       if (this.story.talking) this.story.close();
+      this.story.board?.show(false);
       this.marks = marksOf(this.story);
+      $('atlas-town').textContent = this.story.town.name;
       for (const chip of document.querySelectorAll('#atlas-legend button')) chip.hidden = !this.marks.some(m => m.kind === chip.dataset.kind);   // no shops here, no chip for them
-      const active = this.marks.find(m => m.kind === 'quest' && m.on);
-      if (!this.view) { this.view = this.fit(); this.view.cx = this.story.s.x; this.view.cz = this.story.s.z; this.view.scale *= 2.2; }
-      this.select(active || null);
+      this.select(null);
+      this.list();
+      $('atlas-list').scrollTop = 0;
+      this.frame();
       requestAnimationFrame(() => { this.draw(); $('atlas-close').focus({ preventScroll: true }); });
     } else {
+      cancelAnimationFrame(this.flight);
       this.story.w.redraw();
       $('story-map')?.focus?.({ preventScroll: true });
     }
+  }
+
+  /// What one sees on opening it: oneself, and where one is going when that is not at the other end of town.
+  frame() {
+    const { x, z } = this.story.s, aim = this.story.target?.() || this.pin, far = aim ? Math.hypot(aim.x - x, aim.z - z) : 0, near = aim && far < 900, { room } = this.sight(), scale = near ? clamp(Math.min(room[0], room[1]) * 0.62 / Math.max(60, far), 0.55, 1.8) : 1.1;
+    this.fly(near ? (x + aim.x) / 2 : x, near ? (z + aim.z) / 2 : z, scale, true);
   }
 
   fit() {
@@ -153,73 +181,126 @@ export class Atlas {
     return fitArea(this.story.town.area, c.clientWidth || 600, c.clientHeight || 400);
   }
 
+  /// The part of the map nothing lies over: its middle, from the middle of the canvas, and its size.
+  sight() {
+    const c = $('atlas-canvas').getBoundingClientRect(), s = $('atlas-side').getBoundingClientRect(), top = $('atlas-head').getBoundingClientRect().bottom - c.top;
+    if (!c.width) return { off: [0, 0], room: [600, 400] };
+    const below = s.width > c.width * 0.8, left = below ? 0 : s.right - c.left, foot = below ? c.bottom - s.top : 0;
+    return { off: [left / 2, (top - foot) / 2], room: [c.width - left, Math.max(120, c.height - top - foot)] };
+  }
+
   /// World to screen (css pixels) and back.
   toScreen(x, z) { const v = this.view, c = $('atlas-canvas'); return [c.clientWidth / 2 + (x - v.cx) * v.scale, c.clientHeight / 2 + (z - v.cz) * v.scale]; }
   toWorld(px, py) { const v = this.view, c = $('atlas-canvas'); return [v.cx + (px - c.clientWidth / 2) / v.scale, v.cz + (py - c.clientHeight / 2) / v.scale]; }
 
-  zoom(f, px, py) {
+  zoom(f, px, py, eased) {
     const v = this.view, c = $('atlas-canvas');
     if (!v) return;
-    px ??= c.clientWidth / 2; py ??= c.clientHeight / 2;
-    const [wx, wz] = this.toWorld(px, py), least = this.fit().scale * 0.8;
-    v.scale = clamp(v.scale * f, least, 7);
-    const [nx, nz] = this.toWorld(px, py);
-    v.cx += wx - nx; v.cz += wz - nz;
+    const [ox, oy] = this.sight().off;
+    px ??= c.clientWidth / 2 + ox; py ??= c.clientHeight / 2 + oy;
+    const [wx, wz] = this.toWorld(px, py), scale = clamp(v.scale * f, this.fit().scale * 0.8, CLOSEST), cx = wx - (px - c.clientWidth / 2) / scale, cz = wz - (py - c.clientHeight / 2) / scale;
+    if (eased) { this.glide({ cx, cz, scale }); return; }
+    cancelAnimationFrame(this.flight);
+    Object.assign(v, { cx, cz, scale });
     this.keepIn();
-    this.draw();
+    this.ask();
+  }
+
+  /// Brings (x, z) to the middle of what one sees.
+  fly(x, z, scale, atOnce) {
+    const s = clamp(scale, this.fit().scale * 0.8, CLOSEST), [ox, oy] = this.sight().off, to = { cx: x - ox / s, cz: z - oy / s, scale: s };
+    if (atOnce || !this.view) { cancelAnimationFrame(this.flight); this.view = to; this.ask(); } else this.glide(to);
+  }
+
+  glide(to) {
+    cancelAnimationFrame(this.flight);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(this.view, to); this.keepIn(); this.ask(); return; }
+    const from = { ...this.view }, start = performance.now(), ratio = to.scale / from.scale;
+    const step = now => {
+      const t = clamp((now - start) / 340, 0, 1), e = 1 - (1 - t) ** 3, scale = from.scale * ratio ** e, k = Math.abs(ratio - 1) < 1e-3 ? e : (1 / from.scale - 1 / scale) / (1 / from.scale - 1 / to.scale);     // the point one flies to keeps its place while the scale changes
+      Object.assign(this.view, { cx: from.cx + (to.cx - from.cx) * k, cz: from.cz + (to.cz - from.cz) * k, scale });
+      this.draw();
+      if (t < 1 && this.open) this.flight = requestAnimationFrame(step);
+    };
+    this.flight = requestAnimationFrame(step);
   }
 
   keepIn() {
     const a = this.story.town.area, v = this.view;
-    v.cx = clamp(v.cx, a.minX, a.maxX); v.cz = clamp(v.cz, a.minZ, a.maxZ);
+    v.cx = clamp(v.cx, a.minX - 200, a.maxX + 200); v.cz = clamp(v.cz, a.minZ - 200, a.maxZ + 200);
   }
 
   // ------------------------------------------------------------------------------------- touch, mouse, pen
 
   down(e) {
+    cancelAnimationFrame(this.flight);
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() });
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), vx: 0, vy: 0, at: performance.now() });
   }
 
   move(e) {
     const t = this.touches.get(e.pointerId);
-    if (!t) return;
-    const others = [...this.touches.entries()].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
+    if (!t) { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.cursor = this.hit(e.clientX - r.left, e.clientY - r.top) ? 'pointer' : ''; return; }
+    const others = [...this.touches.entries()].filter(([id]) => id !== e.pointerId).map(([, p]) => p), now = performance.now(), dt = Math.max(1, now - t.at);
     if (others.length === 1) {                                 // two fingers: pinch about their middle
       const o = others[0], before = Math.hypot(t.x - o.x, t.y - o.y), after = Math.hypot(e.clientX - o.x, e.clientY - o.y);
       const r = e.currentTarget.getBoundingClientRect();
       if (before > 10) this.zoom(after / before, (e.clientX + o.x) / 2 - r.left, (e.clientY + o.y) / 2 - r.top);
+      t.vx = t.vy = 0;
     } else if (others.length === 0) {
-      this.view.cx -= (e.clientX - t.x) / this.view.scale;
-      this.view.cz -= (e.clientY - t.y) / this.view.scale;
+      const dx = e.clientX - t.x, dy = e.clientY - t.y;
+      this.view.cx -= dx / this.view.scale;
+      this.view.cz -= dy / this.view.scale;
+      t.vx += (dx / dt - t.vx) * 0.4; t.vy += (dy / dt - t.vy) * 0.4;
       this.keepIn();
-      this.draw();
+      this.ask();
     }
-    t.x = e.clientX; t.y = e.clientY;
+    t.x = e.clientX; t.y = e.clientY; t.at = now;
   }
 
   up(e) {
-    const t = this.touches.get(e.pointerId);
+    const t = this.touches.get(e.pointerId), now = performance.now();
     this.touches.delete(e.pointerId);
     if (!t || e.type === 'pointercancel' || this.touches.size) return;
-    if (Math.hypot(e.clientX - t.x0, e.clientY - t.y0) > 8 || performance.now() - t.t > 600) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    this.select(this.hit(e.clientX - r.left, e.clientY - r.top));
-    this.draw();
+    if (Math.hypot(e.clientX - t.x0, e.clientY - t.y0) > 8) {   // let go in full swing, it glides on
+      const v = this.view, k = 170 / v.scale;
+      if (now - t.at < 60 && Math.hypot(t.vx, t.vy) > 0.25) { const a = this.story.town.area; this.glide({ cx: clamp(v.cx - t.vx * k, a.minX, a.maxX), cz: clamp(v.cz - t.vy * k, a.minZ, a.maxZ), scale: v.scale }); }
+      return;
+    }
+    if (now - t.t > 600) return;
+    const r = e.currentTarget.getBoundingClientRect(), spot = this.hit(e.clientX - r.left, e.clientY - r.top);
+    if (!spot) this.select(null); else this.touch(spot);
+    this.ask();
   }
 
-  /// The mark under a tap: the nearest within reach of a finger, missions first when they overlap.
-  hit(px, py) {
-    let best = null, bestD = 24;
-    for (const m of this.marks || []) {
-      if (this.hidden.has(m.kind)) continue;
-      const [x, y] = this.toScreen(m.x, m.z), d = Math.hypot(x - px, y - py) - (m.kind === 'quest' ? 6 : 0);
-      if (d < bestD) { best = m; bestD = d; }
+  /// A tap on a mark. Where several are one, the map comes closer until they part; if they stand on the same spot, each tap gives the next.
+  touch({ m, more }) {
+    const all = [m, ...more], wide = Math.max(...all.map(o => Math.hypot(o.x - m.x, o.z - m.z)));
+    if (more.length && wide * CLOSEST > NEAR && this.view.scale < 4) {
+      const cx = all.reduce((s, o) => s + o.x, 0) / all.length, cz = all.reduce((s, o) => s + o.z, 0) / all.length;
+      this.fly(cx, cz, Math.min(CLOSEST, Math.max(this.view.scale * 2.2, NEAR * 1.6 / wide)));
+      return;
     }
+    this.select(all[(all.indexOf(this.picked) + 1) % all.length]);
+  }
+
+  /// What is drawn under a finger.
+  hit(px, py) {
+    let best = null, bestD = 22;
+    for (const s of this.spots) { const d = Math.hypot(s.x - px, s.y - py) - (s.small ? -6 : 0); if (d < bestD) { best = s; bestD = d; } }
     return best;
   }
 
-  // ------------------------------------------------------------------------------------- the card
+  // ------------------------------------------------------------------------------------- the list, the card
+
+  /// Everything one could go to, by kind, the nearest first.
+  list() {
+    const { x, z } = this.story.s, far = m => Math.hypot(m.x - x, m.z - z);
+    $('atlas-list').innerHTML = GROUPS.filter(([kind]) => !this.hidden.has(kind)).map(([kind, title]) => {
+      const all = (this.marks || []).filter(m => m.kind === kind).sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || (a.done ? 1 : 0) - (b.done ? 1 : 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || far(a) - far(b)), few = kind === 'ride' ? all.slice(0, 3) : kind === 'npc' ? all.slice(0, 8) : all;
+      return few.length ? `<h3>${title}</h3>` + few.map(m => `<button data-i="${this.marks.indexOf(m)}" data-kind="${kind}"${m.on ? ' class="on"' : m.done ? ' class="done"' : ''}><i>${kind === 'quest' ? (m.done ? '✓' : m.on ? '!' : '?') : glyphSvg(signOf(m))}</i><span><b>${esc(m.title)}</b><small>${esc(m.hours || m.sub || '')}</small></span><em>${away(far(m))}</em></button>`).join('') : '';
+    }).join('') || '<p>Rien à montrer : rallume un filtre.</p>';
+  }
 
   select(m) {
     this.picked = m;
@@ -229,17 +310,19 @@ export class Atlas {
   card(m) {
     const box = $('atlas-card');
     box.hidden = !m;
+    $('atlas-list').hidden = !!m;
+    $('atlas-side').classList.toggle('one', !!m);
     if (!m) return;
     const d = Math.round(Math.hypot(m.x - this.story.s.x, m.z - this.story.s.z));
     box.dataset.kind = m.kind;
-    $('atlas-card-sub').textContent = [m.sub, m.hours].filter(Boolean).join(' · ') + ' · ' + (d < 1000 ? d + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km');
+    $('atlas-card-sub').textContent = [m.sub, m.hours].filter(Boolean).join(' · ') + ' · ' + away(d);
     $('atlas-card-title').textContent = m.title;
     $('atlas-card-text').textContent = m.text;
     $('atlas-card-reward').textContent = m.reward ? 'Récompense : ' + m.reward : '';
     $('atlas-card-reward').hidden = !m.reward;
     const go = $('atlas-go'), pinned = this.pin && this.pin.x === m.x && this.pin.z === m.z;
     go.disabled = m.kind === 'quest' && m.done;
-    go.textContent = m.kind === 'quest' ? (m.done ? 'Mission terminée' : m.on ? 'Suivre cette mission' : m.paused ? 'Reprendre la mission' : 'Commencer la mission') : pinned ? 'Repère posé' : 'Poser un repère';
+    go.textContent = m.kind === 'quest' ? (m.done ? 'Mission terminée' : m.on ? 'Continuer la mission' : m.paused ? 'Reprendre la mission' : 'Commencer la mission') : pinned ? 'Repère posé' : 'Poser un repère';
     $('atlas-unpin').hidden = !this.pin;
     this.trip(m, d);
   }
@@ -267,9 +350,8 @@ export class Atlas {
     if (!m) return;
     if (m.kind === 'quest') {
       if (m.done) return;
-      if (!m.on) s.choose(m.id);
+      if (!m.on) { s.choose(m.id); s.toast('Mission : ' + m.title, 2600); }
       this.pin = null;
-      s.toast('Mission : ' + m.title, 2600);
     } else {
       this.pin = { x: m.x, z: m.z, title: m.title, kind: m.kind };
       s.toast('Repère posé : ' + m.title, 2200);
@@ -287,152 +369,120 @@ export class Atlas {
 
   // ------------------------------------------------------------------------------------- drawing
 
-  /// The town once, as a picture: sand, sea, roofs. Zoomed further than it holds, the roofs are drawn again live.
-  paintBase() {
-    const a = this.story.town.area, w = this.story.w, most = Math.min(2048, (window.innerWidth > 900 ? 2048 : 1400));
-    const aw = a.maxX - a.minX, ah = a.maxZ - a.minZ, k = most / Math.max(aw, ah);
-    const c = document.createElement('canvas');
-    c.width = Math.ceil(aw * k); c.height = Math.ceil(ah * k);
-    const ctx = c.getContext('2d');
-    ctx.setTransform(k, 0, 0, k, -a.minX * k, -a.minZ * k);
-    this.ground(ctx, a, 1 / k);
-    this.base = { canvas: c, k };
-  }
-
-  /// Sea and roofs of the world box `box`, in world units on a context already set to them; px is a pixel in metres.
-  ground(ctx, box, px) {
-    const st = this.story, w = st.w;
-    ctx.fillStyle = LAND; ctx.fillRect(box.minX, box.minZ, box.maxX - box.minX, box.maxZ - box.minZ);
-    ctx.fillStyle = SEA;
-    ctx.beginPath();
-    st.coast.trace(ctx, box.minX - 2000, box.minZ - 40, box.maxZ + 80);
-    ctx.fill('evenodd');
-    ctx.strokeStyle = 'rgba(255, 252, 244, 0.95)'; ctx.lineJoin = ctx.lineCap = 'round';
-    for (const [wide, lines] of this.streets()) { ctx.lineWidth = Math.max(wide, px * 1.4); ctx.stroke(lines); }
-    ctx.fillStyle = ROOF;
-    ctx.beginPath();
-    const cx = (box.minX + box.maxX) / 2, cz = (box.minZ + box.maxZ) / 2, reach = Math.max(box.maxX - box.minX, box.maxZ - box.minZ) / 2 + 20;
-    w.eachRing?.(cx, cz, reach, (coords, a, b) => {
-      ctx.moveTo(coords[a * 2], coords[a * 2 + 1]);
-      for (let i = a + 1; i < b; i++) ctx.lineTo(coords[i * 2], coords[i * 2 + 1]);
-      ctx.closePath();
-    });
-    ctx.fill();
-    ctx.lineWidth = px; ctx.strokeStyle = 'rgba(23, 56, 61, 0.35)'; ctx.stroke();
-  }
-
-  /// The streets, by width: [[metres, Path2D], ...].
-  streets() {
-    if (this.lines) return this.lines;
-    const by = new Map();
-    for (const path of this.story.w.traffic?.paths || []) {
-      if (path.kind === RAILWAY || !WIDTH[path.kind]) continue;
-      const wide = WIDTH[path.kind], p = by.get(wide) || by.set(wide, new Path2D()).get(wide);
-      path.points.forEach(([x, z], i) => (i ? p.lineTo(x, z) : p.moveTo(x, z)));
-    }
-    return (this.lines = [...by]);
+  /// Draws with the next frame, once, however often it is asked.
+  ask() {
+    if (!this.open || this.asked) return;
+    this.asked = requestAnimationFrame(() => { this.asked = 0; this.draw(); });
   }
 
   draw() {
-    if (!this.open) return;
-    const c = $('atlas-canvas'), dpr = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
+    const c = $('atlas-canvas'), base = this.open && this.view && this.chart.base;
+    if (!base) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, v = this.view, b = this.chart.box;
     if (!w || !h) return;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
-    if (!this.base) this.paintBase();
-    const ctx = c.getContext('2d'), v = this.view, a = this.story.town.area;
+    const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#d9cba8'; ctx.fillRect(0, 0, w, h);                        // beyond the town
+    ctx.fillStyle = '#c9d3b0'; ctx.fillRect(0, 0, w, h);                        // beyond what is known
     ctx.save();
     ctx.translate(w / 2, h / 2); ctx.scale(v.scale, v.scale); ctx.translate(-v.cx, -v.cz);
-    if (v.scale <= this.base.k * 1.6) {
+    if (v.scale <= base.k * 1.25) {
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(this.base.canvas, a.minX, a.minZ, this.base.canvas.width / this.base.k, this.base.canvas.height / this.base.k);
-    } else {                                                   // close: the roofs again, sharp
+      ctx.drawImage(base.canvas, base.x, base.z, base.canvas.width / base.k, base.canvas.height / base.k);
+    } else {                                                   // close: the ground again, sharp
       const hw = w / 2 / v.scale, hh = h / 2 / v.scale;
-      const box = { minX: Math.max(a.minX, v.cx - hw), maxX: Math.min(a.maxX, v.cx + hw), minZ: Math.max(a.minZ, v.cz - hh), maxZ: Math.min(a.maxZ, v.cz + hh) };
-      ctx.save(); ctx.beginPath(); ctx.rect(a.minX, a.minZ, a.maxX - a.minX, a.maxZ - a.minZ); ctx.clip();
-      this.ground(ctx, box, 1 / v.scale);
-      ctx.restore();
+      ctx.beginPath(); ctx.rect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ); ctx.clip();
+      this.chart.ground(ctx, { minX: Math.max(b.minX, v.cx - hw), maxX: Math.min(b.maxX, v.cx + hw), minZ: Math.max(b.minZ, v.cz - hh), maxZ: Math.min(b.maxZ, v.cz + hh) }, 1 / v.scale);
     }
+    const { town } = this.story, a = town.area;               // where one may walk
+    ctx.beginPath(); ctx.rect(b.minX - 4000, b.minZ - 4000, 12000, 12000); ctx.rect(a.minX, a.minZ, a.maxX - a.minX, a.maxZ - a.minZ);
+    ctx.fillStyle = 'rgba(16, 50, 60, 0.16)'; ctx.fill('evenodd');
     ctx.restore();
-    this.drawMarks(ctx);
+    this.drawMarks(ctx, w, h);
+    this.measure();
   }
 
-  drawMarks(ctx) {
-    this.taken = []; this.waiting = [];                      // labels: written after the marks, missions first, never two on top of each other
-    const st = this.story, order = ['npc', 'ride', 'place', 'act', 'shop', 'quest'], way = st.city?.way();
+  /// The marks as they fall on the screen: those too close to a greater one are counted with it.
+  layout() {
+    const v = this.view, big = [], small = [];
+    const rank = m => (m === this.picked ? 20 : m.on ? 15 : m.kind === 'quest' && m.done ? 1.5 : RANK[m.kind]), at = m => { const [x, y] = this.toScreen(m.x, m.z); return { m, x, y, more: [] }; };
+    for (const m of (this.marks || []).filter(m => !this.hidden.has(m.kind)).sort((p, q) => rank(q) - rank(p))) {
+      const spot = at(m), light = (m.kind === 'ride' && !m.mine || m.kind === 'npc') && v.scale < 1.7 && m !== this.picked;
+      if (light) { small.push({ ...spot, small: true }); continue; }
+      const over = m === this.picked || m.on ? null : big.find(s => Math.hypot(s.x - spot.x, s.y - spot.y) < NEAR);
+      if (over) over.more.push(m); else big.push(spot);
+    }
+    return [...small.filter(s => !big.some(b => Math.hypot(s.x - b.x, s.y - b.y) < 18)), ...big.reverse()];
+  }
+
+  drawMarks(ctx, w, h) {
+    const st = this.story, way = st.city?.way(), v = this.view, taken = [], words = [], seen = s => s.x > -30 && s.y > -30 && s.x < w + 30 && s.y < h + 30;
+    this.spots = this.layout();
     if (way) {                                               // the way to where one is going
       ctx.lineJoin = ctx.lineCap = 'round';
-      for (const [colour, wide] of [['#fff6e6', 7], [LEAF, 4]]) { ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.beginPath(); way.points.forEach(([x, z], i) => { const p = this.toScreen(x, z); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); }); ctx.stroke(); }
+      for (const [colour, wide] of [[CREAM, 8], [LEAF, 4.5]]) { ctx.strokeStyle = colour; ctx.lineWidth = wide; ctx.beginPath(); way.points.forEach(([x, z], i) => { const p = this.toScreen(x, z); if (i) ctx.lineTo(...p); else ctx.moveTo(...p); }); ctx.stroke(); }
     }
-    const marks = (this.marks || []).filter(m => !this.hidden.has(m.kind)).sort((p, q) => order.indexOf(p.kind) - order.indexOf(q.kind) || (p.on ? 1 : 0) - (q.on ? 1 : 0));
-    ctx.lineJoin = 'round';
-    for (const m of marks) {
-      const [x, y] = this.toScreen(m.x, m.z), picked = this.picked === m, s = picked ? 1.35 : 1;
-      ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
-      if (picked) { ctx.fillStyle = 'rgba(255, 246, 230, 0.35)'; ctx.beginPath(); ctx.arc(x, y, 21, 0, TAU); ctx.fill(); }
-      if (m.kind === 'quest') {
-        const r = (m.on ? 11 : 9) * s;
-        ctx.globalAlpha = m.done ? 0.5 : 1;
-        ctx.fillStyle = m.done ? '#9aa7a3' : CORAL;
-        ctx.beginPath(); ctx.moveTo(x, y - r * 1.3); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r * 1.3); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#2b1108'; ctx.font = `800 ${Math.round(10 * s)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(m.done ? '✓' : m.on ? '!' : '?', x, y + 0.5);
-        ctx.globalAlpha = 1;
-        this.label(ctx, m.title, x, y + r * 1.3 + 4, m.on, 2);
-      } else if (m.kind === 'act') {
-        ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(x, y, 7 * s, 0, TAU); ctx.fill(); ctx.stroke();
-        if (picked || this.view.scale > 1.6) this.label(ctx, m.title, x, y + 10 * s, false, picked ? 3 : 1);
-      } else if (m.kind === 'place') {                         // a drop, its point on the place
-        ctx.fillStyle = BLUE; ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 8.5 * s, y - 9 * s, x - 7.5 * s, y - 18 * s, x, y - 18 * s); ctx.bezierCurveTo(x + 7.5 * s, y - 18 * s, x + 8.5 * s, y - 9 * s, x, y); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.arc(x, y - 11.5 * s, 2.6 * s, 0, TAU); ctx.fill();
-        if (picked || this.view.scale > 0.45) this.label(ctx, m.title, x, y + 4, false, picked ? 3 : 2);
-      } else if (m.kind === 'shop') {
-        const r = 9.5 * s; ctx.fillStyle = m.id === 'till' ? '#1f7a5c' : PLUM; ctx.beginPath(); ctx.roundRect?.(x - r, y - r, r * 2, r * 2, 5) ?? ctx.rect(x - r, y - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
-        this.glyph(ctx, m.glyph, x, y, s);
-        if (picked || this.view.scale > 1.1) this.label(ctx, m.title, x, y + 12 * s, false, picked ? 3 : 1.5);
-      } else if (m.kind === 'ride') {
-        const r = (m.mine ? 8 : 5.5) * s; ctx.fillStyle = AMBER; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2);
-      } else {
-        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, 5 * s, 0, TAU); ctx.fill(); ctx.stroke();
-        if (picked || this.view.scale > 2.2) this.label(ctx, m.title, x, y + 8 * s, false, picked ? 3 : 0);
-      }
+    for (const s of this.spots) if (seen(s)) taken.push(s.small ? [s.x - 4, s.y - 4, s.x + 4, s.y + 4] : [s.x - 13, s.y - 13, s.x + 13, s.y + 13]);
+    const [px, py] = this.toScreen(st.s.x, st.s.z);
+    taken.push([px - 13, py - 13, px + 13, py + 13]);
+    for (const s of [...this.spots].reverse()) {              // the titles, the great ones first, never one over another
+      const { m } = s, strong = m === this.picked || m.on;
+      if (!seen(s) || s.small || !strong && v.scale < { quest: m.done ? 1.6 : 0.4, place: 0.5, shop: 1.1, act: 1.5, ride: 2.4, npc: 2 }[m.kind]) continue;
+      ctx.font = `${strong ? 800 : 700} 12px -apple-system, system-ui, sans-serif`;
+      const wide = ctx.measureText(m.title).width / 2 + (strong ? 9 : 3), box = [s.x - wide, s.y + 15, s.x + wide, s.y + (strong ? 35 : 30)];
+      const over = t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1];
+      if (strong && over([px - 13, py - 13, px + 13, py + 13])) { box[1] = s.y - 38; box[3] = s.y - 18; }      // never under the player
+      if (!strong && taken.some(over)) continue;
+      taken.push(box); words.push([m, s.x, box, strong]);
     }
-    this.waiting.sort((p, q) => q[0] - p[0]).forEach(([, ...a]) => this.write(ctx, ...a));
+    this.chart.write(ctx, (x, z) => this.toScreen(x, z), v.scale, w, h, taken);
+    for (const s of this.spots) if (seen(s)) this.mark(ctx, s);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (const [m, x, box, strong] of words) {
+      const colour = m.done ? '#6b7a75' : COLOUR[m.kind], y = (box[1] + box[3]) / 2;
+      ctx.font = `${strong ? 800 : 700} 12px -apple-system, system-ui, sans-serif`;
+      if (strong) { ctx.fillStyle = colour; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(box[0], box[1], box[2] - box[0], 20, 10); else ctx.rect(box[0], box[1], box[2] - box[0], 20); ctx.fill(); ctx.fillStyle = CREAM; } else { ctx.strokeStyle = 'rgba(255, 250, 238, 0.95)'; ctx.lineWidth = 3.6; ctx.strokeText(m.title, x, y); ctx.fillStyle = colour === CORAL ? '#b8391d' : colour; }
+      ctx.fillText(m.title, x, y + 0.5);
+    }
     if (this.pin) {                                          // the green pin
       const [x, y] = this.toScreen(this.pin.x, this.pin.z);
-      ctx.fillStyle = LEAF; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 10, y - 12, x - 9, y - 25, x, y - 25); ctx.bezierCurveTo(x + 9, y - 25, x + 10, y - 12, x, y); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff6e6'; ctx.beginPath(); ctx.arc(x, y - 17, 3.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = LEAF; ctx.strokeStyle = CREAM; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x - 11, y - 13, x - 10, y - 28, x, y - 28); ctx.bezierCurveTo(x + 10, y - 28, x + 11, y - 13, x, y); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(x, y - 18, 3.6, 0, TAU); ctx.fill();
     }
-    const [px, py] = this.toScreen(st.s.x, st.s.z);           // the player, turned as they face
-    ctx.save(); ctx.translate(px, py); ctx.rotate(st.heading);
-    ctx.fillStyle = 'rgba(12, 61, 68, 0.22)'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#0c3d44'; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 9); ctx.lineTo(0, 4); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.translate(px, py);                        // the player, and what they have before their eyes
+    ctx.save(); ctx.rotate(st.cam.yaw);
+    const ray = ctx.createRadialGradient(0, 0, 6, 0, 0, 64);
+    ray.addColorStop(0, 'rgba(16, 50, 60, 0.42)'); ray.addColorStop(1, 'rgba(16, 50, 60, 0)');
+    ctx.fillStyle = ray; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 64, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.rotate(st.heading);
+    ctx.shadowColor = 'rgba(8, 30, 40, 0.4)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = CREAM; ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(0, -9.5); ctx.lineTo(7, 7); ctx.lineTo(0, 3.4); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
-  /// What a shop sells, in a few strokes.
-  glyph(ctx, id, x, y, s) {
-    if (id === 'till') { ctx.fillStyle = '#fff6e6'; ctx.font = `800 ${Math.round(9.5 * s)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Rp', x, y + 0.5); return; }
-    const d = { shirt: 'M-3 -5L-6 -2.5L-4.500 0L-3 -1V5H3V-1L4.500 0L6 -2.500L3 -5L0 -3.500Z', basket: 'M-5 -1L-4 5H4L5 -1ZM-2.500 -1L0 -5L2.500 -1', scooter: 'M-4 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 3m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M-2 3H1L3.500 -4H5.500M-5 0H-1', board: 'M0 -6C3 -3 3 3 0 6C-3 3 -3 -3 0 -6ZM0 -5V5', bowl: 'M-6 0H6C6 4 3 6 0 6S-6 4 -6 0ZM-2 -2.500V-5M2 -2.500V-5', weights: 'M-6.5 -1.5V1.5M-4.5 -4V4M-4.5 0H4.5M4.5 -4V4M6.5 -1.5V1.5' }[id];
-    if (!d) return;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 1.5; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke(new Path2D(d)); ctx.restore();
+  /// One mark: a mission is a diamond, everything else a disc with its sign; people and vehicles from afar, a dot.
+  mark(ctx, { m, x, y, more, small }) {
+    const colour = m.done ? DONE : m.id === 'till' ? '#1f7a5c' : COLOUR[m.kind], r = m === this.picked ? 15 : m.on ? 13.5 : 11;
+    ctx.fillStyle = colour; ctx.strokeStyle = CREAM; ctx.lineWidth = small ? 1.5 : 2.2; ctx.lineJoin = 'round';
+    if (small) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, TAU); ctx.fill(); ctx.stroke(); return; }
+    ctx.save(); ctx.shadowColor = 'rgba(8, 30, 40, 0.35)'; ctx.shadowBlur = 7; ctx.shadowOffsetY = 2;
+    ctx.beginPath();
+    if (m.kind === 'quest') { const d = r * 1.22; ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); } else ctx.arc(x, y, r, 0, TAU);
+    ctx.fill(); ctx.restore(); ctx.stroke();
+    if (m.kind === 'quest') { ctx.fillStyle = CREAM; ctx.font = `800 ${Math.round(r * 1.12)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.done ? '✓' : m.on ? '!' : '?', x, y + 0.5); } else glyph(ctx, signOf(m), x, y, r / 11 * 0.98, CREAM);
+    if (more.length) {
+      ctx.fillStyle = INK; ctx.strokeStyle = CREAM; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + r * 0.82, y - r * 0.82, 7.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = CREAM; ctx.font = '800 9.5px -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(more.length + 1), x + r * 0.82, y - r * 0.82 + 0.5);
+    }
   }
 
-  label(ctx, text, x, y, strong, rank) {
-    this.waiting.push([strong ? 4 : rank, text, x, y, strong]);
-  }
-
-  write(ctx, text, x, y, strong) {
-    ctx.font = `${strong ? 800 : 650} 11.5px -apple-system, system-ui, sans-serif`;
-    const w = ctx.measureText(text).width + 12, box = [x - w / 2, y, x + w / 2, y + 18];
-    if (!strong && this.taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) return;
-    this.taken.push(box);
-    ctx.fillStyle = strong ? CORAL : 'rgba(10, 34, 52, 0.82)';
-    ctx.beginPath(); ctx.roundRect?.(x - w / 2, y, w, 18, 9) ?? ctx.rect(x - w / 2, y, w, 18); ctx.fill();
-    ctx.fillStyle = strong ? '#2b1108' : '#f7efdc'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, x, y + 9.5);
+  /// The bar that says how long a stretch of the map is.
+  measure() {
+    const long = [20, 50, 100, 200, 500, 1000].find(m => m * this.view.scale > 54) || 1000, text = away(long).replace('1,0', '1');
+    if (this.said === text + this.view.scale) return;
+    this.said = text + this.view.scale;
+    $('atlas-scale').firstElementChild.style.width = Math.round(long * this.view.scale) + 'px'; $('atlas-scale').children[1].textContent = text;
   }
 }

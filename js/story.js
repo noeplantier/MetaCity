@@ -15,6 +15,8 @@ import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Kennel } from './kennel.js';
 import { Atlas } from './atlas.js';
+import { MiniMap } from './minimap.js';
+import { Hud } from './hud.js';
 import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
@@ -41,10 +43,9 @@ const RADIUS = 0.5;               // the character's body, along a house
 const BODY = 0.3;                 // and past anything else
 const REACH = 3.8;                // how close one stands to talk
 const HEIGHT = 1.72;              // metres
-const MAP_RADIUS = 120;           // metres from the centre to the edge of the mini-map
 // a wide screen's lens is 60 degrees where it was 50: the camera steps in by as much, so the character keeps their size
 const STEP_IN = Math.tan(25 * Math.PI / 180) / Math.tan(30 * Math.PI / 180);
-const CORAL = '#ff7f61', LAGOON = '#0c3d44', SAND = '#f3e6c8', LEAF = '#6fcf8b', SAFFRON = '#e8a21f';
+const CORAL = '#ff7f61', SAND = '#f3e6c8', LEAF = '#6fcf8b', SAFFRON = '#e8a21f';
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
 const MOOD_KEY = 'mc-story-mood';
@@ -156,6 +157,8 @@ export class Story {
     this.fauna = new Fauna(this, this.town.fauna);
     this.play = new Play(this);
     this.atlas = new Atlas(this);                         // the big map, and the green pin
+    this.small = new MiniMap(this);
+    this.board = new Hud(this);                           // what the interface shows, and when
     this.watch = new Watch(this);                         // the five kulkul
     this.wardrobe = new Wardrobe(this);                   // who is played, and in what
     this.bonds = new Bonds(this.s.social, () => this.now / 1000);      // what people think of the visitor
@@ -188,14 +191,14 @@ export class Story {
     this.running = false;
     this.speed = 0;                                       // metres per second, on foot
     $('story').hidden = false;
-    document.querySelector('#story-hud small').textContent = 'Island Story · ' + (town.short || town.name);
+    document.querySelector('#story-panel-head small').textContent = 'Island Story · ' + (town.short || town.name);
     document.title = 'MetaCity · Island Story — ' + town.name;
     this.bind();
     this.atlas.bind();
+    this.board.bind();
     this.wardrobe.bind();
     this.city.bind();
     this.watch.ui();
-    this.fitMap();
     this.ui();
     this.follow();
     this.city.quarters.hello(this.came);
@@ -347,6 +350,7 @@ export class Story {
     const typing = () => !$('sheet').hidden;
     window.addEventListener('keydown', event => {
       if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (this.board.open && /^(Escape|Key[A-Z])$/.test(event.code)) { this.board.show(false); if (event.code === 'Escape') { event.preventDefault(); return; } }
       if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
       if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
       if (event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(true); return; }
@@ -358,7 +362,7 @@ export class Story {
       if (this.talking && event.code === 'KeyY') { event.preventDefault(); this.box.press(); return; }
       if (event.code === 'KeyC') { event.preventDefault(); this.atlas.show(true); }
       else if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
-      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.city.gym.now) this.city.gym.leave(); else if (this.body.pause) this.body.rise(); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else this.close(); }
+      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.city.gym.now) this.city.gym.leave(); else if (this.body.pause) this.body.rise(); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else if (this.talking || !$('story-talk').hidden) this.close(); else this.board.show(true); }
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
       else if (event.code === 'KeyP') this.picture();
       else if (event.code === 'KeyI') this.bazaar.show(!this.bazaar.open);
@@ -391,7 +395,7 @@ export class Story {
 
   confirmReset() {
     const button = $('story-reset'), label = button.querySelector('span');
-    const calm = () => { delete button.dataset.sure; button.classList.remove('sure'); label.textContent = ''; };
+    const calm = () => { delete button.dataset.sure; button.classList.remove('sure'); label.textContent = 'Recommencer'; };
     if (button.dataset.sure) { calm(); this.reset(); return; }
     button.dataset.sure = '1';
     button.classList.add('sure');
@@ -461,6 +465,7 @@ export class Story {
     const want = this.mood || (this.golden ? 'golden' : 'day'), button = $('story-mood');
     button.dataset.mood = want;
     button.setAttribute('aria-label', 'Ambiance : ' + this.moods[want]);
+    button.querySelector('small').textContent = this.moods[want];
     $('story').classList.toggle('evening', want === 'evening');
     if (want !== this.sky) { this.sky = want; this.w.ambiance(want); }
   }
@@ -507,6 +512,7 @@ export class Story {
     if (this.stage) this.dress();
     this.progress(dt);
     this.prompt();
+    this.board.step(now);
     const brief = this.drunk.held || !!this.body.night || !!this.city.quarters.off;      // a fall, a night, a change of quarter let go by themselves: no button is their way out
     this.guard.step(dt, this.caught, !brief && (!!this.talking || !$('story-act').hidden || this.city.drawer.open));
     if (this.leaving && now > this.leaving) this.close();
@@ -723,7 +729,7 @@ export class Story {
     if (!st) return null;
     if (st.type === 'goto' || st.type === 'photo') return { x: st.target.x, z: st.target.z, prop: st.prop };
     const n = this.npc(st.target);
-    return { x: n.x, z: n.z, npc: n.id };
+    return n ? { x: n.x, z: n.z, npc: n.id } : null;            // no one there: nowhere to go
   }
 
   /// The photo step is waiting for the button when the visitor stands on its spot.
@@ -1000,8 +1006,7 @@ export class Story {
 
   ui() {
     const q = this.quest(), st = q && q.steps[this.s.step];
-    $('story-quest').textContent = q ? q.title : 'Balade libre';
-    $('story-step').textContent = st ? st.text : `${this.town.quests.length === 3 ? 'Les trois' : 'Toutes les'} histoires sont racontées. Flâne, salue, respire.`;
+    this.board.tell(q ? q.title : 'Balade libre', st ? st.text : `${this.town.quests.length === 3 ? 'Les trois' : 'Toutes les'} histoires sont racontées. Flâne, salue, respire.`);
     const golden = st ? !!st.golden || this.town.ambiance.light === 'golden' : this.town.ambiance.light === 'golden';
     this.golden = golden;
     this.paintSky();
@@ -1051,7 +1056,7 @@ export class Story {
     if (cab) this.drawMarker(ctx, view, cab, SAFFRON);
     if (this.taking) { this.taking = false; this.develop(layer); }
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
-    if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.drawMap(target); }
+    if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.small.draw(target); }
   }
 
   /// True once those who live here are in their places; at once in a town whose folder has no places for them.
@@ -1227,7 +1232,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-hud', 'story-side', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;
@@ -1278,100 +1283,5 @@ export class Story {
     ctx.shadowColor = 'rgba(0, 30, 36, 0.8)'; ctx.shadowBlur = 4;
     ctx.fillText(Math.round(Math.hypot(target.x - this.s.x, target.z - this.s.z)) + ' m', p.x, p.y + 13);
     ctx.shadowBlur = 0;
-  }
-
-  // ------------------------------------------------------------------------------ the mini-map
-
-  fitMap() {
-    const c = $('story-map'), size = Math.round(c.clientWidth * Math.min(2, window.devicePixelRatio || 1)) || 264;
-    c.width = c.height = size;
-  }
-
-  /// Screen position on the map of a world point: the map turns with the camera, ahead is up.
-  onMap(wx, wz, k, r) {
-    const rx = wx - this.s.x, rz = wz - this.s.z, c = Math.cos(this.cam.yaw), s = Math.sin(this.cam.yaw);
-    return [r + (rx * c + rz * s) * k, r + (-rx * s + rz * c) * k];
-  }
-
-  drawMap(target) {
-    const c = $('story-map');
-    if (c.width < 40) this.fitMap();
-    const ctx = c.getContext('2d'), size = c.width, r = size / 2, k = r / MAP_RADIUS;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, size, size);
-    ctx.save();
-    ctx.beginPath(); ctx.arc(r, r, r - 2, 0, TAU); ctx.clip();
-    ctx.fillStyle = SAND; ctx.fillRect(0, 0, size, size);
-    ctx.translate(r, r); ctx.rotate(-this.cam.yaw); ctx.scale(k, k); ctx.translate(-this.s.x, -this.s.z);
-    this.mapGround(ctx);
-    ctx.restore();
-    this.mapMarks(ctx, k, r, target);
-    ctx.strokeStyle = 'rgba(255, 246, 230, 0.85)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(r, r, r - 2, 0, TAU); ctx.stroke();
-  }
-
-  /// The sea and the buildings within reach of the map, in world coordinates (the context is already turned).
-  mapGround(ctx) {
-    const { x, z } = this.s, reach = MAP_RADIUS * 1.5;
-    ctx.fillStyle = '#7fc4c9';                            // the sea
-    ctx.beginPath();
-    this.coast.trace(ctx, x - reach, z - reach, z + reach);
-    ctx.fill('evenodd');
-    ctx.fillStyle = '#2f7f84';
-    ctx.beginPath();
-    this.w.eachRing(x, z, MAP_RADIUS * 1.5, (coords, a, b) => {
-      ctx.moveTo(coords[a * 2], coords[a * 2 + 1]);
-      for (let i = a + 1; i < b; i++) ctx.lineTo(coords[i * 2], coords[i * 2 + 1]);
-      ctx.closePath();
-    });
-    ctx.fill();
-  }
-
-  mapMarks(ctx, k, r, target) {
-    const way = this.city.way();                          // by the streets, to where one is going
-    if (way) {
-      ctx.strokeStyle = this.city.jobs.goal() || way.how === 'ride' ? '#c9791a' : '#2f8f5b'; ctx.lineWidth = r * 0.055; ctx.lineJoin = ctx.lineCap = 'round';
-      ctx.save(); ctx.beginPath(); ctx.arc(r, r, r - 3, 0, TAU); ctx.clip(); ctx.beginPath();
-      way.points.forEach(([x, z], i) => { const [mx, my] = this.onMap(x, z, k, r); if (i) ctx.lineTo(mx, my); else ctx.moveTo(mx, my); });
-      ctx.stroke(); ctx.restore();
-    }
-    ctx.fillStyle = '#e8a21f';                            // what one could drive
-    for (const [x, z] of this.drive?.marks(MAP_RADIUS) || []) {
-      const [mx, my] = this.onMap(x, z, k, r);
-      if (Math.hypot(mx - r, my - r) < r - 5) { const a = r * 0.028; ctx.fillRect(mx - a, my - a, a * 2, a * 2); }
-    }
-    ctx.fillStyle = '#2f9e8f';                            // what one could do
-    for (const [x, z] of this.play.marks()) { const [mx, my] = this.onMap(x, z, k, r); if (Math.hypot(mx - r, my - r) < r - 5) { ctx.beginPath(); ctx.arc(mx, my, r * 0.045, 0, TAU); ctx.fill(); } }
-    for (const n of this.crowd) {
-      const [mx, my] = this.onMap(n.x, n.z, k, r);
-      if (Math.hypot(mx - r, my - r) > r - 6) continue;
-      ctx.fillStyle = '#17383d'; ctx.beginPath(); ctx.arc(mx, my, r * 0.035, 0, TAU); ctx.fill();
-    }
-    if (this.atlas.pin) this.mapTarget(ctx, k, r, this.atlas.pin, LEAF);
-    const errand = this.city.jobs.goal(), cab = this.city.hail.trip?.m;
-    if (errand) this.mapTarget(ctx, k, r, errand, SAFFRON);
-    if (cab && !this.city.hail.aboard) this.mapTarget(ctx, k, r, cab, SAFFRON);
-    if (target) this.mapTarget(ctx, k, r, target);
-    ctx.save();                                           // the player: an arrow turned by how the body faces the camera
-    ctx.translate(r, r); ctx.rotate(this.heading - this.cam.yaw);
-    ctx.fillStyle = LAGOON; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
-    const a = r * 0.08;
-    ctx.beginPath(); ctx.moveTo(0, -a * 1.5); ctx.lineTo(a, a); ctx.lineTo(0, a * 0.4); ctx.lineTo(-a, a); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
-    ctx.fillStyle = '#17383d'; ctx.font = `700 ${Math.round(r * 0.14)}px -apple-system, system-ui, sans-serif`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const [nx, ny] = this.onMap(this.s.x, this.s.z - 1000, 1, 0);
-    const len = Math.hypot(nx, ny) || 1;
-    ctx.fillText('N', r + nx / len * (r - r * 0.14), r + ny / len * (r - r * 0.14));
-  }
-
-  mapTarget(ctx, k, r, target, colour = CORAL) {
-    let [mx, my] = this.onMap(target.x, target.z, k, r);
-    const dx = mx - r, dy = my - r, far = Math.hypot(dx, dy), edge = r - r * 0.1, s = r * 0.09;
-    if (far > edge) { mx = r + dx / far * edge; my = r + dy / far * edge; }
-    ctx.fillStyle = colour; ctx.strokeStyle = '#fff6e6'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(mx, my - s * 1.3); ctx.lineTo(mx + s, my); ctx.lineTo(mx, my + s * 1.3); ctx.lineTo(mx - s, my); ctx.closePath();
-    ctx.fill(); ctx.stroke();
   }
 }

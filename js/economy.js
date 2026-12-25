@@ -6,6 +6,9 @@
 //
 // Offerings are not goods. A canang is made to be given; nobody here sells one and nobody will buy one from the visitor.
 
+import { art } from './goods-art.js';
+import { ALERT as ALARM, ARC, HARMONIES, arcOf } from './minimap.js';
+
 export const START = 150000, SAVINGS = 1500000, CEILING = 10000000, LOG = 50, FEE = 7500, MOST = 1000000, STEP = 50000;
 /// The game's own notes and coins: values no real rupiah has, drawn in wallet.js.
 export const NOTES = [200000, 80000, 40000, 8000, 4000, 800, 400, 100];
@@ -28,37 +31,37 @@ export const DEEDS = {
 const REST = { pray: 600, tend: 240, play: 300, rest: 240, kind: 180, gift: 600, tip: 600, share: 240, help: 60, drunk: 120, tipsy: 90, reckless: 12 };      // seconds before the same deed counts again
 
 export const GOODS = {
-  nasi: { name: 'Nasi campur', base: 35000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM7 12a5 5 0 0 1 10 0M12 4v2"/>' },
-  jeruk: { name: 'Es jeruk', base: 12000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M6 7h12l-2 14H8zM7 12h10M14 7l2-5"/>' },
-  air: { name: 'Eau', base: 6000, kind: 'drink', icon: '<path d="M10 2h4v4l2 3v12H8V9l2-3zM8 13h8"/>' },
-  manggis: { name: 'Mangoustans', base: 30000, kind: 'food', icon: '<circle cx="12" cy="14" r="7"/><path d="M8 7c2 2 6 2 8 0M12 3v4"/>' },
-  pisang: { name: 'Bananes', base: 15000, kind: 'food', icon: '<path d="M5 5c0 9 6 14 14 13-1 2-3 3-6 3C7 21 3 14 5 5zM5 5l2-1"/>' },
-  rambutan: { name: 'Ramboutans', base: 20000, kind: 'food', icon: '<circle cx="12" cy="13" r="6"/><path d="M12 3v3M4 13H2M22 13h-2M6 7L4 5M18 7l2-2M6 19l-2 2M18 19l2 2"/>' },
-  beras: { name: 'Riz rouge', base: 25000, kind: 'food', hold: 'hold_plate', icon: '<path d="M7 7c-4 5-4 14 5 14s9-9 5-14zM8 3h8l-1 4H9z"/>' },
-  ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12c4-7 11-7 14 0-3 7-10 7-14 0zM17 12l4-4v8zM8 11h.01"/>' },
-  sate: { name: 'Sate lilit', base: 40000, kind: 'food', hold: 'hold_plate', icon: '<path d="M4 20L14 10M8 22l8-8M10 8c2-3 5-4 7-3s2 4 0 6-4 3-6 2-2-3-1-5z"/>' },
-  betutu: { name: 'Ayam betutu', base: 55000, kind: 'food', hold: 'hold_plate', icon: '<path d="M8 15c-3-3-2-9 3-10s9 3 7 7-7 6-10 3zM8 15l-4 4M3 18l2 3"/>' },
-  tipat: { name: 'Tipat cantok', base: 20000, kind: 'food', hold: 'hold_plate', icon: '<path d="M12 3l7 7-7 7-7-7zM8.500 6.500l7 7M15.500 6.500l-7 7M4 20h16"/>' },
-  injin: { name: 'Bubur injin', base: 18000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 11h18a9 9 0 0 1-18 0zM8 8c1-2 3-1 4-3M13 8c1-1 2-1 3-2"/>' },
-  laklak: { name: 'Jaje laklak', base: 15000, kind: 'food', hold: 'hold_plate', icon: '<circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4"/><circle cx="12" cy="16" r="4"/>' },
-  kelapa: { name: 'Kelapa muda', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 12a7 7 0 1 0 14 0c0-3-3-5-7-5s-7 2-7 5zM12 7l3-5"/>' },
-  kopi: { name: 'Kopi Bali', base: 10000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 5h-2M9 3v3M13 3v3"/>' },
-  americano: { name: 'Americano', base: 15000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 11h2a2 2 0 0 1 0 5h-2M8 3v3M12 3v3"/>' },
-  cappuccino: { name: 'Cappuccino', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M5 10h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 12h2a2 2 0 0 1 0 5h-2M5 10c0-4 11-4 11 0"/>' },
-  kopisusu: { name: 'Es kopi susu', base: 20000, kind: 'drink', hold: 'hold_glass', icon: '<path d="M7 6h10l-1 15H8zM7.500 12h9M14 6l2-4"/>' },
-  serundeng: { name: 'Nasi ayam serundeng', base: 35000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM6 12a4 4 0 0 1 8 0M16 11l3-5"/>' },
-  mie: { name: 'Mie goreng', base: 28000, kind: 'food', hold: 'hold_plate', icon: '<path d="M3 12h18a9 9 0 0 1-18 0zM6 12c1-4 3-4 4 0M10 12c1-4 3-4 4 0M14 12c1-4 3-4 4 0"/>' },
-  kentang: { name: 'Frites', base: 22000, kind: 'food', hold: 'hold_plate', icon: '<path d="M6 11h12l-2 10H8zM8 11V5M11 11V3M14 11V4M17 11V6"/>' },
-  gorengan: { name: 'Pisang goreng', base: 18000, kind: 'food', hold: 'hold_plate', icon: '<path d="M4 15c6 2 11 0 14-7 3 8-6 15-14 7zM5 10c4 1 7-1 9-5"/>' },
-  roti: { name: 'Roti bakar', base: 20000, kind: 'food', hold: 'hold_plate', icon: '<path d="M5 9a3 3 0 0 1 3-4h8a3 3 0 0 1 3 4v11H5zM8 11h8M8 15h8"/>' },
-  jagung: { name: 'Maïs grillé', base: 15000, kind: 'food', hold: 'hold_fruit', icon: '<path d="M9 21c-2-6-1-14 3-18 4 4 5 12 3 18zM12 5v15M9 10h6M9 15h6"/>' },
-  keripik: { name: 'Keripik de banane', base: 12000, kind: 'food', icon: '<path d="M6 4l12-1-1 18H7zM9 9h6M9 13h6"/>' },
-  lilin: { name: 'Wax de surf', base: 25000, kind: 'thing', icon: '<path d="M5 9l7-4 7 4v7l-7 4-7-4zM5 9l7 4 7-4M12 13v7"/>' },
+  nasi: { name: 'Nasi campur', base: 35000, kind: 'food', hold: 'hold_plate' },
+  jeruk: { name: 'Es jeruk', base: 12000, kind: 'drink', hold: 'hold_glass' },
+  air: { name: 'Eau', base: 6000, kind: 'drink' },
+  manggis: { name: 'Mangoustans', base: 30000, kind: 'food' },
+  pisang: { name: 'Bananes', base: 15000, kind: 'food' },
+  rambutan: { name: 'Ramboutans', base: 20000, kind: 'food' },
+  beras: { name: 'Riz rouge', base: 25000, kind: 'food', hold: 'hold_plate' },
+  ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', hold: 'hold_plate' },
+  sate: { name: 'Sate lilit', base: 40000, kind: 'food', hold: 'hold_plate' },
+  betutu: { name: 'Ayam betutu', base: 55000, kind: 'food', hold: 'hold_plate' },
+  tipat: { name: 'Tipat cantok', base: 20000, kind: 'food', hold: 'hold_plate' },
+  injin: { name: 'Bubur injin', base: 18000, kind: 'food', hold: 'hold_plate' },
+  laklak: { name: 'Jaje laklak', base: 15000, kind: 'food', hold: 'hold_plate' },
+  kelapa: { name: 'Kelapa muda', base: 20000, kind: 'drink', hold: 'hold_glass' },
+  kopi: { name: 'Kopi Bali', base: 10000, kind: 'drink', hold: 'hold_glass' },
+  americano: { name: 'Americano', base: 15000, kind: 'drink', hold: 'hold_glass' },
+  cappuccino: { name: 'Cappuccino', base: 20000, kind: 'drink', hold: 'hold_glass' },
+  kopisusu: { name: 'Es kopi susu', base: 20000, kind: 'drink', hold: 'hold_glass' },
+  serundeng: { name: 'Nasi ayam serundeng', base: 35000, kind: 'food', hold: 'hold_plate' },
+  mie: { name: 'Mie goreng', base: 28000, kind: 'food', hold: 'hold_plate' },
+  kentang: { name: 'Frites', base: 22000, kind: 'food', hold: 'hold_plate' },
+  gorengan: { name: 'Pisang goreng', base: 18000, kind: 'food', hold: 'hold_plate' },
+  roti: { name: 'Roti bakar', base: 20000, kind: 'food', hold: 'hold_plate' },
+  jagung: { name: 'Maïs grillé', base: 15000, kind: 'food', hold: 'hold_fruit' },
+  keripik: { name: 'Keripik de banane', base: 12000, kind: 'food' },
+  lilin: { name: 'Wax de surf', base: 25000, kind: 'thing' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
-  tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14, icon: '<path d="M8 3h8v4l-1 1v11a2 2 0 0 1-6 0V8L8 7zM9 13h6"/>' },
-  arak: { name: 'Arak du village', base: 60000, kind: 'alcohol', alcohol: 26, icon: '<path d="M10 2h4v5l3 4v10H7V11l3-4zM7 13h10v5H7z"/>' },
-  arakgelap: { name: 'Arak sans étiquette', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true, icon: '<path d="M10 2h4v5l3 4v10H7V11l3-4zM10.5 14a1.5 1.5 0 1 1 1.5 1.6v.9M12 18.5h.01"/>' },
-  bir: { name: 'Lintang Lager', base: 35000, kind: 'alcohol', alcohol: 12, icon: '<path d="M10 2h4v6l2 3v11H8V11l2-3zM8 14h8M12 16l.6 1.2 1.4.2-1 1 .2 1.4-1.2-.7-1.2.7.2-1.4-1-1 1.4-.2z"/>' },
+  tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14 },
+  arak: { name: 'Arak du village', base: 60000, kind: 'alcohol', alcohol: 26 },
+  arakgelap: { name: 'Arak sans étiquette', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true },
+  bir: { name: 'Lintang Lager', base: 35000, kind: 'alcohol', alcohol: 12 },
 };
 /// Whether a real name, brand or sign may be shown as it is: only with a written agreement (data/clearances.json).
 export const cleared = (clearances, id) => { const c = clearances?.[id]; return !!c && c.cleared === true && typeof c.proof === 'string' && !!c.proof.trim() && typeof c.mark === 'string'; };
@@ -422,6 +425,7 @@ export class Bazaar {
   ui() {
     const low = this.story.s.gauges.some(v => v < LOW), bag = $('story-bag');
     bag.querySelector('b').textContent = rp(this.eco.balance);
+    this.story.board?.purse(this.eco.balance);
     bag.classList.toggle('low', low);
     bag.setAttribute('aria-label', `Roue d’objets, ${rp(this.eco.balance)}${low ? ', une jauge est basse' : ''}`);
     if (this.open) this.draw();
@@ -429,20 +433,24 @@ export class Bazaar {
 
   draw() {
     const s = this.story, held = Object.keys(GOODS).filter(id => this.eco.hold(id)), giving = s.near?.role ? s.near.name : null;
-    const ring = $('story-wheel-ring'), slots = Math.max(6, held.length);
-    ring.classList.toggle('full', slots > 10);
+    const ring = $('story-wheel-ring'), hint = $('story-wheel-hint'), slots = Math.max(6, held.length), verb = g => (g.alcohol ? 'Boire' : giving ? 'Offrir à ' + giving : g.kind === 'drink' ? 'Boire' : g.kind === 'food' ? 'Manger' : 'Garder');
+    const said = !held.length ? 'Le sac est vide' : giving ? `Toucher : offrir à ${giving}` : 'Toucher : manger ou boire';
+    ring.classList.toggle('full', slots > 8);
     ring.replaceChildren(...Array.from({ length: slots }, (_, i) => {
       const id = held[i], el = document.createElement(id ? 'button' : 'span'), a = i / slots * Math.PI * 2 - Math.PI / 2;
-      el.style.left = 50 + Math.cos(a) * 39 + '%'; el.style.top = 50 + Math.sin(a) * 39 + '%';
+      el.style.left = 50 + Math.cos(a) * 34.5 + '%'; el.style.top = 50 + Math.sin(a) * 34.5 + '%';
       if (!id) return el;
       const g = GOODS[id];
-      el.innerHTML = `${SVG(g.icon)}<em>${this.eco.hold(id)}</em><small>${g.name}</small>`;
-      el.setAttribute('aria-label', `${g.name}, ${this.eco.hold(id)}. ${g.alcohol ? 'Boire' : giving ? 'Offrir à ' + giving : g.kind === 'drink' ? 'Boire' : g.kind === 'food' ? 'Manger' : 'Garder'}`);
+      el.innerHTML = `${art(id)}<em>${this.eco.hold(id)}</em>`;
+      el.onpointerenter = el.onfocus = () => { hint.textContent = `${g.name} : ${verb(g).toLowerCase()}`; }; el.onpointerleave = el.onblur = () => { hint.textContent = said; };
+      el.setAttribute('aria-label', `${g.name}, ${this.eco.hold(id)}. ${verb(g)}`);
       el.onclick = () => this.use(id);
       return el;
     }));
     $('story-wheel-sum').textContent = rp(this.eco.balance);
-    $('story-wheel-hint').textContent = !held.length ? 'Le sac est vide' : giving ? `Toucher : offrir à ${giving}` : 'Toucher : manger ou boire';
+    hint.textContent = said;
+    // round the wheel, the rim of the small map: the three harmonies
+    $('story-wheel-arcs').innerHTML = HARMONIES.map(([, colour], i) => { const v = s.s.gauges[i], long = ARC / (Math.PI * 2) * 360, arc = (part, stroke) => `<circle cx="150" cy="150" r="144" pathLength="360" stroke="${stroke}" stroke-dasharray="${(long * part).toFixed(1)} 360" transform="rotate(${(arcOf(i) * 180 / Math.PI).toFixed(1)} 150 150)"/>`; return arc(1, 'rgba(255,255,255,.14)') + arc(Math.max(0.02, v / 100), v < LOW ? ALARM : colour); }).join('');
     $('story-wheel-notes').replaceChildren(...notes(this.eco.balance).slice(0, 5).map(([v, k]) => { const el = document.createElement('i'); el.dataset.v = v; el.textContent = `${k} × ${v >= 1000 ? v / 1000 + 'k' : v}`; return el; }));
     $('story-wheel-gauges').replaceChildren(...['Parahyangan', 'Pawongan', 'Palemahan'].map((name, i) => {
       const v = s.s.gauges[i], el = document.createElement('div');
