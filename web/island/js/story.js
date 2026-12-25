@@ -2,11 +2,11 @@
 // Karana), one save per town. The town itself, its places and its people come from its own folder (cities.js): nothing here
 // knows which one it is. The interface and the map are drawn on two small 2D canvases laid over the viewer; the 3D places
 // and people load after the start (models.js), and flat drawings stand in for whatever does not. Nothing needs a server.
-import { SAVE_KEY, LEGACY_SAVE_KEY, LEGACY_TOWN, GAUGES } from './story-data.js';
+import { SAVE_KEY, LEGACY_SAVE_KEY, BEFORE_KEY, LEGACY_TOWN, GAUGES } from './story-data.js';
 import { Coast, Inland } from './coast.js';
 import { WIDTH } from './traffic.js';
 import { drawPerson, drawProp, pill, NEAR, Crew, gait } from './characters.js';
-import { Drive } from './drive.js';
+import { Drive, pave } from './drive.js';
 import { Bazaar, LOW, purse, rp } from './economy.js';
 import { Drunk, sobriety } from './drunk.js';
 import { Wellbeing } from './wellbeing.js';
@@ -15,6 +15,7 @@ import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Kennel } from './kennel.js';
 import { Atlas } from './atlas.js';
+import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
 import { Hud } from './hud.js';
 import { Watch } from './kulkul.js';
@@ -23,7 +24,7 @@ import { outfit } from './cast.js';
 import { Folk } from './folk.js';
 import { Together } from './together.js';
 import { City, cityLife } from './city.js';
-import { joined, parted, without } from './quarters.js';
+import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
 import { Lives } from './lives.js';
 import { plain, understand } from './parley.js';
@@ -132,12 +133,8 @@ export class Story {
   /// `town`: as cities.js puts it together.
   constructor(world, town) {
     this.w = world;
-    this.town = town;
-    this.coast = new Coast(town.coast, town.area, world.water);
-    this.reach = reachOf(town.area, world.bounds);        // how far one may go: all the ground that is drawn, not only the town's own part
     this.roam = new Roam(this);                           // steps, walls and water
-    this.inland = new Inland(this.reach, world.water, world.traffic?.paths, WIDTH);
-    this.quests = town.quests;
+    for (const part of this.stand(town)) part();
     this.keys = new Set();
     this.cam = { yaw: 0, pitch: 0.3, dist: 7.5 };
     this.pose = { eye: [0, 5, 0], target: [0, 1, 0] };
@@ -148,28 +145,21 @@ export class Story {
     this.savedAt = 0;
     this.talking = null;
     this.near = null;
-    this.obstacles = new Obstacles(this.w, (x, z) => town.scene.clearings.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
-    town.scene.solids.forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: this.w.ground(o.x, o.z), top: 1.2, ...o }));
     this.s = this.load();
     this.heading = this.s.yaw;
     this.cam.yaw = this.s.yaw;
     this.now = performance.now();
-    this.crowd = this.town.npcs.map(n => ({ ...n, tone: { ...n.tone, town: town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
-    this.gone = new Set();                                // props someone drove away: no longer scenery
     this.drive = new Drive(this);
     this.bazaar = new Bazaar(this);
     this.drunk = new Drunk(this);
-    this.fauna = new Fauna(this, this.town.fauna);
-    this.play = new Play(this);
     this.atlas = new Atlas(this);                         // the big map, and the green pin
     this.small = new MiniMap(this);
     this.board = new Hud(this);                           // what the interface shows, and when
     this.watch = new Watch(this);                         // the five kulkul
     this.wardrobe = new Wardrobe(this);                   // who is played, and in what
-    this.bonds = new Bonds(this.s.social, () => this.now / 1000);      // what people think of the visitor
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));      // what people think of the visitor
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
-    this.lives = null;                                    // what they do of their own accord, once the places are there
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
     this.pickup = new Pickup(this);                       // what the errands put in one's hands
@@ -178,9 +168,7 @@ export class Story {
     this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
     this.body = new Wellbeing(this);                      // hunger, thirst, breath, sleep, and what training does
     this.playerTone = { ...outfit(this.wardrobe.choice), shape: shapeOf(this.body.f, this.body.who) };
-    this.stage = null;                                    // the town's 3D places
-    this.inModel = new Set();                             // who is drawn in 3D: no flat figure for them
-    this.makeStage();
+    this.makeStage();                                     // the town's 3D places
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
     this.box = new TalkBox(this, { say: text => this.tell(text), leave: () => this.close() });
@@ -197,8 +185,7 @@ export class Story {
     this.running = false;
     this.speed = 0;                                       // metres per second, on foot
     $('story').hidden = false;
-    document.querySelector('#story-panel-head small').textContent = 'Island Story · ' + (town.short || town.name);
-    document.title = 'MetaCity · Island Story — ' + town.name;
+    this.title();
     this.bind();
     this.atlas.bind();
     this.board.bind();
@@ -208,6 +195,146 @@ export class Story {
     this.ui();
     this.follow();
     this.city.quarters.hello(this.came);
+  }
+
+  /// The ground one stands on and what goes with it — its shores and walls, its people, its animals — in parts, as each takes
+  /// a moment: a new story does them at once, the next ground one after the other (journey.js).
+  stand(town) {
+    const { w } = this;
+    return [() => {
+      this.town = town;
+      this.quests = town.quests;
+      this.coast = w.shore?.coast || new Coast(town.coast, town.area, w.water);
+      this.reach = reachOf(town.area, w.bounds);          // how far one may go: all the ground that is drawn, not only the town's own part
+      this.inland = w.shore?.inland || new Inland(this.reach, w.water, w.traffic?.paths, WIDTH);
+    }, () => {
+      this.obstacles = new Obstacles(w, (x, z) => town.scene.clearings.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
+      town.scene.solids.forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: w.ground(o.x, o.z), top: 1.2, ...o }));
+    }, () => {
+      this.crowd = this.town.npcs.map(n => ({ ...n, tone: { ...n.tone, town: town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
+      this.gone = new Set();                              // props someone drove away: no longer scenery
+      this.fauna = new Fauna(this, town.fauna);
+      this.play = new Play(this);
+      this.lives = this.stage = null;                     // what people do of their own accord, once the places are there
+      this.yard = this.streetlife = this.promenade = null;
+      this.inModel = new Set();                           // who is drawn in 3D: no flat figure for them
+    }];
+  }
+
+  // ------------------------------------------------------------------------------ from one ground to the next
+
+  /// Whether nothing would notice the ground being changed under one's feet: no talk, no game, no fall, no errand, no ride with a driver.
+  get idle() {
+    return !!this.stage?.ready && this.settled && !this.talking && !this.together.busy && !this.caught && !this.acting && !this.wardrobe.open && !this.atlas.open && !this.city.drawer.open
+      && !this.city.hail.trip && !this.city.jobs.now && !this.city.gym.now && !this.city.table.now && !this.play.now && !this.body.pause && !this.body.night && !this.drunk.down && !this.roam.over && !this.drive.moment && !this.away && !document.hidden;
+  }
+
+  /// The next ground, made ready in parts while one is still on this one. `on(fn)` runs fn as though the page stood there
+  /// already; `rest()` lets a picture go by. What it answers is for `move`.
+  async ahead(town, on, rest) {
+    const next = Object.create(this);
+    const part = async fn => { on(fn); await rest(); };
+    for (const fn of next.stand(town)) await part(fn);
+    await part(() => { next.roads = pave(next.w.traffic); });
+    let stage; await part(() => { stage = next.places(this.Stage); });
+    await stage.fetch();
+    for (const name of this.Stage.PARTS) await part(() => stage.make(name));
+    await part(() => stage.settle());
+    await part(() => { next.chart = new Chart(next); void next.chart.base; });
+    next.stage = stage;
+    return next;
+  }
+
+  /// Leaves this ground for that of `to` (a town, or the open country), before the page changes it. `way(x, z)`: where a place
+  /// of this ground is told on the next; null when both count from the same point. What it answers is for `move`.
+  part(to, way = null) {
+    const { town, s, drive, roam, cam } = this, on = drive.riding, ride = on && { m: { ...on.m }, first: drive.first }, other = to.id !== town.id;
+    const fleet = other ? drive.along(to.id) : drive.uproot();
+    if (other) { this.save(); this.air = this.golden ? 'golden' : 'day'; }           // the sky does not turn as one walks into a town
+    const there = p => (way && p ? Object.assign(p, Object.fromEntries(['x', 'z'].map((k, i) => [k, way(p.x, p.z)[i]]))) : p);
+    there(s); there(ride?.m); there(this.atlas.pin); if (roam.shore && way) roam.shore = way(...roam.shore);
+    return { ride, fleet: way && fleet ? moved({ fleet }, way).fleet : fleet, other, yaw: cam.yaw, at: [s.x, s.z] };
+  }
+
+  /// Onto the ground `ahead` made: the same visitor, on the same machine, in the middle of the same step. `from`: what `part`
+  /// took along; without it one arrives from far, where that town's own save says.
+  move(next, from = null) {
+    const { cam } = this, was = this.town.id;
+    for (const k of ['town', 'quests', 'coast', 'reach', 'inland', 'obstacles', 'crowd', 'gone', 'fauna', 'play', 'stage', 'lives', 'yard', 'streetlife', 'promenade', 'inModel']) this[k] = next[k];
+    this.fauna.story = this.fauna.dogs.story = this.play.story = this;
+    if (!from || from.other) this.take(this.load());
+    if (from) {
+      const { fleet } = this.s, mine = from.fleet;
+      [this.s.x, this.s.z] = from.at;
+      this.s.fleet = from.other && fleet && mine ? { ...fleet, on: mine.on, at: { ...fleet.at, ...mine.at }, guests: { ...fleet.guests, ...mine.guests } } : from.other && fleet ? { ...fleet, on: null } : mine;
+      if (!this.s.fleet) delete this.s.fleet;
+    } else { this.air = null; this.atlas.pin = null; this.roam.rest(); this.roam.shore = null; this.heading = cam.yaw = this.s.yaw; }
+    this.near = this.exit = null; this.stuck = 0; this.held = this.ducked = null;
+    this.drive = new Drive(this, next.roads);
+    if (from?.ride && this.drive.riding) { Object.assign(this.drive.riding.m, from.ride.m); this.drive.first = from.ride.first; }
+    if (from) cam.yaw = from.yaw;
+    if (!this.drive.riding) { this.drive.dash(); this.loosen(); }
+    this.bonds.moved(place(this.town)); this.folk.minds.clear(); this.folk.greeted.clear();
+    this.bazaar.moved(); this.city.moved(); this.crew?.moved();
+    this.atlas.moved(next.chart);
+    this.sound.change(this.town.ambiance.sound);
+    this.stage.enter();
+    if (this.town.id !== this.shown) this.title();
+    this.follow();
+    this.ui();
+    if (!from) this.city.quarters.hello(this.came); else if (this.town.id !== was && this.town.id !== HOME) this.toast(this.town.name, 3200);
+    if (this.town.id !== was || !from) this.save();
+  }
+
+  /// What a save says of where one stands, one's missions and one's vehicles, in place of what they were: the life one leads
+  /// goes on, the same purse, the same thirst.
+  take(own) {
+    const { s } = this;
+    for (const k of Object.keys(s)) if (!LIFE.includes(k)) delete s[k];
+    for (const [k, v] of Object.entries(own)) if (!LIFE.includes(k)) s[k] = v;
+  }
+
+  /// Out of the wall one would stand in: two grounds may not draw a house quite alike.
+  loosen() {
+    const { x, z } = this.s; if (this.roam.swims || this.roam.passes(x, z)) return;
+    for (let r = 0.5; r < 14; r += 0.5) for (let k = 0; k < 12; k++) { const px = x + Math.sin(k * Math.PI / 6) * r, pz = z - Math.cos(k * Math.PI / 6) * r; if (this.roam.passes(px, pz)) { this.s.x = px; this.s.z = pz; return; } }
+  }
+
+  /// Off to a place too far to walk to, behind a black screen that says `told`: `to` is { town }, { at: a point of the island }, or
+  /// both for a place in a town. `pack()` writes in the saves what goes along, once the place is ready; `done(ok)`. What one
+  /// drove stays where it stands unless `pack` says otherwise.
+  async travel(to, told, { pack = () => { this.drive.park(); this.save(); }, done = () => {} } = {}) {
+    if (this.away) return false;
+    this.away = to; this.keys.clear(); this.close(); this.city.drawer.hide(); this.atlas.show(false);
+    $('story-fade').textContent = told;
+    this.drunk.faded(true);
+    const veil = new Promise(resolve => setTimeout(resolve, 700)); let ok = false;
+    try {
+      const made = to.town === this.town.id ? null : await this.w.prepare(to); await veil;
+      pack();
+      if (made) this.w.arrive(made);
+      if (to.at) this.alight(to);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));       // the first pictures settle behind the veil
+      ok = true;
+    } catch (error) { console.warn('travel', error); }
+    this.away = null; done(ok);
+    this.drunk.faded(false);
+    if (!ok) this.toast('Pas de réseau pour y aller. Réessaie dans un moment.', 3600);
+    return ok;
+  }
+
+  /// Where one gets off: by the road when it runs near the place asked for, else at the place itself.
+  alight({ at, town }) {
+    const { s } = this, [x, z] = this.w.frame.to(at);
+    if (!town && Math.hypot(s.x - x, s.z - z) < 60) return;
+    [s.x, s.z] = [x, z]; this.atlas.pin = null; this.held = this.ducked = null;
+    this.loosen(); this.follow(); this.save();
+  }
+
+  title() {
+    const { town } = this; this.shown = town.id;
+    document.querySelector('#story-panel-head small').textContent = 'Island Story · ' + (town.short || town.name);
+    document.title = 'MetaCity · Island Story — ' + town.name;
   }
 
   get x() { return this.s.x; }
@@ -231,14 +358,14 @@ export class Story {
 
   fresh() {
     const { x, z, yaw } = this.town.start;
-    return { x, z, yaw, quest: this.quests[0].id, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits(), social: social(), body: vitals() };
+    return { x, z, yaw, quest: this.quests[0]?.id || null, step: 0, paused: {}, done: [], gauges: GAUGES.map(() => 50), purse: purse(), drink: sobriety(), play: habits(), social: social(), body: vitals() };
   }
 
   /// Every town's save: { v: 2, towns: { Canggu: {...}, Seminyak: {...} } }. Migrates mc-story-v1 without losing data.
   parseEnvelope(raw) {
     try {
       const all = JSON.parse(raw || 'null');
-      if (all && all.towns && typeof all.towns === 'object' && !Array.isArray(all.towns)) return { v: 2, towns: { ...all.towns } };
+      if (all && all.towns && typeof all.towns === 'object' && !Array.isArray(all.towns)) return { v: 2, towns: { ...all.towns }, ...(typeof all.here === 'string' ? { here: all.here } : {}) };
       if (all && typeof all === 'object' && (Number.isFinite(all.x) || all.quest !== undefined || Array.isArray(all.done) || Array.isArray(all.gauges))) {
         return { v: 2, towns: { [LEGACY_TOWN]: all } };
       }
@@ -247,23 +374,12 @@ export class Story {
   }
 
   saves() {
-    const v2 = this.parseEnvelope(this.w.store.get(SAVE_KEY));
-    const v1 = this.parseEnvelope(this.w.store.get(LEGACY_SAVE_KEY));
-    if (v2 && v1) {
-      // Keep any towns that only exist in the legacy save so nothing is ever lost.
-      const merged = { v: 2, towns: { ...v1.towns, ...v2.towns } };
-      if (Object.keys(merged.towns).length > Object.keys(v2.towns).length) {
-        this.w.store.set(SAVE_KEY, JSON.stringify(merged));
-      }
-      return merged;
-    }
-    if (v2) return v2;
-    if (v1) {
-      // Preserve mc-story-v1 untouched as a backup while writing the versioned mc-story-v2 copy.
-      this.w.store.set(SAVE_KEY, JSON.stringify(v1));
-      return v1;
-    }
-    return { v: 2, towns: {} };
+    const v2 = this.parseEnvelope(this.w.store.get(SAVE_KEY)), v1 = this.parseEnvelope(this.w.store.get(LEGACY_SAVE_KEY));
+    // Keep any town that only exists in the legacy save, so that nothing is ever lost; mc-story-v1 itself stays as it was.
+    const all = v2 ? { ...v2, towns: { ...v1?.towns, ...v2.towns } } : v1 || { v: 2, towns: {} }, towns = gathered(all.towns);
+    if (towns !== all.towns) { if (v2) this.w.store.set(BEFORE_KEY, JSON.stringify(all)); all.towns = towns; this.keep(all); }          // one life for the whole island: the lives led town by town are kept as they were beside it
+    else if (Object.keys(all.towns).length > Object.keys(v2?.towns || {}).length) this.keep(all);
+    return all;
   }
 
   normalizeSave(raw) {
@@ -311,8 +427,10 @@ export class Story {
   }
 
   load() {
-    const saved = joined(this.saves().towns, this.town);
+    let saved = joined(this.saves().towns, this.town);
     if (!saved) return this.fresh();
+    if (this.town.id === HOME) saved = moved(saved, (x, z) => this.w.frame.to([x, z]));           // the country's places are points of the island
+    if (this.town.id === HOME && this.w.asked) saved = { ...saved, x: null, z: null };              // one asked for another place than the one one left
     this.came = saved.came;                                          // from another quarter, just now (quarters.js)
     return this.normalizeSave(saved);
   }
@@ -323,14 +441,15 @@ export class Story {
     all.v = 2;
     if (this.drive) { const fleet = this.drive.dump(); if (fleet) s.fleet = fleet; else delete s.fleet; }
     const [px, pz] = this.roam.swims && this.roam.shore || [s.x, s.z];       // out at sea: one comes back to where one went in
-    all.towns = parted(all.towns, this.town, { ...s, x: r(px), z: r(pz), yaw: Math.round(this.heading * 100) / 100 });
+    let own = { ...s, x: r(px), z: r(pz), yaw: Math.round(this.heading * 100) / 100 };
+    if (this.town.id === HOME) { const fleet = this.drive?.uproot(); own = moved(fleet ? { ...own, fleet } : own, (x, z) => this.w.frame.from(x, z).map(Math.round)); }      // a ground made again out there has other vehicles standing about
+    all.towns = parted(all.towns, this.town, own); all.here = this.town.id;
     this.keep(all);
   }
   keep(all) { this.w.store.set(SAVE_KEY, JSON.stringify(all)); }
 
   reset() {
-    const all = this.saves();
-    this.keep({ ...all, towns: without(all.towns, this.town) });     // its other quarters with it: it is one life
+    this.keep({ v: 2, towns: { [HOME]: {}, [LEGACY_TOWN]: {} } });      // everywhere: it is one life
     this.s = this.fresh();
     this.city.reset();
     this.engaged.reset(); this.pickup.reset(); this.acting = this.exit = null;
@@ -340,7 +459,7 @@ export class Story {
     this.body.reset();
     this.play.reset();
     this.watch.reset(); this.together.reset();
-    this.bonds = new Bonds(this.s.social, () => this.now / 1000);
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
     this.atlas.pin = null;
@@ -1037,8 +1156,8 @@ export class Story {
 
   ui() {
     const q = this.quest(), st = q && q.steps[this.s.step];
-    this.board.tell(q ? q.title : 'Balade libre', st ? st.text : `${this.town.quests.length === 3 ? 'Les trois' : 'Toutes les'} histoires sont racontées. Flâne, salue, respire.`);
-    const golden = st ? !!st.golden || this.town.ambiance.light === 'golden' : this.town.ambiance.light === 'golden';
+    this.board.tell(q ? q.title : 'Balade libre', st ? st.text : !this.town.quests.length ? this.beyond() : `${this.town.quests.length === 3 ? 'Les trois' : 'Toutes les'} histoires sont racontées. Flâne, salue, respire.`);
+    const golden = !!st?.golden || (this.air || this.town.ambiance.light) === 'golden';
     this.golden = golden;
     this.paintSky();
     const told = st ? st.text : '';
@@ -1052,6 +1171,12 @@ export class Story {
     });
     this.bazaar?.ui();
     this.body?.ui();
+  }
+
+  /// Out in the country: the town nearest by, where stories wait.
+  beyond() {
+    const { island, frame } = this.w, near = island?.townBy(frame.from(this.s.x, this.s.z)), town = near && island.towns.find(t => t.id === near.id);
+    return town ? `Tout Bali est ouvert. Des histoires t’attendent à ${town.name}.` : 'Tout Bali est ouvert. Flâne, salue, respire.';
   }
 
   // ------------------------------------------------------------------------------ painting
@@ -1127,12 +1252,15 @@ export class Story {
     return { x: (sx + 1) / 2 * view.w, y: (1 - sy) / 2 * view.h, q };
   }
 
+  /// The town's 3D places, about to be loaded. `walls`: where to write what stands in the way; null when it is written already.
+  places(Stage, walls = this.obstacles) { return new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: walls, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) })); }
+
   /// The places with 3D models: fetched after the story has started; if that fails the flat drawings stay. `was`: the stage whose
   /// 3D context went away, as a telephone does; those who were about in it go on from where they were, and nothing is put twice.
   async makeStage(was = null) {
     try {
-      const { Stage } = await import('./models.js');
-      this.stage = new Stage(this.w.renderer(), this.town.scene, Object.assign(Object.create(this.w), { obstacles: was?.ready ? null : this.obstacles, area: this.town.area, coast: this.coast, population: new Population(this.town), open: (x, z) => this.open(x, z), needs: [...Object.values(this.town.vehicles).map(v => v[0]), ...this.quests.flatMap(q => q.steps.map(k => k.prop))].filter(Boolean) }));
+      this.Stage ||= (await import('./models.js')).Stage;
+      this.stage = this.places(this.Stage, was?.ready ? null : this.obstacles);
       if (was) for (const kept of ['company', 'walkers', 'extras']) this.stage[kept] = was[kept];
       await this.stage.load();
       if (!was?.ready && !this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut

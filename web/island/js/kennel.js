@@ -239,12 +239,12 @@ export class Kennel {
     gl.useProgram(flat.program);
     gl.uniformMatrix4fv(flat.at('uViewProj'), false, frame.viewProj); gl.uniform3fv(flat.at('uSun'), renderer.scene.sun); gl.uniform1f(flat.at('uDark'), renderer.evening ? 0.22 : 0.34);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    const test = gl.getParameter(gl.DEPTH_FUNC); gl.depthFunc(gl.LESS);
+    gl.depthFunc(gl.LESS);
     for (const { a, away, mesh } of shown) if (away < 40) {
       const m = this.meshes.get(a.look.build + 3) || this.meshes.get(a.look.build + 2) || mesh;
       bones(flat, a); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_SHORT, 0); renderer.stats.draws++; renderer.stats.tris += m.count / 3;
     }
-    gl.depthFunc(test); gl.disable(gl.BLEND);
+    gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }
 }

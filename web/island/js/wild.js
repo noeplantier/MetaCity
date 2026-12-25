@@ -380,13 +380,16 @@ export class Wild {
     renderer.night.leaf = [LEAF_VS, LEAF_FS];
     renderer.programs.leafShadow = renderer.program(LEAF_VS, LEAF_SHADOW_FS);
     this.size = small ? 256 : 512;
-    this.texture = this.pictures(paintLeaves(this.size));
+    const kept = renderer.greenery;                      // the leaves and the shapes are the same on every ground
+    renderer.lasting = true;
+    this.texture = kept?.texture || this.pictures(paintLeaves(this.size));
     this.cells = new Map();
     const stand = (kind, x, y, z, size, turn, tint) => this.stand({ kind, x, y, z, size, turn, tint });
     for (let i = 0; i + 6 < (trees?.length || 0); i += 7) { const kind = KIND_OF[trees[i + 5]]; if (kind) stand(kind, trees[i], trees[i + 1], trees[i + 2], trees[i + 3], trees[i + 4], trees[i + 6]); }
     for (let i = 0; i + 6 < (blooms?.length || 0); i += 7) stand('bloom', blooms[i], blooms[i + 1], blooms[i + 2], blooms[i + 3], blooms[i + 4], blooms[i + 6]);
     more.forEach(p => this.grow(p));
-    this.forms = Object.fromEntries(PLANTS.map(kind => [kind, [true, false].map(near => this.form(plant(kind, near)))]));
+    this.forms = kept?.forms || Object.fromEntries(PLANTS.map(kind => [kind, [true, false].map(near => this.form(plant(kind, near)))]));
+    renderer.lasting = false; renderer.greenery = { texture: this.texture, forms: this.forms };
     renderer.wild = this;
   }
 

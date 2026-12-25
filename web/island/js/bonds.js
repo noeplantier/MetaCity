@@ -19,7 +19,7 @@ const TOLD = {
   insult: w => [`tu as mal parlé à ${w}`, `quelqu’un a mal parlé à ${w}`], rude: w => [`tu as manqué de respect à ${w}`, `quelqu’un a manqué de respect à ${w}`], crash: () => ['ta chute en scooter a fait du bruit', 'encore une chute en scooter, là-bas'],
   drums: () => ['tu as eu affaire aux pecalang', 'les pecalang ont arrêté quelqu’un'], fast: () => ['tu roules trop vite près des gens', 'il y a un scooter qui roule bien trop vite'], tipsy: () => ['tu avais bu', 'quelqu’un titubait dans la rue'], aid: w => [`tu as rendu service à ${w}`, `quelqu’un a rendu service à ${w}`],
 };
-const MOST = 80, NEWS = 5;
+const MOST = 400, NEWS = 5;
 
 const word = v => (typeof v === 'string' ? v.replace(/[^\p{L}\p{M}' ’-]/gu, '').trim().slice(0, 24) : '');
 
@@ -28,25 +28,31 @@ export function social(raw) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, out = { rep: Number.isFinite(r.rep) ? clamp(r.rep, -100, 100) : 0, me: {}, bonds: {}, news: [] };
   for (const k of ['name', 'from']) if (word(r.me?.[k])) out.me[k] = word(r.me[k]);
   if (r.bonds && typeof r.bonds === 'object' && !Array.isArray(r.bonds)) {
-    for (const [id, b] of Object.entries(r.bonds).slice(0, MOST)) if (/^[a-z0-9]{1,16}$/.test(id) && b && Number.isFinite(b.t)) out.bonds[id] = { t: clamp(b.t, -100, 100), n: Number.isFinite(b.n) ? clamp(Math.floor(b.n), 0, 9999) : 0, met: !!b.met, told: !!b.told };
+    for (const [id, b] of Object.entries(r.bonds).slice(0, MOST)) if (/^([a-z]{1,16}\.)?[a-z0-9]{1,16}$/.test(id) && b && Number.isFinite(b.t)) out.bonds[id] = { t: clamp(b.t, -100, 100), n: Number.isFinite(b.n) ? clamp(Math.floor(b.n), 0, 9999) : 0, met: !!b.met, told: !!b.told };
   }
   if (Array.isArray(r.news)) out.news = r.news.filter(n => Array.isArray(n) && Object.hasOwn(TOLD, n[0])).slice(-NEWS).map(n => [n[0], word(n[1])]);
   return out;
 }
 
 export class Bonds {
-  /// `state`: the part of the save this keeps; `clock()`: seconds of play.
-  constructor(state, clock = () => 0) { this.s = state; this.clock = clock; this.passing = new Map(); this.last = new Map(); this.seen = new Map(); }
+  /// `state`: the part of the save this keeps; `clock()`: seconds of play; `place`: the town one is in, for the Wayan of one is
+  /// not the Wayan of another; null in the open country, where nobody is met twice.
+  constructor(state, clock = () => 0, place = '') { this.s = state; this.clock = clock; this.place = place; this.passing = new Map(); this.last = new Map(); this.seen = new Map(); }
+
+  /// In another town, or out in the country: those only crossed are forgotten.
+  moved(place) { this.place = place; this.passing.clear(); this.last.clear(); this.seen.clear(); }
+  fleeting(id) { return this.place === null || /^p[\d.]/.test(id); }
+  key(id) { return this.place ? this.place + '.' + id : id; }
 
   /// How things stand with `id`: trust `t`, how many meetings `n`, whether one knows their name (`met`) and they the
   /// visitor's (`told`). Those only crossed in the street (`p…`) are forgotten when the visit ends.
   of(id) {
-    const list = /^p[\d.]/.test(id) ? this.passing : null;
+    const list = this.fleeting(id) ? this.passing : null;
     if (list) { if (!list.has(id)) list.set(id, { t: 0, n: 0, met: false, told: false }); return list.get(id); }
-    return (this.s.bonds[id] ||= { t: 0, n: 0, met: false, told: false });
+    return (this.s.bonds[this.key(id)] ||= { t: 0, n: 0, met: false, told: false });
   }
 
-  known(id) { return /^p[\d.]/.test(id) ? this.passing.has(id) : Object.hasOwn(this.s.bonds, id); }
+  known(id) { return this.fleeting(id) ? this.passing.has(id) : Object.hasOwn(this.s.bonds, this.key(id)); }
 
   /// A conversation begins: a new meeting, unless one has just left.
   meet(id) {

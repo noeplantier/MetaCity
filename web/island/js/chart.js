@@ -65,7 +65,7 @@ export class Chart {
     this.story.w.eachRing?.((box.minX + box.maxX) / 2, (box.minZ + box.maxZ) / 2, Math.max(box.maxX - box.minX, box.maxZ - box.minZ) / 2 + 20, (coords, a, b) => {
       ctx.moveTo(coords[a * 2], coords[a * 2 + 1]);
       for (let i = a + 1; i < b; i++) ctx.lineTo(coords[i * 2], coords[i * 2 + 1]);
-      ctx.closePath();
+      ctx.lineTo(coords[a * 2], coords[a * 2 + 1]);                  // not closePath: a browser measures the whole path again at each one, and there are thousands of houses
     });
   }
 
@@ -94,7 +94,7 @@ export class Chart {
     for (let i = 0; land && i < land.kinds.length; i++) {
       const p = by.get(land.kinds[i]) || by.set(land.kinds[i], new Path2D()).get(land.kinds[i]), a = land.starts[i], b = land.starts[i + 1];
       for (let n = a; n < b; n++) p[n === a ? 'moveTo' : 'lineTo'](land.points[n * 2], land.points[n * 2 + 1]);
-      p.closePath();
+      p.lineTo(land.points[a * 2], land.points[a * 2 + 1]);
     }
     return (this.greens = by);
   }
@@ -106,7 +106,7 @@ export class Chart {
       const p = new Path2D();
       for (let r = water.bodies[i]; r < water.bodies[i + 1]; r++) {
         for (let n = water.rings[r]; n < water.rings[r + 1]; n++) p[n === water.rings[r] ? 'moveTo' : 'lineTo'](water.points[n * 2], water.points[n * 2 + 1]);
-        p.closePath();
+        p.lineTo(water.points[water.rings[r] * 2], water.points[water.rings[r] * 2 + 1]);
       }
       out.push(p);
     }

@@ -54,7 +54,7 @@ export async function people(root, check) {
     await meet('nyoman'); check('people: the next time they know the visitor', /Noé/.test(await text()), await text());
     await meet('ketut'); check('people: and have told their friends', /Noé/.test(await text()) && /Nyoman/.test(await text()), await text());
     await write('tu es un idiot');
-    check('people: an insult ends it, and is remembered', await t.until(`${$('story-talk')}.hidden`, 4500) && await R(`__story.s.social.bonds.ketut.t < -8 && __story.s.social.rep < 0`));
+    check('people: an insult ends it, and is remembered', await t.until(`${$('story-talk')}.hidden`, 4500) && await R(`__story.bonds.of('ketut').t < -8 && __story.s.social.rep < 0`));
     await meet('luh'); const luh = await text(); await write('Tu me plais, on sort ensemble ?');
     const no = await text(); check('people: a word too many gets an answer of theirs', luh !== no && await R('!!__story.talking'), no);
     await write('Allez, tu me plais vraiment');
@@ -91,7 +91,7 @@ export async function people(root, check) {
 
     // ---- kept, and gone
     await R('__story.save()'); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.lives', 60000);
-    check('people: they remember after a reload', await R(`__story.s.social.me.name === 'Noé' && __story.s.social.bonds.nyoman.met`));
+    check('people: they remember after a reload', await R(`__story.s.social.me.name === 'Noé' && __story.bonds.of('nyoman').met`));
     await R('__story.reset()'); check('people: starting again is starting again', await R('!__story.s.social.me.name && !Object.keys(__story.s.social.bonds).length'));
     await t.goto(t.base + '?town=Uluwatu'); await t.until('!!window.__story && !document.getElementById("story").hidden', 60000); await t.sleep(600);
     await R(`(() => { const s = __story, n = s.crowd[0]; s.s.x = n.x; s.s.z = n.z + 1.5; s.w.redraw(); })()`); await t.sleep(500); await t.hold('KeyE', 40); await t.sleep(250);

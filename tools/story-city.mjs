@@ -116,7 +116,7 @@ export const streets = async (check, { R }, name = 'streets', least = { things: 
     for (const it of w.traffic.items) { const p = it.spot, h = half[KINDS[it.kind]]; if (!p || !inA(p.x, p.z)) continue; o.parked++; let r = 0, b = 0, c = 0; for (const u of [-1, 0, 1]) for (const v of [-1, 1]) { const x = p.x + p.dx * h[0] * u - p.dz * h[1] * v, z = p.z + p.dz * h[0] * u + p.dx * h[1] * v; if (F.road(x, z) > 0.3) r = 1; if (w.solid(x, z)) b = 1; if (s.obstacles.hit(x, z, -0.05)) c = 1; } o.onRoad += r; o.inHouse += b; o.clash += c; }
     const l = w.things.scooter; for (let i = 0; i < l.length; i += 7) if (inA(l[i], l[i + 2])) { o.scooters++; if (F.road(l[i], l[i + 2]) > 0.1) o.rowsOnRoad++; }
     for (const y of stations(w.streets.lanes, w.streets.pick, w.streets.floors)) if (y.kind) for (const [x, z, nx, nz, a, b] of y.points) if (inA(x, z)) { let n = 0, k = 0; for (let q = a + 0.15; q < b; q += 0.3) { n++; if (w.solid(x + nx * q, z + nz * q) && !open(x + nx * q, z + nz * q)) k++; } if (k > n * 0.35) o.shut++; }
-    for (const v of w.streets.lanes.lift) if (v > 0 && v < 1) o.lift++;
+    const L = w.streets.lanes; L.lift.forEach((v, k) => { if (v > 0 && v < 1 && inA(L.coords[k * 2], L.coords[k * 2 + 1])) o.lift++; });
     o.stops = sample.filter(([x, z]) => s.obstacles.hit(x, z, 0.3)).length + '/' + sample.length; return JSON.stringify(o);
   })()`, 30000));
   const say = JSON.stringify(r), [stop, all] = r.stops.split('/').map(Number);

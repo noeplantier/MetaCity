@@ -56,6 +56,26 @@
   Bali's districts are the same in both (`build_web_data.py` writes them there too). Unit tests: `node --test tools/test_island.mjs`; in a
   browser: `node tools/story-play.mjs` and the other suites. Old links (`?story=1`) are sent there. Saves (`mc-story-*`) are untouched.
   In the notes below a file named without a folder is the game's when the note is about the story.
+- **The game is the whole island, without a wall and without a loading page** (2026-12-26). One always stands on one ground a kilometre or two
+  wide; `journey.js` has the next one made aside while one goes on, and swaps it in between two pictures. `land.js` says where one is on the
+  island and what of it to fetch, `country.js` (worker) makes ground out of it, `making.js` (worker) finishes it, `countryside.js` turns it
+  into a "town" for the one engine (its id is `Bali`), `isle.js` draws the island under the big map (`atlas.js`).
+  Places on the island are told in units (a millionth of a degree from its south-west corner), on a ground in metres from its origin.
+- A town keeps its own ground (`data/<Town>.bin`) and gets the country round it (`Land.around`, `takenBy` in `country.js`, `joined` in
+  `making.js`). What is scattered by dice in the country must fall the same on the next ground: seed it by where it stands (`rnd.at`,
+  `rnd.on`, `onGrid`), never by its turn in a loop. A unit test compares two overlapping grounds.
+- The island's data (`data/bali/`, 30 MB, a tile of 0.02 degree at a time) is written by `tools/extract_bali.mjs` and then `tools/build_bali.mjs`,
+  from an OpenStreetMap extract and the SRTM relief, neither of which is in the repository. Names of businesses are left out on purpose:
+  only what is in `SEEN` keeps its name.
+- What the sea is like all round Bali is the table `ALONG` in `countryside.js` (lagoon, swell, grey, cliff, black, calm): typical, not surveyed.
+- One life for all of Bali: `quarters.js` keeps `LIFE` under the id `Bali`; the separate lives of before are gathered once (`gathered`), and
+  kept as they were in `mc-story-towns`.
+- Vehicles and people are put in the streets within 500 m of a ground's `area` (`near`, `traffic.js`), and a town's own streets (`sheet`) get as
+  many as the town has alone. Out in the country vehicles are saved as one's own (`uproot`): a ground made again has others at the same numbers.
+- Work on a ground that is not in view goes through `renderer.aside(made.own, fn)`: whatever binds a texture unit there must be bound again
+  when the ground in view is drawn (a second field map left on unit 12 once turned Sanur's sea brown). No `gl.getParameter` or
+  `getError` in a frame: each waits for the graphics card.
+- Suite: `node tools/story-bali.mjs` (out of a town, ground after ground, a car, a reload, the map, the sea, another town).
 - The five people one may play: `cast.js` (who, colours, outfits), `features.js` (each one's face as pushes on a shared
   MakeHuman build, and the numbers the shader paints skin, brows, lips, beard and freckles with), `hair.js` (hair as
   layers grown from their own scalp), `human.js` (clothes) and `headwear.js`. The hairline is written twice, in
@@ -76,8 +96,7 @@
 - Island Story: nothing can be walked or ridden through. `web/island/js/obstacles.js` works out each shape's footprint from its
   own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
   What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
-- On foot in the Island Story one goes anywhere (`web/island/js/roam.js`): the ends of the ground are the district's (`story.reach`), not
-  the town's `area`; what is knee high is stepped on, walls up to 2 m are climbed, one falls off a cliff, wades and swims
+- On foot in the Island Story one goes anywhere (`web/island/js/roam.js`): not only in the town's `area`; what is knee high is stepped on, walls up to 2 m are climbed, one falls off a cliff, wades and swims
   (`wake.js` lays the water's surface over whoever is in it: the flat ground leaves no depth). Houses, trees, stalls and shrines
   still stop one. `story.open` stays the strict rule for people, dogs and placing things; `story.free` is the player's.
 - The pecalang and the kulkul (`kulkul.js`) come for violence only (`VIOLENCE`): never for speed, drink, a fall or a rude word.
@@ -125,7 +144,7 @@
   who lives there: a unit test looks. A place is `osm:way/<n>` (the test finds it in the district's data) or `game` (made up).
   `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs` plays all but Canggu.
 - A quarter of a town (Biaung, `of` Sanur) is one more folder there, not another town: `quarters.js` keeps one life in both (`LIFE`:
-  purse, friends, body…) and each one's own place, missions and vehicles; no two people of a town and its quarters may share an
+  purse, friends, body…; under `Bali`, for the whole island) and each one's own place, missions and vehicles; no two people of a town and its quarters may share an
   id. `QUARTERS` in the game's `main.js` names it. Its ground is made by `/usr/bin/python3 tools/build_story_grounds.py` into
   `web/island/data/story/`, out of `index.json`: neither the viewer nor the app lists it. The road between them is each `city.json`'s
   `ways`; `signs.js` writes its sign. Suite: `node tools/story-biaung.mjs`.

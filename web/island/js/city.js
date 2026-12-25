@@ -15,7 +15,7 @@ import { Table } from './table.js';
 import { picture } from './townware.js';
 import { walletPage } from './wallet.js';
 import { Gym } from './gym.js';
-import { Quarters, homeOf } from './quarters.js';
+import { HOME, Quarters } from './quarters.js';
 
 const $ = id => document.getElementById(id), count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
@@ -48,6 +48,9 @@ export class City {
     $('story-trip').onclick = () => this.phone();
     $('story-phone').hidden = false;
   }
+
+  /// On another ground: its shops, tables, gym and streets.
+  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.gym.now = null; this.gym.hall = this.story.town.gym; }
 
   get s() { return (this.story.s.city ||= cityLife()); }
   /// Whether the town lives: its people are in their places, where they have any, and its streets are known.
@@ -260,7 +263,7 @@ export class City {
 
   motoBody() {
     const m = this.s.moto, v = this.story.drive?.fleet.get('mine'), { garage, stores } = this.story.town, shop = this.places[garage];
-    if (m && !v) return `<p class="tell">Ton scooter est resté ${m.in ? 'dans l’autre quartier' : `à ${esc(homeOf(this.story.town))}`}.</p>${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { kind: 'main', off: TOW > this.story.bazaar.eco.balance })}`;
+    if (m && !v) return `<p class="tell">Ton scooter est resté ${m.in === HOME ? 'au bord de la route, plus loin' : `à ${esc(m.in || this.story.town.id)}`}.</p>${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { kind: 'main', off: TOW > this.story.bazaar.eco.balance })}`;
     if (!v) return `<p class="tell">Tu n’as pas encore de scooter. ${esc(this.seller)} en vend d’occasion, ${esc(stores[garage].at)}.</p>${button('Montrer où', 'show', garage, { kind: 'main' })}`;
     const d = Math.hypot(v.m.x - this.story.s.x, v.m.z - this.story.s.z);
     return `<div class="trip"><p><b>Ton scooter</b><small>Garé à ${metres(d)}</small></p></div><div class="stack">${button('Où est-il ?', 'mine', '', { kind: 'main' })}${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { off: d < 25 || TOW > this.story.bazaar.eco.balance })}${shop ? button(`Retourner chez ${esc(this.seller)}`, 'show', garage) : ''}</div>`;

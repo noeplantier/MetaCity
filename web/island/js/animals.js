@@ -199,9 +199,25 @@ export class Soundscape {
     let last = 0;
     for (let i = 0; i < data.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; data[i] = last * 3.5; }          // brown noise
     this.noise = buffer;
+    this.begin();
+  }
+
+  /// The sounds that go on by themselves.
+  begin() {
     if (this.layers.includes('surf')) this.hum(500, 0.09, 0.11, 0.2);
     if (this.layers.includes('wind')) this.hum(900, 0.07, 0.06, 0.35, 0.7);
     if (this.layers.includes('crickets')) this.crickets();
+  }
+
+  /// The sounds of another place.
+  change(layers = []) {
+    if (String(layers) === String(this.layers)) return;
+    this.layers = layers;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime, old = this.master;                 // the old ones fade with their volume
+    old.gain.setTargetAtTime(0, now, 0.4); setTimeout(() => old.disconnect(), 3000);
+    this.master = this.ctx.createGain(); this.master.gain.value = 0; this.master.connect(this.ctx.destination); this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, now, 0.6);
+    this.begin();
   }
 
   mute(on) {

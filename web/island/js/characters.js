@@ -2236,6 +2236,13 @@ export class Crew {
     }
   }
 
+  /// On another ground, among other people (two towns may each have a Gede): how each one stood is forgotten, and so are the
+  /// distant selves of those met longest ago, a hundred kept.
+  moved() {
+    for (const of of [this.moods, this.last]) for (const id of [...of.keys()]) if (id !== 'you') of.delete(id);
+    for (const key of [...this.far.keys()].slice(0, Math.max(0, this.far.size - 100))) this.far.delete(key);
+  }
+
   /// `others` are bodies already posed by someone else (the animals).
   /// Turns the head, and the shoulders a little, to whom one speaks with or who comes close; never further than a neck goes.
   gaze(m, a, want, you, dt) {
@@ -2389,7 +2396,7 @@ export class Crew {
       });
     };
     if (this.water) { (this.wake?.gl === gl ? this.wake : (this.wake = new Wake(gl))).draw(frame, this.water, renderer.stats); }      // whoever is in the sea is cut by its surface (wake.js)
-    const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some
+    const crew = renderer.use('crew', frame), soft = renderer.pane.samples > 1;      // the edges of hair fade by samples where there are some
     gl.uniform1f(crew.at('uSoft'), soft ? 1 : 0);
     if (soft) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     each(crew, false, meshes);
@@ -2400,12 +2407,11 @@ export class Crew {
     gl.uniformMatrix4fv(shade.at('uViewProj'), false, frame.viewProj);
     gl.uniform3fv(shade.at('uSun'), renderer.scene.sun);
     gl.uniform1f(shade.at('uDark'), dark);
-    const [, , wide, tall] = gl.getParameter(gl.VIEWPORT); gl.uniform4f(shade.at('uPane'), 2 / wide, 2 / tall, 0, 0);
+    const { wide, tall } = renderer.pane; gl.uniform4f(shade.at('uPane'), 2 / wide, 2 / tall, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    const depthTest = gl.getParameter(gl.DEPTH_FUNC);
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
     each(shade, true, casts);
-    gl.depthFunc(depthTest); gl.disable(gl.BLEND);
+    gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     this.kennel?.draw(renderer, frame);                            // the dogs (kennel.js)
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);

@@ -195,12 +195,13 @@ function baliNeighbours(buildings) {
 /// Pools beside the larger houses. Answers where they are not, for whatever is placed after.
 function baliPools(kit) {
   const { tiles, tileAt, buildings, free, ground, props } = kit;
-  const rnd = random(2207);
+  const rnd = dice(2207);
   const taken = new Grid(40);
   const clear = (x, z, margin) => free(x, z, margin) &&
     !taken.at(x, z).some(([x0, z0, x1, z1]) => x > x0 - margin && x < x1 + margin && z > z0 - margin && z < z1 + margin);
   let count = 0;
   for (const b of buildings) {
+    rnd.on(b.key);
     const size = b.box && Math.abs(signedArea(b.ring));
     if (!b.box || size < 75 || size > 900 || count >= 700 || rnd() > 0.2) continue;
     const { cx, cz, ux, uz, len, wid } = b.box;
@@ -230,6 +231,7 @@ function baliPools(kit) {
   // and in other yards the family temple, its towers standing over the roofs around
   let temples = 0;
   for (const b of buildings) {
+    rnd.on(b.key ^ 77);
     const size = b.box && Math.abs(signedArea(b.ring));
     if (!b.box || size < 55 || size > 600 || temples >= 420 || rnd() > 0.2) continue;
     const { cx, cz, ux, uz, len, wid } = b.box;
@@ -265,8 +267,8 @@ function familyTemple(rnd) {
 
 /// The tropical canopy, seen from anywhere: broad crowns and coconut palms crowding the yards,
 /// gathered in groves and lined along the fields.
-function baliCanopy(buildings, free, add) {
-  const rnd = random(1201);
+function baliCanopy(buildings, free, add, land = null) {
+  const rnd = dice(1201);
   let count = 0;
   const plant = (x, z, palm, size) => {
     if (count < 17000 && free(x, z, 1.6)) { add(x, z, palm ? 7 : 6, size); count++; }
@@ -277,13 +279,16 @@ function baliCanopy(buildings, free, add) {
     bounds[0] = Math.min(bounds[0], x); bounds[1] = Math.min(bounds[1], z);
     bounds[2] = Math.max(bounds[2], x); bounds[3] = Math.max(bounds[3], z);
     if (!b.box) continue;
+    rnd.on(b.key);
     for (let k = 0; k < 2 && rnd() < (k ? 0.4 : 0.75); k++) {
       const a = rnd() * Math.PI * 2, reach = Math.max(b.box.len, b.box.wid) / 2 + 1.5 + rnd() * 5;
       plant(b.box.cx + Math.cos(a) * reach, b.box.cz + Math.sin(a) * reach, rnd() < 0.45, 0.8 + rnd() * 0.75);
     }
   }
+  if (land) [bounds[0], bounds[1], bounds[2], bounds[3]] = [onGrid(land.box[0], 0, 44), onGrid(land.box[1], 1, 44), land.box[2], land.box[3]];
   for (let gx = bounds[0]; gx < bounds[2]; gx += 44) {
     for (let gz = bounds[1]; gz < bounds[3]; gz += 44) {
+      rnd.at(gx, gz);
       const x = gx + rnd() * 36, z = gz + rnd() * 36, what = rnd();
       if (what < 0.17) {                                          // a grove
         for (let k = 4 + Math.floor(rnd() * 9); k > 0; k--) {
@@ -300,12 +305,12 @@ function baliCanopy(buildings, free, add) {
 /// The walls of the compounds along the lanes: each lane its own masonry, pillars, now and then
 /// the split gate with its tiered thatch.
 function compoundWalls({ roads, free, near, props, buildings }) {
-  const rnd = random(3301);
+  const rnd = dice(3301);
   let pieces = 0;
   for (const r of roads) {
     if (r.kind < 1 || r.kind > (r.plan ? 4 : 3)) continue;
     // where the town has a plan of its streets, behind the pavement, and close by in a gang
-    const off = r.plan ? r.plan.half + (r.plan.pavement ? r.plan.pavement + 0.5 : r.kind === 1 ? 0.75 : 2.6) : ROAD_WIDTH[r.kind] / 2 + (r.kind >= 2 ? 2.45 : 2.2), paint = rnd();
+    const off = r.plan ? r.plan.half + (r.plan.pavement ? r.plan.pavement + 0.5 : r.kind === 1 ? 0.75 : 2.6) : ROAD_WIDTH[r.kind] / 2 + (r.kind >= 2 ? 2.45 : 2.2), paint = (rnd.on(r.key), rnd());
     for (let i = 0; i + 1 < r.points.length; i++) {
       const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (l < 6) continue;
@@ -315,6 +320,7 @@ function compoundWalls({ roads, free, near, props, buildings }) {
           const s = (k + 0.5) * step;
           const point = d => [a[0] + dx * d - dz * off * side, a[1] + dz * d + dx * off * side];
           const [x, z] = point(s);
+          rnd.at(x, z);
           if (!near(x, z, 16) || ![point(s - step / 2 + 0.3), [x, z], point(s + step / 2 - 0.3)].every(p => free(p[0], p[1], 0.25))) continue;
           const long = step - 0.1;
           pieces++;
@@ -335,9 +341,10 @@ function compoundWalls({ roads, free, near, props, buildings }) {
 
 /// The walls round a house and its yard, where nothing stands in their way.
 function houseYards({ buildings, free, props }) {
-  const rnd = random(4409);
+  const rnd = dice(4409);
   let pieces = 0;
   for (const b of buildings) {
+    rnd.on(b.key);
     const size = b.box && Math.abs(signedArea(b.ring));
     if (!b.box || size < 45 || size > 500 || pieces > 45000 || rnd() > 0.42) continue;
     const { cx, cz, ux, uz, len, wid } = b.box;
@@ -361,9 +368,10 @@ function houseYards({ buildings, free, props }) {
 
 /// Family shrines in the yards, some under their parasol.
 function yardShrines({ buildings, free, props }) {
-  const rnd = random(5519);
+  const rnd = dice(5519);
   let count = 0;
   for (const b of buildings) {
+    rnd.on(b.key);
     if (count >= 2600 || !b.box || rnd() > 0.34 || Math.abs(signedArea(b.ring)) < 45) continue;
     const { cx, cz, ux, uz, len, wid } = b.box;
     const u = (rnd() < 0.5 ? -1 : 1) * (len / 2 + 1.5), w = (rnd() < 0.5 ? -1 : 1) * (wid / 2 + 1.3);
@@ -377,7 +385,7 @@ function yardShrines({ buildings, free, props }) {
 
 /// Stalls with their awnings, and the rows of scooters left in front of them and of the houses.
 function streetLife({ roads, free, near, props, stood }) {
-  const rnd = random(6007);
+  const rnd = dice(6007);
   let stalls = 0, rows = 0;
   for (const r of roads) {
     if (r.kind < 1 || r.kind > 5) continue;
@@ -387,6 +395,7 @@ function streetLife({ roads, free, near, props, stood }) {
       if (l < 0.1) continue;
       const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
       for (; carry < l; carry += 22 + rnd() * 26) {
+        rnd.at(a[0] + dx * carry, a[1] + dz * carry);
         const side = rnd() < 0.5 ? -1 : 1, off = ROAD_WIDTH[r.kind] / 2 + 1.35;
         const x = a[0] + dx * carry - dz * side * off, z = a[1] + dz * carry + dx * side * off;
         if (!near(x, z, 18) || !free(x, z, 0.3)) continue;
@@ -415,12 +424,13 @@ function streetLife({ roads, free, near, props, stood }) {
 
 /// Open country: huts on stilts, farmers under their conical hats, strings of bird-scaring flags
 /// and files of ducks. Not on the dry Bukit.
-function riceFields({ tiles, tileAt, free, near, beach, bounds, ground, props, posts }) {
-  const rnd = random(7121);
-  for (let gx = bounds.minX; gx < bounds.maxX; gx += 34) {
-    for (let gz = bounds.minZ; gz < bounds.maxZ; gz += 34) {
+function riceFields({ tiles, tileAt, free, near, beach, bounds, ground, props, posts, paddy }) {
+  const rnd = dice(7121);
+  for (let gx = islandAt ? onGrid(bounds.minX, 0, 34) : bounds.minX; gx < bounds.maxX; gx += 34) {
+    for (let gz = islandAt ? onGrid(bounds.minZ, 1, 34) : bounds.minZ; gz < bounds.maxZ; gz += 34) {
+      rnd.at(gx, gz);
       const x = gx + rnd() * 26, z = gz + rnd() * 26, what = rnd(), turn = rnd() * Math.PI * 2;
-      if (near(x, z, 24) || !free(x, z, 7) || beach(x, z)) continue;
+      if (paddy && !paddy(x, z) || near(x, z, 24) || !free(x, z, 7) || beach(x, z)) continue;
       const ux = Math.cos(turn), uz = Math.sin(turn);
       if (what < 0.05) {                                         // pondok
         const mesh = tiles[tileAt(x, z)];
@@ -449,13 +459,14 @@ function riceFields({ tiles, tileAt, free, near, beach, bounds, ground, props, p
 /// The beaches: parasols over loungers, surfboards for hire, outrigger boats drawn up by the
 /// water and surfers out in it.
 function beachLife({ greens, free, wet, props }) {
-  const rnd = random(8311);
+  const rnd = dice(8311);
   let shades = 0, boats = 0, surfers = 0;
   for (const g of greens) {
     if (g.kind !== 8 || g.ring.length < 3) continue;
     const xs = g.ring.map(p => p[0]), zs = g.ring.map(p => p[1]);
-    for (let gx = Math.min(...xs); gx < Math.max(...xs); gx += 9) {
-      for (let gz = Math.min(...zs); gz < Math.max(...zs); gz += 9) {
+    for (let gx = islandAt ? onGrid(Math.min(...xs) - 9, 0, 9) : Math.min(...xs); gx < Math.max(...xs); gx += 9) {
+      for (let gz = islandAt ? onGrid(Math.min(...zs) - 9, 1, 9) : Math.min(...zs); gz < Math.max(...zs); gz += 9) {
+        rnd.at(gx, gz);
         const x = gx + rnd() * 6, z = gz + rnd() * 6, what = rnd();
         if (what > 0.34 || !inRing(x, z, g.ring) || !free(x, z, 1)) continue;
         let sea = null;                                          // which way the water lies
@@ -507,10 +518,11 @@ function baliLife(kit) {
 
 /// Banana clumps, frangipani and flowering shrubs against the house walls.
 function baliGardens(buildings, free, add) {
-  const rnd = random(9203);
+  const rnd = dice(9203);
   let count = 0;
   for (const b of buildings) {
     if (!b.box) continue;
+    rnd.on(b.key ^ 5);
     const { cx, cz, ux, uz, len, wid } = b.box;
     for (let k = 0; k < 3 && count < 16000; k++) {
       if (rnd() > 0.6) continue;

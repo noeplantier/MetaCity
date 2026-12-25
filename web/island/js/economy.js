@@ -223,6 +223,12 @@ export class Bazaar {
     this.bind();
   }
 
+  /// On another ground: its shops and its cash machine; the purse is the same.
+  moved() {
+    const { town, s } = this.story;
+    this.eco.s = s.purse; this.shops = town.shops; this.till = town.till && (town.scene.props.find(p => p.model === 'atm') || town.till); this.deals.clear();
+  }
+
   /// The save was replaced (a fresh start): the wallet with it.
   reset() { this.eco = new Economy(this.story.s.purse); this.deals.clear(); this.show(false); this.ui(); }
 

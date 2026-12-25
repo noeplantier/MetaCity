@@ -101,7 +101,7 @@ export class Breakers {
     renderer.surf();
     renderer.programs.breaker = renderer.program(WAVE_VS, WAVE_FS);
     renderer.night.breaker = [WAVE_VS, WAVE_FS];
-    this.vao = gl.createVertexArray();
+    this.vao = gl.createVertexArray(); renderer.scene.arrays.push(this.vao);
     gl.bindVertexArray(this.vao);
     renderer.buffer(gl.ARRAY_BUFFER, data);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);

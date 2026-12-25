@@ -60,9 +60,11 @@ function random(seed) {
 }
 
 export class Traffic {
-  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals, density, ranked = false }) {
+  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals, density, ranked = false, near = null, sheet = null }) {
     this.city = city;
     this.density = { ...DENSITY, ...density }; this.ranked = ranked;
+    this.near = near;                         // a box: nobody is about in the streets that keep out of it, seen from too far to tell
+    this.sheet = sheet;                       // the town's own part of a ground that goes on into the country: as many are about there as without the country
     this.heads = [];
     this.rules = getLookProfile(city, districtId).traffic;
     this.ground = ground;
@@ -98,7 +100,7 @@ export class Traffic {
     if (!this.water) return;
     const jukung = this.city === 'denpasar', hulls = (this.rules.hulls || ['#2f5ea8']).map(hex), boat = KINDS.indexOf('boat');
     const most = this.rules.boatMax ?? (jukung ? 14 : 6), room = jukung ? 9 : 17;
-    for (const [n, [x, z]] of this.water.moorings(most, room, this.rnd).entries()) {
+    for (const [n, [x, z]] of this.water.moorings(most, room, this.rnd, this.near).entries()) {
       const a = this.rnd() * Math.PI * 2;
       this.items.push({ kind: boat, boat: true, x, z, dx: Math.cos(a), dz: Math.sin(a), scale: 1, room,
                         speed: (jukung ? 2.2 : 4) * (0.8 + this.rnd() * 0.4), rgb: hulls[n % hulls.length] });
@@ -146,6 +148,7 @@ export class Traffic {
       const path = { points, at, length: at[at.length - 1], kind: kinds[r], double: double && double[r],
                      lift: up && up.some(h => h > 0) ? up : null, stops: null, fwd: [], rev: [] };
       this.paths.push(path);
+      if (this.near && !this.passes(points)) { path.away = true; continue; }        // no way into it either: one turns back
       points.forEach((p, i) => {
         const key = node(p, path, i);
         if (!this.nodes.has(key)) this.nodes.set(key, []);
@@ -156,13 +159,25 @@ export class Traffic {
     }
   }
 
-  /// A path chosen in proportion to its weight, and a point along it.
-  sampler(weigh) {
+  /// Whether a street comes into the box `near`.
+  passes(points) {
+    const { minX, maxX, minZ, maxZ } = this.near; let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+    for (const [x, z] of points) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, z); d = Math.max(d, z); }
+    return b > minX && a < maxX && d > minZ && c < maxZ;
+  }
+
+  /// How many to put in the streets, `rate` for each unit of weight and `most` in all, and a path for each, chosen in
+  /// proportion to its weight. The country round a town has what is left, never thicker than in town.
+  sampler(weigh, rate, most) {
+    const { sheet } = this, weights = this.paths.map(weigh), home = ({ points }) => { const [x, z] = points[points.length >> 1]; return x > sheet.minX && x < sheet.maxX && z > sheet.minZ && z < sheet.maxZ; };
+    const own = this.paths.map(path => !sheet || home(path)), sum = of => weights.reduce((s, w, i) => (of(i) ? s + w : s), 0), near = i => !this.paths[i].away;
+    const all = sum(i => own[i] && (sheet || near(i))), each = all ? Math.min(rate, most / all) : rate, here = sum(i => own[i] && near(i)) * each, round = sheet ? sum(i => !own[i] && near(i)) * each : 0, thin = round ? Math.min(1, (most - here) / round) : 0;
     const sums = [];
     let total = 0;
-    for (const path of this.paths) { total += weigh(path); sums.push(total); }
-    return { total, pick: () => {
-      const goal = this.rnd() * total;
+    for (const [i, path] of this.paths.entries()) { total += path.away ? 0 : weights[i] * (own[i] ? 1 : thin); sums.push(total); }
+    const count = Math.round(here + round * thin);
+    return { count, pick: n => {                         // one from each equal share of the whole: no quarter is left empty by chance
+      const goal = (n + this.rnd()) / count * total;
       let low = 0, high = sums.length - 1;
       while (low < high) { const mid = (low + high) >> 1; if (sums[mid] < goal) low = mid + 1; else high = mid; }
       return this.paths[low];
@@ -183,10 +198,9 @@ export class Traffic {
       return PAINT[Math.floor(rnd() * PAINT.length)];
     };
 
-    const moving = this.sampler(p => p.length * BUSY[p.kind]);
-    const count = moving.total ? Math.min(1200, Math.round(moving.total / rules.spacing * this.density.vehicles)) : 0;
-    for (let n = 0; n < count; n++) {
-      const path = moving.pick();
+    const moving = this.sampler(p => p.length * BUSY[p.kind], this.density.vehicles / rules.spacing, 1200);
+    for (let n = 0; n < moving.count; n++) {
+      const path = moving.pick(n);
       let kind = choose();
       if ((KINDS[kind] === 'bus' || KINDS[kind] === 'decker') && path.kind < 3) kind = 0;
       const scale = KINDS[kind] === 'scooter' ? 0.96 + rnd() * 0.08 : 1;        // riders differ
@@ -197,10 +211,9 @@ export class Traffic {
     this.spread();
     for (const item of this.items) if (item.cruise) this.route(item);
     // parked along the quiet streets
-    const quiet = this.sampler(p => (p.kind === 2 || this.ranked && p.kind === 1) && !p.lift ? p.length : 0);       // `ranked`: a town that tells its narrow lanes apart (cities.js, `plan`)
-    const parked = quiet.total ? Math.min(600, Math.round(quiet.total / 38 * this.density.parked)) : 0;
-    for (let n = 0; n < parked; n++) {
-      const path = quiet.pick();
+    const quiet = this.sampler(p => (p.kind === 2 || this.ranked && p.kind === 1) && !p.lift ? p.length : 0, this.density.parked / 38, 600);       // `ranked`: a town that tells its narrow lanes apart (cities.js, `plan`)
+    for (let n = 0; n < quiet.count; n++) {
+      const path = quiet.pick(n);
       let kind = choose();
       if (KINDS[kind] === 'bus' || KINDS[kind] === 'decker' || KINDS[kind] === 'taxi') kind = 0;
       this.items.push({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale: 1,
@@ -214,11 +227,10 @@ export class Traffic {
       return best < 90 ? 4 : best < 220 ? 2 : 1;
     };
     const walked = this.sampler(p => p.lift ? 0
-      : p.length * (p.kind === 8 ? 3 : p.kind === 0 ? 0.8 : p.kind >= 2 && p.kind <= 5 ? 0.6 : 0) * near(p));
-    const people = walked.total ? Math.min(900, Math.round(walked.total / 45 * (rules.pedestrianScale ?? 1) * this.density.people)) : 0;
+      : p.length * (p.kind === 8 ? 3 : p.kind === 0 ? 0.8 : p.kind >= 2 && p.kind <= 5 ? 0.6 : 0) * near(p), (rules.pedestrianScale ?? 1) * this.density.people / 45, 900);
     const either = () => rnd() < 0.45 ? WALKER : PERSON;
-    for (let n = 0; n < people; n++) {
-      const path = walked.pick();
+    for (let n = 0; n < walked.count; n++) {
+      const path = walked.pick(n);
       const beside = path.kind >= 2 && path.kind <= 5 ? (WIDTH[path.kind] / 2 + 1.5) * (rnd() < 0.5 ? 1 : -1)
         : (rnd() - 0.5) * WIDTH[path.kind] * 0.8;
       this.items.push({ kind: either(), path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1,
@@ -251,7 +263,7 @@ export class Traffic {
   gather(place, { people, reach = 60 }, either) {
     const { rnd } = this, spots = [];
     for (const path of this.paths) {
-      if (path.lift || !(path.kind === 0 || path.kind === 8 || path.kind >= 2 && path.kind <= 5)) continue;
+      if (path.lift || path.away || !(path.kind === 0 || path.kind === 8 || path.kind >= 2 && path.kind <= 5)) continue;
       let lo = Infinity, hi = -Infinity;
       for (let s = 0; s <= path.length; s += 6) {
         const [x, z] = along(path, s);

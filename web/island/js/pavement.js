@@ -54,6 +54,9 @@ function even(line, step) {
 }
 
 export class Pavements {
+  /// One that came through a message: its classes given back.
+  static revive(o) { Object.setPrototypeOf(o, Pavements.prototype); for (const k of ['quads', 'courts', 'rooms']) Object.setPrototypeOf(o[k], Cells.prototype); return o; }
+
   /// `map`, `box`: the streets as roads.js draws them. `lanes`: their centre lines. `plan`: the ranks of the town's streets.
   /// `indoors(x, z)`: in a house or on its raised floor. `yards`: the shops' forecourts, [x, z, ux, uz, half length, half
   /// width]; `rooms`: the shops one may walk into; `walls`: the low walls
