@@ -56,8 +56,9 @@ function even(line, step) {
 export class Pavements {
   /// `map`, `box`: the streets as roads.js draws them. `lanes`: their centre lines. `plan`: the ranks of the town's streets.
   /// `indoors(x, z)`: in a house or on its raised floor. `yards`: the shops' forecourts, [x, z, ux, uz, half length, half
-  /// width]; `rooms`: the shops one may walk into. `wet(x, z)`: water. `ground`: the height of the land, or null where it is flat.
-  constructor({ map, box, lanes, plan, indoors, yards = [], rooms = [], wet = () => false }) {
+  /// width]; `rooms`: the shops one may walk into; `walls`: the low walls
+  /// round the yards as bali.js lays them, seven numbers each, which it stops at. `wet(x, z)`: water. `ground`: the height of the land, or null where it is flat.
+  constructor({ map, box, lanes, plan, indoors, yards = [], rooms = [], walls = [], wet = () => false }) {
     this.pieces = []; this.runs = []; this.length = 0;
     this.quads = new Cells(CELL); this.courts = new Cells(CELL);
     for (const y of yards) { const r = Math.abs(y[2] * y[4]) + Math.abs(y[3] * y[5]), s = Math.abs(y[3] * y[4]) + Math.abs(y[2] * y[5]); this.courts.add(y, y[0] - r, y[1] - s, y[0] + r, y[1] + s); }
@@ -72,6 +73,9 @@ export class Pavements {
       const x = coords[k * 2], z = coords[k * 2 + 1], dx = coords[k * 2 + 2] - x, dz = coords[k * 2 + 3] - z, m = HALF[kinds[r]] + 5;
       segments.add([x, z, dx, dz, dx * dx + dz * dz || 1, HALF[kinds[r]], wide[kinds[r]] && !(lift && lift[k] >= 1) ? wide[kinds[r]] : 0], Math.min(x, x + dx) - m, Math.min(z, z + dz) - m, Math.max(x, x + dx) + m, Math.max(z, z + dz) + m);
     }
+    const fences = new Cells(CELL), GAP = 0.3;
+    for (let i = 0; i + 6 < walls.length; i += 7) { const u = Math.cos(walls[i + 4]) * walls[i + 3] / 2, v = -Math.sin(walls[i + 4]) * walls[i + 3] / 2, ax = walls[i] - u, az = walls[i + 2] - v, bx = walls[i] + u, bz = walls[i + 2] + v; fences.add([ax, az, bx - ax, bz - az, (bx - ax) ** 2 + (bz - az) ** 2 || 1], Math.min(ax, bx) - GAP, Math.min(az, bz) - GAP, Math.max(ax, bx) + GAP, Math.max(az, bz) + GAP); }
+    const fenced = (x, z) => fences.at(x, z).some(([ax, az, dx, dz, l2]) => { const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(x - ax - dx * t, z - az - dz * t) < GAP; });
     const court = (x, z) => this.court(x, z), sx = box[2] * MAP, sz = box[3] * MAP, road = (x, z) => map[(Math.floor((z - box[1]) * sz) * MAP + Math.floor((x - box[0]) * sx)) * 2];
     for (const raw of outline(map, box, EDGE)) {
       if (raw.length < 6) continue;
@@ -85,10 +89,10 @@ export class Pavements {
         for (const [x, z, dx, dz, l2, half, w] of segments.at(s.x, s.z)) { const px = s.x - x, pz = s.z - z, t = Math.max(0, Math.min(1, (px * dx + pz * dz) / l2)), d = half - Math.hypot(px - dx * t, pz - dz * t); if (d > best) { best = d; own = w; } }
         if (!own) continue;
         let w = 0;
-        for (let t = 0.3; t <= own + EDGE + 0.25; t += 0.2) { const x = s.x + s.nx * t, z = s.z + s.nz * t; if (indoors(x, z) || wet(x, z)) break; w = t; }
+        for (let t = 0.3; t <= own + EDGE + 0.25; t += 0.2) { const x = s.x + s.nx * t, z = s.z + s.nz * t; if (indoors(x, z) || wet(x, z) || fenced(x, z)) break; w = t; }
         s.w = Math.min(own + EDGE, w - 0.05);
         if (s.w < LEAST) { s.w = 0; continue; }
-        for (let t = own + 0.6; t < 15 && !s.lived; t += 2.2) { const x = s.x + s.nx * t, z = s.z + s.nz * t; s.lived = court(x, z) || indoors(x, z); }
+        for (let t = own + 0.6; t < 15 && !s.lived; t += 2.2) { const x = s.x + s.nx * t, z = s.z + s.nz * t; s.lived = court(x, z) || indoors(x, z) || fenced(x, z); }
       }
       this.lay(spots);
     }
@@ -216,9 +220,10 @@ function pack({ at, of, index }) {
   return { vertices: out, indices: n <= 65536 ? new Uint16Array(index) : new Uint32Array(index), min, max, origin: min.slice(), scale };
 }
 
-/// What stands on it stands higher: `lists`, by name, of seven numbers each (x, y, z...), changed in place.
-export function lift(lists, pavements) {
+/// What stands on it stands higher: `lists`, by name, of seven numbers each (x, y, z...), changed in place. `land(x, z)`: the
+/// ground without it; what hangs well over it, a corner of a roof, stays where it is.
+export function lift(lists, pavements, land = () => 0) {
   let up = 0;
-  for (const list of Object.values(lists || {})) for (let i = 0; i < list.length; i += 7) { const h = pavements.raise(list[i], list[i + 2]); if (h) { list[i + 1] += h; up++; } }
+  for (const list of Object.values(lists || {})) for (let i = 0; i < list.length; i += 7) { const h = pavements.raise(list[i], list[i + 2]); if (h && list[i + 1] < land(list[i], list[i + 2]) + 0.8) { list[i + 1] += h; up++; } }
   return up;
 }

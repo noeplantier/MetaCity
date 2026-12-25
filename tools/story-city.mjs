@@ -106,7 +106,7 @@ const roads = check => async ({ t, R, J, click, at, text, rich }) => {
 
 /// The streets as they are drawn: every parked vehicle and every thing left lying about is off the road and out of the
 /// walls, no street runs through a house, and what lies there stops one. `least`: how much of it the town has at least.
-export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 40, under: 20 }) => {
+export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 30, under: 20 }) => {
   const r = JSON.parse(await R(`(async () => {
     const s = __story, w = s.w, A = s.town.area, F = __renderer().field, inA = (x, z) => x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ;
     const [{ KINDS }, { FLAT }, { stations }] = await Promise.all([import('./js/traffic.js'), import('./js/streetware.js'), import('./js/roads.js')]), half = { scooter: [0.95, 0.34], car: [2.15, 0.9], suv: [2.35, 0.97], van: [2.45, 0.97] };

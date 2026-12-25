@@ -2995,6 +2995,7 @@ export class Renderer {
     const posts = district.kit?.lamp || [];
     scene.lamps = [];
     for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 16]);
+    for (const { at, base } of district.rooms || []) scene.lamps.push([at[0], base + at[6] - 0.6, at[1], 7]);       // an open shop of the story lights the street before it
     scene.traffic = null;
     this.drawPlan(district);
     this.castShadows(bounds);

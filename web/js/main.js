@@ -214,9 +214,9 @@ function prefetchNext(city, district) {
 async function pave(geo, town, land) {
   const [{ Pavements, lift }, { MAP, mapBox, roadMap }, { keepers }] = await Promise.all([import('./pavement.js'), import('./roads.js'), import('./streetlife.js')]), box = mapBox(town.area);
   geo.ways = roadMap(geo.lanes, geo.pick, box, MAP, geo.floors);
-  const laid = geo.pavements = new Pavements({ map: geo.ways, box, lanes: geo.lanes, plan: town.plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms });
+  const laid = geo.pavements = new Pavements({ map: geo.ways, box, lanes: geo.lanes, plan: town.plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms, walls: geo.props?.wall || [] });
   geo.details.push(...laid.meshes(land).map(mesh => ({ ...mesh, flat: true })));
-  for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid);
+  for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid, land);
   geo.wares = { ...geo.wares, ...geo.stock };
   const bars = geo.rooms.flatMap(r => r.bars.flat()), before = geo.posts || [];
   geo.posts = new Float32Array(before.length + bars.length); geo.posts.set(before); geo.posts.set(bars, before.length);
@@ -268,7 +268,7 @@ async function open(city, district) {
     avgFrameMs = 14;
     recoveryStreak = 0;
     traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
-                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals, density: island ? town.streets.traffic : null });
+                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals, density: island ? town.streets.traffic : null, ranked: !!geo.yards });
     if (geo.park) { geo.park(traffic.items, KINDS); geo.park = null; }
     lastPlanes = null;
     traffic.fill(null, trafficBudget);

@@ -2490,14 +2490,14 @@ test('Canggu has shops along its busy streets: off the road, off one another, ea
 test('a pavement runs along both sides of a busy street, away from the road, and one steps up onto it little by little', async () => {
   const { MAP, mapBox, roadMap } = await import('../web/js/roads.js'), { HIGH, FLOOR, Pavements, lift } = await import('../web/js/pavement.js'), area = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, box = mapBox(area);
   const none = { coords: new Float32Array(0), starts: new Uint32Array([0]), heights: new Float32Array(0), bases: new Float32Array(0) }, lanes = { coords: new Float32Array([-150, 0, 150, 0, 0, -150, 0, -20]), starts: new Uint32Array([0, 2, 4]), kinds: new Uint8Array([3, 1]) };
-  const map = roadMap(lanes, none, box, MAP), house = (x, z) => Math.abs(z) > (x > 20 && x < 40 && z > 0 ? 4.2 : 7.5) && Math.abs(x) > 4, laid = new Pavements({ map, box, lanes, plan: [{ kind: 3, pavement: 1.4 }, { kind: 1, pavement: 0 }], indoors: house, yards: [[-40, 8, 1, 0, 5, 2]], rooms: [{ at: [-40, 12, 1, 0, 5, 2, 3], base: 0 }] });
+  const map = roadMap(lanes, none, box, MAP), house = (x, z) => Math.abs(z) > (x > 20 && x < 40 && z > 0 ? 4.2 : 7.5) && Math.abs(x) > 4, laid = new Pavements({ map, box, lanes, plan: [{ kind: 3, pavement: 1.4 }, { kind: 1, pavement: 0 }], indoors: house, yards: [[-40, 8, 1, 0, 5, 2]], walls: [80, 0, 4, 12, 0, 1, 0], rooms: [{ at: [-40, 12, 1, 0, 5, 2, 3], base: 0 }] });
   assert.ok(laid.length > 300, `${laid.length} m`);
   const across = x => { let from = null, to = null; for (let z = 0; z < 9; z += 0.02) if (laid.on(x, z)) { from ??= z; to = z; } return [from, to]; };
   for (const x of [-80, -20, 60]) { const [from, to] = across(x); assert.ok(from > 2.4 && from < 5 && to - from > 1.2 && to - from < 1.6, `${x}: ${from} to ${to}`); assert.ok(laid.on(x, -(from + to) / 2), 'the other side too'); assert.ok(!laid.on(x, 0) && laid.raise(x, 0) === 0, 'nothing on the road'); }
-  assert.ok(!laid.on(4, -60), 'none along a lane'); assert.ok(!laid.on(30, 6), 'none in a house');
+  assert.ok(!laid.on(4, -60), 'none along a lane'); assert.ok(!laid.on(30, 6), 'none in a house'); assert.ok(!laid.on(80, 4) && laid.on(80, -4), 'nor through the wall of a yard');
   assert.equal(laid.raise(-40, 8), HIGH); assert.equal(laid.raise(-40, 12), FLOOR); assert.ok(laid.room(-40, 12) && !laid.room(-40, 8));
   let was = 0; for (let z = 0; z < 13; z += 0.05) { const h = laid.step(-40, z); assert.ok(Math.abs(h - was) < 0.09, `a step of ${(h - was).toFixed(2)} at ${z}`); was = h; } assert.ok(Math.abs(was - FLOOR) < 1e-6);
-  const things = { a: new Float32Array([-40, 1, 8, 1, 0, 1, 0, -40, 1, 0, 1, 0, 1, 0]) }; assert.equal(lift(things, laid), 1); assert.ok(Math.abs(things.a[1] - 1 - HIGH) < 1e-6 && things.a[8] === 1);
+  const things = { a: new Float32Array([-40, 0, 8, 1, 0, 1, 0, -40, 0, 0, 1, 0, 1, 0, -40, 3, 8, 1, 0, 1, 0]) }; assert.equal(lift(things, laid), 1); assert.ok(Math.abs(things.a[1] - HIGH) < 1e-6 && things.a[8] === 0 && things.a[15] === 3, 'only what stands on it');
   for (const { vertices, indices, min, max } of laid.meshes(null)) { assert.ok(vertices.byteLength % 24 === 0 && indices.every(i => i < vertices.byteLength / 24)); assert.ok(max[1] <= HIGH + 0.05 && min[1] >= -0.6, `${min[1]} to ${max[1]}`); }
 });
 
