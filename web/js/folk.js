@@ -91,6 +91,9 @@ export class Folk {
     return whom.startsWith('le ') ? 'Parler au ' + whom.slice(3) : 'Parler à ' + whom;
   }
 
+  /// Whether they are one of the village's elders.
+  aged(p) { const live = p.live || p.life; return !!(p.tone || p.who?.tone || live?.npc?.tone || (p.kind === 'extra' && this.story.stage?.extras?.[+p.key.slice(1)]?.tone))?.old; }
+
   // ------------------------------------------------------------------------------ what they know
 
   /// Everyone in town with a first name: { id: name }.
@@ -125,7 +128,7 @@ export class Folk {
     const told = bonds?.s.me.name && !b?.told && Object.keys(soul.ties || {}).find(k => bonds.known(k) && bonds.of(k).told);
     return {
       id, soul, names: this.names(), known: !!b && b.n > 0, named: this.named(who), me: b?.told ? bonds.s.me : {}, sky: st.hour || st.sky || 'day', doing: seen?.me || (who.npc?.routine?.work ? 'Je travaille, comme tu vois' : soul.does || 'Rien de spécial, je regarde passer les gens'),
-      with: live?.talk ? st.lives.other(live).soul.name : null, regard: bonds?.regard(id) ?? 0, rep: bonds?.s.rep ?? 0, level: band(b?.t ?? 0), rumour: bonds?.rumour() || null, tipsy: st.drunk?.b || 0, hurt: (st.drunk?.s?.hurt || 0) > 20, mood: live?.mood ?? 0.2, hunger: live?.hunger ?? 0.3,
+      with: live?.talk ? st.lives.other(live).soul.name : null, regard: bonds?.regard(id) ?? 0, rep: bonds?.s.rep ?? 0, level: band(b?.t ?? 0), rumour: bonds?.rumour() || null, tipsy: st.drunk?.b || 0, hurt: (st.drunk?.s?.hurt || 0) > 20, mood: live?.mood ?? 0.2, old: this.aged(p), prays: live?.act === 'pray', hunger: live?.hunger ?? 0.3,
       busy: soul.temper.busy > 0.55, dice: this.dice, memory: this.minds.get(id), where: k => this.where(k), spot: k => this.spot(k), sells: !!st.bazaar?.shops?.[who.npc?.id],
       town: town.sayings, here: town.name, places: Object.fromEntries(shown(town, 'talk').map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])), experts: town.experts, host: town.stores[town.eats]?.keeper || null, sunset: town.coast?.faces === 'west',
       quest: q ? { giver: q.giver, name: st.npc?.(q.giver)?.name || '', title: q.title } : null, heard: told ? { name: bonds.s.me.name, from: st.lives?.find(told)?.soul.name || this.names()[told] } : null,
@@ -202,7 +205,7 @@ export class Folk {
     if (c.memory && r.laugh) { const who = this.person(p).live; if (who) who.laugh = st.lives.now; }
     st.save();
     const npc = this.person(p).npc, menu = npc && (r.menu ? st.dialogue(npc).choices : r.shop ? st.bazaar.choices(npc) : null);
-    const more = r.end ? [] : menu?.length ? menu : r.suggest ? r.suggest.map(label => ({ label, go: () => this.say(p, label) })) : this.choices(p);
+    const more = r.end ? [] : menu?.length ? menu : r.court && st.together ? st.together.after(p) : r.suggest ? r.suggest.map(label => ({ label, go: () => this.say(p, label) })) : this.choices(p);
     return { text: r.text, choices: more, end: !!r.end };
   }
 

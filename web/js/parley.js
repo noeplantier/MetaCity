@@ -9,6 +9,7 @@
 //   → { text, deeds, facts, pin, end, suggest }      only `text` is needed; deeds are those of bonds.js, facts what one
 //     learnt of the visitor ({ name, from }), pin a place for the map, end closes, suggest what one might say next
 
+import { court } from './hearts.js';
 import { CALLED } from './souls.js';
 
 /// Lower case, no accents, plain apostrophes and single spaces.
@@ -184,7 +185,7 @@ const SAY = {
   sorry: c => ({ text: c.regard < -10 ? 'Bon. On oublie, mais je m’en souviens.' : pickOf(c, 'sorry', ['Tidak apa-apa, ce n’est rien.', 'Il n’y a pas de mal.']), deeds: ['sorry'] }),
   help: c => { const w = c.spot('warung'); return { text: c.hurt ? 'Tu boites ! Assieds-toi, bois de l’eau, et ne remonte pas tout de suite sur un scooter.' : `Respire. Dis-moi ce que tu cherches. Si les rues se ressemblent trop, ${w ? `commence par le warung : ${w.at}` : 'ouvre ta carte : tout y est'}.`, pin: c.hurt ? null : w?.pin }; },
   offer: c => (c.quest?.giver === c.id ? { text: 'Justement, oui. Attends, je t’explique.', menu: true } : c.quest ? { text: `Moi, ça va. Mais ${c.quest.name} attend toujours quelque chose de toi, non ?`, deeds: ['chat'], pin: c.where(c.quest.giver)?.pin } : { text: pickOf(c, 'offer', ['C’est gentil. Aujourd’hui, je m’en sors.', 'Reviens un jour de cérémonie : là, on a toujours besoin de bras.']), deeds: ['chat'] }),
-  flirt: c => ({ text: pickOf(c, 'flirt', ['C’est gentil, mais non. On peut parler d’autre chose ?', 'On se connaît à peine ! Restons-en là, tu veux bien.', 'Non, merci. Et ce n’est pas une question d’insister.']), deeds: ['flirt'] }),
+  flirt: c => court(c),
   joke: c => ({ text: fresh(c, 'joke', JOKES) || 'Je n’en ai plus. À ton tour.', deeds: ['chat'], laugh: true }),
   laugh: () => ({ text: 'Ah, ça fait du bien.', deeds: ['chat'], laugh: true }),
   insult: c => ({ text: pickOf(c, 'insult', c.soul.temper.calm > 0.7 ? ['On ne parle pas comme ça ici. Je te laisse te calmer.', 'Doucement. La colère, ça se pose par terre et on marche autour.'] : ['Pardon ? Va parler comme ça ailleurs.', 'Bon. On s’arrête là.']), deeds: ['insult'], end: true }),

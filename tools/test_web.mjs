@@ -1696,7 +1696,7 @@ test('an answer depends on who answers, on what they are doing and on what was s
   assert.ok(new Set(jokes).size >= 3, 'always the same joke');
   assert.ok(ask(c, 'espèce de connard').end && ask(c, 'espèce de connard').deeds.some(d => d === 'insult' || d === 'rude'));
   assert.ok(/pas|plus tard|excus/i.test(ask(sceneFor('nyoman', { regard: -50 }), 'tu fais quoi ?').text), 'no grudge');
-  const flirt = ask(sceneFor('clara'), 'tu me plais'); assert.ok(/non|restons/i.test(flirt.text) && !flirt.end);
+  const flirt = ask(sceneFor('clara'), 'tu me plais'); assert.ok(!flirt.court && !flirt.end && !flirt.deeds.includes('charm'), 'nobody is won over at first sight: ' + flirt.text);
   assert.ok(ask(sceneFor(), 'au revoir').end);
   assert.match(opening(sceneFor('nyoman', { heard: { name: 'Noé', from: 'Ketut' } })), /Noé.*Ketut/);
   assert.match(opening(sceneFor('nyoman', { regard: -60, rumour: ['tu as mal parlé à Ketut', ''] })), /mal parlé à Ketut/);
@@ -2550,4 +2550,71 @@ test('a pavement runs along both sides of a busy street, away from the road, and
 test('a vehicle of the scenery that was moved is found again only in the same street', () => {
   const restore = (street, saved, plan) => { const taken = [], me = { story: { town: { plan } }, street, fleet: new Map(), lots: [{ id: 't4' }], fromLot: () => ({ m: { type: 'scooter' } }), take: v => taken.push(v) }; Drive.prototype.restore.call(me, saved); return taken.length; }, at = { t4: [1, 2, 0, 3] };
   assert.equal(restore(50, { at, street: 50 }), 1); assert.equal(restore(50, { at, street: 49 }), 0); assert.equal(restore(50, { at }), 1, 'a game saved before still finds it'); assert.equal(restore(50, { at }, [{}]), 0, 'but not where the streets have changed since');
+});
+
+// ---------------------------------------------------------------------------- dancing, courting, a quarrel (together.js)
+
+const { DANCES, QUARREL, beat } = await import('../web/js/moves.js'), { Together, willing } = await import('../web/js/together.js'), { answer, nerve, spared } = await import('../web/js/scuffle.js'), { feels, court } = await import('../web/js/hearts.js');
+/// Two people on open ground, and the clock in one's hands.
+function two(calm, { soul = {}, old = false, seed = 7 } = {}) {
+  const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647, n = { id: 'budi', name: 'Budi', x: 0, z: -1.2, heading: Math.PI, tone: {} }, told = [], deeds = [];
+  const story = { s: { x: 0, z: 0 }, heading: 0, now: 0, cam: { yaw: 0 }, crowd: [n], near: n, other: null, town: { id: 'T' }, sky: 'day', open: () => true, free: () => true, toast: t => told.push(t), sound: { play() {} }, lives: { people: [], stir() {} }, bonds: { touch: (id, d) => deeds.push(d), regard: () => 0 }, bazaar: { fine: () => 'Rp 150 000' },
+    drunk: { held: false, fall() { this.held = true; } }, body: { lost: 0, hurt(v) { this.lost += v; } }, shoved(x, z) { this.s.x += x; this.s.z += z; }, folk: { aged: () => old, person: p => ({ id: p.id, soul: { name: 'Budi', job: 'maçon', temper: { calm, warm: 0.6, busy: 0.2, curious: 0.5 }, ...soul }, live: null, npc: p }) } };
+  story.watch = new Watch(story); const T = story.together = new Together(story, dice);
+  const run = (seconds, each = () => {}) => { const modes = []; for (let k = 0; k < seconds * 30; k++) { story.now += 1000 / 30; T.step(1 / 30); story.watch.step(1 / 30); each(k / 30); const m = T.scuffle.now?.mode || (T.dancing ? 'dance' : '-'); if (modes.at(-1) !== m) modes.push(m); } return modes; };
+  return { story, n, T, told, deeds, run };
+}
+
+test('every dance and every posture of a quarrel is one a body can take, and a dance is never still', () => {
+  const joints = p => Object.entries(p).filter(([, v]) => typeof v === 'number');
+  for (const d of DANCES) { let low = 9, high = -9; for (let k = 0; k < 60; k++) { const p = posture('dance', {}, k / 10, beat(d.id, k / 10), 1, { dance: d.id }); for (const [j, v] of joints(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 3.3, `${d.id}.${j} = ${v}`); assert.ok(p.kl >= 0 && p.kr >= 0 && p.el >= 0 && p.er >= 0, d.id + ': knees and elbows bend one way'); low = Math.min(low, p.shift); high = Math.max(high, p.shift); } assert.ok(high - low > 0.06, d.id + ' moves the hips'); }
+  for (const s of QUARREL) for (let k = 0; k <= 30; k++) { const p = posture(s, {}, k / 9, k / 30, 1, {}); for (const [j, v] of joints(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 3.3, `${s}.${j} = ${v}`); assert.ok(p.kl >= 0 && p.kr >= 0 && p.el >= 0 && p.er >= 0, s); }
+});
+
+test('a shove gets a word and not the pecalang; a blow does; and most people do not fight back', () => {
+  const w = two(0.95); w.T.go(w.n, 'shove'); const seen = w.run(10);
+  assert.deepEqual(seen.filter(m => m !== '-'), ['stand', 'reel', 'scold', 'leave']); assert.equal(w.story.watch.level, 0); assert.ok(w.deeds.includes('shove')); assert.equal(w.T.partner, null, 'and they are let go');
+  const calm = two(0.95); calm.T.go(calm.n, 'strike'); const after = calm.run(3); assert.ok(after.includes('flee') && !after.includes('fight')); assert.ok(calm.story.watch.level >= 1, 'a kulkul sounds'); const off = calm.T.leaving[0]; assert.ok(off.how === 'flee' && Math.hypot(off.p.x, off.p.z) > 4, 'they are off'); assert.equal(calm.T.partner, null, 'and one is free for somebody else');
+  assert.equal(answer({ nerve: 0.9, anger: 1, struck: false }), 'scold'); assert.equal(answer({ nerve: 0.9, anger: 2, struck: true }), 'fight'); assert.equal(answer({ nerve: 0.2, anger: 2, struck: true }), 'flee');
+  const n = Array.from({ length: 200 }, (_, i) => nerve({ temper: { calm: 0.3 + 0.65 * (i % 20) / 20 } }, (i * 0.137) % 1)).filter(v => v > 0.52).length; assert.ok(n > 20 && n < 130, n + ' of 200 would fight');
+});
+
+test('a fight has blows both ways, an end, and nobody is struck on the ground', () => {
+  let hurt = 0, ends = 0; for (let i = 1; i <= 12; i++) { const w = two(0.05, { seed: i * 31 }); w.T.go(w.n, 'strike'); let last = 0, blows = 0; const seen = w.run(40, t => { if (w.T.verb() === 'Frapper' && t - last > 0.8) { last = t; w.T.main(); } if (w.T.scuffle.now?.mode === 'lies') { const a = w.T.scuffle.now.anger; w.T.scuffle.act('cross'); blows += a - w.T.scuffle.now.anger; } }); hurt += w.story.body.lost; ends += !w.T.scuffle.now; assert.ok(seen.includes('fight')); assert.equal(blows, 0); assert.ok(w.story.watch.level < 5); }
+  assert.ok(hurt / 12 > 5 && hurt / 12 < 60, 'costs something: ' + hurt / 12); assert.equal(ends, 12);
+  const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.5); assert.equal(w.T.verb(), 'Frapper'); w.T.press('KeyF'); w.run(4); assert.equal(w.story.body.lost, 0, 'behind one’s arms nothing lands'); w.T.press('KeyF', false); w.T.enough(); w.run(3); assert.equal(w.T.scuffle.now, null, 'one may always stop');
+});
+
+test('five kulkul bring two pecalang who part people, and only then is one fined', () => {
+  const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.2); w.story.watch.raise(5, 'fight');
+  assert.ok(w.T.scuffle.guards, 'they are on their way'); assert.ok(!w.told.some(t => /séparent/.test(t))); assert.equal(w.T.cast([[]]).length, 2);
+  w.run(9); assert.ok(w.told.some(t => /séparent/.test(t))); assert.ok(!w.T.scuffle.on); w.run(20); assert.equal(w.T.scuffle.guards, null, 'and they leave');
+});
+
+test('nobody lays a hand on the elders, those at prayer or those met under their real first name', async () => {
+  for (const o of [{ soul: { real: true } }, { old: true }]) { const w = two(0.5, o), ids = w.T.menu().map(m => m.id); assert.ok(!ids.includes('shove') && !ids.includes('strike') && ids.includes('invite')); }
+  assert.ok(spared({ soul: { job: 'Prêtre du village' } })); assert.ok(spared({ soul: { young: true } })); assert.ok(two(0.5).T.menu().some(m => m.id === 'strike'));
+  const { neighbours, regulars } = JSON.parse(fs.readFileSync(new URL('../web/data/cities/biaung/people.json', import.meta.url))); const real = [...neighbours.filter(n => n.soul.real), ...regulars.filter(r => r.real)].map(p => p.name);
+  for (const name of ['Arik', 'Olin', 'Oka', 'Redo', 'Noé', 'Elsa', 'Tomas', 'Marijeanne', 'Pakde', 'Pak Mangku']) assert.ok(real.includes(name), name);
+});
+
+test('one dances with whoever says yes, and they go back to what they did', () => {
+  const w = two(0.6); w.T.invite(w.n, true); w.run(2); assert.equal(w.T.dancing.with.pose.state, 'dance'); assert.equal(w.T.body(false).state, 'dance'); assert.equal(w.T.body(true), null, 'walking off one walks'); assert.equal(w.T.verb(), 'Arrêter de danser');
+  const d = Math.hypot(w.T.partner.x - w.story.s.x, w.T.partner.z - w.story.s.z); assert.ok(d > 0.5 && d < 1, 'close: ' + d); w.T.enough(); w.run(8); assert.equal(w.T.partner, null); assert.equal(w.T.leaving.length, 0);
+  assert.ok(!willing({ soul: { temper: { warm: 1 } }, id: 'x', regard: 50, busy: true })); assert.ok(willing({ soul: { temper: { warm: 1 } }, id: 'x', regard: 50 }));
+});
+
+test('courting: a no stays a no, trust comes first, and it is always the same for the same person', () => {
+  const of = (id, regard, soul = {}) => ({ id, regard, soul: { temper: { warm: 0.6 }, ...soul }, memory: {}, dice: () => 0.4, spot: () => null }), ids = Array.from({ length: 200 }, (_, i) => 'p' + i), all = r => ids.map(id => feels(of(id, r)));
+  assert.deepEqual(all(0), all(0)); assert.ok(!all(0).includes('yes') && all(40).filter(f => f === 'yes').length > 60 && all(40).includes('taken') && all(40).includes('never'));
+  assert.equal(feels(of('p1', 90, { real: true })), 'apart'); assert.equal(feels({ ...of('p1', 90), old: true }), 'apart');
+  const no = of(ids[all(40).indexOf('never')], 40); assert.ok(!court(no).end); const again = court(no); assert.ok(again.end && again.deeds.includes('insist'));
+  const yes = of(ids[all(40).indexOf('yes')], 40); assert.deepEqual(court(yes).deeds, ['charm']); assert.ok(court(yes).court);
+});
+
+test('a step in a quarrel goes past whoever stands by, or round them, and never into a wall', () => {
+  const at = (crowd, wall = () => false) => { const s = Object.create(Story.prototype); Object.defineProperty(s, 'crowd', { value: crowd }); return Object.assign(s, { s: { x: 0, z: 0 }, w: { redraw() {} }, roam: { passes: (x, z) => !wall(x, z) } }); };
+  const beside = at([{ x: 0.7, z: 0.3 }]); assert.ok(!beside.free(0.1, 0), 'on a walk one keeps one’s distance'); for (let i = 0; i < 8; i++) beside.shoved(0.1, 0); assert.ok(beside.s.x > 0.6, 'past them: ' + beside.s.x);
+  const before = at([{ x: 0.6, z: 0 }]); for (let i = 0; i < 14; i++) before.shoved(0.1, 0); assert.ok(before.s.x > 0.7 && Math.abs(before.s.z) > 0.2, 'round them: ' + [before.s.x, before.s.z]);
+  const shut = at([], x => x > 0.35); for (let i = 0; i < 14; i++) shut.shoved(0.1, 0); assert.ok(shut.s.x <= 0.35, 'not into a wall');
 });

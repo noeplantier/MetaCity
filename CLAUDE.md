@@ -74,6 +74,12 @@
   (`wake.js` lays the water's surface over whoever is in it: the flat ground leaves no depth). Houses, trees, stalls and shrines
   still stop one. `story.open` stays the strict rule for people, dogs and placing things; `story.free` is the player's.
 - The pecalang and the kulkul (`kulkul.js`) come for violence only (`VIOLENCE`): never for speed, drink, a fall or a rude word.
+- What one does with others besides talking is in `web/js/together.js` (the round button or F: dance, court, wave, shove, strike;
+  the same menu for whoever is at hand, `whom()`), with `scuffle.js` (a quarrel: words, blows one sees coming, a guard, somebody
+  down, a hand up, the two pecalang), `moves.js` (the postures), `hearts.js` (what they answer when courted) and
+  `counterpart.js` (whose body is taken meanwhile). Rules to keep: a shove is no violence and sounds no kulkul; a blow does; nobody
+  is hit on the ground, near a temple or before a procession; everybody met is grown up (`"young": true` keeps anyone who is not out of all this); elders, people at prayer and people with a real first name
+  (`"real": true` in `people.json`) are never quarrelled with; a no to courting stays a no; no blood, nobody dies.
 - The Island Story's interface is one root, `#story-hud`: `web/js/hud.js` says what shows and when, `minimap.js`
   draws the small round map (its rim is the three gauges), `atlas.js` the large one, `chart.js` the painted town
   both share, `glyphs.js` their signs, `goods-art.js` the things one buys. While one plays there are only the

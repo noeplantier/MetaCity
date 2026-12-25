@@ -37,8 +37,14 @@ export class Watch {
     this.ui();
   }
 
-  /// Five drums: the pecalang stop the visitor, fine them, and let them go on foot.
+  /// Five drums: the pecalang come running (together.js), if there is somewhere for them to come from.
   stop(why) {
+    const st = this.story, come = st.together?.guards?.(() => this.part(why));
+    if (!come) this.part(why);
+  }
+
+  /// They are there: apart, fined, and no more of it.
+  part(why) {
     const st = this.story, paid = st.bazaar?.fine(PECALANG_FINE);
     if (st.drive?.riding) st.drive.leave();
     this.level = 1;

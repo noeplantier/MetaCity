@@ -282,7 +282,9 @@ function lifted(c) {
 
 /// Hands with nothing particular to do: [left, right]. Raised, they open; running, they close.
 const SHUT = mixed(GRIPS.rest, GRIPS.fist, 0.45), SOFT = mixed(GRIPS.rest, GRIPS.open, 0.7), REINS = round(0.018).g;
-const IDLE = { run: [SHUT, SHUT], wave: [GRIPS.rest, GRIPS.open], hail: [GRIPS.rest, GRIPS.open], startle: [GRIPS.open, GRIPS.open], signal: [GRIPS.point, GRIPS.open], argue: [SOFT, SOFT], stretch: [SOFT, SOFT], laugh: [GRIPS.rest, LAP], pedal: [REINS, REINS], ride: [REINS, REINS], sail: [SHUT, SHUT], mallet: [GRIPS.rest, round(0.012).g], plant: [GRIPS.rest, GRIPS.pinch], work: [LAP, LAP], kite: [GRIPS.pinch, GRIPS.pinch], angle: [REINS, REINS], paddle: [REINS, REINS], carry: [GRIPS.rest, LAP], held: [GRIPS.rest, LAP], rest: [LAP, LAP], crouch: [GRIPS.rest, GRIPS.pinch], scatter: [GRIPS.rest, SOFT] };
+/// A quarrel: fists before one's face, or open palms; one goes from one to the other at once (moves.js).
+const FISTS = new Set(['guard', 'jab', 'cross', 'shield']), SHUTS = [GRIPS.fist, GRIPS.fist], PALMS = [GRIPS.open, GRIPS.open];
+const IDLE = { guard: SHUTS, jab: SHUTS, cross: SHUTS, shield: SHUTS, shove: PALMS, plead: PALMS, reel: [SOFT, SOFT], sore: [GRIPS.rest, SOFT], dance: [SOFT, SOFT], run: [SHUT, SHUT], wave: [GRIPS.rest, GRIPS.open], hail: [GRIPS.rest, GRIPS.open], startle: [GRIPS.open, GRIPS.open], signal: [GRIPS.point, GRIPS.open], argue: [SOFT, SOFT], stretch: [SOFT, SOFT], laugh: [GRIPS.rest, LAP], pedal: [REINS, REINS], ride: [REINS, REINS], sail: [SHUT, SHUT], mallet: [GRIPS.rest, round(0.012).g], plant: [GRIPS.rest, GRIPS.pinch], work: [LAP, LAP], kite: [GRIPS.pinch, GRIPS.pinch], angle: [REINS, REINS], paddle: [REINS, REINS], carry: [GRIPS.rest, LAP], held: [GRIPS.rest, LAP], rest: [LAP, LAP], crouch: [GRIPS.rest, GRIPS.pinch], scatter: [GRIPS.rest, SOFT] };
 
 // ------------------------------------------------------------------------------------------------ one person's hands
 
@@ -314,13 +316,13 @@ export class Hands {
     const { a, bones, want, j, k, now } = c, chest = bones[1], hold = a.hold && a.state !== 'traystill' ? a.hold : '';
     c.hands = this; c.dt = clamp(now - (this.now ?? now), 0, 0.1); this.now = now;
     c.tip ||= j.tip ||= tipOf(j); c.key = j.key ||= keyOf(j);
-    const key = c.state + '/' + hold + (a.cup ? '/' + a.cup.name : ''), again = key === this.key && c.s < this.s - 0.4 && !/^(drink|walk|run|talk|idle|carry|held|haul|tray|shade)/.test(c.state);
+    const key = (FISTS.has(c.state) ? 'guard' : c.state) + '/' + hold + (a.cup ? '/' + a.cup.name : ''), again = key === this.key && c.s < this.s - 0.4 && !/^(drink|walk|run|talk|idle|carry|held|haul|tray|shade)/.test(c.state);
     this.s = c.s;
     if (key !== this.key || again) {
       this.from = this.arms; this.were = this.grips; this.since = now; this.ways = {}; this.key = key;
       this.kept = (this.things || []).filter(t => t.side && t.scale !== 0); this.had = new Set((this.things || []).map(t => t.name));
     }
-    const plan = /^(bar|bell)_|^gym_latbar$/.test(hold) ? lifted(c) : hold === 'hold_paddle' ? staff(c, null, 0.0155) : PLANS[c.state]?.(c) || null, loose = IDLE[c.state], f = ease(0, TURN, now - this.since), out = [null, null], grips = [null, null];
+    const plan = /^(bar|bell)_|^gym_latbar$/.test(hold) ? lifted(c) : hold === 'hold_paddle' ? staff(c, null, 0.0155) : PLANS[c.state]?.(c) || null, loose = IDLE[c.state], f = ease(0, FISTS.has(c.state) || c.state === 'shove' || c.state === 'reel' ? 0.12 : TURN, now - this.since), out = [null, null], grips = [null, null];
     if (hold === 'hold_paddle') { const [l, r] = palms(c, round(0.0155)); plan.things = [{ name: hold, inside: mix(l, r, 0.5), tilt: Math.atan2(r[1] - l[1], Math.hypot(l[0] - r[0], l[2] - r[2])), bearing: Math.atan2(l[2] - r[2], l[0] - r[0]) }]; }
     const seated = a.sits && LAPPED.has(c.state) && !a.load ? a.sits.f ?? 1 : 0;
     [LEFT, RIGHT].forEach((side, i) => {

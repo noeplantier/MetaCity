@@ -10,11 +10,12 @@ export const band = t => BANDS.reduce((at, [from], i) => (t >= from ? i : at), 0
 /// What a deed does to the one it is done to, how long before it counts again (seconds), and what it does to one's name in town.
 export const DEEDS = {
   greet: [3, 600, 0], chat: [1.5, 35, 0], interest: [2, 90, 0], intro: [6, 1e9, 0], origin: [3, 1e9, 0], thanks: [1, 120, 0], compliment: [3, 420, 0], buy: [2, 120, 0], tip: [4, 300, 1], gift: [4, 300, 2],
-  aid: [15, 60, 4], quest: [18, 0, 7], sorry: [6, 240, 1], tipsy: [-2, 120, -1], bump: [-3, 12, 0], flirt: [-1, 60, 0], insult: [-16, 0, -4], rude: [-24, 0, -6], fast: [-4, 15, -2], crash: [0, 0, -5], drums: [0, 0, -9],
+  aid: [15, 60, 4], quest: [18, 0, 7], sorry: [6, 240, 1], tipsy: [-2, 120, -1], bump: [-3, 12, 0], flirt: [-1, 60, 0], charm: [4, 90, 0], insist: [-9, 30, -1], dance: [5, 180, 1], shove: [-9, 3, -1], strike: [-22, 2, -4], insult: [-16, 0, -4], rude: [-24, 0, -6], fast: [-4, 15, -2], crash: [0, 0, -5], drums: [0, 0, -9],
 };
 /// How the town tells it: to your face, and to someone else.
 const TOLD = {
   quest: w => [`tu as aidé ${w}`, `quelqu’un a donné un coup de main à ${w}`], gift: () => ['tu as donné pour le temple', 'quelqu’un a donné pour le temple'], tip: w => [`tu as laissé un pourboire à ${w}`, `${w} a reçu un joli pourboire`],
+  dance: w => [`tu as dansé avec ${w}`, `on a vu quelqu’un danser avec ${w}`], shove: w => [`tu as bousculé ${w}`, `quelqu’un a bousculé ${w}`], strike: w => [`tu as frappé ${w}`, `quelqu’un a frappé ${w}`],
   insult: w => [`tu as mal parlé à ${w}`, `quelqu’un a mal parlé à ${w}`], rude: w => [`tu as manqué de respect à ${w}`, `quelqu’un a manqué de respect à ${w}`], crash: () => ['ta chute en scooter a fait du bruit', 'encore une chute en scooter, là-bas'],
   drums: () => ['tu as eu affaire aux pecalang', 'les pecalang ont arrêté quelqu’un'], fast: () => ['tu roules trop vite près des gens', 'il y a un scooter qui roule bien trop vite'], tipsy: () => ['tu avais bu', 'quelqu’un titubait dans la rue'], aid: w => [`tu as rendu service à ${w}`, `quelqu’un a rendu service à ${w}`],
 };
