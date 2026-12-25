@@ -74,12 +74,12 @@ export function wearing(outfit, name) {
 
 // ------------------------------------------------------------------------------------------------ clothes
 
-const EARTH = ['#8f9a72', '#b07a4e', '#6d5a44', '#a8906a', '#7d4a38', '#5f6f5a', '#c2a878'], SEA = ['#2f6f8f', '#4d8a94', '#27485e', '#7fa8a0', '#3c5f7a', '#a9c4c9'], PALE = ['#efe9dc', '#e6dcc6', '#d8d3c6', '#f3ede2', '#cfd6d4'], WARM = ['#c9583f', '#d98a5a', '#e0a93a', '#b5443c', '#c97a86', '#d9b23c'], DARK = ['#24282e', '#2f3440', '#33413c', '#3b2f38', '#1f2224', '#40382f'];
+const EARTH = ['#8f9a72', '#b07a4e', '#6d5a44', '#a8906a', '#7d4a38', '#5f6f5a', '#c2a878'], SEA = ['#2f6f8f', '#4d8a94', '#27485e', '#7fa8a0', '#3c5f7a', '#a9c4c9'], PALE = ['#d9d4c8', '#c4b490', '#aab2a8', '#a9b7c2', '#c9ad98'], WARM = ['#c9583f', '#d98a5a', '#e0a93a', '#b5443c', '#c97a86', '#d9b23c'], DARK = ['#24282e', '#2f3440', '#33413c', '#3b2f38', '#1f2224', '#40382f'];
 /// The light of the story brings colours out: cloth that is washed, worn and dried in the sun starts from quieter ones.
 const washed = (hex, f) => { const c = parts(hex), g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return hexOf(c.map(v => mix(v, g * 0.94, f))); };
 const TEES = [...EARTH, ...SEA, ...PALE, ...WARM, ...DARK], KEBAYA = ['#e0866b', '#5fa08c', '#f1ead9', '#c9568f', '#e8b23c', '#8fb3c9', '#b9643f', '#9a78ab', '#d9d0b4', '#3f7f7a'], KAMEN = ['#5b4028', '#6b2f3c', '#2d4a6b', '#3a2f58', '#7a5a22', '#2f4a3c', '#7a3a26', '#44343a'];
 const JEANS = ['#3f5d84', '#5b6a7b', '#2f3e55', '#6f86a0'], CHINOS = ['#8d7a5c', '#b7a583', '#57503f', '#3f4a45', '#2b2f38', '#6b5a45', '#a39a86'], SWIM = ['#2f6f86', '#c9503f', '#d9a63a', '#2b3a55', '#5b8a6a', '#8a4f7a', '#e0866b'];
-const LEATHER = ['#5b4a3c', '#3a2a20', '#7a5638', '#2a211b', '#b98a5a'], TRAINERS = ['#bdb9b0', '#2b2f38', '#9a958a', '#56616c', '#6e4a45', '#c4c0b7'];
+const LEATHER = ['#5b4a3c', '#3a2a20', '#7a5638', '#2a211b', '#b98a5a'], TRAINERS = ['#a8a49b', '#2b2f38', '#7d8a83', '#4d5a68', '#6e4a45', '#b3aa97'];
 const tee = (tops, bottom, bottoms, more) => ({ topKind: 'tee', tops, bottomKind: bottom, bottoms, ...more }), shirt = (tops, bottom, bottoms, more) => ({ topKind: 'shirt', tops, bottomKind: bottom, bottoms, ...more });
 
 /// The kinds of people of a Balinese town. `n`: how many of a hundred locals, or of a hundred visitors, unless the town
@@ -94,19 +94,19 @@ export const KIN = [
     him: [shirt([...WARM, ...EARTH], 'shorts', CHINOS), tee([...PALE, ...DARK], 'sarong', KAMEN)], her: [{ topKind: 'kebaya', tops: KEBAYA, bottomKind: 'sarong', bottoms: KAMEN }, tee(WARM, 'sarong', KAMEN)], flower: 0.5,
     does: [['au warung', 'Mon sambal, je le goûte à six heures du matin. Ça réveille mieux qu’un coq.', 'cuisine'], ['au warung', 'Un nasi campur, c’est dix petits plats et un seul prix. Le calcul, c’est moi qui le fais.', 'cuisine']] },
   { id: 'resto', local: true, n: 10, woman: 5, age: [21, 42], temper: [0.75, 0.7, 0.55, 0.7], who: ['le serveur en chemise', 'la serveuse en chemise'], shoes: 1,
-    him: [shirt(['#efe9dc', '#24282e', '#3f5d5a', '#e6dcc6'], 'trousers', DARK)], her: [shirt(['#efe9dc', '#24282e', '#3f5d5a', '#c9a98a'], 'trousers', DARK, { fitted: true })],
+    him: [shirt(['#d9d4c8', '#24282e', '#3f5d5a', '#e6dcc6'], 'trousers', DARK)], her: [shirt(['#d9d4c8', '#24282e', '#3f5d5a', '#c9a98a'], 'trousers', DARK, { fitted: true })],
     does: [['en salle', 'Quarante couverts hier soir. J’ai retenu les commandes, pas les prénoms.', 'soir'], ['en cuisine', 'Je coupe des échalotes depuis dix heures. Non, je ne pleure pas.', 'cuisine']] },
   { id: 'monitor', local: true, n: 7, woman: 3, age: [22, 45], muscle: 0.45, fat: -0.35, temper: [0.8, 0.75, 0.6, 0.4], who: ['le moniteur de surf', 'la monitrice de surf'], tan: 0.35,
     him: [tee([...SEA, ...WARM, ...PALE], 'shorts', SWIM)], her: [tee([...SEA, ...WARM], 'shorts', SWIM, { fitted: true })], gear: [0.45, ['cap', 'bandana']], barefoot: 0.6,
     does: [['de l’école de surf', 'La première leçon, c’est tomber. Tout le monde a une bonne note.', 'surf'], ['de l’école de surf', 'La mer décide de l’horaire. Moi, je préviens les élèves.', 'mer']] },
   { id: 'supir', local: true, n: 12, woman: 1, age: [23, 58], fat: 0.15, temper: [0.65, 0.6, 0.55, 0.6], who: ['le chauffeur à la veste légère', 'la conductrice à la veste légère'], shoes: 0.6,
-    him: [{ topKind: 'sweat', tops: ['#3f7f5a', '#2b2f38', '#5b6a7b', '#8a4a3a'], bottomKind: 'trousers', bottoms: [...JEANS, ...DARK], denim: 0.6 }, shirt([...PALE, ...SEA], 'trousers', CHINOS)], her: [{ topKind: 'sweat', tops: ['#3f7f5a', '#7a4f86', '#5b6a7b'], bottomKind: 'trousers', bottoms: JEANS, denim: 1 }], gear: [0.35, ['cap']],
+    him: [{ topKind: 'sweat', tops: ['#4b6b58', '#2b2f38', '#5b6a7b', '#7a4a3c', '#6d6452', '#39485a'], bottomKind: 'trousers', bottoms: [...JEANS, ...DARK], denim: 0.6 }, shirt([...PALE, ...SEA], 'trousers', CHINOS)], her: [{ topKind: 'sweat', tops: ['#4b6b58', '#6d5270', '#5b6a7b', '#8a6a52'], bottomKind: 'trousers', bottoms: JEANS, denim: 1 }], gear: [0.35, ['cap']],
     does: [['chauffeur', 'Vingt minutes, je dis toujours vingt minutes. À Bali, c’est une politesse.', 'scooter'], ['sur la route', 'Je connais tous les raccourcis. Et tous les poulets qui les traversent.', 'scooter']] },
   { id: 'toko', local: true, n: 10, woman: 6, age: [26, 62], fat: 0.2, temper: [0.8, 0.6, 0.6, 0.55], who: ['le commerçant du coin', 'la commerçante du coin'],
     him: [{ ...shirt(['#7a3a26', '#2d4a6b', '#3a2f58', '#6b5a22'], 'trousers', CHINOS), print: 0.8, sleeve: 'short' }], her: [shirt([...WARM, ...SEA], 'sarong', KAMEN), tee([...WARM, ...PALE], 'trousers', DARK)], glasses: 0.3,
     does: [['à la boutique', 'Je vends des sarongs. Le même bleu, vingt fois, et chacun a sa cliente.', 'marche'], ['à l’épicerie', 'J’ai des piles, du riz et des conseils. Les conseils sont gratuits.', 'marche']] },
   { id: 'hotel', local: true, n: 9, woman: 5, age: [22, 48], temper: [0.8, 0.8, 0.5, 0.6], who: ['l’employé d’hôtel', 'l’employée d’hôtel'], shoes: 1,
-    him: [{ ...shirt(['#3a4f6b', '#6b4a2f', '#5a3a4a', '#efe9dc'], 'trousers', DARK), sleeve: 'short' }, shirt(['#efe9dc'], 'sarong', KAMEN, { gear: 'udeng' })], her: [{ topKind: 'kebaya', tops: KEBAYA, bottomKind: 'sarong', bottoms: KAMEN }], flower: 0.7,
+    him: [{ ...shirt(['#3a4f6b', '#6b4a2f', '#5a3a4a', '#d9d4c8'], 'trousers', DARK), sleeve: 'short' }, shirt(['#d9d4c8'], 'sarong', KAMEN, { gear: 'udeng' })], her: [{ topKind: 'kebaya', tops: KEBAYA, bottomKind: 'sarong', bottoms: KAMEN }], flower: 0.7,
     does: [['à l’hôtel', 'Je plie des serviettes en forme d’éléphant. Les enfants me demandent un requin.', 'touristes'], ['à la réception', 'On me demande le chemin de la plage. Elle est derrière la personne qui demande.', 'mer']] },
   { id: 'tetua', local: true, n: 7, woman: 5, age: [66, 78], temper: [0.7, 0.9, 0.45, 0.15], who: ['un ancien du village', 'une ancienne du village'],
     him: [shirt(PALE, 'sarong', KAMEN, { gear: 'udeng' }), shirt([...PALE, ...EARTH], 'shorts', CHINOS)], her: [{ topKind: 'kebaya', tops: KEBAYA, bottomKind: 'sarong', bottoms: KAMEN }, shirt(PALE, 'sarong', KAMEN)], gear: [0.3, ['hat']], glasses: 0.35,
@@ -125,13 +125,13 @@ export const KIN = [
     him: [tee([...PALE, ...DARK, ...EARTH], 'trousers', [...JEANS, ...CHINOS], { denim: 0.4 }), shirt([...PALE, ...SEA], 'shorts', CHINOS)], her: [tee([...PALE, ...EARTH], 'trousers', JEANS, { denim: 1, fitted: true }), shirt(PALE, 'shorts', CHINOS)], glasses: 0.45, watch: 0.4, bearded: 0.55,
     does: [['à distance', 'J’ai une réunion à trois heures. Je ne sais plus dans quel pays.', 'travail'], ['à distance', 'Je cherche un café avec du wifi et sans musique. On me dit que c’est un temple.', 'travail']] },
   { id: 'creator', n: 12, woman: 6, age: [22, 38], temper: [0.75, 0.5, 0.65, 0.55], who: ['le vidéaste aux lunettes noires', 'la vidéaste aux lunettes noires'], shoes: 0.4, trainers: true,
-    him: [{ ...shirt(['#7a3a26', '#2f6f86', '#d9a63a', '#5b8a6a'], 'shorts', PALE), print: 0.9, sleeve: 'short' }, tee(DARK, 'trousers', CHINOS)], her: [tee(['#efe9dc', '#c97a86', '#0f6b52', '#d98a5a'], 'sarong', ['#c97a86', '#0f6b52', '#e6dcc6', '#c9805a'], { plain: true, belt: true, fitted: true, neck: 'open' }), shirt(PALE, 'trousers', JEANS, { fitted: true, denim: 1 })], dark: 0.7, jewels: 0.7, chain: 0.4,
+    him: [{ ...shirt(['#7a3a26', '#2f6f86', '#d9a63a', '#5b8a6a'], 'shorts', [...PALE, ...CHINOS]), print: 0.9, sleeve: 'short' }, tee(DARK, 'trousers', CHINOS)], her: [tee(['#d9d4c8', '#c97a86', '#0f6b52', '#d98a5a'], 'sarong', ['#c97a86', '#0f6b52', '#e6dcc6', '#c9805a'], { plain: true, belt: true, fitted: true, neck: 'open' }), shirt(PALE, 'trousers', JEANS, { fitted: true, denim: 1 })], dark: 0.7, jewels: 0.7, chain: 0.4,
     does: [['derrière une caméra', 'J’attends la bonne lumière. Elle était là quand je cherchais la batterie.', 'touristes'], ['derrière une caméra', 'Je filme des mains qui travaillent. Les visages, je demande avant.', 'temple']] },
   { id: 'vacances', n: 28, woman: 5, age: [26, 70], fat: 0.25, temper: [0.7, 0.6, 0.6, 0.25], who: ['le voyageur au chapeau', 'la voyageuse au chapeau'], tan: 0.15,
-    him: [{ ...shirt([...SEA, ...PALE, ...WARM], 'shorts', CHINOS), print: 0.35, sleeve: 'short' }, tee(TEES, 'shorts', CHINOS)], her: [shirt([...PALE, ...WARM], 'shorts', [...PALE, ...CHINOS]), tee(TEES, 'sarong', KAMEN), shirt([...PALE, ...SEA], 'trousers', [...PALE, ...CHINOS])], gear: [0.6, ['panama', 'hat', 'cap']], dark: 0.35, glasses: 0.2,
+    him: [{ ...shirt([...SEA, ...PALE, ...WARM], 'shorts', CHINOS), print: 0.35, sleeve: 'short' }, tee(TEES, 'shorts', CHINOS)], her: [shirt([...PALE, ...WARM], 'shorts', [...JEANS, ...CHINOS]), tee(TEES, 'sarong', KAMEN), shirt([...PALE, ...SEA], 'trousers', CHINOS)], gear: [0.6, ['panama', 'panama', 'cap']], dark: 0.35, glasses: 0.2,
     does: [['en vacances', 'J’ai un guide de trois cents pages. J’en suis à la carte des jus.', 'cuisine'], ['en vacances', 'On m’a dit de ne rien faire. Je m’entraîne, c’est plus long que prévu.', 'mer']] },
   { id: 'plage', n: 12, woman: 5, age: [22, 48], temper: [0.75, 0.55, 0.5, 0.35], who: ['l’habitué des clubs de plage', 'l’habituée des clubs de plage'], tan: 0.3,
-    him: [shirt([...PALE, '#a9c4c9', '#c9a98a'], 'shorts', PALE)], her: [tee(['#efe9dc', '#b5443c', '#24282e', '#e0a93a'], 'sarong', ['#efe9dc', '#b5443c', '#24282e', '#e0a93a'], { plain: true, belt: true, fitted: true, neck: 'open' })], dark: 0.6, jewels: 0.8, chain: 0.3, watch: 0.4, matched: true,
+    him: [shirt([...PALE, ...SEA, '#c9a98a'], 'shorts', [...SWIM, ...CHINOS])], her: [tee(['#d9d4c8', '#b5443c', '#24282e', '#e0a93a'], 'sarong', ['#d9d4c8', '#b5443c', '#24282e', '#e0a93a'], { plain: true, belt: true, fitted: true, neck: 'open' })], dark: 0.6, jewels: 0.8, chain: 0.3, watch: 0.4, matched: true,
     does: [['de sortie', 'Le soleil se couche à dix-huit heures passées. J’ai réservé pour dix-sept, on ne sait jamais.', 'soir'], ['de sortie', 'Je danse très mal, mais très longtemps.', 'musique']] },
   { id: 'fit', n: 8, woman: 6, age: [23, 50], muscle: 0.55, fat: -0.45, temper: [0.6, 0.8, 0.5, 0.5], who: ['le voyageur en tenue de sport', 'la voyageuse au tapis de yoga'], shoes: 0.7, trainers: true, sport: true,
     him: [tee([...DARK, ...SEA, ...PALE], 'shorts', DARK)], her: [tee([...EARTH, ...PALE, ...DARK], 'trousers', DARK, { fitted: true })], watch: 0.6,
@@ -152,7 +152,7 @@ export function someone(name, of) {
   const age = Math.round(mix(k.age[0], k.age[1], (any('age') + any('age2')) / 2)), race = local ? AT_HOME : from(FROM_AFAR, any('from')), cut = from(woman ? k.her : k.him, any('cut'));
   const body = figure(name, { woman, local, age, muscle: k.muscle, fat: k.fat }), grey = ease(44, 68, age + 9 * around(any, 'grey'));
   const natural = blend(from(race.hair, any('hair')), '#93784f', (k.faded || 0) * any('faded') * (race.caucasian ? 1 : 0.35)), skin = blend(blend(...race.skin, any('skin')), '#8a5a3c', (k.tan || 0) * any('tan') * (local ? 0.6 : 0.7));
-  const top = washed(from(cut.tops, any('top')), 0.16 + 0.26 * any('sun')), bottom = k.matched && cut.plain && woman ? top : washed(from(cut.bottoms, any('bottom')), 0.12 + 0.2 * any('sun2')), wears = k.gear && some(k.gear[0], 'gear') ? from(k.gear[1], any('which')) : cut.gear || null, sarong = cut.bottomKind === 'sarong', temple = cut.topKind === 'kebaya';
+  const top = washed(from(cut.tops, any('top')), 0.16 + 0.26 * any('sun')), bottom = k.matched && cut.plain && woman ? top : washed(from(cut.bottoms.filter(c => gap(c, top) > 60).concat(cut.bottoms.every(c => gap(c, top) <= 60) ? DARK : []), any('bottom')), 0.12 + 0.2 * any('sun2')), wears = k.gear && some(k.gear[0], 'gear') ? from(k.gear[1], any('which')) : cut.gear || null, sarong = cut.bottomKind === 'sarong', temple = cut.topKind === 'kebaya';
   const hair = k.sport && woman ? 'low' : temple ? from(['bun', 'low'], any('knot')) : !woman && some(k.long, 'long') && age < 50 ? from(['long', 'wavy'], any('longer')) : wears && woman ? 'low' : wears === 'udeng' ? 'short' : from(woman ? race.her : race.him, any('style'));
   const barefoot = some(k.barefoot, 'bare'), shod = !barefoot && !sarong && some(k.shoes, 'shoes'), dark = some(k.dark, 'dark'), read = !dark && some((k.glasses || 0.06) + 0.25 * ease(45, 62, age), 'read');
   const tone = {
@@ -169,9 +169,11 @@ export function someone(name, of) {
   return { id: name, kin: k.id, local, age, what: k.who[woman ? 1 : 0], does: { job, does, likes: [like], temper: k.temper }, tone };
 }
 
+/// How far apart two colours are, out of 441.
+const gap = (p, q) => { const y = parts(q); return Math.hypot(...parts(p).map((v, i) => v - y[i])); };
 /// How many of the things one tells people apart by differ between two of them.
 export function apart(a, b) {
-  const far = (p, q, least) => { const [x, y] = [parts(p), parts(q)]; return Math.hypot(...x.map((v, i) => v - y[i])) > least; };
+  const far = (p, q, least) => gap(p, q) > least;
   return [Math.abs(a.tall - b.tall) > 0.015, Math.abs(a.shape.fat - b.shape.fat) > 0.18, Math.abs(a.shape.muscle - b.shape.muscle) > 0.18, a.body !== b.body, a.visitor !== b.visitor, a.hair !== b.hair, far(a.hairColor, b.hairColor, 26), far(a.skinHex, b.skinHex, 20), Math.abs(a.traits.age - b.traits.age) > 0.12,
     a.topKind !== b.topKind, far(a.top, b.top, 30), a.bottomKind !== b.bottomKind, far(a.bottom, b.bottom, 30), a.gear !== b.gear, a.glasses !== b.glasses, a.beard !== b.beard, !a.shoes !== !b.shoes].filter(Boolean).length;
 }

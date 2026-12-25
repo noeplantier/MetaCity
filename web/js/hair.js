@@ -92,7 +92,7 @@ export function growHair(s, look, head, meta, hi, rim, deep = hi ? 14 : 8) {
 
   if (look.beard === 'moustache') {                // over the lip and down past its corners, combed outwards
     const [, my, mz, high] = meta.mouth, lip = i => { const [x, y, z] = at(i), ax = Math.abs(x), dy = y - my; return z > mz - 0.05 && ax < 0.046 && dy > (ax < 0.022 ? 0.001 : -0.028) && dy < high + 0.016; };
-    grown(pick(lip), hi ? 7 : 4, STUBBLE, (i, p, nrm) => { const sd = Math.sign(p[0]) || 1, u = Math.min(1, Math.abs(p[0]) / 0.034), t = [sd * (1 - 0.5 * u), -0.35 - 0.9 * u, 0], d = t[0] * nrm[0] + t[1] * nrm[1]; return { length: 0.0068, along: unit(t.map((v, j) => v - nrm[j] * d)), stand: 0.62 }; });
+    grown(pick(lip), hi ? 6 : 4, STUBBLE, (i, p, nrm) => { const sd = Math.sign(p[0]) || 1, u = Math.min(1, Math.abs(p[0]) / 0.034), t = [sd * (1 - 0.5 * u), -0.35 - 0.9 * u, 0], d = t[0] * nrm[0] + t[1] * nrm[1]; return { length: 0.0054, along: unit(t.map((v, j) => v - nrm[j] * d)), stand: 0.62 }; });
   }
 
   if (look.hair === 'bun') {                       // gathered high at the back of the head
