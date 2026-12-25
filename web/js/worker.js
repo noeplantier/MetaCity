@@ -2959,8 +2959,20 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
     center,
     bounds,
     ...(spans && { spans }),
+    ...(walk && { land: landOf(district.greens) }),        // what grows where, for the story's map (chart.js)
     openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
   };
+}
+
+/// Fields, woods, parks and beaches as flat lists: { points, starts, kinds }, a kind being the index in GREEN_KIND.
+function landOf(greens) {
+  const points = [], starts = [0], kinds = [];
+  for (const g of greens) {
+    if (g.ring.length < 3) continue;
+    for (const p of g.ring) points.push(p[0], p[1]);
+    starts.push(points.length / 2); kinds.push(g.kind);
+  }
+  return { points: new Float32Array(points), starts: new Uint32Array(starts), kinds: new Uint8Array(kinds) };
 }
 
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {

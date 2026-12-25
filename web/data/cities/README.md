@@ -130,9 +130,15 @@ A list of three missions or more: `id`, `title`, `giver`, `hint`, `reward`, `tha
 move), `pay` for a paid errand, two or three `steps` (`talk`, `goto`, `photo` or `return`, each with a `target`) and one
 `choice` at the end. `checkQuests` in `web/js/story-quests.js` says what each needs.
 
+## names.json
+
+`[[name, class, [x, z, x, z, …]], …]`: the street names written on the map, along the street; class 3 for a road that carries
+through traffic, 2 for a street, 1 for a lane. Written by `python3 tools/story_names.py`, from the names OpenStreetMap has in the
+district's data. Do not write one by hand.
+
 ## A quarter of a town
 
-A quarter is one more folder, with the same five files, for a part of a town that is too far to walk to. Its `city.json` says
+A quarter is one more folder, with the same files, for a part of a town that is too far to walk to. Its `city.json` says
 which town it is `of`; one leads one life in all of them (purse, friends, health, own scooter: `LIFE` in `web/js/quarters.js`),
 while each keeps where one stands in it, its missions and its vehicles. So nobody may have the id of somebody of another quarter.
 
@@ -146,5 +152,5 @@ Its ground: `python3 tools/build_story_grounds.py` (what it reads is told at its
 ## Adding a town
 
 1. Its district must be in `web/data/` (`tools/build_web_data.py`).
-2. Make the folder and its five files; put its id in `STORY_TOWNS` (`web/js/main.js`) and its files in `SHELL` (`web/sw.js`).
+2. Make the folder and its five files, then `python3 tools/story_names.py <town>` for the names; put its id in `STORY_TOWNS` (`web/js/main.js`) and its files in `SHELL` (`web/sw.js`).
 3. `node tools/test_web.mjs` says what is wrong, then `node tools/story-towns.mjs web` plays it once it has a line there.

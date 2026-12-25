@@ -12,7 +12,7 @@ import { paintSurfaces, painted, SIZE, LAYERS } from '../web/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/js/renderer.js';
 import { ModelLayer, PLANTED, withSigns } from '../web/js/models.js';
 import { IDS, QUARTERS, TOWNS, everyone, groundOf, mapOf, partsOf } from './cities-lib.mjs';
-import { FACES, INTERACTIONS, LANDS, PARTS, PLAYS, SHOWN, STREETS, assemble, check, folder } from '../web/js/cities.js';
+import { FACES, INTERACTIONS, LANDS, PARTS, PLACE_KINDS, PLAYS, SHOWN, STREETS, assemble, check, folder } from '../web/js/cities.js';
 import { named, of, shown } from '../web/js/town.js';
 import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/js/coast.js';
 import { beer, CEILING, cleared, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/js/economy.js';
@@ -46,6 +46,11 @@ import { physique } from '../web/js/physique.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
 import { fitArea, marksOf } from '../web/js/atlas.js';
+import { GLYPHS } from '../web/js/glyphs.js';
+import { PAINTED, art } from '../web/js/goods-art.js';
+import { ARC, HARMONIES, arcOf } from '../web/js/minimap.js';
+import { metresAway } from '../web/js/hud.js';
+import { PAD } from '../web/js/chart.js';
 import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
 import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/js/cast.js';
 import { Crowd, Population, SPORTSWEAR, WARDROBE, Way, called, parade } from '../web/js/crowd.js';
@@ -990,7 +995,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/hud.js', 'js/minimap.js', 'js/chart.js', 'js/glyphs.js', 'js/goods-art.js', 'js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
@@ -1133,6 +1138,44 @@ test('the map fits the whole town, and marks every mission, place to do somethin
   assert.deepEqual([marks[1].x, marks[1].on, marks[1].sub], [5, false, 'Disponible']);
   const beyond = { ...story, town: { area }, drive: { marks: () => [[7, 7], [900, 7], [0, -700]] } };
   assert.deepEqual(marksOf(beyond).filter(m => m.kind === 'ride').map(m => m.x), [7], 'nothing to ride where one cannot go');
+});
+
+test('the map has a sign of its own for every kind of place, shop and thing to do', () => {
+  for (const kind of [...PLACE_KINDS, ...PLAYS, ...Object.keys(LABELS), 'route', 'till', 'scooter', 'person', 'bowl', 'weights', 'shirt', 'board', 'basket']) assert.ok(GLYPHS.includes(kind), 'no sign for ' + kind);
+});
+
+test('the names on the map are streets of the town, long enough to be written along', () => {
+  for (const id of IDS) {
+    const names = JSON.parse(fs.readFileSync(new URL(`../web/${folder(id)}names.json`, import.meta.url))), { area } = TOWNS[id];
+    assert.ok(names.length > 4 && JSON.stringify(names).length < 12000, `${id}: ${names.length} names`);
+    for (const [name, rank, line] of names) {
+      let long = 0;
+      for (let i = 2; i < line.length; i += 2) long += Math.hypot(line[i] - line[i - 2], line[i + 1] - line[i - 1]);
+      assert.ok(name.trim() && [1, 2, 3].includes(rank) && line.length % 2 === 0 && long >= 44, `${id}: ${name}, ${Math.round(long)} m`);
+      assert.ok(line.every((v, i) => (i % 2 ? v >= area.minZ - PAD - 1 && v <= area.maxZ + PAD + 1 : v >= area.minX - PAD - 1 && v <= area.maxX + PAD + 1)), `${id}: ${name} leaves the map`);
+    }
+  }
+});
+
+test('the interface is one thing: every part of it is in the page once, and in its place', () => {
+  const page = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'), count = id => page.split(`id="${id}"`).length - 1;
+  for (const file of ['hud', 'minimap', 'atlas', 'economy', 'wellbeing', 'kulkul']) for (const [, id] of fs.readFileSync(new URL(`../web/js/${file}.js`, import.meta.url), 'utf8').matchAll(/\$\('((?:story|atlas)-[\w-]+)'\)/g)) assert.equal(count(id), 1, `${file}.js wants #${id}`);
+  const part = (from, to) => page.slice(page.indexOf(`id="${from}"`), page.indexOf(`id="${to}"`)), hud = part('story-hud', 'story-panel'), menu = part('story-panel', 'story-wheel');
+  for (const id of ['story-menu', 'story-quest', 'story-vitals', 'story-kulkul', 'story-need', 'story-toast', 'story-map', 'story-bag', 'story-phone']) assert.ok(hud.includes(`id="${id}"`), id);
+  for (const id of ['story-gauges', 'story-who', 'story-mood', 'story-eye', 'story-full', 'story-reset', 'story-quit']) assert.ok(menu.includes(`id="${id}"`), id + ' is in the menu');
+  assert.ok((hud.match(/<button/g) || []).length <= 6, 'few buttons while one plays');
+});
+
+test('the rim of the small map is three equal arcs that do not touch, in the order of the gauges', () => {
+  const ends = HARMONIES.map((_, i) => [arcOf(i), arcOf(i) + ARC]);
+  for (let i = 0; i < 3; i++) assert.ok((ends[(i + 1) % 3][0] - ends[i][1] + Math.PI * 4) % (Math.PI * 2) > 0.1, 'a gap after ' + HARMONIES[i][0]);
+  assert.deepEqual(HARMONIES.map(h => h[0]), ['parahyangan', 'pawongan', 'palemahan']);
+  assert.deepEqual([4, 96, 204, 996, 1240].map(metresAway), ['4 m', '96 m', '200 m', '1,0 km', '1,2 km']);
+});
+
+test('everything one can hold is painted, and nothing is painted for nothing', () => {
+  for (const id of Object.keys(GOODS)) assert.match(art(id), /^<svg viewBox="0 0 48 48"(?!.*(?:NaN|undefined))/, id);
+  for (const id of PAINTED) assert.ok(GOODS[id], id);
 });
 
 test('a name keeps off the HUD and off the names before it, and stays by its head', () => {
@@ -1855,12 +1898,12 @@ test('the bridges of Bali on foot: a street from bank to bank between low walls,
 
 const clone = v => JSON.parse(JSON.stringify(v)), inWeb = (...at) => path.join(WEB, ...at);
 
-test('each town of the story is a folder of five files with nothing wrong in them, and what would be wrong is found', () => {
+test('each town of the story is a folder of five files and its street names, with nothing wrong in them, and what would be wrong is found', () => {
   const folders = fs.readdirSync(inWeb('data', 'cities'), { withFileTypes: true }).filter(d => d.isDirectory());
   assert.deepEqual(folders.map(d => d.name).sort(), IDS.map(id => id.toLowerCase()).sort());
   const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, WRITTEN, PLANTED].flatMap(Object.keys)]);
   for (const id of IDS) {
-    assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), PARTS.map(p => p + '.json').sort(), id);
+    assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), [...PARTS, 'names'].map(p => p + '.json').sort(), id);
     assert.deepEqual(check(partsOf(id), known), [], id); assert.equal(TOWNS[id].id, id);
     assert.ok(TOWNS[id].quests.length >= 3 && TOWNS[id].npcs.length >= 3 && Object.keys(TOWNS[id].shops).length >= 1, `${id}: not much to do there`);
   }
