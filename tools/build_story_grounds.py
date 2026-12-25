@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the grounds that only the Island Story uses: places that are not districts of the app, so not in web/data/index.json.
 
-    python3 tools/build_story_grounds.py                  writes web/data/story/<id>.bin and <id>.json
+    python3 tools/build_story_grounds.py                  writes web/island/data/story/<id>.bin and <id>.json
     python3 -I tools/build_story_grounds.py --extras <raw-dir> <id>     first distils <raw-dir>/osm/<id>.json into tools/web_extras/<id>.json
 
 Same formats and same code as the districts (tools/build_web_data.py, tools/build_web_extras.py); a ground's source is
@@ -22,7 +22,7 @@ import build_web_data
 import build_web_extras
 
 GROUNDS = os.path.join(HERE, "story_grounds")
-OUTPUT = os.path.join(build_web_data.OUTPUT, "story")
+OUTPUT = os.path.join(build_web_data.ISLAND, "story")
 
 # How many metres of sand there are behind the shore, where nothing stands in the way.
 STRANDS = {"Biaung": 64}

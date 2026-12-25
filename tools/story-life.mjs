@@ -1,6 +1,6 @@
 // The visitor's body and the gym in the Island Story, in headless Chrome with real keys and clicks: hunger, thirst, breath,
 // a pass, sets at the machines, rest, a night, and the figure that changes with training.
-// story-play.mjs runs it beside the quests; alone: node tools/story-life.mjs web   (two browsers, under a minute)
+// story-play.mjs runs it beside the quests; alone: node tools/story-life.mjs   (two browsers, under a minute)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -14,9 +14,9 @@ async function visit(root, check, name, mobile, play) {
   const at = async (x, z, yaw = 0) => { await R(`(() => { const s = __story; s.close(); s.city.drawer.hide(); s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.keys.clear(); return 1; })()`); await t.sleep(350); };
   const E = async () => { await t.hold('KeyE', 40); await t.sleep(250); };
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(300);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(300);
     await R('Object.keys(localStorage).filter(k => k.startsWith("mc-story")).forEach(k => localStorage.removeItem(k))');
-    await t.goto(t.base + '?story=1&town=Canggu');
+    await t.goto(t.base + '?town=Canggu');
     check(`${name}: the town and its gym are there`, await t.until('!!window.__story?.stage?.ready && !!window.__story.lives && !!window.__story.city?.gym', 60000));
     await t.sleep(300);
     await play({ t, R, J, click, at, E, text: q => R(`document.querySelector(${JSON.stringify(q)})?.textContent || ''`), body: () => J('__story.s.body') });
@@ -102,10 +102,10 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
   // nothing left: looked after, and the save keeps the body
   await R('(() => { Object.assign(__story.s.body, { health: 0, water: 0 }); return 1; })()'); await t.until('__story.s.body.health > 30 && !__story.drunk.down', 9000);
   check('life: one who collapses is looked after', (await body()).health > 30 && /Doucement/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
-  const kept = await body(); await t.goto(t.base + '?story=1&town=Canggu'); await t.until('!!window.__story?.city?.gym && !!window.__story.stage?.ready', 60000); const back = await body();
+  const kept = await body(); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym && !!window.__story.stage?.ready', 60000); const back = await body();
   check('life: the body is in the save', Math.abs(back.who.komang.muscle - kept.who.komang.muscle) < 0.2 && Math.abs(back.slept - kept.slept) < 1 && await R('__story.playerTone.shape.muscle') > 0.5);
-  await t.goto(t.base + '?plain=1'); await R(`(() => { const k = 'mc-story-v2', v = JSON.parse(localStorage.getItem(k)); delete v.towns.Canggu.body; localStorage.setItem(k, JSON.stringify(v)); return 1; })()`).catch(() => {});
-  await t.goto(t.base + '?story=1&town=Canggu'); await t.until('!!window.__story?.city?.gym', 60000); check('life: a save from before the body starts fit', (await body()).health === 100 && (await body()).book.length === 0);
+  await t.goto(t.base + 'assets/LICENSES.txt'); await R(`(() => { const k = 'mc-story-v2', v = JSON.parse(localStorage.getItem(k)); delete v.towns.Canggu.body; localStorage.setItem(k, JSON.stringify(v)); return 1; })()`).catch(() => {});
+  await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym', 60000); check('life: a save from before the body starts fit', (await body()).health === 100 && (await body()).book.length === 0);
 };
 
 const phone = check => async ({ t, R, J, at, text }) => {
@@ -123,6 +123,6 @@ export async function life(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await life(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await life(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

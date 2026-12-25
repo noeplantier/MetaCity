@@ -1,4 +1,4 @@
-// Test harness for the Island Story: serves a web/ folder, drives headless Chrome over CDP.
+// Test harness for the Island Story: serves the game's folder (web/island), drives headless Chrome over CDP.
 // The served story.js gets one injected line (window.__story = this) so tests can read and steer the game;
 // the file on disk is untouched.
 import http from 'node:http';
@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
-  '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.md': 'text/markdown' };
+  '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.md': 'text/markdown', '.txt': 'text/plain' };
 
 export function serve(root, inject = true) {
   const server = http.createServer((req, res) => {
@@ -17,7 +17,7 @@ export function serve(root, inject = true) {
     if (file.endsWith('/')) file += 'index.html';
     fs.readFile(file, (error, data) => {
       if (error) { res.writeHead(404); res.end('missing'); return; }
-      if (inject && file.endsWith('js/main.js')) data = Buffer.from(data.toString().replace('const storyWorld = {', 'window.__cur = () => current; window.__renderer = () => renderer; window.__drone = drone; window.__world = world; window.__solidAt = (x, z) => buildingAt(x, z) >= 0; window.__sea = (x, z) => seaAt(x, z); const storyWorld = {'));
+      if (inject && file.endsWith('js/main.js')) data = Buffer.from(data.toString().replace('const storyWorld = {', 'window.__cur = () => current; window.__renderer = () => renderer; window.__solidAt = (x, z) => buildingAt(x, z) >= 0; window.__sea = (x, z) => seaAt(x, z); const storyWorld = {'));
       if (inject && file.endsWith('js/story.js')) data = Buffer.from(data.toString().replace('this.w = world;', 'this.w = world; window.__story = this;'));
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(data);

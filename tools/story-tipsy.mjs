@@ -1,6 +1,6 @@
 // Drinking in the Island Story, in headless Chrome with real keys and clicks: the notice, the level, the picture, « Réduire
 // les effets », the walk, the fall off the scooter, the bottle without a label. story-play.mjs runs it beside the quests;
-// alone: node tools/story-tipsy.mjs web
+// alone: node tools/story-tipsy.mjs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -9,7 +9,7 @@ export async function drinks(root, check) {
   const t = await session({ root, mobile: false, width: 640, height: 440, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, k = s.drunk, e = s.bazaar.eco, r = __renderer(); return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async code => { await t.key('keyDown', code); await t.key('keyUp', code); await t.sleep(200); };
-  const open = async () => { await t.goto(t.base + '?story=1'); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(400); };
+  const open = async () => { await t.goto(t.base + ''); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(400); };
   const text = id => t.run(`document.getElementById('${id}').textContent`);
   const pick = async words => { const ok = await t.run(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => b.textContent.includes(${JSON.stringify(words)})); b?.click(); return !!b; })()`); await t.sleep(80); return ok; };
   const go = (x, z, yaw = 0) => S(`(s.s.x = ${x}, s.s.z = ${z}, s.heading = s.cam.yaw = ${yaw}, s.w.redraw(), 1)`);
@@ -21,7 +21,7 @@ export async function drinks(root, check) {
   };
   const sip = id => t.run(`(() => { const s = __story; s.near = null; s.bazaar.use('${id}'); })()`);
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(400);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(400);
     await t.run('["mc-story-v1", "mc-story-v2", "mc-story-calm"].forEach(k => localStorage.removeItem(k))');
     await open();
     check('sober: no extra pass, no notice on the card', await S('r.haze === null && r.hazed === null && k.view === 0') && await t.run('document.getElementById("story-tipsy").hidden'));
@@ -100,6 +100,6 @@ export async function drinks(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await drinks(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await drinks(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exitCode = bad ? 1 : 0;
 }

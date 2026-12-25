@@ -1,6 +1,6 @@
 // The town's economy and transport in the Island Story, in headless Chrome with real keys and clicks: the wallet, the clothes
 // and grocery kiosks, a scooter of one's own, a meal at the warung, rides, meals brought, errands, the map's prices.
-// story-play.mjs runs it beside the quests; alone: node tools/story-city.mjs web   (two browsers, about a minute)
+// story-play.mjs runs it beside the quests; alone: node tools/story-city.mjs   (two browsers, about a minute)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -10,12 +10,12 @@ async function visit(root, check, name, mobile, play) {
   // a page that hangs answers nothing: say so instead of waiting for ever
   const R = (q, ms = 20000) => { let id; return Promise.race([t.run(q), new Promise((_, no) => { id = setTimeout(() => no(new Error('the page no longer answers: ' + q.slice(0, 80))), ms); })]).finally(() => clearTimeout(id)); };
   const J = async q => JSON.parse(await R(`JSON.stringify(${q})`));
-  const open = async () => { await t.goto(t.base + '?story=1&town=Canggu'); const up = await t.until('!!window.__story?.city?.streets', 60000); await t.sleep(300); return up; };
+  const open = async () => { await t.goto(t.base + '?town=Canggu'); const up = await t.until('!!window.__story?.city?.streets', 60000); await t.sleep(300); return up; };
   const click = async q => { const done = await R(`(() => { const b = document.querySelector(${JSON.stringify(q)}); if (!b || b.disabled) return false; b.click(); return true; })()`); await t.sleep(120); return done; };
   const at = async (x, z, yaw = 0) => { await R(`(() => { const s = __story; s.close(); s.city.drawer.hide(); s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`); await t.sleep(350); };
   const E = async () => { await t.hold('KeyE', 40); await t.sleep(250); };
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(300);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(300);
     await R('Object.keys(localStorage).filter(k => k.startsWith("mc-story")).forEach(k => localStorage.removeItem(k))');
     check(`${name}: the town and its streets are there`, await open());
     await play({ t, R, J, open, click, at, E, text: q => R(`document.querySelector(${JSON.stringify(q)})?.textContent || ''`), rich: n => R(`__story.bazaar.eco.receive(${n}, "essai", "reward", "essai")`) });
@@ -147,6 +147,6 @@ export async function city(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await city(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await city(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

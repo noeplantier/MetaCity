@@ -1,6 +1,6 @@
 // What one does with others in the Island Story besides talking, in headless Chrome with real keys and clicks: the menu of
 // gestures, dancing alone and with somebody, courting, a shove, a fight, a hand to get up by, and the pecalang when it goes
-// too far. story-play.mjs runs it beside the quests; alone: node tools/story-together.mjs web
+// too far. story-play.mjs runs it beside the quests; alone: node tools/story-together.mjs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -25,9 +25,9 @@ export async function together(root, check) {
     await t.sleep(500); return who;
   };
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(400);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(400);
     await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))');
-    await t.goto(t.base + '?story=1'); await t.until('!!window.__story && !!__story.stage?.ready && !!__story.lives', 90000); await t.sleep(400);
+    await t.goto(t.base + ''); await t.until('!!window.__story && !!__story.stage?.ready && !!__story.lives', 90000); await t.sleep(400);
     await S('(s.close(), s.city.drawer.hide(), 1)');
 
     // ---- the menu, and dancing alone
@@ -85,6 +85,6 @@ export async function together(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await together(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await together(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exitCode = bad ? 1 : 0;
 }

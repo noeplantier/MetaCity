@@ -1,7 +1,7 @@
 // The four towns beside Canggu in the Island Story, and Sanur's other quarter, in headless Chrome with real keys and clicks. Each opens from its own
 // folder (web/data/cities) and plays with the one engine: everyone in place, its missions, a drink from whoever sells
 // one, a ride, a scooter, the map, the way asked, the sea one walks into and swims in, its streets, the save. story-play.mjs runs it
-// beside the quests; alone: node tools/story-towns.mjs web   (two browsers, about a minute)
+// beside the quests; alone: node tools/story-towns.mjs   (two browsers, about a minute)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -21,7 +21,7 @@ async function visit(t, town, check) {
   const J = async q => JSON.parse(await R(`JSON.stringify(${q})`)), say = (what, ok, detail = '') => check(`${town}: ${what}`, ok, detail);
   const press = async (code, wait = 200) => { await t.hold(code, 40); await t.sleep(wait); }, text = q => R(`document.querySelector(${JSON.stringify(q)})?.textContent || ''`);
   const click = async q => { const done = await R(`(() => { const b = document.querySelector(${JSON.stringify(q)}); if (!b || b.disabled) return false; b.click(); return true; })()`); await t.sleep(120); return done; };
-  const open = async () => { await t.goto(t.base + '?story=1&town=' + town); const up = await t.until('!!window.__story?.city?.streets && !document.getElementById("story").hidden', 60000); await t.sleep(300); return up; };
+  const open = async () => { await t.goto(t.base + '?town=' + town); const up = await t.until('!!window.__story?.city?.streets && !document.getElementById("story").hidden', 60000); await t.sleep(300); return up; };
   const put = async (x, z, yaw = 0) => { await R(`(() => { const s = __story; s.close(); s.city.drawer.hide(); s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`); await t.sleep(300); };
   /// Two steps from someone, facing them; E speaks to them. They have a day of their own: gone or in company, one walks up again.
   const meet = async (id, speak = true) => { for (let k = 0; k < 3; k++) if (await reach(id, speak)) return true; return false; };
@@ -101,7 +101,7 @@ export async function towns(root, check) {
     const names = all.filter(n => !only || only.includes(n)); if (!names.length) return;
     const t = await session({ root, mobile: false, width: 800, height: 520, scale: 1 });
     try {
-      await t.goto(t.base + '?plain=1'); await t.sleep(300); await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
+      await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(300); await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
       for (const name of names) await visit(t, name, check);
       const kept = JSON.parse(await t.run('JSON.stringify(Object.entries(JSON.parse(localStorage.getItem("mc-story-v2")).towns).filter(([, s]) => s.done).map(([id, s]) => [id, s.done.length]))'));
       check(`${names.join(' and ')}: each keeps its own story in the save`, JSON.stringify(kept.map(([n]) => n).sort()) === JSON.stringify([...names].sort()) && kept.every(([, done]) => done >= 3), JSON.stringify(kept));
@@ -113,6 +113,6 @@ export async function towns(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await towns(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await towns(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

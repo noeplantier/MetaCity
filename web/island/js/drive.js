@@ -577,7 +577,7 @@ export class Drive {
     if (!box) return;
     this.dashAt = this.story.now;
     box.hidden = !v;
-    document.getElementById('stick-left').querySelector('span').textContent = v ? 'Conduire' : 'Marcher';
+    document.getElementById('stick-left').setAttribute('aria-label', v ? 'Conduire' : 'Marcher');
     if (!v) return;
     const k = TYPES[v.m.type];
     box.querySelector('b').textContent = Math.round(Math.abs(v.m.v) * 3.6);

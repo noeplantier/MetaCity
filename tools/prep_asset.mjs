@@ -1,6 +1,6 @@
 // Prepares a raw GLB for the Island Story: checks it has UVs and a PBR material, brings it under its triangle
-// budget, shrinks its textures to WebP when cwebp is installed, writes web/assets/models/<name>.glb and records
-// its licence in web/assets/LICENSES.txt. It fails rather than let an asset through over budget or unlicensed.
+// budget, shrinks its textures to WebP when cwebp is installed, writes web/island/assets/models/<name>.glb and records
+// its licence in web/island/assets/LICENSES.txt. It fails rather than let an asset through over budget or unlicensed.
 //   node tools/prep_asset.mjs raw.glb --name stall --kind prop|far|character|hero --source ... --tool ... --license ...
 //
 // KTX2/Basis is deliberately not produced: the viewer has no Basis transcoder (that would be a third-party
@@ -10,9 +10,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseGLB, readAccessor } from '../web/js/glb.js';
+import { parseGLB, readAccessor } from '../web/island/js/glb.js';
 
-const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'assets');
+const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'island', 'assets');
 export const BUDGETS = {
   character: { triangles: 7500, least: 3000, texture: 512, bytes: 1 << 20 },
   far: { triangles: 2500, texture: 512, bytes: 1 << 20 },

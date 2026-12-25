@@ -354,9 +354,8 @@ export class Story {
   // ------------------------------------------------------------------------------ input
 
   bind() {
-    const typing = () => !$('sheet').hidden;
     window.addEventListener('keydown', event => {
-      if (typing() || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (this.board.open && /^(Escape|Key[A-Z])$/.test(event.code)) { this.board.show(false); if (event.code === 'Escape') { event.preventDefault(); return; } }
       if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
       if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
@@ -387,7 +386,7 @@ export class Story {
     $('story-act').onclick = () => this.interact();
     $('story-view').onclick = () => this.drive?.toggleView();
     $('story-talk-close').onclick = () => this.close();
-    $('story-quit').onclick = () => { this.save(); location.href = location.pathname + location.hash; };
+    $('story-quit').onclick = () => { this.save(); location.href = '../#denpasar/' + (this.town.home || this.town.id); };
     $('story-reset').onclick = () => this.confirmReset();
     $('story-mood').onclick = () => this.cycleMood();
     $('story-full').onclick = () => this.immerse(true);
@@ -398,7 +397,6 @@ export class Story {
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.tookScreen) { this.tookScreen = false; this.immerse(false); } });
     $('sticks').hidden = false;                           // the left thumbstick walks; the right one is drone-only
     $('stick-left').setAttribute('aria-label', 'Marcher');
-    $('stick-left').querySelector('span').textContent = 'Marcher';
   }
 
   confirmReset() {
