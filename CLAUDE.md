@@ -69,6 +69,12 @@
 - Island Story: nothing can be walked or ridden through. `web/js/obstacles.js` works out each shape's footprint from its
   own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
   What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
+- The Island Story's interface is one root, `#story-hud`: `web/js/hud.js` says what shows and when, `minimap.js`
+  draws the small round map (its rim is the three gauges), `atlas.js` the large one, `chart.js` the painted town
+  both share, `glyphs.js` their signs, `goods-art.js` the things one buys. While one plays there are only the
+  crown, the health, the map, the bag and the phone: anything else goes in the menu (`#story-panel`), behind the
+  crown. Its colours and sizes are the variables at the head of that part of `app.css`. Check a change at
+  390×844, 844×390 and 1440×900.
 - Balinese temples stand on their OpenStreetMap grounds (`tools/web_temples.json`): the walls follow
   the real outline, the towers inside are a typical layout, not surveyed. A ground listed there
   replaces the app's building of the same OSM id.

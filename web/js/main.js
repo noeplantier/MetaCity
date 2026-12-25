@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-56';                      // the same name as in sw.js
+const CACHE = 'metacity-web-57';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = ({ id, ground = id }) => [`data/${ground}.bin`, `data/${ground}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -440,6 +440,7 @@ const storyWorld = {
   occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
   redraw: () => { dirty = true; },
   get water() { return current.geo.water; },
+  get land() { return current.geo.land; },                    // fields, woods, beaches: outlines for the map (chart.js)
   sea: (x, z) => seaAt(x, z),
   ambiance: setAmbiance,
   renderer: () => renderer,
