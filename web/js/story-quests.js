@@ -10,6 +10,11 @@ const harmony = h => h && Object.entries(h).every(([k, v]) => GAUGE_IDS.includes
 const answer = a => a && text(a.label) && text(a.reply);
 
 /// Everything wrong with one town's quests, as sentences; an empty list means they can be played.
+/// What a step may ask of the hands (`do`; a thing is picked up unless it says otherwise): the gesture (gestures.js), and the
+/// second of it at which it counts. 'look': nothing, one only has to be there. `to`: the neighbour it is for; `yaw`: how the
+/// thing stands. pickup.js sees to it.
+export const HANDWORK = { take: ['take', 0.7], put: ['put', 1.1], give: ['hand', 0.62], fill: ['gather', 3], push: ['heave', 1.9], look: null };
+
 export function checkQuests(quests, npcIds) {
   const bad = [], ids = new Set();
   if (!Array.isArray(quests) || quests.length < 3) return ['a town has at least three quests'];
@@ -28,6 +33,7 @@ export function checkQuests(quests, npcIds) {
       if (!STEP_TYPES.includes(s.type) || !text(s.text)) bad.push(`${at}step ${i} has a type and a line`);
       else if ((s.type === 'talk' || s.type === 'return') && !npcIds.includes(s.target)) bad.push(`${at}step ${i} names a neighbour that is not there`);
       else if ((s.type === 'goto' || s.type === 'photo') && !spot(s.target)) bad.push(`${at}step ${i} needs a spot (x, z, r)`);
+      if (s.do !== undefined && !(s.type === 'goto' && s.prop && s.do in HANDWORK) || s.to !== undefined && !(s.do === 'give' && npcIds.includes(s.to)) || s.yaw !== undefined && !Number.isFinite(s.yaw)) bad.push(`${at}step ${i} asks of the hands what they cannot do`);
       if (i > 0 && s.type === 'talk' && !(s.offer && text(s.offer.ask) && answer(s.offer.yes) && answer(s.offer.no))) bad.push(`${at}step ${i} talks without a dialogue`);
     });
     const c = q.choice;

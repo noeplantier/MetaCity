@@ -154,7 +154,7 @@ export class Hail {
     if (t.goods) {
       if (!this.eco.pay(t.fare, BRAND, 'delivery', t.goods.map(id => GOODS[id].name).join(', '))) return st.toast(`Il te manque ${rp(t.fare - this.eco.balance)}.`, 2600);
       for (const id of t.goods) this.eco.put(id);
-      st.act('take'); st.sound.play?.('coin'); st.bazaar.after();
+      st.act('hand', 'parcel'); st.sound.play?.('coin'); st.bazaar.after();
       st.toast(`Payé ${rp(t.fare)}. Le repas est dans ton sac (I).`, 3400);
       this.speak(pick(['Selamat makan !', 'Bon appétit, je file.', 'Suksma !'], this.dice));
       const { m, who } = t; this.trip = null; this.leave(m, who);

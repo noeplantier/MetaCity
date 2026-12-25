@@ -41,4 +41,15 @@ const SEATS = {
   bench_bamboo: { seat: 0.41, acts: ['sit', 'phone', 'drink', 'sea'], at: [[-0.6, 0.04, 0, 1], [0.1, 0.04, 0, 1], [0.7, 0.04, 0, 1]] },
   stool_stump: { seat: 0.465, acts: ['sit', 'drink', 'phone', 'watch'], pose: 'sit', at: [[0, 0, 0, 1]] },
 };
-const LOW = { table_mosaic: 0.5, table_hole: 0.5, table_painted: 0.5 };
+const LOW = { table_mosaic: 0.5, table_hole: 0.5, table_painted: 0.5 }, BROAD = 0.43;            // how broad those are, from the middle
+export const TOP = 0.745;                                     // metres: the top of a warung's tables
+/// Whether one has a table before one there: its height, or null (a stool by a seller, a chair on the sand).
+export const tableAt = s => s.top ?? (s.seat === 0.465 && !s.pose && !s.board && s.acts.includes('eat') ? TOP : null);
+/// Where what one is served stands, seen from the seat: the dish straight ahead, the drink on the right of it; beside a beach
+/// chair, on the near side of its low table. { x, z, up: above the ground, left: it is the left hand that is nearer }.
+export function servedAt({ x, z, face, reach = 0.43, board, top = TOP }, drink) {
+  const on = (px, pz, ahead, right) => ({ x: px + Math.sin(face) * ahead + Math.cos(face) * right, z: pz - Math.cos(face) * ahead + Math.sin(face) * right });
+  if (!board) return { ...(drink ? on(x, z, reach + 0.07, 0.24) : on(x, z, reach, 0.02)), up: top, left: false };
+  const right = (board[0] - x) * Math.cos(face) + (board[1] - z) * Math.sin(face), side = Math.sign(right) || 1;
+  return { ...on(board[0], board[1], drink ? 0.12 : -0.14, -side * (BROAD - (drink ? 0.12 : 0.19))), up: board[2], left: right < 0 };
+}

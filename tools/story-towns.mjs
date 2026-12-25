@@ -42,7 +42,7 @@ async function visit(t, town, check) {
   const played = [], missions = await R('__story.quests.length');
   for (let i = 0; i < missions; i++) {
     const q = await J('(({ id, giver, steps }) => ({ id, giver, target: steps[1].target, midway: steps[1].type, last: steps[2].type }))(__story.quest())'), met = await meet(q.giver); await press('Digit1');
-    const began = await J('__story.s.step') === 1; await put(q.target.x + 1.5, q.target.z + 1.5); if (q.midway === 'photo') await press('KeyE'); const there = await t.until('__story.s.step === 2', 4000);
+    const began = await J('__story.s.step') === 1; await put(q.target.x + 1.5, q.target.z + 1.5); if (q.midway === 'photo') await press('KeyE'); const there = await t.until('__story.s.step === 2', 16000);
     if (q.last === 'photo') { await put(q.target.x + 1, q.target.z + 1); await press('KeyE'); } else await meet(q.giver, false);
     const done = await t.until(`__story.s.done.includes(${JSON.stringify(q.id)})`, 4000), asks = await J('document.querySelectorAll("#story-talk-choices button").length'); await press('Digit1');
     played.push(`${q.id}${met && began && there && done && asks === 2 ? '' : ' ' + JSON.stringify({ met, began, there, done, asks })}`);

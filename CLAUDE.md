@@ -132,6 +132,17 @@
 - Who is about in a story town's streets comes from the same file (`streets.living`), read by `web/js/streetlife.js`: `places` finds
   once, among the stalls, benches and works, where a seller, a customer, a delivery rider, a parking attendant or a mason may
   be and where a scooter may pull in; `Streetlife` then plays only those near the visitor. A town without `living` has none.
+- Hands (2026-12-25): close by, both hands are where what they hold is, for the player and for everybody else. `gestures.js` says what
+  the body does (posture, timing: `sips`, `bites`, `fetched`, `LASTS`), `hands.js` where each hand goes and what it holds, one
+  plan a gesture (`PLANS`; `DRINKS`, `FINDS`: how each thing is taken), `arms.js` brings the arm there (`reach`: elbow and wrist within
+  what a body does), `fingers.js` closes the fingers in the shader. A plan's `things` are then drawn from there, once; `held()` in
+  `gestures.js` only draws them for people too far for fingers. `folded` in `human.js` moves MakeHuman's folds onto the joints the game
+  bends, `bone()` in `characters.js` turns the skin about the joint. A thing to pick up needs a line in `FINDS`, else it only counts.
+- What the player is in the middle of (`engage.js`): one `Engagement` at a time, start, active, completion or cancel, recovery, each
+  with its longest time; walking off, the other's leaving and a fall end it. `pickup.js` is what an errand's step asks for (`do`, `to`,
+  `yaw` in `quests.json`). Being held (a table, a nap) is no engagement: `Watchdog` lets go when no button can. `Story.free` always
+  lets one step away from somebody; `squeeze` gets one out of a nook. `traffic.walker` is the player on foot: vehicles stop short.
+  Suite: `node tools/story-hands.mjs web`; the rest is in the unit tests, on the real bodies.
 - The story's dogs: `dogform.js` models the body, `dogmotion.js` moves it, `kennel.js` draws it with its fur, `doglife.js`
   decides. `Fauna.items()` leaves them out; `items(true)` is for the flat pictures of a town without a 3D stage.
 - The visitor's body in the Island Story: `vitals.js` is the rules alone (hunger, thirst, breath, tiredness, health, fitness,

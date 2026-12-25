@@ -31,7 +31,7 @@ import { DRINKS, SERVED, menuOf } from '../web/js/stores.js';
 import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/js/seafront.js';
 import { Promenade, beside, checkPromenade } from '../web/js/promenade.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
-import { dressed, personShape, gait, posture, skeleton } from '../web/js/characters.js';
+import { Crew, dressed, personShape, gait, posture, seatedLegs, skeleton } from '../web/js/characters.js';
 import { EASY, RUN, Steps, cycle, measured } from '../web/js/gait.js';
 import { GESTURES, PALM, wrist } from '../web/js/gestures.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
@@ -41,7 +41,7 @@ import { TRAINING, routine, stance } from '../web/js/training.js';
 import { gymAt } from '../web/js/gymyard.js';
 import { GYM_WARE, weight } from '../web/js/gymware.js';
 import { HELD_PROPS } from '../web/js/gestures.js';
-import { TOWN_PROPS } from '../web/js/townware.js';
+import { TOWN_PROPS, ware } from '../web/js/townware.js';
 import { physique } from '../web/js/physique.js';
 import { LOOKS, LUT, graded, luma, paintLook } from '../web/js/grade.js';
 import { headTexel } from './people_atlas.mjs';
@@ -63,6 +63,14 @@ import { Obstacles, footprint } from '../web/js/obstacles.js';
 import { ENV_PROPS, PLACE_PROPS, QUEST_PROPS } from '../web/js/props3d.js';
 import { islandShapes } from '../web/js/island.js';
 import { BUDGETS, imageSize } from './prep_asset.mjs';
+import { Engaged, Engagement, NEXT, Watchdog } from '../web/js/engage.js';
+import { handOf, inHand, placed as placedAt, reach } from '../web/js/arms.js';
+import { FINDS, Hands, laid, palmed } from '../web/js/hands.js';
+import { curled } from '../web/js/fingers.js';
+import { measure } from '../web/js/tailor.js';
+import { loadHuman } from '../web/js/human.js';
+import { Pickup } from '../web/js/pickup.js';
+import { HANDWORK } from '../web/js/story-quests.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -570,7 +578,7 @@ test('a foot that is down stays where it was put: straight on, in a bend, and on
 test('hands reach what they are said to reach, and nothing in a posture is ever undefined', () => {
   const hand = (state, s, side) => { const p = posture(state, {}, 0.4, s), { bones, sole } = skeleton(p), m = bones[side > 0 ? 4 : 6], q = wrist([PALM[0] * side, PALM[1], PALM[2]], side, side > 0 ? p.wl : p.wr, side > 0 ? p.hl : p.hr); return [0, 1, 2].map(k => m[k] * q[0] + m[4 + k] * q[1] + m[8 + k] * q[2] + m[12 + k] - (k === 1 ? sole : 0)); };
   const away = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-  assert.ok(away(hand('eat', 0.6, -1), [0, 1.54, 0.12]) < 0.16 && away(hand('drink', 1.4, -1), [0, 1.54, 0.12]) < 0.16);
+  assert.ok(away(hand('eat', 1, -1), [0, 1.54, 0.12]) < 0.16 && away(hand('drink', 1.4, -1), [0, 1.54, 0.12]) < 0.16);
   assert.ok(away(hand('greet', 0.6, 1), hand('greet', 0.6, -1)) < 0.06, 'palms joined'); assert.ok(hand('take', 0.62, -1)[1] < 0.28, 'down to the ground');
   assert.ok(away(hand('phone', 1, 1), hand('phone', 1, -1)) < 0.16);
   for (const state of ['idle', 'talk', 'wave', 'walk', 'run', 'sit', 'rest', 'ride', ...GESTURES]) for (const v of Object.values(posture(state, { role: 'player' }, 3, 0.7))) assert.ok(Number.isFinite(v), state);
@@ -1425,7 +1433,7 @@ test('stopped by a wall one stands, not in the middle of a step; only a person i
   const { Story } = await import('../web/js/story.js'), proto = Story.prototype;
   const walker = free => Object.assign(Object.create(proto), {
     s: { x: 0, z: 0 }, w: { ground: () => 0 }, speed: 0, heading: 0, phase: 0, playerTone: {}, play: { now: null }, keys: new Set(),
-    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, body: { gait: () => ({ pace: 1, run: true, top: 1 }) }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), ...free });
+    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, body: { gait: () => ({ pace: 1, run: true, top: 1 }) }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), pickup: { lead: () => null }, engaged: {}, ...free });
   const wall = (x, z) => z > -1, a = walker({ free: wall, open: wall });
   for (let i = 0; i < 180; i++) a.walk(1 / 60);
   assert.ok(a.moving === false && Math.abs(a.s.z + 1) < 0.05, `stands at the wall (${a.s.z.toFixed(2)})`);
@@ -2181,4 +2189,196 @@ test('the people of Sanur live on their own through a dawn: they fish, stretch, 
 
 test('an offering is laid before the shrine, whichever way it looks', () => {
   for (const yaw of [0, Math.PI / 2, -2.2]) { const laid = [], me = { story: { now: 0, toast() {}, s: {}, sound: {}, ui() {}, save() {} }, now: { at: { x: 10, z: 20, yaw } }, laid, s: { done: {} }, teacher: () => '', reward() {} }; try { Play.prototype.canang.call(me, FLOWERS.length); } catch (e) { if (!laid.length) throw e; } const { x, z } = laid[0], on = (x - 10) * Math.sin(yaw) - (z - 20) * Math.cos(yaw); assert.ok(on > 1 && on < 1.2, `${on.toFixed(2)} m ahead`); }
+});
+
+// ------------------------------------------------------------------------------ hands, and what one is in the middle of
+
+/// One moment after another of `what`, 60 a second, until it is over: `at(s)` says what the stick does and what happens.
+function lived(what, seconds, at = () => ({})) {
+  const e = new Engagement(what, 0), me = { x: 0, z: 0, push: false, away: false }; let s = 0;
+  for (; s < seconds && e.phase !== 'over'; s += 1 / 60) { Object.assign(me, at(s, e)); e.step(s, me); }
+  return { e, s };
+}
+
+test('an interaction begins, goes on, counts once, and one is oneself again; given up, it says why and never counts', () => {
+  const told = [], what = (more = {}) => { told.length = 0; return { kind: 'x', key: 'k', active: 1, begun: () => told.push('begun'), done: () => told.push('done'), undone: why => told.push(why), after: () => told.push('after'), ...more }; };
+  const whole = lived(what(), 5); assert.deepEqual(whole.e.trail, ['start', 'active', 'completion', 'recovery', 'over']); assert.deepEqual(told, ['begun', 'done', 'after']); assert.ok(whole.s > 1.3 && whole.s < 1.6, `${whole.s}`);
+  const there = { x: 0.5, z: 0 }; let gone = false;
+  for (const [why, more, at] of [
+    ['gone', { other: () => (gone ? null : there) }, s => { gone = s > 0.4; return {}; }], ['far', { other: () => there, reach: 2 }, s => ({ x: s > 0.4 ? 5 : 0 })], ['barred', { barred: () => gone }, s => { gone = s > 0.4; return {}; }],
+    ['moved', { still: true }, s => ({ push: s > 0.4 })], ['late', { ready: () => false, start: 0.7 }, () => ({})], ['silence', { active: undefined, silence: 2 }, () => ({})]]) {
+    gone = false; const { e, s } = lived(what(more), 9, at); assert.equal(e.why, why); assert.equal(e.phase, 'over', why); assert.ok(!told.includes('done') && told.filter(t => t === why).length === 1 && told.at(-1) === 'after', `${why}: ${told}`); assert.ok(s < 3, `${why} takes ${s} s`);
+  }
+  // what already counted is not undone by letting go; a stick that was already pushed says nothing, unless it leads elsewhere
+  lived(what({ still: true, counts: 0.3 }), 5, s => ({ push: s > 0.5 })); assert.deepEqual(told, ['begun', 'done', 'after']);
+  assert.equal(lived(what({ still: true }), 5, () => ({ push: true })).e.why, null); assert.equal(lived(what({ still: true }), 5, () => ({ push: true, away: true })).e.why, 'moved');
+  assert.deepEqual(lived(what({ ready: () => false, late: 'go', start: 0.5 }), 5).e.trail, ['start', 'active', 'completion', 'recovery', 'over']);
+});
+
+test('whatever happens, in whatever order, nobody is left in the middle of something', () => {
+  const dice = seeded(54), one = list => list[Math.floor(dice() * list.length)];
+  for (let n = 0; n < 1500; n++) {
+    const told = { begun: 0, done: 0, undone: 0, after: 0 }, set = { other: { x: dice(), z: dice() }, barred: false, ready: false }, quiet = 3;
+    const what = { kind: one(['talk', 'reach']), key: n, start: 1 + dice() * 2, active: dice() < 0.7 ? dice() * 3 : undefined, silence: quiet, counts: dice() < 0.4 ? dice() * 2 : undefined, still: dice() < 0.5, late: one(['go', 'stop']), ready: dice() < 0.6 ? () => set.ready : undefined,
+      other: dice() < 0.6 ? () => set.other : undefined, barred: () => set.barred, begun: () => { told.begun++; if (dice() < 0.05) throw new Error('told'); }, done: () => { told.done++; }, undone: () => { told.undone++; }, after: () => { told.after++; } };
+    const E = new Engaged(), first = E.begin(what, 0), me = { x: 0, z: 0, push: false, away: false }; let s = 0, last = 0; const error = console.error; console.error = () => {};
+    for (; s < 30 && E.now; s += 1 / 30) {
+      if (s < 6 && dice() < 0.06) { last = s; const w = one(['push', 'loose', 'gone', 'bar', 'free', 'ready', 'go', 'touch', 'finish', 'drop']); if (w === 'push') Object.assign(me, { push: true, away: dice() < 0.5 }); else if (w === 'loose') me.push = false; else if (w === 'gone') set.other = null; else if (w === 'bar') set.barred = true; else if (w === 'free') set.barred = false; else if (w === 'ready') set.ready = true; else if (w === 'go') me.x += 2; else if (w === 'touch') first.touch(s); else if (w === 'finish') E.finish(what.kind, s); else E.drop('other', s); }
+      E.step(s, me);
+    }
+    console.error = error; assert.equal(first.phase, 'over', `${n}: ${first.trail}`); assert.ok(s < last + 3 + quiet + 3 + 1, `${n}: over ${s - last} s after the last thing that happened`);
+    for (let i = 1; i < first.trail.length; i++) assert.ok(NEXT[first.trail[i - 1]].includes(first.trail[i]), `${first.trail}`); assert.ok(told.done + told.undone === 1 && told.after === 1 && told.begun <= 1, `${n}: ${JSON.stringify(told)} ${first.trail}`);
+  }
+});
+
+test('one thing at a time: a new one gives up the last; what was just given up does not begin again by itself; a hold without a way out lets go', () => {
+  const E = new Engaged(), why = [], what = key => ({ kind: 'reach', key, active: 5, still: true, undone: w => why.push(key + ' ' + w) }), me = { x: 0, z: 0, push: false };
+  E.begin(what('a'), 0); E.step(0.1, me); assert.ok(E.is('reach') && E.still); E.begin(what('b'), 0.2); assert.deepEqual(why, ['a other']); assert.equal(E.begin(what('a'), 0.3), null, 'a was given up a moment ago'); assert.ok(E.now.what.key === 'b');
+  for (let s = 0.3; s < 0.7; s += 0.05) E.step(s, { ...me, push: s > 0.35 }); assert.deepEqual(why, ['a other', 'b moved']); assert.ok(!E.still, 'one may walk while straightening up'); for (let s = 0.7; s < 1.4; s += 0.05) E.step(s, me); assert.equal(E.now, null);
+  assert.ok(E.shuns('b', 2) && !E.shuns('b', 5)); assert.ok(E.begin(what('b'), 5)); E.reset(); assert.ok(!E.now && !E.shuns('b', 2));
+  let freed = 0; const dog = new Watchdog(() => freed++, 2); for (let k = 0; k < 100; k++) dog.step(0.05, true, true); assert.equal(freed, 0, 'there is a button'); for (let k = 0; k < 100; k++) dog.step(0.05, true, false); assert.equal(freed, 2, 'and again as long as nothing comes of it'); dog.step(0.05, false, false); assert.equal(dog.t, 0);
+});
+
+/// What `work` reads of the site comes from the folder.
+async function offline(work) {
+  const kept = globalThis.fetch;
+  globalThis.fetch = async url => { const b = fs.readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length), json: async () => JSON.parse(b) }; };
+  try { return await work(); } finally { globalThis.fetch = kept; }
+}
+/// Two of the heroes as they are cut and sewn, and what is needed to pose them.
+const bodies = () => (bodies.of ||= offline(() => Promise.all(['komang', 'lea'].map(async id => { const look = Crew.prototype.lookOf('you', outfit({ who: id, style: 'nomade' })), { meta } = await measure(look, false); return { id, look, k: look.slim || 1, tall: look.tall || 1, meta, j: meta.hand }; }))));
+/// One of them through a whole action: `actor` is what the crew is told; `each` gets every moment.
+function acted(q, actor, seconds, each, fps = 30) {
+  const own = new Hands(), size = q.tall;
+  for (let i = 0; i <= seconds * fps; i++) {
+    const s = i / fps, a = { x: 0, z: 0, heading: 0, t: s + 3, phase: s, ...actor }, want = posture(a.state, q.look, a.t, a.phase, 1, a); if (a.sits) seatedLegs(want, a.sits.h / size, 1); if (a.sits?.back) want.lean = (want.lean || 0) - a.sits.back * (1 - (want.up || 0));
+    const { bones, sole } = skeleton(want, 0, q.k), root = [-size, 0, 0, 0, 0, size, 0, 0, 0, 0, -size, 0, 0, a.sits ? a.sits.h - 0.86 * size : -sole * size, 0, 1], inside = ([x, y, z]) => [-x / size, (y - root[13]) / size, -z / size];
+    const c = { a, state: a.state, s, t: a.t, want, bones, j: q.j, mouth: q.meta.mouth, eyes: [0, q.meta.eyes[0][1], q.meta.eyes[0][2]], k: q.k, size, floor: sole, now: s, inside, level: h => (h - root[13]) / size, then: t => { const { bones: [, chest], sole: floor } = skeleton(posture(a.state, q.look, a.t, t, 1, a), 0, q.k); return { chest, floor }; } };
+    own.pose(c); const of = side => handOf(bones[side > 0 ? 4 : 6], side, side > 0 ? want.wl : want.wr, side > 0 ? want.hl : want.hr, own.grip[side > 0 ? 15 : 31]), out = p => placedAt(root, p);
+    each({ s, own, bones, size, things: own.where(c, root) || [], lips: out(placedAt(bones[2], q.meta.mouth)), palm: side => out(inHand(of(side), side, [side * q.j.palm, 0.745, q.j.middle])), tips: side => q.j.tips.map((p, f) => { const u = curled(p, f + 1, q.j, own.grip.subarray(side > 0 ? 0 : 16, side > 0 ? 16 : 32)); return out(inHand(of(side), side, [side * u[0], u[1], u[2]])); }) });
+  }
+}
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/// How near the skin of a thing that is held comes to a point.
+const SKINS_OF = new Map(), skinOf = name => { if (!SKINS_OF.has(name)) { const make = { ...HELD_PROPS, ...QUEST_PROPS, ...TOWN_PROPS }[name]; SKINS_OF.set(name, /^(cup|food)_/.test(name) ? ware(name) : make ? make() : decodeModel(new Uint8Array(fs.readFileSync(path.join(WEB, `assets/models/${name}.glb`))).buffer)); } return SKINS_OF.get(name); };
+function onto(p, a, b, c) {                                        // the point of a triangle nearest to p
+  const d = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], less = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], ab = less(b, a), ac = less(c, a), at = (u, v) => a.map((x, i) => x + ab[i] * u + ac[i] * v), edge = (o, e) => Math.max(0, Math.min(1, d(less(p, o), e) / (d(e, e) || 1)));
+  const ap = less(p, a), aa = d(ab, ab), bb = d(ac, ac), m = d(ab, ac), u = d(ap, ab), v = d(ap, ac), w = aa * bb - m * m, s = (bb * u - m * v) / w, t = (aa * v - m * u) / w; if (w > 1e-14 && s >= 0 && t >= 0 && s + t <= 1) return at(s, t);
+  const f = edge(b, less(c, b)); return [at(edge(a, ab), 0), at(0, edge(a, ac)), at(1 - f, f)].sort((x, y) => apart(x, p) - apart(y, p))[0];
+}
+function nearest(t, to) {
+  const { position: P, index: I } = skinOf(t.name), k = t.scale ?? 1, v = to.map((x, i) => x - t.at[i]), p = [t.X, t.Y, t.Z].map(A => (A[0] * v[0] + A[1] * v[1] + A[2] * v[2]) / k), at = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]; let d = Infinity;
+  for (let i = 0; i < I.length; i += 3) d = Math.min(d, apart(p, onto(p, at(I[i]), at(I[i + 1]), at(I[i + 2]))) * k); return d;
+}
+
+test('an arm reaches: the hand is where it was asked to be, no bone longer or shorter, no elbow through the trunk', async () => {
+  const dice = seeded(9), long = (m, a, b) => apart(placedAt(m, a), placedAt(m, b));
+  for (const q of await bodies()) for (let n = 0; n < 400; n++) {
+    const { bones } = skeleton(posture('idle', q.look, n, 0, 1), 0, q.k), side = n % 2 ? 1 : -1, W = placedAt(bones[1], [side * (0.02 + 0.3 * dice()), 1 + 0.4 * dice(), 0.2 + 0.22 * dice()]), Q = palmed([side * -0.3, 0.2 * dice(), 1], [-side, 0, 0], side), r = reach(bones[1], side, q.k, W, Q);
+    assert.ok(apart(r.W, W) < 1e-6 && r.short === 0, `${q.id} ${W}`); assert.ok(apart(placedAt(r.fore, [side * 0.212, 0.845, 0.026]), W) < 0.002, 'the wrist is at the end of the forearm');
+    const up = [side * 0.19 * q.k, 1.38, 0], el = [side * (0.19 * q.k + 0.022), 1.11, 0]; assert.ok(Math.abs(long(r.upper, up, el) - apart(up, el)) < 1e-6); assert.ok(apart(placedAt(r.upper, el), placedAt(r.fore, el)) < 1e-6, 'one elbow'); const e = placedAt(bones[1], [0, 0, 0]); assert.ok(side * (r.E[0] - e[0]) > 0.02, `${q.id}: elbow at ${r.E}`);
+  }
+  const [q] = await bodies(), { bones } = skeleton(posture('idle', q.look, 0, 0, 1), 0, q.k); assert.ok(reach(bones[1], 1, q.k, [2, 1, 2], palmed([0, 0, 1], [-1, 0, 0], 1)).short > 1, 'what is out of reach is said to be');
+});
+
+test('a drink comes to the lips and food too, whatever it is in; it never leaves the hand on the way', async () => {
+  const sits = { h: 0.465, f: 1 }, low = { h: 0.28, f: 1, back: 0.4 }, at = (name, x, y, z, left) => ({ name, x, y, z, left, yaw: laid(name, 0, left) });
+  for (const q of await bodies()) for (const [actor, long] of [[{ state: 'drink', hold: 'hold_glass', bag: true }, 3.6], [{ state: 'drink', hold: 'hold_bottle', bag: true }, 3.6], [{ state: 'drink', hold: 'cup_kopi', sits, cup: at('cup_kopi', 0.24, 0.745, -0.5) }, 3.6], [{ state: 'drink', hold: 'cup_jeruk', sits, cup: at('cup_jeruk', -0.24, 0.745, -0.5, true) }, 3.6], [{ state: 'drink', hold: 'cup_kopi', sits: low, cup: at('cup_kopi', 0.52, 0.5, -0.33) }, 3.6]]) {
+    let least = 1, was = null, jumps = 0; const side = actor.cup?.left ? 1 : -1;
+    acted(q, actor, long, m => { const t = m.things.find(t => t.X && !/_under/.test(t.name)); if (!t) { was = null; return; } least = Math.min(least, nearest(t, m.lips)); const held = apart(t.at, m.palm(side)); if (was !== null && t.scale > 0.98) jumps = Math.max(jumps, Math.abs(held - was)); was = t.scale > 0.98 ? held : null; });
+    assert.ok(least < 0.016, `${q.id}, ${actor.hold}: ${(least * 100).toFixed(1)} cm from the lips`); assert.ok(jumps < 0.012, `${q.id}, ${actor.hold}: moves ${(jumps * 100).toFixed(1)} cm in the hand`);
+  }
+  for (const q of await bodies()) for (const actor of [{ state: 'eat', hold: 'hold_plate' }, { state: 'dine', sits, dish: { x: 0.02, y: 0.745, z: -0.43 } }]) { let least = 1; acted(q, actor, 3.4, m => { least = Math.min(least, ...m.tips(-1).map(p => apart(p, m.lips))); }); assert.ok(least < 0.022, `${q.id}, ${actor.state}: fingers ${(least * 100).toFixed(1)} cm from the lips`); }
+});
+
+test('a dish from the low table beside a reclined chair is brought before one as a plate, level, and put back', async () => {
+  for (const q of await bodies()) for (const left of [false, true]) {
+    const plate = { name: 'food_nasi', x: left ? -0.59 : 0.59, y: 0.5, z: -0.07, yaw: 0, left, wide: [0.15, 0.012] }; let before = 9, tilt = 1, last = null, first = null;
+    acted(q, { state: 'eat', hold: 'food_nasi', sits: { h: 0.28, f: 1, back: 0.4 }, plate }, 5.2, m => { const t = m.things.find(t => t.name === 'food_nasi'); assert.ok(t, `${m.s.toFixed(2)} s: where is it?`); first ||= t.at; last = t.at; if (t.Y) tilt = Math.min(tilt, t.Y[1]); before = Math.min(before, Math.hypot(t.at[0], t.at[2] + 0.3)); assert.ok(t.at[1] < m.lips[1] - 0.25, 'not at the face'); });
+    assert.ok(before < 0.2, `${q.id}: ${before}`); assert.ok(tilt > 0.9, `${q.id}: tips over, ${tilt}`); assert.ok(apart(first, [plate.x, plate.y, plate.z]) < 0.005 && apart(last, [plate.x, plate.y, plate.z]) < 0.03, `${q.id}: ${last}`);
+  }
+});
+
+test('what is picked up is where the hands are when it leaves the ground, and does not leap', async () => {
+  const { 'parcel': parcel } = FINDS; assert.ok(parcel.two && parcel.light);
+  for (const q of await bodies()) for (const [name, yaw] of [['parcel', 0], ['canang', 0], ['driftwood', 0], ['cable', 0.4], ['basket', 0], ['basket', 1.2]]) {
+    const w = FINDS[name], at = { name, x: 0, y: 0, z: -w.gap, yaw }; let was = null, far = 0, high = 0, left = null, seen = 0;
+    acted(q, { state: 'take', low: w.up, at }, 1.85, m => {
+      const all = m.things.filter(t => t.name === name); assert.ok(all.length <= 1, `${name} twice at ${m.s}`); const [t] = all; if (!t) return; seen++;
+      if (was && t.scale > 0.9) far = Math.max(far, apart(t.at, was)); if (t.at[1] > 0.04 && left === null) left = Math.min(...(w.two ? [1, -1] : [-1]).map(side => nearest(t.X ? t : { ...t, X: [Math.cos(yaw), 0, Math.sin(yaw)], Y: [0, 1, 0], Z: [-Math.sin(yaw), 0, Math.cos(yaw)] }, m.palm(side)))); high = Math.max(high, t.at[1]); was = t.at;
+    });
+    assert.ok(seen > 30 && high > 0.25, `${name} is lifted: ${high}`); assert.ok(left !== null && left < 0.07, `${q.id}, ${name}: the palm is ${(left * 100).toFixed(1)} cm away`); assert.ok(far < 0.13, `${q.id}, ${name}: ${(far * 100).toFixed(1)} cm in a thirtieth of a second`);
+  }
+});
+
+test('knees and elbows fold where the bones turn, a shoulder without a step', async () => {
+  for (const [y, child, parent] of [[0.5, 8, 7], [1.11, 4, 3]]) {
+    const h = await offline(() => loadHuman('man-asian')), n = h.bone.length; let below = 0, above = 0, half = [];
+    for (let i = 0; i < n; i++) { const b = h.bone[i], o = h.other[i], w = h.weight[i] / 255; if (!(b === child && o === parent || b === parent && o === child)) continue; const share = b === child ? 1 - w : w, d = h.pos[i * 3 + 1] / 1e4 - y; if (share > 0.4 && share < 0.6) half.push(d); if (d > 0.09) above = Math.max(above, share); if (d < -0.09) below = Math.max(below, 1 - share); }
+    assert.ok(half.length > 3 && Math.abs(half.reduce((a, b) => a + b, 0) / half.length) < 0.012, `at ${y}: ${half.length} points, ${half.reduce((a, b) => a + b, 0) / half.length}`); assert.ok(above < 0.05 && below < 0.05, `at ${y}: ${above}, ${below}`);
+  }
+});
+
+/// The story as pickup.js sees it: bare ground, one errand, whoever is there.
+function errand(step, { crowd = [], open = () => true } = {}) {
+  const s = { s: { x: 0, z: 0, step: 0 }, heading: 0, speed: 0, now: 0, crowd, engaged: new Engaged(), stage: { ready: true, layer: new Map([[step.prop, 1]]) }, w: { ground: () => 0 }, coast: { seaward: () => 0 }, quest: () => ({ id: 'q', steps: [step] }), open, moving: false, told: [], advance() { this.told.push('advance'); }, act(state, hold, more) { this.told.push(state); this.acting = { state, hold, since: this.now, ...more }; }, lives: null };
+  const p = s.pickup = new Pickup(s); s.go = (seconds, push = null) => { for (let k = 0; k < seconds * 60; k++) {
+    s.now += 1000 / 60; const lead = p.lead(), t = s.now / 1000; s.engaged.step(t, { x: s.s.x, z: s.s.z, push: !!push, away: push ? p.away(push) : false }); const go = lead || (push && !s.engaged.still ? push : null); s.moving = !!go && go.mag > 0.05;
+    if (go) { s.speed = 1.4 * go.mag; s.s.x += go.dx * s.speed / 60; s.s.z += go.dz * s.speed / 60; if (go.course !== undefined) s.heading += Math.atan2(Math.sin(go.course - s.heading), Math.cos(go.course - s.heading)) * 0.2; } else s.speed = 0;
+    const d = Math.hypot(s.s.x - step.target.x, s.s.z - step.target.z); if (!s.told.includes('advance') && d < 2.5) p.reach(step, d, 1 / 60); p.step(); if (s.acting && t - s.acting.since / 1000 > 2) s.acting = null; } }; return s;
+}
+
+test('an errand: one steps up to the thing, it counts when the hand is on it, letting go undoes it, and it can be done again', () => {
+  const step = { type: 'goto', prop: 'parcel', target: { x: 1.2, z: 0 } }, s = errand(step); s.go(6); assert.deepEqual(s.told, ['take', 'advance']); const d = Math.hypot(s.s.x - 1.2, s.s.z); assert.ok(Math.abs(d - FINDS.parcel.gap) < 0.1, `${d}`); assert.ok(Math.abs(Math.atan2(Math.sin(s.heading - Math.atan2(1.2 - s.s.x, s.s.z)), Math.cos(s.heading - Math.atan2(1.2 - s.s.x, s.s.z)))) < 0.3, 'turned to it'); assert.ok(!s.engaged.now, 'and free again');
+  const back = errand(step); for (let k = 0; k < 400 && !back.told.includes('take'); k++) back.go(1 / 60); assert.ok(back.engaged.is('reach')); back.go(0.4, { dx: -1, dz: 0, mag: 1 }); assert.deepEqual(back.told, ['take'], 'given up before the hand was on it'); assert.ok(!back.engaged.still && !back.acting); back.go(4, { dx: -1, dz: 0, mag: 1 }); assert.ok(back.s.x < -2, 'one walks away');
+  Object.assign(back.s, { x: 0.3, z: 0 }); back.go(8); assert.deepEqual(back.told, ['take', 'take', 'advance']);
+  // whoever it is for goes away while one steps up to them; nobody there: it is put down for them
+  const to = { id: 'gede', x: 1.6, z: 0 }, give = { ...step, do: 'give', to: 'gede' }, lost = errand(give, { crowd: [to] }); lost.go(0.7); assert.ok(lost.engaged.is('reach')); lost.crowd.length = 0; lost.go(0.6); assert.ok(!lost.engaged.is('reach') && !lost.told.includes('advance')); lost.go(12); assert.deepEqual(lost.told, ['put', 'advance']);
+  assert.deepEqual((() => { const g = errand(give, { crowd: [{ ...to }] }); g.go(7); return g.told; })(), ['hand', 'advance']);
+  // no way up to it: it simply counts, as it always did
+  const shut = errand(step, { open: (x, z) => Math.hypot(x - 1.2, z) > 1 }); assert.equal(shut.pickup.reach(step, 1.2, 1), false); assert.ok(!shut.engaged.now);
+});
+
+test('a boat to push: one gets to its stern from anywhere beside it, past a palm that grows along the outrigger', () => {
+  const step = { type: 'goto', prop: 'jukung', do: 'push', yaw: 0, target: { x: 0, z: 0 } }, palm = [2.45, -0.6];
+  for (const [x, z] of [[0.2, -2], [1.5, -2], [-1.5, 0], [1.5, 1.5], [2.45, -2.2], [0, -4.4], [3.4, 0], [-3.4, 1]]) for (const grown of [false, true]) {
+    const s = errand(step, { open: (px, pz) => !grown || Math.hypot(px - palm[0], pz - palm[1]) > 0.55 }), free = s.open; let hit = 0; Object.assign(s.s, { x, z });
+    for (let k = 0; k < 60 * 16 && !s.told.length; k++) { s.go(1 / 60); if (!s.told.length) s.pickup.reach(step, 1, 1 / 60); if (!free(s.s.x, s.s.z)) hit++; }
+    assert.equal(s.told[0], 'heave', `from ${x}, ${z}${grown ? ', with the palm' : ''}: ${s.told} at ${s.s.x.toFixed(1)}, ${s.s.z.toFixed(1)}`); assert.equal(hit, 0, `from ${x}, ${z}: through the palm`);
+  }
+});
+
+test('no class says the same thing twice: the later one would quietly take the place of the first', () => {
+  for (const file of fs.readdirSync(new URL('../web/js/', import.meta.url)).filter(f => f.endsWith('.js'))) {
+    let own = null, name = '';
+    for (const line of fs.readFileSync(new URL('../web/js/' + file, import.meta.url), 'utf8').split('\n')) {
+      const starts = /^(?:export )?(?:default )?class (\w+)/.exec(line); if (starts) { own = new Set(); name = starts[1]; continue; } if (/^}/.test(line)) own = null;
+      const m = own && /^  (static |async |get |set |\*)*([\w$#]+)\(.*\) \{/.exec(line); if (!m) continue; const key = (/^  (?:static )?(get|set) /.exec(line)?.[1] || '') + ' ' + m[2];
+      assert.ok(!own.has(key), `${file}: ${name}.${m[2]} is written twice`); own.add(key);
+    }
+  }
+});
+
+test('every errand asks for something hands know how to do, with a thing they know how to hold', () => {      // three are still drawn flat, and simply count: a flute, a frame, a torch
+  for (const town of Object.values(TOWNS)) for (const q of town.quests) for (const st of q.steps) { if (st.do) assert.ok(st.do in HANDWORK, `${town.name}, ${q.id}: ${st.do}`); if (st.type === 'goto' && st.prop && HANDWORK[st.do || 'take'] && !FINDS[st.prop] && !['flute', 'frame', 'torch'].includes(st.prop)) assert.fail(`${town.name}, ${q.id}: no hand knows a ${st.prop}`); if (st.do === 'give') assert.ok(st.to in everyone(town), `${q.id}: given to nobody`); }
+  for (const [name, w] of Object.entries(FINDS)) { assert.ok({ ...QUEST_PROPS, ...TOWN_PROPS, ...SEA_PROPS }[name] || name === 'canang' || name === 'offering' || name === 'jukung', `${name} has no shape`); assert.ok(w.up > 0 && w.gap > 0.3, name); }
+});
+
+test('one may always step away from somebody, never into them; walled in, one is let out', () => {
+  const n = { x: 0, z: 0 }, story = { s: { x: 0.8, z: 0 }, crowd: [n], open: () => true }, free = (x, z) => Story.prototype.free.call(story, x, z);
+  assert.ok(free(0.83, 0) && free(0.8, 0.05), 'away, and round'); assert.ok(!free(0.75, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(0.85, 0));
+  // a nook half a metre wide with somebody standing in the way out of it
+  const wall = (x, z) => Math.abs(z) > 0.3 && Math.abs(x) < 3 || x > 1.4 && x < 3 && Math.abs(z) < 4, me = { s: { x: 0.95, z: 0 }, crowd: [n], heading: 0, phase: 0, playerTone: {}, stuck: 2, open: (x, z) => !wall(x, z), roams: x => x < -1 || x > 3, wayOut: () => assert.fail('no need to be carried off') };
+  for (const f of ['free', 'leads', 'squeeze']) me[f] = Story.prototype[f]; assert.ok(!me.leads(0.95, 0) && me.leads(-3.4, 0)); let k = 0; for (me.squeeze(1 / 60); me.exit && k < 600; k++) me.squeeze(1 / 60); assert.ok(k > 10 && k < 400 && me.leads(me.s.x, me.s.z) && !wall(me.s.x, me.s.z), `${k}: ${me.s.x}, ${me.s.z}`);
+  const open = { ...me, open: () => true, crowd: [], stuck: 2, exit: null, s: { x: 0, z: 0 } }; open.squeeze(1 / 60); assert.ok(open.s.x === 0 && open.stuck < 1, 'against a wall there is another way: nothing moves one');
+});
+
+test('the traffic stops for whoever stands in its way on foot, lets one know, and goes on', async () => {
+  const { Traffic } = await import('../web/js/traffic.js'), kind = k => KINDS.indexOf(k), line = [[0, 0], [300, 0]], T = Object.create(Traffic.prototype);
+  for (const [k, v, off] of [['car', 7, 0.6], ['scooter', 8, 0.2], ['bus', 6, 1], ['scooter', 8, 3]]) {
+    const path = { points: line, at: [0, 300], length: 300, kind: 4 }, item = { kind: kind(k), path, s: 100, dir: 1, seg: 1, speed: v, cruise: v, px: 100, pz: 0, hx: 1, hz: 0 }; Object.assign(T, { items: [item], touched: [], time: 0, walker: { x: 130, z: off }, calls: false });
+    const run = s => { for (let i = 0; i < s * 60; i++) { T.time += 1 / 60; T.drive(1 / 60); item.s += item.speed / 60; item.px = item.s; } }; run(12);
+    if (off > 2) { assert.ok(item.speed === v && item.s > 190, 'one on the pavement stops nobody'); continue; }
+    const nose = item.s + { car: 2.25, scooter: 0.9, bus: 5.4 }[k]; assert.ok(item.speed < 0.1 && nose < 129.3 && nose > 126.5, `${k}: ${item.speed.toFixed(2)} m/s, ${(130 - nose).toFixed(2)} m away`); assert.ok(T.calls, `${k}: a horn`); T.walker = null; run(6); assert.ok(item.speed > v - 0.5 && item.s > 135);
+  }
 });

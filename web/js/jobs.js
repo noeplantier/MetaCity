@@ -51,7 +51,7 @@ export class Jobs {
 
   begin() {
     const j = this.now, st = this.story;
-    st.act('take');
+    st.act('hand', 'parcel', { gives: !!j.taken });
     if (!j.taken) { j.taken = st.now; st.toast(`${j.giver} te confie : ${j.what[0].toLowerCase() + j.what.slice(1)}. Prime si tu arrives en ${lasting(j.limit)}.`, 4200); st.w.redraw(); return; }
     const quick = this.left() > 0, sum = j.pay + (quick ? j.bonus : 0);
     st.bazaar.eco.receive(sum, j.taker, 'work', `Livraison : ${j.what.toLowerCase()}`);

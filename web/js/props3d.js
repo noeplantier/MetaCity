@@ -99,43 +99,13 @@ const C = {
   bamboo: [0.74, 0.68, 0.42], palm: [0.48, 0.36, 0.22], flower: [0.96, 0.93, 0.86],
 };
 
-export function makeSluice() { // subak canal gate: wooden frame + water flow
+export function makeBoard() { // a surfboard stood in the sand, tail down
   const m = mesh();
-  // posts
-  box(m, -0.45, 0.55, 0, 0.12, 1.1, 0.12, C.wood);
-  box(m, 0.45, 0.55, 0, 0.12, 1.1, 0.12, C.wood);
-  // cross bars
-  box(m, 0, 1.05, 0, 1.05, 0.1, 0.14, C.woodL);
-  box(m, 0, 0.55, 0, 1.05, 0.08, 0.08, C.woodL);
-  // gate board
-  box(m, 0, 0.35, 0.02, 0.78, 0.55, 0.05, [0.52, 0.38, 0.24]);
-  // water channel base
-  box(m, 0, 0.04, 0.25, 1.2, 0.08, 1.2, C.stone);
-  // water
-  box(m, 0, 0.11, 0.28, 0.82, 0.06, 0.95, C.water);
-  // banana leaf (the blockage prop flavor) on side
-  sphere(m, 0.55, 0.18, 0.35, 0.28, 0.03, 0.12, 8, 4, C.leaf);
-  return done(m);
-}
-
-export function makeBoard() { // surfboard
-  const m = mesh();
-  // board body: flattened elongated ellipsoid built from boxes/spheres approximation
-  // central plank
-  box(m, 0, 0.55, 0, 0.46, 0.06, 1.8, C.white);
-  // nose
-  sphere(m, 0, 0.55, -0.85, 0.23, 0.03, 0.35, 10, 5, C.white);
-  // tail
-  sphere(m, 0, 0.55, 0.85, 0.22, 0.03, 0.28, 10, 5, C.white);
-  // stripe
-  box(m, 0, 0.585, -0.1, 0.08, 0.01, 1.3, C.teal);
-  box(m, 0, 0.585, 0.2, 0.34, 0.01, 0.08, C.yellow);
-  // fin
-  box(m, 0, 0.42, 0.72, 0.04, 0.22, 0.18, C.teal);
-  // leash nub
-  cylinder(m, 0, 0.52, 0.58, 0.03, 0.03, 8, C.black);
-  // shadow stand (small stick in sand so it reads upright-ish leaning)
-  box(m, 0.18, 0.25, 0.55, 0.04, 0.5, 0.04, C.woodL);
+  sphere(m, 0, 0.86, 0, 0.25, 0.95, 0.036, 24, 20, C.white);
+  sphere(m, 0, 0.86, 0, 0.03, 0.93, 0.0385, 10, 20, C.teal);                                  // the stringer
+  for (const [y, h, c] of [[1.44, 0.045, C.teal], [1.36, 0.02, C.yellow]]) { const r = Math.sqrt(1 - ((y - 0.86) / 0.95) ** 2); sphere(m, 0, y, 0, 0.251 * r, h, 0.0375 * r, 24, 6, c); }
+  sphere(m, 0, 0.3, 0.012, 0.11, 0.13, 0.031, 14, 8, [0.24, 0.26, 0.28]);                     // where the back foot stands
+  for (const x of [-0.09, 0, 0.09]) sphere(m, x, 0.16, -0.05, 0.005, 0.07, 0.05, 6, 6, C.black);
   return done(m);
 }
 
@@ -181,28 +151,6 @@ export function makeBanner() { // penjor/banner marker (procession meeting point
   addQuad(m, [0.05, 1.35, 0.02], [0.55, 1.42, 0.02], [0.55, 1.58, 0.02], [0.05, 1.7, 0.02], C.red);
   // base stone
   box(m, 0, 0.05, 0, 0.28, 0.1, 0.28, C.stone);
-  return done(m);
-}
-
-export function makeBasket() { // fisherman basket / net basket
-  const m = mesh();
-  // basket body
-  cylinder(m, 0, 0.0, 0.42, 0.28, 0.34, 10, [0.58, 0.42, 0.24], true, true);
-  // rim
-  cylinder(m, 0, 0.40, 0.46, 0.35, 0.36, 10, [0.48, 0.34, 0.18], true, true);
-  // inner dark
-  cylinder(m, 0, 0.32, 0.43, 0.25, 0.30, 10, [0.22, 0.16, 0.10], true, false);
-  // net/rope on top
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * TAU;
-    sphere(m, Math.cos(a) * 0.18, 0.46, Math.sin(a) * 0.18, 0.06, 0.04, 0.06, 6, 4, [0.72, 0.70, 0.62]);
-  }
-  // handle
-  box(m, -0.3, 0.52, 0, 0.04, 0.3, 0.04, C.wood);
-  box(m, 0.3, 0.52, 0, 0.04, 0.3, 0.04, C.wood);
-  box(m, 0, 0.68, 0, 0.64, 0.04, 0.04, C.wood);
-  // fish tail hint
-  sphere(m, 0.05, 0.48, 0.0, 0.12, 0.05, 0.07, 7, 4, [0.55, 0.68, 0.74]);
   return done(m);
 }
 
@@ -370,7 +318,7 @@ function makeJukung() {
   return done(m);
 }
 
-export const QUEST_PROPS = { sluice: makeSluice, board: makeBoard, offering: makeOffering, banner: makeBanner, basket: makeBasket, camera: makeCamera, dish: makeDish };
+export const QUEST_PROPS = { board: makeBoard, offering: makeOffering, banner: makeBanner, camera: makeCamera, dish: makeDish };
 export const ENV_PROPS = { parasol: makeParasol, frangipani: makeFrangipani, palm: makePalm, jukung_painted: makeJukung };
 
 // ---------------------------------------------------------------------------------- rides, looking along +z

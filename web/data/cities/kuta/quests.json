@@ -96,6 +96,7 @@
           "r": 8
         },
         "prop": "bucket",
+        "do": "look",
         "text": "Cherche l’enfant au seau bleu, vers le sud de la plage.",
         "found": "Elle construit un château de sable, très concentrée. Tu l’accompagnes jusqu’à l’étal, la main dans la main."
       },

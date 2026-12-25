@@ -10,6 +10,7 @@
 import { gait } from './characters.js';
 import { SPORTSWEAR, WARDROBE } from './crowd.js';
 import { LASTS } from './gestures.js';
+import { servedAt, tableAt } from './kits.js';
 import { chatter, hailing } from './parley.js';
 import { soulOf } from './souls.js';
 import { between, placed, routine, stance } from './training.js';
@@ -173,6 +174,7 @@ export class Lives {
     for (const p of beaches.length ? story.play?.seats?.() || [] : []) for (const [id, h] of beaches) if (Math.hypot(p.x - h.x, p.z - h.z) < h.loungers) this.spots.push({ haunt: [id], acts: ['rest'], x: p.x, z: p.z, seat: p.y - story.w.ground(p.x, p.z), face: p.yaw, lounger: p });
     this.spots = this.spots.filter(s => !s.lounger || this.paths.foot(s.x, s.z));                  // one that cannot be walked up to is nobody's
     this.parade = (story.stage?.walkers || []).filter(w => w.parade);
+    this.served = []; this.lay();
     const { regulars, souls } = story.town;
     this.regulars = regulars.map((r, i) => {
       const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), { top, bottom, ...rest } = r.wear || {}, p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
@@ -186,12 +188,28 @@ export class Lives {
     for (const p of this.regulars) this.settle(p, this.choose(p, true));
   }
 
+  /// Where whoever serves sets a plate: before the seat that is nearest, and they stand as near to it as there is room.
+  lay() {
+    for (const s of this.spots.filter(q => typeof q.counter === 'number')) s.sets = { x: s.x + Math.sin(s.face) * 0.74, z: s.z - Math.cos(s.face) * 0.74, y: this.story.w.ground(s.x, s.z) + s.counter, yaw: s.face };
+    const seats = this.spots.filter(s => s.seat && s.acts.includes('eat')).map(s => ({ s, ...servedAt(s, false) }));
+    for (const spot of this.spots.filter(s => s.acts.includes('serve') && !s.counter)) {
+      const at = seats.map(q => ({ q, d: d2(q, spot) })).filter(o => o.d < 2.4).sort((a, b) => a.d - b.d)[0]; if (!at) continue;
+      const { q } = at, x = spot.x, z = spot.z; let near = 0;
+      for (let k = 0.05; k <= 1 && at.d * (1 - k) > 0.55 && this.story.open(x + (q.x - x) * k, z + (q.z - z) * k); k += 0.05) near = k;
+      Object.assign(spot, { x: x + (q.x - x) * near, z: z + (q.z - z) * near, face: face(spot, q), sets: { x: q.x, z: q.z, y: this.story.w.ground(q.s.x, q.s.z) + q.up, yaw: q.s.face + Math.PI }, low: q.up, seat_: q.s });
+    }
+  }
+
   get sky() { return Math.max(0, HOURS.indexOf(this.story.sky || 'day')); }
   get hour() { return this.story.hour || HOURS[this.sky]; }
   find(id) { return this.people.find(p => p.id === id) || null; }
   you() { return this.story.s; }
 
   // ------------------------------------------------------------------------------ what next
+
+  /// Somebody comes to hand them something: they wait, and turn to it; and they take it.
+  hold(p) { p.hold = Math.max(p.hold, 5); p.look = { until: this.now + 5, live: true }; }
+  gets(p, name) { this.hold(p); p.got = { name, since: this.now }; }
 
   /// Whoever has a counter to mind does not leave it for a chat.
   keeps(p) { return this.spots.some(s => s.fixed && (s.haunt.includes('@' + p.id) || s.who?.includes(p.id))); }
@@ -246,7 +264,8 @@ export class Lives {
   begin(p, act, spot) {
     const a = ACTS[act], [lo, hi] = a.last;
     Object.assign(p, { mode: 'do', act, spot, since: this.now, until: this.now + lo + (hi - lo) * this.dice(), way: null, wait: 0, hurry: 1 });
-    if (act === 'serve') p.carries = !!spot?.counter;
+    p.sets = null;
+    if (act === 'serve') { p.carries = !!spot?.counter; p.brings = null; p.sets = spot && { at: spot.sets || null, low: spot.low ?? (spot.counter > 0.5 && spot.counter !== true ? spot.counter : null), fetch: !!spot.counter, done: false }; }
     if (a.feeds) p.hunger *= 0.3;
   }
 
@@ -310,6 +329,10 @@ export class Lives {
       if (p.mode === 'settle' || p.mode === 'rise') this.seat(p, dt);
       else if (p.mode === 'go') { if (p.hold <= 0) this.walk(p, dt); else { p.b.speed = 0; if (p.look && p.look.until > this.now) p.b.heading = turn(p.b.heading, face(p.b, p.look.live ? you : p.look), dt * 3); } busy ||= d < 60; }
       else if (p.mode === 'do') {
+        if (p.sets && !p.sets.done && !p.sets.fetch && !p.sets.mine && this.now - p.since > 0.8) {        // it is on the table: it stays there a while, unless someone eats from theirs
+          p.sets.done = true; const { at } = p.sets, eats = p.spot?.seat_ && this.people.some(q => q.spot0 === p.spot.seat_ && q.act === 'eat'); this.served = this.served.filter(q => q.until > now);
+          if (at && !eats) this.served = [...this.served.filter(q => d2(q, at) > 0.3), { name: 'hold_plate', ...at, seat: p.spot?.seat_, until: now + 40000 }];
+        }
         const to = p.talk ? this.other(p).b : p.spot?.face !== undefined ? null : undefined, aim = to ? face(p.b, to) : to === null ? p.spot.face : p.b.heading;
         if (!(p.seated > 0)) p.b.heading = turn(p.b.heading, p.hold > 0 ? face(p.b, you) : aim, dt * 3.2);
         if (tick && this.now > p.until && !p.talk && p.hold <= 0) { const next = this.choose(p); if (next.spot && next.spot === p.spot) this.begin(p, next.act, next.spot); else this.set(p, next); }
@@ -492,6 +515,7 @@ export class Lives {
     const b = p.b, a = ACTS[p.act], spoken0 = p.id === this.spoken, out = { x: b.x, z: b.z, heading: b.heading, phase: b.phase || 0, t, pace: 1, load: p.load, smile: clamp(0.22 + p.mood * 0.6, 0, 0.9) }, s = this.now - p.since, wave = this.now - (p.wave ?? -9), still = p.seated > 0 && p.spot0 ? p.spot0 : p.seated > 0 ? p.spot : null;
     if (still?.seat) out.sits = { h: still.seat, f: p.seated * p.seated * (3 - 2 * p.seated), back: still.back };
     if (this.now - (p.laugh ?? -9) < 2.4) { out.state = 'laugh'; out.phase = this.now - p.laugh; if (spoken0) out.gaze = this.you(); return out; }
+    if (p.got && this.now - p.got.since < LASTS.hand) return Object.assign(out, { state: 'hand', hold: p.got.name, gives: false, phase: this.now - p.got.since, gaze: this.you() });
     if (p.look && this.now < p.look.until) out.gaze = p.look.live ? this.you() : p.look;
     if (this.now - (p.nod ?? -9) < 0.9) out.dip = Math.sin((this.now - p.nod) / 0.9 * Math.PI);
     const spoken = p.id === this.spoken, walks = p.mode === 'go' && b.speed > 0.06 && !(p.hold > 0) && !spoken;
@@ -503,7 +527,7 @@ export class Lives {
     if (walks) {
       const tray = p.carries && p.plan?.act === 'serve';
       out.state = p.run ? 'run' : tray ? 'tray' : 'walk'; out.pace = Math.max(0.1, p.run ? b.speed / 4.6 : b.speed / 1.1);
-      if (tray) out.hold = 'hold_plate';
+      if (tray) { out.hold = p.brings?.name || 'hold_plate'; out.wide = p.brings?.wide; }
       if (wave >= 0 && wave < 1.6 && !tray) out.hail = Math.sin(clamp(wave / 1.6, 0, 1) * Math.PI) ** 0.6;
       return out;
     }
@@ -513,8 +537,12 @@ export class Lives {
     if (p.mode === 'settle' && a.hold) { out.state = 'sit'; return out; }
     out.state = p.spot?.pose || (a.pose === 'run' ? 'idle' : a.pose); out.hold = p.spot?.pose ? null : a.hold;
     if (p.spot?.pose && a.hold) { out.state = a.pose; out.hold = a.hold; }
-    if (p.spot?.top) out.board = p.spot.top;
-    if (p.act === 'serve') { out.state = p.carries ? 'traystill' : 'take'; out.hold = p.carries ? 'hold_plate' : null; out.phase = Math.min(s, LASTS.take); return out; }
+    if (p.act === 'serve') {                                       // a plate set down, or taken from the counter; then a moment's rest
+      const q = p.sets; if (!q || s > 1.6 && !q.fetch) { out.state = 'idle'; out.hold = null; return out; }
+      return Object.assign(out, { state: 'traystill', hold: q.name || 'hold_plate', wide: q.wide, at: q.at, low: q.low, fetch: q.fetch, done: q.done, phase: s });
+    }
+    const board = p.spot && tableAt(p.spot);                        // a table before one: the plate stays on it, the glass goes back to it
+    if (board) { out.board = board; out.reach = p.spot.reach; if (out.state === 'eat') out.state = 'dine'; }
     if (GESTURED.has(out.state)) out.phase = out.state === 'drink' ? s % 9 : s;
     return out;
   }
@@ -557,4 +585,4 @@ export class Lives {
     return { place: area?.name || null, doing: walks ? 'marche par là' : told, me: this.now - p.since < 0.2 || walks ? 'Je passe, je vais un peu plus loin' : (p.spot?.acts.includes(p.act) && p.spot.me) || ACTS[p.act].me };
   }
 }
-const GESTURED = new Set(['eat', 'drink', 'phone', 'photo', 'stretch', 'browse', 'sweep']);
+const GESTURED = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'stretch', 'browse', 'sweep']);
