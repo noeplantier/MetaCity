@@ -406,7 +406,7 @@ export class Bazaar {
     } else if (g.kind === 'thing') { s.toast('Garde-la pour quelqu’un qui surfe.', 2600); return; } else {
       this.eco.put(id, -1);
       s.drunk.eat(g.kind); s.body.feed(id);
-      s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'));
+      s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
       s.toast(g.kind === 'drink' ? `${g.name} : bien frais.` : `${g.name} : enak !`, 2600);
     }
     this.after();

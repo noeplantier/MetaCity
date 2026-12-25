@@ -3,12 +3,13 @@
 // one gets up. What was eaten feeds the body (wellbeing.js).
 import { GOODS, rp } from './economy.js';
 import { DRINKS, SERVED, menuOf } from './stores.js';
+import { DRINKS as CUPS, laid } from './hands.js';
+import { servedAt } from './kits.js';
 import { button, esc } from './drawer.js';
-import { picture, ware } from './townware.js';
+import { picture, ware, widthOf } from './townware.js';
 import { LASTS } from './gestures.js';
 import { named } from './town.js';
 
-export const TOP = 0.745;                                     // metres: the top of the warung's tables
 const COOK = [4, 7], PATIENCE = 24000;                        // seconds in the kitchen; ms after which it is on the table whoever carried it
 const isDrink = id => DRINKS.includes(id);
 
@@ -76,7 +77,7 @@ export class Table {
     n.bill.push({ id, ask });
     n.plates.push({ id, state: 'kitchen', due: st.now + (COOK[0] + (COOK[1] - COOK[0]) * Math.random()) * 1000, left: 1 });
     const kind = isDrink(id) ? 'cup_' : 'food_', layer = st.stage?.layer;
-    for (const end of isDrink(id) ? ['', '_done'] : ['', '_half', '_done']) if (layer && !layer.has(kind + id + end)) layer.register(kind + id + end, ware(kind + id + end));
+    for (const end of isDrink(id) ? ['', '_done', ...(CUPS['cup_' + id]?.under ? ['_up', '_under'] : [])] : ['', '_half', '_done']) if (layer && !layer.has(kind + id + end)) layer.register(kind + id + end, ware(kind + id + end));
     st.toast(`${GOODS[id].name} : c’est noté`, 2000);
     return true;
   }
@@ -86,10 +87,12 @@ export class Table {
     const L = this.story.lives, spot = this.now.spot, who = (this.house.staff || [this.house.keeper]).map(id => L.find(id)).filter(p => p && !p.talk && L.spoken !== p.id && !(p.seated > 0) && !p.plan?.errand && Math.hypot(p.b.x - spot.x, p.b.z - spot.z) < 45).sort((a, b) => Math.hypot(a.b.x - spot.x, a.b.z - spot.z) - Math.hypot(b.b.x - spot.x, b.b.z - spot.z))[0];
     plate.state = 'coming'; plate.since = this.story.now;
     if (!who) return;
-    const side = [1, -1, 0].map(k => [spot.x + Math.cos(spot.face) * 0.95 * k - Math.sin(spot.face) * (k ? 0.1 : 0.95), spot.z + Math.sin(spot.face) * 0.95 * k + Math.cos(spot.face) * (k ? 0.1 : 0.95)]).find(([x, z]) => this.story.open(x, z));
+    // as near the place as there is room: at arm's length of it, over the shoulder of whoever sits there or from the side
+    const at = this.place(plate), name = this.model(plate), wide = isDrink(plate.id) ? CUPS[name]?.under ? [0.062, 0.01] : CUPS[name]?.two ? [CUPS[name].r, CUPS[name].y] : null : widthOf(plate.id), low = at.y - this.story.w.ground(spot.x, spot.z);
+    const side = [[0.6, 0.45], [-0.6, 0.45], [0.66, 0.2], [-0.66, 0.2], [0.8, 0], [-0.8, 0], [0.95, -0.1], [-0.95, -0.1], [0, -0.95]].map(([k, f]) => [spot.x + Math.cos(spot.face) * k + Math.sin(spot.face) * f, spot.z + Math.sin(spot.face) * k - Math.cos(spot.face) * f]).filter(([x, z]) => this.story.open(x, z) && Math.hypot(at.x - x, at.z - z) > 0.42).sort((a, b) => Math.hypot(at.x - a[0], at.z - a[1]) - Math.hypot(at.x - b[0], at.z - b[1]))[0];
     if (!side) return;
-    const plan = { act: 'serve', spot: null, errand: () => { L.begin(who, 'serve', null); who.b.heading = Math.atan2(spot.x - who.b.x, -(spot.z - who.b.z)); who.until = L.now + 2.2; this.land(plate, who); } };
-    Object.assign(who, { mode: 'think', plan, spot: null, act: 'idle', carries: true });
+    const plan = { act: 'serve', spot: null, errand: () => { L.begin(who, 'serve', null); who.b.heading = Math.atan2(at.x - who.b.x, -(at.z - who.b.z)); who.until = L.now + 1.7; who.sets = { at, name, wide, low, done: false, mine: true }; plate.lands = this.story.now + 800; } };
+    Object.assign(who, { mode: 'think', plan, spot: null, act: 'idle', carries: true, brings: { name, wide } });
     plate.by = who;
     L.paths.ask(who.b, { x: side[0], z: side[1] }, way => { if (who.plan !== plan) return; if (!way) { who.carries = false; L.begin(who, 'idle', null); who.plan = null; return; } Object.assign(who, { mode: 'go', way, leg: 1, run: false, hurry: 1.35 }); });
   }
@@ -97,7 +100,7 @@ export class Table {
   land(plate, who = null) {
     if (plate.state === 'table' || !this.now?.plates.includes(plate)) return;
     plate.state = 'table';
-    if (plate.by) plate.by.carries = false;
+    if (plate.by) { plate.by.carries = false; plate.by.brings = null; if (plate.by.sets) plate.by.sets.done = true; }
     this.story.sound.play?.('dish');
     if (who) who.say(isDrink(plate.id) ? ['Voilà, bien frais.', 'Attention, c’est plein.'][Math.floor(Math.random() * 2)] : ['Selamat makan !', 'Voilà. Doucement avec le sambal.', 'C’est chaud, prends ton temps.'][Math.floor(Math.random() * 3)], this.story.now);
     else this.story.toast(`${GOODS[plate.id].name} : servi`, 2000);
@@ -176,7 +179,7 @@ export class Table {
     if (!n) return this.left.length > 0;
     for (const p of n.plates) {
       if (p.state === 'kitchen' && t > p.due) this.send(p);
-      if (p.state === 'coming' && (t - p.since > PATIENCE || (!p.by && t - p.since > 2500) || (p.by && !p.by.plan && t - p.since > 1500))) this.land(p);
+      if (p.state === 'coming' && p.lands) { if (t > p.lands) this.land(p, p.by); } else if (p.state === 'coming' && (t - p.since > PATIENCE || (!p.by && t - p.since > 2500) || (p.by && !p.by.plan && t - p.since > 1500))) this.land(p);
     }
     if (n.act && t > n.act.until) { const a = n.act; n.act = null; this.bite(a); }
     if (!n.act && !st.talking && !this.city.drawer.open && t - n.since > 600 && st.intent().mag > 0.3) { st.keys.clear(); this.settle(); }
@@ -186,22 +189,23 @@ export class Table {
   // ------------------------------------------------------------------------------ what is seen of it
 
   body() {
-    const n = this.now, t = this.story.now, a = n.act;
-    return { state: a ? a.state : 'sit', phase: a ? (t - a.since) / 1000 : 0, hold: a?.state === 'drink' ? 'hold_glass' : null, sits: { h: n.spot.seat, f: 1, back: a?.state === 'dine' ? 0 : n.spot.back } };
+    const n = this.now, t = this.story.now, a = n.act, out = { state: 'sit', phase: 0, hold: null, sits: { h: n.spot.seat, f: 1, back: n.spot.back } };
+    if (!a) return out;
+    const name = this.model(a.plate), at = { name, ...this.place(a.plate) };
+    // a drink goes from its place to the lips and back; a dish stays before one, or is taken on one's knees from beside the chair
+    return Object.assign(out, { state: a.state === 'dine' && n.spot.board ? 'eat' : a.state, phase: (t - a.since) / 1000, hold: name }, a.state === 'drink' ? { cup: at } : n.spot.board ? { plate: at } : { hold: null, dish: at, sits: { ...out.sits, back: 0 } });
   }
 
   model(p) { const drink = isDrink(p.id); return (drink ? 'cup_' : 'food_') + p.id + (p.left <= 0 ? '_done' : !drink && p.left < 1 ? '_half' : ''); }
-  /// The dish straight before one, the drink to its right.
+  /// The dish straight before one, the drink to its right, turned so that the hand takes it as it stands.
   place(p) {
-    const { x, z, face, top = TOP, board, reach = 0.43 } = this.now.spot, drink = isDrink(p.id), ground = this.story.w.ground(x, z);
-    if (board) { const k = drink ? 0.17 : -0.09; return { x: board[0] + Math.cos(face) * k, z: board[1] + Math.sin(face) * k, y: ground + board[2], yaw: face + Math.PI }; }
-    const [ahead, right] = drink ? [reach + 0.07, 0.24] : [reach, 0.02], px = x + Math.sin(face) * ahead + Math.cos(face) * right, pz = z - Math.cos(face) * ahead + Math.sin(face) * right;
-    return { x: px, z: pz, y: ground + top, yaw: face + Math.PI };
+    const { spot } = this.now, { x, z, up, left } = servedAt(spot, isDrink(p.id));
+    return { x, z, y: this.story.w.ground(spot.x, spot.z) + up, yaw: isDrink(p.id) ? laid('cup_' + p.id, spot.face, left) : spot.face + Math.PI, left };
   }
 
   props() {
-    const n = this.now, out = [...this.left];
-    if (n) for (const p of n.plates) if (p.state === 'table' && !(n.act?.plate === p && n.act.state === 'drink')) out.push({ name: this.model(p), ...this.place(p) });
+    const n = this.now, out = [...this.left, ...(this.story.lives?.served || []).filter(p => p.until > this.story.now && p.seat !== n?.spot)];
+    if (n) for (const p of n.plates) if (p.state === 'table' && !(n.act?.plate === p && (n.act.state === 'drink' || n.spot.board))) out.push({ name: this.model(p), ...this.place(p) });       // the one in use: hands.js
     return out;
   }
 }

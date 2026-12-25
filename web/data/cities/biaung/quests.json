@@ -29,6 +29,8 @@
           "r": 3.6
         },
         "prop": "parcel",
+        "do": "give",
+        "to": "gede",
         "text": "Porte le café à Pak Gede, au bord de l’eau.",
         "found": "Pak Gede prend le pot sans quitter sa ligne des yeux. Il boit, il soupire, et le bout de la canne plie."
       },
@@ -97,6 +99,7 @@
           "r": 4
         },
         "prop": "bucket",
+        "do": "fill",
         "text": "Remplis le seau, sur la ligne des algues.",
         "found": "Des bouchons, une brosse à dents, un petit soldat vert qui a fait un long voyage. Le seau est plein, et le sable est noir de nouveau."
       },
@@ -162,7 +165,7 @@
           "z": -84.1,
           "r": 4
         },
-        "prop": "parcel",
+        "prop": "cable",
         "text": "Récupère le câble du micro au terrain des cerfs-volants.",
         "found": "Wira déroule le câble, un peu à regret. Dix mètres, un nœud tous les mètres, et un grain de sable dans la prise. On souffle dessus : ça ira."
       },
@@ -228,7 +231,7 @@
           "z": -126.8,
           "r": 4.5
         },
-        "prop": "parcel",
+        "prop": "driftwood",
         "text": "Cherche un morceau de bois près du mur cassé.",
         "found": "Un tronc gris, lisse comme une main, long d’un pas. Il est plus léger qu’il n’en a l’air. Il veut bien."
       },

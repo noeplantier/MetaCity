@@ -206,7 +206,7 @@
   "spots": [
     ["@@stools", "warung"],
     ["warung", ["sell", "phone", "drink"], 32.48, -1275.12, 2.49, { "fixed": true, "who": ["wati"], "me": "Je surveille trois marmites et une rue entière", "they": "est aux fourneaux" }],
-    ["warung", ["serve"], 33.98, -1274.18, -0.66, { "counter": true, "who": ["komang"] }],
+    ["warung", ["serve"], 33.98, -1274.18, -0.66, { "counter": 0.93, "who": ["komang"] }],
     ["warung", ["serve"], 30.31, -1269.7, 2.6, { "who": ["komang"] }],
     ["warung", ["serve"], 39.02, -1273.77, -0.76, { "who": ["komang"] }],
     ["warung", ["serve"], 35.13, -1257.14, 2.56, { "who": ["komang"] }],

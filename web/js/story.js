@@ -31,6 +31,8 @@ import { Crowd, Population } from './crowd.js';
 import { Streetlife } from './streetlife.js';
 import { Promenade } from './promenade.js';
 import { Obstacles } from './obstacles.js';
+import { Engaged, Watchdog } from './engage.js';
+import { Pickup } from './pickup.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -160,6 +162,9 @@ export class Story {
     this.folk = new Folk(this);                           // everyone one talks with
     this.lives = null;                                    // what they do of their own accord, once the places are there
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
+    this.engaged = new Engaged();                         // the one thing one is in the middle of
+    this.pickup = new Pickup(this);                       // what the errands put in one's hands
+    this.guard = new Watchdog(() => this.unhold());       // should something never let go
     this.thanked = new Set();                             // errands already thanked for
     this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
     this.body = new Wellbeing(this);                      // hunger, thirst, breath, sleep, and what training does
@@ -318,6 +323,7 @@ export class Story {
     this.keep({ ...all, towns: without(all.towns, this.town) });     // its other quarters with it: it is one life
     this.s = this.fresh();
     this.city.reset();
+    this.engaged.reset(); this.pickup.reset(); this.acting = this.exit = null;
     this.drive?.reset();
     this.bazaar.reset();
     this.drunk.reset();
@@ -483,6 +489,8 @@ export class Story {
 
   step(dt, now) {
     this.now = now;
+    const go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
+    this.pickup.step();
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
     const moved = driven !== null ? driven : taken || this.walk(dt);
@@ -497,10 +505,12 @@ export class Story {
     this.follow();
     this.drunk.sway(this.pose);
     if (this.stage) this.dress();
-    this.progress();
+    this.progress(dt);
     this.prompt();
-    if (this.talking && !this.remote && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();
+    const brief = this.drunk.held || !!this.body.night || !!this.city.quarters.off;      // a fall, a night, a change of quarter let go by themselves: no button is their way out
+    this.guard.step(dt, this.caught, !brief && (!!this.talking || !$('story-act').hidden || this.city.drawer.open));
     if (this.leaving && now > this.leaving) this.close();
+    if (this.talking && !this.remote && !this.engaged.is('talk') && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();      // a machine, the procession: no talk, and one leaves it by walking off
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
     return moved || turned || !!busy || (this.stage?.lively || giddy || played || town || spent ? 'alive' : false);
@@ -513,20 +523,39 @@ export class Story {
     return turn !== 0;
   }
 
+  /// Something has hold of one: a fall, a table, a nap, a ride, a game. The kite alone lets one walk.
+  get caught() { return this.drunk.held || !!this.city?.held || !!this.play.now && this.play.now.id !== 'kite'; }
+
+  /// Lets go of whatever holds one without a way out. Nobody should ever see it happen.
+  unhold() {
+    const { drunk, body, play } = this, { table, gym, hail, quarters } = this.city;
+    console.warn('held without a way out', { fall: drunk.held, table: !!table.now, gym: !!gym.now, body: body.held, ride: hail.aboard, play: play.now?.id });
+    if (drunk.held) { drunk.down = null; drunk.bent = 0; }
+    if (table.now) table.rise();
+    if (gym.now) gym.leave();
+    if (play.now) play.stop();
+    if (body.held) { body.pause = body.night = null; drunk.faded(false); }
+    if (hail.aboard) hail.skip();
+    if (quarters.off) { quarters.off = null; drunk.faded(false); }
+    this.w.redraw();
+  }
+
   walk(dt) {
-    const go = this.intent();
+    const go = this.intent(), push = go.mag > 0.05, lead = this.pickup.lead();             // stepping up to something, one goes by oneself
+    if (lead) Object.assign(go, lead);
     const { pace: steady, run: able, off } = this.drunk.gait(), fit = this.body.gait(), pace = steady * fit.pace, run = able && fit.run;
-    const held = this.drunk.held || this.city?.held || (this.play.now && this.play.now.id !== 'kite'), wants = go.mag > 0.05 && !held;
-    if (held) this.speed = 0;
+    const held = this.caught || this.engaged.still && !lead, wants = go.mag > 0.05 && !held;
+    if (held) { this.speed = 0; this.exit = null; }
     if (wants) this.running = go.run && run && !this.city?.jobs.carrying;
-    if (off) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
+    if (off && !lead) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
-    const course = wants ? Math.atan2(go.dx, -go.dz) : this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
+    const course = wants ? Math.atan2(go.dx, -go.dz) : lead?.course ?? this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
     const aim = wants ? (this.running ? RUN * fit.top : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))) : 0;
     this.speed += Math.max(-dt * (this.speed > 2.4 ? 10 : 5.5), Math.min(dt * (this.running ? 6.5 : 4.2), aim - this.speed));
     this.heading = turnTo(this.heading, course, dt * (8.5 - 0.9 * Math.min(5, this.speed)));
     this.moving = wants || this.speed > 0.08;
-    if (!this.moving) { this.speed = 0; this.running = false; return wants || aside > 0.01; }
+    if (!this.moving && !this.exit) { this.speed = 0; this.running = false; return wants || aside > 0.01; }
+    if (this.exit) return this.squeeze(dt);
     const x = this.s.x, z = this.s.z, h = this.heading;
     this.slide(Math.sin(h) * this.speed * dt, -Math.cos(h) * this.speed * dt);
     const gone = Math.hypot(this.s.x - x, this.s.z - z);
@@ -534,7 +563,39 @@ export class Story {
     this.stuck = gone < this.speed * dt * 0.3 ? (this.stuck || 0) + dt : 0;
     if (dt > 0 && gone < this.speed * dt * 0.5) this.speed = Math.max(gone / dt, this.speed - dt * 14);
     if (this.stuck > 0.15) this.moving = false;                         // stopped by something: one stands before it, not in the middle of a step
+    if (push && !lead && this.stuck > 1.2) this.squeeze(dt);
     return true;
+  }
+
+  /// Walled in by something that was not there before, or by whoever stands there: one steps out of it, to the nearest free
+  /// ground, and does not stop before one is there.
+  squeeze(dt) {
+    const { x, z } = this.s, kept = this.exit && Math.hypot(this.exit[0] - x, this.exit[1] - z) < 9;
+    if (!kept) {
+      if (this.leads(x, z)) { this.stuck = 0.2; this.exit = null; return true; }           // there is a way: it is only not this one
+      const near = [];
+      for (let r = 0.4; r < 8; r += 0.4) for (let k = 0; k < 16; k++) { const a = k / 16 * TAU; near.push([x + Math.sin(a) * r, z - Math.cos(a) * r]); }
+      this.exit = near.find(([px, pz]) => this.open(px, pz) && !this.crowd.some(n => Math.hypot(n.x - px, n.z - pz) < 0.9) && this.roams(px, pz)) || null;
+      if (!this.exit) { [this.s.x, this.s.z] = this.wayOut(x, z); this.stuck = 0; return true; }
+    }
+    const dx = this.exit[0] - x, dz = this.exit[1] - z, d = Math.hypot(dx, dz), step = Math.min(d, 1.4 * dt);
+    if (d > 1e-6) { this.s.x += dx / d * step; this.s.z += dz / d * step; this.heading = turnTo(this.heading, Math.atan2(dx, -dz), dt * 6); this.phase += step * gait('walk', this.playerTone, 1.4 / EASY).rate; }
+    this.moving = true; if (d - step < 0.02) { this.exit = null; this.stuck = 0; }
+    return true;
+  }
+
+  /// Whether one can walk two metres from (x, z), whichever way it goes.
+  leads(x, z, far = 2, step = 0.3) {
+    const seen = new Set(['0:0']), queue = [[0, 0]];
+    while (queue.length) {
+      const [i, j] = queue.pop(), at = { x: x + i * step, z: z + j * step };
+      if (Math.hypot(i, j) * step >= far) return true;
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1], [i + 1, j + 1], [i - 1, j - 1], [i + 1, j - 1], [i - 1, j + 1]]) {
+        const key = a + ':' + b;
+        if (!seen.has(key) && this.free(x + a * step, z + b * step, at)) { seen.add(key); queue.push([a, b]); }
+      }
+    }
+    return false;
   }
 
   /// Moves in small steps, sliding along a wall instead of stopping dead against it.
@@ -589,8 +650,10 @@ export class Story {
     return [this.town.start.x, this.town.start.z];
   }
 
-  free(x, z) {
-    return this.open(x, z, this.s) && !this.crowd.some(n => Math.hypot(n.x - x, n.z - z) < 0.9) && !this.stage?.crowds(x, z, this.s.x, this.s.z) && !this.drive?.bump(x, z, RADIUS * 0.8, this.s.x, this.s.z) && !this.city?.bump(x, z, RADIUS * 0.8, this.s.x, this.s.z);
+  /// Whether one gets to (x, z) from a step away (`from`: where one is): nothing, nobody in the way.
+  free(x, z, from = this.s) {
+    const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < 0.9 && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
+    return this.open(x, z, from) && !this.crowd.some(near) && !this.pickup?.bump(x, z, ox, oz) && !this.stage?.crowds(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -669,15 +732,16 @@ export class Story {
     return !!st && st.type === 'photo' && Math.hypot(st.target.x - this.s.x, st.target.z - this.s.z) < st.target.r;
   }
 
-  progress() {
+  progress(dt = 0) {
     const q = this.quest(), st = q && q.steps[this.s.step];
     if (!st || st.type === 'talk' || st.type === 'photo') return;
-    const at = st.type === 'return' ? this.npc(st.target) : st.target;
-    if (Math.hypot(at.x - this.s.x, at.z - this.s.z) < (st.target.r || 6)) this.advance();
+    const at = st.type === 'return' ? this.npc(st.target) : st.target, d = Math.hypot(at.x - this.s.x, at.z - this.s.z);
+    if (d < (st.target.r || 6)) { if (!this.pickup.reach(st, d, dt)) this.advance(); } else this.pickup.within = 0;
   }
 
-  /// Something done with the hands, seen on the character: 'eat', 'drink', 'take', 'photo'. `hold`: what is in the palm.
-  act(state, hold = null) { this.acting = { state, hold, since: this.now, until: this.now + LASTS[state] * 1000 }; this.w.redraw(); }
+  /// Something done with the hands, seen on the character: 'eat', 'drink', 'take', 'photo'. `hold`: what is in the palm; `more`:
+  /// what gestures.js and hands.js want to know of it (`at`: the thing, where it is; `low`: how high; `bag`; `gives`).
+  act(state, hold = null, more = null) { this.acting = { state, hold, ...more, since: this.now, until: this.now + LASTS[state] * 1000 }; this.w.redraw(); }
 
   /// Takes the photo: a flash, then the step is done.
   shoot() {
@@ -689,7 +753,6 @@ export class Story {
   advance() {
     const q = this.quest(), st = q.steps[this.s.step];
     if (st.found) this.toast(st.found, 5200);
-    if (st.type === 'goto' && st.prop) this.act('take');
     this.s.step++;
     if (this.s.step >= q.steps.length) this.complete(q); else this.ui();
     this.save();
@@ -836,6 +899,7 @@ export class Story {
 
   /// A word with a neighbour.
   interactWith(n) {
+    if (n.life?.carries && n.life.brings) { n.life.say('Une seconde, j’ai les mains pleines.', this.now); return; }       // they are bringing somebody their plate
     this.waveUntil = this.now + 1400;
     const c = this.folk.scene(n), d = this.dialogue(n, c);
     this.folk.meet(c);
@@ -861,7 +925,8 @@ export class Story {
   render(npc, d, remote = false) {
     if (npc.till) Object.assign(npc, { x: this.s.x, z: this.s.z });
     if (this.bazaar.open) this.bazaar.show(false);
-    const who = this.person(npc, remote), clear = npc.till || d.clear;
+    const who = this.person(npc, remote), clear = npc.till || d.clear, t = this.now / 1000;
+    if (who && this.engaged.is('talk') && this.engaged.now.what.key === npc) this.engaged.now.touch(t); else if (who) this.engage(npc, t); else this.engaged.drop('other', t);
     if (who?.folk) { const { name, role } = this.folk.as(npc.folk); Object.assign(npc, { name, role }); }           // they may have said their name
     this.talking = npc;
     this.remote = remote;
@@ -870,6 +935,14 @@ export class Story {
     this.leaving = d.end ? this.now + 2600 : 0;
     this.box.show({ title: npc.name + ' · ' + npc.role, bond: who && this.folk.bond(npc), who, end: d.end, text: this.drunk.hears(d.text, clear), choices: d.choices.map((c, i) => ({ label: this.drunk.hears(c.label, clear), go: () => this.pick(i) })) });
     $('story-act').hidden = true;
+  }
+
+  /// A talk goes on as long as the other is there and near; left without a word for long, they take their leave. Asked from
+  /// the saddle, an errand's last question waits for its answer.
+  engage(npc, t) {
+    const rode = !!this.drive?.riding;
+    this.engaged.begin({ kind: 'talk', key: npc, again: 0, reach: REACH * 2.6, barred: () => !rode && !!this.drive?.riding, other: () => (rode && this.drive?.riding ? this.s : npc.folk ? this.folk.stands(npc.folk) : this.crowd.includes(npc) ? npc : null),
+      undone: why => { if (this.talking !== npc) return; if (why === 'silence') { const by = npc.life || npc.folk?.live; this.close(); by?.say?.('Bon, je te laisse. Sampai nanti !', this.now); } else if (why !== 'other') this.close(); } }, t);
   }
 
   /// The visitor's turn: their hands move, then the other answers.
@@ -906,6 +979,7 @@ export class Story {
 
   close() {
     this.talking = null;
+    this.engaged.finish('talk', this.now / 1000);
     this.leaving = 0;
     this.folk.asked++;                                     // an answer still on its way comes too late
     this.box.hide();
@@ -1040,7 +1114,7 @@ export class Story {
     const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, breath: this.body.breath, phase: this.phase, pace: this.speed / (mine === 'run' ? RUN : EASY), t, time: moving(mine) ? stride(this.phase) : t };
     if (this.acting && (this.now > this.acting.until || this.speed > 0.5 || this.drive?.riding)) this.acting = null;
     if (mine !== 'walk' && mine !== 'run') {
-      if (this.acting) Object.assign(you, { state: this.acting.state, clip: 'idle', phase: (this.now - this.acting.since) / 1000, hold: this.acting.hold });
+      if (this.acting) { const { state, hold, at, low, bag, gives } = this.acting; Object.assign(you, { state, clip: 'idle', phase: (this.now - this.acting.since) / 1000, hold, at, low, bag, gives }); }
       else if (this.atlas?.open || this.city?.drawer.page?.id === 'phone') Object.assign(you, { state: 'phone', clip: 'idle', hold: 'hold_phone' });
       else if (mine === 'wave') you.phase = 1.4 - (this.waveUntil - this.now) / 1000;
       const to = this.talking?.x !== undefined ? this.talking : this.near; if (to && to.x !== undefined && !to.till) you.gaze = to;
@@ -1096,10 +1170,7 @@ export class Story {
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.crew.kennel = this.kennel;
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
-    const qp = this.questProp(this.target());
-    const props = (qp && !qp.flat && this.stage.layer.has(qp.name))
-      ? [{ name: qp.name, x: qp.x, z: qp.z, yaw: (this.now / 3000) % (Math.PI * 2), scale: 1 }]
-      : [];
+    const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     if (this.promenade) props.push(...this.promenade.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye), ...this.city.props());
@@ -1122,22 +1193,6 @@ export class Story {
     }
   }
 
-  /// Current quest prop as a 3D model (replaces 2D icon when available).
-  questProp(target) {
-    if (!target || target.x == null) return null;
-    let name = target.prop;
-    const quest = this.quests[this.qi];
-    const st = quest?.steps[this.si];
-    if (!name && st?.type === 'photo') name = 'camera';
-    if (!name && quest?.id === 'warung' && (st?.type === 'talk' || st?.type === 'return')) name = 'dish';
-    if (!name && quest?.id === 'marche' && (st?.type === 'talk' || st?.type === 'return')) name = 'basket';
-    if (!name) return null;
-    const pos = { x: target.x, z: target.z };
-    // place small props on the ground near the NPC/counter, not on the person
-    if (name === 'dish' || name === 'basket') { pos.x += 0.8; pos.z += 0.6; }
-    if (this.stage && this.stage.layer.has(name)) return { name, x: pos.x, z: pos.z };
-    return { name, x: pos.x, z: pos.z, flat: true };
-  }
 
   figures(view, target) {
     const out = [], { eye } = view, t = this.now / 1000;
@@ -1201,10 +1256,8 @@ export class Story {
   }
 
   drawProp(ctx, view, target) {
-    const qp = this.questProp(target);
-    if (qp && !qp.flat) return; // drawn as 3D instance
-    const prop = qp ? qp.name : target.prop;
-    if (!prop) return;
+    const { prop } = target;
+    if (this.stage?.layer.has(prop)) return;                 // it stands there in 3D (pickup.js)
     const gy = this.w.ground(target.x, target.z), foot = this.project(view, target.x, gy, target.z), top = this.project(view, target.x, gy + 1.3, target.z);
     if (foot.q > 0.5 && foot.q < 300) drawProp(ctx, prop, foot.x, foot.y, foot.y - top.y);
   }
