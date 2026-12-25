@@ -20,11 +20,13 @@ Binary layout, little endian; a ring is u16 n, n x (i16 x, i16 z):
 import json
 import math
 import os
+import shutil
 import struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "MetaCity", "Resources")
 OUTPUT = os.path.join(ROOT, "web", "data")
+ISLAND = os.path.join(ROOT, "web", "island", "data")      # the Island Story shares no file with the viewer: Bali is written there too
 EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
@@ -726,6 +728,11 @@ def main():
 
     with open(os.path.join(OUTPUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"cities": index, "bytes": total}, f, ensure_ascii=False, separators=(",", ":"))
+    bali = next(city for city in index if city["id"] == "denpasar")
+    for name in (district["id"] + end for district in bali["districts"] for end in (".bin", ".json")):
+        shutil.copyfile(os.path.join(OUTPUT, name), os.path.join(ISLAND, name))
+    with open(os.path.join(ISLAND, "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"cities": [bali]}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"total {total / 1e6:.1f} MB")
 
 

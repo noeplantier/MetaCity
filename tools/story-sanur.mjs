@@ -1,6 +1,6 @@
 // Sanur's seaside in the Island Story, in headless Chrome with real keys and clicks: the dawn one arrives under, the groyne one
 // walks out on, the bicycles, kayaks and jukung for hire, the line, the shrine, the warung, the two shops, and who is about.
-// The missions, the streets and the save are played by story-towns.mjs; alone: node tools/story-sanur.mjs web   (two browsers, under a minute)
+// The missions, the streets and the save are played by story-towns.mjs; alone: node tools/story-sanur.mjs   (two browsers, under a minute)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -10,14 +10,14 @@ async function visit(root, check, part, play) {
   const t = await session({ root, mobile: false, width: 700, height: 460, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, d = s.drive, eco = s.bazaar.eco; return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async (code, wait = 200) => { await t.hold(code, 40); await t.sleep(wait); };
-  const open = async () => { await t.goto(t.base + '?story=1&town=Sanur'); const up = await t.until('!!window.__story?.city?.streets && !!__story.stage?.ready && !document.getElementById("story").hidden', 60000); await t.sleep(400); return up; };
+  const open = async () => { await t.goto(t.base + '?town=Sanur'); const up = await t.until('!!window.__story?.city?.streets && !!__story.stage?.ready && !document.getElementById("story").hidden', 60000); await t.sleep(400); return up; };
   const put = async (x, z, h = 0) => { await S(`(s.close(), s.city.drawer.hide(), s.s.x = ${x}, s.s.z = ${z}, s.heading = s.cam.yaw = ${h}, s.w.redraw(), 1)`); await t.sleep(350); };
   const button = () => t.run('document.getElementById("story-act").hidden ? "" : document.getElementById("story-act").querySelector("span").textContent');
   const panel = () => t.run('document.getElementById("story-talk").hidden ? "" : document.getElementById("story-talk-text").textContent');
   const choose = async words => { const ok = await t.run(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => b.textContent.includes(${JSON.stringify(words)})); b?.click(); return !!b; })()`); await t.sleep(120); return ok; };
   const say = (what, ok, detail = '') => check('Sanur: ' + what, ok, typeof detail === 'string' ? detail : JSON.stringify(detail));
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(300); await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))');
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(300); await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))');
     say(`${part}: opens`, await open()); await S('(eco.receive(600000, "essai", "reward", "essai"), 1)');
     await play({ t, S, press, open, put, button, panel, choose, say });
     say(`${part}: no page errors`, !t.errors.length && !t.logs.some(l => /^error/.test(l)), [...t.errors, ...t.logs.filter(l => /^error/.test(l))].slice(0, 3).join(' | '));
@@ -102,6 +102,6 @@ export async function sanur(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await sanur(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await sanur(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

@@ -49,38 +49,45 @@
   family temples (`temple23` to `temple35`, also drawn into the plan map so their yards stay built
   ground), and the penjors, altars and vendor carts along the lanes (`furniture.js` hands them to
   `props`). It is typical layout, not surveyed.
+- **The Island Story is a game of its own, in `web/island/`** (2026-12-26): its page, styles, modules, data, models, manifest and offline
+  copy. It shares no file with the viewer, and a test (`tools/test_web.mjs`) fails if either asks for the other's. Its `js/main.js` opens
+  a town, draws it and hands it to `story.js`; `?town=Kuta` picks the town, `../#denpasar/Kuta` is the way back. `renderer.js`, `worker.js`
+  and the few modules they need were copied when the two were parted and go their own ways: a repair wanted in both is made twice.
+  Bali's districts are the same in both (`build_web_data.py` writes them there too). Unit tests: `node --test tools/test_island.mjs`; in a
+  browser: `node tools/story-play.mjs` and the other suites. Old links (`?story=1`) are sent there. Saves (`mc-story-*`) are untouched.
+  In the notes below a file named without a folder is the game's when the note is about the story.
 - The five people one may play: `cast.js` (who, colours, outfits), `features.js` (each one's face as pushes on a shared
   MakeHuman build, and the numbers the shader paints skin, brows, lips, beard and freckles with), `hair.js` (hair as
   layers grown from their own scalp), `human.js` (clothes) and `headwear.js`. The hairline is written twice, in
   `hair.js` and in the shader (`HEAD_GLSL`, `characters.js`): a unit test keeps the two alike.
 - The neighbours have the same bodies as the five: `tailor.js` makes each in a worker, with a second, lighter list of
   triangles over the same points (`few`) for distance and shadows. Check it in a close picture: a face shows holes first.
-- Who the people without a name are is in `web/js/looks.js`: `KIN` lists the kinds of people one meets in Bali (what they
+- Who the people without a name are is in `web/island/js/looks.js`: `KIN` lists the kinds of people one meets in Bali (what they
   do there, never where they are from), `someone()` draws one from a kind (age, height, build, face, hair, clothes, shoes,
   how they stand and walk), `cast()` the 50 of a town, always the same and no two alike. Each has a body of their own, and
   is an adult. Named people get what their town's file leaves out from `bodied()`.
-- `web/js/crowd.js`: `Population` picks who one meets from the town's cast (weights in `population.kin` of its
+- `web/island/js/crowd.js`: `Population` picks who one meets from the town's cast (weights in `population.kin` of its
   `city.json`), never somebody already in sight; `WARDROBE` holds the outfits of a trade, worn by four different people
   each; a procession is an event of the town's `city.json`. They too are drawn by the crew of `characters.js`: full
   body near, `few` further, `distant()` from 28 m (20 on a phone) to 80 m. The old rigged `man*`/`woman*` files are no
   longer loaded.
 - The story's props come from `node tools/make_models.mjs [names]` (budgets in `prep_asset.mjs`; `close` is for what one
   stands next to: past its budget the simplifier runs and blurs the colours, so stay under it).
-- Island Story: nothing can be walked or ridden through. `web/js/obstacles.js` works out each shape's footprint from its
+- Island Story: nothing can be walked or ridden through. `web/island/js/obstacles.js` works out each shape's footprint from its
   own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
   What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
-- On foot in the Island Story one goes anywhere (`web/js/roam.js`): the ends of the ground are the district's (`story.reach`), not
+- On foot in the Island Story one goes anywhere (`web/island/js/roam.js`): the ends of the ground are the district's (`story.reach`), not
   the town's `area`; what is knee high is stepped on, walls up to 2 m are climbed, one falls off a cliff, wades and swims
   (`wake.js` lays the water's surface over whoever is in it: the flat ground leaves no depth). Houses, trees, stalls and shrines
   still stop one. `story.open` stays the strict rule for people, dogs and placing things; `story.free` is the player's.
 - The pecalang and the kulkul (`kulkul.js`) come for violence only (`VIOLENCE`): never for speed, drink, a fall or a rude word.
-- What one does with others besides talking is in `web/js/together.js` (the round button or F: dance, court, wave, shove, strike;
+- What one does with others besides talking is in `web/island/js/together.js` (the round button or F: dance, court, wave, shove, strike;
   the same menu for whoever is at hand, `whom()`), with `scuffle.js` (a quarrel: words, blows one sees coming, a guard, somebody
   down, a hand up, the two pecalang), `moves.js` (the postures), `hearts.js` (what they answer when courted) and
   `counterpart.js` (whose body is taken meanwhile). Rules to keep: a shove is no violence and sounds no kulkul; a blow does; nobody
   is hit on the ground, near a temple or before a procession; everybody met is grown up (`"young": true` keeps anyone who is not out of all this); elders, people at prayer and people with a real first name
   (`"real": true` in `people.json`) are never quarrelled with; a no to courting stays a no; no blood, nobody dies.
-- The Island Story's interface is one root, `#story-hud`: `web/js/hud.js` says what shows and when, `minimap.js`
+- The Island Story's interface is one root, `#story-hud`: `web/island/js/hud.js` says what shows and when, `minimap.js`
   draws the small round map (its rim is the three gauges), `atlas.js` the large one, `chart.js` the painted town
   both share, `glyphs.js` their signs, `goods-art.js` the things one buys. While one plays there are only the
   crown, the health, the map, the bag and the phone: anything else goes in the menu (`#story-panel`), behind the
@@ -95,40 +102,40 @@
   lens is a `lamp` mover drawn over the dark one. Crowds gather around the places named in `traffic.crowds`
   of a city's look profile (Tokyo, New York, London): `hot` people with a cap of their own in `fill`.
   Pedestrians do not wait for the signals yet.
-- The Island Story's vehicles are drawn by `web/js/rides.js` (`?story=1` only): `scooters.js` and `cars.js` build the types from
+- The Island Story's vehicles are drawn by `web/island/js/rides.js` : `scooters.js` and `cars.js` build the types from
   numbers with `ridekit.js`, in a worker (`ridework.js`), at three levels of detail. No maker's name or design may appear;
   a test checks the names. `riding.js` says which type the n-th vehicle is (saves rely on it: never reorder `TYPES`) and
   puts the rider's hands on the grips.
-- The Island Story (`?story=1`) has code of its own that no other view goes through: `gait.js` (walk and run from measured
+- The Island Story's streets and gestures: `gait.js` (walk and run from measured
   joint curves, feet planted in the world), `gestures.js` (what hands do and hold), `tidy.js` (moves, cuts or leaves out what
   the worker put in a wall, on a road or in something else) and `roads.js` (the streets as one map of distances to the edge,
-  drawn by the ground shader through `field.js`). The reference views must stay identical to the pixel when they change.
+  drawn by the ground shader through `field.js`).
 - The people of the Island Story: `souls.js` says who each one is (trade, temper, ties, what they tell), `lives.js` what
   they do of their own accord among the spots of the town's `scene.json` (Canggu, Sanur and Biaung so far; `story.settled` says that
   people are in their places, or that the town has no spots), `bonds.js` what they think of the visitor (saved), `parley.js`
   finds the words by rules, with no service. `folk.engine` takes any object with `reply({ said, scene, history })`, so
   another engine can be put in later; no key or paid service in this repository. `voice.js` opens the microphone for one
   sentence, only after the visitor agreed, and is off inside the iPhone app. Check with `node tools/story-people.mjs`.
-- Island Story's town life hangs from `web/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
+- Island Story's town life hangs from `web/island/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
   (`table.js`), rides (`hail.js`), errands (`jobs.js`), streets (`streets.js`), all shown in one panel (`drawer.js`).
   Notes and coins are the game's own values, never a real rupiah's; the ride company « Kaki Angin » is made up.
-- **One engine, five towns and a quarter.** What makes a story town itself is in `web/data/cities/<town>/` and nowhere else: `city.json`,
-  `places.json`, `people.json`, `scene.json`, `quests.json` (every field: `web/data/cities/README.md`). `cities.js` loads,
+- **One engine, five towns and a quarter.** What makes a story town itself is in `web/island/data/cities/<town>/` and nowhere else: `city.json`,
+  `places.json`, `people.json`, `scene.json`, `quests.json` (every field: `web/island/data/cities/README.md`). `cities.js` loads,
   checks and assembles them; `town.js` is what any module may ask of the result. No shared module may name a town or someone
   who lives there: a unit test looks. A place is `osm:way/<n>` (the test finds it in the district's data) or `game` (made up).
-  `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs web` plays all but Canggu.
+  `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs` plays all but Canggu.
 - A quarter of a town (Biaung, `of` Sanur) is one more folder there, not another town: `quarters.js` keeps one life in both (`LIFE`:
   purse, friends, body…) and each one's own place, missions and vehicles; no two people of a town and its quarters may share an
-  id. `STORY_QUARTERS` in `main.js` names it. Its ground is made by `/usr/bin/python3 tools/build_story_grounds.py` into
-  `web/data/story/`, out of `index.json`: neither the viewer nor the app lists it. The road between them is each `city.json`'s
-  `ways`; `signs.js` writes its sign. Suite: `node tools/story-biaung.mjs web`.
+  id. `QUARTERS` in the game's `main.js` names it. Its ground is made by `/usr/bin/python3 tools/build_story_grounds.py` into
+  `web/island/data/story/`, out of `index.json`: neither the viewer nor the app lists it. The road between them is each `city.json`'s
+  `ways`; `signs.js` writes its sign. Suite: `node tools/story-biaung.mjs`.
 - An open beach (`coast.breaks`): `breakers.js` draws the waves that stand up, break and climb the sand, in the calm rhythm of its
   own swell; `Coast.shoreline()` is the line they follow. `coast.tone` darkens the sand (Biaung's is volcanic).
   Its code in the ground's and the water's shaders stands behind `SURF` (`forSurf`, `OPEN_BEACH`) and is compiled only for such a
   town: written into everybody's, unused, it cost Canggu 1.5 to 2 ms a frame. Time any addition to those two shaders on Canggu.
 - put.in, the bar of Biaung: `barware.js` has its shapes, modelled by hand. Photos of the place were only looked at: none is in
   the repository. Its round sign is drawn stroke by stroke (`plate`) and shown, as is its name on a surfboard, because
-  `web/data/clearances.json` says `cleared` with a `proof` (the user's word, 2026-12-25); `withSigns` in `models.js` puts plain
+  `web/island/data/clearances.json` says `cleared` with a `proof` (the user's word, 2026-12-25); `withSigns` in `models.js` puts plain
   ones back without it. The first names of its people are agreed to as well; faces, words and stories are made up and stay kind: no
   crime story about anyone there. Noé has the haircut, the dense beard (it must not meet the hair), the sweatshirt, the washed
   jeans and the watch of a photo the user gave for it; the face is not a portrait, and the photo stays out of the repository.
@@ -139,11 +146,11 @@
   `seafront.js` sets the rows out and `tidy.js` keeps what finds room; `promenade.js` runs the joggers and the cyclists, who
   judge what is ahead by the way's direction, never by the turned heading of a bicycle (they got stuck); `bicycle.js` is every
   bicycle of the story, `seaware.js` the shapes, made only in the towns that use them (`needs` in `story.js`: a vehicle whose
-  model the scene does not hold must be asked for there, or it is not drawn). Suite: `node tools/story-sanur.mjs web`.
-- How untidy a story town's streets are comes from its `city.json` (`streets.disorder`), read by `web/js/disorder.js`; how
+  model the scene does not hold must be asked for there, or it is not drawn). Suite: `node tools/story-sanur.mjs`.
+- How untidy a story town's streets are comes from its `city.json` (`streets.disorder`), read by `web/island/js/disorder.js`; how
   many vehicles and passers-by there are, from `streets.traffic`. `streetware.js` has the shapes;
   `roads.js` `mend()` makes the OpenStreetMap lines drivable (low bridges on the ground, near ends joined, streets cut at houses).
-- On foot, a bridge over water is a street between two low walls: for `?story=1` the worker is asked for Bali with `walk` and
+- On foot, a bridge over water is a street between two low walls: the game asks its worker for the town with `walk` and
   answers these bridges as lines (`geo.spans`) instead of drawing them; `tidy.js` builds the walls, in every story town.
   `storyWorld.eaves(x, z)` tells how high the edge of a roof hangs, so that the camera passes under it. Leaves between it and
   whom it follows thin out (`pose.seen` in `story.js`, `uSeen` in `wild.js`). `namePlace` keeps the names over heads off the HUD
@@ -155,7 +162,7 @@
   are filled with, drawn as instances. An open shop is a `room`: one walks in, somebody keeps it, some sit at its tables. The
   shops are typical, with generic names, none is a real business; the streets and their names are OpenStreetMap's. Without a plan
   nothing of this runs.
-- Who is about in a story town's streets comes from the same file (`streets.living`), read by `web/js/streetlife.js`: `places` finds
+- Who is about in a story town's streets comes from the same file (`streets.living`), read by `web/island/js/streetlife.js`: `places` finds
   once, among the stalls, benches and works, where a seller, a customer, a delivery rider, a parking attendant or a mason may
   be and where a scooter may pull in; `Streetlife` then plays only those near the visitor. A town without `living` has none.
 - Hands (2026-12-25): close by, both hands are where what they hold is, for the player and for everybody else. `gestures.js` says what
@@ -168,7 +175,7 @@
   with its longest time; walking off, the other's leaving and a fall end it. `pickup.js` is what an errand's step asks for (`do`, `to`,
   `yaw` in `quests.json`). Being held (a table, a nap) is no engagement: `Watchdog` lets go when no button can. `Story.free` always
   lets one step away from somebody; `squeeze` gets one out of a nook. `traffic.walker` is the player on foot: vehicles stop short.
-  Suite: `node tools/story-hands.mjs web`; the rest is in the unit tests, on the real bodies.
+  Suite: `node tools/story-hands.mjs`; the rest is in the unit tests, on the real bodies.
 - The story's dogs: `dogform.js` models the body, `dogmotion.js` moves it, `kennel.js` draws it with its fur, `doglife.js`
   decides. `Fauna.items()` leaves them out; `items(true)` is for the flat pictures of a town without a 3D stage.
 - The visitor's body in the Island Story: `vitals.js` is the rules alone (hunger, thirst, breath, tiredness, health, fitness,
@@ -176,7 +183,7 @@
   « Ton corps » on J), `physique.js` what training does to the figure (at 0 not a vertex moves). `body.js` is something else: the
   sculpt. The gym is `gymyard.js` (where each machine stands), `gymware.js` (their models), `training.js` (poses; the bar
   follows the palms), `gym.js` (pass, sets, book). A place at a machine is a `gear` spot of `gymAt()`, a movement an act with
-  `train` in `lives.js`. Any new food needs a line in `FOOD`. Suite: `node tools/story-life.mjs web`; never run two at once
+  `train` in `lives.js`. Any new food needs a line in `FOOD`. Suite: `node tools/story-life.mjs`; never run two at once
   beside each other, four 3D browsers make the machine too slow to judge.
 - After changing district files, rebuild the web data: `python3 tools/build_web_data.py`.
 - Seoul and Busan share the shader city code 5 (`CITY_CODE` in `web/js/renderer.js`) and have their own look

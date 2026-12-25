@@ -4,7 +4,7 @@
     python3 tools/make_human.py <folder with base.obj and the four *-young.target files>
 
 Reads MakeHuman 1.x `makehuman/data/3dobjs/base.obj` and `makehuman/data/targets/macrodetails/{asian,caucasian}-
-{male,female}-young.target` (all CC0 1.0, released by Data Collection AB in September 2020; see web/assets/LICENSES.txt).
+{male,female}-young.target` (all CC0 1.0, released by Data Collection AB in September 2020; see web/island/assets/LICENSES.txt).
 Only the mesh and those shape targets are used: not MakeHuman's skeleton, code or textures.
 
 For each of four builds it:
@@ -15,14 +15,14 @@ For each of four builds it:
     ankle fall where the game's skeleton bends;
   - writes metres, standing on y = 0, facing +z.
 
-Writes web/assets/human/human.bin (topology and bones, shared) and web/assets/human/<build>.bin (positions), with
-web/assets/human/human.json saying where the eyes, the mouth and the brows of each build are.
+Writes web/island/assets/human/human.bin (topology and bones, shared) and web/island/assets/human/<build>.bin (positions), with
+web/island/assets/human/human.json saying where the eyes, the mouth and the brows of each build are.
 """
 import json, math, os, struct, sys
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', 'web', 'assets', 'human')
+OUT = os.path.join(HERE, '..', 'web', 'island', 'assets', 'human')
 BUILDS = {'man-asian': 'asian-male-young', 'woman-asian': 'asian-female-young',
           'man-caucasian': 'caucasian-male-young', 'woman-caucasian': 'caucasian-female-young'}
 

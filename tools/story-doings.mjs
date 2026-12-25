@@ -1,5 +1,5 @@
 // What one can do in the village (js/activities.js), in headless Chrome with real keys and clicks. story-play.mjs runs it
-// beside the quests; alone: node tools/story-doings.mjs web
+// beside the quests; alone: node tools/story-doings.mjs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -8,13 +8,13 @@ export async function doings(root, check) {
   const t = await session({ root, mobile: false, width: 640, height: 440, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, p = s.play; return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async code => { await t.key('keyDown', code); await t.key('keyUp', code); await t.sleep(160); };
-  const open = async () => { await t.goto(t.base + '?story=1'); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(400); };
+  const open = async () => { await t.goto(t.base + ''); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(400); };
   const go = async (x, z, yaw = 0) => { await S(`(s.close(), p.stop(), s.s.x = ${x}, s.s.z = ${z}, s.heading = s.cam.yaw = ${yaw}, s.w.redraw(), 1)`); await t.sleep(300); };
   const button = () => t.run('document.getElementById("story-act").hidden ? "" : document.getElementById("story-act").textContent.replace(/^E/, "")');
   const panel = () => t.run('document.getElementById("story-talk").hidden ? "" : document.getElementById("story-talk-text").textContent');
   const choose = words => t.run(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => b.textContent.includes(${JSON.stringify(words)})); b?.click(); return !!b; })()`);
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(400);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(400);
     await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))');
     await open();
     check('every place to do something can be stood on', await S('Object.entries(p.spots).every(([k, q]) => k === "gamelan" ? s.open(q.x + 1, q.z + 1) : s.open(q.x, q.z))'));
@@ -92,7 +92,7 @@ export async function doings(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const results = [];
-  await doings(path.resolve(process.argv[2] || 'web'), (name, ok, more = '') => { results.push([name, !!ok]); console.log((ok ? 'ok   ' : 'FAIL ') + name + (more ? ' — ' + more : '')); });
+  await doings(path.resolve(process.argv[2] || 'web/island'), (name, ok, more = '') => { results.push([name, !!ok]); console.log((ok ? 'ok   ' : 'FAIL ') + name + (more ? ' — ' + more : '')); });
   const failed = results.filter(r => !r[1]);
   console.log(failed.length ? 'FAILED: ' + failed.map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');
   process.exit(failed.length ? 1 : 0);

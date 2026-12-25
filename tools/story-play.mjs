@@ -14,7 +14,7 @@ import { life } from './story-life.mjs';
 import { towns } from './story-towns.mjs';
 import { sanur } from './story-sanur.mjs';
 import { biaung } from './story-biaung.mjs';
-const root = path.resolve(process.argv[2] || 'web');   // the web/ folder to play: run from the worktree
+const root = path.resolve(process.argv[2] || 'web/island');   // the web/ folder to play: run from the worktree
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'story-play-'));   // captures go there, never into the repository
 const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the eleven other suites one by one
 process.chdir(out);
@@ -42,16 +42,14 @@ const state = () => S('{ ...s.s, x: Math.round(s.s.x), z: Math.round(s.s.z) }');
 const press = async code => { await t.key('keyDown', code); await t.key('keyUp', code); await t.sleep(250); };
 const hold = (code, ms) => t.hold(code, ms);
 try {
-  await t.goto(t.base + '?story=1');
+  await t.goto(t.base + '');
   await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
-  await t.goto(t.base + '?story=1');
+  await t.goto(t.base + '');
   const up = await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   await t.sleep(2500);
-  check('story=1 loads Canggu', up && await t.run('metacity.state.district') === 'Canggu', 'district ' + await t.run('metacity.state.district'));
+  check('the game opens in Canggu', up && await t.run('metacity.state.district') === 'Canggu', 'district ' + await t.run('metacity.state.district'));
   check('body has class story', await t.run('document.body.classList.contains("story")'));
-  check('mode buttons hidden, header hidden', await t.run('getComputedStyle(document.getElementById("bottom")).display === "none" && getComputedStyle(document.querySelector("header")).display === "none"'));
-  await t.run('metacity.setMode("drone"); metacity.setMode("street");');
-  check('drone and street refuse in story', await t.run('metacity.state.mode') === 'overview', 'mode ' + await t.run('metacity.state.mode'));
+  check('nothing of the viewer is in the page', await t.run('!["bottom", "labels", "sheet", "about", "partner", "stick-right"].some(id => document.getElementById(id)) && !document.querySelector("header")'));
   check('eight NPCs in the data', (await S('s.crowd.map(n => n.id)')).join() === 'wayan,ayu,made,ketut,putu,nengah,gede,luh');
 
   // ---- walls: run into every nearby building face and check the body never ends inside one
@@ -145,7 +143,7 @@ try {
   await t.shot('story-shots/play-board.png');
   const before = await state();
   await t.run('__story.save()');
-  await t.goto(t.base + '?story=1');
+  await t.goto(t.base + '');
   await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   await t.sleep(1500);
   const after = await state();
@@ -182,7 +180,7 @@ try {
   check('HUD says free walk', await t.run('document.getElementById("story-quest").textContent') === 'Balade libre');
   await t.shot('story-shots/play-finished.png');
   await t.run('__story.save()');
-  await t.goto(t.base + '?story=1');
+  await t.goto(t.base + '');
   await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   await t.sleep(1000);
   check('finished story reloads as finished', (await state()).quest === null);
@@ -194,17 +192,17 @@ try {
   const fresh = await state();
   check('second tap resets everything', fresh.quest === 'subak' && fresh.step === 0 && fresh.done.length === 0 && fresh.gauges.every(g => g === 50), JSON.stringify(fresh.gauges));
   // the first version kept Canggu's save flat under mc-story-v1: it is migrated to mc-story-v2 without deleting v1
-  await t.goto(t.base + '?plain=1');                                     // a page that does not save the story
+  await t.goto(t.base + 'assets/LICENSES.txt');                                     // a page that does not save the story
   await t.sleep(800);
   await t.run('localStorage.removeItem("mc-story-v2"); localStorage.setItem("mc-story-v1", JSON.stringify({ x: -522, z: 40, yaw: -0.82, quest: "warung", step: 1, done: ["subak"], gauges: [51, 52, 53] }))');
-  await t.goto(t.base + '?story=1');
+  await t.goto(t.base + '');
   await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   const old = await state();
   check('an old flat save is migrated to mc-story-v2', old.quest === 'warung' && old.step === 1 && old.gauges.join() === '51,52,53' && await t.run('!!localStorage.getItem("mc-story-v1") && JSON.parse(localStorage.getItem("mc-story-v2")).v === 2'), JSON.stringify([old.quest, old.step, old.gauges]));
   // damaged save falls back to a fresh game
-  await t.goto(t.base + '?plain=1'); await t.sleep(800);
+  await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(800);
   await t.run('localStorage.removeItem("mc-story-v1"); localStorage.setItem("mc-story-v2", "{broken")');
-  await t.goto(t.base + '?story=1');
+  await t.goto(t.base + '');
   await t.until('!!window.__story && !document.getElementById("story").hidden', 90000);
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);
   check('no console output in story mode', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));

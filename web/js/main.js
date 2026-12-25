@@ -16,18 +16,17 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-60';                      // the same name as in sw.js
+const CACHE = 'metacity-web-61';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
-const districtFiles = ({ id, ground = id }) => [`data/${ground}.bin`, `data/${ground}.json`];
+const districtFiles = ({ id }) => [`data/${id}.bin`, `data/${id}.json`];
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
-const STORY = PARAMS.get('story') === '1' && !EMBED;      // Island Story: a walk through a Bali town (js/story.js)
-const STORY_TOWNS = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'];     // the Bali districts that have an Island Story
-const STORY_QUARTERS = { Biaung: 'Sanur' };     // quarters too far to walk to, and the town each belongs to: a ground of their own (data/story/), no district of the viewer
-const TOWN = [...STORY_TOWNS, ...Object.keys(STORY_QUARTERS)].find(t => t.toLowerCase() === (PARAMS.get('town') || '').toLowerCase()) || 'Canggu';   // ?story=1&town=Kuta
-if (STORY) document.body.classList.add('story');
+// the Island Story lives in a folder of its own: an old link to it goes there, and this page does not start
+const LEAVING = PARAMS.get('story') === '1' && !EMBED;
+if (LEAVING) location.replace('island/' + (PARAMS.get('town') ? '?town=' + encodeURIComponent(PARAMS.get('town')) : ''));
+const STORY_TOWNS = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'];     // the districts one may play the Island Story in (island/)
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
 
@@ -58,7 +57,7 @@ let mode = 'overview';
 let dirty = true;
 let selected = -1;             // building index
 let openPlace = null;
-let lost = false, own = null;             // `own`: what the scene of a story town has besides the district's, given again with a new 3D context
+let lost = false;
 let loadToken = 0;
 let traffic = null;
 let trafficDirty = false;      // the simulation moved since the last instance-buffer upload
@@ -83,8 +82,6 @@ const look = { yaw: 0, pitch: 0, zoom: 1 };      // turning one's head, in the d
 const keys = new Set();
 const sticks = { left: { x: 0, y: 0 }, right: { x: 0, y: 0 } };
 let hintTimer = 0, readAt = 0;
-let story = null;              // the Island Story mode, loaded only with ?story=1
-let town = null;               // and its town, from data/cities/ (cities.js)
 
 // ---------------------------------------------------------------------------------- loading
 
@@ -97,11 +94,11 @@ worker.onmessage = event => {
   if (job) error ? job.reject(new Error(error)) : job.resolve(district);
 };
 
-function build(buffer, city, pois, profile, walk = false) {
+function build(buffer, city, pois, profile) {
   return new Promise((resolve, reject) => {
     const id = ++loadToken;
     pending.set(id, { resolve, reject });
-    worker.postMessage({ id, buffer, city, pois, profile, walk }, [buffer]);
+    worker.postMessage({ id, buffer, city, pois, profile }, [buffer]);
   });
 }
 
@@ -137,11 +134,6 @@ function findDistrict(path) {
   return { city, district };
 }
 
-/// The ground of the story: its town's district, or that of a quarter, opened the same way under its town's light.
-function storyGround() {
-  const town = STORY_QUARTERS[TOWN], { city, district } = findDistrict('denpasar/' + (town || TOWN));
-  return { city, district: town ? { ...district, id: TOWN, name: TOWN, ground: 'story/' + TOWN, home: town } : district };
-}
 
 // Partner card: one compact CTA per district, loaded once without delaying the 3D boot.
 async function loadPartners() {
@@ -194,7 +186,7 @@ let loading = 0, lastLoadMs = 0;
 const prefetched = new Set();
 
 function prefetchNext(city, district) {
-  if (!index || !canCache || district.home) return;
+  if (!index || !canCache) return;
   const i = city.districts.indexOf(district);
   let next = city.districts[i + 1];
   if (!next) {
@@ -209,20 +201,6 @@ function prefetchNext(city, district) {
   else setTimeout(run, 1500);
 }
 
-/// The Island Story, in a town with a plan of its streets: pavements along the busy ones (pavement.js), and what stands on
-/// them or before a shop put at their height. Answers the height of the ground with them.
-async function pave(geo, town, land) {
-  const [{ Pavements, lift }, { MAP, mapBox, roadMap }, { keepers }] = await Promise.all([import('./pavement.js'), import('./roads.js'), import('./streetlife.js')]), box = mapBox(town.area);
-  geo.ways = roadMap(geo.lanes, geo.pick, box, MAP, geo.floors);
-  const laid = geo.pavements = new Pavements({ map: geo.ways, box, lanes: geo.lanes, plan: town.plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms, walls: geo.props?.wall || [] });
-  geo.details.push(...laid.meshes(land).map(mesh => ({ ...mesh, flat: true })));
-  for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid, land);
-  geo.wares = { ...geo.wares, ...geo.stock };
-  const bars = geo.rooms.flatMap(r => r.bars.flat()), before = geo.posts || [];
-  geo.posts = new Float32Array(before.length + bars.length); geo.posts.set(before); geo.posts.set(bars, before.length);
-  if (geo.street) geo.street.posts.push(...keepers(geo.rooms, geo.street.rules));
-  return (x, z) => land(x, z) + laid.step(x, z);
-}
 
 async function open(city, district) {
   const ticket = ++loading;
@@ -232,32 +210,20 @@ async function open(city, district) {
   closeSheet();
   progress('Chargement de ' + district.name + '…', 0.15);
   try {
-    const island = STORY && city.id === 'denpasar';
-    const [buffer, meta, cities] = await Promise.all([
+    const [buffer, meta] = await Promise.all([
       fetchChecked(districtFiles(district)[0]).then(r => r.arrayBuffer()),
       fetchChecked(districtFiles(district)[1]).then(r => r.json()),
-      island ? import('./cities.js').then(async m => ({ ...m, town: await m.loadCity(TOWN, path => fetchChecked(path).then(r => r.json())) })) : null,
     ]);
     if (ticket !== loading) return;
     progress('Construction de ' + district.name + '…', 0.55);
     const lookProfile = getLookProfile(city.id, district.id);
-    const plan = cities?.town.plan.length ? await Promise.all([import('./disorder.js'), import('./streetware.js')]).then(([{ reserved }, { STROKES }]) => ({ plan: cities.town.plan, keep: reserved(cities.town), letters: STROKES, area: cities.town.area })) : island;
-    const geo = await build(buffer, city.id, meta.pois, lookProfile, plan);
+    const geo = await build(buffer, city.id, meta.pois, lookProfile);
     if (ticket !== loading) return;
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
     if (ticket !== loading) return;
-    let ground = groundFrom(geo.terrain);
-    if (island) {                                 // on the island walk nothing stands in a wall, and the streets are as untidy as the town's own file says
-      const [{ tidy }, { reserved }] = await Promise.all([import('./tidy.js'), import('./disorder.js')]);
-      town = cities.town;
-      tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines });
-      town.scene.props.push(...geo.rows);
-      if (geo.yards) ground = await pave(geo, town, ground);
-    }
+    const ground = groundFrom(geo.terrain);
     renderer.load(geo, district.mood, city.id, district.id);
-    own = island ? { fields: cities.LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) } : null;
-    Object.assign(renderer.scene, own);
     // A new district starts at the device's sharp target; it must not inherit a degraded
     // resolution/shadow/traffic budget from a heavier district visited just before it.
     quality = TIER.initQ;
@@ -268,7 +234,7 @@ async function open(city, district) {
     avgFrameMs = 14;
     recoveryStreak = 0;
     traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
-                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals, density: island ? town.streets.traffic : null, ranked: !!geo.yards });
+                                       level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals });
     if (geo.park) { geo.park(traffic.items, KINDS); geo.park = null; }
     lastPlanes = null;
     traffic.fill(null, trafficBudget);
@@ -276,8 +242,8 @@ async function open(city, district) {
     current = { city, district, meta, geo, ground, look: lookProfile, grid: makeGrid(geo.pick) };
     lastLoadMs = Math.round(performance.now() - loadStart);
     touched = performance.now();
-    if (!STORY) store.set('mc-last', city.id + '/' + district.id);
-    history.replaceState(null, '', '#' + city.id + '/' + (district.home || district.id));
+    store.set('mc-last', city.id + '/' + district.id);
+    history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
     offerStory(city, district);
@@ -419,13 +385,8 @@ function roofAt(x, z, y) {
 
 const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds() { return current.geo.bounds; } };
 
-/// The Island Story: the shop open to the street that (x, z) is in, or null.
-const roomAt = (x, z) => current.geo.pavements?.room(x, z) || null;
-
 /// Is the point (x, y, z) inside a building's volume?
 function insideVolume(x, y, z) {
-  const room = roomAt(x, z);
-  if (room && y < room.base + room.at[6] - 0.15) return false;
   const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
     if (y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1 && insideRing(x, z, geo.pick, i)) return true;       // on a slope, its walls go down to the ground
@@ -447,84 +408,12 @@ function eachRing(x, z, r, visit) {
   }
 }
 
-/// What the Island Story mode (js/story.js) may ask of the viewer. It draws on its own canvas and never
-/// touches the renderer: the camera pose it computes is read back by cameraPose().
-const storyWorld = {
-  canvas, store, stick: sticks.left,
-  ground: (x, z) => current.ground(x, z),
-  get bounds() { return current.geo.bounds; },
-  solid: (x, z) => buildingAt(x, z) >= 0 && !roomAt(x, z),
-  room: (x, z) => roomAt(x, z),                               // the open shop there, or null (shops.js)
-  /// How high the edge of a roof hangs here, metres in the world; Infinity where none does (bali.js: it reaches 0.8 m past its walls, a little lower than their top).
-  eaves(x, z) { let low = Infinity; for (let k = 0; k < 8; k++) { const i = buildingAt(x + Math.cos(k * Math.PI / 4), z + Math.sin(k * Math.PI / 4)); if (i >= 0) { const { heights, bases } = current.geo.pick; low = Math.min(low, bases[i] + Math.max(2.5, heights[i] * 0.68) - 0.8); } } return low; },
-  inside: insideVolume,
-  eachRing,
-  occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
-  redraw: () => { dirty = true; },
-  get water() { return current.geo.water; },
-  get land() { return current.geo.land; },                    // fields, woods, beaches: outlines for the map (chart.js)
-  sea: (x, z) => seaAt(x, z),
-  ambiance: setAmbiance,
-  renderer: () => renderer,
-  get traffic() { return traffic; },
-  get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
-  get wares() { return current.geo.wares; },                  // what lies about in the streets, by name (disorder.js)
-  get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
-  get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]
-  get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
-  get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: (x, z) => buildingAt(x, z) >= 0, ways: current.geo.ways, pavements: current.geo.pavements }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)
-  get posts() { return current.geo.posts; },                  // the lines on the ground nobody walks through, four numbers each
-  get blooms() { return current.geo.props?.bloom; },
-  get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)
-  stir: () => { trafficDirty = true; dirty = true; },
-  /// The walled temple grounds, as rings of [x, z]: the only outlines without a height.
-  yards() {
-    const { heights, starts, coords } = current.geo.pick, out = [];
-    for (let i = 0; i < heights.length; i++) if (!(heights[i] > 0)) out.push(Array.from({ length: starts[i + 1] - starts[i] }, (_, k) => [coords[(starts[i] + k) * 2], coords[(starts[i] + k) * 2 + 1]]));
-    return out;
-  },
-  wide: () => canvas.clientWidth >= canvas.clientHeight,     // as matrices() picks the lens
-};
 
-/// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
-function seaAt(x, z) {
-  const { points, rings } = current.geo.water;
-  let inside = false;
-  for (let r = 0; r < rings.length; r++) {
-    for (let k = rings[r], e = r + 1 < rings.length ? rings[r + 1] : points.length / 2, j = e - 1; k < e; j = k++) {
-      const xi = points[k * 2], zi = points[k * 2 + 1], xj = points[j * 2], zj = points[j * 2 + 1];
-      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
-    }
-  }
-  return inside;
-}
 
-/// Hands the view to the Island Story: a town, on foot, the drone and street modes switched off.
-async function startStory() {
-  const fade = $('story-fade');
-  if (fade) { fade.hidden = false; fade.offsetHeight; fade.classList.add('active'); }
-  try {
-    const [{ Story }, clearances] = await Promise.all([import('./story.js'),
-      fetchChecked('data/clearances.json').then(r => r.json()).catch(() => null)]);       // without it, no real brand
-    storyWorld.clearances = clearances;
-    flight = null;
-    modeBlend = null;
-    story = new Story(storyWorld, town);
-    dirty = true;
-    // Brief wait so the initial 3D frame / stage setup settles behind the black fade.
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  } finally {
-    if (fade) {
-      fade.classList.remove('active');
-      setTimeout(() => { fade.hidden = true; }, 320);
-    }
-  }
-}
 
 // ---------------------------------------------------------------------------------- camera
 
 function cameraPose() {
-  if (story) return story.pose;
   if (piloting) return dronePose(drone, view, look, world, canvas.clientWidth / Math.max(1, canvas.clientHeight));
   if (mode === 'street') {
     const eye = [street.x, current.ground(street.x, street.z) + 1.75, street.z];
@@ -543,7 +432,7 @@ function matrices() {
   const inside = piloting && view !== 'chase';
   // flying fast widens the view
   const fov = (piloting ? (inside ? (tall ? 86 : 66) : (tall ? 62 : 50)) + drone.speed * (inside ? 0.13 : 0.22)
-    : story ? (tall ? 64 : 60) : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
+    : mode === 'street' ? 72 : tall ? 54 : 42) * Math.PI / 180;
   let { eye, target, up } = cameraPose();
   if (modeBlend) {
     const t = ease(clamp((performance.now() - modeBlend.start) / modeBlend.length, 0, 1));
@@ -552,8 +441,8 @@ function matrices() {
     target = lerp3(modeBlend.fromTarget, target);
     if (t >= 1) modeBlend = null;
   }
-  const near = story ? (story.pose?.near || 0.4) : piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
-  const far = story ? 6000 : piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
+  const near = piloting ? 0.6 : mode === 'street' ? 0.5 : clamp(orbit.dist * 0.015, 1, 40);
+  const far = piloting ? 12000 : mode === 'street' ? 6000 : orbit.dist * 7 + 7000;
   const looking = lookAt(eye, target, up);
   const viewProj = multiply(perspective(fov, aspect, near, far), looking);
   // the cabin around the visitor is centimetres away: it gets its own lens
@@ -669,15 +558,14 @@ function arrive() {
 
 /// The button that opens the Island Story, shown only on a Bali district that has one (not inside the iOS app, which has its own).
 function offerStory(city, district) {
-  const town = city.id === 'denpasar' && !STORY && !EMBED && STORY_TOWNS.includes(district.id) ? district.id : null;
+  const town = city.id === 'denpasar' && !EMBED && STORY_TOWNS.includes(district.id) ? district.id : null;
   $('story-go').hidden = !town;
   if (!town) return;
-  $('story-go').href = '?story=1&town=' + town;
+  $('story-go').href = 'island/?town=' + town;
   $('story-go').querySelector('span').textContent = 'Jouer à ' + town;
 }
 
 function setMode(next, silent) {
-  if (STORY && next !== 'overview') return;                // no drone, no street, no places on the island walk
   const previous = mode;
   if (piloting && next === 'drone' && !silent) return;       // already at the controls
   const fromPose = current && !silent ? cameraPose() : null;
@@ -1034,8 +922,7 @@ function applyBudget(frameMs) {
 }
 
 function resize() {
-  const q = quality * (story ? story.drunk.coarse : 1);           // a blurred picture needs fewer points, which pays for the blur
-  const w = Math.round(canvas.clientWidth * q), h = Math.round(canvas.clientHeight * q);
+  const w = Math.round(canvas.clientWidth * quality), h = Math.round(canvas.clientHeight * quality);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -1072,9 +959,6 @@ function frame(now) {
   }
   if (pointers.size > 0) fast = true;
   if (walking) { stepWalk(dt); moving = true; }
-  const played = story && story.step(dt, now);
-  if (played === 'alive') touched = now;
-  else if (played) { moving = true; fast = true; }
   if (piloting) {
     const input = controls(), busy = drone.busy(input);
     drone.step(dt, input, world);
@@ -1115,13 +999,12 @@ function draw(relabel = true, fast = false) {
   const { viewProj, eye, inside } = matrices();
   const planes = frustum(viewProj);
   lastPlanes = planes;
-  const street_ = mode === 'street' || !!story;          // on foot: the island walk sees the street's way
+  const street_ = mode === 'street';
   const height = piloting ? drone.y - current.ground(drone.x, drone.z) : 0;
   const highlight = selected >= 0 ? Array.from(current.geo.pick.ranges.subarray(selected * 3, selected * 3 + 3)) : null;
   // close up, sharpen the shadows where the visitor is looking; reduce distant shadows during fast motion
   const near = shadowLevel < 1 ? null : piloting
     ? (height < 170 ? { x: drone.x + drone.heading[0] * 60, z: drone.z + drone.heading[1] * 60, radius: clamp(height * 2 + 130, 170, 420) } : null)
-    : story ? { x: story.x, z: story.z, radius: 170 }
     : street_ ? { x: street.x + Math.sin(street.yaw) * 70, z: street.z - Math.cos(street.yaw) * 70, radius: 170 }
     : orbit.dist < 620 ? { x: orbit.x, z: orbit.z, radius: clamp(orbit.dist * 0.7, 170, 420) } : null;
   if (near) near.y = current.ground(near.x, near.z);
@@ -1140,8 +1023,7 @@ function draw(relabel = true, fast = false) {
     fogRange: (piloting ? 2000 + height * 6 : street_ ? 800 : orbit.dist * 2.4 + 1200) * (atmo?.fogRange ?? 1),
     highlight, drone: piloting ? droneFrame(inside) : null,
   });
-  if (story) story.paint(viewProj, eye);
-  else if (relabel) placeLabels(viewProj, eye);
+  if (relabel) placeLabels(viewProj, eye);
   $('needle').style.transform = `rotate(${piloting ? -drone.yaw : street_ ? -street.yaw : orbit.azimuth}rad)`;
 }
 
@@ -1176,7 +1058,6 @@ function pan(dx, dy) {
 }
 
 function zoom(factor) {
-  if (story) { story.zoom(factor); dirty = true; return; }
   if (mode === 'street') return;
   if (piloting) { look.zoom = clamp(look.zoom * factor, 0.5, 4); dirty = true; return; }
   orbit.dist = clamp(orbit.dist * factor, 70, 4200);
@@ -1184,7 +1065,6 @@ function zoom(factor) {
 }
 
 function tap(x, y) {
-  if (story) return;                               // the walk has no cards to open
   const { origin, dir } = rayThrough(x, y);
   const { hit, distance } = castRay(origin, dir);
   const ground = groundHit(origin, dir);
@@ -1240,7 +1120,7 @@ canvas.addEventListener('pointermove', event => {
     const before = { d: Math.hypot(a.x - b.x, a.y - b.y), angle: Math.atan2(b.y - a.y, b.x - a.x) };
     point.x = event.clientX; point.y = event.clientY;
     const d = Math.hypot(a.x - b.x, a.y - b.y), angle = Math.atan2(b.y - a.y, b.x - a.x);
-    if ((piloting || story) && before.d > 10 && d > 10) zoom(before.d / d);
+    if (piloting && before.d > 10 && d > 10) zoom(before.d / d);
     else if (mode !== 'street' && before.d > 10 && d > 10) {
       zoom(before.d / d);
       let turn = angle - before.angle;
@@ -1259,8 +1139,6 @@ canvas.addEventListener('pointermove', event => {
     const way = view === 'chase' ? 1 : -1;
     look.yaw += dx * 0.005 * way;
     look.pitch = clamp(look.pitch + dy * 0.0035, -1, 1.2);
-  } else if (story) {
-    story.drag(dx, dy);
   } else if (mode === 'street') {
     street.yaw -= dx * 0.0045;
     street.pitch = clamp(street.pitch + dy * 0.0035, -0.6, 1.25);
@@ -1352,7 +1230,6 @@ canvas.addEventListener('webglcontextrestored', () => {
   lost = false;
   if (current) {
     renderer.load(current.geo, current.district.mood, current.city.id, current.district.id);
-    if (own) { Object.assign(renderer.scene, own); renderer.setAmbiance(ambiance); }
     renderer.setTraffic(traffic);
   }
   dirty = true;
@@ -1363,7 +1240,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Browser back/forward and manually edited deep links change the hash without a reload.
 window.addEventListener('hashchange', () => {
-  if (!index || !current || piloting || STORY || !location.hash) return;
+  if (!index || !current || piloting || !location.hash) return;
   const [cityId, districtId] = location.hash.replace(/^#/, '').split('/');
   const city = index.cities.find(c => c.id === cityId);
   const district = city?.districts.find(d => d.id === districtId);
@@ -1547,7 +1424,6 @@ if ('serviceWorker' in navigator && canCache) {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return;
     reloading = true;
-    try { story?.save(); } catch { /* ignore save error on reload */ }
     location.reload();
   });
   navigator.serviceWorker.register('sw.js')
@@ -1558,6 +1434,7 @@ if ('serviceWorker' in navigator && canCache) {
 }
 
 (async () => {
+  if (LEAVING) return;
   try {
     renderer = new Renderer(canvas, TIER);
     renderer.goldenHour = goldenHour;
@@ -1577,9 +1454,8 @@ if ('serviceWorker' in navigator && canCache) {
     return;
   }
   const startPath = PARAMS.has('city') || PARAMS.has('district') ? '' : location.hash || store.get('mc-last') || 'tokyo/Shibuya';
-  const { city, district } = STORY ? storyGround() : findDistrict(startPath);
+  const { city, district } = findDistrict(startPath);
   await open(city, district);
-  if (STORY && current) await startStory().catch(error => console.error(error));
 })();
 
 // inside the app, the native header already names the district: the instruments take that corner

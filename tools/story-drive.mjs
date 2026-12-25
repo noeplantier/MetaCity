@@ -1,6 +1,6 @@
 // The vehicles of the Island Story in headless Chrome, played with real keys: getting on and off each of the six, where they
 // are left, their fuel, the temple's ground, the people in the way. story-play.mjs runs it beside the quests;
-// alone: node tools/story-drive.mjs web
+// alone: node tools/story-drive.mjs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -11,7 +11,7 @@ export async function drives(root, check) {
   const t = await session({ root, mobile: false, width: 800, height: 520, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, d = s.drive; return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async code => { await t.key('keyDown', code); await t.key('keyUp', code); };
-  const open = async () => { await t.goto(t.base + '?story=1'); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(500); };
+  const open = async () => { await t.goto(t.base + ''); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(500); };
   const button = () => t.run('document.getElementById("story-act").hidden ? "" : document.getElementById("story-act").querySelector("span").textContent');
   const riding = () => S('d.riding && !d.moment ? d.riding.id : null');
   const stand = (id, away) => S(`(() => {
@@ -24,7 +24,7 @@ export async function drives(root, check) {
   })()`);
   const put = (id, x, z, h, v = 0) => S(`Object.assign(d.fleet.get('${id}').m, { x: ${x}, z: ${z}, h: ${h}, v: ${v}, stun: 0 }) && 1`);
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(500);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(500);
     await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');
     await open();
     const cast = await S(`(() => {
@@ -106,6 +106,6 @@ export async function drives(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await drives(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await drives(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exitCode = bad ? 1 : 0;
 }

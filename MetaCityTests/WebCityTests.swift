@@ -46,22 +46,25 @@ final class WebCityTests: XCTestCase {
     func testTheStoryOpensInCangguAndIsToldApartFromTheDistrictPage() throws {
         let story = try XCTUnwrap(web.storyURL)
         XCTAssertEqual(web.path(for: WebCity.storyDistrictId), "denpasar/Canggu")
-        XCTAssertEqual(story.fragment, "denpasar/Canggu")
+        XCTAssertEqual(story.query, "town=Canggu")
         XCTAssertTrue(WebCity.isStory(story))
-        XCTAssertEqual(web.file(for: story)?.lastPathComponent, "index.html", "the query must not change the file served")
-        // Quitting is the page going back to its own address: that one is not the story.
-        let quit = try XCTUnwrap(URL(string: "\(WebCity.scheme)://app/index.html#denpasar/Canggu"))
+        XCTAssertTrue(web.file(for: story)?.path.hasSuffix("web/island/index.html") == true, "the query must not change the file served")
+        // The road to another town stays in the game.
+        XCTAssertTrue(WebCity.isStory(try XCTUnwrap(URL(string: "?town=Biaung", relativeTo: story)?.absoluteURL)))
+        // Quitting is the page going back to the viewer, as js/story.js writes it: that one is not the story.
+        let quit = try XCTUnwrap(URL(string: "../#denpasar/Canggu", relativeTo: story)?.absoluteURL)
         XCTAssertFalse(WebCity.isStory(quit))
+        XCTAssertEqual(web.file(for: quit)?.lastPathComponent, "index.html")
         XCTAssertFalse(WebCity.isStory(try XCTUnwrap(web.pageURL(for: "Canggu"))))
-        XCTAssertFalse(WebCity.isStory(try XCTUnwrap(URL(string: "\(WebCity.scheme)://app/index.html?story=0"))))
+        XCTAssertFalse(WebCity.isStory(try XCTUnwrap(URL(string: "\(WebCity.scheme)://app/index.html?story=1"))), "an old address is the viewer's")
     }
 
     func testTheStoryShipsItsFilesInTheApp() throws {
-        for name in ["js/story.js", "js/story-data.js", "index.html", "sw.js"] {
+        for name in ["island/js/main.js", "island/js/story.js", "island/index.html", "island/data/Canggu.bin"] {
             let file = try XCTUnwrap(web.file(for: XCTUnwrap(URL(string: "\(WebCity.scheme)://app/\(name)"))))
             XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), name)
         }
-        let page = try String(contentsOf: XCTUnwrap(web.root).appendingPathComponent("index.html"), encoding: .utf8)
+        let page = try String(contentsOf: XCTUnwrap(web.root).appendingPathComponent("island/index.html"), encoding: .utf8)
         for part in ["id=\"story\"", "id=\"story-quit\"", "id=\"story-talk\""] {
             XCTAssertTrue(page.contains(part), part)
         }

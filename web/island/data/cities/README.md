@@ -1,12 +1,12 @@
 # The towns of the Island Story
 
 One engine plays every town. What makes a town itself is in its own folder here, five JSON files, and nowhere in the code:
-`web/js/cities.js` reads them, checks them (`check`) and puts them together (`assemble`). A town that breaks a rule says so in
-the console, and `node tools/test_web.mjs` fails.
+`web/island/js/cities.js` reads them, checks them (`check`) and puts them together (`assemble`). A town that breaks a rule says so in
+the console, and `node --test tools/test_island.mjs` fails.
 
-The houses, streets, trees, water and relief are **not** here. They are the district's own (`web/data/<Town>.bin`, built from
+The houses, streets, trees, water and relief are **not** here. They are the district's own (`web/island/data/<Town>.bin`, built from
 OpenStreetMap by `tools/build_web_data.py`), the same as in the viewer. A quarter too far from its town to walk to has a ground
-that only the story opens (`web/data/story/<Quarter>.bin`, built by `tools/build_story_grounds.py`): see “A quarter of a town”.
+that only the story opens (`web/island/data/story/<Quarter>.bin`, built by `tools/build_story_grounds.py`): see “A quarter of a town”.
 
 Coordinates are metres from the district's anchor: `x` to the east, `z` to the **south**. A heading is in radians, 0 to the
 north, a quarter turn (1.57) to the east.
@@ -22,8 +22,8 @@ north, a quarter turn (1.57) to the east.
 
 ## city.json
 
-- `id`, `name`: the district (`web/data/<id>.bin`), and what people call it; `short`, for the header, when that is too long there.
-- `area` `{minX, maxX, minZ, maxZ}`: the town's own part: where its people, its places and its best map are. The player goes past it, to the end of all the ground that is drawn (`web/js/roam.js`). `start` `{x, z, yaw}`: where one arrives.
+- `id`, `name`: the district (`web/island/data/<id>.bin`), and what people call it; `short`, for the header, when that is too long there.
+- `area` `{minX, maxX, minZ, maxZ}`: the town's own part: where its people, its places and its best map are. The player goes past it, to the end of all the ground that is drawn (`web/island/js/roam.js`). `start` `{x, z, yaw}`: where one arrives.
 - `coast`, left out in a town that has no sea in its area: `faces` (`west`, `southwest`, `south`, `southeast`, `east`,
   `northeast`, `north` or `northwest`: where the open sea is; the sun sets over a western one), `surf` (metres of foam nobody walks in), `sand` (metres of beach), and either `sea`
   `[x, z]`, one point of the open water (the shore is then found in the district's own water, rivers left out), or `line`, a
@@ -32,7 +32,7 @@ north, a quarter turn (1.57) to the east.
     lagoon. Left out, the swell comes in to the beach. `tone`: the colour of the sand.
   - `piers`: groynes one walks out on, each a line of points. No boat goes through one.
   - `breaks`, 20 to 60 metres, for an open beach (never with a `reef`): that far out the waves stand up, then break and climb
-    the sand (`web/js/breakers.js`). `river`: water that is nowhere further than this many metres from a bank is a river, not the
+    the sand (`web/island/js/breakers.js`). `river`: water that is nowhere further than this many metres from a bank is a river, not the
     sea, when the shore is looked for.
 - `of`, `ways`: a quarter and the roads between quarters, told below.
 - `beach`: what the district's own beach has too much of. `none`, the names left out (`boards`, `surfer`, `rider`, `jukung`…),
@@ -45,15 +45,15 @@ north, a quarter turn (1.57) to the east.
 - `streets`: every number must be there, and none that nobody reads.
   - `traffic` (1 is what the length of the streets calls for): `vehicles`, `parked`, `people`.
   - `disorder`: `scooterTurn`, `scooterStray`, `vehicleIrregularity`, `stallGoods`, `merchandise`, `petrol`, `gatePaving`,
-    `construction`, `furniture`, `banners`, `litter`: told one by one at the top of `web/js/disorder.js`.
+    `construction`, `furniture`, `banners`, `litter`: told one by one at the top of `web/island/js/disorder.js`.
   - `living`: `dogs`, `sellers`, `stools`, `benches`, `talkers`, `riders`, `attendants`, `workers`, `walkers`, `crossings`,
-    `calls`, `evening`: told at the top of `web/js/streetlife.js`.
+    `calls`, `evening`: told at the top of `web/island/js/streetlife.js`.
   - `plan`, only where the streets are told apart (Canggu): for each rank (`main`, `shops`, `beach`, `lane`, `gang`), `names`
     of its streets, `pavement` (metres, 2.5 at most, none when left out) and `shops` (the share of its open frontage that has
     some). `python3 tools/story_streets.py` writes the lines of those streets into `streets.json`, from the district's own
-    data: run it again after changing the names. The width of each rank is in `web/js/roads.js`.
+    data: run it again after changing the names. The width of each rank is in `web/island/js/roads.js`.
 - `population`: `visitors`, their share among the strangers of the streets, in tenths; `kin`, how many of each kind of people
-  one meets there (ids of `KIN` in `web/js/looks.js`, a weight for each, the usual one when left out); `most`, how many
+  one meets there (ids of `KIN` in `web/island/js/looks.js`, a weight for each, the usual one when left out); `most`, how many
   different people the town has (20 to 80, 50 when left out).
 - `events` `[{id, name, when: [skies], procession?}]`. A `procession` has `path`, `porters`, `gap`, `speed`.
 
@@ -73,8 +73,8 @@ north, a quarter turn (1.57) to the east.
 - `shown`: where one is told of it: `talk` (people one asks), `phone` (destinations), `map`.
 - `haunt` `{name, r}` (and `x`, `z` when it is not the place's own point): regulars go there, and `name` says so: « au marché ».
 - `store`: `keeper` (someone of `people.json`), `what`, `text`, `r` and `label` (0: no counter to walk up to), `dear` (1 is
-  the usual price), `goods` (ids of `GOODS` in `web/js/economy.js`), `clothes` (`all`, or a list), `sign`, `staff`, `coach`,
-  `menu` (ids of `SERVED` in `web/js/stores.js`: the card of a house that has its own).
+  the usual price), `goods` (ids of `GOODS` in `web/island/js/economy.js`), `clothes` (`all`, or a list), `sign`, `staff`, `coach`,
+  `menu` (ids of `SERVED` in `web/island/js/stores.js`: the card of a house that has its own).
 
 `errands` `[[from, to, what, giver, taker]]`: parcels to carry between two places.
 `vehicles` `{id: [type, x, z, yaw, paint, more]}`: `bike`, `scooter`, `jukung`, `kayak` or `speedboat`. The ids are kept in the
@@ -87,7 +87,7 @@ metres between it and where people stand, or the button will speak to them inste
   fro); `tone`, their body and clothes (`role` gives the gestures: elder, vendor, guide, youth, fisher, shaper or leader;
   `pattern` the cloth: batik or poleng); `ambient`, two lines said in passing; `talk`, what a tap on them opens; `soul`, who
   they are when one talks freely: `job`, `does`, `from`, `temper` `[warm, calm, curious, busy]`, `likes`, `bores`, `ties`
-  `{id: [relation, how close, what they say of them]}`, `about` `{subject: line}` (subjects: `SUBJECTS` in `web/js/souls.js`).
+  `{id: [relation, how close, what they say of them]}`, `about` `{subject: line}` (subjects: `SUBJECTS` in `web/island/js/souls.js`).
   Some also have `introduces`, ids of people whose names one learns on meeting them (one calls the others by what they do until
   they say their name), `gauge` (0 parahyangan, 1 pawongan, 2 palemahan: what they judge by), `shop` `{goods, dear, zone, hello}`,
   `fuel` `{reach, boat, out}`, `thanks` (`temple`: one gives for the temple instead of a tip, `none`: neither) and
@@ -97,7 +97,7 @@ metres between it and where people stand, or the button will speak to them inste
   colours, `gear`, `old`: what is their own on that outfit), and the same fields as a `soul`. With `own: true`, `wear` may say
   much more, for someone known from afar: skin, eyes, hair (`crop`, clipped at the sides…), beard (`thick`, a dense one…),
   glasses, hat and its brim, chain, flower, print, `sweat` for a sweatshirt, `denim` for washed jeans, `watch` (the colour of its
-  strap), `shape` `{fat, muscle}`, `tall`… (`OWN` in `web/js/cities.js`).
+  strap), `shape` `{fat, muscle}`, `tall`… (`OWN` in `web/island/js/cities.js`).
 - `extras`: people of the scenery, who do not move. `experts` `{subject: id}`: who to send a question to.
 - `sayings`: what anyone here answers: `where`, `price`, `hungry`, `eaten`, `advice` `{day, golden, evening, dawn}`, `clothes`;
   `host` and `hostEaten` for who keeps the warung. In a town with no warung, `feeds` is the neighbour who sells something to eat.
@@ -105,18 +105,18 @@ metres between it and where people stand, or the button will speak to them inste
 
 Give `"real": true` to whoever carries the first name of somebody real: they talk, dance and laugh, and are never part of a fight.
 Nobody here is anyone real, and nobody stands for a nation. The house and the regulars of put.in (Biaung) carry the first names of
-people who agreed to it (`web/data/clearances.json`); their faces, words, habits and stories are made up. One of them has the
+people who agreed to it (`web/island/data/clearances.json`); their faces, words, habits and stories are made up. One of them has the
 haircut, the beard and the clothes of a photo given for that: the face is the game's own, and the photo is not in the repository.
 
 ## scene.json
 
 - `sets` `[{place, things: [[model, x, z, yaw, accent, more]]}]`: what stands there. `@stall` and `@gym` are kits
-  (`web/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves. `more` may
-  also have `y` (metres off the ground), `scale`, `text` (what a `road_sign` says, in capitals: `web/js/signs.js`) and `sign`, an
-  id of `web/data/clearances.json`: the house's real sign (`<model>_own`) only once it is cleared there, a plain one until then.
+  (`web/island/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves. `more` may
+  also have `y` (metres off the ground), `scale`, `text` (what a `road_sign` says, in capitals: `web/island/js/signs.js`) and `sign`, an
+  id of `web/island/data/clearances.json`: the house's real sign (`<model>_own`) only once it is cleared there, a plain one until then.
   `palm`, `frangipani`, `ketapang` and `palem` grow where they are put, even in a clearing.
 - `spots` `[[place or places, what one may do, x, z, facing, more]]`: where regulars settle. `@@stools`, `@@gym` and `@@seats`
-  (every seat of the furniture within that place's `haunt`: `SEATS` in `web/js/kits.js`) are ready made. `more`: `who`, the only
+  (every seat of the furniture within that place's `haunt`: `SEATS` in `web/island/js/kits.js`) are ready made. `more`: `who`, the only
   ones it is for; `seat`, how high one sits; for a seat one may eat at, `top` (the height of the table or counter before it) and
   `reach`, or `board` `[x, z, height]`, the low table beside it; `back`, how far one leans back, in radians; `label`, what the
   button says; `me` and `they`, what one says of it. A town without spots has no regulars; it is played all the same.
@@ -124,7 +124,7 @@ haircut, the beard and the clothes of a photo given for that: the face is the ga
 - `rows`: what the town sets out along a line, as one plants trees or draws boats up: `what` (a model, a plant, or several to
   take turns), `along` (a line, or its name) and `span` (from and to, in metres of it), `every`, `aside` (metres to its right,
   from and to; negative to its left), `turn`, `loose`, `gaps`, `size`, `paint`, `room`, `afloat`, `over`: told at `setOut` in
-  `web/js/seafront.js`. What would stand in a house, on a way or in another thing is left out.
+  `web/island/js/seafront.js`. What would stand in a house, on a way or in another thing is left out.
 - `promenade` `{line, wide, bikes, runners}`: who rides and runs along one of the `lines`: how many by day, in the low sun and
   in the evening.
 - `clearings` `[[x, z, r]]`: kept free of trees and street things. `sacred` `[{x, z, hw, hd}]`: no vehicle, no fight.
@@ -134,7 +134,7 @@ haircut, the beard and the clothes of a photo given for that: the face is the ga
 
 A list of three missions or more: `id`, `title`, `giver`, `hint`, `reward`, `thanks`, `after`, `harmony` (how the three gauges
 move), `pay` for a paid errand, two or three `steps` (`talk`, `goto`, `photo` or `return`, each with a `target`) and one
-`choice` at the end. `checkQuests` in `web/js/story-quests.js` says what each needs.
+`choice` at the end. `checkQuests` in `web/island/js/story-quests.js` says what each needs.
 
 ## names.json
 
@@ -145,7 +145,7 @@ district's data. Do not write one by hand.
 ## A quarter of a town
 
 A quarter is one more folder, with the same files, for a part of a town that is too far to walk to. Its `city.json` says
-which town it is `of`; one leads one life in all of them (purse, friends, health, own scooter: `LIFE` in `web/js/quarters.js`),
+which town it is `of`; one leads one life in all of them (purse, friends, health, own scooter: `LIFE` in `web/island/js/quarters.js`),
 while each keeps where one stands in it, its missions and its vehicles. So nobody may have the id of somebody of another quarter.
 
 `ways` `[{to, name, by, km, x, z, r, there}]`, in both `city.json`s: the road out begins `r` metres around `x`, `z`; it is `km`
@@ -159,4 +159,4 @@ Its ground: `python3 tools/build_story_grounds.py` (what it reads is told at its
 
 1. Its district must be in `web/data/` (`tools/build_web_data.py`).
 2. Make the folder and its five files, then `python3 tools/story_names.py <town>` for the names; put its id in `STORY_TOWNS` (`web/js/main.js`) and its files in `SHELL` (`web/sw.js`).
-3. `node tools/test_web.mjs` says what is wrong, then `node tools/story-towns.mjs web` plays it once it has a line there.
+3. `node tools/test_web.mjs` says what is wrong, then `node tools/story-towns.mjs` plays it once it has a line there.

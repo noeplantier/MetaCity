@@ -1,6 +1,6 @@
 // Money and the three gauges of the Island Story in headless Chrome, played with real keys and clicks: the cash machine,
 // buying and bargaining, tips and gifts, the wheel, what is saved. story-play.mjs runs it beside the quests;
-// alone: node tools/story-market.mjs web
+// alone: node tools/story-market.mjs
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -9,7 +9,7 @@ export async function markets(root, check) {
   const t = await session({ root, mobile: true, width: 390, height: 700, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, e = s.bazaar.eco; return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async code => { await t.key('keyDown', code); await t.key('keyUp', code); await t.sleep(200); };
-  const open = async () => { await t.goto(t.base + '?story=1'); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(500); };
+  const open = async () => { await t.goto(t.base + ''); await t.until('!!window.__story && !!__story.stage?.ready', 90000); await t.sleep(500); };
   const text = id => t.run(`document.getElementById('${id}').textContent`);
   const said = () => text('story-talk-text');
   const options = () => t.run('[...document.querySelectorAll("#story-talk-choices button")].map(b => b.textContent).join("|")');
@@ -22,7 +22,7 @@ export async function markets(root, check) {
   };
   const cash = v => S(`(e.s.rp = ${v}, 1)`);
   try {
-    await t.goto(t.base + '?plain=1'); await t.sleep(500);
+    await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(500);
     await t.run('localStorage.removeItem("mc-story-v2"); localStorage.setItem("mc-story-v1", JSON.stringify({ x: -522, z: 40, yaw: -0.82, quest: "planche", step: 0, done: ["subak", "warung"], gauges: [51, 52, 53] }))');
     await open();
     const old = await S('s.s');
@@ -102,6 +102,6 @@ export async function markets(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await markets(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await markets(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exitCode = bad ? 1 : 0;
 }

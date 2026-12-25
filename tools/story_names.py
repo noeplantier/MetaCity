@@ -5,7 +5,7 @@
     python3 tools/story_names.py canggu     one
 
 Reads the names the district's own data keeps (MetaCity/Resources/Districts/<Town>.json, or tools/story_grounds/ for a quarter),
-which come from OpenStreetMap, and writes web/data/cities/<town>/names.json: [[name, class, [x, z, x, z, ...]], ...], in metres,
+which come from OpenStreetMap, and writes web/island/data/cities/<town>/names.json: [[name, class, [x, z, x, z, ...]], ...], in metres,
 class 3 for a road that carries through traffic, 2 for a street, 1 for a lane or a path. Nothing is fetched, nothing is made up.
 """
 import json
@@ -14,7 +14,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CITIES = ROOT / 'web' / 'data' / 'cities'
+CITIES = ROOT / 'web' / 'island' / 'data' / 'cities'
 MARGIN = 160                                            # metres past the area one plays in: as far as the map is painted
 SHORT = 45                                              # metres: a name needs that much street to be written on
 CLASS = {**dict.fromkeys(['motorway', 'trunk', 'primary', 'secondary', 'tertiary'], 3), **dict.fromkeys(['residential', 'unclassified', 'living_street'], 2)}

@@ -19,9 +19,9 @@ export async function people(root, check) {
     if (press) { await t.hold('KeyE', 40); await t.sleep(250); }
   };
   try {
-    await t.goto(t.base + '?story=1&town=Canggu');
+    await t.goto(t.base + '?town=Canggu');
     await R('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2"); localStorage.removeItem("mc-story-voice")');
-    await t.goto(t.base + '?story=1&town=Canggu');
+    await t.goto(t.base + '?town=Canggu');
     const up = await t.until('!!window.__story?.lives', 60000);
     check('people: the town is lived in', up && await R('__story.lives.people.length') === 28, await R('__story.lives?.people.length') + ' people');
     check('people: every place where one may be is within reach', await R('__story.lives.spots.every(s => { const p = s.fixed ? null : __story.lives.stand(s); return !p || __story.open(p.x, p.z); })'));
@@ -90,10 +90,10 @@ export async function people(root, check) {
     check('street: dogs lie about in the town, none of them on the carriageway', await R(`(() => { const s = __story, p = s.fauna.pack; return p.length > 15 && p.filter(d => d.placed).every(d => !['sleep', 'lie'].includes(d.act) || !(s.kerb(d.x, d.z) > 0)); })()`), await R(`(() => { const s = __story; return s.fauna.pack.length + ' dogs ' + JSON.stringify(s.fauna.pack.filter(d => d.placed && s.kerb(d.x, d.z) > 0).map(d => [d.act, +s.kerb(d.x, d.z).toFixed(2), +d.x.toFixed(1), +d.z.toFixed(1)])); })()`));
 
     // ---- kept, and gone
-    await R('__story.save()'); await t.goto(t.base + '?story=1&town=Canggu'); await t.until('!!window.__story?.lives', 60000);
+    await R('__story.save()'); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.lives', 60000);
     check('people: they remember after a reload', await R(`__story.s.social.me.name === 'Noé' && __story.s.social.bonds.nyoman.met`));
     await R('__story.reset()'); check('people: starting again is starting again', await R('!__story.s.social.me.name && !Object.keys(__story.s.social.bonds).length'));
-    await t.goto(t.base + '?story=1&town=Uluwatu'); await t.until('!!window.__story && !document.getElementById("story").hidden', 60000); await t.sleep(600);
+    await t.goto(t.base + '?town=Uluwatu'); await t.until('!!window.__story && !document.getElementById("story").hidden', 60000); await t.sleep(600);
     await R(`(() => { const s = __story, n = s.crowd[0]; s.s.x = n.x; s.s.z = n.z + 1.5; s.w.redraw(); })()`); await t.sleep(500); await t.hold('KeyE', 40); await t.sleep(250);
     const far = await write('c’est quoi ton métier ?'), eat = await write('j’ai faim');
     check('people: in the other towns too, one talks', far.length > 8 && !/Ayu|Nengah/.test(far + eat), `${far} / ${eat}`);
@@ -103,6 +103,6 @@ export async function people(root, check) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await people(path.resolve(process.argv[2] || 'web'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
+  await people(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

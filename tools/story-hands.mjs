@@ -1,6 +1,6 @@
 // What hands do and what one is in the middle of (js/hands.js, js/engage.js, js/pickup.js), in headless Chrome: nobody is
 // ever left standing there for good. The town's own clock is wound by hand, so that a minute of it takes a second.
-//   node tools/story-hands.mjs web [Town,…]
+//   node tools/story-hands.mjs [Town,…]
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
@@ -15,7 +15,7 @@ export async function hands(root, check, towns = ['Canggu', 'Sanur', 'Biaung']) 
   const say = (town, name, ok, more) => check(`${town}: ${name}`, ok, more);
   try {
     for (const town of towns) {
-      await t.goto(`${t.base}?story=1&town=${town}&q=2`); await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))'); await t.goto(`${t.base}?story=1&town=${town}&q=2`);
+      await t.goto(`${t.base}?town=${town}&q=2`); await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))'); await t.goto(`${t.base}?town=${town}&q=2`);
       await t.until('!!window.__story?.city?.streets && !!__story.stage?.ready && !!__story.lives', 90000); await t.sleep(600);
 
       // ---- what is held is in the hands, once; a drink at a table really comes to the lips
@@ -80,7 +80,7 @@ export async function hands(root, check, towns = ['Canggu', 'Sanur', 'Biaung']) 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const results = [];
-  await hands(path.resolve(process.argv[2] || 'web'), (name, ok, more = '') => { results.push([name, !!ok]); console.log((ok ? 'ok   ' : 'FAIL ') + name + (more && !ok ? ' — ' + more : '')); }, process.argv[3]?.split(','));
+  await hands(path.resolve(process.argv[2] || 'web/island'), (name, ok, more = '') => { results.push([name, !!ok]); console.log((ok ? 'ok   ' : 'FAIL ') + name + (more && !ok ? ' — ' + more : '')); }, process.argv[3]?.split(','));
   const failed = results.filter(r => !r[1]);
   console.log(failed.length ? 'FAILED: ' + failed.map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');
   process.exit(failed.length ? 1 : 0);

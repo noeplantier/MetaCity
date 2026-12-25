@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// The Island Story, full screen: the viewer's own `?story=1` page in a web view of its own. The
+/// The Island Story, full screen: the game's own page (`web/island/`) in a web view of its own. The
 /// district engine keeps its page for the districts and is left alone; it gets no frames while this
 /// covers it. The story has its own HUD and quit button, so the app adds nothing over it.
 struct WebStoryView: View {
@@ -80,7 +80,7 @@ extension WebStorySession: WKNavigationDelegate, WKUIDelegate {
             openOutside(url)
             return .cancel
         }
-        // Quitting reloads the page without `story`: that ends the story here instead.
+        // Quitting goes back to the viewer, in the folder above the game's: that ends the story here instead.
         if action.targetFrame?.isMainFrame != false, !WebCity.isStory(url) {
             onQuit()
             return .cancel
