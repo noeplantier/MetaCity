@@ -14,6 +14,7 @@ import { FINGERS_GLSL, packed } from './fingers.js';
 import { Hands } from './hands.js';
 import { cutOf, growHair } from './hair.js';
 import { headwear } from './headwear.js';
+import { Wake } from './wake.js';
 
 const TAU = Math.PI * 2;
 
@@ -1353,6 +1354,23 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
     const s = sin(ph), c = Math.cos(ph);
     p.lean = 0.1 + 0.03 * c * c; p.twist = 0.3 * c; p.tl = p.tr = 1.86; p.kl = p.kr = 0.88; p.out = 0.08; p.fl = p.fr = 0.1; p.nod = 0.02;
     p.ar = 1.02 - 0.34 * s + 0.12 * c; p.er = 0.72 + 0.3 * s; p.al = 1.02 + 0.34 * s - 0.12 * c; p.el = 0.72 - 0.3 * s; p.or = p.ol = 0.34;
+  } else if (state === 'swim') {                                                  // roam.js lays the body down: `ph` is the stroke; pace: -1 on the back, 0 upright, 1 breaststroke, 2 crawl
+    const c = Math.cos(ph), s = sin(ph), up = 1 - Math.min(1, Math.abs(pace));
+    if (pace < 0) { p.al = p.ar = 0.25 + 0.12 * sin(t * 1.1); p.ol = p.or = 1.15 + 0.12 * sin(t * 1.1); p.el = p.er = 0.2; p.tl = 0.1 + 0.1 * sin(t * 2.4); p.tr = 0.1 - 0.1 * sin(t * 2.4); p.kl = p.kr = 0.14; p.fl = p.fr = 0.7; p.out = 0.2; p.nod = 0.22; }
+    else if (pace > 1.5) {                                                        // one arm after the other, right round: down through the water, back over it
+      const arm = q => { q = ((q % TAU) + TAU) % TAU; return q > Math.PI ? [q - TAU, 0.3 + 0.75 * Math.sin(q - Math.PI), 0.3 * Math.sin(q - Math.PI)] : [q, 0.12 + 0.75 * Math.sin(q) * Math.max(0, Math.cos(q * 0.5)), 0]; };
+      [p.al, p.el, p.ol] = arm(-ph); [p.ar, p.er, p.or] = arm(-ph + Math.PI); p.ol += 0.08; p.or += 0.08; p.twist = 0.32 * c; p.turn = -0.24 * c; p.nod = -0.75;
+      p.tl = 0.05 + 0.2 * sin(ph * 3); p.tr = 0.05 - 0.2 * sin(ph * 3); p.kl = 0.12 + 0.1 * c; p.kr = 0.12 - 0.1 * c; p.fl = p.fr = 0.95; p.out = 0.05;
+    } else {                                                                      // out to the sides, in under the chest, and shot ahead; the legs draw up and close
+      const pull = Math.max(0, s), kick = Math.max(0, -Math.cos(ph + 0.5)), k = 1 - up;
+      p.al = p.ar = (2.95 - 1.35 * pull) * k + (0.62 + 0.12 * sin(t * 2.6)) * up; p.ol = p.or = (0.1 + 0.75 * pull) * k + (0.62 + 0.3 * sin(t * 2.6)) * up; p.el = p.er = (0.1 + 1.25 * pull * pull) * k + 0.5 * up;
+      p.tl = 0.85 * kick * k + (0.55 + 0.32 * sin(t * 3.2)) * up; p.tr = 0.85 * kick * k + (0.55 - 0.32 * sin(t * 3.2)) * up; p.kl = (0.1 + 1.6 * kick) * k + (0.75 + 0.4 * sin(t * 3.2 + 1)) * up; p.kr = (0.1 + 1.6 * kick) * k + (0.75 - 0.4 * sin(t * 3.2 + 1)) * up;
+      p.spread = 0.4 * kick * k + 0.12 * up; p.fl = p.fr = 0.8 * (1 - kick) * k; p.nod = -0.95 * k + 0.02; p.wl = p.wr = -0.6;
+    }
+  } else if (state === 'climb') {                                                 // `ph` from 0 to 1: hands up on the wall, a knee over it, down with bent knees
+    const up = Math.sin(Math.PI * Math.min(1, ph / 0.62)), land = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.72) / 0.28)))), press = Math.min(1, Math.max(0, (ph - 0.18) / 0.3));
+    p.lean = 0.1 + 0.5 * up + 0.28 * land; p.al = p.ar = (2.35 - 1.75 * press) * up + 0.5 * land; p.el = p.er = 0.35 + 0.5 * up * (1 - press) + 0.35 * land; p.ol = p.or = 0.16 + 0.1 * up;
+    p.tl = 1.55 * up * press + 0.75 * land; p.kl = 1.75 * up * press + 1.25 * land; p.tr = 0.55 * up * press + 0.6 * land; p.kr = 0.95 * up * press + 1.15 * land; p.nod = -0.1 * up; p.out = 0.12;
   } else if (state === 'rest') {                                                  // on a lounger, leaning back on the hands
     p.lean = -0.42 + 0.01 * sin(t * 1.4); p.tl = 1.5; p.tr = 1.42; p.kl = 0.12; p.kr = 0.38; p.al = p.ar = -0.35; p.el = p.er = 0.1; p.ol = p.or = 0.3; p.nod = -0.16; p.turn = 0.12 * sin(t * 0.3);
   } else if (state === 'crouch') {                                                // one hand held out, low
@@ -2241,7 +2259,7 @@ export class Crew {
       const kind = a.state === 'run' ? 'walk' : a.state;          // one motion: gait.js goes from walking to running by itself
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
-      want.spread = 0;
+      want.spread ||= 0;
       if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); }            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / 260);
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
@@ -2339,6 +2357,7 @@ export class Crew {
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
+    const dark = renderer.evening ? 0.22 : 0.34;
     const each = (program, closeOnly, meshes) => {
       const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
@@ -2354,6 +2373,7 @@ export class Crew {
         if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
         if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
         if (program.ground) {
+          if (this.water) gl.uniform1f(program.at('uDark'), dark * (p.hero ? 1 - 0.85 * Math.min(1, this.water.deep / 0.5) : 1));       // water hardly takes a shade
           const x = p.data[12], z = p.data[14], g = this.world.ground, clip = v => Math.max(-0.3, Math.min(0.3, v)), sx = p.person ? clip((g(x + 0.35, z) - g(x - 0.35, z)) / 0.7) : 0, sz = p.person ? clip((g(x, z + 0.35) - g(x, z - 0.35)) / 0.7) : 0, q = lain(frame.viewProj, x, p.ground, z, sx, sz);
           gl.uniform1f(program.at('uGround'), p.ground); gl.uniform4f(program.at('uSlope'), sx, sz, x, z); gl.uniformMatrix3fv(program.at('uLies'), false, q.lies); gl.uniform3fv(program.at('uLow'), q.low); gl.uniform3fv(program.at('uHigh'), q.high);
         }
@@ -2363,6 +2383,7 @@ export class Crew {
         renderer.stats.draws++; renderer.stats.tris += count / 3;
       });
     };
+    if (this.water) { (this.wake?.gl === gl ? this.wake : (this.wake = new Wake(gl))).draw(frame, this.water, renderer.stats); }      // whoever is in the sea is cut by its surface (wake.js)
     const crew = renderer.use('crew', frame), soft = gl.getParameter(gl.SAMPLES) > 1;      // the edges of hair fade by samples where there are some
     gl.uniform1f(crew.at('uSoft'), soft ? 1 : 0);
     if (soft) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
@@ -2373,7 +2394,7 @@ export class Crew {
     gl.useProgram(shade.program);
     gl.uniformMatrix4fv(shade.at('uViewProj'), false, frame.viewProj);
     gl.uniform3fv(shade.at('uSun'), renderer.scene.sun);
-    gl.uniform1f(shade.at('uDark'), renderer.evening ? 0.22 : 0.34);
+    gl.uniform1f(shade.at('uDark'), dark);
     const [, , wide, tall] = gl.getParameter(gl.VIEWPORT); gl.uniform4f(shade.at('uPane'), 2 / wide, 2 / tall, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const depthTest = gl.getParameter(gl.DEPTH_FUNC);

@@ -76,7 +76,7 @@ export function marksOf(story) {
   const till = story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
   if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
   if (mine && mine !== story.drive.riding) out.push({ kind: 'ride', id: 'mine', x: mine.m.x, z: mine.m.z, title: 'Ton scooter', sub: 'À toi', text: 'Il est resté où tu l’as laissé. Le téléphone (G) peut le faire ramener.', mine: true });
-  const { minX, maxX, minZ, maxZ } = story.town?.area || { minX: -1e5, maxX: 1e5, minZ: -1e5, maxZ: 1e5 };                     // the streets go on past the town; one does not
+  const { minX, maxX, minZ, maxZ } = story.reach || story.town?.area || { minX: -1e5, maxX: 1e5, minZ: -1e5, maxZ: 1e5 };                     // the streets go on past the town; one does not
   (story.drive?.marks(1e5) || []).filter(([x, z]) => (!mine || x !== mine.m.x || z !== mine.m.z) && x > minX && x < maxX && z > minZ && z < maxZ).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
   for (const n of story.crowd || []) out.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, title: n.name, sub: n.role, text: 'Va le voir et appuie sur E pour parler.' });
   return out;
@@ -226,7 +226,7 @@ export class Atlas {
   }
 
   keepIn() {
-    const a = this.story.town.area, v = this.view;
+    const a = this.story.reach || this.story.town.area, v = this.view;
     v.cx = clamp(v.cx, a.minX - 200, a.maxX + 200); v.cz = clamp(v.cz, a.minZ - 200, a.maxZ + 200);
   }
 
@@ -264,7 +264,7 @@ export class Atlas {
     if (!t || e.type === 'pointercancel' || this.touches.size) return;
     if (Math.hypot(e.clientX - t.x0, e.clientY - t.y0) > 8) {   // let go in full swing, it glides on
       const v = this.view, k = 170 / v.scale;
-      if (now - t.at < 60 && Math.hypot(t.vx, t.vy) > 0.25) { const a = this.story.town.area; this.glide({ cx: clamp(v.cx - t.vx * k, a.minX, a.maxX), cz: clamp(v.cz - t.vy * k, a.minZ, a.maxZ), scale: v.scale }); }
+      if (now - t.at < 60 && Math.hypot(t.vx, t.vy) > 0.25) { const a = this.story.reach || this.story.town.area; this.glide({ cx: clamp(v.cx - t.vx * k, a.minX, a.maxX), cz: clamp(v.cz - t.vy * k, a.minZ, a.maxZ), scale: v.scale }); }
       return;
     }
     if (now - t.t > 600) return;
@@ -386,15 +386,16 @@ export class Atlas {
     ctx.fillStyle = '#c9d3b0'; ctx.fillRect(0, 0, w, h);                        // beyond what is known
     ctx.save();
     ctx.translate(w / 2, h / 2); ctx.scale(v.scale, v.scale); ctx.translate(-v.cx, -v.cz);
+    ctx.imageSmoothingQuality = 'high';
+    const wide = this.chart.around; if (wide) ctx.drawImage(wide.canvas, wide.x, wide.z, wide.canvas.width / wide.k, wide.canvas.height / wide.k);
     if (v.scale <= base.k * 1.25) {
-      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(base.canvas, base.x, base.z, base.canvas.width / base.k, base.canvas.height / base.k);
     } else {                                                   // close: the ground again, sharp
       const hw = w / 2 / v.scale, hh = h / 2 / v.scale;
       ctx.beginPath(); ctx.rect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ); ctx.clip();
       this.chart.ground(ctx, { minX: Math.max(b.minX, v.cx - hw), maxX: Math.min(b.maxX, v.cx + hw), minZ: Math.max(b.minZ, v.cz - hh), maxZ: Math.min(b.maxZ, v.cz + hh) }, 1 / v.scale);
     }
-    const { town } = this.story, a = town.area;               // where one may walk
+    const a = this.story.reach || this.story.town.area;       // where one may walk
     ctx.beginPath(); ctx.rect(b.minX - 4000, b.minZ - 4000, 12000, 12000); ctx.rect(a.minX, a.minZ, a.maxX - a.minX, a.maxZ - a.minZ);
     ctx.fillStyle = 'rgba(16, 50, 60, 0.16)'; ctx.fill('evenodd');
     ctx.restore();

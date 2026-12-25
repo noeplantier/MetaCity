@@ -225,7 +225,8 @@ export class Streetlife {
     let about = 0; const spare = [];
     for (const i of this.walkers) { if (i.px === undefined) continue; const d = Math.hypot(i.px - x, i.pz - z); if (d < 105) about++; else if (d > 190) spare.push(i); }
     for (let need = Math.min(3, goal - about); need > 0 && spare.length; need--) {
-      const look = this.story.cam?.yaw || 0, spots = this.walks.filter(([px, pz]) => { const d = Math.hypot(px - x, pz - z), ahead = ((px - x) * Math.sin(look) - (pz - z) * Math.cos(look)) / d; return d > (ahead > 0.4 ? 84 : 45) && d < 104; });       // further off where one is looking if (!spots.length) return;
+      const look = this.story.cam?.yaw || 0, spots = this.walks.filter(([px, pz]) => { const d = Math.hypot(px - x, pz - z), ahead = ((px - x) * Math.sin(look) - (pz - z) * Math.cos(look)) / d; return d > (ahead > 0.4 ? 84 : 45) && d < 104; });       // further off where one is looking
+      if (!spots.length) return;                                    // far out at sea there is no street to put anybody on
       const [, , path, s] = spots[Math.floor(this.dice() * spots.length)], item = spare.splice(Math.floor(this.dice() * spare.length), 1)[0];
       Object.assign(item, { path, s, seg: 1, dir: this.dice() < 0.5 ? 1 : -1, side: path.kind >= 2 && path.kind <= 5 ? (WIDTH[path.kind] / 2 + 1.5) * (this.dice() < 0.5 ? 1 : -1) : (this.dice() - 0.5) * WIDTH[path.kind] * 0.8, aside: undefined, looked: undefined, wanted: undefined, px: undefined });
       if (this.dice() < 0.4 && spare.length) {                      // two who walk together

@@ -7,7 +7,7 @@
 
 export const RATE = 6, EASE = 3;                                      // points lost each minute; so many times faster after water or food
 export const WARN = 50, SICK = 80, REFUSE = 75, LAG = 0.2, EXTRA = 0.4;
-export const FINE = 250000, CARE = 180000, HURT = 60, DOUBT = 0.35;
+export const CARE = 180000, HURT = 60, DOUBT = 0.35;
 const CALM_KEY = 'mc-story-calm';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const soft = t => t * t * (3 - 2 * t);
@@ -212,7 +212,7 @@ export class Drunk {
 
   // ------------------------------------------------------------------------------ what it costs
 
-  /// Off the scooter. Whoever saw it decides what follows: a neighbour thinks less of the visitor, a stranger calls the village guard.
+  /// Off the scooter. Whoever saw it decides what follows: a neighbour thinks less of the visitor, a stranger helps them up. No guard comes for a fall.
   crashed(m, side) {
     const st = this.story, near = l => l.some(n => Math.hypot((n.at || n).x - m.x, (n.at || n).z - m.z) < 28);
     const friend = st.crowd.filter(n => near([n])).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
@@ -221,9 +221,8 @@ export class Drunk {
     this.s.hurt = HURT; st.body.hurt(14);
     const words = ['Chute. Rien de cassé, mais tu boites'], gains = st.bazaar.blame(friend ? 'seen' : 'crash');
     if (friend) words.push(`${friend.name} a tout vu`);
-    if (stranger) { const paid = st.bazaar.fine(FINE); words.push(paid ? `Un passant appelle le pecalang : amende de ${paid}` : 'Le pecalang te laisse partir, poches vides'); }
+    if (stranger) words.push('Quelqu’un t’aide à te relever');
     st.toast([...words, ...gains].join(' · '), 6500);
-    st.watch?.raise(friend || stranger ? 2 : 1, 'crash');
     st.bonds?.touch(friend?.id || null, 'crash');
     st.lives?.stir('crash', m.x, m.z);
     this.ui();
