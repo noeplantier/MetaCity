@@ -28,13 +28,17 @@ export class Pickup {
     if (!q || s.drive?.riding || this.missed > 1) { this.missed = 0; return false; }
     if (s.engaged.is('reach')) return true;
     this.within = s.moving ? 0 : this.within + dt;
-    if (s.talking || s.caught || s.engaged.shuns(key, s.now / 1000) || d > NEAR && this.within < PAUSE) return true;
+    if (this.listens() || s.caught || s.engaged.shuns(key, s.now / 1000) || d > NEAR && this.within < PAUSE) return true;
     const whom = q.deed === 'give' && this.whom(q), goal = whom ? this.before(whom) : this.beside(q);
     if (!goal) return false;                                      // no way up to it
     if (q.w.span) q.lane = this.lane(q, goal);
     this.begin(key, q, goal, whom);
     return true;
   }
+
+  /// Whether one stands before somebody who speaks. Having walked on with their last words still on screen, one gets to work:
+  /// an errand given a few steps from where it is done would otherwise wait for the box to be closed.
+  listens() { const s = this.story, at = s.saidAt; return !!s.talking && !s.remote && !(at && Math.hypot(s.s.x - at[0], s.s.z - at[1]) > 1.2); }
 
   /// Whoever it is for, when they are there.
   whom(q) { const n = q.to && this.story.crowd.find(p => p.id === q.to); return n && Math.hypot(n.x - q.x, n.z - q.z) < 6 && !(n.life?.seated > 0) ? n : null; }

@@ -3,7 +3,7 @@
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
 import { EASY, RUN, Steps, stride, strideLength } from './gait.js';
-import { ARMS, GESTURES, PALM, gesture, single, speaking, wrist } from './gestures.js';
+import { ARMS, GESTURES, PALM, atRest, gesture, single, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { tailored } from './tailor.js';
@@ -1022,6 +1022,7 @@ export function npcBody(look, mobile, fine = false) {
     if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
     wear.wraps.push({ y0: look.belt ? 0.99 : 0.975, y1: look.belt ? 1.018 : 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
+  wear.shoes = !!look.shoes;
   const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium);
   return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape, traits: look.traits }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
     ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
@@ -1049,6 +1050,15 @@ export function heroBody(look, mobile) {
   };
 }
 
+/// A closed shoe, laced, round the foot that wears it: `rings`, its outline at each height (human.js), on a sole of its own.
+function shoe(s, { side, rings, line, top }, bone, colour) {
+  const light = colour[0] + colour[1] + colour[2] > 1.2, sole = light ? [0.86, 0.85, 0.82] : colour.map(c => 0.1 + c * 0.5), foot = rings[0].at, middle = [foot.reduce((t, p) => t + p[0], 0) / foot.length, foot.reduce((t, p) => t + p[1], 0) / foot.length];
+  const ring = ({ at }, y, more = 0) => at.map(([x, z]) => { const dx = x - middle[0], dz = z - middle[1], l = Math.hypot(dx, dz) || 1; return [x + dx / l * more, y, z + dz / l * more]; }), shut = (y, k) => foot.map(([x, z]) => [middle[0] + (x - middle[0]) * k, y, middle[1] + (z - middle[1]) * k]);
+  s.loft([shut(-SOLE, 0.02), ring(rings[0], -SOLE, -0.001), ring(rings[0], -SOLE + 0.002, 0.0025), ring(rings[0], 0.007, 0.0035), ring(rings[0], 0.011, 0.002), ring(rings[0], 0.0115, -0.003)], sole, FLAT, bone);
+  s.loft([...rings.map(r => ring(r, r.y)), ring(rings.at(-1), rings.at(-1).y + 0.003, -0.002), ring(rings.at(-1), rings.at(-1).y - 0.006, -0.006)], colour, CLOTH, bone);
+  const [z0, z1] = [line[0][0], line.at(-1)[0]], lace = light ? colour.map(c => c * 0.72) : sole.map(c => Math.min(1, c * 2.4));
+  for (let k = 0; k < 4; k++) { const z = z0 + (z1 - z0) * (0.5 + 0.075 * k), i = Math.min(line.length - 1, Math.max(0, line.findIndex(l => l[0] >= z))), x = side * (line[i][1] * 0.52 + line[i][2] * 0.48), w = 0.0135 - 0.001 * k, at = d => [x + d, top(x + d, z) + 0.0105, z]; const l = at(-w), m = at(0), r = at(w); if (l[1] > 0.03 && r[1] > 0.03) s.tube([[...l, 0.0022, 0.0022, bone], [...m, 0.0022, 0.0022, bone], [...r, 0.0022, 0.0022, bone]], 5, lace, CLOTH); }
+}
 /// A flip-flop, cut to the foot that wears it: the sole under it, and the strap from between the toes to either side.
 const SOLE = 0.013;
 function sandal(s, { side, line, top }, bone, colour) {
@@ -1205,7 +1215,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   for (const [side, thigh, shin, foot] of [[1, 7, 8, 11], [-1, 9, 10, 12]]) {
     const x = side * 0.095 * k;
     if (one) {
-      if (human) { if (look.sandals !== 'bare') sandal(s, sculpted.feet[side > 0 ? 0 : 1], foot, rgb(look.sandals)); }
+      if (human && look.shoes) shoe(s, sculpted.feet[side > 0 ? 0 : 1], foot, rgb(look.shoes));
+      else if (human) { if (look.sandals !== 'bare') sandal(s, sculpted.feet[side > 0 ? 0 : 1], foot, rgb(look.sandals)); }
       else if (look.sandals !== 'bare') s.ball([x, 0.008, 0.042], 0.052, 0.009, 0.124, foot, rgb(look.sandals), FLAT, 8, 3);    // the sole under the one body's foot
       continue;
     }
@@ -1268,7 +1279,7 @@ const human = look => look.role === 'player' || !!look.who;
 
 /// How fast they go for a state and a `pace`: 1 is an easy walk, or running at ease.
 const speedOf = (state, pace) => (state === 'run' ? RUN : EASY) * pace;
-const shortOf = look => (look.bottomKind === 'sarong' ? 0.86 : 1);                          // steps held in by the cloth
+const shortOf = look => (look.bottomKind === 'sarong' ? 0.86 : 1) * (look.manner?.step || 1);        // steps held in by the cloth, long or short as theirs are
 /// How much of the walk's cycle (in radians) goes by in a metre, so that feet hold the ground (gait.js).
 export const gait = (state, look = {}, pace = 1) => ({ rate: TAU / strideLength(speedOf(state === 'run' ? 'run' : 'walk', pace), shortOf(look)) });
 
@@ -1315,6 +1326,7 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
     shift: 0, tilt: 0, twist: 0, side: 0, fl: 0, fr: 0, out: 0.1, tuck: 0.02, tip: 0, wl: 0, wr: 0, hl: 0, hr: 0 };
   if (state === 'walk' || state === 'run') {
     stride(p, speedOf(state, pace), ph / TAU - 0.25, { short: shortOf(look), own: look.own || 1 });
+    if (look.manner) { const { sway, toes, hold, chin, lean } = look.manner; for (const k of ['twist', 'tilt', 'hip', 'side', 'shift']) p[k] *= sway; p.out += toes; p.ol += hold; p.or += hold; p.nod += chin; p.lean += lean; }      // everyone walks in their own way (looks.js)
     if (look.stick) { p.ar *= 0.5; p.er = 0.3; }
   } else if (state === 'talk') {
     speaking(p, t); stand(p, sin(t * 0.23) > 0 ? 1 : 0.4, t);
@@ -1362,8 +1374,10 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
   } else if (state === 'work') {                                                  // sanding, stroke after stroke
     p.lean = 0.22; p.ar = 0.8 + 0.3 * sin(t * 5.5); p.er = 0.9; p.al = 0.5; p.el = 1.15; p.nod = 0.24;
   } else {
-    p.turn = 0.2 * sin(t * 0.53) + 0.1 * sin(t * 1.31); p.nod = 0.03 * sin(t * 0.71 + 1);
-    stand(p, Math.max(-1, Math.min(1, 3.2 * sin(t * 0.31 + 0.9))), t);                  // the weight goes from one leg to the other, and stays there a while
+    const own = look.manner, beat = own?.beat || 1, off = own?.phase || 0;
+    p.turn = 0.2 * sin(t * 0.53 * beat + off) + 0.1 * sin(t * 1.31 + off); p.nod = 0.03 * sin(t * 0.71 + 1) + (own?.chin || 0);
+    stand(p, Math.max(-1, Math.min(1, 3.2 * sin(t * 0.31 * beat + 0.9 + off))), t);                  // the weight goes from one leg to the other, and stays there a while
+    if (own) { p.out += own.toes; p.ol += own.hold; p.or += own.hold; if (state === 'idle' && a && !a.hold && !a.load && !a.sits && !a.seat && !look.stick && !['vendor', 'guide'].includes(role)) atRest(p, own, look.shape?.fat || 0, t); }
     if (role === 'vendor') { p.al = 0.42; p.el = 1.05; p.ar = 0.5 + 0.24 * sin(t * 0.9); p.er = 0.92; }
     if (role === 'guide' && sin(t * 0.55) > 0.35) { p.ar = 1.15; p.er = 0.22; p.or = 0.25; }
     if (look.stick) { p.ar = 0.22; p.er = 0.28; }
@@ -1570,7 +1584,8 @@ float beardAt(vec3 p) {                                               // 0 to 1:
   }
   float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), edge = ax < 0.026 ? 0.0215 : mix(0.001, 0.002, dense) + (ax - 0.026) * mix(0.62, 0.88, dense), side = uPaint[8].y + 0.012;
   if (dense > 0.0 && ax > 0.026) edge = min(edge, 0.037 - 0.4 * max(0.0, p.z - side));
-  float in_ = smoothstep(-0.006, mix(0.022, 0.008, dense), edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1) * smoothstep(side - 0.004, side + 0.014, p.z);
+  float jaw = mix(-0.02, -0.05, clamp((p.z - side) / (uPaint[4].w - 0.018 - side), 0.0, 1.0));      // a short one stops under the jaw, which goes up from the chin to the ear
+  float in_ = smoothstep(-0.006, mix(0.022, 0.008, dense), edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * mix(smoothstep(jaw - 0.016, jaw + 0.01, dy), smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1), dense) * smoothstep(side - 0.004, side + mix(0.024, 0.014, dense), p.z);
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
@@ -1614,7 +1629,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     float lines = fold + max(0.0, old - 0.15) * fine * (brow_ * 0.8 + crow * 0.75) + under * (0.1 + 0.55 * old);
     crease = lines * ahead;
     c *= 1.0 - vec3(0.2, 0.27, 0.29) * clamp(lines * ahead, 0.0, 1.0);
-    float spots = smoothstep(0.72, 0.8, noise(p.xy * 210.0 + 9.0)) * old * 0.5;
+    float spots = smoothstep(0.62, 0.9, noise(p.xy * 210.0 + 9.0)) * old * 0.4;
     c *= 1.0 - vec3(0.14, 0.2, 0.22) * spots * ahead;
   }
   // the shadow of the roots under the hair, so that a hairline has no edge
@@ -1716,9 +1731,11 @@ void growth(int m, vec3 N, vec3 V) {
     keep = step(t, end) * step(start, t) * edge * step(gap, mix(0.6, r2 * 0.65 + (0.5 - abs(f)) * 0.9, near) + lock * 0.25);
   } else {
     float grown = r1 * 0.55 + 0.25 + lock * 0.42, thin = 1.0 - lift / max(grown, 0.05);
-    keep = lift < 0.02 ? step(mix(0.5, hash21(floor(root.xy * 1900.0) + floor(root.z * 1900.0)), each) * 0.9 + 0.02, there) : step(0.0, thin) * step(r2 * 0.92 + 0.03, there);
+    float some = mix(uSoft > 0.5 ? 0.04 : hash21(gl_FragCoord.xy), r2, each), few = mix(some, hash21(floor(root.xy * 1900.0) + floor(root.z * 1900.0)), each);      // hairs too fine to be told apart thin out all the same
+    keep = lift < 0.02 ? step(few * 0.9 + 0.02, there) : step(0.0, thin) * step(some * 0.92 + 0.03, there);
     float in_ = 0.35 + thin * 1.2 - abs(f) * 2.0 * near, blur = clamp(far / w, 0.05, 1.0);
     if (lift >= 0.02) soft = mix(step(0.0, in_), smoothstep(-blur, blur, in_), uSoft);
+    soft *= mix(1.0, mix(smoothstep(0.08, 0.92, there), 1.0, each), uSoft);
   }
   if (keep < 0.5 || soft < 0.12) discard;
   vec3 T = normalize(vAlong - N * dot(vAlong, N) + 1e-5), B = cross(N, T);
@@ -1753,8 +1770,6 @@ uniform vec4 uPaint[9], uCrown;
 uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
-uniform vec3 uWas[2];   // the shirt and what is worn below as they were cut (0: leave them)
-uniform vec3 uDye[3];   // and as this person has them; then their skin, as a tint
 out vec4 outColor;
 
 // Screen-space cotangent normal perturbation (zero extra vertex tangent attribute needed).
@@ -1779,10 +1794,6 @@ float ggx(float ndh, float rough) {
 void main() {
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld), albedo = vColor;
   int m = int(vMat + 0.5);
-  if (uDye[2].x > 0.0) {
-    if (m == 1) albedo *= uDye[2];
-    else if (m == 0 || m == 4 || m == 5) for (int i = 0; i < 2; i++) if (distance(vColor, uWas[i]) < 0.05) { albedo = uDye[i] * (dot(vColor, vec3(1.0)) + 0.02) / (dot(uWas[i], vec3(1.0)) + 0.02); break; }
-  }
   bool hero = uMove.w > 0.5, human = hero && abs(uFace.y) > 0.0;
   float hollow = human && vUv.y < -0.5 ? clamp(vUv.x, 0.0, 1.1) : 1.0;   // the light that reaches a crease (human.js)
   if (!gl_FrontFacing && (m == 7 || m == 8 || m == 9)) N = -N;
@@ -1890,8 +1901,9 @@ void main() {
   } else if (m == 0 && hero) {                                        // woven cotton/linen with micro-weave & sheen
     vec2 wuv = vec2(vLocal.x + vLocal.z, vLocal.y) * 14.0;
     vec4 wv = texture(uHeroTex, vec3(wuv, 1.0));
-    N = perturb(N, vWorld, wuv, wv.rg * 2.0 - 1.0, human ? 0.1 : 0.28);
-    albedo *= 0.90 + 0.18 * wv.b;
+    float seen = human ? smoothstep(0.0005, 0.0002, length(fwidth(vLocal))) : 1.0;      // threads finer than a pixel would draw rings
+    N = perturb(N, vWorld, wuv, wv.rg * 2.0 - 1.0, human ? 0.1 * seen : 0.28);
+    albedo *= 0.90 + 0.18 * mix(0.63, wv.b, seen);
     rough = 0.84; sheenStr = 0.24;
   } else if ((m == 1 || m == 12 || m == 13) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
     vec2 suv = vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2);
@@ -1976,22 +1988,28 @@ void main() {
 }`;
 const SHADE_VS = SKINNED + `
 uniform vec3 uSun;
-uniform float uGround;
+uniform float uGround;  // the ground where they stand, and how it slopes from there
+uniform vec4 uSlope;
 void main() {
   int m = int(aData.x + 0.5);
   if (m == 7 || m == 8 || m == 9 || m == 10 || m == 12 || m == 13) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec4 world = dressed(cloth(), aPos);
   vec3 sun = normalize(vec3(uSun.x, max(uSun.y, 0.45), uSun.z));
-  world.xyz -= sun * ((world.y - uGround) / sun.y);                   // thrown flat on the ground, away from the sun
-  world.y = uGround + 0.045;
+  world.xyz -= sun * ((world.y - uGround - dot(world.xz - uSlope.zw, uSlope.xy)) / (sun.y - dot(sun.xz, uSlope.xy)));      // thrown on the ground, away from the sun
   gl_Position = uViewProj * world;
 }`;
 const SHADE_FS = `#version 300 es
 precision highp float;
 uniform float uDark;
+uniform vec4 uPane;     // the picture: one over its half width and height
+uniform mat3 uLies;     // from a place in the picture to the one on the ground behind it, seen from their feet
+uniform vec3 uLow, uHigh; // and to its depth, just above the ground and a little more
 out vec4 outColor;
 void main() {
-  gl_FragDepth = floor(gl_FragCoord.z * 8192.0) / 8192.0;            // the same for every triangle of the flat shadow
+  // worked out from the pixel alone, so that it is the same for every triangle of the shadow, to the last bit; low near the
+  // feet, which stand out of it, and higher further off, where the ground is not quite as flat as that
+  vec3 at = vec3(gl_FragCoord.xy * uPane.xy - 1.0, 1.0), on = uLies * at;
+  gl_FragDepth = mix(dot(uLow, at), dot(uHigh, at), smoothstep(0.3, 0.9, length(on.xy / on.z))) * 0.5 + 0.5;
   outColor = vec4(0.02, 0.03, 0.08, uDark);
 }`;
 
@@ -2122,18 +2140,16 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
-/// What a passer-by has of their own on a body others share: cloth of another colour, a shade of skin, a build, a beard.
-const SHIRTS = ['#e9e4d6', '#2b2f38', '#7f8c7a', '#b9583f', '#4d6d86', '#c9a45a', '#8a5a6b', '#39544a', '#a7b7c0', '#6a4b3a', '#d7bfa0', '#5c5a78'], NO_HAND = new Float32Array(40), NO_GRIP = new Float32Array(32), BELOW = ['#3b4452', '#6b5a45', '#26282d', '#7c7f73', '#4a3a34', '#8d7a5c', '#33505a', '#5a3440'], PLAIN_DYE = new Float32Array(9);
-function varied(id, look, wear) {
-  const pick = (list, salt) => rgb(list[Math.floor(ownOf(id + salt) * list.length) % list.length]), skin = 0.9 + 0.16 * ownOf(id + 'k'), age = ownOf(id + 'a'), beard = ownOf(id + 'b'), woman = look.body === 'woman';
-  const was = new Float32Array([...rgb(look.top), ...rgb(look.bottom)]), dye = new Float32Array([...(wear?.top ? rgb(wear.top) : pick(SHIRTS, 't')), ...(wear?.bottom ? rgb(wear.bottom) : pick(BELOW, 'o')), skin, skin * (0.985 + 0.03 * ownOf(id + 'g')), skin]);
-  let of = null, own = null;
-  return { was, dye, tall: 0.965 + 0.065 * ownOf(id + 'h'), wide: 0.95 + 0.13 * ownOf(id + 'w'), paint: paint => {
-    if (of === paint) return own;
-    of = paint; own = paint.slice(); own[3] *= 0.8 + 0.35 * age; own[6] *= 0.85 + 0.4 * beard; own[7] *= 0.85 + 0.35 * age; own[10] *= 0.6 + 0.7 * beard; own[27] = Math.max(own[27], own[27] < 0.6 ? 0.55 * age : 0);
-    if (!woman && !own[9]) own[9] = beard > 0.62 ? 0.28 : 0;
-    return own;
-  } };
+const NO_HAND = new Float32Array(40), NO_GRIP = new Float32Array(32);
+/// The ground under someone at (x, h, z), sloping by (sx, sz), as the picture sees it: `lies` takes a place in the picture
+/// (-1 to 1, and 1) to the metres from their feet, `low` and `high` give the depth there of what lies that much above it.
+export function lain(m, x, h, z, sx, sz, low = 0.006, high = 0.045) {
+  const col = ([a, b, c], w) => [0, 1, 2, 3].map(r => m[r] * a + m[4 + r] * b + m[8 + r] * c + m[12 + r] * w), U = col([1, sx, 0], 0), V = col([0, sz, 1], 0), of = up => {
+    const O = col([x, h + up, z], 1), [a, b, c, d, e, f, g, i, j] = [U[0], V[0], O[0], U[1], V[1], O[1], U[3], V[3], O[3]], det = a * (e * j - f * i) - b * (d * j - f * g) + c * (d * i - e * g) || 1e-9;
+    const inv = [(e * j - f * i) / det, (c * i - b * j) / det, (b * f - c * e) / det, (f * g - d * j) / det, (a * j - c * g) / det, (c * d - a * f) / det, (d * i - e * g) / det, (b * g - a * i) / det, (a * e - b * d) / det];
+    return { inv, depth: [0, 1, 2].map(k => U[2] * inv[k] + V[2] * inv[3 + k] + O[2] * inv[6 + k]) };
+  };
+  const near = of(low); return { lies: [0, 3, 6, 1, 4, 7, 2, 5, 8].map(i => near.inv[i]), low: near.depth, high: of(high).depth };
 }
 
 /// A number from 0 to 1 that is always the same for one person.
@@ -2154,7 +2170,7 @@ export class Crew {
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
   bodyFor(id, look, mobile, away = 0, gap = away) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch])].join();
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch])].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
     return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again
@@ -2213,7 +2229,6 @@ export class Crew {
       const hero = id === 'you';
       let m = this.moods.get(id);
       if (!m) this.moods.set(id, m = { look: { ...this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), own: hero ? 1 : 0.78 + 0.44 * ownOf(id) }, state: a.state === 'run' ? 'walk' : a.state, since: -1e9, from: null, shown: null, steps: new Steps(), smile: hero ? 0.35 : 0.25 + 0.4 * ownOf(id + 's') });
-      if (a.npc?.stranger && !a.npc.own && !m.vary && !a.load) m.vary = varied(id, m.look, a.npc.wear);
       const kind = a.state === 'run' ? 'walk' : a.state;          // one motion: gait.js goes from walking to running by itself
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
@@ -2227,7 +2242,7 @@ export class Crew {
       if (a.hail) { const [f, o, e, b, w, h] = ARMS.wave, to = (key, v) => { want[key] += (v - want[key]) * a.hail; }; to('ar', f); to('or', o + 0.05 * Math.sin(a.t * 8.5)); to('er', e); to('br', b + 0.2 * Math.sin(a.t * 8.5)); to('wr', w); to('hr', h); }       // a hand up without stopping
       if (a.dip) want.nod += 0.24 * a.dip;
       this.gaze(m, a, want, you, dt);
-      const look = m.look, size = (look.tall || 1) * (m.vary?.tall || 1), wide = size * (m.vary?.wide || 1);
+      const look = m.look, size = look.tall || 1;
       let breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
       if (a.breath?.deep > 0.02) {                                  // out of breath: the chest works, the shoulders and the head go with it
         const { deep, at } = a.breath, puff = Math.sin(at), still = UPRIGHT.has(kind) && kind !== 'walk' ? 1 : 0.35;
@@ -2238,13 +2253,13 @@ export class Crew {
       // up close, each foot stands on its own ground and stays where it was put (gait.js)
       const afoot = near && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.sits && !a.y && !a.tilt?.y;
       const drop = afoot ? m.steps.settle(bones, want, { x: a.x, z: a.z, heading: a.heading, size, ground }, dt, (x, z) => this.world.ground(x, z), look.slim || 1) : (m.steps.x = undefined, 0);
-      const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size, girth = wide / size;
-      let root = [-c * girth, 0, -s * girth, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - (sole + drop) * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
+      const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
+      let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - (sole + drop) * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
       if (a.sits) root[13] += (ground + a.sits.h - SEAT * size - root[13]) * a.sits.f;
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
-      // Natural facial expression + periodic blink (~every 3.9 s, 0.14 s duration)
-      const blinkCycle = a.t % 3.9;
+      // Natural facial expression + periodic blink (0.14 s), each at their own rate
+      const blinkCycle = (a.t + (m.blink ??= hero ? 0 : 9 * ownOf(id + 'n'))) % (hero ? 3.9 : 3 + 0.28 * m.blink);
       const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
       const talk = a.state === 'talk' || a.state === 'argue' || a.state === 'sing' ? 1 : 0.3 * (want.chew || 0) * (0.5 + 0.5 * Math.sin(a.t * 7));
       const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
@@ -2278,7 +2293,7 @@ export class Crew {
         expr: [talk, smile, surprise, blink],
         toes: [want.ml || 0, want.mr || 0, look.slim || 1], wrists: [want.wl, want.wr, want.hl, want.hr], hand: fingers ? m0.packed : null, grip: fingers ? m.hands.grip : null,
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
-        body, face, vary: m.vary,
+        body, face,
         build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
       });
     }
@@ -2316,7 +2331,7 @@ export class Crew {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
     gl.activeTexture(gl.TEXTURE0);
     const each = (program, closeOnly, meshes) => {
-      const uDye = program.at('uDye[0]'), uWas = program.at('uWas[0]'), uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
         if (closeOnly && !p.near && !p.shade) return;                        // far shadows are not worth a draw call
@@ -2328,9 +2343,11 @@ export class Crew {
         if (uWrist) gl.uniform4fv(uWrist, p.wrists || [0, 0, 0, 0]);
         if (uHand) { gl.uniform4fv(uHand, p.hand || NO_HAND); gl.uniform4fv(uGrip, p.grip || NO_GRIP); }
         if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
-        if (uDye) { gl.uniform3fv(uDye, p.vary?.dye || PLAIN_DYE); if (p.vary) gl.uniform3fv(uWas, p.vary.was); }
-        if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.vary ? p.vary.paint(p.body.paint) : p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
-        if (program.ground) gl.uniform1f(program.at('uGround'), p.ground);
+        if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
+        if (program.ground) {
+          const x = p.data[12], z = p.data[14], g = this.world.ground, clip = v => Math.max(-0.3, Math.min(0.3, v)), sx = p.person ? clip((g(x + 0.35, z) - g(x - 0.35, z)) / 0.7) : 0, sz = p.person ? clip((g(x, z + 0.35) - g(x, z - 0.35)) / 0.7) : 0, q = lain(frame.viewProj, x, p.ground, z, sx, sz);
+          gl.uniform1f(program.at('uGround'), p.ground); gl.uniform4f(program.at('uSlope'), sx, sz, x, z); gl.uniformMatrix3fv(program.at('uLies'), false, q.lies); gl.uniform3fv(program.at('uLow'), q.low); gl.uniform3fv(program.at('uHigh'), q.high);
+        }
         gl.bindVertexArray(meshes[i].vao);
         const light = meshes[i].few && (closeOnly || p.light), count = light ? meshes[i].few : meshes[i].count;
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, light ? meshes[i].count * 2 : 0);
@@ -2348,6 +2365,7 @@ export class Crew {
     gl.uniformMatrix4fv(shade.at('uViewProj'), false, frame.viewProj);
     gl.uniform3fv(shade.at('uSun'), renderer.scene.sun);
     gl.uniform1f(shade.at('uDark'), renderer.evening ? 0.22 : 0.34);
+    const [, , wide, tall] = gl.getParameter(gl.VIEWPORT); gl.uniform4f(shade.at('uPane'), 2 / wide, 2 / tall, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const depthTest = gl.getParameter(gl.DEPTH_FUNC);
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice

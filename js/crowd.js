@@ -1,13 +1,15 @@
 // Island Story: the people one does not know by name. Those the viewer's traffic sends along the streets, and the
 // procession on its way to the temple (those who live here all day are in lives.js). This file says who they are, what they
 // wear, where they stand and how fast their feet go; characters.js gives them the same bodies as the neighbours.
-// Several strangers may wear the same clothes: a body is made once for each outfit, not for each person.
+// Who each of a town's strangers is comes from looks.js: a few dozen people, every one with a body and clothes of their own.
 
 import { FLOATS, KINDS } from './traffic.js';
 import { gait } from './characters.js';
+import { bodied, cast, someone, wearing } from './looks.js';
 
 const LOCAL = ['Wayan', 'Made', 'Nyoman', 'Ketut', 'Putu', 'Kadek', 'Komang'];
-/// Outfits seen in the streets of these towns, with the face and build of who wears them. `local`: lives here.
+/// Outfits a town's file may give its regulars (people.json, `outfit`), and those of the trades of the street: the body in
+/// them is each one's own (looks.js). `local`: lives here.
 export const WARDROBE = [
   { id: 'pasar', local: true, tone: { body: 'woman', skin: 'deep', hair: 'low', hairColor: '#2a211c', topKind: 'tee', top: '#8f3f52', bottomKind: 'sarong', bottom: '#5b4028', accent: '#d9b45c', tall: 0.92, old: true } },
   { id: 'bapak', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#1b1411', topKind: 'shirt', top: '#5d7487', bottomKind: 'sarong', bottom: '#4a2f3a', accent: '#c9a24c', tall: 0.97, beard: 'stubble' } },
@@ -31,18 +33,27 @@ export const SPORTSWEAR = [
 ];
 const NAMES = { local: [[...LOCAL, 'Gede'], [...LOCAL, 'Luh']], visitor: [['Sam', 'Tom', 'Luca', 'Jonas', 'Malik'], ['Mia', 'Hana', 'Noor', 'Ana', 'Priya', 'Yuki']] };
 
-const LOCALS = WARDROBE.filter(w => w.local), VISITORS = WARDROBE.filter(w => !w.local);
-const wear = (list, ids) => (ids?.length ? ids.map(id => list.find(w => w.id === id)).filter(Boolean) : list);
-
-/// The strangers of a town, as its city.json has them (`population`): `visitors`, their share, in tenths; `locals` and
-/// `guests`, the outfits one sees there (ids of WARDROBE; every one of them when the town does not say).
+/// The strangers of a town, as its city.json has them (`population`): `visitors`, their share, in tenths; `kin`, how many
+/// there are of each kind of people (looks.js, KIN) where that is not the usual; `most`, how many different people.
 export class Population {
-  constructor({ id = '', population: { visitors = 0.3, locals, guests } = {} } = {}) {
-    Object.assign(this, { town: id, here: 10 - Math.round(visitors * 10), locals: wear(LOCALS, locals), guests: wear(VISITORS, guests) });
+  constructor({ id = '', population: { visitors = 0.3, kin, most } = {} } = {}) {
+    const all = cast(id, { visitors: Math.round(visitors * 10), kin, most });
+    Object.assign(this, { town: id, here: 10 - Math.round(visitors * 10), all, locals: all.filter(p => p.local), guests: all.filter(p => !p.local), more: new Map() });
   }
 
-  /// Who the stranger numbered `seed` (0 to 999) is.
-  who(seed) { const list = seed % 10 < this.here ? this.locals : this.guests; return list[Math.floor(seed / 10) % list.length]; }
+  /// Who the stranger numbered `seed` (0 to 999) is; somebody else of the same town if they are about already (`about`: ids).
+  who(seed, about = null) {
+    const list = seed % 10 < this.here ? this.locals : this.guests, first = Math.floor(seed / 10) % list.length;
+    if (about) for (let i = 0; i < list.length; i++) { const p = list[(first + i) % list.length]; if (!about.has(p.id)) return p; }
+    return list[first];
+  }
+  once(id, make) { if (!this.more.has(id)) this.more.set(id, make(id)); return this.more.get(id); }
+  /// Someone of one of these kinds, among a handful of each.
+  of(kinds, seed) { const kin = kinds[seed % kinds.length]; return this.once(`${this.town}~${kin}${Math.floor(seed / kinds.length) % 5}`, id => someone(id, kin)); }
+  /// Someone in the clothes of their work, `outfit`: a handful of people for each of those too.
+  as(outfit, seed) { return this.once(`${this.town}~${outfit.id}${seed % 4}`, id => ({ ...outfit, id, outfit: outfit.id, tone: wearing(outfit, id) })); }
+  /// How the crew is to draw `who`, under the name `key`.
+  npc(key, who) { return { id: key, stranger: true, dress: who.id, tone: this.dress(who.tone) }; }
   /// The same clothes, on someone of this town.
   dress(tone) { return { ...tone, town: this.town, trade: '' }; }
 }
@@ -97,6 +108,7 @@ export class Crowd {
     this.walkers = [...this.procession];
     this.standing = [];                      // others who may stand in a passer-by's way: things with x and z
     this.met = new Map();                    // the traffic's passers-by: where they were last, and how far their step had got
+    this.is = new Map();                     // and who each of them turned out to be, so that one meets the same person again
     this.passers = [];
     this.last = 0;
   }
@@ -117,7 +129,7 @@ export class Crowd {
       this.walked += step;
       this.procession.forEach((w, i) => {
         const at = this.way.at(this.walked - w.gap);
-        w.npc ||= { id: w.key, stranger: true, tone: this.folk.dress(w.tone) };
+        w.npc ||= { id: w.key, stranger: true, tone: this.folk.dress(bodied(this.folk.town + w.key, w.tone, { age: 24 + i * 7 % 34 })) };
         w.phase = (w.phase ?? i * 1.9) + step * gait(w.gait, w.tone, this.pace / 1.1).rate;
         w.at = { ...at, heading: at.heading === null ? w.at?.heading || 0 : w.at ? turnTo(w.at.heading, at.heading, dt * 2.5) : at.heading };
         add(w, i, waiting ? w.still : w.gait, this.pace / 1.1);
@@ -142,7 +154,11 @@ export class Crowd {
   passer(size, x, z, heading, dt, now, spoken, visitor, speaking = true) {
     const seed = Math.floor((size * 977 % 1) * 1000), key = 'p' + size;
     let p = this.met.get(key);
-    if (!p) { const who = this.folk.who(seed); this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: { id: key, stranger: true, dress: who.id, tone: this.folk.dress(who.tone) } }); }
+    if (!p) {
+      const about = new Set(); for (const o of this.met.values()) about.add(o.who.id);
+      let who = this.is.get(key); if (!who || about.has(who.id)) this.is.set(key, who = this.folk.who(seed, about));
+      this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: this.folk.npc(key, who) });
+    }
     const fresh = !p.at || Math.hypot(x - p.at.x, z - p.at.z) > 14;
     if (fresh || Math.hypot(x - p.checked[0], z - p.checked[1]) > 0.35) {
       p.checked = [x, z];

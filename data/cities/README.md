@@ -47,8 +47,9 @@ north, a quarter turn (1.57) to the east.
     `construction`, `furniture`, `banners`, `litter`: told one by one at the top of `web/js/disorder.js`.
   - `living`: `dogs`, `sellers`, `stools`, `benches`, `talkers`, `riders`, `attendants`, `workers`, `walkers`, `crossings`,
     `calls`, `evening`: told at the top of `web/js/streetlife.js`.
-- `population`: `visitors`, their share among the strangers of the streets, in tenths; `locals` and `guests`, the outfits one
-  sees there (ids of `WARDROBE` in `web/js/crowd.js`), all of them when left out.
+- `population`: `visitors`, their share among the strangers of the streets, in tenths; `kin`, how many of each kind of people
+  one meets there (ids of `KIN` in `web/js/looks.js`, a weight for each, the usual one when left out); `most`, how many
+  different people the town has (20 to 80, 50 when left out).
 - `events` `[{id, name, when: [skies], procession?}]`. A `procession` has `path`, `porters`, `gap`, `speed`.
 
 ## places.json

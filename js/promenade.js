@@ -5,7 +5,7 @@
 // Only those near the visitor are there at all: who leaves at one end of that stretch comes back at the other as someone else.
 // It is a typical morning, not a count, and nobody in it is anyone real.
 
-import { SPORTSWEAR, WARDROBE, Way } from './crowd.js';
+import { Way } from './crowd.js';
 import { gait } from './characters.js';
 import { CADENCE, SADDLE, bicycle } from './bicycle.js';
 import { RUN } from './gait.js';
@@ -27,8 +27,8 @@ const WORDS = {
     { what: 'la personne à vélo', job: 'jardinière', does: 'Le panier, c’est pour le marché. Le vélo, c’est pour y aller sans se presser.', likes: ['marche'] },
     { what: 'la personne à vélo', job: 'retraité', does: 'Un tour le matin, un café au bout, un tour de retour. Le docteur dit que c’est bien. Le café, il ne sait pas.', likes: ['cuisine', 'mer'] }],
 };
-/// Those who run are dressed for it.
-const RUNNERS = [...SPORTSWEAR.filter(w => w.id !== 'resepsi'), ...WARDROBE.filter(w => ['yogi', 'pemuda', 'peselancar'].includes(w.id))];
+/// Those who run are dressed for it (looks.js, KIN).
+const RUNNERS = ['bugar', 'fit', 'bugar'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /// How far along `line` the nearest point to (x, z) is, and how far away that is.
@@ -52,9 +52,9 @@ export class Promenade {
 
   /// Someone new, `s` metres along the way and going `dir`.
   come(kind, s, dir) {
-    const seed = Math.floor(this.dice() * 1000), who = kind === 'run' ? RUNNERS[seed % RUNNERS.length] : this.folk.who(seed), key = `prom${this.count++}`, k = KINDS[kind], cruise = this.between(k.pace);
+    const seed = Math.floor(this.dice() * 1000), who = kind === 'run' ? this.folk.of(RUNNERS, seed) : this.folk.who(seed, new Set(this.people.map(p => p.who.id))), key = `prom${this.count++}`, k = KINDS[kind], cruise = this.between(k.pace);
     return { key, seed, who, kind, s, dir, cruise, v: cruise, pace: 1, side: k.keep, want: k.keep, phase: this.dice() * 6, look: 0, state: 'idle', duty: true, base: WORDS[kind][seed % 3], paint: PAINTS[seed % PAINTS.length], roll: 0,
-      at: { ...this.place(s, dir, k.keep) }, npc: { id: key, stranger: true, dress: who.id, tone: this.folk.dress(who.tone) } };
+      at: { ...this.place(s, dir, k.keep) }, npc: this.folk.npc(key, who) };
   }
 
   /// Where someone is who goes `dir` along the way, `side` metres to their right of its middle.
