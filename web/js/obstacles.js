@@ -16,6 +16,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FREE = new Set(['duck', 'surfer', 'rider', 'finial', 'corner', 'beam', 'ridge', 'door', 'bloom']);
 /// A scooter left at the kerb, nose to +z: half its width, half its length and its height (rides.js draws it).
 const SCOOTER = [[0, 0, 0.32, 0.92, 1.15]];
+/// Walls, terraces and railings: what one may climb over (roam.js). Not a stall, a shrine or somebody's scooter.
+const CLIMBED = new Set(['wall', 'parapet', 'plinth', 'slab', 'base', 'steps', 'bale', 'pillar']);
 /// Unit boxes that are also told how deep they are.
 const DEEP = new Set(['plinth', 'slab', 'ridge']);
 /// A plant of size 1: how thick it is to walk into, and the crown a camera keeps out of: [radius, its middle, half its height].
@@ -167,7 +169,7 @@ export class Obstacles {
   stand(name, i, keep) {
     if (name === '#post') {
       const [ax, az, bx, bz] = this.world.posts.subarray(i, i + 4), l = Math.hypot(bx - ax, bz - az) || 1;
-      return keep({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / l, uz: (bz - az) / l, hw: l / 2, hd: 0.02, y: this.world.ground(ax, az), top: HIGH });
+      return keep({ x: (ax + bx) / 2, z: (az + bz) / 2, ux: (bx - ax) / l, uz: (bz - az) / l, hw: l / 2, hd: 0.02, y: this.world.ground(ax, az), top: HIGH, climb: true });
     }
     if (name === '#tree') {
       const [x, y, z, size, , type] = this.world.trees.subarray(i, i + 7);
@@ -178,13 +180,14 @@ export class Obstacles {
     const size = tall.toFixed(1);
     if (!boxes.has(size)) boxes.set(size, always || footprint(mesh, { stride: 7, scale: +size }));
     const ux = Math.cos(angle), uz = -Math.sin(angle), deep = DEEP.has(name) && paint >= 1 ? Math.floor(paint) / 20 : 1;
-    for (const [bx, bz, hw, hd, top] of boxes.get(size)) keep({ x: x + bx * long * ux - bz * deep * uz, z: z + bx * long * uz + bz * deep * ux, ux, uz, hw: hw * long, hd: hd * deep, y, top });
+    for (const [bx, bz, hw, hd, top] of boxes.get(size)) keep({ x: x + bx * long * ux - bz * deep * uz, z: z + bx * long * uz + bz * deep * ux, ux, uz, hw: hw * long, hd: hd * deep, y, top, climb: CLIMBED.has(name) });
   }
 
   /// The first thing within `room` metres of (x, z), or null. `from`: whoever is already that close to it may walk away.
-  hit(x, z, room, from = null) {
+  /// `over`: what does not reach this height is stepped on (roam.js).
+  hit(x, z, room, from = null, over = -Infinity) {
     for (const o of this.near(x, z)) {
-      if (o.leaves) continue;
+      if (o.leaves || o.y + o.top <= over) continue;
       const d = away(o, x, z);
       if (d >= room) continue;
       if (from) { const was = away(o, from.x, from.z); if (was < room && d >= was) continue; }
@@ -192,6 +195,9 @@ export class Obstacles {
     }
     return null;
   }
+
+  /// What stands right under (x, z), a foot's width around it.
+  under(x, z) { return this.near(x, z).filter(o => !o.leaves && away(o, x, z) < 0.12); }
 
   /// Is (x, y, z), a camera's place, inside something or in the `leaves` of a tree?
   inside(x, y, z, room = 0.3, leaves = true) {

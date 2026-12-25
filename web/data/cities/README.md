@@ -23,7 +23,7 @@ north, a quarter turn (1.57) to the east.
 ## city.json
 
 - `id`, `name`: the district (`web/data/<id>.bin`), and what people call it; `short`, for the header, when that is too long there.
-- `area` `{minX, maxX, minZ, maxZ}`: where one may walk. `start` `{x, z, yaw}`: where one arrives.
+- `area` `{minX, maxX, minZ, maxZ}`: the town's own part: where its people, its places and its best map are. The player goes past it, to the end of all the ground that is drawn (`web/js/roam.js`). `start` `{x, z, yaw}`: where one arrives.
 - `coast`, left out in a town that has no sea in its area: `faces` (`west`, `southwest`, `south`, `southeast`, `east`,
   `northeast`, `north` or `northwest`: where the open sea is; the sun sets over a western one), `surf` (metres of foam nobody walks in), `sand` (metres of beach), and either `sea`
   `[x, z]`, one point of the open water (the shore is then found in the district's own water, rivers left out), or `line`, a

@@ -23,6 +23,9 @@ export class MiniMap {
     return [(dx * c + dz * n) * this.k, (-dx * n + dz * c) * this.k];
   }
 
+  /// Whether the little map shows ground past the town's own sheet.
+  past(st) { const b = st.atlas.chart.box, r = this.reach + 20; return st.s.x - r < b.minX || st.s.x + r > b.maxX || st.s.z - r < b.minZ || st.s.z + r > b.maxZ; }
+
   draw(target) {
     const st = this.story, c = $('story-map'), base = st.atlas.chart.base;
     this.fit();
@@ -37,7 +40,7 @@ export class MiniMap {
     ctx.save();
     ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
     ctx.save(); ctx.rotate(-st.cam.yaw); ctx.scale(this.k, this.k); ctx.translate(-st.s.x, -st.s.z);
-    ctx.drawImage(base.canvas, base.x, base.z, base.canvas.width / base.k, base.canvas.height / base.k);
+    for (const sheet of [this.past(st) && st.atlas.chart.around, base]) if (sheet) ctx.drawImage(sheet.canvas, sheet.x, sheet.z, sheet.canvas.width / sheet.k, sheet.canvas.height / sheet.k);
     ctx.restore();
     this.marks(ctx);
     ctx.restore();

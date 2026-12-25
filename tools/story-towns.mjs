@@ -1,6 +1,6 @@
 // The four towns beside Canggu in the Island Story, and Sanur's other quarter, in headless Chrome with real keys and clicks. Each opens from its own
 // folder (web/data/cities) and plays with the one engine: everyone in place, its missions, a drink from whoever sells
-// one, a ride, a scooter, the map, the way asked, the sea that stops one, its streets, the save. story-play.mjs runs it
+// one, a ride, a scooter, the map, the way asked, the sea one walks into and swims in, its streets, the save. story-play.mjs runs it
 // beside the quests; alone: node tools/story-towns.mjs web   (two browsers, about a minute)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,21 +77,28 @@ async function visit(t, town, check) {
   await t.key('keyDown', 'KeyW', 'w'); const rode = !!seat && await t.until(`!!__story.drive.riding && Math.hypot(__story.drive.riding.m.x - ${seat?.[0]}, __story.drive.riding.m.z - ${seat?.[1]}) > 2`, 6000); await t.key('keyUp', 'KeyW', 'w'); await press('KeyE'); const off = await t.until('!__story.drive.riding', 6000);
   say('a scooter stands near where one starts; one rides it and gets off on open ground', !!beside && beside[0] < (TOWNS[town].ride || 12) && !beside[1] && drawn && mine === 'scooter1' && rode && off && await R('__story.open(__story.s.x, __story.s.z)'), JSON.stringify([beside, drawn, mine, rode, off]));
 
-  // ---- the sea is on its side, and one does not walk into it
+  // ---- the sea is on its side; one walks into it, and swims where it is deep
   const { sea, least } = TOWNS[town];
   if (sea) {
-    const shore = await J(`(() => { const s = __story, c = s.coast, A = s.town.area; let best = null; for (let x = A.minX + 6; x < A.maxX - 6; x += 3) for (let z = A.minZ + 6; z < A.maxZ - 6; z += 3) { const off = c.off(x, z); if (off > -c.surf - 6 && off < -c.surf - 2 && s.open(x, z)) { const d = Math.hypot(x - s.town.start.x, z - s.town.start.z); if (!best || d < best[3]) best = [x, z, c.seaward(x, z), d]; } } return best; })()`);
+    const shore = await J(`(() => { const s = __story, c = s.coast, A = s.town.area; let best = null; for (let x = A.minX + 6; x < A.maxX - 6; x += 3) for (let z = A.minZ + 6; z < A.maxZ - 6; z += 3) { const off = c.off(x, z); if (off > -c.surf - 6 && off < -c.surf - 2 && s.open(x, z)) { const d = Math.hypot(x - s.town.start.x, z - s.town.start.z); if (!best || d < best[3]) best = [x, z, c.seaward(x, z), d, off]; } } return best; })()`);
     if (shore) await put(shore[0], shore[1], shore[2]); await t.key('keyDown', 'KeyW', 'w'); await t.sleep(2600); await t.key('keyUp', 'KeyW', 'w');
-    const wet = await J('({ dry: __story.coast.dry(__story.s.x, __story.s.z), open: __story.open(__story.s.x, __story.s.z), off: __story.coast.off(__story.s.x, __story.s.z), side: __story.coast.open })');
-    say('the sea is on its side and stops one', !!shore && wet.dry && wet.open && Math.sign(wet.side[0]) === sea[0], JSON.stringify(wet));
+    const wet = await J('({ off: __story.coast.off(__story.s.x, __story.s.z), others: __story.open(__story.s.x, __story.s.z), side: __story.coast.open })');
+    say('the sea is on its side, and one walks into it', !!shore && wet.off > shore[4] + 1 && Math.sign(wet.side[0]) === sea[0], JSON.stringify([shore, wet]));
+    const swum = await J(`(() => { const s = __story, { x: x0, z: z0 } = s.s; for (let r = 0; r < 260; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 - Math.cos(a) * r; if (s.roam.depth(x, z) > 1.26 && s.free(x, z)) { s.s.x = x; s.s.z = z; s.w.redraw(); return { r, deep: s.roam.depth(x, z), others: s.open(x, z) }; } } return null; })()`);
+    const lies = await t.until('__story.roam.swims', 6000);
+    say('where it is deep one swims, and nobody else goes there', !!swum && !swum.others && !!lies, JSON.stringify([swum, !!lies]));
+    if (shore) await put(shore[0], shore[1], shore[2]);
   } else say('no sea in what is built of it yet', await R('__story.coast.off(0, 0) === -Infinity && __story.coast.dry(0, 0)'));
 
   await streets((name, ok, detail) => check(name, ok, detail), { R }, `${town} streets`, least);
   await R('__story.save()');
 }
 
+/// `STORY_TOWNS=Sanur,Biaung`: only those, to go over a failure alone.
 export async function towns(root, check) {
-  const pair = async (...names) => {
+  const only = process.env.STORY_TOWNS?.split(',');
+  const pair = async (...all) => {
+    const names = all.filter(n => !only || only.includes(n)); if (!names.length) return;
     const t = await session({ root, mobile: false, width: 800, height: 520, scale: 1 });
     try {
       await t.goto(t.base + '?plain=1'); await t.sleep(300); await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');

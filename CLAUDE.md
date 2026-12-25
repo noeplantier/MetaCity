@@ -69,6 +69,11 @@
 - Island Story: nothing can be walked or ridden through. `web/js/obstacles.js` works out each shape's footprint from its
   own triangles (0.25 to 1.7 m above the ground), so a new prop or plant blocks by itself: never write its box by hand.
   What must stay walkable (ducks, ridges, flowers) is in its `FREE` list. The camera is kept out of the same things.
+- On foot in the Island Story one goes anywhere (`web/js/roam.js`): the ends of the ground are the district's (`story.reach`), not
+  the town's `area`; what is knee high is stepped on, walls up to 2 m are climbed, one falls off a cliff, wades and swims
+  (`wake.js` lays the water's surface over whoever is in it: the flat ground leaves no depth). Houses, trees, stalls and shrines
+  still stop one. `story.open` stays the strict rule for people, dogs and placing things; `story.free` is the player's.
+- The pecalang and the kulkul (`kulkul.js`) come for violence only (`VIOLENCE`): never for speed, drink, a fall or a rude word.
 - The Island Story's interface is one root, `#story-hud`: `web/js/hud.js` says what shows and when, `minimap.js`
   draws the small round map (its rim is the three gauges), `atlas.js` the large one, `chart.js` the painted town
   both share, `glyphs.js` their signs, `goods-art.js` the things one buys. While one plays there are only the

@@ -51,7 +51,8 @@ import { PAINTED, art } from '../web/js/goods-art.js';
 import { ARC, HARMONIES, arcOf } from '../web/js/minimap.js';
 import { metresAway } from '../web/js/hud.js';
 import { PAD } from '../web/js/chart.js';
-import { KULKUL, PECALANG_FINE, QUIET, Watch, drums } from '../web/js/kulkul.js';
+import { KULKUL, PECALANG_FINE, QUIET, VIOLENCE, Watch, drums } from '../web/js/kulkul.js';
+import { Roam, reachOf } from '../web/js/roam.js';
 import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/js/cast.js';
 import { Crowd, Population, SPORTSWEAR, WARDROBE, Way, called, parade } from '../web/js/crowd.js';
 import { Folk, far, towards } from '../web/js/folk.js';
@@ -459,11 +460,14 @@ test('a painted colour comes through the tone curve as it was given', () => {
 });
 
 const camera = (wide, inside = () => false, things = () => false) => {
-  const story = { obstacles: { inside: things }, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
+  const story = { obstacles: { inside: things }, roam: AFOOT, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
   Story.prototype.follow.call(story);
   return story.pose;
 };
 const behind = pose => Math.hypot(pose.eye[0], pose.eye[1] - 1.45, pose.eye[2]);
+
+/// Somebody on plain ground: nothing to climb, no water.
+const AFOOT = { low: 0, swims: false, fall: 0, passes: () => true, narrow: () => false, climbing: () => false, against: () => false, pace: v => v, step() {}, rest() {}, dropped() {} };
 
 test('on a wide screen the story opens to 60 degrees and the character keeps their size', () => {
   const lens = read('js/main.js').match(/story \? \(tall \? (\d+) : (\d+)\)/).slice(1).map(Number);
@@ -995,7 +999,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/shops.js', 'js/stock.js', 'js/pavement.js', 'data/cities/canggu/streets.json', 'js/hud.js', 'js/minimap.js', 'js/chart.js', 'js/glyphs.js', 'js/goods-art.js', 'js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/roam.js', 'js/wake.js', 'js/shops.js', 'js/stock.js', 'js/pavement.js', 'data/cities/canggu/streets.json', 'js/hud.js', 'js/minimap.js', 'js/chart.js', 'js/glyphs.js', 'js/goods-art.js', 'js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
@@ -1201,23 +1205,65 @@ test('choosing a mission on the map keeps the step of the one left, and gives it
   assert.ok(!Story.prototype.choose.call(story, 'b'), 'a finished one');
 });
 
-test('the kulkul: reckless riding near people strikes them, calm silences them, five bring the pecalang', () => {
+test('the kulkul: only violence strikes them, calm silences them, five bring the pecalang', () => {
   const said = [], fines = [], walker = { x: 0, z: 3 };
-  const story = { toast: t => said.push(t), crowd: [walker], drunk: { b: 0 }, bazaar: { fine: n => (fines.push(n), 'Rp 150.000') }, ui() {}, save() {},
-    drive: { riding: { m: { x: 0, z: 0, v: 12 } }, moment: null, leave() { this.riding = null; } } };
+  const story = { toast: t => said.push(t), crowd: [walker], drunk: { b: 90 }, bazaar: { fine: n => (fines.push(n), 'Rp 150.000') }, ui() {}, save() {},
+    drive: { riding: { m: { x: 0, z: 0, v: 22 } }, moment: null, leave() { this.riding = null; } } };
   const watch = new Watch(story);
-  watch.step(0.1);
-  assert.equal(drums(watch.level), 1, 'too fast beside someone');
-  watch.step(0.1);
-  assert.equal(drums(watch.level), 1, 'not again before the cool-down');
-  story.drive.riding.m.v = 3;
-  for (let t = 0; t < QUIET + 40; t += 0.1) watch.step(0.1);
+  for (let t = 0; t < 120; t += 0.1) watch.step(0.1);
+  assert.equal(watch.level, 0, 'neither speed beside people nor drink at the handlebars is their business');
+  for (const why of ['fast', 'tipsy', 'crash', 'rude', undefined]) watch.raise(KULKUL, why);
+  assert.equal(watch.level, 0, 'nor a fall, nor a loud word');
+  assert.deepEqual([said, fines], [[], []]);
+  watch.raise(1, 'attack'); watch.raise(1, 'fight');
+  assert.equal(drums(watch.level), 2, 'a blow is');
+  for (let t = 0; t < QUIET + 70; t += 0.1) watch.step(0.1);
   assert.equal(drums(watch.level), 0, 'a quiet while silences it');
-  watch.raise(KULKUL, 'crash');
+  watch.raise(KULKUL, 'fight');
   assert.deepEqual(fines, [PECALANG_FINE]);
   assert.equal(story.drive.riding, null, 'the pecalang send the visitor on foot');
   assert.equal(drums(watch.level), 1);
   assert.match(said.at(-1), /pecalang/);
+  for (const [file, text] of ['drunk', 'drive', 'lives', 'bonds', 'city', 'riding'].map(f => [f, fs.readFileSync(new URL(`../web/js/${f}.js`, import.meta.url), 'utf8')])) for (const [, why] of text.matchAll(/watch\??\.raise\([^)]*'(\w+)'\)/g)) assert.ok(VIOLENCE[why], file + ' calls the pecalang for ' + why);
+});
+
+// ---------------------------------------------------------------------------------- going anywhere
+
+/// Flat ground, a terrace, a wall, a tree and a house in a row to the north, the sea to the west.
+function open_ground({ ground = () => 0, things = [], solid = () => false } = {}) {
+  const obstacles = new Obstacles({ things: {}, ground, trees: [], posts: [] });
+  for (const o of things) obstacles.put({ ux: 1, uz: 0, y: ground(o.x, o.z), ...o });
+  const area = { minX: -60, maxX: 60, minZ: -60, maxZ: 60 }, sea = { points: [-400, -400, -20, -400, -20, 400, -400, 400], rings: [0] };
+  const story = Object.assign(Object.create(Story.prototype), { w: { ground, solid, bounds: { minX: -300, maxX: 300, minZ: -300, maxZ: 300 }, room: () => null }, town: { area }, obstacles, crowd: [], keys: new Set(), now: 0, s: { x: 0, z: 0 }, heading: 0, speed: 0, side: 1, said: [], toast(t) { this.said.push(t); } });
+  story.reach = reachOf(area, story.w.bounds); story.coast = new Coast({ faces: 'west', sea: [-200, 0], surf: 8 }, area, sea); story.inland = new Inland(story.reach, sea); story.roam = new Roam(story);
+  story.go = (dx, dz, seconds, v = dx || dz ? 1.6 : 0) => { let highest = 0; for (let t = 0; t < seconds; t += 1 / 30) { story.now += 33; const { x, z } = story.s; if (!story.roam.climbing(1 / 30)) { story.speed = story.roam.pace(v, v > 3); story.heading = Math.atan2(dx, -dz); story.slide(dx * story.speed / 30, dz * story.speed / 30); if (Math.hypot(story.s.x - x, story.s.z - z) < 0.01) story.roam.against(dx, dz, 1 / 30); story.roam.step(1 / 30, story.speed); } highest = Math.max(highest, story.roam.up); } return highest; };
+  return story;
+}
+
+test('one goes past the town, up a terrace, over a garden wall and down again; a tree and a house still stand in the way', () => {
+  const far = open_ground(); far.s.x = 55; far.go(1, 0, 20);
+  assert.ok(far.s.x > 80, 'no edge at the end of the town: ' + far.s.x);
+  far.s.x = 328; far.go(1, 0, 3); assert.ok(far.s.x < 330 && far.said.length === 1, 'the end of the ground says so, once: ' + far.said);
+  const step = open_ground({ things: [{ x: 0, z: -4, hw: 3, hd: 1.5, top: 0.4 }] }), high = step.go(0, -1, 2.4);
+  assert.ok(Math.abs(high - 0.4) < 0.01 && Math.abs(step.roam.up - 0.4) < 0.01, 'on the terrace: ' + step.roam.up); step.go(0, -1, 3); assert.ok(step.s.z < -6 && step.roam.up === 0, 'and down behind it');
+  const wall = open_ground({ things: [{ x: 0, z: -3, hw: 6, hd: 0.12, top: 1.4, climb: true }] }), over = wall.go(0, -1, 6);
+  assert.ok(wall.s.z < -4 && over > 1.3 && wall.roam.up === 0, 'over the wall: ' + [wall.s.z, over, wall.roam.up]);
+  for (const [why, o] of [['too high', { top: 2.6, climb: true }], ['not to be climbed', { top: 1.4 }]]) { const shut = open_ground({ things: [{ x: 0, z: -3, hw: 6, hd: 0.12, ...o }] }); shut.go(0, -1, 6); assert.ok(shut.s.z > -2.7, why); }
+  const house = open_ground({ things: [{ x: 0, z: -3, hw: 6, hd: 0.12, top: 1.4, climb: true }], solid: (x, z) => z < -3.6 }); house.go(0, -1, 6); assert.ok(house.s.z > -3.2, 'nobody lands inside a house: ' + house.s.z);
+  const tree = open_ground({ things: [{ x: 0, z: -3, r: 0.3, top: 6 }] }); tree.go(0, -1, 5); assert.ok(tree.s.z < -4.5, 'one walks round a trunk: ' + tree.s.z);
+  const cliff = open_ground({ ground: (x, z) => (z < -5 ? -6 : 0) }); cliff.go(0, -1, 4.2); assert.ok(cliff.roam.up > 0.5 || cliff.roam.fall > 0 || cliff.s.z < -5, 'off the edge one falls'); cliff.go(0, 0, 3); assert.equal(cliff.roam.up, 0);
+});
+
+test('the sea is entered, waded and swum, and one comes out of it where one went in', () => {
+  const s = open_ground(); s.s.x = -7; assert.equal(s.roam.depth(-14, 0), 0); let last = -1;
+  for (const x of [-21, -23, -26, -30, -36]) { const d = s.roam.depth(x, 0); assert.ok(d > last, `deeper at ${x}: ${d}`); last = d; }
+  s.go(-1, 0, 11); assert.ok(s.roam.water > 0.1 && s.roam.up < 0 && !s.roam.swims, 'up to the knees: ' + s.roam.up); assert.equal(s.roam.body().state, undefined);
+  s.go(-1, 0, 14); assert.ok(s.roam.swims && s.s.x < -30, 'out of one\'s depth: ' + s.s.x); const b = s.roam.body();
+  assert.equal(b.state, 'swim'); assert.ok(b.tilt.pitch > 1.2 && b.y < 0, 'lying in the water'); assert.ok(s.roam.pace(4.8, true) > s.roam.pace(1.6, false));
+  s.go(0, 0, 4); assert.equal(s.roam.flat, 0, 'upright when still'); s.go(0, 0, 6); assert.equal(s.roam.flat, -1, 'then on the back');
+  assert.ok(s.roam.shore[0] > -20 && s.open(...s.roam.shore), 'where one is found again after a pause'); assert.ok(s.roam.wake(1).lie > 0.9);
+  s.go(1, 0, 24); assert.ok(!s.roam.swims && s.s.x > -18 && s.roam.up === 0, 'back on the sand: ' + [s.s.x, s.roam.up]); assert.equal(s.roam.wake(1), null);
+  for (const state of ['swim', 'climb']) for (const pace of state === 'swim' ? [-1, 0, 0.5, 1, 2] : [1]) for (let k = 0; k <= 12; k++) { const p = posture(state, {}, k / 3, state === 'swim' ? k / 2 : k / 12, pace); for (const [key, v] of Object.entries(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 7, `${state} ${pace} ${key}: ${v}`); }
 });
 
 // ---------------------------------------------------------------------------------- who is played, and everyone else
@@ -1477,7 +1523,7 @@ test('stopped by a wall one stands, not in the middle of a step; only a person i
   const { Story } = await import('../web/js/story.js'), proto = Story.prototype;
   const walker = free => Object.assign(Object.create(proto), {
     s: { x: 0, z: 0 }, w: { ground: () => 0 }, speed: 0, heading: 0, phase: 0, playerTone: {}, play: { now: null }, keys: new Set(),
-    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, body: { gait: () => ({ pace: 1, run: true, top: 1 }) }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), pickup: { lead: () => null }, engaged: {}, ...free });
+    drunk: { gait: () => ({ pace: 1, run: true, off: 0 }), held: false }, body: { gait: () => ({ pace: 1, run: true, top: 1 }) }, intent: () => ({ dx: 0, dz: -1, mag: 1, run: false }), pickup: { lead: () => null }, engaged: {}, roam: { ...AFOOT, passes: free.open }, ...free });
   const wall = (x, z) => z > -1, a = walker({ free: wall, open: wall });
   for (let i = 0; i < 180; i++) a.walk(1 / 60);
   assert.ok(a.moving === false && Math.abs(a.s.z + 1) < 0.05, `stands at the wall (${a.s.z.toFixed(2)})`);
@@ -2444,12 +2490,12 @@ test('every errand asks for something hands know how to do, with a thing they kn
 });
 
 test('one may always step away from somebody, never into them; walled in, one is let out', () => {
-  const n = { x: 0, z: 0 }, story = { s: { x: 0.8, z: 0 }, crowd: [n], open: () => true }, free = (x, z) => Story.prototype.free.call(story, x, z);
+  const n = { x: 0, z: 0 }, story = { s: { x: 0.8, z: 0 }, crowd: [n], open: () => true, roam: AFOOT }, free = (x, z) => Story.prototype.free.call(story, x, z);
   assert.ok(free(0.83, 0) && free(0.8, 0.05), 'away, and round'); assert.ok(!free(0.75, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(0.85, 0));
   // a nook half a metre wide with somebody standing in the way out of it
-  const wall = (x, z) => Math.abs(z) > 0.3 && Math.abs(x) < 3 || x > 1.4 && x < 3 && Math.abs(z) < 4, me = { s: { x: 0.95, z: 0 }, crowd: [n], heading: 0, phase: 0, playerTone: {}, stuck: 2, open: (x, z) => !wall(x, z), roams: x => x < -1 || x > 3, wayOut: () => assert.fail('no need to be carried off') };
+  const wall = (x, z) => Math.abs(z) > 0.3 && Math.abs(x) < 3 || x > 1.4 && x < 3 && Math.abs(z) < 4, me = { s: { x: 0.95, z: 0 }, crowd: [n], heading: 0, phase: 0, playerTone: {}, stuck: 2, open: (x, z) => !wall(x, z), roam: { ...AFOOT, passes: (x, z) => !wall(x, z) }, roams: x => x < -1 || x > 3, wayOut: () => assert.fail('no need to be carried off') };
   for (const f of ['free', 'leads', 'squeeze']) me[f] = Story.prototype[f]; assert.ok(!me.leads(0.95, 0) && me.leads(-3.4, 0)); let k = 0; for (me.squeeze(1 / 60); me.exit && k < 600; k++) me.squeeze(1 / 60); assert.ok(k > 10 && k < 400 && me.leads(me.s.x, me.s.z) && !wall(me.s.x, me.s.z), `${k}: ${me.s.x}, ${me.s.z}`);
-  const open = { ...me, open: () => true, crowd: [], stuck: 2, exit: null, s: { x: 0, z: 0 } }; open.squeeze(1 / 60); assert.ok(open.s.x === 0 && open.stuck < 1, 'against a wall there is another way: nothing moves one');
+  const open = { ...me, open: () => true, roam: AFOOT, crowd: [], stuck: 2, exit: null, s: { x: 0, z: 0 } }; open.squeeze(1 / 60); assert.ok(open.s.x === 0 && open.stuck < 1, 'against a wall there is another way: nothing moves one');
 });
 
 test('the traffic stops for whoever stands in its way on foot, lets one know, and goes on', async () => {

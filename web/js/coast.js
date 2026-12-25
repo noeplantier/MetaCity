@@ -127,6 +127,9 @@ export class Coast {
     return (d[k] * (1 - s) + d[k + 1] * s) * (1 - t) + (d[k + g.w] * (1 - s) + d[k + g.w + 1] * s) * t;
   }
 
+  /// Whether the shore is known at (x, z): on the surveyed grid, or beside the measured line.
+  covers(x, z) { const g = this.grid; return this.line ? z > this.line[0][0] - 60 && z < this.line[this.line.length - 1][0] + 60 : !!g && x > g.x0 && z > g.z0 && x < g.x0 + g.w * CELL && z < g.z0 + g.h * CELL; }
+
   /// Which way the open sea is from (x, z), as a heading (0 north, a quarter turn east).
   seaward(x, z) { const d = 2 * CELL; return Math.atan2(this.off(x + d, z) - this.off(x - d, z), this.off(x, z - d) - this.off(x, z + d)); }
 

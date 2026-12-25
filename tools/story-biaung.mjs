@@ -47,10 +47,10 @@ const beach = async ({ t, S, press, put, button, say }) => {
   const again = await t.until('!__renderer().gl.isContextLost() && !!__story.stage?.ready && !!__renderer().breakers && !!__renderer().programs.breaker', 30000);
   await t.sleep(600); const has = again && await whole(); say('the 3D may be taken away and given back: all is as it was', again && had === has && had.startsWith('["dawn"'), [had, has]);
 
-  // straight at the waves: one gets one's feet wet, no more
+  // straight at the waves: one goes in, and nobody else does
   const edge = await S('(() => { const p = s.town.places.peche, h = s.coast.seaward(p.x, p.z); return [p.x, p.z, h]; })()'); await put(...edge);
-  await t.key('keyDown', 'KeyW', 'w'); await t.sleep(3200); await t.key('keyUp', 'KeyW', 'w');
-  const wet = await S('[s.coast.dry(s.s.x, s.s.z), s.coast.off(s.s.x, s.s.z), s.open(s.s.x, s.s.z)]'); say('the waves stop one', wet[0] && wet[2] && wet[1] < 0, wet);
+  await t.key('keyDown', 'KeyW', 'w'); await t.until('__story.roam.water > 0.1', 15000); await t.key('keyUp', 'KeyW', 'w');
+  const wet = await S('[s.coast.dry(s.s.x, s.s.z), s.coast.off(s.s.x, s.s.z), s.open(s.s.x, s.s.z), s.roam.water]'); say('one walks into the waves, where nobody else goes', !wet[0] && !wet[2] && wet[3] > 0, wet);
 
   // a song, in the evening
   await t.run('(() => { const s = __story; for (let k = 0; k < 3 && s.sky !== "evening"; k++) document.getElementById("story-mood").click(); })()'); await t.sleep(300);

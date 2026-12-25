@@ -20,18 +20,33 @@ export class Chart {
     if (typeof fetch === 'function' && story.town.id) fetch(folder(story.town.id) + 'names.json').then(r => (r.ok ? r.json() : [])).then(list => { this.names = list.map(([name, kind, flat]) => ({ name, kind, points: Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]) })); this.ready?.(); }).catch(() => {});      // a map without names is still a map
   }
 
+  /// All one may walk on: painted once more, coarser, under the town's own sheet.
+  get around() {
+    const { reach, w } = this.story, a = this.story.town.area;
+    if (this.wider !== undefined || !w.traffic?.paths || !reach) return this.wider || null;
+    if (reach.minX > a.minX - PAD && reach.maxX < a.maxX + PAD && reach.minZ > a.minZ - PAD && reach.maxZ < a.maxZ + PAD) return (this.wider = null);
+    const b = { minX: reach.minX - PAD, maxX: reach.maxX + PAD, minZ: reach.minZ - PAD, maxZ: reach.maxZ + PAD }, halo = this.halo;
+    this.wider = this.sheet(b, 1400); this.halo = halo;                                       // the sand of the town's own sheet is the one kept
+    return this.wider;
+  }
+
   get box() { const a = this.story.town.area; return { minX: a.minX - PAD, maxX: a.maxX + PAD, minZ: a.minZ - PAD, maxZ: a.maxZ + PAD }; }
 
   /// The whole town as one picture: { canvas, k, x, z }, k pixels a metre; null until its streets are known.
   get base() {
     if (this.painted || !this.story.w.traffic?.paths) return this.painted || null;
-    const b = this.box, wide = b.maxX - b.minX, high = b.maxZ - b.minZ, k = Math.min(1.6, (window.innerWidth > 900 ? 2048 : 1500) / Math.max(wide, high)), c = document.createElement('canvas');
+    return (this.painted = this.sheet(this.box, window.innerWidth > 900 ? 2048 : 1500));
+  }
+
+  /// The world box `b` as one picture, `most` pixels long.
+  sheet(b, most) {
+    const wide = b.maxX - b.minX, high = b.maxZ - b.minZ, k = Math.min(1.6, most / Math.max(wide, high)), c = document.createElement('canvas');
     c.width = Math.ceil(wide * k); c.height = Math.ceil(high * k);
     const ctx = c.getContext('2d');
     this.sand(b);
     ctx.setTransform(k, 0, 0, k, -b.minX * k, -b.minZ * k);
     this.ground(ctx, b, 1 / k);
-    return (this.painted = { canvas: c, k, x: b.minX, z: b.minZ });
+    return { canvas: c, k, x: b.minX, z: b.minZ };
   }
 
   /// The sand of yards and lanes, as a small soft picture laid under the streets.

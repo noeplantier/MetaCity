@@ -35,10 +35,12 @@ import { Promenade } from './promenade.js';
 import { Obstacles } from './obstacles.js';
 import { Engaged, Watchdog } from './engage.js';
 import { Pickup } from './pickup.js';
+import { Roam, STEP, reachOf } from './roam.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const TAU = Math.PI * 2;
+const LIGHT = { day: 1, golden: 0.8, evening: 0.3 };      // how bright foam is under each sky
 const RADIUS = 0.5;               // the character's body, along a house
 const BODY = 0.3;                 // and past anything else
 const REACH = 3.8;                // how close one stands to talk
@@ -131,7 +133,9 @@ export class Story {
     this.w = world;
     this.town = town;
     this.coast = new Coast(town.coast, town.area, world.water);
-    this.inland = new Inland(town.area, world.water, world.traffic?.paths, WIDTH);
+    this.reach = reachOf(town.area, world.bounds);        // how far one may go: all the ground that is drawn, not only the town's own part
+    this.roam = new Roam(this);                           // steps, walls and water
+    this.inland = new Inland(this.reach, world.water, world.traffic?.paths, WIDTH);
     this.quests = town.quests;
     this.keys = new Set();
     this.cam = { yaw: 0, pitch: 0.3, dist: 7.5 };
@@ -209,9 +213,9 @@ export class Story {
   npc(id) { return this.crowd.find(n => n.id === id); }
   quest() { return this.quests.find(q => q.id === this.s.quest) || null; }
 
-  /// Whether one may stand at (x, z): inside the town's box, off the sea, and not in the surf.
+  /// Whether one stands dry at (x, z): on the district's ground, off the sea, and not in the surf.
   land(x, z) {
-    const a = this.town.area;
+    const a = this.reach;
     return x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ && this.coast.dry(x, z) && !this.inland.at(x, z);
   }
 
@@ -316,7 +320,8 @@ export class Story {
     this.savedAt = this.now || 0;
     all.v = 2;
     if (this.drive) { const fleet = this.drive.dump(); if (fleet) s.fleet = fleet; else delete s.fleet; }
-    all.towns = parted(all.towns, this.town, { ...s, x: r(s.x), z: r(s.z), yaw: Math.round(this.heading * 100) / 100 });
+    const [px, pz] = this.roam.swims && this.roam.shore || [s.x, s.z];       // out at sea: one comes back to where one went in
+    all.towns = parted(all.towns, this.town, { ...s, x: r(px), z: r(pz), yaw: Math.round(this.heading * 100) / 100 });
     this.keep(all);
   }
   keep(all) { this.w.store.set(SAVE_KEY, JSON.stringify(all)); }
@@ -499,7 +504,7 @@ export class Story {
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
     const moved = driven !== null ? driven : taken || this.walk(dt);
-    if (driven !== null || taken) { this.moving = false; this.speed = 0; }
+    if (driven !== null || taken) { this.moving = false; this.speed = 0; this.roam.rest(); }
     const busy = (this.lives ? this.lives.step(dt, now, this.talking && !this.remote ? this.talking.folk?.key || this.talking.id : null) : this.moveCrowd(dt)) | this.fauna.step(dt, now);
     const spent = this.body.step(dt);
     this.bonds.pass(dt);
@@ -547,6 +552,12 @@ export class Story {
   }
 
   walk(dt) {
+    if (this.roam.climbing(dt)) { this.moving = false; this.speed = 0; return true; }
+    const moved = this.stroll(dt); this.roam.step(dt, this.speed);
+    return moved || this.roam.swims || this.roam.fall > 0;
+  }
+
+  stroll(dt) {
     const go = this.intent(), push = go.mag > 0.05, lead = this.pickup.lead();             // stepping up to something, one goes by oneself
     if (lead) Object.assign(go, lead);
     const { pace: steady, run: able, off } = this.drunk.gait(), fit = this.body.gait(), pace = steady * fit.pace, run = able && fit.run;
@@ -556,7 +567,7 @@ export class Story {
     if (off && !lead) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
     const course = wants ? Math.atan2(go.dx, -go.dz) : lead?.course ?? this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
-    const aim = wants ? (this.running ? RUN * fit.top : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))) : 0;
+    const aim = wants ? this.roam.pace((this.running ? RUN * fit.top : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))), this.running) : 0;
     this.speed += Math.max(-dt * (this.speed > 2.4 ? 10 : 5.5), Math.min(dt * (this.running ? 6.5 : 4.2), aim - this.speed));
     this.heading = turnTo(this.heading, course, dt * (8.5 - 0.9 * Math.min(5, this.speed)));
     this.moving = wants || this.speed > 0.08;
@@ -569,6 +580,7 @@ export class Story {
     this.stuck = gone < this.speed * dt * 0.3 ? (this.stuck || 0) + dt : 0;
     if (dt > 0 && gone < this.speed * dt * 0.5) this.speed = Math.max(gone / dt, this.speed - dt * 14);
     if (this.stuck > 0.15) this.moving = false;                         // stopped by something: one stands before it, not in the middle of a step
+    if (push && !lead && gone < this.speed * dt * 0.6 + 1e-4) { if (this.roam.against(go.dx, go.dz, dt)) this.stuck = 0; } else this.roam.pushed = 0;
     if (push && !lead && this.stuck > 1.2) this.squeeze(dt);
     return true;
   }
@@ -607,16 +619,18 @@ export class Story {
   /// Moves in small steps, sliding along a wall instead of stopping dead against it.
   slide(dx, dz) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25)), sx = dx / n, sz = dz / n, s = this.s;
-    const climb = (x, z) => Math.abs(this.w.ground(x, z) - this.w.ground(s.x, s.z)) < 0.55;     // steeper than about 65 degrees is a wall
+    const climb = (x, z) => this.w.ground(x, z) - this.w.ground(s.x, s.z) < STEP;     // steeper than about 65 degrees is climbed with the hands (roam.js); down it one falls
     for (let i = 0; i < n; i++) {
+      const high = this.w.ground(s.x, s.z);
       if (this.free(s.x + sx, s.z + sz) && climb(s.x + sx, s.z + sz)) { s.x += sx; s.z += sz; }
-      else if (this.open(s.x + sx, s.z + sz, s) && this.stepRound(sx, sz, climb)) continue;
+      else if ((this.roam.passes(s.x + sx, s.z + sz, s) || this.roam.narrow(s.x + sx, s.z + sz)) && this.stepRound(sx, sz, climb)) { this.roam.dropped(high - this.w.ground(s.x, s.z)); continue; }
       else if (this.free(s.x + sx, s.z) && climb(s.x + sx, s.z)) s.x += sx;
       else if (this.free(s.x, s.z + sz) && climb(s.x, s.z + sz)) s.z += sz;
+      this.roam.dropped(high - this.w.ground(s.x, s.z));
     }
   }
 
-  /// Only people in the way: round them, by the side one began on.
+  /// Only people in the way, or a trunk, a post, a pillar: round them, by the side one began on.
   stepRound(sx, sz, climb) {
     const s = this.s, side = this.side || 1;
     for (const a of [side * 0.7, side * 1.2, side * 1.6, -side * 0.7, -side * 1.2, -side * 1.6]) {
@@ -629,9 +643,12 @@ export class Story {
   /// Land with a body's room around it: no sea, no wall, nothing standing there. `from`: where the one who asks stands.
   open(x, z, from = null) {
     if (!this.land(x, z) || this.obstacles.hit(x, z, BODY, from)) return false;
-    for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false;
-    return true;
+    return this.roomy(x, z);
   }
+
+  /// No house within a body's width of (x, z).
+  roomy(x, z) { for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false; return true; }
+  get girth() { return BODY; }
 
   /// Whether one can get anywhere from (x, z), and is not shut in a yard whose gate is closed.
   roams(x, z, step = 0.5, enough = 3200) {
@@ -659,7 +676,7 @@ export class Story {
   /// Whether one gets to (x, z) from a step away (`from`: where one is): nothing, nobody in the way.
   free(x, z, from = this.s) {
     const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < 0.9 && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
-    return this.open(x, z, from) && !this.crowd.some(near) && !this.pickup?.bump(x, z, ox, oz) && !this.stage?.crowds(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
+    return this.roam.passes(x, z, from) && !this.crowd.some(near) && !this.pickup?.bump(x, z, ox, oz) && !this.stage?.crowds(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -670,7 +687,7 @@ export class Story {
     const { x, z } = this.s, c = this.cam, w = this.w, ride = this.drive?.camera() || this.city?.camera();
     if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
     if (this.eyes && !ride && !this.city.gym.now) { this.pose = this.eyeView(); return; }
-    const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45);
+    const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45 + (this.lower = (this.lower || 0) + (this.roam.low - (this.lower || 0)) * 0.12));
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
     // a roof hangs over the edge of many a street: the camera goes down under it, gently, and comes up again after it
@@ -704,7 +721,7 @@ export class Story {
     const { x, z } = this.s, c = this.cam, w = this.w, yaw = c.yaw;
     const fx = Math.sin(yaw), fz = -Math.cos(yaw), look = clamp(0.3 - c.pitch, -0.85, 0.75);
     const bob = this.moving ? -(0.012 + 0.004 * this.speed) * Math.cos(2 * this.phase) * Math.min(1, this.speed) : 0;
-    const eye = [x + fx * 0.16, w.ground(x, z) + (this.city.table.now || this.body.pause ? (this.body.pause?.spot.ground ? 0.78 : 1.16) : 1.6) + bob, z + fz * 0.16];
+    const eye = [x + fx * 0.16, w.ground(x, z) + (this.city.table.now || this.body.pause ? (this.body.pause?.spot.ground ? 0.78 : 1.16) : 1.6 + this.roam.low) + bob, z + fz * 0.16];
     const pose = { eye, target: [eye[0] + fx * Math.cos(look) * 10, eye[1] + Math.sin(look) * 10, eye[2] + fz * Math.cos(look) * 10], near: 0.16 };
     if (this.play?.now?.id === 'kite') this.play.lookUp(pose);
     return pose;
@@ -1126,7 +1143,7 @@ export class Story {
       const to = this.talking?.x !== undefined ? this.talking : this.near; if (to && to.x !== undefined && !to.till) you.gaze = to;
     }
     const ride = this.drive?.rider(), town = !ride && this.city?.body(moving(mine));
-    if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); }
+    if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); const roams = this.roam.body(); if (roams) Object.assign(you, roams, roams.state ? { hold: null, gaze: null } : {}); }
     const speaking = this.speaking;
     return [you, ...this.crowd.map((n, i) => {
       if (n.life) { const a = this.lives.pose(n.life, t + i * 1.9, speaking); return { npc: n, ...a, clip: a.state === 'listen' ? 'idle' : a.state, time: moving(a.state) ? stride(a.phase) : a.t }; }
@@ -1175,6 +1192,7 @@ export class Story {
     this.kennel ||= new Kennel(this.w);
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.crew.kennel = this.kennel;
+    this.crew.water = this.drive?.riding ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));

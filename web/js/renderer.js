@@ -335,7 +335,7 @@ vec3 liveWater(vec3 world, float inner, float shade) {
     float bit = step(0.992 - 0.01 * speed, hash21(cell + 3.0)) * smoothstep(0.6, 0.85, inner) * (1.0 - smoothstep(0.15, 0.4, length((fract(c) - 0.5) * vec2(1.0, 1.6))));
     col = mix(col, lin(vec3(0.78, 0.76, 0.68)) * light, bit * fine * (1.0 - sea) * 0.55);
   }
-  col += uSunColor * pow(max(dot(Rg, uSunDir), 0.0), 320.0) * shade * 2.2;
+  col += uSunColor * pow(clamp(dot(Rg, uSunDir), 0.0, 1.0), 320.0) * shade * 2.2 * mix(0.04, 1.0, smoothstep(6.0, 28.0, away));          // right under the eye the sun would be one white patch: there it is only a gleam
   if (sea > 0.0 && off < 110.0) {
     float along = noise(vec2(p.y * 0.018, floor(t * 0.02))) * 14.0 + noise(p * 0.05) * 6.0;
     float ph = (off + along) * 0.155 + t * 0.62, crest = pow(0.5 + 0.5 * sin(ph), 9.0), behind = pow(0.5 + 0.5 * sin(ph - 0.9), 3.0);
@@ -395,7 +395,7 @@ vec3 lagoon(vec3 world, float inner, float shade, float off) {
   vec3 light = uSunColor * max(uSunDir.y, 0.0) * (0.45 + 0.55 * shade) + mix(uHorizon, uZenith, 0.5) * 0.55 + 0.05;
   vec3 sky = givenBack(R, low);
   vec3 col = mix(body * light, sky, clamp(fresnel, 0.0, mix(mix(0.36, 0.28, sea), 0.80, low)) * smoothstep(0.0, 0.05, depth));
-  col += uSunColor * pow(max(dot(Rg, uSunDir), 0.0), mix(320.0, 150.0, low)) * shade * mix(1.9, 1.5, low);
+  col += uSunColor * pow(clamp(dot(Rg, uSunDir), 0.0, 1.0), mix(320.0, 150.0, low)) * shade * mix(1.9, 1.5, low);
   // the lace: where it laps the sand, on the wavelets, and out on the reef
   float lace = mix(0.35, smoothstep(0.42, 0.72, noise(p * 1.1 + vec2(t * 0.2, 0.0)) * 0.6 + noise(p * 3.6 - t * 0.16) * 0.4), calm);
   float foam = (1.0 - smoothstep(0.0, 0.020, inner - 0.5 + (lace - 0.5) * 0.030)) * 0.62;
@@ -443,7 +443,7 @@ vec3 openWater(vec3 world, float shade, float off, float face) {
   vec3 light = uSunColor * max(uSunDir.y, 0.0) * (0.45 + 0.55 * shade) + mix(uHorizon, uZenith, 0.5) * 0.55 + 0.05;
   vec3 col = mix(lin(openBody(off)) * light, givenBack(R, low), clamp(fresnel, 0.0, mix(0.60, 0.80, low)));
   col = mix(col, lin(vec3(0.11, 0.27, 0.27)) * light, clamp(face, 0.0, 0.8));
-  return col + uSunColor * pow(max(dot(Rg, uSunDir), 0.0), mix(320.0, 160.0, low)) * shade * 1.8;
+  return col + uSunColor * pow(clamp(dot(Rg, uSunDir), 0.0, 1.0), mix(320.0, 160.0, low)) * shade * 1.8;
 }
 vec3 openSea(vec3 world, float shade, float off) {
   vec2 p = world.xz;
@@ -1472,6 +1472,7 @@ void main() {
     }
     // what the ground is here goes by that map, not by which strip was drawn: streets meet as one surface
     if (vKind < 18 && vKind != 8 || vKind == 19) kind = kerb_ > 0.0 ? (vKind >= 11 && vKind <= 17 ? vKind : 12) : trail > 0.0 ? 10 : vKind == 0 || strip || uReef.x != 0.0 && vKind == 19 ? (sandy > 0.5 ? 9 : vKind == 19 ? 19 : 0) : vKind;
+    if (uReef.x == 0.0 && (kind == 0 || kind == 19) && out_ > -3.0 && vWorld.y < 2.5) kind = 9;          // between the beach as it was mapped and the water there is sand, not a strip of grass
   }
 
   if (kind == 19) {                                 // open ground
