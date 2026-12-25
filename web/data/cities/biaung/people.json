@@ -32,7 +32,7 @@
         ]
       },
       "shop": { "goods": ["americano", "kopisusu", "air"], "dear": 1, "zone": "warung", "hello": "À emporter ? La mer ne bouge pas, tu sais. Mais d’accord." },
-      "soul": {
+      "soul": { "real": true,
         "temper": [0.92, 0.7, 0.75, 0.6],
         "job": "gérant de put.in",
         "does": "Je m’occupe des clients, des planches et du café. Olin s’occupe de tout ce que j’oublie, donc du reste.",
@@ -260,7 +260,7 @@
       "name": "Olin",
       "what": "au comptoir de put.in",
       "outfit": "gadis",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "tee",
         "top": "#b5563f",
@@ -303,7 +303,7 @@
       "name": "Oka",
       "what": "le serveur aux quatre assiettes",
       "outfit": "pemuda",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "tee",
         "top": "#1f2224",
@@ -344,7 +344,7 @@
       "name": "Redo",
       "what": "le serveur qui chante",
       "outfit": "pemuda",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "tee",
         "top": "#2f5a45",
@@ -385,7 +385,7 @@
       "name": "Noé",
       "what": "le CTO nomade",
       "outfit": "lin",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "sweat",
         "top": "#353b44",
@@ -432,7 +432,7 @@
       "name": "Elsa",
       "what": "l’illustratrice de Malang",
       "outfit": "gadis",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "shirt",
         "top": "#f3ece0",
@@ -477,7 +477,7 @@
       "name": "Tomas",
       "what": "le grand Espagnol",
       "outfit": "lin",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "shirt",
         "top": "#efe9dc",
@@ -521,7 +521,7 @@
       "name": "Marijeanne",
       "what": "la créatrice de mode sud-africaine",
       "outfit": "voyageuse",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "tee",
         "top": "#0f6b52",
@@ -587,7 +587,7 @@
       "name": "Pakde",
       "what": "le réparateur de radios aux grosses lunettes",
       "outfit": "bapak",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "shirt",
         "top": "#8fa59c",
@@ -630,7 +630,7 @@
       "name": "Pak Mangku",
       "what": "le courtier au grand chapeau",
       "outfit": "tukang",
-      "own": true,
+      "own": true, "real": true,
       "wear": {
         "topKind": "shirt",
         "top": "#16120f",

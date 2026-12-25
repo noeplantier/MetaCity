@@ -21,6 +21,7 @@ import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
+import { Together } from './together.js';
 import { City, cityLife } from './city.js';
 import { joined, parted, without } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -167,6 +168,7 @@ export class Story {
     this.wardrobe = new Wardrobe(this);                   // who is played, and in what
     this.bonds = new Bonds(this.s.social, () => this.now / 1000);      // what people think of the visitor
     this.folk = new Folk(this);                           // everyone one talks with
+    this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
     this.lives = null;                                    // what they do of their own accord, once the places are there
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
@@ -337,7 +339,7 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset();
+    this.watch.reset(); this.together.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000);
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
@@ -360,6 +362,7 @@ export class Story {
       if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
       if (event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(true); return; }
       if (this.city.drawer.open) { if (event.code === 'Escape' || event.code === 'KeyG' || event.code === 'KeyB' || event.code === 'KeyJ') { event.preventDefault(); this.city.drawer.hide(); } return; }
+      if (!this.talking && this.together.press(event.code)) { event.preventDefault(); return; }
       if (event.code === 'KeyG' && !this.talking) { event.preventDefault(); this.city.phone(); return; }
       if (event.code === 'KeyB') { event.preventDefault(); this.city.wallet(); return; }
       if (event.code === 'KeyJ' && !this.talking) { event.preventDefault(); this.body.toggle(); return; }
@@ -377,7 +380,7 @@ export class Story {
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
     });
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.start(), { once: true });       // sound may only begin after a touch or a key
-    window.addEventListener('keyup', event => this.keys.delete(event.code));
+    window.addEventListener('keyup', event => { this.keys.delete(event.code); this.together.press(event.code, false); });
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('pagehide', () => this.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
@@ -505,7 +508,7 @@ export class Story {
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
     const moved = driven !== null ? driven : taken || this.walk(dt);
     if (driven !== null || taken) { this.moving = false; this.speed = 0; this.roam.rest(); }
-    const busy = (this.lives ? this.lives.step(dt, now, this.talking && !this.remote ? this.talking.folk?.key || this.talking.id : null) : this.moveCrowd(dt)) | this.fauna.step(dt, now);
+    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.together.step(dt);
     const spent = this.body.step(dt);
     this.bonds.pass(dt);
     this.sound.step(now);
@@ -532,6 +535,16 @@ export class Story {
     const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
     this.cam.yaw += turn * 1.9 * dt;
     return turn !== 0;
+  }
+
+  /// Whoever one speaks, dances or fights with: they stay where they are.
+  get kept() { return this.talking && !this.remote ? this.talking.folk?.key || this.talking.id : this.together.key; }
+
+  /// Pushed: as far as there is room.
+  shoved(dx, dz) {
+    const s = this.s;
+    for (const a of [0, 0.6, -0.6, 1.2, -1.2]) { const c = Math.cos(a), n = Math.sin(a), x = s.x + dx * c - dz * n, z = s.z + dx * n + dz * c; if (this.free(x, z, s, 0.45)) { s.x = x; s.z = z; break; } }      // past whoever stands by, or round them
+    this.w.redraw();
   }
 
   /// Something has hold of one: a fall, a table, a nap, a ride, a game. The kite alone lets one walk.
@@ -674,8 +687,8 @@ export class Story {
   }
 
   /// Whether one gets to (x, z) from a step away (`from`: where one is): nothing, nobody in the way.
-  free(x, z, from = this.s) {
-    const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < 0.9 && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
+  free(x, z, from = this.s, room = 0.9) {
+    const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < room && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
     return this.roam.passes(x, z, from) && !this.crowd.some(near) && !this.pickup?.bump(x, z, ox, oz) && !this.stage?.crowds(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
   }
 
@@ -684,12 +697,12 @@ export class Story {
     if (this.wardrobe?.open) { this.pose = this.wardrobe.pose(); return; }
     const shown = this.city?.pose();
     if (shown) { this.pose = shown; return; }
-    const { x, z } = this.s, c = this.cam, w = this.w, ride = this.drive?.camera() || this.city?.camera();
+    const [ox, oz] = this.together?.aim || [0, 0], x = this.s.x + ox, z = this.s.z + oz, c = this.cam, w = this.w, ride = this.drive?.camera() || this.city?.camera();       // two at something: the camera looks between them
     if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
     if (this.eyes && !ride && !this.city.gym.now) { this.pose = this.eyeView(); return; }
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45 + (this.lower = (this.lower || 0) + (this.roam.low - (this.lower || 0)) * 0.12));
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
-    const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1);
+    const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1) * (1 - 0.34 * (this.together?.close || 0));
     // a roof hangs over the edge of many a street: the camera goes down under it, gently, and comes up again after it
     let low = 1; if (w.eaves && sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = w.eaves(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
     const far = !this.ducked || Math.hypot(x - this.ducked.x, z - this.ducked.z) > 3, k = far ? low : this.ducked.k + clamp(low - this.ducked.k, -0.05, 0.025);
@@ -861,6 +874,8 @@ export class Story {
       if (word && button.querySelector('span').textContent !== word) button.querySelector('span').textContent = word;
       return;
     }
+    const doing = this.talking ? null : this.together.verb();      // a dance, a fight
+    if (doing) { Object.assign(this, { near: null, shot: false, ride: null, deed: null, till: null, spot: null, verb: doing }); button.hidden = false; if (button.querySelector('span').textContent !== doing) button.querySelector('span').textContent = doing; return; }
     // anyone else at hand: the one looked in the face comes before things, and before a neighbour one has one's back to
     const facing = p => Math.cos(Math.atan2(p.x - this.s.x, -(p.z - this.s.z)) - this.heading), off = p => Math.hypot(p.x - this.s.x, p.z - this.s.z) + 1.2 * (1 - facing(p));
     let someone = this.talking || (best && facing(best) > 0.6) || (best && this.target()?.npc === best.id) ? null : this.folk.around(this.s.x, this.s.z, REACH * 0.8).sort((a, b) => off(a) - off(b))[0] || null;
@@ -903,6 +918,7 @@ export class Story {
     if (this.drive?.riding) { if (this.talking && !this.remote || this.city.held) return; if (this.city.quarters.verb()) this.city.quarters.ask(); else this.drive.leave(); return; }
     if (this.play.now) { if (!this.talking) this.play.press(); return; }
     if (this.city.held) { if (!this.talking) this.city.press(); return; }
+    if (!this.talking && this.together.verb()) { this.together.main(); return; }
     if (this.shot) { this.shoot(); return; }
     if (this.spot && !this.talking) { const o = this.spot; this.spot = null; this.city.begin(o); return; }
     if (this.deed && !this.talking) { const deed = this.deed; this.deed = null; this.play.begin(deed); return; }
@@ -1144,6 +1160,7 @@ export class Story {
     }
     const ride = this.drive?.rider(), town = !ride && this.city?.body(moving(mine));
     if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); const roams = this.roam.body(); if (roams) Object.assign(you, roams, roams.state ? { hold: null, gaze: null } : {}); }
+    const does = ride || town || you.tilt?.y ? null : this.together.body(moving(mine)); if (does) Object.assign(you, does);
     const speaking = this.speaking;
     return [you, ...this.crowd.map((n, i) => {
       if (n.life) { const a = this.lives.pose(n.life, t + i * 1.9, speaking); return { npc: n, ...a, clip: a.state === 'listen' ? 'idle' : a.state, time: moving(a.state) ? stride(a.phase) : a.t }; }
@@ -1179,7 +1196,7 @@ export class Story {
       if (this.stage.wild) this.yard.forEach(p => this.obstacles.grow(p.kind, p.x, p.z, p.size));
     }
     if (this.yard && this.stage.wild && !this.stage.sown) { this.stage.sown = true; this.yard.forEach(p => this.stage.wild.grow(p)); }      // and again in a stage made anew
-    const you = [this.s.x, this.s.z], spoken = this.talking?.folk?.key;
+    const you = [this.s.x, this.s.z], spoken = this.talking ? this.talking.folk?.key : this.together.key;
     if (!this.streetlife && this.w.street) { this.streetlife = new Streetlife(this, this.w.street, this.stage.company.folk, this.w.street.rules); this.fauna.settle(this.w.street.dogs); }
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
     const small = this.w.renderer().tier?.name === 'mobile', { lines, promenade } = this.town.scene, company = this.stage.company;
@@ -1193,6 +1210,7 @@ export class Story {
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.crew.kennel = this.kennel;
     this.crew.water = this.drive?.riding ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
+    others.push(...this.together.cast([actors, extras, others]));
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
@@ -1250,7 +1268,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-more', 'story-stop', 'story-moves', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;
@@ -1276,7 +1294,7 @@ export class Story {
     }
     if (this.talking) return;
     const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
-    for (const v of [...this.city.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...this.together.voices(), ...this.city.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {

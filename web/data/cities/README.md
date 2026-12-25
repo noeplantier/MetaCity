@@ -103,6 +103,7 @@ metres between it and where people stand, or the button will speak to them inste
   `host` and `hostEaten` for who keeps the warung. In a town with no warung, `feeds` is the neighbour who sells something to eat.
   Nobody is given a line with their own name in it.
 
+Give `"real": true` to whoever carries the first name of somebody real: they talk, dance and laugh, and are never part of a fight.
 Nobody here is anyone real, and nobody stands for a nation. The house and the regulars of put.in (Biaung) carry the first names of
 people who agreed to it (`web/data/clearances.json`); their faces, words, habits and stories are made up. One of them has the
 haircut, the beard and the clothes of a photo given for that: the face is the game's own, and the photo is not in the repository.

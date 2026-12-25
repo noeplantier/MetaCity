@@ -56,7 +56,9 @@ export async function people(root, check) {
     await write('tu es un idiot');
     check('people: an insult ends it, and is remembered', await t.until(`${$('story-talk')}.hidden`, 4500) && await R(`__story.s.social.bonds.ketut.t < -8 && __story.s.social.rep < 0`));
     await meet('luh'); const luh = await text(); await write('Tu me plais, on sort ensemble ?');
-    check('people: a no is a no', /non|restons/i.test(await text()) && luh !== await text(), await text());
+    const no = await text(); check('people: a word too many gets an answer of theirs', luh !== no && await R('!!__story.talking'), no);
+    await write('Allez, tu me plais vraiment');
+    check('people: a no is a no: insisting ends the talk', await t.until(`${$('story-talk')}.hidden`, 6000), await text()); await meet('luh');
 
     // ---- out loud
     check('voice: offered only where the browser has it', await R(`${$('story-talk-mic')}.hidden === !(window.SpeechRecognition || window.webkitSpeechRecognition)`));

@@ -3,6 +3,7 @@
 // the far side first. No model is downloaded and nothing is added to the 3D scene.
 
 import { EASY, RUN, Steps, stride, strideLength } from './gait.js';
+import { QUARREL, dance, quarrel } from './moves.js';
 import { ARMS, GESTURES, PALM, atRest, gesture, single, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
@@ -1367,6 +1368,10 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
       p.tl = 0.85 * kick * k + (0.55 + 0.32 * sin(t * 3.2)) * up; p.tr = 0.85 * kick * k + (0.55 - 0.32 * sin(t * 3.2)) * up; p.kl = (0.1 + 1.6 * kick) * k + (0.75 + 0.4 * sin(t * 3.2 + 1)) * up; p.kr = (0.1 + 1.6 * kick) * k + (0.75 - 0.4 * sin(t * 3.2 + 1)) * up;
       p.spread = 0.4 * kick * k + 0.12 * up; p.fl = p.fr = 0.8 * (1 - kick) * k; p.nod = -0.95 * k + 0.02; p.wl = p.wr = -0.6;
     }
+  } else if (state === 'dance') {                                                 // moves.js: which one, and where in it
+    dance(p, a?.dance, ph, look.sway ?? 0.5);
+  } else if (QUARREL.has(state)) {
+    quarrel(p, state, ph, t);
   } else if (state === 'climb') {                                                 // `ph` from 0 to 1: hands up on the wall, a knee over it, down with bent knees
     const up = Math.sin(Math.PI * Math.min(1, ph / 0.62)), land = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.72) / 0.28)))), press = Math.min(1, Math.max(0, (ph - 0.18) / 0.3));
     p.lean = 0.1 + 0.5 * up + 0.28 * land; p.al = p.ar = (2.35 - 1.75 * press) * up + 0.5 * land; p.el = p.er = 0.35 + 0.5 * up * (1 - press) + 0.35 * land; p.ol = p.or = 0.16 + 0.1 * up;
@@ -2261,7 +2266,7 @@ export class Crew {
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
       want.spread ||= 0;
       if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); }            // hands on the grips, feet on the board of that very scooter
-      const mix = Math.min(1, (now - m.since) / 260);
+      const mix = Math.min(1, (now - m.since) / (QUARREL.has(kind) ? 110 : 260));               // a blow does not wait
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };
       if (a.sits) seatedLegs(want, a.sits.h / (m.look.tall || 1), a.sits.f, a.state === 'rest');
