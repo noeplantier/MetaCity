@@ -86,7 +86,7 @@ export async function drinks(root, check) {
     await S('(s.drive.moment = null, 1)'); await press('KeyE'); await t.until('!__story.drive.riding && !__story.drunk.down', 15000);
 
     // ---- a bottle without a label, then the save
-    await S('(k.dice = () => 0, k.s.b = 0, e.s.rp = 200000, e.put("arakgelap"), 1)'); await go(-500, 45); await sip('arakgelap');
+    await S('(k.dice = () => 0, k.s.b = 0, e.s.rp = 200000, e.put("arakgelap"), 1)'); await go(-522, 40); await sip('arakgelap');
     check('the bottle without a label has been drunk', await S('k.s.ill > 0 && k.b > 25'), await S('[k.s, !!s.drive.riding, !!k.down]').then(JSON.stringify) + await text('story-toast'));
     await S('(k.s.ill = 0.2, 1)'); await t.until('__story.talking?.name === "Bidan Sari"', 8000);
     check('one wakes up later, elsewhere and poorer', await S('e.balance === 20000 && Math.hypot(s.s.x - s.town.start.x, s.s.z - s.town.start.z) < 1 && k.b < 1 && !k.down && s.sky !== "day"'), await S('[e.balance, k.b, s.sky]').then(String));

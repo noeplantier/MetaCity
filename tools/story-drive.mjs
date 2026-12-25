@@ -65,7 +65,7 @@ export async function drives(root, check) {
     await t.run('__story.save()'); await open();
     check('a save made while riding comes back on the vehicle', await riding() === cast.scooter);
     const reach = () => S('(() => { s.follow(); return Math.hypot(s.pose.eye[0] - s.s.x, s.pose.eye[2] - s.s.z); })()');
-    await put(cast.scooter, -500, 45, 1.2, 0); await t.sleep(300);
+    await put(cast.scooter, -522, 40, -0.82, 0); await t.sleep(300);
     const [slow, fast] = await S('(() => { const at = v => { d.riding.m.v = v; s.follow(); return Math.hypot(s.pose.eye[0] - s.s.x, s.pose.eye[2] - s.s.z); }, far = [at(0), at(14)]; d.riding.m.v = 0; return far; })()');      // in one go: at 14 m/s it would be elsewhere by the next question
     check('the camera steps back with speed', fast > slow + 1.5, `${slow.toFixed(1)} m then ${fast.toFixed(1)} m`);
     await press('KeyV'); await t.sleep(200);
@@ -95,7 +95,7 @@ export async function drives(root, check) {
     check('people step aside and are never touched', touched > 0.55 && aside > 0.3, `closest ${touched.toFixed(2)} m, stepped ${aside.toFixed(2)} m`);
 
     // ---- the tank, then everything back in its place
-    await put(cast.scooter, -500, 45, 1.2, 0); await S('(d.riding.m.fuel = 0, 1)');
+    await put(cast.scooter, -522, 40, -0.82, 0); await S('(d.riding.m.fuel = 0, 1)');
     await t.key('keyDown', 'KeyW', 'w'); await t.sleep(1200); await t.key('keyUp', 'KeyW', 'w');
     check('an empty tank only lets one push', await S('d.riding.m.v') < 1.5 && await t.run('document.getElementById("story-toast").textContent').then(x => x.startsWith('Réservoir vide')));
     await t.run('__story.reset()');

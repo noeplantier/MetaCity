@@ -6,6 +6,7 @@
 //   people.json   its neighbours, its regulars, those who are part of the scenery, what they say of the town
 //   scene.json    what stands at each place, and where people sit, work or watch
 //   quests.json   its missions (story-quests.js)
+//   streets.json  only with a street plan: the lines of its main roads, shopping streets, gangs... (tools/story_streets.py)
 //
 // `assemble` puts the five together into what the modules use. The houses, streets, trees and water are not here: they are
 // the district's own (data/<Town>.bin, from OpenStreetMap), the same as in the viewer.
@@ -21,6 +22,7 @@ import { KIN, bodied } from './looks.js';
 import { checkQuests } from './story-quests.js';
 import { SUBJECTS } from './souls.js';
 import { PLACE, tradable } from './economy.js';
+import { HALF, RANKS } from './roads.js';
 import { checkFront } from './seafront.js';
 import { checkPromenade } from './promenade.js';
 
@@ -45,6 +47,7 @@ export const STREETS = { traffic: DENSITY, disorder: TIDY, living: LIVING };
 /// The town `id`, fetched. `read(path)` answers the JSON of a file. What is wrong with it is said, not hidden.
 export async function loadCity(id, read) {
   const files = await Promise.all(PARTS.map(part => read(folder(id) + part + '.json'))), parts = Object.fromEntries(PARTS.map((part, i) => [part, files[i]]));
+  if (parts.city.streets?.plan) parts.streets = await read(folder(id) + 'streets.json');
   for (const words of check(parts)) console.error(`${folder(id)} ${words}`);
   return assemble(parts);
 }
@@ -59,8 +62,9 @@ const thing = ([model, x, z, yaw = 0, accent, more]) => ({ model, x, z, yaw, ...
 const spot = ([haunt, acts, x, z, face, more]) => ({ haunt, acts, x, z, face, ...more });
 
 /// The five files as one town.
-export function assemble({ city, places, people, scene, quests }) {
+export function assemble({ city, places, people, scene, quests, streets = {} }) {
   const town = { ...city, quests, streets: Object.fromEntries(Object.entries(STREETS).map(([part, all]) => [part, { ...all, ...city.streets?.[part] }])), population: { visitors: 0.3, ...city.population } };
+  town.plan = Object.entries(city.streets?.plan || {}).map(([rank, { pavement = 0, shops = 0 }]) => ({ rank, kind: RANKS[rank], half: HALF[RANKS[rank]], pavement, shops, lines: streets[rank] || [] }));
   town.dawn = city.ambiance?.golden === 'dawn';                                               // it looks east: the low light is the morning's
   const all = places.places || [], neighbours = people.neighbours || [], open = p => p.store && { name: p.name, kind: p.kind, hours: p.hours, x: p.x, z: p.z, ...p.store, ...(['table', 'motors', 'gym'].includes(p.interaction) ? { [p.interaction]: true } : {}) };
 
@@ -142,6 +146,11 @@ export function check(parts, known = null) {
   for (const [name, all] of Object.entries(STREETS)) {
     for (const k of Object.keys(all)) say(number(city.streets?.[name]?.[k]) && city.streets[name][k] >= 0, `city: streets.${name}.${k} is a number`);
     for (const k of Object.keys(city.streets?.[name] || {})) say(k in all, `city: streets.${name} knows no ${k}`);
+  }
+  for (const [rank, plan] of Object.entries(city.streets?.plan || {})) {
+    const lines = parts.streets?.[rank];
+    say(rank in RANKS && Array.isArray(lines) && lines.length > 0 && lines.every(l => l.length >= 4 && l.length % 2 === 0 && l.every(number)), `city: streets.plan.${rank} is a rank (${Object.keys(RANKS)}) with its lines in streets.json (tools/story_streets.py)`);
+    say(within(0, 2.5)(plan.pavement ?? 0) && within(0, 1)(plan.shops ?? 0) && (plan.names || []).every(text), `city: streets.plan.${rank}: names, a pavement up to 2.5 m wide, the share of its open frontage with shops`);
   }
   say(number(city.population?.visitors) && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(+(city.population.visitors * 10).toFixed(6)), 'city: the share of visitors among the people of the streets, in tenths');
   for (const [id, n] of Object.entries(city.population?.kin || {})) say(KIN.some(k => k.id === id) && number(n) && n >= 0, `city: population.kin knows no ${id}, or not how many`);

@@ -2,6 +2,7 @@
 // None of it is listed by hand. Each shape's own triangles say where it stands, between the knee and the head, as a few
 // boxes; its copies are then turned and stretched as the shaders do. What is drawn is what stops you.
 
+import { STOCK } from './stock.js';
 import { islandShapes } from './island.js';
 import { fineShapes } from './refine.js';
 import { KIND_OF } from './wild.js';
@@ -173,7 +174,7 @@ export class Obstacles {
       return this.clear(x, z) ? undefined : this.plant(KIND_OF[type], x, z, y, size, keep);
     }
     const { list, mesh, boxes, always } = this.shapes.get(name), [x, y, z, long, angle, tall, paint] = list.subarray(i, i + 7);
-    if (this.clear(x, z)) return;
+    if (this.clear(x, z) || (STOCK[name] && y > this.world.ground(x, z) + 2)) return;       // what stands on a terrace is in nobody's way below
     const size = tall.toFixed(1);
     if (!boxes.has(size)) boxes.set(size, always || footprint(mesh, { stride: 7, scale: +size }));
     const ux = Math.cos(angle), uz = -Math.sin(angle), deep = DEEP.has(name) && paint >= 1 ? Math.floor(paint) / 20 : 1;

@@ -995,7 +995,7 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
 });
 
 test('the new modules of the story are in the offline list', () => {
-  for (const file of ['js/hud.js', 'js/minimap.js', 'js/chart.js', 'js/glyphs.js', 'js/goods-art.js', 'js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
+  for (const file of ['js/shops.js', 'js/stock.js', 'js/pavement.js', 'data/cities/canggu/streets.json', 'js/hud.js', 'js/minimap.js', 'js/chart.js', 'js/glyphs.js', 'js/goods-art.js', 'js/vitals.js', 'js/wellbeing.js', 'js/physique.js', 'js/training.js', 'js/gym.js', 'js/gymyard.js', 'js/gymware.js', 'js/city.js', 'js/drawer.js', 'js/wallet.js', 'js/stores.js', 'js/table.js', 'js/hail.js', 'js/jobs.js', 'js/streets.js', 'js/townware.js', 'js/wild.js', 'js/field.js', 'js/refine.js', 'js/activities.js', 'js/body.js', 'js/atlas.js', 'js/kulkul.js', 'js/cast.js', 'js/wardrobe.js', 'js/folk.js', 'js/human.js', 'js/ridekit.js', 'js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/ridework.js', 'js/rides.js', 'assets/human/human.bin', 'assets/human/man-asian.bin', 'assets/human/woman-caucasian.bin']) assert.ok(shell().list.includes(file), file);
 });
 
 // ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
@@ -1903,7 +1903,7 @@ test('each town of the story is a folder of five files and its street names, wit
   assert.deepEqual(folders.map(d => d.name).sort(), IDS.map(id => id.toLowerCase()).sort());
   const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, WRITTEN, PLANTED].flatMap(Object.keys)]);
   for (const id of IDS) {
-    assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), [...PARTS, 'names'].map(p => p + '.json').sort(), id);
+    assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), [...PARTS, 'names', ...(partsOf(id).city.streets.plan ? ['streets'] : [])].map(p => p + '.json').sort(), id);
     assert.deepEqual(check(partsOf(id), known), [], id); assert.equal(TOWNS[id].id, id);
     assert.ok(TOWNS[id].quests.length >= 3 && TOWNS[id].npcs.length >= 3 && Object.keys(TOWNS[id].shops).length >= 1, `${id}: not much to do there`);
   }
@@ -1912,6 +1912,7 @@ test('each town of the story is a folder of five files and its street names, wit
   wrong('Kuta', p => { p.city.start.x = 9999; }, /arrives inside/);
   wrong('Kuta', p => { delete p.city.streets.living.dogs; }, /streets\.living\.dogs/);
   wrong('Kuta', p => { p.city.streets.disorder.chaos = 1; }, /knows no chaos/);
+  wrong('Canggu', p => { delete p.streets.main; }, /streets\.plan\.main/); wrong('Canggu', p => { p.city.streets.plan.shops.pavement = 9; }, /streets\.plan\.shops/);
   wrong('Kuta', p => { p.city.population.visitors = 0.45; }, /in tenths/);
   wrong('Kuta', p => { p.city.coast.faces = 'up'; }, /coast/);
   wrong('Kuta', p => { p.places.places[1].source = 'osm:12'; }, /in OpenStreetMap/);
@@ -2459,4 +2460,48 @@ test('the traffic stops for whoever stands in its way on foot, lets one know, an
     if (off > 2) { assert.ok(item.speed === v && item.s > 190, 'one on the pavement stops nobody'); continue; }
     const nose = item.s + { car: 2.25, scooter: 0.9, bus: 5.4 }[k]; assert.ok(item.speed < 0.1 && nose < 129.3 && nose > 126.5, `${k}: ${item.speed.toFixed(2)} m/s, ${(130 - nose).toFixed(2)} m away`); assert.ok(T.calls, `${k}: a horn`); T.walker = null; run(6); assert.ok(item.speed > v - 0.5 && item.s > 135);
   }
+});
+
+// ---------------------------------------------------------------------------------- the busy streets of a town (js/shops.js, stock.js, pavement.js)
+
+test('Canggu has shops along its busy streets: off the road, off one another, each open one kept and filled with things that have a shape', async () => {
+  const { reserved } = await import('../web/js/disorder.js'), { STROKES } = await import('../web/js/streetware.js'), { STOCK, STOCK_SEEN, INDOORS } = await import('../web/js/stock.js'), { HALF } = await import('../web/js/roads.js'), { keepers } = await import('../web/js/streetlife.js');
+  const box = vm.createContext({ module: { exports: {} }, console, performance }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js'), box);
+  const b = fs.readFileSync(inWeb('data/Canggu.bin')), town = TOWNS.Canggu, make = walk => box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', [], null, walk), geo = make({ plan: town.plan, keep: reserved(town), letters: STROKES, area: town.area }), plain = make(true);
+  assert.ok(!plain.yards && !plain.rooms && !plain.stock, 'without a plan there is none of it');
+  assert.ok(geo.yards.length > 500 && geo.rooms.length > 300, `${geo.yards.length} forecourts, ${geo.rooms.length} open shops`);
+  const { coords, starts, kinds } = geo.lanes, cells = new Map(), cell = (x, z) => Math.floor(x / 40) * 10007 + Math.floor(z / 40);
+  for (let r = 0; r + 1 < starts.length; r++) for (let k = starts[r]; k + 1 < starts[r + 1]; k++) { const s = [coords[k * 2], coords[k * 2 + 1], coords[k * 2 + 2], coords[k * 2 + 3], HALF[kinds[r]] || 0], seen = new Set(); for (let t = 0; t <= 1; t += 0.02) for (const a of [-20, 0, 20]) for (const c of [-20, 0, 20]) seen.add(cell(s[0] + (s[2] - s[0]) * t + a, s[1] + (s[3] - s[1]) * t + c)); for (const k of seen) (cells.get(k) || cells.set(k, []).get(k)).push(s); }
+  const off = (x, z) => Math.min(99, ...(cells.get(cell(x, z)) || []).map(([ax, az, bx, bz, half]) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t) - half; }));
+  let over = 0;                                            // a house of the map may touch a narrow lane, and did before it was a shop
+  for (const { at: [x, z, ux, uz, hl, hw], word, was, keeper, seats, bars } of geo.rooms) {
+    const near = Math.min(...[-hl, 0, hl].flatMap(u => [-hw, hw].map(w => off(x + ux * u - uz * w, z + uz * u + ux * w)))); if (near < 0) over++;
+    assert.ok(near > (was ? -1.2 : 0), `${word} at ${x.toFixed()}, ${z.toFixed()} stands on a road: ${near.toFixed(2)}`);
+    const inside = ([a, c]) => { const dx = a - x, dz = c - z; return Math.abs(dx * ux + dz * uz) < hl && Math.abs(dz * ux - dx * uz) < hw; };
+    assert.ok(keeper && inside(keeper), `${word}: nobody can keep it`); assert.ok(seats.every(inside), `${word}: a chair outside`); assert.ok(bars.flat().every(Number.isFinite));
+    assert.ok(Math.sin(keeper[2]) * -uz - Math.cos(keeper[2]) * ux > 0.99, `${word}: its keeper looks at the wall`);
+  }
+  for (const [name, list] of Object.entries(geo.stock)) assert.ok((STOCK[name] || name === 'pot') && (STOCK_SEEN[name] || name === 'pot') && list.length % 7 === 0 && list.every(Number.isFinite), name);
+  assert.ok(over < geo.rooms.length * 0.02, `${over} on the edge of a lane`); assert.ok(INDOORS.every(n => STOCK[n]));
+  const posts = keepers(geo.rooms, { ...town.streets.living, sellers: 1, stools: 1 }); assert.equal(posts.filter(p => p.kind === 'keeper').length, geo.rooms.length); assert.ok(posts.every(p => p.kind !== 'keeper' || p.trade.every(t => t.what && t.job && t.does)));
+  assert.equal(keepers(geo.rooms, { sellers: 0, stools: 0 }).length, 0);
+});
+
+test('a pavement runs along both sides of a busy street, away from the road, and one steps up onto it little by little', async () => {
+  const { MAP, mapBox, roadMap } = await import('../web/js/roads.js'), { HIGH, FLOOR, Pavements, lift } = await import('../web/js/pavement.js'), area = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, box = mapBox(area);
+  const none = { coords: new Float32Array(0), starts: new Uint32Array([0]), heights: new Float32Array(0), bases: new Float32Array(0) }, lanes = { coords: new Float32Array([-150, 0, 150, 0, 0, -150, 0, -20]), starts: new Uint32Array([0, 2, 4]), kinds: new Uint8Array([3, 1]) };
+  const map = roadMap(lanes, none, box, MAP), house = (x, z) => Math.abs(z) > (x > 20 && x < 40 && z > 0 ? 4.2 : 7.5) && Math.abs(x) > 4, laid = new Pavements({ map, box, lanes, plan: [{ kind: 3, pavement: 1.4 }, { kind: 1, pavement: 0 }], indoors: house, yards: [[-40, 8, 1, 0, 5, 2]], walls: [80, 0, 4, 12, 0, 1, 0], rooms: [{ at: [-40, 12, 1, 0, 5, 2, 3], base: 0 }] });
+  assert.ok(laid.length > 300, `${laid.length} m`);
+  const across = x => { let from = null, to = null; for (let z = 0; z < 9; z += 0.02) if (laid.on(x, z)) { from ??= z; to = z; } return [from, to]; };
+  for (const x of [-80, -20, 60]) { const [from, to] = across(x); assert.ok(from > 2.4 && from < 5 && to - from > 1.2 && to - from < 1.6, `${x}: ${from} to ${to}`); assert.ok(laid.on(x, -(from + to) / 2), 'the other side too'); assert.ok(!laid.on(x, 0) && laid.raise(x, 0) === 0, 'nothing on the road'); }
+  assert.ok(!laid.on(4, -60), 'none along a lane'); assert.ok(!laid.on(30, 6), 'none in a house'); assert.ok(!laid.on(80, 4) && laid.on(80, -4), 'nor through the wall of a yard');
+  assert.equal(laid.raise(-40, 8), HIGH); assert.equal(laid.raise(-40, 12), FLOOR); assert.ok(laid.room(-40, 12) && !laid.room(-40, 8));
+  let was = 0; for (let z = 0; z < 13; z += 0.05) { const h = laid.step(-40, z); assert.ok(Math.abs(h - was) < 0.09, `a step of ${(h - was).toFixed(2)} at ${z}`); was = h; } assert.ok(Math.abs(was - FLOOR) < 1e-6);
+  const things = { a: new Float32Array([-40, 0, 8, 1, 0, 1, 0, -40, 0, 0, 1, 0, 1, 0, -40, 3, 8, 1, 0, 1, 0]) }; assert.equal(lift(things, laid), 1); assert.ok(Math.abs(things.a[1] - HIGH) < 1e-6 && things.a[8] === 0 && things.a[15] === 3, 'only what stands on it');
+  for (const { vertices, indices, min, max } of laid.meshes(null)) { assert.ok(vertices.byteLength % 24 === 0 && indices.every(i => i < vertices.byteLength / 24)); assert.ok(max[1] <= HIGH + 0.05 && min[1] >= -0.6, `${min[1]} to ${max[1]}`); }
+});
+
+test('a vehicle of the scenery that was moved is found again only in the same street', () => {
+  const restore = (street, saved, plan) => { const taken = [], me = { story: { town: { plan } }, street, fleet: new Map(), lots: [{ id: 't4' }], fromLot: () => ({ m: { type: 'scooter' } }), take: v => taken.push(v) }; Drive.prototype.restore.call(me, saved); return taken.length; }, at = { t4: [1, 2, 0, 3] };
+  assert.equal(restore(50, { at, street: 50 }), 1); assert.equal(restore(50, { at, street: 49 }), 0); assert.equal(restore(50, { at }), 1, 'a game saved before still finds it'); assert.equal(restore(50, { at }, [{}]), 0, 'but not where the streets have changed since');
 });

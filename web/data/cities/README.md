@@ -18,6 +18,7 @@ north, a quarter turn (1.57) to the east.
 | `people.json` | neighbours, regulars, people of the scenery, what the town says of itself |
 | `scene.json` | what stands at each place, and where people sit, work or watch |
 | `quests.json` | the missions |
+| `streets.json` | only with a `streets.plan`: the lines of its streets by rank, written by `tools/story_streets.py` |
 
 ## city.json
 
@@ -47,6 +48,10 @@ north, a quarter turn (1.57) to the east.
     `construction`, `furniture`, `banners`, `litter`: told one by one at the top of `web/js/disorder.js`.
   - `living`: `dogs`, `sellers`, `stools`, `benches`, `talkers`, `riders`, `attendants`, `workers`, `walkers`, `crossings`,
     `calls`, `evening`: told at the top of `web/js/streetlife.js`.
+  - `plan`, only where the streets are told apart (Canggu): for each rank (`main`, `shops`, `beach`, `lane`, `gang`), `names`
+    of its streets, `pavement` (metres, 2.5 at most, none when left out) and `shops` (the share of its open frontage that has
+    some). `python3 tools/story_streets.py` writes the lines of those streets into `streets.json`, from the district's own
+    data: run it again after changing the names. The width of each rank is in `web/js/roads.js`.
 - `population`: `visitors`, their share among the strangers of the streets, in tenths; `kin`, how many of each kind of people
   one meets there (ids of `KIN` in `web/js/looks.js`, a weight for each, the usual one when left out); `most`, how many
   different people the town has (20 to 80, 50 when left out).

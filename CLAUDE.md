@@ -139,6 +139,11 @@
   and off each other. Look at any change of the interface at 390 × 844 too: the card and the buttons cover the top third there.
 - The story suites (`tools/story-*.mjs`) open several browsers at once. On a busy Mac the page then waits for the graphics
   card and checks fail for no reason: run them with `STORY_BROWSERS=1`, which opens one at a time.
+- A story town may have a plan of its streets (`streets.plan` in its `city.json`, Canggu only so far): `web/js/shops.js` (worker) lines
+  the busy ones with shops, `pavement.js` lays pavements along the edge of the road as it is drawn, `stock.js` holds what shops
+  are filled with, drawn as instances. An open shop is a `room`: one walks in, somebody keeps it, some sit at its tables. The
+  shops are typical, with generic names, none is a real business; the streets and their names are OpenStreetMap's. Without a plan
+  nothing of this runs.
 - Who is about in a story town's streets comes from the same file (`streets.living`), read by `web/js/streetlife.js`: `places` finds
   once, among the stalls, benches and works, where a seller, a customer, a delivery rider, a parking attendant or a mason may
   be and where a scooter may pull in; `Streetlife` then plays only those near the visitor. A town without `living` has none.

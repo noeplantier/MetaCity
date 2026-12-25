@@ -93,11 +93,25 @@ export function places(rules, kit, rows, wares, ways) {
   return { posts, stops, dogs };
 }
 
+/// The shops one may walk into (shops.js: shopHouse), as posts: who keeps each, and who sits at its tables.
+export function keepers(rooms, rules) {
+  const say = { ...LIVING, ...rules }, posts = [];
+  for (const { at: [cx, cz], kind, word, keeper, seats } of rooms) {
+    if (keeper && chance(cx, cz, 140) < say.sellers) posts.push({ kind: 'keeper', trade: TRADE[word] || TRADE[kind] || TRADE.ruko, x: keeper[0], z: keeper[1], people: [{ x: keeper[0], z: keeper[1], h: keeper[2] }] });
+    for (let i = 0; i + 1 < seats.length; i += 2) {
+      const people = [0, 1].filter(k => chance(...seats[i + k], 141) < say.stools).map(k => ({ x: seats[i + k][0], z: seats[i + k][1], h: seats[i + k][2], seat: STOOL }));
+      if (people.length) posts.push({ kind: 'table', x: seats[i][0], z: seats[i][1], people });
+    }
+  }
+  return posts;
+}
+
 // ------------------------------------------------------------------------------------------------ what they do there
 
 /// What each may be doing: how likely, how it looks (characters.js), what is in the hand.
 const DOES = {
   seller: [[5, 'idle'], [3, 'browse'], [2, 'phone', 'hold_phone']],
+  keeper: [[6, 'idle'], [3, 'browse'], [2, 'phone', 'hold_phone']],
   table: [[5, 'eat', 'hold_plate'], [3, 'drink', 'hold_glass'], [2, 'phone', 'hold_phone'], [4, 'talk']],
   bench: [[4, 'sit'], [3, 'phone', 'hold_phone'], [2, 'drink', 'hold_bottle'], [4, 'talk']],
   rider: [[6, 'phone', 'hold_phone'], [2, 'idle'], [1, 'drink', 'hold_bottle']],
@@ -119,6 +133,21 @@ const WORDS = {
   site: [{ what: 'la personne du chantier', job: 'maçon', does: 'On monte un mur. Du sable, de l’eau, du ciment, et l’ombre quand elle passe.', likes: ['travail'] }, { what: 'la personne du chantier', job: 'carreleur', does: 'Je pose, je tape, je regarde le niveau. Le niveau a toujours raison.', likes: ['travail'] }],
 };
 
+/// What those who keep a shop say of it: by the word over its door, or by its kind.
+const TRADE = {
+  cafe: [{ what: 'la personne derrière le bar', job: 'barista', does: 'Je fais le café. Le grain vient de Kintamani, la patience vient de moi.', likes: ['cuisine'] }, { what: 'la personne derrière le bar', job: 'barista', does: 'Le matin on veut un café, l’après-midi on veut de l’ombre. Ici on a les deux.', likes: ['cuisine'] }],
+  warung: [{ what: 'la personne qui tient le warung', job: 'cuisine de quartier', does: 'Tout ce qui est dans la vitrine a été cuit ce matin. Ce soir, il n’y en aura plus.', likes: ['cuisine'] }, { what: 'la personne qui tient le warung', job: 'cuisine de quartier', does: 'Riz, légumes, sambal. On montre du doigt, je sers, on compte après.', likes: ['cuisine'] }],
+  minimart: [{ what: 'la personne à la caisse', job: 'caisse du minimarket', does: 'Eau, piles, tongs. Quand il pleut, je vends vingt ponchos en dix minutes.', likes: ['marche'] }],
+  ruko: [{ what: 'la personne de la boutique', job: 'commerce de quartier', does: 'On ouvre quand la rue se réveille, on ferme quand elle bâille.', likes: ['marche'] }, { what: 'la personne de la boutique', job: 'commerce de quartier', does: 'La boutique est petite, mais je sais où est chaque chose. Presque chaque chose.', likes: ['marche'] }],
+  LAUNDRY: [{ what: 'la personne de la laverie', job: 'laverie', does: 'On compte au kilo, on rend le lendemain. Les chaussettes seules attendent dans la boîte.', likes: ['travail'] }],
+  BENGKEL: [{ what: 'la personne du garage', job: 'mécanique', does: 'Pneus, freins, chaînes. Le sel de la mer me donne du travail toute l’année.', likes: ['scooter'] }],
+  'SEWA MOTOR': [{ what: 'la personne qui loue les scooters', job: 'location de scooters', does: 'Je loue des scooters. D’abord je montre où sont les freins, ensuite je donne la clé.', likes: ['scooter'] }],
+  BUNGA: [{ what: 'la personne aux fleurs', job: 'fleuriste', does: 'Frangipanier, souci, hibiscus. Pour les offrandes, il faut venir avant huit heures.', likes: ['village'] }],
+  APOTEK: [{ what: 'la personne de la pharmacie', job: 'pharmacie', does: 'Coups de soleil, genoux râpés, ventres fragiles. Je connais l’ordre d’arrivée.', likes: ['travail'] }],
+  'TOKO KAIN': [{ what: 'la personne aux tissus', job: 'commerce de tissus', does: 'Endek, batik, coton simple. Touche d’abord, choisis ensuite.', likes: ['travail'] }],
+  PENJAHIT: [{ what: 'la personne qui coud', job: 'couture', does: 'Un ourlet, dix minutes. Une chemise, deux jours, et elle va mieux qu’une neuve.', likes: ['travail'] }],
+};
+
 export class Streetlife {
   /// `story`: open, kerb, w; `where`: what `places` found; `folk`: who the town's strangers are (crowd.js, Population);
   /// `rules`: the town's `living`.
@@ -132,8 +161,8 @@ export class Streetlife {
   /// Who has this post: always the same person.
   hire(post, i) {
     const p = post.people[i], seed = Math.floor(chance(p.x, p.z, 120) * 1000), key = 'd' + Math.round(p.x * 10) + '.' + Math.round(p.z * 10), { folk } = this, about = new Set([...this.people.values()].map(o => o.who.id));
-    const who = TRADES[post.kind] ? folk.as(TRADES[post.kind], seed) : post.kind === 'site' ? folk.as(WARDROBE.find(w => w.id === (i ? 'pemuda' : 'tukang')), seed) : post.kind === 'seller' ? folk.of(['warung', 'toko'], seed) : folk.who(post.kind === 'chat' ? seed - seed % 10 : seed, about);
-    return { key, seed, who, post, i, home: p, duty: true, base: WORDS[post.kind]?.[seed % WORDS[post.kind].length], phase: 0, pace: 1, t0: this.now, seen: 0, at: { x: p.x, z: p.z, heading: p.h }, npc: folk.npc(key, who) };
+    const who = TRADES[post.kind] ? folk.as(TRADES[post.kind], seed) : post.kind === 'site' ? folk.as(WARDROBE.find(w => w.id === (i ? 'pemuda' : 'tukang')), seed) : post.kind === 'seller' || post.kind === 'keeper' ? folk.of(['warung', 'toko'], seed) : folk.who(post.kind === 'chat' ? seed - seed % 10 : seed, about);
+    return { key, seed, who, post, i, home: p, duty: true, base: (post.trade || WORDS[post.kind])?.[seed % (post.trade || WORDS[post.kind]).length], phase: 0, pace: 1, t0: this.now, seen: 0, at: { x: p.x, z: p.z, heading: p.h }, npc: folk.npc(key, who) };
   }
 
   /// What comes next for them.
