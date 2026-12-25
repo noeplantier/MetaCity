@@ -4,13 +4,13 @@
 // It also draws the map those rules need: where the sand and the streets are (roads.js), and how far out the sea is.
 
 import { COMMON, RICELIB } from './renderer.js';
-import { roadMap, decode } from './roads.js';
+import { MAP, mapBox, roadMap, decode } from './roads.js';
 import { KINDS } from './traffic.js';
 import { FAR_STEP } from './coast.js';
 
 const SCOOTER = KINDS.indexOf('scooter');
 
-const SIZE = 2048;
+const SIZE = MAP;
 export const LAND = 20, FAR_OUT = 235, STRAND = 7;     // the sea's distance is written from 20 m inland to 235 m out, a metre a step; the strand: the last metres before it
 
 const MAP_VS = `#version 300 es
@@ -132,7 +132,7 @@ function tuft(n) {
 
 export class Field {
   /// `area`: the town's walkable box; `coast`: where its sea is (coast.js); `floors`: laid places, [x, z, wide, deep];
-  /// `streets`: { lanes, pick }, the centre lines and the houses as the worker gives them.
+  /// `streets`: { lanes, pick }, the centre lines and the houses as the worker gives them; { ways, pavements } where they are known already.
   constructor(renderer, area, coast, floors = [], streets = null) {
     this.renderer = renderer;
     const small = renderer.tier?.name === 'mobile';
@@ -142,7 +142,8 @@ export class Field {
     renderer.night.blade = [BLADE_VS, BLADE_FS];
     renderer.programs.fieldMap = renderer.program(MAP_VS, MAP_FS);
     const pad = 120, wide = area.maxX - area.minX + pad * 2, deep = area.maxZ - area.minZ + pad * 2;
-    this.box = new Float32Array([area.minX - pad, area.minZ - pad, 1 / wide, 1 / deep]);
+    this.box = mapBox(area);
+    this.pavements = streets?.pavements;
     this.open = coast?.open;
     this.reef = new Float32Array([coast?.reef || -(coast?.breaks || 0), FAR_STEP]);
     this.sand = coast?.tone;
@@ -187,7 +188,7 @@ export class Field {
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
     gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DITHER);
-    const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && roadMap(streets.lanes, streets.pick, this.box, SIZE, streets.floors);
+    const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && (streets.ways || roadMap(streets.lanes, streets.pick, this.box, SIZE, streets.floors));
     gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
     const strand = coast?.reef || coast?.breaks ? coast.code(-STRAND, LAND) : 255;
     for (let i = 0; i < SIZE * SIZE; i++) {
@@ -195,6 +196,7 @@ export class Field {
       back[o] = Math.max(back[o], near > 128 ? 115 : near > 32 ? 51 : 0, data[o + 1] > strand ? 255 : 0);       // behind a reef, and where the swell breaks, sand goes down to the water, whatever the map leaves between
       back[o + 1] = data[o + 1]; back[o + 2] = ways ? ways[i * 2] : 0; back[o + 3] = ways ? ways[i * 2 + 1] : 0;
     }
+    this.pavements?.cover(this.box, SIZE, i => { back[i * 4] = Math.max(back[i * 4], 176); });       // nothing grows through a pavement
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
     this.edges = ways;
     this.green = new Uint8Array(256 * 256);                // where nothing can grow for eight texels round, no blade need be tried
@@ -222,7 +224,9 @@ export class Field {
     let want = off;
     const room = o => this.road(x + nx * o, z + nz * o), at = room(off);
     if (at === null) return off;
-    if (afoot) {                                         // people keep to the side; where a house stands there, to the edge of the road
+    const walk = afoot && this.pavements && this.walk(item, x, z, nx * Math.sign(off), nz * Math.sign(off));
+    if (walk) want = walk * Math.sign(off);
+    else if (afoot) {                                    // people keep to the side; where a house stands there, to the edge of the road
       const out = off + Math.sign(off) * 0.4;
       if (this.solid?.(x + nx * out, z + nz * out)) for (let k = 0; k < 16 && (room(want) < -0.3 || this.solid(x + nx * want, z + nz * want)); k++) want -= Math.sign(off) * 0.4;
     } else if (at < (item.kind === SCOOTER ? 0.6 : 0.9)) {        // a car is wider: all four wheels on the road, where there is room
@@ -232,6 +236,15 @@ export class Field {
     item.wanted = want;
     return this.aside(item, want, afoot);
   };
+
+  /// How far out from (x, z) along (nx, nz) someone walks on the pavement there, each on a line of their own; 0 without one.
+  walk(item, x, z, nx, nz) {
+    for (let o = 1.2; o < 7.5; o += 0.5) {
+      const on = this.pavements.on(x + nx * o, z + nz * o);
+      if (on) { const own = Math.abs(Math.sin((item.side || 0) * 91.7 + (item.path?.kind || 0))); return o - on.out + 0.4 + own * Math.max(0, on.w - 0.85); }
+    }
+    return 0;
+  }
 
   aside(item, want, afoot) {
     const most = afoot ? 0.02 : 0.05;

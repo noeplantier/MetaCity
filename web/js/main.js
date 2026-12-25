@@ -16,7 +16,7 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-57';                      // the same name as in sw.js
+const CACHE = 'metacity-web-58';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = ({ id, ground = id }) => [`data/${ground}.bin`, `data/${ground}.json`];
 const PARAMS = new URLSearchParams(location.search);
@@ -209,6 +209,21 @@ function prefetchNext(city, district) {
   else setTimeout(run, 1500);
 }
 
+/// The Island Story, in a town with a plan of its streets: pavements along the busy ones (pavement.js), and what stands on
+/// them or before a shop put at their height. Answers the height of the ground with them.
+async function pave(geo, town, land) {
+  const [{ Pavements, lift }, { MAP, mapBox, roadMap }, { keepers }] = await Promise.all([import('./pavement.js'), import('./roads.js'), import('./streetlife.js')]), box = mapBox(town.area);
+  geo.ways = roadMap(geo.lanes, geo.pick, box, MAP, geo.floors);
+  const laid = geo.pavements = new Pavements({ map: geo.ways, box, lanes: geo.lanes, plan: town.plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms });
+  geo.details.push(...laid.meshes(land).map(mesh => ({ ...mesh, flat: true })));
+  for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid);
+  geo.wares = { ...geo.wares, ...geo.stock };
+  const bars = geo.rooms.flatMap(r => r.bars.flat()), before = geo.posts || [];
+  geo.posts = new Float32Array(before.length + bars.length); geo.posts.set(before); geo.posts.set(bars, before.length);
+  if (geo.street) geo.street.posts.push(...keepers(geo.rooms, geo.street.rules));
+  return (x, z) => land(x, z) + laid.step(x, z);
+}
+
 async function open(city, district) {
   const ticket = ++loading;
   const loadStart = performance.now();
@@ -232,12 +247,13 @@ async function open(city, district) {
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
     if (ticket !== loading) return;
-    const ground = groundFrom(geo.terrain);
+    let ground = groundFrom(geo.terrain);
     if (island) {                                 // on the island walk nothing stands in a wall, and the streets are as untidy as the town's own file says
       const [{ tidy }, { reserved }] = await Promise.all([import('./tidy.js'), import('./disorder.js')]);
       town = cities.town;
       tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines });
       town.scene.props.push(...geo.rows);
+      if (geo.yards) ground = await pave(geo, town, ground);
     }
     renderer.load(geo, district.mood, city.id, district.id);
     own = island ? { fields: cities.LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) } : null;
@@ -403,8 +419,13 @@ function roofAt(x, z, y) {
 
 const world = { ground: (x, z) => current.ground(x, z), top: roofAt, get bounds() { return current.geo.bounds; } };
 
+/// The Island Story: the shop open to the street that (x, z) is in, or null.
+const roomAt = (x, z) => current.geo.pavements?.room(x, z) || null;
+
 /// Is the point (x, y, z) inside a building's volume?
 function insideVolume(x, y, z) {
+  const room = roomAt(x, z);
+  if (room && y < room.base + room.at[6] - 0.15) return false;
   const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
     if (y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1 && insideRing(x, z, geo.pick, i)) return true;       // on a slope, its walls go down to the ground
@@ -432,7 +453,8 @@ const storyWorld = {
   canvas, store, stick: sticks.left,
   ground: (x, z) => current.ground(x, z),
   get bounds() { return current.geo.bounds; },
-  solid: (x, z) => buildingAt(x, z) >= 0,
+  solid: (x, z) => buildingAt(x, z) >= 0 && !roomAt(x, z),
+  room: (x, z) => roomAt(x, z),                               // the open shop there, or null (shops.js)
   /// How high the edge of a roof hangs here, metres in the world; Infinity where none does (bali.js: it reaches 0.8 m past its walls, a little lower than their top).
   eaves(x, z) { let low = Infinity; for (let k = 0; k < 8; k++) { const i = buildingAt(x + Math.cos(k * Math.PI / 4), z + Math.sin(k * Math.PI / 4)); if (i >= 0) { const { heights, bases } = current.geo.pick; low = Math.min(low, bases[i] + Math.max(2.5, heights[i] * 0.68) - 0.8); } } return low; },
   inside: insideVolume,
@@ -450,7 +472,7 @@ const storyWorld = {
   get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
   get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]
   get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
-  get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: this.solid }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)
+  get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: (x, z) => buildingAt(x, z) >= 0, ways: current.geo.ways, pavements: current.geo.pavements }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)
   get posts() { return current.geo.posts; },                  // the lines on the ground nobody walks through, four numbers each
   get blooms() { return current.geo.props?.bloom; },
   get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)

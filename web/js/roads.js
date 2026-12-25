@@ -210,6 +210,8 @@ export function stations({ coords, starts, kinds }, pick, yards = []) {
   });
 }
 
+/// The square round a town's `area` that the map covers, as (x0, z0, 1 / width, 1 / depth), and how many texels it has a side.
+export const MAP = 2048, mapBox = area => new Float32Array([area.minX - 120, area.minZ - 120, 1 / (area.maxX - area.minX + 240), 1 / (area.maxZ - area.minZ + 240)]);
 /// The map: for each of `size` x `size` squares of `box` (x0, z0, 1 / width, 1 / depth), two bytes, the distance to the
 /// edge of the nearest carriageway and of the nearest footpath.
 export function roadMap(lanes, pick, box, size, yards = []) {

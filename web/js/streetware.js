@@ -5,6 +5,7 @@
 
 import { quad, triangle, brick, unit } from './shapes.js';
 import { stack, turned, rod, lump } from './refine.js';
+import { STOCK, STOCK_SEEN, INDOORS } from './stock.js';
 
 const LEAF = 5, PETAL = 4, STONE = 10, TEAK = 12, GOLD = 13, SHADE = 15, WHITE = 16, DARK = 17, BRIGHT = 19, BAMBOO = 21, FOOT = 22, SAND = 28,
       INK = 30, METAL = 31, CLAY = 33, WOOD = 34, NAVY = 35, ORANGE = 36, GREY = 37, RED = 39, PINE = 41, MINT = 42;
@@ -156,13 +157,13 @@ const WARES = {
 };
 
 /// How far off each is drawn, metres (a phone sees four fifths of it): what is big shows from further.
-export const SEEN = { proyek: 95, umbul: 150, buah: 85, gantungan: 80, parapet: 130, apron: 75 };
+export const SEEN = { proyek: 95, umbul: 150, buah: 85, gantungan: 80, parapet: 130, apron: 75, ...STOCK_SEEN };
 export const REACH = 52;
-/// Nothing to bump into: a cloth overhead, paving underfoot.
-export const FLAT = new Set(['apron']);
+/// Nothing to bump into: a cloth overhead, paving underfoot, what is behind a shop's front.
+export const FLAT = new Set(['apron', ...INDOORS]);
 
 let made = null;
 /// Every shape by name, seven numbers a corner: position, normal, part.
 export function wareShapes() {
-  return made ||= Object.fromEntries(Object.entries(WARES).map(([name, build]) => { const out = []; build(out); return [name, new Float32Array(out)]; }));
+  return made ||= Object.fromEntries(Object.entries({ ...WARES, ...STOCK }).map(([name, build]) => { const out = []; build(out); return [name, new Float32Array(out)]; }));
 }

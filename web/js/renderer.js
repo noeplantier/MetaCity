@@ -1152,6 +1152,27 @@ void main() {
       vec2 cell = vec2(floor((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14), floor(q.y / 0.11));
       float joint = max(band((q.x + 0.07 * mod(floor(q.y / 0.11), 2.0)) / 0.14, 0.0, 0.10, fw.x / 0.14), band(q.y / 0.11, 0.0, 0.14, fw.y / 0.11));
       albedo = mix(vec3(0.40, 0.40, 0.41), vec3(0.55, 0.54, 0.53), hash21(cell)) * mix(1.0 - 0.35 * joint, 0.9, far);
+    } else if (kind > 3.5 && kind < 6.5) {                                         // the pavements of an island town (pavement.js): painted stones, slabs, guiding blocks
+      float near_ = 1.0 - clamp(max(wuv.x, wuv.y) * 5.0, 0.0, 1.0), grain = noise(vWorld.xz * 9.0 + hy * 7.0), blot = noise(vWorld.xz * 0.8) * 0.6 + noise(vWorld.xz * 2.7) * 0.4;
+      vec3 concrete = vec3(0.60, 0.585, 0.55) * (0.88 + 0.20 * grain * near_ + 0.10 * (1.0 - near_));
+      if (kind < 4.5) {
+        float block = vUV.x / 0.5, black = step(0.5, fract(block * 0.5)), worn_ = smoothstep(0.50, 0.66, noise(vWorld.xz * 3.1 + vUV.y * 9.0) * 0.6 + grain * 0.4);
+        albedo = mix(mix(vec3(0.86, 0.85, 0.81), vec3(0.13, 0.13, 0.14), black), concrete * 0.85, worn_ * 0.75);
+        if (vUV.y > 0.5) albedo = concrete * 0.8;                                  // its back, never painted
+        albedo *= 1.0 - 0.45 * band(block, 0.0, 0.05, wuv.x / 0.5);
+        albedo *= mix(0.62, 1.0, smoothstep(-0.03, 0.09, hy));
+      } else if (kind < 5.5) {
+        vec2 q = vec2(vUV.x / 0.4, vUV.y / 0.4); q.x += 0.5 * mod(floor(q.y), 2.0);
+        float joint = max(band(q.x, 0.0, 0.05, wuv.x / 0.4), band(q.y, 0.0, 0.05, wuv.y / 0.4)), own = hash21(floor(q)), lost = step(0.965, own);
+        albedo = concrete * (1.0 + (own - 0.5) * 0.22 * near_) * (1.0 - 0.42 * joint);
+        albedo = mix(albedo, vec3(0.40, 0.34, 0.25) * (0.8 + 0.4 * grain), lost * (1.0 - joint) * near_ * 0.8);          // here and there a slab is gone
+      } else {
+        vec2 q = vec2(vUV.x, vUV.y) / 0.3, w = wuv / 0.3;
+        float rib = band(q.y * 4.0, 0.25, 0.75, w.y * 4.0) * near_, joint = max(band(q.x, 0.0, 0.04, w.x), band(q.y, 0.0, 0.05, w.y));
+        albedo = vec3(0.80, 0.62, 0.17) * (0.80 + 0.14 * rib + 0.12 * grain) * (1.0 - 0.35 * joint);
+        albedo = mix(albedo, concrete * 0.8, smoothstep(0.50, 0.75, blot) * 0.55);
+      }
+      albedo = mix(albedo, albedo * vec3(0.66, 0.68, 0.58), smoothstep(0.52, 0.72, blot) * 0.55);
     } else {                                                                       // road paint
       albedo = (kind < 2.5 ? vec3(0.90, 0.89, 0.84) : vec3(0.95, 0.78, 0.14)) * (0.94 + 0.08 * noise(vWorld.xz * 2.5));
     }
@@ -2904,7 +2925,7 @@ export class Renderer {
       });
       const wide = chunk.indices instanceof Uint32Array;
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
-               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, flat: !!chunk.flat,
                origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
@@ -3356,6 +3377,12 @@ export class Renderer {
       gl.uniform4fv(p.at('uColor'), colour);
     };
     gl.colorMask(true, false, false, false);
+    if (district.urban?.length) {                     // the ground along the busy streets of a town: not a field, whatever stands on it
+      const strips = this.array(() => { this.buffer(gl.ARRAY_BUFFER, district.urban); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0); });
+      paint('planFan', [0.27, 0, 0, 0]);
+      gl.bindVertexArray(strips);
+      gl.drawArrays(gl.TRIANGLES, 0, district.urban.length / 2);
+    }
     paint('plan', [1, 0, 0, 0]);
     for (const chunk of scene.chunks) {
       decode(gl, this.programs.plan, chunk);
@@ -3496,7 +3523,7 @@ export class Renderer {
     gl.useProgram(this.programs.shadow.program);
     gl.uniformMatrix4fv(this.programs.shadow.at('uLight'), false, light);
     const planes = frustum(light);                             // what falls outside the map is not drawn
-    const nearby = around ? scene.details.filter(d => away(d, around) < DETAIL_RANGE) : [];
+    const nearby = around ? scene.details.filter(d => !d.flat && away(d, around) < d.reach) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
       decode(gl, this.programs.shadow, chunk);
@@ -3791,7 +3818,7 @@ export class Renderer {
     if (this.field) this.field.draw(this, { ...frame, planes });
     if (!this.stylized) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }        // on foot in the story one looks up under the eaves
     const buildingProgram = this.use('building', frame);
-    const nearby = scene.details.filter(d => away(d, frame.eye) < DETAIL_RANGE);
+    const nearby = scene.details.filter(d => away(d, frame.eye) < d.reach);
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
       decode(gl, buildingProgram, chunk);

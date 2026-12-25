@@ -101,7 +101,8 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   };
   const shift = (list, [dx, dz]) => list.forEach(b => settle({ ...b, x: b.x + dx, z: b.z + dz }));
 
-  for (const name of HOUSE) each(name, (i, row) => { boxes(name, i).forEach(settle); return row; });
+  const plinths = new Cells();                             // what the houses are drawn on, for the pavements to stop at (pavement.js)
+  for (const name of HOUSE) each(name, (i, row) => { for (const b of boxes(name, i)) { settle(b); const r = b.r || b.hw + b.hd; plinths.add(b, b.x - r, b.z - r, b.x + r, b.z + r); } return row; });
   each('steps', (i, row) => { const b = boxes('steps', i); if (b.some(q => indoors(q.x, q.z) || points(q).some(([x, z]) => street(x, z, 0))) || indoors(row[0], row[2])) { count('steps', 'out'); return null; } b.forEach(settle); return row; });
   const temples = Object.keys(props).filter(n => TEMPLES.test(n)), hosts = [];
   for (const name of temples) each(name, (i, row) => { const b = boxes(name, i), to = aside(b, row[0], row[2], 0.05); if (!to) { count(name, 'out'); return null; } if (to[0] || to[1]) { count(name, 'moved'); row = row.slice(); row[0] += to[0]; row[2] += to[1]; row[1] += ground(row[0], row[2]) - ground(row[0] - to[0], row[2] - to[1]); } shift(b, to); return row; });
@@ -220,6 +221,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
     grown.add([px, pz, gap, r], px - 1.8, pz - 1.8, px + 1.8, pz + 1.8);
     kept.push(px, to[0] || to[1] ? y + ground(px, pz) - ground(x, z) : y, pz, trees[i + 3], trees[i + 4], trees[i + 5], trees[i + 6]);
   }
+  geo.indoors = (x, z) => indoors(x, z) || plinths.at(x, z).some(b => within(b, x, z));
   geo.props = props; geo.trees = new Float32Array(kept);
   if (mess) mess.verges(ways);
   if (mess || wares.parapet) geo.wares = {};

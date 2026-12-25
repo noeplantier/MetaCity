@@ -2785,7 +2785,7 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
     bounds.maxH = Math.max(bounds.maxH, b.h + b.base);
   };
   all.forEach(survey);
-  const yards = [];                                        // the ground before the shops, down to the street
+  const rooms = [], yards = [];                                        // the ground before the shops, down to the street
   if (town) { const first = all.length; yards.push(...shopRows({ ...town, roads: district.roads, buildings: all, water: district.water, greens: district.greens }).yards); all.slice(first).forEach(survey); }
 
   // Tiles, so whatever is off screen is skipped (and each can number its vertices in 16 bits).
@@ -2804,9 +2804,9 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
   const details = Array.from({ length: fine * fine }, () => new Mesh());
   const fineCell = (v, low, high) => Math.max(0, Math.min(fine - 1, Math.floor((v - low) / (high - low + 1) * fine)));
   const detailAt = (x, z) => fineCell(x, bounds.minX, bounds.maxX) + fine * fineCell(z, bounds.minZ, bounds.maxZ);
-  const shopParts = new Map(), shopPart = (x, z) => { const k = Math.floor(x / 60) * 10007 + Math.floor(z / 60); return shopParts.get(k) || shopParts.set(k, new Mesh()).get(k); };
+  const shopParts = new Map(), shopPart = (x, z) => { const k = Math.floor(x / 90) * 10007 + Math.floor(z / 90); return shopParts.get(k) || shopParts.set(k, new Mesh()).get(k); };
   const front = city === BALI ? baliFronts(district.roads) : null;
-  const props = city === BALI ? islandProps(ground) : null;
+  const props = city === BALI ? islandProps(ground) : null, stock = town ? islandProps(ground) : null;       // stock: what the shops are filled with (stock.js)
   const kit = makeKit();
   // Keep the original budget (the eligible buildings among the first 1600 in the
   // OSM file), but spread those candidates over the whole district.
@@ -2827,7 +2827,7 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
     if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
       footing(mesh, b, ground);
     }
-    if (b.shop) shopHouse(mesh, shopPart(...b.c), props, b, town.letters);
+    if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, town.letters); if (open) rooms.push(open); }
     else building(mesh, b, city, front && { props, front: front(b) });
     if (kitChosen.has(b)) populateRoofKit(kit, b, look, random(b.seed * 53 + b.index));
     const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
@@ -2880,7 +2880,7 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
       tiles, tileAt, props, buildings: standing, roads: district.roads, greens: district.greens,
       free: clear, ground, bounds, near: baliNeighbours(standing), paddies: !district.terrain,
       beach: (x, z) => beaches.some(g => inRing(x, z, g.ring)),
-      wet: wetness(district.water), posts, plan: !!town,
+      wet: wetness(district.water), posts, plan: !!town, fields: town && fieldsOff(clear, district.roads),
     });
     if (town) parkBefore(yards, props);
   }
@@ -2948,8 +2948,8 @@ function build(buffer, city, pois = [], profile = null, walk = false) {
   };
   return {
     chunks: chunks.map(packed),
-    details: [...details, ...shopParts.values()].filter(m => m.n > 0).map(packed),
-    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]) }),
+    details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
+    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]), rooms, stock: stock.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,

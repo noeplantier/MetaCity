@@ -501,7 +501,7 @@ function baliLife(kit) {
     yardShrines(kit);
     streetLife(kit);
   }
-  if (kit.paddies) riceFields(kit);
+  if (kit.paddies) riceFields(kit.fields ? { ...kit, free: kit.fields } : kit);
   beachLife(kit);
 }
 
