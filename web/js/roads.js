@@ -6,6 +6,9 @@
 /// Half the width of each class of street, metres: footpath, service way, lane, street with traffic, and larger ones. A lane
 /// of a Balinese town lets two cars pass each other slowly, no more.
 export const HALF = [0.8, 1.6, 2.4, 3.5, 4.4, 6, 6.5, 7];
+/// The class each rank of a town's street plan is drawn as (data/cities/<town>/city.json, `streets.plan`), and so how wide,
+/// how fast and how busy it is: a main road, a shopping street, a road to the beach, a lane, a gang only one car wide.
+export const RANKS = { main: 4, shops: 3, beach: 2, lane: 2, gang: 1 };
 const CLEAR = 0.8, LEAST = 1.25, STEP = 2, TAPER = 0.22, CORNER = 4.5, REACH = 4, FAR = -99;       // room left to a house; narrowest half; metres between stations; how fast a side may close in; roundness
 
 /// 0 to 255 for -4 to 4 metres.

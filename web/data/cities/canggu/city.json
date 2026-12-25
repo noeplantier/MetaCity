@@ -20,6 +20,13 @@
     { "kind": "dog", "at": [-543.5, 25], "n": 1, "r": 2 }
   ],
   "streets": {
+    "plan": {
+      "main": { "names": ["Raya Pantai Pererenan", "Jalan Padang Linjong"], "pavement": 1.6, "shops": 0.6 },
+      "shops": { "names": ["Jalan Pantai Batu Bolong", "Jalan Batu Mejan", "Jalan Nelayan", "Jalan Tanah Barak"], "pavement": 1.4, "shops": 0.8 },
+      "beach": { "names": ["Jalan Pantai Batu Mejan", "Jalan Munduk Kedungu", "Jalan Munduk Catu", "Jalan Dalem Lingsir"], "shops": 0.35 },
+      "lane": { "names": ["Canggu Shortcut", "Jalan Babadan"] },
+      "gang": {}
+    },
     "traffic": { "vehicles": 1, "parked": 1, "people": 1 },
     "disorder": { "scooterTurn": 0.5, "scooterStray": 0.12, "vehicleIrregularity": 0.16, "stallGoods": 0.75, "merchandise": 0.35, "petrol": 0.35, "gatePaving": 0.6, "construction": 2, "furniture": 17, "banners": 2.2, "litter": 8 },
     "living": { "dogs": 9, "sellers": 0.85, "stools": 0.5, "benches": 0.45, "talkers": 0.07, "riders": 0.3, "attendants": 0.6, "workers": 0.8, "walkers": 18, "crossings": 5, "calls": 4, "evening": 1 }

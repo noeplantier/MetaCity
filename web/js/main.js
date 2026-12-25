@@ -226,7 +226,8 @@ async function open(city, district) {
     if (ticket !== loading) return;
     progress('Construction de ' + district.name + '…', 0.55);
     const lookProfile = getLookProfile(city.id, district.id);
-    const geo = await build(buffer, city.id, meta.pois, lookProfile, island);
+    const plan = cities?.town.plan.length ? await Promise.all([import('./disorder.js'), import('./streetware.js')]).then(([{ reserved }, { STROKES }]) => ({ plan: cities.town.plan, keep: reserved(cities.town), letters: STROKES, area: cities.town.area })) : island;
+    const geo = await build(buffer, city.id, meta.pois, lookProfile, plan);
     if (ticket !== loading) return;
     progress('Lumières et ombres…', 0.85);
     await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
