@@ -1052,12 +1052,21 @@ export function heroBody(look, mobile) {
 
 /// A closed shoe, laced, round the foot that wears it: `rings`, its outline at each height (human.js), on a sole of its own.
 function shoe(s, { side, rings, line, top }, bone, colour) {
-  const light = colour[0] + colour[1] + colour[2] > 1.2, sole = light ? [0.86, 0.85, 0.82] : colour.map(c => 0.1 + c * 0.5), foot = rings[0].at, middle = [foot.reduce((t, p) => t + p[0], 0) / foot.length, foot.reduce((t, p) => t + p[1], 0) / foot.length];
+  const light = colour[0] + colour[1] + colour[2] > 1.2, sole = light ? [0.7, 0.69, 0.66] : colour.map(c => 0.1 + c * 0.5), foot = rings[0].at, middle = [foot.reduce((t, p) => t + p[0], 0) / foot.length, foot.reduce((t, p) => t + p[1], 0) / foot.length];
   const ring = ({ at }, y, more = 0) => at.map(([x, z]) => { const dx = x - middle[0], dz = z - middle[1], l = Math.hypot(dx, dz) || 1; return [x + dx / l * more, y, z + dz / l * more]; }), shut = (y, k) => foot.map(([x, z]) => [middle[0] + (x - middle[0]) * k, y, middle[1] + (z - middle[1]) * k]);
   s.loft([shut(-SOLE, 0.02), ring(rings[0], -SOLE, -0.001), ring(rings[0], -SOLE + 0.002, 0.0025), ring(rings[0], 0.007, 0.0035), ring(rings[0], 0.011, 0.002), ring(rings[0], 0.0115, -0.003)], sole, FLAT, bone);
   s.loft([...rings.map(r => ring(r, r.y)), ring(rings.at(-1), rings.at(-1).y + 0.003, -0.002), ring(rings.at(-1), rings.at(-1).y - 0.006, -0.006)], colour, CLOTH, bone);
-  const [z0, z1] = [line[0][0], line.at(-1)[0]], lace = light ? colour.map(c => c * 0.72) : sole.map(c => Math.min(1, c * 2.4));
-  for (let k = 0; k < 4; k++) { const z = z0 + (z1 - z0) * (0.5 + 0.075 * k), i = Math.min(line.length - 1, Math.max(0, line.findIndex(l => l[0] >= z))), x = side * (line[i][1] * 0.52 + line[i][2] * 0.48), w = 0.0135 - 0.001 * k, at = d => [x + d, top(x + d, z) + 0.0105, z]; const l = at(-w), m = at(0), r = at(w); if (l[1] > 0.03 && r[1] > 0.03) s.tube([[...l, 0.0022, 0.0022, bone], [...m, 0.0022, 0.0022, bone], [...r, 0.0022, 0.0022, bone]], 5, lace, CLOTH); }
+  // how high the leather is at (x, z): between the last of its outlines that goes round that point and the next
+  const inside = (at, x, z) => { let least = 9; for (let k = 0; k < at.length; k++) { const [x0, z0] = at[k], [x1, z1] = at[(k + 1) % at.length], l = Math.hypot(x1 - x0, z1 - z0); if (l > 1e-5) least = Math.min(least, ((x1 - x0) * (z - z0) - (z1 - z0) * (x - x0)) / l * turn); } return least; };
+  const turn = Math.sign(foot.reduce((t, p, k) => { const q = foot[(k + 1) % foot.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) || 1;
+  const over = (x, z) => { let y = 0; for (let j = 0; j < rings.length; j++) { const d = inside(rings[j].at, x, z); if (d < 0) { if (!j) return 0; const e = inside(rings[j - 1].at, x, z); return y + (rings[j].y - y) * e / (e - d); } y = rings[j].y; } return y; };
+  const [z0, z1] = [line[0][0], line.at(-1)[0]], mid = z => { const i = Math.min(line.length - 1, Math.max(0, line.findIndex(l => l[0] >= z))); return side * (line[i][1] * 0.54 + line[i][2] * 0.46); }, dark = colour.map(c => c * 0.55), lace = light ? [0.32, 0.31, 0.3] : colour[0] + colour[1] + colour[2] < 0.42 ? colour.map(c => 0.06 + c * 1.6) : [0.66, 0.64, 0.6];
+  // the tongue in its opening, a row of laces over it, and a seam round the toe
+  const along = Array.from({ length: 6 }, (_, k) => z0 + (z1 - z0) * (0.47 + 0.055 * k));
+  s.loft(along.map((z, k) => [-1, -0.5, 0, 0.5, 1].map(u => { const x = mid(z) + u * (0.0125 - 0.001 * k); return [x, over(x, z) + 0.0016 - 0.0012 * u * u, z]; })), dark, CLOTH, bone, 2, 0, false);
+  for (let k = 0; k < 5; k++) { const z = z0 + (z1 - z0) * (0.48 + 0.055 * k), w = 0.0165 - 0.0012 * k, m = mid(z), pts = [-1, -0.5, 0, 0.5, 1].map(u => { const x = m + u * w, za = z + 0.004 * u * (k % 2 ? 1 : -1); return [x, over(x, za) + 0.0024, za, 0.0021, 0.0017, bone]; }); if (pts.every(p => p[1] > 0.02)) s.tube(pts, 5, lace, CLOTH); }
+  const cap = Array.from({ length: 9 }, (_, k) => { const u = k / 4 - 1, z = z0 + (z1 - z0) * (0.86 - 0.07 * u * u), i = Math.min(line.length - 1, Math.max(0, line.findIndex(l => l[0] >= z))), half = (line[i][2] - line[i][1]) / 2; return [mid(z) + u * half * 0.92, 0, z]; }).map(([x, , z]) => [x, Math.max(0.013, over(x, z)) + 0.0004, z, 0.0011, 0.0011, bone]);
+  s.tube(cap, 5, dark, CLOTH);
 }
 /// A flip-flop, cut to the foot that wears it: the sole under it, and the strap from between the toes to either side.
 const SOLE = 0.013;

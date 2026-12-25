@@ -57,10 +57,10 @@ export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }, bod
     dome(low, 0.012, accent, CLOTH, hi ? 16 : 10, (az, t) => seam(az) * ease(0, 0.2, t) + (0.004 + 0.012 * front(az)) * bell(t, 0.5, 0.26) + 0.004 * front(az) * bell(t, 0.8, 0.2) - 0.012 * (1 - ease(0, 0.34, t)));
     cord(ring(az => on(az, low(az) + 0.001, 0.0135)), 0.0026, 0.0014, dark, CLOTH);
     s.ball([C[0], C[1] + R[1] + 0.0008, C[2]], 0.0065, 0.003, 0.0065, 2, accent, CLOTH, 10, 4);
-    const cols = hi ? 22 : 14, rows = 6, wide = 1.0;                 // the peak, curved like one that has been worn
+    const cols = hi ? 22 : 14, rows = 6, wide = 0.86;                 // the peak, curved like one that has been worn
     const peak = (thick, lip) => Array.from({ length: rows + 1 }, (_, k) => Array.from({ length: cols + 1 }, (_, q) => {
       const u = q / cols * 2 - 1, az = u * wide, p = on(az, low(az) + 0.002, 0.012), f = k / rows * (lip ? 1 : 0.985), len = 0.078 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.6)) * f;
-      return [p[0] + Math.sin(az) * len * 0.22, p[1] - 0.016 * f - 0.34 * Math.abs(p[0]) ** 1.6 * f - thick, p[2] + len];
+      return [p[0] + Math.sin(az) * len * 0.04, p[1] - 0.02 * f - 1.05 * Math.abs(p[0]) ** 1.6 * f - thick, p[2] + len];
     }));
     const over = peak(0, true), under = peak(0.0028, false);
     s.loft(over, accent.map(c => c * 0.9), CLOTH, 2, 2, 0, false); s.loft([...under].reverse(), dark, CLOTH, 2, 2, 0, false);
