@@ -303,8 +303,9 @@ function compoundWalls({ roads, free, near, props, buildings }) {
   const rnd = random(3301);
   let pieces = 0;
   for (const r of roads) {
-    if (r.kind < 1 || r.kind > 3) continue;
-    const off = ROAD_WIDTH[r.kind] / 2 + (r.kind >= 2 ? 2.45 : 2.2), paint = rnd();
+    if (r.kind < 1 || r.kind > (r.plan ? 4 : 3)) continue;
+    // where the town has a plan of its streets, behind the pavement, and close by in a gang
+    const off = r.plan ? r.plan.half + (r.plan.pavement ? r.plan.pavement + 0.5 : r.kind === 1 ? 0.75 : 2.6) : ROAD_WIDTH[r.kind] / 2 + (r.kind >= 2 ? 2.45 : 2.2), paint = rnd();
     for (let i = 0; i + 1 < r.points.length; i++) {
       const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (l < 6) continue;
@@ -375,7 +376,7 @@ function yardShrines({ buildings, free, props }) {
 }
 
 /// Stalls with their awnings, and the rows of scooters left in front of them and of the houses.
-function streetLife({ roads, free, near, props }) {
+function streetLife({ roads, free, near, props, stood }) {
   const rnd = random(6007);
   let stalls = 0, rows = 0;
   for (const r of roads) {
@@ -400,9 +401,11 @@ function streetLife({ roads, free, near, props }) {
           props.on('warung', x, z, fx, fz, 1, 1, rnd());
           scooters(2.0, 2 + Math.floor(rnd() * 3));
           stalls++;
+          stood?.add([x, z, 3.4], x - 4, z - 4, x + 4, z + 4);
         } else if (rows < 900) {
           scooters(0, 1 + Math.floor(rnd() * 4));
           rows++;
+          stood?.add([x + dx, z + dz, 2.6], x - 4, z - 4, x + 4, z + 4);
         }
       }
       carry -= l;
@@ -486,11 +489,19 @@ function beachLife({ greens, free, wet, props }) {
 
 /// Everything around the houses. `near` answers whether one stands close by.
 function baliLife(kit) {
-  compoundWalls(kit);
-  houseYards(kit);
-  yardShrines(kit);
-  streetLife(kit);
-  if (kit.paddies) riceFields(kit);
+  if (kit.plan) {                                                // the walls stand close to the street there: they leave room for the stalls
+    const stood = new Grid(20), walls = { ...kit, free: (x, z, margin) => kit.free(x, z, margin) && !stood.at(x, z).some(([a, b, r]) => Math.hypot(a - x, b - z) < r) };
+    streetLife({ ...kit, stood });
+    compoundWalls(walls);
+    houseYards(walls);
+    yardShrines(kit);
+  } else {
+    compoundWalls(kit);
+    houseYards(kit);
+    yardShrines(kit);
+    streetLife(kit);
+  }
+  if (kit.paddies) riceFields(kit.fields ? { ...kit, free: kit.fields } : kit);
   beachLife(kit);
 }
 

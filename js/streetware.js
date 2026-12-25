@@ -5,13 +5,16 @@
 
 import { quad, triangle, brick, unit } from './shapes.js';
 import { stack, turned, rod, lump } from './refine.js';
+import { STOCK, STOCK_SEEN, INDOORS } from './stock.js';
 
 const LEAF = 5, PETAL = 4, STONE = 10, TEAK = 12, GOLD = 13, SHADE = 15, WHITE = 16, DARK = 17, BRIGHT = 19, BAMBOO = 21, FOOT = 22, SAND = 28,
       INK = 30, METAL = 31, CLAY = 33, WOOD = 34, NAVY = 35, ORANGE = 36, GREY = 37, RED = 39, PINE = 41, MINT = 42;
 const TAU = Math.PI * 2;
 
-/// Capitals as strokes on a grid of 4 by 6.
-const STROKES = {
+/// Capitals as strokes on a grid of 4 by 6. The shops' signs are painted with them too (shops.js).
+export const STROKES = {
+  C: [[4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 3, 0, 4, 1]], D: [[0, 0, 0, 6, 2.6, 6, 4, 4.6, 4, 1.4, 2.6, 0, 0, 0]], F: [[0, 0, 0, 6, 4, 6], [0, 3, 3, 3]], H: [[0, 0, 0, 6], [4, 0, 4, 6], [0, 3, 4, 3]],
+  J: [[4, 6, 4, 1, 3, 0, 1, 0, 0, 1]], L: [[0, 6, 0, 0, 4, 0]], V: [[0, 6, 2, 0, 4, 6]], X: [[0, 0, 4, 6], [0, 6, 4, 0]], Y: [[0, 6, 2, 3, 4, 6], [2, 3, 2, 0]], Z: [[0, 6, 4, 6, 0, 0, 4, 0]],
   A: [[0, 0, 2, 6, 4, 0], [0.8, 2, 3.2, 2]], B: [[0, 0, 0, 6, 3, 6, 4, 5, 4, 4, 3, 3, 0, 3], [3, 3, 4, 2, 4, 1, 3, 0, 0, 0]], E: [[4, 0, 0, 0, 0, 6, 4, 6], [0, 3, 3, 3]],
   G: [[4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0, 3, 0, 4, 1, 4, 3, 2.4, 3]], I: [[2, 0, 2, 6]], K: [[0, 0, 0, 6], [4, 6, 0, 2.6], [1.4, 3.7, 4, 0]], M: [[0, 0, 0, 6, 2, 2.6, 4, 6, 4, 0]],
   N: [[0, 0, 0, 6, 4, 0, 4, 6]], O: [[1, 0, 3, 0, 4, 1, 4, 5, 3, 6, 1, 6, 0, 5, 0, 1, 1, 0]], P: [[0, 0, 0, 6, 3, 6, 4, 5, 4, 4, 3, 3, 0, 3]],
@@ -154,13 +157,13 @@ const WARES = {
 };
 
 /// How far off each is drawn, metres (a phone sees four fifths of it): what is big shows from further.
-export const SEEN = { proyek: 95, umbul: 150, buah: 85, gantungan: 80, parapet: 130, apron: 75 };
+export const SEEN = { proyek: 95, umbul: 150, buah: 85, gantungan: 80, parapet: 130, apron: 75, ...STOCK_SEEN };
 export const REACH = 52;
-/// Nothing to bump into: a cloth overhead, paving underfoot.
-export const FLAT = new Set(['apron']);
+/// Nothing to bump into: a cloth overhead, paving underfoot, what is behind a shop's front.
+export const FLAT = new Set(['apron', ...INDOORS]);
 
 let made = null;
 /// Every shape by name, seven numbers a corner: position, normal, part.
 export function wareShapes() {
-  return made ||= Object.fromEntries(Object.entries(WARES).map(([name, build]) => { const out = []; build(out); return [name, new Float32Array(out)]; }));
+  return made ||= Object.fromEntries(Object.entries({ ...WARES, ...STOCK }).map(([name, build]) => { const out = []; build(out); return [name, new Float32Array(out)]; }));
 }

@@ -6,6 +6,9 @@
 /// Half the width of each class of street, metres: footpath, service way, lane, street with traffic, and larger ones. A lane
 /// of a Balinese town lets two cars pass each other slowly, no more.
 export const HALF = [0.8, 1.6, 2.4, 3.5, 4.4, 6, 6.5, 7];
+/// The class each rank of a town's street plan is drawn as (data/cities/<town>/city.json, `streets.plan`), and so how wide,
+/// how fast and how busy it is: a main road, a shopping street, a road to the beach, a lane, a gang only one car wide.
+export const RANKS = { main: 4, shops: 3, beach: 2, lane: 2, gang: 1 };
 const CLEAR = 0.8, LEAST = 1.25, STEP = 2, TAPER = 0.22, CORNER = 4.5, REACH = 4, FAR = -99;       // room left to a house; narrowest half; metres between stations; how fast a side may close in; roundness
 
 /// 0 to 255 for -4 to 4 metres.
@@ -207,6 +210,8 @@ export function stations({ coords, starts, kinds }, pick, yards = []) {
   });
 }
 
+/// The square round a town's `area` that the map covers, as (x0, z0, 1 / width, 1 / depth), and how many texels it has a side.
+export const MAP = 2048, mapBox = area => new Float32Array([area.minX - 120, area.minZ - 120, 1 / (area.maxX - area.minX + 240), 1 / (area.maxZ - area.minZ + 240)]);
 /// The map: for each of `size` x `size` squares of `box` (x0, z0, 1 / width, 1 / depth), two bytes, the distance to the
 /// edge of the nearest carriageway and of the nearest footpath.
 export function roadMap(lanes, pick, box, size, yards = []) {

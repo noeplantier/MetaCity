@@ -226,15 +226,18 @@ export class Drive {
 
   // ------------------------------------------------------------------------------ saving
 
+  /// How many things move or are parked here: what tells whether the numbers of a saved game are still the same vehicles'.
+  get street() { return this.traffic ? this.traffic.items.length : 0; }
+
   /// Every vehicle that was moved or used: {on: the one being ridden, at: {id: [x, z, heading, fuel]}, paid: the ones hired,
-  /// guests: {id: what came from another quarter of the town}}.
+  /// guests: {id: what came from another quarter of the town}, street: `street`}.
   dump() {
     const at = {}, guests = {};
     for (const [id, { guest }] of this.fleet) if (guest) guests[id] = guest;
     for (const [id, { m, home }] of this.fleet)
       if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id]) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
     const on = this.riding && !this.moment?.off ? this.riding.id : null;
-    return on || Object.keys(at).length || this.paid.size ? { on, at, ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
+    return on || Object.keys(at).length || this.paid.size ? { on, at, street: this.street, ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
   }
 
   restore(saved) {
@@ -245,7 +248,9 @@ export class Drive {
       this.add(id, { m: Object.assign(machine(type, ...place), Object.hasOwn(NAMES, g.look || '') ? fit(g.look) : null), accent: g.accent, loose: true, guest: { type, ...(g.look ? { look: g.look } : {}), accent: g.accent } });
     }
     if (Array.isArray(saved.paid)) this.paid = new Set(saved.paid.filter(id => this.fleet.get(id)?.hire));
+    const same = saved.street === undefined ? !this.story.town.plan?.length : saved.street === this.street;       // the scenery's vehicles go by their number: another street, other vehicles
     for (const [id, place] of Object.entries(saved.at || {})) {
+      if (!same && /^t\d+$/.test(id)) continue;
       if (!Array.isArray(place) || place.length !== 4 || !place.every(Number.isFinite)) continue;
       const lot = this.lots.find(l => l.id === id), v = this.fleet.get(id) || (lot && this.fromLot(lot));
       if (!v) continue;
@@ -320,7 +325,7 @@ export class Drive {
       if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
       return s.coast.pier(x, z, 2.6) || s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
     }
-    if (!s.land(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || this.temple(x, z) < 0 || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1)) return true;
+    if (!s.land(x, z) || s.w.room?.(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || this.temple(x, z) < 0 || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1)) return true;
     return this.around.some(o => o.long && Math.abs((x - o.x) * o.hx + (z - o.z) * o.hz) < o.long && Math.abs(-(x - o.x) * o.hz + (z - o.z) * o.hx) < 0.95);
   }
 

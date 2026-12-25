@@ -60,9 +60,9 @@ function random(seed) {
 }
 
 export class Traffic {
-  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals, density }) {
+  constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals, density, ranked = false }) {
     this.city = city;
-    this.density = { ...DENSITY, ...density };
+    this.density = { ...DENSITY, ...density }; this.ranked = ranked;
     this.heads = [];
     this.rules = getLookProfile(city, districtId).traffic;
     this.ground = ground;
@@ -197,7 +197,7 @@ export class Traffic {
     this.spread();
     for (const item of this.items) if (item.cruise) this.route(item);
     // parked along the quiet streets
-    const quiet = this.sampler(p => p.kind === 2 && !p.lift ? p.length : 0);
+    const quiet = this.sampler(p => (p.kind === 2 || this.ranked && p.kind === 1) && !p.lift ? p.length : 0);       // `ranked`: a town that tells its narrow lanes apart (cities.js, `plan`)
     const parked = quiet.total ? Math.min(600, Math.round(quiet.total / 38 * this.density.parked)) : 0;
     for (let n = 0; n < parked; n++) {
       const path = quiet.pick();
