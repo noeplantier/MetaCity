@@ -9,6 +9,7 @@
 
 import { gait } from './characters.js';
 import { SPORTSWEAR, WARDROBE } from './crowd.js';
+import { bodied, wearing } from './looks.js';
 import { LASTS } from './gestures.js';
 import { servedAt, tableAt } from './kits.js';
 import { chatter, hailing } from './parley.js';
@@ -177,8 +178,8 @@ export class Lives {
     this.served = []; this.lay();
     const { regulars, souls } = story.town;
     this.regulars = regulars.map((r, i) => {
-      const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), { top, bottom, ...rest } = r.wear || {}, p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
-      return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, dress: dress.id, wear: { top, bottom }, tone: { ...dress.tone, ...rest, town: story.town.id, trade: '' }, ...(r.own ? { dress: r.id, own: true, tone: { ...dress.tone, ...r.wear, town: story.town.id, trade: '' } } : {}) } });
+      const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), name = `${r.id}-${story.town.id}`, tone = r.own ? bodied(name, { ...dress.tone, ...r.wear }, { local: !!dress.local }) : { ...wearing({ ...dress, tone: { ...dress.tone, ...(r.wear?.old ? { old: true } : {}) } }, name), ...r.wear }, p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
+      return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, tone: { ...tone, town: story.town.id, trade: '' } } });
     });
     this.neighbours = story.crowd.filter(n => souls[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...souls[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
     this.people = [...this.neighbours, ...this.regulars];
@@ -500,7 +501,7 @@ export class Lives {
     for (const p of this.story.stage?.company?.passers || []) {
       if (p.says && now > p.says.until) p.says = null;
       if (p.asked > now || Math.hypot(p.at.x - you.x, p.at.z - you.z) > 4.5 || this.story.talking) continue;
-      p.asked = now + 60000; p.soul ||= soulOf(p.base || null, p.seed, !!p.who.local, p.who.tone.body === 'woman');
+      p.asked = now + 60000; p.soul ||= soulOf(p.base || null, p.seed, !!p.who.local, p.who.tone.body === 'woman', p.who.does);
       if (this.dice() > p.soul.temper.warm * 0.7) continue;
       p.wave = now / 1000;
       const line = hailing({ regard: this.story.bonds?.s.rep || 0, soul: p.soul, sky: this.hour, me: {}, known: false }, this.dice);

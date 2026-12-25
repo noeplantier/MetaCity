@@ -31,7 +31,7 @@ import { DRINKS, SERVED, menuOf } from '../web/js/stores.js';
 import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/js/seafront.js';
 import { Promenade, beside, checkPromenade } from '../web/js/promenade.js';
 import { RIDE_PROPS } from '../web/js/props3d.js';
-import { Crew, dressed, personShape, gait, posture, seatedLegs, skeleton } from '../web/js/characters.js';
+import { Crew, dressed, lain, personShape, gait, posture, seatedLegs, skeleton } from '../web/js/characters.js';
 import { EASY, RUN, Steps, cycle, measured } from '../web/js/gait.js';
 import { GESTURES, PALM, wrist } from '../web/js/gestures.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/js/animals.js';
@@ -54,6 +54,7 @@ import { BANDS, Bonds, band, social } from '../web/js/bonds.js';
 import { ACTS, Lives, Paths } from '../web/js/lives.js';
 import { LOCAL, chatter, ideas, opening, understand } from '../web/js/parley.js';
 import { SUBJECTS, soulOf } from '../web/js/souls.js';
+import { KIN, RESTS } from '../web/js/looks.js';
 import { TERMS, TROUBLE, Voice } from '../web/js/voice.js';
 import { CARS, carHalf } from '../web/js/cars.js';
 import { SCOOTERS } from '../web/js/scooters.js';
@@ -517,7 +518,7 @@ test('the crowd: everyone dressed and named, on their way, out of the walls, and
   assert.equal(new Set(WARDROBE.map(w => w.id)).size, WARDROBE.length);
   const all = folk => Array.from({ length: 1000 }, (_, seed) => folk.who(seed)), met = all(new Population()), share = met.filter(w => w.local).length / 1000;
   for (const town of Object.values(TOWNS)) { const here = all(new Population(town)); assert.ok(Math.abs(here.filter(w => !w.local).length / 1000 - town.population.visitors) < 1e-9, `${town.id}: another share of visitors than its file says`); }
-  assert.ok(share > 0.6 && share < 0.8 && new Set(met).size === WARDROBE.length && met.every((w, i) => called(w, i)));
+  assert.ok(share > 0.6 && share < 0.8 && new Set(met).size === 50 && met.every((w, i) => called(w, i)));
   const round = new Way([[0, 0], [10, 0], [10, 10], [0, 10]]), there = new Way([[0, 0], [10, 0]], true);
   assert.equal(round.total, 40); assert.equal(there.total, 20);
   assert.ok(Math.abs(round.at(5).heading - Math.PI / 2) < 1e-6 && Math.abs(there.at(15).x - 5) < 1e-6 && Math.abs(there.at(15).heading + Math.PI / 2) < 1e-6);
@@ -2173,12 +2174,44 @@ test('a kayak: on the water, never up the beach nor through a groyne, at the pac
   const drawn = () => d.props([home[0], 2, home[1]]).filter(p => /^kayak/.test(p.name) && Math.hypot(p.x - m.x, p.z - m.z) < 1).map(p => p.name); assert.deepEqual(drawn(), ['kayak_bare']); const r = d.rider?.() || d.pose?.(); if (r) assert.equal(r.hold, 'hold_paddle'); d.riding = null; assert.deepEqual(drawn(), ['kayak']);
 });
 
+test('nobody is somebody else in other clothes: the strangers of a town are adults, each their own, always the same', () => {
+  const nation = /austral|améric|russe|chinois|japon|coré|franç|allemand|anglais|indien|javanais|blanc|noir[e]? /i, kinds = new Set(), HEX = /^#[0-9a-f]{6}$/, apart = (a, b) => [Math.abs(a.tall - b.tall) > 0.012, Math.abs(a.shape.fat - b.shape.fat) > 0.15, Math.abs(a.shape.muscle - b.shape.muscle) > 0.15, a.body !== b.body, a.visitor !== b.visitor, a.hair !== b.hair, a.hairColor !== b.hairColor, a.skinHex !== b.skinHex, Math.abs(a.traits.age - b.traits.age) > 0.08, a.topKind !== b.topKind, a.top !== b.top, a.bottomKind !== b.bottomKind, a.bottom !== b.bottom, a.gear !== b.gear, a.manner.rest !== b.manner.rest].filter(Boolean).length;
+  for (const k of KIN) { assert.ok(k.age[0] >= 21 && k.who.length === 2 && k.does.length > 1 && k.him.length && k.her.length, k.id); assert.ok(![...k.who, ...k.does.flat()].some(w => nation.test(w)), `${k.id}: people are what they do, not where they are from`); assert.ok(k.does.every(([, , like]) => SUBJECTS.includes(like)), k.id); }
+  for (const town of Object.values(TOWNS)) {
+    const { all } = new Population(town), again = new Population(town).all; assert.deepEqual(all, again); assert.equal(all.length, 50);
+    for (const p of all) { kinds.add(p.kin); assert.ok(p.age >= 21 && p.age <= 80 && p.tone.tall >= 0.86 && p.tone.tall <= 1.09, `${p.id}: ${p.age}, ${p.tone.tall}`); assert.ok(['skinHex', 'hairColor', 'top', 'bottom', 'eyes', 'accent'].every(k => HEX.test(p.tone[k])), p.id); }
+    let least = 99; for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) least = Math.min(least, apart(all[i].tone, all[j].tone)); assert.ok(least >= 5, `${town.id}: two people differ by ${least} things only`);
+    const of = f => all.map(f).sort((a, b) => a - b), wide = l => l.at(-3) - l[2]; assert.ok(wide(of(p => p.tone.tall)) > 0.1 && wide(of(p => p.tone.shape.fat)) > 0.9 && wide(of(p => p.age)) > 25, `${town.id}: all of one height, one build or one age`);
+    const women = all.filter(p => p.tone.body === 'woman').length; assert.ok(women >= 14 && women <= 36, `${town.id}: ${women} women of 50`);
+    // those who live there and are known by name have a body of their own too
+    const known = [...town.npcs.map(n => n.tone), ...townsfolk([0, 0], { town: town.id }).lives.regulars.map(r => r.npc.tone)]; assert.ok(known.every(t => t.shape && t.manner && t.traits !== null && t.tall > 0.8), town.id); assert.equal(new Set(known.map(t => [t.tall, t.slim, t.shape.fat, t.shape.muscle].join())).size, known.length, `${town.id}: two bodies alike`);
+  }
+  assert.equal(kinds.size, KIN.length, 'every kind of people is met somewhere');
+  // in a street full of people, the one who comes is somebody who is not there yet; and one meets the same person again
+  const folk = new Population(TOWNS.Canggu), about = new Set(); for (let seed = 0; seed < 30; seed++) { const p = folk.who(seed * 10 + 1, about); assert.ok(!about.has(p.id)); about.add(p.id); } assert.equal(folk.who(41), folk.who(41, new Set()));
+  const row = (x, size) => [x, 0, 0, size, 1, 0, 0, 0].concat(Array(16).fill(0)).slice(0, FLOATS), crowd = new Crowd({}, () => true, folk), source = list => ({ lists: { [KINDS.indexOf('person')]: { near: { count: list.length, data: Float32Array.from(list.flat()) } } } });
+  const many = Array.from({ length: 30 }, (_, i) => row(i * 2, 0.9 + i * 0.0037)); crowd.step(0, [30, 3], source(many)); crowd.step(50, [30, 3], source(many)); const first = crowd.strangers().map(p => p.who.id); assert.ok(first.length === 30 && new Set(first).size === 30, `${new Set(first).size} people in a crowd of ${first.length}`);
+  for (let t = 1; t < 4; t++) crowd.step(t * 9000, [30, 3], source([])); crowd.step(40000, [30, 3], source(many.slice(0, 5))); assert.deepEqual(crowd.strangers().map(p => p.who.id), first.slice(0, 5));
+  // they stand and walk in their own ways, and wear what they are at work in
+  const [a, b] = folk.all.filter(p => p.tone.bottomKind !== 'sarong').slice(0, 2).map(p => p.tone), walk = t => posture('walk', t, 3, 1, 1, {}); assert.notDeepEqual(walk(a), walk(b)); for (const rest of RESTS) for (let t = 0; t < 60; t += 1.3) assert.ok(Object.values(posture('idle', { ...a, shape: { fat: 0 }, manner: { ...a.manner, rest, often: 0.7 } }, t, 0, 1, {})).every(Number.isFinite), rest);
+  const w = folk.as(WARDROBE[4], 3); assert.ok(w === folk.as(WARDROBE[4], 7) && w !== folk.as(WARDROBE[4], 6) && w.tone.top === WARDROBE[4].tone.top && w.tone.gear === 'cap');
+});
+
+test('the shade at one’s feet lies on the ground as it slopes: its depth is worked out from the pixel alone', () => {
+  const vp = [1.2, 0.1, 0.3, 0.29, 0, 1.7, -0.4, -0.39, -0.5, 0.2, -0.9, -0.88, 0.3, -2.1, 5.2, 5.6], to = (x, y, z) => { const c = [0, 1, 2, 3].map(r => vp[r] * x + vp[4 + r] * y + vp[8 + r] * z + vp[12 + r]); return c.slice(0, 3).map(v => v / c[3]); }, at = [1.2, 0.4, -0.7], [sx, sz] = [0.08, -0.05];
+  const { lies, low, high } = lain(vp, ...at, sx, sz, 0.006, 0.045);
+  for (const [u, v] of [[0, 0], [0.6, -0.4], [-1.1, 0.9]]) for (const [up, depth] of [[0.006, low], [0.045, high]]) {
+    const [nx, ny, nz] = to(at[0] + u, at[1] + up + sx * u + sz * v, at[2] + v), d = depth[0] * nx + depth[1] * ny + depth[2], on = [0, 1, 2].map(r => lies[r] * nx + lies[3 + r] * ny + lies[6 + r]);
+    assert.ok(Math.abs(d - nz) < 1e-9, `${d} for ${nz}`); if (up < 0.01) assert.ok(Math.abs(on[0] / on[2] - u) < 1e-9 && Math.abs(on[1] / on[2] - v) < 1e-9);
+  }
+});
+
 test('people name a place by other words than its sign, are where they are said to be, and wear what is theirs', () => {
   for (const town of Object.values(TOWNS)) { const told = shown(town, 'talk'), names = Object.fromEntries(told.map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])); for (const p of told) for (const word of p.called || []) assert.equal(understand(`Où est ${word} ?`, {}, town.name, names).place, p.id, `${town.id}: ${word}`); }
   const { lives } = townsfolk([40, -1270], { town: 'Sanur', sky: 'golden' }), life = TOWNS.Sanur.scene.life, stall = life.haunts.warung, beach = life.haunts.plage; assert.ok(stall && beach);
   const p = lives.regulars[0]; Object.assign(p, { mode: 'do', act: 'idle', spot: null, talk: null }); Object.assign(p.b, { x: stall.x, z: stall.z }); assert.equal(lives.whereabouts(p).place, stall.name, 'at the stall, not on the beach it stands by');
   const inside = Object.values(life.haunts).filter(h => Math.hypot(h.x - p.b.x, h.z - p.b.z) < h.r); assert.ok(inside.every(h => h.r >= stall.r)); p.b.x += 5000; assert.equal(lives.whereabouts(p).place, null);
-  for (const r of TOWNS.Sanur.regulars) if (r.wear) { const { npc } = lives.find(r.id), dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit).tone; assert.ok(npc.wear.top === r.wear.top && npc.tone.top === dress.top && npc.tone.hairColor === (r.wear.hairColor || dress.hairColor), `${r.id}: the shared body keeps its cloth, theirs is dyed`); }
+  for (const r of TOWNS.Sanur.regulars) if (r.wear) { const { npc } = lives.find(r.id), dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit).tone; assert.ok(!npc.dress && npc.tone.top === (r.wear.top || dress.top) && npc.tone.hairColor === (r.wear.hairColor || dress.hairColor), `${r.id}: a body of their own, in what their town's file says`); }
 });
 
 test('the people of Sanur live on their own through a dawn: they fish, stretch, pray, sell and talk', t => {
@@ -2335,6 +2368,8 @@ test('an errand: one steps up to the thing, it counts when the hand is on it, le
   // whoever it is for goes away while one steps up to them; nobody there: it is put down for them
   const to = { id: 'gede', x: 1.6, z: 0 }, give = { ...step, do: 'give', to: 'gede' }, lost = errand(give, { crowd: [to] }); lost.go(0.7); assert.ok(lost.engaged.is('reach')); lost.crowd.length = 0; lost.go(0.6); assert.ok(!lost.engaged.is('reach') && !lost.told.includes('advance')); lost.go(12); assert.deepEqual(lost.told, ['put', 'advance']);
   assert.deepEqual((() => { const g = errand(give, { crowd: [{ ...to }] }); g.go(7); return g.told; })(), ['hand', 'advance']);
+  // whoever gave it still has their last words on screen: one listens where they were said, and gets to work once one has walked on
+  const told = errand(step); Object.assign(told, { talking: { id: 'ketut' }, saidAt: [0, 0] }); told.go(5); assert.deepEqual(told.told, []); told.saidAt = [-1.5, 0]; told.go(6); assert.deepEqual(told.told, ['take', 'advance']);
   // no way up to it: it simply counts, as it always did
   const shut = errand(step, { open: (x, z) => Math.hypot(x - 1.2, z) > 1 }); assert.equal(shut.pickup.reach(step, 1.2, 1), false); assert.ok(!shut.engaged.now);
 });

@@ -17,6 +17,7 @@ import { TIDY } from './disorder.js';
 import { LIVING } from './streetlife.js';
 import { DENSITY } from './traffic.js';
 import { SPORTSWEAR, WARDROBE } from './crowd.js';
+import { KIN, bodied } from './looks.js';
 import { checkQuests } from './story-quests.js';
 import { SUBJECTS } from './souls.js';
 import { PLACE, tradable } from './economy.js';
@@ -79,7 +80,7 @@ export function assemble({ city, places, people, scene, quests }) {
   town.errands = places.errands || []; town.ways = city.ways || [];                            // the roads to its other quarters (quarters.js)
   town.vehicles = places.vehicles || {};
 
-  town.npcs = neighbours.map(({ soul: _, shop, gauge, thanks, fuel, guards, ...n }) => n);
+  town.npcs = neighbours.map(({ soul: _, shop, gauge, thanks, fuel, guards, ...n }) => ({ ...n, tone: bodied(`${n.id}-${city.id}`, n.tone, { known: !!n.tone.face }) }));      // what the file leaves out of a body: looks.js
   town.souls = by(neighbours, n => n.soul && soul(n.soul));
   town.gauges = by(neighbours, n => n.gauge);                                                 // which of the three they judge by
   town.shops = by(neighbours, n => n.shop);
@@ -92,7 +93,7 @@ export function assemble({ city, places, people, scene, quests }) {
   town.sayings = people.sayings || {};
 
   town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], sacred: scene.sacred || [], solids: scene.solids || [],
-    people: (people.extras || []).map(({ who, ...e }) => e) };
+    people: (people.extras || []).map(({ who, ...e }, i) => ({ ...e, tone: bodied(`extra${i}-${city.id}`, e.tone) })) };
   town.scene.props = (scene.sets || []).flatMap(set => set.things.flatMap(row => { const [name, x, z, yaw, accent] = row; return name[0] === '@' ? KITS[name.slice(1)](x, z, yaw, accent, town) : [thing(row)]; }));
   town.scene.lines = scene.lines || {}; town.scene.rows = scene.rows || []; town.scene.promenade = scene.promenade || null;                                                          // set out by tidy.js, once the houses and the streets are known
   const rite = (town.events || []).find(e => e.procession);
@@ -143,7 +144,8 @@ export function check(parts, known = null) {
     for (const k of Object.keys(city.streets?.[name] || {})) say(k in all, `city: streets.${name} knows no ${k}`);
   }
   say(number(city.population?.visitors) && [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(+(city.population.visitors * 10).toFixed(6)), 'city: the share of visitors among the people of the streets, in tenths');
-  for (const [side, local] of [['locals', true], ['guests', false]]) for (const id of city.population?.[side] || []) say(OUTFITS[id]?.local === local, `city: population.${side} knows no ${id}`);
+  for (const [id, n] of Object.entries(city.population?.kin || {})) say(KIN.some(k => k.id === id) && number(n) && n >= 0, `city: population.kin knows no ${id}, or not how many`);
+  say(city.population?.most === undefined || Number.isInteger(city.population.most) && city.population.most >= 20 && city.population.most <= 80, 'city: population.most is how many different strangers there are, 20 to 80');
   for (const f of city.fauna || []) say(text(f.kind) && number(f.at?.[0]) && number(f.at?.[1]) && f.n > 0 && f.r > 0, `city: fauna ${f.kind}`);
   const events = new Set();
   for (const e of city.events || []) { say(text(e.id) && !events.has(e.id) && text(e.name) && e.when?.length && e.when.every(w => SKIES.includes(w)), `city: event ${e.id} has a name and a time`); events.add(e.id); if (e.procession) say(e.procession.path?.length > 1 && e.procession.porters > 0 && e.procession.gap > 0 && e.procession.speed > 0, `city: the procession of ${e.id}`); }

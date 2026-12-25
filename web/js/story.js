@@ -929,6 +929,7 @@ export class Story {
     if (who && this.engaged.is('talk') && this.engaged.now.what.key === npc) this.engaged.now.touch(t); else if (who) this.engage(npc, t); else this.engaged.drop('other', t);
     if (who?.folk) { const { name, role } = this.folk.as(npc.folk); Object.assign(npc, { name, role }); }           // they may have said their name
     this.talking = npc;
+    this.saidAt = [this.s.x, this.s.z];
     this.remote = remote;
     this.choices = d.choices;
     this.speakUntil = Math.max(this.now, this.saidUntil) + clamp(d.text.length * 55, 1200, 8000);
