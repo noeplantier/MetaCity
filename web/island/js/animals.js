@@ -241,6 +241,7 @@ export class Soundscape {
     if (name === 'thud') { this.tone(120, 0.12, 0.10 * level, 'sine', 0.5); this.tone(340, 0.05, 0.03 * level, 'triangle', 0.4); }
     if (name === 'drum') this.tone(96, 0.2, 0.085 * level, 'sine', 0.55);
     if (name === 'clap') { this.tone(1150, 0.05, 0.016 * level, 'square', 0.7); this.tone(740, 0.06, 0.014 * level, 'sawtooth', 0.6); }
+    if (name === 'applause') for (let i = 0; i < 22; i++) setTimeout(() => this.ctx && this.tone(rand(850, 1700), 0.04, 0.009 * level, i % 2 ? 'square' : 'sawtooth', 0.7), rand(0, 1700));
     if (name === 'shaker') this.tone(5200, 0.03, 0.006 * level, 'square', 0.9);
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
@@ -272,6 +273,18 @@ export class Soundscape {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + length + 0.05);
   }
+
+  /// A sung note: a reed for the throat, two filters for the mouth, and a little of the breath that shakes it. `duet`: a
+  /// second one, a third above, for whoever sings along.
+  voice(freq, length, level = 1, duet = false) {
+    const c = this.ctx; if (!c || this.muted || c.state !== 'running') return; const t = c.currentTime, end = t + Math.max(0.12, length), out = c.createGain(), sum = c.createGain();
+    out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.085 * level, t + 0.05); out.gain.setTargetAtTime(0.062 * level, t + 0.08, 0.2); out.gain.setTargetAtTime(0.0001, end - 0.05, 0.035); out.connect(this.master);
+    for (const [f, q, g] of [[690, 5, 1], [1180, 7, 0.55], [2600, 9, 0.16]]) { const b = c.createBiquadFilter(), k = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; k.gain.value = g; sum.connect(b); b.connect(k); k.connect(out); }
+    const shake = c.createOscillator(), deep = c.createGain(); shake.frequency.value = 5.3; deep.gain.setValueAtTime(0, t); deep.gain.linearRampToValueAtTime(freq * 0.011, t + Math.min(0.5, length)); shake.connect(deep); shake.start(t); shake.stop(end + 0.2);
+    for (const [k, g] of duet ? [[1, 1], [1.26, 0.5]] : [[1, 1]]) { const o = c.createOscillator(), v = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(freq * k * 0.965, t); o.frequency.exponentialRampToValueAtTime(freq * k, t + 0.07); deep.connect(o.frequency); v.gain.value = g; o.connect(v); v.connect(sum); o.start(t); o.stop(end + 0.2); }
+  }
+  /// A chord on a small guitar, string after string.
+  strum(freqs, level = 1) { if (!this.ctx || this.muted || this.ctx.state !== 'running') return; freqs.forEach((f, i) => setTimeout(() => this.ctx && (this.tone(f, 0.9, 0.022 * level, 'triangle'), this.tone(f * 2, 0.35, 0.006 * level, 'triangle')), i * 16)); }
 
   /// Called every frame: starts the occasional sounds (a bird, a scooter, a note, a bell) when they are due.
   step(now) {

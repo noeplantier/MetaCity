@@ -64,6 +64,9 @@ north, a quarter turn (1.57) to the east.
 - `population`: `visitors`, their share among the strangers of the streets, in tenths; `kin`, how many of each kind of people
   one meets there (ids of `KIN` in `web/island/js/looks.js`, a weight for each, the usual one when left out); `most`, how many
   different people the town has (20 to 80, 50 when left out).
+- `moments`: what happens in the streets by itself (`js/moments.js`). `every` and `first`: [least, most] seconds between two scenes and
+  before the first; `kinds`: how likely each is against the others, 0 for never: `dispute`, `reunion`, `party`, `dancers`, `nomads`,
+  `creators`, `leavers`, `brawl`, `gila`. Left out, a town has the usual mix, without `gila`.
 - `events` `[{id, name, when: [skies], procession?}]`. A `procession` has `path`, `porters`, `gap`, `speed`.
 
 ## places.json

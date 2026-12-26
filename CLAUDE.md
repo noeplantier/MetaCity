@@ -106,6 +106,15 @@
   `counterpart.js` (whose body is taken meanwhile). Rules to keep: a shove is no violence and sounds no kulkul; a blow does; nobody
   is hit on the ground, near a temple or before a procession; everybody met is grown up (`"young": true` keeps anyone who is not out of all this); elders, people at prayer and people with a real first name
   (`"real": true` in `people.json`) are never quarrelled with; a no to courting stays a no; no blood, nobody dies.
+- What happens in the streets by itself is in `web/island/js/moments.js` (words in `moment-words.js`): one scene at a time, a
+  minute or two apart, played by passers-by who walk up from where one is not looking: a dispute, a reunion, a party, dancers,
+  nomads, creators, people leaving a club, seldom a fight, and Buzz, who has had too many. A town weighs them with `moments` in its
+  `city.json` (0: never; no fight and no Buzz in Sanur, Biaung and Pelabuhan). None by a temple or a procession, nor by people
+  met under their real first name; no kulkul for what one did not do; Buzz's nationality is never said.
+- How strangers take being brushed, run into or barred is in `manners.js` (a temper, a feeling that passes, a memory of what one did);
+  `crowd.js` makes them stop before one and step round. Bonds that last are in `bonds.js` (`d`: the last thing that mattered).
+- Singing is in `song.js`: from the menu of moves or at a spot whose `acts` has `sing`. Words and tunes were written for the
+  game, the browser makes the voice, and the visitor's microphone is never opened for it.
 - The Island Story's interface is one root, `#story-hud`: `web/island/js/hud.js` says what shows and when, `minimap.js`
   draws the small round map (its rim is the three gauges), `atlas.js` the large one, `chart.js` the painted town
   both share, `glyphs.js` their signs, `goods-art.js` the things one buys. While one plays there are only the

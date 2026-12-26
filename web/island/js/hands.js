@@ -10,7 +10,7 @@
 
 import { between, bone, both, columns, cross, dot, hand, handAt, handOf, inHand, inverse, minus, mix, placed, plus, reach, turned, unit, unturned } from './arms.js';
 import { curled } from './fingers.js';
-import { LASTS, bites, depth, fetched, gathering, serving, sips } from './gestures.js';
+import { LASTS, applause, bites, depth, fetched, gathering, serving, sips } from './gestures.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
 const LEFT = 1, RIGHT = -1, UP = [0, 1, 0], AHEAD = [0, 0, 1], times = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
@@ -192,6 +192,7 @@ export const PLANS = {
   },
   photo(c) { const p = screen(c, SCREEN.photo, RAISED); return { right: p.right, left: null, things: [p.thing] }; },
   sing(c) {                                                            // the microphone a hand's width before the lips, its head up
+    if (c.a.flair !== undefined && !c.a.hold) return null;              // sung without one
     const { lips, ahead } = face(c), r = 0.0135, hold = round(r), el = 0.6 + 0.05 * Math.sin(c.t * 1.15), axis = unit(plus(times(UP, Math.sin(el)), ahead, -Math.cos(el))), at = plus(plus(lips, axis, -0.035), axis, -0.115);
     return { right: { ...round_(c, RIGHT, hold, axis, at, { slant: 0.2, start: 0.5 }), k: 1 }, left: null, things: [{ name: 'hold_mic', side: RIGHT, p: hold, lift: -0.04, R: stick(0.2) }] };
   },
@@ -260,6 +261,10 @@ export const PLANS = {
     const w = 0.28 * Math.sin(c.s * 8.5) - 0.08, at = placed(c.bones[1], [-0.35 + 0.32 * Math.sin(w), 1.28 + 0.32 * Math.cos(w), 0.18]);
     return { right: { ...handAt(palmed([Math.sin(w), Math.cos(w), 0.08], AHEAD, RIGHT), RIGHT, FLAT.at(c.j, RIGHT), at), g: GRIPS.open, k: ease(0, 0.35, c.s), how: { out: [0.8, -1, -0.1] } }, left: null, things: [] };
   },
+  clap(c) {                                                            // the right hand comes down on the left one, a little across it
+    const apart = applause(c.s), f = ease(0, 0.3, c.s), at = placed(c.bones[1], [0, 1.2, 0.29]), one = side => ({ ...handAt(palmed([side * -0.16, side > 0 ? 0.5 : 0.62, 0.8], [-side, side > 0 ? 0.22 : -0.22, 0], side), side, FLAT.at(c.j, side), plus(at, [side, side > 0 ? -0.25 : 0.3, 0], 0.003 + 0.085 * apart)), g: PRAY, k: f, how: { out: [1.05, -0.75, -0.05] } });
+    return { left: one(LEFT), right: one(RIGHT), things: [] };
+  },
   offer(c) { const at = plus(face(c).lips, [0, -0.02, 0.062]), one = side => ({ ...handAt(palmed([0, 0.787, 0.617], [-side, 0, 0], side), side, [side * (c.j.palm - 0.001), 0.7, c.j.middle], at), g: PRAY, k: 1, how: { out: [1, -0.8, 0] } }); return { left: one(LEFT), right: one(RIGHT), things: [] }; },
   sit(c) { return c.a.sits && !c.a.hold && !c.a.load ? { left: { ...lap(c, LEFT), k: 0.96 }, right: { ...lap(c, RIGHT), k: 0.96 }, things: [] } : null; },
 };
@@ -284,7 +289,7 @@ function lifted(c) {
 const SHUT = mixed(GRIPS.rest, GRIPS.fist, 0.45), SOFT = mixed(GRIPS.rest, GRIPS.open, 0.7), REINS = round(0.018).g;
 /// A quarrel: fists before one's face, or open palms; one goes from one to the other at once (moves.js).
 const FISTS = new Set(['guard', 'jab', 'cross', 'shield']), SHUTS = [GRIPS.fist, GRIPS.fist], PALMS = [GRIPS.open, GRIPS.open];
-const IDLE = { guard: SHUTS, jab: SHUTS, cross: SHUTS, shield: SHUTS, shove: PALMS, plead: PALMS, reel: [SOFT, SOFT], sore: [GRIPS.rest, SOFT], dance: [SOFT, SOFT], run: [SHUT, SHUT], wave: [GRIPS.rest, GRIPS.open], hail: [GRIPS.rest, GRIPS.open], startle: [GRIPS.open, GRIPS.open], signal: [GRIPS.point, GRIPS.open], argue: [SOFT, SOFT], stretch: [SOFT, SOFT], laugh: [GRIPS.rest, LAP], pedal: [REINS, REINS], ride: [REINS, REINS], sail: [SHUT, SHUT], mallet: [GRIPS.rest, round(0.012).g], plant: [GRIPS.rest, GRIPS.pinch], work: [LAP, LAP], kite: [GRIPS.pinch, GRIPS.pinch], angle: [REINS, REINS], paddle: [REINS, REINS], carry: [GRIPS.rest, LAP], held: [GRIPS.rest, LAP], rest: [LAP, LAP], crouch: [GRIPS.rest, GRIPS.pinch], scatter: [GRIPS.rest, SOFT] };
+const IDLE = { guard: SHUTS, jab: SHUTS, cross: SHUTS, shield: SHUTS, shove: PALMS, plead: PALMS, reel: [SOFT, SOFT], sore: [GRIPS.rest, SOFT], dance: [SOFT, SOFT], run: [SHUT, SHUT], wave: [GRIPS.rest, GRIPS.open], hail: [GRIPS.rest, GRIPS.open], startle: [GRIPS.open, GRIPS.open], signal: [GRIPS.point, GRIPS.open], argue: [SOFT, SOFT], stretch: [SOFT, SOFT], laugh: [GRIPS.rest, LAP], sing: [SOFT, SOFT], cheer: [SOFT, SOFT], pedal: [REINS, REINS], ride: [REINS, REINS], sail: [SHUT, SHUT], mallet: [GRIPS.rest, round(0.012).g], plant: [GRIPS.rest, GRIPS.pinch], work: [LAP, LAP], kite: [GRIPS.pinch, GRIPS.pinch], angle: [REINS, REINS], paddle: [REINS, REINS], carry: [GRIPS.rest, LAP], held: [GRIPS.rest, LAP], rest: [LAP, LAP], crouch: [GRIPS.rest, GRIPS.pinch], scatter: [GRIPS.rest, SOFT] };
 
 // ------------------------------------------------------------------------------------------------ one person's hands
 

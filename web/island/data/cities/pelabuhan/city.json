@@ -104,6 +104,7 @@
    "evening": 0.6
   }
  },
+ "moments": { "every": [110, 220], "kinds": {"reunion": 4, "dispute": 3, "party": 1.5, "dancers": 0, "nomads": 0, "leavers": 0, "brawl": 0} },
  "population": {
   "visitors": 0.4,
   "kin": {

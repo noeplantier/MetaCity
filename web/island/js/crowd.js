@@ -115,8 +115,9 @@ export class Crowd {
 
   /// Everyone's place at `now` (ms), as the crew wants them. `visitor`: [x, z]; `source`: the traffic; `spoken`: the key of
   /// whoever the visitor is talking to, who stands still and faces them; `speaking`: it is their turn;
-  /// `duty`: those who have something to do in the street (streetlife.js), who are strangers like the rest.
-  step(now, visitor, source = null, spoken = null, speaking = true, duty = [], sky = 'day') {
+  /// `duty`: those who have something to do in the street (streetlife.js), who are strangers like the rest;
+  /// `over(p)`: what has just happened to them, laid over what they were doing (manners.js).
+  step(now, visitor, source = null, spoken = null, speaking = true, duty = [], sky = 'day', over = null) {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000, out = [];
     this.last = now;
     const near = (x, z, r) => Math.hypot(x - visitor[0], z - visitor[1]) < r;
@@ -146,7 +147,7 @@ export class Crowd {
     }
     for (const [key, p] of this.met) if (p.seen !== now && now - p.seen > 8000) this.met.delete(key);
     this.passers = this.passers.filter(Boolean).concat(duty);
-    this.passers.forEach((p, i) => add(p, i + 23, p.state, p.pace));
+    this.passers.forEach((p, i) => { add(p, i + 23, p.state, p.pace); const more = p.key !== spoken && over?.(p); if (more) Object.assign(out[out.length - 1], more); });
     return out;
   }
 
@@ -167,15 +168,20 @@ export class Crowd {
       if (!p.inside) p.aside = room;
     }
     p.seen = now;
-    if (p.inside) return null;                                       // nowhere to stand but in a wall: not drawn
-    const tx = x + Math.cos(heading) * p.aside, tz = z + Math.sin(heading) * p.aside, talk = key === spoken;
+    if (p.inside && (fresh || Math.hypot(x - p.at.x, z - p.at.z) < 1.5)) return null;     // nowhere to stand but in a wall: not drawn, once they have got there
+    const tx = x + Math.cos(heading) * p.aside, tz = z + Math.sin(heading) * p.aside, talk = key === spoken, stops = talk || p.stops > now;
     if (fresh) { p.at = { x: tx, z: tz, heading }; p.pace = 0.9; p.state = 'idle'; return p; }
-    const dx = tx - p.at.x, dz = tz - p.at.z, gap = Math.hypot(dx, dz), step = talk ? 0 : Math.min(gap, dt * (gap > 1.5 ? 2.2 : 1.5)), speed = dt > 0 ? step / dt : 0;
-    if (gap > 1e-4) { p.at.x += dx / gap * step; p.at.z += dz / gap * step; }
+    const dx = tx - p.at.x, dz = tz - p.at.z, gap = Math.hypot(dx, dz), vx = visitor[0] - p.at.x, vz = visitor[1] - p.at.z, near = Math.hypot(vx, vz);
+    // the visitor stands right in their way: they stop short, and once they have asked to pass (manners.js) they step round
+    const shut = p.held = !stops && near < 0.95 && near > 0.01 && dx * vx + dz * vz > 0.35 * gap * near, round = shut && p.round > now;
+    let ux = dx / (gap || 1), uz = dz / (gap || 1), step = stops || shut && !round ? 0 : Math.min(gap, dt * (gap > 1.5 ? 2.2 : 1.5));
+    if (round) { const to = side => [-vz / near * side - vx / near * 0.15, vx / near * side - vz / near * 0.15], side = p.side ||= dz * vx - dx * vz > 0 ? 1 : -1, free = ([a, b]) => this.open(p.at.x + a * 0.5, p.at.z + b * 0.5); if (!free(to(side))) p.side = -side; [ux, uz] = to(p.side); if (!free([ux, uz])) step = 0; } else if (!shut) p.side = 0;
+    const speed = dt > 0 ? step / dt : 0;
+    p.at.x += ux * step; p.at.z += uz * step;
     p.pace += (Math.min(1.5, Math.max(0.5, speed / 1.1)) - p.pace) * Math.min(1, dt * 3);
     p.phase += step * gait('walk', p.who.tone, p.pace).rate;
     p.state = talk ? (speaking ? 'talk' : 'listen') : speed > 0.12 ? 'walk' : 'idle';
-    p.at.heading = turnTo(p.at.heading, talk ? Math.atan2(visitor[0] - p.at.x, -(visitor[1] - p.at.z)) : gap > 0.6 ? Math.atan2(dx, -dz) : heading, dt * 4);
+    p.at.heading = turnTo(p.at.heading, talk ? Math.atan2(visitor[0] - p.at.x, -(visitor[1] - p.at.z)) : shut ? Math.atan2(ux + vx * 0.4, -(uz + vz * 0.4)) : gap > 0.6 ? Math.atan2(dx, -dz) : heading, dt * 4);
     return p;
   }
 
