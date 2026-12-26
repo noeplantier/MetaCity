@@ -4,6 +4,7 @@
 
 import { EASY, RUN, Steps, stride, strideLength } from './gait.js';
 import { QUARREL, dance, quarrel } from './moves.js';
+import { grounded } from './falls.js';
 import { ARMS, GESTURES, PALM, atRest, gesture, single, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
@@ -2289,6 +2290,7 @@ export class Crew {
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
       want.spread ||= 0;
+      if (a.fall) Object.assign(want, a.fall);                          // pushed over, down, or getting up (falls.js)
       if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); }            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / (QUARREL.has(kind) ? 110 : 260));               // a blow does not wait
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
@@ -2309,6 +2311,7 @@ export class Crew {
       // up close, each foot stands on its own ground and stays where it was put (gait.js)
       const afoot = near && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.sits && !a.y && !a.tilt?.y;
       const drop = afoot ? m.steps.settle(bones, want, { x: a.x, z: a.z, heading: a.heading, size, ground }, dt, (x, z) => this.world.ground(x, z), look.slim || 1) : (m.steps.x = undefined, 0);
+      if (a.fall) a.tilt.y = grounded(bones, sole, a.tilt.pitch, a.tilt.roll) * size;                  // whatever touches lies on the ground
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
       let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - (sole + drop) * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
       if (a.sits) root[13] += (ground + a.sits.h - SEAT * size - root[13]) * a.sits.f;

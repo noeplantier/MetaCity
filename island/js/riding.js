@@ -22,7 +22,7 @@ export const LEFT = { scooter: 'scooter', parked_van: 'van' };
 export function dressTraffic(traffic) {
   if (!traffic || traffic.dressed) return;
   traffic.dressed = true;
-  traffic.items.forEach((item, n) => { item.look = typeOf(KINDS[item.kind], n); item.n = n; });
+  traffic.items.forEach((item, n) => { item.look = typeOf(KINDS[item.kind], n); item.n = n; item.half = fit(item.look).half || [0.89, 0.36]; });
 }
 
 const builds = new Map();
