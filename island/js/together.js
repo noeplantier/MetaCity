@@ -1,0 +1,232 @@
+// Island Story: what one does with others besides talking: dance, court someone, wave, shove, fight; and dancing on one's
+// own. One small menu holds it (the round button beside « Parler à… », or F), the same for everybody one meets. What a
+// quarrel leads to is in scuffle.js, the postures are in moves.js, whose body it is in counterpart.js.
+import { DANCES, beat, danceOf } from './moves.js';
+import { Partner, own } from './counterpart.js';
+import { Scuffle, spared } from './scuffle.js';
+import { drink } from './hearts.js';
+import { KEEP_OPEN as KEEP } from './activities.js';
+
+const $ = id => (typeof document === 'undefined' ? null : document.getElementById(id)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (list, dice) => list[Math.floor(dice() * list.length)];
+const YES = ['Allez, viens !', 'Avec plaisir !', 'Oh oui, j’adore ce rythme.', 'Ayo, on danse !'], NO = ['Pas maintenant, merci.', 'Je danse comme un poteau. Une autre fois !', 'Non merci, j’ai à faire.'], DONE = ['Merci pour la danse !', 'Ouf ! C’était bien.', 'Suksma ! On remet ça.'];
+const LASTS = 32;                                        // seconds one dances with somebody
+
+/// Whether somebody says yes to a dance: warm people, those who like one, evenings and drinks; not at work, not at prayer.
+export function willing({ soul, id, regard = 0, mood = 0, evening = false, busy = false }) {
+  if (busy) return false;
+  return 0.5 * (soul?.temper?.warm ?? 0.5) + clamp(regard, -60, 60) / 80 + 0.2 * mood + (evening ? 0.15 : 0) + 0.35 * (own(id, 5) - 0.5) > 0.24;
+}
+
+export class Together {
+  constructor(story, dice = Math.random) {
+    this.story = story; this.dice = dice; this.scuffle = new Scuffle(story, dice); this.leaving = []; this.scuffle.release = (p, how) => this.leaving.push({ p, how, t: 0 }); this.dancing = null; this.aim = [0, 0]; this.close = this.side = 0; this.style = 0; this.open = false; this.drawn = '';
+    const more = $('story-more'), stop = $('story-stop'); if (!more) return;
+    const hold = on => e => { if (!this.scuffle.on) return; e.preventDefault(); this.scuffle.shield = on; };
+    more.addEventListener('pointerdown', hold(true)); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) more.addEventListener(t, hold(false));
+    more.addEventListener('click', () => { if (!this.scuffle.on) this.show(!this.open); });
+    stop.addEventListener('click', () => this.enough());
+  }
+
+  /// The one whose body is taken, if any; and the key by which the rest of the game holds them still.
+  get partner() { return this.scuffle.now?.p || this.dancing?.with || null; }
+  get key() { return this.partner?.key || null; }
+  get busy() { return !!this.partner || !!this.dancing || this.scuffle.busy; }
+
+  /// Their body: the one they already have, if they were just being let go.
+  mate(p) { const id = this.story.folk.person(p).id, i = this.leaving.findIndex(o => o.p.id === id); return i < 0 ? new Partner(this.story, p) : this.leaving.splice(i, 1)[0].p; }
+
+  /// Who is at hand: the one the button would speak to.
+  whom() { const st = this.story, o = this.scuffle.now?.p.folk || st.near || st.other; return o && !o.till && o.kind !== 'procession' && o.x !== undefined && !o.m ? o : null; }
+
+  /// What one may do now: [{ id, label, note, go }].
+  menu() {
+    const st = this.story, p = this.whom(), list = [];
+    if (p) {
+      const who = st.folk.person(p), off = spared(who, { old: st.folk.aged(p), prays: who.live?.act === 'pray' });
+      list.push({ id: 'invite', label: 'Danser ensemble', go: () => this.invite(p) }, { id: 'court', label: 'Flirter', go: () => this.court(p) }, { id: 'wave', label: 'Saluer', go: () => this.wave(p) });
+      if (!off) list.push({ id: 'shove', label: 'Bousculer', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Frapper', hard: true, go: () => this.go(p, 'strike') });
+    } else list.push({ id: 'wave', label: 'Faire signe', go: () => this.wave(null) });
+    for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Danse : ' + d.name.toLowerCase(), go: () => this.dance(i) });
+    return list;
+  }
+
+  show(on) {
+    this.open = !!on && !this.story.talking; const box = $('story-moves'); if (!box) return;
+    box.hidden = !this.open; $('story-more').setAttribute('aria-expanded', String(this.open)); this.drawn = '';
+    if (this.open) this.fill();
+  }
+
+  fill() {
+    const list = this.menu(), key = list.map(o => o.id).join(); if (key === this.drawn) return; this.drawn = key; this.list = list;
+    $('story-moves').replaceChildren(...list.map((o, i) => { const b = document.createElement('button'); b.dataset.move = o.id; if (o.hard) b.dataset.hard = ''; b.innerHTML = '<kbd></kbd><span></span>'; b.firstChild.textContent = i + 1; b.lastChild.textContent = o.label; b.onclick = () => { this.show(false); o.go(); }; return b; }));
+  }
+
+  /// The keys that are this menu's; true when one of them was pressed.
+  press(code, down = true) {
+    const s = this.scuffle;
+    if (s.on && code === 'KeyF') { s.shield = down; return true; }
+    if (!down) return false;
+    if (code === 'KeyF') { this.show(!this.open); return true; }
+    if (code === 'KeyX' && this.busy) { this.enough(); return true; }
+    const k = this.open && /^(?:Digit|Numpad)([1-9])$/.exec(code), o = k && this.list[+k[1] - 1];
+    if (o) { this.show(false); o.go(); return true; }
+    if (this.open && code === 'Escape') { this.show(false); return true; }
+    return false;
+  }
+
+  /// What the main button does and says while one is at something here; null when it is for the others.
+  verb() { return this.scuffle.on ? 'Frapper' : this.scuffle.fallen ? 'Aider à se relever' : this.dancing ? 'Arrêter de danser' : null; }
+  main() { if (this.scuffle.on) this.scuffle.strike(); else if (this.scuffle.fallen) this.scuffle.help(); else if (this.dancing) this.enough(); }
+  enough() { if (this.scuffle.now) this.scuffle.calm(); if (this.dancing) this.rest(); }
+
+  wave(p) { const st = this.story; if (p) st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)); st.waveUntil = st.now + 1400; const live = p && st.folk.person(p).live; if (live) { live.wave = st.now / 1000; st.bonds?.touch(live.id, 'greet', live.soul.name); } }
+
+  // ------------------------------------------------------------------------------ dancing
+
+  dance(i) { this.rest(false); this.style = i; this.dancing = { id: DANCES[i].id, since: this.story.now, with: null }; }
+
+  invite(p, fond = false) {
+    const st = this.story, who = st.folk.person(p), regard = st.bonds?.regard(who.id) ?? 0, busy = who.live && (who.live.act === 'pray' || !!who.live.carries || who.live.plan?.act === 'serve') || p.kind === 'procession';
+    if (st.drunk?.held) return;
+    st.heading = Math.atan2(who.x - st.s.x, -(who.z - st.s.z));
+    const yes = fond || willing({ soul: who.soul, id: who.id, regard, mood: who.live?.mood ?? 0.2, evening: st.sky === 'evening', busy });
+    if (!yes) { this.word(p, who, pick(NO, this.dice)); st.bonds?.touch(who.id, 'greet', who.soul.name); return; }
+    this.rest(false);
+    const w = this.mate(p), near = fond || regard > 14 && own(who.id, 9) > 0.35, id = near ? (own(who.id, 3) > 0.5 ? 'latin' : 'slow') : ['groove', 'joged', 'club'][Math.floor(own(who.id, 3) * 3)];
+    w.say(pick(YES, this.dice)); this.dancing = { id, since: st.now, with: w, gap: near ? 0.66 : 1.3 };
+    st.bonds?.touch(who.id, 'dance', who.soul.name);
+  }
+
+  word(p, who, text) { const st = this.story; if (who.live) who.live.say(text, st.now, 2600); else if (who.npc) st.toast?.(`${who.npc.name} : « ${text} »`, 2600); else st.toast?.(`« ${text} »`, 2600); }
+
+  /// The dance ends; the other thanks one and goes back to what they did.
+  rest(thanks = true) { const d = this.dancing; this.dancing = null; if (d?.with) { if (thanks) { d.with.say(pick(DONE, this.dice)); this.leaving.push({ p: d.with, how: 'glad', t: 0 }); } else d.with.free(); } }
+
+  // ------------------------------------------------------------------------------ courting
+
+  /// A word that says more than hello: what they answer is theirs to say (hearts.js, by way of parley.js).
+  court(p) {
+    const st = this.story;
+    st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z));
+    st.folk.meet(st.folk.scene(p));
+    st.render(p.kind ? st.folk.as(p) : p, st.folk.say(p, 'Tu me plais bien.'));
+  }
+
+  /// They like one: what one may propose then.
+  after(p) {
+    const st = this.story, close = go => () => { st.close(); go(); return KEEP; };
+    return [{ label: 'On danse ?', go: close(() => this.invite(p, true)) }, { label: 'On va boire un verre ?', go: () => st.folk.heard(p, st.folk.scene(p), drink(st.folk.scene(p))) }, { label: 'Raconte-moi ta journée', go: () => st.folk.say(p, 'Comment s’est passée ta journée ?') }, { label: 'À bientôt', go: () => st.folk.say(p, 'À bientôt') }];
+  }
+
+  // ------------------------------------------------------------------------------ a quarrel
+
+  go(p, kind) {
+    const st = this.story;
+    if (st.drive?.temple(st.s.x, st.s.z) < 8) { st.toast?.('Pas ici : c’est un lieu sacré.', 2600); return; }
+    if (st.stage?.company?.procession.some(w => w.at && Math.hypot(w.at.x - p.x, w.at.z - p.z) < 26)) { st.toast?.('Pas devant une procession. Ça attendra.', 2600); return; }
+    if (this.dancing) this.rest(false);
+    if (this.scuffle.now?.p.id !== st.folk.person(p).id) this.scuffle.meet(this.mate(p));
+    st.heading = Math.atan2(this.scuffle.now.p.x - st.s.x, -(this.scuffle.now.p.z - st.s.z));
+    if (kind === 'shove') this.scuffle.act('shove'); else this.scuffle.strike();
+  }
+
+  // ------------------------------------------------------------------------------ each frame
+
+  step(dt) {
+    const st = this.story, d = this.dancing; let busy = this.scuffle.step(dt);
+    if (d) {
+      const pushed = st.moving && !d.with || st.drive?.riding || st.drunk?.held || st.talking, t = (st.now - d.since) / 1000;
+      if (pushed) this.rest(!!d.with); else {
+        busy = true;
+        if (d.with) {
+          const w = d.with, dx = st.s.x - w.x, dz = st.s.z - w.z, l = Math.hypot(dx, dz) || 1, face = Math.atan2(dx, -dz);
+          if (l > 5 || t > LASTS) this.rest(); else { if (l > d.gap + 0.18) w.go(face, Math.min(1.2, (l - d.gap) * 2.2), dt); else { w.turn(face, dt * 4); w.show('dance', beat(d.id, st.now / 1000) + Math.PI, { dance: d.id, smile: 0.75 }); } if (l < 0.5) w.go(face + Math.PI, 0.6, dt, false); }
+        }
+        const n = Math.floor(beat(d.id, st.now / 1000) / Math.PI * 2); if (n !== d.n) { d.n = n; st.sound?.play(n % 4 === 0 ? 'drum' : n % 4 === 2 ? 'clap' : 'shaker', 0, 1); }
+      }
+    }
+    if (this.leaving.length) { this.leaving = this.leaving.filter(o => !this.goes(o, dt)); busy = true; }
+    this.partner?.sync();
+    const p = this.scuffle.on ? this.scuffle.now?.p : this.dancing?.with; if (p && !st.moving) { const a = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)) - st.heading; st.heading += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 9); }
+    this.frame(dt);
+    if (this.open) { if (st.talking || this.scuffle.on) this.show(false); else this.fill(); }
+    this.ui();
+    return busy;
+  }
+
+  /// Both of them in the picture, on a narrow screen too: the camera looks between them from a little nearer, and comes round
+  /// by itself to where neither hides the other, on the side that is free, unless one has just turned it oneself.
+  frame(dt) {
+    const st = this.story, p = this.partner, aim = this.aim, dx = p ? p.x - st.s.x : 0, dz = p ? p.z - st.s.z : 0, far = Math.hypot(dx, dz), two = far > 0.2 && far < 3, by = Math.min(1, dt * 4);
+    aim[0] += (two ? dx / 2 - aim[0] : -aim[0]) * by; aim[1] += (two ? dz / 2 - aim[1] : -aim[1]) * by; this.close += ((two ? 1 : 0) - this.close) * Math.min(1, dt * 2.5);
+    if (!two) { this.side = 0; return; }
+    if (!st.cam || st.now - (st.draggedAt ?? -1e9) < 4000) return;
+    const to = Math.atan2(dx, -dz), turned = v => Math.atan2(Math.sin(v), Math.cos(v)), off = turned(st.cam.yaw - to);
+    this.side ||= this.clear([[st.s.x, st.s.z], [p.x, p.z]], to, off);
+    const short = turned(this.side - off); if (Math.abs(short) > 0.12) st.cam.yaw += clamp(short * 2.2, -1.7, 1.7) * dt;
+  }
+
+  /// The angle to look at the two from: neither a wall, a trunk nor a post before either of them, and not far to turn (`off`).
+  clear(two, to, off) {
+    const { w, obstacles } = this.story, x = (two[0][0] + two[1][0]) / 2, z = (two[0][1] + two[1][1]) / 2, y = (w?.ground?.(x, z) ?? 0) + 1.3; let best = null;
+    for (const side of [0.7, -0.7, 0.5, -0.5, 0.95, -0.95, 1.2, -1.2]) {
+      const yaw = to + side, ex = x - Math.sin(yaw) * 4.6, ez = z + Math.cos(yaw) * 4.6; let hidden = 0;
+      for (const [bx, bz] of two) for (let f = 0.1; f <= 1; f += 0.05) { const at = [bx + (ex - bx) * f, y + 1.2 * f, bz + (ez - bz) * f]; if (w?.inside?.(...at)) { hidden += 1.5 - f; break; } if (obstacles?.inside?.(...at)) { hidden += 1; break; } }
+      const cost = hidden * 3 + Math.abs(Math.abs(side) - 0.7) + 0.2 * Math.abs(Math.atan2(Math.sin(side - off), Math.cos(side - off)));
+      if (!best || cost < best.cost) best = { side, cost };
+    }
+    return best.side;
+  }
+
+  /// Somebody one is done with, on their way; true when they are let go.
+  goes(o, dt) {
+    const { p } = o; o.t += dt;
+    if (o.how === 'glad') { if (o.t < 1.4) { p.show('laugh', o.t); p.sync(); return false; } o.how = 'leave'; o.t = 0; }
+    if (o.how === 'flee') { const on = o.t < 5 && p.away(dt, this.story.s, 4.2); p.sync(); if (on) return false; o.how = 'leave'; o.t = 0; }
+    const home = p.home(dt, o.t); p.sync(); if (home) p.free();
+    return home;
+  }
+
+  ui() {
+    const more = $('story-more'); if (!more) return;
+    const st = this.story, off = st.talking || st.drive?.riding || st.city?.held || st.play?.now || st.drunk?.held || st.body?.pause, mode = this.scuffle.on ? 'shield' : 'more';
+    more.hidden = !!off; if (more.dataset.mode !== mode) { more.dataset.mode = mode; more.setAttribute('aria-label', mode === 'shield' ? 'Se protéger (F, garder appuyé)' : 'Gestes : danser, flirter, se battre… (F)'); more.title = more.getAttribute('aria-label'); }
+    $('story-stop').hidden = !this.scuffle.on;
+    if (off && this.open) this.show(false);
+  }
+
+  /// One's own body, over standing or walking.
+  body(moves) {
+    const b = this.scuffle.body(!moves); if (b) return { ...b, clip: 'idle', hold: null, smile: 0 };
+    if (this.dancing && !moves) return { state: 'dance', clip: 'idle', dance: this.dancing.id, phase: beat(this.dancing.id, this.story.now / 1000), hold: null, smile: 0.75, gaze: this.dancing.with };
+    return null;
+  }
+
+  /// Five kulkul: the pecalang come, if there is a way for them to; `done` once they have parted the two.
+  guards(done) {
+    const st = this.story, s = st.s, back = st.cam?.yaw ?? st.heading; if (this.scuffle.guards) return true;
+    for (const r of [17, 13, 9]) for (const a of [2.6, -2.6, 3.14, 2, -2, 1.3, -1.3, 0.7, -0.7, 0]) { const x = s.x + Math.sin(back + a) * r, z = s.z - Math.cos(back + a) * r; if (st.open(x, z) && st.open(x + 0.9, z + 0.4)) { this.scuffle.call([x, z], done); return true; } }
+    return false;
+  }
+
+  /// Puts whoever is taken where they are now, among the lists of all the crew is to draw; returns the pecalang.
+  cast(lists) {
+    const st = this.story, taken = [this.partner, ...this.leaving.map(o => o.p)].filter(Boolean), you = { x: st.s.x, z: st.s.z }, t = st.now / 1000;
+    for (const p of taken) p.sync();                       // whoever moves them has just put them back
+    if (taken.length) for (const list of lists) for (const a of list) { const p = a.npc && taken.find(q => q.npc === a.npc); if (p) Object.assign(a, p.cast(a, you)); }
+    const come = []; for (const [i, g] of (this.scuffle.guards?.men || []).entries()) come.push({ npc: this.guard(i), x: g.x, z: g.z, heading: g.heading, state: g.state, phase: g.phase, pace: g.pace || 1, t: t + i, gaze: g.state === 'walk' || g.state === 'run' ? null : you });
+    return come;
+  }
+
+  /// The village's guards: checked cloth round the hips, a black shirt and a head cloth.
+  guard(i) { return (this.men ||= [])[i] ||= { id: 'pecalang' + i, stranger: false, tone: { role: 'passer', local: true, body: 'man', skin: i ? 'medium' : 'deep', hair: 'short', hairColor: '#17100d', topKind: 'shirt', top: '#1d1d20', bottomKind: 'sarong', bottom: '#2a2a2e', pattern: 'poleng', accent: '#c8553d', saput: true, gear: 'udeng', town: this.story.town.id, trade: 'pecalang', tall: i ? 1.0 : 1.03, slim: i ? 1.1 : 1.0 } }; }
+
+  voices() {
+    const st = this.story, out = [], p = this.partner, g = this.scuffle.guards;
+    if (p && !p.live && p.words && st.now < p.words.until) out.push({ x: p.x, z: p.z, text: p.words.text });
+    if (g?.told && g.t - g.told < 4) out.push({ x: g.men[0].x, z: g.men[0].z, text: g.words });
+    return out;
+  }
+
+  reset() { this.scuffle.reset(); this.rest(false); this.leaving = []; this.show(false); }
+}

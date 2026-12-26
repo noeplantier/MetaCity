@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Meta City: Island Story</title>
+  <meta name="description" content="Une vie à Bali : marcher, nager, rouler, parler, travailler, danser. Un jeu dans le navigateur.">
+  <link rel="canonical" href="./">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Meta City: Island Story">
+  <meta property="og:title" content="Meta City: Island Story">
+  <meta property="og:description" content="Une vie à Bali, dans le navigateur.">
+  <meta property="og:image" content="icons/icon-192.png">
+  <meta name="theme-color" content="#071218">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Island Story">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="story">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <linearGradient id="mc-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3987ff"/><stop offset="1" stop-color="#ff7f61"/></linearGradient>
+    <symbol id="mc-mark" viewBox="0 0 32 32">
+      <rect width="32" height="32" rx="9" fill="url(#mc-grad)" stroke="none"/>
+      <path d="M7 21.5v-10l4.5 4L16 8l4.5 7.5 4.5-4v10z" fill="#fff" stroke="none"/>
+      <path d="M7 25.6q2.25-1.7 4.5 0t4.5 0 4.5 0 4.5 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+  <canvas id="view" aria-label="Le monde du jeu. Glisser pour tourner la vue, pincer pour zoomer."></canvas>
+  <canvas id="story-melt" aria-hidden="true" hidden></canvas>
+
+  <div id="sticks">
+    <div id="stick-left" class="stick panel" role="application" aria-label="Marcher et courir"><i></i></div>
+  </div>
+
+  <div id="story" hidden>
+    <canvas id="story-world" aria-hidden="true"></canvas>
+    <div id="story-veil" aria-hidden="true"></div>
+    <section id="story-hud" aria-label="Interface du jeu">
+      <div id="story-lead">
+        <div id="story-card">
+          <button id="story-menu" aria-expanded="false" aria-controls="story-panel" aria-label="Menu MetaCity" title="Menu MetaCity (Échap)"><svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg></button>
+          <button id="story-told" aria-expanded="false" title="Lire la suite"><strong id="story-quest"></strong><em id="story-far"></em><span id="story-step"></span></button>
+        </div>
+        <div id="story-state">
+          <button id="story-vitals" title="Ton corps (J)"></button>
+          <div id="story-kulkul" role="status" hidden title="Kulkul : ils résonnent quand on se bat, et les pecalang arrivent"><span>Kulkul</span><i></i><i></i><i></i><i></i><i></i></div>
+          <button id="story-trip" hidden title="Ouvrir le téléphone (G)"><b></b><span></span></button>
+          <p id="story-need" role="status" hidden></p>
+          <p id="story-tipsy" role="status" hidden></p>
+        </div>
+        <p id="story-toast" role="status" hidden></p>
+      </div>
+      <div id="story-side">
+        <canvas id="story-map" role="button" tabindex="0" aria-label="Ouvrir la carte (C)" title="Ouvrir la carte (C)"></canvas>
+        <div id="story-buttons">
+          <button id="story-bag" hidden aria-expanded="false" aria-controls="story-wheel" title="Sac (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V6.500a4 4 0 0 1 8 0V8M5 8h14l1 10.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500zM9 12.500c1.500 1.600 4.500 1.600 6 0"/></svg><b></b><svg class="alert" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 21h20zM12 10v5M12 18h.01"/></svg></button>
+          <button id="story-phone" hidden aria-controls="story-town" aria-label="Téléphone : courses, repas, livraisons" title="Téléphone : courses, repas, livraisons (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM10.500 18.500h3"/><path d="M9 12.500l2-4h2l2 4"/></svg></button>
+        </div>
+      </div>
+    </section>
+    <section id="story-panel" role="dialog" aria-labelledby="story-panel-title" hidden>
+      <div id="story-panel-head">
+        <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>
+        <p><b id="story-panel-title">MetaCity</b><small>Island Story</small></p>
+        <button id="story-panel-close" aria-label="Fermer le menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div id="story-gauges" role="group" aria-label="Tri Hita Karana, les trois harmonies">
+        <div class="gauge" data-gauge="parahyangan"><span>Parahyangan<small>le sacré</small></span><b><i></i></b><em>50</em></div>
+        <div class="gauge" data-gauge="pawongan"><span>Pawongan<small>les gens</small></span><b><i></i></b><em>50</em></div>
+        <div class="gauge" data-gauge="palemahan"><span>Palemahan<small>la nature</small></span><b><i></i></b><em>50</em></div>
+      </div>
+      <div id="story-tools">
+          <button data-open="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.500V20l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/></svg><b>Carte</b><kbd>C</kbd></button>
+          <button data-open="bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V6.500a4 4 0 0 1 8 0V8M5 8h14l1 10.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500zM9 12.500c1.500 1.600 4.500 1.600 6 0"/></svg><b>Sac</b><kbd>I</kbd></button>
+          <button data-open="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM10.500 18.500h3"/><path d="M9 12.500l2-4h2l2 4"/></svg><b>Téléphone</b><kbd>G</kbd></button>
+          <button data-open="body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15.500 3 12 3 8.700A4.700 4.700 0 0 1 12 7a4.700 4.700 0 0 1 9 1.700C21 12 19 15.500 12 20z"/></svg><b>Ton corps</b><kbd>J</kbd></button>
+          <button id="story-who" aria-expanded="false" aria-controls="story-cast" title="Personnage et tenue (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c.6-4.6 3.3-7 7-7s6.4 2.4 7 7M9 14l3 3 3-3"/></svg><b>Personnage</b><kbd>O</kbd></button>
+          <button id="story-mood" class="mood" data-mood="day" aria-label="Ambiance : jour" title="Ambiance"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="m-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></g><g class="m-golden"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v4M5 11l2 2M19 11l-2 2M8 22h8"/></g><g class="m-evening"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 4v3M15.5 5.5h3"/></g></svg><b>Ambiance</b><small></small></button>
+          <button id="story-eye" aria-pressed="false" title="Vue à hauteur d’yeux (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><b>Vue</b><kbd>V</kbd></button>
+          <button id="story-full" title="Plein écran (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><b>Plein écran</b><kbd>H</kbd></button>
+      </div>
+      <footer>
+        <button id="story-reset" title="Tout recommencer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/></svg><span>Recommencer</span></button>
+        <button id="story-quit" title="Quitter la partie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4h6v16h-6M6 12h9M9 8l-4 4 4 4"/></svg><span>Quitter</span></button>
+      </footer>
+    </section>
+    <aside id="story-talk" role="dialog" aria-live="polite" hidden>
+      <button id="story-talk-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <small id="story-talk-name"></small><small id="story-talk-bond"></small>
+      <div id="story-talk-log" hidden></div>
+      <p id="story-talk-text"></p>
+      <div id="story-talk-choices"></div>
+      <form id="story-talk-say" hidden>
+        <button type="button" id="story-talk-mic" aria-pressed="false" aria-label="Parler à voix haute" title="Parler à voix haute (Y)" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg></button>
+        <input id="story-talk-input" type="text" maxlength="200" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="send" placeholder="Dis quelque chose…" aria-label="Dire quelque chose (T)">
+        <button type="submit" aria-label="Dire" title="Dire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>
+      </form>
+      <p id="story-talk-ear" role="status" hidden></p>
+    </aside>
+    <button id="story-restore" hidden aria-label="Afficher l’interface">
+      <svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg>
+      <span><b>MetaCity</b><small>Island Story</small></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+    </button>
+    <button id="story-shutter" hidden aria-label="Prendre une photo" title="Photo (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg></button>
+    <section id="story-wheel" role="dialog" aria-label="Sac" hidden>
+      <button id="story-wheel-close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div id="story-wheel-disc">
+        <svg id="story-wheel-arcs" viewBox="0 0 300 300" aria-hidden="true"></svg>
+        <div id="story-wheel-ring"></div>
+        <p><b id="story-wheel-sum"></b><small id="story-wheel-hint"></small></p>
+      </div>
+      <div id="story-wheel-notes" aria-label="Billets et pièces du jeu"></div>
+      <div id="story-wheel-gauges"></div>
+      <button id="story-wheel-purse">Portefeuille et historique</button>
+      <div id="story-wheel-drunk"><span></span><button id="story-calm" aria-pressed="false">Réduire les effets</button></div>
+      <ul id="story-wheel-log" aria-label="Derniers mouvements"></ul>
+    </section>
+    <div id="story-dash" hidden>
+      <p><b>0</b> km/h</p>
+      <u aria-label="Carburant" title="Carburant"><i></i></u>
+      <button id="story-view" aria-label="Vue guidon" title="Vue guidon (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c3 0 4 3 8 3s5-3 8-3M4 8v3M20 8v3M12 11v8M9 19h6"/></svg></button>
+    </div>
+    <section id="story-gym" aria-label="Exercice" hidden></section>
+    <button id="story-act" hidden><kbd>E</kbd><span></span></button>
+    <button id="story-more" hidden aria-expanded="false" aria-controls="story-moves" aria-label="Gestes : danser, flirter, se battre… (F)"><svg class="gestures" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.500" r="2"/><path d="M13 8.500 11 14l3.500 3v4.500M11 14l-3 3.500-3.500.500M12.500 9.500 8 8.500 5.500 5M13 9l4 2.500 3-2.500"/></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6z"/></svg></button>
+    <button id="story-stop" hidden aria-label="Arrêter (X)" title="Arrêter (X)">Arrêter</button>
+    <div id="story-moves" role="menu" aria-label="Gestes" hidden></div>
+  </div>
+
+  <div id="story-cast" role="dialog" aria-modal="false" aria-labelledby="cast-title" hidden>
+    <div id="cast-head">
+      <div><h2 id="cast-title">Personnage</h2><p id="cast-now"></p></div>
+      <button id="cast-close" aria-label="Fermer (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="cast-scroll">
+      <h3>Qui joues-tu ?</h3>
+      <div id="cast-heroes" role="radiogroup" aria-label="Personnage"></div>
+      <h3>Tenue des habitants</h3>
+      <div id="cast-local" class="cast-styles" role="radiogroup" aria-label="Tenues des habitants"></div>
+      <h3>Tenue des visiteurs</h3>
+      <div id="cast-visitor" class="cast-styles" role="radiogroup" aria-label="Tenues des visiteurs"></div>
+      <h3 id="cast-pieces-title" hidden>Mes vêtements</h3>
+      <div id="cast-pieces" class="cast-styles" role="group" aria-label="Mes vêtements" hidden></div>
+      <p id="cast-note"></p>
+      <p class="cast-rule">Au temple, chacun porte un sarong et une ceinture, habitant comme visiteur.</p>
+    </div>
+    <button id="cast-done">Jouer</button>
+  </div>
+
+  <div id="story-town" role="dialog" aria-modal="false" aria-labelledby="town-title" hidden>
+    <div id="town-head">
+      <div><h2 id="town-title"></h2><p id="town-sub"></p></div>
+      <button id="town-close" aria-label="Fermer (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="town-tabs" role="tablist" hidden></div>
+    <div id="town-scroll"></div>
+    <div id="town-foot"></div>
+  </div>
+
+  <div id="story-atlas" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
+    <div id="atlas-panel">
+      <canvas id="atlas-canvas" aria-label="Carte de Bali : touche un repère ou n’importe quel endroit pour y aller"></canvas>
+      <div id="atlas-head">
+        <p id="atlas-name"><svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg><span><b id="atlas-title">Carte</b><small id="atlas-town"></small></span></p>
+        <div id="atlas-legend" role="group" aria-label="Afficher sur la carte">
+          <button data-kind="quest" aria-pressed="true"><i></i>Missions</button>
+          <button data-kind="town" aria-pressed="true"><i></i>Villes</button>
+          <button data-kind="place" aria-pressed="true"><i></i>Lieux</button>
+          <button data-kind="shop" aria-pressed="true"><i></i>Commerces</button>
+          <button data-kind="act" aria-pressed="true"><i></i>Activités</button>
+          <button data-kind="ride" aria-pressed="true"><i></i>Véhicules</button>
+          <button data-kind="npc" aria-pressed="true"><i></i>Habitants</button>
+        </div>
+        <button id="atlas-close" aria-label="Fermer la carte (Échap)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <div id="atlas-side">
+        <button id="atlas-grip" aria-expanded="false" aria-label="Déplier la liste"></button>
+        <div id="atlas-list"></div>
+        <article id="atlas-card" hidden>
+          <button id="atlas-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg>Toute la liste</button>
+          <small id="atlas-card-sub"></small>
+          <h3 id="atlas-card-title"></h3>
+          <p id="atlas-card-text"></p>
+          <p id="atlas-card-reward" hidden></p>
+          <div id="atlas-trip" hidden></div>
+          <div>
+            <button id="atlas-ride" hidden>Y aller en bemo</button>
+            <button id="atlas-go"></button>
+            <button id="atlas-unpin" hidden>Retirer le repère</button>
+          </div>
+        </article>
+      </div>
+      <div id="atlas-zoom">
+        <button id="atlas-plus" aria-label="Zoomer">+</button>
+        <button id="atlas-minus" aria-label="Dézoomer">−</button>
+        <button id="atlas-all" aria-label="Voir tout Bali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 9.500C5 6.500 8 7.500 10.500 6.500S16 4 18.500 7s2.500 5 0 6.500-4 .500-5.500 2 .500 4-1.500 4-1-3-3-4.500-6-2-6-5.500Z"/></svg></button>
+        <button id="atlas-me" aria-label="Me centrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+      </div>
+      <p id="atlas-scale"><i></i><span></span><small>© OpenStreetMap</small></p>
+    </div>
+  </div>
+
+  <div id="story-fade" aria-hidden="true" hidden></div>
+
+  <div id="loader">
+    <p class="brand">Island Story</p>
+    <p id="loader-text">Démarrage…</p>
+    <div class="track"><div id="loader-bar"></div></div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
