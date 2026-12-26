@@ -43,6 +43,7 @@ const PLACE_TEXT = {
   riziere: ['Rizières', 'On marche sur les digues, jamais dans les plants.'],
   banjar: ['Banjar', 'La maison du quartier : c’est là que les habitants décident ensemble.'],
   falaise: ['Falaise', 'La vue est grande, le bord aussi : reste sur le chemin.'],
+  port: ['Port', 'Des quais, des billets, des valises, et les bateaux qui partent vers les îles.'],
   rue: ['Rue', 'Des façades, des scooters et du monde à toute heure.'],
 };
 const clock = h => `${Math.floor(h)} h${h % 1 ? ' ' + String(Math.round(h % 1 * 60)).padStart(2, '0') : ''}`;

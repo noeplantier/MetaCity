@@ -3,10 +3,12 @@
   "name": "Sanur",
   "area": { "minX": -1080, "maxX": 640, "minZ": -1980, "maxZ": -770 },
   "start": { "x": 61.1, "z": -1283.3, "yaw": 2.2 },
-  "ways": [{ "to": "Biaung", "name": "Pantai Biaung", "by": "le bypass Ngurah Rai", "km": 8.9, "x": 170, "z": -1933, "r": 9, "there": [37.4, -587, -3.05] }],
+  "ways": [{ "to": "Biaung", "name": "Pantai Biaung", "by": "le bypass Ngurah Rai", "km": 8.9, "x": 170, "z": -1933, "r": 9, "there": [37.4, -587, -3.05] },
+    { "to": "Pelabuhan", "name": "Le port de Sanur", "by": "Jalan Danau Tamblingan", "km": 4.6, "x": 203, "z": -1971, "r": 8, "there": [56.4, -5606, -0.12] }],
   "coast": { "faces": "southeast", "reef": 480, "tone": "#c4ae88", "surf": 1, "sand": 30, "sea": [420, -1200], "piers": [[[62.1, -1284.6], [68.1, -1277.6], [86.2, -1253.7], [104.7, -1229.7]], [[-114.6, -1147.4], [-86.1, -1101]]] },
   "beach": { "none": ["boards", "surfer", "rider", "jukung"], "shade": 0.35 },
   "land": "grass",
+  "sparse": true,
   "ambiance": { "light": "golden", "golden": "dawn", "tint": [255, 205, 190, 0.02], "sound": ["surf", "birds", "music"] },
   "horizon": [
     [74, 0],

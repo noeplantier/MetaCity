@@ -35,6 +35,15 @@ north, a quarter turn (1.57) to the east.
     the sand (`web/island/js/breakers.js`). `river`: water that is nowhere further than this many metres from a bank is a river, not the
     sea, when the shore is looked for.
 - `of`, `ways`: a quarter and the roads between quarters, told below.
+- `sparse`: `true` for a town whose own file has only some of its houses. Those of today's map that find room between them are
+  added (`missing` in `web/island/js/country.js`), never in a street nor on a place of the story.
+- `anchor` `[latitude, longitude]`, only for a quarter without a ground of its own (told below): what its metres are counted from.
+- `laid` `{sand: [ring, …], paved: [ring, …]}`, only there: outlines `[[x, z], …]` of open sand and of paved squares the map
+  leaves out. Nothing is planted or walled in on them.
+- `port`, a harbour one leaves from: `id` (in `web/island/data/boats.json`), `desk` and `gate` `[x, z]` (where tickets are sold,
+  and checked), `walk` (the way the passengers walk), `out` (the way out to sea, for every boat), `berths` `[{line, at, heading,
+  root, step, paint}]`: which line leaves from it, where its boat lies and which way its bow points, where the finger begins,
+  where one gets on. A unit test sails the whole day and wants no two hulls closer than 3 m.
 - `beach`: what the district's own beach has too much of. `none`, the names left out (`boards`, `surfer`, `rider`, `jukung`…),
   `shade`, the share of its parasols that are kept.
 - `horizon` `[[bearing, degrees high]]`, 24 points at most, bearings going up from 0 (north): the far land seen over the sea.
@@ -115,6 +124,8 @@ haircut, the beard and the clothes of a photo given for that: the face is the ga
   also have `y` (metres off the ground), `scale`, `text` (what a `road_sign` says, in capitals: `web/island/js/signs.js`) and `sign`, an
   id of `web/island/data/clearances.json`: the house's real sign (`<model>_own`) only once it is cleared there, a plain one until then.
   `palm`, `frangipani`, `ketapang` and `palem` grow where they are put, even in a clearing.
+  A harbour's things are in `web/island/js/boatware.js`; three of them are written on, with `text`: `boat_board` (`TO;HOURS/TO;HOURS`),
+  `boat_gate` and `berth_sign` (`NUMBER;TO`).
 - `spots` `[[place or places, what one may do, x, z, facing, more]]`: where regulars settle. `@@stools`, `@@gym` and `@@seats`
   (every seat of the furniture within that place's `haunt`: `SEATS` in `web/island/js/kits.js`) are ready made. `more`: `who`, the only
   ones it is for; `seat`, how high one sits; for a seat one may eat at, `top` (the height of the table or counter before it) and
@@ -152,8 +163,23 @@ while each keeps where one stands in it, its missions and its vehicles. So nobod
 long, `by` such a road, and one comes in at `there` `[x, z, heading]`, beside the other's own way out. By the sign of the road
 one calls a driver, or drives on.
 
-Its ground: `python3 tools/build_story_grounds.py` (what it reads is told at its top). Its id goes in `STORY_QUARTERS`
-(`web/js/main.js`) with its town's, whose light it has.
+Its id goes in `QUARTERS` (`web/island/js/main.js`) with its town's, whose light it has, and its ground is one of two:
+
+- its own (`own: true`; Biaung): `python3 tools/build_story_grounds.py` (what it reads is told at its top);
+- the island's (Pelabuhan): no file at all. Its houses, streets and jetties are those of `web/island/data/bali/` round its
+  `anchor`, on level ground, up to its `area`. Its street names: `python3 tools/story_names.py <quarter> --lines <file>`, with
+  the `lines.jsonl` that `tools/extract_bali.mjs` writes.
+
+## boats.json
+
+`web/island/data/boats.json` has the harbours, the lines, their hours and their fares. All of it is made up, to be changed there:
+no company, no real timetable, no real price.
+
+- `harbours` `{id: {name, short, at: [latitude, longitude], town?, land?}}`: with a `town` one plays in, `land` `[x, z, heading]` is
+  where one steps ashore; without, one lands on the open beach nearest to `at`.
+- `lines` `[{id, from, to, minutes, fare, first, last, every, back}]`: a boat each `every` minutes (an hour at least) from `first` to
+  `last`, by day; `back` the hours of the other way. A ticket is there and back.
+- `onward` `[{name, by, how}]`: an island no boat goes to straight from here, the harbour one changes at, and what one is told.
 
 ## Adding a town
 

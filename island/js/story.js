@@ -226,7 +226,7 @@ export class Story {
   /// Whether nothing would notice the ground being changed under one's feet: no talk, no game, no fall, no errand, no ride with a driver.
   get idle() {
     return !!this.stage?.ready && this.settled && !this.talking && !this.together.busy && !this.caught && !this.acting && !this.wardrobe.open && !this.atlas.open && !this.city.drawer.open
-      && !this.city.hail.trip && !this.city.jobs.now && !this.city.gym.now && !this.city.table.now && !this.play.now && !this.body.pause && !this.body.night && !this.drunk.down && !this.roam.over && !this.drive.moment && !this.away && !document.hidden;
+      && !this.city.hail.trip && !this.city.boats.trip && !this.city.jobs.now && !this.city.gym.now && !this.city.table.now && !this.play.now && !this.body.pause && !this.body.night && !this.drunk.down && !this.roam.over && !this.drive.moment && !this.away && !document.hidden;
   }
 
   /// The next ground, made ready in parts while one is still on this one. `on(fn)` runs fn as though the page stood there
@@ -345,7 +345,7 @@ export class Story {
   /// Whether one stands dry at (x, z): on the district's ground, off the sea, and not in the surf.
   land(x, z) {
     const a = this.reach;
-    return x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ && this.coast.dry(x, z) && !this.inland.at(x, z);
+    return x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ && (this.coast.pier(x, z) || this.coast.dry(x, z) && !this.inland.at(x, z));
   }
 
   /// Metres from (x, z) to the edge of the nearest carriageway, positive on it; null until the streets are drawn.
@@ -669,14 +669,15 @@ export class Story {
 
   /// Lets go of whatever holds one without a way out. Nobody should ever see it happen.
   unhold() {
-    const { drunk, body, play } = this, { table, gym, hail, quarters } = this.city;
-    console.warn('held without a way out', { fall: drunk.held, table: !!table.now, gym: !!gym.now, body: body.held, ride: hail.aboard, play: play.now?.id });
+    const { drunk, body, play } = this, { table, gym, hail, boats, quarters } = this.city;
+    console.warn('held without a way out', { fall: drunk.held, table: !!table.now, gym: !!gym.now, body: body.held, ride: hail.aboard, boat: boats.held, play: play.now?.id });
     if (drunk.held) { drunk.down = null; drunk.bent = 0; }
     if (table.now) table.rise();
     if (gym.now) gym.leave();
     if (play.now) play.stop();
     if (body.held) { body.pause = body.night = null; drunk.faded(false); }
     if (hail.aboard) hail.skip();
+    if (boats.held) boats.drop();
     if (quarters.off) { quarters.off = null; drunk.faded(false); }
     this.w.redraw();
   }
@@ -1316,7 +1317,7 @@ export class Story {
     this.w.renderer().crew = this.crew;
     const ground = (x, z) => this.w.ground(x, z);
     if (!this.yard && this.stage.ready) {                    // once the places are there to be kept clear of
-      const bare = this.coast?.breaks ? (x, z) => this.coast.off(x, z) > -this.coast.sand : () => false;      // nobody gardens on the sand of an open beach
+      const bare = this.town.laid ? () => true : this.coast?.breaks ? (x, z) => this.coast.off(x, z) > -this.coast.sand : () => false;      // nobody gardens on the sand of an open beach, nor on a quay
       const room = (x, z) => !bare(x, z) && [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => this.open(x + dx, z + dz));
       this.yard = garden(this.crowd.map(n => n.home || [n.x, n.z]), room).map(p => ({ ...p, size: p.kind === 'banana' ? 1.15 : 1, y: ground(p.x, p.z) }));
       if (this.stage.wild) this.yard.forEach(p => this.obstacles.grow(p.kind, p.x, p.z, p.size));
@@ -1327,7 +1328,8 @@ export class Story {
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
     const small = this.w.renderer().tier?.name === 'mobile', { lines, promenade } = this.town.scene, company = this.stage.company;
     if (!this.promenade && promenade) this.promenade = new Promenade(this, lines[promenade.line], promenade, company.folk);
-    const going = this.promenade?.step(since, this.now, you, this.sky, spoken, speaking, [...company.passers.filter(p => !p.cruise).map(p => p.at), ...(this.lives?.people || []).map(p => p.b), ...this.crowd, ...this.fauna.pack], small ? 0.7 : 1) || NOBODY;
+    const along = this.promenade?.step(since, this.now, you, this.sky, spoken, speaking, [...company.passers.filter(p => !p.cruise).map(p => p.at), ...(this.lives?.people || []).map(p => p.b), ...this.crowd, ...this.fauna.pack], small ? 0.7 : 1) || NOBODY;
+    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), going = sailing.length ? (this.about?.a === along && this.about.b === sailing ? this.about : (this.about = { a: along, b: sailing, all: along.concat(sailing) })).all : along;
     const duty = this.streetlife?.about; if (duty && (this.stage.duty !== duty || this.stage.going !== going)) { Object.assign(this.stage, { duty, going, walkers: company.walkers.concat(duty, going) }); }       // nobody walks or rides through them
     const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky);
     if (this.lives) others.push(...this.lives.actors(speaking));
@@ -1335,7 +1337,8 @@ export class Story {
     this.kennel ||= new Kennel(this.w);
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.crew.kennel = this.kennel;
-    this.crew.water = this.drive?.riding ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
+    this.crew.water = this.drive?.riding || this.city.aboard ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
+    this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others]));
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();

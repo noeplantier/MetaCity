@@ -201,10 +201,14 @@
     },
     { "place": "nid", "things": [["turtle_nest", 360.77, -1516.03, 2.28]] },
     { "place": "vent", "things": [["umbul", -577.27, -971.93, 0, "#c9402f"], ["umbul", -561.49, -969.1, 3.14, "#f2b830"], ["crates", -564.9, -970.1, 0.4], ["play_kite", -564.67, -972.89, 0.9, null, { "y": 0.62 }]] },
-    { "place": null, "things": [["stall", 7.08, -1248.53, -0.66, "#e08a6b"], ["basket_banana", 8.14, -1249.61, 0.4], ["bench_sea", 24.1, -1250.03, -0.66], ["bench_sea", 64.22, -1291.67, -0.66], ["road_sign", 158, -1928.2, 0.82, null, { "text": "BIAUNG" }]] }
+    { "place": null, "things": [["stall", 7.08, -1248.53, -0.66, "#e08a6b"], ["basket_banana", 8.14, -1249.61, 0.4], ["bench_sea", 24.1, -1250.03, -0.66], ["bench_sea", 64.22, -1291.67, -0.66], ["road_sign", 158, -1928.2, 0.82, null, { "text": "BIAUNG" }], ["road_sign", 211.5, -1966.5, 0.82, null, { "text": "PELABUHAN" }]] },
+    { "place": "lapangan", "things": [["kite_dragon", 84, -1452, -0.7], ["kite_fish", 101, -1436, -0.62], ["kite_fish", 70, -1470, -0.8], ["umbul", 63, -1441, 0, "#c9402f"], ["umbul", 60.5, -1444.5, 3.14, "#f2b830"], ["umbul", 58, -1448, 0, "#f4f0e6"], ["tikar", 66.4, -1450.6, 0.7], ["crates", 64.6, -1446.2, 0.4], ["cart_corn", 108.6, -1424.4, 2.6]] }
   ],
   "spots": [
     ["@@stools", "warung"],
+    ["lapangan", ["watch"], 85.1, -1450.7, 2.44, { "me": "Je tiens. Il tire. On discute depuis ce matin", "they": "tient un cerf-volant long comme une rue" }],
+    ["lapangan", ["watch"], 82.6, -1450.2, 2.44], ["lapangan", ["watch", "phone"], 87.4, -1453.4, 2.4], ["lapangan", ["watch"], 101.9, -1434.9, 2.52], ["lapangan", ["watch"], 71, -1469, 2.34], ["lapangan", ["phone", "watch"], 73.4, -1466.2, 2.3],
+    ["lapangan", ["sit", "watch"], 66.6, -1452.6, 2.3, { "pose": "squat" }], ["lapangan", ["eat", "phone"], 106.6, -1426.4, 2.5],
     ["warung", ["sell", "phone", "drink"], 32.48, -1275.12, 2.49, { "fixed": true, "who": ["wati"], "me": "Je surveille trois marmites et une rue entière", "they": "est aux fourneaux" }],
     ["warung", ["serve"], 33.98, -1274.18, -0.66, { "counter": 0.93, "who": ["komang"] }],
     ["warung", ["serve"], 30.31, -1269.7, 2.6, { "who": ["komang"] }],

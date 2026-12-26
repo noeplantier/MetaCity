@@ -38,6 +38,7 @@ const SEATS = {
   table_boat: { seat: 0.465, top: 0.64, reach: 0.6, acts: AT, label: 'S’asseoir à la barque', at: [[-1, 0.915, 0, -1], [0.15, 0.915, 0, -1], [1.25, 0.915, 0, -1], [-1, -0.915, 0, 1], [0.15, -0.915, 0, 1], [1.25, -0.915, 0, 1]] },
   stool_high: { seat: 0.75, top: 1.045, reach: 0.72, acts: AT, label: 'S’asseoir au comptoir', at: [[0, 0, 0, 1]] },
   chair_beach: { seat: 0.28, back: 0.4, low: true, acts: [...AT, 'sea'], label: 'S’asseoir face à la mer', at: [[0, 0.02, 0, 1]] },
+  seat_row: { seat: 0.42, acts: ['sit', 'phone', 'watch', 'drink'], at: [[-0.84, 0.03, 0, 1], [-0.28, 0.03, 0, 1], [0.28, 0.03, 0, 1], [0.84, 0.03, 0, 1]] },
   bench_bamboo: { seat: 0.41, acts: ['sit', 'phone', 'drink', 'sea'], at: [[-0.6, 0.04, 0, 1], [0.1, 0.04, 0, 1], [0.7, 0.04, 0, 1]] },
   stool_stump: { seat: 0.465, acts: ['sit', 'drink', 'phone', 'watch'], pose: 'sit', at: [[0, 0, 0, 1]] },
 };

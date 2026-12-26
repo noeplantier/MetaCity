@@ -20,6 +20,7 @@ import { TOWN_PROPS } from './townware.js';
 import { SEA_PROPS } from './seaware.js';
 import { BAR_BIG, BAR_LIGHTS, BAR_PROPS, BAR_RESTS } from './barware.js';
 import { WRITTEN } from './signs.js';
+import { BOAT_PROPS, BOAT_WORDS } from './boatware.js';
 import { cleared } from './economy.js';
 import { BICYCLE } from './bicycle.js';
 import { GYM_WARE } from './gymware.js';
@@ -384,7 +385,7 @@ export class ModelLayer {
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 const CLOSE_UP = 42;                      // how far a thing that also has a light form (its name and _far) is drawn in full
-const BIG = new Set(['jukung', 'jukung_beached', 'groyne', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'warung_pantai', 'sarong_line', 'pelinggih', 'gym_hall', 'gym_tile', 'road_sign', ...BAR_BIG]);      // seen from anywhere in town
+const BIG = new Set(['fastboat', 'gangway', 'ticket_windows', 'boat_board', 'boat_gate', 'wait_shade', 'quay_lamp', 'kite_fish', 'kite_dragon', 'jukung', 'jukung_beached', 'groyne', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'warung_pantai', 'sarong_line', 'pelinggih', 'gym_hall', 'gym_tile', 'road_sign', ...BAR_BIG]);      // seen from anywhere in town
 
 // What stands low on the ground, too low for the shadow maps: soft shade where it touches, [along its own z, radius].
 const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], jukung_beached: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], kayak: [[-0.8, 0.42], [0, 0.5], [0.8, 0.42]], bench_sea: [[0, 0.62]], traps: [[0, 0.6]], net: [[0, 0.7]], lamp_path: [[0, 0.2]], warung_pantai: [[-0.5, 1.7], [0.5, 1.5]], sarong_line: [[0.7, 1.1]], paint_tins: [[0, 0.6]], turtle_nest: [[0, 0.85]], pelinggih: [[0, 0.95]], basket_banana: [[0, 0.36]], basket_rambutan: [[0, 0.36]], basket_mangosteen: [[0, 0.36]], crates: [[0, 0.75]], pot_plant: [[0, 0.32]], trash: [[0, 0.36]],
@@ -453,8 +454,8 @@ export class Stage {
     for (const [name, make] of Object.entries(QUEST_PROPS)) register(name, make);
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) register(name, make);
     const used = new Set([...this.spec.props.map(p => p.model), ...needs]);
-    for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
-    for (const name of used) { const [what, words] = name.split(':'); if (words && WRITTEN[what]) register(name, () => WRITTEN[what](words)); }
+    for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS, ...BOAT_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
+    for (const name of used) { const [what, words] = name.split(':'); const make = WRITTEN[what] || BOAT_WORDS[what]; if (words && make) register(name, () => make(words)); }
   }
 
   /// The things that stay put, one batch a model; rice shoots are strewn over each terrace.
