@@ -78,6 +78,7 @@ import { FINDS, Hands, laid, palmed } from '../web/island/js/hands.js';
 import { curled } from '../web/island/js/fingers.js';
 import { measure } from '../web/island/js/tailor.js';
 import { loadHuman } from '../web/island/js/human.js';
+import { RETIRED, ahead, filesOf, printOf, written } from './island_files.mjs';
 import { Pickup } from '../web/island/js/pickup.js';
 import { HANDWORK } from '../web/island/js/story-quests.js';
 
@@ -85,11 +86,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web', 'island');
 const read = file => fs.readFileSync(path.join(WEB, file), 'utf8');
 
-/// The offline list, as the service worker builds it.
+/// The files kept to play without a network (files.json, which the service worker goes by), and those kept once one went there.
 function shell() {
-  const context = { self: { addEventListener() {} } };
-  vm.runInNewContext(read('sw.js') + '\n;this.list = SHELL; this.version = VERSION;', context);
-  return { list: [...context.list], version: context.version };
+  const { version, kept, asked } = JSON.parse(read('files.json'));
+  return { list: Object.keys(kept), later: Object.keys(asked), version };
 }
 
 const models = () => fs.readdirSync(path.join(WEB, 'assets', 'models')).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).sort();
@@ -100,13 +100,17 @@ test('every script parses', () => {
       if (/\.m?js$/.test(file)) execFileSync(process.execPath, ['--check', path.join(ROOT, dir, file)], { stdio: 'pipe' });
 });
 
-test('everything on the offline list exists', () => {
-  const missing = shell().list.filter(entry => entry !== './' && !fs.existsSync(path.join(WEB, entry)));
-  assert.deepEqual(missing, []);
+test('files.json has the print of every file as it is now, and index.html the modules to fetch ahead', () => {
+  assert.equal(read('files.json'), written(filesOf(WEB)), 'run: node tools/island_files.mjs');
+  assert.equal(read('index.html'), ahead(WEB), 'run: node tools/island_files.mjs');
+  const { list, later, version } = shell(), [, cache] = /const CACHE = '([^']+)'/.exec(read('js/main.js'));
+  assert.equal(version, cache); assert.match(read('sw.js'), new RegExp(`const VERSION = '${version}'`));
+  for (const name of ['index.html', 'app.css', 'js/main.js', 'js/story.js', 'js/worker.js', 'js/country.js', 'js/tailor.js', 'data/index.json', 'assets/LICENSES.txt', 'data/cities/canggu/people.json']) assert.ok(list.includes(name), name);
+  for (const name of ['data/Canggu.bin', 'data/Canggu.json']) assert.ok(later.includes(name), name);
+  assert.ok(![...list, ...later].some(name => ['sw.js', 'files.json'].includes(name)), 'neither the list nor who reads it is kept');
+  const modules = [...read('index.html').matchAll(/modulepreload" href="js\/([\w-]+\.js)"/g)].map(m => m[1]);
+  assert.ok(modules.length > 100 && modules.includes('story.js') && new Set(modules).size === modules.length && !modules.includes('main.js'));
 });
-
-// the first people of the story and what they wore: every body now comes from MakeHuman's (tailor.js), so these are not loaded
-const RETIRED = ['man', 'man_far', 'man_shorts', 'man_shorts_far', 'woman', 'woman_far', 'udeng', 'hat', 'cap', 'flower'];
 
 test('every model is on the offline list', () => {
   const listed = shell().list.filter(e => e.startsWith('assets/models/')).map(e => e.slice(14, -4)).sort();
@@ -611,14 +615,86 @@ test('garden plants keep to open ground and only the eight nearest are drawn', (
   for (const kind of ['banana', 'frangipani']) assert.ok(plantShape(kind).vertices.every(Number.isFinite) && plantShape(kind).vertices.length / 13 < 65536);
 });
 
-test('service worker enforces fresh cache cleanup and page reloads cleanly on update', () => {
+test('service worker clears what older versions kept, and a page never reloads under one\'s feet', () => {
   const sw = read('sw.js'), main = read('js/main.js');
   assert.match(sw, /skipWaiting\(\)/);
   assert.match(sw, /clients\.claim\(\)/);
   assert.match(sw, /keys\.filter\(key => key\.startsWith\('island-'\) && key !== VERSION\)\.map\(key => caches\.delete\(key\)\)/);
-  assert.match(sw, /cache:\s*'reload'/);
-  assert.match(main, /addEventListener\('controllerchange'/);
-  assert.match(main, /location\.reload\(\)/);
+  assert.match(main, /addEventListener\('controllerchange', \(\) => \{ if \(!story\) renew\(\); \}\)/);
+  assert.equal(main.match(/location\.reload\(\)/g).length, 1, 'only renew() does');
+  assert.match(main, /updateViaCache: 'none'/);
+});
+
+test('those who stand where one arrives are dressed beforehand, just as the crew will want them', async () => {
+  const { first } = await import('../web/island/js/welcome.js'), { SAVE_KEY } = await import('../web/island/js/story-data.js'), town = TOWNS.Canggu, all = first(town, () => null);
+  assert.equal(all[0].id, 'you'); assert.ok(all.length > 5 && all.length <= 15 && all.every((p, i) => p.tone && p.away < 40 && (i < 2 || p.away >= all[i - 1].away)), JSON.stringify(all.map(p => [p.id, p.away])));
+  const far = first(town, key => (key === SAVE_KEY ? JSON.stringify({ v: 2, towns: { Canggu: { x: -4000, z: 4000 } } }) : null)); assert.deepEqual(far.map(p => p.id), ['you'], 'where one was when one left, not where one first came');
+  for (const bad of ['', '{', '{"towns":3}', 'null', '{"v":2,"towns":{"Canggu":{"x":"a","body":{"who":7}}}}']) assert.equal(first(town, () => bad)[0].id, 'you', `a spoilt save: ${bad}`);
+  const { welcome } = await import('../web/island/js/welcome.js'), { warn } = console, told = []; console.warn = (...words) => told.push(words[0]);
+  try { assert.doesNotThrow(() => welcome({ ...town, npcs: [{ id: 'x', get x() { throw new Error('spoilt'); } }] }, () => null, true), 'the game opens all the same'); } finally { console.warn = warn; } assert.deepEqual(told, ['welcome']);
+});
+
+test('passers-by behind one\'s back are known before they come into view, and only then', async () => {
+  const { Crowd, Population } = await import('../web/island/js/crowd.js'), { KINDS } = await import('../web/island/js/traffic.js'), walker = KINDS.indexOf('walker');
+  const crowd = new Crowd({}, () => true, new Population({ id: 'Kota' })), at = (px, scale, more = {}) => ({ kind: walker, px, pz: 0, scale, ...more }), items = [at(5, 0.93), at(20, 0.97), at(80, 1.01), at(6, 1.03, { gone: true }), { kind: KINDS.indexOf('scooter'), px: 3, pz: 0, scale: 1 }];
+  const soon = crowd.around(1000, [0, 0], { items }); assert.deepEqual(soon.map(n => n.id), ['p' + Math.fround(0.93), 'p' + Math.fround(0.97)]); assert.ok(soon.every(n => n.tone && n.dress));
+  assert.deepEqual(crowd.around(1200, [0, 0], { items }), [], 'looked for twice a second'); assert.deepEqual(crowd.around(1600, [0, 0], null), []);
+  const row = Array(8).fill(0); row[0] = 5; row[3] = Math.fround(0.93); row[4] = 1; const { FLOATS } = await import('../web/island/js/traffic.js'), data = new Float32Array(FLOATS); data.set(row.slice(0, FLOATS));
+  const [seen] = crowd.step(2000, [0, 0], { lists: { [walker]: { near: { count: 1, data } } } }); assert.equal(seen.npc, soon[0], 'the very one who was made ready');
+});
+
+test('copies are sorted by squares, and each square knows its room', async () => {
+  const { squared } = await import('../web/island/js/renderer.js'), list = [10, 1, 10, 1, 2, 3, 4, -300, 5, 20, 5, 6, 7, 8, 12, 2, 40, 9, 10, 11, 12], { data, parts } = squared(list, 100, 3, 6);
+  assert.deepEqual(parts, [{ start: 0, count: 2, min: [7, -2, 7], max: [15, 8, 43] }, { start: 2, count: 1, min: [-303, 2, 17], max: [-297, 11, 23] }]);
+  assert.deepEqual([...data], [...list.slice(0, 7), ...list.slice(14), ...list.slice(7, 14)]);
+});
+
+test('the neighbours of a point, one after the other, have the same mean as in their lists', async () => {
+  const { flattened } = await import('../web/island/js/features.js'), near = [[1, 2, 2, 3, 3, 1], [0, 2, 0], [], [0, 0]], { from, list } = flattened(near, 4);
+  assert.deepEqual([...from], [0, 3, 6, 6, 7]); assert.deepEqual([...list], [1, 2, 3, 0, 2, 0, 0], 'named once where each is named as often as the others'); assert.equal(flattened(near, 4).list, list);
+});
+
+/// sw.js at work: `site` holds what the server serves ({ name: text }), `net` says how ({ down, stale }: `stale` is what a cache on the way still answers for the plain name).
+async function keeper(site, net = {}, stores = new Map()) {
+  const base = 'https://bali.example/island/', on = {}, log = [], abs = v => new URL(typeof v === 'string' ? v : v.url, base).href;
+  const caches = {
+    open: async name => { const m = stores.get(name) || stores.set(name, new Map()).get(name); return { match: async k => m.get(abs(k))?.clone(), put: async (k, v) => { m.set(abs(k), v); }, delete: async k => m.delete(abs(k)), keys: async () => [...m.keys()].map(url => ({ url })) }; },
+    keys: async () => [...stores.keys()], delete: async name => stores.delete(name),
+  };
+  const fetch = async (what, { cache = 'default' } = {}) => {
+    const url = new URL(abs(what)), name = url.pathname.slice('/island/'.length); if (net.down) throw new Error('no network');
+    log.push(name + url.search); const text = !url.search && net.stale?.[name] !== undefined && cache !== 'reload' ? net.stale[name] : site[name];
+    return text === undefined ? new Response('', { status: 404 }) : new Response(text);
+  };
+  const self = { location: new URL('sw.js', base), addEventListener: (type, fn) => { on[type] = fn; }, skipWaiting() {}, clients: { claim() {} } };
+  vm.runInNewContext(read('sw.js'), { self, caches, fetch, crypto: globalThis.crypto, URL, Response, Uint8Array, Array, JSON, setTimeout: (fn, ms, ...more) => setTimeout(fn, Math.min(ms, 20), ...more).unref?.(), console });
+  const until = async type => { const all = []; on[type]({ waitUntil: p => all.push(p) }); await Promise.all(all); }; await until('install'); await until('activate');
+  const get = async (name, mode = 'cors') => { let answer = null; on.fetch({ request: { method: 'GET', url: base + name, mode }, respondWith: p => { answer = p; } }); return answer && (await answer).text(); };
+  return { log, stores, get, open: () => get('', 'navigate'), settled: async names => { const all = []; on.message({ data: { settled: names }, waitUntil: p => all.push(p) }); await Promise.all(all); }, taken: () => log.splice(0) };
+}
+const sited = (files, version = 'island-1', later = []) => {
+  const of = names => Object.fromEntries(names.map(n => [n, printOf(Buffer.from(files[n]))]));
+  return { ...files, 'files.json': JSON.stringify({ version, kept: of(Object.keys(files).filter(n => !later.includes(n))), asked: of(later) }) };
+};
+
+test('the service worker fetches a file once, a changed one alone and at once, and nothing older than the list', async () => {
+  const files = { 'index.html': '<one>', 'js/a.js': 'a1', 'js/b.js': 'b1', 'data/Kota.bin': 'town', 'data/Jauh.bin': 'elsewhere' }, later = ['data/Kota.bin', 'data/Jauh.bin'], site = sited(files, 'island-1', later), net = {};
+  const w = await keeper(site, net, new Map([['island-0', new Map()], ['another-app', new Map()]])); assert.deepEqual([...w.stores.keys()], ['another-app'], 'what older versions of the game had put by goes, and nothing else');
+  assert.equal(await w.open(), '<one>'); await Promise.all([w.get('js/a.js'), w.get('js/a.js'), w.get('data/Kota.bin')]);
+  assert.deepEqual(w.taken(), ['files.json', 'index.html', 'js/a.js', 'data/Kota.bin'], 'the page and its workers may want the same file at the same moment');
+  await w.settled(['data/Kota.bin']); assert.deepEqual(w.taken(), ['js/b.js'], 'the rest once the page has all it wanted; not the towns one never went to');
+  await w.open(); for (const n of ['js/a.js', 'js/b.js', 'data/Kota.bin']) await w.get(n); assert.deepEqual(w.taken(), ['files.json'], 'a second visit asks for the list alone');
+
+  // the next version is published, while a cache on the way still has the old file under the plain name
+  Object.assign(site, sited({ ...files, 'js/a.js': 'a2' }, 'island-2', later)); net.stale = { 'js/a.js': 'a1' };
+  await w.open(); assert.equal(await w.get('js/a.js'), 'a2'); assert.equal(await w.get('js/b.js'), 'b1');
+  assert.deepEqual(w.taken(), ['files.json', 'js/a.js', `js/a.js?v=${printOf(Buffer.from('a2'))}`]);
+  await w.settled(['data/Kota.bin']); assert.deepEqual([...w.stores.get('story-files').keys()].filter(k => k.includes('a.js')).length, 1, 'the old one is not kept beside it'); w.taken();
+
+  // no network: the last version that was whole, and one that is not yet whole is not begun
+  net.down = true; await w.open(); assert.equal(await w.get('js/a.js'), 'a2'); net.down = false;
+  Object.assign(site, sited({ ...files, 'js/a.js': 'a3', 'js/b.js': 'b3' }, 'island-3', later)); net.stale = {}; await w.open(); assert.equal(await w.get('js/a.js'), 'a3');
+  const again = await keeper(site, { down: true }, w.stores); await again.open(); assert.deepEqual([await again.get('js/a.js'), await again.get('js/b.js')], ['a2', 'b1'], 'never two versions at once');
 });
 
 test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without losing progress', () => {
@@ -2868,6 +2944,7 @@ test('wherever one goes on the island there is a town for the engine: a name, a 
 test('the next ground is asked for in time, ahead of where one goes, and not while one stays about', async () => {
   const { onward, off, Journey } = await import('../web/island/js/journey.js'), g = { cx: 0, cz: 0 };
   assert.equal(onward(g, 0, 0, 0, 0), null); assert.equal(onward(g, 100, 50, 1.4, 0), null, 'a walk about the middle'); const next = onward(g, 380, 0, 14, 0); assert.ok(next && next[0] > 600 && Math.abs(next[1]) < 1, `ahead: ${next}`);
+  const slow = [...Array(60).keys()].map(k => k * 10), from = making => slow.find(x => onward(g, x, 0, 14, 0, making)); assert.ok(from(12) < from(5) && from(5) < from(3), `the longer one takes to make, the sooner it is begun: ${[12, 5, 3].map(from)}`);
   const town = { cx: 0, cz: 0, hw: 340, hd: 440, town: 'Kota' }; assert.ok(off(town, 340, 0) === 0 && onward(town, 300, 0, 1.4, 0) === null && onward(town, 520, 0, 1.4, 0), 'one leaves a town past its edge');
   const log = [], ground = { cx: 0, cz: 0 }, story = { s: { x: 0, z: 0 }, idle: true }, page = { near: () => null, make: async at => { log.push(['make', ...at]); return { ground: { cx: at[0], cz: at[1] } }; }, swap: made => log.push(['swap', made.ground.cx]), drop: () => log.push(['drop']) }, j = new Journey(page, story);
   let now = 1000; const go = async (dx, n, at = ground) => { for (let i = 0; i < n; i++) { story.s.x += dx; now += 320; j.step(now, at); await null; await null; } };

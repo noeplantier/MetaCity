@@ -18,11 +18,12 @@ const tools = t => {
 /// The scenes of the street, and what one may do about them.
 async function scenes(root, check) {
   const t = await session({ root, mobile: false, width: 640, height: 440, scale: 1 }), { S, label, act, choose, over } = tools(t);
-  /// A scene of this kind on open ground: those on the way are brought near, so as not to wait for their walk.
+  /// A scene of this kind on open ground: those on the way are brought near, so as not to wait for their walk. One that nobody finds a way to
+  /// is given up by the game, as it should be (more than half of those that begin on Canggu's doorstep): another place, then.
   const play = async (kind, rides = false) => {
     await S('(M.moved(), s.close(), s.together.reset(), s.lives.spots.length)'); await t.sleep(60);
-    const start = await S(`(() => { const make = Moments_make(M); M.make = k => { const m = make(k); if (k === 'gila') m.rides = ${rides}; return m; }; let ok = false;
-      for (const q of [{ x: s.s.x, z: s.s.z }, ...(${rides} ? [window.__from, ...P.filter(p => !p.duty).map(p => p.at)] : s.lives.spots.filter((q, i) => i % 5 === 0))].slice(0, 24)) { if (!s.open(q.x, q.z)) continue; s.s.x = q.x; s.s.z = q.z; s.w.redraw(); for (let i = 0; i < 3 && !ok; i++) ok = M.start('${kind}') && !!M.ride === ${rides}; if (ok) break; M.moved(); }
+    const start = await S(`(() => { const make = Moments_make(M); M.make = k => { const m = make(k); if (k === 'gila') m.rides = ${rides}; return m; }, reached = () => { for (let i = 0; i < 60 && M.now && M.paths.jobs.length; i++) M.paths.work(20); return !!M.now; }; let ok = false;
+      for (const q of [{ x: s.s.x, z: s.s.z }, ...(${rides} ? [window.__from, ...P.filter(p => !p.duty).map(p => p.at)] : s.lives.spots.filter((q, i) => i % 5 === 0))].slice(0, 24)) { if (!s.open(q.x, q.z)) continue; s.s.x = q.x; s.s.z = q.z; s.w.redraw(); for (let i = 0; i < 3 && !ok; i++) ok = M.start('${kind}') && !!M.ride === ${rides} && reached(); if (ok) break; M.moved(); }
       M.make = make; return ok && { seen: ${rides} ? 0 : M.parts.filter(p => M.seen(p.at.x, p.at.z)).length, holy: M.holy(...M.now.at), way: M.parts.length }; })()`.replace('Moments_make(M)', '(Object.getPrototypeOf(M).make.bind(M))'));
     if (!start) return null;
     await S('(M.parts.forEach((p, i) => { const q = M.now.marks[i]; if (!M.ride && q) { const h = i * 1.9; for (const r of [3, 2, 1]) if (s.open(q[0] + Math.sin(h) * r, q[1] - Math.cos(h) * r)) { p.at.x = q[0] + Math.sin(h) * r; p.at.z = q[1] - Math.cos(h) * r; M.send(p, q); break; } } }), 1)');

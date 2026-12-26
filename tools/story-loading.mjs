@@ -1,0 +1,63 @@
+// How the game opens, and what it asks the network for (sw.js, files.json, main.js), in headless Chrome on a site that behaves
+// like the public one: files stay ten minutes in the browser's cache, and a service worker is allowed. Alone, for it measures
+// what is fetched: node tools/story-loading.mjs web/island
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TYPES, injected, session } from './story-lib.mjs';
+import { filesOf, written } from './island_files.mjs';
+
+/// `state.over`: { name: change(text) } files that are not what the disk says; `state.down`: no network; `state.version`: the one files.json tells of.
+async function published(root) {
+  const seen = [], state = { over: {}, down: false, version: null }, put = (name, bytes) => { const data = injected('/' + name, bytes); return state.over[name] ? Buffer.from(state.over[name](data.toString())) : data; };
+  let list = null; const listed = () => (list ||= Buffer.from(written({ ...filesOf(root, put), ...(state.version && { version: state.version }) })));
+  const server = http.createServer((req, res) => {
+    if (state.down) { req.socket.destroy(); return; }
+    const url = new URL(req.url, 'http://x'), name = decodeURIComponent(url.pathname.slice(1)) || 'index.html'; let data;
+    try { data = name === 'files.json' ? listed() : put(name, fs.readFileSync(path.join(root, name))); } catch { res.writeHead(404); res.end(); return; }
+    seen.push(name + url.search); res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); res.end(data);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  return { server, base: `http://island.localhost:${server.address().port}/`, seen, state, publish(over, version = null) { Object.assign(state, { over, version }); list = null; }, taken: () => seen.splice(0).filter(n => !['files.json', 'sw.js', 'favicon.ico'].includes(n)) };
+}
+
+/// Written before the page's own scripts: what stood there at the first picture after the loader, and the bare moments since.
+const WATCH = `window.__first = null; window.__bare = 0; (() => { const look = () => { const s = window.__story, l = document.getElementById('loader');
+  if (l && l.hidden && s) { const now = { whole: s.whole, missing: s.crew?.missing, stage: !!s.stage?.ready, you: s.crew?.list.some(p => p.hero) }; window.__first ||= now; if (!now.stage || !now.you) window.__bare++; } requestAnimationFrame(look); }; requestAnimationFrame(look); })();`;
+
+export async function loading(root, check) {
+  const site = await published(root), t = await session({ root, site, scale: 1 });
+  const open = async () => { await t.send('Page.navigate', { url: site.base + '?skip=1' }); const ok = await t.until('!!window.__first && document.getElementById("story-fade").hidden', 40000); await t.sleep(500); return ok; };
+  const kept = () => t.until('caches.open("story-files").then(c => c.match("files.json?whole")).then(r => !!r)', 40000);
+  try {
+    await t.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
+    check('the game opens', await open()); const first = await t.run('window.__first');
+    check('the first picture has the places, the one played and everybody near by', first.whole && first.you && first.missing === 0, JSON.stringify(first));
+    check('and nothing bare is seen after it', await t.run('window.__bare') === 0);
+    check('then the rest is kept to play without a network', await kept());
+    const all = site.taken(), twice = all.length - new Set(all).size; check('nothing is asked for twice', twice === 0, `${all.length} files, ${twice} twice`);
+
+    await open(); const again = site.taken(); check('a second visit asks for the list and nothing else', again.length === 0, again.slice(0, 6).join(' '));
+
+    // a new version: one file has changed
+    site.publish({ 'js/journey.js': text => text + '\nglobalThis.__newer = 1;\n' }); await open(); const newer = site.taken();
+    check('what has changed since is played at once', await t.run('window.__newer') === 1); check('and is all that is asked for', newer.length > 0 && newer.length <= 2 && newer.every(n => n.startsWith('js/journey.js')), newer.join(' ')); await kept(); await t.sleep(1500);
+
+    // another comes out while one plays
+    await t.run('window.__same = 1, __story.s.x += 1, 1'); site.publish({ 'sw.js': text => text.replace(/VERSION = '[^']+'/, "VERSION = 'island-next'"), 'js/journey.js': text => text + '\nglobalThis.__newer = 2;\n' }, 'island-next');
+    await t.run('navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => 1)'); await t.until('caches.keys().then(k => k.length > 0)', 3000); await t.sleep(2500);
+    check('a version that comes out in the middle of the game does not throw one out of it', await t.run('window.__same') === 1);
+    await open(); check('it is there at the next opening', await t.run('window.__newer') === 2);
+    await kept(); await t.sleep(1500);
+
+    site.state.down = true; site.taken(); check('without a network the game opens all the same', await open() && (await t.run('window.__first')).whole); check('and it is the last version', await t.run('window.__newer') === 2);
+    check('no error in the page', !t.errors.length, t.errors.slice(0, 3).join(' | '));
+  } finally { await t.close(); }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  let bad = 0;
+  await loading(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + 'loading: ' + name + (detail ? ' — ' + detail : '')); });
+  process.exit(bad ? 1 : 0);
+}

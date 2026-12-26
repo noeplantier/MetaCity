@@ -85,7 +85,16 @@ export class Inland {
   constructor(area, water, streets = [], wide = []) {
     this.x0 = area.minX; this.z0 = area.minZ; this.w = Math.ceil(area.maxX - area.minX); this.h = Math.ceil(area.maxZ - area.minZ);
     this.cells = water?.rings.length ? flooded(water, this.x0, this.z0, this.w, this.h, 1) : null;
-    if (this.cells) for (const { points, kind } of streets) for (let i = 1; i < points.length; i++) this.cross(points[i - 1], points[i], (wide[kind] || 2) / 2 + 0.6);
+    if (!this.cells) return;
+    // most streets come near no water: squares of 16 metres tell which do
+    const n = Math.ceil(this.w / 16), wet = new Uint8Array(n * Math.ceil(this.h / 16)), { cells, w, h } = this;
+    for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) if (cells[k]) wet[(j >> 4) * n + (i >> 4)] = 1;
+    const near = (a, b, by) => {
+      const [i0, i1, j0, j1] = [Math.min(a[0], b[0]) - by - this.x0, Math.max(a[0], b[0]) + by - this.x0, Math.min(a[1], b[1]) - by - this.z0, Math.max(a[1], b[1]) + by - this.z0].map(v => Math.floor(v / 16));
+      for (let j = Math.max(0, j0); j <= j1 && j * 16 < h; j++) for (let i = Math.max(0, i0); i <= i1 && i < n; i++) if (wet[j * n + i]) return true;
+      return false;
+    };
+    for (const { points, kind } of streets) { const half = (wide[kind] || 2) / 2 + 0.6; for (let i = 1; i < points.length; i++) if (near(points[i - 1], points[i], half + 2)) this.cross(points[i - 1], points[i], half); }
   }
 
   /// Opens the way along a street, `half` metres on either side.

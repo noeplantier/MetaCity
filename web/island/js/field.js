@@ -54,9 +54,9 @@ export function sown(ways, { coast, box, pavements, cover }) {
     if (ways) { out[o + 2] = ways[i * 2]; out[o + 3] = ways[i * 2 + 1]; }
   }
   if (cover) {                                             // rice where rice is; under the trees, mangroves too, and in the parks, grass
-    const [x0, z0, iw, id] = cover.box, n = cover.size;
+    const [x0, z0, iw, id] = cover.box, n = cover.size, { map } = cover, across = Int32Array.from({ length: SIZE }, (_, i) => Math.floor((box[0] + (i + 0.5) / SIZE / box[2] - x0) * iw * n));
     for (let j = 0; j < SIZE; j++) { const v = Math.floor((box[1] + (j + 0.5) / SIZE / box[3] - z0) * id * n); if (v < 0 || v >= n) continue;
-      for (let i = 0; i < SIZE; i++) { const u = Math.floor((box[0] + (i + 0.5) / SIZE / box[2] - x0) * iw * n); if (u < 0 || u >= n) continue; const k = cover.map[v * n + u], o = (j * SIZE + i) * 4; if (k === WOOD && out[o] === 255) out[o] = 51; if (k && k !== RICE && out[o] < 51) out[o] = 51; } }
+      for (let i = 0, o = j * SIZE * 4; i < SIZE; i++, o += 4) { const u = across[i]; if (u < 0 || u >= n) continue; const k = map[v * n + u]; if (k === WOOD && out[o] === 255) out[o] = 51; if (k && k !== RICE && out[o] < 51) out[o] = 51; } }
   }
   pavements?.cover(box, SIZE, i => { out[i * 4] = Math.max(out[i * 4], 176); });       // nothing grows through a pavement
   return out;

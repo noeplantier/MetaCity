@@ -164,6 +164,13 @@ export class Person {
   feel(by) { this.mood = clamp(this.mood + by, -1, 1); }
 }
 
+/// One of a town's regulars (people.json) as the crew draws them: the clothes they are `dress`ed in, and all of their looks.
+export function regular(r, town) {
+  const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), name = `${r.id}-${town}`;
+  const tone = r.own ? bodied(name, { ...dress.tone, ...r.wear }, { local: !!dress.local }) : { ...wearing({ ...dress, tone: { ...dress.tone, ...(r.wear?.old ? { old: true } : {}) } }, name), ...r.wear };
+  return { dress, tone: { ...tone, town, trade: '' } };
+}
+
 export class Lives {
   /// `story`: what is asked of the game (open, s, w, crowd, bonds, stage). `scene.life`: the places and what one may do there.
   constructor(story, dice = Math.random) {
@@ -178,8 +185,8 @@ export class Lives {
     this.served = []; this.lay();
     const { regulars, souls } = story.town;
     this.regulars = regulars.map((r, i) => {
-      const dress = [...WARDROBE, ...SPORTSWEAR].find(w => w.id === r.outfit), name = `${r.id}-${story.town.id}`, tone = r.own ? bodied(name, { ...dress.tone, ...r.wear }, { local: !!dress.local }) : { ...wearing({ ...dress, tone: { ...dress.tone, ...(r.wear?.old ? { old: true } : {}) } }, name), ...r.wear }, p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
-      return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves || {}, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, tone: { ...tone, town: story.town.id, trade: '' } } });
+      const { dress, tone } = regular(r, story.town.id), p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
+      return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves || {}, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, tone } });
     });
     this.neighbours = story.crowd.filter(n => souls[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...souls[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
     this.people = [...this.neighbours, ...this.regulars];

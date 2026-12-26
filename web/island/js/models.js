@@ -202,11 +202,15 @@ export class ModelLayer {
   /// Clears the last ground's things away; the models themselves stay for the next one.
   clear() { for (const model of this.models.values()) Object.assign(model, { list: [], used: 0, placed: 0, fixed: false, reach: 0, floor: false }); this.blobs.length = 0; }
 
-  /// Loads the models of `names` that LICENSES.txt lists, those that are not here yet; the others are refused and left out.
+  /// Loads the models of `names` that LICENSES.txt lists, those that are not here yet; the others are refused and left out. Those
+  /// somebody else asked for are waited for as well.
   async load(base, names) {
-    this.asked ||= new Set();
-    names = names.filter(name => !this.asked.has(name) && !this.models.has(name)); if (!names.length) return;
-    names.forEach(name => this.asked.add(name));
+    this.asked ||= new Map();
+    const more = names.filter(name => !this.asked.has(name) && !this.models.has(name));
+    if (more.length) { const coming = this.bring(base, more); for (const name of more) this.asked.set(name, coming); }
+    await Promise.all(new Set(names.map(name => this.asked.get(name))));
+  }
+  async bring(base, names) {
     let listed = '';
     try { const r = await fetch(base + 'LICENSES.txt'); if (r.ok) listed = await r.text(); } catch { /* no assets: the flat figures stay */ }
     const urls = {};
@@ -399,6 +403,8 @@ export const PLANTED = { palm: 'coconut', frangipani: 'frangipani', ketapang: 'b
 /// The props as they are set out: a real sign only once its owners have agreed, and what says something is a model for each text.
 export const withSigns = (props, clearances) => props.map(p => (p.sign && cleared(clearances, p.sign) ? { ...p, model: p.model + '_own' } : p.text ? { ...p, model: `${p.model}:${p.text}` } : p));
 
+const ALWAYS = ['gebogan', 'tedung_hand', 'sprout', 'canang'];
+
 export class Stage {
   constructor(renderer, spec, world) {
     this.spec = spec = { ...spec, props: withSigns(spec.props || [], world.clearances) }; this.world = world;
@@ -412,6 +418,8 @@ export class Stage {
   }
 
   static PARTS = ['wild', 'field', 'breakers', 'refined'];
+  /// The models a town's places will want, fetched while the town itself is still being made.
+  static ahead(renderer, { base, props = [] }) { return (renderer.layer || new ModelLayer(renderer)).load(base, [...new Set([...props.map(p => p.model).filter(name => !LEFT[name]), ...ALWAYS])]); }
   /// One of the parts that go with the ground: the trees near by, the grass and the streets, the waves, the small things close up.
   make(part) {
     const r = this.layer.renderer;
@@ -446,16 +454,22 @@ export class Stage {
     r.ownPeople = true;                                        // the crew draws everyone (characters.js)
   }
 
-  /// Its models, those that are not here yet.
-  async fetch() {
-    const needs = this.world.needs || [], names = [...new Set([...(this.spec.props || []).map(p => p.model), ...needs].filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'].flatMap(name => (name === 'jukung_beached' ? [name, name + '_far'] : [name]));
+  /// Its models, those that are not here yet. `rest()`: lets a picture go by, when somebody is looking.
+  async fetch(rest = null) {
+    const needs = this.world.needs || [], names = [...new Set([...(this.spec.props || []).map(p => p.model), ...needs].filter(name => !LEFT[name])), ...ALWAYS].flatMap(name => (name === 'jukung_beached' ? [name, name + '_far'] : [name]));
     await this.layer.load(this.spec.base, [...new Set(names)]);
-    const register = (name, make) => this.layer.has(name) || this.layer.register(name, make());
+    const list = []; let since = performance.now();
+    const register = (name, make) => list.push([name, make]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) register(name, make);
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) register(name, make);
     const used = new Set([...this.spec.props.map(p => p.model), ...needs]);
     for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS, ...BOAT_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
     for (const name of used) { const [what, words] = name.split(':'); const make = WRITTEN[what] || BOAT_WORDS[what]; if (words && make) register(name, () => make(words)); }
+    for (const [name, make] of list) {
+      if (this.layer.has(name)) continue;
+      if (rest && performance.now() - since > 6) { await rest(); since = performance.now(); }
+      this.layer.register(name, make());
+    }
   }
 
   /// The things that stay put, one batch a model; rice shoots are strewn over each terrace.

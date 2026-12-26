@@ -233,6 +233,21 @@ export class Story {
       && !this.city.hail.trip && !this.city.boats.trip && !this.city.jobs.now && !this.city.gym.now && !this.city.table.now && !this.play.now && !this.body.pause && !this.body.night && !this.drunk.down && !this.roam.over && !this.drive.moment && !this.away && !document.hidden;
   }
 
+  /// Whether the place is all there: what stands in it, and everybody near enough to be seen.
+  get whole() { return !!this.stage?.ready && this.settled && !!this.crew && this.crew.missing === 0; }
+  /// Waits until it is, before anybody is let see it: a world is not to be watched being put together. The places are waited for as
+  /// long as they are coming; the people `most` milliseconds more, those who are later than that come into view by themselves.
+  async entire(most = 3500) {
+    const until = { places: performance.now() + 30000, people: null }; let sure = 0;
+    while (sure < 3) {                                   // some frames in a row: whoever comes with the places is only counted once drawn
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const now = performance.now(); if (this.stageError || now > until.places) return;
+      if (this.stage?.ready && this.settled) until.people ??= now + most;
+      if (until.people !== null && now > until.people) return;
+      sure = this.whole ? sure + 1 : 0; this.w.redraw();
+    }
+  }
+
   /// The next ground, made ready in parts while one is still on this one. `on(fn)` runs fn as though the page stood there
   /// already; `rest()` lets a picture go by. What it answers is for `move`.
   async ahead(town, on, rest) {
@@ -241,7 +256,7 @@ export class Story {
     for (const fn of next.stand(town)) await part(fn);
     await part(() => { next.roads = pave(next.w.traffic); });
     let stage; await part(() => { stage = next.places(this.Stage); });
-    await stage.fetch();
+    await stage.fetch(rest);
     for (const name of this.Stage.PARTS) await part(() => stage.make(name));
     await part(() => stage.settle());
     await part(() => { next.chart = new Chart(next); void next.chart.base; });
@@ -318,7 +333,7 @@ export class Story {
       pack();
       if (made) this.w.arrive(made);
       if (to.at) this.alight(to);
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));       // the first pictures settle behind the veil
+      await this.entire(2500);                                // the first pictures settle behind the veil
       ok = true;
     } catch (error) { console.warn('travel', error); }
     this.away = null; done(ok);
@@ -1343,6 +1358,7 @@ export class Story {
     const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), scene = this.city.moments.people(), same = this.about?.a === along && this.about.b === sailing && this.about.c === scene, going = sailing.length || scene.length ? (same ? this.about : (this.about = { a: along, b: sailing, c: scene, all: along.concat(sailing, scene) })).all : along;
     const duty = this.streetlife?.about; if (duty && (this.stage.duty !== duty || this.stage.going !== going)) { Object.assign(this.stage, { duty, going, walkers: company.walkers.concat(duty, going) }); }       // nobody walks or rides through them
     const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky, p => this.manners.over(p));
+    for (const npc of company.around(this.now, you, this.w.renderer().trafficSource)) this.crew.expect(npc);
     if (this.lives) others.push(...this.lives.actors(speaking));
     others.push(...this.city.actors());
     this.kennel ||= new Kennel(this.w);

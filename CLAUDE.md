@@ -61,6 +61,15 @@
   island and what of it to fetch, `country.js` (worker) makes ground out of it, `making.js` (worker) finishes it, `countryside.js` turns it
   into a "town" for the one engine (its id is `Bali`), `isle.js` draws the island under the big map (`atlas.js`).
   Places on the island are told in units (a millionth of a degree from its south-west corner), on a ground in metres from its origin.
+- **After any change in `web/island/`, run `node tools/island_files.mjs`** (2026-12-27). It writes `files.json`, the list of the game's files
+  with the print of what each holds, and the `modulepreload` lines of `index.html`; a unit test fails when they are out of date. `sw.js` goes
+  by that list: a file is fetched once and again only when its print changes, whatever its name was served as in between, and nothing older
+  than the list is ever played. A new file needs no other list. `VERSION` in `sw.js` and `CACHE` in `main.js` still go up together at each
+  publication. On `localhost` and `127.0.0.1` the service worker keeps nothing; `tools/story-loading.mjs` tries it for real on `island.localhost`.
+- The game opens on a finished place: `main.js` keeps its loader until `Story.entire()` says the stage is there and everybody near by has a
+  body, and has files, workers and bodies (`welcome.js`) started side by side meanwhile. Nobody is drawn in a makeshift body: who has none yet is not
+  shown, then comes into view in half a second; `Crowd.around` has those behind one's back made ready. A page is only loaded anew
+  for a newer version while it opens or as one comes back to it (`renew`), never in the middle of the game.
 - A town keeps its own ground (`data/<Town>.bin`) and gets the country round it (`Land.around`, `takenBy` in `country.js`, `joined` in
   `making.js`). What is scattered by dice in the country must fall the same on the next ground: seed it by where it stands (`rnd.at`,
   `rnd.on`, `onGrid`), never by its turn in a loop. A unit test compares two overlapping grounds.

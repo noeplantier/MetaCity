@@ -7,8 +7,15 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
+export const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
   '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.md': 'text/markdown', '.txt': 'text/plain' };
+
+/// What the tests write into two of the game's files as they are served, to read and steer it.
+export function injected(file, data) {
+  if (file.endsWith('js/main.js')) return Buffer.from(data.toString().replace('const storyWorld = {', 'window.__cur = () => current; window.__renderer = () => renderer; window.__solidAt = (x, z) => buildingAt(x, z) >= 0; window.__sea = (x, z) => seaAt(x, z); const storyWorld = {'));
+  if (file.endsWith('js/story.js')) return Buffer.from(data.toString().replace('this.w = world;', 'this.w = world; window.__story = this;'));
+  return data;
+}
 
 export function serve(root, inject = true) {
   const server = http.createServer((req, res) => {
@@ -17,8 +24,7 @@ export function serve(root, inject = true) {
     if (file.endsWith('/')) file += 'index.html';
     fs.readFile(file, (error, data) => {
       if (error) { res.writeHead(404); res.end('missing'); return; }
-      if (inject && file.endsWith('js/main.js')) data = Buffer.from(data.toString().replace('const storyWorld = {', 'window.__cur = () => current; window.__renderer = () => renderer; window.__solidAt = (x, z) => buildingAt(x, z) >= 0; window.__sea = (x, z) => seaAt(x, z); const storyWorld = {'));
-      if (inject && file.endsWith('js/story.js')) data = Buffer.from(data.toString().replace('this.w = world;', 'this.w = world; window.__story = this;'));
+      if (inject) data = injected(file, data);
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(data);
     });
@@ -32,9 +38,10 @@ const room = { free: Number(process.env.STORY_BROWSERS) || Infinity, queue: [] }
 const enter = () => room.free > 0 ? (room.free--, null) : new Promise(r => { room.queue.push(r); });
 const leave = () => { const next = room.queue.shift(); if (next) next(); else room.free++; };
 
-export async function session({ root, mobile = true, width = 390, height = 844, scale = 2 }) {
+/// `site`: { server, base } of one's own, seen through the browser's cache as a visitor sees it (story-loading.mjs).
+export async function session({ root, mobile = true, width = 390, height = 844, scale = 2, site = null }) {
   await enter();
-  const { server, base } = await serve(root);
+  const { server, base } = site || await serve(root);
   const profile = fs.mkdtempSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'chrome-story-'));
   const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--use-angle=metal',
@@ -75,16 +82,17 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
     return r.result.value;
   };
   await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
-  await send('Network.setCacheDisabled', { cacheDisabled: true });
+  if (!site) await send('Network.setCacheDisabled', { cacheDisabled: true });
   if (mobile) {
     await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   }
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile });
   const goto = async url => { await send('Page.navigate', { url }); await sleep(600); };
+  const OPEN = '!window.__story || document.getElementById("loader").hidden';       // nobody plays before the game has opened
   const until = async (expression, ms = 60000) => {
     const start = Date.now();
-    while (Date.now() - start < ms) { try { if (await run(expression)) return true; } catch { /* page not ready */ } await sleep(250); }
+    while (Date.now() - start < ms) { try { if (await run(OPEN) && await run(expression)) return true; } catch { /* page not ready */ } await sleep(250); }
     return false;
   };
   const shot = async file => { const s = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(file, Buffer.from(s.data, 'base64')); };
