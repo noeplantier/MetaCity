@@ -5,6 +5,9 @@
 // visitor: the drinks, the walk, the eyes, what others see. Nothing here flashes; every movement stays under one a second.
 // Everything done to the picture and to the words goes away with « Réduire les effets ».
 
+import { lasts } from './impact.js';
+import { fallen } from './falls.js';
+
 export const RATE = 6, EASE = 3;                                      // points lost each minute; so many times faster after water or food
 export const WARN = 50, SICK = 80, REFUSE = 75, LAG = 0.2, EXTRA = 0.4;
 export const CARE = 180000, HURT = 60, DOUBT = 0.35;
@@ -80,12 +83,13 @@ export const eyes = (b, calm) => (calm ? 0 : soft(clamp((b - 12) / 88, 0, 1)));
 
 const $ = id => document.getElementById(id);
 const NOTE = { name: 'Avant de boire', role: 'Information', till: true };
-const LIE = { faint: 1e9, fall: 2600, trip: 2000 };
+const LIE = { faint: 1e9, fall: lasts(2), trip: lasts(2) }, SLEEP = { lie: 1e9, sit: 500, rise: 1700 };
 
 /// What the midwife says when one comes round.
 const WHY = {
   arak: 'Doucement. Tu as dormi des heures. L’arak sans étiquette peut contenir du méthanol, et ça peut tuer : n’y touche plus.',
   soif: 'Doucement. Le soleil tape et tu ne buvais plus rien. Une gorgée toutes les dix minutes, même sans soif.',
+  choc: 'Doucement. Un choc pareil, ça se soigne : repose-toi, et regarde bien avant de traverser.',
   faible: 'Doucement. Tu as tenu sur les nerfs, sans manger ni dormir. Un corps, ça se nourrit et ça se couche.',
 };
 
@@ -173,7 +177,21 @@ export class Drunk {
     this.story.toast('La nausée monte. De l’eau, doucement.', 3000);
   }
 
-  fall(kind, side = 1) { this.down = { since: this.story.now, long: LIE[kind], side }; this.story.keys.clear(); }
+  /// `how`: { way: 'back', 'front' or 'side', level: 2, or 3 for a bad one (impact.js) }; a trip goes forward, a faint to the side.
+  fall(kind, side = 1, how = null) {
+    const { way = kind === 'trip' ? 'front' : 'side', level = 2 } = how || {};
+    this.down = { since: this.story.now, long: how ? lasts(level) : LIE[kind], side, way, level, sleeps: kind === 'faint' }; this.story.keys.clear();
+  }
+
+  /// One limps for a while: `share` of the longest time, or what is left of an older fall.
+  limp(share = 1) { this.s.hurt = Math.max(this.s.hurt, HURT * share); }
+
+  /// The body on the ground, for the picture: its joints and how the whole of it lies (falls.js). Null when one stands.
+  lying() {
+    const d = this.down; if (!d) return null;
+    const { p, pitch, roll } = fallen(d, this.story.now - d.since, d.sleeps ? SLEEP : undefined);
+    return { state: 'fall', clip: 'idle', fall: p, tilt: { pitch, roll, y: 1e-4 }, hold: null, gaze: null };
+  }
 
   /// How the walk goes: how much slower, whether one may run, and by how much one misses the way (radians).
   gait() {
@@ -184,10 +202,7 @@ export class Drunk {
   /// The body's own tilt, for the 3D figure: swaying, bent over, or lying down. Null when it stands straight.
   tilt() {
     const now = this.story.now, d = this.down, k = clamp((this.b - 20) / 80, 0, 1);
-    if (d) {
-      const t = now - d.since, in_ = soft(clamp(t / 420, 0, 1)) * (1 - soft(clamp((t - d.long + 700) / 700, 0, 1)));
-      return { pitch: 0.12 * in_, roll: 1.46 * in_ * d.side, y: 0.17 * in_ };
-    }
+    if (d) return this.lying().tilt;
     if (this.bent > now) return { pitch: 0.5 * soft(clamp((this.bent - now) / 500, 0, 1)), roll: 0, y: 0 };
     if (!k) return this.s.hurt > 0 && this.story.moving ? { pitch: 0.05, roll: 0.06 * Math.sin(this.story.phase), y: 0 } : null;
     return { pitch: perlin(this.time * 0.5) * 0.16 * k, roll: perlin(this.time * 0.45 + 40) * 0.2 * k, y: 0 };

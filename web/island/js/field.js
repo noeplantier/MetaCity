@@ -275,12 +275,16 @@ export class Field {
   /// For the traffic: how far to the side of its street's line something should drive or walk, `off` metres where there is
   /// room, else as near to that as the road goes; it moves over little by little. (nx, nz) points to the side.
   keep = (item, x, z, nx, nz, off, afoot) => {
-    // looked up again every dozen frames, not all on the same one
-    if (item.aside !== undefined && (item.looked = (item.looked || 0) + 1) % 12) return this.aside(item, item.wanted ?? off, afoot);
+    // looked up again every dozen frames, not all on the same one; less often for those on foot, and for what drives far from the visitor (`minded`, priority.js)
+    if (item.aside !== undefined && (item.looked = (item.looked || 0) + 1) % (afoot ? 18 : item.minded === false ? 30 : 12)) return this.aside(item, item.wanted ?? off, afoot);
     if (item.looked === undefined) item.looked = Math.floor(Math.abs(x * 7 + z)) % 12;
     let want = off;
     const room = o => this.road(x + nx * o, z + nz * o), at = room(off);
-    if (at === null) return off;
+    if (at === null) {                                   // beyond the map of the ground, in the country round a town: only out of the houses
+      const wide = item.kind === SCOOTER ? 0.4 : 1; item.wanted = off;
+      if (this.solid && !afoot) for (let k = 0; k < 5 && this.solid(x + nx * (item.wanted + Math.sign(off) * wide), z + nz * (item.wanted + Math.sign(off) * wide)); k++) item.wanted -= off * 0.25;
+      return this.aside(item, item.wanted, afoot);
+    }
     const walk = afoot && this.pavements && this.walk(item, x, z, nx * Math.sign(off), nz * Math.sign(off));
     if (walk) want = walk * Math.sign(off);
     else if (afoot) {                                    // people keep to the side; where a house stands there, to the edge of the road
@@ -289,6 +293,10 @@ export class Field {
     } else if (at < (item.kind === SCOOTER ? 0.6 : 0.9)) {        // a car is wider: all four wheels on the road, where there is room
       let best = at;
       for (let k = 1; k <= 8; k++) for (const o of [off - Math.sign(off) * k * 0.4, off + Math.sign(off) * k * 0.4]) { if (best >= (item.kind === SCOOTER ? 0.6 : 0.9)) break; const r = room(o); if (r > best + 0.05) { best = r; want = o; } }
+    }
+    if (!afoot && this.solid) {                          // where a house stands on the edge of the road
+      const s = Math.sign(want) || 1, wide = item.kind === SCOOTER ? 0.5 : 1.1;
+      for (let k = 0; k < 6 && this.solid(x + nx * (want + s * wide), z + nz * (want + s * wide)) && !this.solid(x + nx * (want - s * wide), z + nz * (want - s * wide)); k++) want -= s * 0.4;
     }
     item.wanted = want;
     return this.aside(item, want, afoot);

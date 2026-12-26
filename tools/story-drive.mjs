@@ -22,7 +22,8 @@ export async function drives(root, check) {
     }
     return false;
   })()`);
-  const put = (id, x, z, h, v = 0) => S(`Object.assign(d.fleet.get('${id}').m, { x: ${x}, z: ${z}, h: ${h}, v: ${v}, stun: 0 }) && 1`);
+  // on it again first if the last run ended against a wall: at speed one comes off (story-accident.mjs)
+  const put = (id, x, z, h, v = 0) => S(`(() => { const o = d.fleet.get('${id}'); if (d.riding !== o) { s.accident.reset(); s.drunk.down = null; d.moment = null; d.riding = o; } return Object.assign(o.m, { x: ${x}, z: ${z}, h: ${h}, v: ${v}, stun: 0, roll: 0, y: 0, down: false, fell: false, struck: null }) && 1; })()`);
   try {
     await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(500);
     await t.run('localStorage.removeItem("mc-story-v1"); localStorage.removeItem("mc-story-v2")');

@@ -1,12 +1,13 @@
 // Offline: the game's page, modules, people and things are kept when it is first opened, each town the first time one goes there.
-const VERSION = 'island-64';   // the same name as CACHE in js/main.js
+const VERSION = 'island-65';   // the same name as CACHE in js/main.js
 const MODULES = `
   activities animals arms atlas bali barware bicycle boat-words boats boatware body bonds breakers cars cast characters chart cities city coast counterpart country countryside crowd disorder dogform
   doglife dogmotion drawer drive drone drunk economy engage features field fingers folk furniture gait gestures glb glyphs goods-art grade gwangan gym
   gymware gymyard hail hair hands headwear hearts hotels hud human island isle jobs journey kennel kits korea kulkul land lct lives look looks main making manners minimap models moment-words moments moves
   obstacles parley pavement physique pickup promenade props3d quarters refine renderer ridekit rides ridework riding roads roam scooters scuffle
   seafront seaware shapes shops signs song souls stock stores story story-data story-quests streetlife streets streetware surfaces table tailor talkbox tidy
-  together town townware traffic training vehicles vitals voice wake wallet wardrobe water wellbeing wild worker`.trim().split(/\s+/);
+  together town townware traffic training vehicles vitals voice wake wallet wardrobe water wellbeing wild worker impact falls priority accident
+`.trim().split(/\s+/);
 const MODELS = `
   basket_banana basket_mangosteen basket_rambutan cable_span canang candi_bentar crates gebogan jukung jukung_beached jukung_beached_far lantern_post
   meru paving penjor pot_plant sprout stall statue string_lights tedung tedung_hand terrace trash umbul warung_sign warung_table`.trim().split(/\s+/);

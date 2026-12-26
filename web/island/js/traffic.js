@@ -5,7 +5,7 @@ import { Water } from './water.js';
 import { getLookProfile } from './look.js';
 
 export const KINDS = ['car', 'suv', 'van', 'taxi', 'decker', 'bus', 'scooter', 'person', 'walker', 'train', 'boat', 'lamp'];
-const PERSON = KINDS.indexOf('person'), WALKER = KINDS.indexOf('walker');       // road vehicles come before
+const PERSON = KINDS.indexOf('person'), WALKER = KINDS.indexOf('walker'), SCOOTER = KINDS.indexOf('scooter');       // road vehicles come before
 const LAMP = KINDS.indexOf('lamp');                                             // the lit lens of a signal, not a mover
 export const isPerson = kind => kind === PERSON || kind === WALKER;
 // how close to the eye each kind is drawn in detail, in metres
@@ -15,9 +15,11 @@ export const FLOATS = 9;       // x, y, z, scale, heading x, heading z, r, g, b
 export const DENSITY = { vehicles: 1, parked: 1, people: 1 };
 
 export const WIDTH = [1.8, 3.8, 6.5, 8.5, 10.5, 13, 14, 15, 5.5, 4, 4];      // 10 is a railway
+const UTURN = -0.8;                                                      // sharper than this, one turns round
 const BUSY = [0, 0.06, 0.3, 0.7, 0.9, 1, 1, 1, 0, 0, 0];              // share of traffic per road kind
 const SPEED = [0, 3, 5, 7, 8, 9, 11, 13, 0, 0, 14];                   // metres per second
 const RAILWAY = 10, CAR = 20.6;                                       // coach length with its coupling
+const LAG = 0.3;                                                     // seconds before a driver who sees somebody step out touches the brakes
 const LENGTH = [4.5, 4.5, 4.8, 4.6, 10.4, 10.8, 1.8];                 // road vehicles, bumper to bumper
 const GIRTH = [0.92, 0.98, 1, 0.92, 1.28, 1.28, 0.38];                 // and half their width
 // A signal: one street in two has green at a time, with amber and a moment of red for all between.
@@ -59,6 +61,20 @@ function random(seed) {
   };
 }
 
+/// One vehicle, passer-by or boat. All that is ever written on it is there from the start, by name and in one order: when each
+/// grew its fields in an order of its own, every loop over them was slower. Something new to remember about one goes here too.
+class Mover {
+  constructor(o) {
+    this.kind = o.kind; this.path = o.path; this.s = o.s; this.dir = o.dir; this.seg = o.seg; this.scale = o.scale; this.speed = o.speed; this.cruise = o.cruise; this.side = o.side; this.rgb = o.rgb;
+    this.lo = o.lo; this.hi = o.hi; this.hot = o.hot; this.place = o.place; this.boat = o.boat; this.x = o.x; this.z = o.z; this.dx = o.dx; this.dz = o.dz; this.room = o.room;
+    this.next = this.spot = this.gone = this.free = this.dead = undefined;                                                    // where it goes, or stands, or that it is somebody's
+    this.px = this.py = this.pz = this.hx = this.hz = this.aside = this.wanted = this.looked = this.off = this.ox = this.oz = undefined;        // where it was drawn, and why there
+    this.wait = this.hold = this.waited = this.kept = this.saw = this.stood = this.tries = this.slips = undefined;              // what it waits for
+    this.minded = this.pace = this.block = this.waits = this.through = this.freed = this.veer = this.swerve = this.towed = this.box = this.spotted = undefined;      // among the others (priority.js)
+    this.look = this.n = this.half = this.seenH = this.turned = this.lean = undefined;                                         // how it is drawn (riding.js, rides.js)
+  }
+}
+
 export class Traffic {
   constructor(lanes, { city, districtId, ground, pois, water, level = 0, bounds, seed = 7, signals, density, ranked = false, near = null, sheet = null }) {
     this.city = city;
@@ -85,7 +101,9 @@ export class Traffic {
     this.lastBudget = 1;
     this.signalise(signals);
     this.build(lanes);
+    this.halves();
     this.populate(pois || []);
+    this.sort();
     this.launch();
     const counts = KINDS.map(() => 0);
     for (const item of this.items) counts[item.kind]++;
@@ -102,8 +120,8 @@ export class Traffic {
     const most = this.rules.boatMax ?? (jukung ? 14 : 6), room = jukung ? 9 : 17;
     for (const [n, [x, z]] of this.water.moorings(most, room, this.rnd, this.near).entries()) {
       const a = this.rnd() * Math.PI * 2;
-      this.items.push({ kind: boat, boat: true, x, z, dx: Math.cos(a), dz: Math.sin(a), scale: 1, room,
-                        speed: (jukung ? 2.2 : 4) * (0.8 + this.rnd() * 0.4), rgb: hulls[n % hulls.length] });
+      this.items.push(new Mover({ kind: boat, boat: true, x, z, dx: Math.cos(a), dz: Math.sin(a), scale: 1, room,
+                        speed: (jukung ? 2.2 : 4) * (0.8 + this.rnd() * 0.4), rgb: hulls[n % hulls.length] }));
     }
   }
 
@@ -159,6 +177,112 @@ export class Traffic {
     }
   }
 
+  /// A wide street is often mapped as two lines side by side: each is one way then (`oneway`: 1 along its points, -1 against),
+  /// the other half (`twin`) on the right of whoever keeps left.
+  halves() {
+    const cells = new Map(), key = (x, z) => Math.floor(x / 24) * 65536 + Math.floor(z / 24), marks = new Map();
+    for (const path of this.paths) {
+      if (path.kind < 3 || path.kind > 7) continue;
+      const list = [], n = Math.max(1, Math.round(path.length / 12));
+      for (let k = 0; k < n; k++) {
+        const s = path.length * (k + 0.5) / n, [x, z] = along(path, s), a = along(path, s - 1), b = along(path, s + 1), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = { path, x, z, dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l };
+        list.push(m); (cells.get(key(x, z)) || cells.set(key(x, z), []).get(key(x, z))).push(m);
+      }
+      marks.set(path, list);
+    }
+    for (const [path, list] of marks) {
+      let right = 0, left = 0; const others = new Map();
+      for (const m of list) {
+        let best = null, side = 0;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(m.x + i * 24, m.z + j * 24)) || []) {
+          if (o.path === path || o.path.kind !== path.kind || Math.abs(o.dx * m.dx + o.dz * m.dz) < 0.96) continue;
+          const x = o.x - m.x, z = o.z - m.z, off = -x * m.dz + z * m.dx;
+          if (Math.abs(x * m.dx + z * m.dz) > 9 || Math.abs(off) < 4 || Math.abs(off) > 24 || best && Math.abs(side) <= Math.abs(off)) continue;
+          best = o; side = off;
+        }
+        if (!best) continue;
+        if (side > 0) right++; else left++;
+        others.set(best.path, (others.get(best.path) || 0) + 1);
+      }
+      if (Math.max(right, left) < list.length * 0.6 || Math.min(right, left) > list.length * 0.2) continue;
+      path.oneway = (right > left ? 1 : -1) * (this.rules.left ? 1 : -1);
+      path.twin = [...others].sort((a, b) => b[1] - a[1])[0][0];
+    }
+    for (const path of this.paths) if (path.twin && !path.twin.oneway) { path.oneway = 0; path.twin = null; }        // both halves, or neither
+    const beside = new Map();
+    for (const [path, list] of marks) {                               // a lane that runs along one of them goes its way
+      if (path.oneway) continue;
+      let with_ = 0, against = 0;
+      for (const m of list) {
+        let best = null, near = 20;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(m.x + i * 24, m.z + j * 24)) || []) {
+          if (!o.path.oneway || o.path.kind < path.kind || Math.abs(o.dx * m.dx + o.dz * m.dz) < 0.96) continue;
+          const x = o.x - m.x, z = o.z - m.z, off = Math.abs(-x * m.dz + z * m.dx); if (Math.abs(x * m.dx + z * m.dz) < 9 && off > 2 && off < near) { best = o; near = off; }
+        }
+        if (best) { if ((best.dx * m.dx + best.dz * m.dz) * best.path.oneway > 0) with_++; else against++; }
+      }
+      if (Math.max(with_, against) >= list.length * 0.6) beside.set(path, with_ > against ? 1 : -1);
+    }
+    for (const [path, way] of beside) path.oneway = way;
+    // a short link one can only leave by turning right round, against the flow it meets, is taken the other way
+    for (let round = 0; round < 3; round++) for (const path of this.paths) {
+      if (path.oneway || path.kind < 2 || path.kind > 6 || path.length > 120) continue;
+      const bad = [1, -1].filter(dir => { const out = this.exits(path, dir, true); return out.length && !out.some(o => o.on > UTURN); });
+      if (bad.length === 1) path.oneway = -bad[0];
+    }
+  }
+
+  /// The streets one can take at the end of `path`, gone along in the direction `dir`: { path, i, dir, on: 1 straight on … -1 right round }.
+  exits(path, dir, wide = false) {
+    const last = path.points.length - 1, end = dir > 0 ? last : 0, p = path.points[end], q = path.points[end - dir], l = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, out = [];
+    for (const { path: to, i } of this.nodes.get(node(p, path, end)) || []) {
+      if (to === path || !BUSY[to.kind] || (wide && to.kind < 2)) continue;
+      for (const d of [1, -1]) {
+        const a = to.points[i], b = to.points[i + d]; if (!b || (to.oneway && d !== to.oneway)) continue;
+        out.push({ path: to, i, dir: d, on: ((p[0] - q[0]) * (b[0] - a[0]) + (p[1] - q[1]) * (b[1] - a[1])) / l / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1) });
+      }
+    }
+    return out;
+  }
+
+  /// Once everyone has a place by chance: nobody drives up a one-way street, and only two wheels go into the narrow lanes.
+  /// The list keeps its length and its order, which the saved games count on: who finds no room is `gone`.
+  sort() {
+    const full = new Map();
+    for (const item of this.items) {
+      if (!item.cruise) continue;
+      const was = [item.kind, item.dir];
+      if (item.path.kind < 2) item.kind = SCOOTER;
+      if (item.path.oneway) { item.dir = item.path.oneway; (full.get(item.path) || full.set(item.path, []).get(item.path)).push(item); }
+      if (was[0] !== item.kind || was[1] !== item.dir) this.route(item);
+    }
+    for (const list of full.values()) {
+      list.sort((a, b) => (b.s - a.s) * a.dir); let edge = Infinity;
+      for (const item of list) {
+        const half = LENGTH[item.kind] / 2, run = item.dir > 0 ? item.s : item.path.length - item.s, at = Math.min(run, edge - half);
+        if (at < half) { item.gone = true; item.cruise = item.speed = 0; continue; }
+        item.s = item.dir > 0 ? at : item.path.length - at; edge = at - half - 3;
+      }
+    }
+  }
+
+  /// Vehicles parked where nobody has given them a place (`spot`, disorder.js): at the edge of their street, not on it.
+  /// `solid(x, z)`: whether a house stands there. One with no room is `gone`.
+  pull(solid) {
+    for (const item of this.items) {
+      if (item.cruise || item.speed || item.spot || item.gone || item.boat || item.free || !item.path || item.head || item.kind > SCOOTER) continue;
+      const { path } = item, long = LENGTH[item.kind] / 2, wide = GIRTH[item.kind]; let spot = null;
+      for (const move of [0, 9, -9, 20, -20]) for (const side of [Math.sign(item.side) || 1, -Math.sign(item.side) || -1]) {
+        const s = item.s + move; if (spot || s < 9 || s > path.length - 9) continue;                 // nobody parks in a junction
+        const [x0, z0] = along(path, s), a = along(path, s - 0.5), b = along(path, s + 0.5), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / l * item.dir, dz = (b[1] - a[1]) / l * item.dir;
+        const off = side * (WIDTH[path.kind] / 2 + wide + 0.35), x = x0 - dz * off, z = z0 + dx * off;
+        if ([[0, 0], [long, wide], [long, -wide], [-long, wide], [-long, -wide]].some(([u, v]) => solid(x + dx * u - dz * v, z + dz * u + dx * v))) continue;
+        spot = { x, z, dx, dz };
+      }
+      if (spot) item.spot = spot; else item.gone = true;
+    }
+  }
+
   /// Whether a street comes into the box `near`.
   passes(points) {
     const { minX, maxX, minZ, maxZ } = this.near; let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
@@ -205,8 +329,8 @@ export class Traffic {
       if ((KINDS[kind] === 'bus' || KINDS[kind] === 'decker') && path.kind < 3) kind = 0;
       const scale = KINDS[kind] === 'scooter' ? 0.96 + rnd() * 0.08 : 1;        // riders differ
       const cruise = SPEED[path.kind] * (0.8 + rnd() * 0.4);
-      this.items.push({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale,
-                        speed: cruise, cruise, side: 0, rgb: tint(kind) });
+      this.items.push(new Mover({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale,
+                        speed: cruise, cruise, side: 0, rgb: tint(kind) }));
     }
     this.spread();
     for (const item of this.items) if (item.cruise) this.route(item);
@@ -216,8 +340,8 @@ export class Traffic {
       const path = quiet.pick(n);
       let kind = choose();
       if (KINDS[kind] === 'bus' || KINDS[kind] === 'decker' || KINDS[kind] === 'taxi') kind = 0;
-      this.items.push({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale: 1,
-                        speed: 0, side: (WIDTH[2] / 2 - 1) * (rnd() < 0.5 ? 1 : -1), rgb: tint(kind) });
+      this.items.push(new Mover({ kind, path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1, scale: 1,
+                        speed: 0, side: (WIDTH[2] / 2 - 1) * (rnd() < 0.5 ? 1 : -1), rgb: tint(kind) }));
     }
 
     const near = path => {
@@ -233,9 +357,9 @@ export class Traffic {
       const path = walked.pick(n);
       const beside = path.kind >= 2 && path.kind <= 5 ? (WIDTH[path.kind] / 2 + 1.5) * (rnd() < 0.5 ? 1 : -1)
         : (rnd() - 0.5) * WIDTH[path.kind] * 0.8;
-      this.items.push({ kind: either(), path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1,
+      this.items.push(new Mover({ kind: either(), path, s: rnd() * path.length, dir: rnd() < 0.5 ? 1 : -1, seg: 1,
                         scale: 0.92 + rnd() * 0.16, speed: 0.9 + rnd() * 0.6, side: beside,
-                        rgb: COATS[Math.floor(rnd() * COATS.length)] });
+                        rgb: COATS[Math.floor(rnd() * COATS.length)] }));
     }
     this.trains();
     // the scramble crossing is never empty
@@ -280,9 +404,9 @@ export class Traffic {
       for (const candidate of spots) { spot = candidate; goal -= candidate.weight; if (goal <= 0) break; }
       const { path } = spot, kind = path.kind;
       const beside = kind >= 2 && kind <= 5 ? (WIDTH[kind] / 2 + 1.5) * (rnd() < 0.5 ? 1 : -1) : (rnd() - 0.5) * WIDTH[kind] * 0.8;
-      this.items.push({ kind: either(), path, s: spot.lo + rnd() * (spot.hi - spot.lo), dir: rnd() < 0.5 ? 1 : -1, seg: 1,
+      this.items.push(new Mover({ kind: either(), path, s: spot.lo + rnd() * (spot.hi - spot.lo), dir: rnd() < 0.5 ? 1 : -1, seg: 1,
                         scale: 0.92 + rnd() * 0.16, speed: 0.6 + rnd() * 0.7, side: beside, lo: spot.lo, hi: spot.hi, hot: true, place: place.name,
-                        rgb: COATS[Math.floor(rnd() * COATS.length)] });
+                        rgb: COATS[Math.floor(rnd() * COATS.length)] }));
     }
   }
 
@@ -343,23 +467,33 @@ export class Traffic {
   /// Another street through the junction at `end`, chosen by chance; none at a dead end.
   choose(item, end) {
     const key = node(item.path.points[end], item.path, end);
-    const options = [];
+    const options = [], drives = item.kind < PERSON;
     for (const { path, i } of this.nodes.get(key) || []) {
-      if (path === item.path || (item.kind < PERSON && !BUSY[path.kind])) continue;
+      if (path === item.path || (drives && !BUSY[path.kind])) continue;
       if (i < path.points.length - 1) options.push({ path, i, dir: 1 });
       if (i > 0) options.push({ path, i, dir: -1 });
     }
-    return options.length ? options[Math.floor(this.rnd() * options.length)] : null;
+    if (!options.length) return null;
+    const roll = this.rnd(); let open = options;
+    if (drives) {
+      const all = this.exits(item.path, end ? 1 : -1, item.kind !== SCOOTER), on = all.filter(o => o.on > UTURN); open = on.length ? on : all;
+    }
+    return open.length ? open[Math.floor(roll * open.length)] : null;
   }
 
   /// Where this vehicle goes when its street ends.
   route(item) {
-    item.next = this.choose(item, item.dir > 0 ? item.path.points.length - 1 : 0);
+    const { path } = item, end = item.dir > 0 ? path.points.length - 1 : 0;
+    item.next = this.choose(item, end);
+    if (item.next || !path.oneway) return;                            // one does not turn back up a one-way street: across to its other half, or in again at the far end
+    const { twin } = path, [x, z] = path.points[end], from = q => (q.oneway > 0 ? 0 : q.points.length - 1), away = q => Math.hypot(q.points[from(q)][0] - x, q.points[from(q)][1] - z);
+    const to = twin?.oneway && away(twin) < 40 ? twin : path; item.next = { path: to, i: from(to), dir: to.oneway };
   }
 
   /// Every vehicle's speed for the next moment: its own, unless the one ahead or a red signal says less.
   drive(dt) {
     const lanes = this.touched;
+    this.sense?.look(dt);
     for (const item of this.items) {
       if (!item.cruise || item.spot) continue;                         // `spot`: the story has it out of its lane (streetlife.js)
       const lane = item.dir > 0 ? (item.path.fwd || (item.path.fwd = [])) : (item.path.rev || (item.path.rev = []));
@@ -371,27 +505,33 @@ export class Traffic {
       const forward = lane[0].dir > 0;
       for (let k = 0; k < lane.length; k++) {
         const item = lane[k];
-        let target = item.cruise, lead = lane[forward ? k + 1 : k - 1], gap;
+        let target = item.cruise, lead = lane[forward ? k + 1 : k - 1], gap, beyond = false;
         if (lead) gap = Math.abs(lead.s - item.s);
         else if (item.next && (item.dir > 0 ? item.path.length - item.s : item.s) < 45) {      // nobody ahead on this street: look into the next
           const { path, i, dir } = item.next, ahead = (dir > 0 ? path.fwd : path.rev) || [], entry = path.at[i];
           const left = item.dir > 0 ? item.path.length - item.s : item.s;
           for (let n = 0; n < ahead.length; n++) {
             const other = ahead[dir > 0 ? n : ahead.length - 1 - n];
-            if (dir > 0 ? other.s >= entry - 1 : other.s <= entry + 1) { lead = other; gap = left + Math.abs(other.s - entry); break; }
+            if (dir > 0 ? other.s >= entry - 1 : other.s <= entry + 1) { lead = other; gap = left + Math.abs(other.s - entry); beyond = true; break; }
           }
         }
         // keep a second and a bit behind the one ahead, and two metres when it stops
-        if (lead) target = Math.min(target, Math.max(0, (gap - (LENGTH[lead.kind] + LENGTH[item.kind]) / 2 - 2) / 1.3));
+        if (beyond && this.sense && item.speed < 0.05 && lead.speed < 0.05) {         // the first of a line, and the street it wants is full: it takes another, so that a ring of streets never locks
+          item.stood = (item.stood || 0) + dt;
+          if (item.stood > 3) { item.tries = (item.tries || 0) + 1; item.stood = 1; if (item.tries > 3) { item.tries = 0; item.slips = this.time + 3; } else this.route(item); }
+        } else if (item.speed > 1) item.stood = item.tries = 0;
+        if (lead && !(beyond && item.slips > this.time)) { const close = beyond && item.through > this.time; target = Math.min(target, Math.max(0, (gap - (LENGTH[lead.kind] + LENGTH[item.kind]) / 2 - (close ? 0.4 : 2)) / (close ? 0.7 : 1.3))); }
         if (item.path.stops) target = Math.min(target, this.obey(item));
         if (item.hold || item.wait > this.time) target = 0;
         let brakes = 6;
         if (this.walker) {
           const free = this.spare(item);
-          if (free < target) { target = free; brakes = 9; }
+          item.saw = free < target ? (item.saw || 0) + dt : 0;
+          if (free < target && (item.saw > LAG || item.speed < 1)) { target = free; brakes = 8; }
           item.kept = free === 0 && item.speed < 0.3 ? (item.kept || 0) + dt : 0;
           if (item.kept > 3) { this.calls = true; item.kept = -7; }    // a short horn, and again if nothing moves
         }
+        if (item.minded && !item.free) target = Math.min(target, this.sense.cap(item, dt));       // near the visitor, whatever else is in the way (priority.js)
         const change = target - item.speed;
         item.speed += change > 0 ? Math.min(change, 2.5 * dt) : Math.max(change, -brakes * dt);
         if (item.speed < 0.05 && target < 0.05) item.speed = 0;
@@ -464,9 +604,20 @@ export class Traffic {
         const before = close ? -(rx * item.hx + rz * item.hz) : 1e9, off = close ? Math.abs(-rx * item.hz + rz * item.hx) : 1e9;
         const near = before > 0 && before < 11 && off < 1 + v.wide;
         item.waited = near ? (item.waited || 0) + dt : 0;
-        item.hold = near && item.waited < 10;
+        item.hold = near && item.waited < 10 && !this.sense;           // priority.js knows every vehicle of the story
       }
     }
+  }
+
+  /// Four wheels do not turn on the spot: the front goes along the street, the back follows it round the corner. { x, z, dx, dz }.
+  tow(item, x, z, dx, dz) {
+    const long = LENGTH[item.kind] * 0.56, t = item.towed, fx = x + dx * long / 2, fz = z + dz * long / 2, dt = t ? this.time - t.at : 9;
+    if (!t || dt > 0.6 || Math.hypot(fx - t.fx, fz - t.fz) > 7) return Object.assign(item.towed = { at: this.time, fx, fz, bx: x - dx * long / 2, bz: z - dz * long / 2 }, { x, z, dx, dz });
+    const gx = fx - t.fx, gz = fz - t.fz, far = Math.hypot(gx, gz), go = Math.min(1, (item.speed * 1.5 + 0.1) * dt / (far || 1));
+    t.at = this.time; t.fx += gx * go; t.fz += gz * go;
+    const rx = t.fx - t.bx, rz = t.fz - t.bz, l = Math.hypot(rx, rz) || 1;
+    t.dx = rx / l; t.dz = rz / l; t.bx = t.fx - t.dx * long; t.bz = t.fz - t.dz * long; t.x = (t.fx + t.bx) / 2; t.z = (t.fz + t.bz) / 2;
+    return t;
   }
 
   step(dt, planes = this.lastPlanes, budget = this.lastBudget) {
@@ -547,7 +698,10 @@ export class Traffic {
         let off = item.head ? (item.path.double ? side * 1.9 : 0)
           : isPerson(item.kind) || !item.speed && !item.cruise ? item.side : side * WIDTH[item.path.kind] * (KINDS[item.kind] === 'scooter' ? 0.3 : 0.23);
         if (this.keep) off = this.keep(item, x, z, -dz, dx, off, isPerson(item.kind));       // the story: on the road as it is drawn (field.js), out of the houses
+        if (item.swerve) off += item.swerve;
+        item.off = off;
         x -= dz * off; z += dx * off;
+        if (item.minded && item.cruise) { const t = this.tow(item, x, z, dx, dz); ({ x, z, dx, dz } = t); } else item.towed = null;
         y = (this.ground ? this.ground(x, z) : 0) + up;
       }
       if (item.ox || item.oz) { x += item.ox; z += item.oz; }          // stepping aside

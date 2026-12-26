@@ -113,6 +113,17 @@
   met under their real first name; no kulkul for what one did not do; Buzz's nationality is never said.
 - How strangers take being brushed, run into or barred is in `manners.js` (a temper, a feeling that passes, a memory of what one did);
   `crowd.js` makes them stop before one and step round. Bonds that last are in `bonds.js` (`d`: the last thing that mattered).
+- Shocks on the road, four modules under `web/island/js/`. `impact.js` (pure numbers): whether two outlines touch, how fast they close in,
+  what that does (`weigh`: 0 nothing, 1 jostled, 2 down, 3 badly) and how long one is down. `falls.js`: the postures of a fall, by the way one was pushed;
+  `grounded()` lays the body on the ground from its lowest part. `accident.js`: the visitor struck on foot, thrown off a scooter, shaken at
+  a wheel; the shove, the card `#story-shock`, the lost colour (`renderer.pall`, level 3 only, never with fewer effects on), up again on ground one can
+  stand on. Only the visitor is ever hurt, nobody dies, no blood, and no kulkul for an accident.
+- Who gives way is `priority.js`, for the traffic within 105 m of the visitor (`traffic.sense`): one waits at a crossing, what stands in the road is passed on
+  the free side, people are never driven into. It must not lock a town: whoever has waited `PATIENCE` seconds (less in thick traffic) is let in,
+  and the first of a blocked line picks another street. After changing it, run a busy corner for two minutes of its own time and look at the longest stop, not only at the contacts.
+  What is remembered about a vehicle or a passer-by is a named field of `Mover` (`traffic.js`), never added on the way: objects of many shapes slow every loop over them.
+  In `traffic.js`, `halves()` finds the wide streets mapped as two lines (one way each) and `pull()` puts parked vehicles at the edge of the road.
+  Suite: `node tools/story-accident.mjs web/island`.
 - Singing is in `song.js`: from the menu of moves or at a spot whose `acts` has `sing`. Words and tunes were written for the
   game, the browser makes the voice, and the visitor's microphone is never opened for it.
 - The Island Story's interface is one root, `#story-hud`: `web/island/js/hud.js` says what shows and when, `minimap.js`

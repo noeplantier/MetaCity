@@ -83,7 +83,7 @@ export class Wellbeing {
     Object.assign(s, { health: 34, food: Math.max(s.food, 38), water: Math.max(s.water, 46), tired: Math.min(s.tired, 55) });
     this.pause = null;
     if (this.story.city.gym.now) this.story.city.gym.reset();
-    this.story.drunk.faint(this.said.water === 2 ? 'soif' : 'faible');
+    this.story.drunk.faint(this.story.accident?.fresh ? 'choc' : this.said.water === 2 ? 'soif' : 'faible');
   }
 
   /// The picture answers to the body: once its build has moved by a visible step, it is made anew.

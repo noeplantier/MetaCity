@@ -13,6 +13,8 @@ import { rp } from './economy.js';
 import { LEFT, NAMES, TURN, dressTraffic, fit, typeOf } from './riding.js';
 import { named } from './town.js';
 import { HOME, called } from './quarters.js';
+import { Priority } from './priority.js';
+import { touch } from './impact.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -132,8 +134,8 @@ function sail(m, k, input, env) {
 /// Takes the new place if it is free. Otherwise slides along what is in the way when it was met at a slant, and else
 /// gives back a fifth of the speed, with the throttle cut for a quarter of a second so that nothing shivers.
 function move(m, x, z, h, env) {
-  const old = outline(m.type, m.x, m.z, m.h, m.half);
-  const free = (px, pz, ph) => outline(m.type, px, pz, ph, m.half).every((p, i) => !env.solid(p[0], p[1]) || env.solid(old[i][0], old[i][1]));       // what already stands inside may leave
+  const old = outline(m.type, m.x, m.z, m.h, m.half); let met = null;
+  const free = (px, pz, ph) => outline(m.type, px, pz, ph, m.half).every((p, i) => { if (!env.solid(p[0], p[1]) || env.solid(old[i][0], old[i][1])) return true; met ||= p; return false; });       // what already stands inside may leave
   if (free(x, z, h)) { m.x = x; m.z = z; m.h = h; return; }
   const dx = x - m.x, dz = z - m.z, along = Math.hypot(dx, dz) || 1;
   if (Math.abs(m.v) > 0.6) {
@@ -146,7 +148,8 @@ function move(m, x, z, h, env) {
     }
   }
   m.hit = Math.abs(m.v);
-  m.knock = Math.max(m.knock || 0, m.hit);                             // kept until someone reads it
+  if (!m.struck || Math.abs(m.v) > Math.abs(m.struck.v)) m.struck = { at: met, v: m.v, vx: Math.sin(m.h) * m.v + Math.cos(m.h) * m.u, vz: Math.sin(m.h) * m.u - Math.cos(m.h) * m.v };       // where, and how fast: kept until someone reads it
+  m.knock = Math.max(m.knock || 0, m.hit);
   m.v = m.hit > 1.2 ? -m.v * 0.2 : 0;
   m.u = 0;
   m.stun = m.hit > 1.2 ? 0.25 : 0.35;
@@ -217,6 +220,8 @@ export class Drive {
       if (PROPS[p.model]) this.add(p.id, { m: Object.assign(machine(PROPS[p.model], p.x, p.z, (p.yaw || 0) + Math.PI), fit(typeOf(LEFT[p.model], +p.id.slice(1)))), accent: p.accent, prop: p });
     }
     dressTraffic(this.traffic);
+    this.rolling = [];                                                // the traffic within reach, as boxes: nobody walks or drives through it
+    if (this.traffic && story.accident !== null) this.traffic.sense = new Priority(this.traffic, { at: () => story.s, folk: (x, z, r) => story.accident?.folk(x, z, r) || [], fleet: () => story.accident?.fleet() || [], open: (x, z) => story.accident?.open(x, z) ?? true });
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
     this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
@@ -356,8 +361,13 @@ export class Drive {
       if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
       return s.coast.pier(x, z, 2.6) || s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
     }
-    if (!s.land(x, z) || s.w.room?.(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || this.temple(x, z) < 0 || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1)) return true;
-    return this.around.some(o => o.long && Math.abs((x - o.x) * o.hx + (z - o.z) * o.hz) < o.long && Math.abs(-(x - o.x) * o.hz + (z - o.z) * o.hx) < 0.95);
+    return !s.land(x, z) || this.temple(x, z) < 0 || this.stands(x, z);
+  }
+
+  /// Something one sees stands there, that a vehicle can run into: not the edge of a temple's ground, nor of the land, where it only stops.
+  stands(x, z) {
+    const s = this.story;
+    return !!s.w.room?.(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1) || this.rolling.some(b => touch(b, x, z, 0.08));
   }
 
   /// Does a vehicle stand at (x, z), left by someone or part of the scenery? Whoever is already against it may walk away.
@@ -371,6 +381,7 @@ export class Drive {
       return was >= room || Math.hypot(x - m.x, z - m.z) < Math.hypot(fromX - m.x, fromZ - m.z);
     };
     for (const v of this.fleet.values()) if (v !== this.riding && against(v.m)) return true;
+    for (const b of this.rolling) { const hit = touch(b, x, z, room); if (hit && (fromX === undefined || hit.deep > (touch(b, fromX, fromZ, room)?.deep || 0))) return true; }
     return this.lots.some(lot => !lot.item.free && !this.fleet.has(lot.id) && lot.item.px !== undefined && Math.abs(lot.item.px - x) < 6 && Math.abs(lot.item.pz - z) < 6 && against(this.lotMachine(lot)));
   }
 
@@ -396,7 +407,7 @@ export class Drive {
 
   /// The closest vehicle one could take from here, with how far its side is.
   offer() {
-    if (this.riding || this.moment) return null;
+    if (this.riding || this.moment || this.story.drunk?.down) return null;
     const { x, z } = this.story.s;
     let best = null, nearest = NEAR;
     const look = (m, found) => { const d = Math.hypot(m.x - x, m.z - z) < 9 ? gap(m, x, z) : 99; if (d < nearest) { nearest = d; best = found; } };
@@ -480,14 +491,15 @@ export class Drive {
   }
 
   /// Off the saddle: the rider beside it, the scooter on its side until someone picks it up.
-  tumble() {
+  /// `how`: a shock did it (accident.js), which then says what follows.
+  tumble(how = null) {
     const { m } = this.riding, s = this.story, side = m.roll < 0 ? -1 : 1, to = this.beside();
     if (to) [s.s.x, s.s.z] = to;
     Object.assign(m, { v: 0, u: 0, steer: 0, stun: 0, skid: 0, fell: false, roll: 1.32 * side, pitch: 0, y: 0.24, down: true });
     this.riding = this.moment = null;
     this.leaving = false;
     this.dash();
-    s.drunk.crashed(m, to && (to[0] - m.x) * Math.cos(m.h) + (to[1] - m.z) * Math.sin(m.h) < 0 ? -1 : 1);        // away from the scooter, not onto it
+    if (!how) s.drunk.crashed(m, to && (to[0] - m.x) * Math.cos(m.h) + (to[1] - m.z) * Math.sin(m.h) < 0 ? -1 : 1);        // away from the scooter, not onto it
   }
 
   /// Who sells petrol here, for what floats or for the rest: near enough to `m`, or wherever they are.
@@ -524,10 +536,12 @@ export class Drive {
     v.m.b = s.drunk.b;
     advance(v.m, dt, input, this.env);
     if (v.m.fell) { this.tumble(); return true; }
+    const { struck } = v.m; v.m.struck = null;
+    if (struck?.at && s.accident && !TYPES[v.m.type].boat && this.temple(...struck.at) >= 0 && this.stands(...struck.at) && s.accident.ridden(v, struck, s.accident.against(v.m, struck.at)) && !this.riding) return true;
     if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'Tu conduis ivre : arrête-toi');
     if (this.leaving && Math.abs(v.m.v) < 0.5) this.alight();
     if (this.refused && input.go) this.forbid();
-    if (v.m.knock > 5 || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Choc : va moins vite' : 'Tu frôles les gens : ralentis');
+    if ((v.m.knock > 5 && !s.accident) || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Choc : va moins vite' : 'Tu frôles les gens : ralentis');
     v.m.knock = this.scare = 0;
     if (TYPES[v.m.type].tank && v.m.fuel <= 0 && input.go && s.now - this.saidAt > 9000) {
       this.saidAt = s.now;
@@ -565,6 +579,7 @@ export class Drive {
     const s = this.story, m = this.riding?.m, { x, z } = m || s.s, list = this.around = [];
     if (this.traffic) {                                              // on foot one is seen too: the traffic stops, and lets one know
       this.traffic.walker = m || s.city?.aboard || !s.settled ? null : s.s;
+      this.rolling = (this.traffic.sense?.wheels || []).filter(i => i.box && !i.free && !i.gone && Math.abs(i.px - x) < 14 && Math.abs(i.pz - z) < 14).map(i => i.box);
       if (this.traffic.calls) { this.traffic.calls = false; s.sound?.play?.('horn'); }
     }
     if (!m && ![...this.fleet.values()].some(v => v.item?.free)) { if (this.kept) { this.kept = false; this.traffic?.yieldTo(null, dt); } }

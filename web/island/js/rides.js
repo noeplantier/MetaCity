@@ -330,9 +330,9 @@ export class Rides {
   pass(item, dt) {
     const h = Math.atan2(item.hx, -item.hz), two = !!SCOOTERS[item.look], moving = !!(item.cruise || item.speed), seed = chance(item.n, 5);
     if (!moving) { this.park({ name: item.look, x: item.px, y: item.py, z: item.pz, h, paint: item.rgb, seed }); return; }
-    const off = item.seenH === undefined ? 0 : wrap(h - item.seenH), step = Math.abs(off) > 2.4 ? off : off * Math.min(1, dt * 5);
+    const off = item.seenH === undefined ? 0 : wrap(h - item.seenH), step = Math.abs(off) > 2.4 || item.towed ? off : off * Math.min(1, dt * 5);       // near by the traffic turns them itself, wheel after wheel
     item.seenH = item.seenH === undefined ? h : item.seenH + step;
-    const rate = dt > 0 ? step / dt : 0, lean = two ? Math.max(-0.45, Math.min(0.45, Math.atan(rate * item.speed / 9.81))) : 0, turn = Math.max(-0.35, Math.min(0.35, off * 0.5));
+    const rate = dt > 0 && Math.abs(step) < 1 ? step / dt : 0, lean = two ? Math.max(-0.45, Math.min(0.45, Math.atan(rate * item.speed / 9.81))) : 0, turn = Math.max(-0.35, Math.min(0.35, item.towed ? Math.atan(2.4 * rate / Math.max(1.5, item.speed)) : off * 0.5));
     item.lean = (item.lean || 0) + (lean - (item.lean || 0)) * Math.min(1, dt * 6);
     item.turned = ((item.turned || 0) + item.speed * dt / MODELS[item.look].hubs[1]) % (TAU * 60);
     const at = { x: item.px, y: item.py, z: item.pz, h: item.seenH, roll: item.lean, seed };
