@@ -31,6 +31,7 @@
     </symbol>
   </svg>
   <canvas id="view" aria-label="Le monde du jeu. Glisser pour tourner la vue, pincer pour zoomer."></canvas>
+  <canvas id="story-melt" aria-hidden="true" hidden></canvas>
 
   <div id="sticks">
     <div id="stick-left" class="stick panel" role="application" aria-label="Marcher et courir"><i></i></div>
@@ -164,11 +165,12 @@
 
   <div id="story-atlas" role="dialog" aria-modal="true" aria-labelledby="atlas-title" hidden>
     <div id="atlas-panel">
-      <canvas id="atlas-canvas" aria-label="Carte de la ville : touche un repère pour le choisir"></canvas>
+      <canvas id="atlas-canvas" aria-label="Carte de Bali : touche un repère ou n’importe quel endroit pour y aller"></canvas>
       <div id="atlas-head">
         <p id="atlas-name"><svg class="mc-mark" aria-hidden="true"><use href="#mc-mark"/></svg><span><b id="atlas-title">Carte</b><small id="atlas-town"></small></span></p>
         <div id="atlas-legend" role="group" aria-label="Afficher sur la carte">
           <button data-kind="quest" aria-pressed="true"><i></i>Missions</button>
+          <button data-kind="town" aria-pressed="true"><i></i>Villes</button>
           <button data-kind="place" aria-pressed="true"><i></i>Lieux</button>
           <button data-kind="shop" aria-pressed="true"><i></i>Commerces</button>
           <button data-kind="act" aria-pressed="true"><i></i>Activités</button>
@@ -188,6 +190,7 @@
           <p id="atlas-card-reward" hidden></p>
           <div id="atlas-trip" hidden></div>
           <div>
+            <button id="atlas-ride" hidden>Y aller en bemo</button>
             <button id="atlas-go"></button>
             <button id="atlas-unpin" hidden>Retirer le repère</button>
           </div>
@@ -196,6 +199,7 @@
       <div id="atlas-zoom">
         <button id="atlas-plus" aria-label="Zoomer">+</button>
         <button id="atlas-minus" aria-label="Dézoomer">−</button>
+        <button id="atlas-all" aria-label="Voir tout Bali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 9.500C5 6.500 8 7.500 10.500 6.500S16 4 18.500 7s2.500 5 0 6.500-4 .500-5.500 2 .500 4-1.500 4-1-3-3-4.500-6-2-6-5.500Z"/></svg></button>
         <button id="atlas-me" aria-label="Me centrer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
       </div>
       <p id="atlas-scale"><i></i><span></span><small>© OpenStreetMap</small></p>

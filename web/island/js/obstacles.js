@@ -2,9 +2,9 @@
 // None of it is listed by hand. Each shape's own triangles say where it stands, between the knee and the head, as a few
 // boxes; its copies are then turned and stretched as the shaders do. What is drawn is what stops you.
 
+import { fineShapes } from './refine.js';            // before stock.js: they ask for one another, and this is the end to begin with
 import { STOCK } from './stock.js';
 import { islandShapes } from './island.js';
-import { fineShapes } from './refine.js';
 import { KIND_OF } from './wild.js';
 import { FLAT, wareShapes } from './streetware.js';
 

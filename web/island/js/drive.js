@@ -12,6 +12,7 @@ import { CADENCE, SADDLE, bicycle } from './bicycle.js';
 import { rp } from './economy.js';
 import { LEFT, NAMES, TURN, dressTraffic, fit, typeOf } from './riding.js';
 import { named } from './town.js';
+import { HOME, called } from './quarters.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -153,6 +154,7 @@ function move(m, x, z, h, env) {
 
 // ------------------------------------------------------------------------------------------------ in the town
 
+const LEFT_ABOUT = 16;                                                // how many of the things one left about are remembered
 const AWAY = 1e6;                                                     // metres: where what went to another quarter stands
 const NEAR = 2;                                                       // metres from its side: close enough to get on
 const MOUNT = 620;                                                    // milliseconds to get on or off
@@ -177,11 +179,30 @@ const reachTo = (ax, az, bx, bz, x, z) => {
   return Math.hypot(x - ax - dx * t, z - az - dz * t);
 };
 
+/// The streets in cells of 16 m, to know what is under the wheels.
+export function pave(traffic) {
+  const cells = new Map();
+  for (const path of traffic?.paths || []) {
+    if (path.kind === RAILWAY || path.lift) continue;
+    const half = WIDTH[path.kind] / 2 + 0.4;
+    for (let i = 1; i < path.points.length; i++) {
+      const [ax, az] = path.points[i - 1], [bx, bz] = path.points[i], seg = [ax, az, bx, bz, half];
+      for (let cx = Math.floor((Math.min(ax, bx) - half) / 16); cx <= Math.floor((Math.max(ax, bx) + half) / 16); cx++)
+        for (let cz = Math.floor((Math.min(az, bz) - half) / 16); cz <= Math.floor((Math.max(az, bz) + half) / 16); cz++) {
+          const key = cx * 100000 + cz;
+          (cells.get(key) || cells.set(key, []).get(key)).push(seg);
+        }
+    }
+  }
+  return cells;
+}
+
 /// The four scooters one may buy (scooters.js draws them).
 export const LOOKS = ['flat', 'city', 'sharp', 'touring'];
 
 export class Drive {
-  constructor(story) {
+  /// `roads`: its streets in cells, when they were laid out before (pave).
+  constructor(story, roads = null) {
     this.story = story;
     this.traffic = story.w.traffic;
     this.riding = null;                                               // the vehicle one is on
@@ -197,7 +218,7 @@ export class Drive {
     }
     dressTraffic(this.traffic);
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
-    this.roads = this.pave();
+    this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.env = { solid: (x, z) => this.solid(x, z), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
     const { moto } = story.s.city || {};
@@ -240,10 +261,22 @@ export class Drive {
     return on || Object.keys(at).length || this.paid.size ? { on, at, street: this.street, ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
   }
 
+  /// What was moved here, as things from elsewhere: the next ground has other vehicles standing about, and one's own stay where one left them.
+  uproot() {
+    const kept = this.dump(); if (!kept) return null;
+    const { town } = this.story, name = id => called(id, town.id, HOME, this.fleet.get(id).home), at = {}, guests = {};
+    for (const [id, place] of Object.entries(kept.at).sort(([a], [b]) => (a === 'mine') - (b === 'mine')).slice(-LEFT_ABOUT)) {
+      const { m, accent, guest } = this.fleet.get(id), look = guest ? guest.look : m.look; at[name(id)] = place;
+      if (id !== 'mine') guests[name(id)] = guest || { type: m.type, ...(look ? { look } : {}), accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#8a8f94' };
+    }
+    if (kept.on && !at[name(kept.on)]) return { ...kept, on: null };
+    return { on: kept.on && name(kept.on), at, guests };
+  }
+
   restore(saved) {
     if (!saved || typeof saved !== 'object') return;
     for (const [id, g] of Object.entries(saved.guests || {})) {
-      const type = g && Object.hasOwn(TYPES, g.type) && !TYPES[g.type].boat && g.type, place = saved.at?.[id];
+      const type = g && Object.hasOwn(TYPES, g.type) && g.type, place = saved.at?.[id];
       if (!type || !/^#[0-9a-f]{6}$/i.test(g.accent) || !Array.isArray(place) || !place.every(Number.isFinite)) continue;
       this.add(id, { m: Object.assign(machine(type, ...place), Object.hasOwn(NAMES, g.look || '') ? fit(g.look) : null), accent: g.accent, loose: true, guest: { type, ...(g.look ? { look: g.look } : {}), accent: g.accent } });
     }
@@ -263,9 +296,25 @@ export class Drive {
 
   /// What one drives goes off to another quarter with its rider: here it is out of sight until it comes back.
   send(v) {
-    this.riding = this.moment = null; this.leaving = false;
+    if (this.riding === v) { this.riding = this.moment = null; this.leaving = false; }
     if (v.id === 'mine' || v.guest) this.fleet.delete(v.id); else Object.assign(v.m, { x: AWAY, z: AWAY, v: 0, u: 0 });
     this.dash();
+  }
+
+  /// What goes along to another town: the vehicle one drives, and those one left within `reach` metres. Here they are gone;
+  /// there they come as { at, guests, on }, like a saved fleet.
+  along(to, reach = 260) {
+    const { s, town } = this.story, kept = this.dump(), at = {}, guests = {}; let on = null;
+    for (const [id, v] of [...this.fleet]) {
+      const ridden = v === this.riding, { m, accent, guest } = v, look = guest ? guest.look : m.look;
+      if (!ridden && (!kept?.at[id] || Math.hypot(m.x - s.x, m.z - s.z) > reach)) continue;
+      const name = called(id, town.id, to, v.home); at[name] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
+      if (name.includes(':')) guests[name] = guest || { type: m.type, ...(look ? { look } : {}), accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#8a8f94' };
+      if (id === 'mine') s.city.moto.in = to;
+      if (ridden) on = name;
+      this.send(v);
+    }
+    return { at, guests, on };
   }
 
   /// Everything back where it stood, with a full tank.
@@ -277,24 +326,6 @@ export class Drive {
   }
 
   // ------------------------------------------------------------------------------ what the town is made of
-
-  /// The streets in cells of 16 m, to know what is under the wheels.
-  pave() {
-    const cells = new Map();
-    for (const path of this.traffic?.paths || []) {
-      if (path.kind === RAILWAY || path.lift) continue;
-      const half = WIDTH[path.kind] / 2 + 0.4;
-      for (let i = 1; i < path.points.length; i++) {
-        const [ax, az] = path.points[i - 1], [bx, bz] = path.points[i], seg = [ax, az, bx, bz, half];
-        for (let cx = Math.floor((Math.min(ax, bx) - half) / 16); cx <= Math.floor((Math.max(ax, bx) + half) / 16); cx++)
-          for (let cz = Math.floor((Math.min(az, bz) - half) / 16); cz <= Math.floor((Math.max(az, bz) + half) / 16); cz++) {
-            const key = cx * 100000 + cz;
-            (cells.get(key) || cells.set(key, []).get(key)).push(seg);
-          }
-      }
-    }
-    return cells;
-  }
 
   grip(x, z) {
     const near = this.roads.get(Math.floor(x / 16) * 100000 + Math.floor(z / 16));
@@ -384,7 +415,7 @@ export class Drive {
     return Object.assign(machine(PARKED[KINDS[item.kind]], at[0], at[1], Math.atan2(at[2], -at[3])), fit(item.look));
   }
 
-  fromLot(lot) { return this.fleet.get(lot.id) || this.add(lot.id, { m: this.lotMachine(lot), item: lot.item }); }
+  fromLot(lot) { return this.fleet.get(lot.id) || this.add(lot.id, { m: this.lotMachine(lot), item: lot.item, accent: lot.item.rgb && '#' + lot.item.rgb.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('') }); }       // its colour goes along where the traffic does not
 
   /// Out of the scenery or of the parked traffic, into the visitor's hands.
   take(v) {
@@ -420,6 +451,9 @@ export class Drive {
     if (!this.riding || this.moment) return;
     this.leaving = true;
   }
+
+  /// Off it at once: it stays where it is, one goes elsewhere.
+  park() { if (!this.riding) return; Object.assign(this.riding.m, { v: 0, u: 0 }); this.riding = this.moment = null; this.leaving = false; this.dash(); }
 
   /// The first free spot beside the vehicle, or null.
   beside() {

@@ -176,7 +176,7 @@ try {
   const end = await state();
   check('the three paid errands paid, the four others did not', end.purse.rp === 225000 && end.purse.log.length === 3, 'Rp ' + end.purse.rp);
   check('seven of seven: free walk, gauges within 0..100', end.quest === null && end.done.length === 7 && end.gauges.every(g => g >= 0 && g <= 100), JSON.stringify([end.done.length, end.gauges]));
-  check('the save is one entry per town', await t.run('(() => { const a = JSON.parse(localStorage.getItem("mc-story-v2")); return a.v === 2 && Object.keys(a.towns).join() === "Canggu"; })()'));
+  check('the save is one life for all of Bali, and what belongs to the town', await t.run('(() => { const { v, towns } = JSON.parse(localStorage.getItem("mc-story-v2")); return v === 2 && Object.keys(towns).sort().join() === "Bali,Canggu" && !!towns.Bali.purse && !towns.Canggu.purse && towns.Canggu.done.length === 7; })()'));
   check('HUD says free walk', await t.run('document.getElementById("story-quest").textContent') === 'Balade libre');
   await t.shot('story-shots/play-finished.png');
   await t.run('__story.save()');

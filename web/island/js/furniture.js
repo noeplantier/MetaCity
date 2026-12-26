@@ -12,7 +12,7 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
   const drawn = [];                                  // with `posts`: each tile drawn in, and where it stood before, to find what is in the way
   const signals = [];
   const info = { seed: 0, style: 0, flags: 0 };
-  const rnd = random(4177);
+  const rnd = dice(4177);                                    // country.js
   const pick = list => list[Math.floor(rnd() * list.length)];
 
   const settle = () => { for (const [mesh, from] of drawn.splice(0)) feet(mesh, from, posts); };
@@ -198,6 +198,7 @@ function furnish(tiles, tileAt, roads, junctions, free, ground, city, kit) {
   let docks = 0;
   for (const r of roads) {
     if (r.kind < (bali ? 1 : 2) || r.kind > 5) continue;
+    rnd.on(r.key || 0);
     let carry = 8 + rnd() * 20, side = rnd() < 0.5 ? 1 : -1;
     for (let i = 0; i + 1 < r.points.length && count < 700; i++) {
       const a = r.points[i], b = r.points[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);

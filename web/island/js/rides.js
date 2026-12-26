@@ -237,7 +237,7 @@ export class Rides {
     this.asked = new Set();
     this.list = [];
     this.ready = false;                                                 // until every type is there from afar, the older shapes stay
-    this.adopt();
+    renderer.lasting = true; this.adopt(); renderer.lasting = false;
     renderer.rides = this;
     Promise.all(NAMES_3D.map(name => this.ask(name, 2))).then(() => { this.ready = true; NAMES_3D.forEach(name => this.ask(name, 1)); });
   }
@@ -279,7 +279,7 @@ export class Rides {
   upload({ vertices, index }) {
     const gl = this.renderer.gl, vao = gl.createVertexArray(), data = gl.createBuffer(), small = vertices.length / 24 < 65536;
     gl.bindVertexArray(vao);
-    this.renderer.buffer(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+    this.renderer.lasting = true; this.renderer.buffer(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW); this.renderer.lasting = false;
     for (const [at, size, type, normalized, offset] of [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [2, 3, gl.UNSIGNED_BYTE, true, 16], [3, 3, gl.UNSIGNED_BYTE, false, 19]]) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, type, normalized, 24, offset); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, small ? new Uint16Array(index) : index, gl.STATIC_DRAW);
@@ -388,9 +388,9 @@ export class Rides {
       gl.depthMask(true);
       renderer.stats.draws++; renderer.stats.tris += under.length / 3;
     }
-    const cast = renderer.programs.rideCast, depth = gl.getParameter(gl.DEPTH_FUNC), box = gl.getParameter(gl.VIEWPORT);
+    const cast = renderer.programs.rideCast;
     gl.useProgram(cast.program);
-    gl.uniform2f(cast.at('uPixels'), box[2], box[3]);
+    gl.uniform2f(cast.at('uPixels'), renderer.pane.wide, renderer.pane.tall);
     gl.uniformMatrix4fv(cast.at('uViewProj'), false, frame.viewProj);
     gl.uniform3fv(cast.at('uSun'), renderer.scene.sun);
     gl.uniform1f(cast.at('uDark'), renderer.evening ? 0.16 : 0.32);
@@ -407,7 +407,7 @@ export class Rides {
       gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, s.n);
       renderer.stats.draws++; renderer.stats.tris += m.count / 3 * s.n;
     }
-    gl.depthFunc(depth);
+    gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
     gl.bindVertexArray(null);
   }

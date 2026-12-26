@@ -3,15 +3,15 @@
 // fields (renderer.js, RICELIB), and bends away from whoever walks through it.
 // It also draws the map those rules need: where the sand and the streets are (roads.js), and how far out the sea is.
 
-import { COMMON, RICELIB } from './renderer.js';
-import { MAP, mapBox, roadMap, decode } from './roads.js';
+import { COMMON, RICELIB, SKY_VS } from './renderer.js';
+import { MAP, mapBox, roadMap, stations, decode } from './roads.js';
 import { KINDS } from './traffic.js';
 import { FAR_STEP } from './coast.js';
 
 const SCOOTER = KINDS.indexOf('scooter');
 
 const SIZE = MAP;
-export const LAND = 20, FAR_OUT = 235, STRAND = 7;     // the sea's distance is written from 20 m inland to 235 m out, a metre a step; the strand: the last metres before it
+export const LAND = 20, FAR_OUT = 235;                 // the sea's distance is written from 20 m inland to 235 m out, a metre a step
 
 const MAP_VS = `#version 300 es
 layout(location = 0) in vec3 aPos;
@@ -28,6 +28,40 @@ precision mediump float;
 flat in float vBare;
 out vec4 outColor;
 void main() { outColor = vec4(vBare, 0.0, 0.0, 1.0); }`;
+const OVER_FS = `#version 300 es
+precision mediump float;
+uniform mediump sampler2D uSource;
+out vec4 outColor;
+void main() { outColor = texelFetch(uSource, ivec2(gl_FragCoord.xy), 0); }`;
+const GREEN_FS = `#version 300 es
+precision mediump float;
+uniform mediump sampler2D uSource;
+out vec4 outColor;
+void main() {
+  float least = 1.0; ivec2 at = ivec2(gl_FragCoord.xy) * 8;
+  for (int i = 0; i < 64; i++) least = min(least, texelFetch(uSource, at + ivec2(i % 8, i / 8), 0).r);
+  outColor = vec4(least < 79.5 / 255.0 ? 1.0 : 0.0);
+}`;
+
+/// All that is known of the ground without drawing it, four bytes for each of its squares: how bare it is, the sea's
+/// distance, the two of the streets (roads.js, `ways`). `cover`: what covers the land in the open country (country.js).
+export function sown(ways, { coast, box, pavements, cover }) {
+  const out = new Uint8Array(SIZE * SIZE * 4), strand = coast?.strand ? coast.code(-coast.strand, LAND) : 255;
+  coast?.write(out, SIZE, box, 1 / box[2], 1 / box[3], LAND);
+  for (let i = 0, o = 0; i < SIZE * SIZE; i++, o += 4) {
+    const near = ways ? Math.max(ways[i * 2], ways[i * 2 + 1]) : 0;                    // grass, never rice, for three metres beside a street
+    out[o] = Math.max(near > 128 ? 115 : near > 32 ? 51 : 0, out[o + 1] > strand ? 255 : 0);       // behind a reef, and where the swell breaks, sand goes down to the water, whatever the map leaves between
+    if (ways) { out[o + 2] = ways[i * 2]; out[o + 3] = ways[i * 2 + 1]; }
+  }
+  if (cover) {                                             // rice where rice is; under the trees, mangroves too, and in the parks, grass
+    const [x0, z0, iw, id] = cover.box, n = cover.size;
+    for (let j = 0; j < SIZE; j++) { const v = Math.floor((box[1] + (j + 0.5) / SIZE / box[3] - z0) * id * n); if (v < 0 || v >= n) continue;
+      for (let i = 0; i < SIZE; i++) { const u = Math.floor((box[0] + (i + 0.5) / SIZE / box[2] - x0) * iw * n); if (u < 0 || u >= n) continue; const k = cover.map[v * n + u], o = (j * SIZE + i) * 4; if (k === WOOD && out[o] === 255) out[o] = 51; if (k && k !== RICE && out[o] < 51) out[o] = 51; } }
+  }
+  pavements?.cover(box, SIZE, i => { out[i * 4] = Math.max(out[i * 4], 176); });       // nothing grows through a pavement
+  return out;
+}
+const RICE = 5, WOOD = 2;                                // among the kinds of land cover
 
 const BLADE_VS = COMMON + RICELIB + `
 layout(location = 0) in vec4 aBlade;                  // across (-1 to 1), up (0 to 1), which blade, how many there are
@@ -141,6 +175,8 @@ export class Field {
     renderer.programs.blade = renderer.program(BLADE_VS, BLADE_FS);
     renderer.night.blade = [BLADE_VS, BLADE_FS];
     renderer.programs.fieldMap = renderer.program(MAP_VS, MAP_FS);
+    renderer.programs.fieldOver = renderer.program(SKY_VS, OVER_FS);
+    renderer.programs.fieldGreen = renderer.program(SKY_VS, GREEN_FS);
     const pad = 120, wide = area.maxX - area.minX + pad * 2, deep = area.maxZ - area.minZ + pad * 2;
     this.box = mapBox(area);
     this.pavements = streets?.pavements;
@@ -151,7 +187,7 @@ export class Field {
     const gl = renderer.gl;
     for (const ring of this.rings) {
       const { corners, index } = tuft(ring.blades);
-      ring.vao = gl.createVertexArray(); ring.count = index.length;
+      ring.vao = gl.createVertexArray(); ring.count = index.length; renderer.scene.arrays.push(ring.vao);
       gl.bindVertexArray(ring.vao);
       renderer.buffer(gl.ARRAY_BUFFER, corners);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
@@ -166,18 +202,22 @@ export class Field {
   /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 0.69 where feet have worn it to the earth, 1 for sand and paving. Green: metres out to sea,
   /// from LAND inland. Blue and alpha: metres to the edge of the nearest carriageway and footpath, more than half on them.
   map(coast, floors, wide, deep, streets) {
-    const r = this.renderer, gl = r.gl, scene = r.scene, texture = gl.createTexture(), data = new Uint8Array(SIZE * SIZE * 4);
-    coast?.write(data, SIZE, this.box, wide, deep, LAND);
-    gl.activeTexture(gl.TEXTURE12);
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SIZE, SIZE);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    const target = gl.createFramebuffer(), p = r.programs.fieldMap;
+    const r = this.renderer, gl = r.gl, scene = r.scene, picture = (unit, data) => {
+      const texture = gl.createTexture();
+      gl.activeTexture(unit); gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, SIZE, SIZE);
+      if (data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return texture;
+    };
+    this.sown = streets?.sown || sown(streets && roadMap(stations(streets.lanes, streets.pick, streets.floors), this.box, SIZE), { coast, box: this.box, pavements: this.pavements });
+    const known = picture(gl.TEXTURE12, this.sown), texture = picture(gl.TEXTURE12), target = gl.createFramebuffer(), p = r.programs.fieldMap;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.viewport(0, 0, SIZE, SIZE);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.DITHER);
-    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(true, false, false, false);               // only what the ground is drawn with; the rest is known
     gl.useProgram(p.program);
     gl.uniform4fv(p.at('uBox'), this.box);
     for (const part of scene.ground) { gl.bindVertexArray(part.vao); gl.drawElements(gl.TRIANGLES, part.count, part.type, 0); }
@@ -187,32 +227,49 @@ export class Field {
       gl.scissor(Math.round((x - w / 2 - this.box[0]) / wide * SIZE), Math.round((z - d / 2 - this.box[1]) / deep * SIZE), Math.ceil(w / wide * SIZE), Math.ceil(d / deep * SIZE));
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DITHER);
-    const back = new Uint8Array(SIZE * SIZE * 4), ways = streets && (streets.ways || roadMap(streets.lanes, streets.pick, this.box, SIZE, streets.floors));
-    gl.readPixels(0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
-    const strand = coast?.reef || coast?.breaks ? coast.code(-STRAND, LAND) : 255;
-    for (let i = 0; i < SIZE * SIZE; i++) {
-      const o = i * 4, near = ways ? Math.max(ways[i * 2], ways[i * 2 + 1]) : 0;          // grass, never rice, for three metres beside a street
-      back[o] = Math.max(back[o], near > 128 ? 115 : near > 32 ? 51 : 0, data[o + 1] > strand ? 255 : 0);       // behind a reef, and where the swell breaks, sand goes down to the water, whatever the map leaves between
-      back[o + 1] = data[o + 1]; back[o + 2] = ways ? ways[i * 2] : 0; back[o + 3] = ways ? ways[i * 2 + 1] : 0;
-    }
-    this.pavements?.cover(this.box, SIZE, i => { back[i * 4] = Math.max(back[i * 4], 176); });       // nothing grows through a pavement
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIZE, SIZE, gl.RGBA, gl.UNSIGNED_BYTE, back);
-    this.edges = ways;
-    this.green = new Uint8Array(256 * 256);                // where nothing can grow for eight texels round, no blade need be tried
-    for (let i = 0; i < SIZE * SIZE; i++) if (back[i * 4] < 80) this.green[(i >> 14) * 256 + ((i & (SIZE - 1)) >> 3)] = 1;
+    gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true);
+    // the two together: the barer of what was drawn and what is known; the sea and the streets as they are
+    const over = (program, from) => { gl.useProgram(program.program); gl.uniform1i(program.at('uSource'), 12); gl.bindTexture(gl.TEXTURE_2D, from); gl.bindVertexArray(this.none); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+    this.none = gl.createVertexArray(); scene.arrays.push(this.none);
+    gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE);
+    over(r.programs.fieldOver, known);
+    gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
+    // where nothing can grow for eight texels round, no blade need be tried
+    const small = gl.createRenderbuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, small); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, 256, 256);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, small);
+    gl.viewport(0, 0, 256, 256);
+    over(r.programs.fieldGreen, texture);
+    gl.enable(gl.DITHER);
+    this.look = gl.createBuffer(); scene.owned.push(this.look);              // read back later, when it is there: nothing waits for it
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.look); gl.bufferData(gl.PIXEL_PACK_BUFFER, 256 * 256 * 4, gl.STREAM_READ);
+    gl.readPixels(0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); this.green = null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.deleteFramebuffer(target);
+    gl.deleteFramebuffer(target); gl.deleteRenderbuffer(small); gl.deleteTexture(known);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);
-    this.texture = texture;
+    this.texture = texture; scene.textures.push(texture);
+    this.edges = !!streets;
     scene.gpuBytes += SIZE * SIZE * 4;
+  }
+
+  /// Whether the small map of where anything grows has come back from the graphics card.
+  seen() {
+    if (this.green) return true;
+    const gl = this.renderer.gl;
+    if (!this.fence || gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+    const four = new Uint8Array(256 * 256 * 4); gl.deleteSync(this.fence); this.fence = null;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.look); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, four); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.green = new Uint8Array(256 * 256); for (let i = 0; i < this.green.length; i++) this.green[i] = four[i * 4] > 127 ? 1 : 0;
+    return true;
   }
 
   /// Metres from (x, z) to the edge of the nearest carriageway, positive on it, between -4 and 4.
   road(x, z) {
     const i = Math.floor((x - this.box[0]) * this.box[2] * SIZE), j = Math.floor((z - this.box[1]) * this.box[3] * SIZE);
-    return this.edges && i >= 0 && j >= 0 && i < SIZE && j < SIZE ? decode(this.edges[(j * SIZE + i) * 2]) : null;
+    return this.edges && i >= 0 && j >= 0 && i < SIZE && j < SIZE ? decode(this.sown[(j * SIZE + i) * 4 + 2]) : null;
   }
 
   /// For the traffic: how far to the side of its street's line something should drive or walk, `off` metres where there is
@@ -253,6 +310,7 @@ export class Field {
 
   /// Can something grow in the square from (x, z), `side` metres wide?
   grows(x, z, side) {
+    if (!this.seen()) return true;
     const at = (v, k) => Math.max(0, Math.min(255, Math.floor((v - this.box[k]) * this.box[k + 2] * 256)));
     for (let j = at(z, 1); j <= at(z + side, 1); j++) for (let i = at(x, 0); i <= at(x + side, 0); i++) if (this.green[j * 256 + i]) return true;
     return false;

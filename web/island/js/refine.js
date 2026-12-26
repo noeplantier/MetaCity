@@ -257,7 +257,7 @@ export class Refined {
       const cells = new Map();
       for (let i = 0; i < list.length; i += 7) { const key = Math.floor(list[i] / 40) + ':' + Math.floor(list[i + 2] / 40); (cells.get(key) || cells.set(key, []).get(key)).push(i); }
       if (!shape) { this.things.set(name, { list, cells, near: [] }); continue; }
-      const vao = gl.createVertexArray();
+      const vao = gl.createVertexArray(); renderer.scene.arrays.push(vao);
       gl.bindVertexArray(vao);
       renderer.shape({ buffer: renderer.buffer(gl.ARRAY_BUFFER, shape) });
       const places = renderer.buffer(gl.ARRAY_BUFFER, new Float32Array(7), gl.DYNAMIC_DRAW);

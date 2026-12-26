@@ -1,15 +1,16 @@
 // Meta City: Island Story. The game's own page: it opens a town of Bali, draws it, and hands it to the story (story.js).
 // Nothing here or below is shared with the MetaCity viewer: this folder stands by itself.
 import { Renderer, perspective, lookAt, multiply, frustum } from './renderer.js';
-import { Traffic, KINDS, FLOATS } from './traffic.js';
 import { getLookProfile } from './look.js';
 import { loadCity, LANDS } from './cities.js';
-import { tidy } from './tidy.js';
+import { Land } from './land.js';
+import { countryside, OPEN } from './countryside.js';
+import { Journey } from './journey.js';
+import { Making, heightOf, trafficOf } from './making.js';
 import { reserved } from './disorder.js';
-import { Pavements, lift } from './pavement.js';
-import { MAP, mapBox, roadMap } from './roads.js';
-import { keepers } from './streetlife.js';
 import { STROKES } from './streetware.js';
+import { SAVE_KEY } from './story-data.js';
+import { lengthen } from './coast.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -18,7 +19,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-61';                            // the same name as in sw.js
+const CACHE = 'island-62';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -50,7 +51,7 @@ let renderer = null;
 let index = null;
 let current = null;            // { city, district, meta, geo, grid }
 let dirty = true;
-let lost = false, own = null;             // `own`: what the scene of a town has besides the district's, given again with a new 3D context
+let lost = false;
 let traffic = null;
 let trafficDirty = false;      // the simulation moved since the last instance-buffer upload
 let clock = 0;                 // seconds of animation: water, clouds, leaves and traffic
@@ -62,29 +63,17 @@ let ambiance = 'day';
 const stick = { x: 0, y: 0 };
 let story = null;              // the game itself (story.js)
 let town = null;               // and its town, from data/cities/ (cities.js)
+let journey = null;            // from one ground of the island to the next (journey.js)
+let making = null;             // the worker that finishes a ground (making.js)
 
 // ---------------------------------------------------------------------------------- loading
 
-const worker = new Worker('js/worker.js');
-let job = null;
-worker.onmessage = ({ data }) => { if (data.error) job.reject(new Error(data.error)); else job.resolve(data.district); };
+/// The two that make the shapes of a place (worker.js): a town in one, the country in the other, at the same time.
+const shaper = () => { const w = new Worker('js/worker.js'), jobs = []; w.onmessage = ({ data }) => { const job = jobs.shift(); if (data.error) job.reject(new Error(data.error)); else job.resolve(data.district); }; return { ask: (message, give) => new Promise((resolve, reject) => { jobs.push({ resolve, reject }); w.postMessage(message, give); }) }; };
+const townsman = shaper(); let countryman = null;
 
-/// The shapes of the district, worked out aside (worker.js). `walk`: how the town's streets are planned.
-const build = (buffer, city, pois, profile, walk) => new Promise((resolve, reject) => {
-  job = { resolve, reject };
-  worker.postMessage({ id: 1, buffer, city, pois, profile, walk }, [buffer]);
-});
-
-/// Height of the ground at (x, z) from the district's grid (the worker's groundFrom); flat without one.
-function groundFrom(terrain) {
-  if (!terrain) return () => 0;
-  const { nx, nz, x0, z0, step, heights } = terrain;
-  return (x, z) => {
-    const u = clamp((x - x0) / step, 0, nx - 1.001), v = clamp((z - z0) / step, 0, nz - 1.001);
-    const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i;
-    return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + nx] * (1 - s) + heights[k + nx + 1] * s) * t;
-  };
-}
+/// The shapes of the district, worked out aside (worker.js). `walk`: how the town's streets are planned; `land`: open country instead of a `buffer`, round a point of the island or round a town (land.js).
+const build = (buffer, city, pois, profile, walk, land = null) => (land ? countryman ||= shaper() : townsman).ask({ buffer, city, pois, profile, walk, land }, [buffer, land?.town].filter(Boolean));
 
 async function fetchChecked(url) {
   const response = await fetch(url);
@@ -104,52 +93,127 @@ function groundOf(name) {
   return { city, district: home ? { ...district, id: wanted, name: wanted, ground: 'story/' + wanted, home } : district };
 }
 
-/// In a town with a plan of its streets: pavements along the busy ones (pavement.js), and what stands on them or before a
-/// shop put at their height. Answers the height of the ground with them.
-function pave(geo, town, land) {
-  const box = mapBox(town.area);
-  geo.ways = roadMap(geo.lanes, geo.pick, box, MAP, geo.floors);
-  const laid = geo.pavements = new Pavements({ map: geo.ways, box, lanes: geo.lanes, plan: town.plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms, walls: geo.props?.wall || [] });
-  geo.details.push(...laid.meshes(land).map(mesh => ({ ...mesh, flat: true })));
-  for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid, land);
-  geo.wares = { ...geo.wares, ...geo.stock };
-  const bars = geo.rooms.flatMap(r => r.bars.flat()), before = geo.posts || [];
-  geo.posts = new Float32Array(before.length + bars.length); geo.posts.set(before); geo.posts.set(bars, before.length);
-  if (geo.street) geo.street.posts.push(...keepers(geo.rooms, geo.street.rules));
-  return (x, z) => land(x, z) + laid.step(x, z);
-}
+/// The island, once it is asked for: its map and the tiles of its ground (land.js).
+let island = null, island_ = null, given = false;
+const theIsland = () => (island ||= Land.open(async path => (await fetchChecked(path)).arrayBuffer()).then(land => (island_ = land)));
 
-async function open(city, district) {
-  progress('Chargement de ' + district.name + '…', 0.15);
+/// Lets a picture go by, as long as one is about.
+const breath = () => new Promise(resolve => (document.hidden ? setTimeout(resolve, 0) : requestAnimationFrame(() => setTimeout(resolve, 0))));
+
+/// The open country round `u`, a point of the island (land.js, units), in the coordinates of `frame`: all of it, made aside.
+async function country(city, u, frame, rest) {
+  const land = await theIsland(), ground = await land.ground(u, frame), look = getLookProfile(city.id, null);
+  const geo = await build(null, city.id, [], look, true, ground); await rest();
+  const its = countryside(land, ground, geo); await rest();
+  return raise({ city, district: { id: OPEN, name: its.name, mood: 'beachResort' }, meta: { pois: [] }, look, geo, town: its, frame, land: ground }, rest);
+}
+/// Where one left the game: the town, or the country and the point of it.
+function lastPlace() {
+  try { const { here, towns } = JSON.parse(store.get(SAVE_KEY)), { x, z } = towns[OPEN] || {}; return { here, at: Number.isFinite(x) && Number.isFinite(z) ? [x, z] : null }; } catch { return {}; }
+}
+async function roam(city, u) {
+  progress('Chargement de Bali…', 0.15);
+  const land = await theIsland(), made = await country(city, u, land.frame(u.map(Math.round)), () => { progress('Construction du paysage…', 0.6); return shown(); });
+  lay(made);
+}
+/// Lets the bar paint.
+const shown = () => new Promise(resolve => setTimeout(resolve, 30));
+
+/// A town, and the country round it as far as one sees. `frame`: the one its places are written down in; `tell(share)`: how far it has got.
+async function village(city, district, rest, tell = () => {}) {
   const files = [`data/${district.ground || district.id}.bin`, `data/${district.ground || district.id}.json`];
-  const [buffer, meta, its] = await Promise.all([
+  const [buffer, meta, its, land] = await Promise.all([
     fetchChecked(files[0]).then(r => r.arrayBuffer()),
     fetchChecked(files[1]).then(r => r.json()),
     loadCity(district.id, path => fetchChecked(path).then(r => r.json())),
+    theIsland(),
   ]);
-  progress('Construction de ' + district.name + '…', 0.55);
-  town = its;
-  const look = getLookProfile(city.id, district.id), plan = town.plan.length ? { plan: town.plan, keep: reserved(town), letters: STROKES, area: town.area } : true;
-  const geo = await build(buffer, city.id, meta.pois, look, plan);
-  progress('Lumières et ombres…', 0.85);
-  await new Promise(resolve => setTimeout(resolve, 30));      // let the bar paint
-  let ground = groundFrom(geo.terrain);
-  // nothing stands in a wall, and the streets are as untidy as the town's own file says
-  tidy(geo, ground, town.area, { rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines });
-  town.scene.props.push(...geo.rows);
-  if (geo.yards) ground = pave(geo, town, ground);
-  renderer.load(geo, district.mood, city.id, district.id);
-  own = { fields: LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) };
-  Object.assign(renderer.scene, own);
-  traffic = new Traffic(geo.lanes, { city: city.id, districtId: district.id, ground, pois: meta.pois, water: geo.water,
-                                     level: renderer.waterLevel, bounds: geo.bounds, signals: geo.signals, density: town.streets.traffic, ranked: !!geo.yards });
-  if (geo.park) { geo.park(traffic.items, KINDS); geo.park = null; }
-  traffic.fill(null, trafficBudget);
-  renderer.setTraffic(traffic);
-  current = { city, district, meta, geo, ground, look, grid: makeGrid(geo.pick) };
-  touched = performance.now();
-  document.title = `${district.name} · Island Story`;
+  tell(0.4);
+  const frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), look = getLookProfile(city.id, district.id), plan = its.plan.length ? { plan: its.plan, keep: reserved(its), letters: STROKES, area: its.area } : true;
+  const round = { ...await land.around(frame, its.area), town: buffer.slice(0) };
+  if (its.coast?.line) its.coast = { ...its.coast, line: lengthen(its.coast.line, round.coast, frame.to, round.cz - round.hd - round.far - 200, round.cz + round.hd + round.far + 200) };       // its measured shore, and that of the country on both sides
+  const [geo, country] = await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
+  tell(0.75); await rest();
+  const made = await raise({ city, district, meta, look, geo, round: country, town: its, frame, land: { cx: round.cx, cz: round.cz, hw: round.hw, hd: round.hd, near: round.near, far: round.far, town: district.id } }, rest);
   if (canCache) caches.open(CACHE).then(cache => cache.addAll(files)).catch(() => {});
+  return made;
+}
+async function open(city, district) {
+  progress('Chargement de ' + district.name + '…', 0.15);
+  lay(await village(city, district, shown, share => progress('Construction de ' + district.name + '…', share)));
+}
+
+/// Finishes what the worker made of a place (making.js) and takes it to the graphics card, aside: what is in view stays
+/// there until `lay`. `made`: { city, district, meta, look, geo, town, … }.
+async function raise(made, rest) {
+  const { city, district, meta, town } = made, { scene, streets } = town, its = { city: city.id, district: district.id, pois: meta.pois, density: streets.traffic, area: town.area };
+  const geo = made.geo = await (making ||= new Making()).finish(made.geo, { area: town.area, rules: streets.disorder, living: streets.living, keep: reserved(town), beach: town.beach, rows: scene.rows, lines: scene.lines, plan: town.plan, coast: town.coast, traffic: its }, made.round); made.round = null;
+  await rest();
+  scene.props.push(...geo.rows);
+  Object.assign(made, { ground: heightOf(geo), grid: makeGrid(geo.pick), own: {}, light: { fields: LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) } });
+  renderer.aside(made.own, () => { renderer.load(geo, district.mood, city.id, district.id); Object.assign(renderer.scene, made.light); });
+  await rest();
+  made.traffic = trafficOf(geo, its, made.ground);
+  for (const [i, spot] of geo.parked) Object.assign(made.traffic.items[i], spot ? { spot } : { gone: true });
+  made.traffic.fill(null, trafficBudget);
+  renderer.aside(made.own, () => renderer.setTraffic(made.traffic));
+  return made;
+}
+
+/// In view, and underfoot.
+function lay(made) {
+  renderer.take(made.own); made.own = null;
+  ({ traffic, town } = made);
+  current = made;
+  touched = performance.now(); dirty = trafficDirty = true;
+}
+
+/// Runs `fn` as though the page stood on the ground `made` already.
+function standing(made, fn) {
+  const was = { current, traffic, town };
+  ({ traffic, town } = made); current = made;
+  try { return renderer.aside(made.own, fn); } finally { ({ current, traffic, town } = was); }
+}
+
+/// Where `to` leads: a town ({ town: its id }), a point of the island ({ at: units }), or a place of this ground ([x, z]), made aside
+/// with the story's part in it.
+const FAR = 12000;                                        // metres from the origin a ground counts from: past that it takes another, for the numbers of a graphics card are short
+async function prepare(to) {
+  const { city, frame } = current; let made;
+  if (to.town) made = await village(city, groundOf(to.town).district, breath);
+  else { const here = Array.isArray(to), u = (here ? frame.from(...to) : to.at).map(Math.round); made = await country(city, u, here && Math.hypot(...to) < FAR ? frame : (await theIsland()).frame(u), breath); }
+  made.next = await story.ahead(made.town, fn => standing(made, fn), breath);
+  return made;
+}
+/// The address of the page says where one is, for when it is opened again.
+function address() {
+  const to = new URL(location.href); to.searchParams.delete('at'); to.searchParams.set('town', current.district.id); to.hash = '';
+  if (to.href !== location.href) history.replaceState(null, '', to.href);
+}
+
+/// What the journey across the island asks of the page (journey.js).
+const page = {
+  async make(to) { const made = await prepare(to); return { ground: made.land, whole: made }; },
+  swap({ whole }) {
+    const from = story.part(whole.town, whole.frame === current.frame ? null : (x, z) => whole.frame.to(current.frame.from(x, z)));
+    veil();
+    lay(whole);
+    story.move(whole.next, from); whole.next = null;
+    address();
+  },
+  drop({ whole }) { renderer.discard(whole.own); },
+  near(x, z) { const u = current.frame.from(x, z), t = island_.townBy(u); return t && { town: t.id, d: t.d }; },
+};
+
+/// The last picture stays over the view and melts away.
+function veil() {
+  const over = $('story-melt'), ctx = over.getContext('2d');
+  over.width = canvas.width; over.height = canvas.height;
+  draw();                                                   // a picture can only be copied right after it was drawn
+  ctx.drawImage(canvas, 0, 0);
+  over.style.transition = 'none'; over.style.opacity = 1; over.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => { over.style.transition = 'opacity 420ms linear'; over.style.opacity = 0; }));
+  clearTimeout(veil.timer); veil.timer = setTimeout(() => { over.hidden = true; over.width = over.height = 1; }, 900);
 }
 
 // ---------------------------------------------------------------------------------- geometry queries
@@ -286,6 +350,11 @@ const storyWorld = {
   eachRing,
   occluded: (eye, x, y, z) => labelOccluded(eye, { x, y: y + 4, z }, Math.hypot(x - eye[0], z - eye[2])),
   redraw: () => { dirty = true; },
+  get frame() { return current.frame; },                      // from here to the points of the island and back (land.js)
+  get island() { return island_; },
+  get asked() { return given; },                              // whether the address says where in the country to begin
+  prepare,
+  arrive(made) { given = made.land && !made.land.town; lay(made); story.move(made.next); made.next = null; address(); },       // from far: nothing goes along but what the save says
   get water() { return current.geo.water; },
   get land() { return current.geo.land; },                    // fields, woods, beaches: outlines for the map (chart.js)
   sea: (x, z) => seaAt(x, z),
@@ -297,7 +366,8 @@ const storyWorld = {
   get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
   get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]
   get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
-  get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: (x, z) => buildingAt(x, z) >= 0, ways: current.geo.ways, pavements: current.geo.pavements }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)
+  get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: (x, z) => buildingAt(x, z) >= 0, sown: current.geo.sown, pavements: current.geo.pavements }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)
+  get shore() { return current.geo; },                        // its coast and its ponds, as making.js surveyed them
   get posts() { return current.geo.posts; },                  // the lines on the ground nobody walks through, four numbers each
   get blooms() { return current.geo.props?.bloom; },
   get walls() { return current.geo.props?.wall; },            // the yards' low walls, as the worker laid them (bali.js)
@@ -331,6 +401,7 @@ async function start(asked) {
     const [{ Story }, clearances] = await Promise.all([asked, fetchChecked('data/clearances.json').then(r => r.json()).catch(() => null)]);       // without it, no real brand
     storyWorld.clearances = clearances;
     story = new Story(storyWorld, town);
+    journey = new Journey(page, story);
     dirty = true;
     $('loader').hidden = true;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));       // the first pictures settle behind the veil
@@ -410,6 +481,7 @@ function frame(now) {
   if (!story || lost || document.hidden || renderer.gl.isContextLost()) return;       // a frame may come before the word that the 3D is gone
   const played = story.step(Math.min(0.05, elapsed / 1000), now), moving = !!played && played !== 'alive', fast = moving || pointers.size > 0;
   if (played) touched = now;
+  journey?.step(now, current.land);
   resize();
   const alive = !still.matches && now - touched < IDLE;
   if (!moving && !dirty && !(alive && now - drawn >= 31)) return;
@@ -502,7 +574,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   lost = false;
   if (current) {
     renderer.load(current.geo, current.district.mood, current.city.id, current.district.id);
-    Object.assign(renderer.scene, own); renderer.setAmbiance(ambiance);
+    Object.assign(renderer.scene, current.light); renderer.setAmbiance(ambiance);
     renderer.setTraffic(traffic);
   }
   dirty = true;
@@ -546,8 +618,11 @@ if ('serviceWorker' in navigator && canCache) {
   requestAnimationFrame(frame);
   try {
     index = await (await fetchChecked('data/index.json')).json();
-    const { city, district } = groundOf(PARAMS.get('town'));
-    await open(city, district);
+    const at = (PARAMS.get('at') || '').split(',').map(Number);
+    const left = lastPlace(), want = PARAMS.get('town') || left.here;
+    if (at.length === 2 && at.every(Number.isFinite)) { given = true; await roam(index.cities[0], (await theIsland()).at(...at)); }
+    else if (want === OPEN && left.at) await roam(index.cities[0], left.at);
+    else { const { city, district } = groundOf(want); await open(city, district); }
     await start(asked);
   } catch (error) {
     console.error(error);

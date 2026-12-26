@@ -1,5 +1,5 @@
 // Island Story: where the sea is, whichever way a town's coast faces. A town says it in its city.json (`coast`): either a
-// measured `line` of [z, x] points with the sea to its west, or `sea`, one point of the open water; the shore is then found
+// measured `line` of [z, x] points with the sea to its west, or `sea`, a point of the open water or several, the nearest first; the shore is then found
 // in the district's own water (OpenStreetMap), and a river that runs into it is left out. Everything that needs the sea
 // asks here: the swell and the foam (field.js), the wet sand under the wheels (drive.js), how far one may walk (story.js).
 // A coast may lie behind a reef (`reef`, metres out): the swell breaks there and the water before the beach is a calm lagoon.
@@ -102,6 +102,23 @@ export class Inland {
   at(x, z) { const i = Math.floor(x - this.x0), j = Math.floor(z - this.z0); return !!this.cells && i >= 0 && j >= 0 && i < this.w && j < this.h && this.cells[j * this.w + i] === 1; }
 }
 
+/// A measured shore, [[z, x], ...], carried on past both its ends to `z0` and `z1` along the shores of the island: `chains` of points,
+/// and `to`, which gives a point of them in metres. Where the sea comes in twice, the shore nearest the last one is followed. An
+/// end that was only drawn on, more than `amiss` metres from the island's own shore, goes.
+export function lengthen(line, chains, to, z0, z1, step = 25, amiss = 120) {
+  const rings = chains.map(c => Array.from({ length: c.length / 2 }, (_, i) => to([c[i * 2], c[i * 2 + 1]])));
+  const at = (z, last) => {
+    let best = null;
+    for (const r of rings) for (let i = 0, p = r.length - 1; i < r.length; p = i++) { const [ax, az] = r[p], [bx, bz] = r[i]; if ((az > z) === (bz > z)) continue; const x = ax + (bx - ax) * (z - az) / (bz - az); if (best === null || Math.abs(x - last) < Math.abs(best - last)) best = x; }
+    return best;
+  };
+  const off = ([z, x]) => { const shore = at(z, x); return shore !== null && Math.abs(shore - x) > amiss; }, own = [...line];
+  while (own.length > 2 && off(own[0])) own.shift();
+  while (own.length > 2 && off(own[own.length - 1])) own.pop();
+  const from = ([z, last], way, end) => { const out = []; for (z += way * step; way > 0 ? z <= end : z >= end; z += way * step) { const x = at(z, last); if (x === null) break; out.push([z, last = x]); } return out; };
+  return [...from(own[0], -1, z0).reverse(), ...own, ...from(own[own.length - 1], 1, z1)];
+}
+
 export class Coast {
   /// `spec`: the town's `coast`; `area`: where one may walk; `water`: the district's own, { points, rings }.
   constructor(spec, area, water) {
@@ -110,6 +127,7 @@ export class Coast {
     this.open = OPEN[spec?.faces] || OPEN.west;
     this.sand = spec?.sand ?? 0;                              // how many metres of beach there are behind the shore
     this.surf = spec?.surf ?? SURF;                           // and of foam before it, where nobody walks
+    this.strand = spec?.strand ?? (spec?.reef || spec?.breaks ? 7 : 0);      // and of bare sand down to the water, whatever the map leaves between
     this.piers = spec?.piers || [];                           // what one may walk out to sea on: lines of points
     this.reef = spec?.reef || 0;                              // how far out the reef lies that keeps the swell away; 0: none
     this.breaks = spec?.breaks || 0;                          // how far out the waves of an open beach rise; 0: the shore has no waves that stand up
@@ -158,11 +176,12 @@ export class Coast {
   }
 
   /// The open sea in cells of four metres, from the point given: water wide enough, then what touches it.
-  survey([sx, sz], area, water, narrow) {
-    const x0 = Math.min(area.minX, sx) - PAD, z0 = Math.min(area.minZ, sz) - PAD, w = Math.ceil((Math.max(area.maxX, sx) + PAD - x0) / CELL), h = Math.ceil((Math.max(area.maxZ, sz) + PAD - z0) / CELL), wet = flooded(water, x0, z0, w, h, CELL);
-    const land = distances(wet.map(v => 1 - v), w, h), reach = narrow / CELL, sea = new Uint8Array(w * h), start = clamp(Math.floor((sz - z0) / CELL), 0, h - 1) * w + clamp(Math.floor((sx - x0) / CELL), 0, w - 1), left = [start];
-    if (land[start] <= reach) return;                         // the point given is not out at sea: better no coast than a wrong one
-    sea[start] = 1;
+  survey(from, area, water, narrow) {
+    const out_ = Array.isArray(from[0]) ? from : [from], xs = out_.map(p => p[0]), zs = out_.map(p => p[1]);
+    const x0 = Math.min(area.minX, ...xs) - PAD, z0 = Math.min(area.minZ, ...zs) - PAD, w = Math.ceil((Math.max(area.maxX, ...xs) + PAD - x0) / CELL), h = Math.ceil((Math.max(area.maxZ, ...zs) + PAD - z0) / CELL), wet = flooded(water, x0, z0, w, h, CELL);
+    const land = distances(wet.map(v => 1 - v), w, h), reach = narrow / CELL, sea = new Uint8Array(w * h), cell = ([x, z]) => clamp(Math.floor((z - z0) / CELL), 0, h - 1) * w + clamp(Math.floor((x - x0) / CELL), 0, w - 1), good = out_.filter(p => land[cell(p)] > reach), left = good.map(cell);
+    if (!good.length) return;                                 // no point given is out at sea: better no coast than a wrong one
+    for (const k of left) sea[k] = 1;
     while (left.length) {
       const k = left.pop(), i = k % w;
       for (const n of [i ? k - 1 : -1, i < w - 1 ? k + 1 : -1, k - w, k + w]) if (n >= 0 && n < sea.length && !sea[n] && land[n] > reach) { sea[n] = 1; left.push(n); }
@@ -173,7 +192,7 @@ export class Coast {
     for (let k = 0; k < off.length; k++) off[k] = (sea[k] ? out[k] - 0.5 : 0.5 - inland[k]) * CELL;
     if (this.breaks) for (let pass = 0; pass < 2; pass++) for (const [along, n] of [[1, w], [w, h]]) even(off, along, n, w * h / n, along === 1 ? w : 1);      // waves come in on a line without corners
     this.grid = { x0, z0, w, h, off };
-    this.from = [sx, sz];
+    this.from = good[0];
   }
 
   /// The shore as points `step` metres apart, each with the way out to sea there: [x, z, east, south], the sea on their right.

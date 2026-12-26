@@ -182,7 +182,7 @@ export class ModelLayer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.row = 0;
     this.blobs = [];
-    this.blobShape = this.makeBlob();
+    renderer.lasting = true; this.blobShape = this.makeBlob(); renderer.lasting = false;
     gl.activeTexture(gl.TEXTURE0);
     renderer.layer = this;
   }
@@ -198,8 +198,14 @@ export class ModelLayer {
     return { vao, instances };
   }
 
-  /// Loads the models of `names` that LICENSES.txt lists; the others are refused and left out.
+  /// Clears the last ground's things away; the models themselves stay for the next one.
+  clear() { for (const model of this.models.values()) Object.assign(model, { list: [], used: 0, placed: 0, fixed: false, reach: 0, floor: false }); this.blobs.length = 0; }
+
+  /// Loads the models of `names` that LICENSES.txt lists, those that are not here yet; the others are refused and left out.
   async load(base, names) {
+    this.asked ||= new Set();
+    names = names.filter(name => !this.asked.has(name) && !this.models.has(name)); if (!names.length) return;
+    names.forEach(name => this.asked.add(name));
     let listed = '';
     try { const r = await fetch(base + 'LICENSES.txt'); if (r.ok) listed = await r.text(); } catch { /* no assets: the flat figures stay */ }
     const urls = {};
@@ -215,6 +221,7 @@ export class ModelLayer {
 
   upload(name, model) {
     const gl = this.renderer.gl, vao = gl.createVertexArray();
+    this.renderer.lasting = true;
     gl.bindVertexArray(vao);
     const attribute = (at, data, size, type, normalized = false) => {
       this.renderer.buffer(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -223,6 +230,7 @@ export class ModelLayer {
     attribute(0, model.position, 3, gl.FLOAT); attribute(1, model.normal, 3, gl.FLOAT); attribute(2, model.uv, 2, gl.FLOAT); attribute(3, model.color, 4, gl.FLOAT);
     if (model.rig) { attribute(4, model.joints, 4, gl.UNSIGNED_BYTE); attribute(5, model.weights, 4, gl.FLOAT); }
     this.renderer.buffer(gl.ELEMENT_ARRAY_BUFFER, model.index, gl.STATIC_DRAW);
+    this.renderer.lasting = false;
     const instances = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     for (const [at, size, offset] of [[6, 4, 0], [7, 4, 4], [8, 4, 8], [9, 3, 12], [10, 3, 15], [11, 3, 18], [12, 2, 21]]) {
@@ -393,10 +401,7 @@ export const withSigns = (props, clearances) => props.map(p => (p.sign && cleare
 export class Stage {
   constructor(renderer, spec, world) {
     this.spec = spec = { ...spec, props: withSigns(spec.props || [], world.clearances) }; this.world = world;
-    this.layer = new ModelLayer(renderer);
-    renderer.stylized = true;
-    renderer.clearings = new Float32Array(32);
-    renderer.clearings.set((spec.clearings || []).slice(0, 8).flatMap(([x, z, r]) => [x, z, r, 0]));
+    this.layer = renderer.layer || new ModelLayer(renderer);
     this.extras = (spec.people || []).map(p => ({ ...p }));
     this.twins = [];                                           // what has a light form as well: { name, copies }
     this.company = new Crowd(spec, world.open, world.population);        // the procession, those who stroll and the traffic's passers-by
@@ -405,25 +410,51 @@ export class Stage {
     this.ready = false;
   }
 
-  async load() {
-    const needs = this.world.needs || [], names = [...new Set([...(this.spec.props || []).map(p => p.model), ...needs].filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'].flatMap(name => (name === 'jukung_beached' ? [name, name + '_far'] : [name]));
-    await this.layer.load(this.spec.base, [...new Set(names)]);
-    for (const [name, make] of Object.entries(QUEST_PROPS)) this.layer.register(name, make());
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) this.layer.register(name, make());
-    const used = new Set([...this.spec.props.map(p => p.model), ...needs]);
-    for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) this.layer.register(name, make());      // only in the towns that have them
-    for (const name of used) { const [what, words] = name.split(':'); if (words && WRITTEN[what]) this.layer.register(name, WRITTEN[what](words)); }
+  static PARTS = ['wild', 'field', 'breakers', 'refined'];
+  /// One of the parts that go with the ground: the trees near by, the grass and the streets, the waves, the small things close up.
+  make(part) {
     const r = this.layer.renderer;
-    if (r.scene) this.wild = new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true })));
-    if (r.scene && this.world.area) this.field = new Field(r, this.world.area, this.world.coast, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets);
-    if (r.scene && this.world.coast?.breaks) this.breakers = new Breakers(r, this.world.coast);
-    if (r.scene) this.refined = new Refined(r, this.world.things, this.world.wares);
-    if (r.scene) this.rides = new Rides(r);
-    this.arrange();
+    this[part] = ({
+      wild: () => new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true }))),
+      field: () => this.world.area && new Field(r, this.world.area, this.world.coast, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets),
+      breakers: () => this.world.coast?.breaks ? new Breakers(r, this.world.coast) : null,
+      refined: () => new Refined(r, this.world.things, this.world.wares),
+    })[part]() || undefined;
+  }
+
+  /// All of it, on the ground in view.
+  async load() {
+    const r = this.layer.renderer;
+    await this.fetch();
+    if (r.scene) for (const part of Stage.PARTS) this.make(part);
     this.settle();
+    this.enter();
+    if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
+  }
+
+  /// The ground is in view: its places are put on it, and what stood on the last one goes.
+  enter() {
+    const r = this.layer.renderer;
+    r.stylized = true;
+    r.clearings = new Float32Array(32);
+    r.clearings.set((this.spec.clearings || []).slice(0, 8).flatMap(([x, z, d]) => [x, z, d, 0]));
+    if (r.scene) this.rides = r.rides || new Rides(r);
+    this.layer.clear();
+    this.arrange();
     this.ready = true;
     r.ownPeople = true;                                        // the crew draws everyone (characters.js)
-    if (r.scene) { r.castShadows(r.scene.bounds); r.scene.nearAt = null; }
+  }
+
+  /// Its models, those that are not here yet.
+  async fetch() {
+    const needs = this.world.needs || [], names = [...new Set([...(this.spec.props || []).map(p => p.model), ...needs].filter(name => !LEFT[name])), 'gebogan', 'tedung_hand', 'sprout', 'canang'].flatMap(name => (name === 'jukung_beached' ? [name, name + '_far'] : [name]));
+    await this.layer.load(this.spec.base, [...new Set(names)]);
+    const register = (name, make) => this.layer.has(name) || this.layer.register(name, make());
+    for (const [name, make] of Object.entries(QUEST_PROPS)) register(name, make);
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) register(name, make);
+    const used = new Set([...this.spec.props.map(p => p.model), ...needs]);
+    for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
+    for (const name of used) { const [what, words] = name.split(':'); if (words && WRITTEN[what]) register(name, () => WRITTEN[what](words)); }
   }
 
   /// The things that stay put, one batch a model; rice shoots are strewn over each terrace.
@@ -473,17 +504,16 @@ export class Stage {
   /// Tells what stands in the way (obstacles.js): the places as their own triangles have it. What lies on a table, hangs
   /// overhead or is stepped over has no part between the knee and the head, or none of its own.
   settle() {
-    const ways = this.world.obstacles, feet = new Map();
+    const ways = this.world.obstacles;
     for (const p of this.spec.props || []) {
       if (!ways || p.area || p.y > 0.3 || LEFT[p.model]) continue;
       if (PLANTED[p.model]) { ways.grow(PLANTED[p.model], p.x, p.z, p.scale); continue; }
-      const mesh = this.layer.models.get(p.model)?.mesh;
-      if (!mesh) continue;
-      if (!feet.has(p.model)) feet.set(p.model, footprint(mesh.position, { index: mesh.index }));
-      ways.add(feet.get(p.model), { x: p.x, z: p.z, yaw: p.yaw, scale: p.scale });
+      const model = this.layer.models.get(p.model);
+      if (!model || !model.mesh && !model.foot) continue;
+      if (!model.foot) { model.foot = footprint(model.mesh.position, { index: model.mesh.index }); model.mesh = null; }
+      ways.add(model.foot, { x: p.x, z: p.z, yaw: p.yaw, scale: p.scale });
     }
     for (const o of ways ? this.spec.canopies || [] : []) ways.put({ ux: Math.cos(o.yaw), uz: Math.sin(o.yaw), ...o, y: this.world.ground(o.x, o.z) + o.y, leaves: true });      // a roof one walks under: only the camera minds it
-    for (const model of this.layer.models.values()) model.mesh = null;
   }
 
   /// True where a walker of the procession stands closer to (x, z) than to (fromX, fromZ): you may leave, not push in.

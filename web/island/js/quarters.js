@@ -3,9 +3,10 @@
 // with a driver of Kaki Angin, called from the phone, the map or the road sign, or on the vehicle one drives, from the sign
 // on. The page of the other quarter then opens where one arrives.
 //
-// One leads one life in the whole of a town: what one is, has and knows (LIFE) is saved with the town, and each quarter
-// keeps where one stands in it, its own missions and its own vehicles.
+// One leads one life in all of Bali: what one is, has and knows (LIFE) is saved with the island, and each town keeps where
+// one stands in it, its own missions and its own vehicles.
 import { lasting, metres } from './streets.js';
+import { START, SAVINGS } from './economy.js';
 import { TYPES } from './drive.js';
 import { WARN } from './drunk.js';
 
@@ -16,43 +17,73 @@ const SPARE = 0.4;                                                              
 
 // ------------------------------------------------------------------------------------------------ the saves
 
-export const homeOf = town => town.of || town.id;
+/// The open country between the towns: the id it is kept under, and with it the life one leads in the whole of Bali.
+export const HOME = 'Bali';
 const life = raw => Object.fromEntries(LIFE.filter(k => raw?.[k] !== undefined).map(k => [k, raw[k]]));
 
-/// The save of `town` with the life one leads in the whole of it; null for someone who never came.
+/// The save of `town` with the life one leads in all of Bali; null for someone who never came.
 export function joined(towns, town) {
-  const own = towns[town.id], home = town.of && towns[town.of];
-  return home ? { ...own, ...life(home) } : own || null;
+  const own = towns[town.id], home = towns[HOME];
+  return home && town.id !== HOME ? { ...own, ...life(home) } : own || null;
 }
 
-/// All the saves once `s` is written for `town`: what goes for the whole of a town is kept with it.
+/// The name under which people's opinions are kept: a town and its quarters are one; none out in the country (bonds.js).
+export const place = town => (town.id === HOME ? null : (town.of || town.id).toLowerCase());
+
+/// All the saves once `s` is written for `town`: what goes for the whole of the island is kept with it.
 export function parted(towns, town, s) {
-  if (!town.of) return { ...towns, [town.id]: s };
-  const own = { ...s, of: town.of };
+  if (town.id === HOME) return { ...towns, [HOME]: s };
+  const own = { ...s, of: HOME };
   for (const k of LIFE) delete own[k];
-  return { ...towns, [town.id]: own, [town.of]: { ...towns[town.of], ...life(s) } };
+  return { ...towns, [town.id]: own, [HOME]: { ...towns[HOME], ...life(s) } };
 }
 
-/// The saves without this town and its quarters: one begins it anew.
-export const without = (towns, town) => Object.fromEntries(Object.entries(towns).filter(([id, t]) => id !== homeOf(town) && id !== town.id && t?.of !== homeOf(town)));
+/// The saves of before, each town with a life of its own, as one: nothing earned, learnt or bought in any of them is lost.
+/// What one feels just now is what one felt where one played last.
+export function gathered(towns) {
+  if (!towns || towns[HOME]) return towns || {};
+  const clock = t => t?.purse?.clock || 0, homes = Object.entries(towns).filter(([, t]) => t && !t.of && LIFE.some(k => t[k] !== undefined)).sort((a, b) => clock(b[1]) - clock(a[1]));
+  if (!homes.length) return towns;
+  const out = Object.fromEntries(Object.entries(towns).map(([id, t]) => { const own = { ...t, of: HOME }; for (const k of LIFE) delete own[k]; return [id, own]; }));
+  const all = homes.map(([, t]) => t), [now] = all, sum = (of, start = 0) => all.reduce((s, t) => s + (Number.isFinite(of(t)) ? of(t) - start : 0), start), count = maps => maps.reduce((o, m) => { for (const [k, v] of Object.entries(m || {})) o[k] = (o[k] || 0) + v; return o; }, {});
+  const best = (maps, better = Math.max) => maps.reduce((o, m) => { for (const [k, v] of Object.entries(m || {})) o[k] = k in o ? better(o[k], v) : v; return o; }, {}), any = of => all.find(of);
+  const moto = any(t => t.city?.moto), garage = homes.find(([, t]) => t === moto)?.[0];
+  out[HOME] = {
+    ...life(now),
+    ...(now.purse || any(t => t.purse) ? { purse: { ...now.purse, rp: sum(t => t.purse?.rp, START), bank: sum(t => t.purse?.bank, SAVINGS), items: count(all.map(t => t.purse?.items)), deeds: best(all.map(t => t.purse?.deeds)), log: all.flatMap(t => t.purse?.log || []).reverse(), clock: clock(now) } } : {}),
+    ...(any(t => t.social) ? { social: { ...now.social, me: Object.assign({}, ...all.map(t => t.social?.me).reverse()), bonds: Object.assign({}, ...homes.map(([id, t]) => Object.fromEntries(Object.entries(t.social?.bonds || {}).map(([who, b]) => [id.toLowerCase() + '.' + who, b])))), news: all.flatMap(t => t.social?.news || []).reverse() } } : {}),
+    ...(any(t => t.play) ? { play: { rice: Math.max(...all.map(t => t.play?.rice || 0)), done: count(all.map(t => t.play?.done)) } } : {}),
+    ...(any(t => t.body) ? { body: { ...now.body, who: best(all.map(t => t.body?.who), a => a), best: best(all.map(t => t.body?.best)), load: best(all.map(t => t.body?.load)), book: all.flatMap(t => t.body?.book || []).reverse() } } : {}),
+    ...(any(t => t.city) ? { city: { ...now.city, moto: moto ? { in: garage, ...moto.city.moto } : null, meals: sum(t => t.city?.meals), rides: sum(t => t.city?.rides), jobs: sum(t => t.city?.jobs) } } : {}),
+  };
+  return out;
+}
 
 /// What a vehicle of the quarter `from` is called in the quarter `to`: its own name where it is at home and for one's own
-/// scooter, else with where it comes from before it.
-export const called = (id, from, to) => (id === 'mine' ? id : id.startsWith(to + ':') ? id.slice(to.length + 1) : id.includes(':') ? id : `${from}:${id}`);
+/// scooter, else with where it comes from before it. Those of the open country are known by where they stood.
+export const called = (id, from, to, home = null) => (id === 'mine' ? id : id.startsWith(to + ':') && to !== HOME ? id.slice(to.length + 1) : id.includes(':') ? id : from === HOME && home ? `${from}:${Math.round(home[0])}_${Math.round(home[1])}` : `${from}:${id}`);
 
-/// The save of the quarter one gets to by `way`, from `town`: on `v` ({ id, type, look, accent, fuel }) where the road comes
-/// in, or set down by a driver at the usual place.
+/// The save of the quarter one gets to by `way`, from `town`: on `v` ({ id, type, look, accent, fuel, home }) where the road
+/// comes in, or set down by a driver at the usual place.
 export function arrival(save, way, town, v = null) {
-  const { x, z, yaw, came, ...kept } = save || {}, home = homeOf(town), out = { ...kept, ...(way.to === home ? {} : { of: home }), came: { from: town.name, km: way.km } };
+  const { x, z, yaw, came, ...kept } = save || {}, out = { ...kept, ...(way.to === HOME ? {} : { of: HOME }), came: { from: town.name, km: way.km } };
   const fleet = { ...kept.fleet, at: { ...kept.fleet?.at }, on: null };
   if (v) {
-    const id = called(v.id, town.id, way.to);
+    const id = called(v.id, town.id, way.to, v.home);
     fleet.at[id] = [...way.there, v.fuel];
     fleet.on = id;
     if (id.includes(':')) fleet.guests = { ...fleet.guests, [id]: { type: v.type, ...(v.look ? { look: v.look } : {}), accent: v.accent } };
     [out.x, out.z, out.yaw] = way.there;
   }
   return { ...out, fleet };
+}
+
+/// A save of the open country with its places moved by `way`: they are kept as points of the island, and lived in as metres.
+export function moved(save, way) {
+  if (!save) return save;
+  const out = { ...save }; if (Number.isFinite(save.x) && Number.isFinite(save.z)) [out.x, out.z] = way(save.x, save.z);
+  if (save.fleet?.at) out.fleet = { ...save.fleet, at: Object.fromEntries(Object.entries(save.fleet.at).map(([id, [x, z, ...more]]) => [id, [...way(x, z), ...more]])) };
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------------ in the town
@@ -68,7 +99,7 @@ export class Quarters {
   aims() { return this.ways.map(w => this.aim(w)); }
 
   /// Whether one's own scooter stands in this quarter: where one bought it, or where one last left it.
-  keeps(moto) { return !!moto && (moto.in || homeOf(this.story.town)) === this.story.town.id; }
+  keeps(moto) { return !!moto && (moto.in || this.story.town.id) === this.story.town.id; }
 
   // ------------------------------------------------------------------------------ by the road sign
 
@@ -103,20 +134,18 @@ export class Quarters {
     this.off = w;
     st.keys.clear(); st.close(); this.city.drawer.hide();
     st.bazaar.wait(w.km * 1000 / PACE[type], true);
-    const with_ = v && { id: v.id, type, look: v.m.look, accent: v.accent, fuel: Math.round(Math.max(TYPES[type].tank ? 0.2 : 0, v.m.fuel - w.km * (THIRST[type] || 0)) * 100) / 100 };
-    if (v?.id === 'mine') this.city.s.moto.in = w.to;
-    if (v) st.drive.send(v);
-    st.save();
-    const all = st.saves();
-    all.towns[w.to] = arrival(all.towns[w.to], w, town, with_);
-    st.keep(all);
-    document.getElementById('story-fade').textContent = `En route vers ${w.name} · ${metres(w.km * 1000)}`;
-    st.drunk.faded(true);
-    setTimeout(() => this.open(w.to), 700);
+    const with_ = v && { id: v.id, type, look: v.m.look, accent: v.accent, home: v.home, fuel: Math.round(Math.max(TYPES[type].tank ? 0.2 : 0, v.m.fuel - w.km * (THIRST[type] || 0)) * 100) / 100 };
+    const kept = v && { id: v.id, in: this.city.s.moto?.in };
+    st.travel({ town: w.to }, `En route vers ${w.name} · ${metres(w.km * 1000)}`, {
+      pack: () => {
+        if (v?.id === 'mine') this.city.s.moto.in = w.to;
+        if (v) st.drive.send(v);
+        st.save();
+        const all = st.saves(); all.towns[w.to] = arrival(all.towns[w.to], w, town, with_); st.keep(all);
+      },
+      done: ok => { this.off = null; if (!ok && kept?.id === 'mine') this.city.s.moto.in = kept.in; },
+    });
   }
-
-  /// The page of another quarter: the same address, another town.
-  open(id) { const to = new URL(location.href); to.searchParams.set('town', id); to.hash = ''; location.replace(to.href); }
 
   /// The first words where one arrives.
   hello(came) { if (came && typeof came.from === 'string' && Number.isFinite(came.km)) this.story.toast(`${this.story.town.name} · ${metres(came.km * 1000)} depuis ${came.from}`, 4200); }

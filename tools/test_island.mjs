@@ -26,7 +26,7 @@ import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/island/js/bicycle.js';
 import { SEA_PROPS } from '../web/island/js/seaware.js';
 import { BAR_BIG, BAR_LIGHTS, BAR_PROPS, BAR_RESTS } from '../web/island/js/barware.js';
 import { WRITTEN, roadSign, span, writable } from '../web/island/js/signs.js';
-import { LIFE, PACE, arrival, called as ridden, joined, parted, without } from '../web/island/js/quarters.js';
+import { HOME, LIFE, PACE, arrival, called as ridden, gathered, joined, moved as resettled, parted, place as opinions } from '../web/island/js/quarters.js';
 import { DRINKS, SERVED, menuOf } from '../web/island/js/stores.js';
 import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/island/js/seafront.js';
 import { Promenade, beside, checkPromenade } from '../web/island/js/promenade.js';
@@ -635,6 +635,7 @@ test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without l
     fresh: Story.prototype.fresh,
     parseEnvelope: Story.prototype.parseEnvelope,
     saves: Story.prototype.saves,
+    keep: Story.prototype.keep,
     normalizeSave: Story.prototype.normalizeSave,
   };
   const loaded = Story.prototype.load.call(ctx);
@@ -1441,7 +1442,7 @@ test('the streets of a story town: one surface with round corners, narrower or t
   // a street of 80 m from west to east, a lane ending on it from the south, and a house at the edge of the street
   const lanes = { coords: new Float32Array([-40, 0, 0, 0, 40, 0, 0, 0, 0, 40]), starts: new Uint32Array([0, 3, 5]), kinds: new Uint8Array([2, 2]) };
   const house = [[-30, -8], [-20, -8], [-20, -1.5], [-30, -1.5]], pick = { heights: new Float32Array([4]), starts: new Uint32Array([0, 4]), coords: new Float32Array(house.flat()) };
-  const N = 512, box = [-64, -64, 1 / 128, 1 / 128], map = roadMap(lanes, pick, box, N), at = (x, z) => decode(map[(Math.floor((z + 64) / 128 * N) * N + Math.floor((x + 64) / 128 * N)) * 2]);
+  const N = 512, box = [-64, -64, 1 / 128, 1 / 128], map = roadMap(stations(lanes, pick), box, N), at = (x, z) => decode(map[(Math.floor((z + 64) / 128 * N) * N + Math.floor((x + 64) / 128 * N)) * 2]);
   assert.ok(Math.abs(at(20, 0) - HALF[2]) < 0.2 && at(20, 2.9) < 0 && at(20, 1.9) > 0, 'as wide as its class in the open');
   assert.ok(at(-25, -1) < 0 && at(-25, 0.6) > 0, 'clear of the house');
   assert.ok(at(2.8, 2.8) > at(20, 2.8) + 0.3, 'the corner of the junction is filled in');
@@ -2124,22 +2125,37 @@ test('a quarter belongs to its town, with a road there and back, a ground of its
   }
 });
 
-test('one life in all the quarters of a town: what one is and has goes along, where one stands and what one drives stay', () => {
-  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, life = { gauges: [61, 50, 40], purse: { balance: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, paused: false, done: ['b'], fleet: { at: {}, on: null } };
+test('one life in all of Bali: what one is and has goes along, where one stands and what one drives stay', () => {
+  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, open = { id: HOME, name: 'Batuan' }, life = { gauges: [61, 50, 40], purse: { rp: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, done: [], fleet: { at: {}, on: null } };
   assert.deepEqual(Object.keys(life).sort(), [...LIFE].sort());
   let towns = parted({ Canggu: { x: 9 } }, quarter, { ...life, ...place });
-  assert.deepEqual(towns, { Canggu: { x: 9 }, Pasir: { ...place, of: 'Kota' }, Kota: life }); assert.deepEqual(joined(towns, quarter), { ...place, of: 'Kota', ...life });
-  towns = parted(towns, town, { ...life, purse: { balance: 10 }, x: 7, z: 8, quest: null, done: [] }); const again = joined(towns, quarter); assert.ok(again.purse.balance === 10 && again.x === 1 && again.quest === 'a', 'spent in one, spent in the other');
-  assert.ok(joined({}, town) === null && joined({}, quarter) === null); assert.deepEqual(joined({ Kota: { ...life, x: 5 } }, quarter), life, 'a first visit to the quarter'); assert.equal(joined(towns, town).x, 7);
-  for (const t of [town, quarter]) assert.deepEqual(without(towns, t), { Canggu: { x: 9 } }, 'to begin again is to begin the town again');
+  assert.deepEqual(towns, { Canggu: { x: 9 }, Pasir: { ...place, of: HOME }, [HOME]: life }); assert.deepEqual(joined(towns, quarter), { ...place, of: HOME, ...life });
+  towns = parted(towns, town, { ...life, purse: { rp: 10 }, x: 7, z: 8, quest: null, done: [] }); const again = joined(towns, quarter); assert.ok(again.purse.rp === 10 && again.x === 1 && again.quest === 'a', 'spent in one, spent in the other');
+  towns = parted(towns, open, { ...life, purse: { rp: 11 }, x: 500, z: 600 }); assert.ok(joined(towns, open).x === 500 && joined(towns, town).purse.rp === 11 && joined(towns, town).x === 7, 'and out in the country');
+  assert.ok(joined({}, town) === null && joined({}, open) === null); assert.deepEqual(joined({ [HOME]: life }, quarter), life, 'a first visit');
+  assert.deepEqual([town, quarter, open].map(opinions), ['kota', 'kota', null], 'a quarter thinks what its town thinks');
 
   assert.deepEqual([ridden('scooter1', 'Kota', 'Pasir'), ridden('Kota:scooter1', 'Pasir', 'Kota'), ridden('mine', 'Kota', 'Pasir'), ridden('Kota:scooter1', 'Pasir', 'Third')], ['Kota:scooter1', 'scooter1', 'mine', 'Kota:scooter1']);
   const way = { to: 'Pasir', name: 'Pasir', km: 8, there: [30, 40, 0.5] }, v = { id: 'scooter1', type: 'scooter', look: 'city', accent: '#c9402f', fuel: 3.2 }, over = arrival(towns.Pasir, way, town, v);
-  assert.deepEqual([over.x, over.z, over.yaw, over.quest, over.step, over.of], [30, 40, 0.5, 'a', 1, 'Kota']); assert.deepEqual(over.came, { from: 'Kota', km: 8 });
+  assert.deepEqual([over.x, over.z, over.yaw, over.quest, over.step, over.of], [30, 40, 0.5, 'a', 1, HOME]); assert.deepEqual(over.came, { from: 'Kota', km: 8 });
   assert.deepEqual(over.fleet, { at: { 'Kota:scooter1': [30, 40, 0.5, 3.2] }, on: 'Kota:scooter1', guests: { 'Kota:scooter1': { type: 'scooter', look: 'city', accent: '#c9402f' } } });
-  const home = arrival(towns.Kota, { ...way, to: 'Kota' }, quarter, { ...v, id: 'Kota:scooter1' }); assert.ok(home.of === undefined && home.fleet.on === 'scooter1' && home.fleet.at.scooter1 && !home.fleet.guests, 'back where it belongs, it is no guest');
-  const set = arrival(null, way, town); assert.ok(set.x === undefined && set.fleet.on === null && set.of === 'Kota', 'a driver sets one down at the usual place');
+  const home = arrival(towns.Kota, { ...way, to: 'Kota' }, quarter, { ...v, id: 'Kota:scooter1' }); assert.ok(home.fleet.on === 'scooter1' && home.fleet.at.scooter1 && !home.fleet.guests, 'back where it belongs, it is no guest');
+  const set = arrival(null, way, town); assert.ok(set.x === undefined && set.fleet.on === null && set.of === HOME, 'a driver sets one down at the usual place');
+  assert.notEqual(ridden('t4', HOME, 'Kota', [120, 80]), ridden('t4', HOME, 'Kota', [900, 80]), 'two of the open country are never taken for one another');
   for (const [type, pace] of Object.entries(PACE)) assert.ok(pace * 3.6 > 15 && pace * 3.6 < 45, `${type}: ${(pace * 3.6).toFixed(0)} km/h through the town`);
+});
+
+test('the saves of before, a life in each town, become one, and nothing in them is lost', () => {
+  const canggu = { x: 1, z: 2, quest: 'kopi', done: ['a'], gauges: [50, 40, 30], purse: { rp: 240000, clock: 900, items: { kelapa: 2 }, deeds: { talk: 3 }, log: [] }, social: { rep: 5, me: { name: 'Sri' }, bonds: { wayan: [30, 4] } }, city: { moto: { look: 'city' }, meals: 3, rides: 1, jobs: 0 } };
+  const sanur = { x: 5, z: 6, quest: null, done: ['b'], gauges: [80, 70, 60], purse: { rp: 90000, clock: 2000, items: { kelapa: 1, kopi: 1 }, deeds: { talk: 1 }, log: [] }, social: { rep: 1, me: {}, bonds: { wayan: [-9, 1] } }, city: { moto: null, meals: 1, rides: 2, jobs: 1 } };
+  const before = clone({ Canggu: canggu, Sanur: sanur, Biaung: { x: 7, z: 8, of: 'Sanur', quest: null, done: ['c'] } }), all = gathered(before), one = all[HOME];
+  assert.deepEqual(before, clone({ Canggu: canggu, Sanur: sanur, Biaung: { x: 7, z: 8, of: 'Sanur', quest: null, done: ['c'] } }), 'the old ones are left as they were');
+  for (const [id, old] of Object.entries(before)) { const now = all[id]; assert.ok(now.of === HOME && now.x === old.x && now.quest === old.quest && LIFE.every(k => now[k] === undefined), id); assert.deepEqual(now.done, old.done); }
+  const start = new Economy({ state: {} }).s?.rp ?? purse(null).rp; assert.equal(one.purse.rp, 240000 + 90000 - start, 'what was earned in each, once the money one starts with');
+  assert.deepEqual(one.purse.items, { kelapa: 3, kopi: 1 }); assert.deepEqual(one.gauges, sanur.gauges, 'one feels as where one played last'); assert.equal(one.social.me.name, 'Sri');
+  assert.ok(one.city.moto.look === 'city' && one.city.moto.in === 'Canggu' && one.city.meals === 4 && one.city.rides === 3 && one.city.jobs === 1);
+  const kept = JSON.stringify(one.social.bonds); assert.ok(kept.includes('30') && kept.includes('-9'), 'the Wayan of one town is not that of the other');
+  assert.equal(gathered(all), all, 'once'); assert.deepEqual(gathered({}), {}); assert.deepEqual(gathered(null), {}); assert.ok(gathered({ Canggu: { x: 1 } }).Canggu.x === 1);
 });
 
 test('an open beach: waves that rise well out and break on an even shore, and everyone on dry sand', async () => {
@@ -2534,9 +2550,9 @@ test('Canggu has shops along its busy streets: off the road, off one another, ea
 });
 
 test('a pavement runs along both sides of a busy street, away from the road, and one steps up onto it little by little', async () => {
-  const { MAP, mapBox, roadMap } = await import('../web/island/js/roads.js'), { HIGH, FLOOR, Pavements, lift } = await import('../web/island/js/pavement.js'), area = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, box = mapBox(area);
+  const { MAP, mapBox, roadMap, stations } = await import('../web/island/js/roads.js'), { HIGH, FLOOR, Pavements, lift } = await import('../web/island/js/pavement.js'), area = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 }, box = mapBox(area);
   const none = { coords: new Float32Array(0), starts: new Uint32Array([0]), heights: new Float32Array(0), bases: new Float32Array(0) }, lanes = { coords: new Float32Array([-150, 0, 150, 0, 0, -150, 0, -20]), starts: new Uint32Array([0, 2, 4]), kinds: new Uint8Array([3, 1]) };
-  const map = roadMap(lanes, none, box, MAP), house = (x, z) => Math.abs(z) > (x > 20 && x < 40 && z > 0 ? 4.2 : 7.5) && Math.abs(x) > 4, laid = new Pavements({ map, box, lanes, plan: [{ kind: 3, pavement: 1.4 }, { kind: 1, pavement: 0 }], indoors: house, yards: [[-40, 8, 1, 0, 5, 2]], walls: [80, 0, 4, 12, 0, 1, 0], rooms: [{ at: [-40, 12, 1, 0, 5, 2, 3], base: 0 }] });
+  const map = roadMap(stations(lanes, none), box, MAP), house = (x, z) => Math.abs(z) > (x > 20 && x < 40 && z > 0 ? 4.2 : 7.5) && Math.abs(x) > 4, laid = new Pavements({ map, box, lanes, plan: [{ kind: 3, pavement: 1.4 }, { kind: 1, pavement: 0 }], indoors: house, yards: [[-40, 8, 1, 0, 5, 2]], walls: [80, 0, 4, 12, 0, 1, 0], rooms: [{ at: [-40, 12, 1, 0, 5, 2, 3], base: 0 }] });
   assert.ok(laid.length > 300, `${laid.length} m`);
   const across = x => { let from = null, to = null; for (let z = 0; z < 9; z += 0.02) if (laid.on(x, z)) { from ??= z; to = z; } return [from, to]; };
   for (const x of [-80, -20, 60]) { const [from, to] = across(x); assert.ok(from > 2.4 && from < 5 && to - from > 1.2 && to - from < 1.6, `${x}: ${from} to ${to}`); assert.ok(laid.on(x, -(from + to) / 2), 'the other side too'); assert.ok(!laid.on(x, 0) && laid.raise(x, 0) === 0, 'nothing on the road'); }
@@ -2617,4 +2633,103 @@ test('a step in a quarrel goes past whoever stands by, or round them, and never 
   const beside = at([{ x: 0.7, z: 0.3 }]); assert.ok(!beside.free(0.1, 0), 'on a walk one keeps one’s distance'); for (let i = 0; i < 8; i++) beside.shoved(0.1, 0); assert.ok(beside.s.x > 0.6, 'past them: ' + beside.s.x);
   const before = at([{ x: 0.6, z: 0 }]); for (let i = 0; i < 14; i++) before.shoved(0.1, 0); assert.ok(before.s.x > 0.7 && Math.abs(before.s.z) > 0.2, 'round them: ' + [before.s.x, before.s.z]);
   const shut = at([], x => x > 0.35); for (let i = 0; i < 14; i++) shut.shoved(0.1, 0); assert.ok(shut.s.x <= 0.35, 'not into a wall');
+});
+
+// ------------------------------------------------------------------------------------------------ the whole island
+
+const buffered = async f => { const b = fs.readFileSync(inWeb(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+let island = null;
+/// The island, a worker that makes ground, and `open(lat, lon, frame)`: the country round a point as the worker makes it.
+const theIsland = () => (island ||= (async () => {
+  const { Land } = await import('../web/island/js/land.js'), land = await Land.open(buffered), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder });
+  box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.parse = parse;', box); const { build, parse } = box.module.exports;
+  const open = async (u, frame) => { const ground = await land.ground(u, frame); return { ground, geo: build(null, 'denpasar', [], null, true, ground) }; };
+  return { land, build, parse, open };
+})());
+
+test('the map of the island: every town lies where its own files say, and everything has a name of its own', async () => {
+  const { land } = await theIsland(); assert.deepEqual(land.towns.map(t => t.id).sort(), Object.keys(TOWNS).sort());
+  for (const t of land.towns) {
+    const { area } = TOWNS[t.id], meta = JSON.parse(read(groundOf(t.id) + '.json')); assert.deepEqual(t.area, [area.minX, area.minZ, area.maxX, area.maxZ], t.id); assert.deepEqual(t.at, land.at(...meta.anchor), t.id); assert.equal(t.lat, meta.anchor[0]);
+    const frame = land.frame(t.at, t.lat), mid = frame.from((area.minX + area.maxX) / 2, (area.minZ + area.maxZ) / 2), by = land.townBy(mid); assert.ok(by.id === t.id && by.d < 0, `${t.id}: ${JSON.stringify(by)}`);
+    const [x, z] = frame.to(frame.from(812.4, -355.1)); assert.ok(Math.abs(x - 812.4) < 1e-6 && Math.abs(z + 355.1) < 1e-6); assert.ok(land.dry(frame.from(TOWNS[t.id].start.x, TOWNS[t.id].start.z)), `${t.id}: one arrives on land`);
+  }
+  for (const [name, lat, lon] of [['Ubud', -8.5069, 115.2625], ['Lovina', -8.166, 115.025], ['Kintamani', -8.24, 115.33]]) assert.ok(land.dry(land.at(lat, lon)), `${name} is on land`);
+  for (const [lat, lon] of [[-8.9, 114.7], [-8.05, 114.9], [-8.75, 115.32]]) assert.ok(!land.dry(land.at(lat, lon)) && land.dry(land.shore(land.at(lat, lon))), `${lat}, ${lon} is at sea, and one gets off on the shore`);
+  assert.ok(land.height(land.at(-8.3433, 115.5071)) > 2500, 'Agung stands high'); assert.ok(land.places.length > 1000 && land.places.every(p => p[3].trim() === p[3] && p[3].length));
+  const { near } = await import('../web/island/js/land.js').then(() => ({ near: land.near(land.at(-8.8005, 115.2345), 3) })); assert.ok(near && near.d < 5000);
+  const trade = /\b(hotel|resort|villa|spa|caf[eé]|restaurant|bar|club|shop|store|mart|homestay|guest ?house|hostel|rental|tours?)\b/i; for (const p of land.sights) assert.ok(!trade.test(JSON.stringify(p)), `a business by its name: ${JSON.stringify(p)}`);
+});
+
+test('a tile of the island is read the same by the map and by the worker, and none is missing or too heavy', async () => {
+  const { land } = await theIsland(), { plan, SIDE } = await import('../web/island/js/land.js'); let n = 0, all = 0;
+  for (let j = 0; j < land.grid.high; j++) for (let i = 0; i < land.grid.wide; i++) { const file = inWeb(`data/bali/t/${i}_${j}.bin`); assert.equal(fs.existsSync(file), land.has(i, j), `${i}_${j}`); if (land.has(i, j)) { n++; const size = fs.statSync(file).size; all += size; assert.ok(size < 320e3, `${i}_${j}: ${size}`); } }
+  assert.ok(n > 1000 && all < 34e6, `${n} tiles, ${(all / 1e6).toFixed(1)} MB`);
+  const u = land.at(-8.5069, 115.2625), key = [Math.floor(u[0] / SIDE), Math.floor(u[1] / SIDE)], drawn = plan(await buffered(`data/bali/t/${key.join('_')}.bin`)); assert.ok(drawn.houses.length > 500 && drawn.streets.length > 50 && drawn.greens.length > 5);
+  const { geo, ground } = await (await theIsland()).open(u), { ox, oy, kx, kz } = ground, starts = geo.pick.starts, seen = new Set();
+  for (let i = 0; i + 1 < starts.length; i++) { let x = 0, z = 0; const c = starts[i + 1] - starts[i]; for (let k = starts[i]; k < starts[i + 1]; k++) { x += geo.pick.coords[k * 2] / c; z += geo.pick.coords[k * 2 + 1] / c; } seen.add(`${Math.round(x / 4)}_${Math.round(z / 4)}`); }
+  let close = 0, found = 0;
+  for (const h of drawn.houses) { let x = 0, y = 0; for (let k = 0; k < h.length; k += 2) { x += h[k] / (h.length / 2); y += h[k + 1] / (h.length / 2); } const px = (key[0] * SIDE + x - ox) * kx, pz = (oy - key[1] * SIDE - y) * kz; if (Math.abs(px - ground.cx) > 500 || Math.abs(pz - ground.cz) > 500) continue; close++;
+    const [a, b] = [Math.round(px / 4), Math.round(pz / 4)]; if ([-1, 0, 1].some(m => [-1, 0, 1].some(q => seen.has(`${a + m}_${b + q}`)))) found++; }
+  assert.ok(close > 200 && found / close > 0.97, `${found} houses of the map out of ${close} stand on the ground`);
+});
+
+test('from one ground to the next nothing moves: the same houses, heights, streets and things by the road', async () => {
+  const { land, open } = await theIsland(), u = land.at(-8.5170, 115.2640), one = await open(u), frame = land.frame(u), two = await open(frame.from(330, -120), frame), { groundFrom } = await import('../web/island/js/making.js');
+  const near = (x, z) => Math.abs(x) < 420 && Math.abs(z) < 420 && Math.abs(x - 330) < 420 && Math.abs(z + 120) < 420, close = (x, z) => near(x, z);
+  const houses = ({ geo: { pick } }) => { const out = []; for (let i = 0; i + 1 < pick.starts.length; i++) { const x = pick.coords[pick.starts[i] * 2], z = pick.coords[pick.starts[i] * 2 + 1]; if (close(x, z)) out.push([x.toFixed(1), z.toFixed(1), pick.heights[i].toFixed(1)].join()); } return out.sort(); };
+  const things = ({ geo: { props } }) => Object.entries(props).flatMap(([k, v]) => { const out = []; for (let i = 0; i + 6 < v.length; i += 7) if (close(v[i], v[i + 2])) out.push([k, v[i].toFixed(1), v[i + 2].toFixed(1)].join()); return out; }).sort();
+  const lanes = ({ geo: { lanes: l } }) => { const out = []; for (let i = 0; i < l.kinds.length; i++) for (let k = l.starts[i]; k < l.starts[i + 1]; k++) if (close(l.coords[k * 2], l.coords[k * 2 + 1])) out.push([l.kinds[i], l.coords[k * 2].toFixed(1), l.coords[k * 2 + 1].toFixed(1)].join()); return out.sort(); };
+  assert.ok(houses(one).length > 60 && lanes(one).length > 40, `${houses(one).length} houses, ${lanes(one).length} points of streets`); assert.deepEqual(houses(two), houses(one)); assert.deepEqual(lanes(two), lanes(one));
+  const a = things(one), b = new Set(things(two)), same = a.filter(k => b.has(k)).length; assert.ok(a.length > 100 && same / a.length > 0.97, `${same} of ${a.length} things by the road where they were`);
+  const [h1, h2] = [one, two].map(g => groundFrom(g.geo.terrain)); for (let x = -80; x <= 400; x += 37) for (let z = -400; z <= 250; z += 41) assert.ok(Math.abs(h1(x, z) - h2(x, z)) < 0.05, `${x}, ${z}: ${h1(x, z)} then ${h2(x, z)}`);
+});
+
+test('a town keeps its own ground, and the country begins where that ends', async () => {
+  const { land, build, parse } = await theIsland(), { joined: together } = await import('../web/island/js/making.js'), { lengthen } = await import('../web/island/js/coast.js'), { getLookProfile } = await import('../web/island/js/look.js');
+  for (const id of ['Seminyak', 'Canggu']) {
+    const town = TOWNS[id], buffer = await buffered(groundOf(id) + '.bin'), meta = JSON.parse(read(groundOf(id) + '.json')), frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), g = await land.around(frame, town.area);
+    const own = build(buffer.slice(0), 'denpasar', meta.pois, getLookProfile('denpasar', id), true), before = own.pick.heights.length, round = build(null, 'denpasar', [], null, true, { ...g, town: parse(buffer) }), all = together(own, round), n = all.pick.heights.length;
+    assert.ok(n > before + 500 && all.pick.starts.length === n + 1 && all.pick.starts[n] === all.pick.coords.length / 2 && all.pick.bases.length === n, `${id}: ${before} houses, then ${n}`);
+    assert.deepEqual([...all.pick.heights.subarray(0, before)], [...own.pick.heights]); assert.ok(all.lanes.starts.length === all.lanes.kinds.length + 1 && all.lanes.starts.at(-1) === all.lanes.coords.length / 2);
+    const { coords, starts } = all.pick, mid = i => { let x = 0, z = 0; for (let k = starts[i]; k < starts[i + 1]; k++) { x += coords[k * 2] / (starts[i + 1] - starts[i]); z += coords[k * 2 + 1] / (starts[i + 1] - starts[i]); } return [x, z]; };
+    const within = ([x, z], i) => { let hit = false; for (let k = starts[i], q = starts[i + 1] - 1; k < starts[i + 1]; q = k++) { const [ax, az, bx, bz] = [coords[k * 2], coords[k * 2 + 1], coords[q * 2], coords[q * 2 + 1]]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit; } return hit; };
+    const cells = new Map(), cell = (x, z) => `${Math.floor(x / 20)}_${Math.floor(z / 20)}`; for (let i = 0; i < before; i++) { const k = cell(...mid(i)); cells.set(k, [...cells.get(k) || [], i]); }
+    let twice = 0; for (let i = before; i < n; i++) { const m = mid(i); if ([-20, 0, 20].some(a => [-20, 0, 20].some(b => (cells.get(cell(m[0] + a, m[1] + b)) || []).some(k => within(m, k))))) twice++; } assert.ok(twice <= 3, `${id}: ${twice} houses of the country stand in one of the town's`);
+    if (town.coast?.line) { const line = lengthen(town.coast.line, g.coast, frame.to, -2500, 2500); for (let i = 1; i < line.length; i++) assert.ok(line[i][0] > line[i - 1][0] && Math.abs(line[i][1] - line[i - 1][1]) < 260, `${id}: the shore at ${line[i]}`); assert.ok(line.length > town.coast.line.length && line[0][0] < town.area.minZ - 600 && line.at(-1)[0] > town.area.maxZ + 600); }
+  }
+});
+
+test('wherever one goes on the island there is a town for the engine: a name, a way in, a light, and a shore where there is one', async () => {
+  const { land, open } = await theIsland(), { countryside, horizon } = await import('../web/island/js/countryside.js'), { heightOf } = await import('../web/island/js/making.js');
+  for (const [lat, lon, name, coast] of [[-8.5069, 115.2625, 'Ubud', null], [-8.7765, 115.1665, 'Jimbaran', { reef: 0, breaks: 0 }], [-8.8005, 115.2345, null, { reef: 480 }], [-8.5655, 115.4445, 'Kusamba', { breaks: 32 }], [-8.1588, 115.0262, null, { reef: 260 }], [-8.2570, 115.4050, null, null]]) {
+    const u = land.at(lat, lon), { ground, geo } = await open(u), town = countryside(land, ground, geo), where = `${lat}, ${lon} (${town.name})`; assert.equal(town.id, HOME); if (name) assert.equal(town.name, name);
+    assert.ok(town.name && Math.hypot(town.start.x - ground.cx, town.start.z - ground.cz) < 700 && Number.isFinite(town.start.yaw), where); for (const p of Object.values(town.places)) assert.ok(p.name && PLACE_KINDS.includes(p.kind), `${where}: ${p.kind}`);
+    assert.equal(!!town.coast, !!coast, where); if (!coast) continue;
+    const shore = new Coast(town.coast, town.area, geo.water); assert.ok(shore.known && (shore.reef || 0) === (coast.reef || 0) && (shore.breaks || 0) === (coast.breaks || 0), where);
+    const sea = town.coast.sea.find(p => shore.off(...p) > 30); assert.ok(sea, `${where}: no open water`); const inland = new Inland(town.area, geo.water, [], []), top = heightOf({ ...geo, coast: shore, inland });
+    assert.equal(top(...sea), 0, `${where}: one swims at the top of the water`); assert.ok(shore.off(town.start.x, town.start.z) < 0, `${where}: one arrives on land`);
+  }
+  assert.equal(horizon(land, land.at(-8.7, 114.6), 2) === null || horizon(land, land.at(-8.7, 114.6), 2).length <= 24, true); const seen = horizon(land, land.at(-8.70, 115.27), 3); assert.ok(seen.length <= 24 && seen.some(([b, h]) => (b < 60 || b > 330) && h > 1.5), 'Agung from Sanur');
+});
+
+test('the next ground is asked for in time, ahead of where one goes, and not while one stays about', async () => {
+  const { onward, off, Journey } = await import('../web/island/js/journey.js'), g = { cx: 0, cz: 0 };
+  assert.equal(onward(g, 0, 0, 0, 0), null); assert.equal(onward(g, 100, 50, 1.4, 0), null, 'a walk about the middle'); const next = onward(g, 380, 0, 14, 0); assert.ok(next && next[0] > 600 && Math.abs(next[1]) < 1, `ahead: ${next}`);
+  const town = { cx: 0, cz: 0, hw: 340, hd: 440, town: 'Kota' }; assert.ok(off(town, 340, 0) === 0 && onward(town, 300, 0, 1.4, 0) === null && onward(town, 520, 0, 1.4, 0), 'one leaves a town past its edge');
+  const log = [], ground = { cx: 0, cz: 0 }, story = { s: { x: 0, z: 0 }, idle: true }, page = { near: () => null, make: async at => { log.push(['make', ...at]); return { ground: { cx: at[0], cz: at[1] } }; }, swap: made => log.push(['swap', made.ground.cx]), drop: () => log.push(['drop']) }, j = new Journey(page, story);
+  let now = 1000; const go = async (dx, n, at = ground) => { for (let i = 0; i < n; i++) { story.s.x += dx; now += 320; j.step(now, at); await null; await null; } };
+  await go(4, 130); assert.equal(log[0][0], 'make'); assert.ok(log[0][1] > 500); const swapped = log.findIndex(l => l[0] === 'swap'); assert.ok(swapped === 1, JSON.stringify(log.slice(0, 4)));
+  log.length = 0; story.s.x = 0; story.idle = false; const k = new Journey(page, story); now = 1e6; for (let i = 0; i < 130; i++) { story.s.x += 4; now += 320; k.step(now, ground); await null; await null; } assert.ok(!log.some(l => l[0] === 'swap'), 'never in the middle of something');
+});
+
+test('a town is as busy with the country round it as it was alone, and nobody is counted in streets too far to see', async () => {
+  const { Traffic } = await import('../web/island/js/traffic.js');
+  const streets = (x0, x1) => { const out = []; for (let x = x0; x < x1; x += 50) for (let z = -1000; z < 1000; z += 100) out.push([[x, z], [x, z + 100]]); return out; };
+  const lanes = list => ({ coords: new Float32Array(list.flat(2)), starts: new Uint32Array(list.length + 1).map((_, i) => i * 2), kinds: new Uint8Array(list.length).fill(2), lift: new Float32Array(list.length * 2), double: new Uint8Array(list.length) });
+  const town = streets(-400, 400), all = [...town, ...streets(-4000, -400), ...streets(400, 4000)], its = { city: 'denpasar', districtId: 'canggu', ground: () => 0 }, sheet = { minX: -410, maxX: 390, minZ: -1000, maxZ: 1000 };
+  const count = (T, inside) => ['cruise', 'walk', 'parked'].map(k => T.items.filter(i => (i.cruise ? 'cruise' : i.speed ? 'walk' : 'parked') === k && Math.abs(i.path.points[0][0]) <= inside).length);
+  const alone = new Traffic(lanes(town), its), round = new Traffic(lanes(all), { ...its, sheet, near: { minX: -900, maxX: 900, minZ: -900, maxZ: 900 } }), lost = new Traffic(lanes(all), its);
+  const [a, b, c] = [alone, round, lost].map(T => count(T, 400)); assert.ok(a.every((n, i) => n > 20 && b[i] > n * 0.85), `${a} alone, ${b} with the country`); assert.ok(c[0] < a[0] * 0.5, `and ${c} when all of it counts alike`);
+  assert.ok(round.items.every(i => Math.abs(i.path.points[0][0]) <= 900) && round.items.length <= 2700); for (let k = 0; k < 40; k++) round.step(0.5); assert.ok(round.items.every(i => !i.path.away), 'and nobody drives there');
 });

@@ -104,7 +104,7 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
   check('life: one who collapses is looked after', (await body()).health > 30 && /Doucement/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
   const kept = await body(); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym && !!window.__story.stage?.ready', 60000); const back = await body();
   check('life: the body is in the save', Math.abs(back.who.komang.muscle - kept.who.komang.muscle) < 0.2 && Math.abs(back.slept - kept.slept) < 1 && await R('__story.playerTone.shape.muscle') > 0.5);
-  await t.goto(t.base + 'assets/LICENSES.txt'); await R(`(() => { const k = 'mc-story-v2', v = JSON.parse(localStorage.getItem(k)); delete v.towns.Canggu.body; localStorage.setItem(k, JSON.stringify(v)); return 1; })()`).catch(() => {});
+  await t.goto(t.base + 'assets/LICENSES.txt'); await R(`(() => { const k = 'mc-story-v2', v = JSON.parse(localStorage.getItem(k)); delete v.towns.Bali.body; localStorage.setItem(k, JSON.stringify(v)); return 1; })()`).catch(() => {});
   await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym', 60000); check('life: a save from before the body starts fit', (await body()).health === 100 && (await body()).book.length === 0);
 };
 

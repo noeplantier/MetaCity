@@ -103,7 +103,7 @@ export class Roam {
     return true;
   }
 
-  edge() { const st = this.story; if (st.now - this.told > 9000) { this.told = st.now; st.toast?.('Le quartier s’arrête ici pour l’instant. Demi-tour !', 3200); } }
+  edge() { const st = this.story; if (st.now - this.told > 9000) { this.told = st.now; st.toast?.('La suite de Bali arrive. Un instant…', 3200); } }
 
   /// The climb itself; true while it lasts.
   climbing(dt) {

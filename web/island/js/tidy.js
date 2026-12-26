@@ -89,9 +89,9 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   const blocked = (list, dx, dz, room) => list.some(b => points({ ...b, x: b.x + dx, z: b.z + dz }, room).some(([x, z]) => indoors(x, z) || street(x, z, 0) || taken(x, z, b.y)));
   const each = (name, visit) => {
     const list = props[name]; if (!list) return;
-    const kept = [];
-    for (let i = 0; i < list.length; i += 7) { const own = list.subarray(i, i + 7), row = beyond(own[0], own[2]) ? own : visit(i, own); if (row) for (const v of row) kept.push(v); }
-    props[name] = new Float32Array(kept);
+    const kept = []; let n = 0;
+    for (let i = 0; i < list.length; i += 7) { const own = list.subarray(i, i + 7), row = beyond(own[0], own[2]) ? own : visit(i, own); if (row) { kept.push(row); n += row.length; } }
+    const all = props[name] = new Float32Array(n); n = 0; for (const row of kept) { all.set(row, n); n += row.length; }
   };
   // the way aside: a step, then two, first the shortest; never out onto the street
   const STEPS = []; for (const r of [0.35, 0.7, 1.05, 1.4, 1.9, 2.5]) for (let k = 0; k < 12; k++) STEPS.push([Math.cos(k * Math.PI / 6) * r, Math.sin(k * Math.PI / 6) * r]);
@@ -231,5 +231,5 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
     geo.park = (items, kinds) => mess.park(items, kinds);
   }
   for (const [name, rows] of Object.entries(wares)) { geo.wares[name] = new Float32Array(rows); (done.wares ||= {})[name] = rows.length / 7; }
-  return done;
+  return Object.assign(done, { ways });
 }

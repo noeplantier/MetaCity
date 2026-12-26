@@ -1,9 +1,11 @@
-// Island Story: the town's map, opened large over the game (tap the mini-map, or C). North is up. Missions, things to do,
+// Island Story: the map, opened large over the game (tap the mini-map, or C): the town, and all of Bali round it (isle.js). North is up. Missions, things to do,
 // vehicles and neighbours are marked on it; picking a mission makes it the one followed, picking anything else drops a
 // green pin there, shown on the mini-map and over the 3D view until one gets there.
 import { LABELS } from './activities.js';
 import { glyph, glyphSvg } from './glyphs.js';
 import { Chart } from './chart.js';
+import { Isle } from './isle.js';
+import { HOME } from './quarters.js';
 import { lasting, metres } from './streets.js';
 import { rp } from './economy.js';
 import { metresAway as away } from './hud.js';
@@ -12,9 +14,11 @@ const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const $ = id => document.getElementById(id);
 export const ARRIVED = 7;                                  // metres from a pin at which it is reached
-const CREAM = '#fff8ea', CORAL = '#f4694a', TEAL = '#1f8f84', AMBER = '#c9811a', BLUE = '#2f6ba8', INK = '#10323c', LEAF = '#2e9d64', PLUM = '#7a3f8f', DONE = '#93a19c';
+const CREAM = '#fff8ea', CORAL = '#f4694a', TEAL = '#1f8f84', AMBER = '#c9811a', BLUE = '#2f6ba8', INK = '#10323c', LEAF = '#2e9d64', PLUM = '#7a3f8f', BRICK = '#a8432c', DONE = '#93a19c';
 export const KINDS = {
   quest: { label: 'Missions', colour: CORAL },
+  town: { label: 'Villes', colour: BRICK },
+  spot: { label: 'Ailleurs', colour: LEAF },
   place: { label: 'Lieux', colour: BLUE },
   shop: { label: 'Commerces', colour: PLUM },
   act: { label: 'Activités', colour: TEAL },
@@ -71,7 +75,13 @@ export function marksOf(story) {
     const [sub, text] = PLACE_TEXT[p.kind] || ['Lieu', ''];
     out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub, hours: openAt(p.hours), text: p.text || text, glyph: p.kind });
   }
-  for (const a of story.city?.quarters.aims() || []) out.push({ kind: 'place', id: a.id, x: a.x, z: a.z, title: 'Vers ' + a.title, sub: 'Route', way: a.way, glyph: 'route', text: `${a.note[0].toUpperCase() + a.note.slice(1)}. Un pilote t’y emmène d’où tu veux ; sur ton véhicule, va jusqu’au panneau.` });
+  const land = story.w?.island, { frame } = story.w || {}, aims = story.city?.quarters.aims() || [];
+  for (const t of land?.towns || []) {
+    if (t.id === story.town.id) continue;
+    const [x0, z0, x1, z1] = t.area, u = land.frame(t.at, t.lat).from((x0 + x1) / 2, (z0 + z1) / 2), [x, z] = frame.to(u), way = aims.find(a => a.way.to === t.id)?.way;
+    out.push({ kind: 'town', id: t.id, x, z, title: t.name, sub: 'Ville', far: true, way, glyph: 'town', text: 'Ses histoires, ses gens, ses boutiques. Pose un repère et vas-y par la route, ou prends le bemo.' });
+  }
+  for (const a of land ? [] : aims) out.push({ kind: 'place', id: a.id, x: a.x, z: a.z, title: 'Vers ' + a.title, sub: 'Route', way: a.way, glyph: 'route', text: `${a.note[0].toUpperCase() + a.note.slice(1)}. Un pilote t’y emmène d’où tu veux ; sur ton véhicule, va jusqu’au panneau.` });
   for (const [id, p] of Object.entries(story.city?.stores.list || {})) out.push({ kind: 'shop', id, x: p.x, z: p.z, title: p.name, sub: p.what, hours: openAt(p.hours), text: p.text, glyph: sells(p) });
   const till = story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
   if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
@@ -88,11 +98,14 @@ export function fitArea(area, w, h) {
   return { scale: Math.min(w / aw, h / ah) * 0.94, cx: (area.minX + area.maxX) / 2, cz: (area.minZ + area.maxZ) / 2 };
 }
 
-const RANK = { npc: 0, ride: 1, act: 2, place: 3, shop: 4, quest: 5 }, COLOUR = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.colour]));
+const RANK = { npc: 0, ride: 1, act: 2, place: 3, shop: 4, quest: 5, town: 6, spot: 7 }, COLOUR = Object.fromEntries(Object.entries(KINDS).map(([kind, k]) => [kind, k.colour]));
 const NEAR = 32, CLOSEST = 7;                                // pixels at which two marks become one; the most pixels a metre
-const GROUPS = [['quest', 'Missions'], ['place', 'Lieux'], ['shop', 'Commerces'], ['act', 'À faire'], ['ride', 'Véhicules'], ['npc', 'Habitants']];
+const AFAR = [0.11, 0.24];                                   // pixels a metre: under the first only the island is shown, over the second the town's own sheet lies on it
+const FAR = 400;                                             // metres from which one may be taken to a place picked anywhere
+const GROUPS = [['quest', 'Missions'], ['town', 'Villes de Bali'], ['place', 'Lieux'], ['shop', 'Commerces'], ['act', 'À faire'], ['ride', 'Véhicules'], ['npc', 'Habitants']];
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const signOf = m => (m.kind === 'ride' ? 'scooter' : m.kind === 'npc' ? 'person' : m.glyph);
+const of = name => (/^[aeiouyâéèêîôh]/i.test(name) ? 'd’' : 'de ') + name;
+const signOf = m => (m.kind === 'town' ? 'town' : m.kind === 'spot' ? 'dot' : m.kind === 'ride' ? 'scooter' : m.kind === 'npc' ? 'person' : m.glyph);
 
 export class Atlas {
   constructor(story) {
@@ -108,6 +121,12 @@ export class Atlas {
     this.chart.ready = () => this.draw();
   }
 
+  /// On another ground: its sheet, painted beforehand.
+  moved(chart) { this.chart = chart; chart.story = this.story; chart.ready = () => this.draw(); this.view = this.picked = null; this.spots = []; }
+
+  /// The island under the town's sheet, once its files are there.
+  get isle() { const land = this.story.w.island; return land ? (this.island ||= new Isle(land, () => this.ask())) : null; }
+
   bind() {
     const map = $('story-map'), canvas = $('atlas-canvas');
     if (!canvas) return;
@@ -119,6 +138,8 @@ export class Atlas {
     $('atlas-minus').addEventListener('click', () => this.zoom(1 / 1.7, undefined, undefined, true));
     $('atlas-me').addEventListener('click', () => { const { x, z } = this.story.s; this.fly(x, z, Math.max(this.view.scale, 1.5)); });
     $('atlas-go').addEventListener('click', () => this.go());
+    $('atlas-ride').addEventListener('click', () => this.take());
+    $('atlas-all').addEventListener('click', () => this.whole());
     $('atlas-back').addEventListener('click', () => { this.select(null); this.ask(); });
     $('atlas-trip').addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.call(b.dataset.how); });
     $('atlas-unpin').addEventListener('click', () => { this.pin = null; this.card(this.picked); this.story.w.redraw(); this.ask(); });
@@ -156,7 +177,8 @@ export class Atlas {
       if (this.story.talking) this.story.close();
       this.story.board?.show(false);
       this.marks = marksOf(this.story);
-      $('atlas-town').textContent = this.story.town.name;
+      $('atlas-town').textContent = this.story.town.id === HOME ? `${this.story.town.name}, Bali` : this.story.town.name;
+      $('atlas-all').hidden = !this.isle;
       for (const chip of document.querySelectorAll('#atlas-legend button')) chip.hidden = !this.marks.some(m => m.kind === chip.dataset.kind);   // no shops here, no chip for them
       this.select(null);
       this.list();
@@ -181,6 +203,26 @@ export class Atlas {
     return fitArea(this.story.town.area, c.clientWidth || 600, c.clientHeight || 400);
   }
 
+  /// How far out one may look: until all of Bali is in sight.
+  get least() {
+    if (!this.isle) return this.fit().scale * 0.8;
+    const { minX, maxX, minZ, maxZ } = this.bounds, { room } = this.sight();
+    return Math.min(this.fit().scale * 0.8, Math.min(room[0] / (maxX - minX), room[1] / (maxZ - minZ)) * 0.98);
+  }
+
+  /// Where the map ends, in metres of this ground.
+  get bounds() {
+    if (!this.isle) { const a = this.story.reach || this.story.town.area; return { minX: a.minX - 200, maxX: a.maxX + 200, minZ: a.minZ - 200, maxZ: a.maxZ + 200 }; }
+    const { frame } = this.story.w, [x0, z1] = frame.to([20000, 60000]), [x1, z0] = frame.to([1320000, 860000]);
+    return { minX: x0, maxX: x1, minZ: z0, maxZ: z1 };
+  }
+
+  /// All of Bali, and from there back to where one is.
+  whole() {
+    if (this.view.scale < this.least * 1.15) { const { x, z } = this.story.s; this.fly(x, z, 1.1); return; }
+    const { minX, maxX, minZ, maxZ } = this.bounds; this.fly((minX + maxX) / 2, (minZ + maxZ) / 2, this.least);
+  }
+
   /// The part of the map nothing lies over: its middle, from the middle of the canvas, and its size.
   sight() {
     const c = $('atlas-canvas').getBoundingClientRect(), s = $('atlas-side').getBoundingClientRect(), top = $('atlas-head').getBoundingClientRect().bottom - c.top;
@@ -198,7 +240,7 @@ export class Atlas {
     if (!v) return;
     const [ox, oy] = this.sight().off;
     px ??= c.clientWidth / 2 + ox; py ??= c.clientHeight / 2 + oy;
-    const [wx, wz] = this.toWorld(px, py), scale = clamp(v.scale * f, this.fit().scale * 0.8, CLOSEST), cx = wx - (px - c.clientWidth / 2) / scale, cz = wz - (py - c.clientHeight / 2) / scale;
+    const [wx, wz] = this.toWorld(px, py), scale = clamp(v.scale * f, this.least, CLOSEST), cx = wx - (px - c.clientWidth / 2) / scale, cz = wz - (py - c.clientHeight / 2) / scale;
     if (eased) { this.glide({ cx, cz, scale }); return; }
     cancelAnimationFrame(this.flight);
     Object.assign(v, { cx, cz, scale });
@@ -208,7 +250,7 @@ export class Atlas {
 
   /// Brings (x, z) to the middle of what one sees.
   fly(x, z, scale, atOnce) {
-    const s = clamp(scale, this.fit().scale * 0.8, CLOSEST), [ox, oy] = this.sight().off, to = { cx: x - ox / s, cz: z - oy / s, scale: s };
+    const s = clamp(scale, this.least, CLOSEST), [ox, oy] = this.sight().off, to = { cx: x - ox / s, cz: z - oy / s, scale: s };
     if (atOnce || !this.view) { cancelAnimationFrame(this.flight); this.view = to; this.ask(); } else this.glide(to);
   }
 
@@ -226,8 +268,8 @@ export class Atlas {
   }
 
   keepIn() {
-    const a = this.story.reach || this.story.town.area, v = this.view;
-    v.cx = clamp(v.cx, a.minX - 200, a.maxX + 200); v.cz = clamp(v.cz, a.minZ - 200, a.maxZ + 200);
+    const a = this.bounds, v = this.view;
+    v.cx = clamp(v.cx, a.minX, a.maxX); v.cz = clamp(v.cz, a.minZ, a.maxZ);
   }
 
   // ------------------------------------------------------------------------------------- touch, mouse, pen
@@ -264,12 +306,12 @@ export class Atlas {
     if (!t || e.type === 'pointercancel' || this.touches.size) return;
     if (Math.hypot(e.clientX - t.x0, e.clientY - t.y0) > 8) {   // let go in full swing, it glides on
       const v = this.view, k = 170 / v.scale;
-      if (now - t.at < 60 && Math.hypot(t.vx, t.vy) > 0.25) { const a = this.story.reach || this.story.town.area; this.glide({ cx: clamp(v.cx - t.vx * k, a.minX, a.maxX), cz: clamp(v.cz - t.vy * k, a.minZ, a.maxZ), scale: v.scale }); }
+      if (now - t.at < 60 && Math.hypot(t.vx, t.vy) > 0.25) { const a = this.bounds; this.glide({ cx: clamp(v.cx - t.vx * k, a.minX, a.maxX), cz: clamp(v.cz - t.vy * k, a.minZ, a.maxZ), scale: v.scale }); }
       return;
     }
     if (now - t.t > 600) return;
     const r = e.currentTarget.getBoundingClientRect(), spot = this.hit(e.clientX - r.left, e.clientY - r.top);
-    if (!spot) this.select(null); else this.touch(spot);
+    if (spot) this.touch(spot); else this.point(...this.toWorld(e.clientX - r.left, e.clientY - r.top));
     this.ask();
   }
 
@@ -282,6 +324,15 @@ export class Atlas {
       return;
     }
     this.select(all[(all.indexOf(this.picked) + 1) % all.length]);
+  }
+
+  /// Anywhere on the map: a place like another, told by the village it belongs to. At sea, the shore nearest by.
+  point(x, z) {
+    const land = this.story.w.island, { frame } = this.story.w; if (!land) { this.select(null); return; }
+    let u = frame.from(x, z); const wet = !land.dry(u); if (wet) { u = land.shore(u); [x, z] = frame.to(u); }
+    const near = land.near(u), d = near ? land.far(near.at, u) : 0, high = Math.round(land.height(u));
+    this.select({ kind: 'spot', id: 'spot', x, z, far: true, title: near ? near.name : 'Bali', sub: [wet ? 'La côte' : land.regency(u), high > 40 ? `${high} m d’altitude` : ''].filter(Boolean).join(' · '), glyph: 'dot',
+      text: near && d > 300 ? `À ${metres(d)} ${of(near.name)}.` : 'Tout Bali est ouvert : choisis où aller.' });
   }
 
   /// What is drawn under a finger.
@@ -322,6 +373,7 @@ export class Atlas {
     $('atlas-card-reward').hidden = !m.reward;
     const go = $('atlas-go'), pinned = this.pin && this.pin.x === m.x && this.pin.z === m.z;
     go.disabled = m.kind === 'quest' && m.done;
+    $('atlas-ride').hidden = !m.far || d < FAR || !this.isle;
     go.textContent = m.kind === 'quest' ? (m.done ? 'Mission terminée' : m.on ? 'Continuer la mission' : m.paused ? 'Reprendre la mission' : 'Commencer la mission') : pinned ? 'Repère posé' : 'Poser un repère';
     $('atlas-unpin').hidden = !this.pin;
     this.trip(m, d);
@@ -329,14 +381,28 @@ export class Atlas {
 
   /// How long it takes to `m` on foot, and what a driver would ask.
   trip(m, d) {
-    const box = $('atlas-trip'), r = (d > 25 || m.way) && !(m.kind === 'quest' && m.done) ? this.story.city?.reach(m) : null, eco = this.story.bazaar.eco, how = (q, id, name) => (q ? `<button data-how="${id}"${q.fare > eco.balance ? ' disabled' : ''}><b>${name}</b><span>${rp(q.fare)} · ${lasting(q.time)}</span></button>` : '');
+    if (m.way) m = { ...m, x: m.way.x, z: m.way.z };
+    const box = $('atlas-trip'), r = (d > 25 || m.way) && (m.way || !m.far || this.here(m)) && !(m.kind === 'quest' && m.done) ? this.story.city?.reach(m) : null, eco = this.story.bazaar.eco, how = (q, id, name) => (q ? `<button data-how="${id}"${q.fare > eco.balance ? ' disabled' : ''}><b>${name}</b><span>${rp(q.fare)} · ${lasting(q.time)}</span></button>` : '');
     box.hidden = !r;
     box.innerHTML = r ? `<p>${m.way ? 'Jusqu’au panneau, à pied : ' + (r.foot ? `${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'aucun chemin par les rues') : r.foot ? `À pied : ${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'Aucun chemin à pied par les rues'}</p>${how(r.moto, 'moto', 'Moto')}${how(r.car, 'car', 'Voiture')}` : '';
   }
 
+  /// Whether a place lies on the ground one is on, where the streets are known.
+  here({ x, z }) { const a = this.story.reach || this.story.town.area; return x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ; }
+
+  /// The bemo: to the place picked, wherever it is in Bali.
+  take() {
+    const m = this.picked, st = this.story; if (!m) return;
+    this.show(false);
+    if (!st.idle) { st.toast('Termine d’abord ce que tu fais.', 2600); return; }
+    const u = st.w.frame.from(m.x, m.z), town = st.w.island.townBy(u);
+    this.pin = null;
+    st.travel(m.kind === 'town' ? { town: m.id } : town.d < 0 ? { town: town.id, at: u } : { at: u }, `En bemo vers ${m.title} · ${metres(Math.hypot(m.x - st.s.x, m.z - st.s.z))}`);
+  }
+
   /// Calls a driver to go to the place picked.
   call(how) {
-    const m = this.picked, s = this.story, no = m && s.city.hail.order({ x: m.x, z: m.z, title: m.way ? m.way.name : m.title, way: m.way }, how);
+    const m = this.picked, s = this.story, no = m && s.city.hail.order({ x: (m.way || m).x, z: (m.way || m).z, title: m.way ? m.way.name : m.title, way: m.way }, how);
     if (!m) return;
     if (no) { s.toast({ busy: 'Un pilote est déjà en route.', hands: 'Termine d’abord ce que tu fais.', poor: 'Il te manque de l’argent pour ça.' }[no] || 'Aucune rue assez près : rapproche-toi de la route.', 2600); return; }
     this.show(false);
@@ -384,20 +450,24 @@ export class Atlas {
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#c9d3b0'; ctx.fillRect(0, 0, w, h);                        // beyond what is known
-    ctx.save();
+    const { isle } = this, own = isle ? clamp((v.scale - AFAR[0]) / (AFAR[1] - AFAR[0]), 0, 1) : 1;
+    isle?.draw(ctx, this.story.w.frame.from(v.cx, v.cz), v.scale, w, h, dpr);
+    ctx.save(); ctx.globalAlpha = own;
     ctx.translate(w / 2, h / 2); ctx.scale(v.scale, v.scale); ctx.translate(-v.cx, -v.cz);
     ctx.imageSmoothingQuality = 'high';
-    const wide = this.chart.around; if (wide) ctx.drawImage(wide.canvas, wide.x, wide.z, wide.canvas.width / wide.k, wide.canvas.height / wide.k);
-    if (v.scale <= base.k * 1.25) {
+    const wide = own && this.chart.around; if (wide) ctx.drawImage(wide.canvas, wide.x, wide.z, wide.canvas.width / wide.k, wide.canvas.height / wide.k);
+    if (!own) { /* the island alone */ } else if (v.scale <= base.k * 1.25) {
       ctx.drawImage(base.canvas, base.x, base.z, base.canvas.width / base.k, base.canvas.height / base.k);
     } else {                                                   // close: the ground again, sharp
       const hw = w / 2 / v.scale, hh = h / 2 / v.scale;
       ctx.beginPath(); ctx.rect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ); ctx.clip();
       this.chart.ground(ctx, { minX: Math.max(b.minX, v.cx - hw), maxX: Math.min(b.maxX, v.cx + hw), minZ: Math.max(b.minZ, v.cz - hh), maxZ: Math.min(b.maxZ, v.cz + hh) }, 1 / v.scale);
     }
-    const a = this.story.reach || this.story.town.area;       // where one may walk
-    ctx.beginPath(); ctx.rect(b.minX - 4000, b.minZ - 4000, 12000, 12000); ctx.rect(a.minX, a.minZ, a.maxX - a.minX, a.maxZ - a.minZ);
-    ctx.fillStyle = 'rgba(16, 50, 60, 0.16)'; ctx.fill('evenodd');
+    if (!isle) {                                               // where one may walk
+      const a = this.story.reach || this.story.town.area;
+      ctx.beginPath(); ctx.rect(b.minX - 4000, b.minZ - 4000, 12000, 12000); ctx.rect(a.minX, a.minZ, a.maxX - a.minX, a.maxZ - a.minZ);
+      ctx.fillStyle = 'rgba(16, 50, 60, 0.16)'; ctx.fill('evenodd');
+    }
     ctx.restore();
     this.drawMarks(ctx, w, h);
     this.measure();
@@ -407,7 +477,8 @@ export class Atlas {
   layout() {
     const v = this.view, big = [], small = [];
     const rank = m => (m === this.picked ? 20 : m.on ? 15 : m.kind === 'quest' && m.done ? 1.5 : RANK[m.kind]), at = m => { const [x, y] = this.toScreen(m.x, m.z); return { m, x, y, more: [] }; };
-    for (const m of (this.marks || []).filter(m => !this.hidden.has(m.kind)).sort((p, q) => rank(q) - rank(p))) {
+    const picked = this.picked?.kind === 'spot' ? [this.picked] : [], near = v.scale > AFAR[0] || !this.isle;             // from very far, only what is worth a journey
+    for (const m of [...(this.marks || []), ...picked].filter(m => !this.hidden.has(m.kind) && (near || m.kind === 'town' || m.on || m.mine || m === this.picked)).sort((p, q) => rank(q) - rank(p))) {
       const spot = at(m), light = (m.kind === 'ride' && !m.mine || m.kind === 'npc') && v.scale < 1.7 && m !== this.picked;
       if (light) { small.push({ ...spot, small: true }); continue; }
       const over = m === this.picked || m.on ? null : big.find(s => Math.hypot(s.x - spot.x, s.y - spot.y) < NEAR);
@@ -428,7 +499,7 @@ export class Atlas {
     taken.push([px - 13, py - 13, px + 13, py + 13]);
     for (const s of [...this.spots].reverse()) {              // the titles, the great ones first, never one over another
       const { m } = s, strong = m === this.picked || m.on;
-      if (!seen(s) || s.small || !strong && v.scale < { quest: m.done ? 1.6 : 0.4, place: 0.5, shop: 1.1, act: 1.5, ride: 2.4, npc: 2 }[m.kind]) continue;
+      if (!seen(s) || s.small || !strong && v.scale < { quest: m.done ? 1.6 : 0.4, town: 0, spot: 0, place: 0.5, shop: 1.1, act: 1.5, ride: 2.4, npc: 2 }[m.kind]) continue;
       ctx.font = `${strong ? 800 : 700} 12px -apple-system, system-ui, sans-serif`;
       const wide = ctx.measureText(m.title).width / 2 + (strong ? 9 : 3), box = [s.x - wide, s.y + 15, s.x + wide, s.y + (strong ? 35 : 30)];
       const over = t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1];
@@ -436,7 +507,8 @@ export class Atlas {
       if (!strong && taken.some(over)) continue;
       taken.push(box); words.push([m, s.x, box, strong]);
     }
-    this.chart.write(ctx, (x, z) => this.toScreen(x, z), v.scale, w, h, taken);
+    if (v.scale > AFAR[0] || !this.isle) this.chart.write(ctx, (x, z) => this.toScreen(x, z), v.scale, w, h, taken);
+    if (v.scale < 1.4) this.isle?.write(ctx, u => this.toScreen(...st.w.frame.to(u)), v.scale, w, h, taken);
     for (const s of this.spots) if (seen(s)) this.mark(ctx, s);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const [m, x, box, strong] of words) {
@@ -481,7 +553,7 @@ export class Atlas {
 
   /// The bar that says how long a stretch of the map is.
   measure() {
-    const long = [20, 50, 100, 200, 500, 1000].find(m => m * this.view.scale > 54) || 1000, text = away(long).replace('1,0', '1');
+    const long = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find(m => m * this.view.scale > 54) || 50000, text = away(long).replace(',0', '');
     if (this.said === text + this.view.scale) return;
     this.said = text + this.view.scale;
     $('atlas-scale').firstElementChild.style.width = Math.round(long * this.view.scale) + 'px'; $('atlas-scale').children[1].textContent = text;

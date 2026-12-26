@@ -1,9 +1,9 @@
 // Offline: the game's page, modules, people and things are kept when it is first opened, each town the first time one goes there.
-const VERSION = 'island-61';   // the same name as CACHE in js/main.js
+const VERSION = 'island-62';   // the same name as CACHE in js/main.js
 const MODULES = `
-  activities animals arms atlas bali barware bicycle body bonds breakers cars cast characters chart cities city coast counterpart crowd disorder dogform
+  activities animals arms atlas bali barware bicycle body bonds breakers cars cast characters chart cities city coast counterpart country countryside crowd disorder dogform
   doglife dogmotion drawer drive drone drunk economy engage features field fingers folk furniture gait gestures glb glyphs goods-art grade gwangan gym
-  gymware gymyard hail hair hands headwear hearts hud human island jobs kennel kits korea kulkul lct lives look looks main minimap models moves
+  gymware gymyard hail hair hands headwear hearts hud human island isle jobs journey kennel kits korea kulkul land lct lives look looks main making minimap models moves
   obstacles parley pavement physique pickup promenade props3d quarters refine renderer ridekit rides ridework riding roads roam scooters scuffle
   seafront seaware shapes shops signs souls stock stores story story-data story-quests streetlife streets streetware surfaces table tailor talkbox tidy
   together town townware traffic training vehicles vitals voice wake wallet wardrobe water wellbeing wild worker`.trim().split(/\s+/);
@@ -11,7 +11,7 @@ const MODELS = `
   basket_banana basket_mangosteen basket_rambutan cable_span canang candi_bentar crates gebogan jukung jukung_beached jukung_beached_far lantern_post
   meru paving penjor pot_plant sprout stall statue string_lights tedung tedung_hand terrace trash umbul warung_sign warung_table`.trim().split(/\s+/);
 const TOWNS = ['canggu', 'seminyak', 'kuta', 'uluwatu', 'sanur', 'biaung'];
-const SHELL = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json', 'data/clearances.json', 'data/cities/canggu/streets.json', 'assets/LICENSES.txt',
+const SHELL = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'data/index.json', 'data/clearances.json', 'data/cities/canggu/streets.json', 'data/bali/island.bin', 'data/bali/island.json', 'assets/LICENSES.txt',
   'assets/human/human.bin', 'assets/human/human.json', 'assets/human/man-asian.bin', 'assets/human/man-caucasian.bin', 'assets/human/woman-asian.bin', 'assets/human/woman-caucasian.bin',
   ...MODULES.map(name => `js/${name}.js`), ...MODELS.map(name => `assets/models/${name}.glb`),
   ...TOWNS.flatMap(town => ['city', 'places', 'people', 'scene', 'quests', 'names'].map(part => `data/cities/${town}/${part}.json`))];

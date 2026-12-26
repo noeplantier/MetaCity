@@ -55,12 +55,13 @@ export class Water {
   }
 
   /// Up to `count` places to start a boat, apart from one another: one for each few hectares.
-  moorings(count, room, random) {
+  moorings(count, room, random, near = null) {
     const found = [];
     const open = [];
     for (let r = 0; r < this.nz; r += 3) {
       for (let c = 0; c < this.nx; c += 3) {
         const x = this.x0 + (c + 0.5) * CELL, z = this.z0 + (r + 0.5) * CELL;
+        if (near && (x < near.minX || x > near.maxX || z < near.minZ || z > near.maxZ)) continue;
         if (this.open(x, z, room)) open.push([x, z]);
       }
     }
