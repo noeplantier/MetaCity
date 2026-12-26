@@ -90,7 +90,9 @@ const sunk = q => 0.4 * (1 - Math.cos(1.9 * q)) + 0.42 * (1 - Math.cos(0.4 * q))
 export function bow(away, up, q = 0) { let l = 0.1; while (l < 1.05 && Math.hypot(1.02 + 0.36 * Math.cos(l) - up - sunk(q), away - 0.36 * Math.sin(l)) > 0.585) l += 0.03; return l; }
 /// A glass is brought in one hand, a plate in both.
 export const single = a => !!a?.hold && !a.wide && !/plate|food/.test(a.hold);
-export const GESTURES = new Set(['hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig']);
+export const GESTURES = new Set(['hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer']);
+/// How often hands meet that clap, a second; and how far apart they are, 0 to 1, `s` seconds after the first.
+export const applause = s => Math.abs(Math.sin(Math.PI * 2.15 * s)) ** 0.75;
 
 /// Fills posture `p`. `s`: seconds since it began, `t`: a clock that is never quite the same for two people, `a`: who does it,
 /// for what lies before them (characters.js).
@@ -108,7 +110,15 @@ export function gesture(p, state, s, t, a = null) {
     const read = ease(0.55, 0.9, sin(t * 0.43)), tap = side => 0.028 * Math.max(0, sin(t * (side > 0 ? 9.7 : 11.3) + side)) * (1 - read);
     set(p, 'l', ARMS.dish); set(p, 'r', ARMS.dish); p.al += 0.06 + tap(1); p.ar += 0.06 + tap(-1); p.bl += 0.12; p.br += 0.12; p.lean = 0.13 + 0.05 * read; p.nod = 0.2 - 0.05 * read; p.turn = 0.05 * sin(t * 0.31);
   } else if (state === 'sing') {                                      // the microphone before the lips, the other hand marks the time
-    set(p, 'r', ARMS.glass); p.ar -= 0.1; p.er -= 0.12; set(p, 'l', between(ARMS.rest, ARMS.open, 0.35 + 0.35 * sin(t * 1.15))); p.lean = -0.03 + 0.03 * sin(t * 1.15); p.side += 0.05 * sin(t * 1.15); p.nod = -0.05 + 0.05 * sin(t * 2.3); p.turn = 0.16 * sin(t * 0.4);
+    const beat = a?.beat === undefined ? t * 1.15 : a.beat * Math.PI / 2, sway = sin(beat), full = a?.full ?? 0, how = a?.flair ?? 0, mic = !a || a.flair === undefined || !!a.hold;
+    const free = between(ARMS.rest, ARMS.open, 0.35 + 0.35 * sway), far_ = how === 1 ? [0.5, 0.95, 0.5, -0.3, 1.1, 0.2] : how === 2 ? ARMS.belly.map((v, i) => v + [0.32, 0.02, 0.32, 0, 0, -0.2][i]) : how === 3 ? [2.2, 0.62, 0.3, -0.55, -0.9, -0.35] : [0.95, 0.28, 0.75, -0.1, 1.35, 0.2];
+    set(p, 'l', between(free, far_, full)); if (mic) { set(p, 'r', ARMS.glass); p.ar -= 0.1; p.er -= 0.12; } else set(p, 'r', between(between(ARMS.rest, ARMS.open, 0.3 - 0.25 * sway), how === 2 ? ARMS.open : far_, how === 3 ? 0.12 * full : full));
+    p.lean = -0.03 + 0.03 * sway - 0.05 * full * (how === 3 ? 1 : 0.3); p.side += 0.05 * sway; p.nod = -0.05 + 0.05 * sin(beat * 2) - 0.1 * full * (how === 3 ? 1 : 0); p.turn = 0.16 * sin(t * 0.4); p.kl += 0.05 + 0.05 * sway; p.kr += 0.05 - 0.05 * sway;
+  } else if (state === 'clap') {                                      // before the chest, the hands meet and part, the shoulders with them
+    const apart = applause(s); set(p, 'r', ARMS.palms); set(p, 'l', ARMS.palms); for (const side of ['l', 'r']) { p['a' + side] += 0.12; p['e' + side] -= 0.5; p['b' + side] -= 0.4 * apart; p['o' + side] += 0.07 + 0.2 * apart; } p.nod = 0.03 + 0.03 * sin(t * 2.7); p.lean = 0.02 + 0.015 * apart;
+  } else if (state === 'cheer') {                                     // both arms up, and down on the knees and up again
+    const up = 0.72 + 0.28 * Math.abs(sin(s * 4.4)), dip = Math.max(0, sin(s * 8.8 + 0.9)); p.al = 2.55 * up; p.ar = 2.7 * up; p.ol = p.or = 0.3 + 0.1 * dip; p.el = 0.45 + 0.35 * dip; p.er = 0.38 + 0.4 * dip; p.bl = p.br = 0.15; p.wl = p.wr = 0.2;
+    p.lean = -0.07 * up; p.nod = -0.14 * up; p.tl += 0.14 * dip; p.tr += 0.14 * dip; p.kl += 0.3 * dip; p.kr += 0.3 * dip; p.twist = 0.06 * sin(s * 4.4);
   } else if (state === 'drink') {
     const { f, up, k } = sips(s, a?.cup ? 'table' : a?.bag ? 'bag' : 'on'), low = a?.cup || a?.board ? 1 : 0;
     const straw = /glass|jeruk|kopisusu|kelapa/.test(a?.cup?.name || a?.hold), bottle = /bottle/.test(a?.hold);      // one bends to a straw, and leans back with a bottle

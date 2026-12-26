@@ -19,5 +19,6 @@
     "living": { "dogs": 8, "sellers": 0.8, "stools": 0.35, "benches": 0.35, "talkers": 0.05, "riders": 0.15, "attendants": 0.4, "workers": 0.8, "walkers": 8, "crossings": 2, "calls": 2, "evening": 0.5 }
   },
   "population": { "visitors": 0.5, "kin": {"monitor": 12, "hotel": 12, "surfeur": 36, "plage": 16, "nomade": 10} },
+  "moments": { "every": [80, 170], "kinds": {"creators": 2.4, "nomads": 0.5, "leavers": 1, "gila": 0.4} },
   "events": []
 }

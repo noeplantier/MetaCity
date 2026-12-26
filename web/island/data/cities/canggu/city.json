@@ -32,6 +32,7 @@
     "living": { "dogs": 9, "sellers": 0.85, "stools": 0.5, "benches": 0.45, "talkers": 0.07, "riders": 0.3, "attendants": 0.6, "workers": 0.8, "walkers": 18, "crossings": 5, "calls": 4, "evening": 1 }
   },
   "population": { "visitors": 0.3, "kin": {"monitor": 10, "surfeur": 24, "nomade": 28, "creator": 14} },
+  "moments": { "every": [60, 130], "kinds": {"nomads": 3, "creators": 2.2, "gila": 1.8} },
   "events": [
     {
       "id": "procession",

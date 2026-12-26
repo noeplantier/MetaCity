@@ -23,6 +23,7 @@
     "living": { "dogs": 10, "sellers": 0.7, "stools": 0.6, "benches": 0.6, "talkers": 0.1, "riders": 0.12, "attendants": 0.4, "workers": 0.6, "walkers": 8, "crossings": 2, "calls": 2, "evening": 0.6 }
   },
   "population": { "visitors": 0.1, "kin": {"warga": 24, "keluarga": 16, "hotel": 3, "monitor": 3, "plage": 3} },
+  "moments": { "every": [110, 220], "kinds": {"reunion": 4, "party": 3, "dispute": 2, "dancers": 0.8, "nomads": 0.8, "creators": 0.4, "brawl": 0} },
   "events": [],
   "of": "Sanur",
   "ways": [{ "to": "Sanur", "name": "Sanur", "by": "le bypass Ida Bagus Mantra", "km": 8, "x": 38, "z": -602, "r": 9, "there": [159.9, -1921.8, -2.39] }]

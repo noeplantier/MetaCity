@@ -2816,3 +2816,90 @@ test('Sanur has the houses of today’s map as well as those of its file, none i
   let twice = 0; for (let i = plain; i < n; i++) { if (starts[i + 1] <= starts[i]) continue; const [x, z] = mid(i); if ([-60, 0, 60].some(a => [-60, 0, 60].some(b => (cells.get(cell(x + a, z + b)) || []).some(k => inRing(x, z, k))))) twice++; } assert.equal(twice, 0, `${twice} houses stand in another`);
   for (const [x, z, r] of reserved(town)) for (let i = plain; i < n; i++) if (starts[i + 1] > starts[i] && Math.abs(coords[starts[i] * 2] - x) < 60 && inRing(x, z, i)) assert.fail(`a house on a place of the story, ${x}, ${z} (${r} m)`);
 });
+
+// ---------------------------------------------------------------------------- the street: scenes, manners, singing (moments.js, manners.js, song.js)
+
+const { MOMENTS, Moments, checkMoments, drawl, draw, lasts, round, rulesOf } = await import('../web/island/js/moments.js'), said = await import('../web/island/js/moment-words.js'), { Manners, FEELINGS, taken } = await import('../web/island/js/manners.js'), { SONGS, NEAR: LATE, claps, judge, score, verdict } = await import('../web/island/js/song.js');
+const dicer = (seed = 11) => () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+test('every song holds together: words, beats and notes go by the same count, and there is always time to press', () => {
+  assert.equal(new Set(SONGS.map(s => s.id)).size, SONGS.length);
+  for (const song of SONGS) {
+    const { notes, marks, long } = score(song);
+    for (const words of song.lines) { assert.ok(words.every(w => w.text && w.beats > 0 && Number.isFinite(w.step)), song.id); assert.equal(words.reduce((s, w) => s + w.beats, 0), 8, `${song.id}: a line lasts two bars`); }
+    assert.equal(song.chords.length, song.lines.length * 2, song.id); assert.ok(long > 15 && long < 32, `${song.id} lasts ${long}`);
+    assert.ok(marks.length >= 10); for (let i = 1; i < marks.length; i++) assert.ok(marks[i].t - marks[i - 1].t > LATE * 2, `${song.id}: two marks too close`);
+    assert.ok(notes.every((n, i) => !i || n.t >= notes[i - 1].end - 1e-9));
+  }
+});
+
+test('a press counts for the nearest syllable, once; and the song is judged by all of them', () => {
+  const { marks } = score(SONGS[0]), done = new Map(), m = marks[3];
+  assert.deepEqual(judge(marks, m.t + 0.05, done), [m, 1]); assert.deepEqual(judge(marks, m.t - 0.2, done), [m, 0.55]); assert.equal(judge(marks, m.t + LATE + 0.05, done), null);
+  done.set(m, 1); assert.equal(judge(marks, m.t, done), null);
+  const all = k => new Map(marks.slice(0, k).map(q => [q, 1]));
+  assert.deepEqual([0, 2, Math.ceil(marks.length * 0.6), marks.length].map(k => verdict(all(k), marks)), ['hum', 'brave', 'good', 'fine']);
+  for (const own of [0.1, 0.5, 0.9]) assert.ok(['hum', 'brave', 'good', 'fine'].map(how => +claps(own, 4, how)).every((v, i, l) => !i || v >= l[i - 1])); assert.ok(!claps(0, 40, 'fine'));
+});
+
+test('street scenes: never the same twice running, none the town does not want, and fights and drunks are of the evening', () => {
+  const kinds = rulesOf({ kinds: { gila: 2 } }).kinds, dice = dicer(), count = sky => { const n = {}; let last = null; for (let i = 0; i < 4000; i++) { const k = draw(kinds, sky, last, dice()); assert.notEqual(k, last); n[last = k] = (n[k] || 0) + 1; } return n; }, day = count('day'), night = count('evening');
+  assert.ok(!day.leavers && !night.nomads); assert.ok(night.brawl > (day.brawl || 0) * 3 && night.gila > day.gila * 2); assert.ok(night.brawl < 4000 * 0.08, `${night.brawl} fights`);
+  assert.equal(draw({ ...Object.fromEntries(Object.keys(kinds).map(k => [k, 0])), party: 1 }, 'day', 'party', 0.5), null);
+});
+
+test('what a town says of its street scenes is checked, and the quiet towns stay quiet', () => {
+  assert.deepEqual(checkMoments(undefined), []); assert.equal(checkMoments({ every: [90, 20] }).length, 1); assert.equal(checkMoments({ kinds: { riot: 1 } }).length, 1); assert.equal(checkMoments({ kinds: { party: -1 }, first: [1, 2] }).length, 2);
+  for (const town of Object.values(TOWNS)) { assert.deepEqual(checkMoments(town.moments), []); const { every, kinds } = rulesOf(town.moments); assert.ok(every[0] >= 50, `${town.id}: not one scene after another`); assert.ok(kinds.brawl <= MOMENTS.kinds.brawl); }
+  for (const id of ['Sanur', 'Biaung']) { const { kinds } = rulesOf(TOWNS[id].moments); assert.equal(kinds.brawl, 0); assert.equal(kinds.gila, 0); }
+});
+
+test('the words of the street: each said by somebody who is there, short, and naming no real person, brand or country', async () => {
+  const lines = []; const walk = (v, n = 9) => { if (typeof v === 'string') lines.push(v); else if (Array.isArray(v)) { if (typeof v[0] === 'number' && typeof v[1] === 'string') { assert.ok(v[0] < n, v[1]); lines.push(v[1]); } else v.forEach(q => walk(q, n)); } else if (v && typeof v === 'object') Object.entries(v).forEach(([k, q]) => { if (k !== 'cast' && k !== 'id') walk(q, v.cast?.length || n); }); };
+  for (const [k, v] of Object.entries(said)) walk(v); assert.ok(lines.length > 80, `${lines.length}`);
+  for (const text of lines) { assert.ok(text.length <= 105, text); assert.ok(!/bintang|australi|russ|allemand|anglais|américain|instagram|tiktok|gojek|grab\b/i.test(text), text); }
+  const real = ['Arik', 'Olin', 'Oka', 'Redo', 'Noé', 'Elsa', 'Tomas', 'Marijeanne', 'Pakde', 'Mangku']; for (const text of lines) assert.ok(!real.some(n => new RegExp(`(^|[^\\p{L}])${n}([^\\p{L}]|$)`, 'u').test(text)), text);
+  const once = v => v.replace(/(.)\1+/g, '$1'), shouts = said.GILA.shouts; for (const text of shouts) { assert.equal(drawl(text), drawl(text)); assert.equal(once(drawl(text)), once(text)); } assert.ok(shouts.some(text => drawl(text) !== text));
+});
+
+test('people of a scene stand round, face one another, and leave each other room', () => {
+  for (const n of [2, 3, 4]) { const at = round(5, -3, n, 0.7); for (const [x, z, h] of at) { const d = Math.hypot(5 - x, -3 - z); assert.ok(Math.abs(Math.sin(h) - (5 - x) / d) < 1e-6 && Math.abs(-Math.cos(h) - (-3 - z) / d) < 1e-6); } for (let i = 0; i < n; i++) for (let k = 0; k < i; k++) assert.ok(Math.hypot(at[i][0] - at[k][0], at[i][1] - at[k][1]) > 0.95, `${n}`); }
+  assert.ok(lasts('Oui.') > 1 && lasts('x'.repeat(100)) < 8);
+});
+
+/// An open square with one visitor, for the scenes.
+function square({ temple = 99, walls = () => true } = {}) {
+  const deeds = [], stirs = [], story = { s: { x: 0, z: 0 }, heading: 0, now: 0, sky: 'day', cam: { yaw: 0 }, crowd: [], town: { id: 'T' }, open: walls, kerb: () => 0, drive: { temple: () => temple, bump: () => false, riding: false }, bonds: { touch: (id, d) => deeds.push(d), known: () => false, of: () => ({ n: 0 }), regard: () => 0, meet() {} }, sound: { play() {} }, toast() {}, act() {},
+    lives: { regulars: [], spots: [], people: [], stir: k => stirs.push(k) }, pose: { eye: [0, 3, 6], target: [0, 1, 0] }, w: { ground: () => 0, occluded: (eye, x, y, z) => Math.hypot(x, z) > 13, renderer: () => ({ tier: { name: 'desktop' } }) }, stage: { company: { passers: [], procession: [], folk: null } } };
+  const folk = new Population(); story.stage.company.folk = folk; const city = { story, live: true, drawer: {}, held: false, streets: null, hail: {} }, M = new Moments(city, dicer(5));
+  const run = (seconds, each = () => {}) => { const modes = []; for (let k = 0; k < seconds * 30; k++) { story.now += 1000 / 30; M.step(1 / 30); each(M); const m = M.now?.mode || '-'; if (modes.at(-1) !== m) modes.push(m); if (m === '-') break; } return modes; };
+  return { story, M, deeds, stirs, run };
+}
+
+test('every kind of street scene comes, is played and leaves by itself; and none is held on holy ground', () => {
+  for (const kind of Object.keys(MOMENTS.kinds)) {
+    const { M, run, stirs } = square(); assert.ok(M.start(kind), `${kind} starts`); const heard = new Set(), modes = run(150, () => M.parts.forEach(p => p.line && heard.add(p.line.text)));
+    assert.equal(modes[0], 'come', kind); assert.ok(modes.includes('on'), `${kind}: ${modes}`); assert.equal(M.now, null, `${kind} ends: ${modes}`); assert.equal(M.parts.length, 0); assert.ok(heard.size >= 3, `${kind}: ${[...heard]}`);
+    assert.equal(modes.includes('fight'), kind === 'brawl', `${kind}: ${modes}`); if (kind === 'brawl') assert.ok(stirs.includes('fight'));
+  }
+  assert.equal(square({ temple: 4 }).M.start('party'), false);
+});
+
+test('a dispute one calms does not turn into a fight, and is remembered', () => {
+  const { M, run, deeds, story } = square(); let asked = null; story.render = (who, d) => (asked = d); story.close = () => {}; M.start('brawl'); run(60, () => { if (!asked && M.now?.mode === 'on') { const p = M.parts[0].at; Object.assign(story.s, { x: p.x + 1, z: p.z }); assert.equal(M.offer()?.label, 'Calmer le jeu'); M.begin(); asked.choices[0].go(); } });
+  assert.ok(asked && deeds.includes('mediate')); assert.ok(!M.now || M.now.mode !== 'fight'); assert.ok(M.parts.every(p => p.state !== 'guard'));
+});
+
+test('being walked into is taken lightly; again, or running, less and less; and nobody strikes for it', () => {
+  let heat = 0; const says = []; for (let i = 0; i < 6; i++) { const how = taken({ heat, hot: 0.8, shy: 0.2 }); assert.ok(how.heat > heat); heat = how.heat; says.push(how.says); } assert.equal(says[0], 'brush'); assert.equal(says.at(-1), 'enough');
+  assert.equal(taken({ run: true }).pose, 'startle'); assert.equal(taken({ heat: 2, hot: 0.2, shy: 0.9 }).mood, 'afraid'); assert.ok(FEELINGS.cross && FEELINGS.afraid);
+  const { story } = square(), M = new Manners(story, dicer()), p = { key: 'p0.5', at: { x: 0, z: -0.9, heading: Math.PI }, state: 'walk' }; story.stage.company.passers = [p]; story.speed = 3; story.now = 1e4;
+  M.step(1 / 30); const m = M.minds.get('p0.5'); assert.ok(m.says && m.pose === 'startle' && p.stops > story.now); assert.equal(M.over(p).state, 'startle'); const { heat: once } = m; M.step(1 / 30); assert.ok(m.heat <= once, 'one knock is one knock');
+  story.speed = 0; story.now += 60000; M.step(1 / 30); assert.equal(M.over(p), null); assert.equal(M.feeling({ id: 'p05' }, 'p0.5'), '');
+});
+
+test('somebody whose way one bars stops, asks to pass, and goes round without walking through', () => {
+  const { story } = square(), M = new Manners(story, dicer()), crowd = Object.assign(Object.create(Crowd.prototype), { met: new Map(), is: new Map(), standing: [], open: () => true, folk: new Population() }); let z = 6, near = 9, p = null, asked = false;
+  for (let k = 0; k < 30 * 14; k++) { story.now += 1000 / 30; z -= 1.2 / 30; p = crowd.passer(0.5, 0.1, z, 0, 1 / 30, story.now, null, [0, 0]); story.stage.company.passers = [p]; near = Math.min(near, Math.hypot(p.at.x, p.at.z)); M.step(1 / 30); asked ||= !!M.minds.get(p.key)?.says; }
+  assert.ok(asked, 'they ask'); assert.ok(near > 0.8, `came within ${near} m`); assert.ok(p.at.z < -6, `is at ${p.at.z}`); assert.ok(Math.abs(p.at.z - z) < 0.6, 'and has caught up');
+});
