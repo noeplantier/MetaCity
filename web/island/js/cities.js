@@ -25,6 +25,8 @@ import { PLACE, tradable } from './economy.js';
 import { HALF, RANKS } from './roads.js';
 import { checkFront } from './seafront.js';
 import { checkPromenade } from './promenade.js';
+import { checkPort } from './boats.js';
+import { ACTS } from './lives.js';
 
 export const PARTS = ['city', 'places', 'people', 'scene', 'quests'];
 export const folder = id => `data/cities/${id.toLowerCase()}/`;
@@ -35,7 +37,7 @@ export const INTERACTIONS = [...PLAYS, 'visit', 'store', 'table', 'motors', 'gym
 /// Where a place is told of: by people one asks, among the destinations of the phone, on the map.
 export const SHOWN = ['talk', 'phone', 'map'];
 /// What a place is, for everyone who speaks of it (parley.js knows the words) and for its mark on the map.
-export const PLACE_KINDS = ['warung', 'marche', 'temple', 'plage', 'riziere', 'surf', 'argent', 'sport', 'boutique', 'chambre', 'jeu', 'banjar', 'falaise', 'rue'];
+export const PLACE_KINDS = ['warung', 'marche', 'temple', 'plage', 'riziere', 'surf', 'argent', 'sport', 'boutique', 'chambre', 'jeu', 'banjar', 'falaise', 'rue', 'port'];
 /// What grows where nothing is built: the numbers the shaders know (renderer.js, field.js). 0: plain grass.
 export const LANDS = { grass: 0, rice: 1, scrub: 2 };
 export const SKIES = ['day', 'golden', 'evening'];
@@ -135,6 +137,9 @@ export function check(parts, known = null) {
   say(!c || Array.isArray(c.line) !== Array.isArray(c.sea) && [c.sand, c.surf].every(v => number(v) && v >= 0) && FACES.includes(c.faces), 'city: the coast is a line or a point at sea, has so much surf and so much sand, and faces somewhere');
   say(!c || (c.reef === undefined || c.reef >= 60 && c.reef <= 900) && (c.tone === undefined || HEX.test(c.tone)) && (c.piers || []).every(l => l.length > 1 && l.every(p => p.length === 2 && p.every(number))), 'city: the reef lies so many metres out, the sand has a colour, what one walks out on is a line');
   say(!c || (c.breaks === undefined || c.breaks >= 20 && c.breaks <= 60 && !c.reef && Array.isArray(c.sea)) && (c.river === undefined || c.river >= 4 && c.river <= 40), 'city: waves stand up so many metres out, off a surveyed coast without a reef; a river is so narrow');
+  say(city.anchor === undefined || city.anchor.length === 2 && city.anchor.every(number) && Array.isArray(c?.sea), 'city: a quarter on the island’s own ground has the latitude and longitude its places are counted from, and a surveyed coast');
+  for (const [kind, rings] of Object.entries(city.laid || {})) say(['sand', 'paved'].includes(kind) && rings.every(r => r.length > 2 && r.every(p => p.length === 2 && p.every(number))), `city: the outlines of the ${kind} laid there`);
+  bad.push(...checkPort(city.port));
   if (c?.line) say(c.line.length > 1 && c.line.every((p, i) => p.every(number) && (!i || p[0] > c.line[i - 1][0])), 'city: the shoreline runs north to south');
   say(city.of === undefined || text(city.of) && city.of !== city.id && (city.ways || []).some(w => w.to === city.of), 'city: a quarter of another town, with a road to it');
   for (const w of city.ways || []) say(text(w.to) && w.to !== city.id && text(w.name) && text(w.by) && w.km >= 1 && w.km <= 80 && inside(w) && w.r >= 4 && w.r <= 20 && w.there?.length === 3 && w.there.every(number), `city: the road to ${w.to}: a name, by which way, how many kilometres, where it leaves the area and where it comes in there`);
@@ -218,7 +223,7 @@ export function check(parts, known = null) {
   for (const row of scene.spots || []) {
     if (typeof row[0] === 'string' && row[0].startsWith('@@')) { say(row[0].slice(2) in POSTS && haunts.has(row[1]), `scene: spots ${row[0]} ${row[1]}`); continue; }
     for (const h of [].concat(row[0])) say(h[0] === '@' ? folk.has(h.slice(1)) : haunts.has(h), `scene: nobody goes to ${h}`);
-    say(row[1]?.length && row.slice(2, 5).every(number), `scene: a spot at ${row[0]}`);
+    say(row[1]?.length && row[1].every(a => a in ACTS) && row.slice(2, 5).every(number), `scene: a spot at ${row[0]}, for things people know how to do (${row[1]})`);
     for (const who of row[5]?.who || []) say(folk.has(who), `scene: a spot kept for ${who}, who does not live here`);
   }
   bad.push(...checkFront(city.beach, scene.rows, scene.lines), ...checkPromenade(scene.promenade, scene.lines));

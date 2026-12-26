@@ -189,6 +189,7 @@
       "hours": null,
       "shown": ["talk", "phone", "map"]
     },
+    { "id": "lapangan", "name": "Le grand champ de Semawang", "called": ["champ", "layangan", "grands cerfs-volants"], "kind": "jeu", "x": 84, "z": -1450, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"], "haunt": { "name": "au champ de Semawang, sous les grands cerfs-volants", "x": 84, "z": -1449, "r": 34 } },
     {
       "id": "vent",
       "name": "Le champ des cerfs-volants",

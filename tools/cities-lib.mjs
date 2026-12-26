@@ -4,8 +4,11 @@ import { PARTS, assemble, folder } from '../web/island/js/cities.js';
 
 const WEB = new URL('../web/island/', import.meta.url), text = file => fs.readFileSync(new URL(file, WEB), 'utf8');
 
-/// The quarters that have a ground of their own, not a district of the app: { id: the town it belongs to }.
-export const QUARTERS = Object.fromEntries([.../const QUARTERS = \{([^}]+)\}/.exec(text('js/main.js'))[1].matchAll(/(\w+): '(\w+)'/g)].map(([, id, of]) => [id, of]));
+const FAR = [.../const QUARTERS = (\{.+?\} \});/.exec(text('js/main.js'))[1].matchAll(/(\w+): \{ of: '(\w+)'(, own: true)? \}/g)];
+/// The quarters that are not a district of the app: { id: the town it belongs to }.
+export const QUARTERS = Object.fromEntries(FAR.map(([, id, of]) => [id, of]));
+/// Those without a ground of their own, whose houses and streets are the island's (data/bali/).
+export const BARE = FAR.filter(([, , , own]) => !own).map(([, id]) => id);
 /// The towns that have an Island Story, in the order of data/index.json, then their quarters.
 export const IDS = [...JSON.parse(text('data/index.json')).cities[0].districts.map(d => d.id), ...Object.keys(QUARTERS)];
 /// Where the ground of a town is under web/island/ (.bin and .json), and the map it was made from.

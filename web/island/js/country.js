@@ -5,7 +5,7 @@
 'use strict';
 const SIDE = 20000, NODES = 40;                        // a tile: so many millionths of a degree wide, and so many steps of relief
 const RELIEF_STEP = 25;                                // metres between two heights of a ground
-const DRAWN = new Set([7, 8, 9]);                      // water, beaches and piers keep a clean edge: drawn as they are, like the streets
+const DRAWN = new Set([7, 8, 9, 10, 11]);                  // water, beaches, piers and breakwaters keep a clean edge: drawn as they are, like the streets
 const STONES = [[208, 202, 184], [190, 112, 84], [104, 98, 92]];      // what the temples are built of: limestone on the Bukit, brick in the plains, lava stone by the volcanoes
 
 const BED = Math.fround(-1.6);                         // metres: how deep the relief lies under the sea
@@ -53,6 +53,38 @@ function boxed(ring, [x0, z0, x1, z1]) {
   return ring;
 }
 
+/// The houses of a tile, each given to `put(house, x, z)` with where it stands, on a ground that counts its metres from { ox, oy }.
+const PLAIN_HOUSE = { landmark: 0, flags: 0, minH: 0, roof: 0, wallMaterial: 0, roofH: 0, wallColour: null, roofColour: null }, GRAND = { 40: 'hotel', 41: 'hall' };
+function housesOf(t, { ox, oy, kx, kz }, within, put, stone) {
+  const x0 = t.i * SIDE, y0 = t.j * SIDE;
+  for (let i = 0; i < t.n; i++) {
+    const X = x0 + t.x[i], Y = y0 + t.y[i], x = (X - ox) * kx, z = (oy - Y) * kz; if (!within(x, z)) continue;
+    const a = t.a[i] / 256 * Math.PI, c = Math.cos(a), s = Math.sin(a), w = t.w[i] / 8, d = t.d[i] / 8;
+    put({ ...PLAIN_HOUSE, style: STYLE.balinese, seed: t.seed[i], h: t.h[i] / 10, key: Math.imul(X, 31) + Y | 0, rings: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * w * c - v * d * s, z - u * w * s - v * d * c])] }, x, z);
+  }
+  for (const p of t.polys) {
+    const rings = p.rings.map(r => { const out = []; for (let i = 0; i < r.length; i += 2) out.push([(x0 + r[i] - ox) * kx, (oy - y0 - r[i + 1]) * kz]); return out; }), [x, z] = rings[0][0], grand = GRAND[p.code]; if (!within(x, z)) continue;
+    put({ ...PLAIN_HOUSE, style: p.style, seed: p.seed, h: p.h, key: Math.imul(x0 + p.rings[0][0], 31) + y0 + p.rings[0][1] | 0, rings, ...(grand ? { grand } : p.code && { landmark: p.code, flags: F.WALL_COLOUR, wallColour: stone }) }, x, z);
+  }
+}
+
+/// The houses the map has today in the area of a town whose own file has only some of them. `fill`: { ox, oy, kx, kz, tiles, as
+/// for `country`; area; keep: the places the story needs clear, [x, z, radius] }.
+function missing(town, { tiles, area: [x0, z0, x1, z1], keep, ...frame }) {
+  const out = [], mine = new Grid(40), streets = new Grid(40), within = (x, z) => x > x0 && x < x1 && z > z0 && z < z1, size = r => { const xs = r.map(p => p[0]), zs = r.map(p => p[1]); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; };
+  for (const b of town.buildings) if (b.rings[0]?.length > 2) mine.add(b.rings[0], ...size(b.rings[0]));
+  for (const r of town.roads) if (r.kind) for (let i = 1; i < r.points.length; i++) { const a = r.points[i - 1], b = r.points[i], half = ROAD_WIDTH[r.kind] / 2 + 0.2; streets.add([a, b, half], Math.min(a[0], b[0]) - half, Math.min(a[1], b[1]) - half, Math.max(a[0], b[0]) + half, Math.max(a[1], b[1]) + half); }
+  const put = b => {
+    const r = b.rings[0], c = centroid(r), at = r.concat([c], r.map((p, i) => { const q = r[(i + 1) % r.length]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; })), box = size(r);
+    if (b.landmark || at.some(([x, z]) => mine.at(x, z).some(o => inRing(x, z, o)) || streets.at(x, z).some(([p, q, half]) => segmentDistance(x, z, p, q) < half))) return;
+    if (town.buildings.some(o => o.rings[0]?.length > 2 && o.rings[0][0][0] > box[0] - 60 && o.rings[0][0][0] < box[2] + 60 && o.rings[0][0][1] > box[1] - 60 && o.rings[0][0][1] < box[3] + 60 && inRing(...centroid(o.rings[0]), r))) return;
+    if (keep.some(([x, z, room]) => x > box[0] - room && x < box[2] + room && z > box[1] - room && z < box[3] + room && (inRing(x, z, r) || r.some((p, i) => segmentDistance(x, z, p, r[(i + 1) % r.length]) < room)))) return;
+    b.index = town.buildings.length + out.length; out.push(b);
+  };
+  for (const t of tiles) housesOf({ ...readTile(t.buffer), i: t.i, j: t.j }, frame, within, put, null);
+  return out;
+}
+
 /// What a town has already of the country round it, for that country to leave out: its houses, its streets, its sea.
 function takenBy(land) {
   const { town, area } = land, sheet = land.sheet = [Infinity, Infinity, -Infinity, -Infinity];      // all it draws houses on
@@ -89,7 +121,8 @@ function strips([x0, z0, x1, z1], hole) {
 /// within so many metres of the middle houses are drawn whole, with what stands round them; far: up to where there are any;
 /// tiles: [{ i, j, buffer }]; coast: the shores of the islands, waters: what else lies level with the sea, as units;
 /// round a town (land.js, around) also hw, hd: how far the town reaches from the middle, near and far being counted from
-/// there; area: the part of it that is played in, [x0, z0, x1, z1]; town: the town itself, as `parse` reads it }.
+/// there; area: the part of it that is played in, [x0, z0, x1, z1]; town: the town itself, as `parse` reads it; level: a town
+/// without a file of its own, whose houses and streets are these ones, on level ground }.
 function country(land) {
   const { ox, oy, kx, kz, cx, cz, near, far, hw = 0, hd = 0 } = land, taken = land.town && takenBy(land), tiles = land.tiles.map(t => ({ ...readTile(t.buffer), i: t.i, j: t.j })).sort((a, b) => a.i - b.i || a.j - b.j);
   islandAt = [ox * kx, -oy * kz];
@@ -97,18 +130,9 @@ function country(land) {
   const out = { buildings: [], roads: [], greens: [], water: [], shores: [], bridges: [], terrain: null, streams: [], marks: [], land };
   const north = oy - cz / kz, stone = STONES[north < 145000 ? 0 : north > 480000 ? 2 : 1], within = (x, z, more = 0) => Math.abs(x - cx) < hw + far + more && Math.abs(z - cz) < hd + far + more, ring = (p, x0, y0) => { const r = []; for (let i = 0; i < p.length; i += 2) r.push([(x0 + p[i] - ox) * kx, (oy - y0 - p[i + 1]) * kz]); return r; };
   const put = (b, x, z) => { const d = Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd); if (d > far || taken?.house(b.rings[0])) return; b.index = out.buildings.length; b.far = d > near; out.buildings.push(b); };
-  const plain = { landmark: 0, flags: 0, minH: 0, roof: 0, wallMaterial: 0, roofH: 0, wallColour: null, roofColour: null };
   for (const t of tiles) {
     const x0 = t.i * SIDE, y0 = t.j * SIDE;
-    for (let i = 0; i < t.n; i++) {
-      const X = x0 + t.x[i], Y = y0 + t.y[i], x = (X - ox) * kx, z = (oy - Y) * kz; if (!within(x, z)) continue;
-      const a = t.a[i] / 256 * Math.PI, c = Math.cos(a), s = Math.sin(a), w = t.w[i] / 8, d = t.d[i] / 8;
-      put({ ...plain, style: STYLE.balinese, seed: t.seed[i], h: t.h[i] / 10, key: Math.imul(X, 31) + Y | 0, rings: [[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [x + u * w * c - v * d * s, z - u * w * s - v * d * c])] }, x, z);
-    }
-    for (const p of t.polys) {
-      const rings = p.rings.map(r => ring(r, x0, y0)), [x, z] = rings[0][0]; if (!within(x, z)) continue;
-      put({ ...plain, style: p.style, seed: p.seed, h: p.h, landmark: p.code, key: Math.imul(x0 + p.rings[0][0], 31) + y0 + p.rings[0][1] | 0, rings, ...(p.code && { flags: F.WALL_COLOUR, wallColour: stone }) }, x, z);
-    }
+    housesOf(t, land, within, put, stone);
     for (const l of t.lines) {
       const points = ring(l.p, x0, y0), key = Math.imul(x0 + l.p[0], 31) + y0 + l.p[1] ^ l.kind; if (!points.some(([x, z]) => within(x, z, 60))) continue;
       if (l.kind < 9) for (const part of taken ? taken.street(points) : [points]) out.roads.push({ kind: l.kind, points: part, key, name: l.name ? t.words[l.name - 1] : '' });
@@ -121,6 +145,8 @@ function country(land) {
     for (const [x, y, kind, name] of t.marks) { const p = [(x0 + x - ox) * kx, (oy - y0 - y) * kz]; if (within(...p)) out.marks.push([...p, kind, name ? t.words[name - 1] : '']); }
   }
 
+  for (const [kind, rings] of [[8, land.laid?.sand], [11, land.laid?.paved]]) for (const r of rings || []) out.greens.push({ kind, ring: r });      // what the map leaves out and the town adds (cities.js)
+
   // the sea: the ground's square less the islands; and the lagoons and river mouths that lie level with it
   const box = [cx - hw - far - 700, cz - hd - far - 700, cx + hw + far + 700, cz + hd + far + 700], whole = [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]]], local = flat => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([(flat[i] - ox) * kx, (oy - flat[i + 1]) * kz]); return r; };
   const shores = land.coast.map(c => boxed(local(c), box)).filter(r => r.length > 2 && Math.abs(signedArea(r)) > 20), dry = shores.length === 1 && Math.abs(signedArea(shores[0])) > (box[2] - box[0]) * (box[3] - box[1]) - 1;
@@ -130,7 +156,7 @@ function country(land) {
 
   // the relief, read between the nodes of the tiles by a curve through them, so that slopes have no edges
   if (taken) out.terrain = land.town.terrain;
-  else if (tiles.some(t => t.relief)) {
+  else if (!land.level && tiles.some(t => t.relief)) {
     const i0 = Math.min(...tiles.map(t => t.i)), j0 = Math.min(...tiles.map(t => t.j)), wide = (Math.max(...tiles.map(t => t.i)) - i0 + 1) * NODES + 1, high = (Math.max(...tiles.map(t => t.j)) - j0 + 1) * NODES + 1, all = new Float32Array(wide * high);
     for (const t of tiles) if (t.relief) for (let q = 0; q <= NODES; q++) for (let p = 0; p <= NODES; p++) all[((t.j - j0) * NODES + q) * wide + (t.i - i0) * NODES + p] = t.relief[q * (NODES + 1) + p] / 10;
     const reach = far + 120, x0 = onGrid(cx - reach, 0, RELIEF_STEP), z0 = onGrid(cz - reach, 1, RELIEF_STEP), n = Math.floor(reach * 2 / RELIEF_STEP), heights = new Float32Array(n * n), wet = out.water.length ? wetness(out.water) : () => false;
@@ -182,6 +208,7 @@ function coverOf(greens, { box: [x0, z0, x1, z1], sheet }, shores) {
 /// A house too far to be walked up to on this ground: its walls and one roof, in the colours it has from near.
 function farHouse(mesh, b) {
   const { ring, h, box } = b, rnd = random(b.seed * 131 + (b.key & 0xffff)), pick = list => list[Math.floor(rnd() * list.length)], info = { seed: b.seed, style: b.style, flags: 0 };
+  if (b.grand) { farLarge(mesh, b, info, rnd); return; }
   const wall = b.wallColour || pick(ISLE.plaster), tiles = b.roofColour || pick(ISLE.roofs);
   if (b.landmark || b.style !== STYLE.balinese || !box) { mesh.tint = b.wallColour; mesh.walls(ring, 0, h, b.landmark ? M.STONE : M.WALL, info); if (b.landmark !== 25) mesh.cap(ring, h, M.FLAT, info); mesh.tint = null; return; }
   const eave = Math.max(2.5, h * 0.68); mesh.tint = wall; mesh.walls(ring, 0, eave, M.WALL, info); mesh.tint = tiles; hipRoof(mesh, box, eave, 0.78, 3.8, 0.8, M.TILE, info); mesh.tint = null;

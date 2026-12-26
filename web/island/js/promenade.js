@@ -16,6 +16,7 @@ const REACH = 115, LEAVE = 210, SKIES = ['day', 'golden', 'evening'], TAU = Math
 const KINDS = {
   bike: { pace: [2.9, 4.3], keep: 1.35, half: 0.42, long: 0.9, ahead: 1.7, turn: 0.9 },       // half as wide and as long as it is; how many seconds ahead they look
   run: { pace: [2.35, 3.05], keep: 1.0, half: 0.34, long: 0.35, ahead: 1.3, turn: 0.7 },
+  walk: { pace: [1.12, 1.42], keep: 0.55, half: 0.34, long: 0.4, ahead: 1.6, turn: 0.6 },       // those who go to a boat, or come from one (boats.js)
 };
 const PAINTS = ['#2f8f86', '#c9402f', '#e8e4da', '#2b2f38', '#d9a63a', '#3b78a8', '#7a4f86'];
 /// What they say of themselves (souls.js).
@@ -23,6 +24,9 @@ const WORDS = {
   run: [{ what: 'la personne qui court', job: 'comptable à Denpasar', does: 'Six kilomètres avant le travail. Le soleil se lève, moi aussi, mais lui sans effort.', likes: ['sport', 'mer'] },
     { what: 'la personne qui court', job: 'infirmier', does: 'Je cours jusqu’au bout de la promenade et je marche au retour. Personne ne regarde le retour.', likes: ['sport'] },
     { what: 'la personne qui court', job: 'cuisinier d’hôtel', does: 'Le matin, il n’y a que les coureurs, les pêcheurs et les chiens. On se connaît tous.', likes: ['mer', 'cuisine'] }],
+  walk: [{ what: 'la personne à la valise', job: 'enseignante en vacances', does: 'Trois jours sur l’île, un seul sac. Enfin, un sac et une valise.', likes: ['mer', 'touristes'] },
+    { what: 'la personne qui va au bateau', job: 'infirmière', does: 'Je travaille au dispensaire de l’île. Le bateau, c’est mon bus.', likes: ['mer', 'village'] },
+    { what: 'la personne qui va au bateau', job: 'commerçant', does: 'Je ramène du riz et des piles. Là-bas, tout arrive par la mer.', likes: ['marche', 'mer'] }],
   bike: [{ what: 'la personne à vélo', job: 'professeur', does: 'Je longe la mer jusqu’à l’école. Dix minutes de plus que par la route, et zéro klaxon.', likes: ['mer', 'village'] },
     { what: 'la personne à vélo', job: 'jardinière', does: 'Le panier, c’est pour le marché. Le vélo, c’est pour y aller sans se presser.', likes: ['marche'] },
     { what: 'la personne à vélo', job: 'retraité', does: 'Un tour le matin, un café au bout, un tour de retour. Le docteur dit que c’est bien. Le café, il ne sait pas.', likes: ['cuisine', 'mer'] }],

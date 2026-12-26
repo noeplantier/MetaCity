@@ -3,6 +3,7 @@
 
     python3 tools/story_names.py            every town
     python3 tools/story_names.py canggu     one
+    python3 tools/story_names.py pelabuhan --lines <distilled>/lines.jsonl      a quarter on the island's own ground (`anchor`)
 
 Reads the names the district's own data keeps (MetaCity/Resources/Districts/<Town>.json, or tools/story_grounds/ for a quarter),
 which come from OpenStreetMap, and writes web/island/data/cities/<town>/names.json: [[name, class, [x, z, x, z, ...]], ...], in metres,
@@ -83,14 +84,35 @@ def inside(line, box):
     return parts
 
 
-def main(town):
+# Written on the map by somebody, and not a street's name there.
+DOUBTFUL = {'Elvis Presley Boulevard'}
+
+
+def island_roads(path, anchor, box):
+    """The named streets round `anchor`, out of the lines tools/build_bali.mjs reads, in metres from it."""
+    lat, lon = anchor
+    across = 111320 * math.cos(math.radians(lat))
+    for row in open(path, encoding='utf-8'):
+        _, kind, tags, flat = json.loads(row)
+        name = tags.get('name', '')
+        if not kind.startswith('h:') or not (CLASS.get(kind[2:]) or name.startswith(('Jalan', 'Jl', 'Gang', 'Gg'))):
+            continue                                    # a path of a hotel's grounds may bear the hotel's name
+        points = [{'x': (b / 1e7 - lon) * across, 'z': (lat - a / 1e7) * 111320} for a, b in zip(flat[::2], flat[1::2])]
+        if name and name not in DOUBTFUL and any(box[0] < p['x'] < box[1] and box[2] < p['z'] < box[3] for p in points):
+            yield {'name': name, 'kind': kind[2:], 'points': points}
+
+
+def main(town, lines=None):
     folder = CITIES / town
     city = json.loads((folder / 'city.json').read_text())
+    if 'anchor' in city and not lines:
+        print(f'{town}: left as it is, for want of --lines')
+        return
     quarter = ROOT / 'tools' / 'story_grounds' / f"{city['id']}.json"
-    district = json.loads((quarter if quarter.exists() else ROOT / 'MetaCity' / 'Resources' / 'Districts' / f"{city['id']}.json").read_text())
     area, streets = city['area'], {}
     box = (area['minX'] - MARGIN, area['maxX'] + MARGIN, area['minZ'] - MARGIN, area['maxZ'] + MARGIN)
-    for road in district['roads']:
+    roads = island_roads(lines, city['anchor'], box) if 'anchor' in city else json.loads((quarter if quarter.exists() else ROOT / 'MetaCity' / 'Resources' / 'Districts' / f"{city['id']}.json").read_text())['roads']
+    for road in roads:
         name, line = (road.get('name') or '').strip(), [(p['x'], p['z']) for p in road['points']]
         for part in inside(line, box) if name else []:
             streets.setdefault((name, CLASS.get(road['kind'], 1)), []).append(part)
@@ -103,5 +125,7 @@ def main(town):
     print(f'{town}: {len(rows)} lines, {len(streets)} streets, {(folder / "names.json").stat().st_size} bytes')
 
 
-for one in sys.argv[1:] or sorted(p.name for p in CITIES.iterdir() if p.is_dir()):
-    main(one.lower())
+args = sys.argv[1:]
+source = args.pop(args.index('--lines') + 1) if '--lines' in args else None
+for one in [a for a in args if a != '--lines'] or sorted(p.name for p in CITIES.iterdir() if p.is_dir()):
+    main(one.lower(), source)

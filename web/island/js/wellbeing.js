@@ -47,7 +47,7 @@ export class Wellbeing {
   get shade() { const { x, z } = this.story.s; return !!this.story.town.gym?.shades(x, z) || !!this.story.city?.table.now; }
 
   step(dt) {
-    const st = this.story, s = this.s, f = this.f, gym = st.city.gym, ride = !!st.drive?.riding || st.city.hail.aboard;
+    const st = this.story, s = this.s, f = this.f, gym = st.city.gym, ride = !!st.drive?.riding || st.city.aboard;
     if (this.night) return this.sleeping();
     const seated = this.pause ? 1 : st.city.table.now || ride || st.play.now?.id === 'sit' ? 1 : gym.resting, lying = seated === 2;
     const fast = this.pause && this.pause.f >= 1 ? HASTE : 1, how = { speed: st.moving && !ride ? st.speed : 0, running: !ride && st.moving && st.speed > 3, effort: gym.effort || 0, rest: lying ? 2 : seated ? 1 : 0, sky: st.hour || st.sky, shade: this.shade, drunk: st.drunk.b };
@@ -160,7 +160,7 @@ export class Wellbeing {
   /// Sleeps until the morning, in the room behind the warung.
   bed() {
     const st = this.story;
-    if (this.night || st.drive?.riding || st.city.hail.aboard) return false;
+    if (this.night || st.drive?.riding || st.city.aboard) return false;
     this.pause = null;
     if (st.city.gym.now) st.city.gym.reset();
     st.keys.clear(); st.close(); st.city.drawer.hide();

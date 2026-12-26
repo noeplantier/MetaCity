@@ -56,7 +56,7 @@ const ABOUT = {
 const PLACES = {
   warung: /\b(warung|manger|resto|restaurant|dejeuner|diner|boire|cafe)\b/, marche: /\b((?:le|du|au|ce|un|de) marche|fruits?)\b/, temple: /\b(temple|pura|porte)\b/, plage: /\b(plage|mer|ocean|sable|nager|pantai|coucher de soleil)\b/, riziere: /\b(rizieres?|riz|champs?|subak)\b/,
   surf: /\b(planches?|shaper|surf)\b/, argent: /\b(distributeur|argent|retirer|banque|atm|billets?)\b/,
-  sport: /\b(salle|gym|muscu\w*)\b/, banjar: /\bbanjar\b/, falaise: /\b(falaises?|point de vue|panorama)\b/, rue: /\b(rue|avenue|boutiques?|shopping)\b/,
+  sport: /\b(salle|gym|muscu\w*)\b/, banjar: /\bbanjar\b/, falaise: /\b(falaises?|point de vue|panorama)\b/, port: /\b(ports?|quais?|pontons?|embarcad\w*|billetterie)\b/, rue: /\b(rue|avenue|boutiques?|shopping)\b/,
 };
 const WORDS = { merci: ['suksma', 'en balinais, et « terima kasih » en indonésien'], bonjour: ['Om Swastiastu', 'en balinais. Pour un simple bonjour du matin, « selamat pagi »'], 'au revoir': ['sampai jumpa', 'en indonésien'], pardon: ['maaf', 'en indonésien. Pour passer devant quelqu’un : « permisi »'], 's\'il te plait': ['tolong', 'en indonésien'],
   'c\'est bon': ['enak', 'si ça se mange, « bagus » pour le reste'], delicieux: ['enak', 'en indonésien'], ami: ['teman', 'en indonésien'], eau: ['air', 'et ça se prononce « a-yer »'], riz: ['nasi', 'quand il est cuit, « padi » quand il pousse'], plage: ['pantai', 'en indonésien'], attention: ['hati-hati', 'en indonésien'], doucement: ['pelan-pelan', 'en indonésien'],

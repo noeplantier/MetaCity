@@ -19,11 +19,11 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-62';                            // the same name as in sw.js
+const CACHE = 'island-63';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
-const QUARTERS = { Biaung: 'Sanur' };                 // quarters too far to walk to, and the town each belongs to: a ground of their own (data/story/)
+const QUARTERS = { Biaung: { of: 'Sanur', own: true }, Pelabuhan: { of: 'Sanur' } };      // quarters too far to walk to, and the town each belongs to; `own`: on a ground of their own (data/story/), else on the island's
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
 
@@ -89,8 +89,8 @@ function progress(text, share) {
 /// The ground to open: that of a town, or that of a quarter under its town's light.
 function groundOf(name) {
   const city = index.cities[0], wanted = [...city.districts.map(d => d.id), ...Object.keys(QUARTERS)].find(t => t.toLowerCase() === (name || '').toLowerCase()) || 'Canggu';
-  const home = QUARTERS[wanted], district = city.districts.find(d => d.id === (home || wanted));
-  return { city, district: home ? { ...district, id: wanted, name: wanted, ground: 'story/' + wanted, home } : district };
+  const quarter = QUARTERS[wanted], home = quarter?.of, district = city.districts.find(d => d.id === (home || wanted));
+  return { city, district: home ? { ...district, id: wanted, name: wanted, ground: quarter.own ? 'story/' + wanted : null, home } : district };
 }
 
 /// The island, once it is asked for: its map and the tiles of its ground (land.js).
@@ -121,21 +121,22 @@ const shown = () => new Promise(resolve => setTimeout(resolve, 30));
 
 /// A town, and the country round it as far as one sees. `frame`: the one its places are written down in; `tell(share)`: how far it has got.
 async function village(city, district, rest, tell = () => {}) {
-  const files = [`data/${district.ground || district.id}.bin`, `data/${district.ground || district.id}.json`];
+  const bare = district.ground === null, files = bare ? [] : [`data/${district.ground || district.id}.bin`, `data/${district.ground || district.id}.json`];       // bare: all its houses and streets are the island's
   const [buffer, meta, its, land] = await Promise.all([
-    fetchChecked(files[0]).then(r => r.arrayBuffer()),
-    fetchChecked(files[1]).then(r => r.json()),
+    bare ? null : fetchChecked(files[0]).then(r => r.arrayBuffer()),
+    bare ? { pois: [] } : fetchChecked(files[1]).then(r => r.json()),
     loadCity(district.id, path => fetchChecked(path).then(r => r.json())),
     theIsland(),
   ]);
   tell(0.4);
-  const frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), look = getLookProfile(city.id, district.id), plan = its.plan.length ? { plan: its.plan, keep: reserved(its), letters: STROKES, area: its.area } : true;
-  const round = { ...await land.around(frame, its.area), town: buffer.slice(0) };
+  const anchor = meta.anchor || its.anchor, frame = land.frame(land.at(...anchor), anchor[0]), look = getLookProfile(city.id, district.id), round = { ...await land.around(frame, its.area), ...(bare ? { level: true, laid: its.laid } : { town: buffer.slice(0) }) }, { ox, oy, kx, kz, tiles, area } = round;
+  const plan = { plan: its.plan, keep: reserved(its), letters: STROKES, area: its.area, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
   if (its.coast?.line) its.coast = { ...its.coast, line: lengthen(its.coast.line, round.coast, frame.to, round.cz - round.hd - round.far - 200, round.cz + round.hd + round.far + 200) };       // its measured shore, and that of the country on both sides
-  const [geo, country] = await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
+  const [geo, country] = bare ? [await build(null, city.id, [], look, plan, round), null] : await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
+  if (bare) { const { minX, maxX, minZ, maxZ } = its.area; geo.sunlit = { ...geo.bounds, minX: minX - 350, maxX: maxX + 350, minZ: minZ - 350, maxZ: maxZ + 350 }; }
   tell(0.75); await rest();
   const made = await raise({ city, district, meta, look, geo, round: country, town: its, frame, land: { cx: round.cx, cz: round.cz, hw: round.hw, hd: round.hd, near: round.near, far: round.far, town: district.id } }, rest);
-  if (canCache) caches.open(CACHE).then(cache => cache.addAll(files)).catch(() => {});
+  if (canCache && files.length) caches.open(CACHE).then(cache => cache.addAll(files)).catch(() => {});
   return made;
 }
 async function open(city, district) {
@@ -398,8 +399,8 @@ async function start(asked) {
   const fade = $('story-fade');
   fade.hidden = false; void fade.offsetHeight; fade.classList.add('active');
   try {
-    const [{ Story }, clearances] = await Promise.all([asked, fetchChecked('data/clearances.json').then(r => r.json()).catch(() => null)]);       // without it, no real brand
-    storyWorld.clearances = clearances;
+    const read = path => fetchChecked(path).then(r => r.json()).catch(() => null), [{ Story }, clearances, boats] = await Promise.all([asked, read('data/clearances.json'), read('data/boats.json')]);       // without the first no real brand, without the second no boat sails
+    Object.assign(storyWorld, { clearances, boats });
     story = new Story(storyWorld, town);
     journey = new Journey(page, story);
     dirty = true;

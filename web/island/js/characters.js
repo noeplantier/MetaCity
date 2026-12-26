@@ -2396,6 +2396,7 @@ export class Crew {
       });
     };
     if (this.water) { (this.wake?.gl === gl ? this.wake : (this.wake = new Wake(gl))).draw(frame, this.water, renderer.stats); }      // whoever is in the sea is cut by its surface (wake.js)
+    if (this.hulls?.length) { if (this.wake?.gl !== gl) this.wake = new Wake(gl); for (const hull of this.hulls) this.wake.wash(frame, hull, renderer.stats); }
     const crew = renderer.use('crew', frame), soft = renderer.pane.samples > 1;      // the edges of hair fade by samples where there are some
     gl.uniform1f(crew.at('uSoft'), soft ? 1 : 0);
     if (soft) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);

@@ -1,0 +1,18 @@
+{
+  "harbours": {
+    "sanur": { "name": "Port de Sanur", "short": "Sanur", "at": [-8.66816, 115.26145], "town": "Pelabuhan", "land": [186, -5647, 2.4] },
+    "lembongan": { "name": "Nusa Lembongan", "short": "Nusa Lembongan", "at": [-8.67787, 115.4463] },
+    "penida": { "name": "Nusa Penida", "short": "Nusa Penida", "at": [-8.67963, 115.48743] },
+    "sampalan": { "name": "Sampalan, Nusa Penida", "short": "Sampalan", "at": [-8.67243, 115.55411] }
+  },
+  "lines": [
+    { "id": "lembongan", "from": "sanur", "to": "lembongan", "minutes": 30, "fare": 175000, "first": "07:30", "last": "16:30", "every": 60, "back": { "first": "08:30", "last": "17:00", "every": 60 } },
+    { "id": "penida", "from": "sanur", "to": "penida", "minutes": 40, "fare": 150000, "first": "08:00", "last": "16:00", "every": 60, "back": { "first": "09:00", "last": "17:00", "every": 60 } },
+    { "id": "sampalan", "from": "sanur", "to": "sampalan", "minutes": 50, "fare": 125000, "first": "07:45", "last": "15:45", "every": 120, "back": { "first": "09:15", "last": "16:15", "every": 120 } }
+  ],
+  "onward": [
+    { "name": "Nusa Ceningan", "by": "lembongan", "how": "va d’abord à Lembongan, puis traverse le pont jaune, à pied ou à scooter." },
+    { "name": "Gili Trawangan, Gili Air et Gili Meno", "by": "lembongan", "how": "pas de départ direct d’ici. On change de bateau à Lembongan." },
+    { "name": "Lombok", "by": "penida", "how": "pas de départ direct non plus. On change à Nusa Penida." }
+  ]
+}

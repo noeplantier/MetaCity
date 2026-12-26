@@ -653,6 +653,151 @@
         "musique": "Sur les grands, on fixe un arc qui vibre. Ils chantent tout seuls, là-haut.",
         "travail": "Une baguette trop lourde d’un côté, et il tourne en rond. Comme les gens."
       }
+    },
+    {
+      "id": "lanang",
+      "name": "Pak Lanang",
+      "what": "le chef d’équipe au fil",
+      "outfit": "bapak",
+      "wear": {
+        "top": "#c9402f",
+        "bottom": "#2b3340",
+        "gear": "cap"
+      },
+      "haunt": [
+        "lapangan",
+        "lapangan",
+        "warung"
+      ],
+      "loves": {
+        "watch": 1.6,
+        "chat": 2
+      },
+      "pace": 1,
+      "job": "chef d’une équipe de cerfs-volants",
+      "does": "Dix personnes pour le lâcher, une seule voix pour donner l’ordre. La voix, c’est moi.",
+      "from": "Du banjar de Semawang.",
+      "temper": [
+        0.7,
+        0.6,
+        0.6,
+        0.8
+      ],
+      "likes": [
+        "meteo",
+        "village"
+      ],
+      "ties": {
+        "dede": [
+          "fabricant",
+          0.8,
+          "Dede le construit, moi je le fais monter. S’il tombe, on ne se parle pas jusqu’au soir."
+        ],
+        "lingga": [
+          "équipier",
+          0.7,
+          "Lingga tire bien. Il parle trop, mais il tire bien."
+        ]
+      },
+      "about": {
+        "meteo": "Le vent de juillet est droit. Celui de décembre hésite, comme les clients.",
+        "village": "Le grand dragon a une couronne, et la couronne dort au banjar. Personne ne s’assoit devant."
+      }
+    },
+    {
+      "id": "lingga",
+      "name": "Lingga",
+      "what": "celui qui tient le fil",
+      "outfit": "pemuda",
+      "wear": {
+        "top": "#2e6db0",
+        "bottom": "#3a3f42"
+      },
+      "haunt": [
+        "lapangan",
+        "lapangan",
+        "warung"
+      ],
+      "loves": {
+        "watch": 1.6,
+        "chat": 2
+      },
+      "pace": 1.1,
+      "job": "mécanicien, et tireur de fil",
+      "does": "La semaine je serre des boulons, le dimanche je tiens un dragon.",
+      "from": "De Renon.",
+      "temper": [
+        0.8,
+        0.5,
+        0.7,
+        0.6
+      ],
+      "likes": [
+        "sport",
+        "scooter"
+      ],
+      "ties": {
+        "lanang": [
+          "chef",
+          0.7,
+          "Pak Lanang crie, le dragon obéit, et moi j’ai mal aux mains."
+        ],
+        "sekar": [
+          "amie",
+          0.7,
+          "Sekar filme. Sur ses images, j’ai l’air de savoir ce que je fais."
+        ]
+      },
+      "about": {
+        "sport": "Tiens le fil bas, plie les genoux. Et mets des gants, sinon tu t’en souviendras.",
+        "meteo": "Quand les palmiers penchent tous du même côté, on y va."
+      }
+    },
+    {
+      "id": "sekar",
+      "name": "Sekar",
+      "what": "l’étudiante qui filme les cerfs-volants",
+      "outfit": "gadis",
+      "wear": {
+        "top": "#f2b830",
+        "bottom": "#2b2f38"
+      },
+      "haunt": [
+        "lapangan",
+        "lapangan",
+        "warung"
+      ],
+      "loves": {
+        "watch": 1.6,
+        "phone": 1.4,
+        "eat": 1.4,
+        "chat": 2
+      },
+      "pace": 1,
+      "job": "étudiante en cinéma",
+      "does": "Je tourne un film sur le vent. Il n’est jamais à l’heure.",
+      "from": "De Tabanan. J’étudie à Denpasar.",
+      "temper": [
+        0.8,
+        0.6,
+        0.85,
+        0.5
+      ],
+      "likes": [
+        "musique",
+        "touristes"
+      ],
+      "ties": {
+        "lingga": [
+          "ami",
+          0.7,
+          "Lingga regarde toujours la caméra. Le dragon, lui, joue juste."
+        ]
+      },
+      "about": {
+        "musique": "Écoute : l’arc, là-haut, il chante. Mon micro ne prend que ça.",
+        "touristes": "Ils demandent s’il y a un moteur. Je dis oui : dix personnes et un repas."
+      }
     }
   ],
   "extras": [],

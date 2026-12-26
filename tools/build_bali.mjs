@@ -43,6 +43,7 @@ function cutLine(line) {
 }
 
 // ---- tiles being filled
+const DOUBTFUL = new Set(['Elvis Presley Boulevard']);       // written on the map by somebody, and not a street's name there
 const tiles = new Map(), tileAt = (i, j) => { const k = i * 100 + j; return tiles.get(k) || tiles.set(k, { i, j, rects: [], polys: [], lines: [], greens: [], names: [], text: [], known: new Map() }).get(k); };
 const of = (x, y) => tileAt(Math.min(NI - 1, Math.max(0, Math.floor(x / SIDE))), Math.min(NJ - 1, Math.max(0, Math.floor(y / SIDE))));
 const word = (t, s) => { if (!s) return 0; if (!t.known.has(s)) { t.text.push(s); t.known.set(s, t.text.length); } return t.known.get(s); };
@@ -77,7 +78,7 @@ const heightAt = (x, y) => { const p = Math.max(0, Math.min(NX - 1.001, x / step
 say('relief', NX, '×', NY, 'highest', Math.max(...Array.from({ length: NY }, (_, q) => height.subarray(q * NX, q * NX + NX).reduce((a, b) => Math.max(a, b), 0))).toFixed(0), 'm');
 
 // ---- fields, woods, beaches, ponds; lakes, rivers and harbours apart
-const GREEN = { 'n:wood': 1, 'l:forest': 1, 'n:wetland': 1, 'n:scrub': 2, 'n:heath': 2, 'n:grassland': 3, 'l:meadow': 3, 'l:grass': 3, 'l:greenery': 3, 'l:village_green': 3, 'l:recreation_ground': 3, 'l:cemetery': 3, 'l:greenfield': 3, 'p:pitch': 3, 'p:stadium': 3, 'l:farmland': 4, 'l:orchard': 5, 'l:vineyard': 5, 'l:plant_nursery': 5, 'l:farmyard': 6, 'l:allotments': 6, 'p:park': 0, 'p:garden': 0, 'p:golf_course': 0, 'p:playground': 0, 'n:water': 7, 'l:reservoir': 7, 'l:basin': 7, 'l:aquaculture': 7, 'l:salt_pond': 7, 'n:beach': 8, 'n:sand': 8, 'n:shingle': 8, 'm:pier': 9, 'm:breakwater': 9, 'm:groyne': 9 };
+const GREEN = { 'n:wood': 1, 'l:forest': 1, 'n:wetland': 1, 'n:scrub': 2, 'n:heath': 2, 'n:grassland': 3, 'l:meadow': 3, 'l:grass': 3, 'l:greenery': 3, 'l:village_green': 3, 'l:recreation_ground': 3, 'l:cemetery': 3, 'l:greenfield': 3, 'p:pitch': 3, 'p:stadium': 3, 'l:farmland': 4, 'l:orchard': 5, 'l:vineyard': 5, 'l:plant_nursery': 5, 'l:farmyard': 6, 'l:allotments': 6, 'p:park': 0, 'p:garden': 0, 'p:golf_course': 0, 'p:playground': 0, 'n:water': 7, 'l:reservoir': 7, 'l:basin': 7, 'l:aquaculture': 7, 'l:salt_pond': 7, 'n:beach': 8, 'n:sand': 8, 'n:shingle': 8, 'm:pier': 9, 'm:breakwater': 10, 'm:groyne': 10 };
 const holy = [], tally = {};
 for (const [id, kind, tags, rings, outers = 1] of areas) {
   const all = rings.map(pts), outer = all.slice(0, outers);
@@ -86,7 +87,7 @@ for (const [id, kind, tags, rings, outers = 1] of areas) {
   const size = outer.reduce((s, r) => s + Math.abs(area(r)), 0), c = outer[0][0], low = heightAt(...c) < 4;
   if (g === 7 && low && size > 600 && (/river|canal|dock|harbour|basin|lagoon/.test(tags.water || '') || size > 30000)) { waters.push([1, ...all.map(r => thinRing(r, 0.8))]); continue; }         // at the level of the sea: real water
   if (g === 7 && size > 30000) waters.push([Math.round(heightAt(...outer[0].reduce((s, p) => [s[0] + p[0] / outer[0].length, s[1] + p[1] / outer[0].length], [0, 0]))) || 2, ...all.map(r => thinRing(r, 2))]);       // a lake, at its own height: also on the map
-  for (const r of outer) { if (Math.abs(area(r)) < (g === 7 ? 25 : 60)) continue; const s = thinRing(r, g === 7 || g === 8 ? 0.8 : 2), xs = s.map(p => p[0]), ys = s.map(p => p[1]);
+  for (const r of outer) { if (Math.abs(area(r)) < (g === 7 ? 25 : 60)) continue; const s = thinRing(r, g === 9 ? 0.4 : g === 7 || g === 8 || g === 10 ? 0.8 : 2), xs = s.map(p => p[0]), ys = s.map(p => p[1]);
     for (let i = Math.floor(Math.min(...xs) / SIDE); i <= Math.floor(Math.max(...xs) / SIDE); i++) for (let j = Math.floor(Math.min(...ys) / SIDE); j <= Math.floor(Math.max(...ys) / SIDE); j++) { if (i < 0 || j < 0 || i >= NI || j >= NJ) continue; const part = cutRing(s, i * SIDE, j * SIDE, (i + 1) * SIDE, (j + 1) * SIDE); if (part.length > 2) { tileAt(i, j).greens.push([g, part]); tally['green ' + g] = (tally['green ' + g] || 0) + 1; } } }
 }
 say('waters', waters.length, 'temple grounds', holy.length, JSON.stringify(tally));
@@ -101,7 +102,7 @@ for (const [id, kind, tags, p] of raw) {
   if (family === 'w' && STREAM[sort] && !(tags.tunnel && tags.tunnel !== 'no')) { for (const [i, j, run] of cutLine(thin(line, 1))) tileAt(i, j).lines.push([32, Math.round(STREAM[sort] * 5), 0, run]); if (sort === 'river') main.push([9, tags.name || '', thin(line, 18)]); continue; }
   if (family === 'ferry') { main.push([10, '', thin(line, 60)]); continue; }
   if (family !== 'h' || ROAD[sort] === undefined || tags.tunnel && tags.tunnel !== 'no' || String(tags.layer || '').startsWith('-')) continue;
-  const k = ROAD[sort], name = tags.name || ''; if (k >= 3 && k < 8) main.push([k, name, thin(line, 14)]);
+  const k = ROAD[sort], name = DOUBTFUL.has(tags.name) ? '' : tags.name || ''; if (k >= 3 && k < 8) main.push([k, name, thin(line, 14)]);
   line = thin(line, 0.5); const lanes = parseFloat(tags.lanes) || 0, width = Math.min(34, Math.max(2.4, parseFloat(tags.width) || Math.max(WIDE[k], lanes * 3.3)));
   if (tags.bridge && tags.bridge !== 'no') { const seen = []; for (let i = 1; i < line.length; i++) for (let t = 0; t <= 1; t += 0.125) seen.push([line[i - 1][0] + (line[i][0] - line[i - 1][0]) * t, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * t]); const over = seen.some(q => wet(...q)), layer = parseInt(tags.layer) || 0, raised = !over && layer >= 1 && k >= 3 && k < 8 && long(line) >= 24;
     if (over || raised) { for (const [i, j, run] of cutLine(line)) tileAt(i, j).lines.push([48 + (over ? 0 : Math.min(4, layer) * 2), Math.round(width * 2), 0, run]); if (raised) continue; } }
@@ -109,20 +110,21 @@ for (const [id, kind, tags, p] of raw) {
 }
 say('street pieces', count, 'on the map', main.length);
 
-// ---- houses
+// ---- houses; `code` 40: the map says it is a hotel, 41: a large shop, an office or a warehouse (hotels.js draws both)
+const FLOORS = { 1450773814: 10 };                    // the ten floors of Sanur's one tall hotel, older than the rule that keeps the others under the palms; the map does not say them
 const b = fs.readFileSync(path.join(DIST, 'buildings.bin')); let p = 0, rect = 0, poly = 0, sunk = 0; const near = new Map(), cellOf = (x, y) => Math.floor(x / 900) * 100000 + Math.floor(y / 900);
 while (p < b.length) {
-  const id = b.readDoubleLE(p), k = b[p + 8], levels = b[p + 9], tall = b.readUInt16LE(p + 10) / 10, n = b[p + 12], rings = []; p += 13;
+  const id = b.readDoubleLE(p), k = b[p + 8], mapped = b[p + 9], tall = b.readUInt16LE(p + 10) / 10, n = b[p + 12], rings = []; p += 13;
   for (let r = 0; r < n; r++) { const m = b.readUInt16LE(p), ring = []; p += 2; for (let i = 0; i < m; i++, p += 8) ring.push([ux(b.readInt32LE(p + 4)), uy(b.readInt32LE(p))]); rings.push(ring); }
   const r = rings[0]; if (r.length < 3 || r.some(([x, y]) => x < 0 || y < 0 || x >= NI * SIDE || y >= NJ * SIDE)) continue;
   const cx = r.reduce((s, q) => s + q[0], 0) / r.length, cy = r.reduce((s, q) => s + q[1], 0) / r.length; if (!landAt(cx, cy) && !coast.some(q => inRing(q, cx, cy))) { sunk++; continue; }
   const size = Math.abs(area(r)); if (size < 5) continue;
-  const osm = id < 0 ? 'r' + -id : String(id), hint = tall || levels * 3.3, style = k === 7 || k === 12 ? 3 : k === 13 || k === 14 ? 4 : hint >= 15 ? 1 : BALINESE, seed = Math.floor(fnv(osm) * 256) % 256;
+  const osm = id < 0 ? 'r' + -id : String(id), levels = FLOORS[id] || mapped, code = k === 3 || FLOORS[id] ? 40 : size >= 500 && [5, 6, 8, 15].includes(k) ? 41 : 0, hint = tall || levels * 3.3, style = k === 7 || k === 12 ? 3 : k === 13 || k === 14 ? 4 : hint >= 15 ? 1 : BALINESE, seed = Math.floor(fnv(osm) * 256) % 256;
   const [, base, spread] = TABLE[style].find(t => size < t[0]), h = tall || (levels ? levels * 3.1 + 1 : base + fnv(osm + '_h') * spread), t = of(cx, cy);
   const e = r.length === 4 && [0, 1].map(i => [(r[i + 1][0] - r[i][0]) * MX, (r[i + 1][1] - r[i][1]) * MY]), w = e && Math.hypot(...e[0]), d = e && Math.hypot(...e[1]), skew = e && Math.abs(e[0][0] * e[1][0] + e[0][1] * e[1][1]) / (w * d), shut = e && Math.hypot((r[0][0] + r[2][0] - r[1][0] - r[3][0]) * MX, (r[0][1] + r[2][1] - r[1][1] - r[3][1]) * MY);
   { const c = cellOf(cx, cy); if (!near.has(c)) near.set(c, []); near.get(c).push(r); }
-  if (e && skew < 0.03 && shut < 0.5 && w < 63 && d < 63 && h <= 25.5 && style === BALINESE) { let a = Math.atan2(e[0][1], e[0][0]) / Math.PI * 256; a = Math.round(a < 0 ? a + 256 : a) % 256; t.rects.push([Math.min(65535, Math.round(cx) - t.i * SIDE), Math.round(cy) - t.j * SIDE, Math.round(w * 4), Math.round(d * 4), a, seed, Math.round(h * 10)]); rect++; }
-  else { t.polys.push([style, 0, seed, Math.round(Math.min(650, Math.max(2.5, h)) * 10), rings.map(q => thinRing(q, 0.2)).filter(q => q.length > 2 && q.length < 256).slice(0, 8)]); poly++; }
+  if (e && skew < 0.03 && shut < 0.5 && w < 63 && d < 63 && h <= 25.5 && style === BALINESE && !code) { let a = Math.atan2(e[0][1], e[0][0]) / Math.PI * 256; a = Math.round(a < 0 ? a + 256 : a) % 256; t.rects.push([Math.min(65535, Math.round(cx) - t.i * SIDE), Math.round(cy) - t.j * SIDE, Math.round(w * 4), Math.round(d * 4), a, seed, Math.round(h * 10)]); rect++; }
+  else { t.polys.push([code ? BALINESE : style, code, seed, Math.round(Math.min(650, Math.max(2.5, h)) * 10), rings.map(q => thinRing(q, 0.2)).filter(q => q.length > 2 && q.length < 256).slice(0, 8)]); poly++; }
 }
 say('houses', rect, 'other shapes', poly, 'in the sea', sunk);
 
@@ -190,7 +192,7 @@ places.sort((a, c) => a[2] - c[2]); peaks.sort((a, c) => c[2] - a[2]);
 // the towns of the game: where each lies, and the box it is played in (metres from its own origin, x0 z0 x1 z1)
 const DATA = path.resolve(OUT, '..'), json = f => JSON.parse(fs.readFileSync(path.join(DATA, f)));
 const towns = !fs.existsSync(path.join(DATA, 'cities')) ? [] : fs.readdirSync(path.join(DATA, 'cities'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => json(`cities/${d.name}/city.json`)).map(c => {
-  const [lat, lon] = json(fs.existsSync(path.join(DATA, c.id + '.json')) ? c.id + '.json' : `story/${c.id}.json`).anchor, { minX, minZ, maxX, maxZ } = c.area;
+  const [lat, lon] = c.anchor || json(fs.existsSync(path.join(DATA, c.id + '.json')) ? c.id + '.json' : `story/${c.id}.json`).anchor, { minX, minZ, maxX, maxZ } = c.area;
   return { id: c.id, name: c.short || c.name, at: [Math.round((lon - W0) * 1e6), Math.round((lat - S0) * 1e6)], lat, area: [minX, minZ, maxX, maxZ] };
 });
 fs.writeFileSync(path.join(OUT, 'island.json'), JSON.stringify({ towns, grid: { west: W0, south: S0, tile: D, wide: NI, high: NJ }, tiles: have.map(r => r.join('')), regencies, places, peaks: peaks.slice(0, 160), sights: sights.slice(0, 260), roads: [...new Set(main.map(m => m[1]).filter(Boolean))].length }));

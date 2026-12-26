@@ -107,7 +107,7 @@ export function finish(geo, what, round = null) {
   const traffic = trafficOf(geo, what.traffic, heightOf(geo));
   if (geo.park) geo.park(traffic.items, KINDS);
   geo.parked = traffic.items.flatMap((item, i) => (item.spot ? [[i, item.spot]] : item.gone ? [[i, null]] : []));
-  geo.coast = new Coast(what.coast, area, geo.water);
+  geo.coast = new Coast(what.coast, area, geo.water, geo.decks);
   geo.inland = new Inland(reachOf(area, geo.bounds), geo.water, traffic.paths, WIDTH);
   geo.sown = sown(ways, { coast: geo.coast, box, pavements: geo.pavements, cover: geo.cover });
   delete geo.park; delete geo.indoors;
