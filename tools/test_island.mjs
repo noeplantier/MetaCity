@@ -2534,6 +2534,110 @@ test('the traffic stops for whoever stands in its way on foot, lets one know, an
   }
 });
 
+// ---------------------------------------------------------------------------------- shocks on the road (js/impact.js, falls.js, priority.js, accident.js)
+
+const { FALL, FRAIL, MASS, REST, box, closing, fallsClear, fallsTo, lasts: downFor, meet, pall, sweep, thrown, touch, weigh } = await import('../web/island/js/impact.js'), { fallen, grounded, stumble } = await import('../web/island/js/falls.js');
+
+test('two things on the road touch where their real outlines do, and one is told which way is out', () => {
+  const car = box(0, 0, 0, [2.25, 0.92], 8), at = (x, z, h = 0) => meet(box(x, z, h, [0.89, 0.36]), car);          // it looks north, along -z
+  assert.ok(!at(1.35, 0) && at(1.2, 0) && !at(0, -3.2) && at(0, -3.1), 'beside it and before its nose');
+  assert.ok(at(1.2, 0).nx > 0.99 && Math.abs(at(1.2, 0).deep - 0.08) < 1e-6); assert.ok(at(0, -3.1).nz < -0.99);
+  assert.ok(!at(1.807, 0, Math.PI / 4) && at(1.807, 0, Math.PI / 2), 'turned, it reaches further'); const both = meet(car, box(1.2, 0, 0, [0.89, 0.36])); assert.ok(both.nx < -0.99, 'the other way for the other');
+  assert.ok(!touch(car, 1.3, 0, 0.32) && touch(car, 1.2, 0, 0.32).nx > 0.99); const corner = touch(car, 1.1, -2.4, 0.32); assert.ok(corner.nx > 0.5 && corner.nz < -0.5, 'round a corner'); const inside = touch(car, 0.5, 0, 0.32); assert.ok(inside.nx > 0.99 && Math.abs(inside.deep - 0.74) < 1e-6);
+  const fast = box(0, 0, 0, [0.89, 0.36], 20); assert.ok(!touch(fast, 0, -4, 0.32) && !touch({ ...fast, z: -8 }, 0, -4, 0.32)); const hit = sweep(fast, 0, -4, 0.32, 0, 0, 0.4); assert.ok(hit && Math.abs(hit.t - (4 - 0.89 - 0.32) / 20) < 0.01, 'nobody is jumped over between two pictures'); assert.equal(sweep(fast, 2, -4, 0.32, 0, 0, 0.4), null);
+});
+
+test('how hard a shock is: by the speed they close in at, the way they touch and what each weighs', () => {
+  assert.equal(closing(0, -8, 0, 0, 0, -1), 8); assert.equal(closing(0, -8, 0, -8, 0, -1), 0, 'running along with it'); assert.equal(closing(0, -8, 0, 4, 0, -1), 12, 'towards it'); assert.equal(closing(0, -8, 0, 0, 1, 0), 0, 'brushed past'); assert.equal(closing(0, 8, 0, 0, 0, -1), 0, 'it goes away');
+  for (const who of ['foot', 'two', 'car']) { let last = { level: 0, hurt: 0, shock: 0 }; for (let v = 0; v < 40; v += 0.25) { const now = weigh(who, v, MASS[{ foot: 'foot', two: 'scooter', car: 'car' }[who]], MASS.wall); assert.ok(now.level >= last.level && now.hurt >= last.hurt && now.hurt <= FRAIL[who].most && now.hurt < 50, `${who} at ${v}`); assert.equal(!now.level, !now.hurt); assert.deepEqual(now, weigh(who, v, 1, MASS.wall)); last = now; } assert.equal(last.level, 3); }
+  const foot = (v, by) => weigh('foot', v, MASS.foot, MASS[by]); assert.equal(foot(0.8, 'car').level, 0, 'a car that creeps only pushes'); assert.equal(foot(2, 'car').level, 1); assert.equal(foot(4, 'car').level, 2); assert.equal(foot(8, 'car').level, 3); assert.ok(foot(6, 'scooter').shock < foot(6, 'car').shock);
+  assert.ok(weigh('two', 9, MASS.scooter, MASS.wall).level === 3 && weigh('car', 9, MASS.car, MASS.wall).level === 2 && weigh('car', 9, MASS.car, MASS.scooter).level === 0, 'the belt holds, and a scooter is light');
+});
+
+test('one goes down the way one was pushed, on ground where there is room to lie', () => {
+  for (const h of [0, 1, 2.5, -2]) { const f = [Math.sin(h), -Math.cos(h)], r = [Math.cos(h), Math.sin(h)]; assert.equal(fallsTo(h, ...f).way, 'front'); assert.equal(fallsTo(h, -f[0], -f[1]).way, 'back'); assert.deepEqual(fallsTo(h, ...r), { way: 'side', side: 1 }); assert.deepEqual(fallsTo(h, -r[0], -r[1]), { way: 'side', side: -1 });
+    assert.equal(fallsClear(h, ...f, () => true).way, 'front'); assert.notEqual(fallsClear(h, ...f, (x, z) => x * f[0] + z * f[1] < 0.3).way, 'front', 'not into the wall it hit'); assert.deepEqual(fallsClear(h, ...f, (x, z) => x * r[0] + z * r[1] < -0.3), { way: 'side', side: -1 }); assert.ok(fallsClear(h, ...f, () => false).way); }
+  assert.ok(thrown({ level: 2, shock: 3 }) < thrown({ level: 3, shock: 6 }) && thrown({ level: 3, shock: 40 }) <= 2.6 && thrown({ level: 1, shock: 2 }) <= 0.35);
+});
+
+test('a fall: down in half a second, on the ground and never in it, and one always gets back to one\'s feet', () => {
+  for (const way of ['back', 'front', 'side']) for (const side of [1, -1]) for (const level of [2, 3]) {
+    const long = downFor(level), d = { way, side, level }, order = []; let last = null;
+    for (let t = 0; t <= long; t += 20) {
+      const b = fallen(d, t); if (order.at(-1) !== b.stage) order.push(b.stage); assert.ok([b.pitch, b.roll, b.f, ...Object.values(b.p)].every(Number.isFinite), `${way} ${t}`);
+      if (last) assert.ok(Math.hypot(b.pitch - last.pitch, b.roll - last.roll) < 0.16, `${way}: jumps at ${t}`); last = b;
+      const { bones, sole } = skeleton({ ...posture('stand', 0), ...b.p }), up = grounded(bones, sole, b.pitch, b.roll); assert.ok(up > -0.2 && up < 0.9, `${way} at ${t}: raised by ${up}`);
+    }
+    assert.deepEqual(order, ['struck', 'lie', 'sit', 'rise', 'stand']); assert.ok(Math.abs(last.pitch) < 0.02 && Math.abs(last.roll) < 0.02 && last.f < 0.02, 'upright at the end');
+    const down = fallen(d, FALL + 100); assert.ok(Math.max(Math.abs(down.pitch), Math.abs(down.roll)) > 1.2 && down.f === 1); if (way === 'side') assert.ok(down.roll * side > 1.2);
+  }
+  const s = stumble({ way: 'front', side: 1 }, 0.4); assert.ok(s.pitch > 0.03 && s.pitch < 0.3); for (const u of [0, 1]) assert.ok(Math.abs(stumble({ way: 'back' }, u).pitch) < 1e-6); assert.ok(downFor(3) > downFor(2) && downFor(3) < 7000 && !downFor(1));
+});
+
+test('the colour goes once and comes back once: never black, nothing that flashes', () => {
+  let up = 0, down = 0, last = 0, most = 0; for (let t = 0; t < 9000; t += 16) { const k = pall(t); assert.ok(k >= 0 && k <= 0.88); if (k > last + 1e-9) { up++; assert.equal(down, 0, 'it never comes back a second time'); } if (k < last - 1e-9) down++; assert.ok(Math.abs(k - last) < 0.09); last = k; most = Math.max(most, k); }
+  assert.ok(up && down && most > 0.85 && last === 0 && pall(-1) === 0); assert.ok(pall(FALL + REST[3].lie + REST[3].sit + 800) === 0, 'all of it is back before one stands');
+});
+
+/// Streets of a small town made for a test: [kind, [x, z], [x, z], …], with the vehicles one puts there and nobody else.
+const roads = async list => {
+  const { Traffic } = await import('../web/island/js/traffic.js'), { Priority } = await import('../web/island/js/priority.js');
+  const lanes = { coords: new Float32Array(list.flatMap(([, ...p]) => p.flat())), starts: new Uint32Array(list.reduce((s, [, ...p]) => [...s, s.at(-1) + p.length], [0])), kinds: new Uint8Array(list.map(l => l[0])), lift: null, double: null };
+  const T = new Traffic(lanes, { city: 'denpasar', districtId: 'canggu', ground: () => 0 }); T.items = []; T.eye = [0, 40, 0];
+  const HALF = { car: [2.25, 0.92], scooter: [0.89, 0.36] };
+  T.add = (kind, path, s, dir, v, more) => { const i = { kind: KINDS.indexOf(kind), path: T.paths[path], s, dir, seg: 1, scale: 1, speed: v, cruise: v, side: 0, rgb: [1, 1, 1], half: HALF[kind], n: T.items.length, ...more }; T.items.push(i); if (v) T.route(i); return i; };
+  T.mind = (world = {}) => { T.sense = new Priority(T, { at: () => ({ x: 0, z: 0 }), folk: () => [], fleet: () => [], open: () => true, ...world }); T.fill(); };
+  /// Runs `s` seconds; how many of them two vehicles spent in one another, and how long the longest stood still.
+  T.watch = s => { let into = 0, still = 0; const wheels = T.items.filter(i => i.kind < 7), stood = new Map(), b = i => ({ x: i.px, z: i.pz, hx: i.hx, hz: i.hz, l: i.half[0] - 0.08, w: i.half[1] - 0.08 });
+    for (let k = 0; k < s * 60; k++) { T.step(1 / 60); for (const [a, i] of wheels.entries()) { if (i.cruise) { const q = i.speed < 0.05 ? (stood.get(i) || 0) + 1 / 60 : 0; stood.set(i, q); still = Math.max(still, q); } for (const j of wheels.slice(a + 1)) if (meet(b(i), b(j))) into += 1 / 60; } } return { into, still }; };
+  return T;
+};
+
+test('at a crossing one of the two waits: whoever comes by the wider street goes first, and both get through', async () => {
+  const run = async mind => { const T = await roads([[4, [-120, 0], [0, 0]], [4, [0, 0], [120, 0]], [2, [0, -120], [0, 0]], [2, [0, 0], [0, 120]]]), a = T.add('car', 0, 78, 1, 8), b = T.add('car', 2, 78, 1, 8); a.next = { path: T.paths[1], i: 0, dir: 1 }; b.next = { path: T.paths[3], i: 0, dir: 1 }; if (mind) T.mind(); else T.fill(); let slowest = [9, 9]; const w = { into: 0, still: 0 }; for (let k = 0; k < 10; k++) { const r = T.watch(1); w.into += r.into; if (a.path === T.paths[0]) slowest[0] = Math.min(slowest[0], a.speed); if (b.path === T.paths[2]) slowest[1] = Math.min(slowest[1], b.speed); } return { ...w, slowest, a, b, T }; };
+  const blind = await run(false), minded = await run(true); assert.ok(blind.into > 0.2, `they used to go through one another: ${blind.into.toFixed(2)} s`); assert.equal(minded.into, 0); assert.ok(minded.slowest[0] > 7 && minded.slowest[1] < 4, `the wide street ${minded.slowest[0].toFixed(1)}, the narrow one ${minded.slowest[1].toFixed(1)} m/s`); assert.ok(minded.a.path === minded.T.paths[1] && minded.b.path === minded.T.paths[3], 'both are across');
+  const again = await run(true); assert.ok(again.a.px === minded.a.px && again.b.pz === minded.b.pz, 'the same street plays out the same way');
+});
+
+test('what stands in the road is passed on the free side, and nobody drives into someone who walks there', async () => {
+  const T = await roads([[4, [-150, 0], [150, 0]]]), car = T.add('car', 0, 60, 1, 7), left = { x: 0, z: -2.4, hx: 1, hz: 0, l: 2.25, w: 0.92, v: 0 }; T.mind({ fleet: () => [left] }); let near = 9, side = 0; const own = car.off ?? 0;
+  for (let k = 0; k < 60 * 26; k++) { T.step(1 / 60); const m = { x: car.px, z: car.pz, hx: car.hx, hz: car.hz, l: 2.25, w: 0.92 }; assert.ok(!meet(m, left), `into it at ${car.px.toFixed(1)}`); side = Math.max(side, Math.abs(car.swerve || 0)); near = Math.min(near, Math.hypot(car.px, car.pz + 2.4)); }
+  assert.ok(car.px > 30 && side > 1.2, `passed, ${side.toFixed(1)} m aside`); assert.ok(Math.abs(car.swerve) < 0.05 && Number.isFinite(own), 'and back in its lane');
+  const W = await roads([[4, [-150, 0], [150, 0]]]), v = W.add('scooter', 0, 100, 1, 8), p = W.add('person', 0, 150, 1, 0); W.mind({ folk: () => [{ x: 20, z: v.pz ?? -3 }] }); for (let k = 0; k < 60 * 5; k++) { W.step(1 / 60); assert.ok(!touch({ x: v.px, z: v.pz, hx: v.hx, hz: v.hz, l: 0.89, w: 0.36 }, 20, W.sense.world.folk()[0].z, 0.2)); } assert.ok(v.px < 19 || v.px > 20 && p, `at ${v.px}`);
+});
+
+test('a ring of streets full of traffic never locks for good', async () => {
+  const c = [[0, 0], [40, 0], [40, 40], [0, 40]], T = await roads([...c.map((p, i) => [4, p, c[(i + 1) % 4]]), [4, [-90, 0], [0, 0]], [4, [40, 40], [130, 40]], [4, [40, 0], [40, -90]], [4, [0, 40], [0, 130]]]);
+  for (let i = 0; i < 4; i++) for (const s of [6, 14, 22, 30]) T.add(s % 4 ? 'car' : 'scooter', i, s, 1, 7); for (const [p, d] of [[4, 1], [5, -1], [6, -1], [7, -1]]) for (const s of [30, 45, 60]) T.add('scooter', p, s, d, 8);
+  T.mind(); const { still } = T.watch(90); assert.ok(still < 25, `one stood ${still.toFixed(0)} s`); const at = T.items.map(i => [i.px, i.pz]); T.watch(20); assert.ok(T.items.every((i, k) => Math.hypot(i.px - at[k][0], i.pz - at[k][1]) > 2), 'everyone has moved on');
+});
+
+test('a wide street mapped as two lines is one way on each, a lane beside it goes along with it, and only two wheels take the narrow lanes', async () => {
+  const T = await roads([[6, [-200, 0], [200, 0]], [6, [-200, 12], [200, 12]], [3, [-150, 18], [150, 18]], [4, [-300, 200], [300, 200]], [1, [0, 200], [0, 300]]]), [a, b, c, d] = T.paths;
+  assert.ok(a.oneway && b.oneway === -a.oneway && a.twin === b && b.twin === a, `${a.oneway}, ${b.oneway}`); assert.equal(a.oneway, 1, 'they keep left: whoever goes east is north of the other'); assert.equal(c.oneway, b.oneway); assert.ok(!d.oneway, 'a street on its own goes both ways');
+  const { Traffic } = await import('../web/island/js/traffic.js'), full = new Traffic({ coords: new Float32Array([-900, 0, 900, 0, -900, 12, 900, 12, -900, 60, 900, 60]), starts: new Uint32Array([0, 2, 4, 6]), kinds: new Uint8Array([6, 6, 1]), lift: null, double: null }, { city: 'denpasar', districtId: 'canggu', ground: () => 0 });
+  const goes = full.items.filter(i => i.cruise && i.kind < 7); assert.ok(goes.length > 20); for (let k = 0; k < 400; k++) { full.step(0.25); assert.ok(goes.every(i => !i.path.oneway || i.dir === i.path.oneway), 'nobody comes the wrong way'); assert.ok(goes.every(i => i.path.kind > 1 || KINDS[i.kind] === 'scooter')); }
+});
+
+test('a vehicle on the road and the visitor: a shock by its weight and speed, one fall at a time, then up on free ground', async () => {
+  const { Accident } = await import('../web/island/js/accident.js');
+  const make = (v, more = {}) => {
+    const b = { x: 0, z: 1.6, hx: 0, hz: -1, l: 0.89, w: 0.36, v, item: { kind: KINDS.indexOf('scooter'), cruise: 8, speed: v, box: null }, m: MASS.scooter }; b.item.box = b; const log = [];
+    const st = { s: { x: 0, z: 0 }, now: 1000, heading: 0, keys: new Set(['KeyW']), speed: 2, crowd: [], roam: {}, w: { traffic: { time: 5, sense: { wheels: [b.item] } }, solid: () => false, redraw() {}, renderer: () => st.gl }, gl: { pall: 0 }, obstacles: { hit: () => false }, body: { s: { health: 100 }, hurt(p) { this.s.health -= p; }, collapse() { log.push('collapse'); } },
+      drunk: { s: { hurt: 0 }, get held() { return !!this.down; }, fall(kind, side, how) { this.down = { since: st.now, ...how, side }; }, limp(k) { this.s.hurt = 60 * k; } }, slide(x, z) { st.s.x += x; st.s.z += z; }, shoved(x, z) { st.s.x += x; st.s.z += z; }, open: () => true, free: () => true, wayOut: (x, z) => [x + 3, z], toast: t => log.push(t), ui() {}, save() {}, log, b, ...more };
+    st.accident = new Accident(st); st.accident.was = [0, 0]; return st;
+  }, run = (st, s) => { for (let i = 0; i < s * 60; i++) { st.now += 1000 / 60; st.b.z += st.b.hz * st.b.item.speed / 60; st.b.v = st.b.item.speed; st.accident.step(1 / 60); } };
+  const doc = globalThis.document; globalThis.document = { getElementById: () => null };
+  try {
+    const slow = make(0.7); run(slow, 4); assert.ok(slow.body.s.health === 100 && !slow.accident.now, 'one that creeps only pushes');
+    const st = make(7); run(st, 0.3); const n = st.accident.now; assert.ok(n?.level >= 2 && st.drunk.down && st.caught !== false && st.accident.held && !st.keys.size && !st.speed, 'down, and nothing held on to'); const left = st.body.s.health; assert.ok(left < 95 && left > 60); assert.ok(st.b.item.speed < 3 && st.b.item.wait > 6, 'it brakes and waits'); assert.ok(st.s.z < -0.1, 'thrown the way it was going');
+    st.b.item.speed = 7; st.b.z = st.s.z + 3; run(st, 2); assert.equal(st.body.s.health, left, 'never struck again on the ground'); assert.ok(st.accident.voice()?.text, 'the driver says something'); run(st, 6); assert.ok(!st.accident.held && !st.drunk.down && st.gl.pall === 0 && st.drunk.s.hurt > 0); assert.ok(st.log.some(t => t.startsWith('Debout')));
+    const carried = make(7); for (let i = 0; i < 60; i++) { carried.s.x += 0.5; carried.b.x = carried.s.x; carried.now += 1000 / 60; carried.b.z = 0.9; carried.accident.step(1 / 60); } assert.ok(!carried.accident.count, 'taken along at thirty metres a second by something else than their feet, nobody is struck');
+    const off = make(7, { free: () => false }); run(off, 8); assert.ok(off.s.x > 2.5, 'never left where one could not stand'); const spent = make(8); spent.body.s.health = 9; run(spent, 8); assert.ok(spent.log.includes('collapse'), 'without strength one is looked after');
+    const parked = make(0); parked.b.item.cruise = 0; run(parked, 2); assert.equal(parked.body.s.health, 100); const calm = make(9); calm.drunk.calm = true; run(calm, 1); assert.equal(calm.gl.pall, 0, 'fewer effects: the colour stays'); const badly = make(9); run(badly, 1); assert.ok(badly.accident.now.level === 3 && badly.gl.pall > 0.6 && badly.gl.pall < 0.9);
+  } finally { globalThis.document = doc; }
+});
+
 // ---------------------------------------------------------------------------------- the busy streets of a town (js/shops.js, stock.js, pavement.js)
 
 test('Canggu has shops along its busy streets: off the road, off one another, each open one kept and filled with things that have a shape', async () => {

@@ -22,7 +22,7 @@ async function scenes(root, check) {
   const play = async (kind, rides = false) => {
     await S('(M.moved(), s.close(), s.together.reset(), s.lives.spots.length)'); await t.sleep(60);
     const start = await S(`(() => { const make = Moments_make(M); M.make = k => { const m = make(k); if (k === 'gila') m.rides = ${rides}; return m; }; let ok = false;
-      for (const q of [{ x: s.s.x, z: s.s.z }, ...(${rides} ? P.filter(p => !p.duty).map(p => p.at) : s.lives.spots.filter((q, i) => i % 5 === 0))].slice(0, 24)) { if (!s.open(q.x, q.z)) continue; s.s.x = q.x; s.s.z = q.z; s.w.redraw(); for (let i = 0; i < 3 && !ok; i++) ok = M.start('${kind}') && !!M.ride === ${rides}; if (ok) break; M.moved(); }
+      for (const q of [{ x: s.s.x, z: s.s.z }, ...(${rides} ? [window.__from, ...P.filter(p => !p.duty).map(p => p.at)] : s.lives.spots.filter((q, i) => i % 5 === 0))].slice(0, 24)) { if (!s.open(q.x, q.z)) continue; s.s.x = q.x; s.s.z = q.z; s.w.redraw(); for (let i = 0; i < 3 && !ok; i++) ok = M.start('${kind}') && !!M.ride === ${rides}; if (ok) break; M.moved(); }
       M.make = make; return ok && { seen: ${rides} ? 0 : M.parts.filter(p => M.seen(p.at.x, p.at.z)).length, holy: M.holy(...M.now.at), way: M.parts.length }; })()`.replace('Moments_make(M)', '(Object.getPrototypeOf(M).make.bind(M))'));
     if (!start) return null;
     await S('(M.parts.forEach((p, i) => { const q = M.now.marks[i]; if (!M.ride && q) { const h = i * 1.9; for (const r of [3, 2, 1]) if (s.open(q[0] + Math.sin(h) * r, q[1] - Math.cos(h) * r)) { p.at.x = q[0] + Math.sin(h) * r; p.at.z = q[1] - Math.cos(h) * r; M.send(p, q); break; } } }), 1)');
@@ -32,7 +32,7 @@ async function scenes(root, check) {
   const near = async () => { await stand(); await t.sleep(350); }, stand = () => S('(() => { if (!M.now) return 0; const [x, z] = M.now.at; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, px = x + Math.sin(a) * 1.7, pz = z - Math.cos(a) * 1.7; if (s.open(px, pz) && M.parts.every(p => Math.hypot(p.at.x - px, p.at.z - pz) > 0.75)) { s.s.x = px; s.s.z = pz; s.heading = s.cam.yaw = a + Math.PI; s.w.redraw(); return 1; } } return 0; })()');
   try {
     await t.goto(t.base + 'assets/LICENSES.txt'); await t.sleep(300); await t.run('["mc-story-v1", "mc-story-v2"].forEach(k => localStorage.removeItem(k))');
-    await t.goto(t.base + '?town=Canggu'); check('the street: the town is there', await t.until(START, 90000)); await t.sleep(400);
+    await t.goto(t.base + '?town=Canggu'); check('the street: the town is there', await t.until(START, 90000)); await t.sleep(400); await S('(window.__from = { x: s.s.x, z: s.s.z }, 1)');      // by a street, which the riding scene needs
 
     const row = await play('dispute'); check('a quarrel: they come from where one does not look, and not by a temple', row && row.seen === 0 && !row.holy, JSON.stringify(row));
     check('they speak in turn, face to face', await over('M.parts.some(p => p.line) && M.parts.every(p => M.parts.some(q => q !== p && Math.cos(Math.atan2(q.at.x - p.at.x, -(q.at.z - p.at.z)) - p.at.heading) > 0.6))'));
@@ -67,9 +67,9 @@ async function manners(root, check) {
     check('they stop, and ask to pass', held && !!says, says); for (let i = 0; i < 70; i++) { await t.sleep(150); const m = await mind(); near = Math.min(near, m.d); if (m.d > 2 && m.d < 90) break; }
     check('they go round, not through', near > 0.7 && (await mind()).d > 1.3, near.toFixed(2));
     // ---- walked into, then run into
-    const push = async (run, gap) => { await S('(N.quiet = 0, N.minds.clear(), 1)'); await walker(gap, 0.5); if (run) await t.key('keyDown', 'ShiftLeft'); await t.key('keyDown', 'KeyW'); let m = null; for (let i = 0; i < 14; i++) { await t.sleep(90); m = await mind(); if (m.heat > 0.1) break; } await t.key('keyUp', 'KeyW'); if (run) await t.key('keyUp', 'ShiftLeft'); return m; };
+    const push = async (run, gap) => { for (let i = 0; i < 24; i++) { await S('(N.quiet = 0, N.minds.clear(), 1)'); if (await walker(gap, 0.5)) break; await t.sleep(400); } if (run) await t.key('keyDown', 'ShiftLeft'); await t.key('keyDown', 'KeyW'); let m = null; for (let i = 0; i < 14; i++) { await t.sleep(90); m = await mind(); if (m.heat > 0.1) break; } await t.key('keyUp', 'KeyW'); if (run) await t.key('keyUp', 'ShiftLeft'); return m; };
     const brush = await push(false, 1.7); check('brushed, they say a word and go on', !!brush.says && !brush.mood, JSON.stringify(brush)); await t.sleep(2600);
-    let hit = await push(true, 2.6); if (!hit.pose) { await t.sleep(1500); hit = await push(true, 2.6); } check('run into, they start, and take it worse', !!hit.pose && !!hit.mood && !!hit.feel, JSON.stringify(hit)); check('none of it brings the pecalang', await S('W.level === 0'));
+    let hit = await push(true, 2.6); for (let i = 0; i < 3 && !hit.pose; i++) { await t.sleep(1500); hit = await push(true, 2.6); } check('run into, they start, and take it worse', !!hit.pose && !!hit.mood && !!hit.feel, JSON.stringify(hit)); check('none of it brings the pecalang', await S('W.level === 0'));
     // ---- whoever the errand asks for comes before what goes on beside them
     const giver = await S(`(() => { const n = s.npc(s.target().npc); n.routine = null; M.offer = () => ({ id: 'moment', d: 0.25, label: 'Féliciter' }); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = Math.atan2(n.x - x, -(n.z - z)); s.w.redraw(); break; } } return n.id; })()`);
     check('whoever the errand asks for comes before a scene beside them', await t.until(`__story.near?.id === '${giver}' && !__story.spot`, 4000), `${giver}: ${await label()}`); await S('(delete M.offer, 1)');

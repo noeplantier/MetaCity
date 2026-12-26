@@ -69,7 +69,7 @@ export class Manners {
       const ax = p.at.x - s.x, az = p.at.z - s.z, d = Math.hypot(ax, az); if (d > 7 && !this.minds.has(p.key)) continue;
       const m = this.mind(p.key); m.heat = Math.max(0, m.heat - dt * 0.02); if (m.mood && t > m.till) m.mood = null; if (m.pose && t > m.ends) m.pose = null;
       const [bx, bz] = m.back; if (bx || bz) { const k = Math.min(1, dt * 7), x = p.at.x + bx * k, z = p.at.z + bz * k; if (st.open(x, z)) { p.at.x = x; p.at.z = z; } m.back = Math.hypot(bx, bz) < 0.02 ? [0, 0] : [bx * (1 - k), bz * (1 - k)]; }
-      if (d > 7 || p.key === held || p.more?.seat || p.done === 'gone' || st.talking || st.together?.busy) { m.wait = 0; continue; }
+      if (d > 7 || p.key === held || p.more?.seat || p.done === 'gone' || st.talking || st.together?.busy || st.drunk?.down) { m.wait = 0; continue; }
       const towards = d > 0.05 ? (ax * dx + az * dz) / d : 0;
       if (m.pose && this.still(p)) p.at.heading += clamp(bend(Math.atan2(-ax, az) - p.at.heading), -7 * dt, 7 * dt);
       if (t < m.cool) continue;

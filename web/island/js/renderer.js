@@ -2719,6 +2719,20 @@ void main() {
   outColor = vec4(texture(uSource, vNdc * 0.5 + 0.5).rgb * (1.0 - 0.6 * uAmount * smoothstep(0.35, 1.2, edge)), min(1.0, uAmount * 1.7));
 }`;
 
+// The Island Story after a bad shock: the colour goes, the picture darkens towards its corners, and both come back. It is
+// never black, and it comes and goes once.
+const PALL_FS = `#version 300 es
+precision mediump float;
+uniform sampler2D uSource;
+uniform float uAmount;
+in vec2 vNdc;
+out vec4 outColor;
+void main() {
+  vec3 c = texture(uSource, vNdc * 0.5 + 0.5).rgb;
+  float grey = dot(c, vec3(0.30, 0.59, 0.11)), edge = smoothstep(0.35, 1.2, length(vNdc * vec2(0.82, 0.72)));
+  outColor = vec4(mix(c, vec3(grey), uAmount) * (1.0 - uAmount * (0.16 + 0.44 * edge)), 1.0);
+}`;
+
 /// Hot air near the ground, far away: pale ripples that climb over a band around the horizon, only where what is drawn lies
 /// beyond uFar. Laid over the picture, never read back from it: copying the screen cost ten times as much.
 const SWELTER_VS = `#version 300 es
@@ -2795,7 +2809,7 @@ export class Renderer {
       spread: this.program(SKY_VS, SPREAD_FS),
       grade: this.program(SKY_VS, GRADE_FS),
     };
-    this.film = null; this.haze = null; this.hazed = null; this.shimmer = null;
+    this.film = null; this.pall = 0; this.palled = null; this.haze = null; this.hazed = null; this.shimmer = null;
     this.surfaces = null;
     this.looks = {};
     // The evening's own shaders, compiled the first time it falls: by day the shaders do not carry its code.
@@ -3358,6 +3372,30 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
     this.stats.draws += 2; this.stats.tris += 2;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.depthMask(true);
+  }
+
+  /// The last pass after a bad shock, `amount` 0 to 1: the picture is copied and laid back without its colour. Nothing of it exists before.
+  drain(amount) {
+    const gl = this.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = this.programs.pall ||= this.program(SKY_VS, PALL_FS);
+    if (this.palled && (this.palled.w !== w || this.palled.h !== h)) { gl.deleteTexture(this.palled.map); this.palled = null; }
+    gl.activeTexture(gl.TEXTURE5);
+    if (!this.palled) {
+      const map = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, map); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB8, w, h);
+      for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+      this.palled = { w, h, map };
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, this.palled.map);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.depthMask(false);
+    gl.bindVertexArray(null);
+    gl.useProgram(p.program);
+    gl.uniform1i(p.at('uSource'), 5);
+    gl.uniform1f(p.at('uAmount'), amount);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.stats.draws++; this.stats.tris++;
     gl.activeTexture(gl.TEXTURE0);
     gl.depthMask(true);
   }
@@ -4026,6 +4064,7 @@ export class Renderer {
     if (film) this.develop(film);
     if (this.shimmer && !film) this.swelter(this.shimmer, frame);
     if (this.haze) this.blear(...this.haze); else if (this.hazed) this.dropHaze();
+    if (this.pall) this.drain(this.pall); else if (this.palled) { gl.deleteTexture(this.palled.map); this.palled = null; }
     gl.bindVertexArray(null);
   }
 

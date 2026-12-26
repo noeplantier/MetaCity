@@ -23,6 +23,7 @@ import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
 import { Together } from './together.js';
+import { Accident } from './accident.js';
 import { Manners } from './manners.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
@@ -161,6 +162,7 @@ export class Story {
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));      // what people think of the visitor
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
+    this.accident = new Accident(this);                   // what happens when something on wheels and they meet
     this.manners = new Manners(this);                     // how those one does not know take what one does
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
@@ -460,7 +462,7 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset(); this.manners.reset();
+    this.watch.reset(); this.together.reset(); this.manners.reset(); this.accident.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
@@ -627,6 +629,7 @@ export class Story {
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
     const moved = driven !== null ? driven : taken || this.walk(dt);
     if (driven !== null || taken) { this.moving = false; this.speed = 0; this.roam.rest(); }
+    const shaken = this.accident.step(dt);
     const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.together.step(dt); this.manners.step(dt);
     const spent = this.body.step(dt);
     this.bonds.pass(dt);
@@ -636,17 +639,18 @@ export class Story {
     this.atlas.step();
     this.follow();
     this.drunk.sway(this.pose);
+    const jolt = this.accident.jolt(); if (jolt) { this.pose.eye = [this.pose.eye[0], this.pose.eye[1] + jolt, this.pose.eye[2]]; this.pose.target = [this.pose.target[0], this.pose.target[1] + jolt * 0.6, this.pose.target[2]]; }
     if (this.stage) this.dress();
     this.progress(dt);
     this.prompt();
     this.board.step(now);
-    const brief = this.drunk.held || !!this.body.night || !!this.city.quarters.off;      // a fall, a night, a change of quarter let go by themselves: no button is their way out
+    const brief = this.drunk.held || this.accident.held || !!this.body.night || !!this.city.quarters.off;      // a fall, a night, a change of quarter let go by themselves: no button is their way out
     this.guard.step(dt, this.caught, !brief && (!!this.talking || !$('story-act').hidden || this.city.drawer.open));
     if (this.leaving && now > this.leaving) this.close();
     if (this.talking && !this.remote && !this.engaged.is('talk') && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();      // a machine, the procession: no talk, and one leaves it by walking off
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
-    return moved || turned || !!busy || (this.stage?.lively || giddy || played || town || spent ? 'alive' : false);
+    return moved || turned || shaken || !!busy || (this.stage?.lively || giddy || played || town || spent ? 'alive' : false);
   }
 
   turnCamera(dt) {
@@ -667,13 +671,14 @@ export class Story {
   }
 
   /// Something has hold of one: a fall, a table, a nap, a ride, a game. The kite alone lets one walk.
-  get caught() { return this.drunk.held || !!this.city?.held || !!this.play.now && this.play.now.id !== 'kite'; }
+  get caught() { return this.drunk.held || !!this.accident?.held || !!this.city?.held || !!this.play.now && this.play.now.id !== 'kite'; }
 
   /// Lets go of whatever holds one without a way out. Nobody should ever see it happen.
   unhold() {
     const { drunk, body, play } = this, { table, gym, hail, boats, quarters } = this.city;
-    console.warn('held without a way out', { fall: drunk.held, table: !!table.now, gym: !!gym.now, body: body.held, ride: hail.aboard, boat: boats.held, play: play.now?.id });
+    console.warn('held without a way out', { fall: drunk.held, shock: this.accident.held, table: !!table.now, gym: !!gym.now, body: body.held, ride: hail.aboard, boat: boats.held, play: play.now?.id });
     if (drunk.held) { drunk.down = null; drunk.bent = 0; }
+    if (this.accident.held) this.accident.end();
     if (table.now) table.rise();
     if (gym.now) gym.leave();
     if (play.now) play.stop();
@@ -987,6 +992,9 @@ export class Story {
       button.hidden = !!this.drive.moment || !!this.talking && !this.remote || this.city.held;
       return;
     }
+    if (this.accident.held || this.drunk.down) {           // on the ground: nothing to do but get up
+      Object.assign(this, { near: null, shot: false, ride: null, deed: null, till: null, other: null, spot: null, verb: null }); button.hidden = true; return;
+    }
     if (this.city.held) {                                  // at a table, or on the way with a driver
       const word = this.talking ? null : this.city.verb();
       Object.assign(this, { near: null, shot: false, ride: null, deed: null, till: null, other: null, spot: null, verb: word });
@@ -1289,6 +1297,7 @@ export class Story {
     }
     const ride = this.drive?.rider(), town = !ride && this.city?.body(moving(mine));
     if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); const roams = this.roam.body(); if (roams) Object.assign(you, roams, roams.state ? { hold: null, gaze: null } : {}); }
+    const lies = ride ? null : this.drunk.lying() || this.accident.body(); if (lies) Object.assign(you, lies, { at: null, sits: null, seat: null, gear: null, more: null, on: null, gives: null });
     const does = ride || town || you.tilt?.y ? null : this.together.body(moving(mine)); if (does) Object.assign(you, does);
     const speaking = this.speaking;
     return [you, ...this.crowd.map((n, i) => {
@@ -1425,7 +1434,7 @@ export class Story {
     }
     if (this.talking) return;
     const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
-    for (const v of [...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...[this.accident.voice()].filter(Boolean), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {
