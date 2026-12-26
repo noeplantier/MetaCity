@@ -60,29 +60,41 @@ export async function measure(look, mobile) {
   return { vertices: shape.vertices, uvs: shape.uvs, indices, few: few.length, far: distant(shape), paint: body.paint, crown: body.crown, meta: body.meta, whole: true };
 }
 
-let worker = null, busy = null, queue = [];
+/// How many sew at once: two where the machine has the cores for it.
+export const HANDS = typeof navigator !== 'undefined' && navigator.hardwareConcurrency >= 4 ? 2 : 1;
+let hands = null, queue = [];                                      // the workers, { worker, job }: null before the first is asked for, none where they cannot start
 function next() {
-  if (busy || !queue.length) return;
-  let first = 0;                                                   // the one played, then whoever is nearest
-  queue.forEach((q, i) => { if (q.away < queue[first].away) first = i; });
-  [busy] = queue.splice(first, 1);
-  worker.postMessage({ look: busy.look, mobile: busy.mobile });
+  for (const hand of hands) {
+    if (hand.job || !queue.length) continue;
+    let first = 0;                                                 // the one played, then whoever is nearest
+    queue.forEach((q, i) => { if (q.away < queue[first].away) first = i; });
+    [hand.job] = queue.splice(first, 1);
+    hand.worker.postMessage({ look: hand.job.look, mobile: hand.job.mobile });
+  }
+}
+/// Starts them, which takes a moment: before anybody has to be dressed.
+export function hire() {
+  if (hands) return;
+  hands = [];
+  const lost = hand => { hands = hands.filter(h => h !== hand); const left = [hand.job, ...(hands.length ? [] : queue.splice(0))].filter(Boolean); for (const job of left) measure(job.look, job.mobile).then(job.resolve, job.reject); };
+  try {
+    for (let i = 0; i < HANDS; i++) {
+      const hand = { worker: new Worker(import.meta.url, { type: 'module' }), job: null }; hands.push(hand);
+      hand.worker.onmessage = ({ data }) => { const { job } = hand; hand.job = null; data.failed ? job.reject(new Error(data.failed)) : job.resolve(data); next(); };
+      hand.worker.onerror = () => lost(hand);
+    }
+  } catch { /* on this thread, then */ }
 }
 
 /// The same, later and elsewhere. `away`: how far off they stand; the nearest are made first.
 export function tailored(look, mobile, away = 0) {
-  if (worker === null) {
-    try {
-      worker = new Worker(import.meta.url, { type: 'module' });
-      worker.onmessage = ({ data }) => { const job = busy; busy = null; data.failed ? job.reject(new Error(data.failed)) : job.resolve(data); next(); };
-      worker.onerror = () => { worker = false; const left = busy ? [busy, ...queue] : queue; busy = null; queue = []; for (const job of left) measure(job.look, job.mobile).then(job.resolve, job.reject); };
-    } catch { worker = false; }
-  }
-  if (!worker) return measure(look, mobile);
+  hire();
+  if (!hands.length) return measure(look, mobile);
   return new Promise((resolve, reject) => { queue.push({ look, mobile, away: look.role === 'player' ? -1 : away, resolve, reject }); next(); });
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  for (const build of ['man-asian', 'woman-asian']) loadHuman(build).catch(() => {});       // its cloth, before the first order
   self.onmessage = async ({ data }) => {                           // takes the place of body.js's own, loaded along with it
     try { const out = await measure(data.look, data.mobile); self.postMessage(out, [out, out.far].flatMap(o => [o.vertices.buffer, o.indices.buffer, o.uvs.buffer])); } catch (error) { self.postMessage({ failed: String(error) }); }
   };

@@ -8,7 +8,7 @@ import { grounded } from './falls.js';
 import { ARMS, GESTURES, PALM, atRest, gesture, single, speaking, wrist } from './gestures.js';
 import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
-import { tailored } from './tailor.js';
+import { HANDS, tailored } from './tailor.js';
 import { TRAINING, train } from './training.js';
 import { PILLION, bars, seated } from './riding.js';
 import { paintOf } from './features.js';
@@ -1820,6 +1820,7 @@ in float vMat, vLift;
 uniform highp sampler2DArray uHeroTex;
 uniform vec4 uPaint[10], uCrown;
 uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
+uniform float uBorn;      // 0 to 1: how far somebody whose body has just been made has come into view, point by point
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 out vec4 outColor;
@@ -1844,6 +1845,7 @@ float ggx(float ndh, float rough) {
 
 ` + HEAD_GLSL + `
 void main() {
+  if (uBorn < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uBorn) discard;
   vec3 N = normalize(vNormal), V = normalize(uEye - vWorld), albedo = vColor;
   int m = int(vMat + 0.5);
   bool hero = uMove.w > 0.5, human = hero && abs(uFace.y) > 0.0;
@@ -2221,33 +2223,52 @@ export function lain(m, x, h, z, sx, sz, low = 0.006, high = 0.045) {
 /// A number from 0 to 1 that is always the same for one person.
 const ownOf = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
+/// How someone is to look, `id` being theirs ('you': the one played) and `tone` what the town's files say of them.
+export function lookOf(id, tone) {
+  if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + (tone?.face || id + (tone?.town ? '-' + tone.town : '')) + (tone?.old || /ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
+  if (!tone?.role || tone.role === 'hero') return dressed(id, tone);
+  return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
+}
+/// The same with what is only theirs in how they hold themselves, for `id` in the clothes of `dress`.
+const held = (id, dress, tone) => ({ ...lookOf(dress, tone), own: id === 'you' ? 1 : 0.78 + 0.44 * ownOf(id) });
+/// A body cut and sewn elsewhere (tailor.js); without the human meshes, the older sculpt of body.js takes its place.
+const sewn = (look, mobile, you, away) => (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, you)));
+/// The name of a body: whose it is, and all that would make it another one.
+const keyOf = (id, look, mobile) => id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots])].join();
+const early = new Map();
+/// Orders the body of someone who is about to be met (welcome.js); the crew takes it when it wants one just like it.
+export function beforehand(id, dress, tone, mobile, away = 0) { const look = held(id, dress, tone), key = keyOf(dress, look, mobile); if (early.has(key)) return; early.set(key, sewn(look, mobile, id === 'you', away)); setTimeout(() => early.delete(key), 90000); }       // two or three megabytes each: not kept for somebody who never comes
+
 export class Crew {
   constructor(world, playerTone) { this.world = world; this.playerTone = playerTone; this.moods = new Map(); this.list = []; this.bodies = new Map(); this.last = new Map(); this.far = new Map(); this.serial = 0; this.wants = new Map(); this.sewing = 0; }
 
   /// Someone else is played from now on (cast.js): the classic hero keeps his own sculpt, anyone else is dressed as chosen.
   setPlayer(tone) { this.playerTone = tone; this.moods.delete('you'); this.world.redraw?.(); }
 
-  lookOf(id, tone) {
-    if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + (tone?.face || id + (tone?.town ? '-' + tone.town : '')) + (tone?.old || /ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
-    if (!tone?.role || tone.role === 'hero') return dressed(id, tone);
-    return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
-  }
+  lookOf(id, tone) { return lookOf(id, tone); }
 
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
-  /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
+  /// they had is kept, or their own distant self; nobody is seen before one of the two is there.
   bodyFor(id, look, mobile, away = 0, gap = away) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots])].join();
+    const key = keyOf(id, look, mobile);
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
     return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again
   }
 
-  /// Bodies are cut and sewn one after the other: the nearest of those wanted goes first, two at a time.
+  /// Has the body made of somebody who is not in view yet but may be in a moment.
+  expect(npc) {
+    const mobile = this.world.renderer?.()?.tier?.name === 'mobile', dress = npc.dress || npc.id;
+    this.bodyFor(dress, npc.look ||= this.moods.get(npc.id)?.look || held(npc.id, dress, npc.tone), mobile, 40);
+  }
+
+  /// Bodies are cut and sewn one after the other: the nearest of those wanted goes first, one more at a time than there are hands.
   sew() {
     for (const [key, { away, id, look, mobile }] of [...this.wants].sort((a, b) => a[1].gap - b[1].gap)) {
-      if (this.sewing >= 2) break;
-      this.bodies.set(key, null); this.sewing++;
-      (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, id === 'you'))).then(made => {
+      const ready = early.get(key);
+      if (this.sewing > HANDS && !ready) continue;
+      this.bodies.set(key, null); this.sewing++; early.delete(key);
+      (ready || sewn(look, mobile, id === 'you', away)).then(made => {
         if (made.vertices.length / 13 >= 65536) return;
         made.serial = ++this.serial;
         if (made.far) this.far.set(key, made.away = { ...made.far, serial: made.serial, paint: made.paint, crown: made.crown, meta: made.meta, whole: true });
@@ -2291,7 +2312,7 @@ export class Crew {
 
   frame(now, actors, eye, others = []) {
     const dt = Math.max(0, Math.min(1, (now - (this.now ?? now)) / 1000));
-    this.list = []; this.now = now;
+    this.list = []; this.now = now; this.missing = 0;            // how many of those close by still have no body to be seen in
     const mobile = this.world.renderer?.()?.tier?.name === 'mobile';
     const you = actors.find(a => !a.npc);
     for (const a of actors) {
@@ -2301,7 +2322,7 @@ export class Crew {
       const shade = away < (mobile ? 20 : 28), near = shade && (!a.npc?.stranger || away < (mobile ? STRANGE[0] : STRANGE[1])), detail = near, dress = a.npc?.dress || id;        // the human body, further off a lighter one of the same (sooner for a stranger: a street has many), then the simple figure; `dress`: who shares it
       const hero = id === 'you';
       let m = this.moods.get(id);
-      if (!m) this.moods.set(id, m = { look: { ...this.lookOf(dress, a.npc ? a.npc.tone : this.playerTone), own: hero ? 1 : 0.78 + 0.44 * ownOf(id) }, state: a.state === 'run' ? 'walk' : a.state, since: -1e9, from: null, shown: null, steps: new Steps(), smile: hero ? 0.35 : 0.25 + 0.4 * ownOf(id + 's') });
+      if (!m) this.moods.set(id, m = { look: held(id, dress, a.npc ? a.npc.tone : this.playerTone), state: a.state === 'run' ? 'walk' : a.state, since: -1e9, from: null, shown: null, steps: new Steps(), smile: hero ? 0.35 : 0.25 + 0.4 * ownOf(id + 's') });
       const kind = a.state === 'run' ? 'walk' : a.state;          // one motion: gait.js goes from walking to running by itself
       if (m.state !== kind) { m.state = kind; m.since = now; m.from = m.shown; }
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
@@ -2342,11 +2363,13 @@ export class Crew {
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
       let body = near ? this.bodyFor(dress, look, mobile, 0, away) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
       if (body) { body.used = now; (this.models ||= {})[look.body === 'woman' ? 'woman' : 'man'] = body.away || body; }
-      else if (human(look) && now - (m.asked ??= now) < 9000) {          // still being cut and sewn: someone alike from afar, no one from close by
-        const alike = !near && this.models?.[look.body === 'woman' ? 'woman' : 'man'];
-        if (!alike) { a.drawn = !near ? false : a.drawn; continue; }
+      else if (human(look) && now - (m.asked ??= now) < 30000) {         // still being cut and sewn: from very far someone alike; else nobody, rather than a figure that would change under one's eyes
+        const alike = away > 45 && this.models?.[look.body === 'woman' ? 'woman' : 'man'];
+        if (!alike) { if (away < 32) this.missing++; m.hidden = true; continue; }
         body = alike;
       }
+      if (body) m.asked = undefined;
+      if (m.hidden) { m.hidden = false; m.born = now; }                  // and then they come into view in half a second
       const m0 = body?.meta, fingers = near && m0?.hand;
       if (fingers) {                                                 // close by, the hands are where what they hold is (hands.js)
         const now_ = now / 1000, inside = ([x, y, z]) => { const v = [x - root[12], y - root[13], z - root[14]]; return [0, 4, 8].map(i => (v[0] * root[i] + v[1] * root[i + 1] + v[2] * root[i + 2]) / (root[i] ** 2 + root[i + 1] ** 2 + root[i + 2] ** 2)); };
@@ -2368,7 +2391,7 @@ export class Crew {
         expr: [talk, smile, surprise, blink],
         toes: [want.ml || 0, want.mr || 0, look.slim || 1], wrists: [want.wl, want.wr, want.hl, want.hr], hand: fingers ? m0.packed : null, grip: fingers ? m.hands.grip : null,
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
-        body, face,
+        body, face, born: m.born ? Math.min(1, (now - m.born) / 450) : 1,
         build: body => body?.whole ? body : personShape(look, near, detail, mobile, body),
       });
     }
@@ -2407,12 +2430,13 @@ export class Crew {
     gl.activeTexture(gl.TEXTURE0);
     const dark = renderer.evening ? 0.22 : 0.34;
     const each = (program, closeOnly, meshes) => {
-      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uBorn = program.at('uBorn'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
         if (closeOnly && !p.near && !p.shade) return;                        // far shadows are not worth a draw call
         gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
+        if (uBorn) gl.uniform1f(uBorn, p.born ?? 1);
         if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
         if (uToes) gl.uniform3fv(uToes, p.toes || [0, 0, 0]);
@@ -2421,7 +2445,7 @@ export class Crew {
         if (uFace) gl.uniform4fv(uFace, p.face || [0, 0, 0, 0]);
         if (uPaint && p.body?.paint) { gl.uniform4fv(uPaint, p.body.paint); gl.uniform4fv(program.at('uCrown'), p.body.crown); }
         if (program.ground) {
-          if (this.water) gl.uniform1f(program.at('uDark'), dark * (p.hero ? 1 - 0.85 * Math.min(1, this.water.deep / 0.5) : 1));       // water hardly takes a shade
+          gl.uniform1f(program.at('uDark'), dark * (p.born ?? 1) * (this.water && p.hero ? 1 - 0.85 * Math.min(1, this.water.deep / 0.5) : 1));       // water hardly takes a shade
           const x = p.data[12], z = p.data[14], g = this.world.ground, clip = v => Math.max(-0.3, Math.min(0.3, v)), sx = p.person ? clip((g(x + 0.35, z) - g(x - 0.35, z)) / 0.7) : 0, sz = p.person ? clip((g(x, z + 0.35) - g(x, z - 0.35)) / 0.7) : 0, q = lain(frame.viewProj, x, p.ground, z, sx, sz);
           gl.uniform1f(program.at('uGround'), p.ground); gl.uniform4f(program.at('uSlope'), sx, sz, x, z); gl.uniformMatrix3fv(program.at('uLies'), false, q.lies); gl.uniform3fv(program.at('uLow'), q.low); gl.uniform3fv(program.at('uHigh'), q.high);
         }

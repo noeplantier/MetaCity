@@ -72,24 +72,36 @@ export function measuresOf(look) {
   return m;
 }
 
+const FLATTENED = new WeakMap();
+/// The neighbours of every point one list after the other: those of `i` are `list` from from[i] to from[i + 1]. Much quicker to go through again
+/// and again. One that is named as often as each of the others there, as on both sides of every edge, is named once: their mean is the same.
+export function flattened(near, count) {
+  const known = FLATTENED.get(near); if (known?.count === count) return known;
+  const from = new Uint32Array(count + 1), all = [];
+  for (let i = 0; i < count; i++) {
+    const its = near[i], one = [...new Set(its)], often = its.length / one.length;
+    for (const j of one.every(j => its.reduce((n, q) => n + (q === j ? 1 : 0), 0) === often) ? one : its) all.push(j);
+    from[i + 1] = all.length;
+  }
+  const out = { from, list: Uint32Array.from(all), count }; FLATTENED.set(near, out); return out;
+}
+
 /// How much light reaches each point of a surface, 0 to 1: less in what is hollow at the scale of a crease, of a
 /// feature and of a limb. `near`: the neighbours of each point; `rings`: how far round it is looked at.
 export function hollows(P, N, near, count, rings = 48) {
-  let S = P.slice(0, count * 3);
-  const deep = new Float32Array(count), light = new Float32Array(count);
+  let S = P.slice(0, count * 3), T = S.slice();
+  const deep = new Float32Array(count), light = new Float32Array(count), { from, list } = flattened(near, count);
   let ring = 0;
   for (const [until, size, much] of [[3, 0.0016, 0.3], [14, 0.0052, 0.42], [48, 0.014, 0.4]]) {
     if (until > rings) break;
     for (; ring < until; ring++) {
-      const T = S.slice();
-      for (let i = 0; i < count; i++) {
-        const list = near[i];
-        if (!list.length) continue;
+      for (let i = 0; i < count; i++) {                 // whoever has no neighbour stays where they are, in both
+        const a = from[i], b = from[i + 1], n = b - a; if (!n) continue;
         let x = 0, y = 0, z = 0;
-        for (const j of list) { x += S[j * 3]; y += S[j * 3 + 1]; z += S[j * 3 + 2]; }
-        T[i * 3] = x / list.length; T[i * 3 + 1] = y / list.length; T[i * 3 + 2] = z / list.length;
+        for (let k = a; k < b; k++) { const j = list[k] * 3; x += S[j]; y += S[j + 1]; z += S[j + 2]; }
+        T[i * 3] = x / n; T[i * 3 + 1] = y / n; T[i * 3 + 2] = z / n;
       }
-      S = T;
+      [S, T] = [T, S];
     }
     for (let i = 0; i < count; i++) {
       const o = i * 3, under = (S[o] - P[o]) * N[o] + (S[o + 1] - P[o + 1]) * N[o + 1] + (S[o + 2] - P[o + 2]) * N[o + 2];
