@@ -1329,29 +1329,52 @@ test('the human bodies: every vertex tied to a bone of the skeleton, standing on
   assert.match(readFileSync(new URL('../web/island/assets/LICENSES.txt', import.meta.url), 'utf8'), /human\/man-asian\.bin .*CC0 1\.0/);
 });
 
+test('faces have the measures of real ones, nobody has the face of another, and the five are the furthest apart', async () => {
+  const { readFileSync } = await import('node:fs'), { loadHuman, buildOf } = await import('../web/island/js/human.js'), { mold } = await import('../web/island/js/mold.js'), { measuresOf } = await import('../web/island/js/features.js');
+  const cast = await import('../web/island/js/cast.js'), { someone, KIN } = await import('../web/island/js/looks.js'), kept = globalThis.fetch, read = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+  globalThis.fetch = read;
+  try {
+    const shaped = async look => {
+      const h = await loadHuman(buildOf(look)), P = Float32Array.from(h.pos, v => v / 1e4), m = mold(P, h.n, i => h.bone[i] === 2, h.meta, measuresOf(look), h.kin), [ex, ey, ez] = m.eyes[0], bare = i => h.bone[i] === 2 && i < h.skin;
+      const across = (y, back) => { let a = 0; for (let i = 0; i < h.n; i++) if (bare(i) && Math.abs(P[i * 3 + 1] - y) < 0.009 && P[i * 3 + 2] > back) a = Math.max(a, Math.abs(P[i * 3])); return a * 2000; };
+      return { h, P, m, eyes: ex * 2000, nose: (ey - m.tip[1]) * 1000, mouth: (ey - m.mouth[1]) * 1000, chin: (ey - m.chin) * 1000, out: (m.tip[2] - m.mouth[2]) * 1000, cheeks: across(ey - 0.02, ez - 0.06), jaw: across(m.mouth[1], m.mouth[2] - 0.1) };
+    };
+    const looks = [...cast.HEROES.map(h => cast.outfit({ who: h.id, style: h.style })), ...KIN.flatMap(k => [1, 2].map(n => ({ ...someone(`face~${n}`, k.id).tone, who: `~face-${k.id}-${n}` })))], all = [];
+    for (const look of looks) {
+      const f = await shaped(look), { h, P } = f, name = `${look.who}: ${JSON.stringify(Object.fromEntries(Object.entries(f).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, +v.toFixed(1)])))}`;
+      const inside = (v, a, b) => v >= a && v <= b;
+      assert.ok(P.every(Number.isFinite) && [...f.m.eyes.flat(), ...f.m.mouth, ...f.m.tip, ...f.m.brows.flat(2)].every(Number.isFinite), name);
+      assert.ok(inside(f.eyes, 55, 71) && inside(f.nose, 31, 52) && inside(f.mouth, 55, 80) && inside(f.chin, 92, 131) && inside(f.out, 5, 20) && inside(f.cheeks, 118, 158) && inside(f.jaw, 92, 146) && f.jaw < f.cheeks + 2, name);
+      assert.ok(f.mouth / f.eyes > 0.88 && f.mouth / f.eyes < 1.3 && f.eyes / f.cheeks > 0.38 && f.eyes / f.cheeks < 0.53, `the features of ${name} are where one expects them`);
+      let skew = 0, far = 0; for (let i = 0; i < h.n; i++) { if (h.bone[i] !== 2) far = Math.max(far, Math.abs(P[i * 3] - h.pos[i * 3] / 1e4)); else if (h.pos[i * 3] === 0) skew = Math.max(skew, Math.abs(P[i * 3])); }
+      assert.ok(skew < 1e-4 && far < 1e-6, `${name}: the middle stays in the middle, the body is left alone`);
+      const lids = (V, [x, y, z], R) => { let near = 1; for (let i = 0; i < h.skin; i++) if (h.bone[i] === 2 && V[i * 3 + 2] > z) near = Math.min(near, Math.hypot(V[i * 3] - x, V[i * 3 + 1] - y, V[i * 3 + 2] - z) - R); return near; };
+      const lid = lids(P, f.m.eyes[0], f.m.eyeR), first = lids(Float32Array.from(h.pos, v => v / 1e4), h.meta.eyes[0], h.meta.eyeR);
+      assert.ok(lid > first - 0.0012, `${name}: the lids lie round the eyeball as on the head it comes from (${(lid * 1000).toFixed(1)} mm, ${(first * 1000).toFixed(1)})`);
+      all.push(f);
+    }
+    // the same points, compared over the front of the face, their eyes brought together: millimetres apart on average
+    const gap = (a, b) => { let sum = 0, c = 0; const [, ya, za] = a.m.eyes[0], [, yb, zb] = b.m.eyes[0]; for (let i = 0; i < a.h.skin; i++) if (a.h.bone[i] === 2 && a.P[i * 3 + 2] > za - 0.03 && a.P[i * 3 + 1] < ya + 0.03 && a.P[i * 3 + 1] > ya - 0.13) { sum += Math.hypot(a.P[i * 3] - b.P[i * 3], a.P[i * 3 + 1] - ya - b.P[i * 3 + 1] + yb, a.P[i * 3 + 2] - za - b.P[i * 3 + 2] + zb); c++; } return sum / c * 1000; };
+    let least = 99, five = 99; for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const d = gap(all[i], all[j]); least = Math.min(least, d); if (i < 5) five = Math.min(five, d); }
+    assert.ok(least > 1.1, `two people have nearly the same face: ${least.toFixed(2)} mm`); assert.ok(five > 3, `two of the five are alike: ${five.toFixed(2)} mm`);
+    // a face is the same each time, and without the other heads it still has its measures
+    const lone = await loadHuman('man-asian'), Q = Float32Array.from(lone.pos, v => v / 1e4), m = mold(Q, lone.n, i => lone.bone[i] === 2, lone.meta, measuresOf(looks[0]), null), again = await shaped(looks[0]);
+    assert.ok(Math.abs(m.eyes[0][0] - again.m.eyes[0][0]) < 1e-9 && Math.abs(m.mouth[1] - again.m.mouth[1]) < 0.003 && Q.every(Number.isFinite)); assert.deepEqual([...again.P], [...all[0].P]);
+    assert.equal(new Set(cast.HEROES.map(h => [h.tall, h.shape.muscle, h.shape.fat].join())).size, 5, 'no two of the five have the same build'); assert.equal(new Set(cast.HEROES.map(h => h.skin)).size, 5);
+  } finally { globalThis.fetch = kept; }
+});
+
 test('five people, five heads: each has a face, a hairline and clothes of their own, and no skin comes through a shirt', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadHuman, dressHuman, buildOf } = await import('../web/island/js/human.js'), { Crew, npcBody, personShape, painted } = await import('../web/island/js/characters.js'), cast = await import('../web/island/js/cast.js');
-  const { faceOf, shapeFace } = await import('../web/island/js/features.js'), { hairline, SHELL } = await import('../web/island/js/hair.js');
+  const { hairline, SHELL } = await import('../web/island/js/hair.js');
   const kept = globalThis.fetch;
   globalThis.fetch = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
   try {
-    // two who share a build do not share a face; both sides of it are alike; the eyes stay round their eyeballs
-    const h = await loadHuman('man-asian'), base = Float32Array.from(h.pos, v => v / 1e4), head = i => h.bone[i] === 2, faces = ['komang', 'rafi'].map(who => { const P = base.slice(); shapeFace(P, h.n, head, h.meta, faceOf(who)); return P; });
-    const [ex, ey, ez] = h.meta.eyes[0];
-    let apart = 0, lids = 0, skew = 0;
-    for (let i = 0; i < h.n; i++) if (head(i)) {
-      const gap = P => Math.hypot(P[i * 3] - base[i * 3], P[i * 3 + 1] - base[i * 3 + 1], P[i * 3 + 2] - base[i * 3 + 2]);
-      apart = Math.max(apart, Math.hypot(...[0, 1, 2].map(j => faces[0][i * 3 + j] - faces[1][i * 3 + j])));
-      if (Math.hypot(Math.abs(base[i * 3]) - ex, base[i * 3 + 1] - ey) < 0.011 && base[i * 3 + 2] > ez) lids = Math.max(lids, gap(faces[0]), gap(faces[1]));
-      if (Math.abs(base[i * 3]) < 1e-5) skew = Math.max(skew, Math.abs(faces[0][i * 3]), Math.abs(faces[1][i * 3]));
-    }
-    assert.ok(apart > 0.003 && lids < 0.0012 && skew < 1e-4, `apart ${apart}, lids ${lids}, skew ${skew}`);
-
     for (const hero of cast.HEROES) for (const style of ['adat', 'nomade', 'ojek', 'harian']) {
       const look = Crew.prototype.lookOf('you', cast.outfit({ who: hero.id, style })), name = hero.id + ' ' + style;
       const body = painted(look, dressHuman(await loadHuman(buildOf(look)), npcBody(look, false, true), { FLAT: 6 })), { vertices: v, indices } = personShape(look, true, true, false, body);
-      assert.ok(body.paint.length === 36 && body.paint.every(Number.isFinite) && body.crown.every(Number.isFinite), name + ' can be painted');
+      assert.ok(body.paint.length === 40 && body.paint.every(Number.isFinite) && body.crown.every(Number.isFinite), name + ' can be painted');
       const used = new Set(indices);
       let shells = 0, low = 1, bare = 0, out = 0;
       const [C, R] = body.meta.skullFit;
@@ -1383,6 +1406,8 @@ test('the human bodies dressed: every person in every outfit is whole, light eno
       assert.ok(all.vertices.length / 13 < 65536 && all.indices.length / 3 < 66000, name + ' stays under the index and triangle limits');
       const [, y, , up, down] = body.meta.mouth, eye = body.meta.eyes[0][1];
       assert.ok(eye - y > 0.06 && eye - y < 0.09 && up > 0.003 && down > 0.003, name + ': the mouth is below the nose');
+      const wall = []; for (let i = 0; i < body.vertices.length; i += 13) if (body.vertices[i + 9] === 11) wall.push(i);      // teeth behind the lips, never in front
+      assert.ok(wall.length === 45 && wall.every(i => body.vertices[i + 10] === 2 && Math.abs(body.vertices[i + 1] - y) < 0.016 && body.vertices[i + 2] < body.meta.mouth[2] - 0.01), name + ' has a mouth behind the lips');
     }
   } finally { globalThis.fetch = kept; }
 });
@@ -2597,6 +2622,19 @@ test('at a crossing one of the two waits: whoever comes by the wider street goes
   const run = async mind => { const T = await roads([[4, [-120, 0], [0, 0]], [4, [0, 0], [120, 0]], [2, [0, -120], [0, 0]], [2, [0, 0], [0, 120]]]), a = T.add('car', 0, 78, 1, 8), b = T.add('car', 2, 78, 1, 8); a.next = { path: T.paths[1], i: 0, dir: 1 }; b.next = { path: T.paths[3], i: 0, dir: 1 }; if (mind) T.mind(); else T.fill(); let slowest = [9, 9]; const w = { into: 0, still: 0 }; for (let k = 0; k < 10; k++) { const r = T.watch(1); w.into += r.into; if (a.path === T.paths[0]) slowest[0] = Math.min(slowest[0], a.speed); if (b.path === T.paths[2]) slowest[1] = Math.min(slowest[1], b.speed); } return { ...w, slowest, a, b, T }; };
   const blind = await run(false), minded = await run(true); assert.ok(blind.into > 0.2, `they used to go through one another: ${blind.into.toFixed(2)} s`); assert.equal(minded.into, 0); assert.ok(minded.slowest[0] > 7 && minded.slowest[1] < 4, `the wide street ${minded.slowest[0].toFixed(1)}, the narrow one ${minded.slowest[1].toFixed(1)} m/s`); assert.ok(minded.a.path === minded.T.paths[1] && minded.b.path === minded.T.paths[3], 'both are across');
   const again = await run(true); assert.ok(again.a.px === minded.a.px && again.b.pz === minded.b.pz, 'the same street plays out the same way');
+});
+
+test('a driver sees who is in the road round the bend, and not who stands beside it', async () => {
+  const { Traffic } = await import('../web/island/js/traffic.js'), points = [], at = [0];
+  for (let k = 0; k <= 40; k++) points.push(k < 10 ? [0, -k] : [15 - 15 * Math.cos((k - 10) / 30 * Math.PI / 2), -10 - 15 * Math.sin((k - 10) / 30 * Math.PI / 2)]);      // ten metres straight, then a quarter turn to the right
+  for (let k = 1; k <= 40; k++) at.push(at[k - 1] + Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]));
+  const path = { points, at, length: at[40] };
+  for (const kind of [0, 2, 6]) for (let k = 6; k <= 36; k++) {
+    const item = { kind, path, s: 2, dir: 1, speed: 11, px: 0, pz: -2, hx: 0, hz: -1, off: 0 }, on = points[k], turn = (k - 10) / 30 * Math.PI / 2, out = [on[0] - 4.5 * Math.cos(turn), on[1] - 4.5 * Math.sin(turn)], to = at[k] - 2, see = (x, z) => Traffic.prototype.spare.call({ walker: { x, z } }, item);
+    if (to < 26) assert.ok(see(...on) < Math.sqrt(2 * 3.4 * to), `kind ${kind}: somebody ${to.toFixed(1)} m along the bend is seen`);
+    if (k > 26) assert.equal(see(...out), Infinity, `kind ${kind}: somebody beside the bend at ${k} holds nobody up`);
+    if (k > 20 && to < 24) { const by = [on[0] - 1.6 * Math.cos(turn), on[1] - 1.6 * Math.sin(turn)]; assert.ok(see(...by) >= 4 || kind !== 6, `one goes past somebody at the edge of the bend at ${k}, if slowly`); }
+  }
 });
 
 test('what stands in the road is passed on the free side, and nobody drives into someone who walks there', async () => {

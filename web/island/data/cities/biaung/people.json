@@ -542,6 +542,7 @@
         "tall": 1.01,
         "slim": 0.96,
         "visitor": false,
+        "roots": "africa",
         "traits": {
           "jaw": -0.35,
           "cheek": 0.75,

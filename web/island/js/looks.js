@@ -20,12 +20,12 @@ export const blend = (a, b, f) => { const p = parts(a), q = parts(b); return hex
 
 // ------------------------------------------------------------------------------------------------ bodies
 
-/// Skins and the hair that goes with them, for those who came from elsewhere: [fairest, deepest], hair, cuts for a man, for a woman, eyes.
+/// Skins and the hair that goes with them, for those who came from elsewhere: [fairest, deepest], hair, cuts for a man, for a woman, eyes; `roots`: the shape of their faces (features.js).
 const FROM_AFAR = [
   { skin: ['#dcb196', '#c79273'], hair: ['#8a7049', '#75563a', '#5f432d', '#463021'], him: ['short', 'crop', 'wavy', 'curly'], her: ['long', 'bun', 'wavy', 'low'], eyes: ['#5b7f8c', '#4f6b4a', '#5a4028', '#6f7a80'], caucasian: true },
   { skin: ['#c99a78', '#ab7a59'], hair: ['#2a1b14', '#1d1310', '#3b271b'], him: ['short', 'wavy', 'curly', 'crop'], her: ['long', 'wavy', 'bun', 'curly'], eyes: ['#3f2a18', '#4b3420', '#33200f'], caucasian: true },
-  { skin: ['#d9ab87', '#c08e69'], hair: ['#14100e', '#1c1512', '#2b1f1a'], him: ['short', 'crop', 'short'], her: ['long', 'bun', 'low', 'long'], eyes: ['#2a1a10', '#33200f'], caucasian: false },
-  { skin: ['#8d6044', '#684531'], hair: ['#15100e', '#1b1411'], him: ['short', 'crop', 'curly'], her: ['afro', 'curly', 'bun', 'low'], eyes: ['#2a180e', '#33200f'], caucasian: false },
+  { skin: ['#d9ab87', '#c08e69'], hair: ['#14100e', '#1c1512', '#2b1f1a'], him: ['short', 'crop', 'short'], her: ['long', 'bun', 'low', 'long'], eyes: ['#2a1a10', '#33200f'], caucasian: false, roots: 'east' },
+  { skin: ['#8d6044', '#684531'], hair: ['#15100e', '#1b1411'], him: ['short', 'crop', 'curly'], her: ['afro', 'curly', 'bun', 'low'], eyes: ['#2a180e', '#33200f'], caucasian: false, roots: 'africa' },
 ];
 const AT_HOME = { skin: ['#c4936c', '#80543c'], hair: ['#120d0a', '#17110e', '#1f1612'], him: ['short', 'crop', 'short', 'wavy', 'curly'], her: ['bun', 'low', 'long', 'low'], eyes: ['#2a1a10', '#33200f', '#3a2616'], caucasian: false };
 const SILVER = '#8f8b85';
@@ -68,7 +68,7 @@ export function bodied(name, tone, { local = true, age, known = false } = {}) {
 export function wearing(outfit, name) {
   const { tall, slim, skin, skinHex, shape, beard, ...clothes } = outfit.tone, any = dice(name), woman = clothes.body === 'woman', race = outfit.local ? AT_HOME : FROM_AFAR.find(r => r.caucasian === !!clothes.visitor && (skin !== 'deep')) || FROM_AFAR[3];
   const body = bodied(name, { ...clothes, hair: clothes.gear || clothes.old || any('same') < 0.5 ? clothes.hair : from(woman ? race.her : race.him, any('style')) }, { local: !!outfit.local });
-  return { ...body, ...(shape ? { shape: { muscle: +clamp((shape.muscle || 0) + body.shape.muscle * 0.3, -0.8, 1.1).toFixed(2), fat: +clamp((shape.fat || 0) + body.shape.fat * 0.3, -0.75, 1.3).toFixed(2) } } : {}),
+  return { ...body, ...(race.roots ? { roots: race.roots } : {}), ...(shape ? { shape: { muscle: +clamp((shape.muscle || 0) + body.shape.muscle * 0.3, -0.8, 1.1).toFixed(2), fat: +clamp((shape.fat || 0) + body.shape.fat * 0.3, -0.75, 1.3).toFixed(2) } } : {}),
     skin: 'medium', skinHex: outfit.local || !skinHex ? blend(...race.skin, any('skin')) : blend(skinHex, from(race.skin, any('skin')), 0.4 * any('shade')), eyes: from(race.eyes, any('eyes')), ...(woman ? {} : { beard: beard || (any('beard') < 0.35 ? 'stubble' : null) }) };
 }
 
@@ -156,13 +156,13 @@ export function someone(name, of) {
   const hair = k.sport && woman ? 'low' : temple ? from(['bun', 'low'], any('knot')) : !woman && some(k.long, 'long') && age < 50 ? from(['long', 'wavy'], any('longer')) : wears && woman ? 'low' : wears === 'udeng' ? 'short' : from(woman ? race.her : race.him, any('style'));
   const barefoot = some(k.barefoot, 'bare'), shod = !barefoot && !sarong && some(k.shoes, 'shoes'), dark = some(k.dark, 'dark'), read = !dark && some((k.glasses || 0.06) + 0.25 * ease(45, 62, age), 'read');
   const tone = {
-    ...(woman ? { body: 'woman' } : {}), visitor: race.caucasian, skin: 'medium', skinHex: skin, eyes: from(race.eyes, any('eyes')), hair, hairColor: blend(natural, SILVER, grey),
+    ...(woman ? { body: 'woman' } : {}), visitor: race.caucasian, ...(race.roots ? { roots: race.roots } : {}), skin: 'medium', skinHex: skin, eyes: from(race.eyes, any('eyes')), hair, hairColor: blend(natural, SILVER, grey),
     topKind: cut.topKind, top, bottomKind: cut.bottomKind, bottom, accent: from(sarong ? ['#d9b45c', '#e8b23c', '#c7342f', '#f1ece2', '#c9568f'] : ['#3d5a6a', '#2b2f38', '#c7342f', '#e8dcc0', '#7a4a2a', '#4f6b4a'], any('accent')), gear: wears,
     ...(wears === 'panama' ? { hat: from(['#e9dcbd', '#d8c39a', '#f1ece2'], any('straw')) } : {}), ...(sarong ? { pattern: cut.plain ? 'plain' : 'batik' } : {}), ...(cut.belt ? { belt: true } : {}), ...(cut.neck ? { neck: cut.neck } : {}), ...(cut.sleeve ? { sleeve: cut.sleeve } : {}), ...(cut.fitted && body.shape.fat < 0.55 ? { fitted: true } : {}),
     ...(cut.print && some(cut.print, 'print') ? { print: true } : {}), ...(cut.denim && some(+cut.denim, 'denim') ? { denim: true } : {}), ...(temple && some(k.flower, 'flower') ? { flower: from(['#fff1b8', '#f2c9d8', '#fff4d6', '#ffd84a'], any('bloom')) } : {}),
-    ...(dark ? { glasses: 'dark' } : read ? { glasses: 'round', frame: from(['#1b1816', '#5a3d28', '#8a7a5c'], any('frame')) } : {}), ...(some(k.watch, 'watch') ? { watch: from(['#2b2f38', '#7a4c2e', '#8a8f94'], any('strap')) } : {}), ...(some(k.chain, 'chain') ? { chain: '#d9b45c' } : {}), ...(woman && some(k.jewels || 0.35, 'jewels') ? { earrings: '#d9b45c' } : {}),
+    ...(dark ? { glasses: 'dark' } : read ? { glasses: 'fine', frame: from(['#1b1816', '#5a3d28', '#8a7a5c'], any('frame')) } : {}), ...(some(k.watch, 'watch') ? { watch: from(['#2b2f38', '#7a4c2e', '#8a8f94'], any('strap')) } : {}), ...(some(k.chain, 'chain') ? { chain: '#d9b45c' } : {}), ...(woman && some(k.jewels || 0.35, 'jewels') ? { earrings: '#d9b45c' } : {}),
     ...(shod ? { shoes: from(k.trainers ? TRAINERS : ['#2a211b', '#1f2224', '#5b3f2a'], any('pair')) } : { sandals: barefoot ? 'bare' : from(LEATHER, any('pair')) }),
-    ...(!woman && some(k.bearded ?? (local ? 0.4 : 0.5), 'beard') ? { beard: local ? from(['stubble', 'stubble', 'stubble', 'stubble', 'moustache'], any('growth')) : from(['stubble', 'full', 'stubble'], any('growth')) } : {}),
+    ...(!woman && some(k.bearded ?? (local ? 0.4 : 0.5), 'beard') ? { beard: local ? from(['stubble', 'thin', 'stubble', 'stubble', 'thin', 'stubble'], any('growth')) : from(['stubble', 'full', 'stubble'], any('growth')) } : {}),
     tall: body.tall, slim: body.slim, shape: body.shape, stoop: body.stoop, manner: body.manner, traits: { age: body.years },
   };
   const [job, does, like] = from(k.does, any('does'));
