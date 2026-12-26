@@ -11,6 +11,8 @@ import { reserved } from './disorder.js';
 import { STROKES } from './streetware.js';
 import { SAVE_KEY } from './story-data.js';
 import { lengthen } from './coast.js';
+import { hire } from './tailor.js';
+import { welcome } from './welcome.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -19,7 +21,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-66';                            // the same name as in sw.js
+const CACHE = 'island-67';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -64,16 +66,24 @@ const stick = { x: 0, y: 0 };
 let story = null;              // the game itself (story.js)
 let town = null;               // and its town, from data/cities/ (cities.js)
 let journey = null;            // from one ground of the island to the next (journey.js)
-let making = null;             // the worker that finishes a ground (making.js)
 
 // ---------------------------------------------------------------------------------- loading
 
 /// The two that make the shapes of a place (worker.js): a town in one, the country in the other, at the same time.
 const shaper = () => { const w = new Worker('js/worker.js'), jobs = []; w.onmessage = ({ data }) => { const job = jobs.shift(); if (data.error) job.reject(new Error(data.error)); else job.resolve(data.district); }; return { ask: (message, give) => new Promise((resolve, reject) => { jobs.push({ resolve, reject }); w.postMessage(message, give); }) }; };
-const townsman = shaper(); let countryman = null;
+// Everything that has to be there is asked for now, side by side, not each when its turn comes: across a telephone's network every turn costs a tenth of a second.
+for (const name of ['country', 'furniture', 'bali', 'hotels', 'shops', 'korea', 'lct', 'gwangan']) fetch(`js/${name}.js`).then(r => r.arrayBuffer()).catch(() => {});       // the parts of worker.js, which it can only load one after the other
+const townsman = shaper(), countryman = shaper();
+const making = new Making();   // the worker that finishes a ground (making.js)
+hire();                        // and those that dress people (tailor.js)
+const listed = fetchChecked('data/index.json').then(r => r.json()), told = path => fetchChecked(path).then(r => r.json()).catch(() => null);
+const clearances = told('data/clearances.json'), boats = told('data/boats.json');       // without the first no real brand, without the second no boat sails
+listed.catch(() => {});
+const things = import('./models.js'); things.catch(() => {});
+const been = new Set();        // the files of the places one went to: the service worker keeps them too (sw.js)
 
 /// The shapes of the district, worked out aside (worker.js). `walk`: how the town's streets are planned; `land`: open country instead of a `buffer`, round a point of the island or round a town (land.js).
-const build = (buffer, city, pois, profile, walk, land = null) => (land ? countryman ||= shaper() : townsman).ask({ buffer, city, pois, profile, walk, land }, [buffer, land?.town].filter(Boolean));
+const build = (buffer, city, pois, profile, walk, land = null) => (land ? countryman : townsman).ask({ buffer, city, pois, profile, walk, land }, [buffer, land?.town].filter(Boolean));
 
 async function fetchChecked(url) {
   const response = await fetch(url);
@@ -95,7 +105,7 @@ function groundOf(name) {
 
 /// The island, once it is asked for: its map and the tiles of its ground (land.js).
 let island = null, island_ = null, given = false;
-const theIsland = () => (island ||= Land.open(async path => (await fetchChecked(path)).arrayBuffer()).then(land => (island_ = land)));
+const theIsland = () => (island ||= Land.open(async path => { been.add(path); return (await fetchChecked(path)).arrayBuffer(); }).then(land => (island_ = land)));
 
 /// Lets a picture go by, as long as one is about.
 const breath = () => new Promise(resolve => (document.hidden ? setTimeout(resolve, 0) : requestAnimationFrame(() => setTimeout(resolve, 0))));
@@ -119,8 +129,9 @@ async function roam(city, u) {
 /// Lets the bar paint.
 const shown = () => new Promise(resolve => setTimeout(resolve, 30));
 
-/// A town, and the country round it as far as one sees. `frame`: the one its places are written down in; `tell(share)`: how far it has got.
-async function village(city, district, rest, tell = () => {}) {
+/// A town, and the country round it as far as one sees. `frame`: the one its places are written down in; `tell(share)`: how far it has got; `arriving`: whether one will
+/// find oneself in the middle of it, and not come in by the road.
+async function village(city, district, rest, tell = () => {}, arriving = true) {
   const bare = district.ground === null, files = bare ? [] : [`data/${district.ground || district.id}.bin`, `data/${district.ground || district.id}.json`];       // bare: all its houses and streets are the island's
   const [buffer, meta, its, land] = await Promise.all([
     bare ? null : fetchChecked(files[0]).then(r => r.arrayBuffer()),
@@ -129,6 +140,8 @@ async function village(city, district, rest, tell = () => {}) {
     theIsland(),
   ]);
   tell(0.4);
+  if (arriving) welcome(its, store.get, TIER.name === 'mobile', !story);        // whom one will see first, and what
+  things.then(({ Stage }) => Stage.ahead(renderer, its.scene)).catch(() => {});
   const anchor = meta.anchor || its.anchor, frame = land.frame(land.at(...anchor), anchor[0]), look = getLookProfile(city.id, district.id), round = { ...await land.around(frame, its.area), ...(bare ? { level: true, laid: its.laid } : { town: buffer.slice(0) }) }, { ox, oy, kx, kz, tiles, area } = round;
   const plan = { plan: its.plan, keep: reserved(its), letters: STROKES, area: its.area, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
   if (its.coast?.line) its.coast = { ...its.coast, line: lengthen(its.coast.line, round.coast, frame.to, round.cz - round.hd - round.far - 200, round.cz + round.hd + round.far + 200) };       // its measured shore, and that of the country on both sides
@@ -136,7 +149,7 @@ async function village(city, district, rest, tell = () => {}) {
   if (bare) { const { minX, maxX, minZ, maxZ } = its.area; geo.sunlit = { ...geo.bounds, minX: minX - 350, maxX: maxX + 350, minZ: minZ - 350, maxZ: maxZ + 350 }; }
   tell(0.75); await rest();
   const made = await raise({ city, district, meta, look, geo, round: country, town: its, frame, land: { cx: round.cx, cz: round.cz, hw: round.hw, hd: round.hd, near: round.near, far: round.far, town: district.id } }, rest);
-  if (canCache && files.length) caches.open(CACHE).then(cache => cache.addAll(files)).catch(() => {});
+  files.forEach(name => been.add(name));
   return made;
 }
 async function open(city, district) {
@@ -148,7 +161,7 @@ async function open(city, district) {
 /// there until `lay`. `made`: { city, district, meta, look, geo, town, … }.
 async function raise(made, rest) {
   const { city, district, meta, town } = made, { scene, streets } = town, its = { city: city.id, district: district.id, pois: meta.pois, density: streets.traffic, area: town.area };
-  const geo = made.geo = await (making ||= new Making()).finish(made.geo, { area: town.area, rules: streets.disorder, living: streets.living, keep: reserved(town), beach: town.beach, rows: scene.rows, lines: scene.lines, plan: town.plan, coast: town.coast, traffic: its }, made.round); made.round = null;
+  const geo = made.geo = await making.finish(made.geo, { area: town.area, rules: streets.disorder, living: streets.living, keep: reserved(town), beach: town.beach, rows: scene.rows, lines: scene.lines, plan: town.plan, coast: town.coast, traffic: its }, made.round); made.round = null;
   await rest();
   scene.props.push(...geo.rows);
   Object.assign(made, { ground: heightOf(geo), grid: makeGrid(geo.pick), own: {}, light: { fields: LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) } });
@@ -180,9 +193,9 @@ function standing(made, fn) {
 /// Where `to` leads: a town ({ town: its id }), a point of the island ({ at: units }), or a place of this ground ([x, z]), made aside
 /// with the story's part in it.
 const FAR = 12000;                                        // metres from the origin a ground counts from: past that it takes another, for the numbers of a graphics card are short
-async function prepare(to) {
+async function prepare(to, arriving = true) {
   const { city, frame } = current; let made;
-  if (to.town) made = await village(city, groundOf(to.town).district, breath);
+  if (to.town) made = await village(city, groundOf(to.town).district, breath, undefined, arriving);
   else { const here = Array.isArray(to), u = (here ? frame.from(...to) : to.at).map(Math.round); made = await country(city, u, here && Math.hypot(...to) < FAR ? frame : (await theIsland()).frame(u), breath); }
   made.next = await story.ahead(made.town, fn => standing(made, fn), breath);
   return made;
@@ -195,7 +208,7 @@ function address() {
 
 /// What the journey across the island asks of the page (journey.js).
 const page = {
-  async make(to) { const made = await prepare(to); return { ground: made.land, whole: made }; },
+  async make(to) { const made = await prepare(to, false); return { ground: made.land, whole: made }; },
   swap({ whole }) {
     const from = story.part(whole.town, whole.frame === current.frame ? null : (x, z) => whole.frame.to(current.frame.from(x, z)));
     veil();
@@ -355,7 +368,7 @@ const storyWorld = {
   get frame() { return current.frame; },                      // from here to the points of the island and back (land.js)
   get island() { return island_; },
   get asked() { return given; },                              // whether the address says where in the country to begin
-  prepare,
+  prepare: to => prepare(to),
   arrive(made) { given = made.land && !made.land.town; lay(made); story.move(made.next); made.next = null; address(); },       // from far: nothing goes along but what the save says
   get water() { return current.geo.water; },
   get land() { return current.geo.land; },                    // fields, woods, beaches: outlines for the map (chart.js)
@@ -398,15 +411,16 @@ function seaAt(x, z) {
 /// Hands the view to the game.
 async function start(asked) {
   const fade = $('story-fade');
-  fade.hidden = false; void fade.offsetHeight; fade.classList.add('active');
   try {
-    const read = path => fetchChecked(path).then(r => r.json()).catch(() => null), [{ Story }, clearances, boats] = await Promise.all([asked, read('data/clearances.json'), read('data/boats.json')]);       // without the first no real brand, without the second no boat sails
-    Object.assign(storyWorld, { clearances, boats });
+    const { Story } = await asked;
+    Object.assign(storyWorld, { clearances: await clearances, boats: await boats });
     story = new Story(storyWorld, town);
     journey = new Journey(page, story);
     dirty = true;
+    progress('Tout le monde arrive…', 0.9);
+    await story.entire();                                     // behind the loader: the game opens on a place that is all there
+    fade.hidden = false; void fade.offsetHeight; fade.classList.add('active');
     $('loader').hidden = true;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));       // the first pictures settle behind the veil
   } finally {
     fade.classList.remove('active');
     setTimeout(() => { fade.hidden = true; }, 320);
@@ -594,16 +608,21 @@ function setAmbiance(name) {
 // ---------------------------------------------------------------------------------- start
 
 if (location.protocol === 'metacity-web:') document.body.classList.add('in-app');       // inside the iOS app
+/// Opens the game anew if this one is not the latest: while it is still loading, or as one comes back to it, never under one's feet.
+/// Once for each version, should the network hold on to the old one.
+async function renew() {
+  try {
+    const { version } = await (await fetch('files.json', { cache: 'no-cache' })).json(), before = 'mc-story-renewed';
+    if (!version || version === CACHE || sessionStorage.getItem(before) === version || (story && performance.now() - back > 4000)) return;
+    sessionStorage.setItem(before, version);
+    story?.save(); location.reload();
+  } catch { /* no network, or no room for a word: one plays on */ }
+}
+let left = 0, back = 0;        // when the page was last put aside, and last seen again
+document.addEventListener('visibilitychange', () => { if (document.hidden) left = performance.now(); else { back = performance.now(); if (left && back - left > 60000) renew(); } });
 if ('serviceWorker' in navigator && canCache) {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
-    try { story?.save(); } catch { /* the page is about to go */ }
-    location.reload();
-  });
-  navigator.serviceWorker.register('sw.js').then(reg => reg.update?.().catch(() => {})).catch(error => console.warn('offline mode unavailable', error));
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!story) renew(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update?.().catch(() => {})).catch(error => console.warn('offline mode unavailable', error));
 }
 
 (async () => {
@@ -619,13 +638,14 @@ if ('serviceWorker' in navigator && canCache) {
   }
   requestAnimationFrame(frame);
   try {
-    index = await (await fetchChecked('data/index.json')).json();
+    index = await listed;
     const at = (PARAMS.get('at') || '').split(',').map(Number);
     const left = lastPlace(), want = PARAMS.get('town') || left.here;
     if (at.length === 2 && at.every(Number.isFinite)) { given = true; await roam(index.cities[0], (await theIsland()).at(...at)); }
     else if (want === OPEN && left.at) await roam(index.cities[0], left.at);
     else { const { city, district } = groundOf(want); await open(city, district); }
     await start(asked);
+    if ('serviceWorker' in navigator && canCache) navigator.serviceWorker.ready.then(({ active }) => active.postMessage({ settled: [...been] })).catch(() => {});       // and now for the rest, to play without a network
   } catch (error) {
     console.error(error);
     progress('Impossible de charger le jeu. Vérifie la connexion et rouvre la page.', 0);

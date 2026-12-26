@@ -234,11 +234,13 @@ function temple(o, towers) {
   });
 }
 
+const cellOf = (i, j) => i * 1048576 + j;
 export const NEAR = 48;                    // metres; past it the thing is under ten pixels a hand
 
+let made = null;
 /// Every finer shape by name: position, normal, part.
 export function fineShapes() {
-  return Object.fromEntries(Object.entries(FINE).map(([name, build]) => { const out = []; build(out); return [name, new Float32Array(out)]; }));
+  return made ||= Object.fromEntries(Object.entries(FINE).map(([name, build]) => { const out = []; build(out); return [name, new Float32Array(out)]; }));
 }
 
 /// Draws them round the visitor. `lists`: the district's small things by name, seven numbers each (bali.js: `put`).
@@ -255,7 +257,7 @@ export class Refined {
       const list = (loose ? wares : lists)?.[name];
       if (!list?.length) continue;
       const cells = new Map();
-      for (let i = 0; i < list.length; i += 7) { const key = Math.floor(list[i] / 40) + ':' + Math.floor(list[i + 2] / 40); (cells.get(key) || cells.set(key, []).get(key)).push(i); }
+      for (let i = 0; i < list.length; i += 7) { const key = cellOf(Math.floor(list[i] / 40), Math.floor(list[i + 2] / 40)); (cells.get(key) || cells.set(key, []).get(key)).push(i); }
       if (!shape) { this.things.set(name, { list, cells, near: [] }); continue; }
       const vao = gl.createVertexArray(); renderer.scene.arrays.push(vao);
       gl.bindVertexArray(vao);
@@ -278,7 +280,7 @@ export class Refined {
       const r = t.reach ? t.reach + 4 : this.reach;
       t.near = [];
       for (let i = Math.floor((x - r) / 40); i <= Math.floor((x + r) / 40); i++) for (let j = Math.floor((z - r) / 40); j <= Math.floor((z + r) / 40); j++)
-        for (const k of t.cells.get(i + ':' + j) || []) if (Math.hypot(t.list[k] - x, t.list[k + 2] - z) < r) t.near.push(k);
+        for (const k of t.cells.get(cellOf(i, j)) || []) if (Math.hypot(t.list[k] - x, t.list[k + 2] - z) < r) t.near.push(k);
     }
   }
 

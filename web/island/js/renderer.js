@@ -2766,6 +2766,27 @@ export const GRADES = {                 // bloom threshold, bloom, vignette, con
   dawn: [0.86, 0.40, 0.18, 0.10, 0.004, 0.018],
 };
 
+/// Copies of a shape, seven numbers each and the first three their place, sorted by squares of `size` metres: { data, parts }, a part
+/// being { start, count, min, max }: `pad` metres of room round its copies, `top` above them.
+export function squared(list, size, pad, top) {
+  const n = list.length / 7, cells = new Map(), of = new Uint32Array(n), counts = [];
+  for (let i = 0, k = 0; i < n; i++, k += 7) {
+    const key = Math.floor(list[k] / size) * 1048576 + Math.floor(list[k + 2] / size); let c = cells.get(key);
+    if (c === undefined) { cells.set(key, c = counts.length); counts.push(0); }
+    of[i] = c; counts[c]++;
+  }
+  const data = new Float32Array(list.length), next = new Uint32Array(counts.length), box = new Float64Array(counts.length * 6); let from = 0;
+  const parts = counts.map((count, c) => { const start = from; next[c] = start * 7; from += count; box.fill(Infinity, c * 6, c * 6 + 3); box.fill(-Infinity, c * 6 + 3, c * 6 + 6); return { start, count, min: null, max: null }; });
+  for (let i = 0, k = 0; i < n; i++, k += 7) {
+    const c = of[i], b = c * 6, at = next[c], x = list[k], y = list[k + 1], z = list[k + 2]; next[c] += 7;
+    data[at] = x; data[at + 1] = y; data[at + 2] = z; data[at + 3] = list[k + 3]; data[at + 4] = list[k + 4]; data[at + 5] = list[k + 5]; data[at + 6] = list[k + 6];
+    if (x < box[b]) box[b] = x; if (y < box[b + 1]) box[b + 1] = y; if (z < box[b + 2]) box[b + 2] = z;
+    if (x > box[b + 3]) box[b + 3] = x; if (y > box[b + 4]) box[b + 4] = y; if (z > box[b + 5]) box[b + 5] = z;
+  }
+  parts.forEach((p, c) => { const b = c * 6; p.min = [box[b] - pad, box[b + 1] - pad, box[b + 2] - pad]; p.max = [box[b + 3] + pad, box[b + 4] + top, box[b + 5] + pad]; });
+  return { data, parts };
+}
+
 const GROUND_OWN = ['scene', 'field', 'refined', 'wild', 'breakers', 'trafficSource'];      // what goes with the ground one is on; the rest is the game's
 export class Renderer {
   constructor(canvas, tier = {}) {
@@ -3405,21 +3426,7 @@ export class Renderer {
   /// Instances of one shape, sorted by `cellSize` m squares.
   squares(shape, list, cellSize = 160, pad = 3, top = 6) {
     if (!list.length) return null;
-    const gl = this.gl, cells = new Map(), data = new Float32Array(list.length), parts = [];
-    for (let k = 0; k < list.length; k += 7) {
-      const key = Math.floor(list[k] / cellSize) + ':' + Math.floor(list[k + 2] / cellSize);
-      if (!cells.has(key)) cells.set(key, []);
-      cells.get(key).push(k);
-    }
-    let n = 0;
-    for (const members of cells.values()) {
-      const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], start = n / 7;
-      for (const k of members) {
-        for (let c = 0; c < 7; c++) data[n++] = list[k + c];
-        for (let c = 0; c < 3; c++) { min[c] = Math.min(min[c], list[k + c] - pad); max[c] = Math.max(max[c], list[k + c] + (c === 1 ? top : pad)); }
-      }
-      parts.push({ start, count: members.length, min, max });
-    }
+    const gl = this.gl, { data, parts } = squared(list, cellSize, pad, top);
     let buffer;
     const vao = this.array(() => {
       this.shape(shape);

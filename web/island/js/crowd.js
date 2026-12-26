@@ -73,6 +73,9 @@ export function parade(spec) {
   return [...bearers, ...porters].map((w, i) => ({ ...w, key: 'parade' + i, parade: true }));
 }
 
+/// Who the `i`th of them is, in the town of `folk`.
+export const parader = (w, i, folk) => ({ id: w.key, stranger: true, tone: folk.dress(bodied(folk.town + w.key, w.tone, { age: 24 + i * 7 % 34 })) });
+
 /// A way to walk, as points [x, z]: round and round, or `back` and forth.
 export class Way {
   constructor(points, back = false) {
@@ -130,7 +133,7 @@ export class Crowd {
       this.walked += step;
       this.procession.forEach((w, i) => {
         const at = this.way.at(this.walked - w.gap);
-        w.npc ||= { id: w.key, stranger: true, tone: this.folk.dress(bodied(this.folk.town + w.key, w.tone, { age: 24 + i * 7 % 34 })) };
+        w.npc ||= parader(w, i, this.folk);
         w.phase = (w.phase ?? i * 1.9) + step * gait(w.gait, w.tone, this.pace / 1.1).rate;
         w.at = { ...at, heading: at.heading === null ? w.at?.heading || 0 : w.at ? turnTo(w.at.heading, at.heading, dt * 2.5) : at.heading };
         add(w, i, waiting ? w.still : w.gait, this.pace / 1.1);
@@ -138,7 +141,8 @@ export class Crowd {
     }
 
     this.passers = [];
-    if (source?.lists) for (const name of ['person', 'walker']) for (const list of Object.values(source.lists[KINDS.indexOf(name)] || {})) {
+    if (source?.lists) for (const part of ['near', 'far']) for (const name of ['person', 'walker']) {       // the nearest first, should there be too many
+      const list = source.lists[KINDS.indexOf(name)]?.[part]; if (!list) continue;
       for (let i = 0; i < list.count && this.passers.length < 40; i++) {
         const o = i * FLOATS, d = list.data, size = d[o + 3], x = d[o], z = d[o + 2];
         if (!near(x, z, 150)) continue;
@@ -147,12 +151,25 @@ export class Crowd {
     }
     for (const [key, p] of this.met) if (p.seen !== now && now - p.seen > 8000) this.met.delete(key);
     this.passers = this.passers.filter(Boolean).concat(duty);
-    this.passers.forEach((p, i) => { add(p, i + 23, p.state, p.pace); const more = p.key !== spoken && over?.(p); if (more) Object.assign(out[out.length - 1], more); });
+    this.passers.forEach(p => { add(p, 23 + p.seed % 97, p.state, p.pace); const more = p.key !== spoken && over?.(p); if (more) Object.assign(out[out.length - 1], more); });
     return out;
   }
 
-  /// One of the traffic's people. They keep to their street, step round what stands in it, and stop when spoken to.
-  passer(size, x, z, heading, dt, now, spoken, visitor, speaking = true) {
+  /// Those of the traffic who are close by and out of view, behind one's back or about to turn a corner, as the crew is to draw them:
+  /// they can be made ready before they come into it. Looked for twice a second.
+  around(now, visitor, source, reach = 45) {
+    if (!source?.items || now - (this.looked ?? -1e9) < 500) return [];
+    this.looked = now; const out = [], people = ['person', 'walker'].map(name => KINDS.indexOf(name));
+    for (const item of source.items) {
+      if (!people.includes(item.kind) || item.gone || !(Math.abs(item.px - visitor[0]) < reach && Math.abs(item.pz - visitor[1]) < reach)) continue;
+      const p = this.meet(Math.fround(item.scale)); if (p.seen === now) continue;
+      p.seen = now; out.push(p.npc); if (out.length >= 24) break;
+    }
+    return out;
+  }
+
+  /// Who the one of that `size` is: the traffic tells its people apart by it.
+  meet(size) {
     const seed = Math.floor((size * 977 % 1) * 1000), key = 'p' + size;
     let p = this.met.get(key);
     if (!p) {
@@ -160,6 +177,12 @@ export class Crowd {
       let who = this.is.get(key); if (!who || about.has(who.id)) this.is.set(key, who = this.folk.who(seed, about));
       this.met.set(key, p = { key, seed, who, phase: seed, aside: 0, npc: this.folk.npc(key, who) });
     }
+    return p;
+  }
+
+  /// One of the traffic's people. They keep to their street, step round what stands in it, and stop when spoken to.
+  passer(size, x, z, heading, dt, now, spoken, visitor, speaking = true) {
+    const p = this.meet(size), { key } = p;
     const fresh = !p.at || Math.hypot(x - p.at.x, z - p.at.z) > 14;
     if (fresh || Math.hypot(x - p.checked[0], z - p.checked[1]) > 0.35) {
       p.checked = [x, z];

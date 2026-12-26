@@ -4,7 +4,7 @@
 // from it with their collars, cuffs and hems, in the arrays characters.js's Shape takes (13 floats a vertex: position,
 // normal, colour, material, bone, other bone, its weight). Hair is hair.js, what is worn on the head is headwear.js.
 
-import { earOf, hollows, measuresOf } from './features.js';
+import { earOf, flattened, hollows, measuresOf } from './features.js';
 import { mold } from './mold.js';
 import { jointed } from './fingers.js';
 import { physique } from './physique.js';
@@ -106,6 +106,16 @@ function lidOf({ n, skin, bone, pos, meta }) {
   lids.set(pos, out); return out;
 }
 
+const BESIDE = new WeakMap();
+/// The neighbours of each point, those of an edge once for each triangle that has it: the same for everybody, every body has the same points and triangles.
+function beside(index, ns) {
+  if (!BESIDE.has(index)) {
+    const near = Array.from({ length: ns }, () => []); BESIDE.set(index, near);
+    for (let t = 0; t < index.length; t += 3) for (let j = 0; j < 3; j++) near[index[t + j]].push(index[t + (j + 1) % 3], index[t + (j + 2) % 3]);
+  }
+  return BESIDE.get(index);
+}
+
 /// The body dressed: `d` as characters.js npcBody() describes someone (skin, lip, beard, wear: top, pants, wraps), plus
 /// the materials. Returns { vertices, indices, girth(y) → [rx, rz, the middle's z] round hips and legs (for a sarong), meta }.
 export function dressHuman(h, d, { FLAT }) {
@@ -123,8 +133,7 @@ export function dressHuman(h, d, { FLAT }) {
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.
-  const m = meta.mouth, colour = [], near = Array.from({ length: ns }, () => []);
-  for (let t = 0; t < index.length; t += 3) for (let j = 0; j < 3; j++) near[index[t + j]].push(index[t + (j + 1) % 3], index[t + (j + 2) % 3]);
+  const m = meta.mouth, colour = [], near = beside(index, ns);
   const light = hollows(P, N, near, ns);
   for (let i = 0; i < ns; i++) colour.push(d.skin);
 
@@ -223,16 +232,20 @@ export function dressHuman(h, d, { FLAT }) {
     let deep = on.slice();
     for (let ring = 0; ring < 2; ring++) { const was = deep.slice(); for (let i = 0; i < ns; i++) if (was[i] && near[i].some(j => !was[j])) deep[i] = 0; }
     let S = P.slice(0, ns * 3);
-    const rate = new Float32Array(ns), steps = 60;
+    const rate = new Float32Array(ns), steps = 60, { from, list } = flattened(near, ns), slack = [];      // slack: the points of the cloth that give
     for (let i = 0; i < ns; i++) if (on[i] && near[i].length) {
       let e = 0;
       for (const j of near[i]) e += (P[i * 3] - P[j * 3]) ** 2 + (P[i * 3 + 1] - P[j * 3 + 1]) ** 2 + (P[i * 3 + 2] - P[j * 3 + 2]) ** 2;
       rate[i] = Math.min(0.6, g.hang ** 2 / steps / (e / near[i].length + 1e-9)) * (ARMS.has(bone[i]) ? 0.25 : 1);
+      if (rate[i]) slack.push(i);
     }
-    for (let k = 0; k < steps; k++) {
-      const T = S.slice();
-      for (let i = 0; i < ns; i++) if (rate[i]) for (let j = 0; j < 3; j++) { let m = 0; for (const q of near[i]) m += S[q * 3 + j]; T[i * 3 + j] += (m / near[i].length - S[i * 3 + j]) * rate[i]; }
-      S = T;
+    for (let k = 0, T = S.slice(); k < steps; k++) {
+      for (const i of slack) {
+        const a = from[i], b = from[i + 1], n = b - a, o = i * 3, much = rate[i]; let x = 0, y = 0, z = 0;
+        for (let l = a; l < b; l++) { const q = list[l] * 3; x += S[q]; y += S[q + 1]; z += S[q + 2]; }
+        T[o] = S[o] + (x / n - S[o]) * much; T[o + 1] = S[o + 1] + (y / n - S[o + 1]) * much; T[o + 2] = S[o + 2] + (z / n - S[o + 2]) * much;
+      }
+      [S, T] = [T, S];
     }
     const flat = new Uint8Array(ns);
     if (g === garments[0] && wear.top) {            // a shirt is cut full: drawn across the chest, not round its detail

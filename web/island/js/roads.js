@@ -223,16 +223,18 @@ export function roadMap(list, box, size) {
     for (const { points: pts, open } of ways) for (let i = 0; i + 1 < pts.length; i++) {
       const a = pts[i], b = pts[i + 1]; if (a[6] !== b[6]) continue;
       let [ax, az, nx, nz, al, ar] = a, [bx, bz, , , bl, br] = b, l = Math.hypot(bx - ax, bz - az); if (l < 0.01) continue;
-      const dx = (bx - ax) / l, dz = (bz - az) / l, wide = Math.max(-al, ar, -bl, br) + REACH + 0.5;
+      const dx = (bx - ax) / l, dz = (bz - az) / l, wide = Math.max(-al, ar, -bl, br) + REACH + 0.5, most = Math.max(ar - al, br - bl) / 2 + 1e-6;
       // an end that meets nothing of its own street is drawn in, so that its round head stops where the mapped line does
       const s0 = open[0] ? along(pts, i, 0) : 1e3, s1 = open[1] ? along(pts, i + 1, 1) : 1e3;
       const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - wide - box[0]) / sx)), i1 = Math.min(size - 1, Math.ceil((Math.max(ax, bx) + wide - box[0]) / sx));
       const j0 = Math.max(0, Math.floor((Math.min(az, bz) - wide - box[1]) / sz)), j1 = Math.min(size - 1, Math.ceil((Math.max(az, bz) + wide - box[1]) / sz));
-      for (let j = j0; j <= j1; j++) for (let q = i0; q <= i1; q++) {
-        const px = box[0] + (q + 0.5) * sx - ax, pz = box[1] + (j + 0.5) * sz - az, s = px * dx + pz * dz, t = Math.max(0, Math.min(1, s / l)), lo = al + (bl - al) * t, hi = ar + (br - ar) * t, h = (hi - lo) / 2;
-        const past = Math.max(-s, s - l, 0, h * 0.9 - s0 - s, h * 0.9 - s1 - (l - s)), d = h - Math.hypot(px * nx + pz * nz - (lo + hi) / 2, past);
+      for (let j = j0; j <= j1; j++) for (let q = i0, at = j * size + i0; q <= i1; q++, at++) {
+        const px = box[0] + (q + 0.5) * sx - ax, pz = box[1] + (j + 0.5) * sz - az, s = px * dx + pz * dz, out = s < 0 ? -s : s > l ? s - l : 0, best = most - out;
+        if (best < -REACH || best <= own[at]) continue;                     // too far past its end, or the piece beside it is nearer: most of the box is
+        const t = s <= 0 ? 0 : s >= l ? 1 : s / l, lo = al + (bl - al) * t, hi = ar + (br - ar) * t, h = (hi - lo) / 2;
+        const past = Math.max(out, h * 0.9 - s0 - s, h * 0.9 - s1 - (l - s)), side = px * nx + pz * nz - (lo + hi) / 2, d = h - Math.sqrt(side * side + past * past);
         if (d < -REACH) continue;
-        const at = j * size + q; if (own[at] === FAR) seen.push(at); if (d > own[at]) own[at] = d;
+        if (own[at] === FAR) seen.push(at); if (d > own[at]) own[at] = d;
       }
     }
     for (const at of seen) { into[at] = into[at] === FAR ? own[at] : blend(into[at], own[at], CORNER); own[at] = FAR; }

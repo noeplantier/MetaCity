@@ -105,6 +105,8 @@ const away = (o, x, z) => {
   return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b);
 };
 
+const FEET = new Map();                     // what each shape stands on, by its height: the same on every ground of the island
+
 export class Obstacles {
   /// `world`: the district's things, plants and posts. `clear(x, z)`: whether the town's own place was cleared there.
   constructor(world, clear = () => false) {
@@ -116,7 +118,7 @@ export class Obstacles {
     const fine = { ...fineShapes(), ...wareShapes() }, plain = { ...islandShapes(), ...wareShapes() };
     for (const [name, list] of Object.entries({ ...world.things, ...world.wares })) {
       if (FREE.has(name) || FLAT.has(name) || !plain[name] || !list.length) continue;
-      this.shapes.set(name, { list, mesh: fine[name] || plain[name], boxes: new Map(), always: name === 'scooter' ? SCOOTER : null });
+      this.shapes.set(name, { list, mesh: fine[name] || plain[name], boxes: FEET.get(name) || FEET.set(name, new Map()).get(name), always: name === 'scooter' ? SCOOTER : null });
       for (let i = 0; i < list.length; i += 7) this.wait(list[i], list[i + 2], name, i);
     }
     const trees = world.trees || [], posts = world.posts || [];

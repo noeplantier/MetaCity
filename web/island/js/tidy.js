@@ -22,10 +22,24 @@ const HOUSE = ['plinth', 'slab'], TEMPLES = /^temple/;
 /// What is put down, the most rooted first, and how much room it wants around it.
 const PUT = [['shrine', 0.12], ['altar', 0.12], ['warung', 0.15], ['vendor', 0.15], ['shade', 0.1], ['loungers', 0.1], ['jukung', 0.2], ['boards', 0.15], ['penjor', 0.1], ['scooter', 0.06]];
 
+/// What lies near a point, by squares of five metres. It is asked a million times for one town: the squares of the box `about` are in one
+/// array, those further out in a map.
 class Cells {
-  constructor() { this.map = new Map(); }
-  add(item, x0, z0, x1, z1) { for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = i * 100003 + j, l = this.map.get(k); l ? l.push(item) : this.map.set(k, [item]); } }
-  at(x, z) { return this.map.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL)) || NONE; }
+  constructor(about = null) {
+    this.map = new Map(); this.i = this.j = this.n = this.m = 0; this.rows = null;
+    if (about) { this.i = Math.floor(about.minX / CELL) - 20; this.j = Math.floor(about.minZ / CELL) - 20; this.n = Math.ceil(about.maxX / CELL) + 20 - this.i; this.m = Math.ceil(about.maxZ / CELL) + 20 - this.j; this.rows = new Array(this.n * this.m).fill(null); }
+  }
+  add(item, x0, z0, x1, z1) {
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+      const a = i - this.i, b = j - this.j;
+      if (a >= 0 && b >= 0 && a < this.n && b < this.m) { const l = this.rows[b * this.n + a]; l ? l.push(item) : this.rows[b * this.n + a] = [item]; }
+      else { const k = i * 100003 + j, l = this.map.get(k); l ? l.push(item) : this.map.set(k, [item]); }
+    }
+  }
+  at(x, z) {
+    const i = Math.floor(x / CELL), j = Math.floor(z / CELL), a = i - this.i, b = j - this.j;
+    return (a >= 0 && b >= 0 && a < this.n && b < this.m ? this.rows[b * this.n + a] : this.map.get(i * 100003 + j)) || NONE;
+  }
 }
 const NONE = [], chance = n => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
@@ -35,6 +49,15 @@ function points(b, room = 0) {
   const hw = b.hw + room, hd = b.hd + room, n = Math.max(1, Math.ceil(hw / 0.25)), m = Math.max(1, Math.ceil(hd / 0.25)), out = [];
   for (let i = -n; i <= n; i++) for (let j = -m; j <= m; j++) { const a = hw * i / n, c = hd * j / m; out.push([b.x + a * b.ux - c * b.uz, b.z + a * b.uz + c * b.ux]); }
   return out;
+}
+const COS = Array.from({ length: 8 }, (_, k) => Math.cos(k * 0.785)), SIN = Array.from({ length: 8 }, (_, k) => Math.sin(k * 0.785));
+/// Whether `test` holds at one of those points of the box `b` moved by (dx, dz), in the same order, without a list of them.
+function touches(b, dx, dz, room, test) {
+  const x = b.x + dx, z = b.z + dz;
+  if (b.r) { const r = b.r + room; if (test(x, z)) return true; for (let k = 0; k < 8; k++) if (test(x + COS[k] * r, z + SIN[k] * r)) return true; return false; }
+  const hw = b.hw + room, hd = b.hd + room, n = Math.max(1, Math.ceil(hw / 0.25)), m = Math.max(1, Math.ceil(hd / 0.25)), { ux, uz } = b;
+  for (let i = -n; i <= n; i++) for (let j = -m; j <= m; j++) { const a = hw * i / n, c = hd * j / m; if (test(x + a * ux - c * uz, z + a * uz + c * ux)) return true; }
+  return false;
 }
 const within = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return b.r ? dx * dx + dz * dz < b.r * b.r : Math.abs(dx * b.ux + dz * b.uz) < b.hw && Math.abs(dz * b.ux - dx * b.uz) < b.hd; };
 
@@ -47,7 +70,7 @@ const within = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return b.r ? dx 
 /// out and finds room is written in geo.rows, and its trees join the others.
 export function tidy(geo, ground, area = null, { rules = null, living = null, keep = [], beach = null, rows = [], lines = {} } = {}) {
   const beyond = (x, z) => area !== null && (x < area.minX - 80 || x > area.maxX + 80 || z < area.minZ - 80 || z > area.maxZ + 80);
-  const { pick } = geo, houses = new Cells(), streets = new Cells(), solid = new Cells(), done = {};
+  const { pick } = geo, houses = new Cells(area), streets = new Cells(area), solid = new Cells(area), done = {};
   const count = (name, what) => { (done[name] ||= { moved: 0, cut: 0, out: 0 })[what]++; };
   for (let i = 0; i + 1 < pick.starts.length; i++) {
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -86,7 +109,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
 
   const settle = b => { const r = b.r || Math.abs(b.hw * b.ux) + Math.abs(b.hd * b.uz), s = b.r || Math.abs(b.hw * b.uz) + Math.abs(b.hd * b.ux); solid.add(b, b.x - r, b.z - s, b.x + r, b.z + s); };
   const taken = (x, z, y) => { for (const b of solid.at(x, z)) if (within(b, x, z) && Math.abs(b.y - y) < 2.5) return true; return false; };
-  const blocked = (list, dx, dz, room) => list.some(b => points({ ...b, x: b.x + dx, z: b.z + dz }, room).some(([x, z]) => indoors(x, z) || street(x, z, 0) || taken(x, z, b.y)));
+  const blocked = (list, dx, dz, room) => list.some(b => touches(b, dx, dz, room, (x, z) => indoors(x, z) || street(x, z, 0) || taken(x, z, b.y)));
   const each = (name, visit) => {
     const list = props[name]; if (!list) return;
     const kept = []; let n = 0;
@@ -109,12 +132,12 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
 
   // walls and the gates in them: a wall stops where it meets a house, a veranda or a temple
   each('gate', (i, row) => { const b = boxes('gate', i); if (blocked(b, 0, 0, -0.04)) { count('gate', 'out'); return null; } b.forEach(settle); return row; });
-  const ends = [];
+  const ends = [], shut = (x, z, y) => indoors(x, z) || street(x, z, 0.2) || taken(x, z, y);
   each('wall', (i, row) => {
     const [x, , z, long, angle] = row, ux = Math.cos(angle), uz = -Math.sin(angle), n = Math.max(2, Math.ceil(long / 0.3)), y = row[1];
     let best = [0, -1], from = 0;
     for (let k = 0; k <= n + 1; k++) {
-      const u = (k / n - 0.5) * long, free = k <= n && ![-0.12, 0.12].some(w => { const px = x + ux * u - uz * w, pz = z + uz * u + ux * w; return indoors(px, pz) || street(px, pz, 0.2) || taken(px, pz, y); });
+      const u = (k / n - 0.5) * long, free = k <= n && !shut(x + ux * u - uz * -0.12, z + uz * u + ux * -0.12, y) && !shut(x + ux * u - uz * 0.12, z + uz * u + ux * 0.12, y);
       if (!free) { if (k - 1 - from > best[1] - best[0]) best = [from, k - 1]; from = k + 1; }
     }
     if (best[0] === 0 && best[1] === n) { ends.push(row); return row; }
@@ -124,9 +147,9 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
     const cut = row.slice(); cut[0] = x + ux * (a + b) / 2; cut[2] = z + uz * (a + b) / 2; cut[3] = b - a; cut[1] = ground(cut[0], cut[2]) + y - ground(x, z);
     ends.push(cut); return cut;
   });
-  const masonry = new Cells();
+  const masonry = new Cells(area);
   for (const [x, y, z, long, angle] of ends) { const b = { x, z, ux: Math.cos(angle), uz: -Math.sin(angle), hw: long / 2, hd: 0.14, y }; settle(b); masonry.add(b, x - long / 2 - 0.5, z - long / 2 - 0.5, x + long / 2 + 0.5, z + long / 2 + 0.5); }
-  const beside = (x, z, room) => masonry.at(x, z).some(b => within({ ...b, hw: b.hw + room, hd: b.hd + room }, x, z));
+  const beside = (x, z, room) => masonry.at(x, z).some(b => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.ux + dz * b.uz) < b.hw + room && Math.abs(dz * b.ux - dx * b.uz) < b.hd + room; });
   each('pillar', (i, row) => {
     if (indoors(row[0], row[2]) || !beside(row[0], row[2], 0.45) || boxes('pillar', i).some(b => solid.at(b.x, b.z).some(s => s.hd !== 0.14 && within(s, b.x, b.z)))) { count('pillar', 'out'); return null; }
     boxes('pillar', i).forEach(settle); return row;
@@ -134,16 +157,18 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   each('bloom', (i, row) => (beside(row[0], row[2], 0.5) ? row : (count('bloom', 'out'), null)));       // a bougainvillea hangs over a wall
 
   // what lies about in the street, once the stalls stand and before the scooters are squeezed in between
-  const grown = new Cells(), doors = new Cells(), wares = {}, feet = new Map();
+  const grown = new Cells(area), doors = new Cells(area), clearings = new Cells(area), wares = {}, feet = new Map();
+  for (const k of keep) clearings.add(k, k[0] - k[2], k[1] - k[2], k[0] + k[2], k[1] + k[2]);
+  const cleared = (x, z) => { for (const k of clearings.at(x, z)) if (Math.hypot(k[0] - x, k[1] - z) < k[2]) return true; return false; };
   const before = (name, near, far, half) => { const l = props[name] || NONE; for (let i = 0; i < l.length; i += 7) { const [x, , z, , angle] = l.subarray(i, i + 7), ux = Math.cos(angle), uz = -Math.sin(angle), v = (near + far) / 2, r = (far - near) / 2 + half; if (!beyond(x, z)) doors.add({ x: x - uz * v, z: z + ux * v, ux, uz, hw: half, hd: (far - near) / 2, y: 0 }, x - uz * v - r, z + ux * v - r, x - uz * v + r, z + ux * v + r); } };
   const full = (x, z, y) => indoors(x, z) || street(x, z, 0.35) || taken(x, z, y) || doors.at(x, z).some(b => within(b, x, z)) || grown.at(x, z).some(t => Math.hypot(t[0] - x, t[1] - z) < t[3] + 0.1);
   const put = (name, row) => (wares[name] ||= []).push(...row);
   const lend = {
-    ways, street, indoors, within: (x, z) => !beyond(x, z), free: (x, z) => !beyond(x, z) && !keep.some(k => Math.hypot(k[0] - x, k[1] - z) < k[2]),
+    ways, street, indoors, within: (x, z) => !beyond(x, z), free: (x, z) => !beyond(x, z) && !cleared(x, z),
     fit(name, x, z, angle, { reach = 1, paint = null } = {}) {
       if (!feet.has(name)) feet.set(name, footprint(wareShapes()[name], { stride: 7 }));
       const ux = Math.cos(angle), uz = -Math.sin(angle), y = ground(x, z), b = feet.get(name).map(([bx, bz, hw, hd]) => ({ x: x + bx * ux - bz * uz, z: z + bx * uz + bz * ux, ux, uz, hw, hd, y }));
-      const bad = ([dx, dz]) => !lend.free(x + dx, z + dz) || b.some(q => points({ ...q, x: q.x + dx, z: q.z + dz }, 0.05).some(([px, pz]) => full(px, pz, y)));
+      const bad = ([dx, dz]) => !lend.free(x + dx, z + dz) || b.some(q => touches(q, dx, dz, 0.05, (px, pz) => full(px, pz, y)));
       const to = bad([0, 0]) ? STEPS.find(d => Math.hypot(...d) <= reach && !bad(d)) : [0, 0];
       if (!to) { count(name, 'out'); return null; }
       const row = [x + to[0], ground(x + to[0], z + to[1]), z + to[1], 1, angle, 1, paint ?? Math.min(0.99, Math.abs(Math.sin(x * 7.1 + z * 3.3)))];
@@ -154,7 +179,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
       for (let k = 0; k < n; k++) { const v = (k + 0.5) * long - deep / 2, px = x + fx * v, pz = z + fz * v, w = wide / 2, l = long / 2, low = Math.min(...[[w, l], [w, -l], [-w, l], [-w, -l]].map(([a, b]) => ground(px + fz * a + fx * b, pz - fx * a + fz * b))); put('apron', [px, (ground(px, pz) + low) / 2, pz, wide, angle, 0.045, Math.max(1, Math.round((long - 0.03) * 20)) + tint * 0.9]); }
     },
     wall(x, z, angle, long) { if (indoors(x, z) || street(x, z, 0.3) || taken(x, z, ground(x, z))) return; const b = { x, z, ux: Math.cos(angle), uz: -Math.sin(angle), hw: long / 2, hd: 0.12, y: ground(x, z) }; settle(b); put('parapet', [x, b.y, z, long, angle, 1, 0.5]); },
-    room: (x, z, dx, dz, hl, hw) => !points({ x, z, ux: dx, uz: dz, hw: hl, hd: hw }, 0.12).some(([px, pz]) => full(px, pz, ground(x, z))),
+    room: (x, z, dx, dz, hl, hw) => { const y = ground(x, z); return !touches({ x, z, ux: dx, uz: dz, hw: hl, hd: hw }, 0, 0, 0.12, (px, pz) => full(px, pz, y)); },
     take: (x, z, dx, dz, hl, hw) => settle({ x, z, ux: dx, uz: dz, hw: hl, hd: hw, y: ground(x, z) }),
   };
   const mess = rules && new Disorder(rules, lend), rowsOf = name => { const l = props[name] || NONE, out = []; for (let i = 0; i < l.length; i += 7) if (!beyond(l[i], l[i + 2])) out.push(l.subarray(i, i + 7)); return out; };

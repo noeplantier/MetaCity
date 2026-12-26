@@ -187,5 +187,5 @@ no company, no real timetable, no real price.
 ## Adding a town
 
 1. Its district must be in `web/data/` (`tools/build_web_data.py`).
-2. Make the folder and its five files, then `python3 tools/story_names.py <town>` for the names; put its id in `STORY_TOWNS` (`web/js/main.js`) and its files in `SHELL` (`web/sw.js`).
+2. Make the folder and its five files, then `python3 tools/story_names.py <town>` for the names; put its id in `STORY_TOWNS` (`web/js/main.js`), and `node tools/island_files.mjs` to have its files kept.
 3. `node tools/test_web.mjs` says what is wrong, then `node tools/story-towns.mjs` plays it once it has a line there.
