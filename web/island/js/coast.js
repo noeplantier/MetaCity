@@ -119,9 +119,11 @@ export function lengthen(line, chains, to, z0, z1, step = 25, amiss = 120) {
   return [...from(own[0], -1, z0).reverse(), ...own, ...from(own[own.length - 1], 1, z1)];
 }
 
+const within = (x, z, ring) => { let odd = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd; } return odd; };
+
 export class Coast {
-  /// `spec`: the town's `coast`; `area`: where one may walk; `water`: the district's own, { points, rings }.
-  constructor(spec, area, water) {
+  /// `spec`: the town's `coast`; `area`: where one may walk; `water`: the district's own, { points, rings }; `decks`: the outlines of its jetties.
+  constructor(spec, area, water, decks = []) {
     this.line = spec?.line || null;
     this.water = water;
     this.open = OPEN[spec?.faces] || OPEN.west;
@@ -129,6 +131,7 @@ export class Coast {
     this.surf = spec?.surf ?? SURF;                           // and of foam before it, where nobody walks
     this.strand = spec?.strand ?? (spec?.reef || spec?.breaks ? 7 : 0);      // and of bare sand down to the water, whatever the map leaves between
     this.piers = spec?.piers || [];                           // what one may walk out to sea on: lines of points
+    this.decks = decks.map(ring => ({ ring, box: [Math.min(...ring.map(p => p[0])), Math.min(...ring.map(p => p[1])), Math.max(...ring.map(p => p[0])), Math.max(...ring.map(p => p[1]))] }));      // and jetties, by their outlines
     this.reef = spec?.reef || 0;                              // how far out the reef lies that keeps the swell away; 0: none
     this.breaks = spec?.breaks || 0;                          // how far out the waves of an open beach rise; 0: the shore has no waves that stand up
     this.tone = spec?.tone ? new Float32Array(PAINTED.map((v, i) => parseInt(spec.tone.slice(1 + i * 2, 3 + i * 2), 16) / 255 / v)) : null;      // its sand, against the one that is painted
@@ -154,8 +157,8 @@ export class Coast {
   /// Whether one may walk at (x, z): out of the surf, or out on a groyne.
   dry(x, z) { return this.off(x, z) < -this.surf || this.pier(x, z); }
 
-  /// Whether a groyne is at (x, z): the way on top of it, or with a larger `half` its rocks too.
-  pier(x, z, half = PIER) { return this.piers.some(line => line.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = line[i - 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(ax + dx * t - x, az + dz * t - z) < half; })); }
+  /// Whether a groyne or a jetty is at (x, z): the way on top of it, or with a larger `half` its rocks too.
+  pier(x, z, half = PIER) { return this.decks.some(({ ring, box: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1 && within(x, z, ring)) || this.piers.some(line => line.some(([bx, bz], i) => { if (!i) return false; const [ax, az] = line[i - 1], dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(ax + dx * t - x, az + dz * t - z) < half; })); }
 
   /// Adds the sea to the path of a map, from `minZ` to `maxZ` and as far west as anyone looks (`minX`); a surveyed coast
   /// adds all of the district's water.

@@ -20,7 +20,7 @@ uniform vec4 uBox;
 flat out float vBare;
 void main() {
   int kind = int(aKind + 0.5);
-  vBare = kind <= 7 ? 0.2 : 1.0;                      // parks grow grass, not rice; the rest is sand or paving
+  vBare = kind <= 7 ? 0.2 : kind == 9 ? 1.0 : 0.96;     // parks grow grass, not rice; the rest is sand, or a little less: paving
   gl_Position = kind == 0 || kind >= 10 && kind <= 17 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4((aPos.xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);      // the streets have a map of their own
 }`;
 const MAP_FS = `#version 300 es
@@ -199,7 +199,7 @@ export class Field {
     if (renderer.trafficSource && streets) { renderer.trafficSource.keep = this.keep; this.solid = streets.solid; }
   }
 
-  /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 0.69 where feet have worn it to the earth, 1 for sand and paving. Green: metres out to sea,
+  /// Red: how bare the ground is, 0.2 for grass, 0.45 beside and on a street, 0.69 where feet have worn it to the earth, 0.96 for paving, 1 for sand. Green: metres out to sea,
   /// from LAND inland. Blue and alpha: metres to the edge of the nearest carriageway and footpath, more than half on them.
   map(coast, floors, wide, deep, streets) {
     const r = this.renderer, gl = r.gl, scene = r.scene, picture = (unit, data) => {
@@ -222,7 +222,7 @@ export class Field {
     gl.uniform4fv(p.at('uBox'), this.box);
     for (const part of scene.ground) { gl.bindVertexArray(part.vao); gl.drawElements(gl.TRIANGLES, part.count, part.type, 0); }
     gl.enable(gl.SCISSOR_TEST);
-    for (const [x, z, w, d, bare = 1] of floors) {
+    for (const [x, z, w, d, bare = 0.96] of floors) {
       gl.clearColor(bare, 0, 0, 1);
       gl.scissor(Math.round((x - w / 2 - this.box[0]) / wide * SIZE), Math.round((z - d / 2 - this.box[1]) / deep * SIZE), Math.ceil(w / wide * SIZE), Math.ceil(d / deep * SIZE));
       gl.clear(gl.COLOR_BUFFER_BIT);

@@ -138,16 +138,28 @@
 - Island Story's town life hangs from `web/island/js/city.js`: wallet (`wallet.js`), shops (`stores.js`), warung tables
   (`table.js`), rides (`hail.js`), errands (`jobs.js`), streets (`streets.js`), all shown in one panel (`drawer.js`).
   Notes and coins are the game's own values, never a real rupiah's; the ride company « Kaki Angin » is made up.
-- **One engine, five towns and a quarter.** What makes a story town itself is in `web/island/data/cities/<town>/` and nowhere else: `city.json`,
+- **One engine, five towns and two quarters.** What makes a story town itself is in `web/island/data/cities/<town>/` and nowhere else: `city.json`,
   `places.json`, `people.json`, `scene.json`, `quests.json` (every field: `web/island/data/cities/README.md`). `cities.js` loads,
   checks and assembles them; `town.js` is what any module may ask of the result. No shared module may name a town or someone
   who lives there: a unit test looks. A place is `osm:way/<n>` (the test finds it in the district's data) or `game` (made up).
   `tools/cities-lib.mjs` gives the towns to the Node tests; `node tools/story-towns.mjs` plays all but Canggu.
-- A quarter of a town (Biaung, `of` Sanur) is one more folder there, not another town: `quarters.js` keeps one life in both (`LIFE`:
+- A quarter of a town (Biaung and Pelabuhan, `of` Sanur) is one more folder there, not another town: `quarters.js` keeps one life in both (`LIFE`:
   purse, friends, body…; under `Bali`, for the whole island) and each one's own place, missions and vehicles; no two people of a town and its quarters may share an
-  id. `QUARTERS` in the game's `main.js` names it. Its ground is made by `/usr/bin/python3 tools/build_story_grounds.py` into
+  id. `QUARTERS` in the game's `main.js` names it. Biaung's ground is made by `/usr/bin/python3 tools/build_story_grounds.py` into
   `web/island/data/story/`, out of `index.json`: neither the viewer nor the app lists it. The road between them is each `city.json`'s
   `ways`; `signs.js` writes its sign. Suite: `node tools/story-biaung.mjs`.
+- Sanur's harbour and its northern beaches (Pelabuhan, `of` Sanur) are a quarter **without a ground of its own**: `country.js` makes it
+  out of `data/bali/` round its `anchor`, level. `laid` in its `city.json` draws the squares and the sand the map leaves out;
+  `keeping` in `worker.js` holds hedges, walls and plants off its places. Unit tests build it (`theQuay`).
+- `"sparse": true` (Sanur): its own file had a third of its houses; the island's map gives the others (`missing` in `country.js`).
+- `hotels.js` (worker) builds the large houses: rooms with balconies, a hall, a front door towards the street or the beach.
+  Which houses are large comes from their outline and height on the map. No hotel, company or restaurant is named: generic words only.
+- The boats: `boats.js` is the rules (hours, passages, ticket, crossing), `data/boats.json` the made-up timetable, `boatware.js` the
+  shapes, `boat-words.js` what the crew says. A boat is where the harbour's clock says, looked at or not; `Passage` tells its way
+  by time. A ticket is there and back, so nobody is stranded. Gili and Lombok are told as onward journeys, never as direct
+  lines. Suite: `node tools/story-port.mjs`.
+- The evening's lamps: `narrowed` in `renderer.js` keeps many lamps together from whitening a lane, and the halo of `GRADE_FS` spills
+  only over what is darker. Look at Sanur's night market (`?town=Pelabuhan`, about 0, -3881) after touching either.
 - An open beach (`coast.breaks`): `breakers.js` draws the waves that stand up, break and climb the sand, in the calm rhythm of its
   own swell; `Coast.shoreline()` is the line they follow. `coast.tone` darkens the sand (Biaung's is volcanic).
   Its code in the ground's and the water's shaders stands behind `SURF` (`forSurf`, `OPEN_BEACH`) and is compiled only for such a

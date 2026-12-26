@@ -104,6 +104,8 @@ float noise(vec2 p) {
 }
 vec3 lin(vec3 c) { return c * c; }
 
+// The eye narrows: ten bulbs over a lane light it, and do not whiten it.
+vec3 narrowed(vec3 light) { float more = max(0.0, light.r - 0.24); return light * (light.r - more + more / (1.0 + more * 3.6)) / max(light.r, 0.001); }
 // The warm pools lamps and lanterns throw on what is near them. No lamps are given by day.
 vec3 lamplight(vec3 p, vec3 n) {
   vec3 sum = vec3(0.0);
@@ -114,7 +116,7 @@ vec3 lamplight(vec3 p, vec3 n) {
     float f = 1.0 - l / reach;
     sum += vec3(1.0, 0.5, 0.2) * f * f * clamp(dot(n, d / max(l, 0.01)) * 0.7 + 0.4, 0.0, 1.0);
   }
-  return sum;
+  return narrowed(sum);
 }
 
 #ifdef NIGHT
@@ -1221,6 +1223,67 @@ void main() {
     albedo = mix(albedo, vec3(0.99), words * step(vUV.y, -0.5) * (1.0 - clamp(wuv.x * 3.0 - 0.4, 0.0, 1.0)));
     emissive = albedo * 0.42;
     gloss = 0.3;
+  } else if (vMat == 29) {                          // a hotel's front, a room every four units, a floor every four (hotels.js)
+    float bay = floor(vUV.x / 4.0), level = floor(vUV.y / 4.0), kind = mod(float(flags), 4.0), pick = hash21(vec2(bay, level) + seed);
+    vec2 at = vec2(vUV.x - bay * 4.0 - 2.0, vUV.y - level * 4.0), px = vec2(wuv.x, wuv.y) + 0.004;
+    bool low = level < 0.5, market = kind > 2.5;
+    float hw = market ? 1.72 : low ? 1.4 : 1.3, lo = market ? 0.12 : low ? 0.46 : 0.03, hi = low ? 3.0 : market ? 2.2 : 2.45, D = low ? 0.2 : 0.12;
+    if (market && !low) lo = 0.95;
+    vec3 base = tinted ? vColour.rgb : vec3(0.92, 0.87, 0.78), T = cross(N, vec3(0.0, 1.0, 0.0));
+    vec2 look = vec2(dot(V, T), V.y) / max(dot(V, N), 0.3), pin = at - look * D * lodNear;
+    #define PANE(q) ((1.0 - smoothstep(hw - px.x, hw + px.x, abs(q.x))) * smoothstep(lo - px.y, lo + px.y, q.y) * (1.0 - smoothstep(hi - px.y, hi + px.y, q.y)))
+    float hole = PANE(at), back = PANE(pin);
+    // the wall: painted render, brick panels on some, a foot of stone at the ground and a band above it
+    albedo = base * (0.94 + 0.1 * noise(vec2(vUV.x, vWorld.y) * 1.3 + seed));
+    float brick = kind > 1.5 && !market ? step(1.58, abs(at.x)) : 0.0;
+    vec3 clay = vec3(0.70, 0.38, 0.27) * (0.88 + 0.22 * noise(vec2(vUV.x, vWorld.y) * 6.0));
+    clay *= 1.0 - 0.26 * lodNear * max(band(vWorld.y / 0.075, 0.0, 0.16, wy / 0.075), band(vUV.x / 0.24 + floor(vWorld.y / 0.075) * 0.5, 0.0, 0.05, wuv.x / 0.24));
+    albedo = mix(albedo, clay, brick);
+    vec3 cut = vec3(0.72, 0.68, 0.59) * (0.86 + 0.24 * noise(vec2(vUV.x, vWorld.y) * 5.0));
+    cut *= 1.0 - 0.2 * lodNear * max(band(vUV.x / 0.5 + floor(vWorld.y / 0.23) * 0.5, 0.0, 0.05, wuv.x / 0.5), band(vWorld.y / 0.23, 0.0, 0.08, wy / 0.23));
+    if (low) albedo = mix(albedo, cut, max(1.0 - smoothstep(0.46 - px.y, 0.46 + px.y, at.y), smoothstep(3.42 - px.y, 3.42 + px.y, at.y)));
+    // the opening: its sides, then two sliding leaves in their frame, a transom at the ground
+    vec3 wood = kind < 0.5 ? vec3(0.36, 0.21, 0.11) : market ? vec3(0.20, 0.21, 0.22) : kind < 1.5 ? vec3(0.86, 0.83, 0.76) : vec3(0.28, 0.17, 0.10);
+    float bars = 1.0 - (1.0 - smoothstep(hw - 0.09 - px.x, hw - 0.08 + px.x, abs(pin.x))) * smoothstep(0.08 - px.y, 0.09 + px.y, pin.y - lo) * (1.0 - smoothstep(hi - 0.09 - px.y, hi - 0.08 + px.y, pin.y));
+    bars = max(bars, 1.0 - smoothstep(0.035 - px.x, 0.035 + px.x, abs(pin.x)));
+    if (low) bars = max(bars, 1.0 - smoothstep(0.03 - px.y, 0.03 + px.y, abs(pin.y - hi + 0.62)));
+    vec2 deep = at - look * 2.2 * lodNear;
+    vec3 inner = mix(vec3(0.05, 0.048, 0.045), vec3(0.20, 0.17, 0.13), smoothstep(-0.4, 1.4, deep.y) * (1.0 - smoothstep(1.6, 2.6, deep.y)));
+    if (market && low) inner = mix(inner, mix(vec3(0.42, 0.30, 0.20), vec3(0.24, 0.36, 0.46), hash21(floor(vec2(deep.x / 0.5, deep.y / 0.45)) + pick * 9.0)), 0.5 * step(deep.y, 2.0));
+    float side = pick > 0.55 ? 1.0 : -1.0, veil = market ? 0.0 : smoothstep(0.0, 0.05, (at.x - look.x * 0.4 * lodNear) * side + hw * (pick * 3.0 - 1.6));
+    float fold = sin((at.x - look.x * 0.4 * lodNear) * 19.0 + 1.6 * sin(at.x * 5.0 + pick * 9.0));      // a sheer curtain, half drawn, in soft folds
+    inner = mix(inner, mix(vec3(0.60, 0.55, 0.47), vec3(0.50, 0.53, 0.52), step(0.5, hash11(seed + 3.0))) * (0.80 + 0.07 * fold * lodNear * (1.0 - smoothstep(0.02, 0.08, px.x))), veil * 0.82);
+    vec3 pane = mix(inner, wood * (0.86 + 0.2 * noise(vec2(at.x * 3.0, at.y * 24.0))), bars);
+    float sunIn = step(0.0, dot(uSunDir, N));
+    albedo = mix(albedo, mix(base * (look.y > 0.0 ? 0.42 : 0.7), pane, back), hole);
+    // a lamp beside each door
+    float sconce = market ? 0.0 : (1.0 - smoothstep(0.07, 0.07 + px.x, abs(abs(at.x) - hw - 0.24))) * (1.0 - smoothstep(0.16, 0.16 + px.y, abs(at.y - 1.95))) * step(0.0, at.x);
+    albedo = mix(albedo, vec3(0.93, 0.86, 0.66), sconce);
+    float on = step(market ? 0.1 : 0.42, hash21(vec2(bay, level) + seed * 1.9));
+    emissive = (vec3(1.0, 0.74, 0.42) * hole * back * (1.0 - bars) * on * mix(0.5, 0.95, veil) + vec3(1.0, 0.76, 0.42) * sconce) * uNight;
+    gloss = hole * back * (1.0 - bars) * (1.0 - 0.7 * veil);
+    mirror = 0.06;
+    ao = low ? mix(0.62, 1.0, smoothstep(0.0, 3.0, at.y)) : flags > 3 ? mix(1.0, 0.52, smoothstep(1.2, 3.3, at.y)) * mix(0.78, 1.0, 1.0 - smoothstep(1.5, 2.0, abs(at.x))) : 0.96;
+    #undef PANE
+  } else if (vMat == 30) {                          // the edge of a floor and the parapet of its balconies
+    vec3 base = tinted ? vColour.rgb : vec3(0.84, 0.80, 0.70); float kind = mod(float(flags), 4.0), y = vUV.y;
+    vec3 stone = base * (0.90 + 0.18 * noise(vec2(vUV.x, y) * 4.0 + seed));
+    albedo = stone;
+    if (kind < 0.5) {                               // panels of cut stone between two mouldings
+      float cell = band(vUV.x / 0.62, 0.12, 0.88, wuv.x / 0.62) * band(y, 0.44, 1.0, wuv.y), rose = length(vec2(fract(vUV.x / 0.62) - 0.5, (y - 0.72) / 0.62));
+      albedo *= 1.0 - 0.3 * cell * lodMid * mix(1.0, step(0.16, abs(rose - 0.2)), lodNear);
+    } else if (kind < 1.5) {                        // slats of teak
+      float slat = band(vUV.x / 0.14, 0.0, 0.72, wuv.x / 0.14), field = band(y, 0.34, 1.12, wuv.y);
+      albedo = mix(albedo, mix(vec3(0.10, 0.08, 0.06), vec3(0.42, 0.26, 0.14) * (0.85 + 0.3 * hash11(floor(vUV.x / 0.14))), slat), field);
+    } else {                                        // a trough of plants, hanging over it
+      float leaf = noise(vec2(vUV.x * 1.4 + seed, 3.0)) * 0.7 + noise(vec2(vUV.x * 7.0, y * 6.0)) * 0.35, hang = smoothstep(0.0, 0.08 + wuv.y, y - 1.22 + leaf * 0.75);
+      vec3 green = mix(vec3(0.13, 0.26, 0.09), vec3(0.34, 0.47, 0.17), noise(vec2(vUV.x, y) * 13.0));
+      float bloom = step(0.66, noise(vec2(vUV.x, y) * 9.0 + 7.0)) * step(0.5, hash11(floor(vUV.x / 3.9) + seed));
+      albedo = mix(albedo, mix(green, vec3(0.78, 0.20, 0.42), bloom), hang);
+    }
+    albedo *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.03 + wuv.y, abs(y - 0.27))) * lodMid;      // the joint above the floor's edge
+    albedo = mix(albedo, stone * 1.1, smoothstep(1.13 - wuv.y, 1.13 + wuv.y, y) * (kind > 1.5 ? 0.0 : 1.0));
+    ao = 0.95;
   }
 
   if (tinted && reference > 0.0) {                  // keep the material's grain, take the surveyed colour
@@ -1229,7 +1292,7 @@ void main() {
   }
 
   if (uPaint > 0.5 && vMat != 27 && vMat != 28) {    // weathered walls and roofs: not glass, not what glows, not water
-    float bare = (1.0 - clamp(gloss, 0.0, 1.0)) * (1.0 - step(0.001, dot(emissive, vec3(1.0))));
+    float bare = (1.0 - clamp(gloss * (vMat == 29 ? 4.0 : 1.0), 0.0, 1.0)) * (1.0 - step(0.001, dot(emissive, vec3(1.0))));
     float upright = 1.0 - smoothstep(0.4, 0.7, abs(N.y));
     vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
     vec2 at = mix(vWorld.xz, vec2(dot(vWorld.xz, along), vWorld.y), step(0.5, upright)) / 3.0;
@@ -1253,14 +1316,15 @@ void main() {
   ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
 #endif
   vec3 col = lin(albedo) * (uSunColor * ndl * shade * 1.45 + ambient * 0.80 * ao) + lin(emissive);
-  col += lin(albedo) * lamplight(vWorld, N) * 2.2 * uNight;
+  vec3 lamps = lamplight(vWorld, N) * 2.2;
+  col += lin(albedo) * lamps * uNight;
 #ifdef NIGHT
-  col += lin(albedo) * vec3(1.0, 0.50, 0.18) * (1.0 - smoothstep(0.4, 5.5, hy)) * (1.0 - abs(N.y)) * 0.55 * uNight;   // doors and shop fronts
+  col += lin(albedo) * vec3(1.0, 0.50, 0.18) * (1.0 - smoothstep(0.4, 5.5, hy)) * (1.0 - abs(N.y)) * 0.55 / (1.0 + lamps.r * 3.0) * uNight;   // doors and shop fronts
 #endif
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
     float fresnel = mirror + (1.0 - mirror) * pow(1.0 - max(dot(N, V), 0.0), 4.0);
-    bool window = vMat == 0 || vMat == 6 || vMat == 7 || vMat == 19 || vMat == 20 || vMat == 23 || vMat == 26;
+    bool window = vMat == 0 || vMat == 6 || vMat == 7 || vMat == 19 || vMat == 20 || vMat == 23 || vMat == 26 || vMat == 29;
     col = mix(col, window ? reflection(R) : skyColor(vec3(R.x, abs(R.y), R.z)), fresnel * gloss * uLookFacade.w);
     col += uSunColor * pow(max(dot(R, uSunDir), 0.0), 90.0) * shade * gloss * 0.7 * uLookFacade.w;
   }
@@ -1427,7 +1491,7 @@ vec3 lampground(vec3 p, vec3 R, out float shine) {
     float f = max(1.0 - l / reach, 0.0);
     sum += vec3(1.0, 0.5, 0.2) * f * f * clamp(to.y * 0.7 + 0.4, 0.0, 1.0);
   }
-  return sum;
+  return narrowed(sum);
 }
 #endif
 
@@ -1471,12 +1535,18 @@ void main() {
   float kerb_ = -4.0, trail = -4.0, sandy = 0.0, worn = 0.0;       // the story: metres to the edge of the nearest carriageway and footpath, positive on them (roads.js)
   float black = OPEN_BEACH ? 1.0 - smoothstep(0.4, 0.9, uSand.g) : 0.0;         // a beach of black sand: no pale grains, and a path over it is only trodden sand
   vec3 dust = vec3(0.0), swept = vec3(0.0);
+  bool rim = false;                                   // where sand meets grass
   if (uStyle > 0.5) {
     vec2 f_ = (p - uFieldBox.xy) * uFieldBox.zw;
     bool strip = laid >= 10 && laid <= 17;
     if (uStreets > 0.5 && all(equal(f_, clamp(f_, 0.002, 0.998)))) {
       vec4 F = texture(uField, f_);
       kerb_ = F.b * 8.0 - 4.0; trail = F.a * 8.0 - 4.0; sandy = smoothstep(0.7, 0.95, F.r); worn = smoothstep(0.50, 0.66, F.r + (noise(p * 1.7) - 0.5) * 0.12) * (1.0 - sandy);
+      if (F.r > 0.24 && F.r < 0.99 && max(kerb_, trail) < -0.3 && (laid <= 9 || laid == 19)) {      // the map goes from one to the other within a step: tongues of sand and tufts, not a band of bare earth
+        vec2 e = vec2(2.2, 0.0);
+        rim = max(max(texture(uField, f_ + e.xy * uFieldBox.zw).r, texture(uField, f_ - e.xy * uFieldBox.zw).r), max(texture(uField, f_ + e.yx * uFieldBox.zw).r, texture(uField, f_ - e.yx * uFieldBox.zw).r)) > 0.985;
+        if (rim) { sandy = step(0.58, F.r + (noise(p * 0.8) - 0.5) * 0.42 + (noise(p * 5.1) - 0.5) * 0.40 * (1.0 - far)); worn = 0.0; }
+      }
     } else if (strip) { float in_ = WIDE[laid - 10] - abs(vUV.x); if (laid == 10) trail = in_; else kerb_ = in_; }
     if (abs(max(kerb_, trail)) < 1.2) {              // the edge itself: ragged, and earth or sand on both sides of it
       float grain = noise(p * 5.3), ragged = ((noise(p * 1.3) - 0.5) * 0.34 + (grain - 0.5) * 0.16) * (1.0 - far);
@@ -1491,6 +1561,7 @@ void main() {
     }
     // what the ground is here goes by that map, not by which strip was drawn: streets meet as one surface
     if (laid < 18 && laid != 8 || laid == 19) kind = kerb_ > 0.0 ? (laid >= 11 && laid <= 17 ? laid : 12) : trail > 0.0 ? 10 : laid == 0 || strip || (uReef.x != 0.0 || !own) && laid == 19 ? (sandy > 0.5 ? 9 : laid == 19 ? 19 : 0) : laid;
+    if (rim && kerb_ <= 0.0 && trail <= 0.0) kind = sandy > 0.5 ? 9 : laid == 9 ? 19 : laid;
     if (uReef.x == 0.0 && (kind == 0 || kind == 19) && out_ > -3.0 && vWorld.y < 2.5) kind = 9;          // between the beach as it was mapped and the water there is sand, not a strip of grass
   }
 
@@ -1739,7 +1810,7 @@ void main() {
       albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
       if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
-      if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
+      if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 || kind == 18 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
       if (!road && kind != 10 && kind != 18) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
       if (kind == 10) albedo = mix(dust, mix(albedo * 0.86, vec3(0.63, 0.57, 0.475) * uSand * (0.84 + 0.32 * noise(p * 1.4)), black * sandy), smoothstep(0.0, 0.35, trail));
       if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
@@ -2608,7 +2679,7 @@ void main() {
   vec2 uv = vNdc * 0.5 + 0.5, away = uv - 0.5;
   vec2 split = away * dot(away, away) * uFringe;                              // none in the middle
   vec3 c = vec3(texture(uSource, uv - split).r, texture(uSource, uv).g, texture(uSource, uv + split).b);
-  c += (texture(uGlow, uv).rgb * 0.6 + texture(uWide, uv).rgb * 0.9) * uBloom;
+  c += (texture(uGlow, uv).rgb * 0.6 + texture(uWide, uv).rgb * 0.9) * uBloom * (1.0 - 0.85 * min(c, 1.0));      // it spills over what is dark: a lit wall does not whiten itself
   c = min(c, 0.72) + 0.28 * (1.0 - exp(-max(c - 0.72, 0.0) / 0.28));          // a soft shoulder instead of clipping
   c = mix(c, c * c * (3.0 - 2.0 * c), uCurve);                                // and a toe
   c = texture(uLook, c * (float(LUT_SIZE - 1) / float(LUT_SIZE)) + 0.5 / float(LUT_SIZE)).rgb;

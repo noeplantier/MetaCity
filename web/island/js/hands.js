@@ -144,7 +144,7 @@ const sides = (c, at, half, point = [0, -0.18, 1], k = 1) => [LEFT, RIGHT].map(s
 const ENDS = [[0, 1], [0, -1]], SIDES = [...ENDS, [1, 0], [-1, 0]];
 export const FINDS = {
   parcel: { two: 0.193, up: 0.1, gap: 0.46, light: true, from: ENDS }, canang: { two: 0.088, up: 0.03, gap: 0.46, light: true, from: SIDES }, driftwood: { two: 0.37, up: 0.05, gap: 0.44, light: true, from: ENDS }, basket: { round: 0.0165, up: 0.68, gap: 0.46, light: true }, cable: { up: 0.035, gap: 0.46, light: true },
-  offering: { two: 0.292, up: 0.34, gap: 0.46 }, board: { two: 0.238, up: 1.12, gap: 0.42, from: ENDS, sea: true }, sluice: { flat: true, up: 1.105, gap: 0.46, from: [[0.2, -1]] }, bucket: { up: 0.3, gap: 0.5, aside: 0.42 }, jukung: { two: 0.085, up: 0.95, gap: 4.02, deep: 3.6, from: [[0, 1]], hull: [0.42, 3.7], span: [2.3, 3.7], sea: true },
+  offering: { two: 0.292, up: 0.34, gap: 0.46 }, board: { two: 0.238, up: 1.12, gap: 0.42, from: ENDS, sea: true }, sluice: { flat: true, up: 1.105, gap: 0.46, from: [[0.2, -1]] }, bucket: { up: 0.3, gap: 0.5, aside: 0.42 }, koper: { up: 0.63, gap: 0.5, aside: 0.42 }, jukung: { two: 0.085, up: 0.95, gap: 4.02, deep: 3.6, from: [[0, 1]], hull: [0.42, 3.7], span: [2.3, 3.7], sea: true },
 };
 
 const SCREEN = { read: [-0.15, 0.63, 0.33, 0.34], photo: [-0.12, 0.22, 0.32, 0.14] };      // a phone: to the right, down (radians), how far, how it leans

@@ -123,6 +123,12 @@ const SHAPES = {
     tuft(o, 0.3, 1.12, 0.28, 0.24, 0.3, 0.16, 4);
   },
   plinth(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, FOOT); },             // a unit box: the foot of a house
+  rock(o) {                                                    // one stone of a breakwater, a metre and a half across, its corners knocked off
+    const ring = (y, r, n) => Array.from({ length: 7 }, (_, k) => { const a = (k + n * 0.4) / 7 * Math.PI * 2, w = r * (1 + 0.16 * Math.sin(k * 2.3 + n) + 0.1 * Math.sin(k * 4.1)); return [Math.cos(a) * w, y + 0.07 * Math.sin(k * 1.9 + n * 2), Math.sin(a) * w * 0.8]; });
+    const rows = [ring(-0.25, 0.72, 0), ring(0.36, 0.82, 1), ring(0.82, 0.5, 2)], heart = [0, 0.3, 0], top = [0.05, 0.96, -0.03];
+    for (let i = 0; i < 2; i++) for (let k = 0; k < 7; k++) { const n = (k + 1) % 7; outward(o, [rows[i][k], rows[i][n], rows[i + 1][n]], heart, SHADE); outward(o, [rows[i][k], rows[i + 1][n], rows[i + 1][k]], heart, SHADE); }
+    for (let k = 0; k < 7; k++) outward(o, [rows[2][k], rows[2][(k + 1) % 7], top], heart, SHADE);
+  },
   slab(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, SLAB); },               // a unit box in pale stone
   ridge(o) { brick(o, -0.5, 0.5, 0, 1, -0.5, 0.5, RIDGE); },             // a unit box in black thatch
   post(o) { brick(o, -0.08, 0.08, 0, 1, -0.08, 0.08, TEAK); },           // a metre high
