@@ -3,6 +3,7 @@
 
 import { Water } from './water.js';
 import { getLookProfile } from './look.js';
+import { ahead as onward } from './priority.js';
 
 export const KINDS = ['car', 'suv', 'van', 'taxi', 'decker', 'bus', 'scooter', 'person', 'walker', 'train', 'boat', 'lamp'];
 const PERSON = KINDS.indexOf('person'), WALKER = KINDS.indexOf('walker'), SCOOTER = KINDS.indexOf('scooter');       // road vehicles come before
@@ -546,8 +547,19 @@ export class Traffic {
     const rx = this.walker.x - item.px, rz = this.walker.z - item.pz;
     if (!(Math.abs(rx) < 32 && Math.abs(rz) < 32)) return Infinity;
     const long = LENGTH[item.kind], ahead = rx * item.hx + rz * item.hz - long / 2, off = Math.abs(rz * item.hx - rx * item.hz);
-    if (ahead < -long || off > GIRTH[item.kind] + 0.45) return Infinity;
-    return Math.sqrt(2 * 3.4 * Math.max(0, ahead - 1.2));
+    if (ahead < -long) return Infinity;
+    const wide = GIRTH[item.kind] + 0.45, stop = free => Math.sqrt(2 * 3.4 * Math.max(0, free - 1.2));
+    if (off <= wide) return stop(ahead);
+    // not straight ahead, but the street may turn that way
+    const most = item.path ? Math.min(28, item.speed * item.speed / 5 + long / 2 + 5) : 0;
+    let slow = Infinity;
+    for (let far = Math.max(long / 2, Math.hypot(rx, rz) - wide); far < most; far += wide) {      // no way is shorter than the straight line
+      const p = onward(item, far, item.off || 0); if (!p) break;
+      const gap = Math.hypot(this.walker.x - p.x, this.walker.z - p.z);
+      if (gap < wide + 0.15) return stop(far - long / 2);
+      if (gap < wide + 1 && p.hx * item.hx + p.hz * item.hz < 0.985) slow = Math.min(slow, Math.max(4, stop(far - long / 2)));      // past somebody just where the street turns: slowly
+    }
+    return slow;
   }
 
   /// The speed the signals ahead allow: brake for red, and for amber unless it is too late to stop.

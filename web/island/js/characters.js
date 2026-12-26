@@ -1027,7 +1027,7 @@ export function npcBody(look, mobile, fine = false) {
   }
   wear.shoes = !!look.shoes;
   const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium);
-  return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape, traits: look.traits }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
+  return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape, traits: look.traits, visitor: look.visitor, roots: look.roots }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
     ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
 }
 
@@ -1469,7 +1469,7 @@ layout(location = 4) in vec2 aUv;
 uniform mat4 uViewProj, uBones[13];
 uniform vec4 uExpr;     // talk, smile, surprise, blink
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
-uniform vec4 uFace;     // how far this face is from the one the numbers below were written for: x unused, y and z at the eyes, w the mouth's height
+uniform vec4 uFace;     // how far this face is from the one the numbers below were written for: x, y and z at the eyes, w the mouth's height
 uniform float uFloor;   // the ground under the figure
 uniform vec3 uToes;     // how far the toes of the left and the right foot bend up from the ball; how wide the skeleton is, 0 for a beast's
 /// A foot rolls over its ball: the toes stay on the ground while the heel lifts.
@@ -1545,7 +1545,7 @@ vec4 dressed(mat4 m, vec3 pos) {
 }
 `;
 const CREW_VS = SKINNED + `
-uniform vec4 uPaint[9]; // the head of the one played (features.js, paintOf)
+uniform vec4 uPaint[10]; // the head of the one played (features.js, paintOf)
 uniform vec4 uCrown;    // where their hair springs from; w: -1 when it is gathered there
 out vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 out vec2 vUv;
@@ -1565,21 +1565,22 @@ void main() {
     } else if (m == 9) {                                                // eyebrow lift on surprise/talk
       pos.y += (surprise * 0.0065 + talk * 0.0025 * sin(uMove.z * 3.7)) * smoothstep(0.06, 0.09, aPos.z - uFace.z);
     } else if (aPos.z - uFace.z > 0.065) {
-      float human = step(0.001, abs(uFace.y)), my = aPos.y - uFace.w;
-      float lipZone = smoothstep(0.025, 0.0, abs(aPos.x)) * smoothstep(1.560, 1.542, my) * smoothstep(1.515, 1.530, my);
+      float human = step(0.001, abs(uFace.y)), side = aPos.x / (0.0255 * max(uPaint[9].x, 0.5)), my = aPos.y - uFace.w - human * uPaint[9].w * min(side * side, 1.2);
+      float lipZone = human > 0.5 ? smoothstep(0.03, 0.009, abs(aPos.x) - 0.7 * max(0.0, 1.541 - my)) * smoothstep(1.482, 1.512, my)      // the lower lip keeps its bow: the jaw goes down as a whole, wider towards the chin
+        : smoothstep(0.025, 0.0, abs(aPos.x)) * smoothstep(1.560, 1.542, my) * smoothstep(1.515, 1.530, my);
       float visemeOpen = talk * (0.45 + 0.55 * abs(sin(uMove.z * 9.5 + sin(uMove.z * 4.1) * 1.4)));
-      float lowerJaw = mix(smoothstep(1.547, 1.534, my), smoothstep(1.5466, 1.5450, my), human);   // a mesh with real lips parts where they meet
-      pos.y -= lowerJaw * lipZone * (visemeOpen * 0.0095 + surprise * 0.006);
+      float lowerJaw = mix(smoothstep(1.547, 1.534, my), smoothstep(1.5466, 1.5450, my - aNormal.y * 0.0022), human);   // a mesh with real lips parts where they meet: the edge that faces up is the lower one's
+      pos.y -= lowerJaw * lipZone * (visemeOpen * mix(0.0095, 0.0072, human) + surprise * 0.006);
       pos.z += lowerJaw * lipZone * visemeOpen * 0.0022;
       float corner = smoothstep(0.008, 0.024, abs(aPos.x)) * smoothstep(0.022, 0.0, abs(my - 1.546));
       pos.y += corner * smile * 0.0038;                                 // gentle warm smile lift
       pos.x += sign(aPos.x) * corner * (smile * 0.0018 - visemeOpen * 0.0015);
       if (human > 0.5 && blink > 0.0) {                                 // its own upper lid (and lashes) slides down over the eyeball
-        vec2 e = vec2(abs(aPos.x) - 0.0305, aPos.y - 1.607 - uFace.y);
+        float R = uPaint[9].z / 0.0118; vec2 e = vec2(abs(aPos.x) - 0.0305 - uFace.x, aPos.y - 1.607 - uFace.y) / R;
         float lid = blink * smoothstep(0.021, 0.013, abs(e.x)) * smoothstep(0.0135, 0.0065, e.y) * smoothstep(-0.0015, 0.0015, e.y);
         float y = mix(e.y, -0.0045 + e.y * 0.3, lid), r2 = 0.0128 * 0.0128 - e.x * e.x - y * y;
-        pos.y += y - e.y;
-        pos.z = mix(pos.z, max(pos.z, 0.079 + uFace.z + sqrt(max(r2, 0.0))), lid);
+        pos.y += (y - e.y) * R;
+        pos.z = mix(pos.z, max(pos.z, 0.079 + uFace.z + R * sqrt(max(r2, 0.0))), lid);
       }
     }
   }
@@ -1612,13 +1613,15 @@ float hairline(vec3 p) {                                              // metres 
 float beardAt(vec3 p) {                                               // 0 to 1: along the jaw, over the lip, round the chin
   float ax = abs(p.x), dy = p.y - uPaint[4].x;
   if (uPaint[2].y < 0.0) {                                            // a moustache: over the lip, down past the corners of the mouth
-    float low = uPaint[4].y * (1.0 - ax / 0.034) + 0.0005 - 0.021 * smoothstep(0.02, 0.034, ax), top = uPaint[4].y + 0.0105 - 0.006 * smoothstep(0.008, 0.036, ax) - 0.0035 * smoothstep(0.005, 0.0, ax);
-    return smoothstep(low - 0.0012, low + 0.0018, dy) * smoothstep(top + 0.0015, top - 0.0015, dy) * smoothstep(0.041, 0.037, ax) * smoothstep(uPaint[4].w - 0.045, uPaint[4].w - 0.03, p.z);
+    float full = step(uPaint[2].y, -0.8), reach = mix(0.029, 0.041, full);      // a thin one ends with the lip
+    dy -= uPaint[9].w * min(ax * ax / 0.00065, 1.2);
+    float low = uPaint[4].y * (1.0 - ax / 0.034) + 0.0005 - 0.021 * full * smoothstep(0.02, 0.034, ax), top = uPaint[4].y + mix(0.0072, 0.0105, full) - 0.006 * smoothstep(0.008, 0.036, ax) - 0.0035 * smoothstep(0.005, 0.0, ax);
+    return smoothstep(low - 0.0012, low + 0.0018, dy) * smoothstep(top + 0.0015, top - 0.0015, dy) * smoothstep(reach, reach - 0.004, ax) * smoothstep(uPaint[4].w - 0.045, uPaint[4].w - 0.03, p.z);
   }
-  float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), edge = ax < 0.026 ? 0.0215 : mix(0.001, 0.002, dense) + (ax - 0.026) * mix(0.62, 0.88, dense), side = uPaint[8].y + 0.012;
+  float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), edge = mix(0.0215, mix(0.001, 0.002, dense) + max(0.0, ax - 0.026) * mix(0.62, 0.88, dense), smoothstep(0.022, 0.033, ax)), side = uPaint[8].y + 0.012;
   if (dense > 0.0 && ax > 0.026) edge = min(edge, 0.037 - 0.4 * max(0.0, p.z - side));
   float jaw = mix(-0.02, -0.05, clamp((p.z - side) / (uPaint[4].w - 0.018 - side), 0.0, 1.0));      // a short one stops under the jaw, which goes up from the chin to the ear
-  float in_ = smoothstep(-0.006, mix(0.022, 0.008, dense), edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * mix(smoothstep(jaw - 0.016, jaw + 0.01, dy), smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1), dense) * smoothstep(side - 0.004, side + mix(0.024, 0.014, dense), p.z);
+  float in_ = smoothstep(-0.006, mix(mix(0.006, 0.022, smoothstep(0.022, 0.036, ax)), 0.008, dense), edge - dy + 0.005 * (noise(p.xy * 260.0) - 0.5)) * mix(smoothstep(jaw - 0.016, jaw + 0.01, dy), smoothstep(-0.066, -0.04, dy + (0.074 - ax) * 0.1), dense) * smoothstep(side - 0.004, side + mix(0.024, 0.014, dense), p.z);
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
@@ -1667,7 +1670,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   }
   // the shadow of the roots under the hair, so that a hairline has no edge
   float roots = smoothstep(-0.009, 0.008, hairline(p) + (noise(p.xy * 300.0 + p.z * 200.0) - 0.5) * 0.008);
-  c = mix(c, hair * 0.55, roots * 0.85);
+  c = mix(c, hair * mix(0.55, 0.8, smoothstep(0.15, 0.45, hair.g)), roots * 0.85);
   // brows: short hairs, upright by the nose and lying down towards the temple
   float t = (q.x - uPaint[1].x) / uPaint[2].x;
   if (t > -0.12 && t < 1.12 && ahead > 0.0) {
@@ -1680,7 +1683,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     c = mix(c, hair * 0.5, clamp(body * (0.35 + 0.75 * strand), 0.0, 1.0) * uPaint[0].w * ahead);
   }
   // lips: a bow above, fuller below, creased across, soft at the edge
-  float my = p.y - uPaint[4].x, u = q.x / 0.0255;
+  float u = q.x / (0.0255 * uPaint[9].x), my = p.y - uPaint[4].x - uPaint[9].w * min(u * u, 1.2);
   if (u < 1.1 && abs(my) < 0.026 && p.z > uPaint[4].w - 0.034) {
     float open = sqrt(max(0.0, 1.0 - u * u)), bow = open * (0.8 + 0.2 * smoothstep(0.02, 0.3, u)) * (1.0 - 0.1 * smoothstep(0.5, 1.0, u));
     float d = my > 0.0 ? uPaint[4].y * bow - my : uPaint[4].z * pow(open, 0.8) + my;
@@ -1815,7 +1818,7 @@ in vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 in vec2 vUv;
 in float vMat, vLift;
 uniform highp sampler2DArray uHeroTex;
-uniform vec4 uPaint[9], uCrown;
+uniform vec4 uPaint[10], uCrown;
 uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
@@ -1963,16 +1966,29 @@ void main() {
     float nose = smoothstep(0.025, 0.0, abs(fp.x)) * smoothstep(0.078, 0.106, fp.z) * smoothstep(1.56, 1.59, fp.y) * smoothstep(1.64, 1.61, fp.y);
     float brow = smoothstep(0.055, 0.0, abs(fp.x)) * smoothstep(0.06, 0.09, fp.z) * smoothstep(1.62, 1.645, fp.y) * smoothstep(1.67, 1.65, fp.y);
     oil = clamp(nose + brow * 0.75, 0.0, 1.0);
-    rough = mix(0.55 + 0.1 * sk.b, 0.38, oil);
-    specStr = mix(0.05, 0.1, oil);
+    rough = mix(0.55 + 0.1 * sk.b, human ? 0.46 : 0.38, oil);
+    specStr = mix(0.05, human ? 0.065 : 0.1, oil);
     if (human && m == 1) {
       float lip = 0.0;
       albedo = face(albedo, vLocal, lip);
       if (crease > 0.004) N = bump(N, vWorld, -crease * 0.0011);
-      rough = mix(rough, 0.36, lip); specStr = mix(specStr, 0.1, lip) * smoothstep(0.3, 0.7, hollow);
+      rough = mix(rough, 0.42, lip); specStr = mix(specStr, 0.07, lip) * smoothstep(0.3, 0.7, hollow);
+      if (vLocal.y < 1.51) {                                          // below the neck: blood nearer the surface at the joints, the sun on the shoulders and forearms, small marks
+        vec2 at = vec2(atan(vLocal.x, vLocal.z) * 0.3, vLocal.y); vec3 plain = albedo;
+        float mottled = noise(at * 34.0) * 0.6 + noise(at * 90.0) * 0.4, sun = max(smoothstep(1.3, 1.44, vLocal.y) * clamp(vLocalN.y + 0.35, 0.0, 1.0), smoothstep(0.17, 0.23, abs(vLocal.x)) * 0.7);
+        albedo *= mix(vec3(1.03, 1.02, 1.02), vec3(0.97, 0.93, 0.91), mottled);
+        albedo *= mix(vec3(1.0), vec3(0.94, 0.85, 0.79), sun);
+        vec2 mark = at / 0.021, id = floor(mark);
+        albedo *= 1.0 - 0.3 * step(0.94, hash21(id + 7.0)) * smoothstep(0.075, 0.03, length(fract(mark) - 0.25 - 0.5 * vec2(hash21(id), hash21(id + 4.0))));
+        albedo = mix(plain, albedo, smoothstep(1.51, 1.4, vLocal.y)); rough += 0.06 * (mottled - 0.5);
+      }
     }
   } else if (m == 17) {                                               // lacquer: a helmet
     rough = 0.2; specStr = 0.16;
+  } else if (m == 11 && human) {                                      // behind the lips: the dark of the mouth, and the edge of the upper teeth
+    float u = vLocal.x / (0.0255 * uPaint[9].x), tooth = smoothstep(-0.0006, 0.0, vLocal.y - uPaint[4].x - uPaint[9].w * min(u * u, 1.2)) * smoothstep(0.0195, 0.0155, abs(vLocal.x));
+    albedo = mix(vec3(0.3, 0.1, 0.09), vec3(0.8, 0.76, 0.68) * (1.0 - 0.3 * smoothstep(0.4, 0.5, abs(fract(vLocal.x / 0.0078) - 0.5))), tooth);
+    hollow = mix(0.12, 0.6, tooth); rough = 0.5;
   } else if (m == 11 && hero) {                                       // hydrated lips
     rough = 0.28; specStr = 0.14;
   }
@@ -2220,7 +2236,7 @@ export class Crew {
   /// A person's one body, made in a worker (tailor.js) the first time it is wanted up close. Until it comes the last one
   /// they had is kept, or the simple figure. Without the human meshes, the older sculpt of body.js takes their place.
   bodyFor(id, look, mobile, away = 0, gap = away) {
-    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch])].join();
+    const key = id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots])].join();
     if (away && this.far.has(key)) return this.far.get(key);   // another outfit, another body
     if (!this.bodies.has(key)) { const w = this.wants.get(key); if (!w || gap < w.gap) this.wants.set(key, { away, gap, id, look, mobile }); }
     return away ? null : this.bodies.get(key) || this.last.get(id) || this.far.get(key) || null;       // one's own lighter self until it is made again
@@ -2346,7 +2362,7 @@ export class Crew {
         a.grip = [(l[0] + r[0]) / 2, ground, (l[2] + r[2]) / 2];
       }
       if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; const lean = fingers ? m.hands.grip : NO_GRIP; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr, lean[31])), of(4, wrist(PALM, 1, want.wl, want.hl, lean[15]))]; a.palm.tip = want.tip; a.palm.ground = ground; }
-      const face = m0 ? [0, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
+      const face = m0 ? [m0.eyes[0][0] - 0.0305, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
       this.list.push({
         id: dress, person: true, hero, mobile, data, ground, near, shade, light: away > (a.npc?.stranger ? (mobile ? 3 : 6.5) : mobile ? 7 : 10),
         expr: [talk, smile, surprise, blink],

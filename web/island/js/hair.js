@@ -12,9 +12,9 @@ const unit = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l); }
 /// How each is cut, in metres: on top, at the sides, at the nape; how much it stands up rather than lies down, how
 /// uneven it is; `pole` is where it all springs from (a crown at the back, a parting) or, `gathered`, where it goes.
 export const CUTS = {
-  komang: { top: 0.021, side: 0.0055, nape: 0.004, stand: 0.62, messy: 0.35, pole: [0.12, 0.82, -0.56] },
-  rafi: { top: 0.032, side: 0.009, nape: 0.006, stand: 0.5, messy: 0.5, pole: [0.42, 0.86, -0.28] },
-  jake: { top: 0.04, side: 0.02, nape: 0.02, stand: 0.42, messy: 0.95, pole: [-0.2, 0.9, -0.38] },
+  komang: { top: 0.026, side: 0.007, nape: 0.005, stand: 0.72, messy: 0.45, pole: [0.12, 0.82, -0.56] },
+  rafi: { top: 0.042, side: 0.0032, nape: 0.0026, stand: 0.42, messy: 0.4, pole: [0.56, 0.72, -0.4] },
+  jake: { top: 0.046, side: 0.024, nape: 0.03, stand: 0.42, messy: 0.8, pole: [0.5, 0.62, 0.6] },
   kadek: { top: 0.024, side: 0.014, nape: 0.008, stand: 0.62, messy: 0.12, pole: [0, 0.62, -0.78], gathered: true },
   lea: { top: 0.012, side: 0.01, nape: 0.01, stand: 0.4, messy: 0.2, pole: [0.13, 0.6, 0.79] },
 };

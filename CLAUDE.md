@@ -76,10 +76,15 @@
   when the ground in view is drawn (a second field map left on unit 12 once turned Sanur's sea brown). No `gl.getParameter` or
   `getError` in a frame: each waits for the graphics card.
 - Suite: `node tools/story-bali.mjs` (out of a town, ground after ground, a car, a reload, the map, the sea, another town).
-- The five people one may play: `cast.js` (who, colours, outfits), `features.js` (each one's face as pushes on a shared
-  MakeHuman build, and the numbers the shader paints skin, brows, lips, beard and freckles with), `hair.js` (hair as
+- The five people one may play: `cast.js` (who, colours, outfits, height and build), `features.js` (each one's face, and the
+  numbers the shader paints skin, brows, lips, beard and freckles with: `uPaint`, ten vec4), `hair.js` (hair as
   layers grown from their own scalp), `human.js` (clothes) and `headwear.js`. The hairline is written twice, in
   `hair.js` and in the shader (`HEAD_GLSL`, `characters.js`): a unit test keeps the two alike.
+- Faces are given in millimetres (`measuresOf`, `features.js`: between the eyes, nose, mouth, chin, cheeks, jaw), not as pushes:
+  `mold.js` borrows eyes, nose, mouth, jaw and cheeks from the heads of the other builds, then brings the head to those
+  measures. A stranger's come from their name, within what real faces have; words of a town's file (`traits`) come on top.
+  `ROOTS` is where somebody from afar comes from. A unit test refuses two alike and measures out of the ordinary.
+  Behind the lips is a wall of its own (material 11, `human.js`) with the dark of the mouth and the teeth.
 - The neighbours have the same bodies as the five: `tailor.js` makes each in a worker, with a second, lighter list of
   triangles over the same points (`few`) for distance and shadows. Check it in a close picture: a face shows holes first.
 - Who the people without a name are is in `web/island/js/looks.js`: `KIN` lists the kinds of people one meets in Bali (what they

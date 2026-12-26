@@ -118,7 +118,7 @@ export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }, bod
   // where the skin or the cloth is, read from the body itself: the furthest forward at (x, y), the furthest out at (y, z)
   const surface = (axis, keep) => { let far = -1; for (let i = 0; i < body.length; i += 13) if (keep(body[i], body[i + 1], body[i + 2], body[i + 9]) && body[i + axis] > far) far = body[i + axis]; return far; };
   if (look.glasses) {
-    const [x0, ey, ez] = meta.eyes[0], big = look.glasses === 'round', dark = look.glasses === 'dark', ex = x0 + (big ? 0.0045 : 0.002), rx = big ? 0.0322 : 0.0272, ry = big ? 0.0305 : 0.0215, frame = hex(look.frame || (dark ? '#15130f' : '#1d1a18')), fat = big ? 0.0034 : 0.0021;
+    const [x0, ey, ez] = meta.eyes[0], big = look.glasses === 'round', dark = look.glasses === 'dark', fine = !big && !dark, ex = x0 + (big ? 0.0045 : fine ? 0.0012 : 0.002), rx = big ? 0.0322 : fine ? 0.0242 : 0.0272, ry = big ? 0.0305 : fine ? 0.0188 : 0.0215, frame = hex(look.frame || (dark ? '#15130f' : '#1d1a18')), fat = big ? 0.0034 : fine ? 0.00125 : 0.0021;
     const ahead = Math.max(ez + meta.eyeR + 0.0125, surface(2, (x, y) => Math.abs(Math.abs(x) - ex) < 0.02 && y > ey - ry - 0.004 && y < ey + ry) + 0.0035), z = x => ahead - 2.4 * Math.max(0, Math.abs(x) - 0.012) ** 2, cy = ey - (big ? 0.0035 : 0.002);
     const ear = meta.ear || [0.09, ey, C[2]];
     for (const side of [1, -1]) {
