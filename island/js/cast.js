@@ -5,17 +5,23 @@
 
 export const CAST_KEY = 'mc-story-cast', CLOSET_KEY = 'mc-story-closet';
 
-/// The five: their build, skin and hair, and what they first wear.
+/// The five: their build, skin and hair, how they carry themselves (looks.js, manner), and what they first wear. Their faces are
+/// in features.js. No two are of the same height, build, skin and hair.
 export const HEROES = [
-  { id: 'komang', name: 'Komang', from: 'Balinais, né à Canggu', body: 'man', skin: 'warm', hair: 'short', hairColor: '#1e1511', eyes: '#3b2314', beard: 'stubble', tall: 1, style: 'adat' },
-  { id: 'kadek', name: 'Kadek', from: 'Balinaise, d’un village près d’Ubud', body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', eyes: '#2e1d12', tall: 0.95, slim: 0.95, style: 'adat' },
-  { id: 'rafi', name: 'Rafi', from: 'Javanais, venu de Surabaya pour travailler', body: 'man', skin: 'medium', hair: 'short', hairColor: '#120d0a', eyes: '#2a1a10', beard: 'stubble', tall: 0.97, slim: 0.94, style: 'ojek' },
-  { id: 'lea', visitor: true, name: 'Léa', from: 'Française, nomade numérique', body: 'woman', skin: 'light', hair: 'long', hairColor: '#4f3727', eyes: '#5d6b3c', tall: 0.97, slim: 0.92, style: 'nomade' },
-  { id: 'jake', visitor: true, name: 'Jake', from: 'Australien, venu pour les vagues', body: 'man', skin: 'tan', hair: 'short', hairColor: '#8a7354', eyes: '#4f6f86', beard: 'full', tall: 1.03, style: 'surf' },
+  { id: 'komang', name: 'Komang', from: 'Balinais, né à Canggu', body: 'man', skin: 'warm', hair: 'short', hairColor: '#1e1511', eyes: '#3b2314', beard: 'stubble', tall: 0.985, slim: 1.03, shape: { muscle: 0.5, fat: 0.12 }, style: 'adat',
+    manner: { sway: 0.95, toes: 0.03, hold: 0.025, chin: 0, lean: 0, beat: 0.9, phase: 0, rest: 'hips', often: 0.4, step: 1 } },
+  { id: 'kadek', name: 'Kadek', from: 'Balinaise, d’un village près d’Ubud', body: 'woman', skin: 'medium', hair: 'bun', hairColor: '#17100d', eyes: '#2e1d12', tall: 0.93, slim: 0.93, shape: { muscle: 0.05, fat: -0.12 }, style: 'adat',
+    manner: { sway: 1.15, toes: 0, hold: 0, chin: -0.035, lean: 0, beat: 0.8, phase: 1.3, rest: 'clasp', often: 0.5, step: 0.96 } },
+  { id: 'rafi', name: 'Rafi', from: 'Javanais, venu de Surabaya pour travailler', body: 'man', skin: 'brown', hair: 'short', hairColor: '#120d0a', eyes: '#2a1a10', tall: 1, slim: 0.92, shape: { muscle: -0.1, fat: -0.55 }, style: 'ojek',
+    manner: { sway: 0.8, toes: 0.06, hold: 0, chin: 0.03, lean: 0.02, beat: 1.25, phase: 2.6, rest: 'fold', often: 0.45, step: 1.05 } },
+  { id: 'lea', visitor: true, name: 'Léa', from: 'Française, nomade numérique', body: 'woman', skin: 'light', hair: 'long', hairColor: '#6b432b', eyes: '#5d6b3c', tall: 0.98, slim: 0.94, shape: { muscle: 0, fat: 0.12 }, style: 'nomade',
+    manner: { sway: 1.05, toes: 0.02, hold: 0, chin: 0, lean: 0.01, beat: 1.1, phase: 3.9, rest: 'hip', often: 0.5, step: 1.04 } },
+  { id: 'jake', visitor: true, name: 'Jake', from: 'Australien, venu pour les vagues', body: 'man', skin: 'tan', hair: 'wavy', hairColor: '#80663f', eyes: '#4f6f86', beard: 'full', tall: 1.05, slim: 1.04, shape: { muscle: 0.8, fat: -0.15 }, style: 'surf',
+    manner: { sway: 1.2, toes: 0.08, hold: 0.045, chin: -0.02, lean: 0, beat: 0.8, phase: 5.1, rest: 'hips', often: 0.35, step: 1.06 } },
 ];
 
 /// Skin tones of the five, warmer and more varied than the town's three.
-export const HERO_SKINS = { warm: '#ab7554', medium: '#c08a66', light: '#e3b99e', tan: '#cd9f80' };
+export const HERO_SKINS = { warm: '#a26b4a', brown: '#8d5d41', medium: '#c08a66', light: '#e3b99e', tan: '#cd9f80' };
 
 /// What one may wear. `local` outfits are the island's own; `visitor` ones are those of people passing through.
 /// A woman's variant (`her`) replaces what differs.
@@ -103,8 +109,8 @@ export function outfit(c) {
   return {
     ...tone,
     pattern: tone.pattern || null,
-    body: hero.body, skinHex: HERO_SKINS[hero.skin], skin: hero.skin === 'light' ? 'light' : hero.skin === 'warm' ? 'deep' : 'medium',
-    hair: hero.hair, hairColor: hero.hairColor, eyes: hero.eyes, beard: hero.beard || null, visitor: !!hero.visitor, tall: hero.tall, slim: hero.slim || 1,
+    body: hero.body, skinHex: HERO_SKINS[hero.skin], skin: hero.skin === 'light' ? 'light' : hero.skin === 'warm' || hero.skin === 'brown' ? 'deep' : 'medium',
+    hair: hero.hair, hairColor: hero.hairColor, eyes: hero.eyes, beard: hero.beard || null, visitor: !!hero.visitor, tall: hero.tall, slim: hero.slim || 1, shape: hero.shape, manner: hero.manner,
     gear: woman && tone.gear === 'udeng' ? null : tone.gear,
     role: 'player', who: hero.id, styleId: style.id,
   };

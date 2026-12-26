@@ -4,13 +4,14 @@
 // from it with their collars, cuffs and hems, in the arrays characters.js's Shape takes (13 floats a vertex: position,
 // normal, colour, material, bone, other bone, its weight). Hair is hair.js, what is worn on the head is headwear.js.
 
-import { earOf, faceOf, hollows, shapeFace } from './features.js';
+import { earOf, hollows, measuresOf } from './features.js';
+import { mold } from './mold.js';
 import { jointed } from './fingers.js';
 import { physique } from './physique.js';
 
 const BASE = new URL('../assets/human/', import.meta.url);
 let shared = null;
-const builds = new Map();
+const builds = new Map(), heads = new Map();
 
 async function bytes(name) {
   const r = await fetch(new URL(name, BASE));
@@ -18,6 +19,7 @@ async function bytes(name) {
   return r.arrayBuffer();
 }
 
+const MOUTH = 11;                                 // what is behind the lips (characters.js)
 /// Which build someone is: their body, and whether they grew up here.
 export const buildOf = look => (look.body === 'woman' ? 'woman-' : 'man-') + (look.visitor ? 'caucasian' : 'asian');
 
@@ -35,8 +37,12 @@ export async function loadHuman(build) {
     return { n, skin, bone, other, weight, index, lash, info };
   })();
   const s = await shared;
-  if (!builds.has(build)) builds.set(build, bytes(build + '.bin').then(b => { const pos = new Int16Array(b); return { pos, ...folded(s, pos) }; }));
-  return { ...s, ...await builds.get(build), meta: s.info.builds[build] };
+  const points = b => { if (!heads.has(b)) heads.set(b, bytes(b + '.bin').then(v => new Int16Array(v))); return heads.get(b); };
+  if (!builds.has(build)) builds.set(build, points(build).then(pos => ({ pos, ...folded(s, pos) })));
+  // a face borrows from the heads of the other ancestry and of the other sex (mold.js); without them it is only its own build's
+  const [sex, race] = build.split('-'), other = async b => ({ pos: await points(b), meta: s.info.builds[b] });
+  const kin = await Promise.all([other(sex + '-' + (race === 'asian' ? 'caucasian' : 'asian')), other((sex === 'man' ? 'woman' : 'man') + '-' + race)]).then(([a, b]) => ({ race: a, sex: b }), () => null);
+  return { ...s, ...await builds.get(build), kin, meta: s.info.builds[build] };
 }
 
 /// Where the skin of a limb folds: the two bones, the height of their joint, how far above and below it the skin turns.
@@ -87,6 +93,19 @@ function normals(P, ...lists) {
 
 const LEGS = new Set([0, 7, 8, 9, 10]), ARMS = new Set([3, 4, 5, 6]);
 
+/// The point of the lid each point of the lashes grows from, found once for a build.
+const lids = new WeakMap();
+function lidOf({ n, skin, bone, pos, meta }) {
+  if (lids.has(pos)) return lids.get(pos);
+  const [ex, ey, ez] = meta.eyes[0].map(v => v * 1e4), near = [], out = new Uint16Array(n - skin);
+  for (let i = 0; i < skin; i++) if (bone[i] === 2 && Math.abs(pos[i * 3 + 1] - ey) < 140 && pos[i * 3 + 2] > ez - 40 && Math.abs(Math.abs(pos[i * 3]) - Math.abs(ex)) < 220) near.push(i);
+  for (let i = skin; i < n; i++) {
+    let least = Infinity;
+    for (const j of near) { const g = (pos[i * 3] - pos[j * 3]) ** 2 + (pos[i * 3 + 1] - pos[j * 3 + 1]) ** 2 + (pos[i * 3 + 2] - pos[j * 3 + 2]) ** 2; if (g < least) { least = g; out[i - skin] = j; } }
+  }
+  lids.set(pos, out); return out;
+}
+
 /// The body dressed: `d` as characters.js npcBody() describes someone (skin, lip, beard, wear: top, pants, wraps), plus
 /// the materials. Returns { vertices, indices, girth(y) → [rx, rz, the middle's z] round hips and legs (for a sarong), meta }.
 export function dressHuman(h, d, { FLAT }) {
@@ -98,15 +117,16 @@ export function dressHuman(h, d, { FLAT }) {
   }
   if (d.look?.shape) physique(P, ns, bone, other, weight, d.look.shape);
   const fingers = jointed(P, ns, bone, index), own = i => (weight[i] ? other[i] : i < ns && fingers ? fingers.slot[i] : 0);      // hands that close (fingers.js): a point tied to one bone says there which finger it is of
-  const meta = { ...h.meta, hand: fingers?.joints || null, ...shapeFace(P, n, isHead, h.meta, faceOf(d.look?.who, d.look?.body === 'woman', d.look?.traits)), ear: earOf(P, ns, isHead) };      // someone's own face
+  const meta = { ...h.meta, hand: fingers?.joints || null, ...mold(P, n, isHead, h.meta, measuresOf(d.look || {}), h.kin), ear: earOf(P, ns, isHead) };      // someone's own face
+  // lashes grow from the lid: short on a man, longer on a woman (as they come they are long enough to look painted on)
+  const roots = lidOf(h); for (let i = ns, long = d.look?.body === 'woman' ? 0.62 : 0.34; i < n; i++) for (let k = 0, r = roots[i - ns]; k < 3; k++) P[i * 3 + k] = P[r * 3 + k] + (P[i * 3 + k] - P[r * 3 + k]) * long;
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.
-  // What is behind the lips is dark.
   const m = meta.mouth, colour = [], near = Array.from({ length: ns }, () => []);
   for (let t = 0; t < index.length; t += 3) for (let j = 0; j < 3; j++) near[index[t + j]].push(index[t + (j + 1) % 3], index[t + (j + 2) % 3]);
   const light = hollows(P, N, near, ns);
-  for (let i = 0; i < ns; i++) { colour.push(d.skin); if (isHead(i) && Math.abs(P[i * 3]) < 0.0225 && Math.abs(P[i * 3 + 1] - m[1]) < 0.006 && P[i * 3 + 2] < m[2] - 0.0125 - (P[i * 3] / 0.02) ** 2 * 0.013 && P[i * 3 + 2] > m[2] - 0.06) light[i] = 0.12; }
+  for (let i = 0; i < ns; i++) colour.push(d.skin);
 
   // What each garment covers, as a field: metres inside its nearest edge, negative outside. An edge falls where the
   // field is zero, wherever that is between two points of the mesh, so hems and necklines are smooth lines.
@@ -270,6 +290,14 @@ export function dressHuman(h, d, { FLAT }) {
   }
   const eyeY = meta.eyes[0][1];                     // the upper lashes only: the lower ones read as kohl at this size
   for (let t = 0; t < lash.length; t += 3) if ((P[lash[t] * 3 + 1] + P[lash[t + 1] * 3 + 1] + P[lash[t + 2] * 3 + 1]) / 3 > eyeY - 0.001) tris.push(skinV(lash[t]), skinV(lash[t + 1]), skinV(lash[t + 2]));
+
+  // Behind the lips the head is hollow: a curved wall there, on which the shader paints the dark of the mouth and the upper
+  // teeth.
+  for (let r = 0, at = out.length / 13; r < 5; r++) for (let q = 0; q < 9; q++) {
+    const x = (q / 4 - 1) * 0.0245 * Math.min(1.08, meta.wide || 1), y = m[1] + 0.0085 - r * 0.0055;
+    out.push(x, y, m[2] - 0.0142 - 17 * x * x, x * 20, 0, Math.sqrt(Math.max(0, 1 - 400 * x * x)), ...d.skin, MOUTH, 2, 2, 0); uvs.push(1, -1);
+    if (r && q) { const p = at + r * 9 + q; tris.push(p, p - 9, p - 1, p - 1, p - 9, p - 10); }
+  }
 
   // The edges: a neckline, a cuff or a hem is a band of its own, a little thicker than the cloth, along a smoothed line.
   const band = (w, test, profile, { width = 0.16, gap = 0, steps = 56, upright = false } = {}) => {
