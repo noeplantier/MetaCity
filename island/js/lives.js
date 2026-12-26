@@ -454,7 +454,8 @@ export class Lives {
   /// Something everyone near hears: heads turn, and after a fall someone comes.
   stir(kind, x, z) {
     const near = this.people.filter(p => Math.hypot(p.b.x - x, p.b.z - z) < 28 && p.id !== this.spoken);
-    for (const p of near) { this.glance(p, { x, z }, 2.5 + this.dice() * 2); p.feel(kind === 'crash' ? -0.05 : -0.12); }
+    for (const p of near) { this.glance(p, { x, z }, 2.5 + this.dice() * 2); p.feel(STIRS[kind] ?? -0.12); }
+    this.story.manners?.heard(kind, x, z);
     if (kind !== 'crash') return null;
     const help = near.filter(p => !(p.seated > 0) && p.act !== 'pray' && !p.load && (this.story.bonds?.regard(p.id) ?? 0) > -30).sort((a, b) => b.soul.temper.warm - a.soul.temper.warm)[0];
     if (!help) return null;
@@ -586,4 +587,6 @@ export class Lives {
     return { place: area?.name || null, doing: walks ? 'marche par là' : told, me: this.now - p.since < 0.2 || walks ? 'Je passe, je vais un peu plus loin' : (p.spot?.acts.includes(p.act) && p.spot.me) || ACTS[p.act].me };
   }
 }
+/// What a thing that happens in the street does to the mood of those who see it; a fight more than the rest.
+const STIRS = { crash: -0.05, row: -0.04, song: 0.1, cheer: 0.07 };
 const GESTURED = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'stretch', 'browse', 'sweep']);

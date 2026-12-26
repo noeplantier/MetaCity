@@ -268,7 +268,14 @@ export const LOCAL = { id: 'local', reply({ said, scene: c }) {
 export function opening(c) {
   const name = c.known && c.me.name ? `, ${c.me.name}` : '', hi = HELLO[c.sky][c.soul.temper.warm > 0.6 ? 1 : 0];
   if (c.regard < -30) return `Ah. C’est toi.${c.rumour ? ` On m’a dit que ${c.rumour[0]}.` : ''}`;
+  if (c.recent === 'strike' || c.recent === 'shove') return 'Reste où tu es. On peut se parler d’ici.';
+  if (c.feels === 'afraid') return 'Doucement… Qu’est-ce que tu me veux ?';
+  if (c.feels === 'cross' || c.feels === 'upset') return 'Quoi, encore ? Tu as quelque chose à me dire ?';
   if (c.hurt) return 'Ça va ? Tu boites !';
+  if (c.recent === 'bump') return `${hi}. Tu regardes devant toi, maintenant ?`;
+  if (c.recent === 'aid' && c.known) return `${hi}${name} ! Je n’ai pas oublié ton coup de main.`;
+  if (c.sang) return `${hi}${name} ! C’était toi, la chanson ? On t’a entendu jusqu’ici.`;
+  if (c.recent === 'dance' && c.known) return `${hi}${name} ! J’ai encore mal aux pieds de notre danse.`;
   if (c.heard) return `${hi} ! Toi, tu dois être ${c.heard.name}. ${c.heard.from} m’a parlé de toi.`;
   if (c.tipsy > 55) return `${hi}… Doucement, doucement. Ça tangue ?`;
   if (c.known && c.level >= 3) return `${hi}${name} ! ${c.mood < -0.35 ? 'Tu tombes bien, j’ai besoin de parler.' : 'Je me demandais quand tu passerais.'}`;

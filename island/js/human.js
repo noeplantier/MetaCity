@@ -114,8 +114,10 @@ export function dressHuman(h, d, { FLAT }) {
   let neckZ = 0, necks = 0;
   for (let i = 0; i < ns; i++) if (Math.abs(P[i * 3 + 1] - 1.47) < 0.012 && Math.abs(P[i * 3]) < 0.07) { neckZ += P[i * 3 + 2]; necks++; }
   neckZ /= necks || 1;
+  // a singlet: wide round the neck, and cut away round the arms, less and less towards the armpit
+  const bare = (i, x, y, z) => (ARMS.has(bone[i]) ? -0.02 : Math.min(y - wear.top.from, Math.hypot(x, (y - 1.485) * 0.86, z - neckZ - 0.012) - 0.11 + 0.02 * clamp((neckZ - z) / 0.05, 0, 1), y < 1.19 ? 1 : 0.148 + (Math.max(0, 1.4 - y) / 0.17) ** 2 * 0.075 - Math.abs(x)));
   if (wear.top) garments.push({ ...wear.top, push: 0.0095, hang: 0.045,
-    field: (i, x, y, z) => bone[i] === 2 || y > 1.52 ? -0.02 : Math.min(wear.top.rib && ARMS.has(bone[i]) ? 1 : y - wear.top.from, Math.hypot(x, (y - (wear.top.rib ? 1.497 : 1.485)) * 0.9, z - neckZ - (wear.top.rib ? 0.006 : 0.012)) - (wear.top.open ? 0.08 : wear.top.rib ? 0.07 : 0.084) + 0.022 * clamp((neckZ - z) / 0.05, 0, 1),
+    field: (i, x, y, z) => bone[i] === 2 || y > 1.52 ? -0.02 : wear.top.armless ? bare(i, x, y, z) : Math.min(wear.top.rib && ARMS.has(bone[i]) ? 1 : y - wear.top.from, Math.hypot(x, (y - (wear.top.rib ? 1.497 : 1.485)) * 0.9, z - neckZ - (wear.top.rib ? 0.006 : 0.012)) - (wear.top.open ? 0.08 : wear.top.rib ? 0.07 : 0.084) + 0.022 * clamp((neckZ - z) / 0.05, 0, 1),
       wear.top.open && z > neckZ ? Math.abs(x) - (y - wear.top.open) * 0.36 : 1, ARMS.has(bone[i]) ? y - (wear.top.sleeve || 1.19) : 1) });
   if (wear.pants) garments.push({ ...wear.pants, push: 0.006, hang: 0.04,
     field: (i, x, y) => ARMS.has(bone[i]) || bone[i] === 2 ? -0.02 : Math.min(y - wear.pants.y0, wear.pants.y1 - y) });
@@ -171,7 +173,7 @@ export function dressHuman(h, d, { FLAT }) {
         S[i * 3] = cx + (S[i * 3] - cx) * g; S[i * 3 + 2] = cz + (S[i * 3 + 2] - cz) * g;
       }
       if (wear.top.rib) for (const i of list) { const f = 1 - 0.055 * ease(wear.top.from + 0.085, wear.top.from + 0.045, S[i * 3 + 1]); S[i * 3] = cx + (S[i * 3] - cx) * f; S[i * 3 + 2] = cz + (S[i * 3 + 2] - cz) * f; }      // gathered into its ribbed hem
-      sleeves(S, has);
+      if (!wear.top.armless) sleeves(S, has);
     } else if (g.y1 === wear.pants?.y1) {            // trouser legs are wider than legs, more and more towards a short hem
       const short = wear.pants.y0 > 0.4, B = 60, A = 24, mid = new Float32Array(B * 3), r = [new Float32Array(B * A), new Float32Array(B * A)];
       for (let i = 0; i < ns; i++) if (LEGS.has(bone[i]) && bone[i] !== 0 && P[i * 3] > 0) { const k = clamp(Math.round(P[i * 3 + 1] / 0.02), 0, B - 1); mid[k * 3] += P[i * 3]; mid[k * 3 + 1] += P[i * 3 + 2]; mid[k * 3 + 2]++; }
@@ -270,24 +272,24 @@ export function dressHuman(h, d, { FLAT }) {
   for (let t = 0; t < lash.length; t += 3) if ((P[lash[t] * 3 + 1] + P[lash[t + 1] * 3 + 1] + P[lash[t + 2] * 3 + 1]) / 3 > eyeY - 0.001) tris.push(skinV(lash[t]), skinV(lash[t + 1]), skinV(lash[t + 2]));
 
   // The edges: a neckline, a cuff or a hem is a band of its own, a little thicker than the cloth, along a smoothed line.
-  const band = (w, test, profile, { width = 0.16, gap = 0, steps = 56 } = {}) => {
-    const pts = [];
+  const band = (w, test, profile, { width = 0.16, gap = 0, steps = 56, upright = false } = {}) => {
+    const pts = [], U = upright ? 1 : 0, H = 1 - U;             // upright: a loop that stands on edge, round an arm
     let cx = 0, cz = 0;
-    for (let i = 0; i < ns; i++) if (!w.on[i] && near[i].some(q => w.on[q]) && test(i, w.S[i * 3], w.S[i * 3 + 1], w.S[i * 3 + 2])) { pts.push(i); cx += w.S[i * 3]; cz += w.S[i * 3 + 2]; }
+    for (let i = 0; i < ns; i++) if (!w.on[i] && near[i].some(q => w.on[q]) && test(i, w.S[i * 3], w.S[i * 3 + 1], w.S[i * 3 + 2])) { pts.push(i); cx += w.S[i * 3 + U]; cz += w.S[i * 3 + 2]; }
     if (pts.length < 6) return;
     cx /= pts.length; cz /= pts.length;
-    const angle = pts.map(i => Math.atan2(w.S[i * 3] - cx, w.S[i * 3 + 2] - cz)), line = [];
+    const angle = pts.map(i => Math.atan2(w.S[i * 3 + U] - cx, w.S[i * 3 + 2] - cz)), line = [];
     for (let q = 0; q < steps; q++) {
       const a = gap + (Math.PI * 2 - gap * 2) * q / (gap ? steps - 1 : steps), sum = [0, 0, 0, 0, 0, 0];
       let all = 1e-9, best = pts[0], least = 9;
       pts.forEach((i, j) => {
         const off = Math.abs(((angle[j] - a) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI), g = Math.exp(-((off / width) ** 2)) + 1e-6;
         all += g; if (off < least) { least = off; best = i; }
-        const x = w.S[i * 3] - cx, z = w.S[i * 3 + 2] - cz;
-        [Math.hypot(x, z), w.S[i * 3 + 1], 0, w.M[i * 3], w.M[i * 3 + 1], w.M[i * 3 + 2]].forEach((v, c) => { sum[c] += v * g; });
+        const x = w.S[i * 3 + U] - cx, z = w.S[i * 3 + 2] - cz;
+        [Math.hypot(x, z), w.S[i * 3 + H], 0, w.M[i * 3], w.M[i * 3 + 1], w.M[i * 3 + 2]].forEach((v, c) => { sum[c] += v * g; });
       });
       const r = sum[0] / all, l = Math.hypot(sum[3], sum[4], sum[5]) || 1;
-      line.push({ a, p: [cx + Math.sin(a) * r, sum[1] / all, cz + Math.cos(a) * r], n: [sum[3] / l, sum[4] / l, sum[5] / l], i: best });
+      line.push({ a, p: upright ? [sum[1] / all, cx + Math.sin(a) * r, cz + Math.cos(a) * r] : [cx + Math.sin(a) * r, sum[1] / all, cz + Math.cos(a) * r], n: [sum[3] / l, sum[4] / l, sum[5] / l], i: best });
     }
     const first = out.length / 13, closed = !gap;
     line.forEach((o, q) => {
@@ -310,14 +312,15 @@ export function dressHuman(h, d, { FLAT }) {
   const crew = wide => a => { const k = Math.round(a / (Math.PI * 2) * 96) % 2, s = k ? 0.8 : 1, d = k ? 0 : 0.0007; return [[0.004, -0.003, 0, 0, 0.55], [0.0062, 0.0008 + d, 0, 0, 0.85 * s], [0.003, 0.0034 + d, 0, 0, s], [-wide * 0.75, 0.0036 + d, 0, 0, s], [-wide, 0.0022, 0, 0, 0.6], [-wide - 0.0022, 0.0004, 0, 0, 0.5]]; };      // a crew neck
   const ribbing = wide => () => [[0.003, -0.002, 0, 0, 0.7], [0.0042, 0.0006, 0, 0, 0.95], [0.0026, 0.0026], [-wide * 0.6, 0.0028], [-wide, 0.0012, 0, 0, 0.85], [-wide - 0.0012, -0.0012, 0, 0, 0.7]];
   if (wear.top) {
-    const w = worn[0], atNeck = (i, x, y, z) => !ARMS.has(bone[i]) && y > (wear.top.open ? wear.top.open - 0.02 : 1.36) && Math.abs(x) < 0.14;
+    const w = worn[0], atNeck = (i, x, y, z) => !ARMS.has(bone[i]) && y > (wear.top.open ? wear.top.open - 0.02 : wear.top.armless ? 1.32 : 1.36) && Math.abs(x) < (wear.top.armless ? 0.128 : 0.14);
     w.sense = 1;
     if (wear.top.collar) band(w, (i, x, y, z) => atNeck(i, x, y, z) && y > 1.4, a => {      // a shirt's: up round the neck, folded over, two points in front
       const point = Math.exp(-(((Math.PI - Math.abs(a - Math.PI)) - 0.42) ** 2) / 0.05);
       return [[0, -0.002, 0, 0, 0.6], [0, 0.001, 0.009, -0.003, 0.7], [0, 0.002, 0.021, -0.005, 0.9], [0, 0.003, 0.0245, -0.001], [0, 0.004, 0.021, 0.004], [0, 0.005, 0.003, 0.009], [0, 0.006, -0.012 - 0.018 * point, 0.013 + 0.006 * point, 0.95], [0, 0.0045, -0.012 - 0.018 * point, 0.011 + 0.006 * point, 0.6]];
     }, { gap: 0.4, width: 0.2 });
     band(w, atNeck, wear.top.rib ? crew(0.0195) : ribbing(wear.top.collar ? 0.005 : 0.0105), { width: wear.top.open ? 0.1 : 0.17, steps: wear.top.rib ? 96 : 72 });
-    for (const side of [1, -1]) band(w, (i, x, y) => ARMS.has(bone[i]) && x * side > 0 && y < (wear.top.sleeve || 1.19) + 0.05, wear.top.rib ? knit(0.052, 40) : ribbing(0.008), { width: 0.45, steps: wear.top.rib ? 40 : 28 });
+    if (wear.top.armless) for (const side of [1, -1]) { w.sense = -side; band(w, (i, x, y) => x * side > 0.128 && y > 1.17, ribbing(0.0085), { width: 0.24, steps: 44, upright: true }); w.sense = 1; }
+    else for (const side of [1, -1]) band(w, (i, x, y) => ARMS.has(bone[i]) && x * side > 0 && y < (wear.top.sleeve || 1.19) + 0.05, wear.top.rib ? knit(0.052, 40) : ribbing(0.008), { width: 0.45, steps: wear.top.rib ? 40 : 28 });
     if (!wraps.length) band(w, (i, x, y) => !ARMS.has(bone[i]) && y < wear.top.from + 0.05, wear.top.rib ? knit(0.055, 120) : ribbing(0.009), { width: 0.2, steps: wear.top.rib ? 120 : 56 });      // tucked in under a sarong
   }
   if (wear.pants) for (const side of [1, -1]) { const w = worn.find(o => o.g.y1 === wear.pants.y1); w.sense = 1; band(w, (i, x, y) => x * side > 0 && y < wear.pants.y0 + 0.05, ribbing(0.012), { width: 0.4, steps: 32 }); }

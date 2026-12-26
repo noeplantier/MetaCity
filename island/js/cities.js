@@ -27,6 +27,7 @@ import { checkFront } from './seafront.js';
 import { checkPromenade } from './promenade.js';
 import { checkPort } from './boats.js';
 import { ACTS } from './lives.js';
+import { checkMoments } from './moments.js';
 
 export const PARTS = ['city', 'places', 'people', 'scene', 'quests'];
 export const folder = id => `data/cities/${id.toLowerCase()}/`;
@@ -118,7 +119,7 @@ const OUTFITS = Object.fromEntries([...WARDROBE, ...SPORTSWEAR].map(w => [w.id, 
 /// What a regular may wear otherwise than their outfit has it; and, for one with `own`, all that makes them known from afar.
 const colour = v => HEX.test(v), one = (...list) => v => list.includes(v), within = (a, b) => v => number(v) && v >= a && v <= b;
 const WEAR = { top: colour, bottom: colour, accent: colour, hairColor: colour, gear: one('cap', 'hat', 'bandana', 'udeng', 'panama', null), old: one(true) };
-const OWN = { ...WEAR, skinHex: colour, eyes: colour, hat: colour, frame: colour, chain: colour, flower: colour, sandals: v => v === 'bare' || HEX.test(v), hair: one('short', 'crop', 'curly', 'wavy', 'afro', 'long', 'bun', 'low'), topKind: one('tee', 'shirt', 'sweat', 'kebaya'), bottomKind: one('shorts', 'trousers', 'sarong'), pattern: one('batik', 'poleng', 'plain'),
+const OWN = { ...WEAR, skinHex: colour, eyes: colour, hat: colour, frame: colour, chain: colour, flower: colour, sandals: v => v === 'bare' || HEX.test(v), hair: one('short', 'crop', 'curly', 'wavy', 'afro', 'long', 'bun', 'low'), topKind: one('tee', 'shirt', 'sweat', 'kebaya', 'singlet'), bottomKind: one('shorts', 'trousers', 'sarong'), pattern: one('batik', 'poleng', 'plain'),
   beard: one('stubble', 'full', 'thick', 'moustache', null), watch: colour, denim: one(true), glasses: one('round', 'dark'), print: one(true), fitted: one(true), sleeve: one('short'), belt: one(true), earrings: colour, brim: within(0.04, 0.12), visitor: one(true, false), tall: within(0.8, 1.12), slim: within(0.8, 1.2), neck: one('open'), shape: v => within(-1, 2.4)(v?.fat ?? 0) && within(-1, 1.5)(v?.muscle ?? 0), traits: v => v && Object.values(v).every(t => number(t) || Array.isArray(t)) };
 /// The trades that have gestures of their own (characters.js), and the parts of the scenery one may drive away (drive.js).
 const GESTURES = ['elder', 'vendor', 'guide', 'youth', 'fisher', 'shaper', 'leader'], LEFT = new Set(['scooter', 'parked_van']);
@@ -139,7 +140,7 @@ export function check(parts, known = null) {
   say(!c || (c.breaks === undefined || c.breaks >= 20 && c.breaks <= 60 && !c.reef && Array.isArray(c.sea)) && (c.river === undefined || c.river >= 4 && c.river <= 40), 'city: waves stand up so many metres out, off a surveyed coast without a reef; a river is so narrow');
   say(city.anchor === undefined || city.anchor.length === 2 && city.anchor.every(number) && Array.isArray(c?.sea), 'city: a quarter on the island’s own ground has the latitude and longitude its places are counted from, and a surveyed coast');
   for (const [kind, rings] of Object.entries(city.laid || {})) say(['sand', 'paved'].includes(kind) && rings.every(r => r.length > 2 && r.every(p => p.length === 2 && p.every(number))), `city: the outlines of the ${kind} laid there`);
-  bad.push(...checkPort(city.port));
+  bad.push(...checkPort(city.port), ...checkMoments(city.moments));
   if (c?.line) say(c.line.length > 1 && c.line.every((p, i) => p.every(number) && (!i || p[0] > c.line[i - 1][0])), 'city: the shoreline runs north to south');
   say(city.of === undefined || text(city.of) && city.of !== city.id && (city.ways || []).some(w => w.to === city.of), 'city: a quarter of another town, with a road to it');
   for (const w of city.ways || []) say(text(w.to) && w.to !== city.id && text(w.name) && text(w.by) && w.km >= 1 && w.km <= 80 && inside(w) && w.r >= 4 && w.r <= 20 && w.there?.length === 3 && w.there.every(number), `city: the road to ${w.to}: a name, by which way, how many kilometres, where it leaves the area and where it comes in there`);

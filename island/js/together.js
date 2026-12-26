@@ -4,6 +4,7 @@
 import { DANCES, beat, danceOf } from './moves.js';
 import { Partner, own } from './counterpart.js';
 import { Scuffle, spared } from './scuffle.js';
+import { Singing } from './song.js';
 import { drink } from './hearts.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
 
@@ -19,7 +20,7 @@ export function willing({ soul, id, regard = 0, mood = 0, evening = false, busy 
 
 export class Together {
   constructor(story, dice = Math.random) {
-    this.story = story; this.dice = dice; this.scuffle = new Scuffle(story, dice); this.leaving = []; this.scuffle.release = (p, how) => this.leaving.push({ p, how, t: 0 }); this.dancing = null; this.aim = [0, 0]; this.close = this.side = 0; this.style = 0; this.open = false; this.drawn = '';
+    this.story = story; this.dice = dice; this.scuffle = new Scuffle(story, dice); this.song = new Singing(story, dice); this.leaving = []; this.scuffle.release = (p, how) => this.leaving.push({ p, how, t: 0 }); this.dancing = null; this.aim = [0, 0]; this.close = this.side = 0; this.style = 0; this.open = false; this.drawn = '';
     const more = $('story-more'), stop = $('story-stop'); if (!more) return;
     const hold = on => e => { if (!this.scuffle.on) return; e.preventDefault(); this.scuffle.shield = on; };
     more.addEventListener('pointerdown', hold(true)); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) more.addEventListener(t, hold(false));
@@ -30,7 +31,7 @@ export class Together {
   /// The one whose body is taken, if any; and the key by which the rest of the game holds them still.
   get partner() { return this.scuffle.now?.p || this.dancing?.with || null; }
   get key() { return this.partner?.key || null; }
-  get busy() { return !!this.partner || !!this.dancing || this.scuffle.busy; }
+  get busy() { return !!this.partner || !!this.dancing || this.scuffle.busy || this.song.on; }
 
   /// Their body: the one they already have, if they were just being let go.
   mate(p) { const id = this.story.folk.person(p).id, i = this.leaving.findIndex(o => o.p.id === id); return i < 0 ? new Partner(this.story, p) : this.leaving.splice(i, 1)[0].p; }
@@ -47,6 +48,7 @@ export class Together {
       if (!off) list.push({ id: 'shove', label: 'Bousculer', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Frapper', hard: true, go: () => this.go(p, 'strike') });
     } else list.push({ id: 'wave', label: 'Faire signe', go: () => this.wave(null) });
     for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Danse : ' + d.name.toLowerCase(), go: () => this.dance(i) });
+    list.push({ id: 'sing', label: 'Chanter', go: () => this.sing() });
     return list;
   }
 
@@ -75,15 +77,18 @@ export class Together {
   }
 
   /// What the main button does and says while one is at something here; null when it is for the others.
-  verb() { return this.scuffle.on ? 'Frapper' : this.scuffle.fallen ? 'Aider à se relever' : this.dancing ? 'Arrêter de danser' : null; }
-  main() { if (this.scuffle.on) this.scuffle.strike(); else if (this.scuffle.fallen) this.scuffle.help(); else if (this.dancing) this.enough(); }
-  enough() { if (this.scuffle.now) this.scuffle.calm(); if (this.dancing) this.rest(); }
+  verb() { return this.song.on ? 'Chante !' : this.scuffle.on ? 'Frapper' : this.scuffle.fallen ? 'Aider à se relever' : this.dancing ? 'Arrêter de danser' : null; }
+  main() { if (this.song.on) this.song.press(); else if (this.scuffle.on) this.scuffle.strike(); else if (this.scuffle.fallen) this.scuffle.help(); else if (this.dancing) this.enough(); }
+  enough() { if (this.song.on) this.song.stop(); if (this.scuffle.now) this.scuffle.calm(); if (this.dancing) this.rest(); }
 
   wave(p) { const st = this.story; if (p) st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)); st.waveUntil = st.now + 1400; const live = p && st.folk.person(p).live; if (live) { live.wave = st.now / 1000; st.bonds?.touch(live.id, 'greet', live.soul.name); } }
 
   // ------------------------------------------------------------------------------ dancing
 
-  dance(i) { this.rest(false); this.style = i; this.dancing = { id: DANCES[i].id, since: this.story.now, with: null }; }
+  /// A song, just like that, where one stands.
+  sing() { const st = this.story; if (st.drunk?.held) return; if (st.drive?.temple(st.s.x, st.s.z) < 4) { st.toast?.('Pas ici : on y parle tout bas.', 2600); return; } this.rest(false); this.song.begin(); }
+
+  dance(i) { this.song.stop(); this.rest(false); this.style = i; this.dancing = { id: DANCES[i].id, since: this.story.now, with: null }; }
 
   invite(p, fond = false) {
     const st = this.story, who = st.folk.person(p), regard = st.bonds?.regard(who.id) ?? 0, busy = who.live && (who.live.act === 'pray' || !!who.live.carries || who.live.plan?.act === 'serve') || p.kind === 'procession';
@@ -124,7 +129,7 @@ export class Together {
     const st = this.story;
     if (st.drive?.temple(st.s.x, st.s.z) < 8) { st.toast?.('Pas ici : c’est un lieu sacré.', 2600); return; }
     if (st.stage?.company?.procession.some(w => w.at && Math.hypot(w.at.x - p.x, w.at.z - p.z) < 26)) { st.toast?.('Pas devant une procession. Ça attendra.', 2600); return; }
-    if (this.dancing) this.rest(false);
+    if (this.dancing) this.rest(false); this.song.stop();
     if (this.scuffle.now?.p.id !== st.folk.person(p).id) this.scuffle.meet(this.mate(p));
     st.heading = Math.atan2(this.scuffle.now.p.x - st.s.x, -(this.scuffle.now.p.z - st.s.z));
     if (kind === 'shove') this.scuffle.act('shove'); else this.scuffle.strike();
@@ -134,6 +139,8 @@ export class Together {
 
   step(dt) {
     const st = this.story, d = this.dancing; let busy = this.scuffle.step(dt);
+    if (this.song.on && (st.drive?.riding || st.drunk?.held || st.talking || st.swim || this.scuffle.now || st.city?.held || this.song.now.mic && st.moving && this.song.now.t > 0.5)) this.song.stop();
+    if (this.song.step(dt)) busy = true;
     if (d) {
       const pushed = st.moving && !d.with || st.drive?.riding || st.drunk?.held || st.talking, t = (st.now - d.since) / 1000;
       if (pushed) this.rest(!!d.with); else {
@@ -191,7 +198,7 @@ export class Together {
     const more = $('story-more'); if (!more) return;
     const st = this.story, off = st.talking || st.drive?.riding || st.city?.held || st.play?.now || st.drunk?.held || st.body?.pause, mode = this.scuffle.on ? 'shield' : 'more';
     more.hidden = !!off; if (more.dataset.mode !== mode) { more.dataset.mode = mode; more.setAttribute('aria-label', mode === 'shield' ? 'Se protéger (F, garder appuyé)' : 'Gestes : danser, flirter, se battre… (F)'); more.title = more.getAttribute('aria-label'); }
-    $('story-stop').hidden = !this.scuffle.on;
+    $('story-stop').hidden = !this.scuffle.on && !this.song.on;
     if (off && this.open) this.show(false);
   }
 
@@ -199,6 +206,7 @@ export class Together {
   body(moves) {
     const b = this.scuffle.body(!moves); if (b) return { ...b, clip: 'idle', hold: null, smile: 0 };
     if (this.dancing && !moves) return { state: 'dance', clip: 'idle', dance: this.dancing.id, phase: beat(this.dancing.id, this.story.now / 1000), hold: null, smile: 0.75, gaze: this.dancing.with };
+    if (this.song.on && !moves) return this.song.body();
     return null;
   }
 
@@ -222,11 +230,11 @@ export class Together {
   guard(i) { return (this.men ||= [])[i] ||= { id: 'pecalang' + i, stranger: false, tone: { role: 'passer', local: true, body: 'man', skin: i ? 'medium' : 'deep', hair: 'short', hairColor: '#17100d', topKind: 'shirt', top: '#1d1d20', bottomKind: 'sarong', bottom: '#2a2a2e', pattern: 'poleng', accent: '#c8553d', saput: true, gear: 'udeng', town: this.story.town.id, trade: 'pecalang', tall: i ? 1.0 : 1.03, slim: i ? 1.1 : 1.0 } }; }
 
   voices() {
-    const st = this.story, out = [], p = this.partner, g = this.scuffle.guards;
+    const st = this.story, out = [], p = this.partner, g = this.scuffle.guards, praise = this.song.voice(); if (praise) out.push(praise);
     if (p && !p.live && p.words && st.now < p.words.until) out.push({ x: p.x, z: p.z, text: p.words.text });
     if (g?.told && g.t - g.told < 4) out.push({ x: g.men[0].x, z: g.men[0].z, text: g.words });
     return out;
   }
 
-  reset() { this.scuffle.reset(); this.rest(false); this.leaving = []; this.show(false); }
+  reset() { this.scuffle.reset(); this.song.reset(); this.rest(false); this.leaving = []; this.show(false); }
 }

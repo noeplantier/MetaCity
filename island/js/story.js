@@ -23,6 +23,7 @@ import { Wardrobe } from './wardrobe.js';
 import { outfit } from './cast.js';
 import { Folk } from './folk.js';
 import { Together } from './together.js';
+import { Manners } from './manners.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -160,6 +161,7 @@ export class Story {
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));      // what people think of the visitor
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
+    this.manners = new Manners(this);                     // how those one does not know take what one does
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
     this.pickup = new Pickup(this);                       // what the errands put in one's hands
@@ -458,7 +460,7 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset();
+    this.watch.reset(); this.together.reset(); this.manners.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
@@ -625,7 +627,7 @@ export class Story {
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
     const moved = driven !== null ? driven : taken || this.walk(dt);
     if (driven !== null || taken) { this.moving = false; this.speed = 0; this.roam.rest(); }
-    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.together.step(dt);
+    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.together.step(dt); this.manners.step(dt);
     const spent = this.body.step(dt);
     this.bonds.pass(dt);
     this.sound.step(now);
@@ -1002,8 +1004,8 @@ export class Story {
     const shot = !this.talking && this.shotReady(), found = shot ? null : this.drive?.offer(), due = best && nearest < 2.2 && this.target()?.npc === best.id;
     // a driver, a parcel, a stool, a counter: closer than whoever stands around, unless they are the one the errand asks for
     let spot = this.talking || shot ? null : this.city.offer();
-    if (spot && best && nearest < 2 && facing(best) > 0.7 && /:stool:/.test(spot.id)) spot = null;       // Ayu, faced beside a stool: she also seats one
-    if (spot && (spot.d > 0.8 && spot.d > nearest || found && found.d < spot.d - 0.35 || due && /:(stool|store):/.test(spot.id))) spot = null;
+    if (spot && best && nearest < 2 && facing(best) > 0.7 && /:(stool|moment):/.test(spot.id)) spot = null;       // Ayu, faced beside a stool: she also seats one; or a neighbour, with a party going on behind them
+    if (spot && (spot.d > 0.8 && spot.d > nearest || found && found.d < spot.d - 0.35 || due && /:(stool|store|moment|mic):/.test(spot.id))) spot = null;
     if (spot) { best = someone = null; nearest = REACH; }
     const ride = !spot && found && found.d < nearest - 0.6 ? found : null;
     const till = !best && !shot && !ride && !spot && this.bazaar.atTill(this.s.x, this.s.z);
@@ -1329,9 +1331,9 @@ export class Story {
     const small = this.w.renderer().tier?.name === 'mobile', { lines, promenade } = this.town.scene, company = this.stage.company;
     if (!this.promenade && promenade) this.promenade = new Promenade(this, lines[promenade.line], promenade, company.folk);
     const along = this.promenade?.step(since, this.now, you, this.sky, spoken, speaking, [...company.passers.filter(p => !p.cruise).map(p => p.at), ...(this.lives?.people || []).map(p => p.b), ...this.crowd, ...this.fauna.pack], small ? 0.7 : 1) || NOBODY;
-    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), going = sailing.length ? (this.about?.a === along && this.about.b === sailing ? this.about : (this.about = { a: along, b: sailing, all: along.concat(sailing) })).all : along;
+    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), scene = this.city.moments.people(), same = this.about?.a === along && this.about.b === sailing && this.about.c === scene, going = sailing.length || scene.length ? (same ? this.about : (this.about = { a: along, b: sailing, c: scene, all: along.concat(sailing, scene) })).all : along;
     const duty = this.streetlife?.about; if (duty && (this.stage.duty !== duty || this.stage.going !== going)) { Object.assign(this.stage, { duty, going, walkers: company.walkers.concat(duty, going) }); }       // nobody walks or rides through them
-    const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky);
+    const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky, p => this.manners.over(p));
     if (this.lives) others.push(...this.lives.actors(speaking));
     others.push(...this.city.actors());
     this.kennel ||= new Kennel(this.w);
@@ -1339,7 +1341,7 @@ export class Story {
     this.crew.kennel = this.kennel;
     this.crew.water = this.drive?.riding || this.city.aboard ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
-    others.push(...this.together.cast([actors, extras, others]));
+    others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
@@ -1397,7 +1399,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-more', 'story-stop', 'story-moves', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-more', 'story-stop', 'story-moves', 'story-song', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;
@@ -1423,7 +1425,7 @@ export class Story {
     }
     if (this.talking) return;
     const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
-    for (const v of [...this.together.voices(), ...this.city.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {

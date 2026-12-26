@@ -128,7 +128,7 @@ export class Folk {
     const told = bonds?.s.me.name && !b?.told && Object.keys(soul.ties || {}).find(k => bonds.known(k) && bonds.of(k).told);
     return {
       id, soul, names: this.names(), known: !!b && b.n > 0, named: this.named(who), me: b?.told ? bonds.s.me : {}, sky: st.hour || st.sky || 'day', doing: seen?.me || (who.npc?.routine?.work ? 'Je travaille, comme tu vois' : soul.does || 'Rien de spécial, je regarde passer les gens'),
-      with: live?.talk ? st.lives.other(live).soul.name : null, regard: bonds?.regard(id) ?? 0, rep: bonds?.s.rep ?? 0, level: band(b?.t ?? 0), rumour: bonds?.rumour() || null, tipsy: st.drunk?.b || 0, hurt: (st.drunk?.s?.hurt || 0) > 20, mood: live?.mood ?? 0.2, old: this.aged(p), prays: live?.act === 'pray', hunger: live?.hunger ?? 0.3,
+      with: live?.talk ? st.lives.other(live).soul.name : null, regard: bonds?.regard(id) ?? 0, rep: bonds?.s.rep ?? 0, level: band(b?.t ?? 0), rumour: bonds?.rumour() || null, recent: bonds?.recent(id) || null, feels: st.manners?.minds.get(p.key || id)?.mood || null, sang: !!st.together?.song?.lately, tipsy: st.drunk?.b || 0, hurt: (st.drunk?.s?.hurt || 0) > 20, mood: live?.mood ?? 0.2, old: this.aged(p), prays: live?.act === 'pray', hunger: live?.hunger ?? 0.3,
       busy: soul.temper.busy > 0.55, dice: this.dice, memory: this.minds.get(id), where: k => this.where(k), spot: k => this.spot(k), sells: !!st.bazaar?.shops?.[who.npc?.id],
       town: town.sayings, here: town.name, places: Object.fromEntries(shown(town, 'talk').map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])), experts: town.experts, host: town.stores[town.eats]?.keeper || null, sunset: town.coast?.faces === 'west',
       quest: q ? { giver: q.giver, name: st.npc?.(q.giver)?.name || '', title: q.title } : null, heard: told ? { name: bonds.s.me.name, from: st.lives?.find(told)?.soul.name || this.names()[told] } : null,
@@ -235,5 +235,6 @@ export class Folk {
   }
 
   /// How things stand, in a word, for the panel.
-  bond(p) { const who = this.person(p), b = this.story.bonds; return b?.known(who.id) ? BANDS[band(b.of(who.id).t)][1] : BANDS[1][1]; }
+  /// How things stand with somebody, and how they feel just now.
+  bond(p) { const who = this.person(p), b = this.story.bonds, stands = b?.known(who.id) ? BANDS[band(b.of(who.id).t)][1] : BANDS[1][1], feels = this.story.manners?.feeling(who, p.folk?.key || p.key); return feels ? `${stands} · ${feels}` : stands; }
 }

@@ -1003,7 +1003,7 @@ function addBody(s, body) {                       // the one body (body.js): ski
 
 /// A dressed human body with what the shader needs to paint its head and its hair.
 export function painted(look, body) {
-  body.paint = paintOf(look, body.meta, rgb(look.hairColor || '#1e1511'), rimOf(look, body.meta), look.topKind === 'shirt' ? 1 : 0);
+  body.paint = paintOf(look, body.meta, rgb(look.hairColor || '#1e1511'), rimOf(look, body.meta), look.topKind === 'shirt' ? 1 : look.print === 'beer' ? 2 : 0);
   const cut = cutOf(look), l = Math.hypot(...cut.pole);
   body.crown = [...cut.pole.map(v => v / l), cut.gathered ? -1 : 1];
   return body;
@@ -1014,7 +1014,7 @@ export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const wear = {}, knit = look.topKind === 'sweat';
   if (look.topKind !== 'bare') wear.top = {
-    from: look.bottomKind === 'sarong' ? 0.95 : knit ? 0.92 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : knit ? 0.888 : 0.9, rib: knit, open: look.topKind === 'tee' || knit ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print ? BATIK : CLOTH, colour: top,
+    from: look.bottomKind === 'sarong' ? 0.95 : knit ? 0.92 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : knit ? 0.888 : 0.9, rib: knit, armless: look.topKind === 'singlet', open: look.topKind === 'tee' || knit ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print === true ? BATIK : CLOTH, colour: top,
     width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
   };
   if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
@@ -1720,6 +1720,22 @@ float drape(vec3 p) {                                                 // a saron
   float front = exp(-pow((p.x + 0.035) / 0.05, 2.0)) * step(0.0, p.z);
   return ridge(vec2(a * 22.0 + swing * 2.6, p.y * 1.5)) * 0.0042 + ridge(vec2(p.x * 75.0 + swing * 1.4, p.y * 0.8)) * 0.0045 * front + ridge(vec2(a * 6.0, p.y * 30.0 + swing * 3.0)) * 0.002 * smoothstep(0.84, 0.95, p.y);
 }
+float stroke(vec2 p, float ax, float ay, float bx, float by) { vec2 a = vec2(ax, ay), d = vec2(bx, by) - a, q = p - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)); }
+vec3 lager(vec3 c, vec2 p) {                                          // a made-up beer across the chest: a star, its name on a bow, a line under it
+  float w = fwidth(p.y) * 0.8 + 0.0001, d = 1.0, k = 0.0262; vec2 q = vec2(p.x / k + 3.5, (p.y - 1.258 + p.x * p.x * 1.7) / 0.034); int n = int(floor(q.x)); q.x = fract(q.x) - 0.15;
+  if (n >= 0 && n < 7 && q.y > -0.3 && q.y < 1.3) {
+    if (n == 0) d = min(stroke(q, 0.0, 1.0, 0.0, 0.0), stroke(q, 0.0, 0.0, 0.7, 0.0));
+    else if (n == 1) d = stroke(q, 0.35, 1.0, 0.35, 0.0);
+    else if (n == 2 || n == 5) d = min(min(stroke(q, 0.0, 0.0, 0.0, 1.0), stroke(q, 0.0, 1.0, 0.7, 0.0)), stroke(q, 0.7, 0.0, 0.7, 1.0));
+    else if (n == 3) d = min(stroke(q, 0.0, 1.0, 0.7, 1.0), stroke(q, 0.35, 1.0, 0.35, 0.0));
+    else if (n == 4) d = min(min(stroke(q, 0.0, 0.0, 0.35, 1.0), stroke(q, 0.35, 1.0, 0.7, 0.0)), stroke(q, 0.16, 0.36, 0.54, 0.36));
+    else d = min(min(min(stroke(q, 0.7, 0.85, 0.35, 1.0), stroke(q, 0.35, 1.0, 0.0, 0.66)), min(stroke(q, 0.0, 0.66, 0.0, 0.34), stroke(q, 0.0, 0.34, 0.35, 0.0))), min(min(stroke(q, 0.35, 0.0, 0.7, 0.16), stroke(q, 0.7, 0.16, 0.7, 0.48)), stroke(q, 0.7, 0.48, 0.42, 0.48)));
+  }
+  float ink = smoothstep(w, -w, d * 0.029 - 0.0034);
+  vec2 s = p - vec2(0.0, 1.327); float a = mod(atan(s.x, s.y) + 0.6283, 1.2566) - 0.6283, r = length(s); ink = max(ink, smoothstep(w, -w, r * cos(a - sign(a) * 0.942) - 0.0098));      // five points
+  ink = max(ink, smoothstep(w, -w, abs(p.y - 1.238 + p.x * p.x * 1.7) - 0.0016) * step(abs(p.x), 0.085));
+  return mix(c, vec3(0.62, 0.06, 0.05), ink * 0.92);
+}
 vec3 buttons(vec3 c, vec3 p) {                                        // the band a shirt closes on, its seams and its buttons
   float in_ = smoothstep(0.0138, 0.013, abs(p.x)), seam = smoothstep(0.0009, 0.0003, abs(abs(p.x) - 0.0128)) + smoothstep(0.0006, 0.0002, abs(abs(p.x) - 0.0105)) * 0.5;
   vec2 b = vec2(p.x, mod(p.y + 0.01, 0.085) - 0.0425);
@@ -1965,7 +1981,8 @@ void main() {
     float h = vUv.y < -0.5 ? folds(vLocal) : drape(vLocal);
     N = bump(N, vWorld, h);
     albedo *= 0.93 + 0.07 * smoothstep(-0.004, 0.003, h);
-    if (uPaint[8].w > 0.5 && m == 0 && vLocal.z > 0.0 && vLocal.y > 0.9 && vLocal.y < 1.47) albedo = buttons(albedo, vLocal);
+    if (uPaint[8].w > 1.5 && m == 0 && vLocal.z > 0.0 && abs(vLocal.y - 1.29) < 0.07) albedo = lager(albedo, vLocal.xy);
+    else if (uPaint[8].w > 0.5 && uPaint[8].w < 1.5 && m == 0 && vLocal.z > 0.0 && vLocal.y > 0.9 && vLocal.y < 1.47) albedo = buttons(albedo, vLocal);
   } else if ((m == 0 || m == 3 || m == 4) && hero) {
     float foldFreq = m == 0 ? 48.0 : 62.0;
     float foldWave = sin(around * foldFreq + sin(vLocal.y * 12.0 - uMove.y * (1.0 + uMove.x * 0.8)) * 2.2);
@@ -2300,8 +2317,8 @@ export class Crew {
       // Natural facial expression + periodic blink (0.14 s), each at their own rate
       const blinkCycle = (a.t + (m.blink ??= hero ? 0 : 9 * ownOf(id + 'n'))) % (hero ? 3.9 : 3 + 0.28 * m.blink);
       const blink = blinkCycle < 0.14 ? Math.sin(blinkCycle / 0.14 * Math.PI) : 0;
-      const talk = a.state === 'talk' || a.state === 'argue' || a.state === 'sing' ? 1 : 0.3 * (want.chew || 0) * (0.5 + 0.5 * Math.sin(a.t * 7));
-      const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
+      const talk = a.state === 'talk' || a.state === 'argue' || a.state === 'cheer' ? 1 : a.state === 'sing' ? a.open ?? 1 : 0.3 * (want.chew || 0) * (0.5 + 0.5 * Math.sin(a.t * 7));
+      const smile = a.state === 'wave' ? 0.8 : a.state === 'laugh' || a.state === 'cheer' ? 1 : a.smile ?? (a.state === 'talk' ? 0.5 : m.smile);
       const surprise = a.state === 'startle' ? 0.9 : a.state === 'wave' ? 0.3 : 0;
       const speed = a.state === 'run' ? 1.0 : (CARRYING[a.state] || a.state) === 'walk' ? 0.55 : 0;
       let body = near ? this.bodyFor(dress, look, mobile, 0, away) : away < 80 ? this.bodyFor(dress, look, mobile, away) : null;
