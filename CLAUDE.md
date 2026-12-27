@@ -198,6 +198,15 @@
   own swell; `Coast.shoreline()` is the line they follow. `coast.tone` darkens the sand (Biaung's is volcanic).
   Its code in the ground's and the water's shaders stands behind `SURF` (`forSurf`, `OPEN_BEACH`) and is compiled only for such a
   town: written into everybody's, unused, it cost Canggu 1.5 to 2 ms a frame. Time any addition to those two shaders on Canggu.
+- Cliffs (2026-12-27): a coast with `breaks` and `strand: 0` has no beach, and where the land behind it is high it ends in a
+  cliff. `cliffs.js` (geometry worker) raises the plateau to its edge, lays closer ground there and builds the wall of rock;
+  `limestone.js` draws it, `surfware.js` holds the terrace and the stairs of its edge. Nobody walks off: `brink.js` (`sheer` says
+  where one cannot stand) offers the way down and up. `scene.levels` flattens a shelf to build on. Everything of the map that
+  would hang over the drop (houses, paths) is left out by the worker.
+- Surfers (`surfers.js`, `scene.surf`): `waveAt`, `waveHeight` and `waterAt` say in JavaScript what `WAVELIB` (`renderer.js`) says to
+  the shaders. Change both together: the surfers ride the waves that are drawn.
+- **Never a `discard` in `GROUND_FS`** (`web/island/js/renderer.js`): with one, Apple's graphics chips paint every hidden layer of the ground,
+  2 to 3 ms a frame. And a coast without sand compiles its ground without the waves' code (`NO_BEACH`): that code alone cost 1 to 4 ms.
 - put.in, the bar of Biaung: `barware.js` has its shapes, modelled by hand. Photos of the place were only looked at: none is in
   the repository. Its round sign is drawn stroke by stroke (`plate`) and shown, as is its name on a surfboard, because
   `web/island/data/clearances.json` says `cleared` with a `proof` (the user's word, 2026-12-25); `withSigns` in `models.js` puts plain

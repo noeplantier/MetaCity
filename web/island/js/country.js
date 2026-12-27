@@ -10,6 +10,8 @@ const STONES = [[208, 202, 184], [190, 112, 84], [104, 98, 92]];      // what th
 
 const BED = Math.fround(-1.6);                         // metres: how deep the relief lies under the sea
 
+const DRY = 145000;                                    // south of here, in units, the island is limestone: nothing much grows on the Bukit
+
 /// Where the origin of the ground's coordinates lies on the island, in metres; null in a town, whose things keep the one run of dice they always had.
 let islandAt = null;
 /// Dice for the small things. `at(x, z)`: from here on, those of the thing that stands there.
@@ -127,8 +129,9 @@ function country(land) {
   const { ox, oy, kx, kz, cx, cz, near, far, hw = 0, hd = 0 } = land, taken = land.town && takenBy(land), tiles = land.tiles.map(t => ({ ...readTile(t.buffer), i: t.i, j: t.j })).sort((a, b) => a.i - b.i || a.j - b.j);
   islandAt = [ox * kx, -oy * kz];
   land.box = [cx - hw - far, cz - hd - far, cx + hw + far, cz + hd + far]; land.close = [cx - hw - near, cz - hd - near, cx + hw + near, cz + hd + near];
+  land.dry = oy - cz / kz < DRY;
   const out = { buildings: [], roads: [], greens: [], water: [], shores: [], bridges: [], terrain: null, streams: [], marks: [], land };
-  const north = oy - cz / kz, stone = STONES[north < 145000 ? 0 : north > 480000 ? 2 : 1], within = (x, z, more = 0) => Math.abs(x - cx) < hw + far + more && Math.abs(z - cz) < hd + far + more, ring = (p, x0, y0) => { const r = []; for (let i = 0; i < p.length; i += 2) r.push([(x0 + p[i] - ox) * kx, (oy - y0 - p[i + 1]) * kz]); return r; };
+  const north = oy - cz / kz, stone = STONES[north < DRY ? 0 : north > 480000 ? 2 : 1], within = (x, z, more = 0) => Math.abs(x - cx) < hw + far + more && Math.abs(z - cz) < hd + far + more, ring = (p, x0, y0) => { const r = []; for (let i = 0; i < p.length; i += 2) r.push([(x0 + p[i] - ox) * kx, (oy - y0 - p[i + 1]) * kz]); return r; };
   const put = (b, x, z) => { const d = Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd); if (d > far || taken?.house(b.rings[0])) return; b.index = out.buildings.length; b.far = d > near; out.buildings.push(b); };
   for (const t of tiles) {
     const x0 = t.i * SIDE, y0 = t.j * SIDE;
@@ -136,7 +139,7 @@ function country(land) {
     for (const l of t.lines) {
       const points = ring(l.p, x0, y0), key = Math.imul(x0 + l.p[0], 31) + y0 + l.p[1] ^ l.kind; if (!points.some(([x, z]) => within(x, z, 60))) continue;
       if (l.kind < 9) for (const part of taken ? taken.street(points) : [points]) out.roads.push({ kind: l.kind, points: part, key, name: l.name ? t.words[l.name - 1] : '' });
-      else if (l.kind === 32) for (const part of taken ? taken.stream(points) : [points]) out.streams.push({ points: part, half: l.wide / 10, key });
+      else if (l.kind === 32 && !land.dry) for (const part of taken ? taken.stream(points) : [points]) out.streams.push({ points: part, half: l.wide / 10, key });
       else if (!taken?.sheet(...points[0])) out.bridges.push({ rail: 0, level: (l.kind - 48) >> 1, width: l.wide / 2, points });
     }
     for (const g of t.greens) { const r = ring(g.p, x0, y0); if (!(r.some(([x, z]) => within(x, z, 60)) || inRing(cx, cz, r))) continue;

@@ -50,7 +50,7 @@ in vec4 vAt;
 out vec4 outColor;
 void main() {
   float up = clamp(vAt.x, 0.0, 1.0), broken = vAt.z, q = vSea.y, t = uTime, low = 1.0 - smoothstep(0.22, 0.55, uSunDir.y);
-  float seen = vSea.z * smoothstep(0.02, 0.16, up);
+  float seen = vSea.z * smoothstep(0.02, 0.16, up) * smoothstep(0.4, 2.2, distance(uEye, vWorld));      // it does not cut the picture in two as it goes over the camera
   if (seen < 0.01) discard;
   vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
   vec2 chop = (vec2(noise(vWorld.xz * 1.6 + t * 0.5), noise(vWorld.xz * 1.6 - t * 0.4 + 23.0)) - 0.5) * 0.30 + (vec2(noise(vWorld.xz * 5.2 + t), noise(vWorld.xz * 5.2 - t + 9.0)) - 0.5) * 0.16;
@@ -70,12 +70,14 @@ void main() {
   // the foam: a white edge as it leans over, streaks drawn up its face, then all of its front
   float d = vAt.y, lace = noise(vec2(q * 1.5, d * 2.1 + t * 1.6)) * 0.55 + noise(vec2(q * 4.6, d * 5.0 + t * 2.6)) * 0.45;
   float streak = noise(vec2(q * 2.4, up * 1.6 - t * 0.8)) * 0.6 + noise(vec2(q * 7.0, up * 3.0 - t * 1.4)) * 0.4;
-  float leaning = 1.0 - smoothstep(7.0 + 11.0 * vAt.w - 1.0, 7.0 + 11.0 * vAt.w + 7.0, vSea.x);
+  float falls = 7.0 + 11.0 * vAt.w + max(0.0, -uReef.x - 40.0) * 0.5, leaning = 1.0 - smoothstep(falls - 1.0, falls + 7.0, vSea.x);
   float foam = smoothstep(0.90 - 0.10 * leaning, 1.0, up + (lace - 0.5) * 0.12) * leaning;
   foam = max(foam, before * smoothstep(0.62, 0.78, streak) * smoothstep(0.1, 0.5, up) * leaning * 0.65);
   foam = max(foam, broken * (before > 0.5 ? smoothstep(0.16, 0.42, lace + up * 0.25) : smoothstep(0.62 - 0.45 * up, 0.80 - 0.40 * up, lace + 0.08)));
   if (foam > 0.0) {                                   // foam has a volume: its lumps catch the sun and shade each other
-    float lump = noise(vec2(q * 1.9, d * 2.4 + t * 2.0)) * 0.5 + noise(vec2(q * 5.3, d * 6.1 + t * 3.1)) * 0.3 + noise(vec2(q * 13.0, d * 15.0 + t * 4.3)) * 0.2;
+    vec2 f = vec2(q, d + t * 0.55); f += (vec2(noise(f * 2.3 + 11.0), noise(f * 2.3 + 37.0)) - 0.5) * 0.35;      // each size turned its own way, so that no weave shows
+    float close_ = exp(-distance(uEye, vWorld) / 5.0), lump = noise(mat2(0.83, 0.56, -0.56, 0.83) * f * 2.1 + t * 0.5) * 0.5 + noise(mat2(0.36, 0.93, -0.93, 0.36) * f * 5.7 + t * 0.6) * 0.3 + noise(mat2(0.96, -0.28, 0.28, 0.96) * f * 14.0 + t * 0.7) * 0.2;
+    if (close_ > 0.05) { lump += ((noise(mat2(0.70, 0.71, -0.71, 0.70) * f * 33.0) - 0.5) * 0.45 + (noise(mat2(0.17, 0.98, -0.98, 0.17) * f * 71.0) - 0.5) * 0.35) * close_; foam *= 1.0 - 0.75 * close_ * smoothstep(0.50, 0.78, noise(mat2(0.54, 0.84, -0.84, 0.54) * f * 9.0) * 0.6 + noise(mat2(0.91, 0.41, -0.41, 0.91) * f * 27.0) * 0.4); }       // bubbles
     vec3 ax = dFdx(vWorld), ay = dFdy(vWorld), r1 = cross(ay, N), r2 = cross(N, ax);
     float det = dot(ax, r1), h = lump * 0.34;
     vec3 M = normalize(abs(det) * N - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2) + vec3(0.0, 1e-6, 0.0));
@@ -98,7 +100,8 @@ export class Breakers {
       this.pieces.push({ from: i, to: i + part.length - 1, min: [Math.min(...xs), -0.2, Math.min(...zs)], max: [Math.max(...xs), 1.8, Math.max(...zs)], at: part[part.length >> 1] });
     }
     this.reef = new Float32Array([-coast.breaks, 1]); this.open = new Float32Array(coast.open); this.sand = coast.tone || new Float32Array([1, 1, 1]);
-    renderer.surf();
+    this.kind = coast.strand ? 'beach' : 'cliff';
+    renderer.surf(this.kind);
     renderer.programs.breaker = renderer.program(WAVE_VS, WAVE_FS);
     renderer.night.breaker = [WAVE_VS, WAVE_FS];
     this.vao = gl.createVertexArray(); renderer.scene.arrays.push(this.vao);

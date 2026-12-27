@@ -1,9 +1,9 @@
 {
   "id": "Uluwatu",
   "name": "Uluwatu",
-  "area": { "minX": -110, "maxX": 520, "minZ": -720, "maxZ": 140 },
+  "area": { "minX": -110, "maxX": 620, "minZ": -1900, "maxZ": 140 },
   "start": { "x": 70, "z": -70, "yaw": -1.4 },
-  "coast": { "faces": "west", "surf": 8, "sand": 0, "sea": [-400, -100] },
+  "coast": { "faces": "west", "surf": 8, "sand": 0, "strand": 0, "breaks": 60, "sea": [-400, -100] },
   "land": "scrub",
   "ambiance": { "light": "day", "tint": [255, 225, 170, 0], "sound": ["wind", "birds", "bells"] },
   "fauna": [

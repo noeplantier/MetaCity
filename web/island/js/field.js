@@ -104,10 +104,11 @@ void main() {
     if (worn > 0.4 || r3 > 0.35 + patchy * 0.9) return;
     tall = mix(0.24, 0.13, yard) * (0.6 + patchy * 0.9);
     vec3 paint = mix(vec3(0.52, 0.62, 0.22), vec3(0.66, 0.68, 0.30), r2);
-    if (uFields == 2 && open > 0.3) {                  // on the limestone: straw, thicker where the ground is painted with bushes
-      float bush = smoothstep(0.52, 0.66, noise(at * 0.11) * 0.6 + noise(at * 0.37) * 0.4);
-      if (r3 > 0.14 + bush * 0.7) return;
-      paint = mix(vec3(0.68, 0.61, 0.36), vec3(0.45, 0.51, 0.24), bush * (0.6 + 0.4 * r2)); tall *= 0.75 + bush;
+    if (uFields == 2) {                                // on the limestone: straw, thicker and greener where some earth has gathered, none where the stone comes through (the ground's own paint, renderer.js)
+      float small_ = noise(at * 0.83 + 3.0), low_ = smoothstep(0.44, 0.74, noise(at * 0.052 + 13.0) * 0.45 + noise(at * 0.21) * 0.33 + small_ * 0.22);
+      float bare = smoothstep(0.57, 0.70, noise(at * 0.085 + 41.0) * 0.42 + noise(at * 0.34 + 5.0) * 0.36 + small_ * 0.22);
+      if (r3 > (0.30 + low_ * 0.55) * (1.0 - bare)) return;
+      paint = mix(mix(vec3(0.72, 0.62, 0.40), vec3(0.62, 0.55, 0.34), r2), vec3(0.47, 0.47, 0.25), low_ * (0.4 + 0.5 * r1)); tall *= 1.05 + low_ * 0.7;
     }
     low = paint * 0.92; high = paint * 1.15; wide = 0.008; lean = 0.55;
     if (info.b > 0.16) { tall = 0.5 + 0.9 * patchy; wide = 0.014; high = vec3(0.50, 0.54, 0.24); }                 // reeds and wild cane by the water

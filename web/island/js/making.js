@@ -16,11 +16,26 @@ export const WET = 0.05;              // metres: where boats float, a hand above
 /// Height of the ground at (x, z) from the district's grid (the worker's groundFrom); flat without one.
 export function groundFrom(terrain) {
   if (!terrain) return () => 0;
-  const { nx, nz, x0, z0, step, heights } = terrain;
+  const { nx, nz, x0, z0, step, heights, fine } = terrain;
   return (x, z) => {
     const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / step)), v = Math.max(0, Math.min(nz - 1.001, (z - z0) / step));
+    const n = fine && fine.of[Math.floor(v * step / fine.patch) * fine.wide + Math.floor(u * step / fine.patch)];
+    if (n) {                                          // at the edge of a cliff there is a closer grid (cliffs.js)
+      const { side, patch } = fine, a = (u * step % patch) / fine.step, b = (v * step % patch) / fine.step, i = Math.min(side - 2, Math.floor(a)), j = Math.min(side - 2, Math.floor(b)), s = a - i, t = b - j, k = (n - 1) * side * side + j * side + i, h = fine.heights;
+      return (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) + (h[k + side] * (1 - s) + h[k + side + 1] * s) * t;
+    }
     const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i;
     return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + nx] * (1 - s) + heights[k + nx + 1] * s) * t;
+  };
+}
+/// Whether (x, z) is on a cliff, where nobody can stand: a function, null where the ground has none.
+export function sheerFrom(terrain) {
+  if (!terrain?.fine) return null;
+  const { x0, z0, fine: { of, wide, high, side, patch, step, sheer } } = terrain;
+  return (x, z) => {
+    const a = Math.floor((x - x0) / patch), b = Math.floor((z - z0) / patch), n = a >= 0 && b >= 0 && a < wide && b < high && of[b * wide + a]; if (!n) return false;
+    const u = (x - x0 - a * patch) / step, v = (z - z0 - b * patch) / step, i = Math.min(side - 2, Math.floor(u)), j = Math.min(side - 2, Math.floor(v)), s = u - i, t = v - j, k = (n - 1) * side * side + j * side + i;
+    return (sheer[k] * (1 - s) + sheer[k + 1] * s) * (1 - t) + (sheer[k + side] * (1 - s) + sheer[k + side + 1] * s) * t > 0.5;
   };
 }
 /// The same with what lies on it: the pavements, a step above the street, and the water, whose top it is there, not its bed.

@@ -12,6 +12,7 @@ export const OPEN = { west: [-1, 0], south: [0, 1], east: [1, 0], north: [0, -1]
 /// Behind a reef the sea's distance is written with longer steps past `KNEE` metres, so that the map reaches beyond the reef.
 export const KNEE = 135, FAR_STEP = 9;
 const CELL = 4, PAD = 170, NARROW = 14, SURF = 8;             // metres: a step of the map of the shore; round the town; half the width under which water is a river (a coast's own `river`); how near the sea one walks
+const CREST = 40;                         // how far off a cliff the line of the breakers is told from
 const PIER = 1.05;                                             // half the width of the way on top of a groyne, metres
 const PAINTED = [0.62, 0.55, 0.45];                            // the grey-brown sand the ground is painted with (renderer.js)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -208,19 +209,20 @@ export class Coast {
   }
 
   /// The shore as points `step` metres apart, each with the way out to sea there: [x, z, east, south], the sea on their right.
+  /// Off a cliff (waves that break, no sand) it is told from the line the waves break on, `CREST` metres out: that one passes the coves the shore turns into.
   shoreline(step = 2) {
     if (!this.grid) return [];
     const { x0, z0, w, h } = this.grid, inside = (x, z) => x > x0 + 20 && z > z0 + 20 && x < x0 + w * CELL - 20 && z < z0 + h * CELL - 20;
     const out = (x, z) => { const a = this.off(x + 6, z) - this.off(x - 6, z), b = this.off(x, z + 6) - this.off(x, z - 6), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
-    let [x, z] = this.from;
-    for (let k = 0; k < 3000 && this.off(x, z) > 0; k++) { const [nx, nz] = out(x, z); x -= nx * 0.8; z -= nz * 0.8; }
+    const cliff = this.breaks && !this.strand, level = cliff ? CREST : 0, turned = cliff ? -0.2 : 0.25; let [x, z] = this.from;
+    for (let k = 0; k < 3000 && this.off(x, z) > level; k++) { const [nx, nz] = out(x, z); x -= nx * 0.8; z -= nz * 0.8; }
     const follow = way => {
       const list = [];
       for (let px = x, pz = z; list.length < 4000 && inside(px, pz);) {
-        for (let k = 0; k < 3; k++) { const [nx, nz] = out(px, pz), off = this.off(px, pz); px -= nx * off; pz -= nz * off; }
+        for (let k = 0; k < 3; k++) { const [nx, nz] = out(px, pz), off = this.off(px, pz) - level; px -= nx * off; pz -= nz * off; }
         const [nx, nz] = out(px, pz);
-        if (nx * this.open[0] + nz * this.open[1] < 0.25) break;      // it turns away from the open sea: a river mouth, a bay
-        list.push([px, pz, nx, nz]);
+        if (nx * this.open[0] + nz * this.open[1] < turned) break;      // it turns away from the open sea: a river mouth, a bay
+        list.push([px - nx * level, pz - nz * level, nx, nz]);
         px += nz * way * step; pz -= nx * way * step;
       }
       return list;

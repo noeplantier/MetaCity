@@ -9,8 +9,8 @@ const TAU = Math.PI * 2, STRIDE = 11;                // position 3, normal 3, pi
 const LAYERS = ['sprig', 'frond', 'banana', 'frangipani', 'bougainvillea', 'bark', 'palmbark', 'hedge'];
 const [SPRIG, FROND, BANANA, FRANGIPANI, BOUGAINVILLEA, BARK, PALMBARK, HEDGE] = LAYERS.keys();
 /// Which plant stands for each kind of the district's list (worker.js: `trees`, the sixth number of seven).
-export const KIND_OF = { 0: 'broad', 1: 'palm', 3: 'banana', 4: 'frangipani', 5: 'shrub', 6: 'broad', 7: 'coconut' };
-export const PLANTS = ['broad', 'coconut', 'palm', 'banana', 'frangipani', 'shrub', 'bloom'];
+export const KIND_OF = { 0: 'broad', 1: 'palm', 3: 'banana', 4: 'frangipani', 5: 'shrub', 6: 'broad', 7: 'coconut', 8: 'thorn', 9: 'scrub' };
+export const PLANTS = ['broad', 'coconut', 'palm', 'banana', 'frangipani', 'shrub', 'bloom', 'thorn', 'scrub'];
 
 export function chance(seed) {
   return () => {
@@ -231,7 +231,17 @@ const BUILD = {
       }
     }
   },
+  thorn(p, near, rnd) {                               // of dry limestone: a short crooked trunk that forks low, a flat crown one sees the sky through
+    p.limb([[0, -0.12, 0, 0.2], [0.06, 0.4, 0.02, 0.145], [0.22, 1.0, -0.05, 0.125], [0.2, 1.5, 0.05, 0.11]], near ? 9 : 4, BARK, 0, 1, 1.4);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.12 + 0.4, r = 1.15 + (i % 3) * 0.55, y = 2.75 + (i % 2) * 0.35 + (i === 3 ? 0.4 : 0), x = 0.3 + Math.cos(a) * r, z = Math.sin(a) * r;
+      p.limb([[0.2, 1.35, 0.03, 0.085], [0.25 + Math.cos(a) * r * 0.45, 2.05 + (i % 2) * 0.2, Math.sin(a) * r * 0.45, 0.06], [x, y - 0.12, z, 0.022]], near ? 6 : 3, BARK, 0.1, 1, 1.4);
+      const n = near ? 12 : 3;
+      for (let k = 0; k < n; k++) { const b = k * 2.399 + i, f = Math.sqrt((k + 0.5) / n) * (near ? 0.95 : 0.6), at = [x + Math.cos(b) * f, y + 0.16 * (rnd() - 0.3) - f * f * 0.12, z + Math.sin(b) * f]; p.card(at, [Math.cos(b) * 0.35, 1, Math.sin(b) * 0.35], unit([at[0] * 0.25, 1, at[2] * 0.25]), (near ? 0.82 : 1.7) * (0.8 + rnd() * 0.45), rnd() * TAU, SPRIG, 0.4, 0.78 + 0.22 * f); }
+    }
+  },
   shrub(p, near, rnd) { bush(p, near, rnd, [[0, 0.62, 0, 0.72], [0.62, 0.45, 0.35, 0.52], [-0.5, 0.42, 0.42, 0.45]], 0.34); },
+  scrub(p, near, rnd) { bush(p, near, rnd, [[0, 0.5, 0, 0.62], [0.58, 0.32, 0.3, 0.42], [-0.42, 0.36, 0.44, 0.46], [0.1, 0.3, -0.55, 0.4]], 0); },
   bloom(p, near, rnd) { bush(p, near, rnd, [[0, 1.5, 0, 0.62], [0.55, 1.42, 0.16, 0.45], [-0.55, 1.6, -0.05, 0.42], [0.25, 1.05, 0.3, 0.34], [-0.25, 1.2, 0.3, 0.3]], 0.85); },
 };
 
@@ -345,6 +355,7 @@ void main() {
   if (layer == 1) albedo *= vec3(0.93, 1.0, 1.06);                                                            // coconut leaves are a colder, waxier green
   if (!bark) albedo *= mix(mix(vec3(0.84, 0.92, 0.80), vec3(1.14, 1.06, 0.86), fract(vTint * 3.7)), vec3(1.0), flower);
   if (layer == 1) albedo = mix(albedo, albedo * vec3(1.5, 1.12, 0.86), smoothstep(0.75, 0.69, vLook.w) * step(0.45, fract(vTint * 5.3)));       // on some palms the oldest fronds dry out
+  if (layer == 0 || layer == 7) albedo = mix(albedo, dot(albedo, vec3(0.35, 0.55, 0.10)) * mix(vec3(1.16, 1.10, 0.66), vec3(1.36, 1.16, 0.70), fract(vTint * 7.3)), uDry * 0.72);       // small dry leaves, some of them straw
   float shade = leafShade(vWorld), sun = dot(N, uSunDir), light = vLook.w;
   float wrap = bark ? max(sun, 0.0) : max(sun * 0.62 + 0.38, 0.0);
   vec3 ambient = mix(uBounce * 0.8, mix(uHorizon, uZenith, 0.5), N.y * 0.5 + 0.5);

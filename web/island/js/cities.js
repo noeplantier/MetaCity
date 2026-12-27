@@ -25,6 +25,7 @@ import { PLACE, tradable } from './economy.js';
 import { HALF, RANKS } from './roads.js';
 import { checkFront } from './seafront.js';
 import { checkPromenade } from './promenade.js';
+import { checkSurf } from './surfers.js';
 import { checkPort } from './boats.js';
 import { ACTS } from './lives.js';
 import { checkMoments } from './moments.js';
@@ -99,10 +100,10 @@ export function assemble({ city, places, people, scene, quests, streets = {} }) 
   town.experts = people.experts || {};
   town.sayings = people.sayings || {};
 
-  town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], sacred: scene.sacred || [], solids: scene.solids || [],
+  town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], sacred: scene.sacred || [], solids: scene.solids || [], levels: scene.levels || [],
     people: (people.extras || []).map(({ who, ...e }, i) => ({ ...e, tone: bodied(`extra${i}-${city.id}`, e.tone) })) };
   town.scene.props = (scene.sets || []).flatMap(set => set.things.flatMap(row => { const [name, x, z, yaw, accent] = row; return name[0] === '@' ? KITS[name.slice(1)](x, z, yaw, accent, town) : [thing(row)]; }));
-  town.scene.lines = scene.lines || {}; town.scene.rows = scene.rows || []; town.scene.promenade = scene.promenade || null;                                                          // set out by tidy.js, once the houses and the streets are known
+  town.scene.lines = scene.lines || {}; town.scene.rows = scene.rows || []; town.scene.promenade = scene.promenade || null; town.scene.surf = scene.surf || null;                                                          // set out by tidy.js, once the houses and the streets are known
   const rite = (town.events || []).find(e => e.procession);
   if (rite) town.scene.procession = { ...rite.procession, when: rite.when };
   town.scene.life = {
@@ -227,6 +228,6 @@ export function check(parts, known = null) {
     say(row[1]?.length && row[1].every(a => a in ACTS) && row.slice(2, 5).every(number), `scene: a spot at ${row[0]}, for things people know how to do (${row[1]})`);
     for (const who of row[5]?.who || []) say(folk.has(who), `scene: a spot kept for ${who}, who does not live here`);
   }
-  bad.push(...checkFront(city.beach, scene.rows, scene.lines), ...checkPromenade(scene.promenade, scene.lines));
+  bad.push(...checkFront(city.beach, scene.rows, scene.lines), ...checkPromenade(scene.promenade, scene.lines), ...checkSurf(scene.surf, city.coast));
   return [...bad, ...checkQuests(quests, (people.neighbours || []).map(n => n.id)).map(words => 'quests: ' + words)];
 }
