@@ -102,13 +102,13 @@ export class City {
   /// What is at hand: a driver, a parcel, a stool, a shop.
   offer() {
     if (!this.live || this.held || this.drawer.open) return null;
-    const all = [this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    const all = [this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer(), this.story.brink.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
     return all ? { ...all, city: true, id: 'city:' + all.id + ':' + all.label } : null;
   }
 
   begin(o) {
     const kind = o.id.split(':')[1];
-    if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
+    if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
   }
 
   verb() { return this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.boats.held ? this.boats.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }

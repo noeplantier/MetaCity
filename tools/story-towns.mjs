@@ -84,7 +84,20 @@ async function visit(t, town, check) {
     const shore = await J(`(() => { const s = __story, c = s.coast, A = s.town.area; let best = null; for (let x = A.minX + 6; x < A.maxX - 6; x += 3) for (let z = A.minZ + 6; z < A.maxZ - 6; z += 3) { const off = c.off(x, z); if (off > -c.surf - 6 && off < -c.surf - 2 && s.open(x, z)) { const d = Math.hypot(x - s.town.start.x, z - s.town.start.z); if (!best || d < best[3]) best = [x, z, c.seaward(x, z), d, off]; } } return best; })()`);
     if (shore) await put(shore[0], shore[1], shore[2]); await t.key('keyDown', 'KeyW', 'w'); await t.sleep(2600); await t.key('keyUp', 'KeyW', 'w');
     const wet = await J('({ off: __story.coast.off(__story.s.x, __story.s.z), others: __story.open(__story.s.x, __story.s.z), side: __story.coast.open })');
-    say('the sea is on its side, and one walks into it', !!shore && wet.off > shore[4] + 1 && Math.sign(wet.side[0]) === sea[0], JSON.stringify([shore, wet]));
+    if (await J('!!__story.w.sheer')) {                     // a cliff: one stops at its edge, and goes down and up again where there is a way
+      const high = await J('__story.w.ground(__story.s.x, __story.s.z)'), act = 'document.getElementById("story-act")';
+      say('the sea is on its side, below a cliff nobody walks off', !!shore && high > 6 && wet.off < 0 && Math.sign(wet.side[0]) === sea[0], JSON.stringify([shore, wet, high]));
+      const stairs = await J('(({ x, z }) => [x, z])(__story.town.places.escalier)'), steps = [];
+      await put(stairs[0], stairs[1], -Math.PI / 2); await t.key('keyDown', 'KeyW', 'w'); await t.sleep(1500); await t.key('keyUp', 'KeyW', 'w');
+      for (const words of ['Descendre l’escalier', 'Remonter l’escalier']) {
+        const offered = await t.until(`!${act}.hidden && ${act}.textContent.includes(${JSON.stringify(words)})`, 5000); await press('KeyE', 1100); steps.push([!!offered, await J('Math.round(__story.w.ground(__story.s.x, __story.s.z))'), await R('__story.free(__story.s.x, __story.s.z)')]);
+        await R('(() => { const s = __story; s.heading = s.cam.yaw = Math.PI / 2; s.w.redraw(); })()'); await t.sleep(300);
+      }
+      say('one takes the stairs down to the water and up again', steps[0][0] && steps[0][1] < 2 && steps[0][2] && steps[1][0] && steps[1][1] > 15 && steps[1][2], JSON.stringify([stairs, steps]));
+      const deck = await J('(({ x, z }) => [x, z])(__story.town.scene.props.find(p => p.model === "cliff_deck"))'); await put(deck[0] + 4, deck[1], -Math.PI / 2); await t.key('keyDown', 'KeyW', 'w'); await t.sleep(5000); await t.key('keyUp', 'KeyW', 'w');
+      const at = await J('[__story.s.x, __story.w.ground(__story.s.x, __story.s.z), __story.w.deck(__story.s.x, __story.s.z)]'); say('one walks out on the terrace, as far as its rail', at[2] && at[0] < deck[0] + 1.6 && at[0] > deck[0] - 2.2 && at[1] > 15, JSON.stringify([deck, at]));
+      const rode = await J('__story.surfers.people.map(p => p.does)'); say('surfers are out below', rode.length >= 5, rode.join(' ')); if (shore) await put(shore[0], shore[1], shore[2]);
+    } else say('the sea is on its side, and one walks into it', !!shore && wet.off > shore[4] + 1 && Math.sign(wet.side[0]) === sea[0], JSON.stringify([shore, wet]));
     const swum = await J(`(() => { const s = __story, { x: x0, z: z0 } = s.s; for (let r = 0; r < 260; r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = x0 + Math.sin(a) * r, z = z0 - Math.cos(a) * r; if (s.roam.depth(x, z) > 1.26 && s.free(x, z)) { s.s.x = x; s.s.z = z; s.w.redraw(); return { r, deep: s.roam.depth(x, z), others: s.open(x, z) }; } } return null; })()`);
     const lies = await t.until('__story.roam.swims', 6000);
     say('where it is deep one swims, and nobody else goes there', !!swum && !swum.others && !!lies, JSON.stringify([swum, !!lies]));

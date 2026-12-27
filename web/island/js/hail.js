@@ -31,7 +31,7 @@ export const HELLOS = {
 };
 const FOOD_HELLOS = ['Permisi ! Une commande de {shop}, encore chaude.', 'Halo, le repas ! J’ai roulé droit pour la soupe.', 'Bike, bike… et à manger, cette fois.'];
 const CHAT = ['À gauche, toujours à gauche. Ici, c’est la règle.', 'Ce carrefour, on klaxonne pour dire bonjour.', 'Sing kenken : pas de souci, je connais le raccourci.', 'Attention au chien, il croit que la rue est à lui.', 'Mon cousin tient un warung par là. Tout le monde a un cousin par là.', 'Quand il pleut, je m’arrête et j’attends. La pluie finit toujours avant moi.', 'Penjor à droite ! Ils les ont posés ce matin.'];
-const BYES = ['Voilà, {to}. Suksma !', 'On y est. Hati-hati, regarde avant de traverser.', 'Arrivé ! La prochaine fois, je te montre la rizière.', 'Terima kasih. Bonne balade !'];
+const BYES = ['Voilà, {to}. Suksma !', 'On y est. Hati-hati, regarde avant de traverser.', 'Arrivé ! La prochaine fois, je te montre la route de la mer.', 'Terima kasih. Bonne balade !'];
 const fill = (text, { to, who, shop }) => { const s = text.replace('{to}', to).replace('{who}', who).replace('{shop}', shop); return s[0].toUpperCase() + s.slice(1); };
 
 /// What a ride costs: getting in, then by the metre; a little more once it is dark. In whole thousands.

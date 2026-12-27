@@ -24,6 +24,9 @@ import { PLANTS, plant as growShape } from '../web/island/js/wild.js';
 import { Drive, GRIP, TYPES, advance, machine, outline, swell } from '../web/island/js/drive.js';
 import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/island/js/bicycle.js';
 import { SEA_PROPS } from '../web/island/js/seaware.js';
+import { SURF_PROPS } from '../web/island/js/surfware.js';
+import { Surfers, checkSurf, waterAt, waveAt } from '../web/island/js/surfers.js';
+import { decked } from '../web/island/js/brink.js';
 import { BOAT, BOAT_PROPS, BOAT_WORDS } from '../web/island/js/boatware.js';
 import { MINUTE, Passage, SHUT, STAY, checkBoats, checkPort, clock, nextOf, phase, sailings, ticketOf } from '../web/island/js/boats.js';
 import { BAR_BIG, BAR_LIGHTS, BAR_PROPS, BAR_RESTS } from '../web/island/js/barware.js';
@@ -358,7 +361,7 @@ function placed(scene) {
   const flat = { things: {}, trees: new Float32Array(0), posts: new Float32Array(0), ground: () => 0 }, ways = new Obstacles(flat), feet = {};
   for (const p of scene.props) {
     if (p.area || p.y > 0.3 || LEFT[p.model]) continue;
-    const file = path.join(WEB, 'assets/models', p.model + '.glb'), made = { ...ENV_PROPS, ...PLACE_PROPS, ...SEA_PROPS, ...BOAT_PROPS }[p.model];
+    const file = path.join(WEB, 'assets/models', p.model + '.glb'), made = { ...ENV_PROPS, ...PLACE_PROPS, ...SEA_PROPS, ...BOAT_PROPS, ...SURF_PROPS }[p.model];
     if (!feet[p.model]) {
       if (!made && !fs.existsSync(file)) continue;                    // a plant: wild.js grows it
       const model = made ? made() : decodeModel(new Uint8Array(fs.readFileSync(file)).buffer);
@@ -2051,7 +2054,7 @@ const clone = v => JSON.parse(JSON.stringify(v)), inWeb = (...at) => path.join(W
 test('each town of the story is a folder of five files and its street names, with nothing wrong in them, and what would be wrong is found', () => {
   const folders = fs.readdirSync(inWeb('data', 'cities'), { withFileTypes: true }).filter(d => d.isDirectory());
   assert.deepEqual(folders.map(d => d.name).sort(), IDS.map(id => id.toLowerCase()).sort());
-  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, BOAT_PROPS, BOAT_WORDS, WRITTEN, PLANTED].flatMap(Object.keys)]);
+  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, BOAT_PROPS, SURF_PROPS, BOAT_WORDS, WRITTEN, PLANTED].flatMap(Object.keys)]);
   for (const id of IDS) {
     assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), [...PARTS, 'names', ...(partsOf(id).city.streets.plan ? ['streets'] : [])].map(p => p + '.json').sort(), id);
     assert.deepEqual(check(partsOf(id), known), [], id); assert.equal(TOWNS[id].id, id);
@@ -2200,10 +2203,12 @@ async function district(id) {
 
 test('the things of the seafront and the bicycle: whole, on the ground, light enough, and lighter still from afar', () => {
   const size = {};
-  for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BICYCLE })) {
+  for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BICYCLE, ...SURF_PROPS })) {
     const m = make(), p = m.position; let low = Infinity, high = -Infinity; size[name] = m.index.length / 3;
     for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]); }
     assert.ok(p.every(Number.isFinite) && m.color.every(Number.isFinite) && size[name] > 0 && size[name] < 21800, `${name}: ${size[name]} triangles`);
+    if (['cliff_deck', 'cliff_stairs'].includes(name)) { assert.ok(name === 'cliff_deck' ? low < -3 && high < 3 : low < -23 && low > -27 && high < 1.1, `${name}: ${low.toFixed(1)} to ${high.toFixed(1)} m, held by the rock`); continue; }      // over the edge of a cliff
+    if (/^surfboard/.test(name)) { assert.ok(low > -0.16 && high < 0.13, `${name} lies on the water, its fins in it`); continue; }
     if (!['ride_wheel', 'ride_crank', 'ride_bike'].includes(name)) assert.ok(low > -0.1 && low < 0.06 && high < 3.4, `${name} stands from ${low.toFixed(2)} to ${high.toFixed(2)} m`);
   }
   assert.ok(size.groyne_far < size.groyne / 3 && size.ride_bike_far < (size.ride_bike + 2 * size.ride_wheel + size.ride_crank) / 10);
@@ -3121,4 +3126,62 @@ test('somebody whose way one bars stops, asks to pass, and goes round without wa
   const { story } = square(), M = new Manners(story, dicer()), crowd = Object.assign(Object.create(Crowd.prototype), { met: new Map(), is: new Map(), standing: [], open: () => true, folk: new Population() }); let z = 6, near = 9, p = null, asked = false;
   for (let k = 0; k < 30 * 14; k++) { story.now += 1000 / 30; z -= 1.2 / 30; p = crowd.passer(0.5, 0.1, z, 0, 1 / 30, story.now, null, [0, 0]); story.stage.company.passers = [p]; near = Math.min(near, Math.hypot(p.at.x, p.at.z)); M.step(1 / 30); asked ||= !!M.minds.get(p.key)?.says; }
   assert.ok(asked, 'they ask'); assert.ok(near > 0.8, `came within ${near} m`); assert.ok(p.at.z < -6, `is at ${p.at.z}`); assert.ok(Math.abs(p.at.z - z) < 0.6, 'and has caught up');
+});
+
+// ------------------------------------------------------------------------------------------------ cliffs, and those who surf below them
+
+/// A town's whole ground, the island's around it included, as main.js has it made.
+async function cliffside(id) {
+  const [{ reserved }, { getLookProfile }, { finish, heightOf, sheerFrom }, { STROKES }, { Land }] = await Promise.all(['disorder', 'look', 'making', 'streetware', 'land'].map(n => import(`../web/island/js/${n}.js`))), town = structuredClone(TOWNS[id]);
+  const box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.parse = parse;', box);
+  const bytes = f => { const b = fs.readFileSync(inWeb(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }, { build, parse } = box.module.exports, land = await Land.open(async f => bytes(f)), own = groundOf(id), meta = JSON.parse(read(own + '.json'));
+  const frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), around = { ...await land.around(frame, town.area), town: parse(bytes(own + '.bin')) }, { scene, streets } = town, keep = reserved(town);
+  const near = structuredClone(build(bytes(own + '.bin'), 'denpasar', meta.pois, getLookProfile('denpasar', id), { plan: town.plan, keep, letters: STROKES, area: town.area, land: town.land, levels: scene.levels })), far = structuredClone(build(null, 'denpasar', [], getLookProfile('denpasar', null), true, around));
+  const geo = finish(near, { area: town.area, rules: streets.disorder, living: streets.living, keep, beach: town.beach, rows: scene.rows, lines: scene.lines, plan: town.plan, coast: town.coast, traffic: { city: 'denpasar', district: id, pois: meta.pois, density: streets.traffic, area: town.area } }, far);
+  return { town, geo, ...decked({ ground: heightOf(geo), sheer: sheerFrom(geo.terrain) }, scene.props), coast: geo.coast };
+}
+
+test('a high coast is a cliff: ground up to its edge, rock below it, and nothing of the map over the drop; a low town has none of it', async () => {
+  const { town, geo, ground, sheer, deck, coast } = await cliffside('Uluwatu'), P = town.places; assert.ok(geo.rock.length > 20 && geo.closer.indices.length > 1000 && geo.terrain.fine.heights.every(Number.isFinite), `${geo.rock.length} pieces of rock`);
+  for (const piece of geo.rock) { const f = new Float32Array(piece.vertices); for (let i = 0; i < f.length; i += 4) assert.ok(Number.isFinite(f[i]) && f[i + 1] > -3 && f[i + 1] < 130, 'the rock is somewhere'); assert.ok(piece.min.every((v, k) => v < piece.max[k])); }
+  // along the whole of it one goes from the plateau to the water over ground nobody stands on
+  const shore = coast.shoreline(2).filter((_, i) => i % 4 === 0); let high = 0; assert.ok(Math.min(...shore.map(p => Math.hypot(p[0] - P.suluban.x, p[1] - P.suluban.z))) < 45 && Math.min(...shore.map(p => Math.hypot(p[0] - P.temple.x, p[1] - P.temple.z))) < 140, `the breakers know the coast from the temple to the cove: ${shore.length} points, ${[P.suluban, P.temple].map(p => Math.min(...shore.map(q => Math.hypot(q[0] - p.x, q[1] - p.z))).toFixed(0))} m`);
+  for (const [x, z, nx, nz] of shore) {
+    if (z < town.area.minZ || z > town.area.maxZ) continue; const line = Array.from({ length: 70 }, (_, k) => { const d = 34 - k; return [ground(x + nx * d, z + nz * d), sheer(x + nx * d, z + nz * d)]; });
+    for (let k = 1; k < line.length; k++) if (Math.abs(line[k][0] - line[k - 1][0]) > 3.2) assert.ok(line[k][1] || line[k - 1][1], `a drop of ${(line[k][0] - line[k - 1][0]).toFixed(1)} m one could walk over near ${x.toFixed(0)}, ${z.toFixed(0)}`);
+    if (Math.max(...line.map(l => l[0])) > 15) high++;
+  }
+  assert.ok(high > 60, `${high} high places`);
+  const { coords, starts } = geo.pick; for (let i = 0; i + 1 < starts.length; i++) { let x = 0, z = 0; const n = starts[i + 1] - starts[i]; assert.ok(n > 2, 'a house without walls'); for (let k = starts[i]; k < starts[i + 1]; k++) { x += coords[k * 2] / n; z += coords[k * 2 + 1] / n; } if (geo.pick.heights[i] > 0) assert.ok(!sheer(x, z), `a house hangs at ${x.toFixed(0)}, ${z.toFixed(0)}`); }
+  for (let k = 0; k < geo.lanes.coords.length; k += 2) assert.ok(!sheer(geo.lanes.coords[k], geo.lanes.coords[k + 1]) || deck(geo.lanes.coords[k], geo.lanes.coords[k + 1]), 'a street over the edge');
+  // what the town built stands on it: the shelf is level, the deck reaches past the edge, and everybody has ground under them
+  const [x, z, r] = town.scene.levels[0]; for (let a = 0; a < 6.3; a += 0.4) assert.ok(Math.abs(ground(x + Math.cos(a) * r * 0.55, z + Math.sin(a) * r * 0.55) - ground(x, z)) < 0.3, 'the terrace slopes');
+  const planks = town.scene.props.find(p => p.model === 'cliff_deck'), out = [planks.x - 1.6, planks.z]; assert.ok(deck(...out) && !sheer(...out) && Math.abs(ground(...out) - ground(x, z)) < 0.4 && sheer(planks.x - 3.4, planks.z), 'one walks out on the deck, and no further');
+  for (const s of [...town.scene.life.spots, ...town.npcs, ...Object.values(town.places)]) assert.ok(!sheer(s.x, s.z) && ground(s.x, s.z) > 5, `nobody stands at ${s.x}, ${s.z}`);
+  const plants = geo.trees, kinds = new Set(); for (let i = 5; i < plants.length; i += 7) kinds.add(plants[i]); assert.ok(kinds.has(8) && kinds.has(9), 'thorn trees and dry bushes on the plateau');
+  const low = (await district('Canggu')).geo; assert.ok(!low.rock && !low.terrain?.fine);
+});
+
+test('the ground leaves out nothing it is given, so that what is hidden is not painted; and no wave runs up a coast without sand', () => {
+  const js = fs.readFileSync(inWeb('js/renderer.js'), 'utf8'), from = js.indexOf('const GROUND_FS ='), body = js.slice(from, js.indexOf('const WATER_FS =', from)); assert.ok(from > 0 && body.length > 9000);
+  for (const name of ['GROUND_FS', 'COMMON', 'SURFLIB', 'WATERLIB', 'WETLIB', 'RICELIB', 'WAVELIB']) { const at = js.search(new RegExp('const ' + name + ' = ')), end = js.indexOf('`;', js.indexOf('`', at)); assert.ok(at > 0 && !/\bdiscard\b/.test(js.slice(js.indexOf('`', at), end)), `${name} has a discard: 2 to 3 ms a frame`); }
+  assert.ok(body.includes('#ifndef NO_BEACH') && /surf\(this\.breakers\?\.kind/.test(js));
+});
+
+test('the surfers take the waves that are drawn: they wait, paddle, stand up on most they go for, and never lie on each other', async () => {
+  const lib = fs.readFileSync(inWeb('js/renderer.js'), 'utf8'); for (const line of ['7.0 + 11.0 * w.strong + max(0.0, rise - 40.0) * 0.5', 'rise / 3.15', '1.15 / takes']) assert.ok(lib.includes(line), `surfers.js tells the waves as WAVELIB does: ${line}`);
+  for (let i = 0; i < 300; i++) { const w = waveAt(i % 4, i * 3.7, 500 + i * 1.3, 60); assert.ok(Number.isFinite(w.off) && w.strong > 0 && w.strong <= 1 && w.broken >= 0 && w.broken <= 1); const on = waterAt(w.off, i * 3.7, 500 + i * 1.3, 60); if (w.off > 1 && w.off < 60) assert.ok(on.y > 0 && on.y < 2.2, `${on.y}`); }
+  const coast = { breaks: 60, open: [-1, 0], shoreline: () => Array.from({ length: 200 }, (_, i) => [0, i * 2, -1, 0]) }, folk = { of: (kinds, n) => ({ id: 'x' + n, tone: {} }), npc: key => ({ id: key }) };
+  const crew = new Surfers({ coast }, { at: [0, 200], n: [7, 9, 0], long: 150 }, folk, dicer()), was = new Map(), n = { chase: 0, up: 0 }; let now = 0, clock = 100, near = 99, top = 0;
+  for (let i = 0; i < 30 * 240; i++) {
+    now += 1000 / 30; clock += 1 / 30; const all = crew.step(1 / 30, now, [-30, 200], clock);
+    for (const p of all) {
+      if (was.get(p.key) !== p.does && p.does in n) n[p.does]++; was.set(p.key, p.does); if (p.does === 'up') top = Math.max(top, p.board.y);
+      assert.ok([p.at.x, p.at.z, p.at.heading, p.board.y, p.more.tilt.y].every(Number.isFinite) && p.off > 2 && p.off < 60 && p.board.y > -0.6 && p.board.y < 2, `${p.does} at ${p.off}`);
+      if (p.does !== 'up') for (const o of all) if (o !== p && o.does !== 'up') near = Math.min(near, Math.hypot(p.board.x - o.board.x, p.board.z - o.board.z));
+    }
+  }
+  assert.equal(crew.people.length, 7); assert.ok(n.chase > 12 && n.up >= n.chase * 0.8, JSON.stringify(n)); assert.ok(near > 0.8 && top > 0.6, `${near.toFixed(2)} m apart, ${top.toFixed(2)} m up`);
+  assert.equal(crew.step(1 / 30, now + 40, [-30, 900], clock).length, 0, 'nobody is there to be seen'); assert.equal(crew.step(1 / 30, now + 4000, [-30, 200], clock, 'evening').length, 0, 'nor in the dark');
+  assert.equal(checkSurf({ at: [1, 2], n: [1, 2, 3] }, { breaks: 60 }).length, 0); assert.equal(checkSurf({ at: [1, 2], n: [1, 2, 3] }, {}).length, 1); assert.equal(checkSurf({ at: [1], n: [1, 2, 3] }, { breaks: 60 }).length, 1); assert.deepEqual(checkSurf(null, null), []);
 });
