@@ -34,6 +34,10 @@ north, a quarter turn (1.57) to the east.
   - `breaks`, 20 to 60 metres, for an open beach (never with a `reef`): that far out the waves stand up, then break and climb
     the sand (`web/island/js/breakers.js`). `river`: water that is nowhere further than this many metres from a bank is a river, not the
     sea, when the shore is looked for.
+  - `strand`, metres of bare sand down to the water, whatever the map leaves between (7 behind a reef or where waves break). 0, with
+    `breaks`, is a coast without a beach: where the land behind it is high, it ends in a cliff (`web/island/js/cliffs.js`), from the
+    relief of the island. Nobody walks off its edge; one gets down and up again anywhere (`web/island/js/brink.js`). The waves then
+    break on the reef before it.
 - `of`, `ways`: a quarter and the roads between quarters, told below.
 - `sparse`: `true` for a town whose own file has only some of its houses. Those of today's map that find room between them are
   added (`missing` in `web/island/js/country.js`), never in a street nor on a place of the story.
@@ -47,7 +51,7 @@ north, a quarter turn (1.57) to the east.
 - `beach`: what the district's own beach has too much of. `none`, the names left out (`boards`, `surfer`, `rider`, `jukung`…),
   `shade`, the share of its parasols that are kept.
 - `horizon` `[[bearing, degrees high]]`, 24 points at most, bearings going up from 0 (north): the far land seen over the sea.
-- `land`: what grows where nothing is built: `grass`, `rice` or `scrub`.
+- `land`: what grows where nothing is built: `grass`, `rice` or `scrub` (dry limestone: thorn trees, low bushes, no stream, no paddy).
 - `ambiance`: `light` (`day`, `golden`, `evening`: the sky one arrives under), `tint` of the page, `sound`. `golden`: whose low
   sun it is, the evening's (`golden`, when left out) or the morning's (`dawn`, over an eastern sea).
 - `fauna` `[{kind, at: [x, z], n, r}]`: dog, chicken, bird, dragonfly, fish.
@@ -141,6 +145,10 @@ haircut, the beard and the clothes of a photo given for that: the face is the ga
   `web/island/js/seafront.js`. What would stand in a house, on a way or in another thing is left out.
 - `promenade` `{line, wide, bikes, runners}`: who rides and runs along one of the `lines`: how many by day, in the low sun and
   in the evening.
+- `levels` `[[x, z, r]]`: shelves levelled for what is built on a slope, `r` metres around a point; the ground runs into them over nine metres.
+- `surf` `{at: [x, z], n: [day, low sun, evening], long}`: who surfs the waves off the shore nearest to `at`, over `long` metres of it, only
+  where the coast has `breaks` (`web/island/js/surfers.js`). `cliff_deck` and `cliff_stairs` (`web/island/js/surfware.js`) go on the edge of a
+  cliff, their back to the land: one walks out on the deck, and takes the stairs down.
 - `clearings` `[[x, z, r]]`: kept free of trees and street things. `sacred` `[{x, z, hw, hd}]`: no vehicle, no fight.
   `solids` `[{x, z, r}]`: what one cannot walk through.
 

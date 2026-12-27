@@ -196,5 +196,70 @@
         }
       ]
     }
+  },
+  {
+    "id": "escalier",
+    "title": "L’escalier de Suluban",
+    "giver": "arya",
+    "hint": "Suluban est au nord, le long de la falaise. Un scooter t’y mène par Jalan Labuan Sait.",
+    "steps": [
+      {
+        "type": "talk",
+        "target": "arya",
+        "text": "Parle à Arya, le jeune surfeur.",
+        "offer": {
+          "ask": "Rani répare les planches à Suluban, en haut de l’escalier. Après la grosse houle, une marche s’est descellée. Tu peux aller voir si on peut encore descendre, avant que les autres arrivent ?",
+          "yes": {
+            "label": "Je vais voir l’escalier.",
+            "reply": "Merci. Regarde la troisième volée, c’est elle qui prend la mer."
+          },
+          "no": {
+            "label": "Pas aujourd’hui.",
+            "reply": "Je préviens Rani. Elle mettra une corde en attendant."
+          }
+        }
+      },
+      {
+        "type": "goto",
+        "target": {
+          "x": 368.8,
+          "z": -1583,
+          "r": 6
+        },
+        "text": "Rejoins l’escalier de la falaise, à Suluban.",
+        "found": "Une marche bouge, à la troisième volée. Rani a déjà tendu une corde ; tu l’aides à caler la pierre, et la marche ne bouge plus."
+      },
+      {
+        "type": "return",
+        "target": "arya",
+        "text": "Retourne voir Arya."
+      }
+    ],
+    "thanks": "Alors on peut descendre. Tout le monde croit que le danger, c’est la vague ; la moitié du temps, c’est une marche.",
+    "after": "Une marche bien calée vaut dix pansements.",
+    "reward": "Une place dans la file, au large de Suluban",
+    "harmony": {
+      "pawongan": 10,
+      "palemahan": 4
+    },
+    "choice": {
+      "ask": "Rani voudrait poser un panneau en haut. On y écrit quoi ?",
+      "options": [
+        {
+          "label": "Les règles de la vague",
+          "reply": "Un seul par vague, et on s’excuse quand on tombe sur quelqu’un. Ça tient sur une planche.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Rapporte tes déchets",
+          "reply": "Très bien. La mer remonte déjà les siens toute seule, elle n’a pas besoin des nôtres.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
   }
 ]

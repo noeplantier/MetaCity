@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('country.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'korea.js');
+importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'korea.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -1839,7 +1839,8 @@ class Flat {
   /// Whether the ground under the triangle stays within FOLLOW of its plane. The ground is a grid of
   /// bilinear cells, so the corner of every cell the triangle touches is enough to tell.
   flatUnder(a, b, c) {
-    const { nx, nz, x0, z0, step, heights } = this.terrain;
+    const { nx, nz, x0, z0, step, heights, fine } = this.terrain;
+    if (fine && [a, b, c].some(([x, z]) => fine.of[Math.floor((z - z0) / fine.patch) * fine.wide + Math.floor((x - x0) / fine.patch)])) return false;
     const ha = this.ground(a[0], a[1]), hb = this.ground(b[0], b[1]), hc = this.ground(c[0], c[1]);
     const dx1 = b[0] - a[0], dz1 = b[1] - a[1], dx2 = c[0] - a[0], dz2 = c[1] - a[1];
     const det = dx1 * dz2 - dx2 * dz1;
@@ -1952,13 +1953,17 @@ class Flat {
     for (let i = 0; i < triangles.length; i += 3) split(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
   }
 
-  /// A painted crossing: a short strip across a road, u across it and v along.
+  /// A painted crossing: bars of 62 cm every 1.20 m across a road, u across it and v along. Each bar is a shape of its own, for the ground's
+  /// shader must leave out nothing it is given (renderer.js, GROUND_FS).
   crossing(centre, dx, dz, width, length) {
     this.begin();
     const at = (s, t) => this.vertex(centre[0] + dx * s - dz * t, centre[1] + dz * s + dx * t, t, s, G.CROSSING);
     const h = width / 2, l = length / 2;
-    const a = at(-l, -h), b = at(-l, h), c = at(l, h), d = at(l, -h);
-    this.index.push(a, b, c, a, c, d);
+    for (let k = Math.floor(-h / 1.2); k * 1.2 < h; k++) {
+      const from = Math.max(-h, k * 1.2), to = Math.min(h, k * 1.2 + 0.624); if (to - from < 0.1) continue;
+      const a = at(-l, from), b = at(-l, to), c = at(l, to), d = at(l, from);
+      this.index.push(a, b, c, a, c, d);
+    }
   }
 
   /// Parts in drawing order, each with fewer than 65535 vertices so that its indices take two bytes.
@@ -2238,12 +2243,21 @@ function riprap(greens, water, props) {
   });
 }
 
-function plant(city, buildings, roads, greens, free, ground, land = null) {
+/// `dry`: on limestone, where the coconuts are few: thorn trees, frangipani and bushes instead.
+function plant(city, buildings, roads, greens, free, ground, land = null, dry = false, rim = []) {
   const trees = [];
   const rnd = dice(911);
   const bali = city === BALI;
-  const add = (x, z, type, size) =>
+  const put = (x, z, type, size) =>
     trees.push(x, ground ? ground(x, z) : 0, z, size, rnd() * Math.PI * 2, type, rnd());
+  const add = !dry ? put : (x, z, type, size) => {
+    const pick = speck(Math.round(x * 4), Math.round(z * 4)), tall = type === 1 || type === 7;
+    if (type === 3) return put(x, z, pick < 0.25 ? 3 : 9, size);
+    if (type === 4 || type === 5) return put(x, z, type === 5 && pick < 0.45 ? 9 : type, size);
+    if (tall && pick < 0.09 || !tall && pick < 0.16) return put(x, z, type, size * 0.85);
+    if (pick < (tall ? 0.5 : 0.74)) return put(x, z, 8, 0.75 + size * 0.45);
+    if (pick < 0.86) put(x, z, pick < 0.8 ? 9 : 4, 0.7 + size * 0.5);
+  };
   const count = () => trees.length / 7;
 
   // parks and woods
@@ -2298,6 +2312,16 @@ function plant(city, buildings, roads, greens, free, ground, land = null) {
     const mine = land ? buildings.filter(b => !b.far) : buildings;
     baliGardens(mine, free, add);
     baliCanopy(mine, free, add, land);
+    for (const [x, z, size] of rim) if (free.edge ? free.edge(x, z, 0.6) : free(x, z, 0.6)) put(x, z, 9, size);
+    if (dry) {                                        // low bushes all over, closer together where some earth has gathered
+      const [x0, z0, x1, z1] = land ? land.close : buildings.reduce((b, { c }) => [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])], [Infinity, Infinity, -Infinity, -Infinity]), gap = 8.5;
+      let left = 9000;
+      for (let gx = land ? onGrid(x0, 0, gap) : x0; gx < x1 && left > 0; gx += gap) for (let gz = land ? onGrid(z0, 1, gap) : z0; gz < z1; gz += gap) {
+        rnd.at(gx, gz); const x = gx + rnd() * gap, z = gz + rnd() * gap, thick = wavy(x / 34 + 5, z / 34) * 0.6 + wavy(x / 11, z / 11 + 3) * 0.4;
+        if (rnd() > (thick - 0.36) * 2.6 || !free(x, z, 0.9)) continue;
+        put(x, z, rnd() < 0.13 ? 8 : 9, 0.5 + rnd() * rnd() * 1.4); left--;
+      }
+    }
   }
   return new Float32Array(trees);
 }
@@ -2757,9 +2781,14 @@ function parse(buffer) {
 /// Height of the ground at (x, z), from the grid; the edge value holds beyond it.
 function groundFrom(terrain) {
   if (!terrain) return null;
-  const { nx, nz, x0, z0, step, heights } = terrain;
+  const { nx, nz, x0, z0, step, heights, fine } = terrain;
   return (x, z) => {
     const u = Math.max(0, Math.min(nx - 1.001, (x - x0) / step)), v = Math.max(0, Math.min(nz - 1.001, (z - z0) / step));
+    const n = fine && fine.of[Math.floor(v * step / fine.patch) * fine.wide + Math.floor(u * step / fine.patch)];
+    if (n) {                                          // at the edge of a cliff there is a closer grid (cliffs.js)
+      const { side, patch } = fine, a = (u * step % patch) / fine.step, b = (v * step % patch) / fine.step, i = Math.min(side - 2, Math.floor(a)), j = Math.min(side - 2, Math.floor(b)), s = a - i, t = b - j, k = (n - 1) * side * side + j * side + i, h = fine.heights;
+      return (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) + (h[k + side] * (1 - s) + h[k + side + 1] * s) * t;
+    }
     const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * nx + i;
     return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + nx] * (1 - s) + heights[k + nx + 1] * s) * t;
   };
@@ -2772,9 +2801,13 @@ function groundFrom(terrain) {
 /// triangles: the iOS simulator's WebKit ignores primitive restart (65535) here and draws the grid's
 /// rows joined, so the sea vanished under the land.
 function reliefGrid(terrain) {
-  const { nx, nz, x0, z0, step, heights } = terrain;
+  const { nx, nz, x0, z0, step, heights, fine } = terrain;
   const tenths = new Int16Array(nx * nz);
   for (let i = 0; i < tenths.length; i++) tenths[i] = Math.round(heights[i] * 10);
+  if (fine) {                                       // out of sight under the closer grid, but for the line where the two meet (cliffs.js)
+    const per = Math.round(fine.patch / step), own = (i, j) => { const a = Math.floor(i / per), b = Math.floor(j / per); return i >= 0 && j >= 0 && i < nx - 1 && j < nz - 1 && fine.of[b * fine.wide + a] > 0; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (own(i, j) && own(i - 1, j) && own(i, j - 1) && own(i - 1, j - 1)) tenths[j * nx + i] = Math.min(tenths[j * nx + i], 0) - 900;
+  }
   const rows = Math.min(nz, Math.max(2, Math.floor(65535 / nx)));
   const indices = new Uint16Array((rows - 1) * (nx * 2 + 2) - 2);      // the last strip has nothing to join to
   let at = 0;
@@ -2787,6 +2820,9 @@ function reliefGrid(terrain) {
   }
   return { grid: [nx, nz, x0, z0, step], heights: tenths, rows, indices };
 }
+
+/// Cliffs where the high ground of a district ends in the sea (cliffs.js); `close`: the box one may stand in.
+const edged = ({ terrain, water, greens }, close, levels) => cliffed(terrain, water, greens.filter(g => g.kind === 8 && g.ring.length > 2).map(g => g.ring), close, levels);
 
 /// Places whose surroundings carry giant screens.
 function focuses(city, pois) {
@@ -2802,11 +2838,15 @@ function focuses(city, pois) {
 function build(buffer, city, pois = [], profile = null, walk = false, land = null) {
   const look = profile || defaultProfile(city);
   islandAt = null;
-  const district = land ? country(land) : parse(buffer);
+  if (walk && land?.town?.terrain) edged(land.town, land.area);
+  const district = land ? country(land) : parse(buffer), rock = walk && district.terrain && !land?.town ? edged(district, land ? land.level ? land.area : [land.cx - 500, land.cz - 500, land.cx + 500, land.cz + 500] : walk.area ? [walk.area.minX, walk.area.minZ, walk.area.maxX, walk.area.maxZ] : [-400, -400, 400, 400], walk.levels) : null;
   if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
+  const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it
+  if (over) { district.roads = district.roads.flatMap(r => ashore(r.points, over).map(points => ({ ...r, points }))); district.buildings = district.buildings.filter(b => b.landmark || !b.rings[0]?.length || !hanging(b.rings[0], over)); district.buildings.forEach((b, i) => { b.index = i; }); }
   const all = district.buildings, town = walk && walk.plan?.length ? walk : null;
   if (town) { rankStreets(district.roads, town.plan); variedHeights(all); }
   const ground = groundFrom(district.terrain);
+  if (walk && walk.land === 'scrub') district.greens = district.greens.filter(g => { if (g.kind !== 7) return true; const h = g.ring.map(p => ground(p[0], p[1])); return Math.max(...h) - Math.min(...h) < 0.6; });      // a pond on a slope is no water on dry ground
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxH: 0, maxGround: 0 };
   let sumX = 0, sumZ = 0, weight = 0;
   const survey = b => {
@@ -2924,7 +2964,8 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   const own = district.land?.level && walk ? keeping(free, walk.keep, district.greens.filter(g => g.kind === 11)) : free;      // a quarter drawn from the island's map: its places and its squares have no hedge or wall across them
   const clear = city === BALI
     ? baliPools({ tiles, tileAt, buildings: land ? standing.filter(b => !b.far) : standing, free: own, ground, props, posts }) : free;
-  const trees = plant(city, standing, district.roads, district.greens, clear, ground, district.land);
+  const sheer = over;                                                                       // nothing is planted on the edge of a cliff but what holds on there (rockOf)
+  const trees = plant(city, standing, district.roads, district.greens, sheer ? Object.assign((x, z, m) => !sheer(x, z) && clear(x, z, m), { edge: clear }) : clear, ground, district.land, walk && (land ? land.dry : walk.land === 'scrub'), rock?.rim);
   furnishKit(kit, lines, free, ground, look);
   furnish(details, detailAt, lines, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props, posts });
   const kerbMeshes = new Map();
@@ -3011,6 +3052,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     ground: flat.pack(),
     terrain: district.terrain,
     relief: district.terrain && !land?.town ? reliefGrid(district.terrain) : null,
+    ...(rock && { rock, closer: closer(district.terrain) }),
     water: { points: new Float32Array(waterPoints), rings: new Uint32Array(waterRings), bodies: new Uint32Array(waterBodies),
              quays: district.shores.length > 0 },
     trees,
@@ -3059,6 +3101,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
       for (const list of Object.values(out.kit)) transfer.push(list.buffer);
       if (out.cover) transfer.push(out.cover.map.buffer);
       if (out.relief) transfer.push(out.relief.heights.buffer, out.relief.indices.buffer);
+      if (out.rock) for (const piece of [...out.rock, out.closer]) transfer.push(piece.vertices, piece.indices.buffer);
       for (const part of out.ground.parts) transfer.push(part.vertices, part.indices.buffer);
       self.postMessage({ id, district: out }, transfer);
     } catch (error) {

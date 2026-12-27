@@ -1,12 +1,25 @@
 {
   "places": [
-    { "id": "temple", "name": "Pura Luhur Uluwatu", "kind": "temple", "x": -20, "z": -80, "source": "osm:way/707659668", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
-    { "id": "entree", "name": "L’entrée du temple", "kind": "temple", "x": 146, "z": -67, "source": "osm:way/165273903", "interaction": "visit", "hours": null, "shown": ["phone", "map"] },
-    { "id": "falaise", "name": "Le bord de la falaise", "kind": "falaise", "x": -5, "z": -150, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
-    { "id": "rayauluwatu", "name": "Jalan Raya Uluwatu", "kind": "rue", "x": 396, "z": -175, "source": "osm:way/1271120980", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
-    { "id": "labuansait", "name": "Jalan Labuan Sait", "kind": "rue", "x": 391, "z": -413, "source": "osm:way/796756246", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
-    { "id": "batujaran", "name": "Jalan Batu Jaran", "kind": "rue", "x": 303, "z": -663, "source": "osm:way/220700854", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] }
+    {"id": "temple", "name": "Pura Luhur Uluwatu", "kind": "temple", "x": -20, "z": -80, "source": "osm:way/707659668", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"], "haunt": {"name": "devant le temple", "x": -12, "z": -78, "r": 18}},
+    {"id": "entree", "name": "L’entrée du temple", "kind": "temple", "x": 146, "z": -67, "source": "osm:way/165273903", "interaction": "visit", "hours": null, "shown": ["phone", "map"], "haunt": {"name": "à l’entrée du temple", "x": 134, "z": -70, "r": 14}},
+    {"id": "falaise", "name": "Le bord de la falaise", "kind": "falaise", "x": -5, "z": -150, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"]},
+    {"id": "rayauluwatu", "name": "Jalan Raya Uluwatu", "kind": "rue", "x": 396, "z": -175, "source": "osm:way/1271120980", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"]},
+    {"id": "labuansait", "name": "Jalan Labuan Sait", "kind": "rue", "x": 391, "z": -413, "source": "osm:way/796756246", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"]},
+    {"id": "batujaran", "name": "Jalan Batu Jaran", "kind": "rue", "x": 303, "z": -663, "source": "osm:way/220700854", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"]},
+    {"id": "suluban", "name": "La crique de Suluban", "called": ["suluban", "crique", "grotte"], "kind": "surf", "x": 384, "z": -1617, "source": "osm:way/468508102", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"]},
+    {"id": "tebing", "name": "Le warung Tebing", "called": ["tebing", "warung", "bar", "terrasse"], "kind": "warung", "x": 379, "z": -1566, "source": "game", "interaction": "table", "hours": [8, 23], "shown": ["talk", "phone", "map"], "haunt": {"name": "à la terrasse du Tebing, au-dessus des vagues", "x": 378, "z": -1566, "r": 15}, "store": {"what": "Cuisine balinaise, face au couchant", "keeper": "mertha", "r": 0, "text": "Prends un tabouret, ou une chaise longue côté vide. Suci apporte la carte.", "dear": 1.1, "sign": "Warung Tebing", "staff": ["suci"], "at": "au warung Tebing"}},
+    {"id": "papan", "name": "Les planches de Rani", "called": ["planches", "planche", "école de surf", "cours"], "kind": "surf", "x": 376.6, "z": -1580.4, "source": "game", "interaction": "store", "hours": [7, 18], "shown": ["talk", "phone", "map"], "haunt": {"name": "à l’école de surf, en haut de l’escalier", "x": 375, "z": -1581, "r": 10}, "store": {"what": "Surf", "keeper": "rani", "r": 1.9, "label": "Regarder l’étal de surf", "text": "Wax, lycra, short : tout ce qui se perd dans une série. Les planches se louent à l’heure, à qui sait les rendre.", "clothes": ["surf", "celana-ombak", "ikat-kepala", "topi-karang"], "goods": ["lilin", "air", "kelapa"], "dear": 1.05, "at": "en haut de l’escalier de Suluban"}},
+    {"id": "escalier", "name": "L’escalier de la falaise", "called": ["escalier", "marches", "descente"], "kind": "falaise", "x": 368.6, "z": -1583, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "map"], "haunt": {"name": "en haut de l’escalier", "x": 369, "z": -1584, "r": 7}},
+    {"id": "guet", "name": "Le guet des surfeurs", "called": ["guet", "belvédère", "point de vue"], "kind": "falaise", "x": 368.6, "z": -1546, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"], "haunt": {"name": "au guet, avec les photographes", "x": 368, "z": -1546, "r": 9}},
+    {"id": "kecak", "name": "Le cercle du kecak", "called": ["kecak", "danse", "répétition"], "kind": "temple", "x": 58, "z": -97.6, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"], "haunt": {"name": "au cercle du kecak", "x": 58, "z": -103, "r": 11}}
   ],
-  "errands": [],
-  "vehicles": { "scooter1": ["scooter", 64.4, -73, -1.7, "#6d7f58"] }
+  "errands": [
+    ["tebing", "guet", "Deux cocos fraîches pour les photographes", "Pak Mertha", "Ines"],
+    ["papan", "entree", "Un sarong oublié sur une planche", "Rani", "Bu Sukerti"],
+    ["entree", "kecak", "Sept fleurs de frangipanier pour le cercle", "Bu Sukerti", "Pak Rentang"],
+    ["tebing", "kecak", "Un panier de riz pour les voix", "Suci", "Pak Rentang"],
+    ["papan", "tebing", "La monnaie d’une planche rendue en retard", "Rani", "Pak Mertha"],
+    ["kecak", "temple", "Un tissu à carreaux, plié", "Pak Rentang", "Nyoman"]
+  ],
+  "vehicles": {"scooter1": ["scooter", 64.4, -73, -1.7, "#6d7f58"], "scooter2": ["scooter", 398.4, -1566.2, 1.6, "#d9632f"], "kayak1": ["kayak", 352.5, -1596, -1.2, "#e8a21f"]}
 }

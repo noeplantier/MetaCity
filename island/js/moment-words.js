@@ -17,8 +17,8 @@ export const DISPUTES = [
     [0, 'La vague était à moi.'], [1, 'Tu étais derrière !'], [0, 'J’étais au pic, demande à n’importe qui.'], [1, 'Au pic de quoi ? Tu ramais encore.'], [0, 'Tu m’es parti devant. J’ai bu la moitié de la mer.']],
     peace: [[1, 'OK. La prochaine est pour toi.', 'plead'], [0, 'Et la noix de coco aussi.', 'laugh']], split: [[1, 'Apprends à ramer.'], [0, 'Apprends à regarder.']] },
   { id: 'chemin', cast: [['vacances'], ['vacances']], lines: [
-    [0, 'Le temple, c’était à gauche.'], [1, 'Le téléphone disait à droite.'], [0, 'Le téléphone nous a mis dans une rizière.'], [1, 'Une très belle rizière.'], [0, 'J’ai de la boue jusqu’aux genoux !']],
-    peace: [[1, 'D’accord. À gauche, alors.', 'plead'], [0, '…Elle était belle, c’est vrai.', 'laugh']], split: [[1, 'Vas-y à gauche. Moi, je vais manger.'], [0, 'Très bien. À gauche. Tout seul, à gauche.']] },
+    [0, 'Le temple, c’était à gauche.'], [1, 'Le téléphone disait à droite.'], [0, 'Le téléphone nous a mis dans un poulailler.'], [1, 'Un très beau poulailler.'], [0, 'J’ai des plumes jusqu’aux genoux !']],
+    peace: [[1, 'D’accord. À gauche, alors.', 'plead'], [0, '…Il était beau, c’est vrai.', 'laugh']], split: [[1, 'Vas-y à gauche. Moi, je vais manger.'], [0, 'Très bien. À gauche. Tout seul, à gauche.']] },
   { id: 'course', cast: [['supir'], ['vacances', 'nomade', 'plage']], lines: [
     [0, 'On avait dit trente mille.'], [1, 'On avait dit vingt-cinq.'], [0, 'Vingt-cinq jusqu’au carrefour. Après, il y avait la côte.'], [1, 'La côte n’était pas dans le contrat !'], [0, 'Elle n’était pas non plus dans mon réservoir.']],
     peace: [[1, 'Trente. Et merci pour la côte.', 'plead'], [0, 'Suksma ! La descente est gratuite.', 'laugh']], split: [[1, 'Vingt-sept, et on n’en parle plus.'], [0, 'On n’en parle plus. Mais on n’oublie pas.']] },

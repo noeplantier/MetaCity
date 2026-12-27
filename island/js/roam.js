@@ -95,6 +95,7 @@ export class Roam {
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     const st = this.story, { x, z } = st.s;
     if (!this.may(x + dx * 0.8, z + dz * 0.8)) this.edge();
+    if (st.brink?.at(x + dx * 0.8, z + dz * 0.8)) { st.brink.edge(); return false; }
     if ((this.pushed += dt) < PUSH || this.swims || st.city?.jobs.carrying) return false;
     const to = this.beyond(dx, dz); this.pushed = 0;
     if (!to) return false;

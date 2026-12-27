@@ -356,6 +356,7 @@ export class Drive {
   /// Is there something at (x, z) that this vehicle cannot pass?
   solid(x, z) {
     const s = this.story, me = this.riding?.m;
+    if (s.brink?.at(x, z)) return true;                  // the edge of a cliff
     if (me && TYPES[me.type].boat) {
       const wet = s.coast.off(x, z) > 1 - s.coast.surf || this.deep(x, z);
       if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;

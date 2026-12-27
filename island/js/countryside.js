@@ -36,6 +36,7 @@ export function shoreAt(land, u, sea, cx, cz) {
   return { ...SHORES[best], faces: FACES[(Math.round(Math.atan2(e, -s) / (Math.PI / 4)) + 8) % 8], sea };
 }
 
+const BUKIT = 145000;                                 // south of here, in units, it is all limestone (country.js: DRY)
 const FAR = 90000, SIGHT = 950, ROUND = 6371000;
 
 /// The mountains one sees from `u` at `eye` metres above the sea, over the country that is drawn: [bearing, degrees high],
@@ -84,7 +85,7 @@ export function countryside(land, g, geo) {
     .map(([x, z, kind, name], i) => ({ id: 'm' + i, kind: MARKS[kind][0], name: name || MARKS[kind][1], x: +x.toFixed(1), z: +z.toFixed(1), interaction: 'visit', source: 'game', hours: null, shown: ['talk', 'phone', 'map'], haunt: { r: 14, name: 'par ici' } }));
   const lies = horizon(land, u, eye), shore = shoreAt(land, u, geo.sea, g.cx, g.cz);
   const city = {
-    id: OPEN, name: beside, short: beside, area, start: { x: +by.x.toFixed(2), z: +by.z.toFixed(2), yaw: Math.atan2(road.dx, -road.dz) }, land: 'rice',
+    id: OPEN, name: beside, short: beside, area, start: { x: +by.x.toFixed(2), z: +by.z.toFixed(2), yaw: Math.atan2(road.dx, -road.dz) }, land: u[1] < BUKIT ? 'scrub' : 'rice',
     ambiance: { light: 'day', golden: u[0] > 845000 ? 'dawn' : 'golden', tint: [255, 214, 170, 0.02], sound: [...(shore ? ['surf'] : []), 'birds', 'crickets', ...(eye > 700 ? ['wind'] : [])] }, ...(lies ? { horizon: lies } : {}), fauna: [], events: [], ...(shore ? { coast: shore } : {}),
     streets: { traffic: { vehicles: 0.35 + 0.5 * busy, parked: 0.5, people: 0.5 + 0.3 * busy }, disorder: { stallGoods: 0.55, merchandise: 0.2, petrol: 0.5, gatePaving: 0.85, construction: 0.6, furniture: 6, banners: 0.8, litter: 3 }, living: { dogs: 8, sellers: 0.5, stools: 0.5, benches: 0.5, workers: 0.6, walkers: 8, calls: 2 } },
     population: { visitors: 0.1, kin: { warga: 24, keluarga: 16, tetua: 10, warung: 10, toko: 6 } },

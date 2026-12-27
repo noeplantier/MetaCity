@@ -1356,6 +1356,11 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
     const s = sin(ph), c = Math.cos(ph);
     p.lean = 0.1 + 0.03 * c * c; p.twist = 0.3 * c; p.tl = p.tr = 1.86; p.kl = p.kr = 0.88; p.out = 0.08; p.fl = p.fr = 0.1; p.nod = 0.02;
     p.ar = 1.02 - 0.34 * s + 0.12 * c; p.er = 0.72 + 0.3 * s; p.al = 1.02 + 0.34 * s - 0.12 * c; p.el = 0.72 - 0.3 * s; p.or = p.ol = 0.34;
+  } else if (state === 'astride') {                                               // on a surfboard, legs in the water, waiting for a wave
+    p.lean = 0.12 + 0.02 * sin(t * 0.9); p.tl = p.tr = 0.98; p.spread = 0.46; p.kl = 0.95 + 0.16 * sin(t * 0.8); p.kr = 0.95 - 0.16 * sin(t * 0.8); p.al = 0.62; p.ar = 0.58; p.el = p.er = 0.5; p.ol = p.or = 0.10; p.fl = p.fr = 0.5; p.turn = 0.2 * sin(t * 0.27);
+  } else if (state === 'surf') {                                                  // up on it, side on, low over bent knees, the arms for balance
+    const s = sin(t * 2.1), c = sin(t * 1.3 + 1);
+    p.lean = 0.42 + 0.06 * s; p.tl = 0.98 + 0.08 * c; p.tr = 0.92 - 0.08 * c; p.kl = 1.42 + 0.1 * s; p.kr = 1.34 - 0.1 * s; p.spread = 0.34; p.out = 0.18; p.al = 0.42 + 0.12 * c; p.ar = 0.36 - 0.12 * c; p.ol = 1.02 + 0.14 * s; p.or = 1.10 - 0.14 * s; p.el = 0.42; p.er = 0.5; p.nod = -0.2;
   } else if (state === 'swim') {                                                  // roam.js lays the body down: `ph` is the stroke; pace: -1 on the back, 0 upright, 1 breaststroke, 2 crawl
     const c = Math.cos(ph), s = sin(ph), up = 1 - Math.min(1, Math.abs(pace));
     if (pace < 0) { p.al = p.ar = 0.25 + 0.12 * sin(t * 1.1); p.ol = p.or = 1.15 + 0.12 * sin(t * 1.1); p.el = p.er = 0.2; p.tl = 0.1 + 0.1 * sin(t * 2.4); p.tr = 0.1 - 0.1 * sin(t * 2.4); p.kl = p.kr = 0.14; p.fl = p.fr = 0.7; p.out = 0.2; p.nod = 0.22; }

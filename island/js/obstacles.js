@@ -21,7 +21,7 @@ const CLIMBED = new Set(['wall', 'parapet', 'plinth', 'slab', 'base', 'steps', '
 /// Unit boxes that are also told how deep they are.
 const DEEP = new Set(['plinth', 'slab', 'ridge']);
 /// A plant of size 1: how thick it is to walk into, and the crown a camera keeps out of: [radius, its middle, half its height].
-const TRUNK = { broad: 0.34, coconut: 0.27, palm: 0.28, banana: 0.3, frangipani: 0.24, shrub: 0.62 };
+const TRUNK = { broad: 0.34, coconut: 0.27, palm: 0.28, banana: 0.3, frangipani: 0.24, shrub: 0.62, thorn: 0.2, scrub: 0.5 };
 const CROWN = { broad: [1.9, 4.5, 1.6], frangipani: [1.1, 2.6, 0.7], shrub: [0.8, 0.6, 0.7], banana: [0.7, 1.4, 1.0] };
 
 /// The part of a triangle between two heights, as a polygon.
@@ -144,7 +144,7 @@ export class Obstacles {
   put(o) { this.own.push(o); this.cells.clear(); }
 
   plant(kind, x, z, y, size, put) {
-    put({ x, z, r: TRUNK[kind] * size, y, top: kind === 'shrub' ? 1.2 * size : 6 * size });
+    put({ x, z, r: TRUNK[kind] * size, y, top: kind === 'shrub' || kind === 'scrub' ? 1.1 * size : 6 * size });
     const crown = CROWN[kind];
     if (crown) put({ x, z, r: crown[0] * size, y: y + (crown[1] - crown[2]) * size, top: crown[2] * 2 * size, leaves: true });
   }

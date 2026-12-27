@@ -9,6 +9,7 @@ import { Crowd } from './crowd.js';
 import { Wild } from './wild.js';
 import { Field } from './field.js';
 import { Breakers } from './breakers.js';
+import { Limestone } from './limestone.js';
 import { Refined } from './refine.js';
 import { footprint } from './obstacles.js';
 import { Rides } from './rides.js';
@@ -19,6 +20,7 @@ import { QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS } from './props3d.js';
 import { TOWN_PROPS } from './townware.js';
 import { SEA_PROPS } from './seaware.js';
 import { BAR_BIG, BAR_LIGHTS, BAR_PROPS, BAR_RESTS } from './barware.js';
+import { SURF_BIG, SURF_LIGHTS, SURF_PROPS, SURF_RESTS } from './surfware.js';
 import { WRITTEN } from './signs.js';
 import { BOAT_PROPS, BOAT_WORDS } from './boatware.js';
 import { cleared } from './economy.js';
@@ -389,15 +391,15 @@ export class ModelLayer {
 
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 const CLOSE_UP = 42;                      // how far a thing that also has a light form (its name and _far) is drawn in full
-const BIG = new Set(['fastboat', 'gangway', 'ticket_windows', 'boat_board', 'boat_gate', 'wait_shade', 'quay_lamp', 'kite_fish', 'kite_dragon', 'jukung', 'jukung_beached', 'groyne', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'warung_pantai', 'sarong_line', 'pelinggih', 'gym_hall', 'gym_tile', 'road_sign', ...BAR_BIG]);      // seen from anywhere in town
+const BIG = new Set(['fastboat', 'gangway', 'ticket_windows', 'boat_board', 'boat_gate', 'wait_shade', 'quay_lamp', 'kite_fish', 'kite_dragon', 'jukung', 'jukung_beached', 'groyne', 'jukung_painted', 'candi_bentar', 'meru', 'stall', 'tedung', 'terrace', 'statue', 'penjor', 'lantern_post', 'string_lights', 'paving', 'umbul', 'cable_span', 'warung_sign', 'palm', 'kios_baju', 'kios_toko', 'warung_pantai', 'sarong_line', 'pelinggih', 'gym_hall', 'gym_tile', 'road_sign', ...BAR_BIG, ...SURF_BIG]);      // seen from anywhere in town
 
 // What stands low on the ground, too low for the shadow maps: soft shade where it touches, [along its own z, radius].
 const RESTS = { jukung: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], jukung_beached: [[-2.1, 0.62], [-1, 0.85], [0, 0.95], [1, 0.85], [2.1, 0.62]], kayak: [[-0.8, 0.42], [0, 0.5], [0.8, 0.42]], bench_sea: [[0, 0.62]], traps: [[0, 0.6]], net: [[0, 0.7]], lamp_path: [[0, 0.2]], warung_pantai: [[-0.5, 1.7], [0.5, 1.5]], sarong_line: [[0.7, 1.1]], paint_tins: [[0, 0.6]], turtle_nest: [[0, 0.85]], pelinggih: [[0, 0.95]], basket_banana: [[0, 0.36]], basket_rambutan: [[0, 0.36]], basket_mangosteen: [[0, 0.36]], crates: [[0, 0.75]], pot_plant: [[0, 0.32]], trash: [[0, 0.36]],
   warung_table: [[0, 0.8]], statue: [[0, 0.62]], canang: [[0, 0.16]], lantern_post: [[0, 0.16]], umbul: [[0, 0.16]], penjor: [[0, 0.2]], tedung: [[0, 0.18]], stall: [[-0.4, 1.15], [0.3, 0.9]],
-  kios_baju: [[-0.5, 1.7], [0.7, 1.3]], kios_toko: [[-0.4, 1.4], [0.6, 1.1]], papan_motor: [[0, 0.4]], ...BAR_RESTS };
+  kios_baju: [[-0.5, 1.7], [0.7, 1.3]], kios_toko: [[-0.4, 1.4], [0.6, 1.1]], papan_motor: [[0, 0.4]], ...BAR_RESTS, ...SURF_RESTS };
 
 // The light each thing gives by evening: [along its own x, up, reach].
-const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], lamp_path: [[0, 2.9, 11]], warung_pantai: [[0.1, 2.1, 6.5]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]], gym_hall: [[-5, 2.6, 7.5], [0, 2.6, 7.5], [5, 2.6, 7.5]], ...BAR_LIGHTS };
+const LIGHTS = { lantern_post: [[0.42, 1.95, 10]], lamp_path: [[0, 2.9, 11]], warung_pantai: [[0.1, 2.1, 6.5]], stall: [[1.2, 1.9, 6.5]], string_lights: [[-5, 2.7, 7], [0, 2.6, 7], [5, 2.7, 7]], candi_bentar: [[0, 1.4, 8]], warung_sign: [[0.62, 1.45, 6]], kios_baju: [[0, 2.1, 6.5]], kios_toko: [[0, 2.1, 6]], gym_hall: [[-5, 2.6, 7.5], [0, 2.6, 7.5], [5, 2.6, 7.5]], ...BAR_LIGHTS, ...SURF_LIGHTS };
 export const PLANTED = { palm: 'coconut', frangipani: 'frangipani', ketapang: 'broad', palem: 'palm' };        // props that wild.js grows
 
 /// The props as they are set out: a real sign only once its owners have agreed, and what says something is a model for each text.
@@ -417,7 +419,7 @@ export class Stage {
     this.ready = false;
   }
 
-  static PARTS = ['wild', 'field', 'breakers', 'refined'];
+  static PARTS = ['wild', 'field', 'rock', 'breakers', 'refined'];
   /// The models a town's places will want, fetched while the town itself is still being made.
   static ahead(renderer, { base, props = [] }) { return (renderer.layer || new ModelLayer(renderer)).load(base, [...new Set([...props.map(p => p.model).filter(name => !LEFT[name]), ...ALWAYS])]); }
   /// One of the parts that go with the ground: the trees near by, the grass and the streets, the waves, the small things close up.
@@ -426,6 +428,7 @@ export class Stage {
     this[part] = ({
       wild: () => new Wild(r, this.world.trees, this.world.blooms, this.spec.props.filter(p => PLANTED[p.model]).map(p => ({ kind: PLANTED[p.model], x: p.x, z: p.z, y: this.world.ground(p.x, p.z), size: p.scale, turn: p.yaw, ours: true }))),
       field: () => this.world.area && new Field(r, this.world.area, this.world.coast, (this.world.worn || []).map(p => [...p, 0.69]).concat(this.spec.props.flatMap(p => (p.area ? [[p.x, p.z, ...p.area]] : p.model === 'terrace' ? [[p.x, p.z, 18, 15]] : [])).concat(this.company.trodden())), this.world.streets),
+      rock: () => (this.world.rock?.length ? new Limestone(r, this.world.rock) : null),
       breakers: () => this.world.coast?.breaks ? new Breakers(r, this.world.coast) : null,
       refined: () => new Refined(r, this.world.things, this.world.wares),
     })[part]() || undefined;
@@ -462,8 +465,8 @@ export class Stage {
     const register = (name, make) => list.push([name, make]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) register(name, make);
     for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) register(name, make);
-    const used = new Set([...this.spec.props.map(p => p.model), ...needs]);
-    for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS, ...BOAT_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
+    const used = new Set([...this.spec.props.map(p => p.model), ...needs, ...(this.spec.surf ? ['surfboard', 'surfboard_far'] : [])]);
+    for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS, ...BOAT_PROPS, ...SURF_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
     for (const name of used) { const [what, words] = name.split(':'); const make = WRITTEN[what] || BOAT_WORDS[what]; if (words && make) register(name, () => make(words)); }
     for (const [name, make] of list) {
       if (this.layer.has(name)) continue;

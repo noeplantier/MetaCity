@@ -60,6 +60,7 @@ export const forNight = source => source.replace('#version 300 es', '#version 30
 /// The same with what an open beach asks for (WAVELIB): only a town that has one draws with it. Left in the others' shaders, where
 /// nothing calls it, it still made every pixel of their ground dearer.
 export const forSurf = source => source.replace('#version 300 es', '#version 300 es\n#define SURF 1');
+const forCliff = source => forSurf(source).replace('#define SURF 1', '#define SURF 1\n#define NO_BEACH 1');      // the ground of a coast without sand: no wave runs up it, and its sea is drawn apart. The code alone cost 1 to 4 ms a frame
 
 export const SURFLIB = `
 uniform mediump sampler2DArray uSurf;   // tone and marks: grass 0, earth 1, sand 2, asphalt 3, plaster 4, paving 5
@@ -91,6 +92,7 @@ uniform vec3 uLookWallA, uLookWallB, uLookStone, uLookTrim, uLookGlass, uLookFol
 uniform vec4 uLookFacade, uLookAtmo;
 uniform vec3 uLookStreet;
 uniform vec2 uLookDepth;
+uniform float uDry;             // 1 on the Bukit, where little rain stays: leaves there are small, greyer and yellower
 uniform float uNight;           // 1 in the evening ambiance, 0 by day
 uniform vec4 uLamps[16];        // x, y, z, reach: the lanterns and street lamps nearest the point of view
 uniform int uLampCount;
@@ -242,7 +244,7 @@ Wave waveAt(int i, float q) {                            // q: metres along the 
     w.reach *= 0.75 + 0.5 * noise(vec2(q * 0.09, n * 3.1));
     w.off = -w.reach * max(1.0 - t * t, 0.0);
   }
-  w.breaks = 7.0 + 11.0 * w.strong;
+  w.breaks = 7.0 + 11.0 * w.strong + max(0.0, rise - 40.0) * 0.5;       // further out over a reef; surfers.js says the same
   w.broken = 1.0 - smoothstep(w.breaks - 4.5, w.breaks, w.off);
   return w;
 }
@@ -473,6 +475,8 @@ vec3 openSea(vec3 world, float shade, float off) {
       }
     }
     foam = max(foam, foamOn(foamNet(p + uOpen * uTime * 0.12), thick) * 0.92);
+    float close_ = exp(-away / 12.0);                    // close by it is bubbles, with the water between them
+    if (foam > 0.02 && close_ > 0.05) { vec2 b = p + uOpen * uTime * 0.12; foam *= 1.0 - close_ * 0.85 * smoothstep(0.42, 0.72, noise(b * 19.0) * 0.55 + noise(b * 53.0 + 5.0) * 0.45); }
   }
   return mix(openWater(world, shade, off, face), foamLight(shade), clamp(foam, 0.0, 1.0));
 }
@@ -497,7 +501,9 @@ vec3 swash(vec2 p, float up) {
 
 vec3 water(vec3 world, float inner, float shade) {
   if (uStyle > 0.5) {
+#ifndef NO_BEACH
     if (OPEN_BEACH) { float off = seaward(world.xz); if (off > -19.0) return openSea(world, shade, off); }
+#endif
     if (uReef.x > 0.0) { float off = seaward(world.xz); if (off > -19.0) return lagoon(world, inner, shade, off); }
     return liveWater(world, inner, shade);
   }
@@ -1346,6 +1352,12 @@ ${RELIEF_IN}
 uniform mat4 uLight;
 void main() { gl_Position = uLight * vec4(${RELIEF_AT}, 1.0); }`;
 
+/// The shadow of what is given corner by corner, in metres.
+const SHADOW_AT_VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+uniform mat4 uLight;
+void main() { gl_Position = uLight * vec4(aPos, 1.0); }`;
+
 const GROUND_VS = `#version 300 es
 #ifdef RELIEF
 ${RELIEF_IN}
@@ -1434,6 +1446,8 @@ float offShore(float blurred, vec4 box, vec2 p) {
 // sixteen directions, to tell how far the mapped buildings reach
 const WAYS = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
 
+/// Never a `discard` in here: with one, the graphics chips of phones and Macs have to paint every layer of the ground, the hidden ones
+/// too, 2 to 3 ms a frame where a town has relief.
 const GROUND_FS = COMMON + SURFLIB + WATERLIB + WETLIB + RICELIB + `
 const vec2 WAYS[16] = vec2[16](${WAYS.map(([x, z]) => `vec2(${x.toFixed(6)}, ${z.toFixed(6)})`).join(', ')});
 uniform float uReach[16];
@@ -1449,7 +1463,7 @@ int laid;                    // what lies here: as drawn, or as the picture of t
 out vec4 outColor;
 uniform sampler2D uInfo;     // r buildings around, g water, b water around, a trees around
 uniform vec4 uBox;
-uniform int uWetMode;        // 0 none, 1 the river lies below, 2 water at ground level, 3 water drawn apart
+uniform int uWetMode;        // 0 none, 2 water at ground level, 3 water drawn apart
 uniform int uFields;         // 1 rice fields in the open, 2 dry scrub
 uniform float uStreets;      // 1 once the story's map of its streets is there (field.js)
 
@@ -1526,7 +1540,6 @@ void main() {
       riverAcross = vec2(texture(uInfo, (p + vec2(2.0, 0.0) - uBox.xy) * uBox.zw).b, texture(uInfo, (p + vec2(0.0, 2.0) - uBox.xy) * uBox.zw).b) - info.b;
     }
     if (uWetMode == 2) { outColor = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
-    if (uWetMode == 1) discard;
   }
   vec3 albedo;
   float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
@@ -1604,8 +1617,16 @@ void main() {
       crop *= 1.0 - beside;
       if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_) * (1.0 - trod) * (1.0 - beside);
     } else if (uFields == 2) {                       // limestone and scrub on the Bukit
-      float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
-      albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
+      if (uStyle > 0.5) {                            // the story: straw most of the year, low green where some earth has gathered, the stone itself wherever it comes through
+        float n1 = noise(p * 0.21 + 5.0), n2 = noise(p * 0.085 + 41.0), small_ = noise(p * 0.83 + 3.0);
+        float low_ = smoothstep(0.44, 0.74, broad * 0.45 + n1 * 0.33 + small_ * 0.22), bare = smoothstep(0.57, 0.70, n2 * 0.42 + noise(p * 0.34 + 5.0) * 0.36 + small_ * 0.22);
+        albedo = mix(mix(vec3(0.700, 0.640, 0.485), vec3(0.625, 0.570, 0.415), smoothstep(0.3, 0.7, 1.0 - n1 * 0.6 - n2 * 0.4)), vec3(0.450, 0.440, 0.290), mix(low_, 0.35, far) * 0.72);
+        albedo = mix(albedo, vec3(0.735, 0.700, 0.605) * (0.86 + 0.22 * fine), mix(bare, 0.16, far) * 0.85);
+        albedo *= 0.90 + 0.18 * small_;
+      } else {
+        float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
+        albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
+      }
     }
     if (uCity == 4 && open < 0.5) {                  // yards between the houses: stone, earth, garden
       float built = 1.0 - open * 2.0;
@@ -1659,9 +1680,7 @@ void main() {
   else if (kind == 18) {
     albedo = vec3(0.73, 0.69, 0.62) * (0.95 + 0.08 * fine);
     albedo *= 1.0 - 0.10 * max(band(p.x / 2.2, 0.0, 0.07, wp.x / 2.2), band(p.y / 2.2, 0.0, 0.07, wp.y / 2.2));
-  } else if (kind == 20) {                          // zebra crossing: only the paint is drawn
-    float stripe = band(vUV.x / 1.2, 0.0, 0.52, wuv.x / 1.2);
-    if (stripe < 0.5 || abs(vUV.y) > 1.8) discard;
+  } else if (kind == 20) {                          // the bars of a zebra crossing
     albedo = vec3(0.90, 0.89, 0.85) * (0.9 + 0.12 * noise(p * 2.0));
   } else if (kind == 21) {                          // timber piers
     albedo = vec3(0.55, 0.44, 0.31) * (1.0 - 0.3 * band(p.x / 0.4, 0.0, 0.12, wp.x / 0.4)) * (0.9 + 0.2 * fine);
@@ -1723,7 +1742,9 @@ void main() {
         albedo = mix(vec3(0.62, 0.55, 0.45), vec3(0.51, 0.455, 0.38), smoothstep(0.3, 0.7, noise(p * 0.07) * 0.7 + noise(p * 0.4) * 0.3)) * uSand * (1.0 + (s.r - 0.5) * 0.75 + (u.r - 0.5) * 0.55);
         albedo = mix(albedo, mix(vec3(0.80, 0.76, 0.68), albedo * 1.55, black), s.g * 0.45);
         float wet = smoothstep(mix(0.10, 0.27, lagoon_), mix(0.36, 0.46, lagoon_), info.b) * step(-19.0, out_);
+#ifndef NO_BEACH
         if (OPEN_BEACH) { if (out_ > -10.0) swept = swash(p, -out_); wet = max(smoothstep(-8.5, -3.0, out_ + (noise(p * 0.21) - 0.5) * 3.0) * 0.85, swept.z); }
+#endif
         float dry = 1.0 - smoothstep(0.04, 0.16, info.b);
         if (black > 0.0) {                              // wind and sea sort volcanic sand: pale grains drift over the heavy dark ones, and lie in streaks along the ripples
           float drift = smoothstep(0.40, 0.74, noise(p * 0.13 + 7.0) * 0.58 + noise(p * 0.5 + 1.7) * 0.28 + noise(p * 2.3) * 0.14);
@@ -1946,7 +1967,7 @@ void main() {
                               step(0.55, noise(vec2((vWorld.x + vWorld.z) * 6.0, vWorld.y * 3.5))));
   if (vPart == 3) albedo = vTint > 0.45 ? vec3(0.98, 0.96, 0.86) : vec3(0.99, 0.74, 0.28);
   if (vPart == 4) albedo = vTint < 0.6 ? vec3(0.88, 0.14, 0.52) : vTint < 0.85 ? vec3(0.96, 0.44, 0.12) : vec3(0.97, 0.93, 0.92);
-  if (vPart == 5) albedo = mix(vec3(0.30, 0.54, 0.15), vec3(0.54, 0.72, 0.22), fract(vTint * 3.7))
+  if (vPart == 5) albedo = mix(mix(vec3(0.30, 0.54, 0.15), vec3(0.54, 0.72, 0.22), fract(vTint * 3.7)), vec3(0.45, 0.46, 0.25), uDry * 0.75)
                          * (0.9 + 0.2 * noise(vec2(vWorld.x + vWorld.z, vWorld.y) * 7.0));
   if (vPart == 6) {                                                             // palm fronds, finely combed
     float comb = 0.5 + 0.5 * sin((vWorld.x * 1.3 + vWorld.z * 1.7) * 11.0);
@@ -1955,6 +1976,7 @@ void main() {
   if (vPart == 7 || vPart == 8) {                                              // Bali's canopy, deep and varied
     albedo = mix(vec3(0.07, 0.25, 0.11), vec3(0.24, 0.43, 0.10), fract(vTint * 3.7));
     if (vPart == 8) albedo = mix(vec3(0.13, 0.34, 0.09), vec3(0.34, 0.52, 0.12), fract(vTint * 5.3));
+    if (vPart == 7) albedo = mix(albedo, mix(vec3(0.33, 0.35, 0.18), vec3(0.50, 0.47, 0.25), fract(vTint * 3.7)), uDry * 0.8);
     float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 1.9);
     albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
   }
@@ -2480,7 +2502,7 @@ function visible(planes, min, max) {
 
 function treeShapes() {
   // broadleaf, palm, conifer; then Bali's garden plants: banana, frangipani, flowering shrub
-  const shapes = [[], [], [], [], [], [], [], []];   // 6, 7: the canopy, light enough to draw far off
+  const shapes = [[], [], [], [], [], [], [], [], [], []];   // 6, 7: the canopy, light enough to draw far off
   const trunk = (out, r, y0, y1, lean0, lean1, part = 0) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
@@ -2597,6 +2619,10 @@ function treeShapes() {
       triangle(shapes[7], root, [1.2 + dx * 2.2 - dz * 1.15 * side, 10.2 + lift * 0.8, dz * 2.2 + dx * 1.15 * side], tip, 8);
     }
   }
+  // the thorn trees of dry limestone: a short crooked trunk, a flat open crown
+  trunk(shapes[8], 0.15, 0, 1.5, 0, 0.25); trunk(shapes[8], 0.1, 1.5, 2.8, 0.25, 0.7);
+  for (const [x, y, z, r] of [[0.7, 3.2, 0, 1.45], [-0.7, 3.0, 0.7, 1.1], [1.7, 2.9, -0.9, 1.0]]) { const from = shapes[8].length; blob(shapes[8], [x, y, z], r, 0.36); for (let i = from + 6; i < shapes[8].length; i += 7) shapes[8][i] = 7; }
+  for (const [x, y, z, r] of [[0, 0.42, 0, 0.7], [0.6, 0.3, 0.3, 0.45], [-0.45, 0.32, 0.4, 0.5]]) { const from = shapes[9].length; blob(shapes[9], [x, y, z], r, 0.7); for (let i = from + 6; i < shapes[9].length; i += 7) shapes[9][i] = 7; }      // and its scrub
   // Each city's own street trees, two forms each, where the district has street detail. Bali keeps
   // the trees above. A crown is [x, y, z, radius, squash].
   const tree = (stems, crowns) => {
@@ -2787,7 +2813,7 @@ export function squared(list, size, pad, top) {
   return { data, parts };
 }
 
-const GROUND_OWN = ['scene', 'field', 'refined', 'wild', 'breakers', 'trafficSource'];      // what goes with the ground one is on; the rest is the game's
+const GROUND_OWN = ['scene', 'field', 'refined', 'wild', 'rock', 'breakers', 'trafficSource'];      // what goes with the ground one is on; the rest is the game's
 export class Renderer {
   constructor(canvas, tier = {}) {
     this.tier = tier;
@@ -2803,7 +2829,7 @@ export class Renderer {
   init() {
     const gl = this.gl;
     this.compiled = new Map(); this.surfs = false; this.lasting = false; this.greenery = null;
-    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.rides = null; this.breakers = null;      // whatever was added to the old context is gone with it
+    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.rides = null; this.rock = null; this.breakers = null;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -2945,13 +2971,13 @@ export class Renderer {
     return made;
   }
 
-  /// The ground and the water of a town on an open beach: the same shaders, with the code for it.
+  /// The ground and the water of a town on an open beach: the same shaders, with the code for it. `on`: `'cliff'` where there is no beach.
   surf(on = true) {
     if (this.surfs === on) return;
     this.surfs = on;
-    const its = on ? forSurf : fs => fs;
+    const kinds = { ground: on === 'cliff' ? forCliff : on ? forSurf : fs => fs, water: on ? forSurf : fs => fs };
     for (const [name, vs, fs] of [['ground', GROUND_VS, GROUND_FS], ['groundRelief', RELIEF_VS(GROUND_VS), GROUND_FS], ['water', GROUND_VS, WATER_FS]]) {
-      this.programs[name] = this.program(vs, its(fs));
+      const its = name === 'water' ? kinds.water : kinds.ground; this.programs[name] = this.program(vs, its(fs));
       if (this.night[name]) this.night[name] = [vs, its(fs)];
       delete this.programs[name + 'Night'];
     }
@@ -2992,6 +3018,19 @@ export class Renderer {
     return { start: Float32Array.of(grid[2], grid[3], grid[4], nx), tiles };
   }
 
+  /// The closer ground at the edge of a cliff (cliffs.js), laid out like the flat layers.
+  closer({ vertices, indices }) {
+    const gl = this.gl;
+    this.programs.shadowCloser ||= this.program(SHADOW_AT_VS, EMPTY_FS);
+    return { count: indices.length, vao: this.array(() => {
+      this.buffer(gl.ARRAY_BUFFER, vertices);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.UNSIGNED_BYTE, false, 24, 20);
+      this.buffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+    }) };
+  }
+
   /// The picture of what the open country is (country.js): one byte a dot, read as it is.
   cover({ size, box, map }) {
     const gl = this.gl, texture = gl.createTexture();
@@ -3018,7 +3057,7 @@ export class Renderer {
     this.scene.owned.forEach(b => gl.deleteBuffer(b));
     this.scene.arrays.forEach(a => gl.deleteVertexArray(a));
     this.scene.textures.forEach(t => gl.deleteTexture(t));
-    this.field = this.refined = this.wild = this.breakers = null; this.surf(false);
+    this.field = this.refined = this.wild = this.rock = this.breakers = null; this.surf(false);
     if (this.scene.info) gl.deleteTexture(this.scene.info);
     if (this.scene.cover) gl.deleteTexture(this.scene.cover.texture);
     this.scene = null;
@@ -3040,7 +3079,7 @@ export class Renderer {
   take(next) {
     this.unload();
     for (const k of GROUND_OWN) this[k] = next[k] || null;
-    this.surf(!!this.breakers);
+    this.surf(this.breakers?.kind || false);
     this.applyLighting(this.goldenHour);
     this.castShadows(this.scene.bounds);
     this.scene.nearAt = null;
@@ -3122,6 +3161,7 @@ export class Renderer {
       type: part.indices instanceof Uint16Array ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT,
     }));
     scene.relief = district.relief && this.relief(district.relief);
+    scene.closer = district.closer && this.closer(district.closer);
     scene.cover = district.cover && this.cover(district.cover);
 
     const pad = 6000, x0 = bounds.minX - pad, x1 = bounds.maxX + pad, z0 = bounds.minZ - pad, z1 = bounds.maxZ + pad;
@@ -3723,6 +3763,12 @@ export class Renderer {
         gl.uniform1f(relief.at('uRow'), tile.row);
         gl.drawElements(gl.TRIANGLE_STRIP, tile.count, gl.UNSIGNED_SHORT, 0);
       }
+      if (scene.closer) {
+        const at = this.programs.shadowCloser;
+        gl.useProgram(at.program); gl.uniformMatrix4fv(at.at('uLight'), false, light);
+        gl.bindVertexArray(scene.closer.vao); gl.drawElements(gl.TRIANGLES, scene.closer.count, gl.UNSIGNED_INT, 0);
+        if (this.rock) this.rock.shadow(this, planes);
+      }
     }
     gl.useProgram(this.programs.treeShadow.program);
     gl.uniformMatrix4fv(this.programs.treeShadow.at('uLight'), false, light);
@@ -3800,6 +3846,7 @@ export class Renderer {
     gl.uniform2f(p.at('uFog'), frame.fogStart, frame.fogRange);
     gl.uniform1f(p.at('uTime'), frame.time);
     gl.uniform1i(p.at('uCity'), scene.city);
+    gl.uniform1f(p.at('uDry'), scene.fields === 2 ? 1 : 0);
     gl.uniform1i(p.at('uStreet'), scene.street ? 1 : 0);
     gl.uniform1i(p.at('uShadow'), 0);
     gl.uniform1f(p.at('uTexel'), 1 / this.broad.size);
@@ -3981,6 +4028,7 @@ export class Renderer {
         this.stats.draws++;
         this.stats.tris += tile.triangles;
       }
+      if (scene.closer) { this.use('ground', frame); gl.bindVertexArray(scene.closer.vao); drawEls(scene.closer.count); }
       if (scene.sea) { this.use('water', frame); quad(scene.sea); }
       const ground = this.use('ground', frame);
       gl.uniform1f(ground.at('uLift'), 0.12);
@@ -4005,6 +4053,7 @@ export class Renderer {
       this.wild.follow(frame.eye[0], frame.eye[2]);
       this.wild.draw(this, { ...frame, planes });
     }
+    if (this.rock) this.rock.draw(this, { ...frame, planes });
     if (this.field) this.field.draw(this, { ...frame, planes });
     if (!this.stylized) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }        // on foot in the story one looks up under the eaves
     const buildingProgram = this.use('building', frame);

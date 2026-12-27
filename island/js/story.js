@@ -40,6 +40,8 @@ import { Obstacles } from './obstacles.js';
 import { Engaged, Watchdog } from './engage.js';
 import { Pickup } from './pickup.js';
 import { Roam, STEP, reachOf } from './roam.js';
+import { Brink } from './brink.js';
+import { Surfers } from './surfers.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -136,6 +138,7 @@ export class Story {
   constructor(world, town) {
     this.w = world;
     this.roam = new Roam(this);                           // steps, walls and water
+    this.brink = new Brink(this);                         // cliffs
     for (const part of this.stand(town)) part();
     this.keys = new Set();
     this.cam = { yaw: 0, pitch: 0.3, dist: 7.5 };
@@ -220,7 +223,7 @@ export class Story {
       this.fauna = new Fauna(this, town.fauna);
       this.play = new Play(this);
       this.lives = this.stage = null;                     // what people do of their own accord, once the places are there
-      this.yard = this.streetlife = this.promenade = null;
+      this.yard = this.streetlife = this.promenade = this.surfers = null;
       this.inModel = new Set();                           // who is drawn in 3D: no flat figure for them
     }];
   }
@@ -279,7 +282,7 @@ export class Story {
   /// took along; without it one arrives from far, where that town's own save says.
   move(next, from = null) {
     const { cam } = this, was = this.town.id;
-    for (const k of ['town', 'quests', 'coast', 'reach', 'inland', 'obstacles', 'crowd', 'gone', 'fauna', 'play', 'stage', 'lives', 'yard', 'streetlife', 'promenade', 'inModel']) this[k] = next[k];
+    for (const k of ['town', 'quests', 'coast', 'reach', 'inland', 'obstacles', 'crowd', 'gone', 'fauna', 'play', 'stage', 'lives', 'yard', 'streetlife', 'promenade', 'surfers', 'inModel']) this[k] = next[k];
     this.fauna.story = this.fauna.dogs.story = this.play.story = this;
     if (!from || from.other) this.take(this.load());
     if (from) {
@@ -799,8 +802,8 @@ export class Story {
     return this.roomy(x, z);
   }
 
-  /// No house within a body's width of (x, z).
-  roomy(x, z) { for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false; return true; }
+  /// No house within a body's width of (x, z), and no cliff.
+  roomy(x, z) { if (this.brink?.at(x, z)) return false; for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false; return true; }
   get girth() { return BODY; }
 
   /// Whether one can get anywhere from (x, z), and is not shut in a yard whose gate is closed.
@@ -853,7 +856,7 @@ export class Story {
     for (let t = 1; t; t = t < reach && Math.min(t + 0.25, reach)) {
       const ax = x - hx * cp * t, az = z - hz * cp * t, at = [ax, Math.max(eyeLine + sp * t, w.ground(ax, az) + 0.7), az];       // up a slope, the camera stays above the ground
       sides.forEach((off, i) => { hidden[i] ||= this.obstacles.inside(at[0] + hz * off, at[1], at[2] - hx * off, 0.02, false) ? t : 0; });
-      if (w.inside(...at)) { d = Math.max(1, Math.min(d, t - 0.5)); break; }
+      if (w.inside(...at) || w.ground(x, z) < 3 && this.brink?.at(ax, az)) { d = Math.max(1, Math.min(d, t - 0.5)); break; }
       if (hidden.every(Boolean)) { d = Math.max(1, Math.min(d, Math.max(...hidden) - 0.4)); break; }
       if (!this.obstacles.inside(...at)) d = t;
     }
@@ -1354,8 +1357,9 @@ export class Story {
     const since = Math.min(0.1, Math.max(0, (this.now - (this.dressed ?? this.now)) / 1000)); this.dressed = this.now;
     const small = this.w.renderer().tier?.name === 'mobile', { lines, promenade } = this.town.scene, company = this.stage.company;
     if (!this.promenade && promenade) this.promenade = new Promenade(this, lines[promenade.line], promenade, company.folk);
+    if (!this.surfers && this.town.scene.surf && this.coast?.breaks) this.surfers = new Surfers(this, this.town.scene.surf, company.folk);
     const along = this.promenade?.step(since, this.now, you, this.sky, spoken, speaking, [...company.passers.filter(p => !p.cruise).map(p => p.at), ...(this.lives?.people || []).map(p => p.b), ...this.crowd, ...this.fauna.pack], small ? 0.7 : 1) || NOBODY;
-    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), scene = this.city.moments.people(), same = this.about?.a === along && this.about.b === sailing && this.about.c === scene, going = sailing.length || scene.length ? (same ? this.about : (this.about = { a: along, b: sailing, c: scene, all: along.concat(sailing, scene) })).all : along;
+    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), scene = this.city.moments.people(), riding = this.surfers?.step(since, this.now, you, this.w.clock, this.sky, spoken, small ? 0.6 : 1) || NOBODY, same = this.about?.a === along && this.about.b === sailing && this.about.c === scene && this.about.d === riding, going = sailing.length || scene.length || riding.length ? (same ? this.about : (this.about = { a: along, b: sailing, c: scene, d: riding, all: along.concat(sailing, scene, riding) })).all : along;
     const duty = this.streetlife?.about; if (duty && (this.stage.duty !== duty || this.stage.going !== going)) { Object.assign(this.stage, { duty, going, walkers: company.walkers.concat(duty, going) }); }       // nobody walks or rides through them
     const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky, p => this.manners.over(p));
     for (const npc of company.around(this.now, you, this.w.renderer().trafficSource)) this.crew.expect(npc);
@@ -1371,6 +1375,7 @@ export class Story {
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     if (this.promenade) props.push(...this.promenade.props(this.pose.eye));
+    if (this.surfers) props.push(...this.surfers.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye), ...this.city.props());
     this.stage.rides?.gather(this);
     if (this.stage.rides?.ready) this.stage.rides.list.push(...this.city.rides());
