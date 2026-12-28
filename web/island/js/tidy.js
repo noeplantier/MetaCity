@@ -110,7 +110,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
 
   const settle = b => { const r = b.r || Math.abs(b.hw * b.ux) + Math.abs(b.hd * b.uz), s = b.r || Math.abs(b.hw * b.uz) + Math.abs(b.hd * b.ux); solid.add(b, b.x - r, b.z - s, b.x + r, b.z + s); };
   const taken = (x, z, y) => { for (const b of solid.at(x, z)) if (within(b, x, z) && Math.abs(b.y - y) < 2.5) return true; return false; };
-  const blocked = (list, dx, dz, room, on) => list.some(b => touches(b, dx, dz, room, (x, z) => indoors(x, z) || street(x, z, 0) || on && street(x, z, -0.15, on) || taken(x, z, b.y)));
+  const blocked = (list, dx, dz, room, on) => list.some(b => touches(b, dx, dz, room, (x, z) => indoors(x, z) || street(x, z, 0) || on && (street(x, z, -0.15, on) || stood(x, z)) || taken(x, z, b.y)));
   const each = (name, visit) => {
     const list = props[name]; if (!list) return;
     const kept = []; let n = 0;
@@ -119,7 +119,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   };
   // the way aside: a step, then two, first the shortest; never out onto the street
   const STEPS = []; for (const r of [0.35, 0.7, 1.05, 1.4, 1.9, 2.5]) for (let k = 0; k < 12; k++) STEPS.push([Math.cos(k * Math.PI / 6) * r, Math.sin(k * Math.PI / 6) * r]);
-  const aside = (list, x, z, room, reach = 2.6, on = null) => {       // on: the footpaths, for what must not stand on them either
+  const aside = (list, x, z, room, reach = 2.6, on = null) => {       // on: the footpaths, for what must not stand on them, nor where somebody of the town does
     if (!list.length || !blocked(list, 0, 0, room, on)) return [0, 0];
     return STEPS.find(([dx, dz]) => Math.hypot(dx, dz) <= reach && !blocked(list, dx, dz, room, on)) || null;
   };
@@ -160,6 +160,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   // what lies about in the street, once the stalls stand and before the scooters are squeezed in between
   const grown = new Cells(area), doors = new Cells(area), clearings = new Cells(area), wares = {}, feet = new Map();
   for (const k of keep) clearings.add(k, k[0] - k[2], k[1] - k[2], k[0] + k[2], k[1] + k[2]);
+  const stood = (x, z) => { for (const k of clearings.at(x, z)) if (k[2] <= 2 && Math.hypot(k[0] - x, k[1] - z) < 0.7) return true; return false; };       // where somebody of the town stands or sits: no stall is set on them
   const cleared = (x, z) => { for (const k of clearings.at(x, z)) if (Math.hypot(k[0] - x, k[1] - z) < k[2]) return true; return false; };
   const before = (name, near, far, half) => { const l = props[name] || NONE; for (let i = 0; i < l.length; i += 7) { const [x, , z, , angle] = l.subarray(i, i + 7), ux = Math.cos(angle), uz = -Math.sin(angle), v = (near + far) / 2, r = (far - near) / 2 + half; if (!beyond(x, z)) doors.add({ x: x - uz * v, z: z + ux * v, ux, uz, hw: half, hd: (far - near) / 2, y: 0 }, x - uz * v - r, z + ux * v - r, x - uz * v + r, z + ux * v + r); } };
   const full = (x, z, y) => indoors(x, z) || street(x, z, 0.35) || street(x, z, 0, trails) || taken(x, z, y) || doors.at(x, z).some(b => within(b, x, z)) || grown.at(x, z).some(t => Math.hypot(t[0] - x, t[1] - z) < t[3] + 0.1);
