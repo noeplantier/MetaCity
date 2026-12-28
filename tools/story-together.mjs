@@ -18,7 +18,7 @@ export async function together(root, check) {
       for (const p of s.folk.around(s.s.x, s.s.z, 400).filter(p => p.kind !== 'procession' && !p.till && !p.m)) {
         const w = s.folk.person(p); if (${JSON.stringify(not)}.includes(w.id) || w.live?.seated > 0 || w.live?.act === 'pray' || w.soul.real || s.folk.aged(p)) continue;
         if (s.drive.temple(p.x, p.z) < 12 || s.stage.company.procession.some(q => q.at && Math.hypot(q.at.x - p.x, q.at.z - p.z) < 40)) continue;
-        for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = p.x + Math.sin(a) * 1.15, z = p.z - Math.cos(a) * 1.15; if (!s.open(x, z) || !s.open(p.x + Math.sin(a) * 3, p.z - Math.cos(a) * 3)) continue;
+        for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = p.x + Math.sin(a) * 1.15, z = p.z - Math.cos(a) * 1.15; if (!s.open(x, z) || !s.open(p.x + Math.sin(a) * 3, p.z - Math.cos(a) * 3)) continue; if (Array.from({ length: 8 }, (_, i) => s.open(x + Math.sin(i * 0.785) * 1.4, z - Math.cos(i * 0.785) * 1.4)).filter(Boolean).length < 6) continue;
           s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = a + Math.PI; s.w.redraw(); return w.id; }
       }
       return null; })()`);
