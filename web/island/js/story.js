@@ -40,6 +40,7 @@ import { Obstacles } from './obstacles.js';
 import { Engaged, Watchdog } from './engage.js';
 import { Pickup } from './pickup.js';
 import { Roam, STEP, reachOf } from './roam.js';
+import { Bodies, CORE } from './bodies.js';
 import { Brink } from './brink.js';
 import { Surfers } from './surfers.js';
 
@@ -166,6 +167,7 @@ export class Story {
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
     this.accident = new Accident(this);                   // what happens when something on wheels and they meet
+    this.bodies = new Bodies(this);                       // nobody walks through anybody
     this.manners = new Manners(this);                     // how those one does not know take what one does
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
@@ -480,7 +482,7 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset(); this.manners.reset(); this.accident.reset();
+    this.watch.reset(); this.together.reset(); this.manners.reset(); this.accident.reset(); this.bodies.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
@@ -830,9 +832,9 @@ export class Story {
   }
 
   /// Whether one gets to (x, z) from a step away (`from`: where one is): nothing, nobody in the way.
-  free(x, z, from = this.s, room = 0.9) {
+  free(x, z, from = this.s, room = CORE) {
     const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < room && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
-    return this.roam.passes(x, z, from) && !this.crowd.some(near) && !this.pickup?.bump(x, z, ox, oz) && !this.stage?.crowds(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
+    return this.roam.passes(x, z, from) && !(this.bodies?.list.length ? this.bodies.blocks(x, z, ox, oz) : this.crowd.some(near)) && !this.pickup?.bump(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -1371,6 +1373,7 @@ export class Story {
     this.crew.water = this.drive?.riding || this.city.aboard ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
+    this.bodies.step(since, [...actors, ...extras, ...others], this.fauna.list);
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
@@ -1408,6 +1411,7 @@ export class Story {
       out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, side, t, detail: l < NEAR && h > 50, ...extra });
     };
     for (const p of this.actors()) {
+      if (p.npc) { const [ox, oz] = this.bodies.shift(p.npc.id); p.x += ox; p.z += oz; }
       if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
       place(p.x, p.z, p.heading, p.npc ? p.npc.tone : this.playerTone, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
     }
@@ -1455,7 +1459,7 @@ export class Story {
     }
     if (this.talking) return;
     const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
-    for (const v of [...[this.accident.voice()].filter(Boolean), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...[this.accident.voice(), this.bodies.voice()].filter(Boolean), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {

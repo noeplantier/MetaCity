@@ -14,7 +14,7 @@ import { LEFT, NAMES, TURN, dressTraffic, fit, typeOf } from './riding.js';
 import { named } from './town.js';
 import { HOME, called } from './quarters.js';
 import { Priority } from './priority.js';
-import { touch } from './impact.js';
+import { MASS, box, touch } from './impact.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -158,6 +158,7 @@ function move(m, x, z, h, env) {
 // ------------------------------------------------------------------------------------------------ in the town
 
 const LEFT_ABOUT = 16;                                                // how many of the things one left about are remembered
+const NOBODY = [];
 const AWAY = 1e6;                                                     // metres: where what went to another quarter stands
 const NEAR = 2;                                                       // metres from its side: close enough to get on
 const MOUNT = 620;                                                    // milliseconds to get on or off
@@ -390,12 +391,13 @@ export class Drive {
   limit(m, dir) {
     const k = TYPES[m.type], half = size(m), s = Math.sin(m.h) * dir, c = Math.cos(m.h) * dir;
     let most = Infinity;
-    for (const o of this.around) {
+    for (const o of k.boat ? this.around : NOBODY) {               // on wheels, whoever stands there steps aside or is hit (bodies.js)
       if (o.long) continue;
       const dx = o.x - m.x, dz = o.z - m.z, ahead = dx * s - dz * c - half[0];
       if (ahead < 13 && ahead > -half[0] && Math.abs(dx * c + dz * s) < half[1] + 0.6) most = Math.min(most, Math.max(0, (ahead - 0.8) * 1.4));
     }
     if (k.boat) return most;
+    if (this.story.bodies?.lying(m.x + s * (half[0] + 0.45), m.z - c * (half[0] + 0.45), half[1] + 0.55)) most = 0;       // nobody drives over someone who lies there
     const nx = m.x + s * half[0], nz = m.z - c * half[0], d = this.temple(nx, nz);
     if (d < 14 && this.temple(nx + s * 0.4, nz - c * 0.4) < d) {
       most = Math.min(most, Math.max(0, (d - 0.6) * 0.9));
@@ -532,13 +534,14 @@ export class Drive {
     }
     if (!v) return null;
     const input = this.moment ? { go: 0, turn: 0 } : this.leaving ? { go: Math.abs(v.m.v) > 0.4 ? -Math.sign(v.m.v) : 0, turn: 0 } : this.controls();
-    const was = v.m.v;
+    const was = v.m.v, x0 = v.m.x, z0 = v.m.z;
     this.refused = false;
     v.m.b = s.drunk.b;
     advance(v.m, dt, input, this.env);
     if (v.m.fell) { this.tumble(); return true; }
     const { struck } = v.m; v.m.struck = null;
     if (struck?.at && s.accident && !TYPES[v.m.type].boat && this.temple(...struck.at) >= 0 && this.stands(...struck.at) && s.accident.ridden(v, struck, s.accident.against(v.m, struck.at)) && !this.riding) return true;
+    if (!TYPES[v.m.type].boat && this.ran(v, was, x0, z0, dt)) return true;
     if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'Tu conduis ivre : arrête-toi');
     if (this.leaving && Math.abs(v.m.v) < 0.5) this.alight();
     if (this.refused && input.go) this.forbid();
@@ -555,6 +558,16 @@ export class Drive {
     }
     if (s.now - (this.dashAt || 0) > 120) this.dash();
     return !!this.moment || Math.abs(v.m.v) > 0.02 || was !== 0 || !!TYPES[v.m.type].boat;
+  }
+
+  /// Whom it reached on the way from (x0, z0): they go down, it is slowed, and on two wheels one may come off. True when one did.
+  ran(v, was, x0, z0, dt) {
+    const s = this.story, { m } = v, got = s.bodies?.meet(box(m.x, m.z, m.h, size(m), m.v, MASS[m.type]), x0, z0, dt); if (!got) return false;
+    if (got.down && !got.level) { m.v = 0; return false; }
+    if (!got.level) return false;
+    const kilos = MASS[m.type]; m.v *= kilos / (kilos + MASS.foot * 1.5); m.stun = Math.max(m.stun, 0.2);
+    s.bazaar.deed('reckless', '', got.level > 1 ? 'You knocked someone down' : 'You bumped into someone');
+    return !!s.accident?.ridden(v, { vx: Math.sin(m.h) * was, vz: -Math.cos(m.h) * was }, { nx: got.nx, nz: got.nz, vx: 0, vz: 0, kilos: MASS.foot }) && !this.riding;
   }
 
   controls() {
@@ -600,8 +613,6 @@ export class Drive {
         const dx = n.x - x, dz = n.z - z, ahead = dx * fx + dz * fz, across = -dx * fz + dz * fx;
         if (Math.abs(m.v) < 0.6 || s.talking === n || ahead < 0 || ahead > half[0] + 3 + Math.abs(m.v) || Math.abs(across) > half[1] + 1.1) continue;
         if (ahead < half[0] + 5) this.scare = Math.abs(m.v);
-        const side = across < 0 ? -1 : 1, nx = n.x - fz * side * 2.4 * dt, nz = n.z + fx * side * 2.4 * dt;
-        if (s.open(nx, nz)) { n.x = nx; n.z = nz; n.aside = true; }
       }
     }
     for (const n of s.crowd) {                                       // and go back to their place once the way is clear

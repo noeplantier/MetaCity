@@ -8,7 +8,7 @@ import { own } from './counterpart.js';
 import { claps } from './song.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), bend = a => Math.atan2(Math.sin(a), Math.cos(a));
-const TOUCH = 1.02, RUNS = 2.4, WAITS = 1.3, FEAR = 45;      // metres; metres a second; seconds one waits to pass, and one stays afraid
+const TOUCH = 0.72, RUNS = 2.4, WAITS = 1.3, FEAR = 45;      // metres; metres a second; seconds one waits to pass, and one stays afraid
 const SAYS = {
   brush: ['Oh, pardon !', 'Permisi…', 'Maaf, je ne t’avais pas vu venir.', 'Pas de mal.'],
   ran: ['Aduh ! Regarde devant toi !', 'Hé ! Doucement !', 'Eh, pelan-pelan !', 'Oh ! Tu m’as fait peur !'],
