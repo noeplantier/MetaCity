@@ -49,7 +49,7 @@ const journey = line => async ({ t, S, press, ready, put, button, panel, pick, s
 const quay = async ({ t, S, press, put, button, panel, pick, say }) => {
   const port = await S('({ desk: b.port.desk, step: b.port.berths[0].step })'); await S('(eco.balance > 20000 && eco.pay?.(eco.balance - 20000, "essai", "essai"), 1)'); const purse = await S('eco.balance');
   await put(port.desk, -1.8); await press(); await pick('Lembongan'); await pick('Buy'); const poor = await S('[s.city.s.boat || null, eco.balance]'); say('nobody buys what they cannot pay', purse >= 175000 || (!poor[0] && poor[1] === purse), [purse, poor, (await panel()).slice(0, 160)]);
-  await put(port.step, 2.4); say('nor boards without a ticket', !(await S('!!b.held')) && !/Embarquer|Monter/.test(await button()), await button());
+  await put(port.step, 2.4); say('nor boards without a ticket', !(await S('!!b.held')) && !/Board|aboard/.test(await button()), await button());
   const clock = await S('b.now'); await t.sleep(5200); const later = await S('b.now'); say('the clock of the harbour goes on', later > clock && later - clock < 4, [clock, later]);
   const seen = await S('b.list.map(q => [q.line.id, q.state, [q.x, q.z].every(Number.isFinite)])'); say('its boats are where the hour says', seen.length >= 1 && seen.every(q => q[2]), seen);
   const crew = await S('s.lives.people.filter(p => Math.hypot(p.b.x - s.s.x, p.b.z - s.s.z) < 90).map(p => [p.id, s.coast.dry(p.b.x, p.b.z)])'); say('people work on the pontoons, and none stands on the water', crew.length >= 1 && crew.every(p => p[1]), crew);

@@ -153,7 +153,7 @@ try {
   await tp(q3.x + 5, q3.z + 3, -2.4); await t.until('window.__story.s.step === 2', 16000); await t.sleep(300);      // one steps up to it and puts it down
   check('board delivered: step 2 is the photo', (await state()).step === 2);
   check('the photo step brings the golden hour', await S('s.golden') === true);
-  check('the button says Prendre la photo', await t.run('!document.getElementById("story-act").hidden && document.querySelector("#story-act span").textContent') === 'Take the photo');
+  check('the button says Take the photo', await t.run('!document.getElementById("story-act").hidden && document.querySelector("#story-act span").textContent') === 'Take the photo');
   await t.shot('story-shots/play-photo.png');
   await press('KeyE'); await t.sleep(300);
   const s3 = await state();

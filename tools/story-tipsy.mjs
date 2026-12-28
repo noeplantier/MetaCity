@@ -72,7 +72,7 @@ export async function drinks(root, check) {
     // ---- the scooter
     await t.run('__story.reset()'); await S('(k.setCalm(false), k.s.adult = true, k.s.b = 70, s.bazaar.eco.s.rp = 100000, 1)');
     const id = await S(`(() => { const v = [...s.drive.fleet.values()].find(v => v.prop && v.m.type === 'scooter'); s.crowd.forEach(n => { n.x -= 400; }); Object.assign(v.m, { x: -500, z: 45, h: 1.2 }); s.drive.board(v); return v.id; })()`);
-    check('getting on after drinking is warned against', await text('story-toast').then(x => x.includes('trop bu')));
+    check('getting on after drinking is warned against', await text('story-toast').then(x => x.includes('too much to drink')));
     await t.until('!__story.drive.moment', 5000);
     const g1 = await S('s.s.gauges.slice()');
     await S('(s.drive.riding.m.v = 9, s.drive.riding.m.peril = 1.5, s.drive.riding.m.skid = 0.7, 1)');

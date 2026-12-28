@@ -30,14 +30,14 @@ export async function doings(root, check) {
     await go(-540, 21.5); check('before the gate, an offering may be laid', await button() === 'Lay a canang');
     const purse = await S('[s.s.purse.rp, s.s.gauges[0]]'); await press('KeyE');
     await choose('The red one'); check('the wrong flower is asked again', (await panel()).startsWith('Not that one'));
-    for (const c of ['blanche', 'rouge', 'jaune', 'bleue']) await choose(c);
+    for (const c of ['white', 'red', 'yellow', 'blue']) await choose(c);
     check('four flowers in their places: the canang is laid, for nothing', await S('[p.laid.length, s.s.purse.rp, s.s.gauges[0]]').then(v => v[0] === 1 && v[1] === purse[0] && v[2] === purse[1] + 3));
     await choose('Stand up'); check('and one gets up again', await S('p.now === null && !s.talking'));
 
     // ---- the gangsa
     await go(-558.4, 23.4); check('the gangsa may be played', await button() === 'Play the gangsa'); await press('KeyE');
     const names = ['ding', 'dong', 'deng', 'dung', 'dang'], first = await S('p.now.tune');
-    await choose(names[(first[0] + 1) % 5]); check('a wrong key: the same phrase again', await S('p.now.tune.join()') === first.join() && (await panel()).startsWith('Presque'));
+    await choose(names[(first[0] + 1) % 5]); check('a wrong key: the same phrase again', await S('p.now.tune.join()') === first.join() && (await panel()).startsWith('Almost'));
     for (const long of [3, 4, 5]) { await t.until(`__story.play.now?.long === ${long}`, 4000); for (const k of await S('p.now.tune')) await choose(names[k]); }
     check('three phrases answered: the village is pleased', (await panel()).includes('complete') && await S('s.s.gauges[1]') === 53);
     await press('Escape'); check('Escape puts the mallet down', await S('p.now === null'));

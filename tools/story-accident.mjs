@@ -48,7 +48,7 @@ export async function accidents(root, check) {
 
     // ---- in the saddle and at the wheel, against a wall
     await open('?town=Canggu&skip=1');
-    const run = await S(`(() => { const c = s.town.start, ok = (x, z) => !d.solid(x, z) && s.open(x, z), lone = (x, z) => !s.folk.around(x, z, 24).length && !s.crowd.some(p => Math.hypot(p.x - x, p.z - z) < 24);
+    const run = await S(`(() => { const c = s.town.start, ok = (x, z) => s.coast.dry(x, z) && s.open(x, z) && !s.solidAt(x, 0.4, z) && !d.bump(x, z, 0.1), lone = (x, z) => !s.folk.around(x, z, 24).length && !s.crowd.some(p => Math.hypot(p.x - x, p.z - z) < 24);
       for (let r = 40; r < 300; r += 4) for (let a = 0; a < 40; a++) { const x = c.x + Math.sin(a / 40 * 6.283) * r, z = c.z + Math.cos(a / 40 * 6.283) * r; if (!ok(x, z) || !lone(x, z)) continue;
         for (let k = 0; k < 16; k++) { const h = k * Math.PI / 8, hx = Math.sin(h), hz = -Math.cos(h), wide = q => [-1.4, 0, 1.4].every(w => ok(x + hx * q - hz * w, z + hz * q + hx * w)); let far = 0; while (far < 26 && wide(far)) far += 0.5;
           if (far > 12 && far < 25 && [-1.2, 0, 1.2].every(w => s.w.solid(x + hx * (far + 0.8) - hz * w, z + hz * (far + 0.8) + hx * w))) return [x, z, h, far]; } }

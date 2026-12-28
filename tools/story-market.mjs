@@ -31,7 +31,7 @@ export async function markets(root, check) {
 
     // ---- the cash machine
     await S('(s.npc("ayu").x -= 9, s.s.x = -665.4, s.s.z = 171, s.w.redraw(), 1)'); await t.sleep(400);
-    check('the cash machine offers itself', await text('story-act').then(x => x.includes('Retirer')));
+    check('the cash machine offers itself', await text('story-act').then(x => x.includes('Take out money')));
     await press('KeyE'); await pick('Rp 300.000');
     check('300.000 out, 7.500 of fees off the savings', await S('e.s.rp === 450000 && e.s.bank === 1192500'), await said());
     await pick('Done');
@@ -41,13 +41,13 @@ export async function markets(root, check) {
     check('no offering is sold', await said().then(x => x.includes('is never resold')) && await S('e.s.rp') === 450000);
     await pick('I see'); await pick('Mangosteens');
     let asked = 0;
-    for (; asked < 9; asked++) { const low = (await options()).split('|').filter(x => x.startsWith('Proposer')).pop(); if (!low) break; await pick(low); if ((await said()).startsWith('it is')) { asked++; break; } }
+    for (; asked < 9; asked++) { const low = (await options()).split('|').filter(x => x.startsWith('Offer')).pop(); if (!low) break; await pick(low); if (/^Rp [\d.]+ it is\./.test(await said())) { asked++; break; } }
     check('bargaining is over in three offers at most', asked >= 1 && asked <= 3, `${asked} offers`);
-    const price = +(await options()).match(/Payer Rp ([\d.]+)/)[1].replace(/\./g, '');
+    const price = +(await options()).match(/Pay Rp ([\d.]+)/)[1].replace(/\./g, '');
     await pick('Pay');
     check('the price leaves the wallet, the fruit enters the bag', await S('[e.s.rp, e.hold("manggis")]').then(([m, n]) => m === 450000 - price && n === 1), `Rp ${price}`);
     await pick('Something else'); await pick('Bananas'); await cash(1000); await pick('Pay');
-    check('without the money nothing is sold', await said().then(x => x.includes('enough money')) && await S('e.s.rp === 1000 && e.hold("pisang") === 0'));
+    check('without the money nothing is sold', await said().then(x => /^You are Rp [\d.]+ short/.test(x)) && await S('e.s.rp === 1000 && e.hold("pisang") === 0'));
 
     // ---- tips and gifts
     await cash(100000); const g0 = await S('s.s.gauges.slice()');
@@ -83,7 +83,7 @@ export async function markets(root, check) {
       s.drive.board(v); return 1; })()`);
     await cash(100000); await t.sleep(1500);
     await S('(s.drive.riding.m.fuel = 1, 1)'); await press('KeyE'); await t.until('!__story.drive.riding && !!__story.talking', 6000);
-    const bill = +((await options()).match(/Payer Rp ([\d.]+)/)?.[1] || '0').replace(/\./g, '');
+    const bill = +((await options()).match(/Pay Rp ([\d.]+)/)?.[1] || '0').replace(/\./g, '');
     await pick('Pay');
     check('Ayu fills the tank for its price', tank && bill > 0 && await S(`[e.s.rp, s.drive.fleet.get('${id}').m.fuel]`).then(([m, f]) => m === 100000 - bill && f > 4.9), `Rp ${bill}`);
 

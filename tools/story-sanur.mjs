@@ -77,7 +77,7 @@ const ashore = async ({ t, S, press, put, button, panel, choose, say }) => {
   say('at dawn someone fishes off the groyne', about.some(p => p.act === 'fish' && p.pier), about.map(p => p.id + ' ' + p.act).join(', '));
 
   const P = id => S(`s.town.places['${id}']`), altar = await P('autel'); await put(altar.x, altar.z, altar.yaw); say('an offering may be laid at the shrine on the beach', await button() === 'Lay a canang', await button()); await press('KeyE');
-  for (const c of ['blanche', 'rouge', 'jaune', 'bleue']) await choose(c);
+  for (const c of ['white', 'red', 'yellow', 'blue']) await choose(c);
   const laid = await S('s.play.laid.map(l => [l.x, l.z])'); say('it is laid towards the shrine and the sea', laid.length === 1 && Math.hypot(laid[0][0] - altar.x - Math.sin(altar.yaw) * 1.1, laid[0][1] - altar.z + Math.cos(altar.yaw) * 1.1) < 1, laid); await choose('Stand up'); await S('(s.play.stop(), s.close(), 1)');
 
   const stall = await P('kain'); await put(stall.x, stall.z, stall.yaw || 0); say('the sarongs may be looked at', await button() === 'Look at the sarongs', await button()); await press('KeyE', 400);

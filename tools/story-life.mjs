@@ -85,7 +85,7 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
 
   // thirst is told, seen, and quenched
   await R('(() => { Object.assign(__story.s.body, { water: 5, food: 60, health: 90 }); __story.s.purse.items.air = 1; __story.s.purse.items.nasi = 1; return 1; })()');
-  check('life: thirst is told on the card', await t.until('/bois/i.test(document.getElementById("story-need").textContent) && !document.getElementById("story-need").hidden', 3000), await text('#story-need'));
+  check('life: thirst is told on the card', await t.until('/drink/i.test(document.getElementById("story-need").textContent) && !document.getElementById("story-need").hidden', 3000), await text('#story-need'));
   check('life: and seen at the edges of the picture', await R('+document.getElementById("story-veil").style.getPropertyValue("--weak") > 0.3'));
   await R('__story.bazaar.use("air")'); await t.sleep(200); check('life: a bottle of water quenches it', (await body()).water > 50);
   const food = (await body()).food; await R('__story.bazaar.use("nasi")'); await t.sleep(200); check('life: a plate feeds', (await body()).food > food + 20);
@@ -101,7 +101,7 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
 
   // nothing left: looked after, and the save keeps the body
   await R('(() => { Object.assign(__story.s.body, { health: 0, water: 0 }); return 1; })()'); await t.until('__story.s.body.health > 30 && !__story.drunk.down', 9000);
-  check('life: one who collapses is looked after', (await body()).health > 30 && /Doucement/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
+  check('life: one who collapses is looked after', (await body()).health > 30 && /Easy now/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
   const kept = await body(); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym && !!window.__story.stage?.ready', 60000); const back = await body();
   check('life: the body is in the save', Math.abs(back.who.komang.muscle - kept.who.komang.muscle) < 0.2 && Math.abs(back.slept - kept.slept) < 1 && await R('__story.playerTone.shape.muscle') > 0.5);
   await t.goto(t.base + 'assets/LICENSES.txt'); await R(`(() => { const k = 'mc-story-v2', v = JSON.parse(localStorage.getItem(k)); delete v.towns.Bali.body; localStorage.setItem(k, JSON.stringify(v)); return 1; })()`).catch(() => {});

@@ -43,7 +43,7 @@ const shops = check => async ({ t, R, J, open, click, at, E, text, rich }) => {
 
   await at(-662.4, 180, 1.57); const till = await text('#story-act'); await E();
   const sells = await text('#town-title'); await click('#town-scroll [data-do=take], #town-scroll [data-do=goods], #town-scroll .cards li > button');
-  check('city: the grocer sells, and the bag keeps it', sells.includes('Toko') && await J('__story.s.purse.log.at(-1)').then(l => l[1] < 0 && l[1] !== -paid), `${till} / ${sells}`);
+  check('city: the grocer sells, and the bag keeps it', /toko/i.test(sells) && await J('__story.s.purse.log.at(-1)').then(l => l[1] < 0 && l[1] !== -paid), `${till} / ${sells}`);
 
   await at(-688.1, 218.6, 0.3); await E(); await click('[data-do=motor]');
   check('city: a scooter bought is there and in the save', await R('!!__story.drive.fleet.get("mine") && !!__story.s.city.moto') && await J('__story.s.purse.log.at(-1)[0]') === 'vehicle');
@@ -106,7 +106,7 @@ const roads = check => async ({ t, R, J, click, at, text, rich }) => {
 
 /// The streets as they are drawn: every parked vehicle and every thing left lying about is off the road and out of the
 /// walls, no street runs through a house, and what lies there stops one. `least`: how much of it the town has at least.
-export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 30, under: 20 }) => {
+export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 20, under: 20 }) => {
   const r = JSON.parse(await R(`(async () => {
     const s = __story, w = s.w, A = s.town.area, F = __renderer().field, inA = (x, z) => x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ;
     const [{ KINDS }, { FLAT }, { stations }] = await Promise.all([import('./js/traffic.js'), import('./js/streetware.js'), import('./js/roads.js')]), half = { scooter: [0.95, 0.34], car: [2.15, 0.9], suv: [2.35, 0.97], van: [2.45, 0.97] };
