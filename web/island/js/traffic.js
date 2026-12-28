@@ -466,6 +466,16 @@ export class Traffic {
     }
   }
 
+  /// Puts a vehicle on another street, where nobody sees it come (tides.js). False: there is no room for it.
+  move(item, path, s, dir) {
+    if (path.oneway) dir = path.oneway; const name = KINDS[item.kind];
+    if (s < 2 || s > path.length - 2 || path.kind < 3 && (name === 'bus' || name === 'decker')) return false;
+    for (const o of this.items) if (o !== item && o.cruise && o.path === path && o.dir === dir && Math.abs(o.s - s) < (LENGTH[o.kind] + LENGTH[item.kind]) / 2 + 4) return false;
+    item.path = path; item.s = s; item.dir = dir; item.seg = 1; item.cruise = SPEED[path.kind] * (0.8 + this.rnd() * 0.4); item.speed = item.cruise * 0.8;
+    item.px = item.pz = item.hx = item.hz = item.room = undefined; item.block = item.towed = null; item.swerve = item.veer = item.stood = item.tries = item.waited = item.kept = item.wait = 0; item.hold = false;
+    this.route(item); return true;
+  }
+
   /// Another street through the junction at `end`, chosen by chance; none at a dead end.
   choose(item, end) {
     const key = node(item.path.points[end], item.path, end);
@@ -668,6 +678,7 @@ export class Traffic {
     }
     for (const item of this.items) {
       if (item.boat) { this.water.sail(item, dt); continue; }
+      if (item.still > this.time) continue;                            // the story: somebody has stopped to talk
       if (item.from) {
         const l = Math.hypot(item.to[0] - item.from[0], item.to[1] - item.from[1]);
         item.t += dt * item.speed / l;

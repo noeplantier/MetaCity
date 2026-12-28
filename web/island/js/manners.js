@@ -76,7 +76,7 @@ export class Manners {
       if (m.mood === 'afraid' && d < 2.6 && (run > 0.3 && towards > 0.6 || d < 1.5)) { this.react(p, m, { mood: 'afraid', pose: this.still(p) ? 'plead' : null, says: 'fear', long: 2.2 }); this.recoil(p, m, s.x, s.z, 0.7); continue; }
       if (d < (run > RUNS ? TOUCH + 0.25 : TOUCH) && run > 0.35 && towards > 0.62) {
         const how = taken({ heat: m.heat, run: run > RUNS, hot: m.hot, shy: m.shy }); m.heat = how.heat; if (!this.still(p)) how.pose = null; this.react(p, m, how); this.recoil(p, m, s.x, s.z, run > RUNS ? 0.5 : 0.22);
-        st.bonds?.touch(p.key.replace(/[^a-z0-9.]/g, ''), 'bump'); if (how.pose === 'startle') st.sound?.play('thud', 0, 0.35); continue;
+        st.bonds?.touch(p.key.replace(/[^a-z0-9.]/g, ''), 'bump'); if (how.pose === 'startle') st.sound?.play('thud', 0, 0.35); if (how.mood === 'cross' || how.pose === 'startle' && m.heat > 0.7) st.uproar?.raise({ x: p.at.x, z: p.at.z, level: m.heat > 1.5 ? 2 : 1, why: 'bump', who: p.key }); continue;
       }
       // one stands where they were going
       if (p.held && !(p.round > st.now)) { m.wait += dt; if (m.wait > WAITS) { m.wait = 0; m.blocks++; m.heat += 0.15; p.round = st.now + 6000; this.react(p, m, { mood: m.blocks > 2 ? 'upset' : null, pose: null, says: m.blocks > 1 ? 'blocks' : 'pass', long: 1.4 }); } } else m.wait = Math.max(0, m.wait - dt * 0.5);
@@ -102,7 +102,7 @@ export class Manners {
     }
   }
 
-  voices() { const now = this.story.now; return (this.story.stage?.company?.passers || []).flatMap(p => { const m = this.minds.get(p.key); return m?.says && m.says.until > now ? [{ text: m.says.text, x: p.at.x, z: p.at.z }] : []; }); }
+  voices() { const now = this.story.now; return (this.story.stage?.company?.passers || []).flatMap(p => { const m = this.minds.get(p.key); if (this.story.uproar?.of.has(p.key)) return []; return m?.says && m.says.until > now ? [{ text: m.says.text, x: p.at.x, z: p.at.z }] : []; }); }
 
   /// How somebody feels at this moment, in a few words; '' when there is nothing to say of it.
   feeling(who, key) {

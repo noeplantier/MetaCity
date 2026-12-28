@@ -221,7 +221,7 @@ function baliPools(kit) {
       const far = local(mesh, x, z, ux, uz);
       far.box(0, 0, 7.6, 4.6, -0.3, 0.14, rnd() < 0.5 ? ISLE.tile : ISLE.paras, M.STONE);
       mesh.cap(far.around(-0.6, 0, 5.2, 2.9), 0.16, M.POOL, PLAIN);
-      for (const w of [-1.2, -0.6, 0, 0.6, 1.2]) kit.posts.push(...far.at(-2.95, w), ...far.at(1.75, w));    // nobody walks on the water
+      kit.pools?.push(...far.at(-0.6, 0), ux, uz, 2.6, 1.45, mesh.base + 0.16);          // one can go in (roam.js)
       const [lx, lz] = far.at(2.9, 0);                          // turned to look at the water
       props.on('loungers', lx, lz, uz, -ux, 0.7, 1, rnd());
       props.on('parasol', lx, lz, ux, uz, 1, 1, rnd());

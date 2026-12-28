@@ -15,6 +15,7 @@ import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Kennel } from './kennel.js';
 import { MACAQUES } from './macaques.js';
+import { CATS } from './cats.js';
 import { Atlas } from './atlas.js';
 import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
@@ -26,6 +27,9 @@ import { Folk } from './folk.js';
 import { Together } from './together.js';
 import { Accident } from './accident.js';
 import { Manners } from './manners.js';
+import { Mingle } from './mingle.js';
+import { Uproar } from './uproar.js';
+import { Feelings } from './feelings.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -171,6 +175,10 @@ export class Story {
     this.bodies = new Bodies(this);                       // nobody walks through anybody
     if (new URLSearchParams(globalThis.location?.search || '').has('debug')) import('./overlay.js').then(({ Overlay }) => { this.overlay = new Overlay(this); });       // what one runs into, drawn
     this.manners = new Manners(this);                     // how those one does not know take what one does
+    this.uproar = new Uproar(this);                       // and how long the street stays angry
+    this.mingle = new Mingle(this);                       // what they have to say to each other
+    this.feelings = new Feelings(this);                   // and what shows of it on a face
+    this.minds();
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
     this.pickup = new Pickup(this);                       // what the errands put in one's hands
@@ -292,7 +300,7 @@ export class Story {
     if (from) {
       const { fleet } = this.s, mine = from.fleet;
       [this.s.x, this.s.z] = from.at;
-      this.s.fleet = from.other && fleet && mine ? { ...fleet, on: mine.on, at: { ...fleet.at, ...mine.at }, guests: { ...fleet.guests, ...mine.guests } } : from.other && fleet ? { ...fleet, on: null } : mine;
+      this.s.fleet = from.other && fleet && mine ? { ...fleet, on: mine.on, at: { ...fleet.at, ...mine.at }, guests: { ...fleet.guests, ...mine.guests }, hurt: { ...fleet.hurt, ...mine.hurt } } : from.other && fleet ? { ...fleet, on: null } : mine;
       if (!this.s.fleet) delete this.s.fleet;
     } else { this.air = null; this.atlas.pin = null; this.roam.rest(); this.roam.shore = null; this.heading = cam.yaw = this.s.yaw; }
     this.near = this.exit = null; this.stuck = 0; this.held = this.ducked = null;
@@ -484,8 +492,8 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset(); this.manners.reset(); this.accident.reset(); this.bodies.reset();
-    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));
+    this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town)); this.minds();
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
     this.atlas.pin = null;
@@ -680,6 +688,11 @@ export class Story {
     const turn = (this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('ArrowLeft') ? 1 : 0);
     this.cam.yaw += turn * 1.9 * dt;
     return turn !== 0;
+  }
+
+  /// What one does to people does not stop with them: the street hears of it (uproar.js), and words of regret count.
+  minds() {
+    this.bonds.told = (id, deed) => { if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
   }
 
   /// Whoever one speaks, dances or fights with: they stay where they are.
@@ -1375,12 +1388,15 @@ export class Story {
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
     this.troop ||= new Kennel(this.w, MACAQUES);
     this.troop.frame(this.now, this.fauna.apes.pack, this.pose.eye);
-    this.crew.kennels = [this.kennel, this.troop];
+    this.pride ||= new Kennel(this.w, CATS);
+    this.pride.frame(this.now, this.fauna.cats.pack, this.pose.eye);
+    this.crew.kennels = [this.kennel, this.troop, this.pride];
     this.crew.water = this.drive?.riding || this.city.aboard ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
-    this.bodies.step(since, [...actors, ...extras, ...others], this.fauna.list);
-    this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
+    const all = [...actors, ...extras, ...others];
+    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all);
+    this.crew.frame(this.now, all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     if (this.promenade) props.push(...this.promenade.props(this.pose.eye));
@@ -1465,7 +1481,7 @@ export class Story {
     }
     if (this.talking) return;
     const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
-    for (const v of [...[this.accident.voice(), this.bodies.voice()].filter(Boolean), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...[this.accident.voice(), this.bodies.voice()].filter(Boolean), ...this.uproar.voices(), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, this.uproar.of.size > 1 ? 3 : 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {

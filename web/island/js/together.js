@@ -42,6 +42,7 @@ export class Together {
   /// What one may do now: [{ id, label, note, go }].
   menu() {
     const st = this.story, p = this.whom(), list = [];
+    if (st.uproar?.loud) list.push({ id: 'sorry', label: 'Say sorry', go: () => this.sorry() });
     if (p) {
       const who = st.folk.person(p), off = spared(who, { old: st.folk.aged(p), prays: who.live?.act === 'pray' });
       list.push({ id: 'invite', label: 'Dance together', go: () => this.invite(p) }, { id: 'court', label: 'Flirt', go: () => this.court(p) }, { id: 'wave', label: 'Say hello', go: () => this.wave(p) });
@@ -80,6 +81,12 @@ export class Together {
   verb() { return this.song.on ? 'Sing!' : this.scuffle.on ? 'Punch' : this.scuffle.fallen ? 'Help them up' : this.dancing ? 'Stop dancing' : null; }
   main() { if (this.song.on) this.song.press(); else if (this.scuffle.on) this.scuffle.strike(); else if (this.scuffle.fallen) this.scuffle.help(); else if (this.dancing) this.enough(); }
   enough() { if (this.song.on) this.song.stop(); if (this.scuffle.now) this.scuffle.calm(); if (this.dancing) this.rest(); }
+
+  /// Palms together, to everybody who is angry with one.
+  sorry() {
+    const st = this.story, near = [...st.uproar.of.values()].filter(r => !r.goes).sort((a, b) => Math.hypot(a.x - st.s.x, a.z - st.s.z) - Math.hypot(b.x - st.s.x, b.z - st.s.z))[0]; if (!near) return;
+    st.heading = Math.atan2(near.x - st.s.x, -(near.z - st.s.z)); st.act?.('greet', null); if (!st.uproar.soothe()) st.toast?.('They need a moment.', 2200); if (st.lives?.people.some(p => p.id === near.id)) st.bonds?.touch(near.id, 'sorry');
+  }
 
   wave(p) { const st = this.story; if (p) st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)); st.waveUntil = st.now + 1400; const live = p && st.folk.person(p).live; if (live) { live.wave = st.now / 1000; st.bonds?.touch(live.id, 'greet', live.soul.name); } }
 

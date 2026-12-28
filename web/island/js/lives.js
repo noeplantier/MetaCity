@@ -441,6 +441,7 @@ export class Lives {
   greet(p, you, regard, will) {
     p.cool = 45 + this.dice() * 50;
     this.glance(p, you, 2.6);
+    if (this.story.uproar?.loud > 0.3) return;             // not in the middle of that
     const line = hailing(this.story.folk?.scene?.(p) || { regard, soul: p.soul, sky: this.hour, me: {}, known: false }, this.dice);
     if (line && will > 0.45) p.say(line, this.now * 1000, 2400);
     if (will <= 0.35 || p.seated > 0) { p.nod = this.now; if (p.seated > 0) return; }
@@ -462,7 +463,7 @@ export class Lives {
   stir(kind, x, z) {
     const near = this.people.filter(p => Math.hypot(p.b.x - x, p.b.z - z) < 28 && p.id !== this.spoken);
     for (const p of near) { this.glance(p, { x, z }, 2.5 + this.dice() * 2); p.feel(STIRS[kind] ?? -0.12); }
-    this.story.manners?.heard(kind, x, z);
+    this.story.manners?.heard(kind, x, z); if (SEEN[kind]) this.story.feelings?.scene(SEEN[kind], x, z, kind === 'fight' ? 14 : 11, 6);
     if (kind !== 'crash') return null;
     const help = near.filter(p => !(p.seated > 0) && p.act !== 'pray' && !p.load && (this.story.bonds?.regard(p.id) ?? 0) > -30).sort((a, b) => b.soul.temper.warm - a.soul.temper.warm)[0];
     if (!help) return null;
@@ -509,6 +510,7 @@ export class Lives {
     for (const p of this.story.stage?.company?.passers || []) {
       if (p.says && now > p.says.until) p.says = null;
       if (p.asked > now || Math.hypot(p.at.x - you.x, p.at.z - you.z) > 4.5 || this.story.talking) continue;
+      if (this.story.uproar?.loud > 0.3) { p.asked = now + 6000; continue; }
       p.asked = now + 60000; p.soul ||= soulOf(p.base || null, p.seed, !!p.who.local, p.who.tone.body === 'woman', p.who.does);
       if (this.dice() > p.soul.temper.warm * 0.7) continue;
       p.wave = now / 1000;
@@ -521,7 +523,7 @@ export class Lives {
 
   /// How a person is held at this moment, for the crew (characters.js). `speaking`: it is their turn to talk to the visitor.
   pose(p, t, speaking = true) {
-    const b = p.b, a = ACTS[p.act], spoken0 = p.id === this.spoken, out = { x: b.x, z: b.z, heading: b.heading, phase: b.phase || 0, t, pace: 1, load: p.load, smile: clamp(0.22 + p.mood * 0.6, 0, 0.9) }, s = this.now - p.since, wave = this.now - (p.wave ?? -9), still = p.seated > 0 && p.spot0 ? p.spot0 : p.seated > 0 ? p.spot : null;
+    const b = p.b, a = ACTS[p.act], spoken0 = p.id === this.spoken, out = { x: b.x, z: b.z, heading: b.heading, phase: b.phase || 0, t, pace: 1, load: p.load, smile: clamp(p.mood * 0.7, 0, 0.9), feel: heartOf(p) }, s = this.now - p.since, wave = this.now - (p.wave ?? -9), still = p.seated > 0 && p.spot0 ? p.spot0 : p.seated > 0 ? p.spot : null;
     if (still?.seat) out.sits = { h: still.seat, f: p.seated * p.seated * (3 - 2 * p.seated), back: still.back };
     if (this.now - (p.laugh ?? -9) < 2.4) { out.state = 'laugh'; out.phase = this.now - p.laugh; if (spoken0) out.gaze = this.you(); return out; }
     if (p.got && this.now - p.got.since < LASTS.hand) return Object.assign(out, { state: 'hand', hold: p.got.name, gives: false, phase: this.now - p.got.since, gaze: this.you() });
@@ -595,5 +597,15 @@ export class Lives {
   }
 }
 /// What a thing that happens in the street does to the mood of those who see it; a fight more than the rest.
+/// And what it looks like on their faces for a moment.
+const SEEN = { fight: { fear: 0.55, surprise: 0.4 }, crash: { surprise: 0.8, sad: 0.4 }, row: { doubt: 0.6 }, song: { joy: 0.45 }, cheer: { joy: 0.7 }, drums: { doubt: 0.6, fear: 0.25 } };
+/// What one is about shows too, and so does a bad day, or an empty stomach.
+const ABOUT = { sea: { awe: 0.55, calm: 0.4 }, watch: { calm: 0.4 }, eat: { joy: 0.3 }, drink: { joy: 0.2 }, code: { doubt: 0.5 }, tinker: { doubt: 0.45 }, sweep: { calm: 0.3 }, work: { effort: 0.25 }, pray: { prayer: 0.8, calm: 0.5 }, jog: { effort: 0.5 }, sing: { joy: 0.5, tender: 0.4 }, phone: { doubt: 0.25 }, photo: { joy: 0.4 } };
+function heartOf(p) {
+  const feel = { ...(p.mode === 'do' ? ABOUT[p.act] : null) };
+  if (p.mood < -0.2) feel.sad = Math.min(0.8, -p.mood * 0.9); if (p.hunger > 0.8) feel.tired = 0.4;
+  if (p.talk?.heat) feel.anger = 0.55;
+  return feel;
+}
 const STIRS = { crash: -0.05, row: -0.04, song: 0.1, cheer: 0.07 };
 const GESTURED = new Set(['eat', 'dine', 'drink', 'phone', 'photo', 'stretch', 'browse', 'sweep']);

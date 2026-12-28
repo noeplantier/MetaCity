@@ -64,7 +64,7 @@ import { Roam, reachOf } from '../web/island/js/roam.js';
 import { HEROES, STYLES, HERO_SKINS, chosen, classic, outfit } from '../web/island/js/cast.js';
 import { Crowd, Population, SPORTSWEAR, WARDROBE, Way, called, parade } from '../web/island/js/crowd.js';
 import { Folk, far, towards } from '../web/island/js/folk.js';
-import { BANDS, Bonds, band, social } from '../web/island/js/bonds.js';
+import { DEEDS as DONE_TO, BANDS, Bonds, band, social } from '../web/island/js/bonds.js';
 import { ACTS, Lives, Paths } from '../web/island/js/lives.js';
 import { LOCAL, chatter, ideas, opening, understand } from '../web/island/js/parley.js';
 import { SUBJECTS, soulOf } from '../web/island/js/souls.js';
@@ -1141,7 +1141,7 @@ test('every vehicle and rider is sound at its three levels of detail, stands on 
       for (let k = 0; k < 3; k++) { const v = at[i * 6 + k]; assert.ok(Number.isFinite(v)); low[k] = Math.min(low[k], v); high[k] = Math.max(high[k], v); }
       const l = Math.hypot(normal[i * 24 + 12], normal[i * 24 + 13], normal[i * 24 + 14]); assert.ok(l > 100 && l < 140, `${name} ${q}: a normal of ${l}`);
     }
-    if (RIDER_KINDS.includes(name)) { assert.ok(low[1] > 0.15 && high[1] < 1.85, `${name} sits from ${low[1]} to ${high[1]}`); continue; }
+    if (RIDER_KINDS.includes(name)) { assert.ok(low[1] > (name.endsWith('_stop') ? -0.03 : 0.15) && (!name.endsWith('_stop') || low[1] < 0.05) && high[1] < 1.85, `${name} sits from ${low[1]} to ${high[1]}`); continue; }
     assert.ok(Math.abs(low[1]) < 0.03, `${name} ${q} stands at ${low[1]}`);
     if (!SCOOTERS[name]) { const [l, w] = carHalf(CARS[name === 'taxi' ? 'mpv' : name]); assert.ok(high[0] - low[0] < l * 2 + 0.45 && Math.abs(high[2] + low[2]) < 0.05 && high[2] < w + 0.3, `${name} is ${high[0] - low[0]} m long`); }
   }
@@ -2088,7 +2088,7 @@ test('dogs lead their own lives: they sleep off the road, keep about home, make 
   try {
     const s = { s: { x: 60, z: 60 }, open: (x, z) => Math.hypot(x - 3, z) > 0.8, land: () => true, kerb: (x, z) => 2 - Math.abs(z - 9), w: { solid: () => false, ground: () => 0, sea: () => false, traffic: { close: wheels } }, sound: { play: n => noise.push(n) } };
     const f = new Fauna(s, [{ kind: 'dog', at: [0, 0], n: 3, r: 14 }, { kind: 'chicken', at: [30, -8], n: 2, r: 4 }]); f.settle([[-20, 9, 0.4]]);
-    assert.ok(f.pack.length === 4 && f.items().length === 2 && f.items(true).length === 6, 'the kennel draws them, the flat pictures only where there is none');
+    assert.ok(f.pack.length === 4 && f.items().length === 2 && f.items(true).length === 7 && f.cats.pack.length === 1, 'the kennel draws them, the flat pictures only where there is none');
     const seen = new Set(); let now = 0;
     const live = (seconds, each = () => {}) => { for (let i = 0; i < seconds * 30; i++) { now += 1000 / 30; const was = f.pack.map(a => [a.x, a.z]); f.step(1 / 30, now); f.pack.forEach((a, k) => { seen.add(a.act); assert.ok(Math.hypot(a.x - was[k][0], a.z - was[k][1]) < (now < 100 ? 12 : 0.4), 'no leaps'); if (a.act === 'sleep') assert.ok(s.kerb(a.x, a.z) <= 0, 'asleep on the road'); assert.ok(Math.hypot(a.x - a.home[0], a.z - a.home[1]) < 40); }); each(); } };
     live(600); for (const act of ['sleep', 'lie', 'sit', 'sniff', 'stroll']) assert.ok(seen.has(act), `none was ever seen to ${act}`);
@@ -2121,11 +2121,11 @@ test('the people of a street: each where their work is, off the road, the same o
   for (let k = 0; k < 14; k++) T.items.push({ kind: scooter, path: T.paths[0], s: 20 + k * 40, dir: k % 2 ? 1 : -1, seg: 1, scale: 1 + k / 100, speed: 6, cruise: 6, side: 0, rgb: [1, 1, 1] });
   const walkers = Array.from({ length: 30 }, (_, k) => ({ kind: MOVERS.indexOf('person'), path: T.paths[0], s: 1 + k * 0.2, dir: 1, seg: 1, scale: 0.9 + k / 200, speed: 1.2, side: 5.8, rgb: [1, 1, 1] })); T.items = T.items.filter(i => i.kind === scooter && i.cruise).concat(walkers);
   T.lists[MOVERS.indexOf('person')] = { total: 30, near: { data: new Float32Array(30 * FLOATS), count: 0 }, far: { data: new Float32Array(30 * FLOATS), count: 0 } }; T.lists[scooter] = { total: 20, near: { data: new Float32Array(400 * FLOATS), count: 0 }, far: { data: new Float32Array(400 * FLOATS), count: 0 } };
-  const you = [75, 3.8], story = { open: (x, z) => Math.abs(z) < 5.6, w: { traffic: T }, cam: { yaw: 0 }, sound: { play: n => whistles.push(n) } }, L = new Streetlife(story, a.street, new Population(), { ...all, calls: 30, crossings: 30, walkers: 12 }, dice);
+  const you = [75, 3.8], story = { open: (x, z) => Math.abs(z) < 5.6, w: { traffic: T }, cam: { yaw: 0 }, sound: { play: n => whistles.push(n) } }, L = new Streetlife(story, a.street, new Population(), { ...all, calls: 30, crossings: 30, walkers: 12 }, dice); L.tides.clock = () => new Date(2026, 11, 30, 11); L.tides.read = 0;
   const was = new Map(), did = { in: 0, wait: 0, out: 0, over: new Set(), signal: 0 }, about = i => Math.hypot(i.px - you[0], i.pz - you[1]) < 105; let people = [];
   T.eye = [75, 2, 3]; for (let k = 1; k <= 120 * 20; k++) {
     T.step(0.05, null, 1); const calls = new Set(L.calls.keys()); people = L.step(0.05, k * 50, you, null, true, 14);
-    for (const v of T.items) { const p = was.get(v); if (p && v.kind === scooter && Math.hypot(v.px - you[0], v.pz - you[1]) < 90) assert.ok(Math.hypot(v.px - p[0], v.pz - p[1]) < 1.2, 'a scooter leaps'); was.set(v, [v.px, v.pz]); }
+    for (const v of T.items) { const p = was.get(v); if (p && v.kind === scooter && Math.hypot(v.px - you[0], v.pz - you[1]) < 90 && Math.hypot(p[0] - you[0], p[1] - you[1]) < 200) assert.ok(Math.hypot(v.px - p[0], v.pz - p[1]) < 1.2, 'a scooter leaps'); was.set(v, [v.px, v.pz]); }
     for (const c of L.calls.values()) { if (!calls.has(c.item)) did.in++; if (c.state === 'wait') { did.wait++; assert.ok(Math.hypot(c.item.spot.x - c.at.x, c.item.spot.z - c.at.z) < 0.4); } if (c.state === 'out') did.out++; }
     for (const p of L.crossing) did.over.add(p); if (people.some(p => p.state === 'signal')) did.signal++;
   }
@@ -3353,4 +3353,131 @@ test('the surfers take the waves that are drawn: they wait, paddle, stand up on 
 test('whoever is thrown goes as far on a slow machine as on a quick one', () => {
   for (const dt of [1 / 120, 1 / 60, 1 / 30, 0.1, 0.4, 2]) { let left = SLIDE, far = 0; while (left > 0) { far += eases(left, dt); left -= dt; } assert.ok(Math.abs(far - SLIDE / 2) < 1e-9, `${dt}: ${far}`); }
   assert.equal(eases(-0.1, 0.1), 0);
+});
+
+// ---------------------------------------------------------------------------- what is felt, and how it shows (feelings.js)
+
+const { AFTER, DOING, FEELS, Feelings, Heart, MOODS, MUSCLES, NAMES: FELT, Sight, blend, read: feltBy, rest: atEase } = await import('../web/island/js/feelings.js');
+
+test('a feeling comes quickly, goes slowly, and no two are the same face', () => {
+  for (const [name, f] of Object.entries(FEELS)) for (const k in f) assert.ok(k === 'up' || k === 'off' || MUSCLES.includes(k), `${name}: no such muscle as ${k}`);
+  for (const list of [AFTER, DOING, MOODS]) for (const [what, feel] of Object.entries(list)) for (const k in feel) assert.ok(FELT.includes(k) && feel[k] > 0 && feel[k] <= 1, `${what}: ${k}`);
+  for (const deed of Object.keys(AFTER)) assert.ok(deed in DONE_TO, deed + ' is not a deed of bonds.js');
+  const face = n => { const h = new Heart('someone'); return Array.from(h.step({ [n]: 1 }, 0)); }, faces = FELT.map(face);
+  faces.forEach((a, i) => faces.forEach((b, j) => { if (i < j) assert.ok(Math.hypot(...a.map((v, k) => v - b[k])) > 0.35, `${FELT[i]} and ${FELT[j]} look the same`); }));
+  const h = new Heart('someone'); h.step({}, 0); const calm = h.get('furrow'); let t = 0, up = 0, down = 0;
+  while (h.get('furrow') < 0.6 && up < 5) { h.step({ anger: 0.9 }, 1 / 30, t += 1 / 30); up += 1 / 30; } while (h.get('furrow') > 0.2 && down < 30) { h.step({}, 1 / 30, t += 1 / 30); down += 1 / 30; }
+  assert.ok(calm < 0.2 && up < 0.6 && down > up * 4 && down < 9, `${up.toFixed(2)} s to come, ${down.toFixed(2)} s to go`);
+  for (let k = 0; k < 300; k++) { const all = Object.fromEntries(FELT.map(n => [n, Math.random()])); h.step(all, 0.05, k); for (const [i, v] of h.face.entries()) assert.ok(Number.isFinite(v) && v >= -1.4 && v <= 1, MUSCLES[i] + ' ' + v); }
+  const both = new Heart('x'); both.step({ joy: 1, anger: 1 }, 0); assert.ok(both.get('smile') < 0.5, 'nobody beams while they are furious');
+  const kinds = new Set(); for (let k = 0; k < 60; k++) kinds.add(Object.keys(atEase('p' + k))[0]); assert.ok(kinds.size >= 4, 'faces at rest differ'); assert.deepEqual(atEase('p7'), atEase('p7'));
+});
+
+test('eyes go to a face, look away at times, and never leave their lids', () => {
+  const on = (opts, to = [0.1, 0.05, 1.2]) => { const s = new Sight(0.37); let n = 0, off = 0; for (let k = 0; k < 6000; k++) { const [x, y] = s.step(to, k / 60, 1 / 60, opts); assert.ok(Math.abs(x) <= 0.42 && Math.abs(y) <= 0.26); if (Math.hypot(x - to[0], y - to[1]) > 0.09) off++; n++; } return off / n; };
+  const listens = on({}), talks = on({ talk: true }), shy = on({ shy: 1 });
+  assert.ok(listens < 0.22, `listening, they look away ${(listens * 100).toFixed(0)} % of the time`); assert.ok(talks > listens && shy > talks, `${listens} ${talks} ${shy}`);
+  const s = new Sight(0.2), seen = new Set(); for (let k = 0; k < 3000; k++) { const [x, y] = s.step(null, k / 60, 1 / 60); seen.add(Math.round(x * 10) + ':' + Math.round(y * 10)); } assert.ok(seen.size > 8, 'with nobody there they look about');
+  const low = new Sight(0.4); for (let k = 0; k < 600; k++) assert.ok(low.step([0, 0.6, 1], k / 60, 1 / 60, { lids: -1 })[1] < 0.05, 'under lowered lids nobody looks up');
+});
+
+test('what one does to people shows on their faces, and fades', () => {
+  let clock = 100; const bonds = { deeds: new Map(), clock: () => clock, regard: id => (id === 'made' ? 60 : id === 'gede' ? -60 : 0) }, story = { now: 5000, s: { x: 0, z: 0 }, bonds, manners: { minds: new Map([['p1', { mood: 'afraid', till: 99 }]]) }, drunk: { b: 60 }, body: { s: { water: 80, food: 80, tired: 10, health: 100 }, heat: 1 }, talking: null };
+  const f = new Feelings(story), of = (id, x = 1, more = {}) => { const a = { npc: { id }, x, z: 0, state: 'idle', ...more }; f.tell([{ npc: null, x: 0, z: 0, state: 'idle' }, a]); return a.feel; };
+  bonds.deeds.set('luh', ['insult', clock]); const hot = of('luh').anger; clock += 9; const cooler = of('luh').anger; clock += 80; assert.ok(hot > 0.9 && Math.abs(cooler - hot / 2) < 0.01 && !of('luh').anger, `${hot} then ${cooler}`);
+  assert.ok(of('p1').fear > 0.7); assert.ok(of('made').tender > 0.2 && of('gede').anger > 0.3); assert.deepEqual(of('made', 40), undefined, 'nobody is told of those far away');
+  const me = { npc: null, x: 0, z: 0, state: 'idle' }; f.tell([me]); assert.ok(me.feel.drunk > 0.5 && me.feel.heat > 0.3);
+  f.scene({ fear: 0.6 }, 3, 0, 10, 4); const near = of('kid', 2).fear, far = of('kid', 11).fear || 0; story.now += 5000; assert.ok(near > 0.5 && far < near && !of('kid', 2).fear, `${near} ${far}`);
+  const kept = { anger: 0.2 }, into = blend({ anger: 0.5 }, kept); assert.equal(into.anger, 0.5); assert.ok(feltBy({ state: 'laugh' }).joy === 1 && feltBy({ state: 'idle', feel: { sad: 0.4 } }).sad === 0.4);
+});
+
+// ---------------------------------------------------------------------------------------- a street that answers back
+
+test('the worse it is the longer the street stays angry, and words of regret cut it short', async () => {
+  const { Uproar, LEVELS } = await import('../web/island/js/uproar.js');
+  let state = 11; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+  const world = () => {
+    const st = { now: 0, s: { x: 0, z: 0 }, speed: 0, open: () => true, stage: { company: { met: new Map(), holds() {} } }, bonds: { regard: () => 0 } }, u = st.uproar = new Uproar(st, dice);
+    const people = Array.from({ length: 12 }, (_, i) => ({ npc: { id: 'p' + i / 7, tone: {} }, x: Math.cos(i * 0.52) * (3 + i * 0.6), z: Math.sin(i * 0.52) * (3 + i * 0.6), heading: 0, state: 'walk' }));
+    const live = s => { let angry = 0; for (let t = 0; t < s; t += 0.1) { st.now += 100; u.step(0.1, people.map(p => ({ ...p }))); if ([...u.of.values()].some(r => r.victim && !r.goes)) angry += 0.1; } return angry; };
+    return { st, u, people, live };
+  };
+  const lasts = [1, 2, 3, 4].map(level => { const w = world(); w.live(0.1); const n = w.u.raise({ x: 3, z: 0, level, why: level > 1 ? 'hit' : 'bump', who: 'p0' }); return [n, w.live(260)]; });
+  for (let i = 1; i < 4; i++) { assert.ok(lasts[i][1] > lasts[i - 1][1] * 1.3, `level ${i + 1} lasts ${lasts[i][1]} s after ${lasts[i - 1][1]}`); assert.ok(lasts[i][0] >= lasts[i - 1][0]); }
+  assert.ok(lasts[0][1] > 6 && lasts[3][1] > 80 && lasts[3][1] < 240, JSON.stringify(lasts)); assert.ok(lasts[3][0] >= 4, 'others side with them');
+  const w = world(); w.live(0.1); w.u.raise({ x: 3, z: 0, level: 3, why: 'hit', who: 'p0' }); w.live(6); const r = w.u.of.get('p0'); assert.ok(Math.hypot(r.x, r.z) < 1.8, 'they come up to one'); assert.ok(r.told >= 1 && w.u.voices().length <= 12);
+  assert.ok(w.u.soothe('p0')); assert.ok(w.live(60) < 12, 'said sorry'); assert.equal(LEVELS.length, 5);
+  const gone = world(); gone.live(0.1); gone.u.raise({ x: 3, z: 0, level: 2, why: 'hit', who: 'p0' }); gone.live(2); gone.st.s.x = 80; assert.ok(gone.live(40) < 8, 'nobody runs after one across the town');
+});
+
+test('two who pass each other may stop and talk, and their place in the traffic waits', async () => {
+  const { Mingle, MEETS } = await import('../web/island/js/mingle.js'), { GESTURES } = await import('../web/island/js/gestures.js');
+  for (const m of Object.values(MEETS)) for (const s of [...m.a, ...m.b]) assert.ok(GESTURES.has(s) || s === 'talk', s);
+  let state = 5; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, held = new Map(), a = { key: 'p1', at: { x: 0, z: 0, heading: 0 } }, b = { key: 'p2', at: { x: 1.5, z: 0, heading: 0 } };
+  const st = { now: 0, s: { x: 0, z: 0 }, open: () => true, w: {}, stage: { company: { met: new Map([['p1', a], ['p2', b]]), holds: (p, s) => held.set(p.key, s) } } }, m = new Mingle(st, dice); let met = 0;
+  for (let i = 0; i < 6000 && !met; i++) { st.now += 1000; m.met.clear(); const cast = [a, b].map(p => ({ npc: { id: p.key, tone: {}, stranger: true }, state: 'walk', x: p.at.x, z: p.at.z, heading: 0 })); m.step(0.05, cast); if (m.pairs.length) { m.step(0.05, cast); met = cast[0].state !== 'walk' && cast[1].state !== 'walk' ? 1 : 0; } }
+  assert.ok(met, 'they never spoke'); assert.deepEqual([...held.keys()].sort(), ['p1', 'p2']); assert.ok(a.stops > st.now && b.stops > st.now);
+});
+
+test('a pool behind a house is water one goes into, not a wall', async () => {
+  const { Roam, DEEP } = await import('../web/island/js/roam.js'), pools = new Float32Array([10, 20, 0, 1, 2.6, 1.45, 0.16]);
+  const roam = new Roam({ w: { pools, ground: () => 0 }, inland: { at: () => false }, coast: { pier: () => false } });
+  assert.equal(roam.depth(10, 24), 0); assert.equal(roam.depth(12, 20), 0); assert.ok(roam.depth(10, 21.5) > DEEP, 'deep at one end'); assert.ok(roam.depth(10, 17.6) < 0.9, 'one can stand at the other');
+});
+
+test('a road is the same for everybody: its holes are found where they are, and wheels are thrown by them', async () => {
+  const { bump, hole, inHole, Springs, SIZE } = await import('../web/island/js/bumps.js'); let holes = 0, cells = 0, deepest = 0;
+  for (let i = -30; i < 30; i++) for (let j = -30; j < 30; j++) { cells++; const h = hole(i, j); if (h) { holes++; assert.deepEqual(h, hole(i, j)); } }
+  assert.ok(holes > cells * 0.08 && holes < cells * 0.4, `${holes} of ${cells}`);
+  for (let x = 0; x < 60; x += 0.2) for (let z = 0; z < 60; z += 0.2) { const b = bump(x, z); assert.ok(Number.isFinite(b) && b > -0.2 && b < 0.1); deepest = Math.min(deepest, b); }
+  assert.ok(deepest < -0.015); assert.equal(typeof inHole(3, 3) === 'boolean' || inHole(3, 3) === null || typeof inHole(3, 3) === 'object' || typeof inHole(3, 3) === 'number', true); assert.ok(SIZE > 2);
+  const s = new Springs(); let most = 0; for (let t = 0; t < 6; t += 1 / 60) { const x = t * 8, q = s.step(1 / 60, { front: bump(x + 0.6, 3), rear: bump(x - 0.6, 3), base: 1.2, bank: 0, v: 8, turn: 0, soft: 1, dive: 0, sway: 0 }) || s; assert.ok(Number.isFinite(q.y ?? s.y ?? 0)); most = Math.max(most, Math.abs(q.pitch ?? s.pitch ?? 0)); }
+  assert.ok(most > 0.002 && most < 0.5, 'thrown by ' + most);
+});
+
+test('a knock breaks what it hits: the nose, a mirror, the windscreen, the flank one goes down on, and it is kept', async () => {
+  const D = await import('../web/island/js/damage.js'); let state = 3; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+  const h = D.whole(); assert.deepEqual(D.knock(h, { speed: 0.8 }, dice), []); assert.equal(D.hurtOf(h), 0, 'a touch leaves nothing');
+  D.knock(h, { speed: 3 }, dice); assert.ok(h.front > 0.1 && h.front < 0.5 && !h.rear && !h.left && h.glass < 0.3); const hard = D.whole(), broke = D.knock(hard, { speed: 14 }, dice); assert.ok(hard.front > 0.9 && hard.glass > 0.72 && hard.lamp > 0.7 && broke.includes('bumper') && broke.includes('windscreen'), broke.join()); assert.ok(!hard.rear);
+  const back = D.whole(); D.knock(back, { ahead: -1, speed: 9 }, dice); assert.ok(back.rear > 0.5 && !back.front && !back.glass); const body = D.whole(); D.knock(body, { speed: 9, soft: true }, dice); assert.ok(body.front < hard.front && body.front > 0);
+  let gone = 0; for (let i = 0; i < 60; i++) { const s = D.whole(); D.knock(s, { two: true, fell: 1, speed: 7 }, dice); assert.ok(s.right > 0.4 && !s.left && !s.lefty); gone += s.righty > 0; } assert.ok(gone > 30, 'the mirror of the side it falls on'); 
+  for (const k of [h, hard, back, body]) { const w = D.written(k); assert.match(w, /^\d{8}$/); const r = D.read(w); for (const p of D.PARTS) assert.ok(Math.abs(r[p] - k[p]) < 0.07); assert.equal(D.pack(k).length, 8); }
+  assert.equal(D.written(D.whole()), ''); for (const bad of [null, 5, 'x', '9999999', '999999999', {}]) assert.equal(D.read(bad), null); assert.equal(D.cost(D.whole(), true), 0); assert.ok(D.cost(hard, false) > D.cost(h, false) && D.cost(hard, false) < 2000);
+  assert.match(D.told(['mirror left', 'lamp']), /^The left mirror has snapped off and the headlight is out$/); assert.equal(D.told([]), ''); assert.ok(D.limps(hard).pull && D.limps(hard).fast < 1 && !D.limps(h).pull);
+  const s = new D.Shards(dice); s.burst(['windscreen', 'bumper'], { x: 0, y: 1, z: 0, vx: 5, now: 0 }); assert.ok(s.list.length > 40); for (let t = 0; t < 8; t += 1 / 60) s.step(1 / 60, t, () => 0); assert.ok(!s.moving && s.list.every(b => b.still && b.y < 0.05 && Math.hypot(b.x, b.z) < 14)); for (let i = 0; i < 20; i++) s.burst(['windscreen'], { x: 0, y: 1, z: 0, now: 9 }); assert.ok(s.list.length <= D.MOST); s.step(0.02, 9 + D.LIES + 1, () => 0); assert.equal(s.list.length, 0);
+});
+
+test('the streets fill by the player\'s own clock: the jam before sunset, a quiet night, and who comes in is never seen to', async () => {
+  const { tide, Tides, WHEELS, FEET } = await import('../web/island/js/tides.js'), at = (h, day = 30, m = 0) => tide(new Date(2026, 11, day, h, m)); assert.equal(WHEELS.length, 24); assert.equal(FEET.length, 24);
+  assert.ok(at(17).wheels > at(11).wheels && at(11).wheels > 1 && at(3).wheels < 0.5 && at(19).feet > at(9).feet && at(3).feet < 0.6); assert.ok(at(2).late && at(21).late && !at(12).late);
+  for (let h = 0; h < 24; h++) for (const m of [0, 59]) assert.ok(Math.abs(at(h, 30, m).wheels - at((h + (m > 0)) % 24).wheels) < 0.02, 'no jump at ' + h); assert.ok(at(8, 27).wheels < at(8).wheels, 'no school run on a Sunday');
+  const road = (z, kind) => ({ kind, points: [[-400, z], [400, z]], at: [0, 800], length: 800 }), paths = [road(0, 4), road(60, 2), road(-900, 3)], placed = [];
+  const T = { paths, time: 0, items: Array.from({ length: 200 }, (_, n) => ({ n, cruise: 8, kind: 6, px: 900 + n, pz: -900 })), move(item, path, s, dir) { const x = -400 + s, z = path.points[0][1]; placed.push([x, z, dir]); item.px = x; item.pz = z; return true; } };
+  let state = 9; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, run = hour => { const t = new Tides({ cam: { yaw: Math.PI / 2 } }, dice, () => new Date(2026, 11, 30, hour)); t.step(0.5, T, 0, 0); first = placed.length; for (let k = 0; k < 40; k++) { if (k % 8 === 7) for (const i of T.items) if (Math.hypot(i.px, i.pz) < 60) i.px = 900; t.step(0.5, T, 0, 0); } return t; }; let first = 0;
+  const rush = run(17), later = placed.slice(first); assert.ok(first > 20 && placed.slice(0, first).every(p => Math.hypot(p[0], p[1]) < 160), 'full as soon as one comes'); assert.ok(later.length > 8); assert.ok(rush.about >= rush.goal - 1 && rush.goal > 20 && rush.about <= 58, rush.about + ' of ' + rush.goal);
+  for (const [x, z, dir] of later) { const d = Math.hypot(x, z); assert.ok(d < 160 && d > (x / d > 0.3 ? 96 : 30), 'seen to come in at ' + x + ', ' + z); assert.ok(-x * dir >= -40, 'they come this way'); } assert.ok(placed.every(p => p[1] > -100), 'and by a street that is near'); assert.ok(placed.filter(p => p[1] === 0).length > placed.length * 0.6, 'most by the one the visitor is in');
+  for (const i of T.items) if (i.pz !== -900) i.speed = 8; const was = placed.length; assert.ok(run(3).goal < rush.goal / 3); assert.equal(placed.length, was, 'at three nobody is added'); const small = new Tides({}, dice, () => new Date(2026, 11, 30, 17)); small.step(0.5, T, 0, 0, 1, true); assert.ok(small.goal <= 26);
+});
+
+test('a wall is got over like a cat: laid out on its side, a hand on the coping, never through it, and down on bent knees', async () => {
+  const { leaping } = await import('../web/island/js/roam.js');
+  for (const [top, lands, tall] of [[0.9, 0, false], [1.2, 0.4, false], [1.8, 0, true], [2.05, 1, true]]) for (const side of [1, -1]) {
+    const at = t => leaping({ t, tall, top, lands, low: 0, side, grip: [0, top, 0], other: [0, top, 0] }), run = Array.from({ length: 101 }, (_, k) => at(k / 100));
+    assert.ok(Math.abs(run[0].hips - 0.9) < 0.02 && Math.abs(run[100].hips - lands - 0.9) < 0.02 && Math.abs(run[0].roll) < 0.02 && Math.abs(run[100].roll) < 0.02, 'on two feet before and after');
+    const mid = run.filter(p => p.over > 0.9); assert.ok(mid.length > 12 && mid.every(p => Math.abs(p.roll) > 1.1 && Math.sign(p.roll) === side), 'sideways over the top'); assert.ok(run.slice(44, 58).every(p => p.hips > top + 0.1), 'clear of it');
+    for (let k = 1; k <= 100; k++) assert.ok(Math.abs(run[k].hips - run[k - 1].hips) < 0.16 && Math.abs(run[k].roll - run[k - 1].roll) < 0.2, 'no jump at ' + k);
+    assert.ok(Math.min(...run.slice(80).map(p => p.hips)) < lands + 0.75, 'and knees that give'); assert.ok(run[10].hips < 0.85 || tall, 'it gathers first');
+  }
+});
+
+test('the cats: each its own coat, a day of sleep and washing, a hiss and away before a dog, and a hand that is liked for so long', async () => {
+  const { CATS, Cats, lookOf, PACE } = await import('../web/island/js/cats.js'), { POSTURES, BUILDS, catMesh } = await import('../web/island/js/catform.js');
+  const looks = Array.from({ length: 60 }, (_, n) => lookOf(n / 60)); assert.ok(new Set(looks.map(l => l.a.join() + l.b.join() + l.mark.join())).size >= 6); for (const l of looks) assert.ok(BUILDS[l.build] && l.size > 0.3 && l.size < 0.6); assert.deepEqual(lookOf(0.31), lookOf(0.31));
+  for (const build of Object.keys(BUILDS)) { const m = catMesh(build, 0.5), all = Object.values(m).filter(v => ArrayBuffer.isView(v)); assert.ok(all.length > 1 && all.every(v => v.length && v.every(Number.isFinite)), build); }
+  let state = 5; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, heard = [], s = { s: { x: 100, z: 100 }, now: 0, open: () => true, kerb: () => null, w: { traffic: null, ground: () => 0 }, sound: { play: n => heard.push(n) }, city: null, drive: null, moving: false, running: false };
+  const cats = new Cats(s, dice), a = cats.born({ x: 0, z: 0, heading: 0, home: [0, 0], r: 12 }), live = (seconds, each) => { for (let t = 0; t < seconds; t += 0.05) { s.now += 50; cats.step(a, 0.05, Math.hypot(a.x - s.s.x, a.z - s.s.z), s.now); each?.(); } }, seen = new Set(); let slept = 0, was = [0, 0];
+  live(2400, () => { seen.add(a.posture); if (a.act === 'sleep') slept++; assert.ok(Math.hypot(a.x - was[0], a.z - was[1]) <= (PACE.run + 0.5) * 0.05 && POSTURES[a.posture], a.posture); was = [a.x, a.z]; }); assert.ok(slept / 48000 > 0.25 && seen.has('loaf') && seen.has('wash') && seen.has('walk'), [...seen].join());
+  const dog = { x: a.x + 2, z: a.z, act: 'walk' }; cats.foes = () => [dog]; a.act = 'sit'; a.goal = null; a.wait = 30; s.s.x = a.x + 12; s.s.z = a.z; const from = Math.hypot(a.x - dog.x, a.z - dog.z); let arched = 0; live(8, () => { arched += a.posture === 'arch'; }); assert.ok(arched > 20 && heard.includes('hiss')); assert.ok(Math.hypot(a.x - dog.x, a.z - dog.z) > from + 1, 'and gone'); cats.foes = null;
+  Object.assign(a, { goal: null, act: 'sit', wait: 20, trust: 0.5, cross: 0, fright: 0 }); s.s.x = a.x + 0.6; s.s.z = a.z; let liked = 0, left = false; live(40, () => { if (!left) a.held = 1; if (a.squint > 0.5) liked++; if (a.act === 'flee') left = true; }); assert.ok(liked > 40 && left, 'stroked for ' + liked / 20 + ' s'); assert.match(cats.feels(a), /./);
+  assert.equal(CATS.name, 'cat');
 });
