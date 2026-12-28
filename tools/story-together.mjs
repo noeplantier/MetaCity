@@ -78,6 +78,7 @@ export async function together(root, check) {
     await t.until('!!__story.together.scuffle.guards?.told', 16000);
     check('they part the two, without a hand on anyone', await S('!!F.guards?.told && !F.on && F.guards.men.every(q => Math.hypot(q.x - s.s.x, q.z - s.s.z) > 0.8)'), JSON.stringify(await S('F.guards?.men.map(q => +Math.hypot(q.x - s.s.x, q.z - s.s.z).toFixed(2))')));
     check('the fine is paid, and one is free', await S('s.bazaar.eco.balance').then(v => v < rp || rp === 0) && await S('W.level <= 1 && !s.caught'));
+    await S('(() => { for (let k = 0; k < 16; k++) { const a = s.heading + k * Math.PI / 8; if ([0.5, 1, 1.5, 2].every(r => s.open(s.s.x + Math.sin(a) * r, s.s.z - Math.cos(a) * r))) { s.heading = s.cam.yaw = a; s.w.redraw(); return k; } } return -1; })()'); await t.sleep(300);
     await t.key('keyDown', 'KeyW'); const p0 = await S('[s.s.x, s.s.z]'); await t.sleep(1200); await t.key('keyUp', 'KeyW'); const p1 = await S('[s.s.x, s.s.z]'); check('one walks away', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.5);
 
     // ---- not everywhere, not with everybody

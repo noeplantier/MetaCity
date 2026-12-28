@@ -3697,3 +3697,8 @@ test('the bill of a table: somebody of the house steps up, and the note passes w
   T.pay(0); assert.equal(passed.length, 0, 'nothing passes across the garden'); assert.equal(T.step(), true);
   ayu.b.x = 1.2; st.now += 2000; T.step(); assert.deepEqual(passed, ['ayu']); assert.equal(T.step(), false);
 });
+
+test('past the relief the land goes on at the height of its edge, and at the sea by the sea', async () => {
+  const { edgeOf } = await import('../web/island/js/renderer.js'), of = heights => edgeOf({ grid: [3, 3], heights: Int16Array.from(heights) });
+  assert.equal(of([10400, 10300, 10500, 10280, 900, 10400, 10310, 10290, 10450]), 1028); assert.equal(of([300, 0, -20, 400, 500, 0, 200, 100, 0]), 0);
+});

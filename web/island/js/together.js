@@ -173,7 +173,7 @@ export class Together {
         busy = true;
         if (d.with) {
           const w = d.with, dx = st.s.x - w.x, dz = st.s.z - w.z, l = Math.hypot(dx, dz) || 1, face = Math.atan2(dx, -dz);
-          if (l > 5 || t > LASTS) this.rest(); else { if (l > d.gap + 0.18) w.go(face, Math.min(1.2, (l - d.gap) * 2.2), dt); else { w.turn(face, dt * 4); w.show('dance', beat(d.id, st.now / 1000) + Math.PI, { dance: d.id, smile: 0.75 }); } if (l < 0.5) w.go(face + Math.PI, 0.6, dt, false); }
+          if (l > 5 || t > LASTS) this.rest(); else { if (!(l > d.gap + 0.18 && w.go(face, Math.min(1.2, (l - d.gap) * 2.2), dt)) && l < d.gap + 1.2) { w.turn(face, dt * 4); w.show('dance', beat(d.id, st.now / 1000) + Math.PI, { dance: d.id, smile: 0.75 }); } if (l < 0.5) w.go(face + Math.PI, 0.6, dt, false); }
         }
         const n = Math.floor(beat(d.id, st.now / 1000) / Math.PI * 2); if (n !== d.n) { d.n = n; st.sound?.play(n % 4 === 0 ? 'drum' : n % 4 === 2 ? 'clap' : 'shaker', 0, 1); }
       }

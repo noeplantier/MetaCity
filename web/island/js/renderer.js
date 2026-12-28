@@ -2855,6 +2855,13 @@ export function squared(list, size, pad, top) {
   return { data, parts };
 }
 
+/// How high the land goes on past the relief: as low as it is at its edge. In the mountains the far distance lay a kilometre below, a dark band under the sky.
+export function edgeOf({ grid: [nx, nz], heights }) {
+  let low = Infinity; const look = k => { if (heights[k] < low) low = heights[k]; };
+  for (let i = 0; i < nx; i++) { look(i); look((nz - 1) * nx + i); } for (let j = 0; j < nz; j++) { look(j * nx); look(j * nx + nx - 1); }
+  return Math.max(0, low * 0.1);
+}
+
 const GROUND_OWN = ['scene', 'field', 'refined', 'boards', 'wild', 'rock', 'breakers', 'trafficSource'];      // what goes with the ground one is on; the rest is the game's
 export class Renderer {
   constructor(canvas, tier = {}) {
@@ -3235,7 +3242,7 @@ export class Renderer {
       });
       return groundVao(land, new Uint32Array([0, 2, 1, 0, 3, 2]));
     };
-    scene.land = sheet(district.relief ? -2 : 0);
+    scene.land = sheet(district.relief ? edgeOf(district.relief) - 2 : 0);
     scene.sea = wet && sheet(district.relief ? 0 : WATER_LEVEL);
 
     // trees, grouped by shape so each shape is one instanced draw
