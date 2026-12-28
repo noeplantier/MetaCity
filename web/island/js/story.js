@@ -850,7 +850,8 @@ export class Story {
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1) * (1 - 0.34 * (this.together?.close || 0));
     // a roof hangs over the edge of many a street: the camera goes down under it, gently, and comes up again after it
-    let low = 1; if (w.eaves && sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = w.eaves(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
+    const wild = this.stage?.wild, roofs = (ax, az) => Math.min(w.eaves?.(ax, az) ?? Infinity, wild ? wild.under(ax, az) : Infinity);        // and under the leaves of a tree, which stay whole
+    let low = 1; if (sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = roofs(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
     const far = !this.ducked || Math.hypot(x - this.ducked.x, z - this.ducked.z) > 3, k = far ? low : this.ducked.k + clamp(low - this.ducked.k, -0.05, 0.025);
     this.ducked = { k, x, z }; sp *= k;
     // never behind a house or a gate, nor inside anything; what hides only part of them, a trunk or a post, may stand between

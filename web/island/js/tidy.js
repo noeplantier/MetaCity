@@ -14,8 +14,8 @@ import { setOut, thinned } from './seafront.js';
 import { inWater } from './coast.js';
 
 const CELL = 5;
-const TRUNK = [0.3, 0.28, 0.3, 0.3, 0.24, 0.6, 0.34, 0.27];                    // by type of plant, as in worker.js
-const SPREAD = [1.1, 0.8, 1, 0.7, 0.9, 0.6, 1.2, 0.8];                         // how far apart two of them grow
+const TRUNK = [0.3, 0.28, 0.3, 0.3, 0.24, 0.6, 0.34, 0.27, 0.2, 0.5, 0.32, 1.4];                    // by type of plant, as in worker.js
+const SPREAD = [1.1, 0.8, 1, 0.7, 0.9, 0.6, 1.2, 0.8, 1, 0.6, 1.2, 1.6];                         // how far apart two of them grow
 
 /// Parts of a house: they stay where they are; steps that would come out inside the next house are left out.
 const HOUSE = ['plinth', 'slab'], TEMPLES = /^temple/;

@@ -20,7 +20,7 @@ import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tips
 import { Story, namePlace } from '../web/island/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/island/js/activities.js';
 import { fineShapes } from '../web/island/js/refine.js';
-import { PLANTS, plant as growShape } from '../web/island/js/wild.js';
+import { CROWNS, KIND_OF, PLANTS, Wild, ball, plant as growShape, shrunk } from '../web/island/js/wild.js';
 import { Drive, GRIP, TYPES, advance, footing, machine, outline, swell } from '../web/island/js/drive.js';
 import { ROOF, SILL, Wheels } from '../web/island/js/wheels.js';
 import { Bodies, CORE, GIRTH, part } from '../web/island/js/bodies.js';
@@ -1085,6 +1085,44 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
   for (const [name, data] of Object.entries(shapes)) { assert.equal(data.length % 21, 0, name); assert.ok(data.length / 21 < 3200, name + ' is too heavy'); check(name, data, 7); }
   for (const [name, make] of Object.entries(PLAY_PROPS)) { const m = make(); assert.ok(m.position.length / 9 < 2600 && m.position.every(Number.isFinite) && m.index.length === m.position.length / 3, name); }
   for (const kind of PLANTS) assert.ok(growShape(kind, true).length > growShape(kind, false).length, kind + ' is lighter from afar');
+});
+
+test('a tree is always whole: its light form is part of the full one, and nothing of it is left out when it is looked for', () => {
+  const N = 15, corners = data => Array.from({ length: data.length / N }, (_, i) => data.subarray(i * N, i * N + N));
+  for (const kind of PLANTS) {
+    const near = corners(growShape(kind, true)), far = corners(growShape(kind, false));
+    // far off, the full form is drawn as small as it can be: each corner at its point of growth, let out by the last number
+    const small = near.filter(c => c[14] > 0).map(c => [0, 1, 2].map(k => c[11 + k] + (c[k] - c[11 + k]) * c[14])), cards = far.filter(c => c[14] === 0), met = c => small.some(q => Math.abs(q[0] - c[0]) + Math.abs(q[1] - c[1]) + Math.abs(q[2] - c[2]) < 0.004);
+    assert.ok(cards.length && cards.filter(met).length > cards.length * (kind === 'coconut' || kind === 'palm' || kind === 'banana' ? 0.25 : 0.99), `${kind}: the leaves of the light form are those of the full one at the distance where they meet`);
+    assert.ok(near.some(c => c[14] === 0), `${kind}: more grows out as one comes near`);
+    for (const form of [growShape(kind, true), growShape(kind, false)]) { const [mid, r] = ball(form); assert.ok(corners(form).every(c => Math.hypot(c[0], c[1] - mid, c[2]) <= r), kind + ' is looked for by a ball it fits in'); }
+    assert.equal(CROWNS[kind].length, 5, kind);
+  }
+  for (const kind of ['banyan', 'frangipani', 'coconut', 'banana', 'mango']) assert.ok(PLANTS.includes(kind) && Object.values(KIND_OF).includes(kind), kind + ' grows in Bali');
+  // the smaller sizes of a picture are as much leaf as the first
+  const size = 64, picture = new Uint8Array(size * size * 4); for (let i = 0; i < size * size; i++) { const x = i % size, y = i / size | 0; picture.set([60, 90, 40, Math.max(0, Math.min(255, 128 + 160 * (Math.sin(x * 0.61) + Math.sin(y * 0.47 + 1) + Math.sin((x - y) * 0.83) - 0.4)))], i * 4); }
+  const share = a => { let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] >= 0.42 * 255) n++; return n / (a.length / 4); }, whole = share(picture);
+  shrunk(picture, size, 4).forEach((level, i) => { assert.equal(level.length, (size >> (i + 1)) ** 2 * 4); assert.ok(Math.abs(share(level) - whole) < 0.13, `size ${i + 1}: ${share(level)} of it is leaf, not ${whole}`); });
+});
+
+test('what stands before the camera goes thin as a whole and comes back; the camera stays under a crown', () => {
+  const tree = { kind: 'mango', x: 0, z: -3, y: 0, size: 1 }, aside = { kind: 'mango', x: 14, z: -3, y: 0, size: 1 }, palm = { kind: 'coconut', x: 0.1, z: -4, y: 0, size: 1 }, wild = Object.create(Wild.prototype);
+  Object.assign(wild, { renderer: { seen: [0, 0.95, 0, 1.2] }, eye: [0, 3.2, -7], faded: new Map(), then: 0, cells: new Map([['0:-1', [tree, aside, palm]], ['-1:-1', []]]), hand: null });
+  for (let k = 1; k <= 30; k++) wild.fade(k / 60); assert.equal(wild.faded.get(tree), 0.2); assert.ok(wild.faded.has(palm), 'its trunk is in the way'); assert.ok(!wild.faded.has(aside));
+  const half = []; wild.eye = [9, 3.2, 0]; for (let k = 31; k <= 60; k++) { wild.fade(k / 60); half.push(wild.faded.get(tree) ?? 1); }
+  assert.equal(wild.faded.size, 0, 'and is whole again'); assert.ok(half.every((v, i) => !i || v - half[i - 1] < 0.08), 'not from one frame to the next');
+  assert.equal(wild.under(1, -3), CROWNS.mango[3]); assert.equal(wild.under(30, 30), Infinity);
+});
+
+test('no tree grows through a house: it stands a step away, smaller, or as a palm over the roof', () => {
+  const W = new URL('../web/island/', import.meta.url), read = f => fs.readFileSync(new URL(f, W), 'utf8'), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.roomy = roomy;', box);
+  const { build, roomy } = box.module.exports, bytes = f => { const b = fs.readFileSync(new URL('data/' + f, W)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  const house = (x0, z0, x1, z1, h) => ({ ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h }), room = roomy([house(0, 0, 10, 10, 7), house(100, 0, 110, 10, 3)], () => true);
+  assert.deepEqual([...room(40, 40, 6, 1.2)], [40, 40, 6, 1.2], 'in the open it stays as it is');
+  for (const [type, size] of [[6, 1], [10, 1.1], [11, 0.7], [0, 0.8]]) for (let d = 0.8; d < 8; d += 0.9) { const at = room(-d, 5, type, size); if (at) assert.ok(!room.cut(...at), `${type} ${d}: ${at}`); else assert.ok(type === 11 || d < 6, `${type} ${d} finds nowhere`); }
+  const over = room(-1.5, 5, 7, 0.9); assert.ok(over && over[3] * 7.8 > 7.8, 'a coconut palm grows over the roof: ' + over);
+  const geo = build(bytes('Sanur.bin'), 'denpasar', [], null, true), types = {}; for (let i = 0; i < geo.trees.length; i += 7) types[KIND_OF[geo.trees[i + 5]]] = (types[KIND_OF[geo.trees[i + 5]]] || 0) + 1;
+  for (const kind of ['banyan', 'mango', 'frangipani', 'coconut', 'banana']) assert.ok(types[kind] > 10, `${kind} in Sanur: ${types[kind]}`);
 });
 
 test('the new modules of the story are in the offline list', () => {

@@ -272,8 +272,8 @@ function familyTemple(rnd) {
 function baliCanopy(buildings, free, add, land = null) {
   const rnd = dice(1201);
   let count = 0;
-  const plant = (x, z, palm, size) => {
-    if (count < 17000 && free(x, z, 1.6)) { add(x, z, palm ? 7 : 6, size); count++; }
+  const plant = (x, z, palm, size, fruit = 0.35) => {
+    if (count < 17000 && free(x, z, 1.6)) { add(x, z, palm ? 7 : speck(Math.round(x * 4 + 9), Math.round(z * 4)) < fruit ? 10 : 6, palm || size < 1.1 ? size : 1.1 + (size - 1.1) * 0.5); count++; }       // `fruit`: how many are mango trees
   };
   const bounds = [Infinity, Infinity, -Infinity, -Infinity];
   for (const b of buildings) {
@@ -284,7 +284,7 @@ function baliCanopy(buildings, free, add, land = null) {
     rnd.on(b.key);
     for (let k = 0; k < 2 && rnd() < (k ? 0.4 : 0.75); k++) {
       const a = rnd() * Math.PI * 2, reach = Math.max(b.box.len, b.box.wid) / 2 + 1.5 + rnd() * 5;
-      plant(b.box.cx + Math.cos(a) * reach, b.box.cz + Math.sin(a) * reach, rnd() < 0.45, 0.8 + rnd() * 0.75);
+      plant(b.box.cx + Math.cos(a) * reach, b.box.cz + Math.sin(a) * reach, rnd() < 0.45, 0.8 + rnd() * 0.75, 0.6);
     }
   }
   if (land) [bounds[0], bounds[1], bounds[2], bounds[3]] = [onGrid(land.box[0], 0, 44), onGrid(land.box[1], 1, 44), land.box[2], land.box[3]];
