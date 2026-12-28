@@ -3686,3 +3686,14 @@ test('a field lies on the squares of the relief: whole, without a gap, in few tr
   let whole = 0; box.ring_.forEach(([x, z], i) => { const [p, q] = box.ring_[(i + 1) % box.ring_.length]; whole += (x * q - p * z) / 2; }); whole = Math.abs(whole);
   assert.ok(Math.abs(area - whole) < whole * 0.001, `${area.toFixed(1)} m² of ${whole.toFixed(1)}`); assert.ok(worst < 0.2, `${worst.toFixed(3)} m off the land`); assert.ok(index.length / 3 < whole / 256 * 6, `${index.length / 3} triangles for ${(whole / 256).toFixed(0)} squares`);
 });
+
+test('the bill of a table: somebody of the house steps up, and the note passes when they are there', async () => {
+  const { Table } = await import('../web/island/js/table.js'), ayu = { id: 'ayu', b: { x: 9, z: 0, heading: 0 } }, passed = []; let asked = null;
+  const st = { now: 1000, s: { x: 0, z: 0 }, open: () => true, wayOut: (x, z) => [x, z], w: { redraw() {}, ground: () => 0 }, render() {}, toast() {}, sound: {}, talking: null, bonds: { touch() {} }, bazaar: { deed() {}, after() {} },
+    lives: { now: 1, find: id => (id === 'ayu' ? ayu : null), begin() {}, paths: { ask: (b, to, then) => { asked = to; then([[b.x, b.z], [to.x, to.z]]); } } }, handover: { begin: who => { const near = Math.hypot(who.b.x - st.s.x, who.b.z - st.s.z) < 4.4; if (near) passed.push(who.id); return near; } } };
+  const T = new Table({ story: st, s: {} }); Object.defineProperty(T, 'house', { value: { keeper: 'ayu' }, configurable: true }); Object.defineProperty(T, 'eco', { value: { balance: 90000, pay() {}, tip: () => false }, configurable: true }); Object.defineProperty(T, 'cook', { value: 'Ayu', configurable: true });
+  T.now = { spot: { x: 0.6, z: 0, face: 0 }, from: [0, 0], plates: [], bill: [{ id: 'nasi', ask: 35000 }], since: 0 };
+  T.settle(); assert.ok(asked && Math.abs(Math.hypot(asked.x, asked.z) - 1.2) < 1e-6 && asked.x > 0.9, JSON.stringify(asked)); assert.equal(ayu.mode, 'go');
+  T.pay(0); assert.equal(passed.length, 0, 'nothing passes across the garden'); assert.equal(T.step(), true);
+  ayu.b.x = 1.2; st.now += 2000; T.step(); assert.deepEqual(passed, ['ayu']); assert.equal(T.step(), false);
+});
