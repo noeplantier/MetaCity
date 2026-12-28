@@ -34,32 +34,32 @@ export async function markets(root, check) {
     check('the cash machine offers itself', await text('story-act').then(x => x.includes('Retirer')));
     await press('KeyE'); await pick('Rp 300.000');
     check('300.000 out, 7.500 of fees off the savings', await S('e.s.rp === 450000 && e.s.bank === 1192500'), await said());
-    await pick('Terminer');
+    await pick('Done');
 
     // ---- the market
-    await meet('nengah'); await pick('Voir ce que tu vends'); await pick('canang');
-    check('no offering is sold', await said().then(x => x.includes('ne se revend pas')) && await S('e.s.rp') === 450000);
-    await pick('Je comprends'); await pick('Mangoustans');
+    await meet('nengah'); await pick('See what you sell'); await pick('canang');
+    check('no offering is sold', await said().then(x => x.includes('is never resold')) && await S('e.s.rp') === 450000);
+    await pick('I see'); await pick('Mangosteens');
     let asked = 0;
-    for (; asked < 9; asked++) { const low = (await options()).split('|').filter(x => x.startsWith('Proposer')).pop(); if (!low) break; await pick(low); if ((await said()).startsWith('Va pour')) { asked++; break; } }
+    for (; asked < 9; asked++) { const low = (await options()).split('|').filter(x => x.startsWith('Proposer')).pop(); if (!low) break; await pick(low); if ((await said()).startsWith('it is')) { asked++; break; } }
     check('bargaining is over in three offers at most', asked >= 1 && asked <= 3, `${asked} offers`);
     const price = +(await options()).match(/Payer Rp ([\d.]+)/)[1].replace(/\./g, '');
-    await pick('Payer');
+    await pick('Pay');
     check('the price leaves the wallet, the fruit enters the bag', await S('[e.s.rp, e.hold("manggis")]').then(([m, n]) => m === 450000 - price && n === 1), `Rp ${price}`);
-    await pick('Autre chose'); await pick('Bananes'); await cash(1000); await pick('Payer');
-    check('without the money nothing is sold', await said().then(x => x.includes('manque')) && await S('e.s.rp === 1000 && e.hold("pisang") === 0'));
+    await pick('Something else'); await pick('Bananas'); await cash(1000); await pick('Pay');
+    check('without the money nothing is sold', await said().then(x => x.includes('enough money')) && await S('e.s.rp === 1000 && e.hold("pisang") === 0'));
 
     // ---- tips and gifts
     await cash(100000); const g0 = await S('s.s.gauges.slice()');
-    await meet('ketut'); await pick('Donner pour le temple'); await pick('Rp 20.000');
-    await meet('ketut'); await pick('Donner pour le temple'); await pick('Rp 20.000');
+    await meet('ketut'); await pick('Give for the temple'); await pick('Rp 20.000');
+    await meet('ketut'); await pick('Give for the temple'); await pick('Rp 20.000');
     const g1 = await S('s.s.gauges.slice()');
     check('a gift counts once, not twice in a row', g1[0] === g0[0] + 4 && await S('e.s.rp') === 60000, g0 + ' → ' + g1);
-    await meet('ayu'); await pick('pourboire'); await pick('Rp 5.000');
+    await meet('ayu'); await pick('tip'); await pick('Rp 5.000');
     check('a tip moves Pawongan by 2', await S('s.s.gauges[1]') === g1[1] + 2);
 
     // ---- what the village thinks
-    const quote = async v => { await S(`(s.s.gauges[1] = ${v}, s.ui(), 1)`); await meet('ayu'); await pick('Voir ce que tu vends'); return [await said(), +(await options()).match(/campur · Rp ([\d.]+)/)[1].replace(/\./g, '')]; };
+    const quote = async v => { await S(`(s.s.gauges[1] = ${v}, s.ui(), 1)`); await meet('ayu'); await pick('See what you sell'); return [await said(), +(await options()).match(/campur · Rp ([\d.]+)/)[1].replace(/\./g, '')]; };
     const low = await quote(10), mid = await quote(50), high = await quote(90);
     check('a low gauge makes things dearer, a high one cheaper', low[1] > mid[1] && mid[1] > high[1], [low[1], mid[1], high[1]].join(' > '));
     check('and is heard in the greeting', low[0] !== mid[0] && high[0] !== mid[0]);
@@ -84,7 +84,7 @@ export async function markets(root, check) {
     await cash(100000); await t.sleep(1500);
     await S('(s.drive.riding.m.fuel = 1, 1)'); await press('KeyE'); await t.until('!__story.drive.riding && !!__story.talking', 6000);
     const bill = +((await options()).match(/Payer Rp ([\d.]+)/)?.[1] || '0').replace(/\./g, '');
-    await pick('Payer');
+    await pick('Pay');
     check('Ayu fills the tank for its price', tank && bill > 0 && await S(`[e.s.rp, s.drive.fleet.get('${id}').m.fuel]`).then(([m, f]) => m === 100000 - bill && f > 4.9), `Rp ${bill}`);
 
     // ---- a knock on the road, then the save

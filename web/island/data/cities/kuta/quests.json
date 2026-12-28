@@ -1,23 +1,23 @@
 [
   {
     "id": "vague",
-    "title": "La première vague",
+    "title": "The first wave",
     "giver": "kadek",
-    "hint": "Rejoins la zone des débutants, au bord de l’eau, devant l’école de Kadek.",
+    "hint": "Go to the beginners’ area, at the water’s edge, in front of Kadek’s school.",
     "steps": [
       {
         "type": "talk",
         "target": "kadek",
-        "text": "Parle à Kadek, le moniteur de surf.",
+        "text": "Talk to Kadek, the surf instructor.",
         "offer": {
-          "ask": "Tu veux essayer ? Je t’ai gardé une planche de débutant. D’abord, rejoins la zone des débutants, au bord de l’eau : on y apprend à ramer sans se faire peur.",
+          "ask": "Want to try? I’ve kept a beginner’s board for you. First go to the beginners’ area, at the water’s edge: that’s where you learn to paddle without scaring yourself.",
           "yes": {
-            "label": "Je me lance.",
-            "reply": "Bien ! Observe d’abord les vagues : la mer parle avant de pousser."
+            "label": "I’ll give it a go.",
+            "reply": "Good! Watch the waves first: the sea speaks before it pushes."
           },
           "no": {
-            "label": "Un autre jour.",
-            "reply": "Pas de souci. Elle sera encore là."
+            "label": "Another day.",
+            "reply": "No worries. It’ll still be here."
           }
         }
       },
@@ -29,36 +29,36 @@
           "r": 8
         },
         "prop": "board",
-        "text": "Rejoins la zone des débutants, au bord de l’eau.",
-        "found": "Tu te couches sur la planche, tu rames, tu te lèves… et tu tombes en riant. La mer t’a poussé juste ce qu’il fallait."
+        "text": "Go to the beginners’ area, at the water’s edge.",
+        "found": "You lie down on the board, you paddle, you stand up… and you fall off laughing. The sea pushed you just the right amount."
       },
       {
         "type": "return",
         "target": "kadek",
-        "text": "Retourne voir Kadek."
+        "text": "Go back to Kadek."
       }
     ],
-    "thanks": "Debout, deux secondes entières ! La mer t’a accepté.",
-    "after": "Reviens à l’aube : la vague sera plus douce.",
-    "reward": "Un cours de surf offert",
+    "thanks": "Standing, for two whole seconds! The sea has accepted you.",
+    "after": "Come back at dawn: the wave will be gentler.",
+    "reward": "A free surf lesson",
     "harmony": {
       "parahyangan": 4,
       "pawongan": 6,
       "palemahan": 8
     },
     "choice": {
-      "ask": "Pour finir la leçon : on ramasse ce que la mer a laissé sur le sable, ou on lui offre une fleur pour dire merci ?",
+      "ask": "To finish the lesson: do we pick up what the sea left on the sand, or give it a flower to say thank you?",
       "options": [
         {
-          "label": "Ramasser les déchets de la plage",
-          "reply": "Bonne idée. Une plage propre, c’est une vague de plus pour tout le monde.",
+          "label": "Pick up the litter on the beach",
+          "reply": "Good idea. A clean beach is one more wave for everybody.",
           "harmony": {
             "palemahan": 6
           }
         },
         {
-          "label": "Une fleur pour la mer",
-          "reply": "Alors je la pose avec toi, doucement, sans bruit.",
+          "label": "A flower for the sea",
+          "reply": "Then I’ll lay it with you, gently, without a sound.",
           "harmony": {
             "parahyangan": 6
           }
@@ -68,23 +68,23 @@
   },
   {
     "id": "sauveteur",
-    "title": "Le sauveteur",
+    "title": "The lifeguard",
     "giver": "putu",
-    "hint": "L’enfant est quelque part sur la plage, vers le sud : cherche un petit seau bleu.",
+    "hint": "The child is somewhere on the beach, to the south: look for a small blue bucket.",
     "steps": [
       {
         "type": "talk",
         "target": "putu",
-        "text": "Parle à Putu, à son étal.",
+        "text": "Talk to Putu, at her stall.",
         "offer": {
-          "ask": "Ma petite nièce a lâché ma main près de mon étal et je ne la vois plus ! Elle avait un seau bleu. Tu peux regarder le long de la plage, vers le sud ?",
+          "ask": "My little niece let go of my hand near my stall and I can’t see her any more! She had a blue bucket. Can you look along the beach, to the south?",
           "yes": {
-            "label": "Je la cherche.",
-            "reply": "Merci ! Elle porte un chapeau rouge. Elle n’a pas peur : elle est surtout curieuse."
+            "label": "I’ll look for her.",
+            "reply": "Thank you! She’s wearing a red hat. She isn’t scared: mostly she’s curious."
           },
           "no": {
-            "label": "Je ne peux pas.",
-            "reply": "Je comprends. Je vais prévenir le poste de sauveteurs."
+            "label": "I can’t.",
+            "reply": "I understand. I’ll tell the lifeguards’ post."
           }
         }
       },
@@ -97,35 +97,35 @@
         },
         "prop": "bucket",
         "do": "look",
-        "text": "Cherche l’enfant au seau bleu, vers le sud de la plage.",
-        "found": "Elle construit un château de sable, très concentrée. Tu l’accompagnes jusqu’à l’étal, la main dans la main."
+        "text": "Look for the child with the blue bucket, on the south end of the beach.",
+        "found": "She’s building a sandcastle, very focused. You walk her back to the stall, hand in hand."
       },
       {
         "type": "return",
         "target": "putu",
-        "text": "Ramène l’enfant à Putu."
+        "text": "Bring the child back to Putu."
       }
     ],
-    "thanks": "Elle est là ! Merci. Je ne lâcherai plus sa main.",
-    "after": "Un petit seau bleu, et tout un quartier de gens attentifs.",
-    "reward": "Un jus de fruit frais offert",
+    "thanks": "There she is! Thank you. I won’t let go of her hand again.",
+    "after": "One small blue bucket, and a whole neighbourhood of people keeping an eye out.",
+    "reward": "A free fresh fruit juice",
     "harmony": {
       "pawongan": 14,
       "parahyangan": 2
     },
     "choice": {
-      "ask": "Pour que ça n’arrive plus : un bracelet avec un numéro de téléphone, ou apprendre aux enfants ce que veulent dire les drapeaux de plage ?",
+      "ask": "So that it doesn’t happen again: a bracelet with a phone number, or teach the children what the beach flags mean?",
       "options": [
         {
-          "label": "Un bracelet avec un numéro",
-          "reply": "Simple et efficace. J’en fais un pour chaque petit du quartier.",
+          "label": "A bracelet with a number",
+          "reply": "Simple and it works. I’ll make one for every little one in the neighbourhood.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Apprendre les drapeaux aux enfants",
-          "reply": "Oui. Un enfant qui comprend la mer a déjà fait la moitié du chemin.",
+          "label": "Teach the children the flags",
+          "reply": "Yes. A child who understands the sea is already halfway there.",
           "harmony": {
             "palemahan": 6
           }
@@ -135,23 +135,23 @@
   },
   {
     "id": "memoire",
-    "title": "La mémoire de Kuta",
+    "title": "The memory of Kuta",
     "giver": "ngurah",
-    "hint": "La vieille boutique est au sud-est, derrière la rue des surfeurs. La photo est dans une vitrine.",
+    "hint": "The old shop is to the south-east, behind the surfers’ street. The photo is in a glass case.",
     "steps": [
       {
         "type": "talk",
         "target": "ngurah",
-        "text": "Écoute Ngurah, l’ancien sauveteur.",
+        "text": "Listen to Ngurah, the former lifeguard.",
         "offer": {
-          "ask": "J’ai perdu la photo de ma première équipe de sauveteurs, du temps où Kuta n’avait qu’une rue. Je crois qu’elle est restée dans une vieille boutique, au sud-est. Tu veux bien la chercher ?",
+          "ask": "I’ve lost the photo of my first team of lifeguards, from when Kuta had only one street. I think it was left in an old shop, to the south-east. Would you look for it?",
           "yes": {
-            "label": "Je la trouve.",
-            "reply": "Merci. Elle est sans doute dans la vitrine, entre les masques et les cartes postales."
+            "label": "I’ll find it.",
+            "reply": "Thank you. It’s probably in the glass case, between the masks and the postcards."
           },
           "no": {
-            "label": "Un autre jour.",
-            "reply": "Les souvenirs savent attendre. Les vieux un peu moins."
+            "label": "Another day.",
+            "reply": "Memories know how to wait. Old people a little less."
           }
         }
       },
@@ -163,35 +163,35 @@
           "r": 8
         },
         "prop": "frame",
-        "text": "Cherche la photo dans la vieille boutique, au sud-est.",
-        "found": "La voilà : six jeunes sauveteurs en short rouge devant un unique drapeau. Tu la prends avec précaution."
+        "text": "Look for the photo in the old shop, to the south-east.",
+        "found": "There it is: six young lifeguards in red shorts in front of a single flag. You take it carefully."
       },
       {
         "type": "return",
         "target": "ngurah",
-        "text": "Rapporte la photo à Ngurah."
+        "text": "Take the photo back to Ngurah."
       }
     ],
-    "thanks": "Ils sont tous là… même celui qui riait toujours. Merci de me les avoir rendus.",
-    "after": "Un souvenir de plus, et pas un seul de perdu.",
-    "reward": "Une histoire de la plage, racontée au coucher du soleil",
+    "thanks": "They’re all there… even the one who was always laughing. Thank you for giving them back to me.",
+    "after": "One more memory, and not one lost.",
+    "reward": "A story of the beach, told at sunset",
     "harmony": {
       "pawongan": 10,
       "parahyangan": 6
     },
     "choice": {
-      "ask": "Où accrocher la photo : au poste de sauvetage, pour que chacun la voie, ou dans le petit temple de la famille ?",
+      "ask": "Where should the photo hang: at the lifeguards’ post, for everyone to see, or in the family’s small temple?",
       "options": [
         {
-          "label": "Au poste de sauvetage",
-          "reply": "Oui. Les jeunes sauveteurs sauront d’où ils viennent.",
+          "label": "At the lifeguards’ post",
+          "reply": "Yes. The young lifeguards will know where they come from.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Dans le temple familial",
-          "reply": "Alors ils veilleront sur nous, comme avant.",
+          "label": "In the family temple",
+          "reply": "Then they’ll watch over us, as they used to.",
           "harmony": {
             "parahyangan": 6
           }

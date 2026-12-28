@@ -437,7 +437,7 @@ export class Shape {
 
 /// The one played, as they first come; cast.js has the others.
 const HERO = { role: 'hero', hair: 'short', gear: 'udeng', topKind: 'shirt', bottomKind: 'sarong', bottom: '#2c3f74', sandals: '#4a3526', accent: '#e8b04a', pattern: BATIK };
-const TRADES = [['elder', /paysan/i], ['fisher', /pêcheur/i], ['vendor', /marchand|gérant/i], ['guide', /guide/i]], CLOTHS = { batik: BATIK, poleng: POLENG, plain: CLOTH };
+const TRADES = [['elder', /farmer/i], ['fisher', /fisherman/i], ['vendor', /seller|^runs /i], ['guide', /guide/i]], CLOTHS = { batik: BATIK, poleng: POLENG, plain: CLOTH };
 /// What someone wears, as their town has it (`tone`, in its people.json). They have the gestures of their trade unless a
 /// `role` says which (elder, vendor, guide, youth, fisher, shaper, leader), and a sarong is batik unless its `pattern` is another.
 export const dressed = (id, tone) => (id === 'you' ? { ...tone, ...HERO } : { sandals: '#5b4a3c', ...tone, pattern: CLOTHS[tone?.pattern] ?? tone?.pattern ?? (tone?.bottomKind === 'sarong' ? BATIK : undefined), role: tone?.role || TRADES.find(([, words]) => words.test(tone?.trade))?.[0] });
@@ -2252,7 +2252,7 @@ const ownOf = id => { let h = 2166136261; for (let i = 0; i < id.length; i++) h 
 
 /// How someone is to look, `id` being theirs ('you': the one played) and `tone` what the town's files say of them.
 export function lookOf(id, tone) {
-  if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + (tone?.face || id + (tone?.town ? '-' + tone.town : '')) + (tone?.old || /ancien|doyen/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
+  if (id !== 'you') { const look = dressed(id, tone); return { ...look, who: '~' + (tone?.face || id + (tone?.town ? '-' + tone.town : '')) + (tone?.old || /elder|former/i.test(tone?.trade) ? '~old' : ''), skinHex: look.skinHex || CLOSE_SKINS[look.skin] || CLOSE_SKINS.medium }; }
   if (!tone?.role || tone.role === 'hero') return dressed(id, tone);
   return { ...tone, pattern: tone.pattern === 'batik' ? BATIK : tone.pattern === 'poleng' ? POLENG : tone.pattern ?? null };
 }

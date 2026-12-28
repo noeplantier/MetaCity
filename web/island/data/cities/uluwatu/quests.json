@@ -1,23 +1,23 @@
 [
   {
     "id": "vague",
-    "title": "La vague du temple",
+    "title": "The temple’s wave",
     "giver": "arya",
-    "hint": "Le surfeur est assis près du chemin qui mène à la falaise, vers le nord-ouest.",
+    "hint": "The surfer is sitting near the path to the cliff, to the north-west.",
     "steps": [
       {
         "type": "talk",
         "target": "arya",
-        "text": "Parle à Arya, le jeune surfeur.",
+        "text": "Talk to Arya, the young surfer.",
         "offer": {
-          "ask": "Un surfeur s’est écorché les pieds sur la roche, juste sous la falaise. Il est assis près du chemin et n’ose plus bouger. Tu peux aller le voir ? Je préviens les autres.",
+          "ask": "A surfer scraped their feet on the rock, right under the cliff. They’re sitting near the path and don’t dare move. Can you go and see them? I’ll warn the others.",
           "yes": {
-            "label": "J’y vais.",
-            "reply": "Merci. Dis-lui de respirer lentement : la peur fait plus mal que la coupure."
+            "label": "On my way.",
+            "reply": "Thank you. Tell them to breathe slowly: fear hurts more than the cut."
           },
           "no": {
-            "label": "Je ne peux pas.",
-            "reply": "Pas de souci, je vais y aller moi-même."
+            "label": "I can’t.",
+            "reply": "No worries, I’ll go myself."
           }
         }
       },
@@ -29,35 +29,35 @@
           "r": 8
         },
         "prop": "board",
-        "text": "Rejoins le surfeur blessé, près du chemin de la falaise.",
-        "found": "Il est pâle mais calme. Tu l’aides à poser sa planche, à nettoyer la coupure et à remonter doucement."
+        "text": "Go to the injured surfer, near the cliff path.",
+        "found": "Pale but calm. You help put the board down, clean the cut and climb back up slowly."
       },
       {
         "type": "return",
         "target": "arya",
-        "text": "Retourne voir Arya."
+        "text": "Go back to Arya."
       }
     ],
-    "thanks": "Il va bien : juste de la peur et un pansement. Merci d’être allé si vite.",
-    "after": "La falaise avertit ; ce sont les gens qui répondent.",
-    "reward": "Un cours offert par Arya",
+    "thanks": "All fine: just a scare and a plaster. Thank you for going so fast.",
+    "after": "The cliff gives warnings; it’s up to people to answer.",
+    "reward": "A free lesson from Arya",
     "harmony": {
       "pawongan": 12,
       "parahyangan": 2
     },
     "choice": {
-      "ask": "Il veut remercier la mer et le temple, mais aussi apprendre. Que lui proposes-tu ?",
+      "ask": "The surfer wants to thank the sea and the temple, but also to learn. What do you suggest?",
       "options": [
         {
-          "label": "Déposer une offrande avec lui",
-          "reply": "Alors nous la poserons ensemble, sans bruit, devant le chemin.",
+          "label": "Lay an offering together",
+          "reply": "Then we’ll lay it together, without a sound, by the path.",
           "harmony": {
             "parahyangan": 6
           }
         },
         {
-          "label": "Lui montrer les vagues sûres",
-          "reply": "Bonne idée : savoir où ne pas aller est la moitié du métier.",
+          "label": "Show the safe waves",
+          "reply": "Good idea: knowing where not to go is half the job.",
           "harmony": {
             "palemahan": 6
           }
@@ -67,23 +67,23 @@
   },
   {
     "id": "gardien",
-    "title": "Le gardien du temple",
+    "title": "The keeper of the temple",
     "giver": "nyoman",
-    "hint": "Les fleurs sont dans un petit jardin du village, à l’est du chemin du temple.",
+    "hint": "The flowers are in a small village garden, east of the temple path.",
     "steps": [
       {
         "type": "talk",
         "target": "nyoman",
-        "text": "Parle à Nyoman, le guide du temple.",
+        "text": "Talk to Nyoman, the temple guide.",
         "offer": {
-          "ask": "Une cérémonie se prépare. Il me faut des fleurs fraîches et des feuilles de palme pour les offrandes. Va les chercher dans le petit jardin, à l’est du chemin. Tu veux bien ?",
+          "ask": "A ceremony is being prepared. I need fresh flowers and palm leaves for the offerings. Go and fetch them from the small garden, east of the path. Would you?",
           "yes": {
-            "label": "Avec plaisir.",
-            "reply": "Merci. Choisis celles qui sont fermées : elles ouvriront pour la prière."
+            "label": "With pleasure.",
+            "reply": "Thank you. Pick the ones that are closed: they’ll open for the prayer."
           },
           "no": {
-            "label": "Un autre jour.",
-            "reply": "Les offrandes sont patientes. Reviens quand tu veux."
+            "label": "Another day.",
+            "reply": "Offerings are patient. Come back whenever you like."
           }
         }
       },
@@ -95,35 +95,35 @@
           "r": 8
         },
         "prop": "offering",
-        "text": "Cueille les fleurs dans le jardin, à l’est.",
-        "found": "Le jardinier t’en donne une brassée, avec un sourire. Tu les portes comme on porte un secret."
+        "text": "Pick the flowers in the garden, to the east.",
+        "found": "The gardener gives you an armful, with a smile. You carry them the way you carry a secret."
       },
       {
         "type": "return",
         "target": "nyoman",
-        "text": "Rapporte les fleurs à Nyoman."
+        "text": "Take the flowers back to Nyoman."
       }
     ],
-    "thanks": "Elles sont parfaites. Grâce à toi, les offrandes seront prêtes avant la prière.",
-    "after": "Le temple s’occupe de ceux qui s’en occupent.",
-    "reward": "Un sarong prêté pour la cérémonie",
+    "thanks": "They’re perfect. Thanks to you, the offerings will be ready before the prayer.",
+    "after": "The temple looks after those who look after it.",
+    "reward": "A sarong on loan for the ceremony",
     "harmony": {
       "parahyangan": 12,
       "pawongan": 4
     },
     "choice": {
-      "ask": "Pendant la cérémonie, tu restes avec les villageois, ou tu laisses l’espace aux visiteurs, à distance ?",
+      "ask": "During the ceremony, do you stay with the villagers, or leave the space to them and watch from a distance?",
       "options": [
         {
-          "label": "Rester avec les villageois",
-          "reply": "Alors viens : on t’apprendra à tenir tes mains et à baisser les yeux.",
+          "label": "Stay with the villagers",
+          "reply": "Then come: we’ll teach you how to hold your hands and lower your eyes.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Observer à distance, en silence",
-          "reply": "C’est une façon de respect aussi. Le silence prie lui aussi.",
+          "label": "Watch from a distance, in silence",
+          "reply": "That’s a kind of respect too. Silence prays as well.",
           "harmony": {
             "parahyangan": 6
           }
@@ -133,23 +133,23 @@
   },
   {
     "id": "kecak",
-    "title": "Le kecak du soir",
+    "title": "The evening kecak",
     "giver": "dewa",
-    "hint": "L’amphithéâtre est au sud, sur la terrasse près du bord de la falaise.",
+    "hint": "The amphitheatre is to the south, on the terrace near the edge of the cliff.",
     "steps": [
       {
         "type": "talk",
         "target": "dewa",
-        "text": "Écoute Dewa, l’ancienne du village.",
+        "text": "Listen to Dewa, the village elder.",
         "offer": {
-          "ask": "Ce soir, les jeunes dansent le kecak. Il manque des torches à l’amphithéâtre, sur la terrasse au sud. Peux-tu aller voir si on les a bien installées ?",
+          "ask": "Tonight the young ones dance the kecak. The amphitheatre, on the south terrace, was short of torches. Could you go and see if they’ve been set up properly?",
           "yes": {
-            "label": "J’y vais.",
-            "reply": "Merci. Les flammes doivent rester loin des feuilles : on danse, on ne brûle rien."
+            "label": "On my way.",
+            "reply": "Thank you. The flames must stay away from the leaves: we dance, we don’t burn anything."
           },
           "no": {
-            "label": "Je ne peux pas.",
-            "reply": "Ce n’est pas grave. Les jeunes se débrouilleront."
+            "label": "I can’t.",
+            "reply": "It doesn’t matter. The young ones will manage."
           }
         }
       },
@@ -161,35 +161,35 @@
           "r": 8
         },
         "prop": "torch",
-        "text": "Rejoins l’amphithéâtre, sur la terrasse au sud.",
-        "found": "Les torches sont là, droites, bien espacées. Les musiciens accordent déjà leurs voix, à voix basse."
+        "text": "Go to the amphitheatre, on the south terrace.",
+        "found": "The torches are there, upright, well spaced. The singers are already tuning their voices, very low."
       },
       {
         "type": "return",
         "target": "dewa",
-        "text": "Retourne voir Dewa."
+        "text": "Go back to Dewa."
       }
     ],
-    "thanks": "Alors tout est prêt. La nuit peut venir : le village a sa lumière.",
-    "after": "Le kecak est une prière qui danse.",
-    "reward": "Une place assise pour le spectacle",
+    "thanks": "Then everything is ready. Night can come: the village has its light.",
+    "after": "The kecak is a prayer that dances.",
+    "reward": "A seat for the show",
     "harmony": {
       "pawongan": 10,
       "parahyangan": 6
     },
     "choice": {
-      "ask": "Pour les places : tu gardes les premiers rangs aux anciens, ou tu en réserves aussi aux enfants du village ?",
+      "ask": "About the seats: do you keep the front rows for the elders, or save some for the village children too?",
       "options": [
         {
-          "label": "Aux anciens d’abord",
-          "reply": "Voilà qui plaira à tout le monde. On leur apportera du thé.",
+          "label": "The elders first",
+          "reply": "That will please everyone. We’ll bring them tea.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Aux enfants aussi",
-          "reply": "Les enfants verront ce qu’ils seront. C’est une belle idée.",
+          "label": "The children too",
+          "reply": "The children will see what they will become. That’s a lovely idea.",
           "harmony": {
             "palemahan": 6
           }
@@ -199,23 +199,23 @@
   },
   {
     "id": "escalier",
-    "title": "L’escalier de Suluban",
+    "title": "The Suluban stairs",
     "giver": "arya",
-    "hint": "Suluban est au nord, le long de la falaise. Un scooter t’y mène par Jalan Labuan Sait.",
+    "hint": "Suluban is to the north, along the cliff. A scooter gets you there by Jalan Labuan Sait.",
     "steps": [
       {
         "type": "talk",
         "target": "arya",
-        "text": "Parle à Arya, le jeune surfeur.",
+        "text": "Talk to Arya, the young surfer.",
         "offer": {
-          "ask": "Rani répare les planches à Suluban, en haut de l’escalier. Après la grosse houle, une marche s’est descellée. Tu peux aller voir si on peut encore descendre, avant que les autres arrivent ?",
+          "ask": "Rani repairs boards in Suluban, at the top of the stairs. After the big swell a step came loose. Could you go and see if people can still get down, before the others arrive?",
           "yes": {
-            "label": "Je vais voir l’escalier.",
-            "reply": "Merci. Regarde la troisième volée, c’est elle qui prend la mer."
+            "label": "I’ll go and see the stairs.",
+            "reply": "Thank you. Look at the third flight, that’s the one that takes the sea."
           },
           "no": {
-            "label": "Pas aujourd’hui.",
-            "reply": "Je préviens Rani. Elle mettra une corde en attendant."
+            "label": "Not today.",
+            "reply": "I’ll tell Rani. She’ll put a rope up in the meantime."
           }
         }
       },
@@ -226,35 +226,35 @@
           "z": -1583,
           "r": 6
         },
-        "text": "Rejoins l’escalier de la falaise, à Suluban.",
-        "found": "Une marche bouge, à la troisième volée. Rani a déjà tendu une corde ; tu l’aides à caler la pierre, et la marche ne bouge plus."
+        "text": "Go to the cliff stairs, in Suluban.",
+        "found": "One step moves, on the third flight. Rani has already put up a rope; you help her wedge the stone, and the step stops moving."
       },
       {
         "type": "return",
         "target": "arya",
-        "text": "Retourne voir Arya."
+        "text": "Go back to Arya."
       }
     ],
-    "thanks": "Alors on peut descendre. Tout le monde croit que le danger, c’est la vague ; la moitié du temps, c’est une marche.",
-    "after": "Une marche bien calée vaut dix pansements.",
-    "reward": "Une place dans la file, au large de Suluban",
+    "thanks": "Then people can get down. Everyone thinks the danger is the wave; half the time it’s a step.",
+    "after": "A well-wedged step is worth ten plasters.",
+    "reward": "A place in the line-up, off Suluban",
     "harmony": {
       "pawongan": 10,
       "palemahan": 4
     },
     "choice": {
-      "ask": "Rani voudrait poser un panneau en haut. On y écrit quoi ?",
+      "ask": "Rani would like to put up a sign at the top. What do we write on it?",
       "options": [
         {
-          "label": "Les règles de la vague",
-          "reply": "Un seul par vague, et on s’excuse quand on tombe sur quelqu’un. Ça tient sur une planche.",
+          "label": "The rules of the wave",
+          "reply": "One person per wave, and you say sorry when you land on someone. That fits on a board.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Rapporte tes déchets",
-          "reply": "Très bien. La mer remonte déjà les siens toute seule, elle n’a pas besoin des nôtres.",
+          "label": "Take your litter home",
+          "reply": "Very good. The sea already brings its own back up, it doesn’t need ours.",
           "harmony": {
             "palemahan": 6
           }

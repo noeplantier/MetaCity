@@ -19,19 +19,19 @@ const REACH = { moto: 3.4, car: 4.2 }, HOP = 650, WAITS = 150000;
 export const BEHIND = [-0.6, 0.845];
 
 const PEOPLE = {
-  man: { names: ['Pak Darma', 'Bli Oka', 'Bli Surya'], tone: { skin: 'deep', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: SAFFRON, bottomKind: 'trousers', bottom: '#2f3844', accent: PLUM, gear: 'helmet', trade: 'Livreur' } },
-  woman: { names: ['Mbok Yuni', 'Mbok Tari'], tone: { body: 'woman', skin: 'medium', hair: 'low', hairColor: '#17100d', topKind: 'shirt', top: SAFFRON, bottomKind: 'trousers', bottom: '#33303c', accent: PLUM, gear: 'helmet', trade: 'Livreur' } },
+  man: { names: ['Pak Darma', 'Bli Oka', 'Bli Surya'], tone: { skin: 'deep', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: SAFFRON, bottomKind: 'trousers', bottom: '#2f3844', accent: PLUM, gear: 'helmet', trade: 'Delivery' } },
+  woman: { names: ['Mbok Yuni', 'Mbok Tari'], tone: { body: 'woman', skin: 'medium', hair: 'low', hairColor: '#17100d', topKind: 'shirt', top: SAFFRON, bottomKind: 'trousers', bottom: '#33303c', accent: PLUM, gear: 'helmet', trade: 'Delivery' } },
 };
 /// What they say on stopping: `to` is where one goes, `who` their name.
 export const HELLOS = {
-  day: ['Bike, bike ! C’est toi pour {to} ?', 'Om swastyastu ! {to}, c’est ça ?', 'Halo, selamat siang ! Grimpe, l’ombre est de l’autre côté.', 'Mau ke mana ? Ah oui : {to}. Ayo !', '{who}, Kaki Angin. Tiens-toi bien, pas trop.'],
-  golden: ['Selamat sore ! {to}, on arrive avant le soleil.', 'Bike, bike ! La lumière est belle, on prend la petite route.', 'Halo ! {to} ? Tout le monde y va à cette heure.', '{who}, enchanté. On y va pelan-pelan, doucement.'],
-  dawn: ['Selamat pagi ! {to}, la route est vide à cette heure.', 'Bike, bike ! On part avant la chaleur.', 'Halo, pagi ! {to} ? Tiens-toi bien, on a le soleil dans les yeux.', '{who}, enchanté. La première course du jour porte chance.'],
-  evening: ['Selamat malam ! {to} ? Phare allumé, on file.', 'Bike, bike ! Tu as de la chance, je rentrais.', 'Halo, malam-malam begini ! {to}, d’accord.', 'Om swastyastu. {who}. La route est à nous.'],
+  day: ['Bike, bike! You’re the one for {to}?', 'Om swastyastu! {to}, is that right?', 'Halo, selamat siang! Hop on, the shade is on the other side.', 'Mau ke mana? Oh yes: {to}. Ayo!', '{who}, Kaki Angin. Hold on tight, not too tight.'],
+  golden: ['Selamat sore! {to}, we’ll be there before the sun goes.', 'Bike, bike! The light is lovely, let’s take the small road.', 'Halo! {to}? Everyone goes there at this hour.', '{who}, nice to meet you. We go pelan-pelan, slowly.'],
+  dawn: ['Selamat pagi! {to}, the road is empty at this hour.', 'Bike, bike! Let’s leave before the heat.', 'Halo, pagi! {to}? Hold on tight, the sun is in our eyes.', '{who}, nice to meet you. The first ride of the day brings luck.'],
+  evening: ['Selamat malam! {to}? Headlight on, off we go.', 'Bike, bike! You’re lucky, I was on my way home.', 'Halo, malam-malam begini! {to}, all right.', 'Om swastyastu. {who}. The road is ours.'],
 };
-const FOOD_HELLOS = ['Permisi ! Une commande de {shop}, encore chaude.', 'Halo, le repas ! J’ai roulé droit pour la soupe.', 'Bike, bike… et à manger, cette fois.'];
-const CHAT = ['À gauche, toujours à gauche. Ici, c’est la règle.', 'Ce carrefour, on klaxonne pour dire bonjour.', 'Sing kenken : pas de souci, je connais le raccourci.', 'Attention au chien, il croit que la rue est à lui.', 'Mon cousin tient un warung par là. Tout le monde a un cousin par là.', 'Quand il pleut, je m’arrête et j’attends. La pluie finit toujours avant moi.', 'Penjor à droite ! Ils les ont posés ce matin.'];
-const BYES = ['Voilà, {to}. Suksma !', 'On y est. Hati-hati, regarde avant de traverser.', 'Arrivé ! La prochaine fois, je te montre la route de la mer.', 'Terima kasih. Bonne balade !'];
+const FOOD_HELLOS = ['Permisi! An order from {shop}, still hot.', 'Halo, food’s here! I rode straight, for the soup.', 'Bike, bike… and something to eat, this time.'];
+const CHAT = ['Left, always left. That’s the rule here.', 'At this crossing you honk to say hello.', 'Sing kenken: no worries, I know the short cut.', 'Mind the dog, it thinks the street is its own.', 'My cousin runs a warung over there. Everyone has a cousin over there.', 'When it rains, I stop and wait. The rain always finishes before I do.', 'Penjor on the right! They put them up this morning.'];
+const BYES = ['There, {to}. Suksma!', 'Here we are. Hati-hati, look before you cross.', 'Arrived! Next time I’ll show you the road by the sea.', 'Terima kasih. Enjoy your walk!'];
 const fill = (text, { to, who, shop }) => { const s = text.replace('{to}', to).replace('{who}', who).replace('{shop}', shop); return s[0].toUpperCase() + s.slice(1); };
 
 /// What a ride costs: getting in, then by the metre; a little more once it is dark. In whole thousands.
@@ -96,14 +96,14 @@ export class Hail {
   /// The driver starts some way off, on a street that leads here.
   setOff() {
     const t = this.trip, { x, z } = this.story.s, k = this.kerb(x, z, t.how), ways = [], turn = this.dice() * TAU;
-    if (!k) return this.cancel('Aucune rue près d’ici : approche-toi de la route.');
+    if (!k) return this.cancel('No street near here: get closer to the road.');
     for (let i = 0; i < 7 && ways.length < 3; i++) { const a = turn + i * 2.4, r = 150 + 18 * i, way = this.city.streets.route({ x: x + Math.sin(a) * r, z: z - Math.cos(a) * r }, k, t.how); if (way && way.length > 90 && way.from.d < 60) ways.push(way); }
     const way = ways.sort((a, b) => Math.abs(a.length - 220) - Math.abs(b.length - 220))[0], line = way && drivable(way, t.how, { start: 6 });
-    if (!line) return this.cancel('Personne ne peut venir jusqu’ici. Essaie depuis une rue plus large.');
+    if (!line) return this.cancel('Nobody can get to you here. Try from a wider street.');
     t.m = this.vehicle(t.how, line, 6);
     t.kerb = k;
     this.say('coming');
-    this.story.toast(`${t.who.name} arrive · ${lasting(line.time)}`, 3200);
+    this.story.toast(`${t.who.name} is on the way · ${lasting(line.time)}`, 3200);
   }
 
   vehicle(how, line, v = 0) { const [x, z] = pointAt(line, 0), b = pointAt(line, 1.5); return { how, look: LOOK[how], line, at: 0, v, x, z, h: Math.atan2(b[0] - x, -(b[1] - z)), roll: 0, steer: 0, pitch: 0, spin: 0, aside: 0 }; }
@@ -117,7 +117,7 @@ export class Hail {
     if (!t || t.state === 'mount' || t.state === 'ride' || t.state === 'stop') return false;
     if (t.m) this.leave(t.m, t.who);
     this.trip = null;
-    this.story.toast(why || 'Course annulée, sans frais.', 2600);
+    this.story.toast(why || 'Ride cancelled, no charge.', 2600);
     this.refresh();
     return true;
   }
@@ -144,7 +144,7 @@ export class Hail {
     const t = this.trip, st = this.story;
     if (t?.state !== 'here') return null;
     const d = Math.hypot(t.m.x - st.s.x, t.m.z - st.s.z);
-    return d < REACH[t.how] ? { id: 'hail', d: d * 0.2, label: t.goods ? 'Prendre la commande' : `Monter avec ${t.who.name}` } : null;
+    return d < REACH[t.how] ? { id: 'hail', d: d * 0.2, label: t.goods ? 'Take the order' : `Ride with ${t.who.name}` } : null;
   }
 
   begin() {
@@ -152,16 +152,16 @@ export class Hail {
     if (t?.state !== 'here') return;
     st.keys.clear();
     if (t.goods) {
-      if (!this.eco.pay(t.fare, BRAND, 'delivery', t.goods.map(id => GOODS[id].name).join(', '))) return st.toast(`Il te manque ${rp(t.fare - this.eco.balance)}.`, 2600);
+      if (!this.eco.pay(t.fare, BRAND, 'delivery', t.goods.map(id => GOODS[id].name).join(', '))) return st.toast(`You are ${rp(t.fare - this.eco.balance)} short.`, 2600);
       for (const id of t.goods) this.eco.put(id);
       st.act('hand', 'parcel'); st.sound.play?.('coin'); st.bazaar.after();
-      st.toast(`Payé ${rp(t.fare)}. Le repas est dans ton sac (I).`, 3400);
-      this.speak(pick(['Selamat makan !', 'Bon appétit, je file.', 'Suksma !'], this.dice));
+      st.toast(`Paid ${rp(t.fare)}. The meal is in your bag (I).`, 3400);
+      this.speak(pick(['Selamat makan!', 'Enjoy your meal, I’m off.', 'Suksma!'], this.dice));
       const { m, who } = t; this.trip = null; this.leave(m, who);
       return;
     }
     const b = this.kerb(t.to.x, t.to.z, t.how) || t.to, way = this.city.streets.route(t.m, b, t.how), line = way && drivable(way, t.how);
-    if (!line && !t.to.way) return this.cancel('La route est barrée. Course annulée, sans frais.');
+    if (!line && !t.to.way) return this.cancel('The road is blocked. Ride cancelled, no charge.');
     t.next = line || null;                                  // null: already where the big road begins t.foot = [st.s.x, st.s.z];
     if (st.atlas.pin && Math.hypot(st.atlas.pin.x - t.m.x, st.atlas.pin.z - t.m.z) < 6) st.atlas.pin = null;
     this.say('mount');
@@ -203,17 +203,17 @@ export class Hail {
     if (t.state === 'coming') {
       if (Math.hypot(st.s.x - t.kerb.x, st.s.z - t.kerb.z) > 40 && st.now - (t.asked || 0) > 4000) this.follow();
       if (roll(t.m, dt, this.ahead(t.m))) {
-        this.speak(fill(pick(t.goods ? FOOD_HELLOS : HELLOS[st.hour || st.sky] || HELLOS.day, this.dice), { to: t.to?.title || '', who: t.who.name, shop: st.town.stores[st.town.eats]?.at || 'la cuisine' }), 6500);
+        this.speak(fill(pick(t.goods ? FOOD_HELLOS : HELLOS[st.hour || st.sky] || HELLOS.day, this.dice), { to: t.to?.title || '', who: t.who.name, shop: st.town.stores[st.town.eats]?.at || 'the kitchen' }), 6500);
         this.say('here');
-        st.toast(t.goods ? `${t.who.name} est là avec ta commande.` : `${t.who.name} est là, au bord de la route.`, 3000);
+        st.toast(t.goods ? `${t.who.name} is here with your order.` : `${t.who.name} is here, by the road.`, 3000);
         st.sound.play?.('horn');
       }
       return true;
     }
     if (t.state === 'here') {
       t.m.v = 0; t.m.steer *= 1 - Math.min(1, dt * 4); t.m.roll *= 1 - Math.min(1, dt * 6); t.m.pitch *= 1 - Math.min(1, dt * 6);
-      if (age > WAITS / 2 && !t.called) { t.called = true; st.toast(`${t.who.name} t’attend encore un peu.`, 2600); }
-      if (age > WAITS) this.cancel(`${t.who.name} est reparti. Rien à payer.`);
+      if (age > WAITS / 2 && !t.called) { t.called = true; st.toast(`${t.who.name} will wait for you a little longer.`, 2600); }
+      if (age > WAITS) this.cancel(`${t.who.name} has gone. Nothing to pay.`);
       return true;
     }
     if (t.state === 'mount') { if (age > HOP) { if (!t.next) { this.sit(); this.far(); return true; } Object.assign(t.m, { line: t.next, at: 0 }); t.talk = st.now + 9000; st.cam.yaw = t.m.h; this.say('ride'); } this.sit(); return true; }
@@ -254,12 +254,12 @@ export class Hail {
   drop() {
     const t = this.trip, st = this.story, due = Math.min(t.fare, this.eco.balance), d = Math.hypot(t.to.x - t.foot[0], t.to.z - t.foot[1]);
     [st.s.x, st.s.z] = t.foot; st.speed = 0;
-    this.eco.pay(due, `${t.who.name} · ${BRAND}`, 'ride', `${t.how === 'car' ? 'Voiture' : 'Moto'} : ${t.to.title}`);
+    this.eco.pay(due, `${t.who.name} · ${BRAND}`, 'ride', `${t.how === 'car' ? 'Car' : 'Scooter'}: ${t.to.title}`);
     this.city.s.rides++;
     st.sound.play?.('coin');
     this.speak(fill(pick(BYES, this.dice), { to: t.to.title, who: t.who.name }), 5200);
     if (d > 9) this.city.pin(t.to.x, t.to.z, t.to.title);
-    st.toast(`Course payée : ${rp(due)}${d > 9 ? ` · encore ${metres(d)} à pied` : ''}`, 3800);
+    st.toast(`Ride paid: ${rp(due)}${d > 9 ? ` · ${metres(d)} left on foot` : ''}`, 3800);
     this.trip = null;
     this.leave(t.m, t.who);
     st.bazaar.after(); this.refresh();
@@ -269,7 +269,7 @@ export class Hail {
   far() {
     const t = this.trip, st = this.story, due = Math.min(t.fare, this.eco.balance);
     if (this.city.quarters.off) return;
-    this.eco.pay(due, `${t.who.name} · ${BRAND}`, 'ride', `${t.how === 'car' ? 'Voiture' : 'Moto'} : ${t.to.title}`);
+    this.eco.pay(due, `${t.who.name} · ${BRAND}`, 'ride', `${t.how === 'car' ? 'Car' : 'Scooter'}: ${t.to.title}`);
     this.city.s.rides++;
     st.sound.play?.('coin');
     this.city.quarters.leave(t.to.way, t);
@@ -289,7 +289,7 @@ export class Hail {
     return true;
   }
 
-  verb() { return this.trip.state === 'ride' && !this.trip.skipped && this.left() > 8 ? 'Passer le trajet' : null; }
+  verb() { return this.trip.state === 'ride' && !this.trip.skipped && this.left() > 8 ? 'Skip the ride' : null; }
 
   // ------------------------------------------------------------------------------ what is seen of it
 

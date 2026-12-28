@@ -1,7 +1,7 @@
 // Island Story: the visitor's own body in the town: it gets hungry, thirsty, out of breath and tired as one walks, runs,
 // eats, drinks, trains and rests (the rules are vitals.js), and it shows: rings on the card, a slower step, a chest that
 // heaves, air that shimmers in the heat, and, over days of training or feasting, another figure. Also the pause one takes
-// on a bench or on the ground, the night's sleep, and the page « Ton corps ».
+// on a bench or on the ground, the night's sleep, and the page “Your body”.
 
 import { FRAMES, LOW, ceiling, condition, dayOf, eat, figures, frameOf, gaitOf, heatOf, live, needs, shapeOf, sleep, vitals, wound } from './vitals.js';
 import { placed, stance } from './training.js';
@@ -12,11 +12,11 @@ const HASTE = 5;                                              // how much faster
 const NIGHT = 8;                                              // hours of sleep
 /// The rings: what is left of each, and the drawing in the middle.
 const RINGS = [
-  ['health', 'Santé', '<path d="M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.300 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>'],
-  ['food', 'Satiété', '<path d="M7 3v7a2.500 2.500 0 0 0 5 0V3M9.500 12.500V21M17 3c-2 1.500-2.800 4-2.800 7.500H17V21"/>'],
-  ['water', 'Hydratation', '<path d="M12 3s6 6.800 6 11.200A6 6 0 0 1 6 14.200C6 9.800 12 3 12 3z"/>'],
-  ['energy', 'Énergie', '<path d="M13 2.500L5.500 13.500H11l-1 8 7.500-11H12z"/>'],
-  ['rest', 'Repos', '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'],
+  ['health', 'Health', '<path d="M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.300 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>'],
+  ['food', 'Food', '<path d="M7 3v7a2.500 2.500 0 0 0 5 0V3M9.500 12.500V21M17 3c-2 1.500-2.800 4-2.800 7.500H17V21"/>'],
+  ['water', 'Water', '<path d="M12 3s6 6.800 6 11.200A6 6 0 0 1 6 14.200C6 9.800 12 3 12 3z"/>'],
+  ['energy', 'Energy', '<path d="M13 2.500L5.500 13.500H11l-1 8 7.500-11H12z"/>'],
+  ['rest', 'Rest', '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'],
 ];
 const value = (s, id) => (id === 'rest' ? 100 - s.tired : s[id]);
 const tone = v => (v < 12 ? 'bad' : v < LOW ? 'low' : '');
@@ -111,7 +111,7 @@ export class Wellbeing {
     const el = $('story-vitals');
     if (!el.firstElementChild) el.innerHTML = RINGS.map(([id, name, art]) => `<span data-v="${id}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${art}</svg></span>`).join('');
     for (const [id] of RINGS) { const v = value(s, id), ring = el.querySelector(`[data-v="${id}"]`); ring.style.setProperty('--p', v.toFixed(0)); ring.className = tone(v); }
-    el.setAttribute('aria-label', `Ton corps : ${RINGS.map(([id, name]) => `${name.toLowerCase()} ${Math.round(value(s, id))} sur 100`).join(', ')}`);
+    el.setAttribute('aria-label', `Your body: ${RINGS.map(([id, name]) => `${name.toLowerCase()} ${Math.round(value(s, id))} of 100`).join(', ')}`);
     if (this.story.city?.drawer.page?.id === 'body' && !this.night) this.refresh();
   }
 
@@ -146,7 +146,7 @@ export class Wellbeing {
     if (!p.out && st.now - p.since > 900 && st.intent().mag > 0.3) this.rise();
   }
   rise() { if (this.pause && !this.pause.out) { this.pause.out = true; this.story.keys.clear(); } }
-  verb() { return this.pause && this.pause.f >= 1 && !this.pause.out ? 'Se lever' : null; }
+  verb() { return this.pause && this.pause.f >= 1 && !this.pause.out ? 'Stand up' : null; }
 
   body() {
     const p = this.pause, st = this.story;
@@ -179,7 +179,7 @@ export class Wellbeing {
       Object.assign(st.s, { x, z }); st.heading = st.cam.yaw = bed.yaw ?? st.heading;
       st.mood = st.town.dawn ? 'golden' : 'day'; st.paintSky(); this.said = {}; this.ui(true); this.veil(); this.figure(); st.save();
     }
-    if (t > 1500) { this.night = null; st.drunk.faded(false); st.toast('Selamat pagi. Huit heures de sommeil, les coqs ont fait le reste.', 3600); }
+    if (t > 1500) { this.night = null; st.drunk.faded(false); st.toast('Selamat pagi. Eight hours of sleep, the roosters did the rest.', 3600); }
     return true;
   }
 
@@ -190,11 +190,11 @@ export class Wellbeing {
 
   page() {
     const st = this.story, page = {
-      id: 'body', tab: 'now', tabs: [['now', 'Maintenant'], ['shape', 'Silhouette'], ['book', 'Carnet']],
-      title: () => 'Ton corps', sub: () => { const c = condition(this.s, this.f); return `${c.word} · jour ${dayOf(this.time)}`; },
+      id: 'body', tab: 'now', tabs: [['now', 'Now'], ['shape', 'Build'], ['book', 'Log']],
+      title: () => 'Your body', sub: () => { const c = condition(this.s, this.f); return `${c.word} · day ${dayOf(this.time)}`; },
       body: () => ({ now: () => this.state(), shape: () => this.build(), book: () => st.city.gym.book() }[page.tab]()),
-      foot: () => (page.tab === 'now' ? `${button(this.pause ? 'Se lever' : 'S’asseoir et souffler', 'sit', '', { off: !this.pause && (st.city.held || !!st.drive?.riding) })}${button('Dormir jusqu’au matin', 'bed', '', { kind: this.s.tired > 60 ? 'main' : '', off: this.s.tired < 22 || !!st.drive?.riding || st.city.hail.aboard })}` : page.tab === 'shape' && st.town.gym ? button(this.s.pass > this.time ? 'Où est la salle ?' : 'Trouver une salle de sport', 'gym') : ''),
-      on: act => { if (act === 'sit') { st.city.drawer.hide(); if (this.pause) this.rise(); else this.sit(); } if (act === 'bed') this.bed(); if (act === 'gym') { st.city.drawer.hide(); const { gym } = st.town; st.city.pin(gym.desk.x, gym.desk.z, gym.name); st.toast(`${gym.name} : suis le repère vert.`, 2600); } },
+      foot: () => (page.tab === 'now' ? `${button(this.pause ? 'Stand up' : 'Sit down and breathe', 'sit', '', { off: !this.pause && (st.city.held || !!st.drive?.riding) })}${button('Sleep until morning', 'bed', '', { kind: this.s.tired > 60 ? 'main' : '', off: this.s.tired < 22 || !!st.drive?.riding || st.city.hail.aboard })}` : page.tab === 'shape' && st.town.gym ? button(this.s.pass > this.time ? 'Where is the gym?' : 'Find a gym', 'gym') : ''),
+      on: act => { if (act === 'sit') { st.city.drawer.hide(); if (this.pause) this.rise(); else this.sit(); } if (act === 'bed') this.bed(); if (act === 'gym') { st.city.drawer.hide(); const { gym } = st.town; st.city.pin(gym.desk.x, gym.desk.z, gym.name); st.toast(`${gym.name}: follow the green marker.`, 2600); } },
       pose: () => (page.tab === 'shape' && !this.held ? st.wardrobe.pose() : null),
     };
     return page;
@@ -202,19 +202,19 @@ export class Wellbeing {
 
   state() {
     const s = this.s, drunk = this.story.drunk.b, list = needs(s, drunk, this.heat);
-    const say = { health: [70, 'Solide', 'Fragile'], food: [55, 'Rassasié', s.food < LOW ? 'Faim' : 'Un petit creux'], water: [55, 'Bien hydraté', s.water < LOW ? 'Soif' : 'À surveiller'], energy: [60, 'Du souffle', 'À reprendre'], rest: [60, 'Reposé', s.tired > 72 ? 'Fatigué' : 'Un peu las'] };
+    const say = { health: [70, 'Sturdy', 'Frail'], food: [55, 'Full', s.food < LOW ? 'Hungry' : 'A little hungry'], water: [55, 'Well hydrated', s.water < LOW ? 'Thirsty' : 'Keep an eye on it'], energy: [60, 'Plenty of breath', 'Needs work'], rest: [60, 'Rested', s.tired > 72 ? 'Tired' : 'A little weary'] };
     const row = (id, name, v, word) => `<li class="${tone(v)}" data-v="${id}"><span>${name}</span><b><i style="width:${v.toFixed(0)}%"></i></b><em>${Math.round(v)}</em><small>${word}</small></li>`;
     return `<ul class="body-rows">${RINGS.map(([id, name]) => { const v = value(s, id), [over, good, less] = say[id]; return row(id, name, v, v >= over ? good : less); }).join('')}
-      <li data-v="drunk" class="${drunk >= 50 ? 'low' : ''}"><span>Ivresse</span><b><i style="width:${drunk.toFixed(0)}%"></i></b><em>${Math.round(drunk)}</em><small>${drunk < 1 ? 'Sobre' : drunk < 50 ? 'Ça se sent' : 'Ne conduis pas'}</small></li></ul>
-      <p class="tell">${esc(list.length ? list.map(n => n.text).join('. ') + '.' : this.heat > 0.8 ? 'Tout va bien. Au soleil, bois plus souvent : la chaleur vide la gourde deux fois plus vite.' : 'Tout va bien. Mange, bois, marche : le reste suit.')}</p>`;
+      <li data-v="drunk" class="${drunk >= 50 ? 'low' : ''}"><span>Drunkenness</span><b><i style="width:${drunk.toFixed(0)}%"></i></b><em>${Math.round(drunk)}</em><small>${drunk < 1 ? 'Sober' : drunk < 50 ? 'You can feel it' : 'Don’t drive'}</small></li></ul>
+      <p class="tell">${esc(list.length ? list.map(n => n.text).join('. ') + '.' : this.heat > 0.8 ? 'All is well. In the sun, drink more often: heat empties the bottle twice as fast.' : 'All is well. Eat, drink, walk: the rest follows.')}</p>`;
   }
 
   build() {
-    const f = this.f, g = figures(f, this.who), c = condition(this.s, f), base = FRAMES[this.who] || FRAMES.komang, one = v => v.toFixed(1).replace('.', ','), was = figures(base, this.who), by = (v, w, unit) => { const d = v - w; return Math.abs(d) < 0.05 ? 'comme à l’arrivée' : `${d > 0 ? '+' : '−'}${one(Math.abs(d))} ${unit} depuis l’arrivée`; };
+    const f = this.f, g = figures(f, this.who), c = condition(this.s, f), base = FRAMES[this.who] || FRAMES.komang, one = v => v.toFixed(1), was = figures(base, this.who), by = (v, w, unit) => { const d = v - w; return Math.abs(d) < 0.05 ? 'same as on arrival' : `${d > 0 ? '+' : '−'}${one(Math.abs(d))} ${unit} since arrival`; };
     const bar = (id, name, v, em, small) => `<li data-v="${id}"><span>${name}</span><b><i style="width:${clamp(v, 0, 100).toFixed(0)}%"></i></b><em>${em}</em><small>${small}</small></li>`;
     const growing = f.lift > 0.02 || f.run > 0.02;
-    return `<ul class="body-rows">${bar('state', 'Condition', c.score, c.score, c.word)}${bar('fit', 'Forme', f.fit, Math.round(f.fit), f.fit > base.fit + 1 ? 'En progrès' : f.fit < base.fit - 1 ? 'En baisse' : 'Stable')}${bar('muscle', 'Muscle', f.muscle, `${one(g.muscle)} kg`, by(g.muscle, was.muscle, 'kg'))}${bar('fat', 'Graisse', f.fat, `${one(g.share)} %`, by(g.share, was.share, 'pt'))}</ul>
-      <dl class="sheet"><div><dt>Taille</dt><dd>${g.height.toFixed(2).replace('.', ',')} m</dd></div><div><dt>Poids</dt><dd>${one(g.weight)} kg</dd></div></dl>
-      <p class="tell">${growing ? 'Le corps assimile ton entraînement : mange des protéines et dors, c’est là que le muscle se construit.' : 'Rien ne change en un jour. Entraîne-toi, mange bien, dors : la silhouette suit au fil des semaines de l’île.'}</p>`;
+    return `<ul class="body-rows">${bar('state', 'Condition', c.score, c.score, c.word)}${bar('fit', 'Fitness', f.fit, Math.round(f.fit), f.fit > base.fit + 1 ? 'Improving' : f.fit < base.fit - 1 ? 'Slipping' : 'Steady')}${bar('muscle', 'Muscle', f.muscle, `${one(g.muscle)} kg`, by(g.muscle, was.muscle, 'kg'))}${bar('fat', 'Fat', f.fat, `${one(g.share)} %`, by(g.share, was.share, 'pt'))}</ul>
+      <dl class="sheet"><div><dt>Height</dt><dd>${g.height.toFixed(2)} m</dd></div><div><dt>Weight</dt><dd>${one(g.weight)} kg</dd></div></dl>
+      <p class="tell">${growing ? 'Your body is taking in the training: eat protein and sleep, that’s when muscle is built.' : 'Nothing changes in a day. Train, eat well, sleep: your build follows over the island’s weeks.'}</p>`;
   }
 }

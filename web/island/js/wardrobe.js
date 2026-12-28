@@ -59,9 +59,9 @@ export class Wardrobe {
         b.title = s.note;
         b.addEventListener('click', () => {
           if (mayWear(this.owned, this.choice.who, s.id)) { this.wear(s.id); return; }
-          const where = this.story.town.sayings.clothes || 'dans un kiosque de vêtements';
-          $('cast-note').textContent = `${s.name} : ${rp(OUTFIT_PRICE[s.id])} ${where}. Essaie-la là-bas avant d’acheter.`;
-          this.story.toast(`À acheter ${where}`, 2600);
+          const where = this.story.town.sayings.clothes || 'at a clothes kiosk';
+          $('cast-note').textContent = `${s.name}: ${rp(OUTFIT_PRICE[s.id])} ${where}. Try it on there before you buy.`;
+          this.story.toast(`To buy ${where}`, 2600);
         });
         return b;
       }));
@@ -110,7 +110,7 @@ export class Wardrobe {
   show(on) {
     const el = $('story-cast'), st = this.story;
     if (!el || on === this.open) return;
-    if (on && (st.drive?.riding || st.play?.now || st.city?.held)) { st.toast('Descends ou termine d’abord ce que tu fais.', 2200); return; }
+    if (on && (st.drive?.riding || st.play?.now || st.city?.held)) { st.toast('Get off or finish what you’re doing first.', 2200); return; }
     this.open = on;
     el.hidden = !on;
     $('story-who')?.setAttribute('aria-expanded', String(on));

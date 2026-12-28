@@ -82,15 +82,15 @@ export const eyes = (b, calm) => (calm ? 0 : soft(clamp((b - 12) / 88, 0, 1)));
 // ------------------------------------------------------------------------------------------------ the visitor
 
 const $ = id => document.getElementById(id);
-const NOTE = { name: 'Avant de boire', role: 'Information', till: true };
+const NOTE = { name: 'Before you drink', role: 'Information', till: true };
 const LIE = { faint: 1e9, fall: lasts(2), trip: lasts(2) }, SLEEP = { lie: 1e9, sit: 500, rise: 1700 };
 
 /// What the midwife says when one comes round.
 const WHY = {
-  arak: 'Doucement. Tu as dormi des heures. L’arak sans étiquette peut contenir du méthanol, et ça peut tuer : n’y touche plus.',
-  soif: 'Doucement. Le soleil tape et tu ne buvais plus rien. Une gorgée toutes les dix minutes, même sans soif.',
-  choc: 'Doucement. Un choc pareil, ça se soigne : repose-toi, et regarde bien avant de traverser.',
-  faible: 'Doucement. Tu as tenu sur les nerfs, sans manger ni dormir. Un corps, ça se nourrit et ça se couche.',
+  arak: 'Easy now. You slept for hours. Unlabelled arak can contain methanol, and that can kill: never touch it again.',
+  soif: 'Easy now. The sun is fierce and you had stopped drinking water. A sip every ten minutes, even when you’re not thirsty.',
+  choc: 'Easy now. A knock like that needs care: rest, and look properly before you cross.',
+  faible: 'Easy now. You were running on nerves, without food or sleep. A body has to be fed and put to bed.',
 };
 
 export class Drunk {
@@ -126,23 +126,23 @@ export class Drunk {
 
   /// The notice before the first drink; `then` is what follows a yes.
   notice(then) {
-    return { clear: true, text: 'L’alcool est réservé aux adultes : 21 ans en Indonésie. Dans ce jeu il brouille la vue, coûte cher et fait tomber. On ne conduit jamais après avoir bu.',
-      choices: [{ label: 'J’ai l’âge légal', go: () => { this.s.adult = true; this.story.save(); return then(); } }, { label: 'Non merci', go: () => null }] };
+    return { clear: true, text: 'Alcohol is for adults: 21 in Indonesia. In this game it blurs your sight, costs a lot and makes you fall. Never drive after drinking.',
+      choices: [{ label: 'I am of legal age', go: () => { this.s.adult = true; this.story.save(); return then(); } }, { label: 'No, thanks', go: () => null }] };
   }
 
   /// Drinks one from the bag. False when this is not the moment.
   sip(id, good, eco) {
     const st = this.story;
     if (this.down) return false;
-    if (st.drive?.riding) { st.toast('Pas au guidon : descends d’abord.', 2600); return false; }
-    if (st.drive && st.drive.temple(st.s.x, st.s.z) < 8) { st.toast('Pas ici : on ne boit pas au seuil du temple.', 2600); return false; }
+    if (st.drive?.riding) { st.toast('Not at the handlebars: get off first.', 2600); return false; }
+    if (st.drive && st.drive.temple(st.s.x, st.s.z) < 8) { st.toast('Not here: nobody drinks at a temple’s door.', 2600); return false; }
     if (!this.s.adult) { st.render(NOTE, this.notice(() => { this.sip(id, good, eco); return null; })); return false; }
     const before = this.b;
     eco.put(id, -1);
     drink(this.s, good.alcohol); st.body.feed(id, true);
     st.act('drink', 'hold_bottle', { bag: true });
     if (good.doubt && !this.s.ill && this.dice() < DOUBT) this.s.ill = 6;
-    if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'Tu parles fort, on se retourne'))) st.toast(this.b >= WARN ? 'Tu as trop bu pour conduire. De l’eau et un repas aident.' : `${good.name}. Une gorgée suffit à comprendre.`, 3200);
+    if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'You’re loud, people turn round'))) st.toast(this.b >= WARN ? 'You’ve had too much to drink to drive. Water and a meal help.' : `${good.name}. One sip is enough to understand.`, 3200);
     this.look();
     this.ui();
     st.bazaar.after();
@@ -172,9 +172,9 @@ export class Drunk {
     this.sickAt ||= now + 4000;
     if (now < this.sickAt) return;
     this.sickAt = now + 9000 + this.dice() * 6000;
-    if (this.story.moving && this.dice() < 0.5) { this.fall('trip'); this.story.toast('Tes jambes ne suivent plus. Reste assis un moment.', 3200); return; }
+    if (this.story.moving && this.dice() < 0.5) { this.fall('trip'); this.story.toast('Your legs won’t follow. Stay sitting for a while.', 3200); return; }
     this.bent = now + 1700;
-    this.story.toast('La nausée monte. De l’eau, doucement.', 3000);
+    this.story.toast('You feel sick. Water, slowly.', 3000);
   }
 
   /// `how`: { way: 'back', 'front' or 'side', level: 2, or 3 for a bad one (impact.js) }; a trip goes forward, a faint to the side.
@@ -234,9 +234,9 @@ export class Drunk {
     const stranger = !friend && (near(st.drive.around) || near((st.stage?.walkers || []).filter(w => w.at)));
     this.fall('fall', side);
     this.s.hurt = HURT; st.body.hurt(14);
-    const words = ['Chute. Rien de cassé, mais tu boites'], gains = st.bazaar.blame(friend ? 'seen' : 'crash');
-    if (friend) words.push(`${friend.name} a tout vu`);
-    if (stranger) words.push('Quelqu’un t’aide à te relever');
+    const words = ['You fell. Nothing broken, but you’re limping'], gains = st.bazaar.blame(friend ? 'seen' : 'crash');
+    if (friend) words.push(`${friend.name} saw it all`);
+    if (stranger) words.push('Someone helps you up');
     st.toast([...words, ...gains].join(' · '), 6500);
     st.bonds?.touch(friend?.id || null, 'crash');
     st.lives?.stir('crash', m.x, m.z);
@@ -252,7 +252,7 @@ export class Drunk {
     this.fall('faint');
     this.fainted = this.story.now;
     this.story.close();
-    this.story.toast('Tout tourne. Quelqu’un appelle à l’aide.', 1700);
+    this.story.toast('Everything spins. Someone calls for help.', 1700);
   }
 
   wake() {
@@ -268,8 +268,8 @@ export class Drunk {
     this.s.hurt = HURT;
     st.later();
     this.faded(false);
-    st.render({ name: 'Bidan Sari', role: 'Sage-femme du village', till: true }, { clear: true, choices: [],
-      text: `${WHY[this.why] || WHY.arak}${paid ? ` Les soins : ${paid}.` : ' Garde ton argent, tu n’en as pas.'}` });
+    st.render({ name: 'Bidan Sari', role: 'Village midwife', till: true }, { clear: true, choices: [],
+      text: `${WHY[this.why] || WHY.arak}${paid ? ` Care: ${paid}.` : ' Keep your money, you have none.'}` });
     st.ui();
     st.save();
   }
@@ -286,9 +286,9 @@ export class Drunk {
 
   ui() {
     const { b, hurt } = this.s, el = $('story-tipsy'), calm = $('story-calm');
-    const words = b >= SICK ? 'Trop bu : assieds-toi, bois de l’eau' : b >= WARN ? 'Trop bu pour conduire' : hurt > 0 ? 'Tu boites encore un peu' : '';
+    const words = b >= SICK ? 'Too much to drink: sit down, have some water' : b >= WARN ? 'Too drunk to drive' : hurt > 0 ? 'You’re still limping a little' : '';
     if (el.textContent !== words) { el.textContent = words; el.hidden = !words; }
     calm.setAttribute('aria-pressed', String(this.calm));
-    $('story-wheel-drunk').firstElementChild.textContent = b >= 1 ? `Ivresse ${Math.round(b)} / 100` : 'Sobre';
+    $('story-wheel-drunk').firstElementChild.textContent = b >= 1 ? `Ivresse ${Math.round(b)} / 100` : 'Sober';
   }
 }

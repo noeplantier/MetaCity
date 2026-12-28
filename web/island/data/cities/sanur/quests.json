@@ -1,23 +1,23 @@
 [
   {
     "id": "speedboat",
-    "title": "Le colis pour Nusa Penida",
+    "title": "The parcel for Nusa Penida",
     "giver": "bagus",
-    "hint": "Le bateau du dispensaire est amarré au bout de la digue, en face du chemin.",
+    "hint": "The clinic’s boat is moored at the end of the jetty, straight ahead from the path.",
     "steps": [
       {
         "type": "talk",
         "target": "bagus",
-        "text": "Parle à Bagus, le guide des bateaux.",
+        "text": "Talk to Bagus, the boat guide.",
         "offer": {
-          "ask": "Un colis doit partir pour l’île d’en face avant que le vent se lève : des médicaments pour un dispensaire. Le capitaine attend au bout de la digue, et moi j’ai douze passagers. Tu le lui portes ?",
+          "ask": "A parcel has to leave for the island across the water before the wind gets up: medicine for a clinic. The captain is waiting at the end of the jetty, and I have twelve passengers. Will you take it to him?",
           "yes": {
-            "label": "Je m’en charge.",
-            "reply": "Merci. Tout droit sur la digue, jusqu’au bateau blanc. C’est Joni."
+            "label": "I’ll take care of it.",
+            "reply": "Thank you. Straight along the jetty, to the white boat. That’s Joni."
           },
           "no": {
-            "label": "Je ne peux pas.",
-            "reply": "Pas de problème. Je trouverai quelqu’un d’autre."
+            "label": "I can’t.",
+            "reply": "No problem. I’ll find someone else."
           }
         }
       },
@@ -30,35 +30,35 @@
         },
         "prop": "parcel",
         "do": "put",
-        "text": "Porte le colis à Pak Joni, au bout de la digue.",
-        "found": "Joni range le colis sous son siège, au sec. Il regarde le large, compte trois vagues, et sourit : ça passe."
+        "text": "Take the parcel to Pak Joni, at the end of the jetty.",
+        "found": "Joni stows the parcel under his seat, in the dry. He looks out to sea, counts three waves, and smiles: it’s fine."
       },
       {
         "type": "return",
         "target": "bagus",
-        "text": "Reviens voir Bagus, à l’entrée de la digue."
+        "text": "Go back to Bagus, where the jetty starts."
       }
     ],
-    "thanks": "Juste à temps : le vent se lève à peine. Le colis part, merci.",
-    "after": "Quand la mer est calme, on part. Quand elle gronde, on attend.",
-    "reward": "Un billet offert pour un autre jour",
+    "thanks": "Just in time: the wind is only just getting up. The parcel is off, thank you.",
+    "after": "When the sea is calm, we go. When it growls, we wait.",
+    "reward": "A free ticket for another day",
     "harmony": {
       "pawongan": 12,
       "parahyangan": 2
     },
     "choice": {
-      "ask": "Le bateau suivant est complet, et une famille reste sur le sable. Tu leur cèdes ta place, ou tu proposes d’attendre le prochain avec eux ?",
+      "ask": "The next boat is full, and a family is left on the sand. Do you give them your seat, or offer to wait for the next one with them?",
       "options": [
         {
-          "label": "Céder ma place à la famille",
-          "reply": "Ils s’en souviendront. Et moi aussi.",
+          "label": "Give the family my seat",
+          "reply": "They’ll remember it. So will I.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Attendre le prochain avec eux",
-          "reply": "Attendre ensemble, c’est déjà se connaître un peu.",
+          "label": "Wait for the next one with them",
+          "reply": "Waiting together is already getting to know each other a little.",
           "harmony": {
             "palemahan": 6
           }
@@ -68,23 +68,23 @@
   },
   {
     "id": "aube",
-    "title": "L’aube de Sanur",
+    "title": "Dawn in Sanur",
     "giver": "agung",
-    "hint": "Sa barque est tirée sur le sable, à côté de lui, en suivant la promenade vers l’est.",
+    "hint": "His boat is drawn up on the sand, right next to him, along the promenade to the east.",
     "steps": [
       {
         "type": "talk",
         "target": "agung",
-        "text": "Parle à Agung, le pêcheur.",
+        "text": "Talk to Agung, the fisherman.",
         "offer": {
-          "ask": "Ma barque doit être à l’eau avant que le soleil sorte, et mon dos n’est plus ce qu’il était. Tu m’aides à la pousser ? Ensuite, prends une photo : ici, le soleil sort de la mer d’un seul coup.",
+          "ask": "My boat has to be in the water before the sun comes out, and my back isn’t what it was. Will you help me push it? Then take a photo: here the sun comes out of the sea all at once.",
           "yes": {
-            "label": "Avec plaisir.",
-            "reply": "Merci. Pousse doucement : la barque a le dos fragile, elle aussi."
+            "label": "With pleasure.",
+            "reply": "Thank you. Push gently: the boat has a delicate back too."
           },
           "no": {
-            "label": "Plus tard.",
-            "reply": "Le soleil se lève demain aussi. Il est patient."
+            "label": "Later.",
+            "reply": "The sun rises tomorrow as well. It’s patient."
           }
         }
       },
@@ -97,8 +97,8 @@
         },
         "prop": "jukung",
         "do": "push",
-        "text": "Aide Agung à pousser sa barque, sur le sable.",
-        "found": "La barque glisse, ses balanciers lui font comme des bras. L’eau prend la couleur du ciel."
+        "text": "Help Agung push his boat, on the sand.",
+        "found": "The boat slides, its outriggers like arms. The water takes the colour of the sky."
       },
       {
         "type": "photo",
@@ -108,30 +108,30 @@
           "r": 6
         },
         "golden": true,
-        "text": "Prends la photo du lever de soleil.",
-        "found": "Clic. L’horizon s’allume d’un coup, et les barques se mettent à briller."
+        "text": "Take the photo of the sunrise.",
+        "found": "Click. The horizon lights up all at once, and the boats begin to shine."
       }
     ],
-    "thanks": "Quelle lumière ! Garde cette photo : elle vaut mieux qu’un souvenir.",
-    "after": "L’aube ne se répète jamais, mais elle revient toujours.",
-    "reward": "Du poisson grillé offert au petit-déjeuner",
+    "thanks": "What a light! Keep that photo: it’s worth more than a souvenir.",
+    "after": "Dawn never repeats itself, but it always comes back.",
+    "reward": "Free grilled fish for breakfast",
     "harmony": {
       "palemahan": 10,
       "pawongan": 6
     },
     "choice": {
-      "ask": "Avant de partir, il pose sur le sable un petit panier de fleurs pour la mer. Tu l’accompagnes, ou tu l’aides à ranger ses filets ?",
+      "ask": "Before he leaves, he sets a small basket of flowers on the sand for the sea. Do you join him, or help him put his nets away?",
       "options": [
         {
-          "label": "L’accompagner",
-          "reply": "Alors nous le posons ensemble, avant que la mer se réveille.",
+          "label": "Join him",
+          "reply": "Then we’ll lay it together, before the sea wakes up.",
           "harmony": {
             "parahyangan": 6
           }
         },
         {
-          "label": "Ranger les filets",
-          "reply": "Merci. Un filet bien rangé fait une journée plus facile.",
+          "label": "Put the nets away",
+          "reply": "Thank you. A tidy net makes for an easier day.",
           "harmony": {
             "pawongan": 6
           }
@@ -141,23 +141,23 @@
   },
   {
     "id": "recif",
-    "title": "Ce que la marée rend",
+    "title": "What the tide gives back",
     "giver": "dayu",
-    "hint": "Le seau est sur le sable, un peu plus à l’est que Dayu, devant la petite digue.",
+    "hint": "The bucket is on the sand, a little further east than Dayu, in front of the small jetty.",
     "steps": [
       {
         "type": "talk",
         "target": "dayu",
-        "text": "Parle à Dayu, qui nettoie la plage.",
+        "text": "Talk to Dayu, who is cleaning the beach.",
         "offer": {
-          "ask": "Chaque matin, la marée rapporte des plastiques, et s’ils restent, ils repartent sur le récif. Il me manque deux mains. Tu prends le seau, là-bas ? Un quart d’heure, et on repart avec le sourire.",
+          "ask": "Every morning the tide brings plastic back, and if it stays, it goes out onto the reef again. I’m two hands short. Will you take the bucket, over there? A quarter of an hour, and we leave with a smile.",
           "yes": {
-            "label": "Je viens t’aider.",
-            "reply": "Super. Le seau est un peu plus loin sur le sable, devant la petite digue. Je finis ici."
+            "label": "I’ll come and help you.",
+            "reply": "Great. The bucket is a little further along the sand, in front of the small jetty. I’ll finish here."
           },
           "no": {
-            "label": "Pas aujourd’hui.",
-            "reply": "Pas de souci. Il y aura d’autres marées."
+            "label": "Not today.",
+            "reply": "No worries. There’ll be other tides."
           }
         }
       },
@@ -170,35 +170,35 @@
         },
         "prop": "bucket",
         "do": "fill",
-        "text": "Remplis le seau, sur le sable devant la petite digue.",
-        "found": "Des bouchons, un bout de filet, une chaussure, toujours une seule. Le seau est plein et le sable respire."
+        "text": "Fill the bucket, on the sand in front of the small jetty.",
+        "found": "Bottle tops, a piece of net, a shoe, always just the one. The bucket is full and the sand can breathe."
       },
       {
         "type": "return",
         "target": "dayu",
-        "text": "Rapporte le seau à Dayu."
+        "text": "Bring the bucket back to Dayu."
       }
     ],
-    "thanks": "Un seau plein ! C’est autant de moins sur le récif. Merci.",
-    "after": "Un récif propre, c’est une plage qui dure.",
-    "reward": "Un badge de bénévole du récif",
+    "thanks": "A full bucket! That much less on the reef. Thank you.",
+    "after": "A clean reef is a beach that lasts.",
+    "reward": "A reef volunteer’s badge",
     "harmony": {
       "palemahan": 12,
       "pawongan": 4
     },
     "choice": {
-      "ask": "Pour finir : on trie ici, sur le sable, ou on porte tout à la collecte du quartier ?",
+      "ask": "To finish: do we sort it here, on the sand, or take it all to the neighbourhood collection?",
       "options": [
         {
-          "label": "Trier ici",
-          "reply": "Bonne idée : ceux qui passent regardent, et demain ils ramassent.",
+          "label": "Sort it here",
+          "reply": "Good idea: people walk by and watch, and tomorrow they pick things up.",
           "harmony": {
             "palemahan": 6
           }
         },
         {
-          "label": "Porter à la collecte",
-          "reply": "Parfait : le quartier s’en occupe, et chacun voit le résultat.",
+          "label": "Take it to the collection",
+          "reply": "Perfect: the neighbourhood takes care of it, and everyone sees the result.",
           "harmony": {
             "pawongan": 6
           }
@@ -208,23 +208,23 @@
   },
   {
     "id": "bubur",
-    "title": "Le petit-déjeuner de la gardienne",
+    "title": "Breakfast for the nest keeper",
     "giver": "sari",
-    "hint": "Nia est à Semawang, après la rangée de barques, près de la clôture du nid. À vélo, c’est deux minutes.",
+    "hint": "Nia is in Semawang, past the row of boats, near the fence round the nest. It’s two minutes by bicycle.",
     "steps": [
       {
         "type": "talk",
         "target": "sari",
-        "text": "Parle à Sari, qui vend le petit-déjeuner.",
+        "text": "Talk to Sari, who sells breakfast.",
         "offer": {
-          "ask": "Nia garde le nid de tortue depuis hier soir, à Semawang, et elle ne peut pas quitter son poste. Je lui ai mis un bubur de côté, dans une feuille. Tu le lui portes tant qu’il est tiède ? Made te louera un vélo.",
+          "ask": "Nia has been guarding the turtle nest since last night, in Semawang, and she can’t leave her post. I’ve kept her a bubur, in a leaf. Will you take it to her while it’s warm? Made can rent you a bicycle.",
           "yes": {
-            "label": "J’y vais.",
-            "reply": "Suis la promenade vers l’est, la mer à ta droite. Et n’en goûte pas trop."
+            "label": "On my way.",
+            "reply": "Follow the promenade east, with the sea on your right. And don’t taste too much of it."
           },
           "no": {
-            "label": "Une autre fois.",
-            "reply": "Je le garde au chaud. Encore un peu."
+            "label": "Another time.",
+            "reply": "I’ll keep it warm. A little longer."
           }
         }
       },
@@ -237,36 +237,36 @@
         },
         "prop": "parcel",
         "do": "put",
-        "text": "Porte le petit-déjeuner à Nia, près du nid de tortue, à Semawang.",
-        "found": "Nia ouvre la feuille, et la vapeur sent le coco. Derrière la clôture, le sable ne bouge pas. Pas encore."
+        "text": "Take the breakfast to Nia, near the turtle nest, in Semawang.",
+        "found": "Nia opens the leaf, and the steam smells of coconut. Behind the fence the sand doesn’t move. Not yet."
       },
       {
         "type": "return",
         "target": "sari",
-        "text": "Reviens dire à Sari que c’est livré."
+        "text": "Go back and tell Sari it’s delivered."
       }
     ],
-    "thanks": "Elle a mangé ? Alors tout va bien. Merci, tu as de bonnes jambes.",
-    "after": "Le jour où ils sortiront du sable, je fermerai l’étal et je courrai comme tout le monde.",
-    "reward": "Un gâteau de riz mis de côté pour toi",
+    "thanks": "Did she eat? Then all is well. Thank you, you have good legs.",
+    "after": "The day they come out of the sand, I’ll close the stall and run like everyone else.",
+    "reward": "A rice cake kept aside for you",
     "pay": 30000,
     "harmony": {
       "pawongan": 8,
       "palemahan": 6
     },
     "choice": {
-      "ask": "Nia passe encore une nuit dehors. On lui porte une couverture, ou on prend une heure de garde à sa place ?",
+      "ask": "Nia is spending another night outside. Do we take her a blanket, or take an hour’s watch in her place?",
       "options": [
         {
-          "label": "Lui porter une couverture",
-          "reply": "Je la prends chez moi, elle sent le riz. Elle dormira bien.",
+          "label": "Take her a blanket",
+          "reply": "I’ll get mine from home, it smells of rice. She’ll sleep well.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Prendre une heure de garde",
-          "reply": "Le nid s’en portera bien, et toi aussi : la nuit, la plage est à personne.",
+          "label": "Take an hour’s watch",
+          "reply": "It will do the nest good, and you too: at night the beach belongs to nobody.",
           "harmony": {
             "palemahan": 6
           }

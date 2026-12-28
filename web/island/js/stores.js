@@ -7,32 +7,32 @@ import { OUTFIT_PRICE, PIECES, STYLES, mayWear } from './cast.js';
 import { NAMES } from './riding.js';
 import { button, esc } from './drawer.js';
 import { art } from './goods-art.js';
-import { named, of } from './town.js';
+import { named } from './town.js';
 
 /// What the warung serves, and what one is told of it.
 export const MENU = {
-  nasi: 'Riz, tempe sucré, lawar de haricots, œuf, sate et sambal, servis sur une feuille.',
-  sate: 'Poisson haché au coco et au citron vert, pressé sur des tiges de citronnelle et grillé.',
-  betutu: 'Poulet frotté de basa genep, cuit des heures dans sa feuille.',
-  tipat: 'Riz cuit en panier tressé, légumes croquants, sauce de cacahuètes.',
-  injin: 'Riz noir tiède, lait de coco et banane.',
-  laklak: 'Petites crêpes de riz au pandan, coco râpé et sucre de palme.',
-  kopi: 'Moulu fin, versé brûlant. On attend que le marc descende.',
-  jeruk: 'Mandarines pressées et glaçons.',
-  kelapa: 'Une noix ouverte d’un coup de lame. On la boit, puis on racle.',
-  air: 'Bien fraîche.',
+  nasi: 'Rice, sweet tempeh, bean lawar, egg, sate and sambal, served on a leaf.',
+  sate: 'Minced fish with coconut and lime, pressed onto lemongrass stalks and grilled.',
+  betutu: 'Chicken rubbed with basa genep, cooked for hours in its leaf.',
+  tipat: 'Rice cooked in a woven basket, crisp vegetables, peanut sauce.',
+  injin: 'Warm black rice, coconut milk and banana.',
+  laklak: 'Little pandan rice pancakes, grated coconut and palm sugar.',
+  kopi: 'Finely ground, poured boiling. You wait for the grounds to settle.',
+  jeruk: 'Pressed mandarins and ice.',
+  kelapa: 'A nut opened with one stroke of the blade. You drink it, then you scrape it.',
+  air: 'Nice and cold.',
 };
 /// What other houses serve, those whose store has a `menu` of its own (places.json); MENU for the rest.
 export const SERVED = { ...MENU,
-  serundeng: 'Poulet frit, coco râpé et grillé aux épices, riz et sambal.',
-  mie: 'Nouilles sautées au wok, chou, œuf au plat, une poignée de keripik.',
-  kentang: 'Dans leur panier, avec du papier et une sauce qui pique un peu.',
-  gorengan: 'Bananes en beignet, brûlantes, sucre de palme par-dessus.',
-  roti: 'Pain grillé au beurre, chocolat et lait concentré. On partage, ou on fait semblant.',
-  americano: 'Allongé, sans détour. La mer fait le reste.',
-  cappuccino: 'Mousse épaisse, servie sur une rondelle de bois.',
-  kopisusu: 'Café, lait, sucre de palme et beaucoup de glaçons.',
-  jagung: 'Grillé sur la braise, beurre, piment et citron vert.',
+  serundeng: 'Fried chicken, coconut grated and toasted with spices, rice and sambal.',
+  mie: 'Wok-fried noodles, cabbage, a fried egg, a handful of keripik.',
+  kentang: 'In their basket, with paper and a sauce that bites a little.',
+  gorengan: 'Banana fritters, piping hot, palm sugar on top.',
+  roti: 'Bread toasted in butter, chocolate and condensed milk. You share, or pretend to.',
+  americano: 'Long and straightforward. The sea does the rest.',
+  cappuccino: 'Thick foam, served on a round of wood.',
+  kopisusu: 'Coffee, milk, palm sugar and a lot of ice.',
+  jagung: 'Grilled over embers, butter, chilli and lime.',
 };
 export const DRINKS = ['kopi', 'jeruk', 'kelapa', 'air', 'americano', 'cappuccino', 'kopisusu'];
 /// What one may order in the house `store`.
@@ -40,9 +40,9 @@ export const menuOf = store => store?.menu || Object.keys(MENU);
 
 /// Second-hand scooters: the body each has (riding.js), and what it costs second hand.
 export const MOTORS = { flat: 1150000, city: 1250000, sharp: 1400000, touring: 1650000 };
-export const PAINTS = [['#c9402f', 'rouge sambal'], ['#2f8f86', 'vert rizière'], ['#e8a21f', 'curcuma'], ['#2b3340', 'bleu nuit'], ['#efe9dc', 'blanc riz']];
+export const PAINTS = [['#c9402f', 'sambal red'], ['#2f8f86', 'rice-field green'], ['#e8a21f', 'turmeric'], ['#2b3340', 'midnight blue'], ['#efe9dc', 'rice white']];
 export const REPAINT = 90000, TRADE = 0.4;
-const NOTES_ON = { flat: 'Plateau plat : le marché tient entre tes pieds.', city: 'Léger, il se faufile partout.', sharp: 'Nerveux. La courroie est neuve.', touring: 'Large et doux, fait pour les longues routes.' };
+const NOTES_ON = { flat: 'Flat deck: the shopping fits between your feet.', city: 'Light, it slips through anywhere.', sharp: 'Lively. The belt is new.', touring: 'Wide and soft, made for long roads.' };
 const price = v => `<strong>${rp(v)}</strong>`, plainName = look => NAMES[look].replace(/^l[ea] /, '').replace(/^./, c => c.toUpperCase());
 
 /// What a garment looks like on its card, in its own colours.
@@ -85,8 +85,8 @@ export class Stores {
   choices(who) {
     const [id, p] = Object.entries(this.list).find(([, s]) => s.keeper === (who.id || who.key)) || [];
     if (!id) return [];
-    if (p.table) return [{ label: 'Manger ici', go: () => { this.city.table.keep(); return null; } }];
-    return [{ label: p.gym ? 'Je voudrais un pass' : p.motors ? 'Tu vends des scooters ?' : p.clothes === 'all' ? 'Je peux essayer ?' : 'Voir la boutique', go: () => { this.enter(id); return null; } }];
+    if (p.table) return [{ label: 'Eat here', go: () => { this.city.table.keep(); return null; } }];
+    return [{ label: p.gym ? 'I’d like a pass' : p.motors ? 'Do you sell scooters?' : p.clothes === 'all' ? 'May I try it?' : 'See the shop', go: () => { this.enter(id); return null; } }];
   }
 
   enter(id) {
@@ -95,26 +95,26 @@ export class Stores {
     this.city.drawer.show(p.motors ? this.garage(id) : p.gym ? this.city.gym.desk(id) : this.shop(id));
   }
 
-  short(ask) { const { till } = this.story.town; this.story.toast(`Il te manque ${rp(ask - this.eco.balance)}.${till ? ` Le distributeur est ${till.at}.` : ''}`, 3600); }
+  short(ask) { const { till } = this.story.town; this.story.toast(`You are ${rp(ask - this.eco.balance)} short.${till ? ` The cash machine is ${till.at}.` : ''}`, 3600); }
 
   // ------------------------------------------------------------------------------ goods and clothes
 
   shop(id) {
     const p = this.list[id], st = this.story, page = {
       id: 'store-' + id, tabs: null, tab: null, tried: null,
-      title: () => p.name, sub: () => `${this.keeper(id)?.name || ''} · tu as ${rp(this.eco.balance)}`.replace(/^ · /, ''),
+      title: () => p.name, sub: () => `${this.keeper(id)?.name || ''} · you have ${rp(this.eco.balance)}`.replace(/^ · /, ''),
       body: () => (page.tab === 'goods' || !p.clothes ? this.goods(id) : this.rack(id, page)),
-      foot: () => (page.tried ? this.fitting(id, page) : button(`Discuter avec ${esc(this.keeper(id)?.name || 'la boutique')}`, 'talk')),
+      foot: () => (page.tried ? this.fitting(id, page) : button(`Chat with ${esc(this.keeper(id)?.name || 'the shop')}`, 'talk')),
       on: (act, v) => this.deal(id, page, act, v),
       closed: () => { if (page.tried) st.setCast(this.wardrobe.choice); },
       pose: p.clothes ? () => this.wardrobe.pose() : null,
     };
-    if (p.clothes === 'all') { page.tabs = [['set', 'Tenues'], ['top', 'Hauts'], ['bottom', 'Bas'], ['head', 'Tête']]; page.tab = 'set'; } else if (p.clothes) { if (p.goods?.length) page.tabs = [['set', 'Vêtements'], ['goods', 'Matériel']]; page.tab = 'set'; }
+    if (p.clothes === 'all') { page.tabs = [['set', 'Outfits'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['head', 'Head']]; page.tab = 'set'; } else if (p.clothes) { if (p.goods?.length) page.tabs = [['set', 'Clothes'], ['goods', 'Gear']]; page.tab = 'set'; }
     return page;
   }
 
   goods(id) {
-    return `<ul class="cards">${this.list[id].goods.map(g => { const ask = this.ask(id, GOODS[g].base), have = this.eco.hold(g); return `<li><span class="pic">${art(g)}</span><p><b>${esc(GOODS[g].name)}</b><small>${have ? `${have} dans le sac` : GOODS[g].kind === 'thing' ? 'Pour quelqu’un qui surfe' : GOODS[g].kind === 'drink' ? 'À boire en route' : 'À manger en route'}</small></p>${button(price(ask), 'good', g, { off: ask > this.eco.balance })}</li>`; }).join('')}</ul>`;
+    return `<ul class="cards">${this.list[id].goods.map(g => { const ask = this.ask(id, GOODS[g].base), have = this.eco.hold(g); return `<li><span class="pic">${art(g)}</span><p><b>${esc(GOODS[g].name)}</b><small>${have ? `${have} in your bag` : GOODS[g].kind === 'thing' ? 'For someone who surfs' : GOODS[g].kind === 'drink' ? 'To drink on the way' : 'To eat on the way'}</small></p>${button(price(ask), 'good', g, { off: ask > this.eco.balance })}</li>`; }).join('')}</ul>`;
   }
 
   /// The clothes this shop has for the tab one looks at: whole outfits, or pieces.
@@ -128,13 +128,13 @@ export class Stores {
 
   rack(id, page) {
     const c = this.wardrobe.choice;
-    return `<ul class="cards clothes">${this.clothes(id, page.tab).map(k => { const t = this.thing(k), own = mayWear(this.wardrobe.owned, c.who, k), on = c[t.slot] === k; return `<li class="${page.tried === k ? 'on' : ''}"><button class="try" data-do="try" data-v="${k}" aria-pressed="${page.tried === k}"><span class="pic">${garment(k)}</span><p><b>${esc(t.name)}</b><small>${esc(t.note)}</small></p><em>${on ? 'Porté' : own ? 'À toi' : rp(this.ask(id, t.price))}</em></button></li>`; }).join('')}</ul>`;
+    return `<ul class="cards clothes">${this.clothes(id, page.tab).map(k => { const t = this.thing(k), own = mayWear(this.wardrobe.owned, c.who, k), on = c[t.slot] === k; return `<li class="${page.tried === k ? 'on' : ''}"><button class="try" data-do="try" data-v="${k}" aria-pressed="${page.tried === k}"><span class="pic">${garment(k)}</span><p><b>${esc(t.name)}</b><small>${esc(t.note)}</small></p><em>${on ? 'Worn' : own ? 'Yours' : rp(this.ask(id, t.price))}</em></button></li>`; }).join('')}</ul>`;
   }
 
   fitting(id, page) {
     const c = this.wardrobe.choice, t = this.thing(page.tried), own = mayWear(this.wardrobe.owned, c.who, page.tried), ask = this.ask(id, t.price), on = c[t.slot] === page.tried;
-    const main = !own ? button(`Acheter · ${rp(ask)}`, 'buy', page.tried, { kind: 'main', off: ask > this.eco.balance }) : on ? (t.slot === 'style' ? '<p>C’est ce que tu portes.</p>' : button('Enlever', 'off', t.slot, { kind: 'main' })) : button('Porter', 'wear', page.tried, { kind: 'main' });
-    return `${!own && ask > this.eco.balance ? `<p>Il te manque ${rp(ask - this.eco.balance)}.</p>` : ''}${main}${button('Reposer', 'back')}`;
+    const main = !own ? button(`Buy ·  ${rp(ask)}`, 'buy', page.tried, { kind: 'main', off: ask > this.eco.balance }) : on ? (t.slot === 'style' ? '<p>This is what you’re wearing.</p>' : button('Take off', 'off', t.slot, { kind: 'main' })) : button('Wear', 'wear', page.tried, { kind: 'main' });
+    return `${!own && ask > this.eco.balance ? `<p>You are ${rp(ask - this.eco.balance)} short.</p>` : ''}${main}${button('Put it back', 'back')}`;
   }
 
   deal(id, page, act, v) {
@@ -144,7 +144,7 @@ export class Stores {
       const ask = this.ask(id, GOODS[v].base);
       if (!this.eco.pay(ask, who?.name || this.list[id].name, 'pay', GOODS[v].name)) return this.short(ask);
       this.eco.put(v); st.bonds.touch(this.list[id].keeper, 'buy', who?.name); st.bazaar.after(); st.sound.play?.('coin');
-      st.toast(`${GOODS[v].name} : dans ton sac`, 1800);
+      st.toast(`${GOODS[v].name}: in your bag`, 1800);
     }
     if (act === 'try') { page.tried = v; st.setCast(this.wardrobe.with(v)); }
     if (act === 'back') { page.tried = null; st.setCast(c); }
@@ -163,7 +163,7 @@ export class Stores {
     this.wardrobe.wear(thing);
     st.bonds.touch(this.list[id].keeper, 'buy', who?.name);
     st.bazaar.after(); st.sound.play?.('coin');
-    st.toast(`${t.name} : à toi. Il est dans ta garde-robe (O).`, 3200);
+    st.toast(`${t.name}: yours. It’s in your wardrobe (O).`, 3200);
     return true;
   }
 
@@ -172,10 +172,10 @@ export class Stores {
   garage(id) {
     const mine = this.city.s.moto, seller = esc(this.who(id)), page = {
       id: 'store-motor', look: mine?.look || 'city', paint: mine?.paint || PAINTS[1][0],
-      title: () => this.list[id].name, sub: () => `Tu as ${rp(this.eco.balance)}`,
-      body: () => `<ul class="cards motors">${Object.keys(MOTORS).map(k => `<li class="${page.look === k ? 'on' : ''}"><button class="try" data-do="look" data-v="${k}" aria-pressed="${page.look === k}"><span class="pic wide">${scooter(page.look === k ? page.paint : '#8d989c')}</span><p><b>${esc(plainName(k))}</b><small>${esc(NOTES_ON[k])}</small></p><em>${this.city.s.moto?.look === k ? 'À toi' : rp(this.motorPrice(id, k))}</em></button></li>`).join('')}</ul>
-        <h3>Couleur</h3><div class="paints">${PAINTS.map(([hex, name]) => `<button data-do="paint" data-v="${hex}" aria-pressed="${page.paint === hex}" aria-label="${name}" title="${name}" style="background:${hex}"></button>`).join('')}</div>
-        ${this.city.s.moto ? `<p class="tell">${seller} reprend l’ancien pour ${rp(this.tradeIn())}, déjà déduit du prix des autres.</p>` : `<p class="tell">Plein fait, papiers du jeu compris. Le prix tient jusqu’à la prochaine blague ${of(seller)}.</p>`}`,
+      title: () => this.list[id].name, sub: () => `You have ${rp(this.eco.balance)}`,
+      body: () => `<ul class="cards motors">${Object.keys(MOTORS).map(k => `<li class="${page.look === k ? 'on' : ''}"><button class="try" data-do="look" data-v="${k}" aria-pressed="${page.look === k}"><span class="pic wide">${scooter(page.look === k ? page.paint : '#8d989c')}</span><p><b>${esc(plainName(k))}</b><small>${esc(NOTES_ON[k])}</small></p><em>${this.city.s.moto?.look === k ? 'Yours' : rp(this.motorPrice(id, k))}</em></button></li>`).join('')}</ul>
+        <h3>Colour</h3><div class="paints">${PAINTS.map(([hex, name]) => `<button data-do="paint" data-v="${hex}" aria-pressed="${page.paint === hex}" aria-label="${name}" title="${name}" style="background:${hex}"></button>`).join('')}</div>
+        ${this.city.s.moto ? `<p class="tell">${seller} takes the old one for ${rp(this.tradeIn())}, already taken off the price of the others.</p>` : `<p class="tell">Tank full, game papers included. The price holds until ${seller}’s next joke.</p>`}`,
       foot: () => this.offerMotor(id, page), on: (act, v) => this.motorDeal(id, page, act, v),
       closed: () => { this.demo = null; }, pose: () => this.city.showroom(),
     };
@@ -187,10 +187,10 @@ export class Stores {
   motorPrice(id, look) { const m = this.city.s.moto; return m?.look === look ? 0 : Math.max(50000, this.ask(id, MOTORS[look]) - this.tradeIn()); }
 
   offerMotor(id, page) {
-    const m = this.city.s.moto, ask = m?.look === page.look ? (m.paint === page.paint ? 0 : REPAINT) : this.motorPrice(id, page.look), bank = this.eco.s.bank, talk = button(`Discuter avec ${esc(this.who(id))}`, 'talk'), till = this.story.bazaar.till;
-    if (!ask) return `<p>C’est le tien.</p>${talk}`;
-    const lacks = ask > this.eco.balance ? `<p>Il te manque ${rp(ask - this.eco.balance)} en poche${till && bank > ask - this.eco.balance ? ', mais tu les as sur le compte : passe au distributeur' : ''}.</p>` : '';
-    return `${lacks}${button(`${m?.look === page.look ? 'Repeindre' : m ? 'Échanger' : 'Acheter'} · ${rp(ask)}`, 'motor', '', { kind: 'main', off: ask > this.eco.balance })}${lacks && till ? button('Montrer le distributeur', 'atm') : talk}`;
+    const m = this.city.s.moto, ask = m?.look === page.look ? (m.paint === page.paint ? 0 : REPAINT) : this.motorPrice(id, page.look), bank = this.eco.s.bank, talk = button(`Chat with ${esc(this.who(id))}`, 'talk'), till = this.story.bazaar.till;
+    if (!ask) return `<p>This one is yours.</p>${talk}`;
+    const lacks = ask > this.eco.balance ? `<p>You are ${rp(ask - this.eco.balance)} short in your pocket${till && bank > ask - this.eco.balance ? ', but you have it on the account: go by the cash machine' : ''}.</p>` : '';
+    return `${lacks}${button(`${m?.look === page.look ? 'Repaint' : m ? 'Trade in' : 'Buy'} · ${rp(ask)}`, 'motor', '', { kind: 'main', off: ask > this.eco.balance })}${lacks && till ? button('Show me the cash machine', 'atm') : talk}`;
   }
 
   motorDeal(id, page, act, v) {
@@ -198,15 +198,15 @@ export class Stores {
     if (act === 'look') page.look = v;
     if (act === 'paint') page.paint = v;
     if (act === 'talk') { box.hide(); this.city.talkTo(this.list[id].keeper); return; }
-    if (act === 'atm') { const t = st.bazaar.till; box.hide(); this.city.pin(t.x, t.z, 'Le distributeur'); return; }
+    if (act === 'atm') { const t = st.bazaar.till; box.hide(); this.city.pin(t.x, t.z, 'The cash machine'); return; }
     if (act === 'motor') {
-      const same = m?.look === page.look, ask = same ? REPAINT : this.motorPrice(id, page.look), name = same ? 'Peinture du scooter' : plainName(page.look), seller = this.who(id);
+      const same = m?.look === page.look, ask = same ? REPAINT : this.motorPrice(id, page.look), name = same ? 'Scooter paint' : plainName(page.look), seller = this.who(id);
       if (!this.eco.pay(ask, seller, 'vehicle', name)) return this.short(ask);
       this.city.s.moto = { look: page.look, paint: page.paint };
       this.city.garageMoto(same ? null : this.city.demoSpot());
       st.bonds.touch(this.list[id].keeper, 'buy', seller); st.bazaar.after(); st.sound.play?.('coin');
       box.hide();
-      st.toast(same ? 'Repeint. Laisse sécher en roulant doucement.' : `Il est à toi. Il t’attend devant l’étal ${of(seller)}, plein fait.`, 3800);
+      st.toast(same ? 'Repainted. Let it dry by riding gently.' : `It’s yours. It’s waiting in front of ${seller}’s stall, tank full.`, 3800);
       return;
     }
     box.draw(); st.w.redraw();

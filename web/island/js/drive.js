@@ -28,13 +28,13 @@ export const GRIP = { road: 1.0, soil: 0.8, wet: 0.7, sand: 0.55 };
 /// steering has halved. under: how much a car runs wide. seat: where the rider sits, ahead and up (none: inside, unseen).
 /// burn: seconds of full throttle in a tank (none: no engine). cam: how far and how high the camera stands.
 export const TYPES = {
-  scooter: { name: 'scooter', the: 'le scooter', half: [0.89, 0.36], base: 1.22, steer: 0.62, ease: 6, top: 15, acc: 3.6, brake: 6.5, lean: true, seat: [-0.26, 0.77], tank: 5, burn: 900, cam: [4.6, 0.1, 1.15] },
-  bike: { name: 'vélo', the: 'le vélo', half: [0.86, 0.3], base: 1.04, steer: 0.7, ease: 4.5, top: 7, acc: 1.7, brake: 4.5, lean: true, seat: SADDLE, tank: 0, burn: 0, cam: [4.6, 0.12, 1.25] },
-  car: { name: 'voiture', the: 'la voiture', half: [2.25, 0.92], base: 2.75, steer: 0.6, ease: 8, top: 20, acc: 3.4, brake: 8, under: 0.004, tank: 40, burn: 1500, cam: [7.2, 0.2, 1.5] },
-  minibus: { name: 'minibus', the: 'le minibus', half: [1.95, 0.86], base: 2.44, steer: 0.56, ease: 7, top: 17, acc: 2.5, brake: 7, under: 0.006, tank: 45, burn: 1500, cam: [7.8, 0.22, 1.9] },
-  jukung: { name: 'jukung', the: 'le jukung', boat: true, half: [3.7, 1.9], top: 5.5, acc: 1.3, rudder: 0.6, seat: [-1.7, 0.5], tank: 12, burn: 1500, cam: [9, 0.26, 1.6] },
-  kayak: { name: 'kayak', the: 'le kayak', boat: true, half: [1.55, 0.4], draught: 0.15, top: 2.3, acc: 0.8, rudder: 1.15, seat: [-0.34, 0.17], tank: 0, burn: 0, cam: [5.2, 0.2, 1.3] },
-  speedboat: { name: 'speedboat', the: 'le speedboat', boat: true, half: [2.7, 0.95], top: 16, acc: 4, rudder: 0.95, seat: [-0.35, 0.62], tank: 60, burn: 1100, cam: [8.4, 0.2, 1.5] },
+  scooter: { name: 'scooter', the: 'the scooter', half: [0.89, 0.36], base: 1.22, steer: 0.62, ease: 6, top: 15, acc: 3.6, brake: 6.5, lean: true, seat: [-0.26, 0.77], tank: 5, burn: 900, cam: [4.6, 0.1, 1.15] },
+  bike: { name: 'bicycle', the: 'the bicycle', half: [0.86, 0.3], base: 1.04, steer: 0.7, ease: 4.5, top: 7, acc: 1.7, brake: 4.5, lean: true, seat: SADDLE, tank: 0, burn: 0, cam: [4.6, 0.12, 1.25] },
+  car: { name: 'car', the: 'the car', half: [2.25, 0.92], base: 2.75, steer: 0.6, ease: 8, top: 20, acc: 3.4, brake: 8, under: 0.004, tank: 40, burn: 1500, cam: [7.2, 0.2, 1.5] },
+  minibus: { name: 'minibus', the: 'the minibus', half: [1.95, 0.86], base: 2.44, steer: 0.56, ease: 7, top: 17, acc: 2.5, brake: 7, under: 0.006, tank: 45, burn: 1500, cam: [7.8, 0.22, 1.9] },
+  jukung: { name: 'jukung', the: 'the jukung', boat: true, half: [3.7, 1.9], top: 5.5, acc: 1.3, rudder: 0.6, seat: [-1.7, 0.5], tank: 12, burn: 1500, cam: [9, 0.26, 1.6] },
+  kayak: { name: 'kayak', the: 'the kayak', boat: true, half: [1.55, 0.4], draught: 0.15, top: 2.3, acc: 0.8, rudder: 1.15, seat: [-0.34, 0.17], tank: 0, burn: 0, cam: [5.2, 0.2, 1.3] },
+  speedboat: { name: 'speedboat', the: 'the speedboat', boat: true, half: [2.7, 0.95], top: 16, acc: 4, rudder: 0.95, seat: [-0.35, 0.62], tank: 60, burn: 1100, cam: [8.4, 0.2, 1.5] },
 };
 
 /// The height of the sea at (x, z): three long waves crossing one another.
@@ -432,7 +432,7 @@ export class Drive {
     for (const lot of this.lots) if (!lot.item.free && lot.item.px !== undefined && Math.hypot(lot.item.px - x, lot.item.pz - z) < 9) look(this.lotMachine(lot), lot);
     if (!best) return null;
     const m = best.m || this.lotMachine(best);
-    return { v: best, d: nearest, the: best.mine ? 'ton scooter' : NAMES[m.look] || TYPES[m.type].the, fee: this.fee(best) };
+    return { v: best, d: nearest, the: best.mine ? 'your scooter' : NAMES[m.look] || TYPES[m.type].the, fee: this.fee(best) };
   }
 
   /// What it costs to take, for one that is for hire and not paid yet.
@@ -457,7 +457,7 @@ export class Drive {
     const v = found.item && !found.m ? this.fromLot(found) : found, s = this.story, fee = this.fee(v);
     if (fee) {
       const { eco } = s.bazaar, k = TYPES[v.m.type];
-      if (!eco.pay(fee, named(s.town, v.from) || 'La location', 'ride', `Location : ${k.the}`)) { s.toast(`Il te manque ${rp(fee - eco.balance)} pour louer ${k.the}.`, 3000); return; }
+      if (!eco.pay(fee, named(s.town, v.from) || 'The rental', 'ride', `Rental: ${k.the}`)) { s.toast(`You are ${rp(fee - eco.balance)} short to rent ${k.the}.`, 3000); return; }
       this.paid.add(v.id); s.bazaar.ui();
     }
     this.take(v);
@@ -468,10 +468,10 @@ export class Drive {
     this.leaving = false;
     s.close();
     s.save();
-    if (s.drunk.b >= WARN) s.toast('Tu as trop bu pour conduire : laisse-le là et marche.', 4200);
-    else if (fee) s.toast(`Payé, ${rp(fee)} : ${TYPES[v.m.type].the} est à toi pour le séjour.`, 3600);
-    else if (v.m.type === 'kayak') s.toast('Pagaie : pouce gauche ou ZQSD / flèches. Reviens au bord pour descendre.', 3200);
-    else s.toast(TYPES[v.m.type].tank ? 'Avancer et tourner : pouce gauche ou ZQSD / flèches' : 'Pédale : pouce gauche ou ZQSD / flèches', 2600);
+    if (s.drunk.b >= WARN) s.toast('You’ve had too much to drink to drive: leave it there and walk.', 4200);
+    else if (fee) s.toast(`Paid, ${rp(fee)}: ${TYPES[v.m.type].the} is yours for the stay.`, 3600);
+    else if (v.m.type === 'kayak') s.toast('Paddle: left thumb or WASD / arrows. Come back to the shore to get off.', 3200);
+    else s.toast(TYPES[v.m.type].tank ? 'Go and steer: left thumb or WASD / arrows' : 'Pedal: left thumb or WASD / arrows', 2600);
   }
 
   /// Asks to get off: the vehicle brakes first, then the first free spot beside it is taken.
@@ -504,7 +504,7 @@ export class Drive {
       this.refill(m, k);
       return;
     }
-    s.toast(k.boat ? 'Rapproche-toi du rivage pour descendre' : 'Pas la place de descendre ici', 2600);
+    s.toast(k.boat ? 'Get closer to the shore to get off' : 'No room to get off here', 2600);
   }
 
   /// Off the saddle: the rider beside it, the scooter on its side until someone picks it up.
@@ -557,14 +557,14 @@ export class Drive {
     const { struck } = v.m; v.m.struck = null;
     if (struck && s.accident?.ridden(v, struck, struck.it) && !this.riding) return true;
     if (!TYPES[v.m.type].boat && this.ran(v, was, x0, z0, dt)) return true;
-    if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'Tu conduis ivre : arrête-toi');
+    if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'You’re driving drunk: stop');
     if (this.leaving && Math.abs(v.m.v) < 0.5) this.alight();
     if (this.refused && input.go) this.forbid(this.refused);
-    if ((v.m.knock > 5 && !s.accident) || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Choc : va moins vite' : 'Tu frôles les gens : ralentis');
+    if ((v.m.knock > 5 && !s.accident) || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Crash: slow down' : 'You’re brushing past people: slow down');
     v.m.knock = this.scare = 0;
     if (TYPES[v.m.type].tank && v.m.fuel <= 0 && input.go && s.now - this.saidAt > 9000) {
       this.saidAt = s.now;
-      s.toast(this.pump(TYPES[v.m.type])?.out || 'Réservoir vide', 4200);
+      s.toast(this.pump(TYPES[v.m.type])?.out || 'Out of petrol', 4200);
     }
     this.sync();
     if (!s.draggedAt || s.now - s.draggedAt > 1400) {
@@ -640,8 +640,8 @@ export class Drive {
     if (s.now - this.saidAt < 7000) return;
     this.saidAt = s.now;
     if (why === 'water') { s.toast('The water is over the hubs: any deeper and the engine drowns', 3200); return; }
-    const n = s.npc(s.town.guardian) || { name: 'Un voisin', role: 'Gardien du temple' };
-    s.render(n, { text: 'Ici, le moteur s’arrête : la cour du temple se traverse à pied, sarong noué. Laisse le véhicule devant, personne n’y touchera.', choices: [] }, true);
+    const n = s.npc(s.town.guardian) || { name: 'A neighbour', role: 'Temple keeper' };
+    s.render(n, { text: 'Engines stop here: the temple’s court is crossed on foot, sarong tied. Leave the vehicle outside, nobody will touch it.', choices: [] }, true);
     clearTimeout(this.hush);
     this.hush = setTimeout(() => { if (s.talking === n && s.remote) s.close(); }, 5200);
   }
@@ -651,7 +651,7 @@ export class Drive {
     if (!box) return;
     this.dashAt = this.story.now;
     box.hidden = !v;
-    document.getElementById('stick-left').setAttribute('aria-label', v ? 'Conduire' : 'Marcher');
+    document.getElementById('stick-left').setAttribute('aria-label', v ? 'Drive' : 'Walk');
     if (!v) return;
     const k = TYPES[v.m.type];
     box.querySelector('b').textContent = Math.round(Math.abs(v.m.v) * 3.6);

@@ -150,19 +150,19 @@ export function shapeOf(f, who) {
 /// The state one is in, in a word and out of a hundred.
 export function condition(s, f) {
   const score = Math.round(clamp(f.fit * 0.42 + f.muscle * 0.3 + (100 - Math.abs(f.fat - 28) * 1.7) * 0.28));
-  const word = s.health < 30 ? 'Mal en point' : s.tired > 85 ? 'Au bout du rouleau' : score > 74 ? 'Taille athlète' : score > 58 ? 'Très en forme' : score > 44 ? 'En forme' : 'Un peu rouillé';
+  const word = s.health < 30 ? 'In a bad way' : s.tired > 85 ? 'Worn out' : score > 74 ? 'Built like an athlete' : score > 58 ? 'In great shape' : score > 44 ? 'In good shape' : 'A little rusty';
   return { score, word };
 }
 
 /// What the body asks for, the most pressing first: { id, level (1 to say, 2 to warn), text }.
 export function needs(s, drunk = 0, heat = 0) {
   const out = [], say = (id, level, text) => out.push({ id, level, text });
-  if (s.health < 30) say('health', 2, 'Tu tiens à peine debout : mange, bois, repose-toi');
-  if (s.water < EMPTY) say('water', 2, 'Déshydratation : bois tout de suite'); else if (s.water < LOW) say('water', 1, heat > 0.6 ? 'Bouche sèche : il fait chaud, bois' : 'Tu as soif');
-  if (s.food < EMPTY) say('food', 2, 'Le ventre vide : trouve à manger'); else if (s.food < LOW) say('food', 1, 'Tu as faim');
-  if (s.tired > 90) say('tired', 2, 'Épuisement : il faut dormir'); else if (s.tired > 72) say('tired', 1, 'Tu fatigues : assieds-toi un moment');
-  if (s.winded) say('energy', 1, 'À bout de souffle');
-  if (drunk >= 50) say('drunk', 2, 'Trop bu pour conduire');
+  if (s.health < 30) say('health', 2, 'You can barely stand: eat, drink, rest');
+  if (s.water < EMPTY) say('water', 2, 'Dehydrated: drink right away'); else if (s.water < LOW) say('water', 1, heat > 0.6 ? 'Dry mouth: it’s hot, drink' : 'You’re thirsty');
+  if (s.food < EMPTY) say('food', 2, 'Empty stomach: find something to eat'); else if (s.food < LOW) say('food', 1, 'You’re hungry');
+  if (s.tired > 90) say('tired', 2, 'Exhausted: you need to sleep'); else if (s.tired > 72) say('tired', 1, 'You’re getting tired: sit down for a while');
+  if (s.winded) say('energy', 1, 'Out of breath');
+  if (drunk >= 50) say('drunk', 2, 'Too drunk to drive');
   return out.sort((a, b) => b.level - a.level);
 }
 
@@ -171,17 +171,17 @@ export function needs(s, drunk = 0, heat = 0) {
 /// What one can do at the gym. `max`: the heaviest single lift as a share of the body's weight, for a man and a woman of full
 /// muscle; without it the body is the load and `reps` says how many. `group`: what it works. `step`: kilos between two loads.
 export const LIFTS = {
-  bench: { name: 'Développé couché', group: 'Pectoraux, triceps', max: [1.45, 0.86], step: 5, least: 20, gear: 'Barre' },
-  dead: { name: 'Soulevé de terre', group: 'Dos, fessiers, cuisses', max: [2.3, 1.75], step: 5, least: 30, gear: 'Barre' },
-  curl: { name: 'Curl haltères', group: 'Biceps', max: [0.3, 0.19], step: 1, least: 3, gear: 'La paire, chacun' },
-  press: { name: 'Développé militaire', group: 'Épaules', max: [0.42, 0.26], step: 1, least: 4, gear: 'La paire, chacun' },
-  pull: { name: 'Tirage vertical', group: 'Dos, biceps', max: [1.35, 0.95], step: 5, least: 15, gear: 'Poulie' },
-  legs: { name: 'Extension des jambes', group: 'Cuisses', max: [1.25, 1.0], step: 5, least: 15, gear: 'Machine' },
-  pushup: { name: 'Pompes', group: 'Pectoraux, bras', reps: [6, 0.42], gear: 'Poids du corps' },
-  crunch: { name: 'Relevés de buste', group: 'Abdominaux', reps: [12, 0.4], gear: 'Poids du corps' },
+  bench: { name: 'Bench press', group: 'Chest, triceps', max: [1.45, 0.86], step: 5, least: 20, gear: 'Barbell' },
+  dead: { name: 'Deadlift', group: 'Back, glutes, thighs', max: [2.3, 1.75], step: 5, least: 30, gear: 'Barbell' },
+  curl: { name: 'Dumbbell curl', group: 'Biceps', max: [0.3, 0.19], step: 1, least: 3, gear: 'For the pair, each' },
+  press: { name: 'Overhead press', group: 'Shoulders', max: [0.42, 0.26], step: 1, least: 4, gear: 'For the pair, each' },
+  pull: { name: 'Lat pull-down', group: 'Back, biceps', max: [1.35, 0.95], step: 5, least: 15, gear: 'Pulley' },
+  legs: { name: 'Leg extension', group: 'Thighs', max: [1.25, 1.0], step: 5, least: 15, gear: 'Machine' },
+  pushup: { name: 'Push-ups', group: 'Chest, arms', reps: [6, 0.42], gear: 'Body weight' },
+  crunch: { name: 'Sit-ups', group: 'Abs', reps: [12, 0.4], gear: 'Body weight' },
 };
 /// And what is done by the clock.
-export const TIMED = { run: { name: 'Tapis de course', group: 'Souffle' }, stretch: { name: 'Étirements', group: 'Récupération' } };
+export const TIMED = { run: { name: 'Treadmill', group: 'Breath' }, stretch: { name: 'Stretching', group: 'Recovery' } };
 
 /// The heaviest one could lift once, in kilos.
 export function maxOf(ex, f, who) {
@@ -233,7 +233,7 @@ export function note(s, l) {
 }
 
 /// The gym's prices: how many of the island's days, for how much.
-export const PASSES = { jour: { name: 'À la journée', days: 1, price: 45000 }, semaine: { name: 'La semaine', days: 7, price: 190000 }, mois: { name: 'Le mois', days: 30, price: 520000 } };
+export const PASSES = { jour: { name: 'One day', days: 1, price: 45000 }, semaine: { name: 'One week', days: 7, price: 190000 }, mois: { name: 'One month', days: 30, price: 520000 } };
 export const dayOf = time => Math.floor(time / DAY) + 1;
 /// The membership after paying for `id` at `time`: what was left is kept.
 export const extended = (until, time, id) => Math.max(until, time) + PASSES[id].days * DAY;

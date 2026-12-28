@@ -31,11 +31,11 @@ export async function accidents(root, check) {
     const hit = await t.run(STEP_OUT(0.9, 2500));
     check('stepping out right before one is a shock, by its speed, and it costs health', hit?.hit && hit.level >= 1 && hit.lost >= 1 && hit.lost <= 40, JSON.stringify(hit));
     await t.until('!__story.accident.held', 9000); await S('(s.accident.safe = 0, s.body.s.health = 100, 1)');
-    const bad = `(async () => { const s = __story, m = await import(new URL('js/impact.js', location.href).href), h = s.heading; s.accident.begin(m.weigh('foot', 8, 72, 1250), -Math.sin(h), Math.cos(h), 'Une voiture t’a fait tomber'); })()`;
+    const bad = `(async () => { const s = __story, m = await import(new URL('js/impact.js', location.href).href), h = s.heading; s.accident.begin(m.weigh('foot', 8, 72, 1250), -Math.sin(h), Math.cos(h), 'A car knocked you down'); })()`;
     const [x, z] = await S('[s.town.start.x, s.town.start.z]'); await S(`(Object.assign(s.s, { x: ${x}, z: ${z} }), 1)`); await t.sleep(300);
     await t.run(bad); await t.sleep(900);
     const down = await S(`({ held: s.caught, down: s.drunk.down?.way, pall: s.w.renderer().pall, card: document.getElementById('story-shock').innerText, act: document.getElementById('story-act').hidden, map: document.getElementById('story-map').getBoundingClientRect().width, offer: d.offer(), body: s.actors()[0]?.tilt || null })`);
-    check('a bad shock: on the ground, the colour gone but not the light, and it says what it cost', down.held && !!down.down && down.pall > 0.6 && down.pall < 0.9 && /Choc violent/.test(down.card) && /Santé −\d+/.test(down.card) && down.map > 60, JSON.stringify(down));
+    check('a bad shock: on the ground, the colour gone but not the light, and it says what it cost', down.held && !!down.down && down.pall > 0.6 && down.pall < 0.9 && /A hard crash/.test(down.card) && /Health −\d+/.test(down.card) && down.map > 60, JSON.stringify(down));
     check('and one lies there: nothing to take, nobody to talk to, no step', down.act && down.offer === null && await walk(400) < 0.4 && await S('s.accident.held'));
     await t.until('!__story.accident.held', 9000); await t.sleep(200);
     const up = await S(`({ caught: s.caught, open: s.open(s.s.x, s.s.z), pall: s.w.renderer().pall, copy: s.w.renderer().palled, limps: s.drunk.s.hurt > 0, kulkul: s.watch.level || 0, health: s.body.s.health })`);

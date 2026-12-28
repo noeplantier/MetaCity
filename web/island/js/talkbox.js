@@ -68,9 +68,9 @@ export class TalkBox {
 
   ask(way) {
     const t = TERMS[way], yes = way === 'pack'
-      ? async () => { this.tell('Je prépare le français sur cet appareil…'); const ok = await this.voice.prepare(); if (!this.who) return; if (ok) { this.voice.agree('local'); this.tell('C’est prêt. Appuie sur le micro et parle.'); } else this.ask('service'); }
+      ? async () => { this.tell('Preparing English on this device…'); const ok = await this.voice.prepare(); if (!this.who) return; if (ok) { this.voice.agree('local'); this.tell('Ready. Press the microphone and speak.'); } else this.ask('service'); }
       : () => { this.voice.agree(way); this.listen(way); };
-    this.tell(t.text, [[t.yes, yes], ['Plutôt écrire', () => { this.tell(''); this.write(); }]]);
+    this.tell(t.text, [[t.yes, yes], ['I’d rather type', () => { this.tell(''); this.write(); }]]);
   }
 
   listen(way) {
@@ -82,7 +82,7 @@ export class TalkBox {
       end: () => { $('story-talk-mic').setAttribute('aria-pressed', 'false'); if (!was) this.story.sound?.mute(false); if (this.hearing) { this.hearing = false; this.tell(''); } },
     };
     this.story.sound?.mute(true);                          // the surf would talk too
-    this.tell('Je t’écoute…', [['Ne plus utiliser le micro', () => { this.voice.withdraw(); this.tell('C’est noté : le micro ne s’ouvrira plus sans ton accord.'); }]]);
+    this.tell('I’m listening…', [['Stop using the microphone', () => { this.voice.withdraw(); this.tell('Noted: the microphone won’t open again without your consent.'); }]]);
     this.hearing = true;
     $('story-talk-mic').setAttribute('aria-pressed', 'true');
     if (!this.voice.listen(way, on)) { this.hearing = false; on.end(); }

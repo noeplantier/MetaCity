@@ -3,74 +3,74 @@
     {
       "id": "bagus",
       "name": "Bagus",
-      "role": "Guide des bateaux rapides",
+      "role": "Fast boat guide",
       "x": 72.5,
       "z": -1286.8,
       "face": 2.48,
       "tone": { "skin": "medium", "hair": "short", "hairColor": "#1d1511", "topKind": "shirt", "top": "#1f6f8b", "bottomKind": "trousers", "bottom": "#d9d3c4", "sandals": "#3a2a20", "accent": "#ffd166", "gear": "cap", "role": "guide" },
       "gauge": 1,
-      "fuel": { "reach": 60, "boat": true, "out": "Réservoir vide : va voir Bagus, à l’entrée de la digue, il a toujours un bidon pour les bateaux" },
-      "ambient": ["Les bateaux partent quand la mer le permet, pas quand l’horloge le demande.", "Nusa Penida est à une demi-heure d’ici, si le ciel reste calme."],
+      "fuel": { "reach": 60, "boat": true, "out": "Out of petrol: go and see Bagus, where the jetty starts, he always has a can for the boats" },
+      "ambient": ["Boats leave when the sea allows it, not when the clock asks.", "Nusa Penida is half an hour from here, if the sky stays calm."],
       "talk": {
-        "text": "Om Swastiastu ! Le bateau du dispensaire attend au bout de la digue. L’île d’en face, c’est Nusa Penida.",
+        "text": "Om Swastiastu! The clinic’s boat is waiting at the end of the jetty. The island across the water is Nusa Penida.",
         "choices": [
-          { "label": "La mer est-elle toujours calme ?", "reply": "Derrière le récif, oui, toujours. Au-delà, elle se réveille l’après-midi, et nous aussi." },
-          { "label": "Que fait-on des bateaux la nuit ?", "reply": "On les tire sur le sable, côte à côte, comme des enfants qui dorment." }
+          { "label": "Is the sea always calm?", "reply": "Behind the reef, yes, always. Beyond it, it wakes up in the afternoon, and so do we." },
+          { "label": "What do you do with the boats at night?", "reply": "We pull them onto the sand, side by side, like children asleep." }
         ]
       },
       "soul": {
-        "job": "guide des bateaux",
-        "does": "J’appelle les départs, je porte les sacs, je rassure ceux qui n’aiment pas l’eau. Il y en a un par bateau.",
-        "from": "De Serangan, l’île au bout de la route. On y répare les bateaux et on y surveille les tortues.",
+        "job": "boat guide",
+        "does": "I call the departures, I carry the bags, I reassure people who don’t like water. There’s one on every boat.",
+        "from": "From Serangan, the island at the end of the road. We repair boats there and we look after turtles.",
         "temper": [0.8, 0.65, 0.7, 0.75],
         "likes": ["mer", "touristes"],
         "ties": {
-          "agung": ["aîné", 0.7, "Agung n’a jamais pris un bateau à moteur. Il dit qu’on n’a pas le temps de saluer les poissons."],
-          "sari": ["amie", 0.8, "Sari me garde un riz gluant à cinq heures. À cinq heures cinq, elle l’a vendu."]
+          "agung": ["elder", 0.7, "Agung has never taken a motorboat. He says you don’t have time to greet the fish."],
+          "sari": ["friend", 0.8, "Sari keeps me a sticky rice at five. At five past, she’s sold it."]
         },
         "about": {
-          "mer": "Entre ici et l’île d’en face, le courant passe comme dans une rue. Les capitaines la traversent en biais.",
-          "touristes": "Un petit sac, un vêtement sec, et regarde l’horizon. Avec ça, tout le monde arrive de bonne humeur.",
-          "travail": "On monte par la plage, les pieds dans l’eau. Alors les chaussures, à la main."
+          "mer": "Between here and the island across, the current runs like traffic in a street. Captains cross it at an angle.",
+          "touristes": "A small bag, something dry to wear, and look at the horizon. With that everybody arrives in a good mood.",
+          "travail": "You board from the beach, feet in the water. So, shoes in your hand."
         }
       }
     },
     {
       "id": "agung",
       "name": "Agung",
-      "role": "Pêcheur",
+      "role": "Fisherman",
       "x": 217.4,
       "z": -1396.1,
       "face": 1.97,
       "tone": { "skin": "deep", "hair": "short", "hairColor": "#241812", "topKind": "tee", "top": "#c5cfd2", "bottomKind": "shorts", "bottom": "#2f5b6e", "sandals": "bare", "accent": "#d9b45c", "gear": "hat", "role": "fisher" },
       "gauge": 2,
-      "shop": { "goods": ["ikan"], "dear": 0.95, "zone": "beach", "bargains": true, "hello": "Il y a deux sortes de poissons : ceux de ce matin, et ceux qui courent encore." },
-      "ambient": ["À l’aube, la mer est une page blanche. On y écrit avec des filets.", "Mon père pêchait ici. Il disait : on emprunte la mer, on ne la possède pas."],
+      "shop": { "goods": ["ikan"], "dear": 0.95, "zone": "beach", "bargains": true, "hello": "There are two kinds of fish: this morning’s, and the ones still running." },
+      "ambient": ["At dawn the sea is a blank page. We write on it with nets.", "My father fished here. He used to say: you borrow the sea, you don’t own it."],
       "talk": {
-        "text": "Om Swastiastu. Le jour se lève tôt pour ceux qui vivent de la mer.",
+        "text": "Om Swastiastu. The day starts early for those who live from the sea.",
         "choices": [
-          { "label": "Que pêchez-vous ?", "reply": "Des sardines, des thons, parfois un barracuda qui nous rend modestes." },
-          { "label": "Les bateaux ont-ils un nom ?", "reply": "Oui : jukung, avec un balancier de bambou et des yeux peints pour voir les vagues." }
+          { "label": "What do you catch?", "reply": "Sardines, tuna, sometimes a barracuda that keeps us humble." },
+          { "label": "Do the boats have a name?", "reply": "Yes: jukung, with a bamboo outrigger and painted eyes to see the waves." }
         ]
       },
       "soul": {
-        "job": "pêcheur",
-        "does": "Je pousse la barque avant le jour et je rentre avec la marée. Le reste du temps, je recouds ce que les rochers ont ouvert.",
-        "from": "De Sanur. La maison est à cinquante pas de l’eau, et c’est déjà loin.",
+        "job": "fisherman",
+        "does": "I push the boat out before daylight and come back with the tide. The rest of the time I sew up what the rocks opened.",
+        "from": "From Sanur. The house is fifty steps from the water, and that’s already far.",
         "temper": [0.6, 0.9, 0.4, 0.6],
         "likes": ["mer", "meteo"],
-        "ties": { "darma": ["ami", 0.8, "Darma bénissait déjà la barque de mon père. Elle flotte encore."], "bagus": ["voisin", 0.6, "Bagus va plus vite que moi. Je rentre plus souvent les mains pleines."] },
+        "ties": { "darma": ["friend", 0.8, "Darma used to bless my father’s boat. It still floats."], "bagus": ["neighbour", 0.6, "Bagus goes faster than me. I come back with full hands more often."] },
         "about": {
-          "mer": "Le récif casse la houle au large. Ici, l’eau est un lac qui monte et qui descend.",
-          "meteo": "Si le volcan est dégagé au lever du jour, on a jusqu’à midi. S’il se cache, on reste à terre.",
-          "animaux": "Les yeux peints sur la proue, c’est pour que la barque voie la nuit. Et ça marche."
+          "mer": "The reef breaks the swell out there. Here the water is a lake that rises and falls.",
+          "meteo": "If the volcano is clear at sunrise, we have until noon. If it hides, we stay ashore.",
+          "animaux": "The eyes painted on the bow are there so the boat can see at night. And it works."
         }
       }
     },
     {
       "id": "sari",
       "name": "Sari",
-      "role": "Marchande de petit-déjeuner",
+      "role": "Breakfast seller",
       "x": 6.2,
       "z": -1249.7,
       "face": 2.49,
@@ -90,33 +90,33 @@
         "pattern": "batik"
       },
       "gauge": 1,
-      "shop": { "goods": ["laklak", "injin", "kopi", "air"], "dear": 1, "zone": "warung", "hello": "Le petit-déjeuner, ici, c’est jusqu’à ce qu’il n’y en ait plus." },
-      "ambient": ["Un thé chaud, un riz gluant : la journée commence mieux comme ça.", "Les familles viennent tôt. Ici, on se baigne avant de parler."],
+      "shop": { "goods": ["laklak", "injin", "kopi", "air"], "dear": 1, "zone": "warung", "hello": "Breakfast here lasts until there’s none left." },
+      "ambient": ["A hot tea, a sticky rice: the day starts better that way.", "Families come early. Here you swim before you talk."],
       "talk": {
-        "text": "Om Swastiastu ! Le petit-déjeuner est servi, même aux lève-tard.",
+        "text": "Om Swastiastu! Breakfast is served, even to late risers.",
         "choices": [
-          { "label": "Que recommandes-tu ?", "reply": "Du riz gluant au coco, et un thé sucré. Le reste est un luxe." },
-          { "label": "La plage est-elle toujours aussi calme ?", "reply": "À cette heure, oui. À midi, elle devient un grand salon." }
+          { "label": "What do you recommend?", "reply": "Sticky rice with coconut, and a sweet tea. The rest is luxury." },
+          { "label": "Is the beach always this quiet?", "reply": "At this hour, yes. By noon it turns into a big living room." }
         ]
       },
       "soul": {
-        "job": "marchande de petit-déjeuner",
-        "does": "Je cuis à trois heures, je vends à cinq, je dors à midi. Ma journée est à l’envers, mais elle sent le coco.",
-        "from": "D’Intaran, le vieux quartier. On y porte encore les offrandes à pied.",
+        "job": "breakfast seller",
+        "does": "I cook at three, I sell at five, I sleep at noon. My day is upside down, but it smells of coconut.",
+        "from": "From Intaran, the old quarter. People there still carry the offerings on foot.",
         "temper": [0.9, 0.7, 0.55, 0.75],
         "likes": ["cuisine", "famille"],
-        "ties": { "bagus": ["ami", 0.8, "Bagus arrive toujours cinq minutes trop tard. Je lui en cache un."], "dayu": ["nièce", 0.8, "Dayu ramasse des sacs plastiques. Depuis, j’emballe dans des feuilles."] },
+        "ties": { "bagus": ["friend", 0.8, "Bagus always comes five minutes too late. I hide one for him."], "dayu": ["niece", 0.8, "Dayu picks up plastic bags. Since then I wrap things in leaves."] },
         "about": {
-          "cuisine": "Riz gluant, coco râpé, sucre de palme. Trois choses, et il faut les trois.",
-          "famille": "Ma mère vendait au même endroit. Les clients me demandent encore de ses nouvelles.",
-          "marche": "Le marché d’avant l’aube est le vrai. À sept heures, il ne reste que des prix."
+          "cuisine": "Sticky rice, grated coconut, palm sugar. Three things, and you need all three.",
+          "famille": "My mother sold in the same spot. Customers still ask me how she is.",
+          "marche": "The market before dawn is the real one. By seven there are only prices left."
         }
       }
     },
     {
       "id": "dayu",
       "name": "Dayu",
-      "role": "Jeune bénévole du récif",
+      "role": "Young reef volunteer",
       "x": -55,
       "z": -1187,
       "face": 0.6,
@@ -135,36 +135,36 @@
         "role": "youth"
       },
       "gauge": 2,
-      "ambient": ["Le récif est un jardin sous l’eau : on le regarde d’en haut, on n’y pose pas le pied.", "Chaque sac de plastique ramassé, c’est un coin de corail qui respire."],
+      "ambient": ["The reef is a garden under the water: you look at it from above, you don’t put your foot on it.", "Every bag of plastic picked up is a corner of coral that can breathe."],
       "talk": {
-        "text": "Salut ! On nettoie la plage tous les matins, Rama, Nia et moi. Et tous ceux qui passent.",
+        "text": "Hi! We clean the beach every morning, Rama, Nia and me. And everyone who walks by.",
         "choices": [
-          { "label": "Pourquoi un récif ici ?", "reply": "Il casse la houle au large. Sans lui, la plage partirait avec les vagues." },
-          { "label": "Qu’est-ce que vous trouvez ?", "reply": "Des gobelets, des bouts de filet, une chaussure. Toujours une seule." }
+          { "label": "Why is there a reef here?", "reply": "It breaks the swell out there. Without it the beach would leave with the waves." },
+          { "label": "What do you find?", "reply": "Cups, bits of net, a shoe. Always just the one." }
         ]
       },
       "soul": {
-        "job": "bénévole du récif",
-        "does": "On compte les coraux, on ramasse ce que la marée rend, et on explique à ceux qui demandent. Les autres regardent, et ils reviennent.",
-        "from": "D’ici. J’étudie la biologie à Denpasar, et je révise les pieds dans l’eau.",
+        "job": "reef volunteer",
+        "does": "We count the corals, we pick up what the tide gives back, and we explain to those who ask. The others watch, and they come back.",
+        "from": "From here. I study biology in Denpasar, and I revise with my feet in the water.",
         "temper": [0.85, 0.6, 0.85, 0.6],
         "likes": ["mer", "animaux"],
         "ties": {
-          "sari": ["tante", 0.8, "Ma tante Sari nourrit toute l’équipe. Sans elle, le récif serait en retard."],
-          "rama": ["camarade", 0.8, "Rama ratisse si droit qu’on n’ose plus marcher."],
-          "darma": ["aîné", 0.7, "Darma se souvient du récif d’avant. C’est notre meilleure carte."]
+          "sari": ["aunt", 0.8, "My aunt Sari feeds the whole team. Without her the reef would be running late."],
+          "rama": ["mate", 0.8, "Rama rakes so straight that nobody dares to walk on it."],
+          "darma": ["elder", 0.7, "Darma remembers the reef as it was. He’s our best map."]
         },
         "about": {
-          "animaux": "Un poisson-perroquet mange du corail et rend du sable. Cette plage, c’est un peu lui.",
-          "mer": "On ne marche pas sur le corail, même à marée basse. Il pousse d’un doigt par an.",
-          "travail": "Un sac par personne et par matin. Au bout d’un an, ça fait un camion qu’on ne voit pas."
+          "animaux": "A parrotfish eats coral and gives back sand. This beach is partly its work.",
+          "mer": "You don’t walk on the coral, even at low tide. It grows a finger’s width a year.",
+          "travail": "One bag each, every morning. After a year that’s a truckload nobody sees."
         }
       }
     },
     {
       "id": "darma",
       "name": "Darma",
-      "role": "Ancien du village",
+      "role": "Village elder",
       "x": 22.4,
       "z": -1247.7,
       "face": 1.97,
@@ -183,29 +183,29 @@
         "pattern": "poleng"
       },
       "gauge": 0,
-      "ambient": ["La mer reprend ce qu’on lui jette. Mieux vaut ne rien lui jeter.", "On venait ici bénir les bateaux avant chaque saison."],
+      "ambient": ["The sea takes back what you throw at it. Better not to throw anything.", "We used to come here to bless the boats before every season."],
       "talk": {
-        "text": "Om Swastiastu. Assieds-toi : l’histoire de la plage se raconte lentement.",
+        "text": "Om Swastiastu. Sit down: the story of this beach takes time.",
         "choices": [
-          { "label": "Comment était Sanur avant ?", "reply": "Quelques maisons, des cocotiers, et un récif où jouaient les enfants. Il joue encore." },
-          { "label": "Que souhaites-tu à la plage ?", "reply": "Qu’elle reste un lieu pour tous : ceux qui y habitent, et ceux qui y rêvent." }
+          { "label": "What was Sanur like before?", "reply": "A few houses, coconut palms, and a reef where children played. It still plays." },
+          { "label": "What do you wish for the beach?", "reply": "That it stays a place for everyone: those who live here, and those who dream here." }
         ]
       },
       "soul": {
-        "job": "ancien du village",
-        "does": "Je m’assieds ici le matin. Les gens passent, me saluent, et la journée est faite.",
-        "from": "De Sanur, depuis toujours. Mon père peignait des poissons sur du tissu, moi je les regarde.",
+        "job": "village elder",
+        "does": "I sit here in the morning. People go by, they greet me, and the day is done.",
+        "from": "From Sanur, always. My father painted fish on cloth, I look at them.",
         "temper": [0.75, 0.95, 0.5, 0.2],
         "likes": ["village", "temple"],
         "ties": {
-          "nyoman": ["ami", 0.9, "Nyoman et moi, on joue aux échecs depuis trente ans. C’est toujours la même partie."],
-          "agung": ["ami", 0.8, "Le père d’Agung chantait en ramant. Agung, lui, rame en silence. Mais il rame bien."],
-          "dayu": ["élève", 0.7, "Dayu me pose des questions et écrit les réponses. À mon âge, c’est un cadeau."]
+          "nyoman": ["friend", 0.9, "Nyoman and I have been playing chess for thirty years. It’s still the same game."],
+          "agung": ["friend", 0.8, "Agung’s father sang as he rowed. Agung rows in silence. But he rows well."],
+          "dayu": ["pupil", 0.7, "Dayu asks me questions and writes down the answers. At my age that’s a present."]
         },
         "about": {
-          "village": "Sanur se lève tôt et se couche tôt. C’est pour ça qu’on l’a gardée.",
-          "temple": "Pour la fête du temple, on descend à la mer en blanc, avant le soleil. Tout le monde marche au pas des plus vieux.",
-          "musique": "La nuit de pleine lune, on entend le gamelan depuis la plage. Il arrive avec la marée."
+          "village": "Sanur gets up early and goes to bed early. That’s how we’ve kept it.",
+          "temple": "For the temple festival we go down to the sea in white, before the sun. Everyone walks at the pace of the oldest.",
+          "musique": "On a full moon night you hear the gamelan from the beach. It comes in with the tide."
         }
       }
     }
@@ -214,450 +214,450 @@
     {
       "id": "wati",
       "name": "Bu Wati",
-      "what": "la patronne du warung",
+      "what": "the owner of the warung",
       "outfit": "ibu",
       "wear": { "top": "#b9583f", "bottom": "#3a4a3c" },
       "haunt": ["warung", "warung", "warung"],
       "loves": { "sell": 2 },
       "pace": 0.95,
-      "job": "cuisinière",
-      "does": "J’allume le feu à quatre heures. À six heures, les pêcheurs mangent ; à huit, il ne reste que ce que je cache.",
-      "from": "De Semawang, à cinq minutes à pied. Ma grand-mère vendait du café sous le même arbre.",
+      "job": "cook",
+      "does": "I light the fire at four. At six the fishermen eat; by eight there’s only what I hide.",
+      "from": "From Semawang, five minutes on foot. My grandmother sold coffee under this same tree.",
       "temper": [0.85, 0.7, 0.5, 0.8],
       "likes": ["cuisine", "famille"],
       "ties": {
-        "komang": ["neveu", 0.8, "Komang casse un verre par semaine. Il dit que c’est la moyenne."],
-        "ketut": ["client", 0.7, "Ketut me paie en poisson. Les jours sans poisson, il me paie en histoires."],
-        "sari": ["amie", 0.6, "Sari fait les gâteaux, moi le riz. On ne se marche pas sur les pieds."]
+        "komang": ["nephew", 0.8, "Komang breaks a glass a week. He says that’s the average."],
+        "ketut": ["customer", 0.7, "Ketut pays me in fish. On days without fish he pays me in stories."],
+        "sari": ["friend", 0.6, "Sari makes the cakes, I make the rice. We don’t step on each other’s toes."]
       },
       "about": {
-        "cuisine": "Le bubur, on ne le quitte pas des yeux. Comme un enfant au bord de l’eau.",
-        "famille": "Ma grand-mère vendait du café ici. Le café a augmenté, l’arbre aussi.",
-        "marche": "Je prends mes bananes chez Putri. Je râle sur le prix, elle râle sur moi, et c’est réglé.",
-        "mer": "Quand la mer se retire, mes clients la suivent. Quand elle revient, ils ont faim."
+        "cuisine": "You never take your eyes off bubur. Like a child at the water’s edge.",
+        "famille": "My grandmother sold coffee here. The coffee has gone up, and so has the tree.",
+        "marche": "I buy my bananas from Putri. I grumble about the price, she grumbles about me, and it’s settled.",
+        "mer": "When the sea goes out, my customers follow it. When it comes back, they’re hungry."
       }
     },
     {
       "id": "komang",
       "name": "Komang",
-      "what": "le serveur",
+      "what": "the waiter",
       "outfit": "pemuda",
       "wear": { "top": "#2f6f5e", "bottom": "#2b2f38" },
       "haunt": ["warung", "warung", "warung"],
       "loves": { "serve": 4, "sweep": 1.2, "phone": 1, "chat": 1 },
       "pace": 1.15,
-      "job": "serveur",
-      "does": "Je porte les assiettes et je retiens les prénoms. Les assiettes, ça va.",
-      "from": "De Klungkung. Par temps clair, on voit presque la maison, au pied du volcan.",
+      "job": "waiter",
+      "does": "I carry the plates and remember the names. The plates are fine.",
+      "from": "From Klungkung. On a clear day you can almost see the house, at the foot of the volcano.",
       "temper": [0.8, 0.6, 0.7, 0.75],
       "likes": ["travail", "sport"],
-      "ties": { "wati": ["tante", 0.8, "Ma tante Wati crie en souriant. C’est sa façon de dire merci."], "made": ["ami", 0.8, "Made me prête un vélo, je lui garde une part. On n’a jamais écrit de contrat."] },
+      "ties": { "wati": ["aunt", 0.8, "My aunt Wati shouts with a smile. It’s her way of saying thank you."], "made": ["friend", 0.8, "Made lends me a bicycle, I keep him a plate. We never wrote a contract."] },
       "about": {
-        "travail": "Le coup de feu, c’est à six heures du matin. À midi, Sanur est déjà assise.",
-        "touristes": "Ceux qui reviennent chaque année ont leur tabouret. Je n’ai pas le droit d’y toucher.",
-        "cuisine": "Prends le bubur injin tant qu’il est tiède. Après, c’est un dessert ; avant, c’est un câlin."
+        "travail": "The rush is at six in the morning. By noon Sanur is already sitting down.",
+        "touristes": "The ones who come back every year have their own stool. I’m not allowed to touch it.",
+        "cuisine": "Have the bubur injin while it’s warm. After that it’s a dessert; before, it’s a hug."
       }
     },
     {
       "id": "nengah",
       "name": "Pak Nengah",
-      "what": "le peintre des barques",
+      "what": "the man who paints the boats",
       "outfit": "tukang",
       "wear": { "top": "#4d7d9a", "bottom": "#4c4438" },
       "haunt": ["perahu", "perahu", "warung"],
       "loves": { "tinker": 3, "sea": 0.8 },
       "pace": 0.9,
-      "job": "peintre de barques",
-      "does": "Je refais les couleurs avant la saison. Les yeux, je les garde pour la fin : après, la barque te regarde.",
-      "from": "De Sanur. Mon grand-père taillait les coques. Moi, je sais seulement les habiller.",
+      "job": "boat painter",
+      "does": "I redo the colours before the season. I keep the eyes for last: after that, the boat looks at you.",
+      "from": "From Sanur. My grandfather carved the hulls. I only know how to dress them.",
       "temper": [0.6, 0.9, 0.5, 0.6],
       "likes": ["mer", "village"],
-      "ties": { "wayan": ["père", 0.9, "Mon père, Wayan, trouve que je peins trop fin. Il le dit depuis vingt ans."], "agung": ["client", 0.7, "Agung veut toujours le même bleu. Je lui en ai proposé un autre, une fois."] },
+      "ties": { "wayan": ["father", 0.9, "My father, Wayan, thinks I paint too fine. He’s been saying so for twenty years."], "agung": ["customer", 0.7, "Agung always wants the same blue. I offered him another one, once."] },
       "about": {
-        "mer": "Une barque se repose sur le sable plus longtemps qu’elle ne navigue. Autant qu’elle soit belle.",
-        "travail": "Le blanc d’abord, le bleu ensuite, l’œil à la fin. Et on ne travaille pas quand il vente : tout devient plage.",
-        "musique": "Je peins au rythme du gamelan de la radio. Les traits longs, ce sont les gongs."
+        "mer": "A boat rests on the sand longer than it sails. It may as well be beautiful.",
+        "travail": "White first, then blue, the eye last. And no work when it’s windy: everything turns to beach.",
+        "musique": "I paint to the rhythm of the gamelan on the radio. The long strokes are the gongs."
       }
     },
     {
       "id": "made",
       "name": "Made",
-      "what": "le loueur de vélos",
+      "what": "the man who rents bicycles",
       "outfit": "atlit",
       "wear": { "top": "#e8c25a", "bottom": "#3b4452" },
       "haunt": ["sepeda", "sepeda", "warung"],
       "loves": { "tinker": 2, "watch": 1.2, "phone": 0.8 },
       "pace": 1.05,
-      "job": "loueur de vélos",
-      "does": "Je loue, je gonfle, je redresse les guidons. Ici, on va plus vite à vélo qu’en voiture, et on sent le café.",
-      "from": "De Renon, à dix minutes. À vélo, évidemment.",
+      "job": "bicycle rental",
+      "does": "I rent, I pump, I straighten handlebars. Here you go faster by bicycle than by car, and you can smell the coffee.",
+      "from": "From Renon, ten minutes away. By bicycle, of course.",
       "temper": [0.8, 0.6, 0.7, 0.55],
       "likes": ["sport", "village"],
       "bores": ["scooter"],
-      "ties": { "komang": ["ami", 0.8, "Komang roule trop vite et freine trop tard. Mes patins le connaissent."], "sinta": ["cousine", 0.7, "Sinta loue des kayaks, moi des vélos. Au repas, on compare nos crevaisons."] },
+      "ties": { "komang": ["friend", 0.8, "Komang rides too fast and brakes too late. My brake pads know him."], "sinta": ["cousin", 0.7, "Sinta rents kayaks, I rent bicycles. At lunch we compare our punctures."] },
       "about": {
-        "sport": "La promenade est plate d’un bout à l’autre. Même mon oncle y arrive.",
-        "scooter": "Pas de scooter sur la promenade. C’est pour ça qu’on y entend la mer.",
-        "touristes": "Rends-le quand tu veux. La plage est longue, mais elle n’a que deux bouts."
+        "sport": "The promenade is flat from one end to the other. Even my uncle can manage it.",
+        "scooter": "No scooters on the promenade. That’s why you can hear the sea.",
+        "touristes": "Bring it back whenever you like. The beach is long, but it only has two ends."
       }
     },
     {
       "id": "wayan",
       "name": "Kakek Wayan",
-      "what": "le grand-père aux filets",
+      "what": "the grandfather with the nets",
       "outfit": "kakek",
       "wear": { "top": "#d8cfb8", "bottom": "#5a5244" },
       "haunt": ["perahu", "perahu", "warung"],
       "loves": { "work": 3, "sit": 1.6, "sea": 1 },
       "pace": 0.72,
-      "job": "pêcheur à la retraite",
-      "does": "Je recouds les filets des autres. Mes mains y vont toutes seules, alors je regarde la mer.",
-      "from": "De Sanur. J’ai connu la plage sans lampadaires et sans chaussures.",
+      "job": "retired fisherman",
+      "does": "I sew other people’s nets. My hands do it by themselves, so I look at the sea.",
+      "from": "From Sanur. I knew the beach without street lamps and without shoes.",
       "temper": [0.7, 0.95, 0.4, 0.2],
       "likes": ["mer", "village"],
-      "ties": { "nengah": ["fils", 0.9, "Nengah peint mieux que moi. Ne le lui répète pas."], "darma": ["vieil ami", 0.9, "Darma et moi, on était dans la même classe. Lui, il écoutait."] },
+      "ties": { "nengah": ["son", 0.9, "Nengah paints better than I do. Don’t tell him."], "darma": ["old friend", 0.9, "Darma and I were in the same class. He listened."] },
       "about": {
-        "mer": "Ici, le jour se lève sur la mer. On n’a jamais eu besoin de réveil.",
-        "village": "Avant, on marchait sur le récif avec une lampe, à marée basse. Maintenant on le laisse tranquille, et c’est mieux.",
-        "famille": "Un fils, quatre petits-enfants, soixante filets. Les filets obéissent."
+        "mer": "The day rises from the sea here. We never needed an alarm clock.",
+        "village": "We used to walk on the reef with a lamp, at low tide. Now we leave it alone, and that’s better.",
+        "famille": "One son, four grandchildren, sixty nets. The nets obey."
       }
     },
     {
       "id": "ketut",
       "name": "Pak Ketut",
-      "what": "le pêcheur à la ligne",
+      "what": "the man with the fishing rod",
       "outfit": "bapak",
       "wear": { "top": "#6d7f8c", "bottom": "#5a3440" },
       "haunt": ["warung", "digue", "digue"],
       "loves": { "fish": 4, "sit": 1.2, "drink": 1.2 },
       "pace": 0.9,
-      "job": "pêcheur à la ligne",
-      "does": "Je pêche au bout de la digue. Le matin pour le poisson, le soir pour le silence.",
-      "from": "D’Intaran. Je viens à vélo, la canne sur l’épaule.",
+      "job": "line fisherman",
+      "does": "I fish at the end of the jetty. In the morning for the fish, in the evening for the silence.",
+      "from": "From Intaran. I come by bicycle, with the rod on my shoulder.",
       "temper": [0.55, 0.95, 0.4, 0.2],
       "likes": ["mer", "meteo"],
       "bores": ["soir"],
-      "ties": { "gusti": ["voisin de digue", 0.8, "Gusti parle en pêchant. Les poissons l’écoutent, puis ils s’en vont."], "wati": ["cuisinière", 0.7, "Ce que je pêche, Wati le grille. Ce que je ne pêche pas, elle me le raconte."] },
+      "ties": { "gusti": ["jetty neighbour", 0.8, "Gusti talks while he fishes. The fish listen, then they leave."], "wati": ["cook", 0.7, "What I catch, Wati grills. What I don’t catch, she tells me about."] },
       "about": {
-        "mer": "À marée montante, ça mord des deux côtés de la digue. À marée basse, on discute.",
-        "meteo": "Quand l’île d’en face a l’air toute proche, il va pleuvoir. Quand elle a disparu, il pleut.",
-        "travail": "Quarante ans dans un bureau. Ici, c’est pareil : on attend. Mais il y a de l’air."
+        "mer": "On a rising tide they bite on both sides of the jetty. At low tide we talk.",
+        "meteo": "When the island across looks very close, it’s going to rain. When it’s gone, it’s raining.",
+        "travail": "Forty years in an office. It’s the same here: you wait. But there’s air."
       }
     },
     {
       "id": "gusti",
       "name": "Gusti",
-      "what": "le pêcheur bavard",
+      "what": "the talkative fisherman",
       "outfit": "pelatih",
       "wear": { "top": "#c9503f", "bottom": "#2a2f36" },
       "haunt": ["digue", "digue", "warung"],
       "loves": { "fish": 3.4, "drink": 1, "chat": 1.4 },
       "pace": 1,
-      "job": "chauffeur",
-      "does": "Je conduis la nuit et je pêche le matin. Entre les deux, j’essaie de dormir.",
-      "from": "De Denpasar. Vingt minutes la nuit, une heure le jour.",
+      "job": "driver",
+      "does": "I drive at night and fish in the morning. In between I try to sleep.",
+      "from": "From Denpasar. Twenty minutes at night, an hour by day.",
       "temper": [0.9, 0.5, 0.85, 0.3],
       "likes": ["mer", "cuisine"],
       "ties": {
-        "ketut": ["voisin de digue", 0.8, "Ketut ne dit rien pendant une heure, puis il dit « là ». Et ça mord."],
-        "bagus": ["collègue", 0.6, "Bagus me confie ses passagers à l’arrivée. Je les reconnais : ils sont trempés jusqu’aux genoux."]
+        "ketut": ["jetty neighbour", 0.8, "Ketut says nothing for an hour, then he says “there”. And it bites."],
+        "bagus": ["colleague", 0.6, "Bagus hands me his passengers when they land. I recognise them: they’re soaked to the knees."]
       },
       "about": {
-        "soir": "À Sanur, le soir finit à dix heures. Pour un chauffeur, c’est triste ; pour un pêcheur, c’est parfait.",
-        "touristes": "Ils me demandent où est la fête. Je les emmène voir le lever du soleil.",
-        "mer": "La canne ne pense à rien, et moi non plus. On s’entend bien."
+        "soir": "In Sanur the evening ends at ten. For a driver that’s sad; for a fisherman it’s perfect.",
+        "touristes": "They ask me where the party is. I take them to see the sunrise.",
+        "mer": "The rod thinks of nothing, and neither do I. We get along well."
       }
     },
     {
       "id": "hana",
       "name": "Hana",
-      "what": "la voyageuse au tapis",
+      "what": "the traveller with the mat",
       "outfit": "yogi",
       "wear": { "top": "#93a890", "bottom": "#2f3440" },
       "haunt": ["warung", "plage", "plage"],
       "loves": { "stretch": 12, "sea": 0.8, "drink": 1 },
       "pace": 0.95,
-      "job": "graphiste",
-      "does": "Je suis debout avant le soleil. C’est le seul rendez-vous où j’arrive en avance.",
-      "from": "De Kobe. Là-bas aussi, la mer est au bout de la rue.",
+      "job": "graphic designer",
+      "does": "I’m up before the sun. It’s the only appointment I arrive early for.",
+      "from": "From Kobe. There, too, the sea is at the end of the street.",
       "temper": [0.7, 0.9, 0.7, 0.2],
       "likes": ["sport", "mer"],
-      "ties": { "laksmi": ["voisine de sable", 0.6, "Laksmi passe en courant pendant que je respire. On se salue d’un sourcil."], "elke": ["amie", 0.6, "Elke me prête ses livres. J’en suis au deuxième, elle au trentième."] },
+      "ties": { "laksmi": ["neighbour on the sand", 0.6, "Laksmi runs by while I breathe. We greet each other with an eyebrow."], "elke": ["friend", 0.6, "Elke lends me her books. I’m on the second, she’s on the thirtieth."] },
       "about": {
-        "sport": "Face au soleil, on ferme les yeux et on le sent monter quand même.",
-        "mer": "À cette heure-là, on n’entend que les barques qui se frottent.",
-        "travail": "Je dessine des affiches. Ici, je recopie surtout la couleur du ciel, et je me trompe."
+        "sport": "Facing the sun, you close your eyes and feel it rise anyway.",
+        "mer": "At that hour you only hear the boats rubbing against each other.",
+        "travail": "I draw posters. Here I mostly copy the colour of the sky, and I get it wrong."
       }
     },
     {
       "id": "elke",
       "name": "Elke",
-      "what": "la lectrice de la plage",
+      "what": "the reader on the beach",
       "outfit": "voyageuse",
       "wear": { "hairColor": "#c9c4b8", "old": true, "top": "#7fa8a0", "bottom": "#e6dcc6" },
       "haunt": ["plage", "plage", "warung"],
       "loves": { "stretch": 6, "sit": 2, "eat": 1.2, "sea": 0.8, "drink": 1 },
       "pace": 0.85,
-      "job": "bibliothécaire à la retraite",
-      "does": "Je lis le matin, je nage à marée haute, je lis l’après-midi. C’est mon douzième hiver ici.",
-      "from": "De Gand. J’ai rangé des livres quarante ans, maintenant je les ouvre.",
+      "job": "retired librarian",
+      "does": "I read in the morning, swim at high tide, read in the afternoon. This is my twelfth winter here.",
+      "from": "From Ghent. I shelved books for forty years, now I open them.",
       "temper": [0.75, 0.9, 0.7, 0.1],
       "likes": ["mer", "cuisine"],
-      "ties": { "theo": ["mari", 0.95, "Theo dit bonjour à tout le monde. Une promenade de dix minutes prend une heure."], "wati": ["amie", 0.8, "Wati connaît mon café. En douze ans, je ne l’ai jamais commandé."] },
+      "ties": { "theo": ["husband", 0.95, "Theo says hello to everyone. A ten-minute walk takes an hour."], "wati": ["friend", 0.8, "Wati knows my coffee. In twelve years I’ve never ordered it."] },
       "about": {
-        "touristes": "On vient pour une semaine, on apprend les prénoms, et on est perdu.",
-        "mer": "À marée basse, l’eau est si claire qu’on lit le fond. Je n’ai jamais eu besoin d’un aquarium.",
-        "cuisine": "Le bubur injin de Wati. Je n’ai toujours pas la recette, et je sais que c’est exprès."
+        "touristes": "You come for a week, you learn people’s names, and you’re done for.",
+        "mer": "At low tide the water is so clear you can read the bottom. I never needed an aquarium.",
+        "cuisine": "Wati’s bubur injin. I still don’t have the recipe, and I know that’s on purpose."
       }
     },
     {
       "id": "theo",
       "name": "Theo",
-      "what": "le facteur en vacances",
+      "what": "the postman on holiday",
       "outfit": "lin",
       "wear": { "hairColor": "#d8d3c8", "old": true, "top": "#c9b48a", "bottom": "#5a6b78" },
       "haunt": ["warung", "plage", "warung"],
       "loves": { "stretch": 6, "chat": 1.6, "sea": 0.8, "sit": 1, "drink": 1.2 },
       "pace": 0.85,
-      "job": "facteur à la retraite",
-      "does": "Trente-six ans de courrier. Je continue la tournée, sans les lettres.",
-      "from": "De Gand, comme Elke. On s’est rencontrés à un guichet.",
+      "job": "retired postman",
+      "does": "Thirty-six years of mail. I still do the round, without the letters.",
+      "from": "From Ghent, like Elke. We met at a counter.",
       "temper": [0.95, 0.7, 0.9, 0.2],
       "likes": ["village", "touristes"],
-      "ties": { "elke": ["femme", 0.95, "Elke lit, moi je discute. À deux, on sait tout."], "darma": ["ami", 0.7, "Darma m’apprend un mot par jour. J’en sais assez pour remercier tout le quartier."] },
+      "ties": { "elke": ["wife", 0.95, "Elke reads, I talk. Between us we know everything."], "darma": ["friend", 0.7, "Darma teaches me a word a day. I know enough to thank the whole neighbourhood."] },
       "about": {
-        "village": "À chaque banc de la promenade, il y a quelqu’un que je connais. J’ai fini par m’asseoir partout.",
-        "touristes": "Le secret, c’est de saluer en premier. Après, les gens font le reste.",
-        "famille": "Nos petits-enfants viennent en février. Ils courent, nous on compte."
+        "village": "On every bench of the promenade there’s someone I know. I’ve ended up sitting everywhere.",
+        "touristes": "The secret is to say hello first. After that people do the rest.",
+        "famille": "Our grandchildren come in February. They run, we count."
       }
     },
     {
       "id": "laksmi",
       "name": "Laksmi",
-      "what": "la coureuse",
+      "what": "the runner",
       "outfit": "atlet",
       "wear": { "top": "#e0573f", "bottom": "#23262e" },
       "haunt": ["plage", "plage", "warung"],
       "loves": { "jog": 4, "stretch": 2, "drink": 1.2 },
       "pace": 1.1,
-      "job": "professeure de sport",
-      "does": "Dix kilomètres avant la première classe. Mes élèves croient que je me lève pour eux.",
-      "from": "De Sanur. J’ai appris à courir sur ce sable, il ne pardonne rien.",
+      "job": "sports teacher",
+      "does": "Ten kilometres before the first class. My students think I get up for them.",
+      "from": "From Sanur. I learned to run on this sand, it forgives nothing.",
       "temper": [0.7, 0.5, 0.6, 0.7],
       "likes": ["sport", "meteo"],
-      "ties": { "made": ["ami", 0.6, "Made me chronomètre et m’annonce toujours un bon temps. Il est gentil."], "hana": ["voisine de sable", 0.6, "Hana ne bouge pas, moi je ne m’arrête pas. On finit aussi fatiguées l’une que l’autre."] },
+      "ties": { "made": ["friend", 0.6, "Made times me and always announces a good time. He’s kind."], "hana": ["neighbour on the sand", 0.6, "Hana doesn’t move, I don’t stop. We end up equally tired."] },
       "about": {
-        "sport": "La promenade pour la vitesse, le sable pour les chevilles, et Wati pour récupérer.",
-        "meteo": "À six heures, il fait vingt-cinq degrés et tu es un héros. À neuf heures, tu es une flaque.",
-        "travail": "Trente-deux élèves, un seul ballon. C’est là qu’on apprend la diplomatie."
+        "sport": "The promenade for speed, the sand for your ankles, and Wati to recover.",
+        "meteo": "At six it’s twenty-five degrees and you’re a hero. At nine you’re a puddle.",
+        "travail": "Thirty-two students, one ball. That’s where you learn diplomacy."
       }
     },
     {
       "id": "oka",
       "name": "Bu Oka",
-      "what": "la dame aux offrandes",
+      "what": "the lady with the offerings",
       "outfit": "ibu",
       "wear": { "top": "#f1ead9", "bottom": "#8a6a2c", "hairColor": "#8f897e", "old": true },
       "haunt": ["autel", "autel", "autel"],
       "loves": { "pray": 4, "sweep": 1.4, "sit": 1.2 },
       "pace": 0.8,
-      "job": "grand-mère, et tresseuse de feuilles",
-      "does": "Je pose les canang avant que la plage se remplisse. La mer d’abord, le chemin ensuite.",
-      "from": "De Semawang. La maison est derrière les cocotiers.",
+      "job": "grandmother, and leaf weaver",
+      "does": "I lay the canang before the beach fills up. The sea first, then the path.",
+      "from": "From Semawang. The house is behind the coconut palms.",
       "temper": [0.7, 0.9, 0.4, 0.55],
       "likes": ["temple", "famille"],
       "bores": ["soir"],
-      "ties": { "rai": ["sœur", 0.85, "Rai vend les sarongs, moi je les noue. On ne s’est jamais associées, alors on s’aime encore."], "darma": ["aîné", 0.7, "Darma corrige mes nœuds de feuilles. Il a raison une fois sur deux."] },
+      "ties": { "rai": ["sister", 0.85, "Rai sells the sarongs, I tie them. We never went into business together, so we still love each other."], "darma": ["elder", 0.7, "Darma corrects my leaf knots. He’s right half the time."] },
       "about": {
-        "temple": "Une feuille, du riz, des fleurs de quatre couleurs. On remercie, on ne demande pas.",
-        "famille": "Mes petites-filles tressent plus vite que moi. Moins droit, mais plus vite.",
-        "village": "Le matin, chaque maison pose les siennes. On sait qui est réveillé rien qu’à l’odeur de l’encens."
+        "temple": "A leaf, rice, flowers of four colours. We say thank you, we don’t ask.",
+        "famille": "My granddaughters weave faster than I do. Less straight, but faster.",
+        "village": "In the morning every house lays its own. You know who’s awake just from the smell of incense."
       }
     },
     {
       "id": "rama",
       "name": "Rama",
-      "what": "le bénévole au râteau",
+      "what": "the volunteer with the rake",
       "outfit": "pemuda",
       "wear": { "top": "#3f8f5a", "bottom": "#5a5244" },
       "haunt": ["plage", "plage", "warung"],
       "loves": { "sweep": 4, "sea": 0.7, "drink": 0.8 },
       "pace": 1.05,
-      "job": "étudiant en biologie",
-      "does": "Je ratisse avant les baigneurs. La marée apporte des feuilles, et les feuilles cachent le reste.",
-      "from": "De Denpasar. J’apprends le nom des algues en les ramassant.",
+      "job": "biology student",
+      "does": "I rake before the swimmers come. The tide brings leaves, and the leaves hide the rest.",
+      "from": "From Denpasar. I’m learning the names of seaweeds by picking them up.",
       "temper": [0.75, 0.6, 0.7, 0.65],
       "likes": ["animaux", "mer"],
       "bores": ["scooter"],
       "ties": {
-        "dayu": ["camarade", 0.8, "Dayu organise, moi je porte les sacs. C’est une bonne équipe, surtout pour elle."],
-        "nia": ["amie", 0.7, "Nia m’a appris à lire les traces. Depuis, je regarde par terre, et je me cogne aux parasols."]
+        "dayu": ["mate", 0.8, "Dayu organises, I carry the bags. It’s a good team, especially for her."],
+        "nia": ["friend", 0.7, "Nia taught me to read tracks. Since then I look at the ground, and I bump into parasols."]
       },
       "about": {
-        "animaux": "Une trace de tortue, on dirait un petit tracteur passé dans la nuit. On la signale, et on n’y marche pas.",
-        "mer": "Le sable blanc, c’est du corail et des coquilles, en miettes. On marche sur le récif d’il y a mille ans.",
-        "travail": "Un râteau, un seau, deux heures. Et le lendemain, on recommence : la mer n’a pas lu le planning."
+        "animaux": "A turtle track looks like a small tractor went by in the night. You report it, and you don’t step on it.",
+        "mer": "White sand is coral and shells, in crumbs. You’re walking on the reef of a thousand years ago.",
+        "travail": "A rake, a bucket, two hours. And the next day we start again: the sea hasn’t read the schedule."
       }
     },
     {
       "id": "nyoman",
       "name": "Pak Nyoman",
-      "what": "l’instituteur au journal",
+      "what": "the schoolteacher with the newspaper",
       "outfit": "bapak",
       "wear": { "top": "#8f6a4a", "bottom": "#2f4f3a" },
       "haunt": ["warung", "warung", "warung"],
       "loves": { "sit": 2.2, "drink": 1.8, "chat": 1.8, "eat": 1 },
       "pace": 0.8,
-      "job": "instituteur à la retraite",
-      "does": "Je lis le journal d’hier en face de la mer d’aujourd’hui.",
-      "from": "De Sanur. J’ai appris à lire à la moitié de la promenade.",
+      "job": "retired schoolteacher",
+      "does": "I read yesterday’s paper in front of today’s sea.",
+      "from": "From Sanur. I taught half the promenade to read.",
       "temper": [0.8, 0.85, 0.75, 0.1],
       "likes": ["village", "famille"],
       "bores": ["sport"],
       "ties": {
-        "darma": ["ami", 0.9, "Darma prépare son prochain coup depuis mardi. On joue aux échecs, il n’y a pas d’urgence."],
-        "made": ["ancien élève", 0.7, "Made ne savait pas compter. Maintenant il loue à l’heure, et il ne se trompe jamais."]
+        "darma": ["friend", 0.9, "Darma has been preparing his next move since Tuesday. It’s chess, there’s no hurry."],
+        "made": ["former pupil", 0.7, "Made couldn’t count. Now he rents by the hour, and he’s never wrong."]
       },
       "about": {
-        "village": "Les hôtels ne dépassent pas les cocotiers. On y tient, et eux aussi, les cocotiers.",
-        "famille": "Deux fils à Surabaya, une fille à Lyon. Le dimanche, c’est moi le standard.",
-        "travail": "On n’est jamais vraiment à la retraite : hier, j’ai corrigé la carte du warung."
+        "village": "The hotels don’t rise above the coconut palms. We insist on it, and so do the palms.",
+        "famille": "Two sons in Surabaya, a daughter in Lyon. On Sundays I’m the switchboard.",
+        "travail": "You’re never really retired: yesterday I corrected the warung’s menu."
       }
     },
     {
       "id": "sinta",
       "name": "Sinta",
-      "what": "la monitrice de kayak",
+      "what": "the kayak instructor",
       "outfit": "resepsi",
       "wear": { "top": "#2f7f84", "bottom": "#2b2f38" },
       "haunt": ["semawang", "semawang", "warung"],
       "loves": { "watch": 2, "tinker": 1.6, "sea": 1 },
       "pace": 1.05,
-      "job": "monitrice de kayak",
-      "does": "Je mets les gens à l’eau et je les regarde tourner en rond. Au bout de dix minutes, ils vont droit.",
-      "from": "De Semawang. J’ai su pagayer avant de savoir nager.",
+      "job": "kayak instructor",
+      "does": "I put people in the water and watch them go round in circles. After ten minutes they go straight.",
+      "from": "From Semawang. I could paddle before I could swim.",
       "temper": [0.85, 0.6, 0.7, 0.6],
       "likes": ["mer", "sport"],
-      "ties": { "made": ["cousin", 0.7, "Made dit que le vélo, c’est moins mouillé. Il n’a pas tort."], "nia": ["amie", 0.8, "Nia garde le nid. Je fais passer mes élèves au large."] },
+      "ties": { "made": ["cousin", 0.7, "Made says a bicycle is less wet. He’s not wrong."], "nia": ["friend", 0.8, "Nia guards the nest. I take my students well clear of it."] },
       "about": {
-        "mer": "Derrière le récif, la mer est plate. De l’autre côté, ce n’est plus mon métier.",
-        "sport": "On pagaie avec le dos, pas avec les bras. Tu comprendras demain matin.",
-        "touristes": "Le plus dur, ce n’est pas de partir. C’est de les faire revenir."
+        "mer": "Behind the reef the sea is flat. On the other side it’s no longer my trade.",
+        "sport": "You paddle with your back, not your arms. You’ll understand tomorrow morning.",
+        "touristes": "The hard part isn’t setting off. It’s getting them to come back."
       }
     },
     {
       "id": "putri",
       "name": "Putri",
-      "what": "la vendeuse de fruits",
+      "what": "the fruit seller",
       "outfit": "gadis",
       "wear": { "top": "#e6d9c3", "bottom": "#6b5a45" },
       "haunt": ["pasar", "pasar", "pasar"],
       "loves": { "sell": 2 },
       "pace": 1,
-      "job": "vendeuse de fruits",
-      "does": "J’achète à trois heures au grand marché, je vends ici à cinq. À onze heures, je rentre dormir.",
-      "from": "De Gianyar. Je redescends avec les camions de légumes.",
+      "job": "fruit seller",
+      "does": "I buy at three at the big market, I sell here at five. At eleven I go home to sleep.",
+      "from": "From Gianyar. I come down with the vegetable trucks.",
       "temper": [0.8, 0.6, 0.6, 0.8],
       "likes": ["marche", "cuisine"],
-      "ties": { "wati": ["cliente", 0.7, "Wati choisit mes bananes une par une. Il y en a cent."], "sari": ["voisine", 0.6, "Sari finit avant moi. Elle me laisse toujours un gâteau, et jamais la recette."] },
+      "ties": { "wati": ["customer", 0.7, "Wati picks my bananas one by one. There are a hundred."], "sari": ["neighbour", 0.6, "Sari finishes before me. She always leaves me a cake, and never the recipe."] },
       "about": {
-        "marche": "Le mangoustan se retourne : autant de pétales dessous, autant de quartiers dedans. Vérifie, ça marche.",
-        "cuisine": "La banane pour cuire n’est pas la banane pour manger. J’ai vu des amitiés finir là-dessus.",
-        "famille": "Mon frère cultive, ma mère trie, moi je parle. Chacun son don."
+        "marche": "Turn a mangosteen over: as many petals underneath, as many segments inside. Check, it works.",
+        "cuisine": "A banana for cooking is not a banana for eating. I’ve seen friendships end over that.",
+        "famille": "My brother grows, my mother sorts, I talk. To each their gift."
       }
     },
     {
       "id": "rai",
       "name": "Bu Rai",
-      "what": "la vendeuse de sarongs",
+      "what": "the sarong seller",
       "outfit": "ibu",
       "wear": { "top": "#c9805a", "bottom": "#24505a" },
       "haunt": ["kain", "kain", "kain"],
       "loves": { "sell": 2 },
       "pace": 0.9,
-      "job": "vendeuse de sarongs",
-      "does": "Un sarong, c’est une jupe, une serviette, un rideau et un oreiller. J’en vends un, tu repars avec quatre choses.",
-      "from": "De Sidemen, dans les collines. On y tisse encore à la main.",
+      "job": "sarong seller",
+      "does": "A sarong is a skirt, a towel, a curtain and a pillow. I sell you one, you leave with four things.",
+      "from": "From Sidemen, in the hills. They still weave by hand there.",
       "temper": [0.85, 0.65, 0.65, 0.7],
       "likes": ["famille", "marche"],
-      "ties": { "oka": ["sœur", 0.85, "Oka se lève avant moi et prie pour nous deux. C’est pratique."], "sari": ["amie", 0.6, "Sari m’emballe un gâteau dans une feuille. Je lui emballe la monnaie dans un sourire."] },
+      "ties": { "oka": ["sister", 0.85, "Oka gets up before me and prays for both of us. It’s practical."], "sari": ["friend", 0.6, "Sari wraps me a cake in a leaf. I wrap her change in a smile."] },
       "about": {
-        "travail": "Le vent fait la moitié de mon métier : il déplie, je vends.",
-        "famille": "Ma mère tissait trois mois pour un seul tissu. Celui-là, je ne le vends pas.",
-        "temple": "Pour entrer au temple, on noue le sarong et la ceinture. Je te montre, c’est gratuit."
+        "travail": "The wind does half my work: it unfolds, I sell.",
+        "famille": "My mother wove for three months for a single cloth. That one I don’t sell.",
+        "temple": "To enter the temple you tie the sarong and the sash. I’ll show you, it’s free."
       }
     },
     {
       "id": "joni",
       "name": "Pak Joni",
-      "what": "le capitaine",
+      "what": "the captain",
       "outfit": "tukang",
       "wear": { "top": "#e9e4d6", "bottom": "#2f4f6e" },
       "haunt": ["digue", "digue", "digue"],
       "loves": { "watch": 2, "sea": 1.4, "phone": 0.6 },
       "pace": 0.95,
-      "job": "capitaine",
-      "does": "Je fais la navette avec l’île d’en face pour le dispensaire. Le matin, la mer me laisse passer ; l’après-midi, on négocie.",
-      "from": "De Nusa Penida. Je dors d’un côté, je travaille de l’autre.",
+      "job": "captain",
+      "does": "I run back and forth to the island across for the clinic. In the morning the sea lets me through; in the afternoon we negotiate.",
+      "from": "From Nusa Penida. I sleep on one side, I work on the other.",
       "temper": [0.6, 0.8, 0.4, 0.7],
       "likes": ["mer", "meteo"],
-      "ties": { "bagus": ["associé", 0.8, "Bagus remplit le bateau, moi je le vide de l’autre côté."], "ketut": ["voisin de digue", 0.5, "Ketut me demande d’arriver doucement, à cause de ses poissons. J’arrive doucement."] },
+      "ties": { "bagus": ["partner", 0.8, "Bagus fills the boat, I empty it on the other side."], "ketut": ["jetty neighbour", 0.5, "Ketut asks me to come in slowly, because of his fish. I come in slowly."] },
       "about": {
-        "mer": "On traverse en biais, jamais tout droit. Le courant décide, je fais semblant de choisir.",
-        "meteo": "Je regarde la ligne d’écume, là-bas, sur le récif. Quand elle grossit, on boit un café.",
-        "travail": "Des médicaments, du riz, une fois un mariage. Tout tient dans un bateau si on ne discute pas."
+        "mer": "You cross at an angle, never straight. The current decides, I pretend to choose.",
+        "meteo": "I watch the line of foam, out there on the reef. When it grows, we have a coffee.",
+        "travail": "Medicine, rice, once a wedding. Everything fits in a boat if nobody argues."
       }
     },
     {
       "id": "nia",
       "name": "Nia",
-      "what": "la gardienne du nid",
+      "what": "the keeper of the nest",
       "outfit": "gadis",
       "wear": { "top": "#4a86a8", "bottom": "#3f4a45" },
       "haunt": ["nid", "nid", "nid"],
       "loves": { "watch": 2, "sit": 1.2, "sweep": 0.8 },
       "pace": 1,
-      "job": "gardienne de nid",
-      "does": "On se relaie autour du nid. Une cinquantaine de jours d’attente, pour une course de quelques mètres.",
-      "from": "De Serangan. Chez nous, les tortues, c’est une affaire de famille.",
+      "job": "nest keeper",
+      "does": "We take turns around the nest. Fifty days or so of waiting, for a run of a few metres.",
+      "from": "From Serangan. At home, turtles run in the family.",
       "temper": [0.75, 0.85, 0.7, 0.5],
       "likes": ["animaux", "mer"],
       "ties": {
-        "rama": ["ami", 0.7, "Rama ratisse partout sauf ici. Il a compris du premier coup, c’est rare."],
-        "dayu": ["amie", 0.8, "Dayu s’occupe du récif, moi du sable. À deux, on tient presque la plage."],
-        "sinta": ["amie", 0.8, "Sinta fait passer ses kayaks au large. Une vraie amie."]
+        "rama": ["friend", 0.7, "Rama rakes everywhere except here. He got it the first time, that’s rare."],
+        "dayu": ["friend", 0.8, "Dayu takes care of the reef, I take care of the sand. Between us we nearly have the beach."],
+        "sinta": ["friend", 0.8, "Sinta takes her kayaks well clear. A true friend."]
       },
       "about": {
-        "animaux": "Elles sortent la nuit et filent vers la lumière de l’eau. Alors ici, on éteint nos lampes.",
-        "mer": "Une petite tortue qui part a peu de chances. C’est pour ça qu’on compte les nids, pas les tortues.",
-        "touristes": "On regarde, on recule, on ne touche pas. Trois verbes, et tout se passe bien."
+        "animaux": "They come out at night and head for the light on the water. So here we switch our lamps off.",
+        "mer": "One small turtle setting off has little chance. That’s why we count nests, not turtles.",
+        "touristes": "You look, you step back, you don’t touch. Three verbs, and all goes well."
       }
     },
     {
       "id": "dede",
       "name": "Dede",
-      "what": "le faiseur de cerfs-volants",
+      "what": "the kite maker",
       "outfit": "pemuda",
       "wear": { "top": "#d9a63a", "bottom": "#2b3340" },
       "haunt": ["vent", "vent", "vent"],
       "loves": { "tinker": 2.4, "watch": 1.6, "sit": 1 },
       "pace": 1,
-      "job": "faiseur de cerfs-volants",
-      "does": "Du bambou, de la toile, de la colle. Celui de l’été est si grand qu’il faut une équipe pour le lâcher.",
-      "from": "Du quartier, juste derrière la plage.",
+      "job": "kite maker",
+      "does": "Bamboo, cloth, glue. This summer’s is so big it takes a team to let it go.",
+      "from": "From the neighbourhood, right behind the beach.",
       "temper": [0.85, 0.5, 0.8, 0.5],
       "likes": ["meteo", "musique"],
-      "ties": { "made": ["ami", 0.6, "Made me donne ses vieux rayons. Un cerf-volant, au fond, c’est un vélo qui a réussi."], "nengah": ["client", 0.6, "Nengah peint mes têtes de dragon. Je lui fournis le bambou."] },
+      "ties": { "made": ["friend", 0.6, "Made gives me his old spokes. A kite, after all, is a bicycle that made it."], "nengah": ["customer", 0.6, "Nengah paints my dragon heads. I supply the bamboo."] },
       "about": {
-        "meteo": "De juin à août, le vent est régulier comme un métronome. Le reste de l’année, il improvise.",
-        "musique": "Sur les grands, on fixe un arc qui vibre. Ils chantent tout seuls, là-haut.",
-        "travail": "Une baguette trop lourde d’un côté, et il tourne en rond. Comme les gens."
+        "meteo": "From June to August the wind is as steady as a metronome. The rest of the year it improvises.",
+        "musique": "On the big ones we fix a bow that vibrates. They sing by themselves up there.",
+        "travail": "One stick too heavy on one side, and it goes round in circles. Like people."
       }
     },
     {
       "id": "lanang",
       "name": "Pak Lanang",
-      "what": "le chef d’équipe au fil",
+      "what": "the team leader on the line",
       "outfit": "bapak",
       "wear": {
         "top": "#c9402f",
@@ -674,9 +674,9 @@
         "chat": 2
       },
       "pace": 1,
-      "job": "chef d’une équipe de cerfs-volants",
-      "does": "Dix personnes pour le lâcher, une seule voix pour donner l’ordre. La voix, c’est moi.",
-      "from": "Du banjar de Semawang.",
+      "job": "leader of a kite team",
+      "does": "Ten people to let it go, one voice to give the order. The voice is mine.",
+      "from": "From the Semawang banjar.",
       "temper": [
         0.7,
         0.6,
@@ -689,25 +689,25 @@
       ],
       "ties": {
         "dede": [
-          "fabricant",
+          "maker",
           0.8,
-          "Dede le construit, moi je le fais monter. S’il tombe, on ne se parle pas jusqu’au soir."
+          "Dede builds it, I get it up. If it falls, we don’t speak until evening."
         ],
         "lingga": [
-          "équipier",
+          "team member",
           0.7,
-          "Lingga tire bien. Il parle trop, mais il tire bien."
+          "Lingga pulls well. He talks too much, but he pulls well."
         ]
       },
       "about": {
-        "meteo": "Le vent de juillet est droit. Celui de décembre hésite, comme les clients.",
-        "village": "Le grand dragon a une couronne, et la couronne dort au banjar. Personne ne s’assoit devant."
+        "meteo": "July’s wind is straight. December’s hesitates, like customers.",
+        "village": "The great dragon has a crown, and the crown sleeps at the banjar. Nobody sits in front of it."
       }
     },
     {
       "id": "lingga",
       "name": "Lingga",
-      "what": "celui qui tient le fil",
+      "what": "the one holding the line",
       "outfit": "pemuda",
       "wear": {
         "top": "#2e6db0",
@@ -723,9 +723,9 @@
         "chat": 2
       },
       "pace": 1.1,
-      "job": "mécanicien, et tireur de fil",
-      "does": "La semaine je serre des boulons, le dimanche je tiens un dragon.",
-      "from": "De Renon.",
+      "job": "mechanic, and line puller",
+      "does": "On weekdays I tighten bolts, on Sundays I hold a dragon.",
+      "from": "From Renon.",
       "temper": [
         0.8,
         0.5,
@@ -738,25 +738,25 @@
       ],
       "ties": {
         "lanang": [
-          "chef",
+          "boss",
           0.7,
-          "Pak Lanang crie, le dragon obéit, et moi j’ai mal aux mains."
+          "Pak Lanang shouts, the dragon obeys, and my hands hurt."
         ],
         "sekar": [
-          "amie",
+          "friend",
           0.7,
-          "Sekar filme. Sur ses images, j’ai l’air de savoir ce que je fais."
+          "Sekar films. In her footage I look as if I know what I’m doing."
         ]
       },
       "about": {
-        "sport": "Tiens le fil bas, plie les genoux. Et mets des gants, sinon tu t’en souviendras.",
-        "meteo": "Quand les palmiers penchent tous du même côté, on y va."
+        "sport": "Hold the line low, bend your knees. And wear gloves, or you’ll remember it.",
+        "meteo": "When the palms all lean the same way, we go."
       }
     },
     {
       "id": "sekar",
       "name": "Sekar",
-      "what": "l’étudiante qui filme les cerfs-volants",
+      "what": "the student filming the kites",
       "outfit": "gadis",
       "wear": {
         "top": "#f2b830",
@@ -774,9 +774,9 @@
         "chat": 2
       },
       "pace": 1,
-      "job": "étudiante en cinéma",
-      "does": "Je tourne un film sur le vent. Il n’est jamais à l’heure.",
-      "from": "De Tabanan. J’étudie à Denpasar.",
+      "job": "film student",
+      "does": "I’m making a film about the wind. It’s never on time.",
+      "from": "From Tabanan. I study in Denpasar.",
       "temper": [
         0.8,
         0.6,
@@ -789,14 +789,14 @@
       ],
       "ties": {
         "lingga": [
-          "ami",
+          "friend",
           0.7,
-          "Lingga regarde toujours la caméra. Le dragon, lui, joue juste."
+          "Lingga always looks at the camera. The dragon plays it right."
         ]
       },
       "about": {
-        "musique": "Écoute : l’arc, là-haut, il chante. Mon micro ne prend que ça.",
-        "touristes": "Ils demandent s’il y a un moteur. Je dis oui : dix personnes et un repas."
+        "musique": "Listen: the bow up there, it’s singing. My microphone only picks that up.",
+        "touristes": "They ask if there’s an engine. I say yes: ten people and a meal."
       }
     }
   ],
@@ -818,19 +818,19 @@
     "soir": "gusti"
   },
   "sayings": {
-    "clothes": "chez Bu Rai, à son étal de sarongs, au bord de la promenade",
-    "where": { "text": "Tu cherches quoi, exactement ? Le warung, la digue, la plage, une rue ?", "suggest": ["Où est le warung ?", "Où est la digue ?", "Où sont les vélos ?"] },
-    "price": "Pour les fruits, Putri ; pour manger, Bu Wati ; pour un sarong, Bu Rai.",
+    "clothes": "at Bu Rai’s sarong stall, by the promenade",
+    "where": { "text": "What exactly are you looking for? The warung, the jetty, the beach, a street?", "suggest": ["Where is the warung?", "Where is the jetty?", "Where are the bicycles?"] },
+    "price": "For fruit, Putri; to eat, Bu Wati; for a sarong, Bu Rai.",
     "feeds": "sari",
-    "hungry": ["Va voir Bu Wati : bubur injin le matin, poisson grillé le reste du temps.", "Au warung de Bu Wati, il y a toujours une marmite sur le feu. Et un poisson, si Ketut a été patient."],
-    "eaten": "Pas encore ? Alors file chez Bu Wati avant que ce soit fini.",
+    "hungry": ["Go and see Bu Wati: bubur injin in the morning, grilled fish the rest of the time.", "At Bu Wati’s warung there’s always a pot on the fire. And a fish, if Ketut was patient."],
+    "eaten": "Not yet? Then hurry to Bu Wati’s before it’s all gone.",
     "advice": {
-      "day": ["Loue un vélo chez Made et suis la mer. La promenade est plate, et il y a de l’ombre.", "Prends un kayak sur le lagon. Derrière le récif, l’eau ne bouge presque pas."],
-      "dawn": ["Marche jusqu’au bout de la digue. Le soleil sort de la mer, juste à côté de l’île.", "Ne parle pas tout de suite. Regarde d’abord, la mer change de couleur toutes les minutes."],
-      "golden": ["Marche jusqu’au bout de la digue. Le soleil sort de la mer, juste à côté de l’île."],
-      "evening": ["Mange chez Bu Wati, puis va écouter les pêcheurs sur la digue. Ils ne disent rien, c’est très bien.", "Couche-toi tôt et reviens avant le jour : c’est là que Sanur est la plus belle."]
+      "day": ["Rent a bicycle from Made and follow the sea. The promenade is flat, and there’s shade.", "Take a kayak on the lagoon. Behind the reef the water hardly moves."],
+      "dawn": ["Walk to the end of the jetty. The sun comes out of the sea, right next to the island.", "Don’t talk straight away. Look first, the sea changes colour every minute."],
+      "golden": ["Walk to the end of the jetty. The sun comes out of the sea, right next to the island."],
+      "evening": ["Eat at Bu Wati’s, then go and listen to the fishermen on the jetty. They say nothing, it’s very good.", "Go to bed early and come back before daylight: that’s when Sanur is at its best."]
     },
-    "host": "Alors assieds-toi. Côté sable, si tu veux le soleil.",
-    "hostEaten": "Pas encore ? Assieds-toi. Je m’en occupe."
+    "host": "Then sit down. On the sand side, if you want the sun.",
+    "hostEaten": "Not yet? Sit down. I’ll see to it."
   }
 }

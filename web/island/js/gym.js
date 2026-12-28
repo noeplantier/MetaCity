@@ -8,16 +8,16 @@ import { weight } from './gymware.js';
 import { gait } from './characters.js';
 import { rp } from './economy.js';
 import { button, esc } from './drawer.js';
-import { named, of } from './town.js';
+import { named } from './town.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HANG = 3.6, WINDOW = 0.75, SLOW = 1.25, FAST = 4.6;                // seconds a set waits for the next one; seconds a repetition may follow the last; metres a second on the belt
-const FLOOR = new Set(['pushup', 'crunch']), KM = v => v.toFixed(1).replace('.', ',');
-const WORD = { bench: 'Pousser', dead: 'Soulever', curl: 'Monter', press: 'Pousser', pull: 'Tirer', legs: 'Tendre', pushup: 'Pousser', crunch: 'Monter' };
+const FLOOR = new Set(['pushup', 'crunch']), KM = v => v.toFixed(1);
+const WORD = { bench: 'Push', dead: 'Lift', curl: 'Get on', press: 'Push', pull: 'Pull', legs: 'Extend', pushup: 'Push', crunch: 'Get on' };
 const OFF = { bench: 'bench_off', pull: 'pull_off', legs: 'legs_off', crunch: 'crunch_off', pushup: 'mat_off', dead: 'breathe' };
 export const nameOf = ex => (LIFTS[ex] || TIMED[ex]).name;
 /// A line of the book, in words.
-export const told = l => (l.ex === 'run' ? `${l.m >= 1000 ? KM(l.m / 1000) + ' km' : l.m + ' m'} en ${Math.floor(l.s / 60)} min ${String(l.s % 60).padStart(2, '0')}` : l.ex === 'stretch' ? `${l.s} s` : l.kg ? `${l.n} × ${l.kg} kg` : `${l.n} fois`);
+export const told = l => (l.ex === 'run' ? `${l.m >= 1000 ? KM(l.m / 1000) + ' km' : l.m + ' m'} in ${Math.floor(l.s / 60)} min ${String(l.s % 60).padStart(2, '0')}` : l.ex === 'stretch' ? `${l.s} s` : l.kg ? `${l.n} × ${l.kg} kg` : `${l.n} reps`);
 
 export class Gym {
   constructor(city) { this.city = city; this.story = city.story; this.now = null; this.used = []; this.hall = this.story.town.gym; }
@@ -25,7 +25,7 @@ export class Gym {
   get open() { return !!this.hall; }
   /// Its shop side: the desk, who keeps it, who coaches.
   get house() { return this.story.town.stores[this.hall.id]; }
-  get coach() { return named(this.story.town, this.house.coach) || 'quelqu’un'; }
+  get coach() { return named(this.story.town, this.house.coach) || 'someone'; }
 
   get body() { return this.story.body; }
   get member() { return this.body.s.pass > this.body.time; }
@@ -39,15 +39,15 @@ export class Gym {
     const { x, z } = this.story.s;
     if (this.now || !this.open || Math.hypot(this.hall.desk.x - x, this.hall.desk.z - z) > 26) return null;
     let best = null;
-    for (const s of this.hall.stations) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.room && (!best || d < best.d) && this.free(s)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, label: this.member ? { bells1: 'Prendre des haltères', bells2: 'Prendre des haltères', mat1: 'Un tapis libre', mat2: 'Un tapis libre', mat3: 'Un tapis libre' }[s.id] || nameOf(s.ex[0]) : `${s.ex.length > 1 ? 'S’entraîner' : nameOf(s.ex[0])} · pass requis` }; }
-    for (const s of this.hall.seats) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.1 && (!best || d < best.d) && !this.story.lives?.people.some(p => p.seated > 0 && Math.hypot(p.b.x - s.x, p.b.z - s.z) < 0.5)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, bench: true, label: 'Souffler sur le banc' }; }
+    for (const s of this.hall.stations) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.room && (!best || d < best.d) && this.free(s)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, label: this.member ? { bells1: 'Take the dumbbells', bells2: 'Take the dumbbells', mat1: 'A free treadmill', mat2: 'A free treadmill', mat3: 'A free treadmill' }[s.id] || nameOf(s.ex[0]) : `${s.ex.length > 1 ? 'Work out' : nameOf(s.ex[0])} · pass needed` }; }
+    for (const s of this.hall.seats) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.1 && (!best || d < best.d) && !this.story.lives?.people.some(p => p.seated > 0 && Math.hypot(p.b.x - s.x, p.b.z - s.z) < 0.5)) best = { id: 'gym', d: 0.25 + d * 0.3, at: s, bench: true, label: 'Catch your breath on the bench' }; }
     return best;
   }
 
   begin(o) {
     if (o.bench) { this.city.rest(o.at); return; }
-    if (!this.member) { this.story.toast('Il faut un pass : c’est à l’accueil, le comptoir de bambou.', 3000); this.city.pin(this.hall.desk.x, this.hall.desk.z, `L’accueil ${of(this.hall.name)}`); return; }
-    if (this.story.drunk.b >= 45) { this.story.toast(`Pas dans cet état : ${this.coach} te fait signe de t’asseoir et de boire de l’eau.`, 3200); return; }
+    if (!this.member) { this.story.toast('You need a pass: it’s at the front desk, the bamboo counter.', 3000); this.city.pin(this.hall.desk.x, this.hall.desk.z, `The front desk at ${this.hall.name}`); return; }
+    if (this.story.drunk.b >= 45) { this.story.toast(`Not in this state: ${this.coach} waves you to a seat and a glass of water.`, 3200); return; }
     this.take(o.at, o.at.ex[0]);
   }
 
@@ -88,15 +88,15 @@ export class Gym {
   verb() {
     const n = this.now;
     if (!n || n.in < 1 || n.out) return null;
-    if (n.ex === 'run') return n.set ? 'Ralentir et descendre' : 'Courir';
-    if (n.ex === 'stretch') return n.set ? 'S’arrêter' : 'S’étirer';
+    if (n.ex === 'run') return n.set ? 'Slow down and get off' : 'Run';
+    if (n.ex === 'stretch') return n.set ? 'Stop' : 'Stretch';
     return WORD[n.ex];
   }
 
   press() {
     const n = this.now, st = this.story, b = this.body, t = st.now;
     if (!n || n.in < 1 || n.out) return;
-    if (TIMED[n.ex]) { if (n.set) this.finish(); else if (n.ex === 'stretch' || b.s.energy > 14) { n.set = { n: 0, m: 0, s: 0 }; n.says = ''; } else n.says = 'Reprends ton souffle d’abord'; this.card(); return; }
+    if (TIMED[n.ex]) { if (n.set) this.finish(); else if (n.ex === 'stretch' || b.s.energy > 14) { n.set = { n: 0, m: 0, s: 0 }; n.says = ''; } else n.says = 'Catch your breath first'; this.card(); return; }
     if (n.rep) {                                                                        // before the last one is over: late enough it follows on, too soon it is a jerk
       const left = TEMPO[n.ex] - (t - n.rep.since) / 1000;
       if (left < 0.32) n.rep.next = 1; else if (left < TEMPO[n.ex] * 0.6) n.rep.rough = true;
@@ -108,10 +108,10 @@ export class Gym {
 
   lift(rhythm) {
     const n = this.now, b = this.body, st = this.story, r = rep(b.s, b.f, n.ex, b.who, n.kg, rhythm);
-    if (!r.done) { this.finish(); n.says = n.kg && !repsAt(n.ex, b.f, b.who, n.kg) ? 'Trop lourd pour aujourd’hui' : 'Plus de souffle : repose-toi'; this.card(); st.sound.play?.('iron'); return; }
+    if (!r.done) { this.finish(); n.says = n.kg && !repsAt(n.ex, b.f, b.who, n.kg) ? 'Too heavy for today' : 'Out of breath: take a rest'; this.card(); st.sound.play?.('iron'); return; }
     n.set ||= { n: 0, m: 0, s: 0, good: 0 };
     n.set.good += rhythm; n.hard = r.hard;
-    n.says = rhythm > 0.9 ? 'Bon rythme' : rhythm < 0.4 ? 'Enchaîne dès que la barre s’arrête' : '';
+    n.says = rhythm > 0.9 ? 'Good pace' : rhythm < 0.4 ? 'Go again as soon as the bar stops' : '';
     n.rep = { since: st.now, next: 0 };
     st.w.redraw();
   }
@@ -125,8 +125,8 @@ export class Gym {
       const l = { d: dayOf(b.time), ex: n.ex, kg: n.kg, n: s.n, m: Math.round(s.m), s: Math.round(s.s) }, best = note(b.s, l);
       n.sets++; b.s.load[n.ex] = n.kg || b.s.load[n.ex];
       if (!n.kg) delete b.s.load[n.ex];
-      n.last = `${told(l)}${best ? ' · record !' : ''}`;
-      if (best) this.story.toast(`${nameOf(n.ex)} : ${told(l)}. Ton record !`, 3000);
+      n.last = `${told(l)}${best ? ' · best yet!' : ''}`;
+      if (best) this.story.toast(`${nameOf(n.ex)}: ${told(l)}. Your best yet!`, 3000);
       this.story.save();
     }
     this.card();
@@ -140,7 +140,7 @@ export class Gym {
     Object.assign(st.cam, n.cam);
     st.cam.yaw = st.heading;
     $('story-gym').hidden = true;
-    if (n.sets > 1) st.toast(`${n.sets} séries. ${after(this.body)}`, 2600);
+    if (n.sets > 1) st.toast(`${n.sets} sets. ${after(this.body)}`, 2600);
   }
 
   /// True while it needs frames. How hard one works, for the body: `effort`.
@@ -158,7 +158,7 @@ export class Gym {
     if (!n.out && n.in >= 1 && st.now - n.since > 900 && st.intent().mag > 0.3) { n.pull = (n.pull || 0) + dt; if (n.pull > 0.22) { st.keys.clear(); this.leave(); } } else n.pull = 0;
     if (n.set && n.ex === 'run') {
       n.belt += (n.v - n.belt) * Math.min(1, dt * 1.4); n.set.m += n.belt * dt; n.set.s += dt; this.effort = clamp((n.belt - 1) / 3.4, 0, 1);
-      if (!treadmill(b.s, b.f, dt, n.belt)) { this.finish(); n.says = 'Plus de souffle : le tapis ralentit'; this.card(); }
+      if (!treadmill(b.s, b.f, dt, n.belt)) { this.finish(); n.says = 'Out of breath: the treadmill slows down'; this.card(); }
     } else if (n.belt > 0) n.belt = n.belt < 0.05 ? 0 : n.belt * Math.max(0, 1 - dt * 2.2);
     if (n.belt > 0.05) n.phase += n.belt * dt * gait('walk', st.playerTone, n.belt / 1.1).rate;
     if (n.set && n.ex === 'stretch') { n.set.s += dt; b.s.tired = clamp(b.s.tired - dt * 0.3, 0, 100); b.f.lift = Math.min(3, b.f.lift + dt * 0.0002); }
@@ -169,7 +169,7 @@ export class Gym {
         const next = n.rep.next, rough = n.rep.rough;
         n.rep = null; n.home = st.now; n.set.n++;
         if (n.ex === 'dead') st.sound.play?.('iron');
-        if (next && !rough) this.lift(1); else if (rough) n.says = 'Va jusqu’au bout du geste';
+        if (next && !rough) this.lift(1); else if (rough) n.says = 'Go all the way through the movement';
         this.tick();
       }
     } else if (n.set && !TIMED[n.ex] && st.now - n.home > HANG * 1000) this.finish();
@@ -225,13 +225,13 @@ export class Gym {
   card() {
     const n = this.now, el = $('story-gym');
     if (!n) { el.hidden = true; return; }
-    const l = LIFTS[n.ex], what = n.ex === 'run' ? '<span><b></b> km/h</span>' : l?.max ? `<span><b></b> kg${n.ex === 'curl' || n.ex === 'press' ? ' chaque' : ''}</span>` : '';
-    el.innerHTML = `<div class="top"><p><b>${esc(nameOf(n.ex))}</b><small>${esc((l || TIMED[n.ex]).group)}</small></p><button data-gym="leave" aria-label="Quitter l’exercice" title="Quitter l’exercice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    const l = LIFTS[n.ex], what = n.ex === 'run' ? '<span><b></b> km/h</span>' : l?.max ? `<span><b></b> kg${n.ex === 'curl' || n.ex === 'press' ? ' each' : ''}</span>` : '';
+    el.innerHTML = `<div class="top"><p><b>${esc(nameOf(n.ex))}</b><small>${esc((l || TIMED[n.ex]).group)}</small></p><button data-gym="leave" aria-label="Leave the exercise" title="Leave the exercise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       ${n.s.ex.length > 1 ? `<div class="kinds">${n.s.ex.map(x => `<button data-gym="ex" data-v="${x}" aria-pressed="${x === n.ex}">${esc(nameOf(x).replace(/ .*/, ''))}</button>`).join('')}</div>` : ''}
-      ${what ? `<div class="load"><button data-gym="less" aria-label="Moins">−</button>${what}<button data-gym="more" aria-label="Plus">+</button></div>` : ''}
+      ${what ? `<div class="load"><button data-gym="less" aria-label="Less">−</button>${what}<button data-gym="more" aria-label="More">+</button></div>` : ''}
       <p class="count"><b></b><span></span></p>
       ${l ? '<u class="beat" aria-hidden="true"><s></s><i></i></u>' : ''}
-      <div class="breath"><span>Souffle</span><u><i></i></u></div><p class="say" role="status"></p>`;
+      <div class="breath"><span>Breath</span><u><i></i></u></div><p class="say" role="status"></p>`;
     this.tick();
   }
 
@@ -241,9 +241,9 @@ export class Gym {
     if (!n || el.hidden && n.in > 0 && n.out) return;
     const put = (sel, text) => { const e = el.querySelector(sel); if (e && e.textContent !== text) e.textContent = text; };
     put('.load b', n.ex === 'run' ? KM(n.v * 3.6) : String(n.kg));
-    put('.count b', n.set ? (n.ex === 'run' ? `${Math.round(n.set.m)} m` : n.ex === 'stretch' ? `${Math.round(n.set.s)} s` : String(n.set.n)) : n.sets ? `Série ${n.sets}` : 'Prêt');
-    put('.count span', n.set ? (LIFTS[n.ex] ? 'répétitions' : n.ex === 'run' ? `${Math.floor(n.set.s / 60)}:${String(Math.floor(n.set.s % 60)).padStart(2, '0')}` : '') : n.last || (LIFTS[n.ex] ? `environ ${repsAt(n.ex, b.f, b.who, n.kg)} répétitions possibles` : ''));
-    put('.say', n.says || (!n.set && n.sets && b.s.energy < 60 ? 'Récupère avant la prochaine série' : ''));
+    put('.count b', n.set ? (n.ex === 'run' ? `${Math.round(n.set.m)} m` : n.ex === 'stretch' ? `${Math.round(n.set.s)} s` : String(n.set.n)) : n.sets ? `Set ${n.sets}` : 'Ready');
+    put('.count span', n.set ? (LIFTS[n.ex] ? 'reps' : n.ex === 'run' ? `${Math.floor(n.set.s / 60)}:${String(Math.floor(n.set.s % 60)).padStart(2, '0')}` : '') : n.last || (LIFTS[n.ex] ? `about ${repsAt(n.ex, b.f, b.who, n.kg)} reps possible` : ''));
+    put('.say', n.says || (!n.set && n.sets && b.s.energy < 60 ? 'Recover before the next set' : ''));
     const beat = el.querySelector('.beat'), breath = el.querySelector('.breath i');
     if (beat) {
       const all = TEMPO[n.ex] + WINDOW, s = n.rep ? (this.story.now - n.rep.since) / 1000 : n.set ? TEMPO[n.ex] + Math.min(WINDOW, (this.story.now - n.home) / 1000) : 0;
@@ -264,14 +264,14 @@ export class Gym {
   // ------------------------------------------------------------------------------ the desk
 
   /// How long the pass still runs, in words.
-  left() { const days = (this.body.s.pass - this.body.time) / DAY; return days <= 0 ? 'Pas de pass en cours' : days <= 1 ? 'Pass valable un jour' : `Pass valable ${Math.ceil(days)} jour${Math.ceil(days) > 1 ? 's' : ''}`; }
+  left() { const days = (this.body.s.pass - this.body.time) / DAY; return days <= 0 ? 'No pass at the moment' : days <= 1 ? 'Pass good for a day' : `Pass good for ${Math.ceil(days)} day${Math.ceil(days) > 1 ? 's' : ''}`; }
 
   desk(id) {
     const st = this.story, shop = this.city.stores, page = {
-      id: 'store-' + id, tab: 'pass', tabs: [['pass', 'Le pass'], ['goods', 'À boire'], ['book', 'Mon carnet']],
-      title: () => this.hall.name, sub: () => `${this.left()} · tu as ${rp(this.eco.balance)}`,
-      body: () => (page.tab === 'goods' ? shop.goods(id) : page.tab === 'book' ? this.book() : `<ul class="cards passes">${Object.entries(PASSES).map(([k, p]) => `<li><p><b>${esc(p.name)}</b><small>${p.days === 1 ? 'Toutes les machines, un jour de l’île' : `${p.days} jours de l’île, soit ${rp(Math.round(p.price / p.days / 100) * 100)} par jour`}</small></p>${button(rp(p.price), 'pass', k, { kind: 'main', off: p.price > this.eco.balance })}</li>`).join('')}</ul><p class="tell">Serviette comprise, eau fraîche à la fontaine. ${esc(this.coach)} passe entre les machines et corrige les dos ronds.</p>`),
-      foot: () => button(`Discuter avec ${esc(shop.who(id))}`, 'talk'),
+      id: 'store-' + id, tab: 'pass', tabs: [['pass', 'The pass'], ['goods', 'Drinks'], ['book', 'My log']],
+      title: () => this.hall.name, sub: () => `${this.left()} · you have ${rp(this.eco.balance)}`,
+      body: () => (page.tab === 'goods' ? shop.goods(id) : page.tab === 'book' ? this.book() : `<ul class="cards passes">${Object.entries(PASSES).map(([k, p]) => `<li><p><b>${esc(p.name)}</b><small>${p.days === 1 ? 'Every machine, one island day' : `${p.days} island days, that is ${rp(Math.round(p.price / p.days / 100) * 100)} a day`}</small></p>${button(rp(p.price), 'pass', k, { kind: 'main', off: p.price > this.eco.balance })}</li>`).join('')}</ul><p class="tell">Towel included, cool water at the fountain. ${esc(this.coach)} walks between the machines and straightens round backs.</p>`),
+      foot: () => button(`Chat with ${esc(shop.who(id))}`, 'talk'),
       on: (act, v) => { if (act === 'pass') { this.join(v); this.city.drawer.draw(); } else shop.deal(id, page, act, v); },
     };
     return page;
@@ -281,22 +281,22 @@ export class Gym {
   join(id) {
     const p = PASSES[id], b = this.body, st = this.story;
     if (!p) return false;
-    if (!this.eco.pay(p.price, this.hall.name, 'gym', `Pass : ${p.name.toLowerCase()}`)) { this.city.stores.short(p.price); return false; }
+    if (!this.eco.pay(p.price, this.hall.name, 'gym', `Pass: ${p.name.toLowerCase()}`)) { this.city.stores.short(p.price); return false; }
     b.s.pass = extended(b.s.pass, b.time, id);
     st.bonds.touch(this.house.keeper, 'buy', named(st.town, this.house.keeper)); st.sound.play?.('coin'); st.bazaar.after(); st.save();
-    st.toast(`Bienvenue. ${this.left()}. Choisis une machine.`, 3000);
+    st.toast(`Welcome. ${this.left()}. Pick a machine.`, 3000);
     return true;
   }
 
   /// The training book: the bests, then the days.
   book() {
     const s = this.body.s, today = dayOf(this.body.time), days = [...new Set(s.book.map(l => l.d))].sort((a, b) => b - a);
-    if (!s.book.length) return '<p class="tell">Rien encore. Chaque série s’écrit ici toute seule : l’exercice, le poids, les répétitions.</p>';
-    const best = Object.keys(LIFTS).filter(ex => s.best[ex]).map(ex => { const l = s.book.filter(o => o.ex === ex).sort((a, b) => b.kg * (1 + b.n / 30) + b.n * 1e-3 - a.kg * (1 + a.n / 30) - a.n * 1e-3)[0]; return `<div><dt>${esc(nameOf(ex))}</dt><dd>${l ? told(l) : LIFTS[ex].max ? `${Math.round(s.best[ex])} kg (1 rép. estimée)` : `${s.best[ex]} fois`}</dd></div>`; }).join('');
-    return `${best ? `<h3>Meilleures séries</h3><dl class="sheet">${best}</dl>` : ''}${days.map(d => `<h3>${d === today ? 'Aujourd’hui' : d === today - 1 ? 'Hier' : `Il y a ${today - d} jours`}</h3><ul class="sets">${s.book.filter(l => l.d === d).reverse().map(l => `<li><b>${esc(nameOf(l.ex))}</b><span>${told(l)}</span></li>`).join('')}</ul>`).join('')}`;
+    if (!s.book.length) return '<p class="tell">Nothing yet. Every set writes itself down here: the exercise, the weight, the reps.</p>';
+    const best = Object.keys(LIFTS).filter(ex => s.best[ex]).map(ex => { const l = s.book.filter(o => o.ex === ex).sort((a, b) => b.kg * (1 + b.n / 30) + b.n * 1e-3 - a.kg * (1 + a.n / 30) - a.n * 1e-3)[0]; return `<div><dt>${esc(nameOf(ex))}</dt><dd>${l ? told(l) : LIFTS[ex].max ? `${Math.round(s.best[ex])} kg (1 rep, estimated)` : `${s.best[ex]} reps`}</dd></div>`; }).join('');
+    return `${best ? `<h3>Best sets</h3><dl class="sheet">${best}</dl>` : ''}${days.map(d => `<h3>${d === today ? 'Today' : d === today - 1 ? 'Yesterday' : `${today - d} days ago`}</h3><ul class="sets">${s.book.filter(l => l.d === d).reverse().map(l => `<li><b>${esc(nameOf(l.ex))}</b><span>${told(l)}</span></li>`).join('')}</ul>`).join('')}`;
   }
 
   reset() { this.now = null; $('story-gym').hidden = true; }
 }
 /// A word when one gets up from a machine.
-const after = b => (b.s.food < 45 ? 'Mange quelque chose dans l’heure, le muscle en a besoin.' : b.s.water < 45 ? 'Bois, maintenant.' : 'Le corps construit pendant le repos.');
+const after = b => (b.s.food < 45 ? 'Eat something within the hour, the muscle needs it.' : b.s.water < 45 ? 'Now drink.' : 'The body builds while it rests.');

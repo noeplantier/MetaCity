@@ -43,10 +43,10 @@ export function waterAt(off, q, time, rise) {
 }
 
 const WORDS = [
-  { what: 'la personne sur la planche', job: 'professeure de surf', does: 'J’attends la troisième de la série. Les deux premières, c’est pour ceux qui s’énervent.', likes: ['surf', 'mer'] },
-  { what: 'la personne sur la planche', job: 'cuisinier', does: 'Je surfe avant le service. Les assiettes sentent un peu le sel, personne ne s’est plaint.', likes: ['surf', 'cuisine'] },
-  { what: 'la personne sur la planche', job: 'réparatrice de planches', does: 'Je teste mes réparations moi-même. C’est la meilleure garantie, et la moins sèche.', likes: ['surf', 'travail'] },
-  { what: 'la personne sur la planche', job: 'photographe', does: 'Aujourd’hui, sans appareil. On regarde mieux quand on n’a rien à montrer.', likes: ['mer', 'surf'] },
+  { what: 'the person on the board', job: 'surf teacher', does: 'I’m waiting for the third of the set. The first two are for people in a hurry.', likes: ['surf', 'mer'] },
+  { what: 'the person on the board', job: 'cook', does: 'I surf before my shift. The plates smell a little of salt, nobody has complained.', likes: ['surf', 'cuisine'] },
+  { what: 'the person on the board', job: 'board repairer', does: 'I test my own repairs. It’s the best guarantee, and the least dry.', likes: ['surf', 'travail'] },
+  { what: 'the person on the board', job: 'photographer', does: 'No camera today. You look better when you have nothing to show.', likes: ['mer', 'surf'] },
 ];
 const PAINTS = ['#2f8f86', '#c9402f', '#e8a21f', '#2e6db0', '#d9632f', '#3f8f5a', '#7a4f86'], KIN = ['surfeur', 'surfeur', 'plage'];
 

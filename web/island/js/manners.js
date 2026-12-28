@@ -10,18 +10,18 @@ import { claps } from './song.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), bend = a => Math.atan2(Math.sin(a), Math.cos(a));
 const TOUCH = 0.72, RUNS = 2.4, WAITS = 1.3, FEAR = 45;      // metres; metres a second; seconds one waits to pass, and one stays afraid
 const SAYS = {
-  brush: ['Oh, pardon !', 'Permisi…', 'Maaf, je ne t’avais pas vu venir.', 'Pas de mal.'],
-  ran: ['Aduh ! Regarde devant toi !', 'Hé ! Doucement !', 'Eh, pelan-pelan !', 'Oh ! Tu m’as fait peur !'],
-  again: ['Encore ? Tu le fais exprès ?', 'Ça fait deux fois, là.', 'Mais fais attention, à la fin !'],
-  enough: ['Bon, ça suffit maintenant !', 'Non mais ça va pas ? Laisse-moi tranquille !', 'Recule. Je ne rigole plus.'],
-  shy: ['S’il te plaît… laisse-moi passer.', 'Je ne veux pas d’ennuis.', 'D’accord, d’accord, je m’en vais.'],
-  pass: ['Permisi, je peux passer ?', 'Pardon… je voudrais passer.', 'Excuse-moi, c’est par là que je vais.'],
-  blocks: ['Tu comptes rester là longtemps ?', 'La rue est à tout le monde, non ?', 'Bon. Je fais le tour, alors.'],
-  fear: ['Ne m’approche pas !', 'Tout doux… On reste calmes.', 'Je n’ai rien fait, moi !'],
-  saw: ['Aduh ! Ils se battent !', 'Hé ! Arrêtez, voyons !', 'Au secours ! Que quelqu’un vienne !', 'Mais il est fou, ce monde…'],
+  brush: ['Oh, sorry!', 'Permisi…', 'Maaf, I didn’t see you coming.', 'No harm done.'],
+  ran: ['Aduh! Look where you’re going!', 'Hey! Easy!', 'Hey, pelan-pelan!', 'Oh! You scared me!'],
+  again: ['Again? Are you doing it on purpose?', 'That’s twice now.', 'Will you watch what you’re doing!'],
+  enough: ['Right, that’s enough now!', 'What’s the matter with you? Leave me alone!', 'Step back. I’m not laughing any more.'],
+  shy: ['Please… let me through.', 'I don’t want any trouble.', 'All right, all right, I’m going.'],
+  pass: ['Permisi, may I get past?', 'Sorry… I’d like to get past.', 'Excuse me, that’s the way I’m going.'],
+  blocks: ['Are you planning to stand there long?', 'The street belongs to everyone, doesn’t it?', 'Fine. I’ll go round, then.'],
+  fear: ['Don’t come near me!', 'Easy now… Let’s stay calm.', 'I didn’t do anything!'],
+  saw: ['Aduh! They’re fighting!', 'Hey! Stop it, come on!', 'Help! Somebody come!', 'This world has gone mad…'],
 };
 /// What a feeling is called, beside their name.
-export const FEELINGS = { cross: 'en colère', upset: 'sur les nerfs', afraid: 'sur ses gardes', moved: 'sous le charme', glad: 'de bonne humeur', bright: 'de très bonne humeur', low: 'pas dans son meilleur jour' };
+export const FEELINGS = { cross: 'angry', upset: 'on edge', afraid: 'wary', moved: 'charmed', glad: 'in a good mood', bright: 'in a very good mood', low: 'not having the best day' };
 
 /// How a push is taken: `heat`: how much they have had already, `run`: whether one was running, `hot`, `shy`: what they are
 /// like. Returns { heat, mood, pose, says, long }.

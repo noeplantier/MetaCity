@@ -27,13 +27,13 @@ export async function drinks(root, check) {
     check('sober: no extra pass, no notice on the card', await S('r.haze === null && r.hazed === null && k.view === 0') && await t.run('document.getElementById("story-tipsy").hidden'));
 
     // ---- buying, and the notice
-    await meet('ayu'); await pick('Voir ce que tu vends');
+    await meet('ayu'); await pick('See what you sell');
     check('the beer has its made-up name', await t.run('document.getElementById("story-talk-choices").textContent.includes("Lintang Lager")') && !(await t.run('document.body.textContent.includes("Bintang")')));
     await pick('Lintang'); const warned = await text('story-talk-text');
-    check('the first drink asks for one’s age', warned.includes('21 ans') && await S('k.s.adult') === false);
-    await pick('Non merci');
+    check('the first drink asks for one’s age', warned.includes('21 in Indonesia') && await S('k.s.adult') === false);
+    await pick('No, thanks');
     check('a no sells nothing', await S('e.hold("bir")') === 0);
-    await meet('ayu'); await pick('Voir ce que tu vends'); await pick('Lintang'); await pick('légal'); await pick('Payer');
+    await meet('ayu'); await pick('See what you sell'); await pick('Lintang'); await pick('legal age'); await pick('Pay');
     check('a yes is asked for once', await S('k.s.adult && e.hold("bir") === 1'));
     await t.run('__story.close()'); await go(-655, 178);
 
@@ -42,11 +42,11 @@ export async function drinks(root, check) {
     const levels = [0];
     for (const id of ['bir', 'tuak', 'arak']) { await sip(id); levels.push(await S('k.b')); }
     check('each drink adds to the level', levels.every((v, i) => !i || v > levels[i - 1] + 8), levels.map(v => v.toFixed(1)).join(' → '));
-    check('over 50, a discreet line says not to drive', await text('story-tipsy').then(x => x.includes('conduire')));
+    check('over 50, a discreet line says not to drive', await text('story-tipsy').then(x => x.includes('drive')));
     const g0 = await S('s.s.gauges.slice()'); await sip('arak');
     check('drinking too much costs Pawongan and Parahyangan', await S('s.s.gauges').then(g => g[1] === g0[1] - 6 && g[0] === g0[0] - 3));
-    await meet('ayu'); await t.run('__story.drunk.calm = true'); await S('(s.close(), 1)'); await meet('ayu'); await pick('Voir ce que tu vends'); await S('(k.s.b = 90, 1)'); await pick('Lintang');
-    check('nobody serves someone that drunk', await text('story-talk-text').then(x => x.startsWith('Non.')));
+    await meet('ayu'); await t.run('__story.drunk.calm = true'); await S('(s.close(), 1)'); await meet('ayu'); await pick('See what you sell'); await S('(k.s.b = 90, 1)'); await pick('Lintang');
+    check('nobody serves someone that drunk', await text('story-talk-text').then(x => x.startsWith('No.')));
     await t.run('__story.close(); __story.drunk.calm = false'); await go(-655, 178);
     const fallen = await S('(s.keys.clear(), k.down = null, k.s.b = 60, k.s.ease = 0, 1)'), a = await S('[k.b, performance.now()]'); await t.sleep(1500);
     const b = await S('[k.b, performance.now()]'); await sip('air'); const c = await S('[k.b, performance.now()]'); await t.sleep(1500); const d = await S('[k.b, performance.now()]');
@@ -58,8 +58,8 @@ export async function drinks(root, check) {
     const drunk = await S('[!!r.haze, !!r.hazed, s.pose.target, k.view]'); await t.sleep(900);
     check('drunk: the picture blurs and the camera drifts', drunk[0] && drunk[1] && drunk[3] > 0.8 && await S('s.pose.target').then(p => Math.hypot(...p.map((v, i) => v - drunk[2][i])) > 0.005));
     await press('KeyI'); await t.run('document.getElementById("story-calm").click()'); await t.sleep(400); await S('(k.down = null, k.sickAt = 0, k.bent = 0, 1)'); await t.sleep(200);
-    const still = await S('[r.haze, r.hazed, k.view, k.hears("Bonjour tout le monde"), s.pose.target]'); await t.sleep(600);
-    check('« Réduire les effets » removes every one of them', still[0] === null && still[1] === null && still[2] === 0 && still[3] === 'Bonjour tout le monde' && JSON.stringify(await S('s.pose.target')) === JSON.stringify(still[4]));
+    const still = await S('[r.haze, r.hazed, k.view, k.hears("Hello everybody"), s.pose.target]'); await t.sleep(600);
+    check('“Reduce the effects” removes every one of them', still[0] === null && still[1] === null && still[2] === 0 && still[3] === 'Hello everybody' && JSON.stringify(await S('s.pose.target')) === JSON.stringify(still[4]));
     check('the level itself stays', await S('k.b > 80') && await t.run('document.getElementById("story-calm").getAttribute("aria-pressed")') === 'true');
     await press('KeyI');
 

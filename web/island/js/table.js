@@ -30,15 +30,15 @@ export class Table {
     const { x, z } = this.story.s;
     let best = null;
     if (this.now || !this.story.lives || !this.house) return null;
-    for (const s of this.stools()) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.5 && (!best || d < best.d) && this.free(s)) best = { id: 'stool', d, at: s, label: s.label || 'S’asseoir à table' }; }
+    for (const s of this.stools()) { const d = Math.hypot(s.x - x, s.z - z); if (d < 1.5 && (!best || d < best.d) && this.free(s)) best = { id: 'stool', d, at: s, label: s.label || 'Sit at a table' }; }
     return best;
   }
 
   /// One is kept a place: a green pin on it.
   keep() {
     const { x, z } = this.story.s, s = this.stools().filter(q => this.free(q)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-    if (!s) { this.story.toast('Toutes les places sont prises. Reviens dans un moment.', 2600); return; }
-    if (Math.hypot(s.x - x, s.z - z) < 3) this.sit(s); else { this.city.pin(s.x, s.z, 'Ta place au warung'); this.story.toast('Une place est libre : suis le repère vert.', 2800); }
+    if (!s) { this.story.toast('Every seat is taken. Come back in a while.', 2600); return; }
+    if (Math.hypot(s.x - x, s.z - z) < 3) this.sit(s); else { this.city.pin(s.x, s.z, 'Your seat at the warung'); this.story.toast('There’s a free seat: follow the green marker.', 2800); }
   }
 
   sit(spot) {
@@ -57,10 +57,10 @@ export class Table {
 
   menu() {
     const page = {
-      id: 'menu', tab: 'food', tabs: [['food', 'À manger'], ['drink', 'À boire']],
-      title: () => this.house.sign || this.house.name, sub: () => (this.total() ? `L’ardoise : ${rp(this.total())}` : `Tu as ${rp(this.eco.balance)} · on paie en partant`),
+      id: 'menu', tab: 'food', tabs: [['food', 'To eat'], ['drink', 'To drink']],
+      title: () => this.house.sign || this.house.name, sub: () => (this.total() ? `The slate: ${rp(this.total())}` : `You have ${rp(this.eco.balance)} · you pay when you leave`),
       body: () => `<ul class="cards menu">${menuOf(this.house).filter(id => isDrink(id) === (page.tab === 'drink')).map(id => { const ask = this.ask(id), off = ask + this.total() > this.eco.balance || !!this.waiting(isDrink(id)); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${esc(SERVED[id])}</small></p>${button(`<strong>${rp(ask)}</strong>`, 'order', id, { off })}</li>`; }).join('')}</ul>`,
-      foot: () => { const w = this.waiting(page.tab === 'drink'); return `${w ? `<p>${esc(GOODS[w.id].name)} ${w.state === 'table' ? 'est devant toi.' : 'arrive.'}</p>` : ''}${this.now?.bill.length ? button('Reposer la carte', 'shut', '', { kind: 'main' }) : button('Juste s’asseoir un moment', 'shut')}`; },
+      foot: () => { const w = this.waiting(page.tab === 'drink'); return `${w ? `<p>${esc(GOODS[w.id].name)} ${w.state === 'table' ? 'is in front of you.' : 'is coming.'}</p>` : ''}${this.now?.bill.length ? button('Put the menu down', 'shut', '', { kind: 'main' }) : button('Just sit for a while', 'shut')}`; },
       on: (act, v) => { if (act === 'order') { this.order(v); this.city.drawer.draw(); } if (act === 'shut') this.city.drawer.hide(); },
     };
     return page;
@@ -78,7 +78,7 @@ export class Table {
     n.plates.push({ id, state: 'kitchen', due: st.now + (COOK[0] + (COOK[1] - COOK[0]) * Math.random()) * 1000, left: 1 });
     const kind = isDrink(id) ? 'cup_' : 'food_', layer = st.stage?.layer;
     for (const end of isDrink(id) ? ['', '_done', ...(CUPS['cup_' + id]?.under ? ['_up', '_under'] : [])] : ['', '_half', '_done']) if (layer && !layer.has(kind + id + end)) layer.register(kind + id + end, ware(kind + id + end));
-    st.toast(`${GOODS[id].name} : c’est noté`, 2000);
+    st.toast(`${GOODS[id].name}: noted`, 2000);
     return true;
   }
 
@@ -102,8 +102,8 @@ export class Table {
     plate.state = 'table';
     if (plate.by) { plate.by.carries = false; plate.by.brings = null; if (plate.by.sets) plate.by.sets.done = true; }
     this.story.sound.play?.('dish');
-    if (who) who.say(isDrink(plate.id) ? ['Voilà, bien frais.', 'Attention, c’est plein.'][Math.floor(Math.random() * 2)] : ['Selamat makan !', 'Voilà. Doucement avec le sambal.', 'C’est chaud, prends ton temps.'][Math.floor(Math.random() * 3)], this.story.now);
-    else this.story.toast(`${GOODS[plate.id].name} : servi`, 2000);
+    if (who) who.say(isDrink(plate.id) ? ['There you are, nice and cold.', 'Careful, it’s full.'][Math.floor(Math.random() * 2)] : ['Selamat makan!', 'There you are. Go easy on the sambal.', 'It’s hot, take your time.'][Math.floor(Math.random() * 3)], this.story.now);
+    else this.story.toast(`${GOODS[plate.id].name} is served`, 2000);
   }
 
   /// What the button says, seated.
@@ -111,19 +111,19 @@ export class Table {
     const n = this.now;
     if (n.act || this.story.talking) return null;
     const on = n.plates.filter(p => p.state === 'table' && p.left > 0), food = on.find(p => !isDrink(p.id)), cup = on.find(p => isDrink(p.id));
-    if (food && !(cup && n.last === 'food' && cup.left > 0)) return 'Manger';
-    if (cup) return 'Boire';
-    if (food) return 'Manger';
-    if (n.plates.some(p => p.state === 'kitchen' || p.state === 'coming')) return 'Voir la carte';
-    return n.bill.length ? `L’addition · ${rp(this.total())}` : 'Voir la carte';
+    if (food && !(cup && n.last === 'food' && cup.left > 0)) return 'Eat';
+    if (cup) return 'Drink';
+    if (food) return 'Eat';
+    if (n.plates.some(p => p.state === 'kitchen' || p.state === 'coming')) return 'See the menu';
+    return n.bill.length ? `The bill · ${rp(this.total())}` : 'See the menu';
   }
 
   press() {
     const n = this.now, st = this.story, v = this.verb();
     if (!v) return;
-    if (v === 'Voir la carte') return this.city.drawer.show(this.menu());
-    if (v === 'Manger' || v === 'Boire') {
-      const drink = v === 'Boire', plate = n.plates.find(p => p.state === 'table' && p.left > 0 && isDrink(p.id) === drink);
+    if (v === 'See the menu') return this.city.drawer.show(this.menu());
+    if (v === 'Eat' || v === 'Drink') {
+      const drink = v === 'Drink', plate = n.plates.find(p => p.state === 'table' && p.left > 0 && isDrink(p.id) === drink);
       n.last = drink ? 'drink' : 'food';
       n.act = { plate, state: drink ? 'drink' : 'dine', since: st.now, until: st.now + LASTS[drink ? 'drink' : 'dine'] * 1000 };
       st.w.redraw();
@@ -139,16 +139,16 @@ export class Table {
     if (plate.left > 0) return;
     st.drunk.eat(drink ? 'drink' : 'food'); st.body.feed(plate.id);
     this.city.s.ate = Math.round(this.eco.s.clock);
-    if (!drink) { this.city.s.meals++; st.toast(`${GOODS[plate.id].name} : enak !`, 2200); }
+    if (!drink) { this.city.s.meals++; st.toast(`${GOODS[plate.id].name}: enak!`, 2200); }
   }
 
   /// Time to pay. Getting up without having ordered costs nothing.
   settle() {
     const n = this.now, st = this.story, total = this.total();
     if (!total) return this.rise();
-    const waits = n.plates.some(p => p.state === 'kitchen' || p.state === 'coming'), pay = tip => ({ label: tip ? `Payer et laisser ${rp(tip)} de plus` : `Payer ${rp(total)}`, go: () => { this.pay(tip); return null; } });
-    st.render({ name: this.cook, role: 'L’addition', till: true }, { text: `${n.bill.map(b => `${GOODS[b.id].name} ${rp(b.ask)}`).join(', ')}. ${n.bill.length > 1 ? `Ça fait ${rp(total)}. ` : ''}${waits ? 'Il reste quelque chose en cuisine, tu es sûr de toi ?' : 'C’était bon ?'}`, clear: true,
-      choices: [pay(0), ...(total + 5000 <= this.eco.balance ? [pay(5000)] : []), { label: 'Rester encore', go: () => null }] });
+    const waits = n.plates.some(p => p.state === 'kitchen' || p.state === 'coming'), pay = tip => ({ label: tip ? `Pay and leave ${rp(tip)} extra` : `Pay ${rp(total)}`, go: () => { this.pay(tip); return null; } });
+    st.render({ name: this.cook, role: 'The bill', till: true }, { text: `${n.bill.map(b => `${GOODS[b.id].name} ${rp(b.ask)}`).join(', ')}. ${n.bill.length > 1 ? `That’s ${rp(total)}. ` : ''}${waits ? 'There’s still something in the kitchen, are you sure?' : 'Was it good?'}`, clear: true,
+      choices: [pay(0), ...(total + 5000 <= this.eco.balance ? [pay(5000)] : []), { label: 'Stay a little longer', go: () => null }] });
   }
 
   pay(tip = 0) {
@@ -157,7 +157,7 @@ export class Table {
     if (tip && this.eco.tip(tip, name)) { st.bonds.touch(who, 'tip', name); st.bazaar.deed('tip', who); }
     st.bonds.touch(who, 'buy', name);
     st.sound.play?.('coin');
-    st.toast(due < total ? `${name} note le reste dans son cahier. Terima kasih !` : `Payé ${rp(due + tip)}. Terima kasih, à demain !`, 3200);
+    st.toast(due < total ? `${name} writes the rest down in a notebook. Terima kasih!` : `Paid ${rp(due + tip)}. Terima kasih, see you tomorrow!`, 3200);
     this.rise();
     st.bazaar.after();
   }

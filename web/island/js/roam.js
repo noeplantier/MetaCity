@@ -107,7 +107,7 @@ export class Roam {
     return true;
   }
 
-  edge() { const st = this.story; if (st.now - this.told > 9000) { this.told = st.now; st.toast?.('La suite de Bali arrive. Un instant…', 3200); } }
+  edge() { const st = this.story; if (st.now - this.told > 9000) { this.told = st.now; st.toast?.('More of Bali is on its way. One moment…', 3200); } }
 
   /// The climb itself; true while it lasts.
   climbing(dt) {
@@ -146,7 +146,7 @@ export class Roam {
       this.hard += clamp((speed > (SWIM + CRAWL) / 2 ? 1 : 0) - this.hard, -dt * 2, dt * 2);
       this.stroke = (this.stroke + dt * (going ? mix(2.2 + speed * 1.5, CYCLE * clamp(speed / CRAWL, 0.8, 1.1), this.hard) : 1.7)) % (TAU * BREATH);       // it never adds up
     } else { this.flat = this.hard = 0; this.still = 0; }
-    if (was !== this.swims) st.toast?.(this.swims ? 'Tu nages' : 'Tu as pied', 1400);
+    if (was !== this.swims) st.toast?.(this.swims ? 'You’re swimming' : 'You can stand', 1400);
   }
 
   /// How fast one goes for a pace asked on land, `run`: in a hurry.

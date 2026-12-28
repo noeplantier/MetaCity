@@ -21,15 +21,15 @@ const KINDS = {
 const PAINTS = ['#2f8f86', '#c9402f', '#e8e4da', '#2b2f38', '#d9a63a', '#3b78a8', '#7a4f86'];
 /// What they say of themselves (souls.js).
 const WORDS = {
-  run: [{ what: 'la personne qui court', job: 'comptable à Denpasar', does: 'Six kilomètres avant le travail. Le soleil se lève, moi aussi, mais lui sans effort.', likes: ['sport', 'mer'] },
-    { what: 'la personne qui court', job: 'infirmier', does: 'Je cours jusqu’au bout de la promenade et je marche au retour. Personne ne regarde le retour.', likes: ['sport'] },
-    { what: 'la personne qui court', job: 'cuisinier d’hôtel', does: 'Le matin, il n’y a que les coureurs, les pêcheurs et les chiens. On se connaît tous.', likes: ['mer', 'cuisine'] }],
-  walk: [{ what: 'la personne à la valise', job: 'enseignante en vacances', does: 'Trois jours sur l’île, un seul sac. Enfin, un sac et une valise.', likes: ['mer', 'touristes'] },
-    { what: 'la personne qui va au bateau', job: 'infirmière', does: 'Je travaille au dispensaire de l’île. Le bateau, c’est mon bus.', likes: ['mer', 'village'] },
-    { what: 'la personne qui va au bateau', job: 'commerçant', does: 'Je ramène du riz et des piles. Là-bas, tout arrive par la mer.', likes: ['marche', 'mer'] }],
-  bike: [{ what: 'la personne à vélo', job: 'professeur', does: 'Je longe la mer jusqu’à l’école. Dix minutes de plus que par la route, et zéro klaxon.', likes: ['mer', 'village'] },
-    { what: 'la personne à vélo', job: 'jardinière', does: 'Le panier, c’est pour le marché. Le vélo, c’est pour y aller sans se presser.', likes: ['marche'] },
-    { what: 'la personne à vélo', job: 'retraité', does: 'Un tour le matin, un café au bout, un tour de retour. Le docteur dit que c’est bien. Le café, il ne sait pas.', likes: ['cuisine', 'mer'] }],
+  run: [{ what: 'the person out running', job: 'accountant in Denpasar', does: 'Six kilometres before work. The sun gets up, so do I, but the sun makes no effort.', likes: ['sport', 'mer'] },
+    { what: 'the person out running', job: 'nurse', does: 'I run to the end of the promenade and walk back. Nobody watches the way back.', likes: ['sport'] },
+    { what: 'the person out running', job: 'hotel cook', does: 'In the morning there are only runners, fishermen and dogs. We all know each other.', likes: ['mer', 'cuisine'] }],
+  walk: [{ what: 'the person with the suitcase', job: 'teacher on holiday', does: 'Three days on the island, one bag. Well, a bag and a suitcase.', likes: ['mer', 'touristes'] },
+    { what: 'the person off to the boat', job: 'nurse', does: 'I work at the island’s clinic. The boat is my bus.', likes: ['mer', 'village'] },
+    { what: 'the person off to the boat', job: 'shopkeeper', does: 'I’m taking back rice and batteries. Over there everything comes by sea.', likes: ['marche', 'mer'] }],
+  bike: [{ what: 'the person on the bicycle', job: 'teacher', does: 'I follow the sea all the way to school. Ten minutes longer than the road, and not one horn.', likes: ['mer', 'village'] },
+    { what: 'the person on the bicycle', job: 'gardener', does: 'The basket is for the market. The bicycle is for getting there without rushing.', likes: ['marche'] },
+    { what: 'the person on the bicycle', job: 'retired', does: 'Once round in the morning, a coffee at the end, and back. The doctor says it’s good. He doesn’t know about the coffee.', likes: ['cuisine', 'mer'] }],
 };
 /// Those who run are dressed for it (looks.js, KIN).
 const RUNNERS = ['bugar', 'fit', 'bugar'];

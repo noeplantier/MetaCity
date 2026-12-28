@@ -35,11 +35,11 @@ const beach = async ({ t, S, press, put, button, say }) => {
   say('everyone who lives here has a day of their own, and nobody stands in the sea', about.length === await S('s.town.npcs.length + s.town.regulars.length') && about.every(p => p.dry), about.filter(p => !p.dry));
 
   const P = id => S(`s.town.places['${id}']`), altar = await P('autel');
-  await put(altar.x, altar.z, altar.yaw); say('an offering may be laid at the shrine of the beach', await button() === 'Déposer un canang', await button());
-  const rod = await P('peche'); await put(rod.x, rod.z, 2.7); say('there one may fish', await button() === 'Pêcher à la ligne', await button()); await press('KeyE');
+  await put(altar.x, altar.z, altar.yaw); say('an offering may be laid at the shrine of the beach', await button() === 'Lay a canang', await button());
+  const rod = await P('peche'); await put(rod.x, rod.z, 2.7); say('there one may fish', await button() === 'Fish with a line', await button()); await press('KeyE');
   const float = await S('s.play.now?.id === "fish" && [s.coast.off(s.play.now.float.x, s.play.now.float.z), s.w.sea(s.play.now.float.x, s.play.now.float.z)]'); say('the line is cast past the foam', float && float[0] > 0 && float[1], float);
   await press('KeyE'); await S('(s.play.stop(), 1)');
-  const field = await P('cerfs'); await put(field.x, field.z, 2.7); say('and fly a kite, like the children of the field', await button() === 'Lancer le cerf-volant', await button()); await press('KeyE'); say('it goes up', await t.until('__story.play.now?.id === "kite"', 3000)); await S('(s.play.stop(), 1)');
+  const field = await P('cerfs'); await put(field.x, field.z, 2.7); say('and fly a kite, like the children of the field', await button() === 'Fly the kite', await button()); await press('KeyE'); say('it goes up', await t.until('__story.play.now?.id === "kite"', 3000)); await S('(s.play.stop(), 1)');
 
   // a telephone takes the 3D away from a page left for another, and gives it back: the dawn, the waves, the plants and the walkers come back too
   const whole = () => t.run('(() => { const r = __renderer(), s = __story, black = r.gl.getAttachedShaders(r.programs.ground.program).some(k => r.gl.getShaderSource(k).includes("#define SURF 1")); let plants = 0; for (const c of r.wild.cells.values()) plants += c.length; return JSON.stringify([r.scene.low, r.scene.ridge?.length, plants, r.lanterns.length, s.stage.company.walkers.length, s.stage.company.standing.length, black]); })()');
@@ -69,7 +69,7 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
   // nobody's name is known, but Arik's; he says who is who
   const nameless = await S(`s.folk.label(s.folk.around ? { kind: 'live', id: 'elsa', key: 'elsa', x: 0, z: 0, ...s.lives.find('elsa') } : null)`).catch(() => ''), host = await S(`(() => { const n = s.npc('arik'); n.routine = null; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.5, z = n.z - Math.cos(a) * 1.5; if (s.open(x, z)) return [x, z, Math.atan2(n.x - x, -(n.z - z))]; } return null; })()`);
   await put(...host); await t.until('__story.near?.id === "arik"', 3000); await press('KeyE', 300); const told = await t.run('document.getElementById("story-toast").textContent'); await S('(s.close(), 1)');
-  say('Arik says who is who', /^Arik te présente Olin, Oka, Redo, Noé, Elsa, Tomas, Marijeanne, Pakde et Pak Mangku/.test(told), [nameless, told]);
+  say('Arik says who is who', /^Arik introduces Olin, Oka, Redo, Noé, Elsa, Tomas, Marijeanne, Pakde and Pak Mangku/.test(told), [nameless, told]);
 
   // one speaks with each, by the button
   const spoke = [];
@@ -82,13 +82,13 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
   say('one speaks with every one of them', !spoke.length, spoke);
 
   // each kind of seat takes one
-  const sat = {}, seat = kind => S(`(() => { const T = s.city.table; for (const q of T.stools()) { if ((q.label || 'S’asseoir à table') !== ${JSON.stringify(kind)} || !T.free(q)) continue; for (let k = 0; k < 16; k++) { const a = q.face + k / 16 * Math.PI * 2, x = q.x + Math.sin(a), z = q.z - Math.cos(a); if (!s.open(x, z) || s.crowd.concat(s.lives.people.map(p => p.b)).some(n => Math.hypot(n.x - x, n.z - z) < 2.4)) continue; const was = [s.s.x, s.s.z]; [s.s.x, s.s.z] = [x, z]; const o = s.city.offer(); [s.s.x, s.s.z] = was; if (o?.label === ${JSON.stringify(kind)}) return [x, z, Math.atan2(q.x - x, -(q.z - z))]; } } return null; })()`);
-  for (const kind of ['S’asseoir au comptoir', 'S’asseoir à la barque', 'S’asseoir face à la mer', 'S’asseoir à table']) {
+  const sat = {}, seat = kind => S(`(() => { const T = s.city.table; for (const q of T.stools()) { if ((q.label || 'Sit at a table') !== ${JSON.stringify(kind)} || !T.free(q)) continue; for (let k = 0; k < 16; k++) { const a = q.face + k / 16 * Math.PI * 2, x = q.x + Math.sin(a), z = q.z - Math.cos(a); if (!s.open(x, z) || s.crowd.concat(s.lives.people.map(p => p.b)).some(n => Math.hypot(n.x - x, n.z - z) < 2.4)) continue; const was = [s.s.x, s.s.z]; [s.s.x, s.s.z] = [x, z]; const o = s.city.offer(); [s.s.x, s.s.z] = was; if (o?.label === ${JSON.stringify(kind)}) return [x, z, Math.atan2(q.x - x, -(q.z - z))]; } } return null; })()`);
+  for (const kind of ['Sit down at the bar', 'Sit down at the boat', 'Sit facing the sea', 'Sit at a table']) {
     const at = await seat(kind); if (!at) { sat[kind] = 'no free seat'; continue; }
     await S(`(s.fauna.pack.forEach(a => { if (Math.hypot(a.x - ${at[0]}, a.z - ${at[1]}) < 14) Object.assign(a, { x: a.x + 45, goal: null, wait: 60 }); }), 1)`);      // a dog who comes to the table would be offered a hand first
     await put(...at); const word = await button(); await press('KeyE', 350); const on = await S('!!s.city.table.now && s.city.table.now.spot.seat > 0.2');
-    if (kind !== 'S’asseoir à table') { await S('(s.city.drawer.hide(), s.city.table.settle(), 1)'); await t.sleep(250); }
-    if (word !== kind || !on || kind !== 'S’asseoir à table' && !await S('!s.city.table.now && s.open(s.s.x, s.s.z)')) sat[kind] = [word, on];
+    if (kind !== 'Sit at a table') { await S('(s.city.drawer.hide(), s.city.table.settle(), 1)'); await t.sleep(250); }
+    if (word !== kind || !on || kind !== 'Sit at a table' && !await S('!s.city.table.now && s.open(s.s.x, s.s.z)')) sat[kind] = [word, on];
   }
   say('one sits at the counter, at the boat, before the sea and at a table, and gets up on open ground', !Object.keys(sat).length, sat);
 
@@ -102,7 +102,7 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
   say('one eats it and pays what the menu said', !!eats && await S('!s.city.table.now') && purse - await S('eco.balance') === ask, [eats, ask, purse - await S('eco.balance')]);
 
   const stools = await S('s.city.table.stools().filter(q => Math.hypot(q.x - s.town.places.jagung.x, q.z - s.town.places.jagung.z) < 6).length'); say('the stumps by the corn are not its tables', stools === 0, String(stools));
-  const corn = await S('s.town.places.jagung'); await put(corn.x, corn.z, 0); say('Bu Luh sells her corn from the cart', await button() === 'Regarder les épis', await button());
+  const corn = await S('s.town.places.jagung'); await put(corn.x, corn.z, 0); say('Bu Luh sells her corn from the cart', await button() === 'Look at the cobs', await button());
 };
 
 /// The road to Sanur and back: with a driver, on a scooter for hire, on one's own.
@@ -117,29 +117,29 @@ const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
 
   // an errand is begun, then one leaves with a driver
   await S(`(() => { s.s.step = 1; s.save(); s.city.phone('go'); return 1; })()`); await t.sleep(200);
-  const listed = await t.run('[...document.querySelectorAll("[data-do=aim][data-v^=\\"way:\\"]")].map(b => b.innerText.replace(/\\s+/g, " ")).join()'); say('the phone goes as far as Sanur', /^Sanur 8,0 km par le bypass Ida Bagus Mantra/.test(listed), listed);
+  const listed = await t.run('[...document.querySelectorAll("[data-do=aim][data-v^=\\"way:\\"]")].map(b => b.innerText.replace(/\\s+/g, " ")).join()'); say('the phone goes as far as Sanur', /^Sanur 8\.0 km by the Ida Bagus Mantra bypass/.test(listed), listed);
   await t.run('document.querySelector("[data-v=\\"way:Sanur\\"]").click()'); await t.sleep(200); const fare = await S('s.city.drawer.page.to.quote.moto.fare'), purse = await S('eco.balance'); await t.run('document.querySelector(".fare[data-v=moto]").click()');
   await t.until('!!__story.city.hail.trip?.m', 9000); await S('(() => { const m = s.city.hail.trip.m; m.at = Math.max(m.at, m.line.length - 6); s.city.drawer.hide(); return 1; })()');
   const came = await t.until('__story.city.hail.trip?.state === "here"', 20000); await S('(() => { const k = s.city.hail.trip.kerb; s.s.x = k.x; s.s.z = k.z; s.city.hail.begin(); return 1; })()');
   const off = await t.until('__story.city.hail.trip?.state === "ride"', 6000); await t.sleep(300); const skip = await button(); await press('KeyE', 900);
   const there = await t.until('new URL(location.href).searchParams.get("town") === "Sanur"', 6000) && await ready(), now = await S('({ town: s.town.id, purse: eco.balance, rides: s.city.s.rides, open: s.open(s.s.x, s.s.z), start: Math.hypot(s.s.x - s.town.start.x, s.s.z - s.town.start.z), step: s.s.step, said: document.getElementById("story-toast").textContent })');
-  say('a driver takes one to Sanur for the fare told', came && off && skip === 'Passer le trajet' && there && now.town === 'Sanur' && now.purse === purse - fare && now.rides === 1 && now.open && now.start < 3 && /Sanur · 8,0 km depuis Pantai Biaung/.test(now.said), { came, off, skip, fare, ...now });
+  say('a driver takes one to Sanur for the fare told', came && off && skip === 'Skip the ride' && there && now.town === 'Sanur' && now.purse === purse - fare && now.rides === 1 && now.open && now.start < 3 && /Sanur · 8\.0 km from Pantai Biaung/.test(now.said), { came, off, skip, fare, ...now });
   say('Sanur’s own missions begin there, Biaung’s waits where one left it', now.step === 0 && (await saves()).Biaung.step === 1);
 
   // back on a hired scooter, from the sign
-  await S('(() => { const k = s.town.ways[0]; s.s.x = k.x; s.s.z = k.z; s.w.redraw(); return 1; })()'); await t.sleep(400); say('on foot, the road sign calls a driver', await button() === 'Aller à Pantai Biaung', await button());
+  await S('(() => { const k = s.town.ways[0]; s.s.x = k.x; s.s.z = k.z; s.w.redraw(); return 1; })()'); await t.sleep(400); say('on foot, the road sign calls a driver', await button() === 'Go to Pantai Biaung', await button());
   await press('KeyE', 400); const chosen = await t.run('(() => { const box = document.getElementById("town-scroll").getBoundingClientRect(), on = document.querySelector("#town-scroll .on"), r = on?.getBoundingClientRect(); return JSON.stringify([on?.innerText.split("\\n")[0], !!r && r.top >= box.top && r.bottom <= box.bottom + 1, document.querySelectorAll("#town-foot .fare").length]); })()');
   say('and its page shows where one is going, with the fares', chosen === '["Pantai Biaung",true,2]', chosen); await S('(s.city.drawer.hide(), 1)');
   await S(`(() => { d.fleet.get('scooter1').hired = true; return 1; })()`); await gate('scooter1'); const tank = await S('d.riding.m.fuel'), back = await roll('Biaung');
   const on = await S('({ id: d.riding?.id || null, fuel: d.riding?.m.fuel, at: s.town.ways[0] && [s.s.x, s.s.z], open: s.w.solid(s.s.x, s.s.z) === false, step: s.s.step, purse: eco.balance })');
-  say('on a scooter one is asked, then rides it over', back.word === 'Vers Pantai Biaung' && /8,9 km par le bypass Ngurah Rai/.test(back.card) && back.there && on.id === 'Sanur:scooter1' && on.fuel < tank - 0.5 && on.open && on.step === 1 && on.purse === now.purse, { word: back.word, card: back.card.replace(/\s+/g, ' '), tank, ...on });
-  say('the black screen says where one is going, and the way there costs no harmony', /^En route vers Pantai Biaung · 8,9 km$/.test(back.told) && back.calm, [back.told, back.calm]);
+  say('on a scooter one is asked, then rides it over', back.word === 'To Pantai Biaung' && /8\.9 km by the Ngurah Rai bypass/.test(back.card) && back.there && on.id === 'Sanur:scooter1' && on.fuel < tank - 0.5 && on.open && on.step === 1 && on.purse === now.purse, { word: back.word, card: back.card.replace(/\s+/g, ' '), tank, ...on });
+  say('the black screen says where one is going, and the way there costs no harmony', /^On the way to Pantai Biaung · 8\.9 km$/.test(back.told) && back.calm, [back.told, back.calm]);
   const held = await saves(); say('and it is no longer in Sanur', held.Sanur.fleet?.at?.scooter1?.[0] > 1e5 && !!held.Biaung.fleet?.guests?.['Sanur:scooter1'], held.Sanur.fleet);
 
   // drunk, or dry: one does not take the big road
   await S('(() => { const m = d.riding.m, w = s.town.ways[0]; Object.assign(m, { x: w.x, z: w.z + 2, v: 0 }); m.fuel = 0.1; s.w.redraw(); return 1; })()'); await t.sleep(400); await press('KeyE', 300); const dry = await panel(); await press('Digit2', 200);
   await S('(d.riding.m.fuel = 3, 1)'); const was = await S('s.drunk.b'); await S('(s.drunk.s.b = 60, 1)'); await t.sleep(150); await press('KeyE', 300); const drunk = await panel(); await S(`(s.close(), s.drunk.s.b = ${was}, 1)`);
-  say('nobody takes it with an empty tank, nor after too many drinks', /réservoir est presque vide/.test(dry) && !/Rouler jusqu/.test(dry) && /trop bu/.test(drunk) && !/Rouler jusqu/.test(drunk), [dry.slice(0, 80), drunk.slice(0, 80)]);
+  say('nobody takes it with an empty tank, nor after too many drinks', /tank is almost empty/.test(dry) && !/Drive to/.test(dry) && /too much to drink/.test(drunk) && !/Drive to/.test(drunk), [dry.slice(0, 80), drunk.slice(0, 80)]);
   await S('(d.leave(), 1)'); await t.until('!__story.drive.riding', 5000);
 
   // one's own scooter, left behind, then brought
@@ -147,7 +147,7 @@ const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
   say('one’s own scooter comes along, and stays one’s own', over.there && mine[0] === 'mine' && mine[1].in === 'Sanur', mine);
   await S('(d.leave(), s.save(), 1)'); await open('Biaung'); await S(`(s.city.phone('moto'), 1)`); await t.sleep(200); const left = await t.run('document.querySelector(".tell")?.textContent || ""'), before = await S('[!!d.fleet.get("mine"), eco.balance]');
   await S('(() => { const w = s.town.ways[0]; s.s.x = w.x; s.s.z = w.z + 4; return 1; })()'); await t.run('document.querySelector("[data-do=tow]").click()'); await t.sleep(300); const tow = await S('[!!d.fleet.get("mine"), s.city.s.moto.in, eco.balance]');
-  say('left in Sanur, it is brought to Biaung for a fee', /resté/.test(left) && !before[0] && tow[0] && tow[1] === 'Biaung' && tow[2] < before[1], [left, before, tow]);
+  say('left in Sanur, it is brought to Biaung for a fee', /still/.test(left) && !before[0] && tow[0] && tow[1] === 'Biaung' && tow[2] < before[1], [left, before, tow]);
 
   await S('(s.reset(), 1)'); await t.sleep(300); const anew = await saves().catch(() => null); say('to begin again is to begin the whole of Sanur again', !anew?.Sanur?.x && await S('eco.balance === 150000 && s.s.step === 0 && !s.city.s.moto'), anew && Object.keys(anew)); say('still in Biaung', await here() === 'Biaung');
 };

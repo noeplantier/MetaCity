@@ -33,12 +33,12 @@ const REST = { pray: 600, tend: 240, play: 300, rest: 240, kind: 180, gift: 600,
 export const GOODS = {
   nasi: { name: 'Nasi campur', base: 35000, kind: 'food', hold: 'hold_plate' },
   jeruk: { name: 'Es jeruk', base: 12000, kind: 'drink', hold: 'hold_glass' },
-  air: { name: 'Eau', base: 6000, kind: 'drink' },
-  manggis: { name: 'Mangoustans', base: 30000, kind: 'food' },
-  pisang: { name: 'Bananes', base: 15000, kind: 'food' },
-  rambutan: { name: 'Ramboutans', base: 20000, kind: 'food' },
-  beras: { name: 'Riz rouge', base: 25000, kind: 'food', hold: 'hold_plate' },
-  ikan: { name: 'Poisson du jour', base: 40000, kind: 'food', hold: 'hold_plate' },
+  air: { name: 'Water', base: 6000, kind: 'drink' },
+  manggis: { name: 'Mangosteens', base: 30000, kind: 'food' },
+  pisang: { name: 'Bananas', base: 15000, kind: 'food' },
+  rambutan: { name: 'Rambutans', base: 20000, kind: 'food' },
+  beras: { name: 'Red rice', base: 25000, kind: 'food', hold: 'hold_plate' },
+  ikan: { name: 'Catch of the day', base: 40000, kind: 'food', hold: 'hold_plate' },
   sate: { name: 'Sate lilit', base: 40000, kind: 'food', hold: 'hold_plate' },
   betutu: { name: 'Ayam betutu', base: 55000, kind: 'food', hold: 'hold_plate' },
   tipat: { name: 'Tipat cantok', base: 20000, kind: 'food', hold: 'hold_plate' },
@@ -51,16 +51,16 @@ export const GOODS = {
   kopisusu: { name: 'Es kopi susu', base: 20000, kind: 'drink', hold: 'hold_glass' },
   serundeng: { name: 'Nasi ayam serundeng', base: 35000, kind: 'food', hold: 'hold_plate' },
   mie: { name: 'Mie goreng', base: 28000, kind: 'food', hold: 'hold_plate' },
-  kentang: { name: 'Frites', base: 22000, kind: 'food', hold: 'hold_plate' },
+  kentang: { name: 'Fries', base: 22000, kind: 'food', hold: 'hold_plate' },
   gorengan: { name: 'Pisang goreng', base: 18000, kind: 'food', hold: 'hold_plate' },
   roti: { name: 'Roti bakar', base: 20000, kind: 'food', hold: 'hold_plate' },
-  jagung: { name: 'Maïs grillé', base: 15000, kind: 'food', hold: 'hold_fruit' },
-  keripik: { name: 'Keripik de banane', base: 12000, kind: 'food' },
-  lilin: { name: 'Wax de surf', base: 25000, kind: 'thing' },
+  jagung: { name: 'Grilled corn', base: 15000, kind: 'food', hold: 'hold_fruit' },
+  keripik: { name: 'Banana keripik', base: 12000, kind: 'food' },
+  lilin: { name: 'Surf wax', base: 25000, kind: 'thing' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
   tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14 },
-  arak: { name: 'Arak du village', base: 60000, kind: 'alcohol', alcohol: 26 },
-  arakgelap: { name: 'Arak sans étiquette', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true },
+  arak: { name: 'Village arak', base: 60000, kind: 'alcohol', alcohol: 26 },
+  arakgelap: { name: 'Unlabelled arak', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true },
   bir: { name: 'Lintang Lager', base: 35000, kind: 'alcohol', alcohol: 12 },
 };
 /// Whether a real name, brand or sign may be shown as it is: only with a written agreement (data/clearances.json).
@@ -176,8 +176,8 @@ export class Economy {
     if (amount + FEE > this.s.bank) return no('savings');
     if (amount > CEILING - this.s.rp) return no('full');
     this.s.bank -= amount + FEE;
-    this.receive(amount, 'Distributeur', 'atm', 'Retrait');
-    this.write('fee', -FEE, 'Distributeur', 'Frais, sur le compte');
+    this.receive(amount, 'Cash machine', 'atm', 'Withdrawal');
+    this.write('fee', -FEE, 'Cash machine', 'Fee, on the account');
     return { ok: true, got: amount, fee: FEE };
   }
 
@@ -206,8 +206,8 @@ export const moved = (gauges, by) => ['parahyangan', 'pawongan', 'palemahan'].ma
 // ------------------------------------------------------------------------------------------------ in the town
 
 const $ = id => document.getElementById(id);
-const COLD = ['Le temple se souvient de tout, même des pas trop pressés. Commence par baisser la voix.', 'On parle de toi au banjar, et pas pour te féliciter.', 'La terre d’ici n’aime pas qu’on la bouscule. Moi non plus.'];
-const WARM = ['Les prêtres ont demandé qui tu étais. C’est bon signe.', 'Ah, te voilà ! On garde toujours une place pour toi.', 'Les champs disent du bien de toi. Et ils ne mentent pas.'];
+const COLD = ['The temple remembers everything, even steps taken in a hurry. Start by lowering your voice.', 'They talk about you at the banjar, and not to congratulate you.', 'The land here doesn’t like to be rushed. Neither do I.'];
+const WARM = ['The priests asked who you were. That’s a good sign.', 'Ah, there you are! We always keep a place for you.', 'The fields speak well of you. And they don’t lie.'];
 const SVG = (inside, name = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"${name ? ` class="${name}"` : ''}>${inside}</svg>`;
 const ALERT = '<path d="M12 3L2 21h20zM12 10v5M12 18h.01"/>';
 
@@ -254,8 +254,8 @@ export class Bazaar {
 
   /// Takes what there is up to `amount`, and says how much; '' when the wallet was empty.
   charge(amount, who, kind) { const due = Math.min(amount, this.eco.balance); return this.eco.pay(due, who, kind) ? rp(due) : ''; }
-  fine(amount) { return this.charge(amount, 'Amende', 'fine'); }
-  care(amount) { this.wait(600); return this.charge(amount, 'Soins', 'care'); }
+  fine(amount) { return this.charge(amount, 'Fine', 'fine'); }
+  care(amount) { this.wait(600); return this.charge(amount, 'Care', 'care'); }
 
   /// A deed and what it does; says so. False when it is too soon for it to count again.
   deed(name, who, words = '') {
@@ -282,9 +282,9 @@ export class Bazaar {
   /// What to add to someone's small talk: their goods, a tip, a gift to the temple.
   choices(n) {
     const out = [...(this.story.city?.stores.choices(n) || [])], thanks = this.story.town.thanks[n.id];
-    if (this.shops[n.id]) out.push({ label: 'Voir ce que tu vends', go: () => this.shop(n) });
-    if (thanks === 'temple') out.push({ label: 'Donner pour le temple', go: () => this.give(n) });
-    else if (thanks !== 'none') out.push({ label: 'Laisser un pourboire', go: () => this.tips(n) });
+    if (this.shops[n.id]) out.push({ label: 'See what you sell', go: () => this.shop(n) });
+    if (thanks === 'temple') out.push({ label: 'Give for the temple', go: () => this.give(n) });
+    else if (thanks !== 'none') out.push({ label: 'Leave a tip', go: () => this.tips(n) });
     return out;
   }
 
@@ -293,12 +293,12 @@ export class Bazaar {
   shop(n) {
     const shop = this.shops[n.id];
     const goods = shop.goods.map(id => ({ label: `${GOODS[id].name} · ${rp(this.asks(n, id))}`, go: () => this.bid(n, id) }));
-    const extra = shop.canang ? [{ label: 'Des canang, à revendre ?', go: () => this.refuse(n) }] : [];
-    return { text: this.greeting(n) + shop.hello, choices: [...goods, ...extra, { label: 'Rien, merci', go: () => null }] };
+    const extra = shop.canang ? [{ label: 'Any canang to resell?', go: () => this.refuse(n) }] : [];
+    return { text: this.greeting(n) + shop.hello, choices: [...goods, ...extra, { label: 'Nothing, thanks', go: () => null }] };
   }
 
   refuse(n) {
-    return { text: 'Un canang ne se revend pas. On le tresse, on le donne, et le vent fait le reste. Viens plutôt regarder faire, demain à l’aube.', choices: [{ label: 'Je comprends', go: () => this.shop(n) }] };
+    return { text: 'A canang is never resold. You weave it, you give it, and the wind does the rest. Come and watch instead, tomorrow at dawn.', choices: [{ label: 'I see', go: () => this.shop(n) }] };
   }
 
   /// The bargain under way for this thing, or a new one: walking off and coming back does not wipe the slate clean.
@@ -313,23 +313,23 @@ export class Bazaar {
   bid(n, id, said = '') {
     if (GOODS[id].alcohol) {
       const drunk = this.story.drunk;
-      if (drunk.b >= 75) return { clear: true, text: 'Non. Tu as assez bu. Je te sers de l’eau, et tu rentres à pied.', choices: [{ label: 'D’accord', go: () => null }] };
+      if (drunk.b >= 75) return { clear: true, text: 'No. You’ve had enough. I’ll pour you some water, and you walk home.', choices: [{ label: 'All right', go: () => null }] };
       if (!drunk.s.adult) return drunk.notice(() => this.bid(n, id));
     }
     const shop = this.shops[n.id], deal = shop.bargains ? this.bargain(n, id) : null, ask = deal ? deal.price : this.asks(n, id), g = GOODS[id];
-    const take = { label: `Payer ${rp(ask)}`, go: () => this.buy(n, id, ask) }, leave = { label: 'Non merci', go: () => this.shop(n) };
-    if (!shop.bargains) return { text: `${g.name} : ${rp(ask)}. Prix du tableau.`, choices: [take, leave] };
+    const take = { label: `Pay ${rp(ask)}`, go: () => this.buy(n, id, ask) }, leave = { label: 'No, thanks', go: () => this.shop(n) };
+    if (!shop.bargains) return { text: `${g.name}: ${rp(ask)}. As on the board.`, choices: [take, leave] };
     const b = deal, talk = b.state === 'open' || b.state === 'counter';
     const offers = talk ? [0.85, 0.7].map(k => round(b.price * k)).filter(v => v < b.price).map(v => ({ label: `Proposer ${rp(v)}`, go: () => this.answer(n, id, b, v) })) : [];
-    return { text: said || `${g.name} : ${rp(ask)}. ${b.state === 'open' ? 'C’est le premier prix, pas le dernier.' : 'On en était là, je n’ai pas oublié.'}`, choices: [take, ...offers, leave] };
+    return { text: said || `${g.name}: ${rp(ask)}. ${b.state === 'open' ? 'That’s the first price, not the last.' : 'That’s where we were, I haven’t forgotten.'}`, choices: [take, ...offers, leave] };
   }
 
   answer(n, id, b, offered) {
     const r = b.offer(offered);
-    if (r.state === 'deal') return { text: `Va pour ${rp(r.price)}. Tu as le sourire, c’est déjà ça de payé.`, choices: [{ label: `Payer ${rp(r.price)}`, go: () => this.buy(n, id, r.price) }, { label: 'Non merci', go: () => this.shop(n) }] };
+    if (r.state === 'deal') return { text: `${rp(r.price)} it is. You have a nice smile, that’s part of the payment.`, choices: [{ label: `Pay ${rp(r.price)}`, go: () => this.buy(n, id, r.price) }, { label: 'No, thanks', go: () => this.shop(n) }] };
     const said = r.state === 'counter'
-      ? `${r.patience > 50 ? 'Hmm.' : 'Tu tires fort sur la corde.'} ${rp(r.price)}, et je t’en choisis de beaux. (${r.left === 1 ? 'dernière offre' : `${r.left} offres`})`
-      : r.patience ? `${rp(r.price)}, et on n’en parle plus.` : `On s’arrête là. C’est ${rp(r.price)}, comme pour tout le monde.`;
+      ? `${r.patience > 50 ? 'Hmm.' : 'You drive a hard bargain.'} ${rp(r.price)}, and I’ll pick you good ones. (${r.left === 1 ? 'last offer' : `${r.left} offers left`})`
+      : r.patience ? `${rp(r.price)}, and not another word.` : `Let’s stop here. It’s ${rp(r.price)}, same as for everyone.`;
     return this.bid(n, id, said);
   }
 
@@ -341,40 +341,40 @@ export class Bazaar {
     this.story.bonds?.touch(n.id, 'buy', n.name);
     this.deals.delete(n.id + ':' + id);
     this.after();
-    this.story.toast(back ? `Tu donnes ${rp(given)}, on te rend ${rp(back)}` : `Payé ${rp(ask)}, compte juste`, 3600);
-    return { text: `${GOODS[id].name}, pour toi. Terima kasih !`, choices: [{ label: 'Autre chose', go: () => this.shop(n) }, { label: 'Merci', go: () => null }] };
+    this.story.toast(back ? `You hand over ${rp(given)}, you get ${rp(back)} back` : `Paid ${rp(ask)}, exact change`, 3600);
+    return { text: `${GOODS[id].name}, for you. Terima kasih!`, choices: [{ label: 'Something else', go: () => this.shop(n) }, { label: 'Thank you', go: () => null }] };
   }
 
   short(n, ask) {
-    return { text: `Il te manque ${rp(ask - this.eco.balance)}. ${this.till ? `Le distributeur est ${this.story.town.till.at}.` : 'Reviens quand tu veux.'}`, choices: [{ label: 'D’accord', go: () => null }] };
+    return { text: `You are ${rp(ask - this.eco.balance)} short. ${this.till ? `The cash machine is ${this.story.town.till.at}.` : 'Come back whenever you like.'}`, choices: [{ label: 'All right', go: () => null }] };
   }
 
   tips(n) {
-    return { text: 'Rien ne t’y oblige. Un merci suffit aussi.', choices: [...[5000, 10000, 20000].map(v => ({ label: rp(v), go: () => this.tipped(n, v) })), { label: 'Juste merci', go: () => null }] };
+    return { text: 'You don’t have to. A thank-you will do.', choices: [...[5000, 10000, 20000].map(v => ({ label: rp(v), go: () => this.tipped(n, v) })), { label: 'Just thank you', go: () => null }] };
   }
 
   tipped(n, amount) {
     if (!this.eco.tip(amount, n.name)) return this.short(n, amount);
     this.after();
     this.story.bonds?.touch(n.id, 'tip', n.name);
-    if (!this.deed('tip', n.id, rp(amount))) return { text: 'Encore ? Garde-le, tu m’as déjà gâté. Bon… merci.', choices: [] };
-    return { text: 'Terima kasih. Ça ira dans la boîte du quartier, pour l’école.', choices: [] };
+    if (!this.deed('tip', n.id, rp(amount))) return { text: 'Again? Keep it, you’ve spoiled me already. Well… thank you.', choices: [] };
+    return { text: 'Terima kasih. This goes in the neighbourhood box, for the school.', choices: [] };
   }
 
   give(n) {
-    return { text: this.greeting(n) + 'Les toits de palme se refont chaque saison. Chacun donne ce qu’il veut, et personne ne regarde combien.', choices: [...[10000, 20000, 50000].map(v => ({ label: rp(v), go: () => {
+    return { text: this.greeting(n) + 'Palm roofs are redone every season. Everyone gives what they like, and nobody looks at how much.', choices: [...[10000, 20000, 50000].map(v => ({ label: rp(v), go: () => {
       if (!this.eco.pay(v, 'Temple', 'gift')) return this.short(n, v);
       this.after();
       this.deed('gift', n.id, rp(v));
       this.story.bonds?.touch(n.id, 'gift', n.name);
-      return { text: 'Suksma. Ce sera de la palme, du bois et du temps.', choices: [] };
-    } })), { label: 'Une autre fois', go: () => null }] };
+      return { text: 'Suksma. It will turn into palm, wood and time.', choices: [] };
+    } })), { label: 'Another time', go: () => null }] };
   }
 
   /// What a paid errand brings (`pay` in the town's quests.json). Those about water, offerings and the procession have
   /// none: one helps, that is all.
   wage(pay, who) {
-    const got = this.eco.receive(pay, who, 'work', 'Service rendu');
+    const got = this.eco.receive(pay, who, 'work', 'A favour done');
     if (got) this.after();
     return got;
   }
@@ -382,8 +382,8 @@ export class Bazaar {
   /// Filling a tank: `litres` missing, sold by `n`. Whoever cannot pay is not left by the road.
   fuel(n, litres, fill) {
     const cost = round(litres * 12000), poor = cost > this.eco.balance;
-    return { text: poor ? `Le plein ferait ${rp(cost)}. Tu n’as pas ça ? Prends un litre, tu me rendras un sourire.` : `Il manque ${litres.toFixed(1).replace('.', ',')} litres : ${rp(cost)} pour le plein.`,
-      choices: [poor ? { label: 'Merci pour le litre', go: () => { fill(1); return null; } } : { label: `Payer ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'fuel', 'Le plein')) { fill(litres); this.after(); } return null; } }, { label: 'Non merci', go: () => null }] };
+    return { text: poor ? `A full tank would be ${rp(cost)}. You don’t have that? Take a litre, you’ll owe me a smile.` : `${litres.toFixed(1)} litres short: ${rp(cost)} for a full tank.`,
+      choices: [poor ? { label: 'Thanks for the litre', go: () => { fill(1); return null; } } : { label: `Pay ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'fuel', 'Fill it up')) { fill(litres); this.after(); } return null; } }, { label: 'No, thanks', go: () => null }] };
   }
 
   // ------------------------------------------------------------------------------ the cash machine
@@ -392,12 +392,12 @@ export class Bazaar {
 
   machine() {
     const { bank } = this.eco.s;
-    return { text: `Compte de voyage (fictif) : ${rp(bank)}. Frais du jeu : ${rp(FEE)} par retrait.`,
+    return { text: `Travel account (made up): ${rp(bank)}. Game fee: ${rp(FEE)} per withdrawal.`,
       choices: [...[100000, 300000, 500000].map(v => ({ label: rp(v), go: () => {
         const r = this.eco.atm(v);
-        if (r.ok) { this.after(); return { text: `${notes(v).map(([n, k]) => `${k} × ${rp(n)}`).join(', ')}. Frais : ${rp(r.fee)}. Il reste ${rp(this.eco.s.bank)}.`, choices: [{ label: 'Terminer', go: () => null }] }; }
-        return { text: r.why === 'full' ? 'Ton portefeuille est plein.' : 'Il ne reste pas assez sur le compte.', choices: [{ label: 'Revenir', go: () => this.machine() }] };
-      } })), { label: 'Terminer', go: () => null }] };
+        if (r.ok) { this.after(); return { text: `${notes(v).map(([n, k]) => `${k} × ${rp(n)}`).join(', ')}. Fee: ${rp(r.fee)}. ${rp(this.eco.s.bank)} left.`, choices: [{ label: 'Done', go: () => null }] }; }
+        return { text: r.why === 'full' ? 'Your wallet is full.' : 'There isn’t enough left on the account.', choices: [{ label: 'Come back later', go: () => this.machine() }] };
+      } })), { label: 'Done', go: () => null }] };
   }
 
   // ------------------------------------------------------------------------------ the wheel
@@ -411,12 +411,12 @@ export class Bazaar {
     if (g.alcohol) { this.story.drunk.sip(id, g, this.eco); return; }
     if (n) {
       this.eco.put(id, -1);
-      if (!this.deed('share', n.id, `${g.name} pour ${n.name}`)) s.toast(`${g.name} pour ${n.name}. Terima kasih !`, 2600);
-    } else if (g.kind === 'thing') { s.toast('Garde-la pour quelqu’un qui surfe.', 2600); return; } else {
+      if (!this.deed('share', n.id, `${g.name} for ${n.name}`)) s.toast(`${g.name} for ${n.name}. Terima kasih!`, 2600);
+    } else if (g.kind === 'thing') { s.toast('Keep it for someone who surfs.', 2600); return; } else {
       this.eco.put(id, -1);
       s.drunk.eat(g.kind); s.body.feed(id);
       s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
-      s.toast(g.kind === 'drink' ? `${g.name} : bien frais.` : `${g.name} : enak !`, 2600);
+      s.toast(g.kind === 'drink' ? `${g.name}: nice and cold.` : `${g.name}: enak!`, 2600);
     }
     this.after();
   }
@@ -433,14 +433,14 @@ export class Bazaar {
     bag.querySelector('b').textContent = rp(this.eco.balance);
     this.story.board?.purse(this.eco.balance);
     bag.classList.toggle('low', low);
-    bag.setAttribute('aria-label', `Roue d’objets, ${rp(this.eco.balance)}${low ? ', une jauge est basse' : ''}`);
+    bag.setAttribute('aria-label', `Item wheel, ${rp(this.eco.balance)}${low ? ', one gauge is low' : ''}`);
     if (this.open) this.draw();
   }
 
   draw() {
     const s = this.story, held = Object.keys(GOODS).filter(id => this.eco.hold(id)), giving = s.near?.role ? s.near.name : null;
-    const ring = $('story-wheel-ring'), hint = $('story-wheel-hint'), slots = Math.max(6, held.length), verb = g => (g.alcohol ? 'Boire' : giving ? 'Offrir à ' + giving : g.kind === 'drink' ? 'Boire' : g.kind === 'food' ? 'Manger' : 'Garder');
-    const said = !held.length ? 'Le sac est vide' : giving ? `Toucher : offrir à ${giving}` : 'Toucher : manger ou boire';
+    const ring = $('story-wheel-ring'), hint = $('story-wheel-hint'), slots = Math.max(6, held.length), verb = g => (g.alcohol ? 'Drink' : giving ? 'Give to ' + giving : g.kind === 'drink' ? 'Drink' : g.kind === 'food' ? 'Eat' : 'Keep');
+    const said = !held.length ? 'Your bag is empty' : giving ? `Tap: give to ${giving}` : 'Tap: eat or drink';
     ring.classList.toggle('full', slots > 8);
     ring.replaceChildren(...Array.from({ length: slots }, (_, i) => {
       const id = held[i], el = document.createElement(id ? 'button' : 'span'), a = i / slots * Math.PI * 2 - Math.PI / 2;
@@ -448,7 +448,7 @@ export class Bazaar {
       if (!id) return el;
       const g = GOODS[id];
       el.innerHTML = `${art(id)}<em>${this.eco.hold(id)}</em>`;
-      el.onpointerenter = el.onfocus = () => { hint.textContent = `${g.name} : ${verb(g).toLowerCase()}`; }; el.onpointerleave = el.onblur = () => { hint.textContent = said; };
+      el.onpointerenter = el.onfocus = () => { hint.textContent = `${g.name}: ${verb(g).toLowerCase()}`; }; el.onpointerleave = el.onblur = () => { hint.textContent = said; };
       el.setAttribute('aria-label', `${g.name}, ${this.eco.hold(id)}. ${verb(g)}`);
       el.onclick = () => this.use(id);
       return el;

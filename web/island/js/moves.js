@@ -8,7 +8,7 @@ const both = (p, a, o, e, b = 0, w = 0, h = 0) => { p.al = p.ar = a; p.ol = p.or
 /// The dances: what they are called, how fast (beats a minute), and whether two dance them close together.
 /// Joged is the dance one is invited into at village parties; the temple dances are not for anybody to try.
 export const DANCES = [
-  { id: 'groove', name: 'Tranquille', bpm: 100 },
+  { id: 'groove', name: 'Easy', bpm: 100 },
   { id: 'club', name: 'Club', bpm: 122 },
   { id: 'joged', name: 'Joged', bpm: 92 },
   { id: 'latin', name: 'Latino', bpm: 96, close: true },

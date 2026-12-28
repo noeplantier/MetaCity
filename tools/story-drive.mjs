@@ -98,7 +98,7 @@ export async function drives(root, check) {
     // ---- the tank, then everything back in its place
     await put(cast.scooter, -522, 40, -0.82, 0); await S('(d.riding.m.fuel = 0, 1)');
     await t.key('keyDown', 'KeyW', 'w'); await t.sleep(1200); await t.key('keyUp', 'KeyW', 'w');
-    check('an empty tank only lets one push', await S('d.riding.m.v') < 1.5 && await t.run('document.getElementById("story-toast").textContent').then(x => x.startsWith('Réservoir vide')));
+    check('an empty tank only lets one push', await S('d.riding.m.v') < 1.5 && await t.run('document.getElementById("story-toast").textContent').then(x => x.startsWith('Out of petrol')));
     await t.run('__story.reset()');
     check('starting again puts every vehicle back, full', await S(`!d.riding && [...d.fleet.values()].every(v => v.m.x === v.home[0] && v.m.z === v.home[1]) && d.dump() === null`));
     check('driving: no page errors', !t.errors.length && !t.logs.length, [...t.errors, ...t.logs].slice(0, 3).join(' | '));

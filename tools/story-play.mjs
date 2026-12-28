@@ -100,7 +100,7 @@ try {
   await press('KeyE');
   check('E opens the dialogue with two choices', await t.run('!document.getElementById("story-talk").hidden && document.querySelectorAll("#story-talk-choices button").length === 2'));
   await t.shot('story-shots/play-dialogue.png');
-  await press('Digit2');                                                 // "Pas maintenant": must not start the errand
+  await press('Digit2');                                                 // "Not now": must not start the errand
   check('declining keeps the quest at step 0', (await state()).step === 0);
   await press('KeyE'); await press('Digit1');
   check('accepting moves to step 1', (await state()).step === 1);
@@ -153,7 +153,7 @@ try {
   await tp(q3.x + 5, q3.z + 3, -2.4); await t.until('window.__story.s.step === 2', 16000); await t.sleep(300);      // one steps up to it and puts it down
   check('board delivered: step 2 is the photo', (await state()).step === 2);
   check('the photo step brings the golden hour', await S('s.golden') === true);
-  check('the button says Prendre la photo', await t.run('!document.getElementById("story-act").hidden && document.querySelector("#story-act span").textContent') === 'Prendre la photo');
+  check('the button says Prendre la photo', await t.run('!document.getElementById("story-act").hidden && document.querySelector("#story-act span").textContent') === 'Take the photo');
   await t.shot('story-shots/play-photo.png');
   await press('KeyE'); await t.sleep(300);
   const s3 = await state();
@@ -177,7 +177,7 @@ try {
   check('the three paid errands paid, the four others did not', end.purse.rp === 225000 && end.purse.log.length === 3, 'Rp ' + end.purse.rp);
   check('seven of seven: free walk, gauges within 0..100', end.quest === null && end.done.length === 7 && end.gauges.every(g => g >= 0 && g <= 100), JSON.stringify([end.done.length, end.gauges]));
   check('the save is one life for all of Bali, and what belongs to the town', await t.run('(() => { const { v, towns } = JSON.parse(localStorage.getItem("mc-story-v2")); return v === 2 && Object.keys(towns).sort().join() === "Bali,Canggu" && !!towns.Bali.purse && !towns.Canggu.purse && towns.Canggu.done.length === 7; })()'));
-  check('HUD says free walk', await t.run('document.getElementById("story-quest").textContent') === 'Balade libre');
+  check('HUD says free walk', await t.run('document.getElementById("story-quest").textContent') === 'Free roam');
   await t.shot('story-shots/play-finished.png');
   await t.run('__story.save()');
   await t.goto(t.base + '');
@@ -187,7 +187,7 @@ try {
 
   // ---- reset button (two taps)
   await t.run('document.getElementById("story-reset").click()');
-  check('first tap asks to confirm', await t.run('document.getElementById("story-reset").textContent.trim()') === 'Sûr ?');
+  check('first tap asks to confirm', await t.run('document.getElementById("story-reset").textContent.trim()') === 'Sure?');
   await t.run('document.getElementById("story-reset").click()');
   const fresh = await state();
   check('second tap resets everything', fresh.quest === 'subak' && fresh.step === 0 && fresh.done.length === 0 && fresh.gauges.every(g => g === 50), JSON.stringify(fresh.gauges));

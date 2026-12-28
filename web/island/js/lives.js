@@ -25,38 +25,38 @@ const FAR = 130, STROLL = 1.2, JOG = 2.9;               // metres from the visit
 /// A spot one gets onto and off again: a seat, or a machine.
 const holds = spot => !!spot && !!(spot.seat || spot.gear);
 export const ACTS = {
-  idle: { pose: 'idle', free: 1, last: [6, 14], hour: [0.5, 0.5, 0.5], me: 'Rien, une petite pause', they: 'fait une pause' },
-  eat: { pose: 'eat', hold: 'hold_plate', free: 0.6, last: [24, 44], hour: [0.8, 0.8, 1.8], feeds: 1, me: 'Je mange, comme tu vois. Nasi campur', they: 'mange un nasi campur' },
-  drink: { pose: 'drink', hold: 'hold_glass', free: 0.9, last: [18, 34], hour: [0.8, 0.8, 1.2], me: 'Je bois quelque chose de frais', they: 'boit un jus' },
-  phone: { pose: 'phone', hold: 'hold_phone', free: 0.75, last: [12, 26], hour: [0.6, 0.4, 0.8], me: 'Je réponds à des messages. Trois personnes, même question', they: 'pianote sur son téléphone' },
-  sit: { pose: 'sit', free: 1, last: [20, 46], hour: [0.7, 0.9, 0.8], me: 'Je me repose les jambes', they: 'se repose, à l’ombre' },
-  shop: { pose: 'browse', free: 0.85, last: [12, 24], hour: [1.2, 0.7, 0.15], me: 'Je choisis des fruits. Je tâte, je sens, je repose', they: 'fait son marché' },
-  watch: { pose: 'idle', free: 1, last: [16, 36], hour: [0.7, 1.2, 0.6], me: 'Je regarde passer le monde', they: 'regarde passer le monde' },
-  round: { pose: 'idle', free: 0.9, last: [5, 11], hour: [1.6, 1.2, 0.5], me: 'Je fais le tour avec mon panier. Mangoustan ?', they: 'fait le tour du marché, le panier sur la tête' },
-  sea: { pose: 'idle', free: 0.95, last: [18, 40], hour: [0.9, 2.4, 0.4], me: 'Je regarde la mer. Elle change tout le temps', they: 'regarde la mer' },
-  photo: { pose: 'photo', hold: 'hold_phone', free: 0.6, last: [4, 8], hour: [0.5, 2, 0.3], me: 'Je prends une photo. La quinzième', they: 'prend des photos' },
-  pray: { pose: 'offer', free: 0, last: [12, 20], hour: [0.7, 1, 0.4], me: 'Je dépose une offrande', they: 'prie devant la porte' },
-  code: { pose: 'type', hold: 'hold_laptop', free: 0.7, last: [40, 80], hour: [2.2, 1.2, 1], me: 'Je corrige un bug. Il en reste toujours un', they: 'travaille sur son ordinateur' },
-  sing: { pose: 'sing', hold: 'hold_mic', free: 0.1, last: [40, 70], hour: [0.02, 0.6, 2.4], me: 'Je chante. Je finis le refrain et j’arrive', they: 'chante au micro' },
-  sweep: { pose: 'sweep', hold: 'hold_broom', free: 0.7, last: [18, 34], hour: [1, 0.8, 0.2], me: 'Je balaie. Les feuilles ont de l’avance', they: 'balaie' },
-  stretch: { pose: 'stretch', free: 0.7, last: [18, 32], hour: [1, 1.4, 0.2], me: 'Je m’étire avant que mon dos décide à ma place', they: 's’étire' },
-  jog: { pose: 'run', free: 0.1, last: [30, 50], hour: [0.8, 1.3, 0], me: 'Je cours ! Enfin, je courais', they: 'court sur le sable' },
-  fish: { pose: 'angle', hold: 'play_rod', free: 0.8, last: [50, 100], hour: [0.9, 1.6, 0.9], me: 'J’attends que ça morde. C’est le métier', they: 'pêche à la ligne' },
-  rest: { pose: 'rest', free: 0.8, last: [30, 60], hour: [0.8, 1, 0.1], me: 'Je fais la sieste. Enfin, je faisais', they: 'fait la sieste au bord de l’eau' },
-  tinker: { pose: 'crouch', free: 0.6, last: [14, 28], hour: [1, 0.7, 0.2], me: 'Je resserre une vis. Toujours la même', they: 'répare un scooter' },
-  work: { pose: 'work', free: 0.7, last: [20, 40], hour: [1.4, 1, 0.7], me: 'Je travaille', they: 'travaille' },
-  sell: { pose: 'idle', free: 1, last: [14, 30], hour: [1.4, 1.2, 1], me: 'Je tiens l’étal', they: 'tient son étal' },
-  serve: { pose: 'idle', free: 0.6, last: [2.5, 4], hour: [1.2, 1.2, 1.6], me: 'Je sers. Une table attend déjà', they: 'sert les tables' },
+  idle: { pose: 'idle', free: 1, last: [6, 14], hour: [0.5, 0.5, 0.5], me: 'Nothing, just a little break', they: 'is taking a break' },
+  eat: { pose: 'eat', hold: 'hold_plate', free: 0.6, last: [24, 44], hour: [0.8, 0.8, 1.8], feeds: 1, me: 'I’m eating, as you can see. Nasi campur', they: 'is eating a nasi campur' },
+  drink: { pose: 'drink', hold: 'hold_glass', free: 0.9, last: [18, 34], hour: [0.8, 0.8, 1.2], me: 'I’m having something cold', they: 'is drinking a juice' },
+  phone: { pose: 'phone', hold: 'hold_phone', free: 0.75, last: [12, 26], hour: [0.6, 0.4, 0.8], me: 'I’m answering messages. Three people, same question', they: 'is tapping on a phone' },
+  sit: { pose: 'sit', free: 1, last: [20, 46], hour: [0.7, 0.9, 0.8], me: 'I’m resting my legs', they: 'is resting in the shade' },
+  shop: { pose: 'browse', free: 0.85, last: [12, 24], hour: [1.2, 0.7, 0.15], me: 'I’m choosing fruit. I squeeze, I sniff, I put it back', they: 'is doing the shopping' },
+  watch: { pose: 'idle', free: 1, last: [16, 36], hour: [0.7, 1.2, 0.6], me: 'I’m watching people go by', they: 'is watching people go by' },
+  round: { pose: 'idle', free: 0.9, last: [5, 11], hour: [1.6, 1.2, 0.5], me: 'I’m doing my round with the basket. Mangosteen?', they: 'is going round the market, basket on the head' },
+  sea: { pose: 'idle', free: 0.95, last: [18, 40], hour: [0.9, 2.4, 0.4], me: 'I’m looking at the sea. It changes all the time', they: 'is looking at the sea' },
+  photo: { pose: 'photo', hold: 'hold_phone', free: 0.6, last: [4, 8], hour: [0.5, 2, 0.3], me: 'I’m taking a photo. The fifteenth', they: 'is taking photos' },
+  pray: { pose: 'offer', free: 0, last: [12, 20], hour: [0.7, 1, 0.4], me: 'I’m laying an offering', they: 'is praying at the door' },
+  code: { pose: 'type', hold: 'hold_laptop', free: 0.7, last: [40, 80], hour: [2.2, 1.2, 1], me: 'I’m fixing a bug. There’s always one left', they: 'is working on a laptop' },
+  sing: { pose: 'sing', hold: 'hold_mic', free: 0.1, last: [40, 70], hour: [0.02, 0.6, 2.4], me: 'I’m singing. Let me finish the chorus and I’m all yours', they: 'is singing at the microphone' },
+  sweep: { pose: 'sweep', hold: 'hold_broom', free: 0.7, last: [18, 34], hour: [1, 0.8, 0.2], me: 'I’m sweeping. The leaves are ahead of me', they: 'is sweeping' },
+  stretch: { pose: 'stretch', free: 0.7, last: [18, 32], hour: [1, 1.4, 0.2], me: 'I’m stretching before my back decides for me', they: 'is stretching' },
+  jog: { pose: 'run', free: 0.1, last: [30, 50], hour: [0.8, 1.3, 0], me: 'I’m running! Well, I was', they: 'is running on the sand' },
+  fish: { pose: 'angle', hold: 'play_rod', free: 0.8, last: [50, 100], hour: [0.9, 1.6, 0.9], me: 'I’m waiting for a bite. That’s the job', they: 'is fishing with a line' },
+  rest: { pose: 'rest', free: 0.8, last: [30, 60], hour: [0.8, 1, 0.1], me: 'I’m having a nap. Well, I was', they: 'is having a nap by the water' },
+  tinker: { pose: 'crouch', free: 0.6, last: [14, 28], hour: [1, 0.7, 0.2], me: 'I’m tightening a screw. Always the same one', they: 'is fixing a scooter' },
+  work: { pose: 'work', free: 0.7, last: [20, 40], hour: [1.4, 1, 0.7], me: 'I’m working', they: 'is working' },
+  sell: { pose: 'idle', free: 1, last: [14, 30], hour: [1.4, 1.2, 1], me: 'I’m minding the stall', they: 'is minding the stall' },
+  serve: { pose: 'idle', free: 0.6, last: [2.5, 4], hour: [1.2, 1.2, 1.6], me: 'I’m serving. A table is already waiting', they: 'is serving the tables' },
   // at the gym: `train` is the movement (training.js)
-  bench: { pose: 'sit', train: 'bench', free: 0.2, last: [44, 70], hour: [1, 1.4, 1.2], me: 'Je pousse, là. Attends la fin de la série', they: 'fait du développé couché' },
-  deadlift: { pose: 'idle', train: 'dead', free: 0.2, last: [40, 62], hour: [1, 1.4, 1.2], me: 'Je soulève. Le dos droit, toujours', they: 'soulève une barre' },
-  curl: { pose: 'idle', train: 'curl', free: 0.4, last: [36, 56], hour: [1, 1.2, 1.2], me: 'Les bras, pour la fin de séance', they: 'fait des haltères' },
-  pulldown: { pose: 'sit', train: 'pull', free: 0.2, last: [40, 60], hour: [1, 1.3, 1.1], me: 'Le tirage, pour le dos', they: 'tire la barre haute' },
-  legs: { pose: 'sit', train: 'legs', free: 0.3, last: [40, 60], hour: [1, 1.2, 1], me: 'Les cuisses. Demain, je descends les marches à reculons', they: 'travaille ses cuisses' },
-  crunch: { pose: 'sit', train: 'crunch', free: 0.3, last: [34, 50], hour: [1, 1.2, 0.9], me: 'Les abdos. Ne me fais pas rire', they: 'fait des relevés de buste' },
-  tread: { pose: 'idle', train: 'run', free: 0.2, last: [50, 90], hour: [1.2, 1.2, 1], me: 'Je cours sans avancer, c’est très philosophique', they: 'court sur le tapis' },
-  coach: { pose: 'idle', free: 0.9, last: [14, 28], hour: [1, 1.3, 1], me: 'Je regarde les dos. Surtout les dos', they: 'surveille les séries' },
-  chat: { pose: 'talk', free: 0.7, last: [16, 30], hour: [1, 1, 1.2], me: 'On discute', they: 'discute' },
+  bench: { pose: 'sit', train: 'bench', free: 0.2, last: [44, 70], hour: [1, 1.4, 1.2], me: 'I’m pushing here. Wait until the set is over', they: 'is bench-pressing' },
+  deadlift: { pose: 'idle', train: 'dead', free: 0.2, last: [40, 62], hour: [1, 1.4, 1.2], me: 'I’m lifting. Straight back, always', they: 'is lifting a bar' },
+  curl: { pose: 'idle', train: 'curl', free: 0.4, last: [36, 56], hour: [1, 1.2, 1.2], me: 'Arms, to finish the session', they: 'is working with dumbbells' },
+  pulldown: { pose: 'sit', train: 'pull', free: 0.2, last: [40, 60], hour: [1, 1.3, 1.1], me: 'Pull-downs, for the back', they: 'is pulling the high bar' },
+  legs: { pose: 'sit', train: 'legs', free: 0.3, last: [40, 60], hour: [1, 1.2, 1], me: 'Legs. Tomorrow I’ll be walking downstairs backwards', they: 'is working the legs' },
+  crunch: { pose: 'sit', train: 'crunch', free: 0.3, last: [34, 50], hour: [1, 1.2, 0.9], me: 'Abs. Don’t make me laugh', they: 'is doing sit-ups' },
+  tread: { pose: 'idle', train: 'run', free: 0.2, last: [50, 90], hour: [1.2, 1.2, 1], me: 'I’m running without getting anywhere, it’s very philosophical', they: 'is running on the treadmill' },
+  coach: { pose: 'idle', free: 0.9, last: [14, 28], hour: [1, 1.3, 1], me: 'I’m watching backs. Backs above all', they: 'is watching over the sets' },
+  chat: { pose: 'talk', free: 0.7, last: [16, 30], hour: [1, 1, 1.2], me: 'We’re talking', they: 'is chatting' },
 };
 const HOURS = ['day', 'golden', 'evening'];
 
@@ -418,8 +418,8 @@ export class Lives {
   notice(p, you, d) {
     const st = this.story, regard = st.bonds?.regard(p.id) ?? 0, a = ACTS[p.act], free = p.talk ? 0.4 : p.mode === 'go' ? (p.run ? 0.1 : p.plan?.act === 'serve' ? 0.4 : 0.8) : a.free;
     const fast = st.drive?.riding ? Math.abs(st.drive.riding.m?.v || 0) : 0, foot = st.drive?.riding ? 0 : st.speed || 0;
-    if (fast > 7 && d < 5) { this.startle(p, you, 'Hé ! Doucement !'); st.bonds?.touch(p.id, 'fast', p.soul.name); return; }
-    if (foot > 2.4 && d < 1.3 && Math.abs(bend(face(you, p.b) - st.heading)) < 0.9) { this.startle(p, you, ['Oups ! Pelan-pelan.', 'Hé, regarde devant toi !', 'Doucement !'][Math.floor(this.dice() * 3)]); st.bonds?.touch(p.id, 'bump', p.soul.name); return; }
+    if (fast > 7 && d < 5) { this.startle(p, you, 'Hey! Easy!'); st.bonds?.touch(p.id, 'fast', p.soul.name); return; }
+    if (foot > 2.4 && d < 1.3 && Math.abs(bend(face(you, p.b) - st.heading)) < 0.9) { this.startle(p, you, ['Oops! Pelan-pelan.', 'Hey, look where you’re going!', 'Easy!'][Math.floor(this.dice() * 3)]); st.bonds?.touch(p.id, 'bump', p.soul.name); return; }
     if (free <= 0 || st.talking || p.plan?.errand) return;
     if (d < 2.5 && foot < 0.4 && free > 0.35 && regard > -25) {                                  // someone stands there: they stop, and look up
       p.near = (p.near || 0) + 0.25;
@@ -467,7 +467,7 @@ export class Lives {
     const help = near.filter(p => !(p.seated > 0) && p.act !== 'pray' && !p.load && (this.story.bonds?.regard(p.id) ?? 0) > -30).sort((a, b) => b.soul.temper.warm - a.soul.temper.warm)[0];
     if (!help) return null;
     if (help.talk) help.talk.until = 0;
-    const you = this.you(), plan = { act: 'idle', spot: null, errand: () => { this.begin(help, 'idle', null); help.hold = 9; help.say(['Ça va ? Rien de cassé ?', 'Ne bouge pas trop vite. Ça va ?'][Math.floor(this.dice() * 2)], this.now * 1000, 4200); this.glance(help, you, 6); } };
+    const you = this.you(), plan = { act: 'idle', spot: null, errand: () => { this.begin(help, 'idle', null); help.hold = 9; help.say(['Are you all right? Nothing broken?', 'Don’t move too fast. Are you all right?'][Math.floor(this.dice() * 2)], this.now * 1000, 4200); this.glance(help, you, 6); } };
     help.mode = 'think'; help.plan = plan; help.spot = null; help.talk = null;
     this.paths.ask(help.b, { x: x + 0.9, z: z + 0.9 }, way => { if (help.plan !== plan) return; if (!way) { this.begin(help, 'idle', null); help.plan = null; return; } Object.assign(help, { mode: 'go', way, leg: 1, run: false, hurry: 1.6 }); });
     return help;
@@ -590,8 +590,8 @@ export class Lives {
   /// Where someone is and what they are at, in words, for those who are asked about them. On a beach, at a stall: at the stall.
   whereabouts(p) {
     const area = Object.values(this.life.haunts).filter(h => h.name && Math.hypot(h.x - p.b.x, h.z - p.b.z) < h.r).sort((a, b) => a.r - b.r)[0], walks = p.mode !== 'do' && p.plan?.act;
-    const told = p.talk ? `discute avec ${this.other(p).soul.name}` : p.spot?.they || ACTS[p.act].they;
-    return { place: area?.name || null, doing: walks ? 'marche par là' : told, me: this.now - p.since < 0.2 || walks ? 'Je passe, je vais un peu plus loin' : (p.spot?.acts.includes(p.act) && p.spot.me) || ACTS[p.act].me };
+    const told = p.talk ? `is talking with ${this.other(p).soul.name}` : p.spot?.they || ACTS[p.act].they;
+    return { place: area?.name || null, doing: walks ? 'is walking over there' : told, me: this.now - p.since < 0.2 || walks ? 'Just passing, I’m going a little further' : (p.spot?.acts.includes(p.act) && p.spot.me) || ACTS[p.act].me };
   }
 }
 /// What a thing that happens in the street does to the mood of those who see it; a fight more than the rest.

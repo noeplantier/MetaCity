@@ -7,7 +7,7 @@ import { WIDTH } from './traffic.js';
 export const OPEN = 'Bali';                              // the id of the country as a town, in the saves
 
 /// The marks of the island's map, by their number (tools/build_bali.mjs): what kind of place it is, and what it is called without a name of its own.
-export const MARKS = [null, ['temple', 'Temple'], ['warung', 'Warung'], ['marche', 'Marché'], ['boutique', 'Boutique'], ['chambre', 'Chambres d’hôtes'], ['banjar', 'École'], ['rue', 'Dispensaire'], ['argent', 'Distributeur'], ['rue', 'Pompe à essence'], ['falaise', 'Point de vue'], ['falaise', 'Sommet'], ['sport', 'Terrain de sport'], ['plage', 'Plage'], ['riziere', 'Grand arbre'], ['rue', 'Feux']];
+export const MARKS = [null, ['temple', 'Temple'], ['warung', 'Warung'], ['marche', 'Market'], ['boutique', 'Shop'], ['chambre', 'Guest rooms'], ['banjar', 'School'], ['rue', 'Clinic'], ['argent', 'Cash machine'], ['rue', 'Petrol station'], ['falaise', 'Viewpoint'], ['falaise', 'Summit'], ['sport', 'Sports field'], ['plage', 'Beach'], ['riziere', 'Big tree'], ['rue', 'Traffic lights']];
 const TOLD = [0, 3, 1, 3, 0, 0, 0, 0, 1, 1, 3, 3, 1, 3, 0, 0];       // how much each is worth telling of; 0: only a mark on the map
 
 /// What the sea and its beaches are like round the island: a point of the coast, and which of the shores below lies about it; the
@@ -82,7 +82,7 @@ export function countryside(land, g, geo) {
   const area = { minX: g.cx - 700, maxX: g.cx + 700, minZ: g.cz - 700, maxZ: g.cz + 700 }, inside = ([x, z]) => Math.abs(x - g.cx) < 690 && Math.abs(z - g.cz) < 690;
   const way = byRoad(geo.lanes, g.cx, g.cz), road = way?.d < 600 ? way : { x: g.cx, z: g.cz, dx: 0, dz: -1 }, by = way && road === way ? edgeOf(way, geo.pick) : road, houses = geo.pick.heights.length, busy = Math.min(1, houses / 9000), eye = Math.max(2, land.height(u));
   const places = geo.marks.filter(m => TOLD[m[2]] && inside(m)).sort((a, b) => TOLD[b[2]] * !!b[3] - TOLD[a[2]] * !!a[3]).slice(0, 14)
-    .map(([x, z, kind, name], i) => ({ id: 'm' + i, kind: MARKS[kind][0], name: name || MARKS[kind][1], x: +x.toFixed(1), z: +z.toFixed(1), interaction: 'visit', source: 'game', hours: null, shown: ['talk', 'phone', 'map'], haunt: { r: 14, name: 'par ici' } }));
+    .map(([x, z, kind, name], i) => ({ id: 'm' + i, kind: MARKS[kind][0], name: name || MARKS[kind][1], x: +x.toFixed(1), z: +z.toFixed(1), interaction: 'visit', source: 'game', hours: null, shown: ['talk', 'phone', 'map'], haunt: { r: 14, name: 'around here' } }));
   const lies = horizon(land, u, eye), shore = shoreAt(land, u, geo.sea, g.cx, g.cz);
   const city = {
     id: OPEN, name: beside, short: beside, area, start: { x: +by.x.toFixed(2), z: +by.z.toFixed(2), yaw: Math.atan2(road.dx, -road.dz) }, land: u[1] < BUKIT ? 'scrub' : 'rice',
@@ -91,6 +91,6 @@ export function countryside(land, g, geo) {
     population: { visitors: 0.1, kin: { warga: 24, keluarga: 16, tetua: 10, warung: 10, toko: 6 } },
     moments: { every: [120, 260], kinds: { reunion: 4, dispute: 2.4, party: 2.4, dancers: 0.4, nomads: 0, creators: 0.3, leavers: 0, brawl: 0 } },
   };
-  const sayings = { where: { text: 'Tu cherches quoi ? Le temple, le marché, la route ?', suggest: ['Où est le temple ?', 'Où est le marché ?'] }, price: 'Demande au warung, au bord de la route.', hungry: ['Il y a toujours un warung au bord de la route. Suis l’odeur du poulet grillé.'], eaten: 'Pas encore ? Arrête-toi au prochain warung.', advice: { day: ['Prends par les petites routes. On y va moins vite, on y voit davantage.'], golden: ['Va voir les rizières maintenant, tant que la lumière est basse.'], evening: ['Rentre par la grande route, elle est éclairée.'], dawn: ['Lève les yeux vers le volcan : au lever du jour, il n’a pas de nuages.'] } };
+  const sayings = { where: { text: 'What are you looking for? The temple, the market, the road?', suggest: ['Where is the temple?', 'Where is the market?'] }, price: 'Ask at the warung, by the road.', hungry: ['There’s always a warung by the road. Follow the smell of grilled chicken.'], eaten: 'Not yet? Stop at the next warung.', advice: { day: ['Take the small roads. You go slower, you see more.'], golden: ['Go and see the rice fields now, while the light is low.'], evening: ['Go home by the main road, it’s lit.'], dawn: ['Look up at the volcano: at daybreak it has no clouds.'] } };
   return assemble({ city, places: { places, errands: [], vehicles: {} }, people: { neighbours: [], regulars: [], extras: [], experts: {}, sayings }, scene: { clearings: [], sets: [], spots: [] }, quests: [] });
 }
