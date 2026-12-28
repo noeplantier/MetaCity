@@ -24,7 +24,7 @@ import { CROWNS, KIND_OF, PLANTS, Wild, ball, plant as growShape, shrunk } from 
 import { Drive, GRIP, TYPES, advance, footing, machine, outline, swell } from '../web/island/js/drive.js';
 import { ROOF, SILL, Wheels } from '../web/island/js/wheels.js';
 import { Bodies, CORE, GIRTH, part } from '../web/island/js/bodies.js';
-import { MASS as WEIGHT, box as boxOf, meet as meets } from '../web/island/js/impact.js';
+import { MASS as WEIGHT, SLIDE, box as boxOf, eases, meet as meets } from '../web/island/js/impact.js';
 import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/island/js/bicycle.js';
 import { SEA_PROPS } from '../web/island/js/seaware.js';
 import { SURF_PROPS } from '../web/island/js/surfware.js';
@@ -3348,4 +3348,9 @@ test('the surfers take the waves that are drawn: they wait, paddle, stand up on 
   assert.equal(crew.people.length, 7); assert.ok(n.chase > 12 && n.up >= n.chase * 0.8, JSON.stringify(n)); assert.ok(near > 0.8 && top > 0.6, `${near.toFixed(2)} m apart, ${top.toFixed(2)} m up`);
   assert.equal(crew.step(1 / 30, now + 40, [-30, 900], clock).length, 0, 'nobody is there to be seen'); assert.equal(crew.step(1 / 30, now + 4000, [-30, 200], clock, 'evening').length, 0, 'nor in the dark');
   assert.equal(checkSurf({ at: [1, 2], n: [1, 2, 3] }, { breaks: 60 }).length, 0); assert.equal(checkSurf({ at: [1, 2], n: [1, 2, 3] }, {}).length, 1); assert.equal(checkSurf({ at: [1], n: [1, 2, 3] }, { breaks: 60 }).length, 1); assert.deepEqual(checkSurf(null, null), []);
+});
+
+test('whoever is thrown goes as far on a slow machine as on a quick one', () => {
+  for (const dt of [1 / 120, 1 / 60, 1 / 30, 0.1, 0.4, 2]) { let left = SLIDE, far = 0; while (left > 0) { far += eases(left, dt); left -= dt; } assert.ok(Math.abs(far - SLIDE / 2) < 1e-9, `${dt}: ${far}`); }
+  assert.equal(eases(-0.1, 0.1), 0);
 });

@@ -5,7 +5,7 @@
 // a while, and goes on. On a scooter one comes off it; at a wheel the belt holds.
 // It costs health and nothing else: nobody dies, there is no blood, no guard comes, and nobody but the visitor is ever hurt.
 
-import { MASS, REST, closing, fallsClear, fallsTo, lasts, meet, pall, sweep, thrown, touch, weigh } from './impact.js';
+import { MASS, REST, SLIDE, closing, eases, fallsClear, fallsTo, lasts, meet, pall, sweep, thrown, touch, weigh } from './impact.js';
 import { stumble } from './falls.js';
 import { KINDS } from './traffic.js';
 import { TYPES } from './drive.js';
@@ -109,7 +109,7 @@ export class Accident {
     const st = this.story, { level, hurt, shock } = blow, side = level > 1 ? fallsClear(st.heading, px, pz, (x, z) => this.lies(st.s.x + x, st.s.z + z)) : fallsTo(st.heading, px, pz), far = thrown(blow), long = level > 1 ? lasts(level) : STUMBLE;
     this.count++; this.hurtAt = st.now; this.now = { since: st.now, level, hurt, long, px, pz, shock, fall: side };
     this.card = { title: TITLE[level], why, hurt, level, since: st.now, long: Math.max(1900, long) };
-    this.slide = { x: px * far * 2.6, z: pz * far * 2.6, left: 0.77 };        // it eases off to nothing: metres = speed * time / 2
+    this.slide = { x: px * far * 2.6, z: pz * far * 2.6, left: SLIDE };        // it eases off to nothing: metres = speed * time / 2
     st.keys.clear(); st.speed = 0; st.moving = false; st.running = false; st.acting = null;
     if (st.talking) st.close(); st.together?.enough();
     st.sound?.play('thud', 0, level > 1 ? 1 : 0.5);
@@ -133,8 +133,8 @@ export class Accident {
   pass(dt) {
     const st = this.story, n = this.now, t = st.now - n.since;
     if (this.slide) {
-      const q = this.slide, k = Math.max(0, q.left / 0.77); q.left -= dt;
-      if (q.left <= 0) this.slide = null; else if (!st.drive?.riding) st.slide(q.x * k * dt, q.z * k * dt);
+      const q = this.slide, k = eases(q.left, dt); q.left -= dt;
+      if (q.left <= 0) this.slide = null; else if (!st.drive?.riding) st.slide(q.x * k, q.z * k);
     }
     if (n.level > 2) this.colour(pall(t, n.belt ? { lie: 500, sit: 600 } : REST[3]));
     if (t >= n.long || n.level > 1 && !n.belt && !st.drunk.down) { this.end(); return true; }
