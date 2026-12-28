@@ -10,7 +10,7 @@
 
 import { between, bone, both, columns, cross, dot, hand, handAt, handOf, inHand, inverse, minus, mix, placed, plus, reach, turned, unit, unturned } from './arms.js';
 import { curled } from './fingers.js';
-import { LASTS, applause, bites, depth, fetched, gathering, serving, sips } from './gestures.js';
+import { LASTS, PASSES, applause, bites, depth, fetched, gathering, serving, sips } from './gestures.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
 const LEFT = 1, RIGHT = -1, UP = [0, 1, 0], AHEAD = [0, 0, 1], times = (v, k) => [v[0] * k, v[1] * k, v[2] * k];
@@ -218,6 +218,25 @@ export const PLANS = {
     if (at?.name) things.push(held ? { name: at.name, inside: plus(now, UP, -w.up * gone), bearing: (at.yaw || 0) - a.heading, scale: gone } : { name: at.name, world: at });
     return box;
   },
+  touch(c) {                                                           // `at`: the point of the world that is touched; `how`: a finger that presses, a palm laid on it, one that strokes `along` it, a grip round it
+    const { a, s } = c; if (!a.at) return null; const last = a.last ?? 1e9, k = ease(0.06, 0.5, s) - ease(last - 0.5, last - 0.04, s), side = a.left ? LEFT : RIGHT, spot = c.inside([a.at.x, a.at.y, a.at.z]), way = unit(minus(spot, placed(c.bones[1], [side * 0.19 * c.k, 1.38, 0]))), how = a.how || 'lay';
+    const one = side => {
+      const at = side === RIGHT || !a.both ? spot : plus(spot, [a.wide || 0.2, 0, 0]);
+      if (how === 'press') { const beat = Math.max(0, Math.sin(c.t * 5.6)) * (Math.sin(c.t * 0.9) > -0.5 ? 1 : 0), n = Math.floor(c.t * 5.6 / (2 * Math.PI)); return { ...handAt(palmed(unit([way[0] - side * 0.12, way[1] - 0.25, way[2]]), unit([0, -0.8, -0.35]), side), side, [side * c.tip[0], c.tip[1], c.tip[2]], plus(at, [0.03 * Math.sin(n * 2.4), 0.03 * (1 - beat), 0.025 * Math.cos(n * 1.7)])), g: GRIPS.point, k, how: { out: [0.8, -1, 0] } }; }
+      if (how === 'hold') { const hold = round(a.thick || 0.018), axis = a.axis || UP; return { ...round_(c, side, hold, axis, at, { start: 0.2 }), k }; }
+      if (how === 'shake' || how === 'pass') {                          // towards the other's hand: palm against palm, or a thing by its edge, which stays between the two while it goes over
+        const to = unit([spot[0], 0, spot[2]]), left = cross(UP, to), shut = ease(0.34, 0.5, s) - ease(last - 0.62, last - 0.46, s); if (how === 'shake') return { ...handAt(palmed(plus(to, UP, -0.12), left, side), side, FLAT.at(c.j, side), plus(at, left, -0.003)), g: mixed(GRIPS.open, GRIPS.fist, 0.46 * shut), k, how: { out: [0.7, -1, 0] } };
+        return { ...handAt(palmed(plus(to, UP, 0.1), unit(plus(UP, left, 0.7)), side), side, PINCH.at(c.j, side), plus(at, to, -0.045)), g: mixed(LOOSE, PINCH.g, a.hold ? 1 : shut * 0.6), k, how: { out: [0.7, -1, 0] } };
+      }
+      const n = a.normal || [0, 1, 0], stroke = how === 'stroke' ? Math.sin(c.t * 2.6) : 0, along = a.along ? unit(minus(c.inside([a.at.x + a.along[0], a.at.y, a.at.z + a.along[1]]), spot)) : AHEAD, by = plus(plus(at, along, 0.085 * stroke), n, 0.006 + 0.02 * Math.max(0, how === 'stroke' ? Math.cos(c.t * 2.6) : 0));
+      const point = unit(plus(way, n, -dot(way, n))); return { ...handAt(palmed(point, times(n, -1), side), side, FLAT.at(c.j, side), by), g: how === 'pat' ? GRIPS.open : FLAT.g, k, how: { out: [0.8, -0.9, -0.1] } };
+    };
+    return { left: a.both || a.left ? one(LEFT) : null, right: a.both || !a.left ? one(RIGHT) : null, things: a.thing ? [a.thing] : how === 'pass' && a.hold ? [{ name: a.hold, side: RIGHT, p: PINCH, hang: unit([spot[0], 0, spot[2]]), ahead: 0.045 * (1 - ease(0, 0.35, Math.abs(s - PASSES))), scale: 1 }] : [] };
+  },
+  cue(c) {                                                             // the stick lies between the thumb and the first finger of the one, and hangs in the other
+    const q = c.a.cue; if (!q) return null; const tip = c.inside(q.tip), butt = c.inside(q.butt), axis = unit(minus(tip, butt)), k = ease(0, 0.6, c.s), bridge = plus(tip, axis, -0.25), rest = [bridge[0], bridge[1] - 0.012, bridge[2]];
+    return { left: c.a.stands ? null : { ...handAt(palmed(unit([axis[0] - 0.25, 0, axis[2]]), [0, -1, 0], LEFT), LEFT, FLAT.at(c.j, LEFT), rest), g: mixed(GRIPS.open, GRIPS.keys, 0.5), k, how: { out: [0.6, -1, 0] } }, right: { ...round_(c, RIGHT, round(0.0142), axis, plus(butt, axis, 0.17), { start: 0.3 }), k }, things: [] };
+  },
   hand(c) {                                                            // something changes hands: both of them out with it, and back
     const { s, a } = c, out = ease(0, 0.5, s) - ease(0.75, 1.35, s), gives = a.gives, name = a.hold || 'parcel', w = FINDS[name] || FINDS.parcel, k = ease(0, 0.4, s) - ease(1.2, 1.6, s), there = gives ? s < 0.62 : s > 0.62, at = mix(placed(c.bones[1], [0, 1.02, 0.31]), [0, 1.12, 0.47], out), [l, r] = sides(c, at, w.two || 0.193, [0, -0.1, 1], k);
     return { left: l, right: r, things: there ? [{ name, inside: plus(at, UP, -w.up), scale: gives ? ease(0, 0.3, s) : ease(0.55, 0.7, s) - ease(1.3, 1.55, s) }] : [] };
@@ -367,7 +386,7 @@ export class Hands {
     const place = (t, scale) => {
       if (t.world) return { name: t.name, at: [t.world.x, t.world.y, t.world.z], yaw: t.world.yaw || 0, scale };
       let at, A;
-      if (t.side) { const h = of(t.side); at = inHand(h, t.side, t.p.at(c.j, t.side)); A = both(h.Q, t.R); if (t.lift) at = plus(at, A[1], -t.lift * scale); } else if (t.along) {
+      if (t.hang) { at = plus(inHand(of(t.side), t.side, t.p.at(c.j, t.side)), t.hang, t.ahead || 0); A = [cross(UP, t.hang), UP, t.hang]; } else if (t.side) { const h = of(t.side); at = inHand(h, t.side, t.p.at(c.j, t.side)); A = both(h.Q, t.R); if (t.lift) at = plus(at, A[1], -t.lift * scale); } else if (t.along) {
         const [low, high] = t.along, axis = unit(minus(high, low)), X = unit(plus([-1, 0, 0], axis, axis[0])); at = plus(low, axis, t.name === 'hold_broom' ? -Math.max(0, low[1] - c.floor) / Math.max(0.5, axis[1]) : -0.66); A = [X, axis, cross(X, axis)];
       } else { at = t.inside; const b = t.bearing || 0, l = t.tilt || 0, X = [-Math.cos(b) * Math.cos(l), Math.sin(l), -Math.sin(b) * Math.cos(l)], Z = unit(cross(X, UP)); A = [X, cross(Z, X), Z]; }
       const M = both(R, A), p = placed(root, at);

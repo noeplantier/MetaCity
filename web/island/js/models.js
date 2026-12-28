@@ -11,6 +11,7 @@ import { Field } from './field.js';
 import { Breakers } from './breakers.js';
 import { Limestone } from './limestone.js';
 import { Refined } from './refine.js';
+import { Signboards } from './signboards.js';
 import { footprint } from './obstacles.js';
 import { Rides } from './rides.js';
 import { LEFT } from './riding.js';
@@ -26,6 +27,7 @@ import { BOAT_PROPS, BOAT_WORDS } from './boatware.js';
 import { cleared } from './economy.js';
 import { BICYCLE } from './bicycle.js';
 import { GYM_WARE } from './gymware.js';
+import { POOL_PROPS } from './billiards.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
 const BONES = 16, ROWS = 96;             // joints a skeleton may have, skinned copies a frame
@@ -419,7 +421,7 @@ export class Stage {
     this.ready = false;
   }
 
-  static PARTS = ['wild', 'field', 'rock', 'breakers', 'refined'];
+  static PARTS = ['wild', 'field', 'rock', 'breakers', 'refined', 'boards'];
   /// The models a town's places will want, fetched while the town itself is still being made.
   static ahead(renderer, { base, props = [] }) { return (renderer.layer || new ModelLayer(renderer)).load(base, [...new Set([...props.map(p => p.model).filter(name => !LEFT[name]), ...ALWAYS])]); }
   /// One of the parts that go with the ground: the trees near by, the grass and the streets, the waves, the small things close up.
@@ -431,6 +433,7 @@ export class Stage {
       rock: () => (this.world.rock?.length ? new Limestone(r, this.world.rock) : null),
       breakers: () => this.world.coast?.breaks ? new Breakers(r, this.world.coast) : null,
       refined: () => new Refined(r, this.world.things, this.world.wares),
+      boards: () => (this.world.boards?.names.length ? new Signboards(r, this.world.boards, this.world.clearances) : null),
     })[part]() || undefined;
   }
 
@@ -464,7 +467,7 @@ export class Stage {
     const list = []; let since = performance.now();
     const register = (name, make) => list.push([name, make]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) register(name, make);
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE })) register(name, make);
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE, ...POOL_PROPS })) register(name, make);
     const used = new Set([...this.spec.props.map(p => p.model), ...needs, ...(this.spec.surf ? ['surfboard', 'surfboard_far'] : [])]);
     for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS, ...BOAT_PROPS, ...SURF_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
     for (const name of used) { const [what, words] = name.split(':'); const make = WRITTEN[what] || BOAT_WORDS[what]; if (words && make) register(name, () => make(words)); }

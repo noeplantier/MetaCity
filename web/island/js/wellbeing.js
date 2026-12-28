@@ -3,6 +3,7 @@
 // heaves, air that shimmers in the heat, and, over days of training or feasting, another figure. Also the pause one takes
 // on a bench or on the ground, the night's sleep, and the page “Your body”.
 
+import { labour } from './slopes.js';
 import { FRAMES, LOW, ceiling, condition, dayOf, eat, figures, frameOf, gaitOf, heatOf, live, needs, shapeOf, sleep, vitals, wound } from './vitals.js';
 import { placed, stance } from './training.js';
 import { button, esc } from './drawer.js';
@@ -50,7 +51,7 @@ export class Wellbeing {
     const st = this.story, s = this.s, f = this.f, gym = st.city.gym, ride = !!st.drive?.riding || st.city.aboard;
     if (this.night) return this.sleeping();
     const seated = this.pause ? 1 : st.city.table.now || ride || st.play.now?.id === 'sit' ? 1 : gym.resting, lying = seated === 2;
-    const fast = this.pause && this.pause.f >= 1 ? HASTE : 1, how = { speed: st.moving && !ride ? st.speed : 0, running: !ride && st.moving && st.speed > 3, effort: gym.effort || 0, rest: lying ? 2 : seated ? 1 : 0, sky: st.hour || st.sky, shade: this.shade, drunk: st.drunk.b };
+    const fast = this.pause && this.pause.f >= 1 ? HASTE : 1, how = { speed: st.moving && !ride ? st.speed : 0, running: !ride && st.moving && st.speed > 3, effort: gym.effort || (st.moving && !ride ? labour(st.hill || 0, st.speed) : 0), rest: lying ? 2 : seated ? 1 : 0, sky: st.hour || st.sky, shade: this.shade, drunk: st.drunk.b };
     live(s, f, dt * fast, how);
     if (fast > 1) s.slept += dt * (fast - 1);
     if (this.pause) this.sitting(dt);

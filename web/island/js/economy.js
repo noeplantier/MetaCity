@@ -338,7 +338,7 @@ export class Bazaar {
     if (!eco.pay(ask, n.name, 'pay', GOODS[id].name)) return this.short(n, ask);
     const back = eco.change(ask, given);
     eco.put(id);
-    this.story.bonds?.touch(n.id, 'buy', n.name);
+    this.story.bonds?.touch(n.id, 'buy', n.name); this.story.handover?.begin(n, { gives: 'hold_note', gets: 'hold_bag' });
     this.deals.delete(n.id + ':' + id);
     this.after();
     this.story.toast(back ? `You hand over ${rp(given)}, you get ${rp(back)} back` : `Paid ${rp(ask)}, exact change`, 3600);
@@ -384,13 +384,13 @@ export class Bazaar {
   mend(n, asks, what, done) {
     const cost = round(asks), poor = cost > this.eco.balance;
     return { text: `${what ? what + '. ' : ''}Aduh, what happened? ${poor ? `That’s ${rp(cost)} of parts, and you don’t have it. Come back when you do.` : `I have the parts. ${rp(cost)}, and it’s like new.`}`,
-      choices: [...(poor ? [] : [{ label: `Repair it, ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'vehicle', 'Repair')) { done(); this.after(); } return null; } }]), { label: 'It still runs', go: () => null }] };
+      choices: [...(poor ? [] : [{ label: `Repair it, ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'vehicle', 'Repair')) { done(); this.after(); this.story.handover?.begin(n, { gives: 'hold_note' }); } return null; } }]), { label: 'It still runs', go: () => null }] };
   }
 
   fuel(n, litres, fill) {
     const cost = round(litres * 12000), poor = cost > this.eco.balance;
     return { text: poor ? `A full tank would be ${rp(cost)}. You don’t have that? Take a litre, you’ll owe me a smile.` : `${litres.toFixed(1)} litres short: ${rp(cost)} for a full tank.`,
-      choices: [poor ? { label: 'Thanks for the litre', go: () => { fill(1); return null; } } : { label: `Pay ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'fuel', 'Fill it up')) { fill(litres); this.after(); } return null; } }, { label: 'No, thanks', go: () => null }] };
+      choices: [poor ? { label: 'Thanks for the litre', go: () => { fill(1); return null; } } : { label: `Pay ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'fuel', 'Fill it up')) { fill(litres); this.after(); this.story.handover?.begin(n, { gives: 'hold_note' }); } return null; } }, { label: 'No, thanks', go: () => null }] };
   }
 
   // ------------------------------------------------------------------------------ the cash machine
@@ -417,14 +417,19 @@ export class Bazaar {
     if (!this.eco.hold(id)) return;
     if (g.alcohol) { this.story.drunk.sip(id, g, this.eco); return; }
     if (n) {
-      this.eco.put(id, -1);
+      this.eco.put(id, -1); s.handover?.begin(n, { gives: 'hold_bag' });
       if (!this.deed('share', n.id, `${g.name} for ${n.name}`)) s.toast(`${g.name} for ${n.name}. Terima kasih!`, 2600);
-    } else if (g.kind === 'thing') { s.toast('Keep it for someone who surfs.', 2600); return; } else {
-      this.eco.put(id, -1);
-      s.drunk.eat(g.kind); s.body.feed(id);
-      s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
-      s.toast(g.kind === 'drink' ? `${g.name}: nice and cold.` : `${g.name}: enak!`, 2600);
-    }
+    } else if (g.kind === 'thing') { s.toast('Keep it for someone who surfs.', 2600); return; } else { this.taste(id); return; }
+    this.after();
+  }
+
+  /// Eats or drinks one thing out of the bag, whoever stands near.
+  taste(id) {
+    const s = this.story, g = GOODS[id]; if (!this.eco.hold(id)) return;
+    if (g.alcohol) { s.drunk.sip(id, g, this.eco); return; }
+    this.eco.put(id, -1); s.drunk.eat(g.kind); s.body.feed(id);
+    s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
+    s.toast(g.kind === 'drink' ? `${g.name}: nice and cold.` : `${g.name}: enak!`, 2600);
     this.after();
   }
 

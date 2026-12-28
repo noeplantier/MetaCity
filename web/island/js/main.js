@@ -9,7 +9,7 @@ import { Journey } from './journey.js';
 import { decked } from './brink.js';
 import { Making, heightOf, sheerFrom, trafficOf } from './making.js';
 import { reserved } from './disorder.js';
-import { STROKES } from './streetware.js';
+import { FRONTS } from './signart.js';
 import { SAVE_KEY } from './story-data.js';
 import { lengthen } from './coast.js';
 import { hire } from './tailor.js';
@@ -22,7 +22,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-71';                            // the same name as in sw.js
+const CACHE = 'island-72';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -144,7 +144,7 @@ async function village(city, district, rest, tell = () => {}, arriving = true) {
   if (arriving) welcome(its, store.get, TIER.name === 'mobile', !story);        // whom one will see first, and what
   things.then(({ Stage }) => Stage.ahead(renderer, its.scene)).catch(() => {});
   const anchor = meta.anchor || its.anchor, frame = land.frame(land.at(...anchor), anchor[0]), look = getLookProfile(city.id, district.id), round = { ...await land.around(frame, its.area), ...(bare ? { level: true, laid: its.laid } : { town: buffer.slice(0) }) }, { ox, oy, kx, kz, tiles, area } = round;
-  const plan = { plan: its.plan, keep: reserved(its), letters: STROKES, area: its.area, land: its.land, levels: its.scene.levels, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
+  const plan = { plan: its.plan, keep: reserved(its), fronts: FRONTS, area: its.area, land: its.land, levels: its.scene.levels, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
   if (its.coast?.line) its.coast = { ...its.coast, line: lengthen(its.coast.line, round.coast, frame.to, round.cz - round.hd - round.far - 200, round.cz + round.hd + round.far + 200) };       // its measured shore, and that of the country on both sides
   const [geo, country] = bare ? [await build(null, city.id, [], look, plan, round), null] : await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
   if (bare) { const { minX, maxX, minZ, maxZ } = its.area; geo.sunlit = { ...geo.bounds, minX: minX - 350, maxX: maxX + 350, minZ: minZ - 350, maxZ: maxZ + 350 }; }
@@ -382,6 +382,8 @@ const storyWorld = {
   renderer: () => renderer,
   get traffic() { return traffic; },
   get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
+  get boards() { return current.geo.boards; },                // the signs, lists and full shelves of the shops (shops.js, signboards.js)
+  get rooms() { return current.geo.rooms || []; },            // the shops one may walk into
   get wares() { return current.geo.wares; },                  // what lies about in the streets, by name (disorder.js)
   get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
   get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]

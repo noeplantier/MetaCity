@@ -7,6 +7,7 @@
 // scooters that pull in at a stall and set off again.
 // All of it is a typical street, not a survey, and nobody in it is anyone real.
 
+import { beat } from './moves.js';
 import { chance } from './disorder.js';
 import { KINDS, WIDTH } from './traffic.js';
 import { WARDROBE } from './crowd.js';
@@ -23,7 +24,7 @@ import { Tides } from './tides.js';
 ///   evening               how many people on foot there are once it is dark, against the day: 1 as many, 0.5 half
 export const LIVING = { dogs: 0, sellers: 0, stools: 0, benches: 0, talkers: 0, riders: 0, attendants: 0, workers: 0, walkers: 0, crossings: 0, calls: 0, evening: 1 };
 /// The heights one sits at: a stool, a bench of bamboo, the seat of a scooter.
-const STOOL = 0.45, BENCH = 0.45, SADDLE = 0.76;
+const STOOL = 0.45, SOFA = 0.42, BENCH = 0.45, SADDLE = 0.76;
 const SCOOTER = KINDS.indexOf('scooter'), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ------------------------------------------------------------------------------------------------ where they may be
@@ -94,6 +95,23 @@ export function places(rules, kit, rows, wares, ways) {
   return { posts, stops, dogs };
 }
 
+/// Who comes to the places of the evening: a floor full of people before whoever plays, friends on the sofas of the karaoke,
+/// two or three round a billiard table. `hours`: from when to when, by the player's own clock.
+export function guests({ at: [cx, cz, ux, uz, hl, hw], kind, plays }, say = LIVING) {
+  const at = (u, v) => [cx + ux * u - uz * v, cz + uz * u + ux * v], inward = Math.atan2(uz, ux), out = [], one = (u, v, h, more) => { const [x, z] = at(u, v); return { x, z, h, ...more }; }, own = i => chance(cx + i * 3.7, cz - i * 1.9, 143);
+  if (kind === 'club' && plays?.[0]) {
+    const [, px, pz] = plays[0], floor = []; for (let i = 0; i < 60 && floor.length < 9; i++) { const u = -hl * 0.36 + own(i) * hl * 1.18, v = -hw + 2.1 + own(i + 70) * (2 * hw - 3.1), p = one(u, v, inward + (own(i + 140) - 0.5) * 2.2, { act: 'party' }); if (Math.hypot(p.x - px, p.z - pz) > 0.95 && floor.every(q => Math.hypot(q.x - p.x, q.z - p.z) > 0.92)) floor.push(p); }
+    for (const p of floor) out.push({ kind: 'party', x: p.x, z: p.z, people: [p], hours: [20, 4] });
+  } else if (kind === 'karaoke') {
+    for (const e of [-1, 1]) { const v = Math.min(hw - 1.2, -hw + 0.12 + Math.min(2 * hw * 0.42, 1.9)), people = [-0.42, 0.42].filter((k, i) => own(e * 5 + i + 20) < 0.85).map((k, i) => one(e * (hl - 0.62), v + k, Math.atan2(-e * ux, e * uz), { seat: SOFA, act: 'crowd' })); if (people.length) out.push({ kind: 'crowd', x: people[0].x, z: people[0].z, people, hours: [16, 2] }); }
+  } else if (kind === 'biliar') for (const [what, , , , ax, az] of plays || []) {
+    if (what !== 'pool' || chance(ax, az, 144) > 0.55) continue; const du = (ax - cx) * ux + (az - cz) * uz, dv = (az - cz) * ux - (ax - cx) * uz, people = [[0.95, -0.9], [1.0, 0.3]].map(([a, b], i) => one(du + a, dv + b, Math.atan2(-ux, uz) + (i ? 0.5 : -0.5), { act: 'crowd' })); out.push({ kind: 'crowd', x: people[0].x, z: people[0].z, people, hours: [11, 1] });
+  }
+  return say.stools ? out : [];
+}
+/// Whether something that goes on from one hour to another does so at `h`, past midnight too.
+export const during = ([from, to], h) => (from <= to ? h >= from && h < to : h >= from || h < to);
+
 /// The shops one may walk into (shops.js: shopHouse), as posts: who keeps each, and who sits at its tables.
 export function keepers(rooms, rules) {
   const say = { ...LIVING, ...rules }, posts = [];
@@ -104,6 +122,7 @@ export function keepers(rooms, rules) {
       if (people.length) posts.push({ kind: 'table', x: seats[i][0], z: seats[i][1], people });
     }
   }
+  for (const room of rooms) posts.push(...guests(room, say));
   return posts;
 }
 
@@ -118,6 +137,8 @@ const DOES = {
   rider: [[6, 'phone', 'hold_phone'], [2, 'idle'], [1, 'drink', 'hold_bottle']],
   minder: [[5, 'idle'], [2, 'phone', 'hold_phone'], [1, 'drink', 'hold_bottle']],
   chat: [[7, 'talk'], [1, 'phone', 'hold_phone']],
+  party: [[14, 'dance'], [2, 'cheer'], [2, 'drink', 'hold_glass'], [1, 'photo', 'hold_phone']],
+  crowd: [[6, 'talk'], [3, 'drink', 'hold_glass'], [2, 'clap'], [1, 'phone', 'hold_phone']],
   dig: [[6, 'dig', 'hold_spade'], [1, 'idle'], [1, 'drink', 'hold_bottle']],
   lay: [[5, 'crouch'], [2, 'squat'], [1, 'idle']],
 };
@@ -125,7 +146,7 @@ const TRADES = {
   rider: { id: 'kurir', local: true, tone: { skin: 'medium', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: '#c98a2b', bottomKind: 'trousers', bottom: '#2f3844', accent: '#5b2a4e', gear: 'helmet', tall: 0.98 } },
   minder: { id: 'jukir', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#2a211c', topKind: 'shirt', top: '#d8662c', bottomKind: 'trousers', bottom: '#3c3f44', accent: '#e8d44c', gear: 'cap', tall: 0.95, beard: 'stubble' } },
 };
-const PAIRS = new Set(['table', 'bench', 'chat']);
+const PAIRS = new Set(['table', 'bench', 'chat', 'crowd']);
 /// What those who are at work say of it (souls.js: `what` they are to someone who does not know them, their job, what they do).
 const WORDS = {
   seller: [{ what: 'the person who minds the stall', job: 'street vendor', does: 'I’ve been at the stall since five. Coffee first, change after.', likes: ['cuisine'] }, { what: 'the person behind the counter', job: 'snack seller', does: 'Fritters in the morning, ice in the afternoon. In the evening the leftovers are for the neighbours.', likes: ['marche'] }, { what: 'the person serving here', job: 'street cook', does: 'Rice, sambal, egg. Three things, but the same every day, and that’s the job.', likes: ['cuisine'] }],
@@ -140,6 +161,11 @@ const TRADE = {
   warung: [{ what: 'the person who runs the warung', job: 'neighbourhood kitchen', does: 'Everything in the glass case was cooked this morning. By tonight it will be gone.', likes: ['cuisine'] }, { what: 'the person who runs the warung', job: 'neighbourhood kitchen', does: 'Rice, vegetables, sambal. You point, I serve, we count afterwards.', likes: ['cuisine'] }],
   minimart: [{ what: 'the person at the till', job: 'minimarket till', does: 'Water, batteries, flip-flops. When it rains I sell twenty ponchos in ten minutes.', likes: ['marche'] }],
   ruko: [{ what: 'the person from the shop', job: 'local shop', does: 'We open when the street wakes up and close when it yawns.', likes: ['marche'] }, { what: 'the person from the shop', job: 'local shop', does: 'The shop is small, but I know where everything is. Almost everything.', likes: ['marche'] }],
+  resto: [{ what: 'the person who runs the restaurant', job: 'restaurant', does: 'The fish came off the boat at six. By nine it will be a memory and a bill.', likes: ['cuisine'] }, { what: 'the person who runs the restaurant', job: 'restaurant', does: 'I cook the way my aunt did. She would still find something to say about it.', likes: ['cuisine'] }],
+  spa: [{ what: 'the person from the spa', job: 'massage', does: 'Shoulders are where people keep their work. I ask them to leave it at the door, with the shoes.', likes: ['travail'] }, { what: 'the person from the spa', job: 'massage', does: 'Coconut oil, an hour, no telephone. The telephone is the difficult part.', likes: ['travail'] }],
+  karaoke: [{ what: 'the person at the desk', job: 'karaoke', does: 'Everybody says they don’t sing. Then I can’t get the microphone back.', likes: ['musique'] }, { what: 'the person at the desk', job: 'karaoke', does: 'We have four thousand songs. People ask for the same nine.', likes: ['musique'] }],
+  biliar: [{ what: 'the person who keeps the tables', job: 'billiard hall', does: 'I brush the cloth every evening. By midnight I know who is in love: they stop looking at the balls.', likes: ['village'] }, { what: 'the person who keeps the tables', job: 'billiard hall', does: 'The table on the left runs a little to the wall. The regulars know. You didn’t hear it from me.', likes: ['village'] }],
+  club: [{ what: 'the person behind the bar', job: 'bar', does: 'Before ten it’s a room with lights. After ten it’s the only place in the street.', likes: ['musique'] }, { what: 'the person behind the bar', job: 'bar', does: 'I pour water for anyone who asks, and for a few who don’t.', likes: ['musique'] }],
   LAUNDRY: [{ what: 'the person from the laundry', job: 'laundry', does: 'We weigh it by the kilo and give it back the next day. The single socks wait in the box.', likes: ['travail'] }],
   BENGKEL: [{ what: 'the person from the garage', job: 'repairs', does: 'Tyres, brakes, chains. The salt from the sea keeps me in work all year.', likes: ['scooter'] }],
   'SEWA MOTOR': [{ what: 'the person who rents out scooters', job: 'scooter rental', does: 'I rent out scooters. First I show you where the brakes are, then I give you the key.', likes: ['scooter'] }],
@@ -179,8 +205,9 @@ export class Streetlife {
     this.now = now / 1000;
     if (this.now > this.next.look) {
       this.next.look = this.now + 0.6; const d = p => Math.hypot(p.x - visitor[0], p.z - visitor[1]);
-      const near = this.posts.map(p => [d(p), p]).filter(([m]) => m < 78).sort((a, b) => a[0] - b[0]); this.about = []; let n = 0;
-      for (const [, post] of near) { if (n >= most) break; post.people.forEach((h, i) => { const key = post.x + ':' + post.z + ':' + i; if (!this.people.has(key)) this.people.set(key, this.hire(post, i)); this.about.push(this.people.get(key)); n++; }); }
+      const hour = this.tides.clock().getHours(), late = this.story.sky === 'evening', near = this.posts.map(p => [d(p), p]).filter(([m, p]) => m < 78 && (!p.hours || late || during(p.hours, hour))).sort((a, b) => a[0] - b[0]); this.about = []; let n = 0;
+      const kept = near.filter(([m, p]) => m < 26 && (p.kind === 'seller' || p.kind === 'keeper')).slice(0, 2);       // however many eat there, somebody keeps the stall
+      for (const [, post] of new Set([...kept, ...near])) { if (n >= most) break; post.people.forEach((h, i) => { const key = post.x + ':' + post.z + ':' + i; if (!this.people.has(key)) this.people.set(key, this.hire(post, i)); this.about.push(this.people.get(key)); n++; }); }
       for (const [key, p] of this.people) if (d(p.home) > 160) this.people.delete(key);
     }
     this.traffic(dt, visitor, most);
@@ -197,6 +224,7 @@ export class Streetlife {
       if (talked) { state = speaking ? 'talk' : 'listen'; more.hold = null; more.gaze = you; }
       else if (state === 'idle' && Math.hypot(at.x - you.x, at.z - you.z) < 5) more.gaze = you;
       if (home.seat && state === 'idle') state = 'sit';
+      if (state === 'dance') { more.dance = p.dance ||= p.seed % 3 ? 'club' : 'groove'; p.phase = beat(p.dance, now / 1000) + (p.seed % 7 < 5 ? 0 : 0.5); more.smile = 0.7; }
       const want = !home.seat && talked ? Math.atan2(you.x - at.x, -(you.z - at.z)) : home.h; at.heading += clamp(wrap(want - at.heading), -3 * dt, 3 * dt);
       p.state = state; p.seen = now; out.push(p);
     }

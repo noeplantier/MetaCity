@@ -289,11 +289,11 @@ export class Refined {
     const gl = this.renderer.gl;
     gl.uniform1i(program.at('uProps'), 2);
     gl.uniform3f(program.at('uLodAt'), 0, 0, 0);
-    for (const t of this.things.values()) {
+    for (const [name, t] of this.things) {                    // `away`: { name, x, z } of the one put away for now
       if (!t.near.length || !t.vao || (!stats && !t.reach)) continue;
       const data = [];
       for (const k of t.near) {
-        const x = t.list[k], y = t.list[k + 1] + 1.5, z = t.list[k + 2], r = 4 + t.list[k + 3] * 0.6;
+        const x = t.list[k], y = t.list[k + 1] + 1.5, z = t.list[k + 2], r = 4 + t.list[k + 3] * 0.6; if (this.away && this.away.name === name && Math.hypot(x - this.away.x, z - this.away.z) < 0.6) continue;
         if (t.reach && eye) {                                 // it comes up out of nothing over its last few metres, rather than all at once
           const up = Math.min(1, (t.reach - Math.hypot(x - eye[0], z - eye[2])) / (t.reach * 0.14));
           if (up > 0 && (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2])))) for (let c = 0; c < 7; c++) data.push(c === 5 || c === 3 && up < 1 ? t.list[k + c] * up : t.list[k + c]);
