@@ -101,7 +101,7 @@ export class Together {
     st.heading = Math.atan2(near.x - st.s.x, -(near.z - st.s.z)); st.act?.('greet', null); if (!st.uproar.soothe()) st.toast?.('They need a moment.', 2200); if (st.lives?.people.some(p => p.id === near.id)) st.bonds?.touch(near.id, 'sorry');
   }
 
-  wave(p) { const st = this.story; if (p) st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)); st.waveUntil = st.now + 1400; const live = p && st.folk.person(p).live; if (live) { live.wave = st.now / 1000; st.bonds?.touch(live.id, 'greet', live.soul.name); } }
+  wave(p) { const st = this.story; if (!p) st.fauna?.beckon?.(); if (p) st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)); st.waveUntil = st.now + 1400; const live = p && st.folk.person(p).live; if (live) { live.wave = st.now / 1000; st.bonds?.touch(live.id, 'greet', live.soul.name); } }
 
   /// One's hand held out: they take it, unless they are cross with one.
   shake(p) {

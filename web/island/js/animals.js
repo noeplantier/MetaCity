@@ -82,6 +82,12 @@ export class Fauna {
     return busy;
   }
 
+  /// Something happens at (x, z) that whoever has ears notices: a crash, a fight, a horn, the drums (instinct.js).
+  hear(kind, x, z) { for (const a of this.list) { const who = this.minds(a); if (who) who.hear(a, kind, x, z, Math.hypot(a.x - x, a.z - z)); else if (a.kind === 'chicken' && kind !== 'drums' && Math.hypot(a.x - x, a.z - z) < 9) { a.fled = 1.6; a.goal = null; a.heading = Math.atan2(a.x - x, -(a.z - z)); } } }
+  /// The visitor waves: the two nearest take it as meant for them.
+  beckon() { const { x, z } = this.story.s, d = a => Math.hypot(a.x - x, a.z - z); this.list.filter(a => this.minds(a) && d(a) < 10).sort((a, b) => d(a) - d(b)).slice(0, 2).forEach(a => this.minds(a).beckon(a, d(a))); }
+  minds(a) { return { dog: this.dogs, cat: this.cats, monkey: this.apes }[a.kind] || null; }
+
   /// A ground animal: rests, picks a spot near home, walks there, steps aside from the visitor.
   walk(a, dt, near, now = 0) {
     const s = this.story, tame = a.kind === 'dog' || a.kind === 'cat';
@@ -242,10 +248,22 @@ export class Soundscape {
     if (name === 'ring') for (const at of [0, 110]) setTimeout(() => this.ctx && this.tone(2794, 0.4, 0.018, 'sine'), at);         // a bicycle's bell
     if (name === 'horn') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(430, 0.12, 0.05, 'square'), at);
     if (name === 'bark') { this.tone(freq * 1.5, 0.15, 0.10 * level, 'sawtooth', 0.42); this.tone(freq * 0.8, 0.13, 0.09 * level, 'square', 0.5); }
+    if (name === 'whine') { const f = 760 * (freq || 1); this.tone(f, 0.34, 0.020 * level, 'sine', 1.35); setTimeout(() => this.ctx && this.tone(f * 1.32, 0.42, 0.017 * level, 'sine', 0.62), 260); }
+    if (name === 'growl') { for (let i = 0; i < 13; i++) setTimeout(() => this.ctx && this.tone(78 * (freq || 1) + 9 * (i % 3), 0.07, 0.045 * level, 'sawtooth', 0.86), i * 62); this.rush(300, 0.8, 0.03 * level, 0.7); }
+    if (name === 'yip') for (const at of [0, 210]) setTimeout(() => this.ctx && this.tone(680 * (freq || 1), 0.09, 0.05 * level, 'sawtooth', 0.7), at);
+    if (name === 'howl') { const f = 340 * (freq || 1); this.tone(f, 0.7, 0.032 * level, 'triangle', 1.45); setTimeout(() => this.ctx && this.tone(f * 1.45, 1.5, 0.036 * level, 'triangle', 0.86), 480); }
+    if (name === 'pant') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.rush(1500 - 500 * (i % 2), 0.12, 0.020 * level, 0.8), i * 190);
+    if (name === 'coo') { const f = 520 * (freq || 1); this.tone(f, 0.26, 0.03 * level, 'triangle', 1.42); }
+    if (name === 'chatter') for (let i = 0; i < 7; i++) setTimeout(() => this.ctx && this.tone((880 + 190 * (i % 2)) * (freq || 1), 0.05, 0.030 * level, 'square', 0.72), i * 78);
+    if (name === 'screech') { const f = 1450 * (freq || 1); this.tone(f, 0.3, 0.034 * level, 'sawtooth', 1.3); setTimeout(() => this.ctx && this.tone(f * 1.2, 0.34, 0.03 * level, 'sawtooth', 0.6), 230); }
     if (name === 'whistle') for (const at of [0, 260]) setTimeout(() => this.ctx && this.tone(2350, 0.16, 0.022, 'triangle', 1.12), at);
     if (name === 'glass') { this.rush(6200, 0.35, 0.10 * level, 0.6); for (let i = 0; i < 5 + 9 * level; i++) setTimeout(() => this.ctx && this.tone(rand(2600, 6400), 0.16, 0.014 * level, 'triangle', 0.9), rand(0, 520)); }
     if (name === 'crunch') { this.rush(620, 0.28, 0.22 * level, 0.5); this.rush(2400, 0.16, 0.08 * level, 0.7); this.tone(82, 0.22, 0.16 * level, 'sine', 0.5); }
     if (name === 'thud') { this.tone(120, 0.12, 0.10 * level, 'sine', 0.5); this.tone(340, 0.05, 0.03 * level, 'triangle', 0.4); }
+    if (name === 'creak') { for (const [at, f, l] of [[0, 210, 0.16], [90, 262, 0.13], [210, 236, 0.2], [400, 300, 0.12]]) setTimeout(() => this.ctx && this.tone(f, l, 0.012 * level, 'sawtooth', 1.22), at); this.rush(420, 0.7, 0.03 * level, 0.6); }          // wood on its hinges
+    if (name === 'swing') { this.rush(700, 0.5, 0.035 * level, 0.6); this.tone(980, 0.03, 0.014 * level, 'square', 0.8); }
+    if (name === 'latch') { this.tone(150, 0.1, 0.075 * level, 'sine', 0.55); this.tone(1650, 0.028, 0.02 * level, 'square', 0.7); }
+    if (name === 'knock') { this.tone(196, 0.075, 0.12 * level, 'sine', 0.62); this.tone(610, 0.03, 0.035 * level, 'triangle', 0.6); }
     if (name === 'drum') this.tone(96, 0.2, 0.085 * level, 'sine', 0.55);
     if (name === 'clap') { this.tone(1150, 0.05, 0.016 * level, 'square', 0.7); this.tone(740, 0.06, 0.014 * level, 'sawtooth', 0.6); }
     if (name === 'applause') for (let i = 0; i < 22; i++) setTimeout(() => this.ctx && this.tone(rand(850, 1700), 0.04, 0.009 * level, i % 2 ? 'square' : 'sawtooth', 0.7), rand(0, 1700));

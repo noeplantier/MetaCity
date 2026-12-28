@@ -40,6 +40,7 @@ export class Haunts {
   offer() {
     const st = this.story, { x, z } = st.s; if (this.now || st.drive?.riding || st.together.busy) return null; let best = null;
     for (const p of this.around()) {
+      if (st.doors?.shut(p.room, x, z)) continue;               // behind a door that is shut
       const d = Math.min(Math.hypot(p.x - x, p.z - z), p.what === 'pool' ? Math.hypot(p.ax - x, p.az - z) : Infinity); if (d > REACH[p.what] || best && d >= best.far) continue;
       const fee = FEES[p.what]; best = { id: 'haunt', far: d, d: 0.35 + d * 0.3, p, label: LABEL[p.what] + (fee ? ` · ${rp(fee)}` : '') };
     }

@@ -561,7 +561,7 @@ function footing(mesh, b, ground) {
         const t = k / steps;
         low = Math.min(low, ground(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t));
       }
-      if (low > b.base - 0.2) continue;
+      if (low > b.base - (b.shop ? 0.03 : 0.2)) continue;
       mesh.wall(a, c, low - b.base - 0.4, 0, M.STONE, info);
     }
   }
@@ -3015,11 +3015,15 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     bounds.maxH = Math.max(bounds.maxH, b.h + b.base);
   };
   all.forEach(survey);
+  /// The floor of a shop: over the land everywhere, as far as a step or two up from the street allow.
+  const level = b => { const s = b.shop; if (!s) return; let most = -Infinity; for (const u of [-1, -0.5, 0, 0.5, 1]) for (const v of [s.wid / 2, s.wid / 2 - 2, s.wid / 2 - 4]) most = Math.max(most, ground(s.x + s.ux * u * s.len / 2 - s.uz * v, s.z + s.uz * u * s.len / 2 + s.ux * v)); s.base = b.base += Math.max(0, Math.min(0.6, most - 0.25 - b.base)); };
   if (city === BALI && walk) { largeHouses(all, district.greens); for (const b of all) if (b.grand) bounds.maxH = Math.max(bounds.maxH, b.h + b.base); }
   if (land) Object.assign(bounds, { minX: land.box[0], maxX: land.box[2], minZ: land.box[1], maxZ: land.box[3], maxH: Math.max(bounds.maxH, 12) });
   const close = land ? all.filter(b => !b.far) : all, lines = land ? district.roads.filter(r => r.points.some(([x, z], i) => { const [a, c] = r.points[Math.max(0, i - 1)]; return Math.min(x, a) < land.close[2] && Math.max(x, a) > land.close[0] && Math.min(z, c) < land.close[3] && Math.max(z, c) > land.close[1]; })) : district.roads;       // where one may get to: what is worth its details
   const rooms = [], yards = [], hung = town ? hangings() : null;                                        // the ground before the shops, down to the street
-  if (town) { const first = all.length; yards.push(...shopRows({ ...town, roads: district.roads, buildings: all, water: district.water, greens: district.greens }).yards); all.slice(first).forEach(survey); }
+  if (town) { const first = all.length; yards.push(...shopRows({ ...town, roads: district.roads, buildings: all, water: district.water, greens: district.greens }).yards); all.slice(first).forEach(survey); if (ground) { all.slice(first).forEach(level); all.slice(0, first).forEach(level); for (const y of yards) {          // each forecourt from its floor down to the street
+    const s = y.shop, at = (u, v) => ground(y.x + u * y.hl * y.ux - v * y.hw * y.uz, y.z + u * y.hl * y.uz + v * y.hw * y.ux); if (s?.base !== undefined) s.apron = y.tops = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => (v < 0 ? Math.max(s.base + 0.12, at(u, v) + 0.03) : at(u, v) + 0.12)); if (s) s.reach = y.hl;
+  } } }
 
   // Tiles, so whatever is off screen is skipped (and each can number its vertices in 16 bits).
   const side = land ? 12 : 8;
@@ -3057,7 +3061,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     mesh.base = b.base;
     mesh.tint = null;
     b.ground = ground;
-    if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
+    if (b.base - b.low > (b.shop ? 0.04 : 0.5) && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
       footing(mesh, b, ground);
     }
     if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, hung, town.fronts); if (open) rooms.push(open); }
@@ -3190,7 +3194,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   return {
     chunks: chunks.map(packed),
     details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
-    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
+    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw, tops }) => [x, z, ux, uz, hl, hw, ...(tops || [])]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,

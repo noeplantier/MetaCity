@@ -5,6 +5,7 @@
 
 import { BONE, BONES, JOINTS, REST, TAIL } from './macaqueform.js';
 import { add, axes, by, clamp, cross, ease, flip, joint, mix, mul, pitch, roll, sub, turn, unit, yaw } from './dogmotion.js';
+import { SHOWS, felt, showing } from './instinct.js';
 
 const { sin, cos, hypot, max, min, PI } = Math, TAU = PI * 2, X = [1, 0, 0];
 
@@ -38,6 +39,9 @@ export const POSTURES = {
   threat: { y: -0.028, pitch: 0.10, nk: 0.36, hd: -0.12, fz: 0.03, t0: 0.72, t1: 0.10, t2: -0.22, brow: 1, jaw: 0.34, pout: 0.35 },
   fear: { y: -0.05, pitch: -0.10, nk: 0.10, hd: 0.05, fz: -0.02, t0: -0.60, t1: 0.06, t2: 0.1, brow: 0.5, lip: 1, jaw: 0.07 },
   upright: { pitch: -1.02, flex: 0.02, pz: -0.035, y: 0.028, nk: -0.55, hd: 0.0, hz: 0.045, hx: 0.012, t0: -0.55, t1: 0.05, t2: 0.12, brow: 0.35, do: ['hang', 'hang'] },
+  slap: { y: -0.050, pitch: 0.12, nk: 0.40, hd: -0.18, fz: 0.03, t0: 0.85, t1: 0.10, t2: -0.22, brow: 1, jaw: 0.42, pout: 0.2, do: ['ground', 'slap'] },                       // a flat hand on the ground: no further
+  ask: { ...SEAT, pitch: -1.0, flex: 0.40, nk: -0.10, hd: -0.02, do: ['knee', 'ask'] },
+  hug: { ...SEAT, pitch: -0.98, flex: 0.40, nk: 0.05, hd: 0.10, hr: 0.22, hx: 0.052, lid: 0.35, do: ['hug', 'hug'] },
   yawn: { ...SEAT, nk: -0.62, hd: -0.42, lid: 0.85, jaw: 0.85, lip: 0.7, brow: 0.4, do: ['knee', 'knee'] },
 };
 const BLANK = Object.fromEntries(KEYS.map(k => [k, 0]));
@@ -58,8 +62,8 @@ export class Body {
   /// One step of time. `d`: { x, z, y: how far above the ground it is, heading, size, posture, speed, look: [yaw, pitch] or
   /// null, face: { brow, lip, pout, jaw }, brisk, reach: [x, y, z] where the hands of one that grooms go }; `ground(x, z)`.
   pose(d, dt, ground) {
-    const size = d.size || 1, still = d.speed < 0.05, P = POSTURES[still ? d.posture || 'stand' : 'walk'], fast = still ? 0 : ease(1.5, 2.6, d.speed), p = this.p, k = 1 - Math.exp(-dt * (d.brisk || (still ? 4.8 : 9))), face = d.face || BLANK;
-    for (const key of KEYS) { let to = P[key] || 0; if (fast) to = mix(to, POSTURES.run[key] || 0, fast); if (face[key]) to = max(to, face[key]); p[key] += (to - p[key]) * k; }
+    const size = d.size || 1, still = d.speed < 0.05, P = POSTURES[still ? d.posture || 'stand' : 'walk'], fast = still ? 0 : ease(1.5, 2.6, d.speed), p = this.p, k = 1 - Math.exp(-dt * (d.brisk || (still ? 4.8 : 9))), face = d.face || BLANK, told = showing(SHOWS.monkey, d.moods);
+    for (const key of KEYS) { let to = P[key] || 0; if (fast) to = mix(to, POSTURES.run[key] || 0, fast); if (told) to = felt(told, key, to, P.seat > 0.5); if (face[key]) to = max(to, face[key]); p[key] += (to - p[key]) * k; }
     this.t += dt; const t = this.t, own = this.seed * 9; this.v += (d.speed - this.v) * (1 - Math.exp(-dt * 8));
     const c = cos(d.heading), s = sin(d.heading), out = (x, z) => [d.x + (-c * x + s * z) * size, d.z + (-s * x - c * z) * size], back = (wx, wz) => { const a = (wx - d.x) / size, b = (wz - d.z) / size; return [-c * a - s * b, s * a - c * b]; };
     const base = ground(d.x, d.z) + (d.y || 0), v = still ? 0 : d.speed / size, turning = this.was === undefined || !dt ? 0 : clamp(Math.atan2(sin(d.heading - this.was), cos(d.heading - this.was)) / dt, -5, 5); this.was = d.heading;
@@ -104,7 +108,7 @@ export class Body {
     const L_ = d.look && p.lid < 0.6 ? d.look : [0.16 * sin(t * 0.37 + own) * (p.lid < 0.6 ? 1 : 0), 0.05 * sin(t * 0.53 + own)]; for (const q of [0, 1]) this.look[q] += ((L_[q] || 0) - this.look[q]) * min(1, dt * 7);
     const [ly, lp] = this.look, neck = mul(yaw(ly * 0.35 - this.bent * 0.3), pitch(p.nk + 0.25 * lp - 0.05 * arch)), neckAt = add(ribsAt, turn(ribs, sub(REST.neck, REST.chest)));
     const munch = this.munch = mix(this.munch || 0, d.posture === 'eat' && still ? 1 : 0, min(1, dt * 3)); this.chew += dt * TAU * 2.3;
-    const head = mul(yaw(ly), mul(pitch(p.hd + lp + munch * 0.02 * sin(this.chew)), roll(p.hr + (d.tilt || 0)))), headAt = add(neckAt, turn(neck, sub(REST.head, REST.neck))), grown = head.map(q => q * HEAD), on = r => add(headAt, turn(grown, sub(r, REST.head)));
+    const head = mul(yaw(ly), mul(pitch(p.hd + lp + munch * 0.02 * sin(this.chew)), roll(p.hr + (this.tilt = mix(this.tilt || 0, d.tilt || 0, min(1, dt * 8)))))), headAt = add(neckAt, turn(neck, sub(REST.head, REST.neck))), grown = head.map(q => q * HEAD), on = r => add(headAt, turn(grown, sub(r, REST.head)));
     put(BONE.neck, neck, neckAt, REST.neck); put(BONE.head, grown, headAt, REST.head);
     const smack = d.smack ? 0.10 * max(0, sin(t * TAU * 5)) : 0, open = clamp(p.jaw + munch * 0.10 * (0.5 + 0.5 * sin(this.chew)) + smack, 0, 0.95);
     put(BONE.jaw, mul(grown, pitch(open)), add(on(REST.jaw), turn(grown, [munch * 0.0012 * sin(this.chew * 0.5), 0, 0.003 * p.pout])), REST.jaw);
@@ -141,9 +145,12 @@ export class Body {
           const a = d.reach || [0, 0.20, 0.27], pick = sin(t * 5.2 + q * PI) * 0.5 + 0.5; to = [a[0] + e * (0.020 + 0.006 * sin(t * 0.7 + q)), a[1] + 0.012 * pick + 0.02 * sin(t * 0.31 + own), a[2] - 0.010 * pick]; way = [-e * 0.35, -0.12, 1]; back_ = [0, 1, 0.1]; hold = 0.45 + 0.6 * pick;
         } else if (does === 'itch') { const rub = sin(t * 40); to = add(ribsAt, turn(ribs, [e * (0.068 + 0.004 * rub), -0.035 + 0.02 * rub, 0.045])); way = [-e * 0.55, -0.75, 0.1]; back_ = [e, 0.1, 0.2]; hold = 0.85; }
         else if (does === 'gather') { const reach = ease(0.15, 0.4, beat) * (1 - ease(0.72, 0.95, beat)); to = [e * mix(0.055, 0.02, 1 - reach), mix(mouth[1] - 0.012, level(0, 0.24) + 0.016, reach), mix(mouth[2] + 0.004, 0.245, reach)]; way = [-e * 0.3, mix(0.6, -0.55, reach), mix(-0.3, 0.8, reach)]; back_ = [0, mix(-0.2, 1, reach), 0.9]; hold = 0.9 - 0.5 * reach * (beat < 0.5 ? 1 : 0); }
+        else if (does === 'ask') { to = [e * 0.020, 0.250 + 0.006 * sin(t * 1.3 + own), 0.305]; way = [0, 0.02, 1]; back_ = [e * 0.15, -1, 0.05]; hold = d.holds ? 0.62 : 0.12; }                      // the palm up, held out to one
+        else if (does === 'hug') { const a = d.reach || [0, 0.24, 0.24]; to = [a[0] + e * 0.066, a[1] + (e > 0 ? 0.035 : -0.02), a[2] + 0.055]; way = [-e * 0.85, 0.15, 0.35]; back_ = [e * 0.4, 0.1, 1]; hold = 0.6; }
+        else if (does === 'slap') { const down = Math.abs(sin(t * 8.5)) ** 0.6; to = [e * 0.075, 0.016 + 0.13 * down, 0.235]; way = [-e * 0.1, 0.15 * down, 1]; back_ = [0, 1, 0]; hold = 0.05; }
         else if (does === 'hang') { to = add(top, [e * 0.012, -0.175, 0.100]); way = [-e * 0.2, -0.75, 0.55]; back_ = [e * 0.3, 0.4, 1]; hold = 0.6; }
-        this.up[q] += ((free ? 1 : 0) - this.up[q]) * min(1, dt * (does === 'itch' || does === 'ground' ? 9 : 5.5));
-        if (to) this.at[q] = this.at[q] && this.up[q] > 0.03 ? this.at[q].map((n, j) => mix(n, to[j], min(1, dt * (does === 'itch' ? 40 : 11)))) : to;
+        this.up[q] += ((free ? 1 : 0) - this.up[q]) * min(1, dt * (does === 'itch' || does === 'ground' || does === 'slap' ? 9 : 5.5));
+        if (to) this.at[q] = this.at[q] && this.up[q] > 0.03 ? this.at[q].map((n, j) => mix(n, to[j], min(1, dt * (does === 'itch' || does === 'slap' ? 40 : 11)))) : to;
         if (this.at[q] && this.up[q] > 0.002) {
           const f_ = ease(0, 1, this.up[q]), want = way ? hand(way, back_) : this.hold?.[q] || R_; (this.hold ||= [])[q] = want;
           paw = paw.map((n, j) => mix(n, this.at[q][j], f_)); paw[1] += 0.05 * sin(PI * f_); R_ = between(R_, want, f_); pole = mix3(pole, does === 'knee' ? [e * 0.55, -0.35, -1] : [e * 0.60, -1, -0.45], f_); this.grip[q] = mix(this.grip[q], hold, min(1, dt * 10));

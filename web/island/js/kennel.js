@@ -144,7 +144,7 @@ void main() {
   } else {
     albedo = coat(vRest);
     if (vKind == 3) { albedo = mix(vec3(0.66, 0.44, 0.36), albedo, 0.35); through = 0.8; }
-    if (furry && vRest.z > 0.385 && vRest.y < 0.634 && vRestN.y < -0.62) { albedo = vec3(0.36, 0.17, 0.16); hollow = 0.55; furry = false; }        // the roof of the mouth
+    if (furry && vRest.z > 0.385 && vRest.y < 0.634 && vRestN.y < -0.62) { albedo = mix(vec3(0.36, 0.17, 0.16), vec3(0.075, 0.058, 0.055), smoothstep(0.009, 0.016, abs(vRest.x))); hollow = 0.55; furry = false; }        // the roof of the mouth, and the lips, which are black
   }
   if (furry && !nose) {
     float hair = hairs(vRest, normalize(vLay + 1e-4));
@@ -183,7 +183,7 @@ const DOGS = {
   name: 'dog', shaders: [DOG_VS, DOG_FS], flat: [flatOf(SKIN), FLAT_FS], make: whelp, tall: 0.3, reach: 1.3, hair: (away, mobile) => (away < (mobile ? 5 : 9) ? (mobile ? 7 : away < 4 ? 16 : 10) : 0),
   pose(a, dt, ground) {
     a.look ||= lookOf(a.seed ?? 0.37, a.coatKind); a.body ||= new Body(a.look.seed);
-    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'stand', speed: a.going || 0, wag: a.wag || 0, look: a.eyes || null, bark: a.mouth || 0, tilt: a.tilt || 0, brisk: a.brisk || 0 }, dt, ground);
+    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'stand', speed: a.going || 0, wag: a.wag || 0, look: a.eyes || null, bark: a.mouth || 0, tilt: a.tilt || 0, brisk: a.brisk || 0, moods: a.moods, tired: a.tired || 0 }, dt, ground);
   },
   dress(gl, dog, a, now) {
     const l = a.look;
