@@ -48,6 +48,11 @@ export function sweep(b, x, z, r, ux, uz, dt) {
   return null;
 }
 
+/// Whoever is thrown eases off to nothing in SLIDE seconds: what the speed at the start is to be multiplied by for the metres of
+/// this frame, with `left` seconds of it to go. The whole of it is SLIDE / 2, in one frame or in a hundred.
+export const SLIDE = 0.77;
+export const eases = (left, dt) => { const a = clamp(left, 0, SLIDE), b = Math.max(0, a - dt); return (a * a - b * b) / (2 * SLIDE); };
+
 /// How fast the two close in, metres a second: what the velocity of the other, seen from the one who is struck, has along
 /// the way out (nx, nz). Nothing when they already move apart, little when they only brush past.
 export const closing = (vx, vz, ux, uz, nx, nz) => Math.max(0, (vx - ux) * nx + (vz - uz) * nz);
