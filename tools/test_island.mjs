@@ -3789,3 +3789,26 @@ test('macaques feel: a frightened young one goes to its mother’s arms, a male 
     calm(); s.s.x = she.x + 3; live(14, () => { if (she.act === 'ask') { s.moving = true; } }); assert.ok(she.act !== 'ask', 'one step, and it is gone');
   } finally { Math.random = chance; }
 });
+
+test('the hand strays: along a wall, over a coping, round a trunk, through ripe rice; it lies on them, keeps to what one passes, and lets go', async () => {
+  const { Brush, nearest: near, paddy, stands } = await import('../web/island/js/brush.js'), wall = { x: 0.55, z: 0, ux: 0, uz: 1, hw: 8, hd: 0.1, y: 0, top: 1.9 }, low = { x: -0.5, z: 0, ux: 0, uz: 1, hw: 8, hd: 0.12, y: 0, top: 0.95 }, trunk = { x: 0.62, z: -1.5, r: 0.2, y: 0, top: 6 };
+  assert.deepEqual([near(wall, 0, 0).x, near(wall, 0, 3).z, near(trunk, 0.62, -1.5)], [0.55 - 0.1, 3, null]); assert.ok(Math.abs(near(trunk, 0, -1.5).d - 0.42) < 1e-9);
+  const place = (list, solid = () => false, field = null, fields = 1) => ({ s: { x: 0, z: 0 }, heading: 0, moving: true, obstacles: { near: () => list }, w: { ground: () => 0, solid, inside: () => true, renderer: () => ({ field, scene: { fields } }) }, hand() { this.felt = (this.felt || 0) + 1; }, sound: { rush() { heard++; } } }); let heard = 0;
+  const go = (st, seconds, more = {}, each = () => {}) => { const b = st.brush ||= new Brush(st); for (let i = 0; i < seconds * 60; i++) { if ((more.state || 'walk') === 'walk') st.s.z -= 1.2 / 60; const you = { x: st.s.x, z: st.s.z, heading: 0, state: 'walk', ...more }; b.step(1 / 60, [you]); each(you.brush, b); } return b; };
+  // a wall on the right, higher than one: flat on its face; for a while, and then not at once again
+  let st = place([wall]), most = 0, on = 0; st.s.z = 4; go(st, 14, {}, b => { if (b) { on++; most = Math.max(most, b.k); assert.equal(b.side, -1); assert.ok(b.z < st.s.z + 0.35 && b.z > st.s.z - 0.6, 'it stays behind'); if (b.k > 0.9) { assert.ok(Math.abs(b.x - 0.45) < 0.03, `${b.x}`); assert.ok(b.n[0] < -0.95 && b.y > 0.9 && b.y < 1.3); } } }); assert.equal(most, 1); assert.ok(on > 60 * 7 && on < 60 * 11, `${on / 60} s of 14`); assert.ok(st.felt >= 1 && st.felt < 3 && heard > 4);
+  // it does not reach for what is too far, behind a step, or before one; nor with something in it, nor at a run
+  for (const [list, more] of [[[{ ...wall, x: 0.9 }], {}], [[{ ...wall, x: 0, z: -9, ux: 1, uz: 0 }], {}], [[{ ...low, top: 0.5 }], {}], [[{ ...low, rough: true }], {}], [[wall], { hold: 'hold_bag' }], [[wall], { state: 'run' }], [[wall], { state: 'idle' }]]) go(place(list), 1.5, more, b => assert.ok(!b));
+  // a coping: on top of it, palm down; standing still, it stays a moment and drops
+  st = place([low]); go(st, 2, {}, b => { most = b?.k || 0; }); assert.equal(st.brush.now.what, 'top'); assert.ok(most > 0.99 && st.brush.now.side === 1 && Math.abs(st.brush.now.y - 0.95) < 1e-6 && Math.abs(st.brush.now.x + 0.45) < 0.1); go(st, 1, { state: 'idle' }); assert.ok(st.brush.k > 0.9); go(st, 3, { state: 'idle' }); assert.equal(st.brush.now, null);
+  // the wall of a house, known only as solid ground; a trunk one passes
+  st = place([], x => x < -0.42); go(st, 1); assert.equal(st.brush.now.what, 'wall'); assert.ok(Math.abs(st.brush.now.x + 0.42) < 0.02 && st.brush.now.n[0] > 0.95); st = place([trunk]); let held = 0; go(st, 3, {}, b => { if (b?.k > 0.9) held++; }); assert.ok(held > 8, `${held}`); assert.equal(st.brush.now, null);
+  // rice: only where it is high enough, never on the banks, among the houses, or where nothing is sown
+  const spots = []; for (let x = 0; x < 200; x += 3.7) for (let z = 0; z < 200; z += 4.3) { const p = paddy(x, z); assert.ok(p.pick >= 0 && p.pick < 1); spots.push(p); } assert.ok(spots.filter(p => p.bank).length / spots.length < 0.14 && spots.some(p => p.bank)); assert.deepEqual([0.1, 0.5, 0.7, 0.9].map(stands), [0.74, 0, 0.86, 0]);
+  let at = null; for (let x = 0; x < 300 && !at; x += 5) for (let z = 0; z < 300 && !at; z += 5) if ([0, 1, 2, 3].every(d => { const p = paddy(x + 0.46, z - d); return !p.bank && stands(p.pick) > 0.8; })) at = [x, z]; const plain = { plain: () => true };
+  for (const [solid, field, fields, yes] of [[undefined, plain, 1, true], [undefined, plain, 2, false], [undefined, { plain: () => false }, 1, false], [(x, z) => Math.hypot(x - at[0], z - at[1]) > 12, plain, 1, false]]) { st = place([], solid, field, fields); [st.s.x, st.s.z] = at; go(st, 1); assert.equal(st.brush.now?.what === 'rice', yes); }
+  // and the palm lies there, on all bodies, with the arm it has (measured 4.5 cm nearer the wrist than where it lies)
+  for (const q of await bodies()) for (const side of [1, -1]) for (const [what, p, n, off] of [['wall', [0.44, 1.1, -0.12], [-1, 0, 0], 0.065], ['wall', [0.3, 1.1, -0.34], [-1, 0, 0], 0.065], ['top', [0.45, 0.95, -0.1], [0, 1, 0], 0.065], ['trunk', [0.42, 1.1, -0.2], [-1, 0, 0], 0.065], ['rice', [0.46, 0.77, -0.1], [0, 1, 0], 0.085]]) {
+    const b = { side, x: -side * p[0], y: p[1], z: p[2], n: [-side * n[0], n[1], n[2]], k: 1, what }; let far = 0; acted(q, { state: 'walk', brush: b }, 1.2, m => { if (m.s > 0.4) far = Math.max(far, apart(m.palm(side), [b.x, b.y, b.z])); }); assert.ok(far < off, `${q.id}, ${what}, ${side}: ${(far * 100).toFixed(1)} cm`);
+  }
+});

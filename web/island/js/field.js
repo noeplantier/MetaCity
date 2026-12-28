@@ -41,7 +41,7 @@ out vec4 outColor;
 void main() {
   float least = 1.0; ivec2 at = ivec2(gl_FragCoord.xy) * 8;
   for (int i = 0; i < 64; i++) least = min(least, texelFetch(uSource, at + ivec2(i % 8, i / 8), 0).r);
-  outColor = vec4(least < 79.5 / 255.0 ? 1.0 : 0.0);
+  outColor = vec4(least < 79.5 / 255.0 ? 1.0 : 0.0, least < 30.5 / 255.0 ? 1.0 : 0.0, 0.0, 1.0);
 }`;
 
 /// All that is known of the ground without drawing it, four bytes for each of its squares: how bare it is, the sea's
@@ -277,7 +277,7 @@ export class Field {
     if (!this.fence || gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
     const four = new Uint8Array(256 * 256 * 4); gl.deleteSync(this.fence); this.fence = null;
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.look); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, four); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    this.green = new Uint8Array(256 * 256); for (let i = 0; i < this.green.length; i++) this.green[i] = four[i * 4] > 127 ? 1 : 0;
+    this.green = new Uint8Array(256 * 256); for (let i = 0; i < this.green.length; i++) this.green[i] = (four[i * 4] > 127 ? 1 : 0) + (four[i * 4 + 1] > 127 ? 2 : 0);
     return true;
   }
 
@@ -337,6 +337,12 @@ export class Field {
   aside(item, want, afoot) {
     const dt = Math.max(0, Math.min(0.1, (item.clock ?? 0) - (item.kept_at ?? 0))) || (item.clock === undefined ? 1 / 60 : 0), most = (afoot ? 1 : item.pinch ? DRIFT * 2 : DRIFT) * dt; item.kept_at = item.clock;
     return item.aside = item.aside === undefined ? want : item.aside + Math.max(-most, Math.min(most, (want - item.aside) * (1 - Math.exp(-dt * (item.pinch ? 5 : 2.2)))));
+  }
+
+  /// Whether (x, z) is open land where a crop may stand: no street and its edge, no park, no sand, no paving.
+  plain(x, z) {
+    if (!this.seen()) return false; const u = (x - this.box[0]) * this.box[2], v = (z - this.box[1]) * this.box[3]; if (!(u >= 0 && v >= 0 && u < 1 && v < 1)) return false;
+    return this.green[Math.floor(v * 256) * 256 + Math.floor(u * 256)] > 1 && this.sown[(Math.floor(v * SIZE) * SIZE + Math.floor(u * SIZE)) * 4] < 31;
   }
 
   /// Can something grow in the square from (x, z), `side` metres wide?

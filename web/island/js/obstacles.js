@@ -186,7 +186,7 @@ export class Obstacles {
     if (!boxes.has(size)) boxes.set(size, always || footprint(mesh, { stride: 7, scale: +size }));
     const ux = Math.cos(angle), uz = -Math.sin(angle), deep = DEEP.has(name) && paint >= 1 ? Math.floor(paint) / 20 : 1;
     if (name === 'gate') keep({ x, z, ux, uz, hw: 0.68 * long, hd: 0.05, y, top: 2.36 * tall, door: i }), keep({ x, z, ux, uz, hw: 0.68 * long, hd: 0.42, y: y + 2.4 * tall, top: 1.9 * tall, leaves: true });          // its two leaves (doors.js), and the roof over them
-    for (const [bx, bz, hw, hd, top] of boxes.get(size)) keep({ x: x + bx * long * ux - bz * deep * uz, z: z + bx * long * uz + bz * deep * ux, ux, uz, hw: hw * long, hd: hd * deep, y, top, climb: CLIMBED.has(name) });
+    for (const [bx, bz, hw, hd, top] of boxes.get(size)) keep({ x: x + bx * long * ux - bz * deep * uz, z: z + bx * long * uz + bz * deep * ux, ux, uz, hw: hw * long, hd: hd * deep, y, top, climb: CLIMBED.has(name), rough: !!always });          // rough: only as much room as it takes, not where its top is
   }
 
   /// The first thing within `room` metres of (x, z), or null. `from`: whoever is already that close to it may walk away.

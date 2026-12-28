@@ -320,6 +320,13 @@ const IDLE = { guard: SHUTS, jab: SHUTS, cross: SHUTS, shield: SHUTS, shove: PAL
 
 Object.assign(IDLE, { scold: [GRIPS.rest, GRIPS.point], fist: [SOFT, GRIPS.fist], crossed: [SOFT, SOFT], hips: [GRIPS.lay, GRIPS.lay], waveoff: [GRIPS.rest, GRIPS.open] });
 
+/// The palm on what the hand strays over: fingers up and ahead along a wall, spread among the heads of the rice.
+function strayed(c, b, side) {
+  const at = c.inside([b.x, b.y, b.z]), n = unit(minus(c.inside([b.x + b.n[0], b.y + b.n[1], b.z + b.n[2]]), at)), flat = n[1] > 0.7, rice = b.what === 'rice', sway = Math.sin(c.t * 3.1), point = flat ? [side * (rice ? 0.55 : 0.3), rice ? -0.12 : 0, 0.9] : [0, 0.35, 0.8];
+  return { ...handAt(palmed(unit(plus(point, n, -dot(point, n))), times(n, -1), side), side, FLAT.at(c.j, side), plus(plus(at, n, rice ? 0.012 * sway : 0.004), AHEAD, rice ? 0.03 * Math.sin(c.t * 1.9) : 0)), g: rice ? STRAY.rice : b.what === 'trunk' ? STRAY.trunk : STRAY.wall, how: { out: flat ? [0.8, -0.9, -0.3] : [0.75, -1, -0.2], hold: FLAT.at(c.j, side) } };
+}
+const STRAY = { wall: mixed(GRIPS.lay, GRIPS.open, 0.3), trunk: mixed(GRIPS.lay, GRIPS.rest, 0.55), rice: mixed(GRIPS.open, GRIPS.rest, 0.35) };
+
 // ------------------------------------------------------------------------------------------------ one person's hands
 
 /// An arm as it is, seen from the chest: how the shoulder, the elbow and the wrist are turned, and how far the shoulder came
@@ -369,6 +376,7 @@ export class Hands {
         if (f < 1) arm = partly(this.from ? this.from[i] : was, arm, f);
       }
       if (f < 1 && this.were) g = mixed(this.were[i], g, f);
+      if (a.brush?.side === side && !hand && !seated && a.brush.k > 0.004) { const b = a.brush, o = strayed(c, b, side), to = reach(chest, side, k, o.W, o.Q, o.how); arm = partly(arm || armOf(chest, bones[at], bones[at + 1], side, k, w, h, 0), armOf(chest, to.upper, to.fore, side, k, to.w, to.h, to.d), b.k); g = mixed(g, o.g, b.k); }       // it strays along what one walks by (brush.js)
       if (arm) { [bones[at], bones[at + 1]] = boned(chest, arm, side, k); if (i) { want.wr = arm.w; want.hr = arm.h; } else { want.wl = arm.w; want.hl = arm.h; } }
       out[i] = arm; grips[i] = g; this.grip.set(g, i * 16); this.grip[i * 16 + 15] = arm ? arm.d : 0;
     });

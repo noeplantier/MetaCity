@@ -33,6 +33,7 @@ import { Feelings } from './feelings.js';
 import { Haunts } from './haunts.js';
 import { Handover, aside } from './handover.js';
 import { Doors } from './doors.js';
+import { Brush } from './brush.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -181,6 +182,7 @@ export class Story {
     this.bodies = new Bodies(this);                       // nobody walks through anybody
     if (new URLSearchParams(globalThis.location?.search || '').has('debug')) import('./overlay.js').then(({ Overlay }) => { this.overlay = new Overlay(this); });       // what one runs into, drawn
     this.manners = new Manners(this);                     // how those one does not know take what one does
+    this.brush = new Brush(this);                         // the hand that goes along what one walks by
     this.obstacles.doors = this.doors = new Doors(this);  // gates, the doors of shops, whoever answers a knock
     this.handover = new Handover(this);                   // money, a bag, a hand
     this.uproar = new Uproar(this);                       // and how long the street stays angry
@@ -1423,7 +1425,7 @@ export class Story {
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
     const all = [...actors, ...extras, ...others];
-    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all); this.handover.step(since, all); this.doors.step(since, all);
+    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all); this.handover.step(since, all); this.doors.step(since, all); this.brush.step(since, all);
     const wheels = this.stage.rides; wheels?.gather(this); if (wheels?.ready) wheels.list.push(...this.city.rides());
     this.crew.frame(this.now, wheels?.people.length ? all.concat(wheels.people) : all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
