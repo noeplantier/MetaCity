@@ -610,10 +610,10 @@ test('hands reach what they are said to reach, and nothing in a posture is ever 
 });
 
 test('animals near the eye become solid bodies, the far ones and the small ones do not', () => {
-  for (const kind of SOLID_ANIMALS) assert.ok(animalShape(kind, '#b5652c').vertices.every(Number.isFinite), kind);
+  for (const kind of SOLID_ANIMALS) if (kind !== 'chicken') assert.ok(animalShape(kind, '#b5652c').vertices.every(Number.isFinite), kind);
   const at = (kind, x) => ({ a: { kind, coat: '#555', heading: 1, phase: 2, goal: null }, x, z: 0, y: 0 });
   const posed = beasts([at('dog', 5), at('chicken', 300), at('fish', 5), at('bird', 150)], [0, 2, 0], 1000, () => 0);
-  assert.deepEqual(posed.map(p => p.id), ['dog#555', 'bird#555']);
+  assert.deepEqual(posed.map(p => p.id), ['dog#555', 'bird#555']); const high = beasts([{ ...at('dog', 5), y: 14 }, { ...at('bird', 9), y: 26 }], [0, 16, 0], 1000, () => 14); assert.deepEqual(high.map(p => p.data[13]), [14, 26], 'on a hill they stand on it, not twice as high');
   assert.ok(posed.every(p => p.data.length === 208 && p.data.every(Number.isFinite)));
 });
 
@@ -3038,6 +3038,17 @@ function hungry(bag = {}, { near = null, thanks = 'tip', shop = false, table = n
   const did = [], eco = { hold: id => bag[id] || 0 }, st = { near, town: { thanks: { [near?.id]: thanks } }, render: (n, d) => did.push(d), city: { table, drawer: { show: d => did.push(d) } }, bazaar: { eco, shops: shop ? { [near.id]: {} } : {}, taste: id => did.push(id), shop: () => 'shop', tips: () => 'tips', give: () => 'give' } };
   return { st, did, by: Object.fromEntries(needs(st).map(o => [o.id, o])) };
 }
+
+test('hens and cocks: whole bodies that stand on their feet, a cock taller and with a longer tail, light enough across a yard', async () => {
+  const { PLUMES, fowlShape, hatch } = await import('../web/island/js/fowlform.js'), size = {};
+  for (const kind of Object.keys(PLUMES)) for (const fine of [true, false]) {
+    const s = fowlShape(kind, fine), n = s.vertices.length / 13, at = (i, k) => s.vertices[i * 13 + k], all = k => Array.from({ length: n }, (_, i) => at(i, k)); assert.ok(s.vertices.every(Number.isFinite) && n < 65536 && s.uvs.length === n * 2); assert.ok(s.indices.every(i => i < n));
+    assert.ok(s.indices.length / 3 < (fine ? 11000 : 5000), `${kind}: ${s.indices.length / 3} triangles`); const y = all(1), z = all(2); assert.ok(Math.min(...y) >= 0 && Math.min(...y) < 0.004, 'on the ground'); for (const k of [6, 7, 8]) assert.ok(all(k).every(v => v >= 0 && v <= 1.05), 'a colour'); assert.ok(new Set(all(10)).size >= 6, 'body, head, legs, wings and tail each follow a bone');
+    let out = 0, many_ = 0; for (let i = 0; i < n; i++) if (at(i, 10) === 7 || at(i, 10) === 8) { many_++; if (at(i, 3) * (at(i, 10) === 7 ? 1 : -1) > 0) out++; } assert.ok(out > many_ * 0.93, `${kind}: ${out} of ${many_} of the wings look outwards`);
+    if (fine) size[kind] = [Math.max(...y), -Math.min(...z)];
+  }
+  assert.ok(size.jago[0] > size.red[0] + 0.03 && size.jago[1] > size.red[1] + 0.04, JSON.stringify(size)); assert.ok((await hatch('white', 2)).indices.length > 5000, 'made here when there is no worker');
+});
 
 test('however many people eat round a stall, somebody keeps it', async () => {
   const { Streetlife } = await import('../web/island/js/streetlife.js');

@@ -64,7 +64,7 @@ export class Together {
   }
 
   fill() {
-    const list = this.sub || this.round(), key = list.map(o => `${o.id}${o.go ? '' : '-'}${o.note || ''}`).join(); if (key === this.drawn) return; this.drawn = key; this.list = list; this.wheel?.draw(list);
+    const list = this.sub || this.round(), key = list.map(o => `${o.id}${o.go ? '' : '-'}${o.note || ''}`).join(); this.list = list; if (key === this.drawn) return; this.drawn = key; this.wheel?.draw(list);       // the words may be the same while it is somebody else one stands before
   }
 
   /// One of the wheel's words: done, opened, or why not.
