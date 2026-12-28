@@ -149,6 +149,7 @@ export class Bodies {
     const p = st.stage?.company?.met?.get(b.id); if (p) p.stops = st.now + b.o.down.long; if (b.actor.npc?.life) b.actor.npc.life.hold = b.o.down.long / 1000;
     const words = HURT[level]; this.said = { b, text: words[this.count++ % words.length], from: st.now + (level > 1 ? 900 : 60), until: st.now + (level > 1 ? 5200 : 2600) };
     st.sound?.play?.('thud', 0, level > 1 ? 1 : 0.5); if (level > 1) st.lives?.stir?.('crash', b.x, b.z);
+    st.uproar?.raise({ x: b.x, z: b.z, level: level + 1, why: 'hit', who: b.id });
     return { level, speed, nx: -hit.nx, nz: -hit.nz, down: level > 1, who: b, part: hit.t };
   }
 

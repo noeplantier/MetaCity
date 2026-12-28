@@ -22,7 +22,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-69';                            // the same name as in sw.js
+const CACHE = 'island-71';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -388,6 +388,7 @@ const storyWorld = {
   get things() { return current.geo.props; },                 // the small things of Bali by name (bali.js)
   get streets() { return { lanes: current.geo.lanes, pick: current.geo.pick, floors: current.geo.floors, solid: (x, z) => buildingAt(x, z) >= 0, sown: current.geo.sown, pavements: current.geo.pavements }; },       // centre lines, houses and their raised floors, for the surface of the streets (roads.js)
   get shore() { return current.geo; },                        // its coast and its ponds, as making.js surveyed them
+  get pools() { return current.geo.pools; },                  // the pools behind the houses, seven numbers each (bali.js)
   get posts() { return current.geo.posts; },                  // the lines on the ground nobody walks through, four numbers each
   get blooms() { return current.geo.props?.bloom; },
   get rock() { return current.geo.rock; },

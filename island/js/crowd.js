@@ -122,7 +122,7 @@ export class Crowd {
   /// `over(p)`: what has just happened to them, laid over what they were doing (manners.js).
   step(now, visitor, source = null, spoken = null, speaking = true, duty = [], sky = 'day', over = null) {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)), t = now / 1000, out = [];
-    this.last = now;
+    this.last = now; this.source = source;
     const near = (x, z, r) => Math.hypot(x - visitor[0], z - visitor[1]) < r;
     const add = (p, i, state, pace) => out.push({ npc: p.npc, x: p.at.x, z: p.at.z, heading: p.at.heading, state, pace, phase: p.phase, t: t + i * 1.7, load: p.load, shade: p.shade, hail: p.wave && t - p.wave < 1.6 ? Math.sin((t - p.wave) / 1.6 * Math.PI) ** 0.6 : 0, ...p.more });
 
@@ -168,6 +168,13 @@ export class Crowd {
     return out;
   }
 
+  /// Whoever stops for a while keeps their place in the traffic: it does not go on without them.
+  holds(p, seconds) {
+    const { source } = this; if (!source?.items) return;
+    if (this.sized !== source) { this.sized = source; this.bySize = new Map(source.items.filter(i => i.kind === KINDS.indexOf('person') || i.kind === KINDS.indexOf('walker')).map(i => ['p' + Math.fround(i.scale), i])); }
+    const item = this.bySize.get(p.key); if (item) item.still = Math.max(item.still || 0, source.time + seconds);
+  }
+
   /// Who the one of that `size` is: the traffic tells its people apart by it.
   meet(size) {
     const seed = Math.floor((size * 977 % 1) * 1000), key = 'p' + size;
@@ -192,7 +199,7 @@ export class Crowd {
     }
     p.seen = now;
     if (p.inside && (fresh || Math.hypot(x - p.at.x, z - p.at.z) < 1.5)) return null;     // nowhere to stand but in a wall: not drawn, once they have got there
-    const tx = x + Math.cos(heading) * p.aside, tz = z + Math.sin(heading) * p.aside, talk = key === spoken, stops = talk || p.stops > now;
+    const tx = x + Math.cos(heading) * p.aside, tz = z + Math.sin(heading) * p.aside, talk = key === spoken, stops = talk || p.stops > now; if (talk) this.holds(p, 0.5);
     if (fresh) { p.at = { x: tx, z: tz, heading }; p.pace = 0.9; p.state = 'idle'; return p; }
     const dx = tx - p.at.x, dz = tz - p.at.z, gap = Math.hypot(dx, dz), vx = visitor[0] - p.at.x, vz = visitor[1] - p.at.z, near = Math.hypot(vx, vz);
     // the visitor stands right in their way: they stop short, and once they have asked to pass (manners.js) they step round

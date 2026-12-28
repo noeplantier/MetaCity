@@ -94,6 +94,7 @@ export class Scuffle {
     st.sound?.play('thud', 0, shove ? 0.5 : 1); st.hand?.({ on: 'knock' });
     n.anger += shove ? 1 : 2; this.sore.set(p.id, [n.anger, st.now]);
     st.bonds?.touch(p.id, shove ? 'shove' : 'strike', p.soul.name);
+    st.uproar?.raise({ x: p.x, z: p.z, level: shove ? 1 : 3, why: 'strike', but: p.id });
     if (!shove) { st.watch?.raise(fought ? 0.45 : 1.25, fought ? 'fight' : 'attack'); st.lives?.stir('fight', p.x, p.z); }
     if (fought) { n.wind -= shove ? 0.5 : kind === 'cross' ? 1.3 : 1; if (n.wind <= 0) this.fell(); return; }
     if (n.mode === 'yield' || n.mode === 'flee') return;
@@ -140,7 +141,7 @@ export class Scuffle {
   }
 
   /// Done with them: they run, or go back to what they did (together.js sees to it), and one is free for anybody else.
-  over(how = 'leave') { const { p } = this.now; this.now = null; this.taken = 0; if (this.release) this.release(p, how); else p.free(); return true; }
+  over(how = 'leave') { const { p, anger } = this.now; if (anger && how === 'leave' && !(this.pleads > 0)) this.story.uproar?.grudge(p.id, 'shove', anger > 2 ? 3 : 2); this.now = null; this.taken = 0; if (this.release) this.release(p, how); else p.free(); return true; }
 
   /// They keep their distance, watch, and strike now and then: a shoulder goes back first.
   fight(dt, n, p, d, face) {

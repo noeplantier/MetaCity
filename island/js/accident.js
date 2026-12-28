@@ -174,21 +174,22 @@ export class Accident {
 
   /// The vehicle one rides hit something: `own` its speed before, `it` what it hit. True when that changed anything.
   ridden(v, own, it) {
-    const st = this.story, { m } = v, k = TYPES[m.type]; if (st.now < this.safe || this.now) return false;
+    const st = this.story, { m } = v, k = TYPES[m.type]; const broke = st.drive.harm?.(v, own, it) || []; if (st.now < this.safe || this.now) return false;
     const speed = closing(it.vx, it.vz, own.vx, own.vz, it.nx, it.nz), blow = weigh(k.lean ? 'two' : 'car', speed, MASS[m.type] || MASS.car, it.kilos);
     if (!blow.level) { if (speed > 1.2) st.sound?.play('thud', 0, 0.35); return false; }
     if (it.item) { it.item.speed *= 0.4; it.item.wait = st.w.traffic.time + 3 + blow.level; this.say(Math.min(2, blow.level), it.b || it.item.box); }
     st.sound?.play('thud', 0, blow.level > 1 ? 1 : 0.6); if (blow.level > 1) st.sound?.play('iron');
+    if (it.kilos !== MASS.foot && blow.level > 1) st.uproar?.raise({ x: m.x, z: m.z, level: blow.level, why: 'crash' });
     const mine = Math.hypot(own.vx, own.vz), fault = mine > 5 && mine > Math.hypot(it.vx, it.vz);
     if (k.lean && blow.level > 1) {                       // off the saddle, and on the way one was going
       const px = own.vx * 0.6 + it.nx * speed * 0.5, pz = own.vz * 0.6 + it.nz * speed * 0.5, l = Math.hypot(px, pz) || 1;
       st.drive.tumble({ ...blow, px: px / l, pz: pz / l, fault });
       if (fault) st.bazaar.deed('reckless', '', 'Crash: slow down');
-      this.begin(blow, px / l, pz / l, `You fell off your ${m.type === 'bike' ? 'bicycle' : 'scooter'}`); return true;
+      this.begin(blow, px / l, pz / l, `You fell off your ${m.type === 'bike' ? 'bicycle' : 'scooter'}${broke.length ? '. ' + v.told : ''}`); return true;
     }
     st.body.hurt(blow.hurt); this.count++; this.safe = st.now + 900;
     this.hurtAt = st.now; if (fault) st.bazaar.deed('reckless', '', 'Crash: slow down');
-    this.card = { title: k.lean || blow.level < 2 ? 'A light knock' : TITLE[blow.level], why: k.lean ? 'You hold on to the saddle' : 'The seat belt held', hurt: blow.hurt, level: blow.level, since: st.now, long: 2400 };
+    this.card = { title: k.lean || blow.level < 2 ? 'A light knock' : TITLE[blow.level], why: broke.length ? v.told : k.lean ? 'You hold on to the saddle' : 'The seat belt held', hurt: blow.hurt, level: blow.level, since: st.now, long: 2400 };
     if (!k.lean && blow.level > 1) { this.now = { since: st.now, level: blow.level, hurt: blow.hurt, long: blow.level > 2 ? 1900 : 900, belt: true, shock: blow.shock }; m.v *= 0.3; m.stun = this.now.long / 1000; st.keys.clear(); if (blow.level > 2) st.lives?.stir('crash', m.x, m.z); }
     this.ui(); return true;
   }

@@ -7,6 +7,7 @@ import { Shape, joint } from './characters.js';
 import { multiply } from './renderer.js';
 import { Dogs } from './doglife.js';
 import { Troop } from './macaques.js';
+import { Cats } from './cats.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -25,20 +26,23 @@ export class Fauna {
     this.story = story;
     this.dogs = new Dogs(story);
     this.apes = new Troop(story);
+    this.cats = new Cats(story); this.cats.foes = () => this.pack; this.cats.prey = () => this.list.filter(a => a.kind === 'chicken');
     this.list = [];
     for (const group of spec || []) for (let i = 0; i < group.n; i++) {
       const a = this.spawn(group);
       if (a?.kind === 'dog') this.dogs.born(a, (Math.abs(group.at[0] * 0.137 + group.at[1] * 0.071 + i * 0.381) % 1));
+      if (a?.kind === 'cat') this.cats.born(a, Math.abs(group.at[0] * 0.113 + group.at[1] * 0.191 + i * 0.337) % 1);
       if (a?.kind === 'monkey') this.apes.born(a, i, Math.abs(group.at[0] * 0.173 + group.at[1] * 0.093 + i * 0.281) % 1);
       if (a) this.list.push(a);
     }
-    this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog');
+    this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog'); this.cats.pack = this.list.filter(a => a.kind === 'cat');
   }
 
   /// More dogs, each about its own place: [x, z, 0 to 1], what one is like coming with the place (disorder.js).
   settle(places) {
     for (const [x, z, seed] of places || []) { const a = this.spawn({ kind: 'dog', at: [x, z], r: 3 }); if (a) this.list.push(this.dogs.born(Object.assign(a, { r: 13 }), seed)); }
-    this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog');
+    for (const [x, z, seed] of (places || []).filter((_, i) => i % 3 === 0)) { const a = this.spawn({ kind: 'cat', at: [x + 11, z - 9], r: 5 }); if (a) this.list.push(this.cats.born(Object.assign(a, { r: 9 }), (seed * 3.7) % 1)); }      // and a cat for every three dogs, a few doors away
+    this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog'); this.cats.pack = this.list.filter(a => a.kind === 'cat');
   }
 
   /// A place for one animal of `group`: on open ground within its range (or in the water, for fish), or nothing.
@@ -70,6 +74,7 @@ export class Fauna {
       if (a.kind === 'dragonfly') { a.x = a.home[0] + Math.sin(t * 0.7 + a.phase * 0.01) * a.r + Math.sin(t * 3.1 + a.heading) * 1.2; a.z = a.home[1] + Math.cos(t * 0.5 + a.heading) * a.r; busy = busy || near < 25; continue; }
       if (a.kind === 'fish') { this.swim(a, dt); continue; }
       if (a.kind === 'dog') { busy = this.dogs.step(a, dt, near, now) || busy; continue; }
+      if (a.kind === 'cat') { busy = this.cats.step(a, dt, near, now) || busy; continue; }
       if (a.kind === 'monkey') { busy = this.apes.step(a, dt, near, now) || busy; continue; }
       busy = this.walk(a, dt, near, now) || busy;
     }
@@ -114,7 +119,7 @@ export class Fauna {
   /// monkeys too, where kennel.js does not draw them.
   items(all = false) {
     const s = this.story;
-    return this.list.filter(a => all || a.kind !== 'dog' && a.kind !== 'monkey').map(a => ({ a, x: a.x, z: a.z, y: s.w.ground(a.x, a.z) + a.alt }));
+    return this.list.filter(a => all || a.kind !== 'dog' && a.kind !== 'monkey' && a.kind !== 'cat').map(a => ({ a, x: a.x, z: a.z, y: s.w.ground(a.x, a.z) + a.alt }));
   }
 }
 
@@ -237,6 +242,8 @@ export class Soundscape {
     if (name === 'horn') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(430, 0.12, 0.05, 'square'), at);
     if (name === 'bark') { this.tone(freq * 1.5, 0.15, 0.10 * level, 'sawtooth', 0.42); this.tone(freq * 0.8, 0.13, 0.09 * level, 'square', 0.5); }
     if (name === 'whistle') for (const at of [0, 260]) setTimeout(() => this.ctx && this.tone(2350, 0.16, 0.022, 'triangle', 1.12), at);
+    if (name === 'glass') { this.rush(6200, 0.35, 0.10 * level, 0.6); for (let i = 0; i < 5 + 9 * level; i++) setTimeout(() => this.ctx && this.tone(rand(2600, 6400), 0.16, 0.014 * level, 'triangle', 0.9), rand(0, 520)); }
+    if (name === 'crunch') { this.rush(620, 0.28, 0.22 * level, 0.5); this.rush(2400, 0.16, 0.08 * level, 0.7); this.tone(82, 0.22, 0.16 * level, 'sine', 0.5); }
     if (name === 'thud') { this.tone(120, 0.12, 0.10 * level, 'sine', 0.5); this.tone(340, 0.05, 0.03 * level, 'triangle', 0.4); }
     if (name === 'drum') this.tone(96, 0.2, 0.085 * level, 'sine', 0.55);
     if (name === 'clap') { this.tone(1150, 0.05, 0.016 * level, 'square', 0.7); this.tone(740, 0.06, 0.014 * level, 'sawtooth', 0.6); }
@@ -245,7 +252,17 @@ export class Soundscape {
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
     if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);
+    if (name === 'meow') { const f = freq || 620, v = level * 0.05; this.tone(f, 0.16, v, 'sawtooth', 1.55); setTimeout(() => this.ctx && this.tone(f * 1.5, 0.42, v * 0.9, 'triangle', 0.62), 120); }
+    if (name === 'hiss') this.rush(3800, 0.55, 0.12 * level);
+    if (name === 'cloth') this.rush(1300, 0.22, 0.05 * level);
     if (name === 'sniff') for (let i = 0; i < 4; i++) setTimeout(() => this.ctx && this.tone(900, 0.06, 0.012, 'sawtooth', 1.4), i * 210);
+  }
+
+  /// A breath of noise: a hiss, a sleeve, sand, leaves, a wave of the hand through water. `freq`: how bright.
+  rush(freq, length, level, q = 0.8) {
+    const c = this.ctx; if (!c || !this.noise || this.muted) return; const src = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+    src.buffer = this.noise; src.playbackRate.value = 1 + freq / 2500; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level * 4, t + Math.min(0.05, length * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random() * 2); src.stop(t + length + 0.05);
   }
 
   /// A looping noise, filtered, whose loudness swells and falls slowly (waves, wind).

@@ -10,8 +10,9 @@ import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { HANDS, tailored } from './tailor.js';
 import { TRAINING, train } from './training.js';
-import { PILLION, bars, seated } from './riding.js';
+import { PILLION, bars, halting, seated } from './riding.js';
 import { paintOf } from './features.js';
+import { Heart, read } from './feelings.js';
 import { FINGERS_GLSL, packed } from './fingers.js';
 import { Hands } from './hands.js';
 import { cutOf, growHair } from './hair.js';
@@ -1400,6 +1401,15 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
     dance(p, a?.dance, ph, look.sway ?? 0.5);
   } else if (QUARREL.has(state)) {
     quarrel(p, state, ph, t);
+  } else if (state === 'climb' && a?.leap) {                                        // a cat's leap (roam.js): gathered, laid out over the wall with the legs together, down on bent knees
+    const { over, side, tall } = a.leap, s = v => { const f = Math.min(1, Math.max(0, v)); return f * f * (3 - 2 * f); }, gather = sin(Math.PI * Math.min(1, ph / (tall ? 0.16 : 0.2))), land = sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.8) / 0.2))) ** 0.8, spring = s((ph - 0.1) / 0.1) * (1 - s((ph - 0.3) / 0.14)), falls = s((ph - 0.62) / 0.12) * (1 - s((ph - 0.84) / 0.1)), hang = tall ? s((ph - 0.12) / 0.08) * (1 - s((ph - 0.3) / 0.14)) : 0;
+    const near = side > 0 ? ['tl', 'kl', 'fl'] : ['tr', 'kr', 'fr'], far = side > 0 ? ['tr', 'kr', 'fr'] : ['tl', 'kl', 'fl'];
+    p.lean = 0.42 * gather + 0.16 * spring + 0.30 * over + 0.46 * land; p.nod = -0.18 * over - 0.12 * gather - 0.1 * land; p.turn = 0.35 * over * side; p.cock = -0.45 * over * side; p.side = -0.16 * over * side; p.twist = 0.12 * over * side;
+    for (const [[t_, k_, f_], upper] of [[near, 1], [far, 0]]) { p[t_] = 0.78 * gather - 0.12 * spring + (upper ? 0.98 : 0.78) * over + 0.42 * falls + 1.02 * land + hang * (upper ? 1.15 : 0.1); p[k_] = 1.25 * gather + 0.12 * spring + (upper ? 1.02 : 0.52) * over + 0.38 * falls + 1.72 * land + hang * (upper ? 1.5 : 0.25); p[f_] = 0.5 * over + 0.55 * spring + 0.25 * falls; }
+    p.out = 0.05 + 0.12 * land; p.spread = 0.03 + 0.07 * land;
+    const held = side > 0 ? ['ar', 'or', 'er'] : ['al', 'ol', 'el'], free = side > 0 ? ['al', 'ol', 'el'] : ['ar', 'or', 'er'];
+    p[held[0]] = -0.7 * gather + 1.2 * spring + 0.6 * over + 0.75 * land; p[held[1]] = 0.15 + 0.4 * over; p[held[2]] = 0.5;
+    p[free[0]] = -0.75 * gather + 1.1 * spring + 0.25 * over + 0.55 * land; p[free[1]] = 0.15 + 1.25 * over + 0.45 * falls + 0.3 * land; p[free[2]] = 0.5 - 0.2 * over + 0.25 * land;
   } else if (state === 'climb') {                                                 // `ph` from 0 to 1: hands up on the wall, a knee over it, down with bent knees
     const up = Math.sin(Math.PI * Math.min(1, ph / 0.62)), land = Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (ph - 0.72) / 0.28)))), press = Math.min(1, Math.max(0, (ph - 0.18) / 0.3));
     p.lean = 0.1 + 0.5 * up + 0.28 * land; p.al = p.ar = (2.35 - 1.75 * press) * up + 0.5 * land; p.el = p.er = 0.35 + 0.5 * up * (1 - press) + 0.35 * land; p.ol = p.or = 0.16 + 0.1 * up;
@@ -1470,7 +1480,7 @@ export function skeleton(p, breath = 0, k = 1) {
   hips[12] += shift;
   const chest = multiply(hips, joint([0, 1.02, 0], p.lean, (p.twist || 0) - hip, (p.side || 0) - tilt)), bones = [hips, chest];
   chest[13] += breath;
-  bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn, -(p.side || 0) * 0.8)));
+  bones.push(multiply(chest, joint([0, 1.46, 0], p.nod - p.lean * 0.55, p.turn, (p.cock || 0) - (p.side || 0) * 0.8)));
   for (const [side, a, o, e, b] of [[1, p.al, p.ol, p.el, p.bl], [-1, p.ar, p.or, p.er, p.br]]) {
     const upper = multiply(chest, joint([side * sw, 1.38, 0], -a, 0, side * o));
     bones.push(upper, multiply(upper, joint([side * (sw + 0.022), 1.11, 0], -e, 0, side < 0 && o > 1.5 && !b ? -(0.6 + p.wave) : side * ((b || 0) - tuck))));
@@ -1495,6 +1505,9 @@ layout(location = 3) in vec4 aData;
 layout(location = 4) in vec2 aUv;
 uniform mat4 uViewProj, uBones[13];
 uniform vec4 uExpr;     // talk, smile, surprise, blink
+uniform vec4 uFeel;     // what the brows and the lids do (feelings.js): furrow, inner ends up, raised, lids (-1 shut, 1 wide)
+uniform vec4 uMood;     // corners of the mouth down, lips pressed, nose wrinkled, cheeks raised
+uniform vec4 uSight;    // where the eyes look (across, up), how wide the pupils are, how much the eyes turn towards each other
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 uniform vec4 uFace;     // how far this face is from the one the numbers below were written for: x, y and z at the eyes, w the mouth's height
 uniform float uFloor;   // the ground under the figure
@@ -1590,6 +1603,7 @@ void main() {
       pos.y -= blink * 0.0115 * smoothstep(1.608, 1.622, aPos.y + 0.008);
       pos.z += blink * 0.0022;
     } else if (m == 9) {                                                // eyebrow lift on surprise/talk
+      pos.y += uFeel.z * 0.006 + (uFeel.y * 0.006 - uFeel.x * 0.005) * smoothstep(0.034, 0.008, abs(aPos.x));
       pos.y += (surprise * 0.0065 + talk * 0.0025 * sin(uMove.z * 3.7)) * smoothstep(0.06, 0.09, aPos.z - uFace.z);
     } else if (aPos.z - uFace.z > 0.065) {
       float human = step(0.001, abs(uFace.y)), side = aPos.x / (0.0255 * max(uPaint[9].x, 0.5)), my = aPos.y - uFace.w - human * uPaint[9].w * min(side * side, 1.2);
@@ -1600,14 +1614,33 @@ void main() {
       pos.y -= lowerJaw * lipZone * (visemeOpen * mix(0.0095, 0.0072, human) + surprise * 0.006);
       pos.z += lowerJaw * lipZone * visemeOpen * 0.0022;
       float corner = smoothstep(0.008, 0.024, abs(aPos.x)) * smoothstep(0.022, 0.0, abs(my - 1.546));
-      pos.y += corner * smile * 0.0038;                                 // gentle warm smile lift
-      pos.x += sign(aPos.x) * corner * (smile * 0.0018 - visemeOpen * 0.0015);
-      if (human > 0.5 && blink > 0.0) {                                 // its own upper lid (and lashes) slides down over the eyeball
-        float R = uPaint[9].z / 0.0118; vec2 e = vec2(abs(aPos.x) - 0.0305 - uFace.x, aPos.y - 1.607 - uFace.y) / R;
-        float lid = blink * smoothstep(0.021, 0.013, abs(e.x)) * smoothstep(0.0135, 0.0065, e.y) * smoothstep(-0.0015, 0.0015, e.y);
-        float y = mix(e.y, -0.0045 + e.y * 0.3, lid), r2 = 0.0128 * 0.0128 - e.x * e.x - y * y;
-        pos.y += (y - e.y) * R;
-        pos.z = mix(pos.z, max(pos.z, 0.079 + uFace.z + R * sqrt(max(r2, 0.0))), lid);
+      pos.y += corner * smile * 0.0038 * (1.0 - human);                 // gentle warm smile lift
+      pos.x += sign(aPos.x) * corner * (smile * 0.0018 * (1.0 - human) - visemeOpen * 0.0015);
+      if (human > 0.5) {
+        float R = uPaint[9].z / 0.0118, ax = abs(aPos.x), way = sign(aPos.x), narrow = max(0.0, -uFeel.w) + max(0.0, -uSight.y) * 1.3, wide = max(0.0, uFeel.w) + max(0.0, uSight.y) * 1.6; vec2 q = vec2(ax - 0.0305 - uFace.x, aPos.y - 1.607 - uFace.y), e = q / R;
+        // the brows: the skin over them goes where the muscle under it pulls
+        float brow = smoothstep(0.007, 0.017, q.y) * smoothstep(0.052, 0.030, q.y) * smoothstep(0.066, 0.046, ax), inner = smoothstep(0.034, 0.007, ax);
+        pos.y += brow * (uFeel.z * 0.0062 + uFeel.y * mix(-0.0016, 0.0068, inner) - uFeel.x * mix(0.0022, 0.0060, inner));
+        pos.x -= way * brow * inner * uFeel.x * min(0.0030, ax * 0.5);
+        pos.z += brow * inner * uFeel.x * 0.0012;
+        // a smile goes out and up, and lifts the cheeks; sorrow and anger pull the corners down; lips are pressed together
+        float lips = exp(-pow((my - 1.546) / 0.0070, 2.0)) * smoothstep(0.034, 0.018, ax), cheek = exp(-dot(vec2((ax - 0.040) / 0.017, (q.y + 0.036) / 0.016), vec2((ax - 0.040) / 0.017, (q.y + 0.036) / 0.016)));
+        float bow = ax / 0.026, arc = min(1.0, bow * bow) * smoothstep(0.056, 0.030, ax), about = smoothstep(0.026, 0.004, abs(my - 1.546));      // a mouth bends as a whole: its ends most, its middle a little the other way
+        pos.y += about * (smile * (0.0066 * arc - 0.0010 * smoothstep(0.016, 0.0, ax)) - uMood.x * (0.0056 * arc - 0.0009 * smoothstep(0.016, 0.0, ax))) + cheek * uMood.w * 0.0030;
+        pos.x += way * about * arc * smile * 0.0036; pos.z += cheek * uMood.w * 0.0014 - about * arc * smile * 0.0016;
+        pos.y += (1.546 - my) * lips * uMood.y * 0.30; pos.z -= lips * uMood.y * 0.0016;
+        float upper = smoothstep(1.5466, 1.5480, my - aNormal.y * 0.0022) * smoothstep(1.580, 1.560, my) * smoothstep(0.034, 0.016, ax);
+        pos.y += upper * (uMood.z * 0.0026 + max(0.0, smile - 0.6) * 0.0016);                                  // the upper lip bares the teeth
+        pos.y += uMood.z * 0.0030 * exp(-pow((ax - 0.0125) / 0.009, 2.0)) * smoothstep(-0.050, -0.040, q.y) * smoothstep(-0.012, -0.024, q.y);        // and the nose wrinkles
+        // the lids: the upper one half down or drawn up, the lower one pushed up by a cheek or a glare
+        float across = smoothstep(0.021, 0.013, abs(e.x)), up = across * smoothstep(0.0135, 0.0065, e.y) * smoothstep(-0.0015, 0.0015, e.y), low = across * smoothstep(-0.0185, -0.0085, e.y) * smoothstep(0.0005, -0.0025, e.y);
+        pos.y += (up * wide * 0.0021 + low * (0.0026 * min(narrow, 1.0) + 0.0016 * uMood.w - 0.0009 * wide)) * R;
+        float lid = max(blink, min(1.0, narrow * 0.62)) * up;
+        if (lid > 0.0) {                                                // its own upper lid (and lashes) slides down over the eyeball
+          float y = mix(e.y, -0.0045 + e.y * 0.3, lid), r2 = 0.0128 * 0.0128 - e.x * e.x - y * y;
+          pos.y += (y - e.y) * R;
+          pos.z = mix(pos.z, max(pos.z, 0.079 + uFace.z + R * sqrt(max(r2, 0.0))), lid);
+        }
       }
     }
   }
@@ -1652,7 +1685,7 @@ float beardAt(vec3 p) {                                               // 0 to 1:
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
-float crease = 0.0;
+float crease = 0.0, damp = 0.0;
 vec3 face(vec3 skin, vec3 p, out float lip) {
   vec3 c = skin, hair = uPaint[0].rgb;
   float ey = uPaint[7].w, ex = uPaint[7].z, px = length(fwidth(p));
@@ -1666,7 +1699,11 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   // blood nearer the surface on cheeks, nose and ears; thinner, cooler skin under the eyes
   vec2 ck = (q - vec2(0.041, -0.036)) / vec2(0.02, 0.017), ns = vec2(p.x / 0.0165, (p.y - uPaint[7].x) / 0.013), er = (p.yz - uPaint[8].xy) / vec2(0.034, 0.024);
   float red = exp(-dot(ck, ck)) * uPaint[2].z + exp(-dot(ns, ns)) * smoothstep(uPaint[7].y - 0.026, uPaint[7].y - 0.008, p.z) * 0.5 + (abs(p.x) > 0.07 ? exp(-dot(er, er)) * 0.55 : 0.0);
-  c *= mix(vec3(1.0), vec3(1.05, 0.83, 0.8), clamp(red, 0.0, 1.0) * 0.75);
+  // a blush, a flush of anger or of heat; or the blood gone from a face
+  vec2 wide = (q - vec2(0.043, -0.030)) / vec2(0.030, 0.026);
+  red += max(0.0, uSkin.x) * (exp(-dot(wide, wide)) * 0.85 + exp(-dot(ns, ns)) * 0.35 + (abs(p.x) > 0.07 ? exp(-dot(er, er)) * 0.8 : 0.0) + 0.06);
+  c *= mix(vec3(1.0), vec3(1.05, 0.83, 0.8), clamp(red, 0.0, 1.45) * 0.75);
+  c = mix(c, vec3(dot(c, vec3(0.36, 0.38, 0.26))) * vec3(1.10, 1.03, 0.95), 0.34 * max(0.0, -uSkin.x));
   vec2 ue = (q - vec2(ex - 0.002, -0.0135)) / vec2(0.013, 0.0045), so = (q - vec2(ex, 0.0105)) / vec2(0.017, 0.005);
   c *= mix(vec3(1.0), vec3(0.88, 0.83, 0.86), exp(-dot(ue, ue)) * 0.55 * ahead);
   c *= mix(vec3(1.0), vec3(0.9, 0.82, 0.79), exp(-dot(so, so)) * 0.5 * ahead);
@@ -1683,13 +1720,25 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   if (ahead > 0.0) {
     vec2 a = vec2(0.0165, uPaint[7].x + 0.004 - ey), b = vec2(0.0315 + 0.002 * old, uPaint[4].x - ey - 0.001 - 0.014 * old);
     float k = clamp(dot(q - a, b - a) / dot(b - a, b - a), 0.0, 1.0), bow = 0.0032 * sin(k * 3.14159);
-    float fold = exp(-pow((length(q - mix(a, b, k) - vec2(bow, 0.0))) / 0.0021, 2.0)) * (0.2 + 0.8 * old) * smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.7, k);
+    float fold = exp(-pow((length(q - mix(a, b, k) - vec2(bow, 0.0))) / 0.0021, 2.0)) * (0.2 + 0.8 * old + 0.62 * uExpr.y + 0.5 * uMood.z) * smoothstep(0.0, 0.12, k) * smoothstep(1.0, 0.7, k);
     float wander = (noise(vec2(p.x * 55.0, 3.0)) - 0.5) * 0.0042, up = q.y - 0.031 - wander + q.x * q.x * 1.6;
     float brow_ = up > 0.0 && up < 0.034 ? pow(0.5 + 0.5 * cos(up / 0.0098 * 6.28318), 7.0) * smoothstep(0.052, 0.03, q.x) * smoothstep(0.3, 0.6, noise(vec2(p.x * 38.0, floor(up / 0.0098) * 7.0 + 1.0)) + old * 0.35) : 0.0;
     vec2 o = q - vec2(ex + 0.0185, 0.001); float ray = atan(o.y, max(o.x, 0.0001)), out_ = length(o);
     float crow = pow(0.5 + 0.5 * cos(ray * 8.5 + noise(o * 210.0)), 6.0) * smoothstep(0.0, 0.004, o.x) * smoothstep(0.019, 0.006, out_) * smoothstep(1.15, 0.7, abs(ray));
     vec2 bag = vec2((q.x - ex + 0.001) / 0.0165, (q.y + 0.0185 + 1.0 * (q.x - ex) * 0.12) / 0.0018); float under = exp(-bag.y * bag.y) * smoothstep(1.0, 0.5, abs(bag.x));
     float lines = fold + max(0.0, old - 0.15) * fine * (brow_ * 0.8 + crow * 0.75) + under * (0.1 + 0.55 * old);
+    // what the muscles fold for a moment: the forehead over raised brows, two lines between knitted ones, the corners of smiling eyes
+    float knit = exp(-pow((q.x - 0.0060 - 0.10 * (q.y - 0.020)) / 0.0012, 2.0)) * smoothstep(0.008, 0.015, q.y) * smoothstep(0.036, 0.026, q.y);
+    lines += fine * (brow_ * (0.7 * uFeel.z + 0.6 * uFeel.y * smoothstep(0.036, 0.012, q.x)) + crow * 0.7 * smoothstep(0.45, 1.0, uExpr.y) + knit * uFeel.x * 0.95);
+    // tears: red about the eyes, then a wet line down the cheek; sweat: beads on the forehead, the temples and the lip
+    vec2 lid = q - vec2(ex, -0.001); float ring = length(lid * vec2(1.0, 1.7)), sore = exp(-pow((ring - 0.0185) / 0.0055, 2.0)) * uSkin.y;
+    c *= mix(vec3(1.0), vec3(1.04, 0.74, 0.74), clamp(sore, 0.0, 1.0) * 0.65);
+    float run = (q.x - ex + 0.003 - 0.10 * max(0.0, -q.y - 0.010) - 0.0008 * sin(q.y * 190.0)) / 0.0017;
+    damp = exp(-run * run) * smoothstep(-0.009, -0.013, q.y) * smoothstep(-0.064, -0.050, q.y) * smoothstep(0.42, 0.75, uSkin.y);
+    if (uSkin.z > 0.05) {
+      vec2 g = p.xy / 0.0042 + vec2(p.z * 90.0, 0.0), id = floor(g); float size = 0.10 + 0.20 * hash21(id + 2.7), bead = smoothstep(size + 0.10, size - 0.04, length(fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 5.0)))) * step(1.0 - 0.6 * uSkin.z, hash21(id + 9.1));
+      damp = max(damp, bead * smoothstep(0.0016, 0.0006, px) * max(smoothstep(0.020, 0.034, q.y), smoothstep(0.050, 0.062, q.x)) * smoothstep(0.05, 0.4, uSkin.z));
+    }
     crease = lines * ahead;
     c *= 1.0 - vec3(0.2, 0.27, 0.29) * clamp(lines * ahead, 0.0, 1.0);
     float spots = smoothstep(0.62, 0.9, noise(p.xy * 210.0 + 9.0)) * old * 0.4;
@@ -1850,6 +1899,8 @@ uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 whe
 uniform float uBorn;      // 0 to 1: how far somebody whose body has just been made has come into view, point by point
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
+uniform vec4 uExpr, uFeel, uMood, uSight;      // as above
+uniform vec4 uSkin;     // the blood in it (-1 pale, 1 red), tears, sweat
 out vec4 outColor;
 
 // Screen-space cotangent normal perturbation (zero extra vertex tangent attribute needed).
@@ -1922,15 +1973,17 @@ void main() {
 
   if (m == 10 && hero) {                                              // glossy cornea, striated iris, pupil & sky reflection
     vec3 rel = normalize(normalize(vLocalN) + vec3(0.0, human ? 0.1 : 0.0, 0.0));                                    // a ball: its normal points from its centre
-    float irisR = length(rel.xy);
+    vec2 seen = rel.xy - uSight.xy + vec2(sign(vLocal.x) * uSight.w, 0.0);             // the iris goes where one looks
+    float irisR = length(seen), pupil = 0.165 * (1.0 + 0.32 * uSight.z + 0.28 * uNight);
     vec3 scl = vec3(0.78, 0.74, 0.70) * (1.0 - 0.5 * smoothstep(0.0, 0.45, rel.y)) * (1.0 - 0.3 * smoothstep(0.55, 0.9, abs(rel.x)));  // not white, and shaded by the upper lid and in the corners
-    scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, irisR) * 0.45);     // warm corner tint
-    float ang = atan(rel.y, rel.x);
+    scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, length(rel.xy)) * 0.45);     // warm corner tint
+    scl *= mix(vec3(1.0), vec3(1.02, 0.80, 0.78), clamp(uSkin.y, 0.0, 1.0) * 0.8);     // eyes that have wept, or drunk
+    float ang = atan(seen.y, seen.x);
     float fiber = 0.82 + 0.34 * sin(ang * 28.0 + sin(ang * 11.0) * 1.4);
     vec3 irisCol = mix(vColor * 0.55, min(vColor * 1.25 + 0.03, vec3(1.0)), fiber * smoothstep(0.50, 0.18, irisR));   // each one's own colour
     irisCol *= 1.0 - 0.55 * smoothstep(0.40, 0.52, irisR);                            // limbal ring
     float inIris = (1.0 - smoothstep(0.47, 0.52, irisR)) * step(0.0, rel.z);
-    float inPupil = (1.0 - smoothstep(0.15, 0.185, irisR)) * step(0.0, rel.z);
+    float inPupil = (1.0 - smoothstep(pupil - 0.017, pupil + 0.017, irisR)) * step(0.0, rel.z);
     albedo = mix(scl, irisCol, inIris);
     albedo = mix(albedo, vec3(0.025, 0.02, 0.025), inPupil);
     vec3 L = normalize(uSunDir), H = normalize(L + V), R = reflect(-V, N);
@@ -1943,6 +1996,7 @@ void main() {
     vec3 col = lin(albedo) * (uSunColor * (ndl * 0.85 + 0.15) * shade + amb * 0.9);
     col = mix(col, skyColor(R) * (0.65 - 0.3 * uNight), fres * 0.55);                // cornea sky reflection
     col += uSunColor * ggx(max(dot(N, H), 0.0), 0.06) * 0.22 * shade;                 // crisp wet catchlight
+    col += skyColor(R) * smoothstep(-0.30, -0.48, rel.y) * uSkin.y * 0.35;              // water standing on the lower lid
     col += vec3(0.95, 0.97, 1.0) * pow(max(dot(normalize(V + vec3(-0.35, 0.55, 0.4)), N), 0.0), 120.0) * (0.42 - 0.18 * uNight);
     outColor = vec4(finish(col, vWorld), 1.0);
     return;
@@ -2000,8 +2054,9 @@ void main() {
     if (human && m == 1) {
       float lip = 0.0;
       albedo = face(albedo, vLocal, lip);
-      if (crease > 0.004) N = bump(N, vWorld, -crease * 0.0011);
-      rough = mix(rough, 0.42, lip); specStr = mix(specStr, 0.07, lip) * smoothstep(0.3, 0.7, hollow);
+      N = bump(N, vWorld, -crease * 0.0011);                            // for every point: a slope asks its neighbours for their height
+      rough = mix(rough, 0.42, lip) - 0.13 * uSkin.z; specStr = mix(specStr + 0.04 * uSkin.z, 0.07, lip) * smoothstep(0.3, 0.7, hollow);
+      if (damp > 0.02) { rough = mix(rough, 0.14, damp); specStr = mix(specStr, 0.30, damp); albedo *= 1.0 - 0.10 * damp; }
       if (vLocal.y < 1.51) {                                          // below the neck: blood nearer the surface at the joints, the sun on the shoulders and forearms, small marks
         vec2 at = vec2(atan(vLocal.x, vLocal.z) * 0.3, vLocal.y); vec3 plain = albedo;
         float mottled = noise(at * 34.0) * 0.6 + noise(at * 90.0) * 0.4, sun = max(smoothstep(1.3, 1.44, vLocal.y) * clamp(vLocalN.y + 0.35, 0.0, 1.0), smoothstep(0.17, 0.23, abs(vLocal.x)) * 0.7);
@@ -2023,8 +2078,8 @@ void main() {
   }
 
   // Cloth animated folds (motion-reactive normal crease + gentle AO darkening)
-  if (human && (m == 0 || m == 3 || m == 4 || m == 5) && vLocal.y < 1.5) {
-    float h = vUv.y < -0.5 ? folds(vLocal) : drape(vLocal);
+  if (human && (m == 0 || m == 3 || m == 4 || m == 5)) {
+    float h = (vUv.y < -0.5 ? folds(vLocal) : drape(vLocal)) * smoothstep(1.505, 1.485, vLocal.y);      // fading out, not cut: a slope needs its neighbours' height
     N = bump(N, vWorld, h);
     albedo *= 0.93 + 0.07 * smoothstep(-0.004, 0.003, h);
     if (uPaint[8].w > 1.5 && m == 0 && vLocal.z > 0.0 && abs(vLocal.y - 1.29) < 0.07) albedo = lager(albedo, vLocal.xy);
@@ -2235,6 +2290,7 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
 }
 
 /// The hero and the neighbours: posed here each frame, drawn by the renderer among the other solid things.
+const NONE = [0, 0, 0, 0], PLAIN_FACE = { feel: NONE, mood: NONE, skin: NONE, sight: NONE };
 const NO_HAND = new Float32Array(40), NO_GRIP = new Float32Array(32);
 /// The ground under someone at (x, h, z), sloping by (sx, sz), as the picture sees it: `lies` takes a place in the picture
 /// (-1 to 1, and 1) to the metres from their feet, `low` and `high` give the depth there of what lies that much above it.
@@ -2289,6 +2345,12 @@ export class Crew {
     this.bodyFor(dress, npc.look ||= this.moods.get(npc.id)?.look || held(npc.id, dress, npc.tone), mobile, 40);
   }
 
+  /// Whether somebody `gap` metres off has a body of their own to be seen in; it is asked for if not.
+  has(npc, gap) {
+    const mobile = this.world.renderer?.()?.tier?.name === 'mobile', dress = npc.dress || npc.id;
+    return !!this.bodyFor(dress, npc.look ||= held(npc.id, dress, npc.tone), mobile, 0, gap);
+  }
+
   /// Bodies are cut and sewn one after the other: the nearest of those wanted goes first, one more at a time than there are hands.
   sew() {
     for (const [key, { away, id, look, mobile }] of [...this.wants].sort((a, b) => a[1].gap - b[1].gap)) {
@@ -2330,7 +2392,7 @@ export class Crew {
   gaze(m, a, want, you, dt) {
     const kind = CARRYING[a.state] || a.state, to = a.gaze || (a.npc && you && kind !== 'work' && Math.hypot(you.x - a.x, you.z - a.z) < (a.npc.stranger ? 2.4 : 4) ? you : null);
     let turn = 0;
-    if (to && (UPRIGHT.has(kind) || a.sits) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
+    if (to && (UPRIGHT.has(kind) || a.sits || a.on) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
     m.gaze = (m.gaze || 0) + (turn - (m.gaze || 0)) * Math.min(1, dt * 4.5);
     const on = Math.min(1, Math.abs(m.gaze) * 3);
     const free = 1 - 0.8 * (want.fed || 0);                          // one does not look round with a glass at the lips
@@ -2355,7 +2417,7 @@ export class Crew {
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
       want.spread ||= 0;
       if (a.fall) Object.assign(want, a.fall);                          // pushed over, down, or getting up (falls.js)
-      if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); }            // hands on the grips, feet on the board of that very scooter
+      if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); if (a.on.foot > 0) halting(a.on.type, m.look, a.on.foot, want); }            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / (QUARREL.has(kind) ? 110 : 260));               // a blow does not wait
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };
@@ -2364,8 +2426,14 @@ export class Crew {
       if (a.hail) { const [f, o, e, b, w, h] = ARMS.wave, to = (key, v) => { want[key] += (v - want[key]) * a.hail; }; to('ar', f); to('or', o + 0.05 * Math.sin(a.t * 8.5)); to('er', e); to('br', b + 0.2 * Math.sin(a.t * 8.5)); to('wr', w); to('hr', h); }       // a hand up without stopping
       if (a.dip) want.nod += 0.24 * a.dip;
       this.gaze(m, a, want, you, dt);
+      const heart = near ? (m.heart ||= new Heart(id)) : null;
+      if (heart) {                                                   // what they feel holds the body too: a lowered head, bent arms, a short breath
+        heart.step(read(a, {}), dt, a.t || 0); const k = (a.fall || a.tilt?.y ? 0 : a.seat || a.sits ? 0.6 : 1) * (hero ? 0.7 : 1), arms = UPRIGHT.has(kind) && (kind === 'idle' || kind === 'talk' || kind === 'walk') && !a.hold && !a.load ? k : 0;
+        want.lean += heart.get('lean') * k; want.nod += heart.get('nod') * k; want.cock = heart.get('cock') * k * (heart.seed < 0.5 ? -1 : 1);
+        const bend = heart.get('bend') * arms, wide = heart.get('wide') * arms; want.el += bend; want.er += bend; want.ol += wide; want.or += wide;
+      }
       const look = m.look, size = look.tall || 1;
-      let breath = a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
+      let breath = heart && heart.get('puff') > 0.05 && !a.breath?.deep ? (0.003 + 0.006 * heart.get('puff')) * Math.sin(a.t * (1.85 + 2.6 * heart.get('puff'))) : a.state === 'idle' || a.state === 'talk' ? (hero ? 0.0052 : 0.004) * Math.sin(a.t * 1.85) : 0.003 * Math.sin(a.t * 3.2);
       if (a.breath?.deep > 0.02) {                                  // out of breath: the chest works, the shoulders and the head go with it
         const { deep, at } = a.breath, puff = Math.sin(at), still = UPRIGHT.has(kind) && kind !== 'walk' ? 1 : 0.35;
         breath = breath * (1 - deep) + 0.013 * deep * puff; want.lean += deep * (0.07 * still - 0.028 * puff); want.nod += deep * (0.05 * still + 0.03 * puff); want.ol += 0.035 * deep * (1 + puff) * still; want.or += 0.035 * deep * (1 + puff) * still;
@@ -2373,11 +2441,12 @@ export class Crew {
       const { bones, sole } = skeleton(want, breath, look.slim || 1);
       const ground = this.world.ground(a.x, a.z);
       // up close, each foot stands on its own ground and stays where it was put (gait.js)
-      const afoot = near && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.sits && !a.y && !a.tilt?.y;
+      const afoot = away < (mobile ? 80 : 130) && UPRIGHT.has(CARRYING[kind] || kind) && !a.seat && !a.sits && !a.y && !a.tilt?.y;
       const drop = afoot ? m.steps.settle(bones, want, { x: a.x, z: a.z, heading: a.heading, size, ground }, dt, (x, z) => this.world.ground(x, z), look.slim || 1) : (m.steps.x = undefined, 0);
       if (a.fall) a.tilt.y = grounded(bones, sole, a.tilt.pitch, a.tilt.roll) * size;                  // whatever touches lies on the ground
       const c = Math.cos(a.heading) * size, s = Math.sin(a.heading) * size;
       let root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, a.x, ground + (a.y || 0) - (sole + drop) * size + (near && look.sandals !== 'bare' ? SOLE * size : 0), a.z, 1];
+      if (a.leap) { root[13] = a.leap.hips - 0.9 * size; root = multiply(root, joint([0, 0.9, 0], a.leap.pitch, a.leap.yaw, a.leap.roll)); }                    // in the air: the hips go their way, the body lies about them
       if (a.sits) root[13] += (ground + a.sits.h - SEAT * size - root[13]) * a.sits.f;
       if (a.seat) { root[13] = a.seat.y - SEAT * size; root = multiply(root, joint([0, SEAT, 0], -a.seat.pitch, 0, a.seat.roll)); }       // sitting: held by the seat, not the feet
       if (a.tilt) { root[13] += a.tilt.y; root = multiply(root, joint([0, 0, 0], a.tilt.pitch, 0, a.tilt.roll)); }                      // unsteady, or on the ground
@@ -2413,9 +2482,20 @@ export class Crew {
       }
       if (a.hold) { const of = (b, [x, y, z]) => { const o = b * 16; return [0, 1, 2].map(k => data[o + k] * x + data[o + 4 + k] * y + data[o + 8 + k] * z + data[o + 12 + k]); }; const lean = fingers ? m.hands.grip : NO_GRIP; a.palm = [of(6, wrist([-PALM[0], PALM[1], PALM[2]], -1, want.wr, want.hr, lean[31])), of(4, wrist(PALM, 1, want.wl, want.hl, lean[15]))]; a.palm.tip = want.tip; a.palm.ground = ground; }
       const face = m0 ? [m0.eyes[0][0] - 0.0305, m0.eyes[0][1] - EYE.y, m0.eyes[0][2] - EYE.z, m0.mouth[1] - 1.546] : null;      // where this face's eyes and mouth are, for blinks and speech
+      let feel = null;
+      if (heart && m0) {                                              // the muscles of the face, the blood in it, and the eyes
+        const H = bones[2], eyes = [0, m0.eyes[0][1], m0.eyes[0][2]], at = to => {      // a point of the world, as the head has it: across, up, how far
+          const v = [to[0] - root[12], to[1] - root[13], to[2] - root[14]], b = [0, 4, 8].map(i => (v[0] * root[i] + v[1] * root[i + 1] + v[2] * root[i + 2]) / (size * size)), w = [0, 1, 2].map(i => b[i] - H[12 + i]), l = [0, 4, 8].map(i => w[0] * H[i] + w[1] * H[i + 1] + w[2] * H[i + 2] - eyes[i / 4]), far = Math.hypot(...l) || 1;
+          return l[2] < 0.12 * far ? null : [l[0] / far, l[1] / far, far * size];
+        };
+        const to = a.gaze || (a.npc && you && Math.hypot(you.x - a.x, you.z - a.z) < 5 ? you : null), aim = a.eyes ? at(a.eyes) : to ? at([to.x, to.eye ?? this.world.ground(to.x, to.z) + (to.y || 0) + (to.tall || 1) * (to.sits || to.seat ? 1.2 : 1.6), to.z]) : null, g = n => heart.get(n);
+        const [gx, gy] = heart.sight.step(aim, a.t || 0, dt, { talk: a.state === 'talk', shy: heart.of('shy'), loose: heart.of('drunk'), lids: g('lids') });
+        const happy = Math.min(1, a.state === 'laugh' || a.state === 'cheer' ? 1 : g('smile')), asleep = a.state === 'rest' && !a.eyes ? 1 : 0;
+        feel = { feel: [g('furrow'), g('inner'), g('raise'), asleep ? -1.7 : g('lids')], mood: [g('down'), g('press') * (1 - talk), g('sneer'), Math.max(0, happy - 0.25) * 1.3], skin: [g('flush'), g('wet'), g('sweat'), 0], sight: [gx, gy, g('pupil'), aim && !heart.sight.aside ? Math.min(0.10, 0.032 / Math.max(0.3, heart.sight.far)) : 0], smile: happy, open: g('open') };
+      }
       this.list.push({
-        id: dress, person: true, hero, mobile, data, ground, near, shade, light: away > (a.npc?.stranger ? (mobile ? 3 : 6.5) : mobile ? 7 : 10),
-        expr: [talk, smile, surprise, blink],
+        id: dress, person: true, hero, feel, mobile, data, ground, near, shade, light: away > (a.npc?.stranger ? (mobile ? 3 : 6.5) : mobile ? 7 : 10),
+        expr: [talk, feel ? feel.smile : smile, feel ? feel.open : surprise, blink],
         toes: [want.ml || 0, want.mr || 0, look.slim || 1], wrists: [want.wl, want.wr, want.hl, want.hr], hand: fingers ? m0.packed : null, grip: fingers ? m.hands.grip : null,
         move: [speed, a.phase || 0, a.t || 0, hero || m0 ? 1 : 0],     // the human bodies: skin, eyes and lips seen close, the face that moves
         body, face, born: m.born ? Math.min(1, (now - m.born) / 450) : 1,
@@ -2457,14 +2537,15 @@ export class Crew {
     gl.activeTexture(gl.TEXTURE0);
     const dark = renderer.evening ? 0.22 : 0.34;
     const each = (program, closeOnly, meshes) => {
-      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uBorn = program.at('uBorn'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
+      const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uFeel = program.at('uFeel'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uBorn = program.at('uBorn'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
       shown.forEach((p, i) => {
         if (closeOnly && !p.near && !p.shade) return;                        // far shadows are not worth a draw call
         gl.uniformMatrix4fv(program.at('uBones'), false, p.data);
         if (uFloor) gl.uniform1f(uFloor, p.ground ?? -1e4);
         if (uBorn) gl.uniform1f(uBorn, p.born ?? 1);
-        if (uExpr) gl.uniform4fv(uExpr, p.expr || [0, 0, 0, 0]);
+        if (uExpr) gl.uniform4fv(uExpr, p.expr || NONE);
+        if (uFeel) { const f = p.feel || PLAIN_FACE; gl.uniform4fv(uFeel, f.feel); gl.uniform4fv(program.at('uMood'), f.mood); gl.uniform4fv(program.at('uSkin'), f.skin); gl.uniform4fv(program.at('uSight'), f.sight); }
         if (uMove) gl.uniform4fv(uMove, p.move || [0, 0, 0, 0]);
         if (uToes) gl.uniform3fv(uToes, p.toes || [0, 0, 0]);
         if (uWrist) gl.uniform4fv(uWrist, p.wrists || [0, 0, 0, 0]);

@@ -266,6 +266,11 @@ export const PLANS = {
     return { left: one(LEFT), right: one(RIGHT), things: [] };
   },
   offer(c) { const at = plus(face(c).lips, [0, -0.02, 0.062]), one = side => ({ ...handAt(palmed([0, 0.787, 0.617], [-side, 0, 0], side), side, [side * (c.j.palm - 0.001), 0.7, c.j.middle], at), g: PRAY, k: 1, how: { out: [1, -0.8, 0] } }); return { left: one(LEFT), right: one(RIGHT), things: [] }; },
+  climb(c) {                                                           // the hand on the coping, flat, fingers over the far edge; a high wall takes both
+    const { leap } = c.a; if (!leap) return null; const u = c.s, down_ = (p, by) => minus(c.inside([p[0], p[1] - by, p[2]]), c.inside(p)), one = (side, p, k) => { if (k <= 0) return null; const at = c.inside(p), n = unit(down_(p, 0.2)), way = unit(minus(at, placed(c.bones[1], [side * 0.19 * c.k, 1.38, 0]))), h = Math.sin(c.a.heading), v = -Math.cos(c.a.heading), on = unit(minus(c.inside([p[0] + h * 0.2, p[1], p[2] + v * 0.2]), at)); return { ...handAt(palmed(unit(plus(on, way, 0.25)), n, side), side, FLAT.at(c.j, side), at), g: GRIPS.open, k, how: { out: [0.9, -0.5, -0.4] } }; };
+    const main = -leap.side, first = leap.tall ? 0.1 : 0.14, k = ease(first, first + 0.1, u) - ease(0.6, 0.72, u), both = (leap.tall ? ease(0.1, 0.2, u) - ease(0.4, 0.5, u) : 0), a = one(main, leap.grip, k), b = one(-main, leap.other, both);
+    return { left: main > 0 ? a : b, right: main > 0 ? b : a, things: [] };
+  },
   sit(c) { return c.a.sits && !c.a.hold && !c.a.load ? { left: { ...lap(c, LEFT), k: 0.96 }, right: { ...lap(c, RIGHT), k: 0.96 }, things: [] } : null; },
 };
 Object.assign(PLANS, { haulstill: PLANS.haul, shaded: PLANS.shade });
@@ -290,6 +295,8 @@ const SHUT = mixed(GRIPS.rest, GRIPS.fist, 0.45), SOFT = mixed(GRIPS.rest, GRIPS
 /// A quarrel: fists before one's face, or open palms; one goes from one to the other at once (moves.js).
 const FISTS = new Set(['guard', 'jab', 'cross', 'shield']), SHUTS = [GRIPS.fist, GRIPS.fist], PALMS = [GRIPS.open, GRIPS.open];
 const IDLE = { guard: SHUTS, jab: SHUTS, cross: SHUTS, shield: SHUTS, shove: PALMS, plead: PALMS, reel: [SOFT, SOFT], sore: [GRIPS.rest, SOFT], dance: [SOFT, SOFT], run: [SHUT, SHUT], wave: [GRIPS.rest, GRIPS.open], hail: [GRIPS.rest, GRIPS.open], startle: [GRIPS.open, GRIPS.open], signal: [GRIPS.point, GRIPS.open], argue: [SOFT, SOFT], stretch: [SOFT, SOFT], laugh: [GRIPS.rest, LAP], sing: [SOFT, SOFT], cheer: [SOFT, SOFT], pedal: [REINS, REINS], ride: [REINS, REINS], sail: [SHUT, SHUT], mallet: [GRIPS.rest, round(0.012).g], plant: [GRIPS.rest, GRIPS.pinch], work: [LAP, LAP], kite: [GRIPS.pinch, GRIPS.pinch], angle: [REINS, REINS], paddle: [REINS, REINS], carry: [GRIPS.rest, LAP], held: [GRIPS.rest, LAP], rest: [LAP, LAP], crouch: [GRIPS.rest, GRIPS.pinch], scatter: [GRIPS.rest, SOFT] };
+
+Object.assign(IDLE, { scold: [GRIPS.rest, GRIPS.point], fist: [SOFT, GRIPS.fist], crossed: [SOFT, SOFT], hips: [GRIPS.lay, GRIPS.lay], waveoff: [GRIPS.rest, GRIPS.open] });
 
 // ------------------------------------------------------------------------------------------------ one person's hands
 

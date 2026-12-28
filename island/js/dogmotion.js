@@ -23,7 +23,7 @@ export const axes = (d, side) => { const y = unit(d), z = unit(cross(side, y)), 
 export const flip = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 
 // ---- the legs: left front, right front, left hind, right hind
-const LEGS = [0, 1, 2, 3].map(i => {
+const legsOf = REST => [0, 1, 2, 3].map(i => {
   const side = i % 2 ? -1 : 1, front = i < 2, [top, bend, low, paw] = (front ? REST.front : REST.hind).map(([x, y, z]) => [x * side, y, z]), X = [1, 0, 0];
   return { side, front, top, bend, low, paw, upper: hypot(...sub(bend, top)), fore: hypot(...sub(low, bend)), foot: sub(paw, low), turns: [flip(axes(sub(bend, top), X)), flip(axes(sub(low, bend), X)), flip(axes(sub(paw, low), X))] };
 });
@@ -58,6 +58,9 @@ export const POSTURES = {
 };
 /// How the head and the neck are built against the body they were modelled with: a broader head on a shorter neck.
 const HEAD = 1.13, NECK = 0.88;
+/// What a body moves by: where its joints are, its postures, how its head and neck are built, and how it wags. A cat's is in catform.js.
+export const kit = (rest, postures, { head = 1, neck = 1, wag = [7, 8, 1], pants = 1 } = {}) => ({ rest, postures, head, neck, wag, pants, legs: legsOf(rest) });
+const DOG = kit(REST, POSTURES, { head: HEAD, neck: NECK });
 const BLANK = Object.fromEntries(KEYS.map(k => [k, 0]));
 
 /// Which paw comes when, over one round of the four: walking one after the other, trotting two by two, galloping.
@@ -68,12 +71,12 @@ export function gaitOf(v) {
 }
 
 export class Body {
-  constructor(seed = 0) { this.p = { ...POSTURES.stand, ...BLANK, ...POSTURES.stand }; this.seed = seed; this.round = seed % 1; this.feet = null; this.v = 0; this.breath = seed * 7; this.pant = 0; this.wag = 0; this.wagging = 0; this.look = [0, 0]; this.bones = new Float32Array(BONES * 12); this.t = seed * 40; }
+  constructor(seed = 0, of = DOG) { this.kit = of; this.p = { ...BLANK, ...of.postures.stand }; this.seed = seed; this.round = seed % 1; this.feet = null; this.v = 0; this.breath = seed * 7; this.pant = 0; this.wag = 0; this.wagging = 0; this.look = [0, 0]; this.bones = new Float32Array(BONES * 12); this.t = seed * 40; }
 
   /// One step of time. `d`: { x, z, heading, size, posture, speed, wag 0..1, look: [yaw, pitch] or null, bark 0..1 (mouth),
   /// tired 0..1 }; `ground(x, z)`: the height there. Leaves `bones`, three rows each, about (x, base, z).
   pose(d, dt, ground) {
-    const size = d.size || 1, still = d.speed < 0.06, P = POSTURES[still ? d.posture || 'stand' : 'walk'], fast = still ? 0 : ease(2.4, 3.8, d.speed), k = 1 - Math.exp(-dt * (d.brisk || (still ? 4.6 : 9))), p = this.p;
+    const K = this.kit, { rest: REST, postures: POSTURES, legs: LEGS, head: HEAD, neck: NECK } = K, size = d.size || 1, still = d.speed < 0.06, P = POSTURES[still ? d.posture || 'stand' : 'walk'], fast = still ? 0 : ease(2.4, 3.8, d.speed), k = 1 - Math.exp(-dt * (d.brisk || (still ? 4.6 : 9))), p = this.p;
     for (const key of KEYS) { let to = P[key] || 0; if (fast) to = mix(to, POSTURES.run[key] || 0, fast); if (!still && d.posture === 'shy') to = mix(to, POSTURES.shy[key] || 0, 0.8); if (!still && d.posture === 'sniff' && d.speed < 1.3) to = mix(to, POSTURES.sniff[key] || 0, 0.8); p[key] += (to - p[key]) * k; }
     this.t += dt; const t = this.t;
     this.v += (d.speed - this.v) * (1 - Math.exp(-dt * 8));
@@ -111,7 +114,7 @@ export class Body {
 
     // ---- the trunk
     const near = [0, 1].map(q => (ground(...out(0, q ? -0.2 : 0.16)) - base) / size), slope = Math.atan2(near[0] - near[1], 0.36), phi = this.round * TAU, going = still ? 0 : 1, wave = this.swing = mix(this.swing || 0, going, min(1, dt * 7)), walk = wave * (1 - g.trot), trot = wave * g.trot * (1 - g.run), run = wave * g.run;
-    this.pant = clamp(this.pant + dt * (fast > 0.5 ? 0.25 : -0.06), 0, 1); const pant = max(this.pant * (p.lid < 0.5 ? 1 : 0), d.tired || 0);
+    this.pant = clamp(this.pant + dt * (fast > 0.5 ? 0.25 * K.pants : -0.06), 0, 1); const pant = max(this.pant * (p.lid < 0.5 ? 1 : 0), d.tired || 0);
     this.breath += dt * TAU * mix(p.lid > 0.6 ? 0.26 : 0.42, 2.6, pant > 0.3 ? 1 : 0);
     const chest = sin(this.breath) * (p.lid > 0.6 ? 0.03 : 0.016);
     const bob = walk * 0.004 * cos(2 * phi) + trot * 0.013 * cos(2 * phi + 0.8) + run * 0.026 * sin(phi), rock = run * 0.1 * sin(phi + 0.9) + walk * 0.012 * sin(2 * phi), arch = run * cos(phi + 0.35);
@@ -138,11 +141,11 @@ export class Body {
     }
 
     // ---- the tail
-    this.wag += (clamp(d.wag || 0, 0, 1) - this.wag) * min(1, dt * 4); this.wagging += dt * (7 + 8 * this.wag);
+    this.wag += (clamp(d.wag || 0, 0, 1) - this.wag) * min(1, dt * 4); this.wagging += dt * (K.wag[0] + K.wag[1] * this.wag);
     let R = hips, at = hipsAt, from = REST.pelvis;
     REST.tail.forEach((pivot, i) => {
       at = add(at, turn(R, sub(pivot, from))); from = pivot;
-      const sway = this.wag * (i ? 0.26 : 0.5) * sin(this.wagging - i * 0.4) + 0.03 * sin(t * 0.8 + this.seed * 5 - i * 0.5) + walk * 0.045 * sin(phi - i * 0.5);
+      const sway = this.wag * K.wag[2] * (i ? 0.26 : 0.5) * sin(this.wagging - i * 0.4) + 0.03 * sin(t * 0.8 + this.seed * 5 - i * 0.5) + walk * 0.045 * sin(phi - i * 0.5);
       R = mul(R, mul(yaw(p.ty * (i ? 0.45 : 1) + sway), pitch((i ? (i < 3 ? p.t1 : p.t2) * 0.5 + 0.025 * sin(t * 1.1 + i) : p.t0 - slope * 0.5) + run * 0.07 * sin(phi - i * 0.6))));
       put(BONE.tail[i], R, at, pivot);
     });
