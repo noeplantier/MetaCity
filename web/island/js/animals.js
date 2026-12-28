@@ -6,15 +6,16 @@
 import { Shape, joint } from './characters.js';
 import { multiply } from './renderer.js';
 import { Dogs } from './doglife.js';
+import { Troop } from './macaques.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 export const KINDS = ['dog', 'cat', 'chicken', 'bird', 'monkey', 'fish', 'dragonfly'];
-const SPEED = { dog: 1.0, cat: 0.7, chicken: 0.5, monkey: 0.9, fish: 0.5 };
-const COATS = { dog: ['#c9a26b', '#2a2623', '#e6dccb', '#8a5a34'], cat: ['#d9a15b', '#3a3836', '#cfc8bd'], monkey: ['#8d8271', '#7d7466'], chicken: ['#f1ece0', '#b5652c', '#4a3a30'], fish: ['#c7e0e4', '#f2b36b', '#9fc0c8'] };
-const GROUND = ['dog', 'cat', 'chicken', 'monkey'];
+const SPEED = { dog: 1.0, cat: 0.7, chicken: 0.5, fish: 0.5 };
+const COATS = { dog: ['#c9a26b', '#2a2623', '#e6dccb', '#8a5a34'], cat: ['#d9a15b', '#3a3836', '#cfc8bd'], chicken: ['#f1ece0', '#b5652c', '#4a3a30'], fish: ['#c7e0e4', '#f2b36b', '#9fc0c8'] };
+const GROUND = ['dog', 'cat', 'chicken'];
 
 // ------------------------------------------------------------------------------------------------ the animals
 
@@ -23,10 +24,12 @@ export class Fauna {
   constructor(story, spec) {
     this.story = story;
     this.dogs = new Dogs(story);
+    this.apes = new Troop(story);
     this.list = [];
     for (const group of spec || []) for (let i = 0; i < group.n; i++) {
       const a = this.spawn(group);
       if (a?.kind === 'dog') this.dogs.born(a, (Math.abs(group.at[0] * 0.137 + group.at[1] * 0.071 + i * 0.381) % 1));
+      if (a?.kind === 'monkey') this.apes.born(a, i, Math.abs(group.at[0] * 0.173 + group.at[1] * 0.093 + i * 0.281) % 1);
       if (a) this.list.push(a);
     }
     this.pack = this.dogs.pack = this.list.filter(a => a.kind === 'dog');
@@ -67,6 +70,7 @@ export class Fauna {
       if (a.kind === 'dragonfly') { a.x = a.home[0] + Math.sin(t * 0.7 + a.phase * 0.01) * a.r + Math.sin(t * 3.1 + a.heading) * 1.2; a.z = a.home[1] + Math.cos(t * 0.5 + a.heading) * a.r; busy = busy || near < 25; continue; }
       if (a.kind === 'fish') { this.swim(a, dt); continue; }
       if (a.kind === 'dog') { busy = this.dogs.step(a, dt, near, now) || busy; continue; }
+      if (a.kind === 'monkey') { busy = this.apes.step(a, dt, near, now) || busy; continue; }
       busy = this.walk(a, dt, near, now) || busy;
     }
     return busy;
@@ -106,11 +110,11 @@ export class Fauna {
     if (s.w.sea(x, z) && Math.hypot(x - a.home[0], z - a.home[1]) < a.r) { a.x = x; a.z = z; } else a.heading += Math.PI * 0.6;
   }
 
-  /// Items to draw this frame: world position, height above the ground and the animal itself. `dogs`: them too, where
-  /// kennel.js does not draw them.
-  items(dogs = false) {
+  /// Items to draw this frame: world position, height above the ground and the animal itself. `all`: the dogs and the
+  /// monkeys too, where kennel.js does not draw them.
+  items(all = false) {
     const s = this.story;
-    return this.list.filter(a => dogs || a.kind !== 'dog').map(a => ({ a, x: a.x, z: a.z, y: s.w.ground(a.x, a.z) + a.alt }));
+    return this.list.filter(a => all || a.kind !== 'dog' && a.kind !== 'monkey').map(a => ({ a, x: a.x, z: a.z, y: s.w.ground(a.x, a.z) + a.alt }));
   }
 }
 
@@ -141,12 +145,6 @@ const SPRITES = {
     ell(ctx, 0.12, -0.34 + peck, 0.05, 0.05, a.coat); ell(ctx, 0.12, -0.4 + peck, 0.02, 0.025, '#d63a2f');
     ctx.fillStyle = '#e8a62f'; ctx.beginPath(); ctx.moveTo(0.16, -0.34 + peck); ctx.lineTo(0.22, -0.32 + peck); ctx.lineTo(0.16, -0.31 + peck); ctx.fill();
   },
-  monkey(ctx, a, f) {                                       // a macaque sitting up, its tail curled
-    ctx.strokeStyle = a.coat; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.moveTo(-0.14, -0.1); ctx.bezierCurveTo(-0.5, -0.05, -0.4, -0.5, -0.22, -0.42); ctx.stroke();
-    ell(ctx, 0, -0.3, 0.16, 0.22, a.coat); ell(ctx, 0.02, -0.62, 0.11, 0.1, a.coat); ell(ctx, 0.06, -0.6, 0.07, 0.06, '#d9bfa0');
-    ell(ctx, 0.08, -0.63, 0.014, 0.014, '#1c1311'); ell(ctx, -0.08, -0.62, 0.04, 0.04, a.coat);
-    ctx.strokeStyle = a.coat; ctx.lineWidth = 0.06; ctx.beginPath(); ctx.moveTo(0.08, -0.42); ctx.lineTo(0.2, -0.22 + (f.moving ? Math.sin(a.phase) * 0.03 : 0)); ctx.stroke();
-  },
   fish(ctx, a) {
     ctx.globalAlpha = 0.7; ell(ctx, 0, 0, 0.18, 0.05, a.coat);
     ctx.fillStyle = a.coat; ctx.beginPath(); ctx.moveTo(-0.14, 0); ctx.lineTo(-0.27, -0.06 + Math.sin(a.phase * 2) * 0.03); ctx.lineTo(-0.27, 0.06 + Math.sin(a.phase * 2) * 0.03); ctx.fill(); ctx.globalAlpha = 1;
@@ -166,6 +164,7 @@ const SPRITES = {
 
 /// One animal at screen position (x, y), `u` pixels to the metre, facing `dir` (1 to the right, -1 to the left).
 export function drawAnimal(ctx, a, x, y, u, dir, moving) {
+  if (!SPRITES[a.kind]) return;                              // a macaque is never a picture
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(u * dir, u);

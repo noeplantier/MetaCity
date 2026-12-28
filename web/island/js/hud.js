@@ -4,7 +4,7 @@
 // (wellbeing.js, economy.js, kulkul.js, city.js); this one says when it shows. The styles are together in app.css.
 const $ = id => document.getElementById(id);
 const FULL = 6500, MONEY = 3600;                             // milliseconds: the step in full; what is in the pocket, once it has changed
-export const metresAway = d => (d < 995 ? `${Math.round(d / (d < 100 ? 1 : 10)) * (d < 100 ? 1 : 10)} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
+export const metresAway = d => (d < 995 ? `${Math.round(d / (d < 100 ? 1 : 10)) * (d < 100 ? 1 : 10)} m` : `${(d / 1000).toFixed(1)} km`);
 
 export class Hud {
   constructor(story) {

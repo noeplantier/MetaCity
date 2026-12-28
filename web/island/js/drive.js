@@ -14,7 +14,8 @@ import { LEFT, NAMES, TURN, dressTraffic, fit, typeOf } from './riding.js';
 import { named } from './town.js';
 import { HOME, called } from './quarters.js';
 import { Priority } from './priority.js';
-import { touch } from './impact.js';
+import { MASS, box, touch } from './impact.js';
+import { Wheels, glide } from './wheels.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -27,13 +28,13 @@ export const GRIP = { road: 1.0, soil: 0.8, wet: 0.7, sand: 0.55 };
 /// steering has halved. under: how much a car runs wide. seat: where the rider sits, ahead and up (none: inside, unseen).
 /// burn: seconds of full throttle in a tank (none: no engine). cam: how far and how high the camera stands.
 export const TYPES = {
-  scooter: { name: 'scooter', the: 'le scooter', half: [0.89, 0.36], base: 1.22, steer: 0.62, ease: 6, top: 15, acc: 3.6, brake: 6.5, lean: true, seat: [-0.26, 0.77], tank: 5, burn: 900, cam: [4.6, 0.1, 1.15] },
-  bike: { name: 'vélo', the: 'le vélo', half: [0.86, 0.3], base: 1.04, steer: 0.7, ease: 4.5, top: 7, acc: 1.7, brake: 4.5, lean: true, seat: SADDLE, tank: 0, burn: 0, cam: [4.6, 0.12, 1.25] },
-  car: { name: 'voiture', the: 'la voiture', half: [2.25, 0.92], base: 2.75, steer: 0.6, ease: 8, top: 20, acc: 3.4, brake: 8, under: 0.004, tank: 40, burn: 1500, cam: [7.2, 0.2, 1.5] },
-  minibus: { name: 'minibus', the: 'le minibus', half: [1.95, 0.86], base: 2.44, steer: 0.56, ease: 7, top: 17, acc: 2.5, brake: 7, under: 0.006, tank: 45, burn: 1500, cam: [7.8, 0.22, 1.9] },
-  jukung: { name: 'jukung', the: 'le jukung', boat: true, half: [3.7, 1.9], top: 5.5, acc: 1.3, rudder: 0.6, seat: [-1.7, 0.5], tank: 12, burn: 1500, cam: [9, 0.26, 1.6] },
-  kayak: { name: 'kayak', the: 'le kayak', boat: true, half: [1.55, 0.4], draught: 0.15, top: 2.3, acc: 0.8, rudder: 1.15, seat: [-0.34, 0.17], tank: 0, burn: 0, cam: [5.2, 0.2, 1.3] },
-  speedboat: { name: 'speedboat', the: 'le speedboat', boat: true, half: [2.7, 0.95], top: 16, acc: 4, rudder: 0.95, seat: [-0.35, 0.62], tank: 60, burn: 1100, cam: [8.4, 0.2, 1.5] },
+  scooter: { name: 'scooter', the: 'the scooter', half: [0.89, 0.36], base: 1.22, steer: 0.62, ease: 6, top: 15, acc: 3.6, brake: 6.5, lean: true, seat: [-0.26, 0.77], tank: 5, burn: 900, cam: [4.6, 0.1, 1.15] },
+  bike: { name: 'bicycle', the: 'the bicycle', half: [0.86, 0.3], base: 1.04, steer: 0.7, ease: 4.5, top: 7, acc: 1.7, brake: 4.5, lean: true, seat: SADDLE, tank: 0, burn: 0, cam: [4.6, 0.12, 1.25] },
+  car: { name: 'car', the: 'the car', half: [2.25, 0.92], base: 2.75, steer: 0.6, ease: 8, top: 20, acc: 3.4, brake: 8, under: 0.004, tank: 40, burn: 1500, cam: [7.2, 0.2, 1.5] },
+  minibus: { name: 'minibus', the: 'the minibus', half: [1.95, 0.86], base: 2.44, steer: 0.56, ease: 7, top: 17, acc: 2.5, brake: 7, under: 0.006, tank: 45, burn: 1500, cam: [7.8, 0.22, 1.9] },
+  jukung: { name: 'jukung', the: 'the jukung', boat: true, half: [3.7, 1.9], top: 5.5, acc: 1.3, rudder: 0.6, seat: [-1.7, 0.5], tank: 12, burn: 1500, cam: [9, 0.26, 1.6] },
+  kayak: { name: 'kayak', the: 'the kayak', boat: true, half: [1.55, 0.4], draught: 0.15, top: 2.3, acc: 0.8, rudder: 1.15, seat: [-0.34, 0.17], tank: 0, burn: 0, cam: [5.2, 0.2, 1.3] },
+  speedboat: { name: 'speedboat', the: 'the speedboat', boat: true, half: [2.7, 0.95], top: 16, acc: 4, rudder: 0.95, seat: [-0.35, 0.62], tank: 60, burn: 1100, cam: [8.4, 0.2, 1.5] },
 };
 
 /// The height of the sea at (x, z): three long waves crossing one another.
@@ -45,13 +46,13 @@ export const machine = (type, x, z, h, fuel = TYPES[type].tank) =>
 /// Half length and half width: those of the very type it is (js/riding.js), else the common ones.
 const size = m => m.half || TYPES[m.type].half;
 
-/// The points of a vehicle that may touch something: a line down a two-wheeler, the outline of the others.
+/// The points of a hull that may touch something.
 export function outline(type, x, z, h, [l, w] = TYPES[type].half) {
-  const { lean } = TYPES[type], s = Math.sin(h), c = Math.cos(h);
-  const at = (a, b) => [x + s * a + c * b, z - c * a + s * b];
-  return lean ? [at(l, 0), at(l * 0.4, 0), at(-l * 0.4, 0), at(-l, 0), at(0.3, w), at(0.3, -w)]
-    : [at(l, w), at(l, 0), at(l, -w), at(0, w), at(0, -w), at(-l, w), at(-l, 0), at(-l, -w)];
+  const s = Math.sin(h), c = Math.cos(h), at = (a, b) => [x + s * a + c * b, z - c * a + s * b];
+  return [at(l, w), at(l, 0), at(l, -w), at(0, w), at(0, -w), at(-l, w), at(-l, 0), at(-l, -w)];
 }
+/// What a vehicle on land takes up of the ground: two wheels are slimmer than the arms that hold them.
+export const footing = m => { const [l, w] = size(m); return TYPES[m.type].lean ? [l, w * 0.72] : [l, w]; };
 
 /// How far (x, z) is from the sides of a vehicle; 0 when against it or on it.
 export function gap(m, x, z) {
@@ -60,7 +61,8 @@ export function gap(m, x, z) {
 }
 
 /// Moves by real time, in steps of 1/60 s whatever the screen does; what is left of a step waits for the next frame.
-/// input: go and turn, -1 to 1. env: solid(x, z), grip(x, z), limit(m, dir), deep(x, z), swell(x, z, t).
+/// input: go and turn, -1 to 1. env: hits(m, x, z, h): what its footprint stands in (wheels.js); solid(x, z): where no hull
+/// goes; grip(x, z), limit(m, dir), deep(x, z), swell(x, z, t).
 export function advance(m, dt, input, env) {
   m.left += Math.min(dt, 0.1);
   while (m.left > STEP - 1e-9) {
@@ -91,7 +93,7 @@ function roll(m, k, input, env) {
   m.v += push * STEP;
   m.v = Math.abs(m.v) <= rest && !push ? 0 : m.v - Math.sign(m.v) * Math.min(rest, Math.abs(m.v));
   const dir = Math.sign(m.v) || Math.sign(go) || 1, most = env.limit(m, dir);
-  if (Math.abs(m.v) > most) m.v = dir * Math.max(most, Math.abs(m.v) - 9 * STEP);
+  if (Math.abs(m.v) > most) m.v = dir * Math.max(most, Math.abs(m.v) - (env.last?.() ? 40 : 9) * STEP);      // on the last half metre before a temple's court or a drop the wheels lock
   const a = (m.v - before) / STEP;
 
   m.steer = toward(m.steer, clamp(input.turn, -1, 1) * k.steer / (1 + (m.v / k.ease) ** 2), 2.4 * STEP);
@@ -107,7 +109,7 @@ function roll(m, k, input, env) {
   if (m.b && k.lean) stagger(m, k.top, STEP);
   m.pitch += ((k.lean ? 0.008 : 0.013) * a - m.pitch) * 6 * STEP;
   const wide = h - Math.sign(m.side) * m.slip * 0.16;                  // sliding: the vehicle goes wider than it points
-  move(m, m.x + Math.sin(wide) * m.v * STEP, m.z - Math.cos(wide) * m.v * STEP, h, env);
+  glide(m, m.x + Math.sin(wide) * m.v * STEP, m.z - Math.cos(wide) * m.v * STEP, h, env);
 }
 
 function sail(m, k, input, env) {
@@ -131,11 +133,11 @@ function sail(m, k, input, env) {
   move(m, m.x + (Math.sin(h) * m.v + Math.cos(h) * m.u) * STEP, m.z + (Math.sin(h) * m.u - Math.cos(h) * m.v) * STEP, h, env);
 }
 
-/// Takes the new place if it is free. Otherwise slides along what is in the way when it was met at a slant, and else
+/// A hull takes the new place if it is free. Otherwise slides along what is in the way when it was met at a slant, and else
 /// gives back a fifth of the speed, with the throttle cut for a quarter of a second so that nothing shivers.
 function move(m, x, z, h, env) {
-  const old = outline(m.type, m.x, m.z, m.h, m.half); let met = null;
-  const free = (px, pz, ph) => outline(m.type, px, pz, ph, m.half).every((p, i) => { if (!env.solid(p[0], p[1]) || env.solid(old[i][0], old[i][1])) return true; met ||= p; return false; });       // what already stands inside may leave
+  const old = outline(m.type, m.x, m.z, m.h, m.half);
+  const free = (px, pz, ph) => outline(m.type, px, pz, ph, m.half).every((p, i) => !env.solid(p[0], p[1]) || env.solid(old[i][0], old[i][1]));       // what already stands inside may leave
   if (free(x, z, h)) { m.x = x; m.z = z; m.h = h; return; }
   const dx = x - m.x, dz = z - m.z, along = Math.hypot(dx, dz) || 1;
   if (Math.abs(m.v) > 0.6) {
@@ -148,7 +150,6 @@ function move(m, x, z, h, env) {
     }
   }
   m.hit = Math.abs(m.v);
-  if (!m.struck || Math.abs(m.v) > Math.abs(m.struck.v)) m.struck = { at: met, v: m.v, vx: Math.sin(m.h) * m.v + Math.cos(m.h) * m.u, vz: Math.sin(m.h) * m.u - Math.cos(m.h) * m.v };       // where, and how fast: kept until someone reads it
   m.knock = Math.max(m.knock || 0, m.hit);
   m.v = m.hit > 1.2 ? -m.v * 0.2 : 0;
   m.u = 0;
@@ -158,6 +159,8 @@ function move(m, x, z, h, env) {
 // ------------------------------------------------------------------------------------------------ in the town
 
 const LEFT_ABOUT = 16;                                                // how many of the things one left about are remembered
+const NOBODY = [];
+const FORD = 0.42;                                                    // metres of water a vehicle still goes through
 const AWAY = 1e6;                                                     // metres: where what went to another quarter stands
 const NEAR = 2;                                                       // metres from its side: close enough to get on
 const MOUNT = 620;                                                    // milliseconds to get on or off
@@ -225,7 +228,8 @@ export class Drive {
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
     this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
-    this.env = { solid: (x, z) => this.solid(x, z), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
+    this.wheels = new Wheels(story, this);
+    this.env = { solid: (x, z) => this.solid(x, z), hits: (m, x, z, h) => this.wheels.hits(x, z, h, footing(m), this.others), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), last: () => this.last, deep: (x, z) => this.deep(x, z), swell };
     const { moto } = story.s.city || {};
     if (moto && (moto.in || story.town.of || story.town.id) === story.town.id) this.own(moto);      // before the saved places: it has one too; unless it stands in another quarter (quarters.js)
     this.restore(story.s.fleet);
@@ -353,22 +357,40 @@ export class Drive {
     return best;
   }
 
-  /// Is there something at (x, z) that this vehicle cannot pass?
+  /// Is there something at (x, z) that a hull cannot pass?
   solid(x, z) {
-    const s = this.story, me = this.riding?.m;
-    if (s.brink?.at(x, z)) return true;                  // the edge of a cliff
-    if (me && TYPES[me.type].boat) {
-      const wet = s.coast.off(x, z) > 1 - s.coast.surf || this.deep(x, z);
-      if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
-      return s.coast.pier(x, z, 2.6) || s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
-    }
-    return !s.land(x, z) || this.temple(x, z) < 0 || this.stands(x, z);
+    const s = this.story;
+    if (s.brink?.at(x, z)) return true;                  // the foot of a cliff
+    const wet = s.coast.off(x, z) > 1 - s.coast.surf || this.deep(x, z);
+    if (!wet || !(x > s.w.bounds.minX && x < s.w.bounds.maxX && z > s.w.bounds.minZ && z < s.w.bounds.maxZ)) return true;
+    return s.coast.pier(x, z, 2.6) || s.solidAt(x, 0.4, z) || this.bump(x, z, 0.1);
   }
 
-  /// Something one sees stands there, that a vehicle can run into: not the edge of a temple's ground, nor of the land, where it only stops.
-  stands(x, z) {
-    const s = this.story;
-    return !!s.w.room?.(x, z) || s.solidAt(x, s.w.ground(x, z) + 0.6, z) || s.obstacles.hit(x, z, 0.06) || this.bump(x, z, 0.1) || this.rolling.some(b => touch(b, x, z, 0.08));
+  /// A vehicle as a box on the ground.
+  boxOf(m) { const [l, w] = footing(m); return box(m.x, m.z, m.h, [l, w], m.v, MASS[m.type] || MASS.car); }
+
+  /// Why wheels may not go on at (x, z) though nothing stands there: 'cliff', 'temple' (its court is crossed on foot), 'edge'
+  /// (the next ground is still on its way), 'water' (over the hubs); null when they may. A street that runs through a court is a street.
+  bars(x, z) {
+    const s = this.story, r = s.reach;
+    if (s.brink?.at(x, z)) return 'cliff';
+    if (r && !(x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ)) return 'edge';
+    if (this.temple(x, z) < 0 && this.grip(x, z) !== GRIP.road) return 'temple';
+    return (s.roam?.depth?.(x, z) || 0) > FORD ? 'water' : null;
+  }
+
+  /// How far `m` may still go the way it is going before something bars it, looking no further than it needs to stop: metres.
+  /// Looked at once a frame; a wall is not its business (wheels.js).
+  sight(m) {
+    const dir = Math.sign(m.v) || 1, [l] = size(m), s = Math.sin(m.h) * dir, c = -Math.cos(m.h) * dir, far = 1.6 + m.v * m.v / 7; this.barred = null; this.way = dir;
+    const here = this.bars(m.x, m.z);
+    if (here) { if (here === 'temple' && this.temple(m.x + s, m.z + c) < this.temple(m.x, m.z)) { this.barred = here; return 0; } return Infinity; }       // it is in it already: it may leave whichever way it can, but goes no further into a temple
+    for (let d = 0, clear = 0; ; clear = d, d = Math.min(far, d + 0.8)) {
+      const why = this.bars(m.x + s * (l + d), m.z + c * (l + d));
+      if (!why) { if (d >= far) return Infinity; continue; }
+      this.barred = why; for (let k = 0; k < 4 && d > clear; k++) { const half = (clear + d) / 2; if (this.bars(m.x + s * (l + half), m.z + c * (l + half))) d = half; else clear = half; }
+      return Math.max(0, clear - 0.15);
+    }
   }
 
   /// Does a vehicle stand at (x, z), left by someone or part of the scenery? Whoever is already against it may walk away.
@@ -386,20 +408,20 @@ export class Drive {
     return this.lots.some(lot => !lot.item.free && !this.fleet.has(lot.id) && lot.item.px !== undefined && Math.abs(lot.item.px - x) < 6 && Math.abs(lot.item.pz - z) < 6 && against(this.lotMachine(lot)));
   }
 
-  /// The most speed allowed going `dir`: it falls to nothing before a person or the edge of a temple's ground.
+  /// The most speed allowed going `dir`: it falls to nothing before what bars the way (sight), or somebody who lies there; afloat, before a person.
   limit(m, dir) {
     const k = TYPES[m.type], half = size(m), s = Math.sin(m.h) * dir, c = Math.cos(m.h) * dir;
-    let most = Infinity;
-    for (const o of this.around) {
+    let most = Infinity; this.last = false;
+    for (const o of k.boat ? this.around : NOBODY) {               // on wheels, whoever stands there steps aside or is hit (bodies.js)
       if (o.long) continue;
       const dx = o.x - m.x, dz = o.z - m.z, ahead = dx * s - dz * c - half[0];
       if (ahead < 13 && ahead > -half[0] && Math.abs(dx * c + dz * s) < half[1] + 0.6) most = Math.min(most, Math.max(0, (ahead - 0.8) * 1.4));
     }
     if (k.boat) return most;
-    const nx = m.x + s * half[0], nz = m.z - c * half[0], d = this.temple(nx, nz);
-    if (d < 14 && this.temple(nx + s * 0.4, nz - c * 0.4) < d) {
-      most = Math.min(most, Math.max(0, (d - 0.6) * 0.9));
-      if (d < 4.5) this.refused = true;
+    if (this.story.bodies?.lying(m.x + s * (half[0] + 0.45), m.z - c * (half[0] + 0.45), half[1] + 0.55)) most = 0;       // nobody drives over someone who lies there
+    if (this.barred && dir === this.way) {
+      const left = this.room - Math.hypot(m.x - this.from[0], m.z - this.from[1]); most = Math.min(most, left < 0.05 ? 0 : Math.sqrt(2 * 3.4 * left)); this.last = left < 0.6;
+      if (left < 2.5) this.refused = this.barred;
     }
     return most;
   }
@@ -416,7 +438,7 @@ export class Drive {
     for (const lot of this.lots) if (!lot.item.free && lot.item.px !== undefined && Math.hypot(lot.item.px - x, lot.item.pz - z) < 9) look(this.lotMachine(lot), lot);
     if (!best) return null;
     const m = best.m || this.lotMachine(best);
-    return { v: best, d: nearest, the: best.mine ? 'ton scooter' : NAMES[m.look] || TYPES[m.type].the, fee: this.fee(best) };
+    return { v: best, d: nearest, the: best.mine ? 'your scooter' : NAMES[m.look] || TYPES[m.type].the, fee: this.fee(best) };
   }
 
   /// What it costs to take, for one that is for hire and not paid yet.
@@ -441,7 +463,7 @@ export class Drive {
     const v = found.item && !found.m ? this.fromLot(found) : found, s = this.story, fee = this.fee(v);
     if (fee) {
       const { eco } = s.bazaar, k = TYPES[v.m.type];
-      if (!eco.pay(fee, named(s.town, v.from) || 'La location', 'ride', `Location : ${k.the}`)) { s.toast(`Il te manque ${rp(fee - eco.balance)} pour louer ${k.the}.`, 3000); return; }
+      if (!eco.pay(fee, named(s.town, v.from) || 'The rental', 'ride', `Rental: ${k.the}`)) { s.toast(`You are ${rp(fee - eco.balance)} short to rent ${k.the}.`, 3000); return; }
       this.paid.add(v.id); s.bazaar.ui();
     }
     this.take(v);
@@ -452,10 +474,10 @@ export class Drive {
     this.leaving = false;
     s.close();
     s.save();
-    if (s.drunk.b >= WARN) s.toast('Tu as trop bu pour conduire : laisse-le là et marche.', 4200);
-    else if (fee) s.toast(`Payé, ${rp(fee)} : ${TYPES[v.m.type].the} est à toi pour le séjour.`, 3600);
-    else if (v.m.type === 'kayak') s.toast('Pagaie : pouce gauche ou ZQSD / flèches. Reviens au bord pour descendre.', 3200);
-    else s.toast(TYPES[v.m.type].tank ? 'Avancer et tourner : pouce gauche ou ZQSD / flèches' : 'Pédale : pouce gauche ou ZQSD / flèches', 2600);
+    if (s.drunk.b >= WARN) s.toast('You’ve had too much to drink to drive: leave it there and walk.', 4200);
+    else if (fee) s.toast(`Paid, ${rp(fee)}: ${TYPES[v.m.type].the} is yours for the stay.`, 3600);
+    else if (v.m.type === 'kayak') s.toast('Paddle: left thumb or WASD / arrows. Come back to the shore to get off.', 3200);
+    else s.toast(TYPES[v.m.type].tank ? 'Go and steer: left thumb or WASD / arrows' : 'Pedal: left thumb or WASD / arrows', 2600);
   }
 
   /// Asks to get off: the vehicle brakes first, then the first free spot beside it is taken.
@@ -488,7 +510,7 @@ export class Drive {
       this.refill(m, k);
       return;
     }
-    s.toast(k.boat ? 'Rapproche-toi du rivage pour descendre' : 'Pas la place de descendre ici', 2600);
+    s.toast(k.boat ? 'Get closer to the shore to get off' : 'No room to get off here', 2600);
   }
 
   /// Off the saddle: the rider beside it, the scooter on its side until someone picks it up.
@@ -532,21 +554,23 @@ export class Drive {
     }
     if (!v) return null;
     const input = this.moment ? { go: 0, turn: 0 } : this.leaving ? { go: Math.abs(v.m.v) > 0.4 ? -Math.sign(v.m.v) : 0, turn: 0 } : this.controls();
-    const was = v.m.v;
-    this.refused = false;
+    const was = v.m.v, x0 = v.m.x, z0 = v.m.z;
+    this.refused = null; this.others = TYPES[v.m.type].boat ? undefined : this.wheels.others(v.m.x, v.m.z);
+    this.room = TYPES[v.m.type].boat ? Infinity : this.sight(v.m); this.from = [v.m.x, v.m.z];
     v.m.b = s.drunk.b;
     advance(v.m, dt, input, this.env);
     if (v.m.fell) { this.tumble(); return true; }
     const { struck } = v.m; v.m.struck = null;
-    if (struck?.at && s.accident && !TYPES[v.m.type].boat && this.temple(...struck.at) >= 0 && this.stands(...struck.at) && s.accident.ridden(v, struck, s.accident.against(v.m, struck.at)) && !this.riding) return true;
-    if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'Tu conduis ivre : arrête-toi');
+    if (struck && s.accident?.ridden(v, struck, struck.it) && !this.riding) return true;
+    if (!TYPES[v.m.type].boat && this.ran(v, was, x0, z0, dt)) return true;
+    if (s.drunk.b >= WARN && Math.abs(v.m.v) > 4) s.bazaar.deed('tipsy', '', 'You’re driving drunk: stop');
     if (this.leaving && Math.abs(v.m.v) < 0.5) this.alight();
-    if (this.refused && input.go) this.forbid();
-    if ((v.m.knock > 5 && !s.accident) || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Choc : va moins vite' : 'Tu frôles les gens : ralentis');
+    if (this.refused && input.go) this.forbid(this.refused);
+    if ((v.m.knock > 5 && !s.accident) || (this.scare > 9 && Math.abs(v.m.v) > 6)) s.bazaar.deed('reckless', '', v.m.knock > 5 ? 'Crash: slow down' : 'You’re brushing past people: slow down');
     v.m.knock = this.scare = 0;
     if (TYPES[v.m.type].tank && v.m.fuel <= 0 && input.go && s.now - this.saidAt > 9000) {
       this.saidAt = s.now;
-      s.toast(this.pump(TYPES[v.m.type])?.out || 'Réservoir vide', 4200);
+      s.toast(this.pump(TYPES[v.m.type])?.out || 'Out of petrol', 4200);
     }
     this.sync();
     if (!s.draggedAt || s.now - s.draggedAt > 1400) {
@@ -555,6 +579,16 @@ export class Drive {
     }
     if (s.now - (this.dashAt || 0) > 120) this.dash();
     return !!this.moment || Math.abs(v.m.v) > 0.02 || was !== 0 || !!TYPES[v.m.type].boat;
+  }
+
+  /// Whom it reached on the way from (x0, z0): they go down, it is slowed, and on two wheels one may come off. True when one did.
+  ran(v, was, x0, z0, dt) {
+    const s = this.story, { m } = v, got = s.bodies?.meet(box(m.x, m.z, m.h, size(m), m.v, MASS[m.type]), x0, z0, dt); if (!got) return false;
+    if (got.down && !got.level) { m.v = 0; if (Math.hypot(m.x - x0, m.z - z0) < 1.5) { m.x = x0; m.z = z0; } return false; }       // it stops before whoever lies there, however long the frame was
+    if (!got.level) return false; this.scare = 0;
+    const kilos = MASS[m.type]; m.v *= kilos / (kilos + MASS.foot * 1.5); m.stun = Math.max(m.stun, 0.2);
+    s.bazaar.deed('reckless', '', got.level > 1 ? 'You knocked someone down' : 'You bumped into someone');
+    return !!s.accident?.ridden(v, { vx: Math.sin(m.h) * was, vz: -Math.cos(m.h) * was }, { nx: got.nx, nz: got.nz, vx: 0, vz: 0, kilos: MASS.foot }) && !this.riding;
   }
 
   controls() {
@@ -600,24 +634,20 @@ export class Drive {
         const dx = n.x - x, dz = n.z - z, ahead = dx * fx + dz * fz, across = -dx * fz + dz * fx;
         if (Math.abs(m.v) < 0.6 || s.talking === n || ahead < 0 || ahead > half[0] + 3 + Math.abs(m.v) || Math.abs(across) > half[1] + 1.1) continue;
         if (ahead < half[0] + 5) this.scare = Math.abs(m.v);
-        const side = across < 0 ? -1 : 1, nx = n.x - fz * side * 2.4 * dt, nz = n.z + fx * side * 2.4 * dt;
-        if (s.open(nx, nz)) { n.x = nx; n.z = nz; n.aside = true; }
       }
-    }
-    for (const n of s.crowd) {                                       // and go back to their place once the way is clear
-      if (!n.aside || (m && Math.hypot(n.x - x, n.z - z) < 8)) continue;
-      const dx = n.home[0] - n.x, dz = n.home[1] - n.z, d = Math.hypot(dx, dz), go = Math.min(d, 1.1 * dt);
-      if (d < 0.05 || !s.open(n.x + dx / d * go, n.z + dz / d * go)) { n.aside = d >= 0.05 && !n.routine?.to; continue; }
-      n.x += dx / d * go; n.z += dz / d * go;
     }
   }
 
-  forbid() {
+  /// Says why it goes no further.
+  forbid(why) {
     const s = this.story;
+    if (why === 'cliff') { s.brink.edge(); return; }
+    if (why === 'edge') { s.roam.edge(); return; }
     if (s.now - this.saidAt < 7000) return;
     this.saidAt = s.now;
-    const n = s.npc(s.town.guardian) || { name: 'Un voisin', role: 'Gardien du temple' };
-    s.render(n, { text: 'Ici, le moteur s’arrête : la cour du temple se traverse à pied, sarong noué. Laisse le véhicule devant, personne n’y touchera.', choices: [] }, true);
+    if (why === 'water') { s.toast('The water is over the hubs: any deeper and the engine drowns', 3200); return; }
+    const n = s.npc(s.town.guardian) || { name: 'A neighbour', role: 'Temple keeper' };
+    s.render(n, { text: 'Engines stop here: the temple’s court is crossed on foot, sarong tied. Leave the vehicle outside, nobody will touch it.', choices: [] }, true);
     clearTimeout(this.hush);
     this.hush = setTimeout(() => { if (s.talking === n && s.remote) s.close(); }, 5200);
   }
@@ -627,7 +657,7 @@ export class Drive {
     if (!box) return;
     this.dashAt = this.story.now;
     box.hidden = !v;
-    document.getElementById('stick-left').setAttribute('aria-label', v ? 'Conduire' : 'Marcher');
+    document.getElementById('stick-left').setAttribute('aria-label', v ? 'Drive' : 'Walk');
     if (!v) return;
     const k = TYPES[v.m.type];
     box.querySelector('b').textContent = Math.round(Math.abs(v.m.v) * 3.6);

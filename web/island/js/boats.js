@@ -156,11 +156,11 @@ export class Boats {
 
   offer() {
     const st = this.story, { x, z } = st.s, { port, ticket } = this, off = ([a, b]) => Math.hypot(a - x, b - z); if (!this.data || st.drive?.riding) return null;
-    if (!port) { const l = this.landing, d = l && Math.hypot(l.x - x, l.z - z); return l && d < 7 ? { id: 'boat', d, label: `Bateau pour ${this.home(l.id).short}`, what: 'back' } : null; }
+    if (!port) { const l = this.landing, d = l && Math.hypot(l.x - x, l.z - z); return l && d < 7 ? { id: 'boat', d, label: `Boat to ${this.home(l.id).short}`, what: 'back' } : null; }
     const mine = ticket?.from === port.id && port.berths.find(b => b.line === ticket.line), quay = mine && off(mine.step), all = [];
-    if (off(port.desk) < 2.6) all.push({ id: 'boat', d: off(port.desk), label: ticket ? 'Le guichet des bateaux' : 'Acheter un billet de bateau', what: 'desk' });
-    if (off(port.gate) < 3.4 && !ticket?.checked) all.push({ id: 'boat', d: off(port.gate) * (ticket ? 0.5 : 1), label: ticket ? 'Enregistrer ton billet' : 'Enregistrement', what: 'gate' });
-    if (mine && quay < 3.2) { const b = this.of(ticket.line); all.push({ id: 'boat', d: quay * 0.4, label: !ticket.checked ? 'Montrer ton billet' : b?.state === 'moored' && b.p < -SHUT ? 'Monter à bord' : 'Attendre le bateau', what: 'board' }); }
+    if (off(port.desk) < 2.6) all.push({ id: 'boat', d: off(port.desk), label: ticket ? 'The boat ticket desk' : 'Buy a boat ticket', what: 'desk' });
+    if (off(port.gate) < 3.4 && !ticket?.checked) all.push({ id: 'boat', d: off(port.gate) * (ticket ? 0.5 : 1), label: ticket ? 'Check in your ticket' : 'Check-in', what: 'gate' });
+    if (mine && quay < 3.2) { const b = this.of(ticket.line); all.push({ id: 'boat', d: quay * 0.4, label: !ticket.checked ? 'Show your ticket' : b?.state === 'moored' && b.p < -SHUT ? 'Go aboard' : 'Wait for the boat', what: 'board' }); }
     return all.sort((a, b) => a.d - b.d)[0] || null;
   }
 
@@ -170,43 +170,43 @@ export class Boats {
   tell(role, text, choices) { const page = { text, clear: true, choices }; this.story.keys.clear(); this.story.render({ name: this.port ? this.harbour(this.port.id).name : this.landing.harbour.name, role, till: true }, page); return page; }
 
   desk() {
-    const role = 'Guichet', { now, ticket } = this, lines = this.data.lines.filter(l => l.from === this.port.id), close = { label: 'Une autre fois', go: () => null };
+    const role = 'Tickets', { now, ticket } = this, lines = this.data.lines.filter(l => l.from === this.port.id), close = { label: 'Another time', go: () => null };
     const says = (text, choices) => ({ text, clear: true, choices });
-    const sell = l => { const dep = nextOf(l, now), b = this.port.berths.findIndex(q => q.line === l.id) + 1, to = this.harbour(l.to), words = dep ? `prochain départ à ${clock(dep)}` : `premier départ demain à ${clock(sailings(l)[0])}`;
-      return says(`${to.short}, en direct : ${words}, quai ${b}, ${l.minutes} minutes de mer. ${rp(l.fare)} l’aller-retour. Le billet vaut pour tous les départs du jour.`, [
-        { label: `Acheter · ${rp(l.fare)}`, go: () => this.buy(l, b, dep) }, { label: 'Voir les autres îles', go: () => list() }, close]); };
-    const onward = () => says(this.data.onward.map(o => `${o.name} : ${o.how}`).join(' '), [{ label: 'Voir les départs directs', go: () => list() }, close]);
-    const list = () => says(ticket ? `Tu as déjà un billet pour ${this.harbour(this.line(ticket.line).to).short}. Je peux te l’échanger sans frais.` : now >= CLOSED ? 'La mer est noire, plus rien ne part ce soir. Je vends déjà pour demain matin.' : `Il est ${clock(now)}. Deux îles partent d’ici en direct ; pour les autres, on change de bateau en route.`,
-      [...lines.map(l => { const dep = nextOf(l, now); return { label: `${this.harbour(l.to).short} · ${dep ? clock(dep) : 'demain'}`, go: () => (ticket ? this.swap(l) : sell(l)) }; }), { label: 'Gili, Lombok, Ceningan ?', go: onward }, close]);
+    const sell = l => { const dep = nextOf(l, now), b = this.port.berths.findIndex(q => q.line === l.id) + 1, to = this.harbour(l.to), words = dep ? `next departure at ${clock(dep)}` : `first departure tomorrow at ${clock(sailings(l)[0])}`;
+      return says(`${to.short}, direct: ${words}, quay ${b}, ${l.minutes} minutes at sea. ${rp(l.fare)} there and back. The ticket is good for every departure today.`, [
+        { label: `Buy ·  ${rp(l.fare)}`, go: () => this.buy(l, b, dep) }, { label: 'See the other islands', go: () => list() }, close]); };
+    const onward = () => says(this.data.onward.map(o => `${o.name}: ${o.how}`).join(' '), [{ label: 'See the direct departures', go: () => list() }, close]);
+    const list = () => says(ticket ? `You already have a ticket to ${this.harbour(this.line(ticket.line).to).short}. I can change it for free.` : now >= CLOSED ? 'The sea is black, nothing else leaves tonight. I’m already selling for tomorrow morning.' : `It’s ${clock(now)}. Two islands leave straight from here; for the others you change boats on the way.`,
+      [...lines.map(l => { const dep = nextOf(l, now); return { label: `${this.harbour(l.to).short} · ${dep ? clock(dep) : 'tomorrow'}`, go: () => (ticket ? this.swap(l) : sell(l)) }; }), { label: 'Gili, Lombok, Ceningan?', go: onward }, close]);
     const page = list(); this.tell(role, page.text, page.choices);
   }
 
-  told(l) { const b = this.port.berths.findIndex(q => q.line === l.id), dep = nextOf(l, this.now); return { quay: b + 1, berth: this.port.berths[b], dep, when: dep ? `départ à ${clock(dep)}` : `départ demain à ${clock(sailings(l)[0])}` }; }
+  told(l) { const b = this.port.berths.findIndex(q => q.line === l.id), dep = nextOf(l, this.now); return { quay: b + 1, berth: this.port.berths[b], dep, when: dep ? `leaves at ${clock(dep)}` : `leaves tomorrow at ${clock(sailings(l)[0])}` }; }
 
   buy(l) {
     const st = this.story, { eco } = st.bazaar, { quay, when } = this.told(l);
-    if (!eco.pay(l.fare, 'Guichet des bateaux', 'ride', `Bateau : ${this.harbour(l.to).short}`)) return { text: `Il te manque ${rp(l.fare - eco.balance)}. Sampalan est l’île la moins chère ; et le distributeur est à l’entrée du port.`, clear: true, choices: [{ label: 'Je reviens', go: () => null }] };
+    if (!eco.pay(l.fare, 'Boat ticket desk', 'ride', `Boat: ${this.harbour(l.to).short}`)) return { text: `You are ${rp(l.fare - eco.balance)} short. Sampalan is the cheapest island; and the cash machine is at the harbour gate.`, clear: true, choices: [{ label: 'I’ll come back', go: () => null }] };
     this.city.s.boat = { line: l.id, from: this.port.id, checked: false }; st.sound.play?.('coin'); st.bazaar.after?.(); st.save();
-    this.city.pin(...this.port.gate, 'Enregistrement');
-    return { text: `Voilà : ${this.harbour(l.to).short}, quai ${quay}, ${when}. Passe d’abord à l’enregistrement, sous le portique bleu.`, clear: true, end: true, choices: [] };
+    this.city.pin(...this.port.gate, 'Check-in');
+    return { text: `Here you are: ${this.harbour(l.to).short}, quay ${quay}, ${when}. Check in first, under the blue gate.`, clear: true, end: true, choices: [] };
   }
-  swap(l) { this.city.s.boat = { line: l.id, from: this.port.id, checked: false }; this.story.save(); const { quay, when } = this.told(l); this.city.pin(...this.port.gate, 'Enregistrement'); return { text: `C’est échangé : ${this.harbour(l.to).short}, quai ${quay}, ${when}.`, clear: true, end: true, choices: [] }; }
+  swap(l) { this.city.s.boat = { line: l.id, from: this.port.id, checked: false }; this.story.save(); const { quay, when } = this.told(l); this.city.pin(...this.port.gate, 'Check-in'); return { text: `Changed: ${this.harbour(l.to).short}, quay ${quay}, ${when}.`, clear: true, end: true, choices: [] }; }
 
   /// At the gate: the ticket is stamped, the bag gets its label.
   check() {
-    const st = this.story; if (!this.ticket) return void this.tell('Enregistrement', 'Le billet d’abord, le portique ensuite : le guichet est sous l’auvent, à deux pas.', [{ label: 'J’y vais', go: () => { this.city.pin(...this.port.desk, 'Guichet'); return null; } }, { label: 'Je regarde les bateaux', go: () => null }]);
+    const st = this.story; if (!this.ticket) return void this.tell('Check-in', 'The ticket first, the gate after: the desk is under the awning, right there.', [{ label: 'On my way', go: () => { this.city.pin(...this.port.desk, 'Tickets'); return null; } }, { label: 'I’m just looking at the boats', go: () => null }]);
     const l = this.line(this.ticket.line), { quay, berth, when } = this.told(l);
     this.city.s.boat = { ...this.ticket, checked: true }; st.act('hand', 'parcel'); st.save();
-    this.city.pin(...berth.step, `Quai ${quay} · ${this.harbour(l.to).short}`);
-    st.toast(`Enregistré pour ${this.harbour(l.to).short} · quai ${quay} · ${when}`, 4200); st.w.redraw();
+    this.city.pin(...berth.step, `Quay ${quay} · ${this.harbour(l.to).short}`);
+    st.toast(`Checked in for ${this.harbour(l.to).short} · quay ${quay} · ${when}`, 4200); st.w.redraw();
   }
 
   board() {
     const st = this.story, { ticket } = this, l = this.line(ticket.line), b = this.of(l.id), { dep } = this.told(l);
-    if (!ticket.checked) return void this.tell('Quai', 'Il faut d’abord enregistrer ton billet, sous le portique, à l’entrée du ponton.', [{ label: 'J’y vais', go: () => { this.city.pin(...this.port.gate, 'Enregistrement'); return null; } }]);
+    if (!ticket.checked) return void this.tell('Quay', 'You have to check in your ticket first, under the gate, where the pontoon starts.', [{ label: 'On my way', go: () => { this.city.pin(...this.port.gate, 'Check-in'); return null; } }]);
     if (b?.state === 'moored' && b.p < -SHUT) return this.climb(b);
-    if (dep === null) return void this.tell('Quai', `Le dernier bateau est parti. Le premier de demain part à ${clock(sailings(l)[0])} ; ton billet reste bon.`, [{ label: 'D’accord', go: () => null }]);
-    this.tell('Quai', `Le bateau de ${clock(dep)} n’est pas encore à quai. On embarque à partir de ${clock(dep - STAY + 1)}.`, [{ label: 'Attendre ici', go: () => { this.nap(() => { this.until(dep - STAY + 2); const at = this.of(l.id); if (at) this.climb(at); }); return null; } }, { label: 'Faire un tour', go: () => null }]);
+    if (dep === null) return void this.tell('Quay', `The last boat has gone. The first one tomorrow leaves at ${clock(sailings(l)[0])}; your ticket is still good.`, [{ label: 'All right', go: () => null }]);
+    this.tell('Quay', `The ${clock(dep)} boat isn’t at the quay yet. We board from ${clock(dep - STAY + 1)}.`, [{ label: 'Wait here', go: () => { this.nap(() => { this.until(dep - STAY + 2); const at = this.of(l.id); if (at) this.climb(at); }); return null; } }, { label: 'Take a walk', go: () => null }]);
   }
 
   /// Something that takes a while, behind closed eyes.
@@ -215,7 +215,7 @@ export class Boats {
   climb(b) {
     const st = this.story; st.keys.clear(); st.close(); this.city.drawer.hide(); st.atlas.pin = null;
     this.trip = { line: b.line, dep: b.dep, foot: [st.s.x, st.s.z], since: st.now }; this.city.s.boat = null;
-    st.toast(`À bord · ${this.harbour(b.line.to).short} · départ à ${clock(b.dep)}`, 3400);
+    st.toast(`Aboard · ${this.harbour(b.line.to).short} · leaves at ${clock(b.dep)}`, 3400);
     this.speak(WORDS_ABOARD.hello, 5200); this.sit();
   }
   speak(list, ms = 4600) { this.said = { text: list[Math.floor(this.dice() * list.length)], until: this.story.now + ms }; }
@@ -227,7 +227,7 @@ export class Boats {
   sit() { const b = this.mine; if (!b) return; const [x, , z] = this.seat(b), s = this.story; s.s.x = x; s.s.z = z; s.heading = b.h; }
 
   /// What the button does on board: to the departure, then to the other side.
-  verb() { const b = this.mine; return !b || this.trip.off || this.story.now - this.trip.since < 900 ? null : b.state === 'moored' ? 'Attendre le départ' : 'Passer la traversée'; }
+  verb() { const b = this.mine; return !b || this.trip.off || this.story.now - this.trip.since < 900 ? null : b.state === 'moored' ? 'Wait for departure' : 'Skip the crossing'; }
   press() {
     const b = this.mine; if (!b || !this.verb()) return;
     if (b.state === 'moored') this.nap(() => this.until(this.trip.dep + 0.02)); else this.cross();
@@ -238,29 +238,29 @@ export class Boats {
     const st = this.story, t = this.trip; if (!t || t.off) return;
     t.off = true; const l = t.line, to = this.harbour(l.to);
     st.bazaar.wait(l.minutes * MINUTE, true); st.save();
-    st.travel({ at: st.w.island.at(...to.at) }, `Traversée vers ${to.short} · ${l.minutes} min`, { done: ok => { this.trip = null; if (ok) this.arrived(to, l); else { [st.s.x, st.s.z] = t.foot; this.city.s.boat = { line: l.id, from: l.from, checked: true }; } } });
+    st.travel({ at: st.w.island.at(...to.at) }, `Crossing to ${to.short} · ${l.minutes} min`, { done: ok => { this.trip = null; if (ok) this.arrived(to, l); else { [st.s.x, st.s.z] = t.foot; this.city.s.boat = { line: l.id, from: l.from, checked: true }; } } });
   }
   arrived(to, line) {
     const st = this.story, l = this.landing; if (l) { st.s.x = l.x; st.s.z = l.z; st.heading = st.cam.yaw = wrap(l.h + Math.PI); st.loosen(); st.follow(); }
     this.city.s.boat = { line: line.id, from: line.to, checked: true }; this.city.s.rides++; st.save();
-    st.toast(`${to.name}. Le bateau du retour part de la plage ; ton billet vaut aussi pour lui.`, 4600);
+    st.toast(`${to.name}. The boat back leaves from the beach; your ticket is good for it too.`, 4600);
   }
 
   /// From an island's landing: a ticket, and one sails with the next boat.
   back() {
     const { landing, now } = this, st = this.story, l = this.data.lines.find(q => q.to === landing.id), home = this.harbour(l.from), hours = { ...l, ...l.back }, dep = nextOf(hours, now), { eco } = st.bazaar;
     const paid = this.ticket?.from === landing.id && this.ticket.line === l.id, sail = () => {
-      if (!paid && !eco.pay(l.fare, 'Guichet des bateaux', 'ride', `Bateau : ${home.short}`)) return { text: `Il te manque ${rp(l.fare - eco.balance)}.`, clear: true, choices: [{ label: 'Tant pis', go: () => null }] };
+      if (!paid && !eco.pay(l.fare, 'Boat ticket desk', 'ride', `Boat: ${home.short}`)) return { text: `You are ${rp(l.fare - eco.balance)} short.`, clear: true, choices: [{ label: 'Never mind', go: () => null }] };
       if (paid) this.city.s.boat = null; else st.sound.play?.('coin');
       this.trip = { line: l, off: true, foot: [st.s.x, st.s.z] }; if (dep) this.until(dep); st.bazaar.wait(l.minutes * MINUTE, true); st.save();
       const berth = this.data.harbours[l.from].land;
-      st.travel({ town: home.town }, `Traversée vers ${home.short} · ${l.minutes} min`, { done: ok => { this.trip = null; if (!ok) return; [st.s.x, st.s.z] = berth; st.heading = st.cam.yaw = berth[2]; st.loosen(); st.follow(); st.save(); this.city.s.rides++; st.toast(`${home.name}. Bon retour !`, 3600); } });
+      st.travel({ town: home.town }, `Crossing to ${home.short} · ${l.minutes} min`, { done: ok => { this.trip = null; if (!ok) return; [st.s.x, st.s.z] = berth; st.heading = st.cam.yaw = berth[2]; st.loosen(); st.follow(); st.save(); this.city.s.rides++; st.toast(`${home.name}. Welcome back!`, 3600); } });
       return null;
     };
-    this.tell('Départs', dep ? `Prochain bateau pour ${home.short} à ${clock(dep)}, ${l.minutes} minutes de mer. ${paid ? 'Ton billet est bon pour le retour.' : rp(l.fare) + '.'} ${this.onwardFrom(landing.id)}` : `Plus de bateau ce soir. Le premier part demain à ${clock(sailings(hours)[0])}. Un marin rentre à vide : ${paid ? 'ton billet lui suffit' : 'c’est le même prix'}.`,
-      [{ label: paid ? 'Embarquer' : `Embarquer · ${rp(l.fare)}`, go: sail }, { label: 'Rester sur l’île', go: () => null }]);
+    this.tell('Departures', dep ? `Next boat to ${home.short} at ${clock(dep)}, ${l.minutes} minutes at sea. ${paid ? 'Your ticket is good for the way back.' : rp(l.fare) + '.'} ${this.onwardFrom(landing.id)}` : `No more boats tonight. The first one leaves tomorrow at ${clock(sailings(hours)[0])}. A sailor is going back empty: ${paid ? 'your ticket will do' : 'same price'}.`,
+      [{ label: paid ? 'Board' : `Board ·  ${rp(l.fare)}`, go: sail }, { label: 'Stay on the island', go: () => null }]);
   }
-  onwardFrom(id) { const o = this.data.onward.filter(q => q.by === id); return o.length ? `D’ici, on continue aussi vers ${o.map(q => q.name).join(', ')} : ces îles ne sont pas encore ouvertes.` : ''; }
+  onwardFrom(id) { const o = this.data.onward.filter(q => q.by === id); return o.length ? `From here boats also go on to ${o.map(q => q.name).join(', ')}: those islands aren’t open yet.` : ''; }
 
   // ------------------------------------------------------------------------------ each frame
 
@@ -333,11 +333,11 @@ export class Boats {
 
   /// The line under the mission's card: the ticket one holds, and how long is left.
   strip() {
-    const t = this.ticket, b = this.trip && this.mine; if (b) return ['Bateau', b.state === 'moored' ? `${this.harbour(b.line.to).short} · départ dans ${Math.max(1, Math.ceil(-b.p))} min` : `En mer vers ${this.harbour(b.line.to).short}`];
+    const t = this.ticket, b = this.trip && this.mine; if (b) return ['Boat', b.state === 'moored' ? `${this.harbour(b.line.to).short} · leaves in ${Math.max(1, Math.ceil(-b.p))} min` : `At sea, to ${this.harbour(b.line.to).short}`];
     if (!t || !this.data) return null;
     const l = this.line(t.line); if (!l) return null;
-    if (!this.port) { const dep = this.landing?.id === t.from ? nextOf({ ...l, ...l.back }, this.now) : undefined; return dep === undefined ? null : ['Billet', `Retour vers ${this.harbour(l.from).short} · ${dep ? clock(dep) : 'demain'}`]; }
-    const { quay, dep } = this.told(l); return ['Billet', `${this.harbour(l.to).short} · ${t.checked ? `quai ${quay}` : 'à enregistrer'} · ${dep ? clock(dep) : 'demain'}`];
+    if (!this.port) { const dep = this.landing?.id === t.from ? nextOf({ ...l, ...l.back }, this.now) : undefined; return dep === undefined ? null : ['Ticket', `Back to ${this.harbour(l.from).short} · ${dep ? clock(dep) : 'tomorrow'}`]; }
+    const { quay, dep } = this.told(l); return ['Ticket', `${this.harbour(l.to).short} · ${t.checked ? `quai ${quay}` : 'to check in'} · ${dep ? clock(dep) : 'tomorrow'}`];
   }
 
   reset() { this.trip = null; this.city.s.boat = null; this.said = null; }

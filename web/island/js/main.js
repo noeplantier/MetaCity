@@ -22,7 +22,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-68';                            // the same name as in sw.js
+const CACHE = 'island-69';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -123,8 +123,8 @@ function lastPlace() {
   try { const { here, towns } = JSON.parse(store.get(SAVE_KEY)), { x, z } = towns[OPEN] || {}; return { here, at: Number.isFinite(x) && Number.isFinite(z) ? [x, z] : null }; } catch { return {}; }
 }
 async function roam(city, u) {
-  progress('Chargement de Bali…', 0.15);
-  const land = await theIsland(), made = await country(city, u, land.frame(u.map(Math.round)), () => { progress('Construction du paysage…', 0.6); return shown(); });
+  progress('Loading Bali…', 0.15);
+  const land = await theIsland(), made = await country(city, u, land.frame(u.map(Math.round)), () => { progress('Building the landscape…', 0.6); return shown(); });
   lay(made);
 }
 /// Lets the bar paint.
@@ -154,8 +154,8 @@ async function village(city, district, rest, tell = () => {}, arriving = true) {
   return made;
 }
 async function open(city, district) {
-  progress('Chargement de ' + district.name + '…', 0.15);
-  lay(await village(city, district, shown, share => progress('Construction de ' + district.name + '…', share)));
+  progress('Loading ' + district.name + '…', 0.15);
+  lay(await village(city, district, shown, share => progress('Building ' + district.name + '…', share)));
 }
 
 /// Finishes what the worker made of a place (making.js) and takes it to the graphics card, aside: what is in view stays
@@ -314,7 +314,7 @@ function eachRing(x, z, r, visit) {
       for (const i of grid.cells.get(cx * 100000 + cz) || []) {
         if (seen.has(i)) continue;
         seen.add(i);
-        visit(geo.pick.coords, geo.pick.starts[i], geo.pick.starts[i + 1]);
+        visit(geo.pick.coords, geo.pick.starts[i], geo.pick.starts[i + 1], i);
       }
     }
   }
@@ -423,7 +423,7 @@ async function start(asked) {
     story = new Story(storyWorld, town);
     journey = new Journey(page, story);
     dirty = true;
-    progress('Tout le monde arrive…', 0.9);
+    progress('Everyone is on their way…', 0.9);
     await story.entire();                                     // behind the loader: the game opens on a place that is all there
     fade.hidden = false; void fade.offsetHeight; fade.classList.add('active');
     $('loader').hidden = true;
@@ -638,8 +638,8 @@ if ('serviceWorker' in navigator && canCache) {
     renderer = new Renderer(canvas, TIER);
   } catch (error) {
     console.error(error);
-    progress(error.message === 'webgl2' ? 'Ce navigateur ne sait pas afficher la 3D (WebGL 2 requis : iOS 15 ou plus récent).'
-                                        : 'La 3D n’a pas pu démarrer : ' + error.message, 0);
+    progress(error.message === 'webgl2' ? 'This browser cannot show 3D (WebGL 2 needed: iOS 15 or later).'
+                                        : 'The 3D could not start: ' + error.message, 0);
     return;
   }
   requestAnimationFrame(frame);
@@ -654,7 +654,7 @@ if ('serviceWorker' in navigator && canCache) {
     if ('serviceWorker' in navigator && canCache) navigator.serviceWorker.ready.then(({ active }) => active.postMessage({ settled: [...been] })).catch(() => {});       // and now for the rest, to play without a network
   } catch (error) {
     console.error(error);
-    progress('Impossible de charger le jeu. Vérifie la connexion et rouvre la page.', 0);
+    progress('The game could not be loaded. Check the connection and open the page again.', 0);
   }
 })();
 

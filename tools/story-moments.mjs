@@ -37,21 +37,21 @@ async function scenes(root, check) {
 
     const row = await play('dispute'); check('a quarrel: they come from where one does not look, and not by a temple', row && row.seen === 0 && !row.holy, JSON.stringify(row));
     check('they speak in turn, face to face', await over('M.parts.some(p => p.line) && M.parts.every(p => M.parts.some(q => q !== p && Math.cos(Math.atan2(q.at.x - p.at.x, -(q.at.z - p.at.z)) - p.at.heading) > 0.6))'));
-    check('one may calm it', await label() === 'Calmer le jeu', await label()); await act(); await t.sleep(350); const asked = await t.run('document.getElementById("story-talk-text").textContent'); await choose(0); await t.sleep(300);
+    check('one may calm it', await label() === 'Calm things down', await label()); await act(); await t.sleep(350); const asked = await t.run('document.getElementById("story-talk-text").textContent'); await choose(0); await t.sleep(300);
     check('a word, and they make it up', asked.length > 10 && await S('M.now.out === "peace" && s.bonds.s.news.some(n => n[0] === "mediate")')); await over('!M.now || M.now.mode === "leave"'); check('and they leave', await over('!M.now || M.parts.every(p => p.state === "walk")'), JSON.stringify(await S('[M.now?.mode, M.parts.map(p => p.state)]')));
 
-    check('a party', !!await play('party')); await t.sleep(300); if (await label() === 'Féliciter') await act(); await over('M.now?.mode === "dance"'); await near(); await t.sleep(400);
-    check('one may dance with them', await label() === 'Danser avec eux', await label()); await act(); await t.sleep(500); check('and does, on their beat', await S('!!s.together.dancing && M.parts.every(p => p.state === "dance")')); await S('(s.together.reset(), 1)');
+    check('a party', !!await play('party')); await t.sleep(300); if (await label() === 'Congratulate them') await act(); await over('M.now?.mode === "dance"'); await near(); await t.sleep(400);
+    check('one may dance with them', await label() === 'Dance with them', await label()); await act(); await t.sleep(500); check('and does, on their beat', await S('!!s.together.dancing && M.parts.every(p => p.state === "dance")')); await S('(s.together.reset(), 1)');
 
     check('a fight between two people', !!await play('brawl')); await S('(M.now.i = M.now.lines.length - 1, M.now.next = 0, 1)'); await over('M.now?.mode === "fight"'); await near(); await t.sleep(400);
-    check('one may part them, and no kulkul sounds for what one did not do', await label() === 'Les séparer' && await S('W.level === 0'), await label()); await act(); await t.sleep(700); check('it stops there', await S('!M.now || M.now.mode !== "fight"'));
+    check('one may part them, and no kulkul sounds for what one did not do', await label() === 'Pull them apart' && await S('W.level === 0'), await label()); await act(); await t.sleep(700); check('it stops there', await S('!M.now || M.now.mode !== "fight"'));
 
     // ---- too many beers, and a scooter
     check('he comes riding', !!await play('gila', true)); await S('(M.ride.m.at = Math.max(M.ride.m.at, M.ride.m.line.length - 16), 1)'); await over('M.ride?.state === "down"');
     check('he falls: on his back, his scooter on its side, and no kulkul', await S('!!M.parts[0].lies && Math.abs(M.ride.roll) > 1.2 && W.level === 0'));
     await S('(() => { const p = M.parts[0]; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, x = p.at.x + Math.sin(a) * 1.5, z = p.at.z - Math.cos(a) * 1.5; if (s.open(x, z) && Math.hypot(x - M.ride.x, z - M.ride.z) > 1) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = a + Math.PI; s.w.redraw(); return; } } })() || 1'); await t.sleep(250);
-    const hand = await label(); await act(); await over('M.ride?.state === "left"'); check('a hand, and he is up', hand === 'L’aider à se relever' && await S('!M.parts[0].lies && M.parts[0].state !== "ride"'), hand);
-    await t.sleep(500); const care = await label(); await act(); await t.sleep(350); const keys = await choose(0); await t.sleep(300); check('one takes his keys', care === 'S’occuper de lui' && /clés/.test(keys) && await S('M.now.out === "aid" && s.bonds.of("bulegila").t > 0'), `${care} / ${keys}`);
+    const hand = await label(); await act(); await over('M.ride?.state === "left"'); check('a hand, and he is up', hand === 'Help him up' && await S('!M.parts[0].lies && M.parts[0].state !== "ride"'), hand);
+    await t.sleep(500); const care = await label(); await act(); await t.sleep(350); const keys = await choose(0); await t.sleep(300); check('one takes his keys', care === 'Look after him' && /keys/i.test(keys) && await S('M.now.out === "aid" && s.bonds.of("bulegila").t > 0'), `${care} / ${keys}`);
     check('the street: no page errors', !t.errors.length && !t.logs.length, [...t.errors, ...t.logs].slice(0, 3).join(' | '));
   } finally { await t.close(); }
 }
@@ -68,15 +68,15 @@ async function manners(root, check) {
     check('they stop, and ask to pass', held && !!says, says); for (let i = 0; i < 70; i++) { await t.sleep(150); const m = await mind(); near = Math.min(near, m.d); if (m.d > 2 && m.d < 90) break; }
     check('they go round, not through', near > 0.7 && (await mind()).d > 1.3, near.toFixed(2));
     // ---- walked into, then run into
-    const push = async (run, gap) => { for (let i = 0; i < 24; i++) { await S('(N.quiet = 0, N.minds.clear(), 1)'); if (await walker(gap, 0.5)) break; await t.sleep(400); } if (run) await t.key('keyDown', 'ShiftLeft'); await t.key('keyDown', 'KeyW'); let m = null; for (let i = 0; i < 14; i++) { await t.sleep(90); m = await mind(); if (m.heat > 0.1) break; } await t.key('keyUp', 'KeyW'); if (run) await t.key('keyUp', 'ShiftLeft'); return m; };
+    const push = async (run, gap, again = 2) => { for (let i = 0; i < 24; i++) { await S('(N.quiet = 0, N.minds.clear(), 1)'); if (await walker(gap, 0.5)) break; await t.sleep(400); } if (run) await t.key('keyDown', 'ShiftLeft'); await t.key('keyDown', 'KeyW'); let m = null; for (let i = 0; i < 14; i++) { await t.sleep(90); m = await mind(); if (m.heat > 0.1) break; } await t.key('keyUp', 'KeyW'); if (run) await t.key('keyUp', 'ShiftLeft'); return again && !(m.heat > 0.1) ? push(run, gap, again - 1) : m; };       // whoever had walked on in the meantime was not touched: somebody else, then
     const brush = await push(false, 1.7); check('brushed, they say a word and go on', !!brush.says && !brush.mood, JSON.stringify(brush)); await t.sleep(2600);
     let hit = await push(true, 2.6); for (let i = 0; i < 3 && !hit.pose; i++) { await t.sleep(1500); hit = await push(true, 2.6); } check('run into, they start, and take it worse', !!hit.pose && !!hit.mood && !!hit.feel, JSON.stringify(hit)); check('none of it brings the pecalang', await S('W.level === 0'));
     // ---- whoever the errand asks for comes before what goes on beside them
-    const giver = await S(`(() => { const n = s.npc(s.target().npc); n.routine = null; M.offer = () => ({ id: 'moment', d: 0.25, label: 'Féliciter' }); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = Math.atan2(n.x - x, -(n.z - z)); s.w.redraw(); break; } } return n.id; })()`);
+    const giver = await S(`(() => { const n = s.npc(s.target().npc); n.routine = null; M.offer = () => ({ id: 'moment', d: 0.25, label: 'Congratulate them' }); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.7, z = n.z - Math.cos(a) * 1.7; if (s.open(x, z)) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = Math.atan2(n.x - x, -(n.z - z)); s.w.redraw(); break; } } return n.id; })()`);
     check('whoever the errand asks for comes before a scene beside them', await t.until(`__story.near?.id === '${giver}' && !__story.spot`, 4000), `${giver}: ${await label()}`); await S('(delete M.offer, 1)');
     // ---- a song in the street
     await S('(s.close(), 1)'); await t.sleep(300); await t.run('document.querySelector("#story-more").click()'); await t.sleep(200); await t.run('document.querySelector("#story-moves [data-move=sing]").click()'); await t.sleep(400);
-    check('one sings in the street', await S('G.on && s.together.busy') && await label() === 'Chante !', await label()); await t.key('keyDown', 'KeyX'); await t.key('keyUp', 'KeyX'); await t.sleep(250); check('X, and one stops', await S('!G.on'));
+    check('one sings in the street', await S('G.on && s.together.busy') && await label() === 'Sing!', await label()); await t.key('keyDown', 'KeyX'); await t.key('keyUp', 'KeyX'); await t.sleep(250); check('X, and one stops', await S('!G.on'));
     check('manners: no page errors', !t.errors.length && !t.logs.length, [...t.errors, ...t.logs].slice(0, 3).join(' | '));
   } finally { await t.close(); }
 }
@@ -87,7 +87,7 @@ async function karaoke(root, check) {
   try {
     await t.goto(t.base + '?town=Biaung'); await t.until(START, 90000); await t.sleep(500);
     await S('(() => { M.wait = 1e9; const q = s.lives.spots.find(q => q.acts.includes("sing")), a = q.face + 2.6; s.s.x = q.x + Math.sin(a) * 0.9; s.s.z = q.z - Math.cos(a) * 0.9; s.heading = s.cam.yaw = q.face; s.w.redraw(); return 1; })()'); await t.sleep(600);
-    check('a microphone is there to be taken', /micro|Chanter/.test(await label()), await label()); await act(); await t.sleep(400); const song = await choose(2); await t.sleep(500);
+    check('a microphone is there to be taken', /microphone|Sing/.test(await label()), await label()); await act(); await t.sleep(400); const song = await choose(2); await t.sleep(500);
     check('one chooses a song, and it begins', /Matahari/.test(song) && await S('G.now?.song.id === "matahari" && !!G.now.mic'), song);
     const strip = await box('#story-song'), button = await box('#story-act'), halt = await box('#story-stop').catch(() => null); check('its words are in the picture, clear of the buttons', !!strip && !!button && (strip[3] <= button[1] || strip[1] >= button[3] || strip[2] <= button[0]) && (!halt || strip[3] <= halt[1] || strip[2] <= halt[0]), JSON.stringify([strip, button, halt]));
     await t.run('(() => { const G = __story.together.song; window.__hand = setInterval(() => { const n = G.now; if (!n) return clearInterval(window.__hand); const m = n.marks.find(m => !n.hits.has(m) && Math.abs(m.t - n.t) < 0.06); if (m) document.querySelector("#story-act").click(); }, 20); })()');

@@ -2,7 +2,7 @@
   "places": [
     {
       "id": "warung",
-      "name": "Le warung d’Ayu",
+      "name": "Ayu’s warung",
       "kind": "warung",
       "x": -670,
       "z": 170,
@@ -10,23 +10,23 @@
       "interaction": "table",
       "hours": [7, 22],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au warung d’Ayu", "x": -674, "z": 170, "r": 11 },
+      "haunt": { "name": "at Ayu’s warung", "x": -674, "z": 170, "r": 11 },
       "store": {
         "x": -674,
         "z": 170.5,
-        "what": "Cuisine balinaise",
+        "what": "Balinese cooking",
         "keeper": "ayu",
         "r": 0,
-        "text": "Assieds-toi sur un tabouret libre : la carte vient à toi, Dewi aussi.",
+        "text": "Sit on a free stool: the menu comes to you, and so does Dewi.",
         "dear": 1,
         "sign": "Warung Ayu",
         "staff": ["dewi", "ayu"],
-        "at": "chez Ayu"
+        "at": "at Ayu’s"
       }
     },
     {
       "id": "marche",
-      "name": "Le marché",
+      "name": "The market",
       "kind": "marche",
       "x": -696.5,
       "z": 203.5,
@@ -34,11 +34,11 @@
       "interaction": "visit",
       "hours": [6, 21],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au marché", "x": -696.5, "z": 204, "r": 15 }
+      "haunt": { "name": "at the market", "x": -696.5, "z": 204, "r": 15 }
     },
     {
       "id": "temple",
-      "name": "Le temple",
+      "name": "The temple",
       "kind": "temple",
       "x": -540,
       "z": 24,
@@ -46,11 +46,11 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "devant le temple", "x": -541, "z": 25, "r": 21 }
+      "haunt": { "name": "in front of the temple", "x": -541, "z": 25, "r": 21 }
     },
     {
       "id": "plage",
-      "name": "La plage",
+      "name": "The beach",
       "kind": "plage",
       "x": -1058,
       "z": 716,
@@ -58,11 +58,11 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à la plage", "x": -1058, "z": 715, "r": 34, "loungers": 40 }
+      "haunt": { "name": "at the beach", "x": -1058, "z": 715, "r": 34, "loungers": 40 }
     },
     {
       "id": "riziere",
-      "name": "Les rizières",
+      "name": "The rice fields",
       "kind": "riziere",
       "x": -376,
       "z": -98,
@@ -70,11 +70,11 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "dans les rizières", "x": -374, "z": -100, "r": 30 }
+      "haunt": { "name": "in the rice fields", "x": -374, "z": -100, "r": 30 }
     },
     {
       "id": "surf",
-      "name": "L’atelier de Made",
+      "name": "Made’s workshop",
       "kind": "surf",
       "x": -860,
       "z": 790,
@@ -82,30 +82,30 @@
       "interaction": "store",
       "hours": [8, 21],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à son atelier de planches", "x": -860, "z": 790, "r": 12 },
-      "store": { "what": "Surf", "keeper": "made", "r": 0, "text": "Lycra, short, bandana et wax. Les planches, ce sera pour plus tard.", "clothes": ["surf", "celana-ombak", "ikat-kepala"], "goods": ["lilin", "air"], "dear": 1 }
+      "haunt": { "name": "at the board workshop", "x": -860, "z": 790, "r": 12 },
+      "store": { "what": "Surf", "keeper": "made", "r": 0, "text": "Lycra, shorts, bandana and wax. The boards will come later.", "clothes": ["surf", "celana-ombak", "ikat-kepala"], "goods": ["lilin", "air"], "dear": 1 }
     },
-    { "id": "argent", "name": "Le distributeur", "kind": "argent", "x": -664.6, "z": 171, "source": "game", "interaction": "till", "hours": [0, 24], "shown": ["talk", "phone", "map"], "at": "à côté du warung" },
+    { "id": "argent", "name": "The cash machine", "kind": "argent", "x": -664.6, "z": 171, "source": "game", "interaction": "till", "hours": [0, 24], "shown": ["talk", "phone", "map"], "at": "next to the warung" },
     {
       "id": "sport",
-      "name": "La salle de sport",
+      "name": "The gym",
       "kind": "sport",
       "source": "game",
       "interaction": "gym",
       "hours": [6, 22],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à la salle de sport", "x": -719.5, "z": 217, "r": 9 },
+      "haunt": { "name": "at the gym", "x": -719.5, "z": 217, "r": 9 },
       "gym": { "x": -719.5, "z": 217, "yaw": -1.5707963267948966 },
       "store": {
-        "what": "Salle de sport",
+        "what": "Gym",
         "keeper": "gita",
         "r": 1.7,
-        "label": "Voir l’accueil",
-        "text": "Barres, machines, tapis de course et vent du large. Un pass à la journée, à la semaine ou au mois.",
+        "label": "See the front desk",
+        "text": "Bars, machines, treadmills and a sea breeze. A pass by the day, the week or the month.",
         "goods": ["air", "kelapa", "pisang"],
         "dear": 1.1,
         "name": "Sasana Karang",
-        "at": "à côté du marché",
+        "at": "next to the market",
         "coach": "bayu"
       }
     },
@@ -119,21 +119,21 @@
       "interaction": "store",
       "hours": [8, 21],
       "shown": ["phone", "map"],
-      "haunt": { "name": "à son kiosque de vêtements", "x": -683, "z": 209, "r": 6 },
+      "haunt": { "name": "at the clothes kiosk", "x": -683, "z": 209, "r": 6 },
       "store": {
-        "what": "Vêtements",
+        "what": "Clothes",
         "keeper": "murni",
         "r": 1.75,
-        "label": "Regarder les vêtements",
-        "text": "Sarongs, chemises, chapeaux et tenues complètes. On essaie avant d’acheter.",
+        "label": "Look at the clothes",
+        "text": "Sarongs, shirts, hats and whole outfits. You try before you buy.",
         "clothes": "all",
         "dear": 1,
-        "at": "à côté du marché"
+        "at": "next to the market"
       }
     },
     {
       "id": "toko",
-      "name": "Toko de Pak Tono",
+      "name": "Pak Tono’s toko",
       "kind": "boutique",
       "x": -662.95,
       "z": 179.6,
@@ -141,20 +141,20 @@
       "interaction": "store",
       "hours": [7, 22],
       "shown": ["phone", "map"],
-      "haunt": { "name": "à son épicerie", "x": -661, "z": 180, "r": 6 },
+      "haunt": { "name": "at the grocery", "x": -661, "z": 180, "r": 6 },
       "store": {
-        "what": "Épicerie",
+        "what": "Grocery",
         "keeper": "tono",
         "r": 1.75,
-        "label": "Entrer au toko",
-        "text": "De l’eau, du café, des chips de banane : de quoi tenir jusqu’au soir.",
+        "label": "Go into the toko",
+        "text": "Water, coffee, banana crisps: enough to last until evening.",
         "goods": ["air", "kopi", "keripik", "laklak", "pisang", "jeruk"],
         "dear": 0.9
       }
     },
     {
       "id": "motor",
-      "name": "Les scooters d’Agus",
+      "name": "Agus’s scooters",
       "kind": "boutique",
       "x": -688.1,
       "z": 218.6,
@@ -163,32 +163,32 @@
       "hours": [8, 21],
       "shown": ["phone", "map"],
       "store": {
-        "what": "Scooters d’occasion",
+        "what": "Used scooters",
         "keeper": "agus",
         "r": 1.9,
-        "label": "Voir les scooters à vendre",
-        "text": "Un scooter à toi : il reste où tu le laisses, et Agus te le ramène.",
+        "label": "See the scooters for sale",
+        "text": "A scooter of your own: it stays where you leave it, and Agus brings it back to you.",
         "dear": 1,
         "stand": [-689.9, 217.5, -0.5],
-        "at": "à côté du marché"
+        "at": "next to the market"
       }
     },
-    { "id": "autel", "name": "Le sanggah", "kind": "temple", "x": -540, "z": 20.6, "r": 2.6, "source": "game", "interaction": "pray", "hours": null, "shown": ["map"], "with": "luh" },
-    { "id": "gangsa", "name": "Le gangsa du temple", "kind": "temple", "x": -557, "z": 22, "yaw": 1.2, "r": 2.3, "source": "game", "interaction": "gamelan", "hours": null, "shown": ["map"] },
-    { "id": "parcelle", "name": "La parcelle de Wayan", "kind": "riziere", "x": -371, "z": -117, "r": 4, "source": "game", "interaction": "rice", "hours": null, "shown": ["map"], "with": "wayan" },
-    { "id": "vent", "name": "Le champ du vent", "kind": "jeu", "x": -1040, "z": 726, "r": 2.6, "source": "game", "interaction": "kite", "hours": null, "shown": ["map"] },
-    { "id": "rive", "name": "La rive aux poissons", "kind": "plage", "x": -892.8, "z": 864, "r": 3, "source": "game", "interaction": "fish", "hours": null, "shown": ["map"] },
-    { "id": "chambre", "name": "Ta chambre", "kind": "chambre", "x": -655, "z": 176, "yaw": -1.2, "source": "game", "interaction": "sleep", "hours": null, "shown": [] }
+    { "id": "autel", "name": "The sanggah", "kind": "temple", "x": -540, "z": 20.6, "r": 2.6, "source": "game", "interaction": "pray", "hours": null, "shown": ["map"], "with": "luh" },
+    { "id": "gangsa", "name": "The temple’s gangsa", "kind": "temple", "x": -557, "z": 22, "yaw": 1.2, "r": 2.3, "source": "game", "interaction": "gamelan", "hours": null, "shown": ["map"] },
+    { "id": "parcelle", "name": "Wayan’s plot", "kind": "riziere", "x": -371, "z": -117, "r": 4, "source": "game", "interaction": "rice", "hours": null, "shown": ["map"], "with": "wayan" },
+    { "id": "vent", "name": "The windy field", "kind": "jeu", "x": -1040, "z": 726, "r": 2.6, "source": "game", "interaction": "kite", "hours": null, "shown": ["map"] },
+    { "id": "rive", "name": "The fishing bank", "kind": "plage", "x": -892.8, "z": 864, "r": 3, "source": "game", "interaction": "fish", "hours": null, "shown": ["map"] },
+    { "id": "chambre", "name": "Your room", "kind": "chambre", "x": -655, "z": 176, "yaw": -1.2, "source": "game", "interaction": "sleep", "hours": null, "shown": [] }
   ],
   "errands": [
-    ["warung", "plage", "Trois nasi campur encore chauds", "Ayu", "Gede"],
-    ["marche", "temple", "Des fruits pour les gebogan", "Nengah", "Ketut"],
-    ["toko", "marche", "Du café et des bougies", "Pak Tono", "Nengah"],
-    ["baju", "temple", "Un sarong recousu", "Bu Murni", "Ketut"],
-    ["riziere", "warung", "Un sac de riz rouge", "Wayan", "Ayu"],
-    ["surf", "plage", "Une leash réparée", "Made", "Wira"],
-    ["marche", "riziere", "Des plants et du fil", "Nengah", "Wayan"],
-    ["warung", "surf", "Le déjeuner de l’atelier", "Ayu", "Made"]
+    ["warung", "plage", "Three nasi campur, still hot", "Ayu", "Gede"],
+    ["marche", "temple", "Fruit for the gebogan", "Nengah", "Ketut"],
+    ["toko", "marche", "Coffee and candles", "Pak Tono", "Nengah"],
+    ["baju", "temple", "A mended sarong", "Bu Murni", "Ketut"],
+    ["riziere", "warung", "A bag of red rice", "Wayan", "Ayu"],
+    ["surf", "plage", "A repaired leash", "Made", "Wira"],
+    ["marche", "riziere", "Seedlings and string", "Nengah", "Wayan"],
+    ["warung", "surf", "Lunch for the workshop", "Ayu", "Made"]
   ],
   "vehicles": {
     "bike1": ["bike", -514, 44, 0.6, "#2f8f86"],

@@ -34,7 +34,7 @@ export async function together(root, check) {
     check('gestures: the button is there, the menu closed', await shown('story-more') && !(await shown('story-moves')));
     await press('KeyF'); check('gestures: F opens the menu, all of it in the picture', await shown('story-moves'));
     await pick('club'); await t.sleep(500);
-    check('one dances alone', await S('T.dancing?.id === "club" && T.body(false).state === "dance"') && await t.run('document.getElementById("story-act").textContent.includes("Arrêter de danser")'));
+    check('one dances alone', await S('T.dancing?.id === "club" && T.body(false).state === "dance"') && await t.run('document.getElementById("story-act").textContent.includes("Stop dancing")'));
     await press('KeyE'); check('the main button ends the dance', await S('!T.dancing'));
     await S('(T.dance(0), 1)'); await t.key('keyDown', 'KeyW'); await t.sleep(500); await t.key('keyUp', 'KeyW'); check('walking on ends it too', await S('!T.dancing'));
 
@@ -59,13 +59,13 @@ export async function together(root, check) {
     // ---- a fight
     await S('(F.now ? 0 : T.go(T.whom(), "shove"), F.now.nerve = 0.95, F.now.anger = 0, T.go(F.now.p.folk || T.whom(), "strike"), 1)'); await t.sleep(1500);
     check('a blow is an attack: one kulkul, and they answer', await S('W.level > 0 && F.now?.mode === "fight" && F.on'), JSON.stringify(await S('[W.level, F.now?.mode]')));
-    check('the buttons are those of a fight', await shown('story-stop') && await t.run('document.getElementById("story-more").dataset.mode === "shield" && document.getElementById("story-act").textContent.includes("Frapper")'));
+    check('the buttons are those of a fight', await shown('story-stop') && await t.run('document.getElementById("story-more").dataset.mode === "shield" && document.getElementById("story-act").textContent.includes("Punch")'));
     await t.key('keyDown', 'KeyF'); await t.sleep(200); check('F held: one’s guard is up', await S('F.shield && T.body(false).state === "shield"')); await t.key('keyUp', 'KeyF'); await t.sleep(80);
     check('and down again', await S('!F.shield'));
     for (let i = 0; i < 30 && await S('F.now?.mode === "fight"'); i++) await press('KeyE', 520);
     check('it ends with somebody down, nobody dead', await S('F.now?.mode === "lies" || F.now?.mode === "yield" || !F.now'), JSON.stringify(await S('[F.now?.mode, W.level, s.body.f?.hurt]')));
     await t.sleep(1000);
-    if (await S('F.fallen')) { check('one may give a hand up', await t.run('document.getElementById("story-act").textContent.includes("Aider")')); await press('KeyE'); await t.until('__story.together.scuffle.now?.mode !== "lies"', 6000); check('they get up', await S('F.now?.mode !== "lies"')); }
+    if (await S('F.fallen')) { check('one may give a hand up', await t.run('document.getElementById("story-act").textContent.includes("Help")')); await press('KeyE'); await t.until('__story.together.scuffle.now?.mode !== "lies"', 6000); check('they get up', await S('F.now?.mode !== "lies"')); }
 
     // ---- enough, then the pecalang
     await meet([first, other]); await S('(T.go(T.whom(), "strike"), F.now.nerve = 0.95, 1)'); await t.sleep(1300); await press('KeyX', 300);

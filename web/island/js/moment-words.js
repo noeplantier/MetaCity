@@ -5,59 +5,59 @@
 
 export const DISPUTES = [
   { id: 'porte', cast: [['toko', 'warung'], ['vacances', 'warga', 'nomade']], lines: [
-    [0, 'Ton scooter bloque ma porte depuis ce matin.'], [1, 'Cinq minutes ! Je prends juste un café.'], [0, 'Tu as dit cinq minutes il y a deux heures.'], [1, 'Personne ne passe ici, de toute façon.'], [0, 'Mes clients, si. Enfin, ils passaient.']],
-    peace: [[1, 'Bon… Pardon. Je le bouge tout de suite.', 'plead'], [0, 'Merci. Et le café est pour moi.', 'laugh']], split: [[1, 'Quelle histoire pour un scooter !'], [0, 'C’est ça. Bonne journée !']] },
+    [0, 'Your scooter has been blocking my door since this morning.'], [1, 'Five minutes! I’m just having a coffee.'], [0, 'You said five minutes two hours ago.'], [1, 'Nobody comes through here anyway.'], [0, 'My customers do. Well, they did.']],
+    peace: [[1, 'All right… Sorry. I’ll move it straight away.', 'plead'], [0, 'Thank you. And the coffee’s on me.', 'laugh']], split: [[1, 'All this fuss over a scooter!'], [0, 'That’s right. Have a nice day!']] },
   { id: 'monnaie', cast: [['resto', 'warung', 'toko'], ['vacances', 'surfeur', 'keluarga']], lines: [
-    [0, 'Il manque vingt mille.'], [1, 'J’ai donné un billet de cent !'], [0, 'De cinquante. Il est encore dans ma main, regarde.'], [1, 'Alors il a rétréci.'], [0, 'On recompte ensemble. Doucement.']],
-    peace: [[1, 'Ah. L’autre est dans ma poche. C’est moi.', 'plead'], [0, 'Tidak apa-apa. Ça arrive à tout le monde.', 'laugh']], split: [[1, 'Tiens, tes vingt mille. Voilà.'], [0, 'Suksma. Et bon appétit quand même.']] },
+    [0, 'It’s twenty thousand short.'], [1, 'I gave you a hundred note!'], [0, 'A fifty. It’s still in my hand, look.'], [1, 'Then it shrank.'], [0, 'Let’s count again together. Slowly.']],
+    peace: [[1, 'Ah. The other one’s in my pocket. My mistake.', 'plead'], [0, 'Tidak apa-apa. It happens to everyone.', 'laugh']], split: [[1, 'Here, your twenty thousand. There.'], [0, 'Suksma. And enjoy your meal all the same.']] },
   { id: 'musique', cast: [['keluarga', 'warga'], ['nomade', 'creator', 'plage']], lines: [
-    [0, 'Ta musique d’hier soir, toute la ruelle la connaît par cœur.'], [1, 'C’était un anniversaire !'], [0, 'Chez moi, on se lève à cinq heures.'], [1, 'On ne savait pas…'], [0, 'On a frappé trois fois. Vous avez cru que c’était la batterie.']],
-    peace: [[1, 'À dix heures, on baisse. Promis.', 'plead'], [0, 'Dix heures. Et la prochaine fois, invite-nous.', 'laugh']], split: [[1, 'On verra.'], [0, 'C’est tout vu.']] },
+    [0, 'Your music last night: the whole alley knows it by heart.'], [1, 'It was a birthday!'], [0, 'At my place we get up at five.'], [1, 'We didn’t know…'], [0, 'We knocked three times. You thought it was the drums.']],
+    peace: [[1, 'At ten we turn it down. Promise.', 'plead'], [0, 'Ten o’clock. And next time, invite us.', 'laugh']], split: [[1, 'We’ll see.'], [0, 'Oh, we’ve seen.']] },
   { id: 'vague', cast: [['surfeur', 'monitor'], ['surfeur', 'fit']], lines: [
-    [0, 'La vague était à moi.'], [1, 'Tu étais derrière !'], [0, 'J’étais au pic, demande à n’importe qui.'], [1, 'Au pic de quoi ? Tu ramais encore.'], [0, 'Tu m’es parti devant. J’ai bu la moitié de la mer.']],
-    peace: [[1, 'OK. La prochaine est pour toi.', 'plead'], [0, 'Et la noix de coco aussi.', 'laugh']], split: [[1, 'Apprends à ramer.'], [0, 'Apprends à regarder.']] },
+    [0, 'That wave was mine.'], [1, 'You were behind!'], [0, 'I was at the peak, ask anyone.'], [1, 'The peak of what? You were still paddling.'], [0, 'You dropped in on me. I drank half the sea.']],
+    peace: [[1, 'OK. The next one’s yours.', 'plead'], [0, 'And so is the coconut.', 'laugh']], split: [[1, 'Learn to paddle.'], [0, 'Learn to look.']] },
   { id: 'chemin', cast: [['vacances'], ['vacances']], lines: [
-    [0, 'Le temple, c’était à gauche.'], [1, 'Le téléphone disait à droite.'], [0, 'Le téléphone nous a mis dans un poulailler.'], [1, 'Un très beau poulailler.'], [0, 'J’ai des plumes jusqu’aux genoux !']],
-    peace: [[1, 'D’accord. À gauche, alors.', 'plead'], [0, '…Il était beau, c’est vrai.', 'laugh']], split: [[1, 'Vas-y à gauche. Moi, je vais manger.'], [0, 'Très bien. À gauche. Tout seul, à gauche.']] },
+    [0, 'The temple was on the left.'], [1, 'The phone said right.'], [0, 'The phone took us into a chicken coop.'], [1, 'A very fine chicken coop.'], [0, 'I have feathers up to my knees!']],
+    peace: [[1, 'All right. Left, then.', 'plead'], [0, '…It was a fine one, that’s true.', 'laugh']], split: [[1, 'You go left. I’m going to eat.'], [0, 'Very well. Left. All alone, to the left.']] },
   { id: 'course', cast: [['supir'], ['vacances', 'nomade', 'plage']], lines: [
-    [0, 'On avait dit trente mille.'], [1, 'On avait dit vingt-cinq.'], [0, 'Vingt-cinq jusqu’au carrefour. Après, il y avait la côte.'], [1, 'La côte n’était pas dans le contrat !'], [0, 'Elle n’était pas non plus dans mon réservoir.']],
-    peace: [[1, 'Trente. Et merci pour la côte.', 'plead'], [0, 'Suksma ! La descente est gratuite.', 'laugh']], split: [[1, 'Vingt-sept, et on n’en parle plus.'], [0, 'On n’en parle plus. Mais on n’oublie pas.']] },
+    [0, 'We said thirty thousand.'], [1, 'We said twenty-five.'], [0, 'Twenty-five to the crossroads. After that there was the hill.'], [1, 'The hill wasn’t in the contract!'], [0, 'It wasn’t in my tank either.']],
+    peace: [[1, 'Thirty. And thank you for the hill.', 'plead'], [0, 'Suksma! The way down is free.', 'laugh']], split: [[1, 'Twenty-seven, and not another word.'], [0, 'Not another word. But we won’t forget.']] },
 ];
 /// When it goes too far: what is said on the way there, and once somebody has parted the two.
-export const HARD = { lines: [[1, 'Recule un peu, tu veux ?', 'argue'], [0, 'Ne me touche pas.', 'argue'], [1, 'Sinon quoi ?', 'argue']], stop: ['Stop ! Ça suffit, tous les deux !', 'Hé ! Cukup ! On se calme !', 'Oh, oh, oh ! Chacun de son côté !'], after: [[0, 'Il m’a poussé !', 'sore'], [2, 'Et maintenant c’est fini. Allez. Chacun chez soi.', 'plead'], [1, '…C’est bon. J’y vais.', 'sore']] };
+export const HARD = { lines: [[1, 'Step back a little, would you?', 'argue'], [0, 'Don’t touch me.', 'argue'], [1, 'Or what?', 'argue']], stop: ['Stop! That’s enough, both of you!', 'Hey! Cukup! Calm down!', 'Whoa, whoa, whoa! Each to your own side!'], after: [[0, 'He pushed me!', 'sore'], [2, 'And now it’s over. Come on. Everybody home.', 'plead'], [1, '…Fine. I’m going.', 'sore']] };
 
 /// Several people with something to be glad about.
 export const PARTIES = [
-  { id: 'toit', cast: [['warga'], ['keluarga'], ['warga'], ['toko']], lines: [[0, 'Le toit tient ! La maison est finie !', 'cheer'], [1, 'Trois ans ! Trois ans, et il pleut dehors, plus dedans !'], [2, 'Un discours !'], [0, 'Pas de discours. On danse.', 'laugh']], thanks: 'Suksma ! Viens voir le toit, un jour de pluie.' },
-  { id: 'diplome', cast: [['hotel'], ['keluarga'], ['resto'], ['tetua']], lines: [[1, 'Elle l’a eu ! Le diplôme !', 'cheer'], [0, 'Papa, toute la rue t’entend.'], [1, 'C’est fait pour !'], [2, 'Selamat ! Selamat !', 'cheer'], [3, 'Je l’avais dit. En l’an deux mille, je l’avais dit.', 'laugh']], thanks: 'Merci ! Je tremble encore un peu.' },
-  { id: 'debout', cast: [['vacances'], ['monitor'], ['surfeur'], ['fit']], lines: [[0, 'Debout ! J’étais debout ! Quatre secondes !', 'cheer'], [1, 'Trois. Mais belles.', 'laugh'], [2, 'La première, on ne l’oublie pas.'], [0, 'Je veux la raconter à tout le monde !', 'cheer']], thanks: 'Quatre secondes ! Tu te rends compte ?' },
-  { id: 'match', cast: [['bugar'], ['supir'], ['warga'], ['bugar']], lines: [[0, 'On n’a pas perdu ! Pour la première fois !', 'cheer'], [1, 'Zéro à zéro. Une légende.', 'laugh'], [2, 'Le gardien ! Portez le gardien !'], [3, 'Non, non, posez-moi !', 'laugh']], thanks: 'Merci ! On joue dimanche. On a besoin de bruit.' },
+  { id: 'toit', cast: [['warga'], ['keluarga'], ['warga'], ['toko']], lines: [[0, 'The roof holds! The house is finished!', 'cheer'], [1, 'Three years! Three years, and it rains outside, no longer inside!'], [2, 'A speech!'], [0, 'No speech. We dance.', 'laugh']], thanks: 'Suksma! Come and see the roof, some rainy day.' },
+  { id: 'diplome', cast: [['hotel'], ['keluarga'], ['resto'], ['tetua']], lines: [[1, 'She got it! Her diploma!', 'cheer'], [0, 'Papa, the whole street can hear you.'], [1, 'That’s the idea!'], [2, 'Selamat! Selamat!', 'cheer'], [3, 'I said so. Back in the year two thousand, I said so.', 'laugh']], thanks: 'Thank you! I’m still shaking a little.' },
+  { id: 'debout', cast: [['vacances'], ['monitor'], ['surfeur'], ['fit']], lines: [[0, 'Standing! I was standing! Four seconds!', 'cheer'], [1, 'Three. But good ones.', 'laugh'], [2, 'You never forget the first one.'], [0, 'I want to tell everybody about it!', 'cheer']], thanks: 'Four seconds! Can you imagine?' },
+  { id: 'match', cast: [['bugar'], ['supir'], ['warga'], ['bugar']], lines: [[0, 'We didn’t lose! For the first time!', 'cheer'], [1, 'Nil nil. A legend.', 'laugh'], [2, 'The keeper! Carry the keeper!'], [3, 'No, no, put me down!', 'laugh']], thanks: 'Thank you! We play on Sunday. We need noise.' },
 ];
 
 export const REUNIONS = [
-  [[0, 'Non… C’est toi ?', 'hail'], [1, 'Trois ans ! Tu n’as pas changé.', 'hail'], [0, 'Toi, si. Tu souris, maintenant.', 'laugh'], [1, 'Viens, on mange un morceau et tu me racontes tout.']],
-  [[0, 'Hé ! Je te cherchais partout !', 'hail'], [1, 'J’étais à la plage. Comme j’avais dit.'], [0, 'Il y a onze kilomètres de plage.', 'laugh'], [1, 'Et tu as commencé par le mauvais bout, je parie.', 'laugh']],
-  [[0, 'Apa kabar ? Et la famille ?', 'hail'], [1, 'Baik, baik ! La petite marche. Vers tout ce qui casse.', 'laugh'], [0, 'La mienne parle. Contre tout ce que je dis.', 'laugh'], [1, 'Passe à la maison dimanche. On les laissera négocier entre elles.']],
+  [[0, 'No… Is that you?', 'hail'], [1, 'Three years! You haven’t changed.', 'hail'], [0, 'You have. You smile now.', 'laugh'], [1, 'Come on, let’s grab a bite and you’ll tell me everything.']],
+  [[0, 'Hey! I’ve been looking for you everywhere!', 'hail'], [1, 'I was at the beach. Like I said.'], [0, 'There are eleven kilometres of beach.', 'laugh'], [1, 'And you started at the wrong end, I bet.', 'laugh']],
+  [[0, 'Apa kabar? And the family?', 'hail'], [1, 'Baik, baik! The little one walks. Towards everything that breaks.', 'laugh'], [0, 'Mine talks. Against everything I say.', 'laugh'], [1, 'Come over on Sunday. We’ll let them negotiate with each other.']],
 ];
 export const NOMADS = { cast: [['nomade'], ['nomade'], ['creator', 'nomade'], ['nomade']], lines: [[
-  [0, 'Quelqu’un capte, ici ?', 'phone'], [1, 'Deux barres si je lève le bras.', 'hail'], [2, 'J’ai une réunion à trois heures. Du matin.'], [0, 'Mon client croit que je suis au bureau.', 'laugh'], [1, 'On entend le coq, non ?'], [0, 'Je dis que c’est l’imprimante.', 'laugh']], [
-  [1, 'Règle numéro un : qui dit « juste un mail » paie les cafés.'], [2, 'Juste un mail.', 'phone'], [0, 'Quatre cafés !', 'laugh'], [1, 'Un sans sucre, un avec, deux avec des regrets.', 'laugh'], [2, 'Il était vraiment court, ce mail…']]],
-  join: 'Pose-toi avec nous ! Tu fais quoi, toi ? Non, ne dis rien : « ça dépend des jours » ?', bye: ['Bon. Je retourne faire semblant de travailler.', 'À demain, même arbre.'] };
-export const CREATORS = { cast: [['creator'], ['creator', 'plage']], lines: [[0, 'On la refait. La dernière, promis.', 'photo'], [1, 'C’est la onzième dernière.', 'laugh'], [0, 'Tu souris avec la bouche, pas avec les yeux.', 'photo'], [1, 'Mes yeux ont faim.'], [0, 'Voilà ! Garde exactement cette tête !', 'photo'], [1, 'C’est ma vraie tête, là.', 'laugh']],
-  way: ['Attention, tu es dans le champ !', 'Hop, tu passes dans l’image ! …Attends, c’était pas mal.'], held: ['Oh ! Enfin quelqu’un qui cadre droit.', 'Attends… mais c’est la bonne, celle-là !'] };
-export const DANCERS = { cast: [['plage', 'surfeur'], ['monitor', 'resto'], ['creator', 'hotel']], lines: [[0, 'Plus fort, le téléphone !', 'cheer'], [1, 'Il est à fond. C’est une petite boîte !', 'laugh'], [2, 'Alors on danse plus près !', 'cheer']], bye: ['Batterie vide. Fin du concert !', 'Suksma ! À demain, même trottoir.'] };
-export const LEAVERS = { cast: [['plage'], ['vacances'], ['hotel', 'resto'], ['surfeur']], lines: [[0, 'On y va ? On y va.'], [1, 'Attends, mes tongs.'], [0, 'Tu les as aux pieds.', 'laugh'], [2, 'Rentrez doucement ! Pelan-pelan !', 'hail'], [0, 'Bonne nuit, tout le monde !', 'hail']] };
+  [0, 'Does anyone have a signal here?', 'phone'], [1, 'Two bars if I raise my arm.', 'hail'], [2, 'I have a meeting at three. In the morning.'], [0, 'My client thinks I’m at the office.', 'laugh'], [1, 'You can hear the rooster, can’t you?'], [0, 'I say it’s the printer.', 'laugh']], [
+  [1, 'Rule number one: whoever says “just one email” pays for the coffees.'], [2, 'Just one email.', 'phone'], [0, 'Four coffees!', 'laugh'], [1, 'One without sugar, one with, two with regrets.', 'laugh'], [2, 'It was a really short one, that email…']]],
+  join: 'Sit down with us! What do you do? No, don’t say it: “it depends on the day”?', bye: ['Right. Back to pretending to work.', 'See you tomorrow, same tree.'] };
+export const CREATORS = { cast: [['creator'], ['creator', 'plage']], lines: [[0, 'Let’s do it again. The last one, promise.', 'photo'], [1, 'That’s the eleventh last one.', 'laugh'], [0, 'You’re smiling with your mouth, not your eyes.', 'photo'], [1, 'My eyes are hungry.'], [0, 'There! Keep exactly that face!', 'photo'], [1, 'That is my real face.', 'laugh']],
+  way: ['Careful, you’re in the frame!', 'Hop, straight through the picture! …Wait, that wasn’t bad.'], held: ['Oh! At last, someone who holds it straight.', 'Wait… but that’s the good one!'] };
+export const DANCERS = { cast: [['plage', 'surfeur'], ['monitor', 'resto'], ['creator', 'hotel']], lines: [[0, 'Louder, that phone!', 'cheer'], [1, 'It’s as loud as it goes. It’s a small box!', 'laugh'], [2, 'Then we dance closer!', 'cheer']], bye: ['Battery’s dead. End of the concert!', 'Suksma! Tomorrow, same pavement.'] };
+export const LEAVERS = { cast: [['plage'], ['vacances'], ['hotel', 'resto'], ['surfeur']], lines: [[0, 'Shall we go? Let’s go.'], [1, 'Wait, my flip-flops.'], [0, 'They’re on your feet.', 'laugh'], [2, 'Get home safe! Pelan-pelan!', 'hail'], [0, 'Good night, everybody!', 'hail']] };
 
 /// The one everybody in town has a story about: a visitor who drinks too much, too often, and too loudly. People step aside,
 /// tell him so, and see him home; a good word is not wasted on him either. Always clothed, never cruel, never admired.
 export const GILA = {
-  name: 'Buzz', what: 'le visiteur au débardeur de bière', job: 'en vacances depuis trop longtemps',
-  shouts: ['WOUUUH ! Bonsoir, l’île !', 'Qui fait la course jusqu’à la mer ?', 'C’est quelle rue, ici ? C’est MA rue !', 'Personne ne danse ? PERSONNE ?', 'Je connais une chanson ! Je connais… le début !'],
-  pesters: [[0, 'Hé ! Danse avec moi ! Rien qu’une !', 'argue'], [1, 'Non merci. Va boire de l’eau.'], [0, 'Allez ! Une toute petite !', 'argue'], [1, 'J’ai dit non. Recule.', 'plead']],
-  scolds: ['Laisse les gens tranquilles.', 'Encore lui. Va te coucher, va.', 'Ça suffit, maintenant. Pulang !'],
-  sorry: ['…Pardon. Pardon, tout le monde.', 'D’accord. D’accord. Je m’assieds. Où est le sol ?'],
-  met: { good: 'Hé… c’est toi. Toi, tu m’as aidé, l’autre soir. Je m’en souviens. Je crois.', bad: 'Ah non. Pas toi. Toi, tu cries plus fort que moi.', first: 'Hé ! Toi ! T’es mon meilleur ami ! Comment tu t’appelles ?' },
-  water: 'De l’eau ? …C’est ça que je buvais, avant ? C’est pas mal, en fait.', home: ['L’hôtel… c’est par là. Ou par là. Merci, chef.', 'T’es quelqu’un de bien. Je te revaudrai ça. Rappelle-moi pourquoi.'],
-  told: 'Ouais… Je suis lourd, hein ? On me le dit. Souvent. Ce soir aussi.',
-  fell: ['Ça va ! Ça va ! C’était voulu !', 'Qui a bougé la route ?'], after: 'Rien de cassé. Sauf… non, rien. Le scooter fait un drôle de bruit. Moi aussi.', keys: 'Mes clés ? …Garde-les. Garde-les jusqu’à demain. Ou jusqu’à dimanche.', witness: ['Il est tombé tout seul ! Ça va, monsieur ?', 'Aduh ! Encore lui ! Rien de cassé ?'],
+  name: 'Buzz', what: 'the visitor in the beer singlet', job: 'on holiday for too long',
+  shouts: ['WOOOOH! Good evening, island!', 'Who’ll race me to the sea?', 'Which street is this? It’s MY street!', 'Nobody’s dancing? NOBODY?', 'I know a song! I know… the beginning!'],
+  pesters: [[0, 'Hey! Dance with me! Just one!', 'argue'], [1, 'No, thank you. Go and drink some water.'], [0, 'Come on! Just a tiny one!', 'argue'], [1, 'I said no. Step back.', 'plead']],
+  scolds: ['Leave people alone.', 'You again. Go to bed, will you.', 'That’s enough now. Pulang!'],
+  sorry: ['…Sorry. Sorry, everyone.', 'All right. All right. I’m sitting down. Where’s the ground?'],
+  met: { good: 'Hey… it’s you. You helped me the other night. I remember. I think.', bad: 'Oh no. Not you. You shout louder than I do.', first: 'Hey! You! You’re my best friend! What’s your name?' },
+  water: 'Water? …Is that what I used to drink, before? It’s not bad, actually.', home: ['The hotel… it’s that way. Or that way. Thanks, boss.', 'You’re a good one. I’ll pay you back for this. Remind me what for.'],
+  told: 'Yeah… I’m a pain, aren’t I? People tell me. Often. Tonight too.',
+  fell: ['I’m fine! I’m fine! I meant to do that!', 'Who moved the road?'], after: 'Nothing broken. Except… no, nothing. The scooter’s making a funny noise. So am I.', keys: 'My keys? …Keep them. Keep them until tomorrow. Or until Sunday.', witness: ['He fell over all by himself! Are you all right, sir?', 'Aduh! Him again! Anything broken?'],
 };

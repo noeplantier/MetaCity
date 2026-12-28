@@ -40,7 +40,7 @@ export class Brink {
     for (const a of TURNS) { const way = this.across(Math.sin(h + a), -Math.cos(h + a)); if (way) { this.way = { ...way, heading: h + a }; break; } }
     if (!this.way) return null;
     const { s } = this.story, down = this.way.drop > 0; this.way.stairs = (this.story.town.scene.props || []).some(p => p.model === 'cliff_stairs' && Math.hypot(p.x - s.x, p.z - s.z) < 11);
-    return { d: 1.4, id: 'brink', label: `${down ? 'Descendre' : 'Remonter'} ${this.way.stairs ? 'l’escalier' : 'la falaise'}` };
+    return { d: 1.4, id: 'brink', label: `${down ? 'Go down' : 'Go up'} ${this.way.stairs ? 'the stairs' : 'the cliff'}` };
   }
 
   begin() {
@@ -49,13 +49,13 @@ export class Brink {
     setTimeout(() => {
       st.roam.rest(); st.roam.shore = null; Object.assign(st.s, { x: way.x, z: way.z }); st.heading = st.s.yaw = st.cam.yaw = way.heading; st.speed = 0;
       st.w.redraw(); st.save(); st.drunk.faded(false);
-      st.toast(way.drop <= 0 ? 'Te revoilà en haut' : way.stairs ? 'Six volées de marches, et l’eau aux chevilles' : 'Une prise après l’autre, te voilà en bas', 2600);
+      st.toast(way.drop <= 0 ? 'Back at the top' : way.stairs ? 'Six flights of steps, and water round your ankles' : 'One hold after another, and you’re down', 2600);
     }, 420);
   }
 
   /// Said once in a while to whoever pushes on against it.
   edge() {
     const st = this.story, y = st.w.ground(st.s.x, st.s.z); if (st.now - this.told < 12000) return; this.told = st.now;
-    st.toast?.(y > FALL ? `Le vide : la mer est ${Math.round(y)} m plus bas` : 'La roche est à pic', 2800);
+    st.toast?.(y > FALL ? `A sheer drop: the sea is ${Math.round(y)} m below` : 'The rock is sheer', 2800);
   }
 }

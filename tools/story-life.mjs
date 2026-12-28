@@ -29,7 +29,7 @@ const clear = id => `(async () => { const s = __story, st = s.town.gym.stations.
 
 const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   await t.hold('KeyJ', 40); await t.sleep(250);
-  check('life: the page on the body opens on its key, with six lines', (await text('#town-title')) === 'Ton corps' && await R('document.querySelectorAll("#town-scroll .body-rows li").length') === 6);
+  check('life: the page on the body opens on its key, with six lines', (await text('#town-title')) === 'Your body' && await R('document.querySelectorAll("#town-scroll .body-rows li").length') === 6);
   await t.hold('KeyJ', 40); await t.sleep(200); check('life: and closes on it', await R('document.getElementById("story-town").hidden'));
   check('life: five rings on the card', await R('document.querySelectorAll("#story-vitals span").length') === 5, await R('document.getElementById("story-vitals").getAttribute("aria-label")'));
 
@@ -41,7 +41,7 @@ const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   const desk = await text('#story-act span'); await E(); const purse = await J('__story.s.purse.rp'); await click('[data-do=pass][data-v=jour]');
   check('life: the day pass is paid and written in the wallet', await J('__story.s.purse.rp') === purse - 45000 && await J('__story.s.purse.log.at(-1)[0]') === 'gym' && await R('__story.city.gym.member'), desk);
 
-  await click('#town-foot [data-do=talk], #story-town [data-do=talk]'); await t.sleep(300); check('life: one can also talk with whoever keeps the desk', /l’hôte de la salle|Gita/i.test(await text('#story-talk'))); await R('__story.close(), 1');
+  await click('#town-foot [data-do=talk], #story-town [data-do=talk]'); await t.sleep(300); check('life: one can also talk with whoever keeps the desk', /host of the gym|Gita/i.test(await text('#story-talk'))); await R('__story.close(), 1');
 
   // a set of three on the bench, on the beat
   await R(`${clear('bench1')}.then(() => 1)`); await at(bench.x + 1, bench.z, 0); const lie = await text('#story-act span'); await E();
@@ -81,11 +81,11 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
   check('life: and the chest heaves', await R('__story.body.breath.deep') > 0.4);
 
   await at(-706, 217); await R('__story.body.sit()'); await t.until('__story.body.pause?.f >= 1', 4000); const tired = (await body()).tired; await t.sleep(1500);
-  check('life: sitting down gives strength back', (await body()).tired < tired && (await text('#story-act span')) === 'Se lever'); await E(); check('life: and one gets up', await t.until('!__story.body.pause', 4000));
+  check('life: sitting down gives strength back', (await body()).tired < tired && (await text('#story-act span')) === 'Stand up'); await E(); check('life: and one gets up', await t.until('!__story.body.pause', 4000));
 
   // thirst is told, seen, and quenched
   await R('(() => { Object.assign(__story.s.body, { water: 5, food: 60, health: 90 }); __story.s.purse.items.air = 1; __story.s.purse.items.nasi = 1; return 1; })()');
-  check('life: thirst is told on the card', await t.until('/bois/i.test(document.getElementById("story-need").textContent) && !document.getElementById("story-need").hidden', 3000), await text('#story-need'));
+  check('life: thirst is told on the card', await t.until('/drink/i.test(document.getElementById("story-need").textContent) && !document.getElementById("story-need").hidden', 3000), await text('#story-need'));
   check('life: and seen at the edges of the picture', await R('+document.getElementById("story-veil").style.getPropertyValue("--weak") > 0.3'));
   await R('__story.bazaar.use("air")'); await t.sleep(200); check('life: a bottle of water quenches it', (await body()).water > 50);
   const food = (await body()).food; await R('__story.bazaar.use("nasi")'); await t.sleep(200); check('life: a plate feeds', (await body()).food > food + 20);
@@ -101,7 +101,7 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
 
   // nothing left: looked after, and the save keeps the body
   await R('(() => { Object.assign(__story.s.body, { health: 0, water: 0 }); return 1; })()'); await t.until('__story.s.body.health > 30 && !__story.drunk.down', 9000);
-  check('life: one who collapses is looked after', (await body()).health > 30 && /Doucement/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
+  check('life: one who collapses is looked after', (await body()).health > 30 && /Easy now/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
   const kept = await body(); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym && !!window.__story.stage?.ready', 60000); const back = await body();
   check('life: the body is in the save', Math.abs(back.who.komang.muscle - kept.who.komang.muscle) < 0.2 && Math.abs(back.slept - kept.slept) < 1 && await R('__story.playerTone.shape.muscle') > 0.5);
   await t.goto(t.base + 'assets/LICENSES.txt'); await R(`(() => { const k = 'mc-story-v2', v = JSON.parse(localStorage.getItem(k)); delete v.towns.Bali.body; localStorage.setItem(k, JSON.stringify(v)); return 1; })()`).catch(() => {});

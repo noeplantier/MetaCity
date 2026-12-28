@@ -31,11 +31,11 @@ export async function accidents(root, check) {
     const hit = await t.run(STEP_OUT(0.9, 2500));
     check('stepping out right before one is a shock, by its speed, and it costs health', hit?.hit && hit.level >= 1 && hit.lost >= 1 && hit.lost <= 40, JSON.stringify(hit));
     await t.until('!__story.accident.held', 9000); await S('(s.accident.safe = 0, s.body.s.health = 100, 1)');
-    const bad = `(async () => { const s = __story, m = await import(new URL('js/impact.js', location.href).href), h = s.heading; s.accident.begin(m.weigh('foot', 8, 72, 1250), -Math.sin(h), Math.cos(h), 'Une voiture t’a fait tomber'); })()`;
+    const bad = `(async () => { const s = __story, m = await import(new URL('js/impact.js', location.href).href), h = s.heading; s.accident.begin(m.weigh('foot', 8, 72, 1250), -Math.sin(h), Math.cos(h), 'A car knocked you down'); })()`;
     const [x, z] = await S('[s.town.start.x, s.town.start.z]'); await S(`(Object.assign(s.s, { x: ${x}, z: ${z} }), 1)`); await t.sleep(300);
     await t.run(bad); await t.sleep(900);
     const down = await S(`({ held: s.caught, down: s.drunk.down?.way, pall: s.w.renderer().pall, card: document.getElementById('story-shock').innerText, act: document.getElementById('story-act').hidden, map: document.getElementById('story-map').getBoundingClientRect().width, offer: d.offer(), body: s.actors()[0]?.tilt || null })`);
-    check('a bad shock: on the ground, the colour gone but not the light, and it says what it cost', down.held && !!down.down && down.pall > 0.6 && down.pall < 0.9 && /Choc violent/.test(down.card) && /Santé −\d+/.test(down.card) && down.map > 60, JSON.stringify(down));
+    check('a bad shock: on the ground, the colour gone but not the light, and it says what it cost', down.held && !!down.down && down.pall > 0.6 && down.pall < 0.9 && /A hard crash/.test(down.card) && /Health −\d+/.test(down.card) && down.map > 60, JSON.stringify(down));
     check('and one lies there: nothing to take, nobody to talk to, no step', down.act && down.offer === null && await walk(400) < 0.4 && await S('s.accident.held'));
     await t.until('!__story.accident.held', 9000); await t.sleep(200);
     const up = await S(`({ caught: s.caught, open: s.open(s.s.x, s.s.z), pall: s.w.renderer().pall, copy: s.w.renderer().palled, limps: s.drunk.s.hurt > 0, kulkul: s.watch.level || 0, health: s.body.s.health })`);
@@ -48,7 +48,7 @@ export async function accidents(root, check) {
 
     // ---- in the saddle and at the wheel, against a wall
     await open('?town=Canggu&skip=1');
-    const run = await S(`(() => { const c = s.town.start, ok = (x, z) => !d.solid(x, z) && s.open(x, z), lone = (x, z) => !s.folk.around(x, z, 24).length && !s.crowd.some(p => Math.hypot(p.x - x, p.z - z) < 24);
+    const run = await S(`(() => { const c = s.town.start, ok = (x, z) => s.coast.dry(x, z) && s.open(x, z) && !s.solidAt(x, 0.4, z) && !d.bump(x, z, 0.1), lone = (x, z) => !s.folk.around(x, z, 24).length && !s.crowd.some(p => Math.hypot(p.x - x, p.z - z) < 24);
       for (let r = 40; r < 300; r += 4) for (let a = 0; a < 40; a++) { const x = c.x + Math.sin(a / 40 * 6.283) * r, z = c.z + Math.cos(a / 40 * 6.283) * r; if (!ok(x, z) || !lone(x, z)) continue;
         for (let k = 0; k < 16; k++) { const h = k * Math.PI / 8, hx = Math.sin(h), hz = -Math.cos(h), wide = q => [-1.4, 0, 1.4].every(w => ok(x + hx * q - hz * w, z + hz * q + hx * w)); let far = 0; while (far < 26 && wide(far)) far += 0.5;
           if (far > 12 && far < 25 && [-1.2, 0, 1.2].every(w => s.w.solid(x + hx * (far + 0.8) - hz * w, z + hz * (far + 0.8) + hx * w))) return [x, z, h, far]; } }

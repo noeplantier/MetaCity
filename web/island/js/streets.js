@@ -192,4 +192,4 @@ export function pointAt(line, at) {
 
 /// « 40 s », « 3 min »: how long, as one says it.
 export const lasting = seconds => (seconds < 55 ? `${Math.max(5, Math.round(seconds / 5) * 5)} s` : `${Math.max(1, Math.round(seconds / 60))} min`);
-export const metres = d => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
+export const metres = d => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`);

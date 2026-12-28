@@ -5,7 +5,7 @@
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /// From which trust on, and what it is called.
-export const BANDS = [[-100, 'Méfiance'], [-8, 'Première rencontre'], [6, 'Connaissance'], [26, 'Bonne entente'], [54, 'Amitié'], [80, 'Amitié solide']];
+export const BANDS = [[-100, 'Mistrust'], [-8, 'First meeting'], [6, 'Acquaintance'], [26, 'On good terms'], [54, 'Friendship'], [80, 'Close friendship']];
 export const band = t => BANDS.reduce((at, [from], i) => (t >= from ? i : at), 0);
 /// What a deed does to the one it is done to, how long before it counts again (seconds), and what it does to one's name in town.
 export const DEEDS = {
@@ -14,11 +14,11 @@ export const DEEDS = {
 };
 /// How the town tells it: to your face, and to someone else.
 const TOLD = {
-  quest: w => [`tu as aidé ${w}`, `quelqu’un a donné un coup de main à ${w}`], gift: () => ['tu as donné pour le temple', 'quelqu’un a donné pour le temple'], tip: w => [`tu as laissé un pourboire à ${w}`, `${w} a reçu un joli pourboire`],
-  dance: w => [`tu as dansé avec ${w}`, `on a vu quelqu’un danser avec ${w}`], shove: w => [`tu as bousculé ${w}`, `quelqu’un a bousculé ${w}`], strike: w => [`tu as frappé ${w}`, `quelqu’un a frappé ${w}`],
-  insult: w => [`tu as mal parlé à ${w}`, `quelqu’un a mal parlé à ${w}`], rude: w => [`tu as manqué de respect à ${w}`, `quelqu’un a manqué de respect à ${w}`], crash: () => ['ta chute en scooter a fait du bruit', 'encore une chute en scooter, là-bas'],
-  sing: () => ['tu chantes dans la rue', 'on a entendu quelqu’un chanter dans la rue'], mediate: () => ['tu as calmé une dispute', 'quelqu’un a calmé une dispute, comme ça, en passant'],
-  drums: () => ['tu as eu affaire aux pecalang', 'les pecalang ont arrêté quelqu’un'], fast: () => ['tu roules trop vite près des gens', 'il y a un scooter qui roule bien trop vite'], tipsy: () => ['tu avais bu', 'quelqu’un titubait dans la rue'], aid: w => [`tu as rendu service à ${w}`, `quelqu’un a rendu service à ${w}`],
+  quest: w => [`you helped ${w}`, `someone lent ${w} a hand`], gift: () => ['you gave for the temple', 'someone gave for the temple'], tip: w => [`you left ${w} a tip`, `${w} got a nice tip`],
+  dance: w => [`you danced with ${w}`, `someone was seen dancing with ${w}`], shove: w => [`you shoved ${w}`, `someone shoved ${w}`], strike: w => [`you hit ${w}`, `someone hit ${w}`],
+  insult: w => [`you were rude to ${w}`, `someone was rude to ${w}`], rude: w => [`you showed ${w} no respect`, `someone showed ${w} no respect`], crash: () => ['people heard about your scooter crash', 'another scooter crash, over there'],
+  sing: () => ['you sing in the street', 'someone was heard singing in the street'], mediate: () => ['you calmed a quarrel', 'someone calmed a quarrel, just like that, in passing'],
+  drums: () => ['you had dealings with the pecalang', 'the pecalang stopped someone'], fast: () => ['you ride too fast near people', 'there’s a scooter going much too fast'], tipsy: () => ['you had been drinking', 'someone was staggering down the street'], aid: w => [`you did ${w} a favour`, `someone did ${w} a favour`],
 };
 const MOST = 400, NEWS = 5, FRESH = 1500;                // seconds a small thing is remembered
 /// What is not forgotten from one day to the next.

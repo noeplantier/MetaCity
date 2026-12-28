@@ -26,5 +26,5 @@
   "moments": { "every": [110, 220], "kinds": {"reunion": 4, "party": 3, "dispute": 2, "dancers": 0.8, "nomads": 0.8, "creators": 0.4, "brawl": 0} },
   "events": [],
   "of": "Sanur",
-  "ways": [{ "to": "Sanur", "name": "Sanur", "by": "le bypass Ida Bagus Mantra", "km": 8, "x": 38, "z": -602, "r": 9, "there": [159.9, -1921.8, -2.39] }]
+  "ways": [{ "to": "Sanur", "name": "Sanur", "by": "the Ida Bagus Mantra bypass", "km": 8, "x": 38, "z": -602, "r": 9, "there": [159.9, -1921.8, -2.39] }]
 }

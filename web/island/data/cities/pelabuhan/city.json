@@ -1,7 +1,7 @@
 {
  "id": "Pelabuhan",
- "name": "Port de Sanur",
- "short": "Le port",
+ "name": "Sanur Harbour",
+ "short": "The harbour",
  "anchor": [-8.72, 115.26],
  "area": {
   "minX": -80,

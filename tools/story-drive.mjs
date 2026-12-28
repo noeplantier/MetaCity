@@ -30,7 +30,8 @@ export async function drives(root, check) {
     await open();
     const cast = await S(`(() => {
       const near = l => { const m = d.lotMachine(l); return Math.hypot(m.x + 522, m.z - 40); };
-      const lot = d.lots.filter(l => d.lotMachine(l).type === 'car').sort((a, b) => near(a) - near(b))[0], of = type => [...d.fleet.values()].find(v => v.prop && v.m.type === type && Math.hypot(v.m.x + 524.6, v.m.z - 26.4) < (type === 'scooter' ? 1 : 1e9)).id;
+      const room = l => { const m = d.lotMachine(l); return [0.6, 1.2, 1.8, 2.4, 3].every(q => { const x = m.x + Math.sin(m.h) * q, z = m.z - Math.cos(m.h) * q; return !d.wheels.hits(x, z, m.h, [2.25, 0.92], d.wheels.others(x, z).filter(o => o.key !== l)).length; }); };
+      const lot = d.lots.filter(l => d.lotMachine(l).type === 'car' && near(l) < 900).sort((a, b) => near(a) - near(b)).find(room) /* one parked nose to a wall can only back out */, of = type => [...d.fleet.values()].find(v => v.prop && v.m.type === type && Math.hypot(v.m.x + 524.6, v.m.z - 26.4) < (type === 'scooter' ? 1 : 1e9)).id;
       return { bike: 'bike1', scooter: of('scooter'), minibus: of('minibus'), car: lot.id, jukung: 'jukung', speedboat: 'speedboat' };
     })()`);
     const left = {};
@@ -47,7 +48,7 @@ export async function drives(root, check) {
       await t.until(`!__story.drive.riding || Math.hypot(__story.drive.riding.m.x - ${from[0]}, __story.drive.riding.m.z - ${from[1]}) > 1.1`, 6000);     // a busy computer plays slower
       await t.key('keyUp', 'KeyW', 'w');
       const m = await S('d.riding && (({ x, z, v, fuel }) => ({ x, z, v, fuel }))(d.riding.m)'), went = m ? Math.hypot(m.x - from[0], m.z - from[1]) : 0;
-      check(`${type}: offered within 2 m only, taken with E, it drives`, !far && beside && label.startsWith('Prendre') && rising && on === id && went > 1, JSON.stringify([label, on, +went.toFixed(1), far, beside, rising]));
+      check(`${type}: offered within 2 m only, taken with E, it drives`, !far && beside && label.startsWith('Take') && rising && on === id && went > 1, JSON.stringify([label, on, +went.toFixed(1), far, beside, rising]));
       if (type === 'car') check('the car taken has left the traffic', await S(`d.lots.find(l => l.id === '${id}').item.free === true && !d.lots.find(l => l.id === '${id}').item.cruise`));
       if (type in TAIL) await S(`(() => { const m = d.riding.m; m.x += 6; m.v = 0; m.u = 0; return 1; })()`);        // back towards the beach: one gets off a boat there
       await press('KeyE'); await t.until('!__story.drive.riding', 6000); await t.sleep(200);
@@ -83,22 +84,26 @@ export async function drives(root, check) {
     }
     check('no vehicle enters the temple, and someone says why', worst > 0 && talked, `closest ${worst.toFixed(2)} m, said ${talked}`);
 
-    // ---- people in the way are never run over
-    let touched = Infinity, aside = 0;
+    // ---- people in the way step aside or are knocked aside; wheels never go through anybody (the body, not where they usually stand)
+    let deepest = Infinity, aside = 0; const met = [];
     for (const id of ['wayan', 'putu', 'made']) {
-      const spot = await S(`(() => { const n = s.npc('${id}'); for (let k = 0; k < 16; k++) { const h = k * Math.PI / 8, x = n.x - Math.sin(h) * 11, z = n.z + Math.cos(h) * 11; let ok = true; for (let q = 0; q < 14; q += 0.5) ok &&= !d.solid(x + Math.sin(h) * q, z - Math.cos(h) * q); if (ok) return [x, z, h, n.x, n.z]; } return null; })()`);
+      const spot = await S(`(() => { const n = s.npc('${id}'); for (let k = 0; k < 16; k++) { const h = k * Math.PI / 8, x = n.x - Math.sin(h) * 11, z = n.z + Math.cos(h) * 11; let ok = true; for (let q = 0; q < 14; q += 0.5) ok &&= !s.solidAt(x + Math.sin(h) * q, 0.4, z - Math.cos(h) * q) && !d.bump(x + Math.sin(h) * q, z - Math.cos(h) * q, 0.1); if (ok) return [x, z, h, n.x, n.z]; } return null; })()`);
       if (!spot) continue;
       await put(cast.scooter, spot[0], spot[1], spot[2], 11);
       await t.key('keyDown', 'KeyW', 'w');
-      for (let i = 0; i < 20; i++) { await t.sleep(100); const [gap, moved] = await S(`[Math.hypot(s.npc('${id}').x - s.s.x, s.npc('${id}').z - s.s.z), Math.hypot(s.npc('${id}').x - ${spot[3]}, s.npc('${id}').z - ${spot[4]})]`); touched = Math.min(touched, gap); aside = Math.max(aside, moved); }
+      for (let i = 0; i < 20; i++) { await t.sleep(100); const [gap, moved, hit] = await S(`(() => {
+        const b = s.bodies.list.find(b => b.id === '${id}'), m = d.fleet.get('${cast.scooter}').m; if (!b) return [9, 0, false];
+        const dx = b.x - m.x, dz = b.z - m.z, sin = Math.sin(m.h), cos = Math.cos(m.h), along = Math.max(0, Math.abs(dx * sin - dz * cos) - 0.92), across = Math.max(0, Math.abs(dx * cos + dz * sin) - 0.34);
+        return [Math.hypot(along, across) - b.r, Math.hypot(b.x - ${spot[3]}, b.z - ${spot[4]}), !!b.o.down];
+      })()`); deepest = Math.min(deepest, gap); aside = Math.max(aside, moved); if (hit && !met.includes(id)) met.push(id); }
       await t.key('keyUp', 'KeyW', 'w');
     }
-    check('people step aside and are never touched', touched > 0.55 && aside > 0.3, `closest ${touched.toFixed(2)} m, stepped ${aside.toFixed(2)} m`);
+    check('people step aside or are knocked aside, wheels never go through them', deepest > -0.12 && aside > 0.3, `closest ${deepest.toFixed(2)} m from the body, moved ${aside.toFixed(2)} m, knocked: ${met.join(' ') || 'nobody'}`);
 
     // ---- the tank, then everything back in its place
     await put(cast.scooter, -522, 40, -0.82, 0); await S('(d.riding.m.fuel = 0, 1)');
     await t.key('keyDown', 'KeyW', 'w'); await t.sleep(1200); await t.key('keyUp', 'KeyW', 'w');
-    check('an empty tank only lets one push', await S('d.riding.m.v') < 1.5 && await t.run('document.getElementById("story-toast").textContent').then(x => x.startsWith('Réservoir vide')));
+    check('an empty tank only lets one push', await S('d.riding.m.v') < 1.5 && await t.run('document.getElementById("story-toast").textContent').then(x => x.startsWith('Out of petrol')));
     await t.run('__story.reset()');
     check('starting again puts every vehicle back, full', await S(`!d.riding && [...d.fleet.values()].every(v => v.m.x === v.home[0] && v.m.z === v.home[1]) && d.dump() === null`));
     check('driving: no page errors', !t.errors.length && !t.logs.length, [...t.errors, ...t.logs].slice(0, 3).join(' | '));

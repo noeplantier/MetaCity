@@ -53,14 +53,14 @@ async function visit(t, town, check) {
   // ---- something to drink, from whoever sells some here
   await R('__story.bazaar.eco.receive(400000, "essai", "reward", "essai")');
   const [vendor, good, label] = JSON.parse(await R(`import('./js/economy.js').then(({ GOODS }) => { for (const [who, shop] of Object.entries(__story.bazaar.shops)) for (const id of shop.goods) if (GOODS[id].kind === 'drink') return JSON.stringify([who, id, GOODS[id].name]); return '[]'; })`));
-  const spoke = vendor && await meet(vendor); await pick('Voir ce que tu vends'); await pick(label); await pick('Payer');
+  const spoke = vendor && await meet(vendor); await pick('See what you sell'); await pick(label); await pick('Pay');
   const had = await J(`__story.bazaar.eco.hold(${JSON.stringify(good)})`), dry = await J('(__story.s.body.water = 40)'); await R('__story.close(); __story.near = null'); await R(`(() => { const s = __story; s.near = null; s.bazaar.use(${JSON.stringify(good)}); })()`); await t.sleep(200);
   say('one buys a drink and is less thirsty', spoke && had === 1 && await J('__story.s.body.water') > dry + 5 && await J(`__story.bazaar.eco.hold(${JSON.stringify(good)})`) === 0, `${label} from ${vendor}, ${dry} → ${Math.round(await J('__story.s.body.water'))}`);
 
   // ---- asking the way, and the map
   const goal = await J('Object.values(__story.town.places).find(p => p.shown.includes("talk") && p.name.split(" ").length > 1 && Math.hypot(p.x - __story.s.x, p.z - __story.s.z) > 40)');
   const asked = (await J(`__story.crowd.filter(n => Math.hypot(n.x - ${goal.x}, n.z - ${goal.z}) > 60).map(n => n.id)`)).find(id => id !== vendor); await meet(asked);
-  await R(`(() => { document.getElementById('story-talk-input').value = ${JSON.stringify('Où est ' + goal.name + ' ?')}; document.getElementById('story-talk-say').requestSubmit(); })()`); await t.sleep(250);
+  await R(`(() => { document.getElementById('story-talk-input').value = ${JSON.stringify('Where is ' + goal.name + '?')}; document.getElementById('story-talk-say').requestSubmit(); })()`); await t.sleep(250);
   const told = await text('#story-talk-text'); say('one is told the way to a place, with a pin', await R(`__story.atlas.pin?.title === ${JSON.stringify(goal.name)}`), told); await R('__story.close()');
   await press('KeyC', 500); const map = await J('({ open: !document.getElementById("story-atlas").hidden, chips: [...document.querySelectorAll("#atlas-legend button")].filter(b => b.offsetParent).map(b => b.dataset.kind), kinds: [...new Set(__story.atlas.marks.map(m => m.kind))], places: __story.atlas.marks.filter(m => m.kind === "place").length })');
   say('the map shows its places, and filters only what is there', map.open && map.places >= 4 && map.chips.length === map.kinds.length && map.kinds.every(k => map.chips.includes(k)), JSON.stringify(map)); await press('Escape');
@@ -89,7 +89,7 @@ async function visit(t, town, check) {
       say('the sea is on its side, below a cliff nobody walks off', !!shore && high > 6 && wet.off < 0 && Math.sign(wet.side[0]) === sea[0], JSON.stringify([shore, wet, high]));
       const stairs = await J('(({ x, z }) => [x, z])(__story.town.places.escalier)'), steps = [];
       await put(stairs[0], stairs[1], -Math.PI / 2); await t.key('keyDown', 'KeyW', 'w'); await t.sleep(1500); await t.key('keyUp', 'KeyW', 'w');
-      for (const words of ['Descendre l’escalier', 'Remonter l’escalier']) {
+      for (const words of ['Go down the stairs', 'Go up the stairs']) {
         const offered = await t.until(`!${act}.hidden && ${act}.textContent.includes(${JSON.stringify(words)})`, 5000); await press('KeyE', 1100); steps.push([!!offered, await J('Math.round(__story.w.ground(__story.s.x, __story.s.z))'), await R('__story.free(__story.s.x, __story.s.z)')]);
         await R('(() => { const s = __story; s.heading = s.cam.yaw = Math.PI / 2; s.w.redraw(); })()'); await t.sleep(300);
       }

@@ -13,8 +13,8 @@ import { named } from './town.js';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-export const LABELS = { pray: 'Déposer un canang', gamelan: 'Jouer du gangsa', rice: 'Repiquer du riz', kite: 'Lancer le cerf-volant', fish: 'Pêcher à la ligne', sit: 'S’asseoir', pet: 'Tendre la main', feed: 'Nourrir les poules' };
-const NAMES = { pray: 'Offrande', gamelan: 'Gangsa', rice: 'Rizière', kite: 'Cerf-volant', fish: 'Pêche' };
+export const LABELS = { pray: 'Lay a canang', gamelan: 'Play the gangsa', rice: 'Plant rice', kite: 'Fly the kite', fish: 'Fish with a line', sit: 'Sit down', pet: 'Hold out your hand', feed: 'Feed the hens' };
+const NAMES = { pray: 'Offering', gamelan: 'Gangsa', rice: 'Rice field', kite: 'Kite', fish: 'Fishing' };
 export const SHOOTS = 12, FIELDFUL = 72;                      // shoots in one go, and what the saved patch holds
 export const BITE = 1300, KEEP = 24, BASKET = 2;              // ms to strike; centimetres under which a fish goes back; fish one may carry home
 
@@ -38,8 +38,8 @@ export function phrase(long, dice = Math.random) {
 }
 
 /// The flowers of a canang by the side they face: white to the east, red south, yellow west, blue north.
-export const FLOWERS = [['l’est', 'où le soleil se lève', 'blanche'], ['le sud', 'vers Brahma', 'rouge'], ['l’ouest', 'où il se couche', 'jaune'], ['le nord', 'vers Wisnu', 'bleue']];
-const COLOURS = ['rouge', 'bleue', 'blanche', 'jaune'];
+export const FLOWERS = [['the east', 'where the sun rises', 'white'], ['the south', 'towards Brahma', 'red'], ['the west', 'where it sets', 'yellow'], ['the north', 'towards Wisnu', 'blue']];
+const COLOURS = ['red', 'blue', 'white', 'yellow'];
 
 /// One step of a kite: `k` = { up, run, slack }. A pull lifts it, the wind holds it, a lull lets it sink.
 export function fly(k, wind, pulled, dt) {
@@ -159,10 +159,10 @@ export class Play {
   verb() {
     const n = this.now;
     if (!n) return null;
-    if (n.id === 'sit') return 'Se lever';
-    if (n.id === 'rice') return `Planter (${n.k}/${SHOOTS})`;
-    if (n.id === 'kite') return n.held > 30 ? 'Ramener le cerf-volant' : 'Tirer le fil';
-    if (n.id === 'fish') return n.bite ? 'Ferrer !' : n.shown ? null : 'Ranger la ligne';
+    if (n.id === 'sit') return 'Stand up';
+    if (n.id === 'rice') return `Plant (${n.k}/${SHOOTS})`;
+    if (n.id === 'kite') return n.held > 30 ? 'Bring the kite in' : 'Pull the string';
+    if (n.id === 'fish') return n.bite ? 'Strike!' : n.shown ? null : 'Put the line away';
     return null;
   }
 
@@ -171,13 +171,13 @@ export class Play {
     st.keys.clear();
     this.now = { id: o.id, at, since: st.now };
     const face = (x, z) => { st.heading = Math.atan2(x - st.s.x, -(z - st.s.z)); };
-    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('Rien ne presse. Écoute.', 2600); }
+    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('No hurry. Listen.', 2600); }
     if (o.id === 'pet') { face(at.x, at.z); at.held = 3; at.goal = null; at.fled = 0; at.heading = Math.atan2(st.s.x - at.x, -(st.s.z - at.z)); st.sound.play?.(at.kind === 'cat' ? 'purr' : 'sniff'); }
     if (o.id === 'feed') this.scatter();
     if (o.id === 'pray') { const a = at.yaw || 0; face(at.x + Math.sin(a) * 4, at.z - Math.cos(a) * 4); this.canang(0); }
     if (o.id === 'gamelan') { const c = Math.cos(at.yaw), s = Math.sin(at.yaw); st.s.x = at.x - s * 0.74; st.s.z = at.z + c * 0.74; st.heading = at.yaw; this.listen(3); }
-    if (o.id === 'rice') { Object.assign(this.now, { k: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = 0; st.toast('Trois brins par touffe, à un empan l’une de l’autre. On recule en plantant.', 4200); }
-    if (o.id === 'kite') { Object.assign(this.now, { up: 6, v: 2, held: 0, clock: 0 }); st.cam.yaw = 0.95; st.cam.dist = Math.max(st.cam.dist, 8); st.toast('Le bebean prend le vent. Tire quand il retombe, laisse filer quand il tient.', 4600); }
+    if (o.id === 'rice') { Object.assign(this.now, { k: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = 0; st.toast('Three sprigs to a tuft, a hand’s span apart. You walk backwards as you plant.', 4200); }
+    if (o.id === 'kite') { Object.assign(this.now, { up: 6, v: 2, held: 0, clock: 0 }); st.cam.yaw = 0.95; st.cam.dist = Math.max(st.cam.dist, 8); st.toast('The bebean takes the wind. Pull when it drops, let out when it holds.', 4600); }
     if (o.id === 'fish') this.cast();
     st.w.redraw();
   }
@@ -188,8 +188,8 @@ export class Play {
     if (!n) return;
     if (n.id === 'sit') this.stop();
     if (n.id === 'rice') this.plant();
-    if (n.id === 'kite') { if (n.held > 30) { this.stop(); st.toast('Le cerf-volant redescend, plié avec soin.', 2600); } else n.pull = true; }
-    if (n.id === 'fish') { if (n.bite) this.strike(); else if (!n.shown) { this.stop(); st.toast('Ligne rangée.', 1800); } }
+    if (n.id === 'kite') { if (n.held > 30) { this.stop(); st.toast('The kite comes down and is folded with care.', 2600); } else n.pull = true; }
+    if (n.id === 'fish') { if (n.bite) this.strike(); else if (!n.shown) { this.stop(); st.toast('Line put away.', 1800); } }
   }
 
   stop() {
@@ -215,17 +215,17 @@ export class Play {
     if (n.id === 'sit') {
       if (!n.counted) n.calm += dt;
       ease(st.s.drink, dt * 1.5);                                 // sitting down helps, as water does
-      if (n.calm > 14 && !n.counted) { n.counted = true; this.reward('sit', 'rest', 'Tu as pris le temps de regarder'); }
+      if (n.calm > 14 && !n.counted) { n.counted = true; this.reward('sit', 'rest', 'You took the time to look'); }
     }
     if (n.id === 'pet') {
       n.at.held = 0.5;
       if (st.now - n.since > 2600) {
         const cat = n.at.kind === 'cat', first = !this.s.done.pet;
         this.stop();
-        this.reward('pet', 'kind', first ? 'Il vient de lui-même. En voyage, ne touche pas un animal inconnu : la rage existe à Bali' : cat ? 'Le chat ferme les yeux' : 'Le chien s’appuie contre ta jambe');
+        this.reward('pet', 'kind', first ? 'It comes to you by itself. When you travel, don’t touch an animal you don’t know: there is rabies in Bali' : cat ? 'The cat closes its eyes' : 'The dog leans against your leg');
       }
     }
-    if (n.id === 'feed' && st.now - n.since > 1500) { this.stop(); this.reward('feed', 'kind', 'Les poules accourent'); }
+    if (n.id === 'feed' && st.now - n.since > 1500) { this.stop(); this.reward('feed', 'kind', 'The hens come running'); }
     if (n.id === 'kite') this.kite(n, dt);
     if (n.id === 'fish') this.fish(n);
     return true;
@@ -247,15 +247,15 @@ export class Play {
     if (k === FLOWERS.length) {
       const p = this.now.at, i = this.laid.length, a = p.yaw || 0, side = ((i % 5) - 2) * 0.42, on = 1.1 + Math.floor(i / 5) % 3 * 0.4, x = p.x + Math.cos(a) * side + Math.sin(a) * on, z = p.z + Math.sin(a) * side - Math.cos(a) * on;
       this.laid.push({ x, z, since: st.now });
-      const text = `Un peu de riz, une pincée de sel, l’encens. ${this.teacher('pray') || 'On'} te montre : la main droite fait monter la fumée, trois fois. C’est un merci, rien d’autre.`;
+      const text = `A little rice, a pinch of salt, the incense. ${this.teacher('pray') || 'Someone'} shows you: the right hand wafts the smoke upwards, three times. It is a thank-you, nothing else.`;
       this.s.done.pray = this.s.done.pray || 0;
       this.story.sound.play?.('bell');
-      this.reward('pray', 'pray', 'Offrande déposée');
-      return this.show(CANANG, { text, choices: [{ label: 'Se relever', go: () => null }] });
+      this.reward('pray', 'pray', 'Offering laid');
+      return this.show(CANANG, { text, choices: [{ label: 'Stand up', go: () => null }] });
     }
     const [side, why] = FLOWERS[k];
-    this.show(CANANG, { text: `${wrong ? 'Pas celle-là : regarde encore. ' : k ? '' : `${this.teacher('pray') || 'On'} te tend un canang tressé ce matin ; on ne le vend pas, on le donne. `}Vers ${side}, ${why} : quelle fleur ?`,
-      choices: COLOURS.map(c => ({ label: 'La ' + c, go: () => { const ok = c === FLOWERS[k][2]; this.canang(ok ? k + 1 : k, !ok); return KEEP_OPEN; } })) });
+    this.show(CANANG, { text: `${wrong ? 'Not that one: look again. ' : k ? '' : `${this.teacher('pray') || 'Someone'} hands you a canang woven this morning; it is never sold, it is given. `}Towards ${side}, ${why}: which flower?`,
+      choices: COLOURS.map(c => ({ label: `The ${c} one`, go: () => { const ok = c === FLOWERS[k][2]; this.canang(ok ? k + 1 : k, !ok); return KEEP_OPEN; } })) });
   }
 
   // ---- the gangsa: listen, answer
@@ -272,12 +272,12 @@ export class Play {
     n.timers?.forEach(clearTimeout); n.timers = [];
     n.long = long; n.tune = again || phrase(long, this.dice); n.got = 0;
     n.tune.forEach((k, i) => this.strikeKey(k, 350 + i * 520));
-    this.keys(again ? 'Presque. Réécoute : ' : long === 3 ? 'Le métallophone répond toujours au voisin. Écoute : ' : 'Bien ! Un peu plus long : ');
+    this.keys(again ? 'Almost. Listen again: ' : long === 3 ? 'The metallophone always answers its neighbour. Listen: ' : 'Good! A little longer: ');
   }
 
   keys(before) {
     const n = this.now, tune = n.tune.map(k => NOTES[k][0]).join(' · ');
-    this.show(GONG, { text: `${before}${tune}. À toi${n.got ? ` (${n.got}/${n.tune.length})` : ''}.`, choices: NOTES.map(([name], k) => ({ label: name, go: () => { this.answer(k); return KEEP_OPEN; } })) });
+    this.show(GONG, { text: `${before}${tune}. Your turn${n.got ? ` (${n.got}/${n.tune.length})` : ''}.`, choices: NOTES.map(([name], k) => ({ label: name, go: () => { this.answer(k); return KEEP_OPEN; } })) });
   }
 
   answer(k) {
@@ -288,8 +288,8 @@ export class Play {
     n.got++;
     if (n.got < n.tune.length) return this.keys('');
     if (n.long < 5) { n.timers.push(setTimeout(() => this.now === n && this.listen(n.long + 1), 900)); return this.keys(''); }
-    this.reward('gamelan', 'play', 'La phrase est entière');
-    this.show(GONG, { text: 'La phrase est entière. Ici personne ne joue seul : ta moitié attend toujours celle d’un autre.', choices: [{ label: 'Rejouer', go: () => { this.listen(3); return KEEP_OPEN; } }, { label: 'Poser le maillet', go: () => null }] });
+    this.reward('gamelan', 'play', 'The phrase is complete');
+    this.show(GONG, { text: 'The phrase is complete. Nobody plays alone here: your half always waits for someone else’s.', choices: [{ label: 'Play it again', go: () => { this.listen(3); return KEEP_OPEN; } }, { label: 'Put the mallet down', go: () => null }] });
   }
 
   show(who, d) { this.story.render({ ...who, till: true }, { ...d, clear: true }); }
@@ -308,7 +308,7 @@ export class Play {
     st.sound.play?.('plop');
     if (n.k < SHOOTS) return;
     this.stop();
-    this.reward('rice', 'tend', `Douze touffes, bien droites${this.teacher('rice') ? `. ${this.teacher('rice')} hoche la tête` : ''}`);
+    this.reward('rice', 'tend', `Twelve tufts, nice and straight${this.teacher('rice') ? `. ${this.teacher('rice')} nods` : ''}`);
   }
 
   // ---- the kite
@@ -320,9 +320,9 @@ export class Play {
     Object.assign(n, fly(n, wind, n.pull, dt));
     n.pull = false; n.wind = wind;
     n.held = n.up > 20 ? n.held + dt : n.held;
-    if (n.held > 30 && !n.counted) { n.counted = true; this.reward('kite', 'play', 'Trente secondes là-haut : les enfants applaudissent'); }
-    if (n.up <= 0.2 && n.clock > 2) { this.stop(); st.toast('Il pique et se pose dans le sable. On recommence ?', 3200); }
-    else if (Math.hypot(n.at.x - st.s.x, n.at.z - st.s.z) > 70) { this.stop(); st.toast('Tu replies le fil avant de quitter la plage.', 3000); }
+    if (n.held > 30 && !n.counted) { n.counted = true; this.reward('kite', 'play', 'Thirty seconds up there: the children clap'); }
+    if (n.up <= 0.2 && n.clock > 2) { this.stop(); st.toast('It dives and lands in the sand. Try again?', 3200); }
+    else if (Math.hypot(n.at.x - st.s.x, n.at.z - st.s.z) > 70) { this.stop(); st.toast('You wind the string in before leaving the beach.', 3000); }
   }
 
   /// Where the kite is, for its height: downwind of the visitor, wagging a little.
@@ -348,22 +348,22 @@ export class Play {
     n.due = st.now + 3000 + this.dice() * 6000;
     n.float = { x: st.s.x + fx * 6 - fz * side, z: st.s.z + fz * 6 + fx * side };
     for (let k = 0; k < 40 && !(sea(-3) && sea(0)); k++) { n.float.x += fx; n.float.z += fz; }       // past the foam
-    st.toast('La ligne est à l’eau. Attends que le bouchon plonge.', 3200);
+    st.toast('The line is in the water. Wait until the float goes under.', 3200);
   }
 
   fish(n) {
     const st = this.story;
     if (n.shown) { if (st.now - n.since > 2600) this.cast(); return; }
     if (!n.bite && st.now > n.due) { n.bite = st.now; st.sound.play?.('plop'); }
-    else if (n.bite && st.now - n.bite > BITE) { n.bite = 0; n.due = st.now + 2500 + this.dice() * 5000; st.toast('Trop tard : il a mangé l’appât.', 2200); }
+    else if (n.bite && st.now - n.bite > BITE) { n.bite = 0; n.due = st.now + 2500 + this.dice() * 5000; st.toast('Too late: it ate the bait.', 2200); }
   }
 
   strike() {
     const n = this.now, st = this.story, long = catchOf(this.dice), eco = st.bazaar.eco;
     n.bite = 0; n.shown = long; n.since = st.now;
-    if (long < KEEP) this.reward('fish', 'tend', `${long} cm : trop jeune, il repart à l’eau`);
-    else if (eco.hold('ikan') >= BASKET) this.reward('fish', 'tend', `${long} cm, mais tu en as assez : il repart à l’eau`);
-    else { eco.put('ikan', 1); this.reward('fish', 'rest', `Un poisson de ${long} cm : il va dans ton panier`); }
+    if (long < KEEP) this.reward('fish', 'tend', `${long} cm: too young, back into the water it goes`);
+    else if (eco.hold('ikan') >= BASKET) this.reward('fish', 'tend', `${long} cm, but you have enough: back into the water it goes`);
+    else { eco.put('ikan', 1); this.reward('fish', 'rest', `A ${long} cm fish: into your basket it goes`); }
     st.bazaar.ui();
   }
 
@@ -432,4 +432,4 @@ export class Play {
 
 const KEEP_OPEN = Symbol('the panel already shows what comes next');
 export { KEEP_OPEN };
-const CANANG = { name: 'Canang sari', role: 'Offrande du jour' }, GONG = { name: 'Gangsa', role: 'Métallophone de bronze' };
+const CANANG = { name: 'Canang sari', role: 'Offering of the day' }, GONG = { name: 'Gangsa', role: 'Bronze metallophone' };

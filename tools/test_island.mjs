@@ -13,15 +13,18 @@ import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/island/js
 import { ModelLayer, PLANTED, withSigns } from '../web/island/js/models.js';
 import { BARE, IDS, QUARTERS, TOWNS, everyone, groundOf, mapOf, partsOf } from './cities-lib.mjs';
 import { FACES, INTERACTIONS, LANDS, PARTS, PLACE_KINDS, PLAYS, SHOWN, STREETS, assemble, check, folder } from '../web/island/js/cities.js';
-import { named, of, shown } from '../web/island/js/town.js';
+import { named, shown } from '../web/island/js/town.js';
 import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/island/js/coast.js';
 import { beer, CEILING, cleared, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/island/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/island/js/drunk.js';
 import { Story, namePlace } from '../web/island/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/island/js/activities.js';
 import { fineShapes } from '../web/island/js/refine.js';
-import { PLANTS, plant as growShape } from '../web/island/js/wild.js';
-import { Drive, GRIP, TYPES, advance, machine, outline, swell } from '../web/island/js/drive.js';
+import { CROWNS, KIND_OF, PLANTS, Wild, ball, plant as growShape, shrunk } from '../web/island/js/wild.js';
+import { Drive, GRIP, TYPES, advance, footing, machine, outline, swell } from '../web/island/js/drive.js';
+import { ROOF, SILL, Wheels } from '../web/island/js/wheels.js';
+import { Bodies, CORE, GIRTH, part } from '../web/island/js/bodies.js';
+import { MASS as WEIGHT, box as boxOf, meet as meets } from '../web/island/js/impact.js';
 import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/island/js/bicycle.js';
 import { SEA_PROPS } from '../web/island/js/seaware.js';
 import { SURF_PROPS } from '../web/island/js/surfware.js';
@@ -36,7 +39,7 @@ import { DRINKS, SERVED, menuOf } from '../web/island/js/stores.js';
 import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/island/js/seafront.js';
 import { Promenade, beside, checkPromenade } from '../web/island/js/promenade.js';
 import { RIDE_PROPS } from '../web/island/js/props3d.js';
-import { Crew, dressed, lain, personShape, gait, posture, seatedLegs, skeleton } from '../web/island/js/characters.js';
+import { BREATH, Crew, dressed, lain, personShape, gait, posture, rolled, seatedLegs, skeleton } from '../web/island/js/characters.js';
 import { EASY, RUN, Steps, cycle, measured } from '../web/island/js/gait.js';
 import { GESTURES, PALM, wrist } from '../web/island/js/gestures.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/island/js/animals.js';
@@ -732,7 +735,9 @@ test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without l
 
 // ---------------------------------------------------------------------------------- driving (js/drive.js)
 
-const OPEN = { solid: () => false, grip: () => GRIP.road, limit: () => Infinity, deep: () => true, swell: () => 0 };
+const OPEN = { solid: () => false, hits: () => [], grip: () => GRIP.road, limit: () => Infinity, deep: () => true, swell: () => 0 };
+/// What a vehicle on wheels stands in when these boxes are all there is.
+const among = (...boxes) => (m, x, z, h) => boxes.flatMap((b, i) => { const hit = meets(boxOf(x, z, h, footing(m)), b); return hit && hit.deep > 0.004 ? [{ what: 'house', o: { key: i, b }, ...hit }] : []; });
 const LAND = ['scooter', 'bike', 'car', 'minibus'], AFLOAT = ['jukung', 'speedboat', 'kayak'];
 /// Drives for `seconds` at `fps` and returns the vehicle.
 function ride(type, input, seconds, env = {}, { fps = 60, from = {} } = {}) {
@@ -783,15 +788,17 @@ test('a car runs wider than its wheels point, and braking loads its nose', () =>
 });
 
 test('a wall gives the vehicle back gently: outside it, slower, and without shivering', () => {
-  const wall = { solid: (x, z) => z < -20 };
+  const wall = { hits: among({ x: 0, z: -25, hx: 1, hz: 0, l: 60, w: 5 }) };
   for (const type of LAND) {
     const m = ride(type, { go: 1, turn: 0 }, 9, wall), seen = [];
-    assert.ok(outline(type, m.x, m.z, m.h).every(p => p[1] >= -20), type + ' went in');
+    assert.ok(outline(type, m.x, m.z, m.h, footing(m)).every(p => p[1] >= -20.02), type + ' went in');
     for (let i = 0; i < 180; i++) { advance(m, 1 / 60, { go: 1, turn: 0 }, { ...OPEN, ...wall }); seen.push(m.z); }
     assert.ok(Math.max(...seen) - Math.min(...seen) < 0.25, `${type} shivers over ${Math.max(...seen) - Math.min(...seen)} m`);
   }
   const m = ride('scooter', { go: 1, turn: 0 }, 1.5, wall, { from: { v: 14, z: -10 } });
   assert.ok(m.v > -3.2, 'the rebound is damped');
+  // at a slant it slides along, and is not held
+  const s = ride('scooter', { go: 1, turn: 0 }, 6, wall, { from: { v: 8, z: -14, h: 0.9 } }); assert.ok(s.x > 30 && s.z > -20.1 && s.v > 4 && s.h > 1.3, `${s.x.toFixed(1)}, ${s.z.toFixed(1)}: ${s.v.toFixed(1)} m/s`);
 });
 
 test('a boat drifts in a turn, rolls and pitches on the swell, and stays on the water', () => {
@@ -947,7 +954,7 @@ test('a wallet survives the save, and a damaged one starts again without harm', 
 
 // ---------------------------------------------------------------------------------- drinking (js/drunk.js)
 
-const flat = { solid: () => false, grip: () => 1, limit: () => Infinity, deep: () => false, swell: () => 0 };
+const flat = { solid: () => false, hits: () => [], grip: () => 1, limit: () => Infinity, deep: () => false, swell: () => 0 };
 /// The same ride for everyone: full speed ahead, a bend left, a bend right, again and again.
 const circuit = (b, { seconds = 20, top = 11, seed = 0, type = 'scooter' } = {}) => {
   const m = Object.assign(machine(type, 0, 0, 0), { b, n: seed * 9973, t: seed * 50 }), out = { slip: 0, roll: 0, fell: null, path: [] };
@@ -1012,7 +1019,7 @@ test('on the same road a drunken scooter skids more than a sober one, and ends u
 });
 
 test('slurred words keep their figures, and a sober ear hears them right', () => {
-  const line = 'Mangoustans : Rp 33.000. C’est le premier prix, pas le dernier.';
+  const line = 'Mangosteens: Rp 33.000. That’s the first price, not the last.';
   assert.equal(slur(line, 0), line);
   assert.equal(slur(line, 30), line);
   const heard = slur(line, 100);
@@ -1051,7 +1058,7 @@ test('every place to do something has a name and stands on its own', () => {
     for (const [a, p] of list) for (const [b, q] of list) if (a < b) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > p.r + q.r, `${a} and ${b} overlap`);
   }
   assert.ok(!GOODS.canang && !tradable('canang'), 'an offering is never sold');
-  assert.deepEqual(FLOWERS.map(f => f[2]), ['blanche', 'rouge', 'jaune', 'bleue']);
+  assert.deepEqual(FLOWERS.map(f => f[2]), ['white', 'red', 'yellow', 'blue']);
 });
 
 test('a phrase for the gangsa is long enough and never hammers one key', () => {
@@ -1078,6 +1085,44 @@ test('the finer shapes are sound, stand where the plain ones do, and stay light'
   for (const [name, data] of Object.entries(shapes)) { assert.equal(data.length % 21, 0, name); assert.ok(data.length / 21 < 3200, name + ' is too heavy'); check(name, data, 7); }
   for (const [name, make] of Object.entries(PLAY_PROPS)) { const m = make(); assert.ok(m.position.length / 9 < 2600 && m.position.every(Number.isFinite) && m.index.length === m.position.length / 3, name); }
   for (const kind of PLANTS) assert.ok(growShape(kind, true).length > growShape(kind, false).length, kind + ' is lighter from afar');
+});
+
+test('a tree is always whole: its light form is part of the full one, and nothing of it is left out when it is looked for', () => {
+  const N = 15, corners = data => Array.from({ length: data.length / N }, (_, i) => data.subarray(i * N, i * N + N));
+  for (const kind of PLANTS) {
+    const near = corners(growShape(kind, true)), far = corners(growShape(kind, false));
+    // far off, the full form is drawn as small as it can be: each corner at its point of growth, let out by the last number
+    const small = near.filter(c => c[14] > 0).map(c => [0, 1, 2].map(k => c[11 + k] + (c[k] - c[11 + k]) * c[14])), cards = far.filter(c => c[14] === 0), met = c => small.some(q => Math.abs(q[0] - c[0]) + Math.abs(q[1] - c[1]) + Math.abs(q[2] - c[2]) < 0.004);
+    assert.ok(cards.length && cards.filter(met).length > cards.length * (kind === 'coconut' || kind === 'palm' || kind === 'banana' ? 0.25 : 0.99), `${kind}: the leaves of the light form are those of the full one at the distance where they meet`);
+    assert.ok(near.some(c => c[14] === 0), `${kind}: more grows out as one comes near`);
+    for (const form of [growShape(kind, true), growShape(kind, false)]) { const [mid, r] = ball(form); assert.ok(corners(form).every(c => Math.hypot(c[0], c[1] - mid, c[2]) <= r), kind + ' is looked for by a ball it fits in'); }
+    assert.equal(CROWNS[kind].length, 5, kind);
+  }
+  for (const kind of ['banyan', 'frangipani', 'coconut', 'banana', 'mango']) assert.ok(PLANTS.includes(kind) && Object.values(KIND_OF).includes(kind), kind + ' grows in Bali');
+  // the smaller sizes of a picture are as much leaf as the first
+  const size = 64, picture = new Uint8Array(size * size * 4); for (let i = 0; i < size * size; i++) { const x = i % size, y = i / size | 0; picture.set([60, 90, 40, Math.max(0, Math.min(255, 128 + 160 * (Math.sin(x * 0.61) + Math.sin(y * 0.47 + 1) + Math.sin((x - y) * 0.83) - 0.4)))], i * 4); }
+  const share = a => { let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] >= 0.42 * 255) n++; return n / (a.length / 4); }, whole = share(picture);
+  shrunk(picture, size, 4).forEach((level, i) => { assert.equal(level.length, (size >> (i + 1)) ** 2 * 4); assert.ok(Math.abs(share(level) - whole) < 0.13, `size ${i + 1}: ${share(level)} of it is leaf, not ${whole}`); });
+});
+
+test('what stands before the camera goes thin as a whole and comes back; the camera stays under a crown', () => {
+  const tree = { kind: 'mango', x: 0, z: -3, y: 0, size: 1 }, aside = { kind: 'mango', x: 14, z: -3, y: 0, size: 1 }, palm = { kind: 'coconut', x: 0.1, z: -4, y: 0, size: 1 }, wild = Object.create(Wild.prototype);
+  Object.assign(wild, { renderer: { seen: [0, 0.95, 0, 1.2] }, eye: [0, 3.2, -7], faded: new Map(), then: 0, cells: new Map([['0:-1', [tree, aside, palm]], ['-1:-1', []]]), hand: null });
+  for (let k = 1; k <= 30; k++) wild.fade(k / 60); assert.equal(wild.faded.get(tree), 0.2); assert.ok(wild.faded.has(palm), 'its trunk is in the way'); assert.ok(!wild.faded.has(aside));
+  const half = []; wild.eye = [9, 3.2, 0]; for (let k = 31; k <= 60; k++) { wild.fade(k / 60); half.push(wild.faded.get(tree) ?? 1); }
+  assert.equal(wild.faded.size, 0, 'and is whole again'); assert.ok(half.every((v, i) => !i || v - half[i - 1] < 0.08), 'not from one frame to the next');
+  assert.equal(wild.under(1, -3), CROWNS.mango[3]); assert.equal(wild.under(30, 30), Infinity);
+});
+
+test('no tree grows through a house: it stands a step away, smaller, or as a palm over the roof', () => {
+  const W = new URL('../web/island/', import.meta.url), read = f => fs.readFileSync(new URL(f, W), 'utf8'), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.roomy = roomy;', box);
+  const { build, roomy } = box.module.exports, bytes = f => { const b = fs.readFileSync(new URL('data/' + f, W)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  const house = (x0, z0, x1, z1, h) => ({ ring: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h }), room = roomy([house(0, 0, 10, 10, 7), house(100, 0, 110, 10, 3)], () => true);
+  assert.deepEqual([...room(40, 40, 6, 1.2)], [40, 40, 6, 1.2], 'in the open it stays as it is');
+  for (const [type, size] of [[6, 1], [10, 1.1], [11, 0.7], [0, 0.8]]) for (let d = 0.8; d < 8; d += 0.9) { const at = room(-d, 5, type, size); if (at) assert.ok(!room.cut(...at), `${type} ${d}: ${at}`); else assert.ok(type === 11 || d < 6, `${type} ${d} finds nowhere`); }
+  const over = room(-1.5, 5, 7, 0.9); assert.ok(over && over[3] * 7.8 > 7.8, 'a coconut palm grows over the roof: ' + over);
+  const geo = build(bytes('Sanur.bin'), 'denpasar', [], null, true), types = {}; for (let i = 0; i < geo.trees.length; i += 7) types[KIND_OF[geo.trees[i + 5]]] = (types[KIND_OF[geo.trees[i + 5]]] || 0) + 1;
+  for (const kind of ['banyan', 'mango', 'frangipani', 'coconut', 'banana']) assert.ok(types[kind] > 10, `${kind} in Sanur: ${types[kind]}`);
 });
 
 test('the new modules of the story are in the offline list', () => {
@@ -1186,7 +1231,7 @@ test('the wallet: every kind of payment has a name, sums leave out the cash mach
   const { LABELS, money, totals } = await import('../web/island/js/wallet.js');
   for (const kind of PAYMENTS) assert.ok(LABELS[kind], kind);
   assert.deepEqual(totals([['receive', 5000, 'a'], ['meal', -2000, 'b'], ['atm', 50000, 'c'], ['fee', -7500, 'd'], ['ride', -7000, 'e']]), { came: 5000, went: 9000 });
-  for (const v of NOTES) { const art = money(v); assert.ok(/ du jeu, /.test(art)); if (v >= 1000) assert.ok(art.includes('MONNAIE FICTIVE')); assert.ok(!/bank indonesia|garuda/i.test(art)); }
+  for (const v of NOTES) { const art = money(v); assert.ok(/"Game (coin|note), /.test(art)); if (v >= 1000) assert.ok(art.includes('PLAY MONEY')); assert.ok(!/bank indonesia|garuda/i.test(art)); }
 });
 
 test('clothes: one’s own, lent or bought; what was worn before the shops opened stays; a damaged closet is empty', async () => {
@@ -1221,7 +1266,7 @@ test('the map fits the whole town, and marks every mission, place to do somethin
   const marks = marksOf(story);
   assert.deepEqual(marks.map(m => m.kind), ['quest', 'quest', 'act', 'ride', 'npc', 'npc']);
   assert.deepEqual([marks[0].x, marks[0].on, marks[0].text], [9, true, 'back']);       // the mission followed points where its step does
-  assert.deepEqual([marks[1].x, marks[1].on, marks[1].sub], [5, false, 'Disponible']);
+  assert.deepEqual([marks[1].x, marks[1].on, marks[1].sub], [5, false, 'Available']);
   const beyond = { ...story, town: { area }, drive: { marks: () => [[7, 7], [900, 7], [0, -700]] } };
   assert.deepEqual(marksOf(beyond).filter(m => m.kind === 'ride').map(m => m.x), [7], 'nothing to ride where one cannot go');
 });
@@ -1256,7 +1301,7 @@ test('the rim of the small map is three equal arcs that do not touch, in the ord
   const ends = HARMONIES.map((_, i) => [arcOf(i), arcOf(i) + ARC]);
   for (let i = 0; i < 3; i++) assert.ok((ends[(i + 1) % 3][0] - ends[i][1] + Math.PI * 4) % (Math.PI * 2) > 0.1, 'a gap after ' + HARMONIES[i][0]);
   assert.deepEqual(HARMONIES.map(h => h[0]), ['parahyangan', 'pawongan', 'palemahan']);
-  assert.deepEqual([4, 96, 204, 996, 1240].map(metresAway), ['4 m', '96 m', '200 m', '1,0 km', '1,2 km']);
+  assert.deepEqual([4, 96, 204, 996, 1240].map(metresAway), ['4 m', '96 m', '200 m', '1.0 km', '1.2 km']);
 });
 
 test('everything one can hold is painted, and nothing is painted for nothing', () => {
@@ -1345,7 +1390,30 @@ test('the sea is entered, waded and swum, and one comes out of it where one went
   s.go(0, 0, 4); assert.equal(s.roam.flat, 0, 'upright when still'); s.go(0, 0, 6); assert.equal(s.roam.flat, -1, 'then on the back');
   assert.ok(s.roam.shore[0] > -20 && s.open(...s.roam.shore), 'where one is found again after a pause'); assert.ok(s.roam.wake(1).lie > 0.9);
   s.go(1, 0, 24); assert.ok(!s.roam.swims && s.s.x > -18 && s.roam.up === 0, 'back on the sand: ' + [s.s.x, s.roam.up]); assert.equal(s.roam.wake(1), null);
-  for (const state of ['swim', 'climb']) for (const pace of state === 'swim' ? [-1, 0, 0.5, 1, 2] : [1]) for (let k = 0; k <= 12; k++) { const p = posture(state, {}, k / 3, state === 'swim' ? k / 2 : k / 12, pace); for (const [key, v] of Object.entries(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 7, `${state} ${pace} ${key}: ${v}`); }
+  for (const state of ['swim', 'climb']) for (const pace of state === 'swim' ? [-1, 0, 0.5, 1, 1.5, 2, 3] : [1]) for (let k = 0; k <= 12; k++) { const p = posture(state, {}, k / 3, state === 'swim' ? k / 2 : k / 12, pace); for (const [key, v] of Object.entries(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 7, `${state} ${pace} ${key}: ${v}`); }
+});
+
+test('the crawl: in at the width of the shoulder, under the body, out by the hip, back over the water with the elbow high', () => {
+  const at = (m, [x, y, z]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]], turn = Math.PI * 2, steps = 120;
+  // seen from the water: to the side, ahead of the shoulder, up
+  const seen = (u, pace = 2) => { const ph = u * turn, roll = rolled(ph), p = posture('swim', {}, 1, ph, pace), { bones } = skeleton(p, 0, 1), w = q => { const [x, y, z] = q; return [x * Math.cos(roll) + z * Math.sin(roll), y - 1.38, x * Math.sin(roll) - z * Math.cos(roll)]; }; return { p, roll, l: w(at(bones[4], [0.212, 0.83, 0])), le: w(at(bones[3], [0.212, 1.11, 0])), r: w(at(bones[6], [-0.212, 0.83, 0])), nose: at(bones[2], [0, 1.6, 0.12]) }; };
+  let last = seen(0), high = 0, deep = 0, back = 0;
+  for (let i = 1; i <= steps * BREATH; i++) {
+    const s = seen(i / steps), u = (i / steps) % 1;
+    for (const key of ['al', 'ar', 'ol', 'or', 'el', 'er']) { assert.ok(s.p[key] > -0.6 && s.p[key] < 3.1, `the shoulder never goes right round: ${key} ${s.p[key]}`); assert.ok(Math.abs(s.p[key] - last.p[key]) < 0.13, `${key} leaps at ${u}`); }
+    assert.ok(Math.hypot(...s.l.map((v, k) => v - last.l[k])) < 0.1, `the hand leaps at ${u}`);
+    const o = seen(i / steps + 0.5); for (const [k, sign] of [[0, -1], [1, 1], [2, 1]]) assert.ok(Math.abs(o.l[k] - sign * s.r[k]) < 0.02, 'one arm does what the other did half a cycle before');
+    if (u > 0.68 && u < 0.86) { assert.ok(s.le[2] > s.l[2] && s.le[2] > 0.2, `back over the water, the elbow above the hand, at ${u}: ${s.le[2]} ${s.l[2]}`); back++; }
+    high = Math.max(high, s.l[2]); deep = Math.min(deep, s.l[2]); last = s;
+  }
+  assert.ok(back && high > 0.15 && deep < -0.5, `out of the water and well into it: ${high} ${deep}`);
+  const enter = seen(0.08), pull = seen(0.32), out = seen(0.55);
+  assert.ok(Math.abs(enter.l[0] - 0.21) < 0.09 && enter.l[1] > 0.45, 'in ahead of the shoulder: ' + enter.l); assert.ok(Math.abs(pull.l[0]) < 0.12 && pull.l[2] < -0.5, 'under the body: ' + pull.l); assert.ok(out.l[1] < -0.45 && out.l[0] > 0.2, 'out by the hip: ' + out.l);
+  const roll = Array.from({ length: steps }, (_, i) => rolled(i / steps * turn)), most = Math.max(...roll) * 180 / Math.PI; assert.ok(Math.abs(most - 35) < 1.5 && Math.abs(Math.min(...roll) + Math.max(...roll)) < 0.01, 'thirty-five degrees to each side: ' + most);
+  const beats = Array.from({ length: steps }, (_, i) => Math.sign(seen((i + 0.5) / steps).p.tl - 0.02)).filter((v, i, all) => v !== all.at(i - 1)).length; assert.equal(beats, 6, 'six beats of the legs in a cycle');
+  const breaths = Array.from({ length: steps * BREATH }, (_, i) => seen(i / steps)).map(s => s.p.turn + s.roll < -0.6).filter((v, i, all) => v && !all.at(i - 1)).length; assert.equal(breaths, 1, 'one breath in three cycles');
+  const s = open_ground(); s.s.x = -40; s.go(-1, 0, 3); const from = s.roam.stroke; assert.ok(from < turn * BREATH, 'the stroke does not add up');
+  Object.assign(s.roam, { swims: true, water: 3, hard: 1, flat: 1, stroke: 1 }); s.roam.depth = () => 3; for (let i = 0; i < 60; i++) s.roam.step(1 / 60, 2.1); assert.ok(Math.abs((s.roam.stroke - 1) / turn - 1 / 1.2) < 0.02, 'a cycle in 1.2 s: ' + (s.roam.stroke - 1) / turn);
 });
 
 // ---------------------------------------------------------------------------------- who is played, and everyone else
@@ -1373,20 +1441,20 @@ test('any choice is worn: a damaged one falls back, temple dress is offered to a
 });
 
 test('anyone met can be greeted once for a little harmony, and asked the way', () => {
-  assert.equal(towards({ x: 0, z: 0 }, 0, { x: 0, z: -10 }), 'tout droit devant toi');
-  assert.equal(towards({ x: 0, z: 0 }, 0, { x: 10, z: 0 }), 'sur ta droite');
-  assert.equal(towards({ x: 0, z: 0 }, Math.PI / 2, { x: 10, z: 0 }), 'tout droit devant toi');
-  assert.deepEqual([far(10), far(143), far(1240)], ['à deux pas', 'à 140 m', 'à 1,2 km']);
+  assert.equal(towards({ x: 0, z: 0 }, 0, { x: 0, z: -10 }), 'straight ahead of you');
+  assert.equal(towards({ x: 0, z: 0 }, 0, { x: 10, z: 0 }), 'on your right');
+  assert.equal(towards({ x: 0, z: 0 }, Math.PI / 2, { x: 10, z: 0 }), 'straight ahead of you');
+  assert.deepEqual([far(10), far(143), far(1240)], ['right there', '140 m away', '1.2 km away']);
   const gained = [], story = { town: TOWNS.Canggu, s: { x: 0, z: 0 }, heading: 0, now: 0, stage: { extras: [{ x: 1, z: 1 }], walkers: [] }, gain: h => (gained.push(h), ['+1 Pawongan']), toast() {}, ui() {}, save() {},
-    target: () => ({ x: 0, z: -300 }), quest: () => ({ title: 'Le marché' }), atlas: { pin: null }, w: { redraw() {} } };
+    target: () => ({ x: 0, z: -300 }), quest: () => ({ title: 'The market' }), atlas: { pin: null }, w: { redraw() {} } };
   const folk = new Folk(story), p = folk.nearest(0, 0, 3);
   assert.equal(p.kind, 'extra');
   const hello = folk.talk(p), greet = hello.choices.find(c => c.label === 'Om Swastiastu');
   greet.go(); greet.go();
   assert.equal(gained.length, 1, 'kindness counts once a person');
-  const way = hello.choices.find(c => c.label === 'Demander le chemin').go();
-  assert.match(way.text, /Le marché.*300 m.*tout droit/);
-  assert.deepEqual(story.atlas.pin, { x: 0, z: -300, title: 'Le marché' });
+  const way = hello.choices.find(c => c.label === 'Ask the way').go();
+  assert.match(way.text, /The market.*300 m.*straight ahead/);
+  assert.deepEqual(story.atlas.pin, { x: 0, z: -300, title: 'The market' });
 });
 
 test('the human bodies: every vertex tied to a bone of the skeleton, standing on the ground, two eyes either side', async () => {
@@ -1767,46 +1835,48 @@ test('something happens: heads turn, and after a fall someone comes', () => {
   const { lives, live } = townsfolk([-676, 180]), help = lives.stir('crash', -676, 180);
   assert.ok(help, 'nobody helps');
   let said = false;
-  live(25, () => { said ||= /a va/.test(help.says?.text || '') && Math.hypot(help.b.x + 676, help.b.z - 180) < 3; });
+  live(25, () => { said ||= /are you all right/i.test(help.says?.text || '') && Math.hypot(help.b.x + 676, help.b.z - 180) < 3; });
   assert.ok(said, `${help.id} did not come`);
   assert.equal(lives.stir('drums', -676, 180), null);
 });
 
 test('words are understood as they are written, faults and all', () => {
   const names = { ayu: 'Ayu', made: 'Made', nyoman: 'Kakek Nyoman' }, wants = text => understand(text, names).wants;
-  for (const [text, want] of [['Salut !', 'greet'], ['om swastiastu', 'greet'], ['coment tu tapelles ?', 'name'], ['tu fais quoi la', 'doing'], ['Tu fais quoi dans la vie ?', 'job'], ['D’où tu viens ?', 'from'], ['où est Ayu', 'where'], ['excuse-moi', 'sorry'], ['merci beaucoup', 'thanks'], ['on sort ensemble ?', 'flirt'], ['allez, au revoir', 'bye'], ['T’es con', 'insult'], ['raconte une blague', 'joke'], ['d’accord', 'yes'], ['non merci', 'no']]) assert.ok(wants(text).includes(want), `“${text}” is ${wants(text)}, not ${want}`);
-  assert.equal(understand('Je m’appelle Noé', names).name, 'Noé');
-  assert.equal(understand('tu connais Made ?', names).person, 'made');
-  assert.ok(understand('parle-moi du surf', names).about.includes('surf'));
+  for (const [text, want] of [['Hi!', 'greet'], ['om swastiastu', 'greet'], ['whats ur name', 'name'], ['what are you doin', 'doing'], ['where r u from', 'from'], ['im hungry', 'hungry'], ['im ill', 'help'], ['thx', 'thanks'], ['What do you do for a living?', 'job'], ['Where are you from?', 'from'], ['where is Ayu', 'where'], ['im sorry', 'sorry'], ['thanks a lot', 'thanks'], ['do you want to go out with me?', 'flirt'], ['ok, goodbye', 'bye'], ['You’re an idiot', 'insult'], ['tell me a joke', 'joke'], ['all right', 'yes'], ['no thanks', 'no'],
+    // who writes in French is understood as well
+    ['coment tu tapelles ?', 'name'], ['Tu fais quoi dans la vie ?', 'job'], ['où est Ayu', 'where'], ['raconte une blague', 'joke'], ['allez, au revoir', 'bye']]) assert.ok(wants(text).includes(want), `“${text}” is ${wants(text)}, not ${want}`);
+  assert.equal(understand('My name is Noé', names).name, 'Noé'); assert.equal(understand('Je m’appelle Noé', names).name, 'Noé');
+  assert.equal(understand('do you know Made?', names).person, 'made');
+  assert.ok(understand('tell me about surfing', names).about.includes('surf'));
   for (const text of ['', '???', '     ', 'x'.repeat(200), '🙂', '<b>salut</b>', '__proto__', 'constructor']) assert.ok(LOCAL.reply({ said: text, scene: sceneFor(), history: [] }).text.length > 3, JSON.stringify(text));
 });
 
 /// What the engine is given, for someone of the town.
 function sceneFor(id = 'nyoman', over = {}, town = TOWNS.Canggu) {
   const all = everyone(town), name = k => town.npcs.find(n => n.id === k)?.name || all[k]?.name, soul = soulOf({ name: name(id), ...all[id] });
-  return { id, soul, names: Object.fromEntries(Object.keys(all).map(k => [k, name(k)])), known: false, named: false, me: {}, sky: 'day', doing: 'Je balaie', with: null, regard: 0, rep: 0, level: 1, rumour: null, tipsy: 0, hurt: false, mood: 0.2, hunger: 0.3, busy: false, dice: seeded(5), memory: {},
+  return { id, soul, names: Object.fromEntries(Object.keys(all).map(k => [k, name(k)])), known: false, named: false, me: {}, sky: 'day', doing: 'I’m sweeping', with: null, regard: 0, rep: 0, level: 1, rumour: null, tipsy: 0, hurt: false, mood: 0.2, hunger: 0.3, busy: false, dice: seeded(5), memory: {},
     town: town.sayings, here: town.name, places: Object.fromEntries(shown(town, 'talk').map(p => [p.id, p.name])), experts: town.experts, host: town.stores[town.eats]?.keeper || null, sunset: town.coast?.faces === 'west',
-    where: k => (all[k] ? { name: k, job: all[k].job, they: 'elle', doing: 'mange', at: 'à 120 m', pin: { x: 1, z: 2, title: k } } : null), spot: k => ({ name: k, at: 'à 90 m', pin: { x: 3, z: 4, title: k } }), sells: false, quest: null, heard: null, gossip: null, ...over };
+    where: k => (all[k] ? { name: k, job: all[k].job, they: 'she', doing: 'is eating', at: '120 m away', pin: { x: 1, z: 2, title: k } } : null), spot: k => ({ name: k, at: '90 m away', pin: { x: 3, z: 4, title: k } }), sells: false, quest: null, heard: null, gossip: null, ...over };
 }
 
 test('an answer depends on who answers, on what they are doing and on what was said before', () => {
   const ask = (c, said) => LOCAL.reply({ said, scene: c, history: [] });
-  const { souls } = TOWNS.Canggu, jobs = new Set(Object.keys(souls).map(id => ask(sceneFor(id), 'c’est quoi ton métier ?').text));
+  const { souls } = TOWNS.Canggu, jobs = new Set(Object.keys(souls).map(id => ask(sceneFor(id), 'what’s your job?').text));
   assert.equal(jobs.size, Object.keys(souls).length, 'they all say the same');
-  assert.match(ask(sceneFor(), 'tu fais quoi ?').text, /balaie/);
-  assert.match(ask(sceneFor('nyoman', { doing: 'Je mange' }), 'tu fais quoi ?').text, /mange/);
-  const c = sceneFor(), intro = ask(c, 'Bonjour, je m’appelle Noé');
+  assert.match(ask(sceneFor(), 'what are you doing?').text, /sweeping/);
+  assert.match(ask(sceneFor('nyoman', { doing: 'I’m eating' }), 'what are you doing?').text, /eating/);
+  const c = sceneFor(), intro = ask(c, 'Hello, my name is Noé');
   assert.deepEqual(intro.facts, { name: 'Noé' }); assert.ok(intro.met && /Nyoman/.test(intro.text) && intro.deeds.includes('intro') && intro.deeds.includes('greet'), intro.text);
-  const where = ask(c, 'où est Ayu ?');
+  const where = ask(c, 'where is Ayu?');
   assert.ok(/120 m/.test(where.text) && where.pin.title === 'ayu');
-  const jokes = Array.from({ length: 4 }, () => ask(c, 'une blague ?').text);
+  const jokes = Array.from({ length: 4 }, () => ask(c, 'a joke?').text);
   assert.ok(new Set(jokes).size >= 3, 'always the same joke');
-  assert.ok(ask(c, 'espèce de connard').end && ask(c, 'espèce de connard').deeds.some(d => d === 'insult' || d === 'rude'));
-  assert.ok(/pas|plus tard|excus/i.test(ask(sceneFor('nyoman', { regard: -50 }), 'tu fais quoi ?').text), 'no grudge');
-  const flirt = ask(sceneFor('clara'), 'tu me plais'); assert.ok(!flirt.court && !flirt.end && !flirt.deeds.includes('charm'), 'nobody is won over at first sight: ' + flirt.text);
-  assert.ok(ask(sceneFor(), 'au revoir').end);
+  assert.ok(ask(c, 'you stupid bastard').end && ask(c, 'you stupid bastard').deeds.some(d => d === 'insult' || d === 'rude'));
+  assert.ok(/not|n’t|later|sorry|apolog/i.test(ask(sceneFor('nyoman', { regard: -50 }), 'what are you doing?').text), 'no grudge');
+  const flirt = ask(sceneFor('clara'), 'I like you'); assert.ok(!flirt.court && !flirt.end && !flirt.deeds.includes('charm'), 'nobody is won over at first sight: ' + flirt.text);
+  assert.ok(ask(sceneFor(), 'goodbye').end);
   assert.match(opening(sceneFor('nyoman', { heard: { name: 'Noé', from: 'Ketut' } })), /Noé.*Ketut/);
-  assert.match(opening(sceneFor('nyoman', { regard: -60, rumour: ['tu as mal parlé à Ketut', ''] })), /mal parlé à Ketut/);
+  assert.match(opening(sceneFor('nyoman', { regard: -60, rumour: ['you were rude to Ketut', ''] })), /rude to Ketut/);
   for (const town of Object.values(TOWNS)) for (const id of Object.keys(town.souls)) for (const idea of ideas(sceneFor(id, {}, town))) { const r = ask(sceneFor(id, {}, town), idea); assert.ok(!/je ne te suis pas|pas compris/.test(r.text), `${id} does not understand “${idea}”`); }
   assert.ok(chatter(soulOf(souls.ayu), soulOf(souls.nengah), { sky: 'day', dice: seeded(1) }).every(([who, line]) => who < 2 && line.length > 3));
 });
@@ -1819,7 +1889,7 @@ test('trust is earned over several meetings, lost at once, told in town, and kep
   assert.ok(bonds.of('ayu').t <= 30, 'a friend for life in one meeting');
   assert.equal(bonds.touch('ayu', 'greet'), 0, 'the same kindness, again and again');
   for (let i = 0; i < 6; i++) { now += 700; bonds.meet('ayu'); bonds.touch('ayu', 'quest', 'Ayu'); }
-  assert.ok(BANDS[band(bonds.of('ayu').t)][1].startsWith('Amitié'));
+  assert.ok(BANDS[band(bonds.of('ayu').t)][1].includes('riendship'));
   const before = bonds.regard('made');
   bonds.touch('ketut', 'rude', 'Ketut');
   assert.ok(bonds.regard('made') < before && /Ketut/.test(bonds.rumour()[1]), 'the town does not hear of it');
@@ -1832,11 +1902,11 @@ test('trust is earned over several meetings, lost at once, told in town, and kep
 
 test('another engine may answer, late or not at all, and the town always does', async () => {
   const story = { town: TOWNS.Canggu, s: { x: 0, z: 0 }, heading: 0, stage: { extras: [{ x: 1, z: 1 }], walkers: [] }, gain: () => [], toast() {}, ui() {}, save() {}, quest: () => null, target: () => null, bonds: new Bonds(social()), talking: true, shown: [], render(_, d) { this.shown.push(d.text); } }, folk = new Folk(story), p = folk.nearest(0, 0, 3);
-  let given; folk.engine = { reply: turn => { given = turn; return { text: 'Réponse', deeds: ['chat'] }; } };
-  assert.equal(folk.say(p, 'bonjour').text, 'Réponse'); assert.ok(given.scene.soul && given.said === 'bonjour');
-  folk.engine = { reply: async () => ({ text: 'Plus tard' }) };
-  assert.ok(folk.say(p, 'bonjour').waiting); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(story.shown, ['Plus tard']);
-  for (const reply of [() => { throw new Error('no'); }, async () => { throw new Error('no'); }, () => null]) { folk.engine = { reply }; const r = folk.say(p, 'bonjour'); await new Promise(r => setTimeout(r, 5)); assert.ok((r.waiting ? story.shown.at(-1) : r.text).length > 3); }
+  let given; folk.engine = { reply: turn => { given = turn; return { text: 'An answer', deeds: ['chat'] }; } };
+  assert.equal(folk.say(p, 'hello').text, 'An answer'); assert.ok(given.scene.soul && given.said === 'hello');
+  folk.engine = { reply: async () => ({ text: 'Later' }) };
+  assert.ok(folk.say(p, 'hello').waiting); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(story.shown, ['Later']);
+  for (const reply of [() => { throw new Error('no'); }, async () => { throw new Error('no'); }, () => null]) { folk.engine = { reply }; const r = folk.say(p, 'hello'); await new Promise(r => setTimeout(r, 5)); assert.ok((r.waiting ? story.shown.at(-1) : r.text).length > 3); }
 });
 
 test('the microphone: one sentence, only once agreed, and words for every failure', async () => {
@@ -1847,11 +1917,11 @@ test('the microphone: one sentence, only once agreed, and words for every failur
   voice.agree('service'); assert.ok(voice.agreed('service') && voice.agreed('local') && !voice.agreed('pack'));
   const log = [], on = { part: t => log.push('~' + t), done: t => log.push(t), fail: t => log.push('!' + t), end: () => log.push('.') };
   assert.ok(voice.listen('service', on) && voice.listening && !voice.listen('service', on), 'two at once');
-  const ear = Ear.made[0]; assert.ok(ear.continuous === false && ear.lang === 'fr-FR');
-  ear.hear('bonjour', false); ear.hear('bonjour Ayu', true);
-  assert.deepEqual(log, ['~bonjour', '~bonjour Ayu', 'bonjour Ayu', '.']); assert.ok(!voice.listening);
-  log.length = 0; voice.listen('service', on); Ear.made[1].hear('à moitié', false); voice.stop();
-  assert.deepEqual(log, ['~à moitié', '.'], 'what is cut short is not sent'); assert.ok(Ear.made[1].aborted);
+  const ear = Ear.made[0]; assert.ok(ear.continuous === false && ear.lang === 'en-US');
+  ear.hear('hello', false); ear.hear('hello Ayu', true);
+  assert.deepEqual(log, ['~hello', '~hello Ayu', 'hello Ayu', '.']); assert.ok(!voice.listening);
+  log.length = 0; voice.listen('service', on); Ear.made[1].hear('half of', false); voice.stop();
+  assert.deepEqual(log, ['~half of', '.'], 'what is cut short is not sent'); assert.ok(Ear.made[1].aborted);
   for (const [error, words] of Object.entries(TROUBLE)) { log.length = 0; voice.listen('service', on); const e = Ear.made.at(-1); e.onerror({ error }); e.onend(); assert.deepEqual(log, ['!' + words, '.']); }
   voice.withdraw(); assert.ok(!voice.agreed('service'));
   class Local extends Ear { static async available({ processLocally }) { return processLocally ? 'available' : 'unavailable'; } processLocally = false; }
@@ -1976,6 +2046,42 @@ test('a street dog: one closed skin on its bones, feet that stay where they are 
   for (const posture of Object.keys(POSTURES)) { const b = new Body(0.7); for (let i = 0; i < 240; i++) b.pose({ x: 3, z: 4, heading: 2, posture, speed: 0 }, 1 / 60, flat); assert.ok([...b.bones].every(v => Number.isFinite(v) && Math.abs(v) < 3), posture); }
 });
 
+test('a macaque: one skin on its bones, five fingers, locks of hair, a tail that lies on the ground and hands that reach', async () => {
+  const [{ BONE, BONES, BUILDS, COAT, JOINTS, LOCK, REST: AT, macaqueMesh }, { Body, POSTURES, gaitOf }] = await Promise.all(['macaqueform', 'macaquemotion'].map(n => import(`../web/island/js/${n}.js`)));
+  for (const build of Object.keys(BUILDS)) for (const fine of [2, 3]) {
+    const m = macaqueMesh(build, fine), f = new Float32Array(m.vertices.buffer), b = m.vertices, used = new Set(), kinds = new Set(); let top = 0;
+    for (let i = 0; i < m.points; i++) { const at = i * 28 + 20; assert.ok([0, 1, 2].every(q => Number.isFinite(f[i * 7 + q]))); top = Math.max(top, f[i * 7 + 1]); kinds.add(b[i * 28 + 19]); for (let q = 0; q < 4; q++) if (b[at + 4 + q] > 60) { assert.ok(b[at + q] < BONES); used.add(b[at + q]); } assert.ok(Math.abs(b[at + 4] + b[at + 5] + b[at + 6] + b[at + 7] - 255) < 6); }
+    assert.ok(top > 0.45 && top < 0.58 && m.points < 65536 && m.count / 3 < 16000 && m.index.every(i => i < m.points), `${build} ${fine}: ${top}`);
+    assert.equal(used.size, BONES, 'every bone moves some of it: brow, lip, jaw, two joints to the fingers, a thumb, eight to the tail'); assert.equal(m.locks > 6000, fine === 2); assert.equal(kinds.has(LOCK), fine === 2); assert.equal(m.skin + m.locks, m.count, 'the locks come last');
+    // four fingers and a thumb: as many separate tips past the knuckles as there should be, on each limb
+    const tips = z => { const xs = []; for (let i = 0; i < m.points; i++) if (b[i * 28 + 19] === COAT && f[i * 7 + 1] < 0.02 && f[i * 7] > 0 && f[i * 7 + 2] > z && f[i * 7 + 2] < z + 0.02) xs.push(f[i * 7]); xs.sort((p, q) => p - q); return xs.filter((x, k) => !k || x - xs[k - 1] > 0.0008).length; }; assert.ok(tips(0.165) >= 4 && tips(-0.098) >= 4);
+  }
+  const flat = () => 0;
+  for (const v of [0.5, 0.75, 1.5, 3.6]) {
+    const b = new Body(0.3); let z = 0, last = null, slide = 0, held = 0; for (let i = 0; i < 300; i++) { z -= v / 60; b.pose({ x: 0, z, heading: 0, posture: 'walk', speed: v }, 1 / 60, flat); const now = b.feet.map(p => [p.x, p.z, p.lift]); if (i > 60) now.forEach((p, k) => { if (!p[2] && !last[k][2]) { held++; slide = Math.max(slide, Math.hypot(p[0] - last[k][0], p[1] - last[k][1])); } }); last = now; }
+    assert.ok(slide < 1e-4 && held > 100, `at ${v} m/s a hand slides ${slide}`);
+  }
+  assert.ok(gaitOf(3.6).run > 0.99 && gaitOf(0.7).run === 0);
+  const where = (b, bone) => b.shape[bone][1], live = (posture, seconds = 5, each) => { const b = new Body(0.7); for (let i = 0; i < seconds * 60; i++) { b.pose({ x: 3, z: 4, heading: 2, posture, speed: 0 }, 1 / 60, flat); if (i > 90) each?.(b); } return b; };
+  for (const posture of Object.keys(POSTURES)) { const b = live(posture); assert.ok([...b.bones].every(v => Number.isFinite(v) && Math.abs(v) < 2), posture); for (let i = 0; i < JOINTS; i++) assert.ok(where(b, BONE.tail + i)[1] > 0, `${posture}: the tail goes into the ground`); }
+  let least = 9; live('eat', 9, b => { const tip = where(b, BONE.limb[1] + 4); least = Math.min(least, Math.hypot(...tip.map((v, q) => v - b.mouth[q]))); }); assert.ok(least < 0.05, `the hand gets no nearer the mouth than ${(least * 100).toFixed(1)} cm`);
+  const calm = live('stand'), angry = live('threat'), lift = (b, bone, rest) => { const [H, at, r] = b.shape[BONE.head], p = [0, 1, 2].map(k => at[k] + H[k * 3] * (rest[0] - r[0]) + H[k * 3 + 1] * (rest[1] - r[1]) + H[k * 3 + 2] * (rest[2] - r[2])); return where(b, bone)[1] - p[1]; };
+  assert.ok(lift(angry, BONE.brow, AT.brow) > lift(calm, BONE.brow, AT.brow) + 0.003, 'the brows go up'); assert.ok(where(live('sit'), BONE.head)[1] > 0.3);
+});
+
+test('a troop of macaques: they groom, eat and stroll about home, stare back, and bound away from who runs', async () => {
+  const { Fauna } = await import('../web/island/js/animals.js'), { PACE: SPEED } = await import('../web/island/js/macaques.js'); let state = 11; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
+  try {
+    const s = { s: { x: 60, z: 60 }, open: (x, z) => Math.hypot(x - 3, z) > 0.8, land: () => true, w: { solid: (x, z) => Math.hypot(x - 3, z) < 0.6, ground: () => 0, sea: () => false }, sound: { play() {} } }, f = new Fauna(s, [{ kind: 'monkey', at: [0, 0], n: 8, r: 9 }]), P = f.apes.pack; f.apes.dice = dice;
+    assert.ok(P.length === 8 && f.items().length === 0 && f.items(true).length === 8, 'drawn as bodies, not as pictures'); assert.deepEqual([...new Set(P.map(a => a.build))].sort(), ['anak', 'betina', 'jantan']);
+    const seen = new Set(); let now = 0, pairs = 0;
+    const live = (seconds, each = () => {}) => { for (let i = 0; i < seconds * 30; i++) { now += 1000 / 30; const was = P.map(a => [a.x, a.z]); f.step(1 / 30, now); P.forEach((a, k) => { seen.add(a.act); assert.ok(Math.hypot(a.x - was[k][0], a.z - was[k][1]) < SPEED.bound / 30 + 0.01, 'no leaps'); assert.ok(!s.w.solid(a.x, a.z), 'inside something'); assert.ok(Math.hypot(a.x, a.z) < 20, 'gone from home'); if (a.act === 'pick') { pairs++; const d = Math.hypot(a.x - a.with.x, a.z - a.with.z); assert.ok(a.with.with === a && d < 0.85, `${d} m from the one it grooms`); } }); each(); } };
+    live(500); for (const act of ['sit', 'eat', 'pick', 'groomed', 'forage', 'stroll', 'itch', 'chase']) assert.ok(seen.has(act), `none was ever seen to ${act}`); assert.ok(pairs > 300);
+    const a = P[0]; a.nerve = 0; if (a.with) f.apes.part(a); f.apes.rest(a, 'sit', 30); a.goal = null; s.s.x = a.x + 1.5; s.s.z = a.z; live(1.2); assert.ok(['threat', 'flee'].includes(a.act), 'the male opens his mouth at who stands over him: ' + a.act);
+    f.apes.rest(a, 'sit', 30); s.running = true; const from = [a.x, a.z]; live(2.5, () => {}); assert.ok(Math.hypot(a.x - from[0], a.z - from[1]) > 1.5, 'it does not wait for who runs');
+  } finally { Math.random = chance; }
+});
+
 test('dogs lead their own lives: they sleep off the road, keep about home, make way, and come to a table', async () => {
   const { Fauna } = await import('../web/island/js/animals.js'), noise = [], wheels = [];
   let state = 5; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
@@ -2027,7 +2133,7 @@ test('the people of a street: each where their work is, off the road, the same o
   assert.ok(did.over.size >= 3 && walkers.every(p => p.over || p.speed > 1), 'people cross, and walk on at their own pace'); assert.ok(walkers.filter(about).length >= 6, `${walkers.filter(about).length} people about`);
   assert.ok(people.length > 5 && people.length < 20 && new Set(people.map(p => p.key)).size === people.length); for (const p of people) assert.ok(p.npc.tone.skin && Number.isFinite(p.at.heading) && (!p.home.seat || p.more.sits), p.key);
   const s = people.find(p => p.post.kind === 'seller'), told = L.step(0.05, 121000, you, s.key, true).find(p => p.key === s.key); assert.ok(told.state === 'talk' && told.more.gaze.x === you[0], 'they stop what they do and look at who speaks to them');
-  assert.ok(soulOf(s.base, s.seed, true).does && s.base.what.startsWith('la personne'));
+  assert.ok(soulOf(s.base, s.seed, true).does && /^(the person|the [a-z]+)/.test(s.base.what));
 });
 
 test('the bridges of Bali on foot: a street from bank to bank between low walls, nothing standing on it; the district views keep theirs', async () => {
@@ -2037,7 +2143,8 @@ test('the bridges of Bali on foot: a street from bank to bank between low walls,
   const make = (town, walk) => { const b = fs.readFileSync(new URL(`data/${town}.bin`, W)); return box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', JSON.parse(read(`data/${town}.json`)).pois, getLookProfile('denpasar', town), walk); };
   const at = (T, x, z) => { if (!T) return 0; const c = (v, n) => Math.max(0, Math.min(n - 1.001, v)), u = c((x - T.x0) / T.step, T.nx), v = c((z - T.z0) / T.step, T.nz), i = Math.floor(u), j = Math.floor(v), k = j * T.nx + i, s = u - i, t = v - j, h = T.heights; return (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) + (h[k + T.nx] * (1 - s) + h[k + T.nx + 1] * s) * t; };
   const plain = make('Canggu', false), geo = make('Canggu', true), sum = g => g.chunks.reduce((s, c) => s + c.indices.length, 0) - g.pick.ranges.reduce((s, n, i) => s + (i % 3 === 2 ? n : 0), 0);      // all but the houses
-  assert.ok(!('spans' in plain) && geo.spans.length >= 4 && sum(plain) > sum(geo), 'only the walk builds its own');
+  assert.ok(!('spans' in plain) && geo.spans.length >= 4, 'only the walk builds its own');
+  assert.ok(geo.pick.heights.length < plain.pick.heights.length && geo.pick.heights.length > plain.pick.heights.length * 0.88, 'on the walk no house stands in the middle of a street');
   const T = geo.terrain, ground = (x, z) => at(T, x, z), done = tidy(geo, ground, TOWNS.Canggu.area), A = TOWNS.Canggu.area, walls = geo.wares.parapet; assert.equal(done.streets.water, geo.spans.length);
   let seen = 0; for (const { points: p } of geo.spans) for (let i = 1; i < p.length; i++) {
     const [ax, az] = p[i - 1], [bx, bz] = p[i], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, x = (ax + bx) / 2, z = (az + bz) / 2; if (l < 6 || x < A.minX || x > A.maxX || z < A.minZ || z > A.maxZ) continue; seen++;
@@ -2169,15 +2276,15 @@ test('nobody walks on a river or a pond, but the streets cross them', () => {
 test('in every town one is told the way by name, and sent to eat where there is something to eat', () => {
   for (const town of Object.values(TOWNS)) {
     const told = shown(town, 'talk'), names = Object.fromEntries(told.map(p => [p.id, p.name])), folk = Object.keys(town.souls), ask = (c, said) => LOCAL.reply({ said, scene: c, history: [] });
-    const spot = k => { const p = told.find(q => q.id === k) || told.find(q => q.kind === k); return p ? { name: p.name, at: 'à 90 m', pin: { x: p.x, z: p.z, title: p.name } } : null; };
+    const spot = k => { const p = told.find(q => q.id === k) || told.find(q => q.kind === k); return p ? { name: p.name, at: '90 m away', pin: { x: p.x, z: p.z, title: p.name } } : null; };
     for (const p of told) for (const who of folk) {
-      const said = `Où est ${p.name} ?`, u = understand(said, {}, town.name, names); assert.ok(u.wants.includes('where') && (u.place === p.id || told.find(q => q.kind === u.place)?.kind === p.kind), `${town.id}: “${said}” is ${u.place}`);
+      const said = `Where is ${p.name}?`, u = understand(said, {}, town.name, names); assert.ok(u.wants.includes('where') && (u.place === p.id || told.find(q => q.kind === u.place)?.kind === p.kind), `${town.id}: “${said}” is ${u.place}`);
       const r = ask(sceneFor(who, { spot }, town), said); assert.ok(r.pin && r.text.length > 5, `${town.id}: ${who} does not know the way to ${p.name}`);
     }
     for (const who of folk) {
-      const r = ask(sceneFor(who, { spot }, town), 'J’ai faim'), feeds = town.sayings.feeds;
+      const r = ask(sceneFor(who, { spot }, town), 'I’m hungry'), feeds = town.sayings.feeds;
       assert.ok(r.text.length > 5 && !/undefined|null/.test(r.text), r.text);
-      if (feeds === who) assert.ok(r.shop, `${who} has something to sell`); else if (town.eats && town.stores[town.eats].keeper === who) assert.match(r.text, /assieds/i, `${town.id}: ${who} has tables`); else if (feeds) assert.ok(r.pin?.title === feeds || told.some(p => p.name === r.pin?.title), `${town.id}: ${who} sends one nowhere: ${r.text}`);
+      if (feeds === who) assert.ok(r.shop, `${who} has something to sell`); else if (town.eats && town.stores[town.eats].keeper === who) assert.match(r.text, /sit down/i, `${town.id}: ${who} has tables`); else if (feeds) assert.ok(r.pin?.title === feeds || told.some(p => p.name === r.pin?.title), `${town.id}: ${who} sends one nowhere: ${r.text}`);
     }
   }
 });
@@ -2310,7 +2417,7 @@ test('at put.in one sits where there is something to put a plate on, orders from
   // Arik names his people, once
   const { story, lives } = townsfolk([113, -110], { town: 'Biaung', sky: 'golden' }), said = []; story.toast = t => said.push(t); story.npc = id => town.npcs.find(n => n.id === id); assert.ok(lives.regulars.length === town.regulars.length);
   const arik = { ...story.npc('arik'), key: 'arik' }, folk = story.folk, elsa = lives.find('elsa'), seen = () => folk.named(folk.person({ ...elsa, key: 'elsa', x: elsa.b.x, z: elsa.b.z }));
-  const c = folk.scene(arik); assert.ok(!story.bonds.known('elsa') || !story.bonds.of('elsa').met); folk.meet(c); assert.equal(said.length, 1); assert.match(said[0], /^Arik te présente Olin, Oka, Redo, Noé, Elsa, Tomas, Marijeanne, Pakde et Pak Mangku\.$/); assert.ok(story.bonds.of('elsa').met && story.bonds.of('noe').met); folk.meet(c); assert.equal(said.length, 1, 'once is enough');
+  const c = folk.scene(arik); assert.ok(!story.bonds.known('elsa') || !story.bonds.of('elsa').met); folk.meet(c); assert.equal(said.length, 1); assert.match(said[0], /^Arik introduces Olin, Oka, Redo, Noé, Elsa, Tomas, Marijeanne, Pakde and Pak Mangku\.$/); assert.ok(story.bonds.of('elsa').met && story.bonds.of('noe').met); folk.meet(c); assert.equal(said.length, 1, 'once is enough');
 });
 
 test('what a town sets out along a line: in turn, a little uneven, the same each time; and what it has not is not there', () => {
@@ -2383,7 +2490,7 @@ test('for hire: the price is told, paid once and to the one who hires out; the s
     d.riding = d.moment = null; d.board(v); assert.equal(eco.balance, 200000 - hire, 'paid twice');
     const kept = JSON.parse(JSON.stringify(d.dump())); assert.deepEqual(kept.paid, [id]); assert.equal((await fleet({ saved: kept })).d.fee(v), 0); assert.equal(s.s.fleet, null);
   }
-  const [id] = hired[0], poor = await fleet({ rupiah: 1000 }); poor.d.board(poor.d.fleet.get(id)); assert.ok(!poor.d.riding && poor.eco.balance === 1000 && /Il te manque/.test(poor.told[0]));
+  const [id] = hired[0], poor = await fleet({ rupiah: 1000 }); poor.d.board(poor.d.fleet.get(id)); assert.ok(!poor.d.riding && poor.eco.balance === 1000 && /You are Rp.* short/.test(poor.told[0]));
   const odd = await fleet({ saved: { on: null, at: {}, paid: ['scooter1', 'nothing', 7] } }); assert.equal(odd.d.paid.size, 0, 'only what is for hire'); assert.equal(odd.d.dump(), null); odd.d.paid.add(id); odd.d.reset(); assert.equal(odd.d.paid.size, 0);
 });
 
@@ -2397,7 +2504,7 @@ test('a kayak: on the water, never up the beach nor through a groyne, at the pac
 });
 
 test('nobody is somebody else in other clothes: the strangers of a town are adults, each their own, always the same', () => {
-  const nation = /austral|améric|russe|chinois|japon|coré|franç|allemand|anglais|indien|javanais|blanc|noir[e]? /i, kinds = new Set(), HEX = /^#[0-9a-f]{6}$/, apart = (a, b) => [Math.abs(a.tall - b.tall) > 0.012, Math.abs(a.shape.fat - b.shape.fat) > 0.15, Math.abs(a.shape.muscle - b.shape.muscle) > 0.15, a.body !== b.body, a.visitor !== b.visitor, a.hair !== b.hair, a.hairColor !== b.hairColor, a.skinHex !== b.skinHex, Math.abs(a.traits.age - b.traits.age) > 0.08, a.topKind !== b.topKind, a.top !== b.top, a.bottomKind !== b.bottomKind, a.bottom !== b.bottom, a.gear !== b.gear, a.manner.rest !== b.manner.rest].filter(Boolean).length;
+  const nation = /austral|americ|russian|chinese|japan|korea|french|german|english|indian|javanese|\bwhite |\bblack /i, kinds = new Set(), HEX = /^#[0-9a-f]{6}$/, apart = (a, b) => [Math.abs(a.tall - b.tall) > 0.012, Math.abs(a.shape.fat - b.shape.fat) > 0.15, Math.abs(a.shape.muscle - b.shape.muscle) > 0.15, a.body !== b.body, a.visitor !== b.visitor, a.hair !== b.hair, a.hairColor !== b.hairColor, a.skinHex !== b.skinHex, Math.abs(a.traits.age - b.traits.age) > 0.08, a.topKind !== b.topKind, a.top !== b.top, a.bottomKind !== b.bottomKind, a.bottom !== b.bottom, a.gear !== b.gear, a.manner.rest !== b.manner.rest].filter(Boolean).length;
   for (const k of KIN) { assert.ok(k.age[0] >= 21 && k.who.length === 2 && k.does.length > 1 && k.him.length && k.her.length, k.id); assert.ok(![...k.who, ...k.does.flat()].some(w => nation.test(w)), `${k.id}: people are what they do, not where they are from`); assert.ok(k.does.every(([, , like]) => SUBJECTS.includes(like)), k.id); }
   for (const town of Object.values(TOWNS)) {
     const { all } = new Population(town), again = new Population(town).all; assert.deepEqual(all, again); assert.equal(all.length, 50);
@@ -2429,7 +2536,7 @@ test('the shade at one’s feet lies on the ground as it slopes: its depth is wo
 });
 
 test('people name a place by other words than its sign, are where they are said to be, and wear what is theirs', () => {
-  for (const town of Object.values(TOWNS)) { const told = shown(town, 'talk'), names = Object.fromEntries(told.map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])); for (const p of told) for (const word of p.called || []) assert.equal(understand(`Où est ${word} ?`, {}, town.name, names).place, p.id, `${town.id}: ${word}`); }
+  for (const town of Object.values(TOWNS)) { const told = shown(town, 'talk'), names = Object.fromEntries(told.map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])); for (const p of told) for (const word of p.called || []) assert.equal(understand(`Where is ${word}?`, {}, town.name, names).place, p.id, `${town.id}: ${word}`); }
   const { lives } = townsfolk([40, -1270], { town: 'Sanur', sky: 'golden' }), life = TOWNS.Sanur.scene.life, stall = life.haunts.warung, beach = life.haunts.plage; assert.ok(stall && beach);
   const p = lives.regulars[0]; Object.assign(p, { mode: 'do', act: 'idle', spot: null, talk: null }); Object.assign(p.b, { x: stall.x, z: stall.z }); assert.equal(lives.whereabouts(p).place, stall.name, 'at the stall, not on the beach it stands by');
   const inside = Object.values(life.haunts).filter(h => Math.hypot(h.x - p.b.x, h.z - p.b.z) < h.r); assert.ok(inside.every(h => h.r >= stall.r)); p.b.x += 5000; assert.equal(lives.whereabouts(p).place, null);
@@ -2623,7 +2730,7 @@ test('every errand asks for something hands know how to do, with a thing they kn
 
 test('one may always step away from somebody, never into them; walled in, one is let out', () => {
   const n = { x: 0, z: 0 }, story = { s: { x: 0.8, z: 0 }, crowd: [n], open: () => true, roam: AFOOT }, free = (x, z) => Story.prototype.free.call(story, x, z);
-  assert.ok(free(0.83, 0) && free(0.8, 0.05), 'away, and round'); assert.ok(!free(0.75, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(0.85, 0));
+  assert.ok(free(0.75, 0), 'near, as one passes in a street'); story.s.x = 0.4; assert.ok(free(0.43, 0) && free(0.4, 0.05), 'away, and round'); assert.ok(!free(0.36, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(CORE - 0.02, 0));
   // a nook half a metre wide with somebody standing in the way out of it
   const wall = (x, z) => Math.abs(z) > 0.3 && Math.abs(x) < 3 || x > 1.4 && x < 3 && Math.abs(z) < 4, me = { s: { x: 0.95, z: 0 }, crowd: [n], heading: 0, phase: 0, playerTone: {}, stuck: 2, open: (x, z) => !wall(x, z), roam: { ...AFOOT, passes: (x, z) => !wall(x, z) }, roams: x => x < -1 || x > 3, wayOut: () => assert.fail('no need to be carried off') };
   for (const f of ['free', 'leads', 'squeeze']) me[f] = Story.prototype[f]; assert.ok(!me.leads(0.95, 0) && me.leads(-3.4, 0)); let k = 0; for (me.squeeze(1 / 60); me.exit && k < 600; k++) me.squeeze(1 / 60); assert.ok(k > 10 && k < 400 && me.leads(me.s.x, me.s.z) && !wall(me.s.x, me.s.z), `${k}: ${me.s.x}, ${me.s.z}`);
@@ -2718,6 +2825,21 @@ test('a driver sees who is in the road round the bend, and not who stands beside
   }
 });
 
+test('a driver holds the middle of the lane, steers for a point ahead and takes a corner as one arc: no twitching, whatever the frame rate', async () => {
+  for (const kind of ['car', 'scooter']) for (const fps of [20, 60]) {
+    const T = await roads([[4, [-140, 0], [-60, 0], [0, 0]], [4, [0, 0], [0, 140]]]), v = T.add(kind, 0, 30, 1, 8); v.next = { path: T.paths[1], i: 0, dir: 1 }; T.mind(); let was = null, sign = 0, flips = 0, off = 0, slowest = 9, tight = 0;
+    for (let k = 0; k < fps * 24 && v.pz < 90; k++) {
+      T.step(1 / fps); const h = Math.atan2(v.hx, -v.hz); if (was) {
+        const rate = Math.atan2(Math.sin(h - was.h), Math.cos(h - was.h)) * fps, gone = Math.hypot(v.px - was.x, v.pz - was.z) * fps; if (Math.abs(rate) > 0.05) { if (sign && Math.sign(rate) !== sign) flips++; sign = Math.sign(rate); }
+        if (gone > 0.5) { const slip = Math.atan2((v.px - was.x) * -v.hz + (v.pz - was.z) * v.hx, (v.px - was.x) * v.hx + (v.pz - was.z) * v.hz); assert.ok(Math.abs(slip) < 0.32, `${kind} slides sideways by ${slip.toFixed(2)} rad`); tight = Math.max(tight, Math.abs(rate) / gone); }
+      }
+      was = { x: v.px, z: v.pz, h }; if (v.px < -14) off = Math.max(off, Math.abs(v.pz - v.off)); if (Math.abs(v.px) < 6 && Math.abs(v.pz) < 8) slowest = Math.min(slowest, v.speed);
+    }
+    assert.ok(v.pz > 60 && Math.abs(v.hx) < 0.05 && v.hz > 0.99, `${kind} at ${fps}: round the corner and straight again, at ${v.px.toFixed(1)}, ${v.pz.toFixed(1)}`);
+    assert.ok(off < 0.5 && flips <= 2 && slowest < 5 && tight < 0.75, `${kind} at ${fps}: ${off.toFixed(2)} m off its line, ${flips} changes of hand, ${slowest.toFixed(1)} m/s in the corner, radius ${(1 / tight).toFixed(1)} m`);
+  }
+});
+
 test('what stands in the road is passed on the free side, and nobody drives into someone who walks there', async () => {
   const T = await roads([[4, [-150, 0], [150, 0]]]), car = T.add('car', 0, 60, 1, 7), left = { x: 0, z: -2.4, hx: 1, hz: 0, l: 2.25, w: 0.92, v: 0 }; T.mind({ fleet: () => [left] }); let near = 9, side = 0; const own = car.off ?? 0;
   for (let k = 0; k < 60 * 26; k++) { T.step(1 / 60); const m = { x: car.px, z: car.pz, hx: car.hx, hz: car.hz, l: 2.25, w: 0.92 }; assert.ok(!meet(m, left), `into it at ${car.px.toFixed(1)}`); side = Math.max(side, Math.abs(car.swerve || 0)); near = Math.min(near, Math.hypot(car.px, car.pz + 2.4)); }
@@ -2750,7 +2872,7 @@ test('a vehicle on the road and the visitor: a shock by its weight and speed, on
   try {
     const slow = make(0.7); run(slow, 4); assert.ok(slow.body.s.health === 100 && !slow.accident.now, 'one that creeps only pushes');
     const st = make(7); run(st, 0.3); const n = st.accident.now; assert.ok(n?.level >= 2 && st.drunk.down && st.caught !== false && st.accident.held && !st.keys.size && !st.speed, 'down, and nothing held on to'); const left = st.body.s.health; assert.ok(left < 95 && left > 60); assert.ok(st.b.item.speed < 3 && st.b.item.wait > 6, 'it brakes and waits'); assert.ok(st.s.z < -0.1, 'thrown the way it was going');
-    st.b.item.speed = 7; st.b.z = st.s.z + 3; run(st, 2); assert.equal(st.body.s.health, left, 'never struck again on the ground'); assert.ok(st.accident.voice()?.text, 'the driver says something'); run(st, 6); assert.ok(!st.accident.held && !st.drunk.down && st.gl.pall === 0 && st.drunk.s.hurt > 0); assert.ok(st.log.some(t => t.startsWith('Debout')));
+    st.b.item.speed = 7; st.b.z = st.s.z + 3; run(st, 2); assert.equal(st.body.s.health, left, 'never struck again on the ground'); assert.ok(st.accident.voice()?.text, 'the driver says something'); run(st, 6); assert.ok(!st.accident.held && !st.drunk.down && st.gl.pall === 0 && st.drunk.s.hurt > 0); assert.ok(st.log.some(t => t.startsWith('Back on your feet')));
     const carried = make(7); for (let i = 0; i < 60; i++) { carried.s.x += 0.5; carried.b.x = carried.s.x; carried.now += 1000 / 60; carried.b.z = 0.9; carried.accident.step(1 / 60); } assert.ok(!carried.accident.count, 'taken along at thirty metres a second by something else than their feet, nobody is struck');
     const off = make(7, { free: () => false }); run(off, 8); assert.ok(off.s.x > 2.5, 'never left where one could not stand'); const spent = make(8); spent.body.s.health = 9; run(spent, 8); assert.ok(spent.log.includes('collapse'), 'without strength one is looked after');
     const parked = make(0); parked.b.item.cruise = 0; run(parked, 2); assert.equal(parked.body.s.health, 100); const calm = make(9); calm.drunk.calm = true; run(calm, 1); assert.equal(calm.gl.pall, 0, 'fewer effects: the colour stays'); const badly = make(9); run(badly, 1); assert.ok(badly.accident.now.level === 3 && badly.gl.pall > 0.6 && badly.gl.pall < 0.9);
@@ -2808,7 +2930,7 @@ const { DANCES, QUARREL, beat } = await import('../web/island/js/moves.js'), { T
 function two(calm, { soul = {}, old = false, seed = 7 } = {}) {
   const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647, n = { id: 'budi', name: 'Budi', x: 0, z: -1.2, heading: Math.PI, tone: {} }, told = [], deeds = [];
   const story = { s: { x: 0, z: 0 }, heading: 0, now: 0, cam: { yaw: 0 }, crowd: [n], near: n, other: null, town: { id: 'T' }, sky: 'day', open: () => true, free: () => true, toast: t => told.push(t), sound: { play() {} }, lives: { people: [], stir() {} }, bonds: { touch: (id, d) => deeds.push(d), regard: () => 0 }, bazaar: { fine: () => 'Rp 150 000' },
-    drunk: { held: false, fall() { this.held = true; } }, body: { lost: 0, hurt(v) { this.lost += v; } }, shoved(x, z) { this.s.x += x; this.s.z += z; }, folk: { aged: () => old, person: p => ({ id: p.id, soul: { name: 'Budi', job: 'maçon', temper: { calm, warm: 0.6, busy: 0.2, curious: 0.5 }, ...soul }, live: null, npc: p }) } };
+    drunk: { held: false, fall() { this.held = true; } }, body: { lost: 0, hurt(v) { this.lost += v; } }, shoved(x, z) { this.s.x += x; this.s.z += z; }, folk: { aged: () => old, person: p => ({ id: p.id, soul: { name: 'Budi', job: 'mason', temper: { calm, warm: 0.6, busy: 0.2, curious: 0.5 }, ...soul }, live: null, npc: p }) } };
   story.watch = new Watch(story); const T = story.together = new Together(story, dice);
   const run = (seconds, each = () => {}) => { const modes = []; for (let k = 0; k < seconds * 30; k++) { story.now += 1000 / 30; T.step(1 / 30); story.watch.step(1 / 30); each(k / 30); const m = T.scuffle.now?.mode || (T.dancing ? 'dance' : '-'); if (modes.at(-1) !== m) modes.push(m); } return modes; };
   return { story, n, T, told, deeds, run };
@@ -2829,26 +2951,26 @@ test('a shove gets a word and not the pecalang; a blow does; and most people do 
 });
 
 test('a fight has blows both ways, an end, and nobody is struck on the ground', () => {
-  let hurt = 0, ends = 0; for (let i = 1; i <= 12; i++) { const w = two(0.05, { seed: i * 31 }); w.T.go(w.n, 'strike'); let last = 0, blows = 0; const seen = w.run(40, t => { if (w.T.verb() === 'Frapper' && t - last > 0.8) { last = t; w.T.main(); } if (w.T.scuffle.now?.mode === 'lies') { const a = w.T.scuffle.now.anger; w.T.scuffle.act('cross'); blows += a - w.T.scuffle.now.anger; } }); hurt += w.story.body.lost; ends += !w.T.scuffle.now; assert.ok(seen.includes('fight')); assert.equal(blows, 0); assert.ok(w.story.watch.level < 5); }
+  let hurt = 0, ends = 0; for (let i = 1; i <= 12; i++) { const w = two(0.05, { seed: i * 31 }); w.T.go(w.n, 'strike'); let last = 0, blows = 0; const seen = w.run(40, t => { if (w.T.verb() === 'Punch' && t - last > 0.8) { last = t; w.T.main(); } if (w.T.scuffle.now?.mode === 'lies') { const a = w.T.scuffle.now.anger; w.T.scuffle.act('cross'); blows += a - w.T.scuffle.now.anger; } }); hurt += w.story.body.lost; ends += !w.T.scuffle.now; assert.ok(seen.includes('fight')); assert.equal(blows, 0); assert.ok(w.story.watch.level < 5); }
   assert.ok(hurt / 12 > 5 && hurt / 12 < 60, 'costs something: ' + hurt / 12); assert.equal(ends, 12);
-  const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.5); assert.equal(w.T.verb(), 'Frapper'); w.T.press('KeyF'); w.run(4); assert.equal(w.story.body.lost, 0, 'behind one’s arms nothing lands'); w.T.press('KeyF', false); w.T.enough(); w.run(3); assert.equal(w.T.scuffle.now, null, 'one may always stop');
+  const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.5); assert.equal(w.T.verb(), 'Punch'); w.T.press('KeyF'); w.run(4); assert.equal(w.story.body.lost, 0, 'behind one’s arms nothing lands'); w.T.press('KeyF', false); w.T.enough(); w.run(3); assert.equal(w.T.scuffle.now, null, 'one may always stop');
 });
 
 test('five kulkul bring two pecalang who part people, and only then is one fined', () => {
   const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.2); w.story.watch.raise(5, 'fight');
-  assert.ok(w.T.scuffle.guards, 'they are on their way'); assert.ok(!w.told.some(t => /séparent/.test(t))); assert.equal(w.T.cast([[]]).length, 2);
-  w.run(9); assert.ok(w.told.some(t => /séparent/.test(t))); assert.ok(!w.T.scuffle.on); w.run(20); assert.equal(w.T.scuffle.guards, null, 'and they leave');
+  assert.ok(w.T.scuffle.guards, 'they are on their way'); assert.ok(!w.told.some(t => /pull you apart/.test(t))); assert.equal(w.T.cast([[]]).length, 2);
+  w.run(9); assert.ok(w.told.some(t => /pull you apart/.test(t))); assert.ok(!w.T.scuffle.on); w.run(20); assert.equal(w.T.scuffle.guards, null, 'and they leave');
 });
 
 test('nobody lays a hand on the elders, those at prayer or those met under their real first name', async () => {
   for (const o of [{ soul: { real: true } }, { old: true }]) { const w = two(0.5, o), ids = w.T.menu().map(m => m.id); assert.ok(!ids.includes('shove') && !ids.includes('strike') && ids.includes('invite')); }
-  assert.ok(spared({ soul: { job: 'Prêtre du village' } })); assert.ok(spared({ soul: { young: true } })); assert.ok(two(0.5).T.menu().some(m => m.id === 'strike'));
+  assert.ok(spared({ soul: { job: 'village priest' } })); assert.ok(spared({ soul: { young: true } })); assert.ok(two(0.5).T.menu().some(m => m.id === 'strike'));
   const { neighbours, regulars } = JSON.parse(fs.readFileSync(new URL('../web/island/data/cities/biaung/people.json', import.meta.url))); const real = [...neighbours.filter(n => n.soul.real), ...regulars.filter(r => r.real)].map(p => p.name);
   for (const name of ['Arik', 'Olin', 'Oka', 'Redo', 'Noé', 'Elsa', 'Tomas', 'Marijeanne', 'Pakde', 'Pak Mangku']) assert.ok(real.includes(name), name);
 });
 
 test('one dances with whoever says yes, and they go back to what they did', () => {
-  const w = two(0.6); w.T.invite(w.n, true); w.run(2); assert.equal(w.T.dancing.with.pose.state, 'dance'); assert.equal(w.T.body(false).state, 'dance'); assert.equal(w.T.body(true), null, 'walking off one walks'); assert.equal(w.T.verb(), 'Arrêter de danser');
+  const w = two(0.6); w.T.invite(w.n, true); w.run(2); assert.equal(w.T.dancing.with.pose.state, 'dance'); assert.equal(w.T.body(false).state, 'dance'); assert.equal(w.T.body(true), null, 'walking off one walks'); assert.equal(w.T.verb(), 'Stop dancing');
   const d = Math.hypot(w.T.partner.x - w.story.s.x, w.T.partner.z - w.story.s.z); assert.ok(d > 0.5 && d < 1, 'close: ' + d); w.T.enough(); w.run(8); assert.equal(w.T.partner, null); assert.equal(w.T.leaving.length, 0);
   assert.ok(!willing({ soul: { temper: { warm: 1 } }, id: 'x', regard: 50, busy: true })); assert.ok(willing({ soul: { temper: { warm: 1 } }, id: 'x', regard: 50 }));
 });
@@ -2863,9 +2985,51 @@ test('courting: a no stays a no, trust comes first, and it is always the same fo
 
 test('a step in a quarrel goes past whoever stands by, or round them, and never into a wall', () => {
   const at = (crowd, wall = () => false) => { const s = Object.create(Story.prototype); Object.defineProperty(s, 'crowd', { value: crowd }); return Object.assign(s, { s: { x: 0, z: 0 }, w: { redraw() {} }, roam: { passes: (x, z) => !wall(x, z) } }); };
-  const beside = at([{ x: 0.7, z: 0.3 }]); assert.ok(!beside.free(0.1, 0), 'on a walk one keeps one’s distance'); for (let i = 0; i < 8; i++) beside.shoved(0.1, 0); assert.ok(beside.s.x > 0.6, 'past them: ' + beside.s.x);
+  const beside = at([{ x: 0.45, z: 0.2 }]); assert.ok(!beside.free(0.12, 0), 'on a walk one does not go through people'); for (let i = 0; i < 8; i++) beside.shoved(0.1, 0); assert.ok(beside.s.x > 0.6, 'past them: ' + beside.s.x);
   const before = at([{ x: 0.6, z: 0 }]); for (let i = 0; i < 14; i++) before.shoved(0.1, 0); assert.ok(before.s.x > 0.7 && Math.abs(before.s.z) > 0.2, 'round them: ' + [before.s.x, before.s.z]);
   const shut = at([], x => x > 0.35); for (let i = 0; i < 14; i++) shut.shoved(0.1, 0); assert.ok(shut.s.x <= 0.35, 'not into a wall');
+});
+
+// ------------------------------------------------------------------------------------------------ bodies and wheels
+
+test('nobody passes through anybody: bodies that meet part softly, whoever cannot move stays, and an empty place takes one back', () => {
+  const one = (n, x, z, more) => ({ n, x, z, r: GIRTH.person, w: 1, y: 0, ...more }), run = (list, s, each = () => {}) => { let least = Infinity, jump = 0; for (let t = 0; t < s; t += 1 / 60) { each(1 / 60); part(list, 1 / 60); for (const b of list) { b.x += b.px; b.z += b.pz; jump = Math.max(jump, Math.hypot(b.px, b.pz)); } for (const a of list) for (const b of list) if (a.n < b.n) least = Math.min(least, Math.hypot(a.x - b.x, a.z - b.z)); } return { least, jump }; };
+  // two who walk straight at each other: they go round, and both get there
+  const a = one(0, -2, 0, { go: true }), b = one(1, 2, 0, { go: true }), { least } = run([a, b], 4, dt => { a.x += 1.3 * dt; b.x -= 1.3 * dt; }); assert.ok(least > GIRTH.person * 1.2, `${least} m between them`); assert.ok(a.x > 2 && b.x < -2 && Math.abs(a.z) < 1, `${a.x}, ${b.x}`);
+  // a crowd in one spot opens up; somebody seated does not move
+  const seat = one(0, 0, 0, { w: 0 }), crowd = [seat, ...Array.from({ length: 14 }, (_, i) => one(i + 1, Math.sin(i) * 0.3, Math.cos(i * 1.7) * 0.3))]; run(crowd, 3); assert.ok(seat.x === 0 && seat.z === 0);
+  for (const p of crowd) for (const q of crowd) if (p.n < q.n) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > GIRTH.person * 2 - 0.04, 'still in one another');
+  // on a bridge over the lane, or arm in arm: not in each other's way
+  const up = one(0, 0, 0, { y: 3 }), down = one(1, 0.1, 0); run([up, down], 1); assert.ok(down.x === 0.1); const l = one(0, 0, 0), m = one(1, 0.3, 0, { with: l }); run([l, m], 1); assert.ok(m.x === 0.3);
+});
+
+/// Bodies in an open place: `people` as the crew draws them, the visitor first.
+function bodied(people, more = {}) {
+  const s = { s: { x: people[0].x, z: people[0].z }, now: 1000, open: () => true, slide(dx, dz) { this.s.x += dx; this.s.z += dz; }, fauna: { can: () => true }, ...more }, b = new Bodies(s), dt = 1 / 60;
+  const tick = (move = () => {}, animals = []) => { s.now += dt * 1000; for (const p of people) { p.x = p.px ?? p.x; p.z = p.pz ?? p.z; } people[0].x = s.s.x; people[0].z = s.s.z; move(dt); for (const p of people) { p.px = p.x; p.pz = p.z; p.state = 'idle'; } b.step(dt, people, animals); return b; };
+  return { s, b, tick, dt };
+}
+
+test('the visitor meets people, dogs and wheels: solid, never stuck; a scooter that comes slowly is stepped away from, a fast one hurts, and a real person never falls', () => {
+  const you = { x: 0, z: 0 }, ayu = { x: 0.2, z: 0, npc: { id: 'ayu' } }, w = bodied([you, ayu]); for (let i = 0; i < 90; i++) w.tick(); assert.ok(Math.hypot(w.s.s.x - (ayu.px + w.b.shift('ayu')[0]), w.s.s.z - (ayu.pz + w.b.shift('ayu')[1])) > 0.5, 'they stand in each other');
+  assert.ok(w.b.blocks(w.s.s.x * 0 + ayu.x, ayu.z, w.s.s.x, w.s.s.z), 'into somebody'); const dx = w.s.s.x - ayu.x, dz = w.s.s.z - ayu.z; assert.ok(!w.b.blocks(w.s.s.x + dx, w.s.s.z + dz, w.s.s.x, w.s.s.z), 'away from them');
+  const dog = { kind: 'dog', x: 5, z: 0, heading: 0 }, tail = { kind: 'dog', x: 5.1, z: 0, act: 'sleep', heading: 0 }, d = bodied([{ x: 4.95, z: 0.05 }]); for (let i = 0; i < 90; i++) d.tick(() => {}, [dog, tail]); assert.ok(tail.x === 5.1 && Math.hypot(dog.x - tail.x, dog.z - tail.z) > GIRTH.dog * 1.7, 'a dog in a dog');
+  // a scooter from the south towards somebody
+  const hit = (v, person, seconds = 3) => { const st = bodied([{ x: 30, z: 0 }, person]); let z = 9, worst = 0; for (let i = 0; i < seconds * 60; i++) { st.tick(); const z0 = z; z -= v / 60; worst = Math.max(worst, st.b.meet(boxOf(0, z, 0, footing(machine('scooter', 0, 0, 0)), v, WEIGHT.scooter), 0, z0, 1 / 60)?.level || 0); } return { worst, ...st }; };
+  assert.equal(hit(3, { x: 0.1, z: 0, npc: { id: 'a' } }).worst, 0, 'one steps aside in time'); assert.equal(hit(11, { x: 0.1, z: -9, heading: Math.PI, npc: { id: 'a' } }).worst, 0, 'one sees it come'); const seated = { x: 0.1, z: 0, seat: {}, npc: { id: 'b' } }; assert.ok(hit(10, seated).worst === 1, 'held: only shaken');
+  const fast = hit(13, { x: 0.05, z: 0, npc: { id: 'c' } }, 1.1); assert.ok(fast.worst >= 2 && fast.b.lying(...['x', 'z'].map((k, i) => fast.b.list.find(b => b.id === 'c')[k])), `level ${fast.worst}`); assert.ok(/[A-Za-z]/.test(fast.b.said.text));
+  assert.ok(hit(13, { x: 0.05, z: 0, npc: { id: 'd', real: true } }, 1.1).worst <= 1, 'a real person never falls');
+});
+
+test('what stops wheels is something one sees: outlines and things between the hubs and the roof, not a slab, a canopy or a box round a yard', () => {
+  const ring = [[0, 0], [10, 0], [10, 6], [0, 6]], yard = [[20, 0], [40, 0], [40, 20], [20, 20]], hut = [[60, 0], [66, 0], [66, 6], [60, 6]], rings = [ring, yard, hut, ring.map(([x, z]) => [100 - x, z])], coords = rings.flat(2), starts = [0, 4, 8, 12, 16];
+  const things = [{ x: 0, z: 30, ux: 1, uz: 0, hw: 1, hd: 1, y: 0, top: SILL - 0.04 }, { x: 10, z: 30, ux: 1, uz: 0, hw: 1, hd: 1, y: ROOF + 0.1, top: 1 }, { x: 20, z: 30, ux: 1, uz: 0, hw: 1, hd: 1, y: 0, top: 1 }, { x: 30, z: 30, r: 0.2, y: 0, top: 4 }, { x: 40, z: 30, r: 2, y: 0, top: 4, leaves: true }];
+  const story = { w: { ground: () => 0, streets: { pick: { heights: [4, 0, 4, 4], bases: [0, 0, 3, 0], starts, coords } }, eachRing: (x, z, r, visit) => rings.forEach((_, i) => visit(coords, starts[i], starts[i + 1], i)) }, obstacles: { near: (x, z) => things.filter(o => Math.hypot(o.x - x, o.z - z) < 16) } };
+  const W = new Wheels(story, { rolling: [], fleet: new Map(), lots: [], riding: null }), half = [0.92, 0.25], at = (x, z, h = 0) => W.hits(x, z, h, half).map(c => c.what);
+  assert.ok(at(5, 0.4).includes('house') && at(95, 0.4).includes('house')); assert.deepEqual(at(5, -1.2), []); assert.deepEqual(at(20.1, 8), [], 'the edge of a yard'); assert.deepEqual(at(60, 3), [], 'under a hut on stilts');
+  assert.deepEqual([at(0, 30), at(10, 30), at(40, 30)], [[], [], []], 'a slab, a canopy, a crown'); assert.ok(at(20, 28.5).includes('thing') && at(30, 29.2).includes('thing'));
+  for (const c of W.hits(5, 0.4, 0, half)) assert.ok(c.nz < -0.9 && c.deep < 2, 'one comes out on the side of the street');
+  assert.ok(W.outlines(5, 0).some(([what, line]) => what === 'house' && line.length === 5));
 });
 
 // ------------------------------------------------------------------------------------------------ the whole island
@@ -3081,7 +3245,7 @@ test('what a town says of its street scenes is checked, and the quiet towns stay
 test('the words of the street: each said by somebody who is there, short, and naming no real person, brand or country', async () => {
   const lines = []; const walk = (v, n = 9) => { if (typeof v === 'string') lines.push(v); else if (Array.isArray(v)) { if (typeof v[0] === 'number' && typeof v[1] === 'string') { assert.ok(v[0] < n, v[1]); lines.push(v[1]); } else v.forEach(q => walk(q, n)); } else if (v && typeof v === 'object') Object.entries(v).forEach(([k, q]) => { if (k !== 'cast' && k !== 'id') walk(q, v.cast?.length || n); }); };
   for (const [k, v] of Object.entries(said)) walk(v); assert.ok(lines.length > 80, `${lines.length}`);
-  for (const text of lines) { assert.ok(text.length <= 105, text); assert.ok(!/bintang|australi|russ|allemand|anglais|américain|instagram|tiktok|gojek|grab\b/i.test(text), text); }
+  for (const text of lines) { assert.ok(text.length <= 105, text); assert.ok(!/bintang|australi|russia|german|english|american|instagram|tiktok|gojek|\bgrab (bike|car)/i.test(text), text); }
   const real = ['Arik', 'Olin', 'Oka', 'Redo', 'Noé', 'Elsa', 'Tomas', 'Marijeanne', 'Pakde', 'Mangku']; for (const text of lines) assert.ok(!real.some(n => new RegExp(`(^|[^\\p{L}])${n}([^\\p{L}]|$)`, 'u').test(text)), text);
   const once = v => v.replace(/(.)\1+/g, '$1'), shouts = said.GILA.shouts; for (const text of shouts) { assert.equal(drawl(text), drawl(text)); assert.equal(once(drawl(text)), once(text)); } assert.ok(shouts.some(text => drawl(text) !== text));
 });
@@ -3110,7 +3274,7 @@ test('every kind of street scene comes, is played and leaves by itself; and none
 });
 
 test('a dispute one calms does not turn into a fight, and is remembered', () => {
-  const { M, run, deeds, story } = square(); let asked = null; story.render = (who, d) => (asked = d); story.close = () => {}; M.start('brawl'); run(60, () => { if (!asked && M.now?.mode === 'on') { const p = M.parts[0].at; Object.assign(story.s, { x: p.x + 1, z: p.z }); assert.equal(M.offer()?.label, 'Calmer le jeu'); M.begin(); asked.choices[0].go(); } });
+  const { M, run, deeds, story } = square(); let asked = null; story.render = (who, d) => (asked = d); story.close = () => {}; M.start('brawl'); run(60, () => { if (!asked && M.now?.mode === 'on') { const p = M.parts[0].at; Object.assign(story.s, { x: p.x + 1, z: p.z }); assert.equal(M.offer()?.label, 'Calm things down'); M.begin(); asked.choices[0].go(); } });
   assert.ok(asked && deeds.includes('mediate')); assert.ok(!M.now || M.now.mode !== 'fight'); assert.ok(M.parts.every(p => p.state !== 'guard'));
 });
 

@@ -8,7 +8,7 @@ export const BEFORE_KEY = 'mc-story-towns';              // the lives led town b
 
 // Tri Hita Karana: three ways of keeping a village in balance.
 export const GAUGES = [
-  { id: 'parahyangan', name: 'Parahyangan', hint: 'le respect du sacré' },
-  { id: 'pawongan', name: 'Pawongan', hint: 'la relation à la communauté' },
-  { id: 'palemahan', name: 'Palemahan', hint: 'l’équilibre avec la nature' },
+  { id: 'parahyangan', name: 'Parahyangan', hint: 'respect for the sacred' },
+  { id: 'pawongan', name: 'Pawongan', hint: 'your bond with the community' },
+  { id: 'palemahan', name: 'Palemahan', hint: 'balance with nature' },
 ];

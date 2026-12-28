@@ -3,7 +3,7 @@
     {
       "id": "putin",
       "name": "put.in",
-      "called": ["put.in", "put in", "putin", "le bar", "le café"],
+      "called": ["put.in", "put in", "putin", "the bar", "the café"],
       "kind": "warung",
       "x": 110.9,
       "z": -121.5,
@@ -12,23 +12,23 @@
       "interaction": "table",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "chez put.in", "x": 113.7, "z": -119, "r": 17 },
+      "haunt": { "name": "at put.in", "x": 113.7, "z": -119, "r": 17 },
       "store": {
-        "what": "Cafés, bière et assiettes, face à la mer",
+        "what": "Coffee, beer and plates, facing the sea",
         "keeper": "arik",
         "r": 0,
-        "text": "Une chaise, une souche, le comptoir ou la barque : assieds-toi, Oka ou Redo apporte la carte.",
+        "text": "A chair, a stump, the counter or the boat: sit down, Oka or Redo will bring the menu.",
         "dear": 1,
         "sign": "put.in",
         "staff": ["okap", "redo"],
-        "at": "chez put.in",
+        "at": "at put.in",
         "menu": ["serundeng", "mie", "kentang", "gorengan", "roti", "americano", "cappuccino", "kopisusu", "jeruk", "kelapa", "air"]
       }
     },
     {
       "id": "plage",
       "name": "Pantai Biaung",
-      "called": ["Biaung", "la plage", "sable noir"],
+      "called": ["Biaung", "the beach", "black sand"],
       "kind": "plage",
       "x": 156,
       "z": -141,
@@ -37,12 +37,12 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "sur le sable noir", "x": 141.8, "z": -103, "r": 42 }
+      "haunt": { "name": "on the black sand", "x": 141.8, "z": -103, "r": 42 }
     },
     {
       "id": "peche",
-      "name": "Le coin des lanceurs",
-      "called": ["pêche", "pêcheurs", "lanceurs", "canne"],
+      "name": "The casters’ corner",
+      "called": ["fishing", "fishermen", "lanceurs", "canne", "casters", "rod"],
       "kind": "plage",
       "x": 115.1,
       "z": -77.7,
@@ -52,12 +52,12 @@
       "hours": null,
       "shown": ["talk", "phone", "map"],
       "with": "gede",
-      "haunt": { "name": "au bord de l’eau, la canne plantée dans le sable", "x": 115.1, "z": -77.7, "r": 12 }
+      "haunt": { "name": "at the water’s edge, rod planted in the sand", "x": 115.1, "z": -77.7, "r": 12 }
     },
     {
       "id": "jagung",
-      "name": "Le maïs de Bu Luh",
-      "called": ["maïs", "coco", "charrette"],
+      "name": "Bu Luh’s corn",
+      "called": ["corn", "coco", "charrette", "coconut", "cart"],
       "kind": "marche",
       "x": 151.3,
       "z": -133.3,
@@ -65,22 +65,22 @@
       "interaction": "store",
       "hours": [6, 21],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à la charrette de maïs", "x": 150.6, "z": -133.5, "r": 9 },
+      "haunt": { "name": "at the corn cart", "x": 150.6, "z": -133.5, "r": 9 },
       "store": {
-        "what": "Maïs grillé et noix de coco",
+        "what": "Grilled corn and coconuts",
         "keeper": "luh",
         "r": 1.8,
-        "label": "Regarder les épis",
-        "text": "La braise est prête avant le soleil. Beurre, piment et citron vert : c’est tout, et c’est assez.",
+        "label": "Look at the cobs",
+        "text": "The embers are ready before the sun is. Butter, chilli and lime: that’s all, and that’s enough.",
         "goods": ["jagung", "kelapa", "pisang", "air"],
         "dear": 0.95,
-        "at": "à sa charrette, au bout de la route"
+        "at": "at her cart, at the end of the road"
       }
     },
     {
       "id": "barques",
-      "name": "Les barques au repos",
-      "called": ["barques", "jukung", "bateaux"],
+      "name": "The boats at rest",
+      "called": ["barques", "jukung", "bateaux", "boats", "boat"],
       "kind": "plage",
       "x": 100,
       "z": -93.1,
@@ -88,12 +88,12 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "près des barques", "x": 100, "z": -93.1, "r": 12 }
+      "haunt": { "name": "near the boats", "x": 100, "z": -93.1, "r": 12 }
     },
     {
       "id": "autel",
-      "name": "Le pelinggih de la plage",
-      "called": ["pelinggih", "autel"],
+      "name": "The beach pelinggih",
+      "called": ["pelinggih", "autel", "shrine", "altar"],
       "kind": "temple",
       "x": 90.5,
       "z": -113,
@@ -104,12 +104,12 @@
       "hours": null,
       "shown": ["talk", "phone", "map"],
       "with": "tirta",
-      "haunt": { "name": "près du petit autel", "x": 90.5, "z": -113, "r": 8 }
+      "haunt": { "name": "near the small shrine", "x": 90.5, "z": -113, "r": 8 }
     },
     {
       "id": "vagues",
-      "name": "Les vagues de Biaung",
-      "called": ["vagues", "surf", "spot"],
+      "name": "The waves of Biaung",
+      "called": ["vagues", "surf", "spot", "waves"],
       "kind": "surf",
       "x": 156,
       "z": -96.5,
@@ -117,12 +117,12 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "devant les vagues", "x": 156, "z": -96.5, "r": 16 }
+      "haunt": { "name": "in front of the waves", "x": 156, "z": -96.5, "r": 16 }
     },
     {
       "id": "mur",
-      "name": "Le mur cassé",
-      "called": ["mur", "digue"],
+      "name": "The broken wall",
+      "called": ["mur", "digue", "wall", "breakwater", "jetty"],
       "kind": "plage",
       "x": 208.9,
       "z": -129.4,
@@ -130,12 +130,12 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "près du mur cassé", "x": 208.9, "z": -129.4, "r": 14 }
+      "haunt": { "name": "near the broken wall", "x": 208.9, "z": -129.4, "r": 14 }
     },
     {
       "id": "cerfs",
-      "name": "Le terrain des cerfs-volants",
-      "called": ["cerfs-volants", "cerf-volant"],
+      "name": "The kite field",
+      "called": ["cerfs-volants", "cerf-volant", "kites", "kite"],
       "kind": "jeu",
       "x": 77.5,
       "z": -84.6,
@@ -144,12 +144,12 @@
       "interaction": "kite",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au terrain des cerfs-volants", "x": 77.5, "z": -84.6, "r": 10 }
+      "haunt": { "name": "in the kite field", "x": 77.5, "z": -84.6, "r": 10 }
     },
     {
       "id": "ayung",
-      "name": "L’embouchure de l’Ayung",
-      "called": ["Ayung", "rivière", "embouchure"],
+      "name": "The mouth of the Ayung",
+      "called": ["Ayung", "river", "embouchure", "mouth", "river mouth"],
       "kind": "plage",
       "x": -57,
       "z": 43,
@@ -158,7 +158,7 @@
       "hours": null,
       "shown": ["talk", "phone", "map"]
     },
-    { "id": "gemitir", "name": "Jalan Gemitir", "called": ["Gemitir", "la route"], "kind": "rue", "x": 108, "z": -236, "source": "osm:way/1084933625", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "gemitir", "name": "Jalan Gemitir", "called": ["Gemitir", "the road"], "kind": "rue", "x": 108, "z": -236, "source": "osm:way/1084933625", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     {
       "id": "bypass",
       "name": "Profesor Ida Bagus Mantra Bypass",
@@ -173,12 +173,12 @@
     }
   ],
   "errands": [
-    ["putin", "peche", "Un café et des frites, avant qu’ils refroidissent", "Olin", "Pak Gede"],
-    ["jagung", "putin", "Douze épis pour ce soir", "Bu Luh", "Arik"],
-    ["putin", "barques", "Trois cafés dans un sac", "Olin", "l’équipage"],
-    ["cerfs", "putin", "Une guirlande recousue", "Wira", "Olin"],
-    ["jagung", "autel", "Des fleurs et une demi-noix de coco", "Bu Luh", "Pekak Tirta"],
-    ["vagues", "mur", "Un pain de résine et du papier de verre", "Bayu", "un ami surfeur"]
+    ["putin", "peche", "A coffee and fries, before they go cold", "Olin", "Pak Gede"],
+    ["jagung", "putin", "Twelve cobs for tonight", "Bu Luh", "Arik"],
+    ["putin", "barques", "Three coffees in a bag", "Olin", "the crew"],
+    ["cerfs", "putin", "Mended fairy lights", "Wira", "Olin"],
+    ["jagung", "autel", "Flowers and half a coconut", "Bu Luh", "Pekak Tirta"],
+    ["vagues", "mur", "A block of resin and sandpaper", "Bayu", "a surfer friend"]
   ],
   "vehicles": {
     "scooter1": ["scooter", 133.7, -130.27, -0.44, "#d9a63a", { "hire": 50000, "from": "bayu" }],

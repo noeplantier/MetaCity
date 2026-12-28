@@ -61,6 +61,9 @@
   island and what of it to fetch, `country.js` (worker) makes ground out of it, `making.js` (worker) finishes it, `countryside.js` turns it
   into a "town" for the one engine (its id is `Bali`), `isle.js` draws the island under the big map (`atlas.js`).
   Places on the island are told in units (a millionth of a degree from its south-west corner), on a ground in metres from its origin.
+- **All that shows or is said in the game is in English** (2026-12-28): dialogue, buttons, quests, places, the voice (`en-US`). Indonesian and
+  Balinese words, and the game's prices (`Rp 33.000`), stay as they are. Keys in the data are not text and stay French (`riz`, `plage`,
+  `marche`, the outfits' ids…): they are never shown. `parley.js` still understands a question put in French, and answers in English.
 - **After any change in `web/island/`, run `node tools/island_files.mjs`** (2026-12-27). It writes `files.json`, the list of the game's files
   with the print of what each holds, and the `modulepreload` lines of `index.html`; a unit test fails when they are out of date. `sw.js` goes
   by that list: a file is fetched once and again only when its print changes, whatever its name was served as in between, and nothing older

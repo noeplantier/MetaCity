@@ -36,7 +36,7 @@
   "events": [
     {
       "id": "procession",
-      "name": "La procession des gebogan",
+      "name": "The gebogan procession",
       "when": ["day", "golden", "evening"],
       "procession": { "porters": 6, "gap": 2.3, "speed": 0.65, "path": [[-526, 40], [-531, 33], [-534, 31], [-540, 24], [-540, 10], [-536, 6], [-529.5, 8], [-528.8, 15], [-530.3, 21], [-528.5, 26]] }
     }

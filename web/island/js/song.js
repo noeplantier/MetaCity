@@ -14,21 +14,21 @@ const line = (words, beats, steps) => { const w = words.split(' '), b = beats.sp
 
 /// `root`: the note the tune comes home to, in hertz; `chords`: one for each bar of four beats, in semitones over it.
 export const SONGS = [
-  { id: 'pelan', name: 'Pelan-pelan', about: 'tranquille, à fredonner', bpm: 104, root: 196, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [-5, -1, 2], [-3, 0, 4], [5, 9, 12], [-5, -1, 2], [0, 4, 7]], lines: [
-    line('Pe- lan, pe- lan, rien ne presse,', '1 1 1 1 1 1 2', '7 4 7 4 9 7 5'),
-    line('le coq chante et la mer s’a- baisse.', '0.5 0.5 1 1 1 1 1 2', '4 4 7 5 4 2 0 2'),
-    line('Un ca- fé, deux mots, trois rires,', '1 1 1 1 1 1 2', '4 7 9 12 9 7 9'),
-    line('pe- lan, pe- lan, on va y ve- nir.', '1 1 1 1 0.5 0.5 0.5 0.5 2', '7 4 7 4 5 4 2 -1 0')] },
-  { id: 'hujan', name: 'Hujan di jalan', about: 'lente, sous un toit de tôle', bpm: 86, root: 220, chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5], [0, 3, 7], [-4, 0, 3], [-5, -1, 2], [0, 3, 7]], lines: [
+  { id: 'pelan', name: 'Pelan-pelan', about: 'quiet, for humming', bpm: 104, root: 196, chords: [[0, 4, 7], [5, 9, 12], [0, 4, 7], [-5, -1, 2], [-3, 0, 4], [5, 9, 12], [-5, -1, 2], [0, 4, 7]], lines: [
+    line('Pe- lan, pe- lan, take it slow,', '1 1 1 1 1 1 2', '7 4 7 4 9 7 5'),
+    line('When the roo- ster sings, tide goes out.', '0.5 0.5 1 1 1 1 1 2', '4 4 7 5 4 2 0 2'),
+    line('One cof- fee, two words, three smiles,', '1 1 1 1 1 1 2', '4 7 9 12 9 7 9'),
+    line('pe- lan, pe- lan, we will get there, friend.', '1 1 1 1 0.5 0.5 0.5 0.5 2', '7 4 7 4 5 4 2 -1 0')] },
+  { id: 'hujan', name: 'Hujan di jalan', about: 'slow, under a tin roof', bpm: 86, root: 220, chords: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5], [0, 3, 7], [-4, 0, 3], [-5, -1, 2], [0, 3, 7]], lines: [
     line('Hu- jan di ja- lan ma- lam i- ni,', '0.5 0.5 1 1 1 1 1 1 1', '0 3 7 7 5 3 5 7 3'),
-    line('on at- tend sous un toit de tôle,', '1 1 1 1 1 1 1 1', '3 5 7 8 7 5 3 2'),
-    line('la lu- mière est dans les flaques,', '1 1 1 1 1 1 2', '0 3 7 10 8 7 8'),
-    line('et la nuit nous prend par l’é- paule.', '0.5 0.5 1 1 1 1 1 2', '7 7 8 7 5 3 -1 0')] },
-  { id: 'matahari', name: 'Matahari', about: 'vive, à taper des mains', bpm: 116, root: 174.6, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [-5, -1, 2], [0, 4, 7], [-3, 0, 4], [5, 9, 12], [0, 4, 7]], lines: [
+    line('we wait be- low a roof of tin,', '1 1 1 1 1 1 1 1', '3 5 7 8 7 5 3 2'),
+    line('there is light in eve- ry pool,', '1 1 1 1 1 1 2', '0 3 7 10 8 7 8'),
+    line('and the night takes us by the hand.', '0.5 0.5 1 1 1 1 1 2', '7 7 8 7 5 3 -1 0')] },
+  { id: 'matahari', name: 'Matahari', about: 'lively, for clapping along', bpm: 116, root: 174.6, chords: [[0, 4, 7], [0, 4, 7], [5, 9, 12], [-5, -1, 2], [0, 4, 7], [-3, 0, 4], [5, 9, 12], [0, 4, 7]], lines: [
     line('Ma- ta- ha- ri, ma- ta- ha- ri,', '1 0.5 0.5 2 1 0.5 0.5 2', '0 4 7 9 7 4 7 9'),
-    line('lève un œil, on t’at- tend i- ci !', '1 0.5 0.5 1 1 1 1 2', '12 12 9 7 9 7 4 2'),
+    line('o- pen one eye, we wait for you!', '1 0.5 0.5 1 1 1 1 2', '12 12 9 7 9 7 4 2'),
     line('Ma- ta- ha- ri, ma- ta- ha- ri,', '1 0.5 0.5 2 1 0.5 0.5 2', '0 4 7 9 7 9 12 9'),
-    line('les co- pains sont dé- jà par- tis !', '1 0.5 0.5 1 1 1 1 2', '12 9 9 7 5 4 2 0')] },
+    line('all your good friends have gone a- head!', '1 0.5 0.5 1 1 1 1 2', '12 9 9 7 5 4 2 0')] },
 ];
 export const songOf = id => SONGS.find(s => s.id === id) || SONGS[0];
 const LEAD = 4;                                          // beats counted before the first word
@@ -50,13 +50,13 @@ export function judge(marks, t, done) {
 export function verdict(hits, marks) { if (!hits.size) return 'hum'; const sum = [...hits.values()].reduce((a, b) => a + b, 0) / marks.length; return sum > 0.78 ? 'fine' : sum > 0.45 ? 'good' : 'brave'; }
 
 const SAYS = {
-  fine: ['Bagus sekali ! Encore une !', 'Mais… c’était très beau !', 'J’en ai des frissons, et il fait trente degrés.', 'Lagi ! Lagi ! Une autre !'],
-  good: ['Bravo ! Joli.', 'Bagus ! On connaissait presque l’air.', 'Suksma pour la chanson !', 'Pas mal du tout !'],
-  brave: ['Le cœur y était !', 'Courageux. Vraiment.', 'La prochaine fois, je chante avec toi. On sera deux à blâmer.', 'Le chien a aimé, en tout cas.'],
-  hum: ['C’est joli, ce que tu fredonnes.', 'Je connais cet air… non ?'],
+  fine: ['Bagus sekali! One more!', 'But… that was beautiful!', 'I have goosebumps, and it’s thirty degrees.', 'Lagi! Lagi! Another one!'],
+  good: ['Bravo! Lovely.', 'Bagus! We almost recognised the tune.', 'Suksma for the song!', 'Not bad at all!'],
+  brave: ['The heart was there!', 'Brave. Really.', 'Next time I’ll sing with you. That makes two of us to blame.', 'The dog liked it, anyway.'],
+  hum: ['That’s pretty, what you’re humming.', 'I know that tune… don’t I?'],
 };
-const ALONE = 'Personne n’a entendu, à part la mer';
-const TOLD = { fine: 'Une vraie ovation', good: 'On t’applaudit', brave: 'On salue le courage', hum: 'Tu as fredonné jusqu’au bout' };
+const ALONE = 'Nobody heard, except the sea';
+const TOLD = { fine: 'A real ovation', good: 'They clap for you', brave: 'They salute your courage', hum: 'You hummed it to the end' };
 const HEARD = 15;                                        // metres a song carries
 
 /// Whether somebody at `d` metres claps along: not everybody does. `own`: a number of their own, 0 to 1.
@@ -71,7 +71,7 @@ export class Singing {
     this.now = { song, ...all, mic, along, t: -0.4, hits: new Map(), i: 0, k: 0, flash: null, row: -1 }; this.praise = null;
     if (mic) { st.s.x = mic.x; st.s.z = mic.z; st.heading = mic.face; }
     st.keys?.clear?.();
-    st.toast?.(`« ${song.name} »`, 1800);
+    st.toast?.(`“${song.name}”`, 1800);
   }
 
   get on() { return !!this.now; }
@@ -84,14 +84,14 @@ export class Singing {
   singer(spot) { return (this.story.lives?.people || []).find(p => p.act === 'sing' && Math.hypot(p.b.x - spot.x, p.b.z - spot.z) < 1.3) || null; }
   offer() {
     const st = this.story; if (this.on || st.drive?.riding) return null;
-    for (const spot of st.lives?.spots || []) if (spot.acts.includes('sing')) { const d = Math.hypot(spot.x - st.s.x, spot.z - st.s.z); if (d < 1.7) { const by = this.singer(spot); return { id: 'mic', d: 0.4 + d * 0.3, label: by ? `Chanter avec ${by.soul.name}` : 'Chanter au micro', mic: spot }; } }
+    for (const spot of st.lives?.spots || []) if (spot.acts.includes('sing')) { const d = Math.hypot(spot.x - st.s.x, spot.z - st.s.z); if (d < 1.7) { const by = this.singer(spot); return { id: 'mic', d: 0.4 + d * 0.3, label: by ? `Sing with ${by.soul.name}` : 'Sing at the microphone', mic: spot }; } }
     return null;
   }
   /// Which song: and then one is at it, alone or with whoever is there already.
   choose(spot) {
     const st = this.story, by = this.singer(spot), along = by ? by.soul.name : null, side = along ? 0.72 : 0, mic = { x: spot.x + Math.cos(spot.face) * side, z: spot.z + Math.sin(spot.face) * side, face: spot.face + (along ? -0.25 : 0) };
     const go = id => () => { st.close(); if (by) by.until = Math.max(by.until || 0, st.now / 1000 + score(songOf(id)).long + 6); else spot.shut = st.now / 1000 + score(songOf(id)).long + 8; this.begin(id, { mic, along }); return KEEP; };
-    st.render({ till: true, name: 'Le micro', role: along ? `Avec ${along}` : 'À toi' }, { text: along ? `${along} te fait une place et te tend le deuxième micro. On chante quoi ?` : 'Le micro est ouvert, la guitare attend. Tu chantes quoi ?', clear: true, choices: [...SONGS.map(s => ({ label: `« ${s.name} », ${s.about}`, go: go(s.id) })), { label: 'Une autre fois', go: () => { st.close(); return KEEP; } }] });
+    st.render({ till: true, name: 'The microphone', role: along ? `With ${along}` : 'Your turn' }, { text: along ? `${along} makes room for you and hands you the second microphone. What shall we sing?` : 'The microphone is on, the guitar is waiting. What will you sing?', clear: true, choices: [...SONGS.map(s => ({ label: `“${s.name}”, ${s.about}`, go: go(s.id) })), { label: 'Another time', go: () => { st.close(); return KEEP; } }] });
   }
 
   /// Being applauded: they go on for a moment after the last note.

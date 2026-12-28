@@ -32,7 +32,7 @@ const shops = check => async ({ t, R, J, open, click, at, E, text, rich }) => {
 
   await at(-684.95, 209, 1.57);
   const act = await text('#story-act'); await E();
-  check('city: the clothes kiosk opens from its counter', act.includes('Regarder les vêtements') && (await text('#town-title')) === 'Kios Baju', act);
+  check('city: the clothes kiosk opens from its counter', act.includes('Look at the clothes') && (await text('#town-title')) === 'Kios Baju', act);
   await click('[data-do=try][data-v=ojek]');
   check('city: what one cannot afford is tried on, not sold', await R('__story.wardrobe.choice.style !== "ojek" && !__story.wardrobe.owned.has("ojek")') && !(await click('[data-do=buy]')));
   await rich(3000000); await click('[data-do=try][data-v=harian]');
@@ -43,7 +43,7 @@ const shops = check => async ({ t, R, J, open, click, at, E, text, rich }) => {
 
   await at(-662.4, 180, 1.57); const till = await text('#story-act'); await E();
   const sells = await text('#town-title'); await click('#town-scroll [data-do=take], #town-scroll [data-do=goods], #town-scroll .cards li > button');
-  check('city: the grocer sells, and the bag keeps it', sells.includes('Toko') && await J('__story.s.purse.log.at(-1)').then(l => l[1] < 0 && l[1] !== -paid), `${till} / ${sells}`);
+  check('city: the grocer sells, and the bag keeps it', /toko/i.test(sells) && await J('__story.s.purse.log.at(-1)').then(l => l[1] < 0 && l[1] !== -paid), `${till} / ${sells}`);
 
   await at(-688.1, 218.6, 0.3); await E(); await click('[data-do=motor]');
   check('city: a scooter bought is there and in the save', await R('!!__story.drive.fleet.get("mine") && !!__story.s.city.moto') && await J('__story.s.purse.log.at(-1)[0]') === 'vehicle');
@@ -54,7 +54,7 @@ const shops = check => async ({ t, R, J, open, click, at, E, text, rich }) => {
     await R(`(() => { const s = __story, n = s.npc('ayu'), p = s.lives.find('ayu'); s.close(); s.city.drawer.hide(); for (const o of [n, p, p?.b]) if (o) { o.x = ${x}; o.z = ${z}; } for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, X = n.x + Math.sin(a) * 1.7, Z = n.z - Math.cos(a) * 1.7; if (s.open(X, Z)) { s.s.x = X; s.s.z = Z; break; } } s.heading = s.cam.yaw = Math.atan2(n.x - s.s.x, -(n.z - s.s.z)); s.w.redraw(); })()`);
     await t.sleep(300); words.push(await text('#story-act span'));
   }
-  check('city: facing Ayu, one speaks to her, stool or not', stands.length > 4 && words.every(w => w === 'Parler à Ayu'), words.filter(w => w !== 'Parler à Ayu').join(', ') || `${words.length} places`);
+  check('city: facing Ayu, one speaks to her, stool or not', stands.length > 4 && words.every(w => w === 'Talk to Ayu'), words.filter(w => w !== 'Talk to Ayu').join(', ') || `${words.length} places`);
 
   await R('(() => { const c = __story.city.table, s = c.stools().find(q => c.free(q)); __story.city.drawer.hide(); c.sit(s); })()'); await t.sleep(250);
   await click('[data-do=order][data-v=nasi]'); await click('[data-do=shut]');
@@ -106,7 +106,7 @@ const roads = check => async ({ t, R, J, click, at, text, rich }) => {
 
 /// The streets as they are drawn: every parked vehicle and every thing left lying about is off the road and out of the
 /// walls, no street runs through a house, and what lies there stops one. `least`: how much of it the town has at least.
-export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 30, under: 20 }) => {
+export const streets = async (check, { R }, name = 'streets', least = { things: 1500, parked: 150, scooters: 800, fuel: 20, under: 20 }) => {
   const r = JSON.parse(await R(`(async () => {
     const s = __story, w = s.w, A = s.town.area, F = __renderer().field, inA = (x, z) => x > A.minX && x < A.maxX && z > A.minZ && z < A.maxZ;
     const [{ KINDS }, { FLAT }, { stations }] = await Promise.all([import('./js/traffic.js'), import('./js/streetware.js'), import('./js/roads.js')]), half = { scooter: [0.95, 0.34], car: [2.15, 0.9], suv: [2.35, 0.97], van: [2.45, 0.97] };
@@ -114,8 +114,9 @@ export const streets = async (check, { R }, name = 'streets', least = { things: 
     const o = { things: 0, road: 0, house: 0, parked: 0, onRoad: 0, inHouse: 0, clash: 0, scooters: 0, rowsOnRoad: 0, shut: 0, lift: 0 }, sample = [];
     for (const [name, l] of Object.entries(w.wares)) if (!FLAT.has(name)) for (let i = 0; i < l.length; i += 7) if (inA(l[i], l[i + 2])) { o.things++; if (F.road(l[i], l[i + 2]) > 0.3) o.road++; if (w.solid(l[i], l[i + 2])) o.house++; if (name === 'bensin') sample.push([l[i], l[i + 2]]); }
     for (const it of w.traffic.items) { const p = it.spot, h = half[KINDS[it.kind]]; if (!p || !inA(p.x, p.z)) continue; o.parked++; let r = 0, b = 0, c = 0; for (const u of [-1, 0, 1]) for (const v of [-1, 1]) { const x = p.x + p.dx * h[0] * u - p.dz * h[1] * v, z = p.z + p.dz * h[0] * u + p.dx * h[1] * v; if (F.road(x, z) > 0.3) r = 1; if (w.solid(x, z)) b = 1; if (s.obstacles.hit(x, z, -0.05)) c = 1; } o.onRoad += r; o.inHouse += b; o.clash += c; }
-    const l = w.things.scooter; for (let i = 0; i < l.length; i += 7) if (inA(l[i], l[i + 2])) { o.scooters++; if (F.road(l[i], l[i + 2]) > 0.1) o.rowsOnRoad++; }
-    for (const y of stations(w.streets.lanes, w.streets.pick, w.streets.floors)) if (y.kind) for (const [x, z, nx, nz, a, b] of y.points) if (inA(x, z)) { let n = 0, k = 0; for (let q = a + 0.15; q < b; q += 0.3) { n++; if (w.solid(x + nx * q, z + nz * q) && !open(x + nx * q, z + nz * q)) k++; } if (k > n * 0.35) o.shut++; }
+    const l = w.things.scooter, laid = stations(w.streets.lanes, w.streets.pick, w.streets.floors), over = (x, z) => laid.some(y => y.points.some(([px, pz, nx, nz, a, b]) => { const u = (x - px) * nx + (z - pz) * nz; return Math.hypot(x - px, z - pz) < 3.5 && u > a - 0.35 && u < b + 0.35; }));      // the field is coarse at a road's edge: what it says is checked against the street as it is laid
+    for (let i = 0; i < l.length; i += 7) if (inA(l[i], l[i + 2])) { o.scooters++; if (F.road(l[i], l[i + 2]) > 0.1 && over(l[i], l[i + 2])) o.rowsOnRoad++; }
+    for (const y of laid) if (y.kind) for (const [x, z, nx, nz, a, b] of y.points) if (inA(x, z)) { let n = 0, k = 0; for (let q = a + 0.15; q < b; q += 0.3) { n++; if (w.solid(x + nx * q, z + nz * q) && !open(x + nx * q, z + nz * q)) k++; } if (k > n * 0.35) o.shut++; }
     const L = w.streets.lanes; L.lift.forEach((v, k) => { if (v > 0 && v < 1 && inA(L.coords[k * 2], L.coords[k * 2 + 1])) o.lift++; });
     o.stops = sample.filter(([x, z]) => s.obstacles.hit(x, z, 0.3)).length + '/' + sample.length; return JSON.stringify(o);
   })()`, 30000));

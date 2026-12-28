@@ -67,7 +67,7 @@ export class Priority {
   cap(item, dt) {
     if (!item.box || item.px === undefined || Math.abs(item.px - this.x) > NEAR || Math.abs(item.pz - this.z) > NEAR) return Infinity;
     if (item.room === undefined || (this.turn + item.n) % EVERY === 0) this.see(item, dt * EVERY); else if (item.room < 1e6) item.room -= item.speed * dt;
-    if (item.veer !== item.swerve) { const most = Math.min(1.7, item.speed * 0.45) * dt, d = (item.veer || 0) - (item.swerve || 0); item.swerve = (item.swerve || 0) + Math.max(-most, Math.min(most, d)); }
+    if (item.veer !== item.swerve) { const most = Math.min(1.1, item.speed * 0.3) * dt, d = (item.veer || 0) - (item.swerve || 0); item.swerve = (item.swerve || 0) + Math.max(-most, Math.min(most, d)); }
     const slow = Math.abs((item.veer || 0) - (item.swerve || 0)) > 0.3 ? 2.2 : item.veer ? 3.6 : Infinity;                 // going round something is done slowly
     return Math.min(slow, item.room < 1e6 ? Math.sqrt(item.pace * item.pace + 2 * BRAKE * Math.max(0, item.room)) : Infinity);
   }

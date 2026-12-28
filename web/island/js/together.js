@@ -9,7 +9,7 @@ import { drink } from './hearts.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
 
 const $ = id => (typeof document === 'undefined' ? null : document.getElementById(id)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (list, dice) => list[Math.floor(dice() * list.length)];
-const YES = ['Allez, viens !', 'Avec plaisir !', 'Oh oui, j’adore ce rythme.', 'Ayo, on danse !'], NO = ['Pas maintenant, merci.', 'Je danse comme un poteau. Une autre fois !', 'Non merci, j’ai à faire.'], DONE = ['Merci pour la danse !', 'Ouf ! C’était bien.', 'Suksma ! On remet ça.'];
+const YES = ['Come on!', 'With pleasure!', 'Oh yes, I love this beat.', 'Ayo, let’s dance!'], NO = ['Not now, thanks.', 'I dance like a lamp post. Another time!', 'No thanks, I’ve got things to do.'], DONE = ['Thanks for the dance!', 'Phew! That was good.', 'Suksma! Let’s do it again.'];
 const LASTS = 32;                                        // seconds one dances with somebody
 
 /// Whether somebody says yes to a dance: warm people, those who like one, evenings and drinks; not at work, not at prayer.
@@ -44,11 +44,11 @@ export class Together {
     const st = this.story, p = this.whom(), list = [];
     if (p) {
       const who = st.folk.person(p), off = spared(who, { old: st.folk.aged(p), prays: who.live?.act === 'pray' });
-      list.push({ id: 'invite', label: 'Danser ensemble', go: () => this.invite(p) }, { id: 'court', label: 'Flirter', go: () => this.court(p) }, { id: 'wave', label: 'Saluer', go: () => this.wave(p) });
-      if (!off) list.push({ id: 'shove', label: 'Bousculer', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Frapper', hard: true, go: () => this.go(p, 'strike') });
-    } else list.push({ id: 'wave', label: 'Faire signe', go: () => this.wave(null) });
-    for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Danse : ' + d.name.toLowerCase(), go: () => this.dance(i) });
-    list.push({ id: 'sing', label: 'Chanter', go: () => this.sing() });
+      list.push({ id: 'invite', label: 'Dance together', go: () => this.invite(p) }, { id: 'court', label: 'Flirt', go: () => this.court(p) }, { id: 'wave', label: 'Say hello', go: () => this.wave(p) });
+      if (!off) list.push({ id: 'shove', label: 'Shove', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Punch', hard: true, go: () => this.go(p, 'strike') });
+    } else list.push({ id: 'wave', label: 'Wave', go: () => this.wave(null) });
+    for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Dance: ' + d.name.toLowerCase(), go: () => this.dance(i) });
+    list.push({ id: 'sing', label: 'Sing', go: () => this.sing() });
     return list;
   }
 
@@ -77,7 +77,7 @@ export class Together {
   }
 
   /// What the main button does and says while one is at something here; null when it is for the others.
-  verb() { return this.song.on ? 'Chante !' : this.scuffle.on ? 'Frapper' : this.scuffle.fallen ? 'Aider à se relever' : this.dancing ? 'Arrêter de danser' : null; }
+  verb() { return this.song.on ? 'Sing!' : this.scuffle.on ? 'Punch' : this.scuffle.fallen ? 'Help them up' : this.dancing ? 'Stop dancing' : null; }
   main() { if (this.song.on) this.song.press(); else if (this.scuffle.on) this.scuffle.strike(); else if (this.scuffle.fallen) this.scuffle.help(); else if (this.dancing) this.enough(); }
   enough() { if (this.song.on) this.song.stop(); if (this.scuffle.now) this.scuffle.calm(); if (this.dancing) this.rest(); }
 
@@ -86,7 +86,7 @@ export class Together {
   // ------------------------------------------------------------------------------ dancing
 
   /// A song, just like that, where one stands.
-  sing() { const st = this.story; if (st.drunk?.held) return; if (st.drive?.temple(st.s.x, st.s.z) < 4) { st.toast?.('Pas ici : on y parle tout bas.', 2600); return; } this.rest(false); this.song.begin(); }
+  sing() { const st = this.story; if (st.drunk?.held) return; if (st.drive?.temple(st.s.x, st.s.z) < 4) { st.toast?.('Not here: people whisper in this place.', 2600); return; } this.rest(false); this.song.begin(); }
 
   dance(i) { this.song.stop(); this.rest(false); this.style = i; this.dancing = { id: DANCES[i].id, since: this.story.now, with: null }; }
 
@@ -102,7 +102,7 @@ export class Together {
     st.bonds?.touch(who.id, 'dance', who.soul.name);
   }
 
-  word(p, who, text) { const st = this.story; if (who.live) who.live.say(text, st.now, 2600); else if (who.npc) st.toast?.(`${who.npc.name} : « ${text} »`, 2600); else st.toast?.(`« ${text} »`, 2600); }
+  word(p, who, text) { const st = this.story; if (who.live) who.live.say(text, st.now, 2600); else if (who.npc) st.toast?.(`${who.npc.name}: “${text}”`, 2600); else st.toast?.(`“${text}”`, 2600); }
 
   /// The dance ends; the other thanks one and goes back to what they did.
   rest(thanks = true) { const d = this.dancing; this.dancing = null; if (d?.with) { if (thanks) { d.with.say(pick(DONE, this.dice)); this.leaving.push({ p: d.with, how: 'glad', t: 0 }); } else d.with.free(); } }
@@ -114,21 +114,21 @@ export class Together {
     const st = this.story;
     st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z));
     st.folk.meet(st.folk.scene(p));
-    st.render(p.kind ? st.folk.as(p) : p, st.folk.say(p, 'Tu me plais bien.'));
+    st.render(p.kind ? st.folk.as(p) : p, st.folk.say(p, 'I like you.'));
   }
 
   /// They like one: what one may propose then.
   after(p) {
     const st = this.story, close = go => () => { st.close(); go(); return KEEP; };
-    return [{ label: 'On danse ?', go: close(() => this.invite(p, true)) }, { label: 'On va boire un verre ?', go: () => st.folk.heard(p, st.folk.scene(p), drink(st.folk.scene(p))) }, { label: 'Raconte-moi ta journée', go: () => st.folk.say(p, 'Comment s’est passée ta journée ?') }, { label: 'À bientôt', go: () => st.folk.say(p, 'À bientôt') }];
+    return [{ label: 'Shall we dance?', go: close(() => this.invite(p, true)) }, { label: 'Shall we go for a drink?', go: () => st.folk.heard(p, st.folk.scene(p), drink(st.folk.scene(p))) }, { label: 'Tell me about your day', go: () => st.folk.say(p, 'How was your day?') }, { label: 'See you soon', go: () => st.folk.say(p, 'See you soon') }];
   }
 
   // ------------------------------------------------------------------------------ a quarrel
 
   go(p, kind) {
     const st = this.story;
-    if (st.drive?.temple(st.s.x, st.s.z) < 8) { st.toast?.('Pas ici : c’est un lieu sacré.', 2600); return; }
-    if (st.stage?.company?.procession.some(w => w.at && Math.hypot(w.at.x - p.x, w.at.z - p.z) < 26)) { st.toast?.('Pas devant une procession. Ça attendra.', 2600); return; }
+    if (st.drive?.temple(st.s.x, st.s.z) < 8) { st.toast?.('Not here: this is a sacred place.', 2600); return; }
+    if (st.stage?.company?.procession.some(w => w.at && Math.hypot(w.at.x - p.x, w.at.z - p.z) < 26)) { st.toast?.('Not in front of a procession. It can wait.', 2600); return; }
     if (this.dancing) this.rest(false); this.song.stop();
     if (this.scuffle.now?.p.id !== st.folk.person(p).id) this.scuffle.meet(this.mate(p));
     st.heading = Math.atan2(this.scuffle.now.p.x - st.s.x, -(this.scuffle.now.p.z - st.s.z));
@@ -197,7 +197,7 @@ export class Together {
   ui() {
     const more = $('story-more'); if (!more) return;
     const st = this.story, off = st.talking || st.drive?.riding || st.city?.held || st.play?.now || st.drunk?.held || st.body?.pause, mode = this.scuffle.on ? 'shield' : 'more';
-    more.hidden = !!off; if (more.dataset.mode !== mode) { more.dataset.mode = mode; more.setAttribute('aria-label', mode === 'shield' ? 'Se protéger (F, garder appuyé)' : 'Gestes : danser, flirter, se battre… (F)'); more.title = more.getAttribute('aria-label'); }
+    more.hidden = !!off; if (more.dataset.mode !== mode) { more.dataset.mode = mode; more.setAttribute('aria-label', mode === 'shield' ? 'Guard (F, hold)' : 'Moves: dance, flirt, fight… (F)'); more.title = more.getAttribute('aria-label'); }
     $('story-stop').hidden = !this.scuffle.on && !this.song.on;
     if (off && this.open) this.show(false);
   }

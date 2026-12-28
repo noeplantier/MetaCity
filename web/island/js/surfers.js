@@ -43,10 +43,10 @@ export function waterAt(off, q, time, rise) {
 }
 
 const WORDS = [
-  { what: 'la personne sur la planche', job: 'professeure de surf', does: 'J’attends la troisième de la série. Les deux premières, c’est pour ceux qui s’énervent.', likes: ['surf', 'mer'] },
-  { what: 'la personne sur la planche', job: 'cuisinier', does: 'Je surfe avant le service. Les assiettes sentent un peu le sel, personne ne s’est plaint.', likes: ['surf', 'cuisine'] },
-  { what: 'la personne sur la planche', job: 'réparatrice de planches', does: 'Je teste mes réparations moi-même. C’est la meilleure garantie, et la moins sèche.', likes: ['surf', 'travail'] },
-  { what: 'la personne sur la planche', job: 'photographe', does: 'Aujourd’hui, sans appareil. On regarde mieux quand on n’a rien à montrer.', likes: ['mer', 'surf'] },
+  { what: 'the person on the board', job: 'surf teacher', does: 'I’m waiting for the third of the set. The first two are for people in a hurry.', likes: ['surf', 'mer'] },
+  { what: 'the person on the board', job: 'cook', does: 'I surf before my shift. The plates smell a little of salt, nobody has complained.', likes: ['surf', 'cuisine'] },
+  { what: 'the person on the board', job: 'board repairer', does: 'I test my own repairs. It’s the best guarantee, and the least dry.', likes: ['surf', 'travail'] },
+  { what: 'the person on the board', job: 'photographer', does: 'No camera today. You look better when you have nothing to show.', likes: ['mer', 'surf'] },
 ];
 const PAINTS = ['#2f8f86', '#c9402f', '#e8a21f', '#2e6db0', '#d9632f', '#3f8f5a', '#7a4f86'], KIN = ['surfeur', 'surfeur', 'plage'];
 
@@ -132,7 +132,7 @@ export class Surfers {
     const more = p.more = { gaze: talked || near < 6 && p.does === 'wait' ? you : null, smile: p.does === 'up' ? 0.7 : 0.3, hold: null, sits: null, seat: null };
     if (swimming) { p.state = 'swim'; p.pace = 0; more.tilt = { pitch: 0, roll: 0, y: y - 1.36 }; }
     else if (p.does === 'up' && up > 0.35) { p.state = 'surf'; p.pace = p.v; p.at.heading = h + p.way * 1.25; more.tilt = { pitch: p.way * p.lean * 0.9, roll: 0, y: y + 0.07 }; more.gaze = { x: here.x + Math.sin(h) * 9, z: here.z - Math.cos(h) * 9 }; }       // side on, looking where the board goes
-    else if (lie > 0) { const pitch = 1.42, back = 0.82 * Math.sin(pitch); p.state = 'swim'; p.pace = 2; p.at.x -= Math.sin(h) * back; p.at.z += Math.cos(h) * back; more.tilt = { pitch: pitch - p.tip, roll: 0, y: y + 0.10 - back * Math.sin(p.tip) }; }
+    else if (lie > 0) { const pitch = 1.42, back = 0.82 * Math.sin(pitch); p.state = 'swim'; p.pace = 3; p.at.x -= Math.sin(h) * back; p.at.z += Math.cos(h) * back; more.tilt = { pitch: pitch - p.tip, roll: 0, y: y + 0.10 - back * Math.sin(p.tip) }; }
     else { p.state = 'astride'; p.pace = 1; more.tilt = { pitch: p.tip * 0.5, roll: 0, y: y - 0.74 }; }
     p.seen = now;
   }

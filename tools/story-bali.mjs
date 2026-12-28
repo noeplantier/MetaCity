@@ -18,7 +18,7 @@ export async function bali(root, check) {
       if (s.stage !== stage) { stage = s.stage; out.swaps.push([s.town.id, s.town.name]); }
       const d = Math.min(0.05, dt / 1000) * ${v}; s.s.x += Math.sin(${yaw}) * d; s.s.z -= Math.cos(${yaw}) * d; if (s.drive.riding) Object.assign(s.drive.riding.m, { x: s.s.x, z: s.s.z }); s.stuck = 0; s.accident.was = null; inside = !s.drive.riding && !s.roam.passes(s.s.x, s.s.z); last = s.w.frame.from(s.s.x, s.s.z); s.w.redraw();
       now < end || out.swaps.length < ${want} && now < last_ ? requestAnimationFrame(go) : done(JSON.stringify(out)); }; requestAnimationFrame(go); })`).then(JSON.parse);
-  const travel = async to => { await R(`window.__went = null; __story.travel(${JSON.stringify(to)}, 'En route').then(ok => { window.__went = ok; }); 1`); await t.until('window.__went !== null', 60000); await t.sleep(500); return R('window.__went'); };
+  const travel = async to => { await R(`window.__went = null; __story.travel(${JSON.stringify(to)}, 'On the way').then(ok => { window.__went = ok; }); 1`); await t.until('window.__went !== null', 60000); await t.sleep(500); return R('window.__went'); };
   try {
     await t.goto(t.base + 'assets/LICENSES.txt'); await R('localStorage.removeItem("mc-story-v2"); 1');
     await t.goto(t.base + '?town=Seminyak'); say('one starts in a town', await ready() && await R('__story.town.id') === 'Seminyak');

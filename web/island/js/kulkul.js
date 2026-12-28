@@ -10,8 +10,8 @@ export const QUIET = 12;                                 // seconds of calm befo
 export const FADE = 28;                                  // seconds of calm for each drum to fall silent
 /// What the kulkul are beaten for, and how it is said. Anything else is refused.
 export const VIOLENCE = {
-  fight: 'Bagarre',
-  attack: 'Tu frappes quelqu’un',
+  fight: 'Brawl',
+  attack: 'You’re hitting someone',
 };
 
 /// The drums beaten for a level: whole drums only, 0 to 5.
@@ -33,7 +33,7 @@ export class Watch {
     this.calm = 0;
     const now = drums(this.level);
     if (now >= KULKUL) this.stop(why);
-    else if (now > before) this.story.toast?.(`${VIOLENCE[why]} : ${now === 1 ? 'un kulkul résonne' : now + ' kulkul résonnent'}. Les pecalang regardent.`, 3600);
+    else if (now > before) this.story.toast?.(`${VIOLENCE[why]}: ${now === 1 ? 'one kulkul sounds' : now + ' kulkul sound'}. The pecalang are watching.`, 3600);
     this.ui();
   }
 
@@ -50,7 +50,7 @@ export class Watch {
     this.level = 1;
     st.bonds?.touch(null, 'drums');
     if (st.s) st.lives?.stir('drums', st.s.x, st.s.z);
-    st.toast?.(`${VIOLENCE[why]} : cinq kulkul. Les pecalang vous séparent${paid ? `, amende de ${paid}` : ', poches vides'}. Calme-toi.`, 6500);
+    st.toast?.(`${VIOLENCE[why]}: five kulkul. The pecalang pull you apart${paid ? `, fine of ${paid}` : ', empty pockets'}. Calm down.`, 6500);
     st.ui?.();
     st.save?.();
   }
@@ -67,7 +67,7 @@ export class Watch {
     const n = drums(this.level), box = typeof document !== 'undefined' && document.getElementById('story-kulkul');
     if (!box) { this.shown = n; return; }
     box.hidden = n === 0;
-    box.setAttribute('aria-label', `Kulkul : ${n} sur ${KULKUL}. ${n ? 'Les pecalang te surveillent.' : ''}`);
+    box.setAttribute('aria-label', `Kulkul: ${n} of ${KULKUL}. ${n ? 'The pecalang are keeping an eye on you.' : ''}`);
     box.querySelectorAll('i').forEach((el, i) => {
       const on = i < n;
       if (on && i >= this.shown && this.shown >= 0) { el.classList.remove('struck'); void el.offsetWidth; el.classList.add('struck'); }
