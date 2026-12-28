@@ -584,7 +584,7 @@ export class Drive {
   /// Whom it reached on the way from (x0, z0): they go down, it is slowed, and on two wheels one may come off. True when one did.
   ran(v, was, x0, z0, dt) {
     const s = this.story, { m } = v, got = s.bodies?.meet(box(m.x, m.z, m.h, size(m), m.v, MASS[m.type]), x0, z0, dt); if (!got) return false;
-    if (got.down && !got.level) { m.v = 0; return false; }
+    if (got.down && !got.level) { m.v = 0; if (Math.hypot(m.x - x0, m.z - z0) < 1.5) { m.x = x0; m.z = z0; } return false; }       // it stops before whoever lies there, however long the frame was
     if (!got.level) return false; this.scare = 0;
     const kilos = MASS[m.type]; m.v *= kilos / (kilos + MASS.foot * 1.5); m.stun = Math.max(m.stun, 0.2);
     s.bazaar.deed('reckless', '', got.level > 1 ? 'You knocked someone down' : 'You bumped into someone');
