@@ -227,7 +227,7 @@ export class Drive {
     }
     dressTraffic(this.traffic);
     this.rolling = [];                                                // the traffic within reach, as boxes: nobody walks or drives through it
-    if (this.traffic && story.accident !== null) this.traffic.sense = new Priority(this.traffic, { at: () => story.s, folk: (x, z, r) => story.accident?.folk(x, z, r) || [], fleet: () => story.accident?.fleet() || [], open: (x, z) => story.accident?.open(x, z) ?? true });
+    if (this.traffic && story.accident !== null) this.traffic.sense = new Priority(this.traffic, { at: () => story.s, folk: (x, z, r) => story.accident?.folk(x, z, r) || [], fleet: () => story.accident?.fleet() || [], open: (x, z) => story.accident?.open(x, z) ?? true, siren: () => story.rescue?.sounding() || null });
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
     this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];

@@ -262,7 +262,13 @@ export class Drunk {
     if (t > 1300) this.faded(true);
     if (t < 1900) return;
     this.fainted = 0;
-    this.down = null;
+    if (st.rescue?.finds?.(this.why)) { this.faded(false); return; }        // found where one fell, and looked after there (rescue.js)
+    this.taken(this.why);
+  }
+
+  /// Somewhere safe, some hours later, looked after.
+  taken(why) {
+    const st = this.story; this.down = null; this.why = why;
     const { x, z, yaw } = st.town.start, paid = st.bazaar.care(CARE);
     Object.assign(st.s, { x, z });
     st.heading = st.cam.yaw = yaw;

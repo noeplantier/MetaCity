@@ -90,7 +90,7 @@ export class MiniMap {
   /// Where one is going, held at the rim while it is further than the map shows.
   goals(ctx, target) {
     const st = this.story, errand = st.city.jobs.goal(), cab = st.city.hail.trip?.m;
-    for (const [aim, colour] of [[st.atlas.pin, LEAF], [errand, SAFFRON], [cab && !st.city.hail.aboard ? cab : null, SAFFRON], [target, CORAL]]) {
+    for (const [aim, colour] of [[st.atlas.pin, LEAF], [errand, SAFFRON], [cab && !st.city.hail.aboard ? cab : null, SAFFRON], [st.rescue?.sounding(), CORAL], [target, CORAL]]) {
       if (!aim) continue;
       let [x, y] = this.at(aim.x, aim.z);
       const far = Math.hypot(x, y), edge = this.r * 0.9, d = this.r * 0.13;

@@ -27,6 +27,7 @@ import { Folk } from './folk.js';
 import { Together } from './together.js';
 import { Accident } from './accident.js';
 import { Manners } from './manners.js';
+import { Rescue } from './rescue.js';
 import { Thieves } from './thieves.js';
 import { States, states } from './states.js';
 import { Minds } from './minds.js';
@@ -193,6 +194,7 @@ export class Story {
     this.handover = new Handover(this);                   // money, a bag, a hand
     this.states = new States(this);                       // the sun, the heart, and what one should not have swallowed
     this.thieves = new Thieves(this);                     // small hands that want what one has
+    this.rescue = new Rescue(this);                       // the ambulance, for whoever is hurt
     this.uproar = new Uproar(this);                       // and how long the street stays angry
     this.mingle = new Mingle(this);                       // what they have to say to each other
     this.feelings = new Feelings(this);                   // and what shows of it on a face
@@ -329,7 +331,7 @@ export class Story {
     if (from?.ride && this.drive.riding) { Object.assign(this.drive.riding.m, from.ride.m); this.drive.first = from.ride.first; }
     if (from) cam.yaw = from.yaw;
     if (!this.drive.riding) { this.drive.dash(); this.loosen(); }
-    this.bonds.moved(place(this.town)); this.inner.reset(); this.thieves.reset(); this.states.reset(); this.folk.minds.clear(); this.folk.greeted.clear();
+    this.bonds.moved(place(this.town)); this.inner.reset(); this.thieves.reset(); this.rescue.reset(); this.states.reset(); this.folk.minds.clear(); this.folk.greeted.clear();
     this.bazaar.moved(); this.city.moved(); this.crew?.moved();
     this.atlas.moved(next.chart);
     this.sound.change(this.town.ambiance.sound);
@@ -515,7 +517,7 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.thieves.reset(); this.states.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
+    this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.thieves.reset(); this.rescue.reset(); this.states.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town)); this.minds(); this.inner.reset();
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
@@ -687,7 +689,7 @@ export class Story {
     const moved = driven !== null ? driven : taken || this.walk(dt);
     if (driven !== null || taken) { this.moving = false; this.speed = 0; this.roam.rest(); }
     const shaken = this.accident.step(dt);
-    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.thieves.step(dt) | this.together.step(dt); this.manners.step(dt);
+    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.thieves.step(dt) | this.rescue.step(dt) | this.together.step(dt); this.manners.step(dt);
     const spent = this.body.step(dt) | this.states.step(dt);
     this.bonds.pass(dt);
     this.sound.step(now);

@@ -104,13 +104,13 @@ export class City {
   /// What is at hand: a driver, a parcel, a stool, a shop.
   offer() {
     if (!this.live || this.held || this.drawer.open) return null;
-    const all = [this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.haunts.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer(), this.story.brink.offer(), this.story.thieves.offer(), this.story.doors.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    const all = [this.story.rescue?.offer(), this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.haunts.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer(), this.story.brink.offer(), this.story.thieves.offer(), this.story.doors.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
     return all ? { ...all, city: true, id: 'city:' + all.id + ':' + all.label } : null;
   }
 
   begin(o) {
     const kind = o.id.split(':')[1];
-    if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'haunt') this.haunts.begin(o); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'thief') this.story.thieves.begins(o); else if (kind === 'door') this.story.doors.begin(o); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
+    if (kind === 'rescue') this.story.rescue.begin(); else if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'haunt') this.haunts.begin(o); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'thief') this.story.thieves.begins(o); else if (kind === 'door') this.story.doors.begin(o); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
   }
 
   verb() { return this.story.doors.holds ? null : this.haunts.now ? this.haunts.verb() : this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.boats.held ? this.boats.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
@@ -127,15 +127,15 @@ export class City {
     return this.jobs.carrying ? { state: moving ? 'haul' : 'haulstill', hold: 'parcel' } : null;
   }
 
-  actors() { return this.live ? [...this.hail.actors(), ...this.boats.actors(), ...this.haunts.actors()] : []; }
+  actors() { return this.live ? [...this.hail.actors(), ...this.boats.actors(), ...this.haunts.actors(), ...(this.story.rescue?.actors() || [])] : []; }
   rides() {
-    const out = this.live ? [...this.hail.rides(), ...this.moments.vehicles()] : [], d = this.stores.demo, at = this.story.drive?.stand;
+    const out = this.live ? [...this.hail.rides(), ...this.moments.vehicles(), ...(this.story.rescue?.rides() || [])] : [], d = this.stores.demo, at = this.story.drive?.stand;
     if (d && at) out.push({ name: d.look, x: at[0], y: this.story.w.ground(at[0], at[1]), z: at[1], h: at[2], pitch: 0, roll: -0.11, steer: -0.34, spin: 0, paint: hex(d.paint), seed: 0.4, parked: true });
     return out;
   }
 
   props() {
-    const st = this.story, out = this.live ? [...this.table.props(), ...this.boats.props(), ...this.haunts.props(), ...st.doors.props(st.pose.eye)] : [], on = st.drive?.riding?.m, land = on && (on.look || on.type === 'bike') && !on.half;
+    const st = this.story, out = this.live ? [...this.table.props(), ...this.boats.props(), ...this.haunts.props(), ...st.doors.props(st.pose.eye), ...(st.rescue?.props() || [])] : [], on = st.drive?.riding?.m, land = on && (on.look || on.type === 'bike') && !on.half;
     if (this.jobs.carrying && land) { const b = 0.72, up = 0.92, side = Math.sin(on.roll) * up; out.push({ name: 'parcel', x: on.x - Math.sin(on.h) * b + Math.cos(on.h) * side, z: on.z + Math.cos(on.h) * b + Math.sin(on.h) * side, y: st.w.ground(on.x, on.z) + on.y + Math.cos(on.roll) * up, yaw: on.h, roll: on.roll }); }
     return out;
   }
@@ -144,10 +144,10 @@ export class City {
   bump(x, z, room, fromX, fromZ) {
     const off = (m, px, pz) => { const [l, w] = MODELS[m.look].half, dx = px - m.x, dz = pz - m.z, u = Math.abs(dx * Math.sin(m.h) - dz * Math.cos(m.h)) - l, v = Math.abs(dx * Math.cos(m.h) + dz * Math.sin(m.h)) - w; return Math.hypot(Math.max(0, u), Math.max(0, v)); };
     if (this.live && (this.boats.bump(x, z, room, fromX, fromZ) || this.moments.bump(x, z, room, fromX, fromZ))) return true;
-    return !this.held && this.hail.all().some(({ m }) => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5 && off(m, x, z) < room && off(m, x, z) < off(m, fromX, fromZ));
+    return !this.held && [...this.hail.all().map(v => v.m), ...(this.story.rescue?.all() || [])].some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5 && off(m, x, z) < room && off(m, x, z) < off(m, fromX, fromZ));
   }
 
-  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), this.story.doors.voice()].filter(Boolean) : []; }
+  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...(this.story.rescue?.voices() || []), this.story.doors.voice()].filter(Boolean) : []; }
 
   // ------------------------------------------------------------------------------ the way there
 

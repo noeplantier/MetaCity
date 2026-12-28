@@ -313,7 +313,7 @@ export function held(actors) {
     if (/^(bar|bell)_|^gym_latbar$|^hold_paddle$/.test(a.hold)) { out.push(...weights(a)); continue; }
     if (a.hold === 'hold_laptop') { const d = 0.42; out.push({ name: a.hold, x: a.x + Math.sin(a.heading) * d, y: (a.palm.ground ?? 0) + (a.board ?? 0.745), z: a.z - Math.cos(a.heading) * d, yaw: a.heading }); continue; }      // on the table before whoever types
     const plate = /^(hold_plate|food_)/.test(a.hold), served = a.state === 'tray' || a.state === 'traystill', [x, y, z] = plate && served ? a.palm[0].map((v, i) => (v + a.palm[1][i]) / 2) : a.palm[plate ? 1 : 0], fx = Math.sin(a.heading), fz = -Math.cos(a.heading), tip = a.palm.tip || 0;
-    if (a.hold === 'parcel') {                                         // between the two hands, turned as whoever carries it
+    if (a.hold === 'parcel' || a.hold === 'medkit') {                                         // between the two hands, turned as whoever carries it
       const [r, l] = a.palm; out.push({ name: a.hold, x: (r[0] + l[0]) / 2 + fx * 0.05, y: (r[1] + l[1]) / 2 - 0.1, z: (r[2] + l[2]) / 2 + fz * 0.05, yaw: a.heading });
       continue;
     }

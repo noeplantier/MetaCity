@@ -381,7 +381,7 @@ export class Moments {
     for (const [i, p] of this.parts.entries()) {
       const more = p.more; more.gaze = null; more.smile = m.glad ? 0.75 : m.heat && !m.over ? 0 : 0.35; more.tilt = null; more.dance = null; more.sits = null; if (!p.drunk) more.hold = null;
       if (p.line && p.line.until < st.now) p.line = null;
-      if (partner === p.key || p.more.seat) continue;
+      if (partner === p.key || p.more.seat || p.aided) continue;                     // or in the hands of the ambulance's two (rescue.js)
       if (p.lies) { const k = soft(p.lies.t); p.state = 'reel'; p.phase = 0.3 + 0.7 * k; more.tilt = { pitch: -1.45 * k, roll: 0.12 * k, y: 0.12 * k }; more.hold = null; continue; }
       if (p.key === spoken && !(p.v > 0.1)) { p.state = st.now > st.speakUntil ? 'listen' : 'talk'; more.gaze = you; p.at.heading += clamp(wrap(Math.atan2(you.x - p.at.x, -(you.z - p.at.z)) - p.at.heading), -4 * dt, 4 * dt); continue; }
       if (m.mode === 'come' && !p.done || m.mode === 'leave' || p.leaves) {

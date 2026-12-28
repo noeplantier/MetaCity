@@ -99,7 +99,8 @@ export class Dogs {
     const h = HEARD[kind]; if (!h || d > h.r || a.held > 0 || a.wait > 90) return; const near = 1 - 0.6 * d / h.r, m = a.mood;
     if (a.act === 'sleep' && d > h.r * 0.55) return;
     m.feel('keen', h.keen * near); a.at = [x, z]; if (a.act === 'cower' || a.act === 'flee') { a.wait = Math.max(a.wait, 3); return; }
-    if (kind === 'drums') { a.goal = null; a.act = a.seed < 0.6 ? 'howl' : 'heed'; a.wait = this.between(5, 9); return; }              // the kulkul: some of them sing along
+    if (kind === 'siren' && a.act === 'howl') { a.wait = Math.max(a.wait, 3); return; }
+    if (kind === 'drums' || kind === 'siren' && a.temper >= SHY && d < 45 && a.seed < 0.5) { a.goal = null; a.act = a.seed < 0.6 ? 'howl' : 'heed'; a.wait = this.between(5, 9); return; }              // the kulkul: some of them sing along
     if (a.temper < SHY || h.fear * near > 0.85) { m.feel('fear', h.fear * near); if (m.fear > 0.3) { const you = this.story.s, d = Math.hypot(a.x - you.x, a.z - you.z); a.scared = true; if (a.friend > 0.5 && d < 14 && !this.story.running) { this.to(a, you.x, you.z, 0.75, PACE.run * 0.8, 'flee', ['cower', this.between(5, 8)]); return; }      // to somebody it trusts
       if (!this.away(a, x, z, 5.5, PACE.run * 0.8, 'flee', ['cower', this.between(4, 7)])) { a.goal = null; a.act = 'cower'; a.wait = 5; } return; } }
     a.goal = null; a.act = 'heed'; a.wait = Math.max(a.wait > 9 ? 0 : a.wait, 3);

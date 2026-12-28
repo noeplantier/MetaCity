@@ -187,6 +187,16 @@ export function parcel() {
   });
 }
 
+/// The bag of the ambulance: white, red along its lid, a green cross on both sides, a handle.
+export function medkit() {
+  const dye = new Dye(), white = dye.of('#eef0ec'), red = dye.of('#b3232a'), green = dye.of('#1f8f5a'), dark = dye.of('#2b2f33');
+  return model(dye.list, o => {
+    brick(o, -0.19, 0.19, 0, 0.2, -0.11, 0.11, white); brick(o, -0.194, 0.194, 0.168, 0.186, -0.114, 0.114, red);
+    for (const s of [1, -1]) for (const [w, h] of [[0.055, 0.018], [0.018, 0.055]]) { const z = s * 0.1115; quad(o, [-w * s, 0.09 - h, z], [w * s, 0.09 - h, z], [w * s, 0.09 + h, z], [-w * s, 0.09 + h, z], green); }
+    rod(o, [[-0.07, 0.2, 0, 0.009], [-0.06, 0.24, 0, 0.009], [0.06, 0.24, 0, 0.009], [0.07, 0.2, 0, 0.009]], dark, 6);
+  });
+}
+
 // ------------------------------------------------------------------------------------------------ the dishes
 
 // What lies on the plate, seen from above, x to the right and z towards whoever eats, in centimetres: [shape, x, z, ...].
@@ -365,7 +375,7 @@ const creel = () => { const dye = new Dye(), cane = dye.of('#b08b52'), split = d
   for (const [x, y, z, c] of [[0.09, 0.36, 0.06, float], [-0.07, 0.355, -0.1, white]]) lump(o, x, y, z, 0.036, 0.03, 0.036, c, 7, 12);
   sheet(o, (u, v) => { const a = 2.2 + (v - 0.5) * 0.7, out = u < 0.3 ? 0.2 + u * 0.26 : 0.278 + 0.012 * Math.sin(v * 9), y = u < 0.3 ? 0.33 + 0.035 * Math.sin(u / 0.3 * Math.PI) : 0.33 - (u - 0.3) * 0.3; return [Math.cos(a) * out, y, Math.sin(a) * out]; }, 8, 6, (u, v) => nets[(Math.floor(u * 8) + Math.floor(v * 6)) % 2]);
 }); };
-export const TOWN_PROPS = { kios_baju: kiosk, kios_toko: corner, papan_motor: board, parcel, cable: coil, driftwood, sluice: gate, basket: creel };
+export const TOWN_PROPS = { kios_baju: kiosk, kios_toko: corner, papan_motor: board, parcel, medkit, cable: coil, driftwood, sluice: gate, basket: creel };
 /// What is only made once somebody orders it: `food_nasi`, `food_nasi_half`, `food_nasi_done`, `cup_kopi`, `cup_kopi_done`,
 /// and, while one drinks, `cup_kopi_up` and `cup_kopi_under`.
 export function ware(name) {

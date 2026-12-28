@@ -8,7 +8,7 @@ import { KINDS } from './traffic.js';
 
 /// The types met for each kind of thing the town and its traffic place.
 const TYPES = { scooter: ['sharp', 'city', 'touring', 'flat', 'city', 'sharp'], car: ['mpv', 'hatch', 'mpv', 'hatch', 'wagon'], suv: ['wagon', 'jeep', 'mpv', 'wagon'], van: ['van', 'pickup', 'van'], taxi: ['taxi'] };
-export const NAMES = { touring: 'the big scooter', city: 'the small scooter', flat: 'the flat-deck scooter', sharp: 'the sport scooter', mpv: 'the family car', wagon: 'the big family car', hatch: 'the city car', van: 'the van', pickup: 'the pick-up', jeep: 'the small 4×4', taxi: 'the taxi' };
+export const NAMES = { touring: 'the big scooter', city: 'the small scooter', flat: 'the flat-deck scooter', sharp: 'the sport scooter', mpv: 'the family car', wagon: 'the big family car', hatch: 'the city car', van: 'the van', ambulance: 'the ambulance', pickup: 'the pick-up', jeep: 'the small 4×4', taxi: 'the taxi' };
 
 /// The type of the n-th vehicle of a kind: always the same one, so that what was left somewhere is found again as it was.
 export const typeOf = (kind, n) => { const list = TYPES[kind]; return list ? list[(Math.imul(n + 1, 2654435761) >>> 8) % list.length] : null; };

@@ -324,7 +324,7 @@ export class Hail {
   }
 
   rides() {
-    return this.all().map(({ m, here }) => ({ name: m.look, x: m.x, y: this.story.w.ground(m.x, m.z), z: m.z, h: m.h, pitch: m.pitch, roll: m.roll, steer: m.steer, spin: m.spin, paint: hex(PAINT[m.how]), seed: 0.42, parked: false }));
+    return this.all().map(({ m, here }) => ({ name: m.look, x: m.x, y: this.story.w.ground(m.x, m.z), z: m.z, h: m.h, pitch: m.pitch, roll: m.roll, steer: m.steer, spin: m.spin, paint: m.paint || hex(PAINT[m.how]), seed: 0.42, parked: false }));
   }
 
   /// What is left of the way, as points, while one is on it.

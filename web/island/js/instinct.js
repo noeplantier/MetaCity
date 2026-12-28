@@ -76,5 +76,6 @@ export const HEARD = {
   drums: { r: 40, fear: 0.25, anger: 0.2, keen: 1 },
   knock: { r: 11, fear: 0.15, anger: 0.75, keen: 1 },
   cheer: { r: 18, fear: 0.3, anger: 0.1, keen: 0.8 },
+  siren: { r: 40, fear: 0.3, anger: 0.2, keen: 1 },
   scream: { r: 12, fear: 0.7, anger: 0.4, keen: 1 },
 };
