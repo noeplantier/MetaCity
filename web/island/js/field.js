@@ -57,18 +57,29 @@ export function sown(ways, { coast, box, pavements, cover }) {
   if (cover) {                                             // rice where rice is; under the trees, mangroves too, and in the parks, grass
     const [x0, z0, iw, id] = cover.box, n = cover.size, { map } = cover, across = Int32Array.from({ length: SIZE }, (_, i) => Math.floor((box[0] + (i + 0.5) / SIZE / box[2] - x0) * iw * n));
     for (let j = 0; j < SIZE; j++) { const v = Math.floor((box[1] + (j + 0.5) / SIZE / box[3] - z0) * id * n); if (v < 0 || v >= n) continue;
-      for (let i = 0, o = j * SIZE * 4; i < SIZE; i++, o += 4) { const u = across[i]; if (u < 0 || u >= n) continue; const k = map[v * n + u]; if (k === WOOD && out[o] === 255) out[o] = 51; if (k && k !== RICE && out[o] < 51) out[o] = 51; } }
+      for (let i = 0, o = j * SIZE * 4; i < SIZE; i++, o += 4) { const u = across[i]; if (u < 0 || u >= n) continue; const k = map[v * n + u]; if (k === WOOD && out[o] === 255) out[o] = 51; if (k && k < OWN && k !== RICE && out[o] < 51) out[o] = 51; } }
   }
   pavements?.cover(box, SIZE, i => { out[i * 4] = Math.max(out[i * 4], 176); });       // nothing grows through a pavement
   return out;
 }
-const RICE = 5, WOOD = 2;                                // among the kinds of land cover
+const LEVEL = new Float32Array(4);
+const RICE = 5, WOOD = 2, OWN = 251; // among the kinds of land cover; from there on a town says itself what lies there
 
 const BLADE_VS = COMMON + RICELIB + `
 layout(location = 0) in vec4 aBlade;                  // across (-1 to 1), up (0 to 1), which blade, how many there are
 uniform mat4 uViewProj;
 uniform sampler2D uInfo, uField;
+uniform highp isampler2D uHill;                       // tenths of a metre, at the corners of the land's own grid (renderer.js, relief)
+uniform vec4 uHillAt;                                 // its first column and row, metres between two, columns; 0 metres where all is level
 uniform vec4 uBox, uFieldBox;
+/// How high the land is drawn at p, and how steep it is there.
+float hillAt(vec2 p, out float climb) {
+  climb = 0.0; if (uHillAt.z <= 0.0) return 0.0;
+  vec2 g = (p - uHillAt.xy) / uHillAt.z; ivec2 most = textureSize(uHill, 0) - 2, i = clamp(ivec2(floor(g)), ivec2(0), most); vec2 f = clamp(g - vec2(i), 0.0, 1.0);
+  float a = float(texelFetch(uHill, i, 0).r), d = float(texelFetch(uHill, i + 1, 0).r), b = float(texelFetch(uHill, i + (f.y > f.x ? ivec2(0, 1) : ivec2(1, 0)), 0).r);      // the triangle it is on
+  vec2 way = f.y > f.x ? vec2(d - b, b - a) : vec2(b - a, d - b); climb = length(way) * 0.1 / uHillAt.z;
+  return (a + dot(way, f)) * 0.1;
+}
 uniform vec4 uGrid;                                   // first cell x, z, cells a side, metres a cell
 uniform vec3 uReachOf;                                // from, to, and how much larger a tuft is drawn
 uniform int uFields;                                  // what the open land grows (cities.js, LANDS): 1 rice, 2 dry scrub, else grass
@@ -90,6 +101,8 @@ void main() {
   if (size <= 0.01 || bare > 0.60 + r1 * 0.08 || max(map_.b, map_.a) * 8.0 - 4.0 > 0.05 - r1 * 0.5 || info.r > 0.30 || info.b > 0.46) return;
   float pick, dike, open = openLand(info.r, info.b);
   paddyAt(at, pick, dike);
+  float climb, foot = hillAt(at, climb), storey = fract(foot / 0.45 + 0.217), lip = min(climb * 1.05, 0.26); if (climb > 0.004 && (storey < lip || storey > 1.0 - lip * 0.8)) dike = 1.0;      // the banks of a terrace (GROUND_FS)
+  if (foot < -0.3) return;
   if (bare > 0.12) open = 0.0;                         // a park, or the edge of a road: grass, never rice
   float tall, wide = 0.010, lean = 0.30;
   vec3 low, high;
@@ -126,7 +139,7 @@ void main() {
   vec2 push = dir * bend + (vec2(0.85, 0.53) * (0.045 + 0.055 * sway) + vec2(-0.53, 0.85) * 0.018 * sin(uTime * 0.9 + own_ * 2.3)) * air * up * up;
   float tread = 1.0 - smoothstep(0.15, 0.85, distance(at, uWalker));
   push += normalize(at - uWalker + 1e-3) * tread * 0.9 * up;
-  vec3 p = vec3(at.x, 0.0, at.y);
+  vec3 p = vec3(at.x, foot, at.y);
   p.xz += dir * (0.02 + 0.055 * own) * (uGrid.w / 0.3) + push * tall;
   p.y += tall * up * (1.0 - 0.30 * dot(push, push)) * (1.0 - 0.6 * tread);
   vec3 toEye = uEye - p; vec2 across = normalize(vec2(-toEye.z, toEye.x));
@@ -339,6 +352,8 @@ export class Field {
     const f = frame.viewProj, fx = f[3], fz = f[11], l = Math.hypot(fx, fz) || 1;        // the way one looks
     gl.uniform1i(p.at('uInfo'), 2);
     gl.uniform1i(p.at('uField'), 12);
+    const land = renderer.scene.relief; gl.uniform1i(p.at('uHill'), 6); gl.uniform4fv(p.at('uHillAt'), land ? land.start : LEVEL);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, land ? land.texture : null); gl.activeTexture(gl.TEXTURE0);
     gl.uniform4fv(p.at('uBox'), renderer.scene.box);
     gl.uniform4fv(p.at('uFieldBox'), this.box);
     gl.uniform2f(p.at('uWalker'), ...this.walker);
@@ -352,7 +367,8 @@ export class Field {
       gl.bindVertexArray(ring.vao);
       for (let i = 0; i < PARTS; i++) for (let j = 0; j < PARTS; j++) {
         const cx = x0 + i * n, cz = z0 + j * n, x = cx * ring.step, z = cz * ring.step;
-        if (planes && !planes.every(q => q[0] * (q[0] > 0 ? x + side + 0.5 : x - 0.5) + q[1] * (q[1] > 0 ? 1.6 : 0) + q[2] * (q[2] > 0 ? z + side + 0.5 : z - 0.5) + q[3] >= 0)) continue;
+        const [low, high] = land ? renderer.rise(x, z, side) : LEVEL;
+        if (planes && !planes.every(q => q[0] * (q[0] > 0 ? x + side + 0.5 : x - 0.5) + q[1] * (q[1] > 0 ? high + 1.6 : low) + q[2] * (q[2] > 0 ? z + side + 0.5 : z - 0.5) + q[3] >= 0)) continue;
         if (Math.hypot(Math.max(x - ex, 0, ex - x - side), Math.max(z - ez, 0, ez - z - side)) > ring.to || !this.grows(x, z, side)) continue;
         gl.uniform4f(p.at('uGrid'), cx, cz, n, ring.step);
         gl.drawElementsInstanced(gl.TRIANGLES, ring.count, gl.UNSIGNED_SHORT, 0, n * n);

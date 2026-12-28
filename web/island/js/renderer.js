@@ -1516,6 +1516,7 @@ vec3 lampground(vec3 p, vec3 R, out float shine) {
 void main() {
   vec2 p = vWorld.xz;
   vec2 wp = fwidth(p), wuv = fwidth(vUV);
+  vec3 lie_ = cross(dFdx(vWorld), dFdy(vWorld)); float climb = length(lie_.xz) / max(abs(lie_.y), 1e-6), storey = vWorld.y / 0.45 + 0.217, storeyWide = fwidth(storey);       // how steep the land is here, and its height in steps of a terrace
   float fine = noise(p * 0.9), broad = noise(p * 0.045);
   float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0);
   fine = mix(fine, 0.5, far);
@@ -1540,10 +1541,11 @@ void main() {
   }
   bool surface = laid == 19 || (laid >= 1 && laid <= 9);
   if (uWetMode != 0 && surface && info.g > 0.5) {
-    if (uWetMode == 2 && uStyle > 0.5 && out_ < -12.0) {   // a river: across it, 2 m on, a direction that does not jump from pixel to pixel
+    bool stream = uWetMode == 3 && uStyle > 0.5 && out_ < -12.0;       // where the land has a relief the sea is drawn apart, and a river lies on the ground of its own bed
+    if ((stream || uWetMode == 2) && uStyle > 0.5 && out_ < -12.0) {   // a river: across it, 2 m on, a direction that does not jump from pixel to pixel
       riverAcross = vec2(texture(uInfo, (p + vec2(2.0, 0.0) - uBox.xy) * uBox.zw).b, texture(uInfo, (p + vec2(0.0, 2.0) - uBox.xy) * uBox.zw).b) - info.b;
     }
-    if (uWetMode == 2) { outColor = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
+    if (stream || uWetMode == 2) { outColor = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
   }
   vec3 albedo;
   float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
@@ -1605,6 +1607,8 @@ void main() {
       float row = band(q.y / 1.1, 0.0, 0.45, fwidth(q.y) / 1.1);
       rice *= 0.9 + (0.16 - 0.10 * uPaint) * row + 0.12 * (noise(q * 0.3) - 0.5);
       float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
+      float lip = 0.0, wall_ = 0.0;                   // the story: on a slope rice stands in steps along it, each held up by a bank of its own
+      if (uStyle > 0.5 && climb > 0.004) { float wide_ = min(climb * 1.05, 0.26); lip = band(storey, 0.0, wide_, storeyWide); wall_ = band(storey, 1.0 - wide_ * 0.8, wide_ * 0.8, storeyWide); dike = max(dike, lip); }
       float close_ = (1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0)) * (1.0 - uPaint);    // painted: blades, not a grid of clumps
       vec2 spot_ = q / vec2(0.34, 0.8), tuft = fract(spot_) - 0.5;
       float clump = 1.0 - smoothstep(0.2, 0.55, length(tuft * vec2(1.0, 0.7) + 0.35 * vec2(hash21(floor(spot_)) - 0.5, hash21(floor(spot_) + 7.0) - 0.5)));
@@ -1613,7 +1617,7 @@ void main() {
       rice = mix(rice, mix(between, planted, clump), close_);
       vec3 bank = mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), smoothstep(0.35, 0.65, noise(p * 0.8)));
       if (uStyle > 0.5) bank = mix(vec3(0.40, 0.33, 0.22), vec3(0.34, 0.40, 0.17), smoothstep(0.35, 0.65, noise(p * 0.8)));
-      rice = mix(rice, bank, dike);
+      rice = mix(rice, bank, dike); rice = mix(rice, vec3(0.25, 0.20, 0.13) * (0.8 + 0.4 * noise(p * 2.7)), wall_ * 0.85); dike = max(dike, wall_);
       float trod = uStyle > 0.5 ? smoothstep(0.4, 0.85, texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).r + (noise(p * 1.9) - 0.5) * 0.35) : 0.0;      // worn bare by feet (field.js)
       rice = mix(rice, vec3(0.44, 0.36, 0.24) * (0.85 + 0.3 * noise(p * 3.1)), trod * 0.9);
       rice = mix(rice, mix(vec3(0.47, 0.45, 0.24), vec3(0.36, 0.47, 0.19), smoothstep(0.3, 0.6, noise(p * 0.5))) * (0.85 + 0.3 * noise(p * 2.3)), beside);
@@ -2846,7 +2850,7 @@ export function squared(list, size, pad, top) {
   return { data, parts };
 }
 
-const GROUND_OWN = ['scene', 'field', 'refined', 'wild', 'rock', 'breakers', 'trafficSource'];      // what goes with the ground one is on; the rest is the game's
+const GROUND_OWN = ['scene', 'field', 'refined', 'boards', 'wild', 'rock', 'breakers', 'trafficSource'];      // what goes with the ground one is on; the rest is the game's
 export class Renderer {
   constructor(canvas, tier = {}) {
     this.tier = tier;
@@ -3048,7 +3052,21 @@ export class Renderer {
       });
       first += count - 1;
     }
-    return { start: Float32Array.of(grid[2], grid[3], grid[4], nx), tiles };
+    const texture = gl.createTexture();                 // the same heights for what grows on them (field.js)
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, texture); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16I, nx, nz, 0, gl.RED_INTEGER, gl.SHORT, heights); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, gl.NEAREST);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
+    return { start: Float32Array.of(grid[2], grid[3], grid[4], nx), tiles, texture, heights, rows: nz };
+  }
+
+  /// How low and how high the land goes in the square from (x, z), `side` metres wide.
+  rise(x, z, side) {
+    const land = this.scene?.relief; if (!land) return [0, 0];
+    const [x0, z0, step, nx] = land.start, i0 = Math.floor((x - x0) / step), j0 = Math.floor((z - z0) / step), i1 = Math.ceil((x + side - x0) / step), j1 = Math.ceil((z + side - z0) / step); let low = Infinity, high = -Infinity;
+    for (let j = Math.max(0, j0); j <= Math.min(land.rows - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) { const h = land.heights[j * nx + i] * 0.1; if (h < low) low = h; if (h > high) high = h; }
+    return low > high ? [0, 0] : [low, high];
   }
 
   /// The closer ground at the edge of a cliff (cliffs.js), laid out like the flat layers.
@@ -3093,6 +3111,7 @@ export class Renderer {
     this.field = this.refined = this.boards = this.wild = this.rock = this.breakers = null; this.surf(false);
     if (this.scene.info) gl.deleteTexture(this.scene.info);
     if (this.scene.cover) gl.deleteTexture(this.scene.cover.texture);
+    if (this.scene.relief) gl.deleteTexture(this.scene.relief.texture);
     this.scene = null;
   }
 

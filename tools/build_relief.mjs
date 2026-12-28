@@ -43,7 +43,7 @@ for (const name of TOWNS) {
 
   const heights = new Float32Array(nx * nz), sub = STEP / r;
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * sub * w + i * sub, x = x0 + i * STEP, z = z0 + j * STEP; if (wetAll[k]) { heights[j * nx + i] = -Math.min(-BED, 0.1 + out[k] * r * 0.09); continue; }
+    const k = j * sub * w + i * sub, x = x0 + i * STEP, z = z0 + j * STEP; if (sea[k]) { heights[j * nx + i] = -Math.min(-BED, 0.1 + out[k] * r * 0.09); continue; } if (river[k]) { heights[j * nx + i] = 0.1; continue; }       // the sea is a sheet of its own; a river is drawn on its bed
     const top = survey(lat - z / LAT, lon + x / kx) * GAIN + 0.6, s = offSea[k] * r, v = offRiver[k] * r;
     const beach = 0.1 + s * SHORE + 0.0011 * s * s, bank = 0.35 + STEEP * v * (0.55 + 0.45 * soft(0, 40, v));      // low by the water, then up
     heights[j * nx + i] = Math.max(0.1, under(under(top, beach, 1.2), bank, 1.6));

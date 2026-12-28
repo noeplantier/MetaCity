@@ -116,7 +116,7 @@ export class City {
   verb() { return this.haunts.now ? this.haunts.verb() : this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.boats.held ? this.boats.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
   press() { if (this.haunts.now) this.haunts.press(); else if (this.table.now) this.table.press(); else if (this.gym.now) this.gym.press(); else if (this.boats.held) this.boats.press(); else if (this.hail.aboard) this.hail.skip(); else this.story.body.rise(); }
 
-  camera() { return this.haunts.now ? this.haunts.camera() : this.hail.aboard ? this.hail.camera() : this.boats.held ? this.boats.camera() : this.story.play?.now?.hand?.camera() || null; }
+  camera() { const there = this.haunts.camera(); return there ? there : this.hail.aboard ? this.hail.camera() : this.boats.held ? this.boats.camera() : this.story.play?.now?.hand?.camera() || this.story.handover?.camera() || null; }
   body(moving) {
     if (this.hail.aboard) return this.hail.body();
     if (this.boats.held) return this.boats.body();
@@ -127,7 +127,7 @@ export class City {
     return this.jobs.carrying ? { state: moving ? 'haul' : 'haulstill', hold: 'parcel' } : null;
   }
 
-  actors() { return this.live ? [...this.hail.actors(), ...this.boats.actors()] : []; }
+  actors() { return this.live ? [...this.hail.actors(), ...this.boats.actors(), ...this.haunts.actors()] : []; }
   rides() {
     const out = this.live ? [...this.hail.rides(), ...this.moments.vehicles()] : [], d = this.stores.demo, at = this.story.drive?.stand;
     if (d && at) out.push({ name: d.look, x: at[0], y: this.story.w.ground(at[0], at[1]), z: at[1], h: at[2], pitch: 0, roll: -0.11, steer: -0.34, spin: 0, paint: hex(d.paint), seed: 0.4, parked: true });

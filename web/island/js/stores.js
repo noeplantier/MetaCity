@@ -143,7 +143,7 @@ export class Stores {
     if (act === 'good') {
       const ask = this.ask(id, GOODS[v].base);
       if (!this.eco.pay(ask, who?.name || this.list[id].name, 'pay', GOODS[v].name)) return this.short(ask);
-      this.eco.put(v); st.bonds.touch(this.list[id].keeper, 'buy', who?.name); st.bazaar.after(); st.sound.play?.('coin');
+      this.eco.put(v); if (who) st.handover?.begin(who, { gives: 'hold_note', gets: 'hold_bag' }); st.bonds.touch(this.list[id].keeper, 'buy', who?.name); st.bazaar.after(); st.sound.play?.('coin');
       st.toast(`${GOODS[v].name}: in your bag`, 1800);
     }
     if (act === 'try') { page.tried = v; st.setCast(this.wardrobe.with(v)); }

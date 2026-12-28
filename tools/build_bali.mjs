@@ -4,7 +4,7 @@
 // Writes <out-dir>/t/<i>_<j>.bin, one tile for each 0.02 degree square that has land (format: tile() below; read by
 // web/island/js/country.js, and by js/land.js for the map), and <out-dir>/island.bin with <out-dir>/island.json, what the map
 // of the island needs at once. <out-dir> is web/island/data/bali. It takes about ten seconds; the same input gives the same files.
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import zlib from 'node:zlib';
 export const W0 = 114.40, S0 = -8.92, D = 0.02, NI = 67, NJ = 44, U = 1e-6, SIDE = 20000, DEM = 40;       // the grid of tiles; a unit is a millionth of a degree
 const [DIST, RELIEF, OUT] = process.argv.slice(2), LAT = 111320, LON = 111320 * Math.cos(8.45 * Math.PI / 180), t0 = Date.now();
 const say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s', ...a);
@@ -72,8 +72,16 @@ const height = new Float32Array(NX * NY);
   for (let q = 1; q < NY - 1; q++) for (let p = 1; p < NX - 1; p++) { const k = q * NX + p; at(k, -1, 1); at(k, -NX, 1); at(k, -NX - 1, 1.41); at(k, -NX + 1, 1.41); } for (let q = NY - 2; q > 0; q--) for (let p = NX - 2; p > 0; p--) { const k = q * NX + p; at(k, 1, 1); at(k, NX, 1); at(k, NX + 1, 1.41); at(k, NX - 1, 1.41); }
   for (let k = 0; k < far.length; k++) { if (!land[k]) height[k] = 0; else if (height[k] < 14) { const f = Math.min(1, Math.max(0, (far[k] - 0.5) / 3)); height[k] *= f * f * (3 - 2 * f); } } }
 // the towns whose own ground is level: the land comes down to it over a kilometre
-export const LEVEL = [['Canggu', -8.647, 115.133, -1840, 2080, -2490, 2130], ['Seminyak', -8.685, 115.162, -590, 560, -980, 540], ['Kuta', -8.72, 115.169, -400, 520, -560, 560], ['Sanur', -8.72, 115.26, -1170, 700, -2560, -760], ['Biaung', -8.654, 115.269, -700, 700, -700, 700]];
+export const LEVEL = [['Biaung', -8.654, 115.269, -700, 700, -700, 700]];
 for (let q = 0; q < NY; q++) for (let p = 0; p < NX; p++) { let f = 1; const la = S0 + q * step * U, lo = W0 + p * step * U; if (la > -8.60 || la < -8.76 || lo < 115.08 || lo > 115.32) continue; for (const [, a, o, x0, x1, z0, z1] of LEVEL) { const x = (lo - o) * LAT * Math.cos(a * Math.PI / 180), z = -(la - a) * LAT, d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)), u = Math.max(0, Math.min(1, (d - 900) / 1200)); f = Math.min(f, u * u * (3 - 2 * u)); } height[q * NX + p] *= f; }
+// and those that have a relief of their own (tools/build_relief.mjs, to be run before this): round them the land is theirs, so that nothing moves when one walks out of town
+{ const here = p => path.resolve('web/island', p), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder, Uint8Array }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(fs.readFileSync(here('js/' + n), 'utf8'), box)); vm.runInContext(fs.readFileSync(here('js/worker.js'), 'utf8'), box);
+  for (const name of ['Seminyak', 'Kuta', 'Sanur', 'Canggu']) {
+    const b = fs.readFileSync(here(`data/${name}.bin`)), [a, o] = JSON.parse(fs.readFileSync(here(`data/${name}.json`), 'utf8')).anchor; box.file_ = b.buffer.slice(b.byteOffset, b.byteOffset + b.length); const land_ = vm.runInContext('parse(file_)', box).terrain; if (!land_) continue;
+    const { nx, nz, x0, z0, step: wide, heights } = land_, kx = LAT * Math.cos(a * Math.PI / 180);
+    for (let q = 0; q < NY; q++) { const z = -(S0 + q * step * U - a) * LAT, v = (z - z0) / wide, j = Math.floor(v); if (j < 0 || j > nz - 2) continue;
+      for (let p = 0; p < NX; p++) { const u = ((W0 + p * step * U - o) * kx - x0) / wide, i = Math.floor(u); if (i < 0 || i > nx - 2 || !land[q * NX + p]) continue;
+        const s = u - i, t = v - j, k = j * nx + i, own = (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + nx] * (1 - s) + heights[k + nx + 1] * s) * t, f = Math.min(1, Math.min(u, nx - 1 - u, v, nz - 1 - v) * wide / 500), g = f * f * (3 - 2 * f), n = q * NX + p; height[n] = height[n] * (1 - g) + Math.max(0, own) * g; } } } }
 const heightAt = (x, y) => { const p = Math.max(0, Math.min(NX - 1.001, x / step)), q = Math.max(0, Math.min(NY - 1.001, y / step)), i = Math.floor(p), j = Math.floor(q), u = p - i, v = q - j, k = j * NX + i; return (height[k] * (1 - u) + height[k + 1] * u) * (1 - v) + (height[k + NX] * (1 - u) + height[k + NX + 1] * u) * v; };
 say('relief', NX, '×', NY, 'highest', Math.max(...Array.from({ length: NY }, (_, q) => height.subarray(q * NX, q * NX + NX).reduce((a, b) => Math.max(a, b), 0))).toFixed(0), 'm');
 

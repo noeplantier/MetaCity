@@ -226,7 +226,10 @@ test('the two offline copies leave each other alone', () => {
   assert.match(ours, /new URL\('island\/', self\.registration\.scope\)/);
 });
 
-test('Bali is the same in both: the ground and the names of a district are copied by build_web_data.py', () => {
-  for (const { id } of JSON.parse(read('island/data/index.json')).cities[0].districts) for (const end of ['bin', 'json'])
-    assert.ok(fs.readFileSync(path.join(WEB, 'data', `${id}.${end}`)).equals(fs.readFileSync(path.join(WEB, 'island/data', `${id}.${end}`))), `${id}.${end}`);
+test('Bali is the same in both: the ground and the names of a district are copied by build_web_data.py, the relief of the story set under them', () => {
+  for (const { id } of JSON.parse(read('island/data/index.json')).cities[0].districts) for (const end of ['bin', 'json']) {
+    const ours = fs.readFileSync(path.join(WEB, 'data', `${id}.${end}`)), theirs = fs.readFileSync(path.join(WEB, 'island/data', `${id}.${end}`)); if (ours.equals(theirs)) continue;
+    assert.equal(end, 'bin', id); const n = ours.length - 1; assert.ok(ours[n] === 0 && ours.subarray(0, n).equals(theirs.subarray(0, n)), `${id}.${end}`);
+    assert.equal(theirs[n], 1); assert.equal(theirs.length - n, 18 + theirs.readUInt16LE(n + 2) * theirs.readUInt16LE(n + 4) * 2, `${id}: nothing but its relief`);
+  }
 });

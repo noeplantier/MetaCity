@@ -59,7 +59,7 @@ void main() {
   if (vKind == 1 || vKind == 2) { vec3 H = normalize(V + uSunDir); col += uSunColor * pow(max(dot(N, H), 0.0), 70.0) * shade * 0.35 + skyColor(reflect(-V, N)) * 0.045; }
   float own = vKind == 5 ? 1.15 : vKind == 2 ? 0.55 : 0.0;
 #ifdef NIGHT
-  col = paint * (NIGHT_AMBIENT * 0.42 + lamplight(vWorld, N)); own = vKind == 1 ? 1.35 : vKind == 2 ? 1.7 : vKind == 5 ? 1.05 : vKind == 4 ? 0.72 : vKind == 3 ? 0.10 : 0.55 * (1.0 - 0.45 * vFace.y);     // the plain ones have a lamp over them or at their foot
+  col = paint * (NIGHT_AMBIENT * 0.42 + lamplight(vWorld, N) * (vKind == 5 ? 0.08 : vKind == 2 ? 0.35 : 1.0)); own = vKind == 1 ? 1.25 : vKind == 2 ? 1.35 : vKind == 5 ? 0.5 : vKind == 4 ? 0.72 : vKind == 3 ? 0.10 : 0.55 * (1.0 - 0.45 * vFace.y);     // the plain ones have a lamp over them or at their foot
   if (vSide > 0.5) own = 0.0;
 #endif
   col += paint * own * vec3(1.0, 0.96, 0.9);

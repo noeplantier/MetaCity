@@ -3567,3 +3567,52 @@ test('the cats: each its own coat, a day of sleep and washing, a hiss and away b
   Object.assign(a, { goal: null, act: 'sit', wait: 20, trust: 0.5, cross: 0, fright: 0 }); s.s.x = a.x + 0.6; s.s.z = a.z; let liked = 0, left = false; live(40, () => { if (!left) a.held = 1; if (a.squint > 0.5) liked++; if (a.act === 'flee') left = true; }); assert.ok(liked > 40 && left, 'stroked for ' + liked / 20 + ' s'); assert.match(cats.feels(a), /./);
   assert.equal(CATS.name, 'cat');
 });
+
+test('what is dropped with a ground is what is kept apart while the next one is made: nothing of the town in view goes with it', () => {
+  const code = fs.readFileSync(new URL('../web/island/js/renderer.js', import.meta.url), 'utf8'), own = [...code.match(/const GROUND_OWN = \[([^\]]*)\]/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
+  const dropped = [...code.match(/\n  unload\(\) \{[\s\S]*?\n  \}/)[0].matchAll(/this\.(\w+)(?= = )/g)].map(m => m[1]); assert.ok(dropped.length > 5);
+  assert.deepEqual(dropped.filter(k => !own.includes(k)), []);
+});
+
+test('those who come out in the evening: a floor to dance on, friends on the sofas, players round a table, at their own hours', async () => {
+  const { during, guests } = await import('../web/island/js/streetlife.js'), at = [100, 50, 0.8, 0.6, 4.6, 3.6, 3.2], place = (kind, plays) => ({ at, kind, plays, seats: [] });
+  let floors = 0; for (let i = 0; i < 12; i++) {
+    const here = { ...place('club', [['party', 100, 50, 0, 100, 48]]), at: [100 + i * 17, 50 - i * 9, 0.8, 0.6, 4.6, 3.6, 3.2] }, all = guests({ ...here, plays: [['party', here.at[0], here.at[1], 0, 0, 0]] }, { stools: 1 }), people = all.flatMap(p => p.people); floors = Math.max(floors, people.length);
+    for (const p of people) { const dx = p.x - here.at[0], dz = p.z - here.at[1], u = dx * 0.8 + dz * 0.6, v = dz * 0.8 - dx * 0.6; assert.ok(Math.abs(u) < 4.5 && Math.abs(v) < 3.5, 'inside the four walls'); assert.ok(Math.hypot(dx, dz) > 0.9, 'room for the one played'); assert.equal(people.filter(q => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 0.9).length, 0, 'nobody in another'); }
+    for (const post of all) assert.ok(during(post.hours, 23) && during(post.hours, 2) && !during(post.hours, 12));
+  }
+  assert.ok(floors >= 5, String(floors)); assert.deepEqual(guests(place('warung', []), { stools: 1 }), []); assert.deepEqual(guests(place('club', [['party', 100, 50, 0, 100, 48]]), { stools: 0 }), [], 'a town that is kept quiet');
+  assert.ok(during([11, 1], 0) && during([11, 1], 11) && !during([11, 1], 1) && during([8, 17], 8) && !during([8, 17], 17));
+});
+
+test('in a room with a wall towards the street the camera stays between the walls', async () => {
+  const { Haunts } = await import('../web/island/js/haunts.js'), room = { kind: 'karaoke', at: [10, 20, 0.6, 0.8, 3, 2.4, 3.2] }, haunts = new Haunts({ story: { w: { rooms: [room] } } }), on = (u, v) => [10 + 0.6 * u - 0.8 * v, 20 + 0.8 * u + 0.6 * v];
+  assert.equal(haunts.inside(...on(0, 0)), room); assert.equal(haunts.inside(...on(0, 2.0)), null, 'on the doorstep one is still outside'); assert.equal(haunts.inside(...on(3.4, 0)), null);
+  for (let a = 0; a < 12; a++) for (const [u, v] of [[0, 0], [2.5, -2], [-2, 1.2]]) { const [x, z] = on(u, v), dx = Math.cos(a / 2), dz = Math.sin(a / 2), far = Haunts.room(room, x, z, dx, dz), px = x + dx * far - 10, pz = z + dz * far - 20; assert.ok(Math.abs(px * 0.6 + pz * 0.8) < 2.73 && Math.abs(pz * 0.6 - px * 0.8) < 2.13 && far >= 0); }
+});
+
+test('hand to hand: two people reach for the same point between them, the thing goes over once, and nobody pays from afar', async () => {
+  const { GAP, FAR, Handover } = await import('../web/island/js/handover.js'), make = far => { const st = { now: 0, s: { x: 0, z: 0 }, heading: 0, phase: 0, w: { ground: () => 2, redraw() {} }, open: () => true, playerTone: {} }; return { st, hand: new Handover(st), who: { x: far, z: 0 } }; };
+  const run = (far, things, open) => { const { st, hand, who } = make(far); if (open) st.open = open; const began = hand.begin(who, things), seen = []; for (let i = 0; i < 700 && hand.on; i++) { const all = [{ npc: null, x: st.s.x, z: st.s.z, state: 'idle' }, { npc: { id: 'a' }, x: who.x, z: who.z, heading: 1, state: 'idle' }]; hand.step(1 / 60, all); if (hand.on) seen.push(all); } return { began, seen, st }; };
+  const paid = run(2.6, { gives: 'hold_note', gets: 'hold_bag' }), met = paid.seen.filter(([a]) => a.state === 'touch'); assert.ok(paid.began && Math.abs(paid.st.s.x - (2.6 - GAP)) < 0.05, 'one steps up'); assert.ok(met.length > 150 && met.length < 200);
+  for (const [a, b] of met) { assert.deepEqual(a.at, b.at); assert.ok(Math.abs(Math.hypot(a.at.x - a.x, a.at.z - a.z) - Math.hypot(b.at.x - b.x, b.at.z - b.z)) < 0.01 && Math.hypot(a.at.x - a.x, a.at.z - a.z) < 0.62); assert.equal([a.hold, b.hold].filter(Boolean).length, 1, 'it is in one hand, never in both nor in none'); }
+  assert.equal(met.filter(([a], i) => i && a.hold !== met[i - 1][0].hold).length, 2, 'the note goes, the bag comes');
+  assert.equal(make(9).hand.begin({ x: 9, z: 0 }, {}), false); assert.equal(run(FAR + 0.9, { gives: 'hold_note' }, () => false).seen.some(([a]) => a.state === 'touch'), false, 'behind something wide, no hand is held out into the air');
+  const shake = run(1.6, {}).seen.filter(([a]) => a.how === 'shake'); assert.ok(shake.length > 100 && shake.every(([a, b]) => !a.hold && !b.hold));
+});
+
+test('the land goes up and down: four towns have their relief, the country round them is as high, their rivers lie low and rice stands on it', async () => {
+  const { sown } = await import('../web/island/js/field.js'), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder, Uint8Array }), at = p => new URL('../web/island/' + p, import.meta.url); box.importScripts = (...f) => f.forEach(n => vm.runInContext(fs.readFileSync(at('js/' + n), 'utf8'), box)); vm.runInContext(fs.readFileSync(at('js/worker.js'), 'utf8'), box);
+  const SIDE = 20000, NODES = 40, U = 1e-6, LAT = 111320, bytes = p => { const b = fs.readFileSync(at(p)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+  for (const [name, most] of [['Canggu', 30], ['Seminyak', 14], ['Kuta', 8], ['Sanur', 10]]) {
+    box.file_ = bytes(`data/${name}.bin`); const { terrain: T } = vm.runInContext('parse(file_)', box), [lat, lon] = JSON.parse(fs.readFileSync(at(`data/${name}.json`), 'utf8')).anchor; assert.ok(T, name); assert.ok(Math.max(...T.heights) > most, name);
+    const high = (x, z) => { const u = (x - T.x0) / T.step, v = (z - T.z0) / T.step, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * T.nx + i, h = T.heights; return (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) + (h[k + T.nx] * (1 - s) + h[k + T.nx + 1] * s) * t; };
+    // the tile the middle of the town is on: the same heights, at the spots where it has them
+    const ux = (lon - 114.40) / U, uy = (lat + 8.92) / U, kx = U * LAT * Math.cos(lat * Math.PI / 180), mx = T.x0 + (T.nx - 1) * T.step / 2, mz = T.z0 + (T.nz - 1) * T.step / 2, i = Math.floor((ux + mx / kx) / SIDE), j = Math.floor((uy - mz / U / LAT) / SIDE), b = fs.readFileSync(at(`data/bali/t/${i}_${j}.bin`)), n = NODES + 1, from = b.length - n * n * 2; let off = 0, sum = 0, all = 0;
+    for (let q = 0; q < n; q += 2) for (let p = 0; p < n; p += 2) { const x = (i * SIDE + p * SIDE / NODES - ux) * kx, z = -(j * SIDE + q * SIDE / NODES - uy) * U * LAT; if (Math.abs(x - mx) > 600 || Math.abs(z - mz) > 600) continue; const theirs = b.readInt16LE(from + (q * n + p) * 2) / 10, ours = high(x, z); if (ours < 0.2 || theirs === 0) continue; off = Math.max(off, Math.abs(theirs - ours)); sum += ours; all++; }
+    assert.ok(all > 20 && sum / all > 0.8, `${name}: ${all} spots, ${(sum / all).toFixed(1)} m`); assert.ok(off < 0.25, `${name}: ${off.toFixed(2)} m apart`);
+  }
+  // rice where a town says itself what lies there (255), and where the picture of the country has rice; grass elsewhere
+  const cover = kind => ({ size: 4, box: [0, 0, 1 / 100, 1 / 100], map: new Uint8Array(16).fill(kind) }), bare = kind => sown(null, { box: [0, 0, 1 / 100, 1 / 100], cover: cover(kind) })[0];
+  assert.equal(bare(255), 0); assert.equal(bare(5), 0); assert.equal(bare(3), 51); assert.equal(bare(0), 0);
+});

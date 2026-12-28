@@ -172,12 +172,45 @@ export class Haunts {
 
   /// Close to what the hands do. Kept inside the room.
   camera() {
-    const n = this.now, st = this.story; if (!n) return null; let eye, target; const g = st.w.ground(n.ax, n.az), h = st.heading;
-    if (n.what === 'atm') { const h = n.h, f = soft(n.in); if (!n.asked && n.in < 0.3) return null; eye = [n.x - Math.sin(h) * 0.72 + Math.cos(h) * 0.42, g + 1.72, n.z + Math.cos(h) * 0.72 + Math.sin(h) * 0.42]; target = [n.ax - Math.sin(h) * 0.3, g + 1.08 * f + 1.2 * (1 - f), n.az + Math.cos(h) * 0.3]; }
-    else if (n.what === 'pool') { const w = n.balls[0], rolls = n.phase === 'roll', a = n.aim, c = Math.cos(a), s = Math.sin(a); if (rolls && n.view) { eye = n.view.eye; target = this.world(0.0, 0, 0.8); } else { eye = this.world(w.p - c * 1.35 + s * 0.3, w.q - s * 1.35 - c * 0.3, 1.62); target = this.world(w.p + c * 0.55, w.q + s * 0.55, 0.8); } }
+    const n = this.now, st = this.story; if (!n) return this.stage(); let eye, target; const g = st.w.ground(n.ax, n.az), h = st.heading;
+    if (n.what === 'atm') { const h = n.h, f = soft(n.in); if (!n.asked && n.in < 0.3) return null; eye = [n.x - Math.sin(h) * 0.5 + Math.cos(h) * 0.56, g + 1.8, n.z + Math.cos(h) * 0.5 + Math.sin(h) * 0.56]; target = [n.ax - Math.sin(h) * 0.34 - Math.cos(h) * 0.1, g + 0.98 * f + 1.2 * (1 - f), n.az + Math.cos(h) * 0.34 - Math.sin(h) * 0.1]; }
+    else if (n.what === 'pool') { const w = n.balls[0], rolls = n.phase === 'roll', a = n.aim, c = Math.cos(a), s = Math.sin(a); if (rolls && n.view) { eye = n.view.eye; target = this.world(0.0, 0, 0.8); } else { eye = this.world(w.p - c * 1.3 + s * 0.52, w.q - s * 1.3 - c * 0.52, 1.86); target = this.world(w.p + c * 0.62, w.q + s * 0.62, 0.72); } }
     else { const h = this.lie; eye = [n.ax - Math.sin(h) * 2.1 + Math.cos(h) * 0.9, g + 1.75, n.az + Math.cos(h) * 2.1 + Math.sin(h) * 0.9]; target = [n.ax, g + 0.8, n.az]; if (n.in < 1 && !n.lay) return null; }
     const [cx, cz, ux, uz, hl, hw, high] = n.room.at, dx = eye[0] - cx, dz = eye[2] - cz, u = clamp(dx * ux + dz * uz, -hl + 0.12, hl - 0.12), v = clamp(dz * ux - dx * uz, -hw + 0.25, hw + 1.2); eye = [cx + ux * u - uz * v, Math.min(eye[1], g + high - 0.3), cz + uz * u + ux * v];
     const was = n.view || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 6), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * k); n.view = { eye: mix(was.eye, eye), target: mix(was.target, target) };
     return { ...n.view, near: 0.1 };
   }
+
+  /// A song in a karaoke room: from beside the screen's corner, whoever sings and the words before them.
+  stage() {
+    const song = this.story.together?.song.now, mic = song?.mic, room = mic && this.inside(mic.x, mic.z, 0); if (!room) { this.seen = null; return null; }
+    const [cx, cz, ux, uz, hl, hw, high] = room.at, st = this.story, g = st.w.ground(cx, cz), h = mic.face, over = (a, b) => { const x = mic.x - Math.sin(h) * a + Math.cos(h) * b, z = mic.z + Math.cos(h) * a + Math.sin(h) * b, dx = x - cx, dz = z - cz, u = clamp(dx * ux + dz * uz, 0.3 - hl, hl - 0.3), v = clamp(dz * ux - dx * uz, 0.3 - hw, hw - 0.4); return [cx + ux * u - uz * v, 0, cz + uz * u + ux * v]; };
+    const drift = Math.sin(st.now / 5200), eye = over(2.1 - 0.25 * Math.abs(drift), 1.25 + 0.35 * drift), target = [mic.x + Math.sin(h) * 0.7, g + 1.32, mic.z - Math.cos(h) * 0.7]; eye[1] = g + Math.min(1.72, high - 0.35);
+    const was = this.seen || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 4), mix = (a, b) => a.map((x, i) => x + (b[i] - x) * k); this.seen = { eye: mix(was.eye, eye), target: mix(was.target, target) }; return { ...this.seen, near: 0.1 };
+  }
+
+  // ------------------------------------------------------------------------------ behind a front that is mostly wall
+
+  /// The room (x, z) is in, `edge` metres and more from its open side. Null outside.
+  inside(x, z, edge = 0.9) {
+    if (!this.kept || Math.hypot(x - this.kept.x, z - this.kept.z) > 4) this.kept = { x, z, rooms: (this.story.w.rooms || []).filter(r => SHUT.has(r.kind) && Math.hypot(r.at[0] - x, r.at[1] - z) < 24) };
+    return this.kept.rooms.find(({ at: [cx, cz, ux, uz, hl, hw] }) => { const dx = x - cx, dz = z - cz; return Math.abs(dx * ux + dz * uz) < hl && Math.abs(dz * ux - dx * uz) < hw && dz * ux - dx * uz < hw - edge; }) || null;
+  }
+  /// How far the camera may go back along (dx, dz) before a wall of that room.
+  static room({ at: [cx, cz, ux, uz, hl, hw] }, x, z, dx, dz) {
+    const u = (x - cx) * ux + (z - cz) * uz, v = (z - cz) * ux - (x - cx) * uz, du = dx * ux + dz * uz, dv = dz * ux - dx * uz, to = (p, d, low, high) => (d > 1e-5 ? (high - p) / d : d < -1e-5 ? (low - p) / d : Infinity);
+    return Math.max(0, Math.min(to(u, du, 0.28 - hl, hl - 0.28), to(v, dv, 0.28 - hw, hw - 0.3)));
+  }
+
+  // ------------------------------------------------------------------------------ whoever gives the massage
+
+  /// Beside the table, both hands on the back, up and down along it, a little weight in each stroke.
+  actors() {
+    const n = this.now, st = this.story; if (!n || n.what !== 'spa' || n.lay < 0.35) return []; const t = st.now / 1000, h = this.lie, f = soft(clamp((n.lay - 0.35) / 0.65, 0, 1)), along = (a, b) => ({ x: n.ax + Math.sin(h) * a + Math.cos(h) * b, z: n.az - Math.cos(h) * a + Math.sin(h) * b });
+    const side = Math.sign((n.x - n.ax) * Math.cos(h) + (n.z - n.az) * Math.sin(h)) || 1, at = along(0.12, -side * (0.66 + 0.5 * (1 - f))), up = 0.12 + 0.2 * Math.sin(t * 0.55), spot = along(up, 0), facing = Math.atan2(spot.x - at.x, -(spot.z - at.z)), press = 0.012 * (1 + Math.sin(t * 2.1));
+    this.hands ||= { id: 'pijat' + Math.floor(Math.abs(n.ax) * 10), stranger: false, tone: { body: 'woman', skin: 'medium', hair: 'low', hairColor: '#17100d', topKind: 'shirt', top: '#6f8f86', bottomKind: 'sarong', bottom: '#4a3428', accent: '#e8d9b0', trade: '', town: st.town.id } };
+    return [{ npc: this.hands, ...at, heading: facing, state: n.out ? 'idle' : 'touch', clip: 'idle', how: 'stroke', both: true, wide: 0.17, at: { x: spot.x, y: st.w.ground(n.ax, n.az) + 1.0 - press, z: spot.z }, along: [Math.sin(h), -Math.cos(h)], up: 1.0, phase: Math.max(0, t - n.since / 1000 - 1.4), t, gaze: { ...spot, eye: 0.9 }, smile: 0.4 }];
+  }
 }
+/// Rooms with a wall towards the street and a door in it: the camera comes in with one.
+const SHUT = new Set(['karaoke', 'club', 'spa']);

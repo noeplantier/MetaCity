@@ -45,7 +45,7 @@ export class Together {
     if (st.uproar?.loud) list.push({ id: 'sorry', label: 'Say sorry', go: () => this.sorry() });
     if (p) {
       const who = st.folk.person(p), off = spared(who, { old: st.folk.aged(p), prays: who.live?.act === 'pray' });
-      list.push({ id: 'invite', label: 'Dance together', go: () => this.invite(p) }, { id: 'court', label: 'Flirt', go: () => this.court(p) }, { id: 'wave', label: 'Say hello', go: () => this.wave(p) });
+      list.push({ id: 'invite', label: 'Dance together', go: () => this.invite(p) }, { id: 'court', label: 'Flirt', go: () => this.court(p) }, { id: 'wave', label: 'Say hello', go: () => this.wave(p) }, { id: 'shake', label: 'Shake hands', go: () => this.shake(p) });
       if (!off) list.push({ id: 'shove', label: 'Shove', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Punch', hard: true, go: () => this.go(p, 'strike') });
     } else list.push({ id: 'wave', label: 'Wave', go: () => this.wave(null) });
     for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Dance: ' + d.name.toLowerCase(), go: () => this.dance(i) });
@@ -89,6 +89,12 @@ export class Together {
   }
 
   wave(p) { const st = this.story; if (p) st.heading = Math.atan2(p.x - st.s.x, -(p.z - st.s.z)); st.waveUntil = st.now + 1400; const live = p && st.folk.person(p).live; if (live) { live.wave = st.now / 1000; st.bonds?.touch(live.id, 'greet', live.soul.name); } }
+
+  /// One's hand held out: they take it, unless they are cross with one.
+  shake(p) {
+    const st = this.story, who = st.folk.person(p), mind = st.manners?.minds?.get(who.id); if (mind?.mood || (mind?.heat || 0) > 1.2 || st.uproar?.of?.has?.(who.id)) { st.toast?.(`${who.soul.name} keeps both hands to themselves.`, 2200); return; }
+    if (st.handover?.begin(p) && who.live) st.bonds?.touch(who.live.id, 'greet', who.soul.name);
+  }
 
   // ------------------------------------------------------------------------------ dancing
 

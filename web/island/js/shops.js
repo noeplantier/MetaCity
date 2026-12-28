@@ -276,7 +276,7 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
   const roof = (len, wid, u, w, y, pitch, over, mat, colour) => { const [cx, cz] = far.at(u, w); mesh.tint = colour; const t = hipRoof(mesh, { cx, cz, ux: s.ux, uz: s.uz, len, wid }, y, pitch, 5, over, mat, PLAIN); mesh.tint = null; return t; };
   /// The ground floor open to the street: a room `deep` metres deep under what stands above it.
   const room = (deep, high, floor = SHOP.floor, inner = wall, outer = wall) => {
-    const back = face - deep, clean = [...inner, 200], dim = [...inner.map(v => v * 0.82), 200], q = L / 2 - 0.186;
+    const back = face - deep, clean = [...inner.slice(0, 3), 200], dim = [...inner.slice(0, 3).map(v => v * 0.82), 200], q = L / 2 - 0.186;
     far.sides(0, -deep / 2, L, W - deep, 0, high, outer, M.FLAT);
     for (const e of [-1, 1]) far.box(e * (L / 2 - 0.09), face - deep / 2, 0.18, deep, 0, high, outer, M.FLAT);
     far.face([[-q, F0, back + 0.006], [q, F0, back + 0.006], [q, high, back + 0.006], [-q, high, back + 0.006]], [0, 0, 1], clean, M.FLAT); for (const e of [-1, 1]) far.face([[e * q, F0, back], [e * q, F0, face - 0.01], [e * q, high, face - 0.01], [e * q, high, back]], [-e, 0, 0], clean, M.FLAT);       // what one sees from within is kept clean
@@ -416,11 +416,11 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
   }
 
   if (OPEN.has(s.kind)) {
-    const up = s.storeys > 1, dark = s.kind === 'club' ? [66, 63, 78] : s.kind === 'karaoke' ? [112, 82, 152] : s.kind === 'biliar' ? [92, 142, 118] : null, shell = SHOP.walls[Math.floor(rnd() * 3)], deep = Math.min({ resto: 6.4, spa: 4.4, karaoke: 4.8, biliar: 5.4, club: 7 }[s.kind], W * 0.78);
+    const up = s.storeys > 1, dark = s.kind === 'club' ? [66, 63, 78, 160] : s.kind === 'karaoke' ? [112, 82, 152, 160] : s.kind === 'biliar' ? [92, 142, 118, 160] : null, shell = SHOP.walls[Math.floor(rnd() * 3)], deep = Math.min({ resto: 6.4, spa: 4.4, karaoke: 4.8, biliar: 5.4, club: 7 }[s.kind], W * 0.78);
     const back = room(deep, G, { resto: [150, 112, 78], spa: [196, 180, 150], karaoke: [104, 70, 106], biliar: [134, 128, 118], club: [58, 56, 68] }[s.kind], dark || shell, shell), side = u => Math.sign(u);
     if (up) { far.sides(0, 0, L, W, G, top, shell, M.FLAT); dress(1); const n = Math.max(1, Math.round(L / 2.8)); for (let i = 0; i < n; i++) pane(0, -L / 2 + (i + 0.5) * L / n, Math.min(1.5, L / n * 0.6), G + 1.25, top - 0.5, true); if (rnd() < 0.7) set('kondensor', L / 2 - 0.7, face, G + 0.3); }
     if (s.kind === 'resto' && !up && rnd() < 0.6) { roof(L, W, 0, 0, G, 0.8, 0.9, M.THATCH, null); far.sides(0, 0, L, W, G - 0.2, G + 0.05, SHOP.teak, M.WOOD); } else { flat(L, W, 0, 0, top, shell); tank(); }
-    open.lamps = [[...far.at(0, back + deep * 0.5), 2.6]];
+    open.lamps = [[...far.at(0, back + deep * (s.kind === 'karaoke' || s.kind === 'club' ? 0.9 : 0.5)), 2.6]];         // where there is a screen to look at, by the door
     if (s.kind === 'resto') {                                     // tables in rows down to the street, the kitchen in sight at the back
       const posts = Math.max(1, Math.round(L / 3.4)); for (let i = 0; i <= posts; i++) far.sides(-L / 2 + 0.16 + i * (L - 0.32) / posts, face - 0.14, 0.18, 0.18, F0, G, SHOP.teak, M.WOOD);
       const counter = L * 0.42, c0 = -L / 2 + 0.4 + counter / 2; far.box(c0, back + 1.35, counter, 0.5, F0, F0 + 1.0, SHOP.teak, M.WOOD); far.box(c0, back + 1.35, counter + 0.1, 0.62, F0 + 1.0, F0 + 1.05, [206, 198, 184], M.FLAT); bar([-L / 2, back + 1.62], [c0 + counter / 2 + 0.05, back + 1.62], [c0 + counter / 2 + 0.05, back]);

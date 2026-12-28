@@ -258,7 +258,19 @@ const laptop = () => model([[0.5, 0.52, 0.55], [0.12, 0.13, 0.15], [0.09, 0.12, 
 });
 /// A microphone, its head up.
 const mic = () => model([[0.1, 0.1, 0.11], [0.62, 0.63, 0.65]], o => { turned(o, 0, 0, [[0.011, -0.1], [0.0135, -0.02], [0.018, 0.045], [0.021, 0.055]], 0, 12); lump(o, 0, 0.075, 0, 0.0255, 0.028, 0.0255, 1, 7, 12); });
-export const HELD_PROPS = { hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_bite: bite, hold_scrap: scrap, hold_broom: broom };
+/// A note as one holds it out, a little bent along its length, made up as all the money here; a paper bag by its top.
+const note = () => model([[0.42, 0.56, 0.5], [0.86, 0.83, 0.72], [0.2, 0.33, 0.32]], o => {
+  const bend = x => 0.006 * Math.cos(x * 30), strip = (x0, x1, z0, z1, y, c) => { for (const [a, b] of [[x0, (x0 + x1) / 2], [(x0 + x1) / 2, x1]]) { quad(o, [a, bend(a) + y, z1], [b, bend(b) + y, z1], [b, bend(b) + y, z0], [a, bend(a) + y, z0], c); quad(o, [a, bend(a) - y, z0], [b, bend(b) - y, z0], [b, bend(b) - y, z1], [a, bend(a) - y, z1], c); } };
+  strip(-0.032, 0.032, -0.07, 0.07, 0.0005, 0); strip(-0.024, 0.024, 0.018, 0.058, 0.0009, 1); strip(-0.026, 0.026, -0.058, -0.03, 0.0009, 2);
+});
+const sack = () => model([[0.72, 0.56, 0.38], [0.6, 0.45, 0.29], [0.88, 0.85, 0.76]], o => {
+  const ring = [[-0.075, -0.045], [0.075, -0.045], [0.075, 0.045], [-0.075, 0.045]], rows = [[-0.21, 1], [-0.05, 1.03], [-0.02, 0.8], [0.018, 0.72]];
+  for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < 4; i++) { const [y0, k0] = rows[r], [y1, k1] = rows[r + 1], a = ring[i], b = ring[(i + 1) % 4], t0 = r ? 0.55 : 1, t1 = r + 1 > 1 ? 0.3 : 1; quad(o, [b[0] * k0, y0, b[1] * k0 * t0], [a[0] * k0, y0, a[1] * k0 * t0], [a[0] * k1, y1, a[1] * k1 * t1], [b[0] * k1, y1, b[1] * k1 * t1], r === 1 ? 1 : 0); }
+  quad(o, [-0.075, -0.21, -0.045], [0.075, -0.21, -0.045], [0.075, -0.21, 0.045], [-0.075, -0.21, 0.045], 1); quad(o, [-0.04, -0.15, 0.0462], [0.04, -0.15, 0.0462], [0.04, -0.09, 0.0466], [-0.04, -0.09, 0.0466], 2);
+});
+/// When a thing goes from the one hand to the other, seconds from the start of the gesture.
+export const PASSES = 0.74;
+export const HELD_PROPS = { hold_note: note, hold_bag: sack, hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_bite: bite, hold_scrap: scrap, hold_broom: broom };
 
 /// What is lifted: a bar lies across both palms, a dumbbell in each.
 function weights(a) {

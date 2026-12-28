@@ -2381,7 +2381,7 @@ function plant(city, buildings, roads, greens, free, ground, land = null, dry = 
         rnd.at(x, z);
         const px = x + (rnd() - 0.5) * gap * 0.8, pz = z + (rnd() - 0.5) * gap * 0.8;
         if (inRing(px, pz, g.ring) && free(px, pz, 1)) {
-          add(px, pz, bali && rnd() < 0.55 ? 1 : (g.kind === 1 && rnd() < 0.35 ? 2 : 0), 0.7 + rnd() * 0.6);
+          add(px, pz, bali && rnd() < 0.55 ? 1 : (g.kind === 1 && rnd() < 0.35 && !bali ? 2 : 0), 0.7 + rnd() * 0.6);
         }
       }
     }

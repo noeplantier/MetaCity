@@ -30,6 +30,8 @@ import { Manners } from './manners.js';
 import { Mingle } from './mingle.js';
 import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
+import { Haunts } from './haunts.js';
+import { Handover } from './handover.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -177,6 +179,7 @@ export class Story {
     this.bodies = new Bodies(this);                       // nobody walks through anybody
     if (new URLSearchParams(globalThis.location?.search || '').has('debug')) import('./overlay.js').then(({ Overlay }) => { this.overlay = new Overlay(this); });       // what one runs into, drawn
     this.manners = new Manners(this);                     // how those one does not know take what one does
+    this.handover = new Handover(this);                   // money, a bag, a hand
     this.uproar = new Uproar(this);                       // and how long the street stays angry
     this.mingle = new Mingle(this);                       // what they have to say to each other
     this.feelings = new Feelings(this);                   // and what shows of it on a face
@@ -655,6 +658,7 @@ export class Story {
   // ------------------------------------------------------------------------------ moving about
 
   step(dt, now) {
+    this.dt = dt;
     this.now = now;
     const go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
     this.pickup.step();
@@ -882,6 +886,9 @@ export class Story {
       if (hidden.every(Boolean)) { d = Math.max(1, Math.min(d, Math.max(...hidden) - 0.4)); break; }
       if (!this.obstacles.inside(...at)) d = t;
     }
+    // in a room with a wall towards the street it comes in with one
+    const room = ride ? null : this.city?.haunts.inside(x, z); this.indoors = clamp((this.indoors || 0) + (room ? 1 : -1) * (this.dt || 1 / 60) * 2, 0, 1);
+    if (room) { const f = this.indoors * this.indoors * (3 - 2 * this.indoors); d = Math.min(d, reach + (Math.max(0.6, Haunts.room(room, x, z, -hx * cp, -hz * cp)) - reach) * f); }
     // it comes in at once, and goes back out gently after having been held in
     const was = this.held, moved = was && Math.hypot(x - was.x, z - was.z) > 3;
     if (was && !moved && d > was.d + 0.09) d = was.d + 0.09;
@@ -1399,7 +1406,7 @@ export class Story {
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
     const all = [...actors, ...extras, ...others];
-    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all);
+    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all); this.handover.step(since, all);
     const wheels = this.stage.rides; wheels?.gather(this); if (wheels?.ready) wheels.list.push(...this.city.rides());
     this.crew.frame(this.now, wheels?.people.length ? all.concat(wheels.people) : all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();

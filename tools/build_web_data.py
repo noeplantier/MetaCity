@@ -20,7 +20,6 @@ Binary layout, little endian; a ring is u16 n, n x (i16 x, i16 z):
 import json
 import math
 import os
-import shutil
 import struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -699,6 +698,27 @@ def build_district(district):
     return binary, meta, len(items)
 
 
+def lie_of(data):
+    """The relief at the end of a town's ground file (tools/build_relief.mjs), or nothing where the town is level."""
+    for at in range(len(data) - 18):
+        if data[at] == 1 and data[at + 1] == 0:
+            wide, high = struct.unpack_from("<HH", data, at + 2)
+            if wide > 1 and high > 1 and at + 18 + wide * high * 2 == len(data):
+                return data[at:]
+    return b""
+
+
+def give(source, target):
+    """The Island Story's own copy: the same ground, and the relief it has been given stays under it."""
+    with open(source, "rb") as f:
+        data = f.read()
+    if target.endswith(".bin") and not lie_of(data) and os.path.exists(target):
+        with open(target, "rb") as f:
+            data = data[:-1] + (lie_of(f.read()) or b"\0")
+    with open(target, "wb") as f:
+        f.write(data)
+
+
 def main():
     with open(os.path.join(RESOURCES, "CityManifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
@@ -730,7 +750,7 @@ def main():
         json.dump({"cities": index, "bytes": total}, f, ensure_ascii=False, separators=(",", ":"))
     bali = next(city for city in index if city["id"] == "denpasar")
     for name in (district["id"] + end for district in bali["districts"] for end in (".bin", ".json")):
-        shutil.copyfile(os.path.join(OUTPUT, name), os.path.join(ISLAND, name))
+        give(os.path.join(OUTPUT, name), os.path.join(ISLAND, name))
     with open(os.path.join(ISLAND, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"cities": [bali]}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"total {total / 1e6:.1f} MB")

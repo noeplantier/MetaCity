@@ -2,6 +2,7 @@
 // its fur and follows it: the point it strokes is on the animal's own skull (kennel.js), wherever it holds it. It ends when
 // one gets up, or when the animal has had enough: a cat says so with its tail.
 import { gait } from './characters.js';
+import { aside } from './handover.js';
 
 const wrap = v => Math.atan2(Math.sin(v), Math.cos(v)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = v => v * v * (3 - 2 * v);
 const HEAD = 3, NECK = 2;                                       // bones (dogform.js)
@@ -54,9 +55,6 @@ export class Petting {
 
   /// From the side, low, close to the hand.
   camera(now) {
-    const st = this.story, a = this.a, s = st.s; if (!this.near || !this.at || this.over) return null; const g = st.w.ground(s.x, s.z), mx = (s.x + a.x) / 2, mz = (s.z + a.z) / 2, h = Math.atan2(a.x - s.x, -(a.z - s.z));
-    this.side ||= [1, -1].find(k => [0.8, 1.3, 1.8].every(d => !st.w.inside?.(mx + Math.cos(h) * d * k, g + 0.9, mz + Math.sin(h) * d * k))) || 0; if (!this.side) return null;
-    const eye = [mx + Math.cos(h) * 1.75 * this.side - Math.sin(h) * 0.35, g + 0.98, mz + Math.sin(h) * 1.75 * this.side + Math.cos(h) * 0.35], target = [mx, g + 0.55, mz], was = this.view || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 5), mix = (p, q) => p.map((v, i) => v + (q[i] - v) * k);
-    return this.view = { eye: mix(was.eye, eye), target: mix(was.target, target), near: 0.1 };
+    const s = this.story.s, a = this.a; return this.near && this.at && !this.over ? aside(this.story, this, [s.x, s.z], [a.x, a.z], { away: 1.75, up: 0.98, on: 0.55, over: 0.35 }) : null;
   }
 }
