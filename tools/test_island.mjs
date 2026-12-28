@@ -88,6 +88,8 @@ import { loadHuman } from '../web/island/js/human.js';
 import { RETIRED, ahead, filesOf, printOf, written } from './island_files.mjs';
 import { Pickup } from '../web/island/js/pickup.js';
 import { HANDWORK } from '../web/island/js/story-quests.js';
+import { held as inBag, meant, needs, places, ring, towards as pointed } from '../web/island/js/actions.js';
+import { Pad, pushed } from '../web/island/js/pad.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web', 'island');
@@ -3029,6 +3031,52 @@ test('nobody lays a hand on the elders, those at prayer or those met under their
   assert.ok(spared({ soul: { job: 'village priest' } })); assert.ok(spared({ soul: { young: true } })); assert.ok(two(0.5).T.menu().some(m => m.id === 'strike'));
   const { neighbours, regulars } = JSON.parse(fs.readFileSync(new URL('../web/island/data/cities/biaung/people.json', import.meta.url))); const real = [...neighbours.filter(n => n.soul.real), ...regulars.filter(r => r.real)].map(p => p.name);
   for (const name of ['Arik', 'Olin', 'Oka', 'Redo', 'Noé', 'Elsa', 'Tomas', 'Marijeanne', 'Pakde', 'Pak Mangku']) assert.ok(real.includes(name), name);
+});
+
+/// Somebody with a bag, before `near`, at a table or not: what the wheel asks them.
+function hungry(bag = {}, { near = null, thanks = 'tip', shop = false, table = null } = {}) {
+  const did = [], eco = { hold: id => bag[id] || 0 }, st = { near, town: { thanks: { [near?.id]: thanks } }, render: (n, d) => did.push(d), city: { table, drawer: { show: d => did.push(d) } }, bazaar: { eco, shops: shop ? { [near.id]: {} } : {}, taste: id => did.push(id), shop: () => 'shop', tips: () => 'tips', give: () => 'give' } };
+  return { st, did, by: Object.fromEntries(needs(st).map(o => [o.id, o])) };
+}
+
+test('however many people eat round a stall, somebody keeps it', async () => {
+  const { Streetlife } = await import('../web/island/js/streetlife.js');
+  const post = (kind, x, z) => ({ kind, x, z, people: [{ x, z, h: 0 }] }), where = { posts: [...Array.from({ length: 14 }, (_, i) => post('table', Math.sin(i) * 4, Math.cos(i) * 4)), post('seller', 17, 0), post('keeper', 60, 0)] };
+  const story = { open: () => true, sky: 'day', w: { traffic: null }, cam: { yaw: 0 }, sound: { play() {} } }, L = new Streetlife(story, where, new Population(), { stools: 1, walkers: 0, calls: 0, crossings: 0 }, () => 0.4); L.traffic = () => {}; L.tides.clock = () => new Date(2026, 11, 28, 12);
+  L.step(1 / 60, 1000, [0, 0], null, false, 9); const kinds = L.about.map(p => p.post.kind); assert.ok(kinds.length >= 9 && kinds.length <= 10); assert.ok(kinds.includes('seller') && kinds.includes('table') && !kinds.includes('keeper'), kinds.join());
+});
+
+test('eat, drink and pay: what is in the bag or on the table, whoever sells or helped; and a reason when there is none', () => {
+  const none = hungry(); for (const id of ['eat', 'drink', 'pay']) assert.ok(!none.by[id].go && none.by[id].note.length > 8, id);
+  const bag = hungry({ pisang: 2, bir: 1, air: 1 }); bag.by.eat.go(); bag.by.drink.go(); assert.deepEqual(bag.did, ['pisang', 'air'], 'water before beer'); assert.equal(inBag({ hold: id => id === 'bir' }, 'drink'), 'bir');
+  const who = { id: 'ayu', name: 'Ayu', role: 'cook' }; for (const [o, said] of [[{ shop: true }, 'shop'], [{}, 'tips'], [{ thanks: 'temple' }, 'give']]) { const w = hungry({}, { near: who, ...o }); w.by.pay.go(); assert.deepEqual(w.did, [said]); }
+  assert.ok(!hungry({}, { near: who, thanks: 'none' }).by.pay.go);
+  const press = [], table = { now: { act: null, plates: [{ id: 'nasi', state: 'table', left: 1 }, { id: 'jeruk', state: 'kitchen', left: 1 }] }, verb: () => 'Eat', press: v => press.push(v), total: () => 47000, settle: () => press.push('settle'), menu: () => 'menu' };
+  const sat = hungry({ air: 1 }, { table }); sat.by.eat.go(); sat.by.pay.go(); assert.deepEqual(press, ['Eat', 'settle']); sat.by.drink.go(); assert.deepEqual(sat.did, ['menu'], 'not one’s own bottle at a table');
+  table.now.act = {}; const full = hungry({}, { table }); assert.ok(!full.by.eat.go && !full.by.drink.go, 'one mouthful at a time');
+});
+
+test('the wheel: four words close by, the rest one ring further, all of them apart, and a finger or a stick finds each', () => {
+  for (const o of [{}, { old: true }]) {
+    const w = two(0.5, o), wants = hungry().st, list = ring(w.T.menu(), needs(wants)); assert.deepEqual(list.slice(0, 4).map(x => x.id), ['wave', 'eat', 'drink', 'pay']); assert.ok(list.length <= 10 && list.filter(x => x.id === 'dance')[0].sub.length >= 3, list.map(x => x.id).join());
+    const all = new Set(list.flatMap(x => (x.sub || [x]).map(k => k.id))); for (const m of w.T.menu()) assert.ok(all.has(m.id), m.id + ' can be reached');
+    for (const low of [false, true]) { const at = places(list, low); at.forEach((p, i) => { assert.ok(p.size >= 48 && p.x <= 1 && p.y <= 1, 'up and to the left'); at.forEach((q, k) => { if (k > i) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= p.size * 0.98, `${p.id} and ${q.id}: ${Math.hypot(p.x - q.x, p.y - q.y).toFixed(1)}`); }); assert.equal(meant(at, p.x, p.y), i); const l = Math.hypot(p.x, p.y), hard = p.ring ? 1 : 0.7; assert.equal(pointed(at, p.x / l * hard, p.y / l * hard), i, p.id); }); assert.equal(meant(at, 5, 5), -1); assert.equal(pointed(at, 0.1, 0), -1); }
+  }
+  const w = two(0.5); w.story.uproar = { loud: true }; assert.equal(ring(w.T.menu(), needs(hungry().st))[0].id, 'sorry');
+  assert.deepEqual(two(0.5).T.menu().filter(m => m.sway).map(m => m.id), ['invite', 'groove', 'club', 'joged']);
+});
+
+test('a pad: its sticks walk and look, its buttons are the game’s keys, and nothing stays held when it goes', () => {
+  assert.deepEqual(pushed(0.1, 0.1), [0, 0]); assert.ok(Math.abs(Math.hypot(...pushed(1, 0)) - 1) < 1e-9 && Math.hypot(...pushed(0.5, 0.5)) < 1); const small = pushed(0.3, 0); assert.ok(small[0] > 0 && small[0] < 0.2, 'it starts softly');
+  const keys = [], pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; let there = [null, pad]; const looks = [];
+  const story = { w: { stick: { x: 0, y: 0 } }, look: (a, b) => looks.push([a, b]), together: { show: on => keys.push('wheel ' + on), point: () => {}, let: () => keys.push('let') }, drive: { riding: null } };
+  const P = new Pad(story, { getGamepads: () => there }, (code, down) => keys.push((down ? '+' : '-') + code)), press = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; P.step(1 / 60); };
+  assert.equal(P.step(1 / 60), false, 'left alone it does nothing'); pad.axes = [0, -1, 0.9, 0]; assert.equal(P.step(1 / 60), true); assert.ok(story.w.stick.y < -0.99); assert.ok(looks[0][0] > 0.02 && looks[0][1] === 0);
+  pad.axes = [0, 0, 0, 0]; P.step(1 / 60); assert.equal(story.w.stick.y, 0, 'let go, one stands'); story.w.stick.y = -0.5; P.step(1 / 60); assert.equal(story.w.stick.y, -0.5, 'a finger on the other stick is left alone');
+  press(0, true); P.step(1 / 60); press(0, false); assert.deepEqual(keys.splice(0), ['+KeyE', '-KeyE'], 'once, however long it is held');
+  press(7, true); assert.deepEqual(keys.splice(0), ['+ShiftLeft']); story.drive.riding = {}; P.step(1 / 60); assert.deepEqual(keys.splice(0).sort(), ['+KeyW', '-ShiftLeft'], 'at the wheel the trigger drives');
+  press(3, true); press(3, false); assert.deepEqual(keys.splice(0), ['wheel true', 'let']); story.together.scuffle = { on: true }; press(3, true); press(3, false); assert.deepEqual(keys.splice(0), ['+KeyF', '-KeyF'], 'one’s guard, in a fight'); story.together.scuffle = null; there = []; pad.axes = [1, 0, 0, 0]; P.mine = true; P.step(1 / 60); assert.deepEqual(keys.splice(0), ['-KeyW']); assert.equal(story.w.stick.x, 0);
+  assert.equal(new Pad(story, { getGamepads() { throw new Error('not here'); } }).step(1 / 60), false);
 });
 
 test('one dances with whoever says yes, and they go back to what they did', () => {

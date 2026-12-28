@@ -419,12 +419,17 @@ export class Bazaar {
     if (n) {
       this.eco.put(id, -1); s.handover?.begin(n, { gives: 'hold_bag' });
       if (!this.deed('share', n.id, `${g.name} for ${n.name}`)) s.toast(`${g.name} for ${n.name}. Terima kasih!`, 2600);
-    } else if (g.kind === 'thing') { s.toast('Keep it for someone who surfs.', 2600); return; } else {
-      this.eco.put(id, -1);
-      s.drunk.eat(g.kind); s.body.feed(id);
-      s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
-      s.toast(g.kind === 'drink' ? `${g.name}: nice and cold.` : `${g.name}: enak!`, 2600);
-    }
+    } else if (g.kind === 'thing') { s.toast('Keep it for someone who surfs.', 2600); return; } else { this.taste(id); return; }
+    this.after();
+  }
+
+  /// Eats or drinks one thing out of the bag, whoever stands near.
+  taste(id) {
+    const s = this.story, g = GOODS[id]; if (!this.eco.hold(id)) return;
+    if (g.alcohol) { s.drunk.sip(id, g, this.eco); return; }
+    this.eco.put(id, -1); s.drunk.eat(g.kind); s.body.feed(id);
+    s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
+    s.toast(g.kind === 'drink' ? `${g.name}: nice and cold.` : `${g.name}: enak!`, 2600);
     this.after();
   }
 

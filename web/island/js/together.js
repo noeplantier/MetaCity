@@ -7,6 +7,7 @@ import { Scuffle, spared } from './scuffle.js';
 import { Singing } from './song.js';
 import { drink } from './hearts.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
+import { Wheel, needs, ring, towards } from './actions.js';
 
 const $ = id => (typeof document === 'undefined' ? null : document.getElementById(id)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (list, dice) => list[Math.floor(dice() * list.length)];
 const YES = ['Come on!', 'With pleasure!', 'Oh yes, I love this beat.', 'Ayo, let’s dance!'], NO = ['Not now, thanks.', 'I dance like a lamp post. Another time!', 'No thanks, I’ve got things to do.'], DONE = ['Thanks for the dance!', 'Phew! That was good.', 'Suksma! Let’s do it again.'];
@@ -24,7 +25,7 @@ export class Together {
     const more = $('story-more'), stop = $('story-stop'); if (!more) return;
     const hold = on => e => { if (!this.scuffle.on) return; e.preventDefault(); this.scuffle.shield = on; };
     more.addEventListener('pointerdown', hold(true)); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) more.addEventListener(t, hold(false));
-    more.addEventListener('click', () => { if (!this.scuffle.on) this.show(!this.open); });
+    this.wheel = new Wheel(story, { pick: i => this.choose(i), open: on => this.show(on), off: () => this.scuffle.on });
     stop.addEventListener('click', () => this.enough());
   }
 
@@ -42,27 +43,39 @@ export class Together {
   /// What one may do now: [{ id, label, note, go }].
   menu() {
     const st = this.story, p = this.whom(), list = [];
-    if (st.uproar?.loud) list.push({ id: 'sorry', label: 'Say sorry', go: () => this.sorry() });
+    if (st.uproar?.loud) list.push({ id: 'sorry', label: 'Say sorry', word: 'Sorry', go: () => this.sorry() });
     if (p) {
       const who = st.folk.person(p), off = spared(who, { old: st.folk.aged(p), prays: who.live?.act === 'pray' });
-      list.push({ id: 'invite', label: 'Dance together', go: () => this.invite(p) }, { id: 'court', label: 'Flirt', go: () => this.court(p) }, { id: 'wave', label: 'Say hello', go: () => this.wave(p) }, { id: 'shake', label: 'Shake hands', go: () => this.shake(p) });
-      if (!off) list.push({ id: 'shove', label: 'Shove', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Punch', hard: true, go: () => this.go(p, 'strike') });
+      list.push({ id: 'invite', label: 'Dance together', word: 'Together', sway: true, go: () => this.invite(p) }, { id: 'court', label: 'Flirt', go: () => this.court(p) }, { id: 'wave', label: 'Say hello', word: 'Hello', go: () => this.wave(p) }, { id: 'shake', label: 'Shake hands', word: 'Shake', go: () => this.shake(p) });
+      if (!off) list.push({ id: 'shove', label: 'Shove', hard: true, go: () => this.go(p, 'shove') }, { id: 'strike', label: 'Punch', word: 'Fight', hard: true, go: () => this.go(p, 'strike') });
     } else list.push({ id: 'wave', label: 'Wave', go: () => this.wave(null) });
-    for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Dance: ' + d.name.toLowerCase(), go: () => this.dance(i) });
+    for (const [i, d] of DANCES.entries()) if (!d.close) list.push({ id: d.id, label: 'Dance: ' + d.name.toLowerCase(), word: d.name, sway: true, go: () => this.dance(i) });
     list.push({ id: 'sing', label: 'Sing', go: () => this.sing() });
     return list;
   }
 
-  show(on) {
-    this.open = !!on && !this.story.talking; const box = $('story-moves'); if (!box) return;
+  /// What the wheel holds now: at a table one eats, drinks and pays; anywhere else there is also everything one does with people.
+  round() { return this.story.city?.table?.now ? needs(this.story) : ring(this.menu(), needs(this.story)); }
+
+  show(on, sub = null) {
+    this.open = !!on && !this.story.talking; this.sub = this.open ? sub : null; const box = $('story-moves'); if (!box) return;
     box.hidden = !this.open; $('story-more').setAttribute('aria-expanded', String(this.open)); this.drawn = '';
     if (this.open) this.fill();
   }
 
   fill() {
-    const list = this.menu(), key = list.map(o => o.id).join(); if (key === this.drawn) return; this.drawn = key; this.list = list;
-    $('story-moves').replaceChildren(...list.map((o, i) => { const b = document.createElement('button'); b.dataset.move = o.id; if (o.hard) b.dataset.hard = ''; b.innerHTML = '<kbd></kbd><span></span>'; b.firstChild.textContent = i + 1; b.lastChild.textContent = o.label; b.onclick = () => { this.show(false); o.go(); }; return b; }));
+    const list = this.sub || this.round(), key = list.map(o => `${o.id}${o.go ? '' : '-'}${o.note || ''}`).join(); if (key === this.drawn) return; this.drawn = key; this.list = list; this.wheel?.draw(list);
   }
+
+  /// One of the wheel's words: done, opened, or why not.
+  choose(i) {
+    const o = this.list?.[i]; if (!o) return; if (o.sub) { this.show(true, o.sub); return; } this.show(false);
+    if (o.go) o.go(); else { this.story.toast(o.note, 2600); this.story.hand?.({ on: 'refuse' }); }
+  }
+
+  /// With a pad: the stick shows one, letting go of the button takes it.
+  point(x, y) { if (this.open && this.wheel) this.wheel.aim(towards(this.wheel.spots, x, y)); }
+  let() { if (!this.open) return; const at = this.wheel?.at ?? -1; if (at >= 0) this.choose(at); else this.show(false); }
 
   /// The keys that are this menu's; true when one of them was pressed.
   press(code, down = true) {
@@ -71,9 +84,9 @@ export class Together {
     if (!down) return false;
     if (code === 'KeyF') { this.show(!this.open); return true; }
     if (code === 'KeyX' && this.busy) { this.enough(); return true; }
-    const k = this.open && /^(?:Digit|Numpad)([1-9])$/.exec(code), o = k && this.list[+k[1] - 1];
-    if (o) { this.show(false); o.go(); return true; }
-    if (this.open && code === 'Escape') { this.show(false); return true; }
+    const k = this.open && /^(?:Digit|Numpad)(\d)$/.exec(code), i = k ? (+k[1] + 9) % 10 : -1;
+    if (this.list?.[i] && k) { this.choose(i); return true; }
+    if (this.open && code === 'Escape') { this.show(!!this.sub); return true; }
     return false;
   }
 
@@ -209,8 +222,8 @@ export class Together {
 
   ui() {
     const more = $('story-more'); if (!more) return;
-    const st = this.story, off = st.talking || st.drive?.riding || st.city?.held || st.play?.now || st.drunk?.held || st.body?.pause, mode = this.scuffle.on ? 'shield' : 'more';
-    more.hidden = !!off; if (more.dataset.mode !== mode) { more.dataset.mode = mode; more.setAttribute('aria-label', mode === 'shield' ? 'Guard (F, hold)' : 'Moves: dance, flirt, fight… (F)'); more.title = more.getAttribute('aria-label'); }
+    const st = this.story, off = st.talking || st.drive?.riding || (st.city?.held && !st.city.table?.now) || st.play?.now || st.drunk?.held || st.body?.pause, mode = this.scuffle.on ? 'shield' : 'more';
+    more.hidden = !!off; if (more.dataset.mode !== mode) { more.dataset.mode = mode; more.setAttribute('aria-label', mode === 'shield' ? 'Guard (F, hold)' : 'What to do: wave, eat, drink, pay, dance, fight… (F)'); more.title = more.getAttribute('aria-label'); }
     $('story-stop').hidden = !this.scuffle.on && !this.song.on;
     if (off && this.open) this.show(false);
   }

@@ -31,7 +31,7 @@ import { Mingle } from './mingle.js';
 import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
 import { Haunts } from './haunts.js';
-import { Handover } from './handover.js';
+import { Handover, aside } from './handover.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -52,6 +52,7 @@ import { Brink } from './brink.js';
 import { Surfers } from './surfers.js';
 import { afoot, grade } from './slopes.js';
 import { Haptics } from './haptics.js';
+import { Pad } from './pad.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -196,6 +197,7 @@ export class Story {
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
     this.haptics = new Haptics(() => this.drunk.calm); this.hand = what => this.haptics.feel(what);       // what the palm feels
+    this.pad = new Pad(this);
     this.box = new TalkBox(this, { say: text => this.tell(text), leave: () => this.close() });
     if (matchMedia('(pointer: coarse)').matches) this.folk.room = 2;
     this.waveUntil = 0;
@@ -635,10 +637,13 @@ export class Story {
     if (want !== this.sky) { this.sky = want; this.w.ambiance(want); }
   }
 
-  drag(dx, dy) {
+  drag(dx, dy) { this.look(-dx * 0.005, dy * 0.004); }
+
+  /// Turns the gaze by so many radians: a finger, the mouse, the right stick of a pad.
+  look(aside, down) {
     this.draggedAt = this.now;
-    this.cam.yaw -= dx * 0.005;
-    this.cam.pitch = clamp(this.cam.pitch + dy * 0.004, this.eyes ? -0.45 : 0.06, 1.15);         // one's own eyes may look up at the trees
+    this.cam.yaw += aside;
+    this.cam.pitch = clamp(this.cam.pitch + down, this.eyes ? -0.45 : 0.06, 1.15);         // one's own eyes may look up at the trees
   }
 
   zoom(factor) { this.cam.dist = clamp(this.cam.dist * factor, 3.5, 16); }
@@ -660,7 +665,7 @@ export class Story {
   step(dt, now) {
     this.dt = dt;
     this.now = now;
-    const go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
+    const padded = this.pad.step(dt), go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
     this.pickup.step();
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
@@ -687,7 +692,7 @@ export class Story {
     if (this.talking && !this.remote && !this.engaged.is('talk') && !this.drive?.riding && Math.hypot(this.talking.x - this.s.x, this.talking.z - this.s.z) > REACH * 2.6) this.close();      // a machine, the procession: no talk, and one leaves it by walking off
     if (now - this.savedAt > 3000 && moved) this.save();
     // 'alive' asks for frames without saying the view is moving, so that the close shadows stay sharp
-    return moved || turned || shaken || !!busy || (this.stage?.lively || giddy || played || town || spent ? 'alive' : false);
+    return moved || turned || padded || shaken || !!busy || (this.stage?.lively || giddy || played || town || spent ? 'alive' : false);
   }
 
   turnCamera(dt) {
@@ -866,8 +871,10 @@ export class Story {
     const shown = this.city?.pose();
     if (shown) { this.pose = shown; return; }
     const [ox, oz] = this.together?.aim || [0, 0], x = this.s.x + ox, z = this.s.z + oz, c = this.cam, w = this.w, ride = this.drive?.camera() || this.city?.camera();       // two at something: the camera looks between them
-    if (ride?.eye) { this.pose = ride; return; }                       // over the handlebars
+    if (ride?.eye) { this.pose = this.closeUp = ride; this.closeAt = this.now; return; }                       // over the handlebars, or beside two who are close to each other
     if (this.eyes && !ride && !this.city.gym.now) { this.pose = this.eyeView(); return; }
+    const mouthful = !ride && this.acting?.bag && !this.moving && aside(this, this.acting, [x, z], [x + Math.sin(this.heading) * 0.3, z - Math.cos(this.heading) * 0.3], { away: 1.15, up: 1.52, on: 1.32, over: -0.95 });       // what one eats and drinks is seen from close by
+    if (mouthful) { this.pose = this.closeUp = mouthful; this.closeAt = this.now; return; }
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45 + (this.lower = (this.lower || 0) + (this.roam.low - (this.lower || 0)) * 0.12));
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1) * (1 - 0.34 * (this.together?.close || 0));
@@ -897,6 +904,8 @@ export class Story {
     if (w.eaves) eye[1] = Math.min(eye[1], Math.max(eyeLine, w.eaves(eye[0], eye[2]) - 0.1));
     eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
     this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4), seen: [x, w.ground(x, z) + 0.95, z, ride ? 2 : 1.2] };       // held in by a wall, the lens must not cut through them; `seen`: the leaves before it part (wild.js)
+    const back = this.closeUp ? (this.now - this.closeAt) / 550 : 1;       // from a close view it goes back out in half a second
+    if (back < 1 && Math.hypot(this.closeUp.eye[0] - eye[0], this.closeUp.eye[2] - eye[2]) < 9) { const k = back * back * (3 - 2 * back), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * k); this.pose.eye = mix(this.closeUp.eye, eye); this.pose.target = mix(this.closeUp.target, this.pose.target); this.pose.near = 0.12; } else this.closeUp = null;
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
   }
 

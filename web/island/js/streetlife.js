@@ -103,11 +103,11 @@ export function guests({ at: [cx, cz, ux, uz, hl, hw], kind, plays }, say = LIVI
     const [, px, pz] = plays[0], floor = []; for (let i = 0; i < 60 && floor.length < 9; i++) { const u = -hl * 0.36 + own(i) * hl * 1.18, v = -hw + 2.1 + own(i + 70) * (2 * hw - 3.1), p = one(u, v, inward + (own(i + 140) - 0.5) * 2.2, { act: 'party' }); if (Math.hypot(p.x - px, p.z - pz) > 0.95 && floor.every(q => Math.hypot(q.x - p.x, q.z - p.z) > 0.92)) floor.push(p); }
     for (const p of floor) out.push({ kind: 'party', x: p.x, z: p.z, people: [p], hours: [20, 4] });
   } else if (kind === 'karaoke') {
-    for (const e of [-1, 1]) { const v = Math.min(hw - 1.2, -hw + 0.12 + Math.min(2 * hw * 0.42, 1.9)), people = [-0.42, 0.42].filter((k, i) => own(e * 5 + i + 20) < 0.72).map((k, i) => one(e * (hl - 0.62), v + k, Math.atan2(-e * ux, e * uz), { seat: SOFA, act: 'crowd' })); if (people.length) out.push({ kind: 'crowd', x: people[0].x, z: people[0].z, people, hours: [16, 2] }); }
+    for (const e of [-1, 1]) { const v = Math.min(hw - 1.2, -hw + 0.12 + Math.min(2 * hw * 0.42, 1.9)), people = [-0.42, 0.42].filter((k, i) => own(e * 5 + i + 20) < 0.85).map((k, i) => one(e * (hl - 0.62), v + k, Math.atan2(-e * ux, e * uz), { seat: SOFA, act: 'crowd' })); if (people.length) out.push({ kind: 'crowd', x: people[0].x, z: people[0].z, people, hours: [16, 2] }); }
   } else if (kind === 'biliar') for (const [what, , , , ax, az] of plays || []) {
     if (what !== 'pool' || chance(ax, az, 144) > 0.55) continue; const du = (ax - cx) * ux + (az - cz) * uz, dv = (az - cz) * ux - (ax - cx) * uz, people = [[0.95, -0.9], [1.0, 0.3]].map(([a, b], i) => one(du + a, dv + b, Math.atan2(-ux, uz) + (i ? 0.5 : -0.5), { act: 'crowd' })); out.push({ kind: 'crowd', x: people[0].x, z: people[0].z, people, hours: [11, 1] });
   }
-  return out.filter((_, i) => own(i + 30) < (say.stools ? Math.max(0.6, say.stools) : 0));
+  return say.stools ? out : [];
 }
 /// Whether something that goes on from one hour to another does so at `h`, past midnight too.
 export const during = ([from, to], h) => (from <= to ? h >= from && h < to : h >= from || h < to);
@@ -206,7 +206,8 @@ export class Streetlife {
     if (this.now > this.next.look) {
       this.next.look = this.now + 0.6; const d = p => Math.hypot(p.x - visitor[0], p.z - visitor[1]);
       const hour = this.tides.clock().getHours(), late = this.story.sky === 'evening', near = this.posts.map(p => [d(p), p]).filter(([m, p]) => m < 78 && (!p.hours || late || during(p.hours, hour))).sort((a, b) => a[0] - b[0]); this.about = []; let n = 0;
-      for (const [, post] of near) { if (n >= most) break; post.people.forEach((h, i) => { const key = post.x + ':' + post.z + ':' + i; if (!this.people.has(key)) this.people.set(key, this.hire(post, i)); this.about.push(this.people.get(key)); n++; }); }
+      const kept = near.filter(([m, p]) => m < 26 && (p.kind === 'seller' || p.kind === 'keeper')).slice(0, 2);       // however many eat there, somebody keeps the stall
+      for (const [, post] of new Set([...kept, ...near])) { if (n >= most) break; post.people.forEach((h, i) => { const key = post.x + ':' + post.z + ':' + i; if (!this.people.has(key)) this.people.set(key, this.hire(post, i)); this.about.push(this.people.get(key)); n++; }); }
       for (const [key, p] of this.people) if (d(p.home) > 160) this.people.delete(key);
     }
     this.traffic(dt, visitor, most);

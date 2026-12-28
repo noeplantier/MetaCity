@@ -9,7 +9,7 @@ export async function together(root, check) {
   const t = await session({ root, mobile: false, width: 640, height: 440, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, T = s.together, F = T.scuffle, W = s.watch; return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async (code, ms = 120) => { await t.key('keyDown', code); await t.sleep(40); await t.key('keyUp', code); await t.sleep(ms); };
-  const pick = id => t.run(`(() => { const b = document.querySelector('#story-moves [data-move="${id}"]'); b?.click(); return !!b; })()`);
+  const pick = id => t.run(`(() => { const find = () => document.querySelector('#story-moves [data-move="${id}"]'); if (!find()) document.querySelector('#story-moves [data-move="dance"]')?.click(); const b = find(); b?.click(); return !!b; })()`);
   const shown = id => t.run(`(() => { const e = document.getElementById('${id}'), r = e.getBoundingClientRect(); return !e.hidden && r.width > 20 && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && getComputedStyle(e).visibility === 'visible'; })()`);
   // before somebody of the town who may be quarrelled with, on open ground; `calm`: how easily they are taken up on it
   const meet = async (not = []) => {
@@ -31,8 +31,11 @@ export async function together(root, check) {
     await S('(s.close(), s.city.drawer.hide(), 1)');
 
     // ---- the menu, and dancing alone
-    check('gestures: the button is there, the menu closed', await shown('story-more') && !(await shown('story-moves')));
-    await press('KeyF'); check('gestures: F opens the menu, all of it in the picture', await shown('story-moves'));
+    check('gestures: the button is there, the menu closed', await shown('story-more') && !(await S('T.open')));
+    await press('KeyF', 400); const words = await t.run(`(() => JSON.stringify([...document.querySelectorAll('#story-moves button')].map(b => { const r = b.getBoundingClientRect(); return { id: b.dataset.move, size: Math.round(Math.min(r.width, r.height)), in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, x: r.left + r.width / 2, y: r.top + r.height / 2 }; })))()`).then(JSON.parse);
+    check('gestures: F opens the wheel, all of it in the picture', words.length >= 6 && words.every(w => w.in), JSON.stringify(words)); check('what one touches is 48 pixels wide or more, and apart', words.every((w, i) => w.size >= 48 && words.every((v, k) => k <= i || Math.hypot(v.x - w.x, v.y - w.y) > 47)));
+    check('eat, drink, pay and wave are on the near ring', ['wave', 'eat', 'drink', 'pay'].every((id, i) => words[i].id === id), words.map(w => w.id).join());
+    await S('(s.bazaar.eco.put("pisang"), T.fill(), 1)'); await pick('eat'); await t.sleep(300); check('Eat, from the bag', await S('!s.bazaar.eco.hold("pisang") && !T.open')); await t.sleep(2600); await press('KeyF');
     await pick('club'); await t.sleep(500);
     check('one dances alone', await S('T.dancing?.id === "club" && T.body(false).state === "dance"') && await t.run('document.getElementById("story-act").textContent.includes("Stop dancing")'));
     await press('KeyE'); check('the main button ends the dance', await S('!T.dancing'));

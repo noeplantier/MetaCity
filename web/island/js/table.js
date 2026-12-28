@@ -159,6 +159,8 @@ export class Table {
     st.sound.play?.('coin');
     st.toast(due < total ? `${name} writes the rest down in a notebook. Terima kasih!` : `Paid ${rp(due + tip)}. Terima kasih, see you tomorrow!`, 3200);
     this.rise();
+    const near = (this.house.staff || [who]).map(id => st.lives?.find(id)).filter(p => p?.b).map(p => ({ p, d: Math.hypot(p.b.x - st.s.x, p.b.z - st.s.z) })).sort((a, b) => a.d - b.d)[0];
+    if (due && near) st.handover?.begin(near.p, { gives: 'hold_note' });       // from hand to hand, when one of the house is close enough
     st.bazaar.after();
   }
 

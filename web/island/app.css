@@ -449,21 +449,38 @@ body.story.immersive #stick-left { opacity: 0.5; }
 
 /* what one does besides talking (together.js): beside the main button, the menu above it */
 #story-more, #story-stop, #story-moves { position: absolute; right: max(16px, env(safe-area-inset-right)); pointer-events: auto; color: #fff; background: rgba(8, 30, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
-#story-more { bottom: calc(var(--bottom) + 146px); width: 46px; height: 46px; border-radius: 23px; display: grid; place-items: center; touch-action: none; }
+#story-more { bottom: calc(var(--bottom) + 146px); width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; touch-action: none; }
 #story-more svg { grid-area: 1 / 1; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #story-more .shield, #story-more[data-mode="shield"] .gestures { display: none; }
 #story-more[data-mode="shield"] .shield { display: block; }
 #story-more[data-mode="shield"] { width: 58px; height: 58px; border-radius: 29px; background: rgba(20, 84, 92, 0.9); }
 #story-more[data-mode="shield"]:active { background: var(--coral); color: #2b1108; }
-#story-more[aria-expanded="true"] { background: var(--coral); color: #2b1108; }
+#story-more[aria-expanded="true"] { background: var(--coral); color: #2b1108; z-index: 4; }
 #story-stop { bottom: calc(var(--bottom) + 154px); right: calc(max(16px, env(safe-area-inset-right)) + 70px); min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 700; }
-#story-moves { bottom: calc(var(--bottom) + 200px); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(300px, calc(100vw - 32px)); max-height: calc(100% - var(--bottom) - 290px); overflow: auto; padding: 8px; border-radius: 22px; }
-#story-moves button { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 12px; border-radius: 14px; font-size: 14px; font-weight: 650; text-align: left; line-height: 1.15; color: #fff; background: rgba(255, 255, 255, 0.08); }
-#story-moves button:hover { background: rgba(255, 255, 255, 0.16); }
-#story-moves button[data-hard] { background: rgba(255, 138, 107, 0.2); }
-#story-moves kbd { font: 700 11px/1 inherit; opacity: 0.6; }
+/* the wheel of actions (actions.js): a quarter of a ring round the button, whose middle is the box's own corner */
+#story-moves { right: calc(max(16px, env(safe-area-inset-right)) + 24px); bottom: calc(var(--bottom) + 170px); width: 0; height: 0; border: 0; background: none; z-index: 3; }
+#story-moves::before { content: ""; position: absolute; right: -28px; bottom: -28px; width: 262px; height: 262px; border-radius: 262px 56px 28px 56px; background: radial-gradient(circle at calc(100% - 28px) calc(100% - 28px), rgba(8, 30, 42, 0.72) 0 58%, rgba(8, 30, 42, 0.42) 84%, rgba(8, 30, 42, 0) 100%); pointer-events: none; }
+#story-moves.low::before { width: 222px; height: 222px; }
+#story-moves p { position: absolute; right: -24px; bottom: 226px; margin: 0; width: max-content; max-width: min(300px, calc(100vw - 32px)); padding: 6px 12px; border-radius: 14px; font-size: 13.5px; font-weight: 650; line-height: 1.25; text-align: right; background: rgba(8, 30, 42, 0.86); }
+#story-moves.low p { right: 206px; bottom: 0; }
+#story-moves p:empty { display: none; }
+#story-moves button {
+  position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; width: 56px; height: 56px; padding: 0; border-radius: 28px;
+  display: grid; justify-items: center; align-content: center; gap: 1px; color: #fff; background: rgba(12, 44, 58, 0.94); border: 1.5px solid rgba(23, 179, 184, 0.65); touch-action: manipulation; animation: wheel-in 0.14s ease-out both;
+}
+#story-moves.low button { width: 48px; height: 48px; }
+#story-moves svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#story-moves button span { font-size: 10.5px; font-weight: 750; line-height: 1; white-space: nowrap; }
+#story-moves button:hover, #story-moves button:focus-visible, #story-moves button.aimed { background: #e8b923; border-color: #e8b923; color: #10262f; outline: none; }
+#story-moves button.aimed { scale: 1.12; }
+#story-moves button[data-hard] { border-color: rgba(255, 138, 107, 0.85); }
+#story-moves button[aria-disabled] { color: rgba(255, 255, 255, 0.62); background: rgba(12, 34, 44, 0.86); border-color: rgba(255, 255, 255, 0.16); }
+#story-moves kbd { position: absolute; top: -5px; left: -3px; min-width: 17px; height: 17px; display: grid; place-items: center; border-radius: 9px; font-family: inherit; font-size: 10.5px; font-weight: 750; line-height: 1; background: #17b3b8; color: #04222a; }
+@keyframes wheel-in { from { opacity: 0; transform: translate(calc(var(--x) * -0.35), calc(var(--y) * -0.35)); } }
+@media (prefers-reduced-motion: reduce) { #story-moves button { animation: none; } }
 #story-more[hidden], #story-stop[hidden], #story-moves[hidden] { display: none; }
 @media (pointer: coarse) { #story-moves kbd { display: none; } }
+body.padded :is(#story-moves, #story-act) kbd { display: none; }
 
 /* a song (song.js): its words, and the syllables that come to the ring */
 #story-song { position: absolute; left: 50%; bottom: calc(var(--bottom) + 214px); translate: -50% 0; width: min(430px, calc(100vw - 32px)); padding: 10px 14px 12px; border-radius: 22px; color: #fff; background: rgba(8, 30, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); pointer-events: none; }

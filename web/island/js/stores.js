@@ -106,7 +106,7 @@ export class Stores {
       body: () => (page.tab === 'goods' || !p.clothes ? this.goods(id) : this.rack(id, page)),
       foot: () => (page.tried ? this.fitting(id, page) : button(`Chat with ${esc(this.keeper(id)?.name || 'the shop')}`, 'talk')),
       on: (act, v) => this.deal(id, page, act, v),
-      closed: () => { if (page.tried) st.setCast(this.wardrobe.choice); },
+      closed: () => { if (page.tried) st.setCast(this.wardrobe.choice); if (page.bought) st.handover?.begin(this.keeper(id), { gives: 'hold_note', gets: 'hold_bag' }); },
       pose: p.clothes ? () => this.wardrobe.pose() : null,
     };
     if (p.clothes === 'all') { page.tabs = [['set', 'Outfits'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['head', 'Head']]; page.tab = 'set'; } else if (p.clothes) { if (p.goods?.length) page.tabs = [['set', 'Clothes'], ['goods', 'Gear']]; page.tab = 'set'; }
@@ -148,7 +148,7 @@ export class Stores {
     }
     if (act === 'try') { page.tried = v; st.setCast(this.wardrobe.with(v)); }
     if (act === 'back') { page.tried = null; st.setCast(c); }
-    if (act === 'buy' && !this.buy(id, v)) return;
+    if (act === 'buy') { const had = this.wardrobe.owned.has(v); if (!this.buy(id, v)) return; page.bought ||= !had; }       // what one tried on is paid for once the mirror is put away
     if (act === 'wear') this.wardrobe.wear(v);
     if (act === 'off') { this.wardrobe.takeOff(v); page.tried = null; }
     box.draw();
@@ -205,7 +205,7 @@ export class Stores {
       this.city.s.moto = { look: page.look, paint: page.paint };
       this.city.garageMoto(same ? null : this.city.demoSpot());
       st.bonds.touch(this.list[id].keeper, 'buy', seller); st.bazaar.after(); st.sound.play?.('coin');
-      box.hide();
+      box.hide(); st.handover?.begin(this.keeper(id), { gives: 'hold_note' });
       st.toast(same ? 'Repainted. Let it dry by riding gently.' : `It’s yours. It’s waiting in front of ${seller}’s stall, tank full.`, 3800);
       return;
     }
