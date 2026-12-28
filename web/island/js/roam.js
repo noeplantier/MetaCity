@@ -2,11 +2,14 @@
 // or a river and swims once out of one's depth. What still stops one is what one sees: houses, trees, tall gates, and the
 // end of the district's own ground. Only the player roams so; neighbours, dogs and vehicles keep to `story.open`.
 
+import { BREATH, rolled } from './characters.js';
+
 export const STEP = 0.55;                                // metres: a step up one takes without a thought
 export const CLIMB = 2.05;                               // and the highest wall one gets over
 export const DEEP = 1.22;                                // metres of water in which one swims
 export const SWIM = 1.15, CRAWL = 2.1;                   // metres per second in the water, at ease and in a hurry
 const FAR = [1, 2, 3, 4.5, 6, 8, 10, 12, 14, 17], ROUND = Array.from({ length: 8 }, (_, k) => [Math.sin(k * Math.PI / 4), Math.cos(k * Math.PI / 4)]);      // metres out, and which way, dry ground is looked for
+const TAU = Math.PI * 2, CYCLE = TAU / 1.2;              // the crawl: one cycle of each arm in 1.2 s
 const HARD = 8.5;                                         // metres per second: a fall of 3.7 m
 const FALL = 9.81, RISE = 2.6, REACH = 1.9, PUSH = 0.2;   // seconds of pushing against a wall before one climbs it
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, f) => a + (b - a) * f, soft = v => { const f = clamp(v, 0, 1); return f * f * (3 - 2 * f); };
@@ -28,7 +31,7 @@ export class Roam {
     this.over = null;                                    // the wall being climbed
     this.pushed = 0;
     this.water = 0;                                      // how deep it is here, evened out
-    this.swims = false;
+    this.swims = false; this.hard = 0;                   // hard: 0 breaststroke, 1 crawl
     this.flat = 0;                                       // 1: lying in the water, on the way; -1: floating on the back; 0: upright
     this.still = 0;
     this.stroke = 0;
@@ -140,8 +143,9 @@ export class Roam {
       const going = speed > 0.25; this.still = going ? 0 : this.still + dt;
       const to = going ? 1 : this.still > 7 ? -1 : 0;    // left alone a while, one lies back and floats
       this.flat += clamp(to - this.flat, -dt * 1.5, dt * 1.5);
-      this.stroke += dt * (going ? 2.2 + speed * 1.5 : 1.7);
-    } else { this.flat = 0; this.still = 0; }
+      this.hard += clamp((speed > (SWIM + CRAWL) / 2 ? 1 : 0) - this.hard, -dt * 2, dt * 2);
+      this.stroke = (this.stroke + dt * (going ? mix(2.2 + speed * 1.5, CYCLE * clamp(speed / CRAWL, 0.8, 1.1), this.hard) : 1.7)) % (TAU * BREATH);       // it never adds up
+    } else { this.flat = this.hard = 0; this.still = 0; }
     if (was !== this.swims) st.toast?.(this.swims ? 'Tu nages' : 'Tu as pied', 1400);
   }
 
@@ -158,8 +162,8 @@ export class Roam {
     if (!this.swims) return Math.abs(this.up) > 0.004 ? { y: this.up } : null;
     const f = this.flat, k = soft(Math.abs(f)), bob = 0.025 * Math.sin(st.now / 700), lie = f >= 0 ? 1.36 : -1.4;
     const back = 0.82 * k * Math.sin(Math.abs(lie)) * size * Math.sign(lie), h = st.heading;                          // the middle of the body stays where one is
-    return { state: 'swim', clip: 'idle', phase: this.stroke, pace: f < 0 ? -1 : st.speed > (SWIM + CRAWL) / 2 ? 2 : k, x: st.s.x - Math.sin(h) * back, z: st.s.z + Math.cos(h) * back,
-      y: mix(-1.36, f >= 0 ? -0.33 : -0.2, k) * size + bob, tilt: { pitch: lie * k, roll: f > 0 && st.speed > 1.6 ? 0.22 * Math.sin(this.stroke) * k : 0, y: 0 } };
+    return { state: 'swim', clip: 'idle', phase: this.stroke, pace: f < 0 ? -1 : k + this.hard * k, x: st.s.x - Math.sin(h) * back, z: st.s.z + Math.cos(h) * back,
+      y: mix(-1.36, f >= 0 ? -0.33 : -0.2, k) * size + bob, tilt: { pitch: lie * k, roll: f > 0 ? rolled(this.stroke) * soft(this.hard) * k : 0, y: 0 } };
   }
 
   /// What the water shows of whoever is in it (wake.js), or null.

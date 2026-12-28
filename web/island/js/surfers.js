@@ -132,7 +132,7 @@ export class Surfers {
     const more = p.more = { gaze: talked || near < 6 && p.does === 'wait' ? you : null, smile: p.does === 'up' ? 0.7 : 0.3, hold: null, sits: null, seat: null };
     if (swimming) { p.state = 'swim'; p.pace = 0; more.tilt = { pitch: 0, roll: 0, y: y - 1.36 }; }
     else if (p.does === 'up' && up > 0.35) { p.state = 'surf'; p.pace = p.v; p.at.heading = h + p.way * 1.25; more.tilt = { pitch: p.way * p.lean * 0.9, roll: 0, y: y + 0.07 }; more.gaze = { x: here.x + Math.sin(h) * 9, z: here.z - Math.cos(h) * 9 }; }       // side on, looking where the board goes
-    else if (lie > 0) { const pitch = 1.42, back = 0.82 * Math.sin(pitch); p.state = 'swim'; p.pace = 2; p.at.x -= Math.sin(h) * back; p.at.z += Math.cos(h) * back; more.tilt = { pitch: pitch - p.tip, roll: 0, y: y + 0.10 - back * Math.sin(p.tip) }; }
+    else if (lie > 0) { const pitch = 1.42, back = 0.82 * Math.sin(pitch); p.state = 'swim'; p.pace = 3; p.at.x -= Math.sin(h) * back; p.at.z += Math.cos(h) * back; more.tilt = { pitch: pitch - p.tip, roll: 0, y: y + 0.10 - back * Math.sin(p.tip) }; }
     else { p.state = 'astride'; p.pace = 1; more.tilt = { pitch: p.tip * 0.5, roll: 0, y: y - 0.74 }; }
     p.seen = now;
   }

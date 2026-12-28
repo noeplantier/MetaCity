@@ -1313,6 +1313,31 @@ const CARRYING = { carry: 'walk', held: 'idle', shade: 'walk', shaded: 'idle', t
 /// out, elbow, elbow sideways.
 const TO_HEAD = [-0.04, 2.04, -0.04, 1.86], ON_POLE = [[0.21, 0.08, 0.76, -1.05], [0.68, 0.26, 0.84, -1.6]];
 
+/// The front crawl, one arm: [where in the cycle, arm forward, arm out from the body, elbow, forearm in the plane of the arm].
+/// Overhead is 'out' by almost half a turn, not 'forward': so the shoulder goes there and back between two bounds and never
+/// right round. In at the width of the shoulder, down, under the body with a bent elbow, out by the hip, back over the water
+/// with the elbow high and the hand hanging.
+const STROKE = [
+  [0.00, 0.12, 2.86, 0.34, -0.22], [0.10, 0.06, 3.00, 0.08, -0.02], [0.22, 0.42, 2.45, 0.70, 0.02], [0.34, 0.72, 1.70, 1.15, 0.02], [0.46, 0.66, 0.85, 0.85, 0.02],
+  [0.56, 0.10, 0.24, 0.24, 0.02], [0.66, -0.36, 0.78, 1.10, 0.20], [0.78, -0.42, 1.62, 1.55, 0.55], [0.90, -0.14, 2.45, 1.00, 0.20]];
+export const ROLL = 0.61, BREATH = 3;                    // radians the body rolls to each side; one breath in so many cycles
+function stroke(u) {
+  u -= Math.floor(u); const n = STROKE.length; let i = 0; while (i < n - 1 && STROKE[i + 1][0] <= u) i++;
+  const key = k => STROKE[(k + n) % n], when = k => key(k)[0] + Math.floor(k / n), h = when(i + 1) - when(i), t = (u - when(i)) / h, t2 = t * t, t3 = t2 * t;
+  return [1, 2, 3, 4].map(c => { const a = key(i)[c], b = key(i + 1)[c], ma = (b - key(i - 1)[c]) / (when(i + 1) - when(i - 1)) * h, mb = (key(i + 2)[c] - a) / (when(i + 2) - when(i)) * h; return a * (2 * t3 - 3 * t2 + 1) + ma * (t3 - 2 * t2 + t) + b * (3 * t2 - 2 * t3) + mb * (t3 - t2); });
+}
+/// How far the body is rolled about its length at `ph` of the stroke: the shoulder whose arm comes back over the water is up.
+export const rolled = ph => ROLL * Math.cos(ph - 0.8 * TAU);
+/// The whole pose at `ph` (one cycle is a turn): arms in opposition, six beats of the legs, the face down in the water but for a
+/// breath to the side. `board`: paddling on a surfboard, which the arms go round and the body does not roll on.
+function crawl(ph, board = false) {
+  const u = ph / TAU, [al, ol, el, bl] = stroke(u), [ar, or, er, br] = stroke(u + 0.5), turn = board ? 0 : rolled(ph), beat = Math.sin(ph * 3);
+  const round = u - BREATH * Math.floor(u / BREATH), air = board ? 0 : Math.exp(-(((round - 0.34) / 0.13) ** 2));       // the right arm is on its way back
+  const wide = (v, e) => board ? v + 0.7 * Math.min(1, e) : v + 1e-3;
+  return { al, ar, ol, or, el: board ? el * 0.6 : el, er: board ? er * 0.6 : er, bl: wide(bl, el), br: wide(br, er), wl: -0.1, wr: -0.1, lean: board ? -0.24 : 0, twist: 0.12 * turn / ROLL, turn: -turn * (1 - air) - 0.95 * air, nod: board ? -0.62 : -0.34 + 0.12 * air,
+    tl: 0.02 + 0.17 * beat, tr: 0.02 - 0.17 * beat, kl: 0.1 + 0.2 * Math.max(0, -Math.sin(ph * 3 + 0.7)), kr: 0.1 + 0.2 * Math.max(0, Math.sin(ph * 3 + 0.7)), fl: 0.95, fr: 0.95, out: 0.04, spread: 0.03 };
+}
+
 /// Where the joints are asked to be. Angles in radians: a = arm forward, o = arm out, e = elbow, t = thigh forward,
 /// k = knee; l and r are the two sides. shift, tilt, hip: the pelvis sideways (metres), rolled, turned; twist, side: the
 /// chest turned, rolled; f: a foot pitched, toes down; out: toes turned out; tuck: forearms towards the body.
@@ -1364,15 +1389,12 @@ export function posture(state, look, t, ph, pace = 1, a = null) {
   } else if (state === 'swim') {                                                  // roam.js lays the body down: `ph` is the stroke; pace: -1 on the back, 0 upright, 1 breaststroke, 2 crawl
     const c = Math.cos(ph), s = sin(ph), up = 1 - Math.min(1, Math.abs(pace));
     if (pace < 0) { p.al = p.ar = 0.25 + 0.12 * sin(t * 1.1); p.ol = p.or = 1.15 + 0.12 * sin(t * 1.1); p.el = p.er = 0.2; p.tl = 0.1 + 0.1 * sin(t * 2.4); p.tr = 0.1 - 0.1 * sin(t * 2.4); p.kl = p.kr = 0.14; p.fl = p.fr = 0.7; p.out = 0.2; p.nod = 0.22; }
-    else if (pace > 1.5) {                                                        // one arm after the other, right round: down through the water, back over it
-      const arm = q => { q = ((q % TAU) + TAU) % TAU; return q > Math.PI ? [q - TAU, 0.3 + 0.75 * Math.sin(q - Math.PI), 0.3 * Math.sin(q - Math.PI)] : [q, 0.12 + 0.75 * Math.sin(q) * Math.max(0, Math.cos(q * 0.5)), 0]; };
-      [p.al, p.el, p.ol] = arm(-ph); [p.ar, p.er, p.or] = arm(-ph + Math.PI); p.ol += 0.08; p.or += 0.08; p.twist = 0.32 * c; p.turn = -0.24 * c; p.nod = -0.75;
-      p.tl = 0.05 + 0.2 * sin(ph * 3); p.tr = 0.05 - 0.2 * sin(ph * 3); p.kl = 0.12 + 0.1 * c; p.kr = 0.12 - 0.1 * c; p.fl = p.fr = 0.95; p.out = 0.05;
-    } else {                                                                      // out to the sides, in under the chest, and shot ahead; the legs draw up and close
+    else {                                                                        // breaststroke: out to the sides, in under the chest, and shot ahead; the legs draw up and close
       const pull = Math.max(0, s), kick = Math.max(0, -Math.cos(ph + 0.5)), k = 1 - up;
-      p.al = p.ar = (2.95 - 1.35 * pull) * k + (0.62 + 0.12 * sin(t * 2.6)) * up; p.ol = p.or = (0.1 + 0.75 * pull) * k + (0.62 + 0.3 * sin(t * 2.6)) * up; p.el = p.er = (0.1 + 1.25 * pull * pull) * k + 0.5 * up;
+      p.al = p.ar = (0.08 + 0.72 * pull) * k + (0.62 + 0.12 * sin(t * 2.6)) * up; p.ol = p.or = (2.98 - 1.42 * pull) * k + (0.62 + 0.3 * sin(t * 2.6)) * up; p.el = p.er = (0.1 + 1.85 * pull * pull) * k + 0.5 * up; p.bl = p.br = 1e-3;       // overhead is far out, as in the crawl below
       p.tl = 0.85 * kick * k + (0.55 + 0.32 * sin(t * 3.2)) * up; p.tr = 0.85 * kick * k + (0.55 - 0.32 * sin(t * 3.2)) * up; p.kl = (0.1 + 1.6 * kick) * k + (0.75 + 0.4 * sin(t * 3.2 + 1)) * up; p.kr = (0.1 + 1.6 * kick) * k + (0.75 - 0.4 * sin(t * 3.2 + 1)) * up;
       p.spread = 0.4 * kick * k + 0.12 * up; p.fl = p.fr = 0.8 * (1 - kick) * k; p.nod = -0.95 * k + 0.02; p.wl = p.wr = -0.6;
+      if (pace > 1) { const to = crawl(ph, pace > 2.5), f = Math.min(1, pace - 1), soft = f * f * (3 - 2 * f); for (const key in to) p[key] = (p[key] || 0) + (to[key] - (p[key] || 0)) * soft; }
     }
   } else if (state === 'dance') {                                                 // moves.js: which one, and where in it
     dance(p, a?.dance, ph, look.sway ?? 0.5);

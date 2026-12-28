@@ -39,7 +39,7 @@ import { DRINKS, SERVED, menuOf } from '../web/island/js/stores.js';
 import { PLANTS as ROWED, setOut, stretch, thinned } from '../web/island/js/seafront.js';
 import { Promenade, beside, checkPromenade } from '../web/island/js/promenade.js';
 import { RIDE_PROPS } from '../web/island/js/props3d.js';
-import { Crew, dressed, lain, personShape, gait, posture, seatedLegs, skeleton } from '../web/island/js/characters.js';
+import { BREATH, Crew, dressed, lain, personShape, gait, posture, rolled, seatedLegs, skeleton } from '../web/island/js/characters.js';
 import { EASY, RUN, Steps, cycle, measured } from '../web/island/js/gait.js';
 import { GESTURES, PALM, wrist } from '../web/island/js/gestures.js';
 import { animalShape, beasts, garden, plants, plantShape, SOLID_ANIMALS } from '../web/island/js/animals.js';
@@ -1352,7 +1352,30 @@ test('the sea is entered, waded and swum, and one comes out of it where one went
   s.go(0, 0, 4); assert.equal(s.roam.flat, 0, 'upright when still'); s.go(0, 0, 6); assert.equal(s.roam.flat, -1, 'then on the back');
   assert.ok(s.roam.shore[0] > -20 && s.open(...s.roam.shore), 'where one is found again after a pause'); assert.ok(s.roam.wake(1).lie > 0.9);
   s.go(1, 0, 24); assert.ok(!s.roam.swims && s.s.x > -18 && s.roam.up === 0, 'back on the sand: ' + [s.s.x, s.roam.up]); assert.equal(s.roam.wake(1), null);
-  for (const state of ['swim', 'climb']) for (const pace of state === 'swim' ? [-1, 0, 0.5, 1, 2] : [1]) for (let k = 0; k <= 12; k++) { const p = posture(state, {}, k / 3, state === 'swim' ? k / 2 : k / 12, pace); for (const [key, v] of Object.entries(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 7, `${state} ${pace} ${key}: ${v}`); }
+  for (const state of ['swim', 'climb']) for (const pace of state === 'swim' ? [-1, 0, 0.5, 1, 1.5, 2, 3] : [1]) for (let k = 0; k <= 12; k++) { const p = posture(state, {}, k / 3, state === 'swim' ? k / 2 : k / 12, pace); for (const [key, v] of Object.entries(p)) assert.ok(Number.isFinite(v) && Math.abs(v) < 7, `${state} ${pace} ${key}: ${v}`); }
+});
+
+test('the crawl: in at the width of the shoulder, under the body, out by the hip, back over the water with the elbow high', () => {
+  const at = (m, [x, y, z]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]], turn = Math.PI * 2, steps = 120;
+  // seen from the water: to the side, ahead of the shoulder, up
+  const seen = (u, pace = 2) => { const ph = u * turn, roll = rolled(ph), p = posture('swim', {}, 1, ph, pace), { bones } = skeleton(p, 0, 1), w = q => { const [x, y, z] = q; return [x * Math.cos(roll) + z * Math.sin(roll), y - 1.38, x * Math.sin(roll) - z * Math.cos(roll)]; }; return { p, roll, l: w(at(bones[4], [0.212, 0.83, 0])), le: w(at(bones[3], [0.212, 1.11, 0])), r: w(at(bones[6], [-0.212, 0.83, 0])), nose: at(bones[2], [0, 1.6, 0.12]) }; };
+  let last = seen(0), high = 0, deep = 0, back = 0;
+  for (let i = 1; i <= steps * BREATH; i++) {
+    const s = seen(i / steps), u = (i / steps) % 1;
+    for (const key of ['al', 'ar', 'ol', 'or', 'el', 'er']) { assert.ok(s.p[key] > -0.6 && s.p[key] < 3.1, `the shoulder never goes right round: ${key} ${s.p[key]}`); assert.ok(Math.abs(s.p[key] - last.p[key]) < 0.13, `${key} leaps at ${u}`); }
+    assert.ok(Math.hypot(...s.l.map((v, k) => v - last.l[k])) < 0.1, `the hand leaps at ${u}`);
+    const o = seen(i / steps + 0.5); for (const [k, sign] of [[0, -1], [1, 1], [2, 1]]) assert.ok(Math.abs(o.l[k] - sign * s.r[k]) < 0.02, 'one arm does what the other did half a cycle before');
+    if (u > 0.68 && u < 0.86) { assert.ok(s.le[2] > s.l[2] && s.le[2] > 0.2, `back over the water, the elbow above the hand, at ${u}: ${s.le[2]} ${s.l[2]}`); back++; }
+    high = Math.max(high, s.l[2]); deep = Math.min(deep, s.l[2]); last = s;
+  }
+  assert.ok(back && high > 0.15 && deep < -0.5, `out of the water and well into it: ${high} ${deep}`);
+  const enter = seen(0.08), pull = seen(0.32), out = seen(0.55);
+  assert.ok(Math.abs(enter.l[0] - 0.21) < 0.09 && enter.l[1] > 0.45, 'in ahead of the shoulder: ' + enter.l); assert.ok(Math.abs(pull.l[0]) < 0.12 && pull.l[2] < -0.5, 'under the body: ' + pull.l); assert.ok(out.l[1] < -0.45 && out.l[0] > 0.2, 'out by the hip: ' + out.l);
+  const roll = Array.from({ length: steps }, (_, i) => rolled(i / steps * turn)), most = Math.max(...roll) * 180 / Math.PI; assert.ok(Math.abs(most - 35) < 1.5 && Math.abs(Math.min(...roll) + Math.max(...roll)) < 0.01, 'thirty-five degrees to each side: ' + most);
+  const beats = Array.from({ length: steps }, (_, i) => Math.sign(seen((i + 0.5) / steps).p.tl - 0.02)).filter((v, i, all) => v !== all.at(i - 1)).length; assert.equal(beats, 6, 'six beats of the legs in a cycle');
+  const breaths = Array.from({ length: steps * BREATH }, (_, i) => seen(i / steps)).map(s => s.p.turn + s.roll < -0.6).filter((v, i, all) => v && !all.at(i - 1)).length; assert.equal(breaths, 1, 'one breath in three cycles');
+  const s = open_ground(); s.s.x = -40; s.go(-1, 0, 3); const from = s.roam.stroke; assert.ok(from < turn * BREATH, 'the stroke does not add up');
+  Object.assign(s.roam, { swims: true, water: 3, hard: 1, flat: 1, stroke: 1 }); s.roam.depth = () => 3; for (let i = 0; i < 60; i++) s.roam.step(1 / 60, 2.1); assert.ok(Math.abs((s.roam.stroke - 1) / turn - 1 / 1.2) < 0.02, 'a cycle in 1.2 s: ' + (s.roam.stroke - 1) / turn);
 });
 
 // ---------------------------------------------------------------------------------- who is played, and everyone else
