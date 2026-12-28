@@ -249,7 +249,7 @@ export class Story {
   }
 
   /// Whether the place is all there: what stands in it, and everybody near enough to be seen.
-  get whole() { return !!this.stage?.ready && this.settled && !!this.crew && this.crew.missing === 0; }
+  get whole() { return !!this.stage?.ready && this.settled && !!this.crew && this.crew.missing === 0 && this.stage.rides?.ready !== false; }
   /// Waits until it is, before anybody is let see it: a world is not to be watched being put together. The places are waited for as
   /// long as they are coming; the people `most` milliseconds more, those who are later than that come into view by themselves.
   async entire(most = 3500) {
@@ -258,7 +258,7 @@ export class Story {
       await new Promise(resolve => requestAnimationFrame(resolve));
       const now = performance.now(); if (this.stageError || now > until.places) return;
       if (this.stage?.ready && this.settled) until.people ??= now + most;
-      if (until.people !== null && now > until.people) return;
+      if (until.people !== null && now > until.people + (this.stage.rides?.ready === false ? 6000 : 0)) return;       // the traffic a little longer: its older shapes are not for close by
       sure = this.whole ? sure + 1 : 0; this.w.redraw();
     }
   }
@@ -1396,14 +1396,13 @@ export class Story {
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
     const all = [...actors, ...extras, ...others];
     this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all);
-    this.crew.frame(this.now, all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
+    const wheels = this.stage.rides; wheels?.gather(this); if (wheels?.ready) wheels.list.push(...this.city.rides());
+    this.crew.frame(this.now, wheels?.people.length ? all.concat(wheels.people) : all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     if (this.promenade) props.push(...this.promenade.props(this.pose.eye));
     if (this.surfers) props.push(...this.surfers.props(this.pose.eye));
     props.push(...this.play.props(this.pose.eye), ...this.city.props());
-    this.stage.rides?.gather(this);
-    if (this.stage.rides?.ready) this.stage.rides.list.push(...this.city.rides());
     props.push(...Crowd.loads(others), ...held([...actors, ...others]), ...this.city.gym.things([...actors, ...others]));
     this.stage.shown = [...extras, ...others].filter(a => a.drawn).length;
     this.w.renderer().seen = this.pose.seen;

@@ -10,7 +10,7 @@ import { COMMON, frustum, multiply } from './renderer.js';
 import { EYE, buildBodyLater, lids } from './body.js';
 import { HANDS, tailored } from './tailor.js';
 import { TRAINING, train } from './training.js';
-import { PILLION, bars, seated } from './riding.js';
+import { PILLION, bars, halting, seated } from './riding.js';
 import { paintOf } from './features.js';
 import { Heart, read } from './feelings.js';
 import { FINGERS_GLSL, packed } from './fingers.js';
@@ -2345,6 +2345,12 @@ export class Crew {
     this.bodyFor(dress, npc.look ||= this.moods.get(npc.id)?.look || held(npc.id, dress, npc.tone), mobile, 40);
   }
 
+  /// Whether somebody `gap` metres off has a body of their own to be seen in; it is asked for if not.
+  has(npc, gap) {
+    const mobile = this.world.renderer?.()?.tier?.name === 'mobile', dress = npc.dress || npc.id;
+    return !!this.bodyFor(dress, npc.look ||= held(npc.id, dress, npc.tone), mobile, 0, gap);
+  }
+
   /// Bodies are cut and sewn one after the other: the nearest of those wanted goes first, one more at a time than there are hands.
   sew() {
     for (const [key, { away, id, look, mobile }] of [...this.wants].sort((a, b) => a[1].gap - b[1].gap)) {
@@ -2386,7 +2392,7 @@ export class Crew {
   gaze(m, a, want, you, dt) {
     const kind = CARRYING[a.state] || a.state, to = a.gaze || (a.npc && you && kind !== 'work' && Math.hypot(you.x - a.x, you.z - a.z) < (a.npc.stranger ? 2.4 : 4) ? you : null);
     let turn = 0;
-    if (to && (UPRIGHT.has(kind) || a.sits) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
+    if (to && (UPRIGHT.has(kind) || a.sits || a.on) && kind !== 'phone') { const d = Math.atan2(to.x - a.x, -(to.z - a.z)) - a.heading, rel = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(rel) < 2) turn = -Math.max(-0.95, Math.min(0.95, rel)); }
     m.gaze = (m.gaze || 0) + (turn - (m.gaze || 0)) * Math.min(1, dt * 4.5);
     const on = Math.min(1, Math.abs(m.gaze) * 3);
     const free = 1 - 0.8 * (want.fed || 0);                          // one does not look round with a glass at the lips
@@ -2411,7 +2417,7 @@ export class Crew {
       const want = posture(a.state, m.look, a.t, a.phase, a.pace, a);
       want.spread ||= 0;
       if (a.fall) Object.assign(want, a.fall);                          // pushed over, down, or getting up (falls.js)
-      if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); }            // hands on the grips, feet on the board of that very scooter
+      if (a.on && a.state === 'ride') { Object.assign(want, a.on.behind ? PILLION : seated(a.on.type, a.on.steer, m.look)); a.bars = a.on.behind ? null : bars(a.on.type, a.on.steer, m.look.tall); if (a.on.foot > 0) halting(a.on.type, m.look, a.on.foot, want); }            // hands on the grips, feet on the board of that very scooter
       const mix = Math.min(1, (now - m.since) / (QUARREL.has(kind) ? 110 : 260));               // a blow does not wait
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };
