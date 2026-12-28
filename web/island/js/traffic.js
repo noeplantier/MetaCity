@@ -38,6 +38,7 @@ const PAINT = ['#f2f3f5', '#f2f3f5', '#e9eaec', '#c3c8cf', '#aeb3bb', '#14161b',
 const COATS = ['#23262e', '#39435a', '#5a5f6b', '#8a4a3c', '#c9c4b8', '#2f5d50', '#b03a3a', '#e0d8c8', '#2a4a7a', '#d3a23a'].map(hex);
 
 const byPlace = (a, b) => a.s - b.s;
+const HANDS = 0.16, BENDS = [4, 8, 13];                   // seconds the wheel lags behind what the driver wants; metres ahead a bend is looked for
 
 /// The point `s` metres along a street.
 function along(path, s) {
@@ -72,7 +73,7 @@ class Mover {
     this.px = this.py = this.pz = this.hx = this.hz = this.aside = this.wanted = this.looked = this.off = this.ox = this.oz = undefined;        // where it was drawn, and why there
     this.wait = this.hold = this.waited = this.kept = this.saw = this.stood = this.tries = this.slips = undefined;              // what it waits for
     this.minded = this.pace = this.block = this.waits = this.through = this.freed = this.veer = this.swerve = this.towed = this.box = this.spotted = undefined;      // among the others (priority.js)
-    this.look = this.n = this.half = this.seenH = this.turned = this.lean = undefined;                                         // how it is drawn (riding.js, rides.js)
+    this.look = this.n = this.half = this.seenH = this.turned = this.lean = this.clock = this.kept_at = this.pinch = undefined;                                         // how it is drawn (riding.js, rides.js)
   }
 }
 
@@ -532,7 +533,7 @@ export class Traffic {
           item.kept = free === 0 && item.speed < 0.3 ? (item.kept || 0) + dt : 0;
           if (item.kept > 3) { this.calls = true; item.kept = -7; }    // a short horn, and again if nothing moves
         }
-        if (item.minded && !item.free) target = Math.min(target, this.sense.cap(item, dt));       // near the visitor, whatever else is in the way (priority.js)
+        if (item.minded && !item.free) target = Math.min(target, this.sense.cap(item, dt), this.bend(item), item.pinch ? 4.5 : Infinity);       // near the visitor, whatever else is in the way (priority.js)
         const change = target - item.speed;
         item.speed += change > 0 ? Math.min(change, 2.5 * dt) : Math.max(change, -brakes * dt);
         if (item.speed < 0.05 && target < 0.05) item.speed = 0;
@@ -621,15 +622,33 @@ export class Traffic {
     }
   }
 
-  /// Four wheels do not turn on the spot: the front goes along the street, the back follows it round the corner. { x, z, dx, dz }.
-  tow(item, x, z, dx, dz) {
-    const long = LENGTH[item.kind] * 0.56, t = item.towed, fx = x + dx * long / 2, fz = z + dz * long / 2, dt = t ? this.time - t.at : 9;
-    if (!t || dt > 0.6 || Math.hypot(fx - t.fx, fz - t.fz) > 7) return Object.assign(item.towed = { at: this.time, fx, fz, bx: x - dx * long / 2, bz: z - dz * long / 2 }, { x, z, dx, dz });
-    const gx = fx - t.fx, gz = fz - t.fz, far = Math.hypot(gx, gz), go = Math.min(1, (item.speed * 1.5 + 0.1) * dt / (far || 1));
-    t.at = this.time; t.fx += gx * go; t.fz += gz * go;
-    const rx = t.fx - t.bx, rz = t.fz - t.bz, l = Math.hypot(rx, rz) || 1;
-    t.dx = rx / l; t.dz = rz / l; t.bx = t.fx - t.dx * long; t.bz = t.fz - t.dz * long; t.x = (t.fx + t.bx) / 2; t.z = (t.fz + t.bz) / 2;
+  /// Whoever is near is really steered: it looks for a point of its lane some way ahead (pure pursuit), turns the front wheel
+  /// for the arc that leads there, a little late as hands do, and the back wheel follows. So it holds the middle of its lane,
+  /// takes a corner as an arc, and never twitches. (x, z), (dx, dz): where its lane is now, `off` metres beside the street's
+  /// line. Answers { x, z, dx, dz }.
+  steer(item, x, z, dx, dz, off) {
+    const base = LENGTH[item.kind] * 0.58, t = item.towed, dt = t ? this.time - t.at : 9;
+    if (!t || dt > 0.6 || dt < 0 || Math.hypot(x - t.x, z - t.z) > 7) return item.towed = { at: this.time, x, z, dx, dz, h: Math.atan2(dx, -dz), wheel: 0, base };
+    t.at = this.time; t.base = base; if (!(dt > 0)) return t;
+    const { speed } = item, behind = (x - t.x) * dx + (z - t.z) * dz, v = speed < 0.05 && Math.abs(behind) < 1 ? 0 : Math.max(0, speed + Math.max(-0.35 * speed - 0.1, Math.min(0.35 * speed + 0.4, behind * 1.2)));
+    const look = base * 0.7 + 1.1 + v * 0.55, p = onward(item, look, off), tx = p ? p.x : x + dx * look, tz = p ? p.z : z + dz * look;
+    for (let left = dt; left > 1e-6; left -= 1 / 30) {
+      const step = Math.min(left, 1 / 30); let bx = t.x - Math.sin(t.h) * base / 2, bz = t.z + Math.cos(t.h) * base / 2;
+      const rx = tx - bx, rz = tz - bz, a = Math.atan2(Math.sin(Math.atan2(rx, -rz) - t.h), Math.cos(Math.atan2(rx, -rz) - t.h)), most = Math.abs(a) > 1.2 ? 1.05 : 0.62;
+      const want = Math.abs(a) > Math.PI / 2 ? Math.sign(a) * most : Math.max(-most, Math.min(most, Math.atan(2 * base * Math.sin(a) / Math.max(1.2, Math.hypot(rx, rz)))));
+      t.wheel += (want - t.wheel) * (1 - Math.exp(-step / HANDS));
+      bx += Math.sin(t.h) * v * step; bz -= Math.cos(t.h) * v * step; t.h += v / base * Math.tan(t.wheel) * step;
+      t.x = bx + Math.sin(t.h) * base / 2; t.z = bz - Math.cos(t.h) * base / 2;
+    }
+    t.dx = Math.sin(t.h); t.dz = -Math.cos(t.h);
     return t;
+  }
+
+  /// How fast one takes the bend ahead: its street, or the one it turns into, seen from here and a little further on.
+  bend(item) {
+    let most = Infinity; if (item.hx === undefined) return most;
+    for (const far of BENDS) { const p = onward(item, far, 0); if (!p) break; const turn = Math.acos(Math.max(-1, Math.min(1, p.hx * item.hx + p.hz * item.hz))); if (turn > 0.2) most = Math.min(most, Math.max(1.9, Math.sqrt(2.3 * far / turn))); }
+    return most;
   }
 
   step(dt, planes = this.lastPlanes, budget = this.lastBudget) {
@@ -709,11 +728,12 @@ export class Traffic {
         const up = lift ? lift[i - 1] + (lift[i] - lift[i - 1]) * t : 0;
         let off = item.head ? (item.path.double ? side * 1.9 : 0)
           : isPerson(item.kind) || !item.speed && !item.cruise ? item.side : side * WIDTH[item.path.kind] * (KINDS[item.kind] === 'scooter' ? 0.3 : 0.23);
-        if (this.keep) off = this.keep(item, x, z, -dz, dx, off, isPerson(item.kind));       // the story: on the road as it is drawn (field.js), out of the houses
+        if (item.minded && item.cruise && KINDS[item.kind] === 'scooter') off += ((item.n * 0.37) % 1 - 0.5) * 0.5 + 0.14 * Math.sin(this.time * 0.22 + item.n * 2.4);       // each on a line of their own, and they do not hold it to the centimetre
+        if (this.keep) { item.clock = this.time; off = this.keep(item, x, z, -dz, dx, off, isPerson(item.kind)); }      // the story: on the road as it is drawn (field.js), out of the houses
         if (item.swerve) off += item.swerve;
         item.off = off;
         x -= dz * off; z += dx * off;
-        if (item.minded && item.cruise) { const t = this.tow(item, x, z, dx, dz); ({ x, z, dx, dz } = t); } else item.towed = null;
+        if (item.minded && item.cruise) ({ x, z, dx, dz } = this.steer(item, x, z, dx, dz, off)); else item.towed = null;
         y = (this.ground ? this.ground(x, z) : 0) + up;
       }
       if (item.ox || item.oz) { x += item.ox; z += item.oz; }          // stepping aside

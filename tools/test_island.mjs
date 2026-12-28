@@ -2726,6 +2726,21 @@ test('a driver sees who is in the road round the bend, and not who stands beside
   }
 });
 
+test('a driver holds the middle of the lane, steers for a point ahead and takes a corner as one arc: no twitching, whatever the frame rate', async () => {
+  for (const kind of ['car', 'scooter']) for (const fps of [20, 60]) {
+    const T = await roads([[4, [-140, 0], [-60, 0], [0, 0]], [4, [0, 0], [0, 140]]]), v = T.add(kind, 0, 30, 1, 8); v.next = { path: T.paths[1], i: 0, dir: 1 }; T.mind(); let was = null, sign = 0, flips = 0, off = 0, slowest = 9, tight = 0;
+    for (let k = 0; k < fps * 24 && v.pz < 90; k++) {
+      T.step(1 / fps); const h = Math.atan2(v.hx, -v.hz); if (was) {
+        const rate = Math.atan2(Math.sin(h - was.h), Math.cos(h - was.h)) * fps, gone = Math.hypot(v.px - was.x, v.pz - was.z) * fps; if (Math.abs(rate) > 0.05) { if (sign && Math.sign(rate) !== sign) flips++; sign = Math.sign(rate); }
+        if (gone > 0.5) { const slip = Math.atan2((v.px - was.x) * -v.hz + (v.pz - was.z) * v.hx, (v.px - was.x) * v.hx + (v.pz - was.z) * v.hz); assert.ok(Math.abs(slip) < 0.32, `${kind} slides sideways by ${slip.toFixed(2)} rad`); tight = Math.max(tight, Math.abs(rate) / gone); }
+      }
+      was = { x: v.px, z: v.pz, h }; if (v.px < -14) off = Math.max(off, Math.abs(v.pz - v.off)); if (Math.abs(v.px) < 6 && Math.abs(v.pz) < 8) slowest = Math.min(slowest, v.speed);
+    }
+    assert.ok(v.pz > 60 && Math.abs(v.hx) < 0.05 && v.hz > 0.99, `${kind} at ${fps}: round the corner and straight again, at ${v.px.toFixed(1)}, ${v.pz.toFixed(1)}`);
+    assert.ok(off < 0.5 && flips <= 2 && slowest < 5 && tight < 0.75, `${kind} at ${fps}: ${off.toFixed(2)} m off its line, ${flips} changes of hand, ${slowest.toFixed(1)} m/s in the corner, radius ${(1 / tight).toFixed(1)} m`);
+  }
+});
+
 test('what stands in the road is passed on the free side, and nobody drives into someone who walks there', async () => {
   const T = await roads([[4, [-150, 0], [150, 0]]]), car = T.add('car', 0, 60, 1, 7), left = { x: 0, z: -2.4, hx: 1, hz: 0, l: 2.25, w: 0.92, v: 0 }; T.mind({ fleet: () => [left] }); let near = 9, side = 0; const own = car.off ?? 0;
   for (let k = 0; k < 60 * 26; k++) { T.step(1 / 60); const m = { x: car.px, z: car.pz, hx: car.hx, hz: car.hz, l: 2.25, w: 0.92 }; assert.ok(!meet(m, left), `into it at ${car.px.toFixed(1)}`); side = Math.max(side, Math.abs(car.swerve || 0)); near = Math.min(near, Math.hypot(car.px, car.pz + 2.4)); }
