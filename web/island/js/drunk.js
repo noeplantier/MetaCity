@@ -289,6 +289,6 @@ export class Drunk {
     const words = b >= SICK ? 'Too much to drink: sit down, have some water' : b >= WARN ? 'Too drunk to drive' : hurt > 0 ? 'You’re still limping a little' : '';
     if (el.textContent !== words) { el.textContent = words; el.hidden = !words; }
     calm.setAttribute('aria-pressed', String(this.calm));
-    $('story-wheel-drunk').firstElementChild.textContent = b >= 1 ? `Ivresse ${Math.round(b)} / 100` : 'Sober';
+    $('story-wheel-drunk').firstElementChild.textContent = b >= 1 ? `Drunk ${Math.round(b)} / 100` : 'Sober';
   }
 }

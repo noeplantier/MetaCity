@@ -93,7 +93,7 @@ function roll(m, k, input, env) {
   m.v += push * STEP;
   m.v = Math.abs(m.v) <= rest && !push ? 0 : m.v - Math.sign(m.v) * Math.min(rest, Math.abs(m.v));
   const dir = Math.sign(m.v) || Math.sign(go) || 1, most = env.limit(m, dir);
-  if (Math.abs(m.v) > most) m.v = dir * Math.max(most, Math.abs(m.v) - 9 * STEP);
+  if (Math.abs(m.v) > most) m.v = dir * Math.max(most, Math.abs(m.v) - (env.last?.() ? 40 : 9) * STEP);      // on the last half metre before a temple's court or a drop the wheels lock
   const a = (m.v - before) / STEP;
 
   m.steer = toward(m.steer, clamp(input.turn, -1, 1) * k.steer / (1 + (m.v / k.ease) ** 2), 2.4 * STEP);
@@ -229,7 +229,7 @@ export class Drive {
     this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.wheels = new Wheels(story, this);
-    this.env = { solid: (x, z) => this.solid(x, z), hits: (m, x, z, h) => this.wheels.hits(x, z, h, footing(m), this.others), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), deep: (x, z) => this.deep(x, z), swell };
+    this.env = { solid: (x, z) => this.solid(x, z), hits: (m, x, z, h) => this.wheels.hits(x, z, h, footing(m), this.others), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), last: () => this.last, deep: (x, z) => this.deep(x, z), swell };
     const { moto } = story.s.city || {};
     if (moto && (moto.in || story.town.of || story.town.id) === story.town.id) this.own(moto);      // before the saved places: it has one too; unless it stands in another quarter (quarters.js)
     this.restore(story.s.fleet);
@@ -383,8 +383,14 @@ export class Drive {
   /// Looked at once a frame; a wall is not its business (wheels.js).
   sight(m) {
     const dir = Math.sign(m.v) || 1, [l] = size(m), s = Math.sin(m.h) * dir, c = -Math.cos(m.h) * dir, far = 1.6 + m.v * m.v / 7; this.barred = null; this.way = dir;
-    if (this.bars(m.x, m.z)) return Infinity;             // it is in it already: it may leave whichever way it can
-    for (let d = 0; ; d = Math.min(far, d + 0.8)) { const why = this.bars(m.x + s * (l + d), m.z + c * (l + d)); if (why) { this.barred = why; return Math.max(0, d - 0.4); } if (d >= far) return Infinity; }
+    const here = this.bars(m.x, m.z);
+    if (here) { if (here === 'temple' && this.temple(m.x + s, m.z + c) < this.temple(m.x, m.z)) { this.barred = here; return 0; } return Infinity; }       // it is in it already: it may leave whichever way it can, but goes no further into a temple
+    for (let d = 0, clear = 0; ; clear = d, d = Math.min(far, d + 0.8)) {
+      const why = this.bars(m.x + s * (l + d), m.z + c * (l + d));
+      if (!why) { if (d >= far) return Infinity; continue; }
+      this.barred = why; for (let k = 0; k < 4 && d > clear; k++) { const half = (clear + d) / 2; if (this.bars(m.x + s * (l + half), m.z + c * (l + half))) d = half; else clear = half; }
+      return Math.max(0, clear - 0.15);
+    }
   }
 
   /// Does a vehicle stand at (x, z), left by someone or part of the scenery? Whoever is already against it may walk away.
@@ -405,7 +411,7 @@ export class Drive {
   /// The most speed allowed going `dir`: it falls to nothing before what bars the way (sight), or somebody who lies there; afloat, before a person.
   limit(m, dir) {
     const k = TYPES[m.type], half = size(m), s = Math.sin(m.h) * dir, c = Math.cos(m.h) * dir;
-    let most = Infinity;
+    let most = Infinity; this.last = false;
     for (const o of k.boat ? this.around : NOBODY) {               // on wheels, whoever stands there steps aside or is hit (bodies.js)
       if (o.long) continue;
       const dx = o.x - m.x, dz = o.z - m.z, ahead = dx * s - dz * c - half[0];
@@ -414,7 +420,7 @@ export class Drive {
     if (k.boat) return most;
     if (this.story.bodies?.lying(m.x + s * (half[0] + 0.45), m.z - c * (half[0] + 0.45), half[1] + 0.55)) most = 0;       // nobody drives over someone who lies there
     if (this.barred && dir === this.way) {
-      const left = this.room - Math.hypot(m.x - this.from[0], m.z - this.from[1]); most = Math.min(most, left < 0.05 ? 0 : Math.sqrt(2 * 3.4 * left));
+      const left = this.room - Math.hypot(m.x - this.from[0], m.z - this.from[1]); most = Math.min(most, left < 0.05 ? 0 : Math.sqrt(2 * 3.4 * left)); this.last = left < 0.6;
       if (left < 2.5) this.refused = this.barred;
     }
     return most;

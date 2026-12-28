@@ -320,7 +320,7 @@ export class Bazaar {
     const take = { label: `Pay ${rp(ask)}`, go: () => this.buy(n, id, ask) }, leave = { label: 'No, thanks', go: () => this.shop(n) };
     if (!shop.bargains) return { text: `${g.name}: ${rp(ask)}. As on the board.`, choices: [take, leave] };
     const b = deal, talk = b.state === 'open' || b.state === 'counter';
-    const offers = talk ? [0.85, 0.7].map(k => round(b.price * k)).filter(v => v < b.price).map(v => ({ label: `Proposer ${rp(v)}`, go: () => this.answer(n, id, b, v) })) : [];
+    const offers = talk ? [0.85, 0.7].map(k => round(b.price * k)).filter(v => v < b.price).map(v => ({ label: `Offer ${rp(v)}`, go: () => this.answer(n, id, b, v) })) : [];
     return { text: said || `${g.name}: ${rp(ask)}. ${b.state === 'open' ? 'That’s the first price, not the last.' : 'That’s where we were, I haven’t forgotten.'}`, choices: [take, ...offers, leave] };
   }
 

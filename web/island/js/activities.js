@@ -160,7 +160,7 @@ export class Play {
     const n = this.now;
     if (!n) return null;
     if (n.id === 'sit') return 'Stand up';
-    if (n.id === 'rice') return `Planter (${n.k}/${SHOOTS})`;
+    if (n.id === 'rice') return `Plant (${n.k}/${SHOOTS})`;
     if (n.id === 'kite') return n.held > 30 ? 'Bring the kite in' : 'Pull the string';
     if (n.id === 'fish') return n.bite ? 'Strike!' : n.shown ? null : 'Put the line away';
     return null;
