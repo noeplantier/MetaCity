@@ -464,7 +464,7 @@ export class Lives {
   stir(kind, x, z) {
     const near = this.people.filter(p => Math.hypot(p.b.x - x, p.b.z - z) < 28 && p.id !== this.spoken);
     for (const p of near) { this.glance(p, { x, z }, 2.5 + this.dice() * 2); p.feel(STIRS[kind] ?? -0.12); }
-    this.story.manners?.heard(kind, x, z); if (SEEN[kind]) this.story.feelings?.scene(SEEN[kind], x, z, kind === 'fight' ? 14 : 11, 6);
+    this.story.manners?.heard(kind, x, z); this.story.fauna?.hear?.(kind, x, z); if (SEEN[kind]) this.story.feelings?.scene(SEEN[kind], x, z, kind === 'fight' ? 14 : 11, 6);
     if (kind !== 'crash') return null;
     const help = near.filter(p => !(p.seated > 0) && p.act !== 'pray' && !p.load && (this.story.bonds?.regard(p.id) ?? 0) > -30).sort((a, b) => b.soul.temper.warm - a.soul.temper.warm)[0];
     if (!help) return null;

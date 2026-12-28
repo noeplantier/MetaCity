@@ -40,7 +40,7 @@ export function sheerFrom(terrain) {
 }
 /// The same with what lies on it: the pavements, a step above the street, and the water, whose top it is there, not its bed.
 export function heightOf(geo) {
-  const land = groundFrom(geo.terrain), { pavements } = geo;
+  const land = groundFrom(geo.terrain), { pavements } = geo; if (geo.terrain) pavements?.over?.(land);
   const top = geo.terrain ? (x, z) => { const h = land(x, z); return h >= 0 ? h : h < -1 || geo.inland?.at(x, z) ? 0 : h * Math.max(0, Math.min(1, -(geo.coast?.off(x, z) ?? -9) / 4)); } : land;
   return pavements ? (x, z) => top(x, z) + pavements.step(x, z) : top;
 }
@@ -100,7 +100,7 @@ export function closeTo({ lanes, pick }, area, room = 260) {
 /// In a town with a plan of its streets: pavements along the busy ones (pavement.js), and what stands on them or before a
 /// shop put at their height.
 function pave(geo, { plan }, box, land, ways) {
-  const laid = geo.pavements = new Pavements({ map: ways, box, lanes: geo.lanes, plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms, walls: geo.props?.wall || [] });
+  const laid = geo.pavements = new Pavements({ map: ways, box, lanes: geo.lanes, plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms, walls: geo.props?.wall || [] }).over(land);
   geo.details.push(...laid.meshes(land).map(mesh => ({ ...mesh, flat: true })));
   for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid, land);
   geo.wares = { ...geo.wares, ...geo.stock };

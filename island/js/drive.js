@@ -653,7 +653,7 @@ export class Drive {
     if (this.traffic) {                                              // on foot one is seen too: the traffic stops, and lets one know
       this.traffic.walker = m || s.city?.aboard || !s.settled ? null : s.s;
       this.rolling = (this.traffic.sense?.wheels || []).filter(i => i.box && !i.free && !i.gone && Math.abs(i.px - x) < 14 && Math.abs(i.pz - z) < 14).map(i => i.box);
-      if (this.traffic.calls) { this.traffic.calls = false; s.sound?.play?.('horn'); }
+      if (this.traffic.calls) { this.traffic.calls = false; s.sound?.play?.('horn'); s.fauna?.hear?.('horn', x, z); }
     }
     if (!m && ![...this.fleet.values()].some(v => v.item?.free)) { if (this.kept) { this.kept = false; this.traffic?.yieldTo(null, dt); } }
     for (const v of this.fleet.values()) if (v.item?.free && v !== this.riding) Object.assign(v.item, { x: v.m.x, z: v.m.z, dx: Math.sin(v.m.h), dz: -Math.cos(v.m.h) });

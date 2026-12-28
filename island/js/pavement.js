@@ -130,7 +130,7 @@ export class Pavements {
     }
   }
 
-  court(x, z) { for (const [cx, cz, ux, uz, hl, hw] of this.courts.at(x, z)) { const dx = x - cx, dz = z - cz; if (Math.abs(dx * ux + dz * uz) < hl && Math.abs(dz * ux - dx * uz) < hw) return true; } return false; }
+  court(x, z) { for (const c of this.courts.at(x, z)) { const [cx, cz, ux, uz, hl, hw] = c, dx = x - cx, dz = z - cz; if (Math.abs(dx * ux + dz * uz) < hl && Math.abs(dz * ux - dx * uz) < hw) return c; } return null; }
 
   /// Where on the pavement (x, z) is: { h, out, w }, `out` metres from its kerb, or null beside it.
   on(x, z) {
@@ -149,7 +149,16 @@ export class Pavements {
   }
 
   /// How much higher than the land one stands at (x, z).
-  raise(x, z) { if (!this.any(x, z)) return 0; const on = this.on(x, z); return on ? on.h : this.court(x, z) ? HIGH : this.room(x, z) ? FLOOR : 0; }
+  raise(x, z) { if (!this.any(x, z)) return 0; const on = this.on(x, z); return on ? on.h : this.apron(x, z) || this.inside(x, z); }
+  /// A forecourt slopes from the floor of its shop down to the street (shops.js draws it so): its four corners' heights come after its place.
+  apron(x, z) {
+    const c = this.court(x, z); if (!c) return 0; if (!this.land || c.length < 10) return HIGH;
+    const dx = x - c[0], dz = z - c[1], s = (dx * c[2] + dz * c[3]) / c[4] * 0.5 + 0.5, t = (dz * c[2] - dx * c[3]) / c[5] * 0.5 + 0.5; return Math.max(0.02, (c[6] * (1 - s) + c[7] * s) * (1 - t) + (c[8] * (1 - s) + c[9] * s) * t - this.land(x, z));
+  }
+  /// The floor of a shop is level, whatever the land under it does (`land(x, z)`, once it is known).
+  inside(x, z) { const r = this.room(x, z); return r ? (this.land && r.base !== undefined ? Math.max(0.02, r.base - this.land(x, z) + FLOOR) : FLOOR) : 0; }
+  /// Not part of what is sent from one thread to the other.
+  over(land) { Object.defineProperty(this, 'land', { value: land, enumerable: false, configurable: true }); return this; }
   /// Something of ours stands in that rectangle.
   about(x0, z0, x1, z1) {
     const { near } = this;

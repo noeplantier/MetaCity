@@ -4,6 +4,7 @@
 // and where it comes down. The joints of the legs follow from the paws.
 
 import { BONE, BONES, REST } from './dogform.js';
+import { SHOWS, felt, showing } from './instinct.js';
 
 const { sin, cos, hypot, max, min, abs, PI } = Math, TAU = PI * 2;
 export const clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, f) => a + (b - a) * f, ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
@@ -40,7 +41,7 @@ export function joint(a, c, l1, l2, pole) {
 /// chest; bend: the back bent to the left; nk ny: neck; hd hy hr: head; ear: laid back; t0 t1 t2 ty: tail; fz fx, hz hx:
 /// front and hind paws, forward and apart; ff, hf: the foot folded forward (-) or back; free: 1 lying on its side, paws
 /// off the ground; lid: eyes shut; jaw, tongue.
-const KEYS = ['y', 'pz', 'pitch', 'flex', 'roll', 'bend', 'nk', 'ny', 'hd', 'hy', 'hr', 'jaw', 'tongue', 'ear', 't0', 't1', 't2', 'ty', 'fz', 'fx', 'ff', 'hz', 'hx', 'hf', 'free', 'lid', 'scratch'];
+const KEYS = ['y', 'pz', 'pitch', 'flex', 'roll', 'bend', 'nk', 'ny', 'hd', 'hy', 'hr', 'jaw', 'tongue', 'ear', 't0', 't1', 't2', 'ty', 'fz', 'fx', 'ff', 'hz', 'hx', 'hf', 'free', 'lid', 'scratch', 'shake'];
 export const POSTURES = {
   stand: { t0: 0.75, t1: 0.95, t2: 1.05, nk: 0.05, hd: 0.02 },
   walk: { t0: 0.6, t1: 0.9, t2: 1.0, nk: 0.32, hd: -0.22, y: -0.008 },
@@ -54,13 +55,17 @@ export const POSTURES = {
   bow: { y: 0.01, pitch: 0.42, flex: 0.12, nk: -0.35, hd: -0.35, fz: 0.17, ff: -1.1, t0: 0.95, t1: 0.7, t2: 0.6, ear: 0.1, jaw: 0.2, tongue: 0.4 },
   bark: { nk: 0.1, hd: 0.02, y: 0.004, t0: 1.0, t1: 0.7, t2: 0.55, ear: -0.15 },
   itch: { y: -0.262, pz: 0.08, pitch: -0.82, nk: 0.75, ny: 0.35, hd: 0.25, hy: 0.35, hr: 0.5, roll: 0.14, hz: 0.105, hx: 0.036, hf: -1.2, t0: 0.42, t1: 0.35, t2: 0.4, ear: 0.3, lid: 0.5, scratch: 1 },
+  shake: { y: -0.02, nk: 0.42, hd: 0.05, fx: 0.022, hx: 0.022, t0: 0.5, t1: 0.5, t2: 0.5, ear: 0.2, lid: 0.7, shake: 1 },                       // the whole coat thrown about, from the nose to the tail
+  belly: { y: -0.300, roll: 2.62, nk: 1.12, ny: 0.1, hd: -0.62, hr: 0.2, fz: -0.03, ff: 1.2, hz: 0.06, hf: 0.8, free: 1, t0: -0.5, t1: 0.05, t2: 0.2, ty: 0.3, ear: 0.3, lid: 0.35, jaw: -0.2, tongue: -0.5 },
+  howl: { y: -0.27, pz: 0.085, pitch: -0.86, flex: 0.02, nk: -0.18, hd: -0.62, fz: -0.01, hz: 0.105, hx: 0.036, hf: -1.2, t0: 0.42, t1: 0.35, t2: 0.4, ty: 0.25, ear: 0.75, lid: 0.8, jaw: 0.2 },
+  cower: { y: -0.17, pitch: -0.04, flex: 0.1, nk: 0.52, hd: -0.5, fz: 0.05, hz: 0.07, hx: 0.01, ear: 1, t0: -1.35, t1: -0.5, t2: -0.35 },                  // low, its tail under it, and it looks up
   shy: { y: -0.05, flex: 0.06, nk: 0.85, hd: -0.55, ear: 0.95, t0: -1.25, t1: -0.45, t2: -0.35 },
 };
 /// How the head and the neck are built against the body they were modelled with: a broader head on a shorter neck.
 const HEAD = 1.13, NECK = 0.88;
 /// What a body moves by: where its joints are, its postures, how its head and neck are built, and how it wags. A cat's is in catform.js.
-export const kit = (rest, postures, { head = 1, neck = 1, wag = [7, 8, 1], pants = 1 } = {}) => ({ rest, postures, head, neck, wag, pants, legs: legsOf(rest) });
-const DOG = kit(REST, POSTURES, { head: HEAD, neck: NECK });
+export const kit = (rest, postures, { head = 1, neck = 1, wag = [7, 8, 1], pants = 1, shows = null } = {}) => ({ rest, postures, head, neck, wag, pants, shows, legs: legsOf(rest) });
+const DOG = kit(REST, POSTURES, { head: HEAD, neck: NECK, shows: SHOWS.dog });
 const BLANK = Object.fromEntries(KEYS.map(k => [k, 0]));
 
 /// Which paw comes when, over one round of the four: walking one after the other, trotting two by two, galloping.
@@ -77,7 +82,8 @@ export class Body {
   /// tired 0..1 }; `ground(x, z)`: the height there. Leaves `bones`, three rows each, about (x, base, z).
   pose(d, dt, ground) {
     const K = this.kit, { rest: REST, postures: POSTURES, legs: LEGS, head: HEAD, neck: NECK } = K, size = d.size || 1, still = d.speed < 0.06, P = POSTURES[still ? d.posture || 'stand' : 'walk'], fast = still ? 0 : ease(2.4, 3.8, d.speed), k = 1 - Math.exp(-dt * (d.brisk || (still ? 4.6 : 9))), p = this.p;
-    for (const key of KEYS) { let to = P[key] || 0; if (fast) to = mix(to, POSTURES.run[key] || 0, fast); if (!still && d.posture === 'shy') to = mix(to, POSTURES.shy[key] || 0, 0.8); if (!still && d.posture === 'sniff' && d.speed < 1.3) to = mix(to, POSTURES.sniff[key] || 0, 0.8); p[key] += (to - p[key]) * k; }
+    const told = showing(K.shows, d.moods), low = (P.y || 0) < -0.12;
+    for (const key of KEYS) { let to = P[key] || 0; if (fast) to = mix(to, POSTURES.run[key] || 0, fast); if (told) to = felt(told, key, to, low); if (!still && d.posture === 'shy') to = mix(to, POSTURES.shy[key] || 0, 0.8); if (!still && d.posture === 'sniff' && d.speed < 1.3) to = mix(to, POSTURES.sniff[key] || 0, 0.8); p[key] += (to - p[key]) * k; }
     this.t += dt; const t = this.t;
     this.v += (d.speed - this.v) * (1 - Math.exp(-dt * 8));
     const c = cos(d.heading), s = sin(d.heading), out = (x, z) => [d.x + (-c * x + s * z) * size, d.z + (-s * x - c * z) * size], back = (wx, wz) => { const a = (wx - d.x) / size, b = (wz - d.z) / size; return [-c * a - s * b, s * a - c * b]; };
@@ -118,9 +124,11 @@ export class Body {
     this.breath += dt * TAU * mix(p.lid > 0.6 ? 0.26 : 0.42, 2.6, pant > 0.3 ? 1 : 0);
     const chest = sin(this.breath) * (p.lid > 0.6 ? 0.03 : 0.016);
     const bob = walk * 0.004 * cos(2 * phi) + trot * 0.013 * cos(2 * phi + 0.8) + run * 0.026 * sin(phi), rock = run * 0.1 * sin(phi + 0.9) + walk * 0.012 * sin(2 * phi), arch = run * cos(phi + 0.35);
-    let hips = mul(mul(yaw(-this.bent * 0.4 + walk * 0.05 * sin(phi)), pitch(p.pitch - slope * (1 - p.free) + rock - 0.17 * arch)), roll(p.roll + this.lean + walk * 0.03 * sin(phi) + (p.scratch > 0.5 ? 0.012 * sin(t * 46) : 0)));
+    // glad through and through, the hips go with the tail; shaking itself, each part a little after the one before it
+    const wiggle = K.shows ? max(0, this.wag - 0.55) * 0.36 * sin(this.wagging) * (1 - p.free) : 0, twist = (much, late) => (p.shake > 0.01 ? p.shake * much * sin(t * 31 - late) : 0);
+    let hips = mul(mul(yaw(wiggle - this.bent * 0.4 + walk * 0.05 * sin(phi)), pitch(p.pitch - slope * (1 - p.free) + rock - 0.17 * arch)), roll(p.roll + this.lean + walk * 0.03 * sin(phi) + (p.scratch > 0.5 ? 0.012 * sin(t * 46) : 0) + twist(0.2, 1.7)));
     const hipsAt = [REST.pelvis[0] + walk * 0.006 * sin(phi), REST.pelvis[1] + p.y + bob - (trot + run) * 0.008 + near[1], REST.pelvis[2] + p.pz];
-    const ribs = mul(hips, mul(yaw(p.bend + this.bent * 0.6 - walk * 0.09 * sin(phi)), pitch(p.flex + 0.3 * arch))), ribsAt = add(hipsAt, turn(hips, sub(REST.chest, REST.pelvis)));
+    const ribs = mul(hips, mul(mul(yaw(p.bend - wiggle * 1.5 + this.bent * 0.6 - walk * 0.09 * sin(phi)), pitch(p.flex + 0.3 * arch)), roll(twist(0.34, 0.9)))), ribsAt = add(hipsAt, turn(hips, sub(REST.chest, REST.pelvis)));
     const B = Array(BONES), put = (b, R, at, rest) => { B[b] = [R, at, rest]; };
     put(BONE.pelvis, hips, hipsAt, REST.pelvis);
     put(BONE.chest, ribs.map((v_, i) => v_ * (i % 3 === 2 ? 1 : 1 + chest)), ribsAt, REST.chest);
@@ -129,15 +137,15 @@ export class Body {
     const L = d.look && p.lid < 0.6 ? d.look : [0, 0]; for (const q of [0, 1]) this.look[q] += ((L[q] || 0) - this.look[q]) * min(1, dt * 5);
     const [ly, lp] = this.look, bark = d.bark || 0, nod = walk * 0.05 * sin(2 * phi + 0.6) - run * 0.12 * arch + (p.nk > 1.4 && still ? 0.05 * sin(t * 2.1) + 0.03 * sin(t * 9) : 0);
     const neck = mul(ribs, mul(yaw(p.ny + ly * 0.5 - this.bent * 0.3), pitch(p.nk + nod + lp * 0.4 - bark * 0.10 - rock))), neckAt = add(ribsAt, turn(ribs, sub(REST.neck, REST.chest)));
-    const itchy = p.scratch * sin(t * 46) * 0.05;
-    const head = mul(neck, mul(mul(yaw(p.hy + ly * 0.5 + itchy), pitch(p.hd + lp * 0.6 - nod * 0.7 - bark * 0.14)), roll(p.hr + (d.tilt || 0)))), headAt = add(neckAt, turn(neck, by(sub(REST.head, REST.neck), NECK))), grown = m => by9(m, HEAD);
+    const itchy = p.scratch * sin(t * 46) * 0.05; this.tilt = mix(this.tilt || 0, d.tilt || 0, min(1, dt * 9));
+    const head = mul(neck, mul(mul(yaw(p.hy + ly * 0.5 + itchy), pitch(p.hd + lp * 0.6 - nod * 0.7 - bark * 0.14)), roll(p.hr + this.tilt + twist(0.5, 0)))), headAt = add(neckAt, turn(neck, by(sub(REST.head, REST.neck), NECK))), grown = m => by9(m, HEAD);
     put(BONE.neck, by9(neck, NECK), neckAt, REST.neck); put(BONE.head, grown(head), headAt, REST.head);
     const open = clamp(p.jaw + bark * 0.55 + pant * (0.24 + 0.05 * sin(this.breath)), 0, 0.7), jaw = mul(head, pitch(open)), jawAt = add(headAt, turn(head, by(sub(REST.jaw, REST.head), HEAD))), lick = clamp(max(p.tongue, pant) * ease(0.1, 0.25, open), 0, 1);
     put(BONE.jaw, grown(jaw), jawAt, REST.jaw);
     put(BONE.tongue, grown(mul(jaw, pitch(lick * 0.75))), add(jawAt, turn(jaw, by(add(sub(REST.tongue, REST.jaw), [0, 0.004 * lick, 0.03 * lick]), HEAD))), REST.tongue);
     for (const q of [0, 1]) {
       const side = q ? -1 : 1, flick = max(0, sin(t * 0.9 + this.seed * 9 + q * 2.4) - 0.965) * 9 * sin(t * 31), rest = [REST.ear[0] * side, REST.ear[1], REST.ear[2]], listen = clamp(side * ly * 0.25, -0.2, 0.2);
-      put(BONE.ear[q], by9(mul(head, mul(yaw(side * (p.ear * 0.5) + flick * 0.5 + listen), mul(pitch(-p.ear * 0.95 - (bark > 0.2 ? 0.1 : 0)), roll(-side * (0.04 + p.ear * 0.34))))), HEAD * 1.12), add(headAt, turn(head, by(sub(rest, REST.head), HEAD))), rest);
+      put(BONE.ear[q], by9(mul(head, mul(yaw(side * (p.ear * 0.5) + flick * 0.5 + listen), mul(pitch(twist(1.1, 0.5) -p.ear * 0.95 - (bark > 0.2 ? 0.1 : 0)), roll(-side * (0.04 + p.ear * 0.34))))), HEAD * 1.12), add(headAt, turn(head, by(sub(rest, REST.head), HEAD))), rest);
     }
 
     // ---- the tail
@@ -156,8 +164,9 @@ export class Body {
       let paw = [moved[i][0], floor + L.paw[1] + f.lift, moved[i][1]], fold = L.front ? p.ff : p.hf, toe = 0;
       const top = add(bodyAt, turn(bodyR, sub(L.top, bodyRest)));
       if (p.free > 0.01) {                                        // lying: with the body, and down on the ground
-        const loose = add(bodyAt, turn(bodyR, sub(add(L.paw, [0, p.free * (L.front ? 0.045 : 0.03), (L.front ? p.fz : p.hz)]), bodyRest)));
-        loose[1] = floor + (L.side < 0 === p.roll > 0 ? 0.018 : 0.045); paw = paw.map((q, j) => mix(q, loose[j], p.free));
+        const up = clamp((Math.abs(p.roll) - 1.7) / 0.7, 0, 1), long = L.upper + L.fore, loose = add(bodyAt, turn(bodyR, sub(add(L.paw, [0, p.free * (L.front ? 0.045 : 0.03) + up * long * (L.front ? 0.5 : 0.3), (L.front ? p.fz + up * long * 0.18 : p.hz)]), bodyRest)));
+        loose[1] = mix(floor + (L.side < 0 === p.roll > 0 ? 0.018 : 0.045), loose[1] + up * 0.012 * sin(t * 2.3 + i * 1.9), up);                  // on its back, its paws are in the air
+        paw = paw.map((q, j) => mix(q, loose[j], p.free));
       }
       if (i === 3 && p.scratch > 0.02) {                           // up to the neck, and quickly
         const itch = add(ribsAt, turn(ribs, [-0.112 - 0.006 * sin(t * 46), -0.02 + 0.03 * sin(t * 46), 0.10 + 0.02 * sin(t * 46)])); paw = paw.map((q, j) => mix(q, itch[j], p.scratch)); fold = mix(fold, 0.5, p.scratch);

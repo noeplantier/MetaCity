@@ -3,12 +3,15 @@
 //
 // A troop sits about the place it belongs to: one eats, two go through each other's hair, a young one chases another. They
 // see everything: somebody who comes too close is stared at, brows up; a male opens his mouth, the others draw their lips
-// back and move off; whoever runs or drives at them sees them bound away. They never touch anybody here.
+// back and move off; whoever runs or drives at them sees them bound away, and the young ones into their mother's arms. They
+// feel more than any other animal here (instinct.js), and it is all in the face: brows, lips, a head held to one side. To
+// somebody who keeps still long enough a nosy one comes by itself, sits down in front of them, and holds out its hand.
 
 import { COMMON } from './renderer.js';
 import { FLAT_FS, HAIR, LIGHT, flatOf, skinned } from './kennel.js';
 import { BONES, REST, littered } from './macaqueform.js';
 import { Body } from './macaquemotion.js';
+import { HEARD, Mood } from './instinct.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
@@ -124,12 +127,12 @@ export const MACAQUES = {
   name: 'macaque', shaders: [VS, FS], flat: [flatOf(SKIN), FLAT_FS], make: littered, tall: 0.25, reach: 1.1, locks: mobile => (mobile ? 4 : 6.5), hair: (away, mobile) => (away < (mobile ? 4.5 : 8) ? (mobile ? 6 : away < 3.5 ? 14 : 9) : 0),
   pose(a, dt, ground) {
     a.look ||= lookOf(a.seed ?? 0.37, a.build || 'betina'); a.body ||= new Body(a.look.seed);
-    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'sit', speed: a.going || 0, look: a.eyes || null, face: a.face, smack: a.smack, reach: a.touch || null, brisk: a.brisk || 0 }, dt, ground);
+    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'sit', speed: a.going || 0, look: a.eyes || null, face: a.face, smack: a.smack, reach: a.touch || null, brisk: a.brisk || 0, moods: a.moods, tilt: a.tilt || 0, holds: a.held > 0 }, dt, ground);
   },
   dress(gl, p, a, now) {
     const l = a.look, blink = (now / 1000 + l.seed * 9) % 3.7 < 0.12 ? 1 : 0, still = Math.sin(now / 900 + l.seed * 40);
     gl.uniform3fv(p.at('uA'), l.a); gl.uniform3fv(p.at('uB'), l.b); gl.uniform3fv(p.at('uC'), l.c); gl.uniform3fv(p.at('uFace'), l.face); gl.uniform3fv(p.at('uFood'), a.posture === 'eat' && !a.going ? l.food : [-1, 0, 0]);
-    gl.uniform1f(p.at('uSeed'), l.seed); gl.uniform1f(p.at('uMuzzle'), MUZZLE[l.build]); gl.uniform1f(p.at('uLid'), Math.max(a.body.lid, blink)); gl.uniform1f(p.at('uFlush'), a.face?.brow > 0.5 ? 0.9 : 0.25);
+    gl.uniform1f(p.at('uSeed'), l.seed); gl.uniform1f(p.at('uMuzzle'), MUZZLE[l.build]); gl.uniform1f(p.at('uLid'), Math.max(a.body.lid, blink)); gl.uniform1f(p.at('uFlush'), a.flush = (a.flush ?? 0.25) + ((a.face?.brow > 0.5 || a.moods?.anger > 0.4 ? 0.95 : a.moods?.fear > 0.4 ? 0.05 : 0.25) - (a.flush ?? 0.25)) * 0.06);
     gl.uniform2f(p.at('uGaze'), clamp((a.gaze || 0) * 0.5 + 0.10 * Math.round(still), -0.35, 0.35), a.posture === 'eat' || a.posture === 'pick' ? -0.22 : 0.02);
   },
 };
@@ -138,7 +141,8 @@ export const MACAQUES = {
 export const PACE = { walk: 0.72, trot: 1.5, bound: 3.6 };
 /// What one left to itself does next: how likely, for how long (seconds).
 const IDLE = [['sit', 20, 5, 14], ['eat', 24, 9, 26], ['forage', 12, 5, 12], ['itch', 8, 2.2, 4.5], ['hunch', 9, 12, 30], ['yawn', 3, 1.9, 2.3], ['groom', 26], ['stroll', 14], ['chase', 7]];
-const BUSY = new Set(['flee', 'threat', 'fear', 'retreat']);
+const BUSY = new Set(['flee', 'threat', 'slap', 'fear', 'retreat', 'hug', 'ask', 'come']);
+const PATIENCE = 4, NOSY = 0.45;                          // seconds somebody keeps still before one comes to look; which of them do
 
 export class Troop {
   constructor(story, dice = Math.random) { this.story = story; this.dice = dice; this.pack = []; }
@@ -147,7 +151,7 @@ export class Troop {
 
   /// The n-th of a troop: a male, then females, and one in three a young one.
   born(a, n, seed = this.dice()) {
-    Object.assign(a, { seed, build: n % 7 === 0 ? 'jantan' : n % 3 === 2 ? 'anak' : 'betina', posture: 'sit', act: 'sit', going: 0, eyes: null, gaze: 0, face: null, sense: this.dice() * 0.3, nerve: 0, wait: this.between(2, 9), goal: null, with: null });
+    Object.assign(a, { seed, build: n % 7 === 0 ? 'jantan' : n % 3 === 2 ? 'anak' : 'betina', posture: 'sit', act: 'sit', going: 0, eyes: null, gaze: 0, face: null, sense: this.dice() * 0.3, nerve: 0, cross: 0, tilt: 0, nosy: (seed * 6.13) % 1, mood: new Mood('monkey'), wait: this.between(2, 9), goal: null, with: null });
     this.pack.push(a); return a;
   }
 
@@ -168,8 +172,9 @@ export class Troop {
   go(a, to, pace, act, then = null) { a.goal = to; a.pace = pace; a.act = act; a.wait = 0; a.then = then; }
 
   next(a) {
-    if (a.then) { const [act, time, other] = a.then; a.then = null; if (act !== 'groom') return this.rest(a, act, time); if (this.sitBy(a, other, time)) return; }
-    this.part(a);
+    if (a.act === 'ask' && !(a.held > 0)) a.mood.feel('sad', 0.6);                             // nobody took its hand
+    if (a.then) { const [act, time, other] = a.then; a.then = null; if (act === 'hug') { if (this.hold(a, other, time)) return; return this.rest(a, 'fear', 1.5); } if (act !== 'groom') return this.rest(a, act, time); if (this.sitBy(a, other, time)) return; }
+    this.part(a); if (a.mood.fear > 0.4) return this.rest(a, a.seed < 0.5 ? 'sit' : 'upright', this.between(2, 4));       // not yet
     const often = ([what, w]) => (what !== 'chase' ? w : a.build === 'anak' ? w * 4 : 0);                         // the young play
     let dice = this.dice() * IDLE.reduce((n, it) => n + often(it), 0), pick = IDLE[0]; for (const it of IDLE) { pick = it; dice -= often(it); if (dice <= 0) break; }
     const [act, , least, most] = pick, others = this.pack.filter(b => b !== a && !b.with && !b.goal && !BUSY.has(b.act) && Math.hypot(b.x - a.x, b.z - a.z) < 9);
@@ -189,20 +194,72 @@ export class Troop {
     a.heading = Math.atan2(b.x - a.x, -(b.z - a.z)); b.turnTo = a.heading; a.act = 'pick'; b.act = 'groomed'; a.wait = b.wait = time; a.goal = b.goal = null; return true;
   }
 
+  /// The nearest grown female, for a young one that has had a fright: into her arms.
+  mother(a) { return this.pack.filter(b => b !== a && b.build === 'betina' && b.act !== 'hug' && b.act !== 'ask' && b.with?.then?.[0] !== 'hug' && Math.hypot(b.x - a.x, b.z - a.z) < 12).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0] || null; }
+  cling(a, time) {
+    const b = this.mother(a); if (!b) return false;
+    for (const q of [0, 0.7, -0.7, 1.5, -1.5, 2.6]) { const h = b.heading + q, x = b.x + Math.sin(h) * 0.26, z = b.z - Math.cos(h) * 0.26, to = this.free(a, x, z) && this.way(a, x, z); if (to && Math.hypot(to[0] - x, to[1] - z) < 0.16) { this.part(b); b.goal = null; b.then = null; a.with = b; b.with = a; this.rest(b, 'upright', 6); this.go(a, to, PACE.bound, 'flee', ['hug', time, b]); return true; } }
+    return false;
+  }
+  hold(a, b, time) {
+    if (!b || b.with !== a || Math.hypot(a.x - b.x, a.z - b.z) > 0.6) return false;
+    a.turnTo = Math.atan2(b.x - a.x, -(b.z - a.z)); b.turnTo = a.turnTo + Math.PI; a.act = b.act = 'hug'; a.wait = b.wait = time; a.goal = b.goal = null; b.mood.feel('tender', 0.9); return true;
+  }
+
+  /// One cries out: all that are near sit up and look, and the timid grin.
+  cry(a, x, z) {
+    const now = this.story.now || 0; if (now < (this.cried || 0)) return; this.cried = now + 2500; const near = Math.hypot(a.x - this.story.s.x, a.z - this.story.s.z); if (near < 30) this.story.sound?.play?.('screech', 0.85 + 0.4 * a.seed, 1 - near / 34);
+    for (const b of this.pack) if (b !== a && Math.hypot(b.x - a.x, b.z - a.z) < 9) this.hear(b, 'scream', x, z, Math.hypot(b.x - a.x, b.z - a.z));
+  }
+  hear(a, kind, x, z, d) {
+    const h = HEARD[kind]; if (!h || d > h.r || a.held > 0) return; const near = 1 - 0.6 * d / h.r, m = a.mood; m.feel('keen', h.keen * near); m.feel(a.build === 'jantan' ? 'anger' : 'fear', (a.build === 'jantan' ? h.anger : h.fear) * near);
+    if (BUSY.has(a.act) || a.goal || a.with?.then?.[0] === 'hug') return; this.part(a);          // a mother with a young one on its way to her waits for it
+    if (m.fear > 0.6 && a.build === 'anak' && this.cling(a, this.between(5, 9))) return;
+    if (m.fear > 0.8) { const q = Math.atan2(a.x - x, a.z - z), to = this.way(a, a.x + Math.sin(q) * 4, a.z + Math.cos(q) * 4); if (to) return this.go(a, to, PACE.bound, 'flee', ['fear', 2.5]); }
+    this.rest(a, 'upright', this.between(2, 4)); a.turnTo = Math.atan2(x - a.x, -(z - a.z));
+  }
+  beckon(a, near) { a.mood.feel('keen', 1); if (!BUSY.has(a.act) && !a.goal && near > 1.9) { this.part(a); this.rest(a, 'upright', 3); a.turnTo = Math.atan2(this.story.s.x - a.x, -(this.story.s.z - a.z)); } }
+
   /// What it makes of the visitor and of what drives past, a few times a second.
   notice(a, near) {
     const s = this.story, you = s.s, ride = s.drive?.riding?.m, rush = ride ? Math.abs(ride.v) > 1.5 : !!s.running, dx = you.x - a.x, dz = you.z - a.z;
+    const still = !s.moving && !rush && !ride; if (still && near < 5) a.used = (a.used || 0) + 0.22; else if (s.moving || rush) a.used = 0;
+    if (a.act === 'ask' || a.act === 'come') { if (!still && near < 3 && !(a.held > 0)) { this.rest(a, 'fear', 1.2); a.mood.feel('fear', 0.5); } return; }
     if (near < (rush ? 3.6 : a.build === 'jantan' ? 0.75 : 1.0) && a.act !== 'flee') {
       this.part(a); const l = Math.hypot(dx, dz) || 1; let to = null;
       for (const q of [0, 0.6, -0.6, 1.3, -1.3, 2.2]) { const c = Math.cos(q), n = Math.sin(q), x = -dx / l, z = -dz / l; to = this.way(a, a.x + (x * c - z * n) * (rush ? 7 : 3), a.z + (x * n + z * c) * (rush ? 7 : 3)); if (to && Math.hypot(to[0] - you.x, to[1] - you.z) > near + 0.4) break; }
-      if (to) return this.go(a, to, rush ? PACE.bound : PACE.trot, 'flee', ['sit', 4]);
+      if (rush) { a.mood.feel('fear', 1); this.cry(a, you.x, you.z); if (a.build === 'anak' && this.cling(a, this.between(5, 9))) return; } else a.mood.feel('fear', 0.45);
+      if (to) return this.go(a, to, rush ? PACE.bound : PACE.trot, 'flee', rush ? ['fear', 2.2] : ['sit', 4]);
     }
-    if (near < 1.9 && !BUSY.has(a.act) && !a.goal && a.nerve <= 0) { this.part(a); a.nerve = this.between(6, 14); this.rest(a, a.build === 'jantan' ? 'threat' : 'fear', this.between(1.6, 2.8)); a.turnTo = Math.atan2(dx, -dz); return; }
+    if (near < 1.9 && !BUSY.has(a.act) && !a.goal && a.nerve <= 0) { this.part(a); a.nerve = this.between(6, 14); a.turnTo = Math.atan2(dx, -dz); a.used = 0;
+      if (a.build !== 'jantan') { this.rest(a, 'fear', this.between(1.6, 2.8)); a.mood.feel('fear', 0.6); s.sound?.play?.('chatter', 1.1 + 0.3 * a.seed, 0.7); return; }
+      a.cross = Math.min(3, a.cross + 1); a.mood.feel('anger', 0.4 + 0.2 * a.cross); a.nerve = 4;              // each time a little plainer: he stares; strikes the ground; comes at you, and stops
+      if (a.cross > 2) { const l = Math.hypot(dx, dz) || 1, to = this.way(a, you.x - dx / l * 0.85, you.z - dz / l * 0.85); s.sound?.play?.('screech', 0.7, 0.9); if (to) return this.go(a, to, PACE.trot * 1.3, 'threat', ['slap', 1.8]); }
+      s.sound?.play?.('chatter', 0.7, 0.8); return this.rest(a, a.cross > 1 ? 'slap' : 'threat', this.between(1.6, 2.8));
+    }
+    if (a.used > PATIENCE && a.nosy > NOSY && a.build !== 'jantan' && near > 1.1 && near < 5 && !a.goal && !BUSY.has(a.act) && (this.asked || 0) < (s.now || 0) && !this.pack.some(b => b.act === 'ask' || b.act === 'come')) {
+      const l = Math.hypot(dx, dz) || 1, to = this.way(a, you.x - dx / l * 0.86, you.z - dz / l * 0.86); if (to) { this.asked = (s.now || 0) + 25000; this.part(a); a.mood.feel('keen', 1); return this.go(a, to, PACE.walk, 'come', ['ask', 11]); }
+    }
     if (near < 4 && a.act === 'sit' && a.build === 'anak' && this.dice() < 0.02) this.rest(a, 'upright', this.between(1.5, 3));
   }
 
   /// One moment of one of them; answers whether anything moves near the visitor.
   step(a, dt, near, now) {
+    a.mood.step(dt); a.cross = Math.max(0, a.cross - dt * 0.04); const busy = this.live(a, dt, near, now), m = a.moods = a.mood.shown, side = Math.sin(now / 1300 + a.seed * 50);
+    if (a.act === 'hunch' || a.act === 'groomed') a.moods = null; else if (a.act === 'chase') m.joy = Math.max(m.joy, 0.8);
+    a.tilt = !a.goal && m.keen > 0.3 && m.anger < 0.3 && a.eyes && Math.abs(side) > 0.2 ? 0.34 * Math.sign(side) : 0; if (m.tender > 0.45) a.smack = Math.sin(now / 900 + a.seed * 30) > 0;
+    return busy;
+  }
+
+  live(a, dt, near, now) {
+    if (a.held > 0) {                                                  // it has somebody by the hand
+      a.held -= dt; a.goal = null; a.going = 0; a.act = 'ask'; a.posture = 'ask'; a.wait = 1; a.touch = null; a.face = null; a.brisk = 0; const off = wrap(Math.atan2(this.story.s.x - a.x, -(this.story.s.z - a.z)) - a.heading); a.heading += clamp(off, -2 * dt, 2 * dt);
+      a.kept = (a.kept || 0) + dt; a.mood.ease('sad').feel('tender', 0.5 + a.kept / 6).feel('joy', 0.4); a.eyes = Math.sin(now / 1100) > -0.2 ? [0.12, 0.42] : [clamp(-off, -0.6, 0.6), -0.42]; a.gaze = 0; return true;                 // now at the hand, now up into the face
+    }
+    if (a.kept) {                                                     // and lets go, very pleased with itself
+      a.kept = 0; a.used = 0; a.mood.feel('joy', 1); const you = this.story.s, q = Math.atan2(a.x - you.x, a.z - you.z), to = [0, 0.7, -0.7, 1.4].map(k => this.way(a, a.x + Math.sin(q + k) * 3, a.z + Math.cos(q + k) * 3)).find(Boolean); this.story.sound?.play?.('coo', 1.2, 0.9);
+      if (to) this.go(a, to, PACE.bound * 0.7, 'chase', ['sit', 6]); else this.rest(a, 'sit', 6);
+    }
     a.nerve = Math.max(0, a.nerve - dt); a.sense -= dt;
     if (a.sense <= 0) { a.sense = 0.22; this.notice(a, near); }
     const s = this.story, dx = s.s.x - a.x, dz = s.s.z - a.z, sees = near < 7 && a.act !== 'hunch' && a.act !== 'groomed' && a.act !== 'pick';
@@ -218,10 +275,11 @@ export class Troop {
       if (a.turnTo !== undefined) { const turn = wrap(a.turnTo - a.heading); a.heading += clamp(turn, -dt * 3.4, dt * 3.4); if (Math.abs(turn) < 0.03) a.turnTo = undefined; }
       if ((a.wait -= dt) <= 0) this.next(a);
     }
-    a.posture = a.goal ? 'walk' : { stroll: 'sit', chase: 'sit', flee: 'sit', groom: 'sit', retreat: 'sit' }[a.act] || a.act;
-    if (a.act === 'pick' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - Math.sin(b.heading) * 0.13 * k - a.x, bz = b.z + Math.cos(b.heading) * 0.13 * k - a.z; a.touch = [(-c * bx - n * bz) / k, 0.225 * (b.look?.size || 1) / k + 0.03, clamp((n * bx - c * bz) / k - 0.075, 0.12, 0.30)]; } else a.touch = null;
+    a.posture = a.goal ? 'walk' : { stroll: 'sit', chase: 'sit', flee: 'sit', groom: 'sit', retreat: 'sit', come: 'sit' }[a.act] || a.act;
+    if (a.act === 'pick' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - Math.sin(b.heading) * 0.13 * k - a.x, bz = b.z + Math.cos(b.heading) * 0.13 * k - a.z; a.touch = [(-c * bx - n * bz) / k, 0.225 * (b.look?.size || 1) / k + 0.03, clamp((n * bx - c * bz) / k - 0.075, 0.12, 0.30)]; } else if (a.act === 'hug' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - a.x, bz = b.z - a.z; a.touch = [(-c * bx - n * bz) / k, 0.27 * (b.look?.size || 1) / k, (n * bx - c * bz) / k]; a.eyes = null; } else a.touch = null;
+    if (a.act === 'ask' && this.dice() < dt * 0.35) this.story.sound?.play?.('coo', 1.1 + 0.3 * a.seed, 0.8);
     a.smack = a.act === 'pick' && Math.sin(now / 1300 + a.seed * 30) > 0.72;
-    a.face = a.act === 'sit' && look && near < 2.6 ? { brow: 0.75 } : null; a.brisk = a.act === 'fear' || a.act === 'threat' ? 9 : 0;
+    a.face = a.act === 'sit' && look && near < 2.6 ? { brow: 0.75 } : null; a.brisk = a.act === 'fear' || a.act === 'threat' || a.act === 'slap' ? 9 : 0;
     return near < 30;
   }
 }

@@ -147,7 +147,7 @@ export class Play {
     let hens = 0;
     for (const a of st.fauna.list) {
       const d = Math.hypot(a.x - x, a.z - z);
-      if (a.kind === 'dog' || a.kind === 'cat') take('pet', d, 2.2, a);
+      if (a.kind === 'cat' || a.kind === 'dog' && !(a.mood?.shown.anger > 0.45) || a.kind === 'monkey' && a.act === 'ask' && d < 1.5) take('pet', d, 2.2, a);          // one that growls has said no; a monkey asks first
       if (a.kind === 'chicken' && d < 6) hens++;
     }
     if (hens && !this.grains.length) take('feed', 2.4, 9, null);
@@ -221,12 +221,12 @@ export class Play {
       if (n.calm > 14 && !n.counted) { n.counted = true; this.reward('sit', 'rest', 'You took the time to look'); }
     }
     if (n.id === 'pet') {
-      if (n.hand.out === null) n.at.held = 0.5; const said = n.hand.step(dt), cat = n.at.kind === 'cat';
-      if (said === 'enough') st.toast(cat ? 'Its tail beats: it has had enough' : 'It shakes itself and trots off, pleased', 2600);
+      if (n.hand.out === null) n.at.held = 0.5; const said = n.hand.step(dt), cat = n.at.kind === 'cat', ape = n.at.kind === 'monkey';
+      if (said === 'enough') st.toast(ape ? 'It lets go of your finger and bounds off, delighted' : cat ? 'Its tail beats: it has had enough' : 'It shakes itself and trots off, pleased', 2600);
       if (n.hand.over) this.stop();
       if (said === 'good') {
         const first = !this.s.done.pet;
-        this.reward('pet', 'kind', first ? 'It comes to you by itself. When you travel, don’t touch an animal you don’t know: there is rabies in Bali' : cat ? 'The cat closes its eyes' : 'The dog leans against your leg');
+        this.reward('pet', 'kind', first ? 'It comes to you by itself. When you travel, don’t touch an animal you don’t know: there is rabies in Bali' : ape ? 'It turns your hand over and looks at every finger' : cat ? 'The cat closes its eyes' : 'The dog leans against your leg');
       }
     }
     if (n.id === 'feed' && st.now - n.since > 1500) { this.stop(); this.reward('feed', 'kind', 'The hens come running'); }

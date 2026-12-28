@@ -7,7 +7,7 @@ import { aside } from './handover.js';
 const wrap = v => Math.atan2(Math.sin(v), Math.cos(v)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = v => v * v * (3 - 2 * v);
 const HEAD = 3, NECK = 2;                                       // bones (dogform.js)
 /// On the animal at rest: the top of its skull, and the nape. How far its face is before its middle, and how long it bears a hand.
-const FORM = { dog: { crown: [0, 0.716, 0.330], nape: [0, 0.560, 0.150], face: 0.40, bears: 22 }, cat: { crown: [0, 0.600, 0.285], nape: [0, 0.470, 0.110], face: 0.33, bears: 16 } };
+const FORM = { dog: { crown: [0, 0.716, 0.330], nape: [0, 0.560, 0.150], face: 0.40, bears: 22 }, monkey: { on: [16, 16], crown: [-0.070, 0.000, 0.176], nape: [-0.070, 0.004, 0.120], face: 0.37, bears: 6.5 }, cat: { crown: [0, 0.600, 0.285], nape: [0, 0.470, 0.110], face: 0.33, bears: 16 } };
 const ARM = 0.44, PACE = 1.05, GOOD = 2.4;                      // from one's middle to what one strokes, metres; metres a second; seconds of it that count
 
 /// Where a point of the animal at rest is now, in the world.
@@ -35,10 +35,10 @@ export class Petting {
     if (this.on === null) {
       const dx = this.goal[0] - s.x, dz = this.goal[1] - s.z, d = Math.hypot(dx, dz), way = Math.min(d, PACE * dt); if (d > 1e-4) { s.x += dx / d * way; s.z += dz / d * way; }
       const to = d > 0.25 ? Math.atan2(dx, -dz) : Math.atan2(a.x - s.x, -(a.z - s.z)); st.heading += clamp(wrap(to - st.heading), -7 * dt, 7 * dt); st.phase += way * gait('walk', st.playerTone, PACE / 1.1).rate; this.walks = d > 0.03;
-      if (d < 0.03 && Math.abs(wrap(to - st.heading)) < 0.1 || this.t > 4) { this.on = this.t; st.sound?.play?.(a.kind === 'cat' ? 'purr' : 'sniff'); }
+      if (d < 0.03 && Math.abs(wrap(to - st.heading)) < 0.1 || this.t > 4) { this.on = this.t; st.sound?.play?.({ cat: 'purr', monkey: 'coo' }[a.kind] || 'sniff'); }
       return null;
     }
-    const crown = skin(a, HEAD, this.form.crown), nape = skin(a, NECK, this.form.nape), k = this.at ? 1 - Math.exp(-dt * 12) : 1, to = { x: crown.x * 0.7 + nape.x * 0.3, y: crown.y * 0.85 + nape.y * 0.15, z: crown.z * 0.7 + nape.z * 0.3 };
+    const [head, neck] = this.form.on || [HEAD, NECK], crown = skin(a, head, this.form.crown), nape = skin(a, neck, this.form.nape), k = this.at ? 1 - Math.exp(-dt * 12) : 1, to = { x: crown.x * 0.7 + nape.x * 0.3, y: crown.y * 0.85 + nape.y * 0.15, z: crown.z * 0.7 + nape.z * 0.3 };
     this.at ||= { ...to }; for (const q of ['x', 'y', 'z']) this.at[q] += (to[q] - this.at[q]) * k; this.along = [nape.x - crown.x, nape.z - crown.z];
     st.heading += clamp(wrap(Math.atan2(this.at.x - s.x, -(this.at.z - s.z)) - st.heading), -3 * dt, 3 * dt);
     const time = this.t - this.on, beat = Math.floor(time * 2.6 / Math.PI); if (time > 0.6 && beat !== this.beat && this.out === null) { this.beat = beat; st.hand?.({ on: 'touch', hard: 0.35 }); if (a.kind === 'cat' && beat % 5 === 4) st.sound?.play?.('purr'); }
