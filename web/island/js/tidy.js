@@ -94,13 +94,14 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   const mended = mend(geo.lanes, pick, floors), lanes = geo.lanes = mended.lanes;
   done.streets = { ...mended.done, slabs: unslab(geo.chunks || NONE) };
   const ways = stations(lanes, pick, floors);
-  for (const { kind, points: p } of ways) if (kind) for (let i = 0; i + 1 < p.length; i++) {
+  const trails = new Cells(area);                          // the footpaths: nothing is left lying on them
+  for (const { kind, points: p } of ways) for (let i = 0; i + 1 < p.length; i++) {
     const [ax, az, nx, nz, al, ar, q] = p[i], [bx, bz, , , bl, br, r] = p[i + 1], w = Math.max(-al, ar, -bl, br) + 0.5; if (q !== r || beyond(ax, az)) continue;
-    streets.add([ax, az, bx - ax, bz - az, nx, nz, al, ar, bl, br], Math.min(ax, bx) - w, Math.min(az, bz) - w, Math.max(ax, bx) + w, Math.max(az, bz) + w);
+    (kind ? streets : trails).add([ax, az, bx - ax, bz - az, nx, nz, al, ar, bl, br], Math.min(ax, bx) - w, Math.min(az, bz) - w, Math.max(ax, bx) + w, Math.max(az, bz) + w);
   }
   /// On the road as roads.js lays it, or within `room` of it.
-  const street = (x, z, room = 0.1) => {
-    for (const s of streets.at(x, z)) {
+  const street = (x, z, room = 0.1, on = streets) => {
+    for (const s of on.at(x, z)) {
       const px = x - s[0], pz = z - s[1], t = (px * s[2] + pz * s[3]) / (s[2] * s[2] + s[3] * s[3] || 1); if (t < -0.02 || t > 1.02) continue;
       const u = px * s[4] + pz * s[5]; if (u > s[6] + (s[8] - s[6]) * t - room && u < s[7] + (s[9] - s[7]) * t + room) return true;
     }
@@ -109,7 +110,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
 
   const settle = b => { const r = b.r || Math.abs(b.hw * b.ux) + Math.abs(b.hd * b.uz), s = b.r || Math.abs(b.hw * b.uz) + Math.abs(b.hd * b.ux); solid.add(b, b.x - r, b.z - s, b.x + r, b.z + s); };
   const taken = (x, z, y) => { for (const b of solid.at(x, z)) if (within(b, x, z) && Math.abs(b.y - y) < 2.5) return true; return false; };
-  const blocked = (list, dx, dz, room) => list.some(b => touches(b, dx, dz, room, (x, z) => indoors(x, z) || street(x, z, 0) || taken(x, z, b.y)));
+  const blocked = (list, dx, dz, room, on) => list.some(b => touches(b, dx, dz, room, (x, z) => indoors(x, z) || street(x, z, 0) || on && street(x, z, -0.15, on) || taken(x, z, b.y)));
   const each = (name, visit) => {
     const list = props[name]; if (!list) return;
     const kept = []; let n = 0;
@@ -118,9 +119,9 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   };
   // the way aside: a step, then two, first the shortest; never out onto the street
   const STEPS = []; for (const r of [0.35, 0.7, 1.05, 1.4, 1.9, 2.5]) for (let k = 0; k < 12; k++) STEPS.push([Math.cos(k * Math.PI / 6) * r, Math.sin(k * Math.PI / 6) * r]);
-  const aside = (list, x, z, room, reach = 2.6) => {
-    if (!list.length || !blocked(list, 0, 0, room)) return [0, 0];
-    return STEPS.find(([dx, dz]) => Math.hypot(dx, dz) <= reach && !blocked(list, dx, dz, room)) || null;
+  const aside = (list, x, z, room, reach = 2.6, on = null) => {       // on: the footpaths, for what must not stand on them either
+    if (!list.length || !blocked(list, 0, 0, room, on)) return [0, 0];
+    return STEPS.find(([dx, dz]) => Math.hypot(dx, dz) <= reach && !blocked(list, dx, dz, room, on)) || null;
   };
   const shift = (list, [dx, dz]) => list.forEach(b => settle({ ...b, x: b.x + dx, z: b.z + dz }));
 
@@ -161,7 +162,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   for (const k of keep) clearings.add(k, k[0] - k[2], k[1] - k[2], k[0] + k[2], k[1] + k[2]);
   const cleared = (x, z) => { for (const k of clearings.at(x, z)) if (Math.hypot(k[0] - x, k[1] - z) < k[2]) return true; return false; };
   const before = (name, near, far, half) => { const l = props[name] || NONE; for (let i = 0; i < l.length; i += 7) { const [x, , z, , angle] = l.subarray(i, i + 7), ux = Math.cos(angle), uz = -Math.sin(angle), v = (near + far) / 2, r = (far - near) / 2 + half; if (!beyond(x, z)) doors.add({ x: x - uz * v, z: z + ux * v, ux, uz, hw: half, hd: (far - near) / 2, y: 0 }, x - uz * v - r, z + ux * v - r, x - uz * v + r, z + ux * v + r); } };
-  const full = (x, z, y) => indoors(x, z) || street(x, z, 0.35) || taken(x, z, y) || doors.at(x, z).some(b => within(b, x, z)) || grown.at(x, z).some(t => Math.hypot(t[0] - x, t[1] - z) < t[3] + 0.1);
+  const full = (x, z, y) => indoors(x, z) || street(x, z, 0.35) || street(x, z, 0, trails) || taken(x, z, y) || doors.at(x, z).some(b => within(b, x, z)) || grown.at(x, z).some(t => Math.hypot(t[0] - x, t[1] - z) < t[3] + 0.1);
   const put = (name, row) => (wares[name] ||= []).push(...row);
   const lend = {
     ways, street, indoors, within: (x, z) => !beyond(x, z), free: (x, z) => !beyond(x, z) && !cleared(x, z),
@@ -193,7 +194,7 @@ export function tidy(geo, ground, area = null, { rules = null, living = null, ke
   (mess || new Disorder(null, lend)).bridges(spans); done.streets.water = (geo.spans || []).length;
 
   for (const [name, room] of PUT) { if (name === 'scooter' && mess) { mess.stalls(rowsOf('warung')); mess.stalls(rowsOf('vendor'), true); mess.gates(rowsOf('gate')); } each(name, (i, row) => {
-    const b = boxes(name, i), to = aside(b, row[0], row[2], room);
+    const b = boxes(name, i), to = aside(b, row[0], row[2], room, 2.6, trails);
     if (!to) { count(name, 'out'); hosts.push([row[0], row[2], null]); return null; }
     hosts.push([row[0], row[2], to]);
     if (to[0] || to[1]) { count(name, 'moved'); row = row.slice(); row[0] += to[0]; row[2] += to[1]; row[1] += ground(row[0], row[2]) - ground(row[0] - to[0], row[2] - to[1]); }

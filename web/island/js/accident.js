@@ -10,7 +10,7 @@ import { stumble } from './falls.js';
 import { KINDS } from './traffic.js';
 import { TYPES } from './drive.js';
 
-const $ = id => document.getElementById(id), TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
 const BODY = 0.32, STUMBLE = 620, GRACE = 1600;            // the room one takes, metres; milliseconds; how long one is left alone once back on one's feet
 const SPENT = 4;                                           // the health with which nobody gets up again on their own
 const FEET = 9;                                            // metres a second: faster than anyone runs
@@ -170,16 +170,6 @@ export class Accident {
       return this.ridden(v, { vx: mine.hx * m.v, vz: mine.hz * m.v }, { nx: hit.nx, nz: hit.nz, vx: b.hx * b.v, vz: b.hz * b.v, kilos: b.m || MASS[b.item && KINDS[b.item.kind] !== 'scooter' ? 'car' : 'scooter'], item: b.item });
     }
     return false;
-  }
-
-  /// What stands, or comes, at the point where the vehicle touched: which way it throws one back, its speed, its weight.
-  against(m, at) {
-    const st = this.story; let best = null, near = 0.6;
-    for (const b of [...(st.w.traffic?.sense?.wheels || []).filter(i => i.box && !i.free).map(i => i.box), ...this.fleet().filter(b => !b.you)]) { const hit = Math.abs(b.x - at[0]) < 5 && Math.abs(b.z - at[1]) < 5 && touch(b, at[0], at[1], 0.35); if (hit && hit.deep > near - 0.6) { near = hit.deep + 0.6; best = [b, hit]; } }
-    if (best) { const [b, hit] = best; return { nx: hit.nx, nz: hit.nz, vx: b.hx * b.v, vz: b.hz * b.v, kilos: b.m || MASS[b.item && KINDS[b.item.kind] !== 'scooter' ? 'car' : 'scooter'], item: b.item, b }; }
-    let nx = 0, nz = 0; for (let k = 0; k < 16; k++) { const x = Math.sin(k / 16 * TAU), z = Math.cos(k / 16 * TAU); if (!st.drive.solid(at[0] + x * 0.4, at[1] + z * 0.4)) { nx += x; nz += z; } }
-    const l = Math.hypot(nx, nz); if (l < 0.5) { nx = -Math.sin(m.h) * Math.sign(m.v || 1); nz = Math.cos(m.h) * Math.sign(m.v || 1); } else { nx /= l; nz /= l; }
-    return { nx, nz, vx: 0, vz: 0, kilos: MASS.wall };
   }
 
   /// The vehicle one rides hit something: `own` its speed before, `it` what it hit. True when that changed anything.

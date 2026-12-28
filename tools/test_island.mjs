@@ -21,7 +21,10 @@ import { Story, namePlace } from '../web/island/js/story.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/island/js/activities.js';
 import { fineShapes } from '../web/island/js/refine.js';
 import { PLANTS, plant as growShape } from '../web/island/js/wild.js';
-import { Drive, GRIP, TYPES, advance, machine, outline, swell } from '../web/island/js/drive.js';
+import { Drive, GRIP, TYPES, advance, footing, machine, outline, swell } from '../web/island/js/drive.js';
+import { ROOF, SILL, Wheels } from '../web/island/js/wheels.js';
+import { Bodies, CORE, GIRTH, part } from '../web/island/js/bodies.js';
+import { MASS as WEIGHT, box as boxOf, meet as meets } from '../web/island/js/impact.js';
 import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/island/js/bicycle.js';
 import { SEA_PROPS } from '../web/island/js/seaware.js';
 import { SURF_PROPS } from '../web/island/js/surfware.js';
@@ -732,7 +735,9 @@ test('story saves migrate mc-story-v1 to mc-story-v2 with defaults and without l
 
 // ---------------------------------------------------------------------------------- driving (js/drive.js)
 
-const OPEN = { solid: () => false, grip: () => GRIP.road, limit: () => Infinity, deep: () => true, swell: () => 0 };
+const OPEN = { solid: () => false, hits: () => [], grip: () => GRIP.road, limit: () => Infinity, deep: () => true, swell: () => 0 };
+/// What a vehicle on wheels stands in when these boxes are all there is.
+const among = (...boxes) => (m, x, z, h) => boxes.flatMap((b, i) => { const hit = meets(boxOf(x, z, h, footing(m)), b); return hit && hit.deep > 0.004 ? [{ what: 'house', o: { key: i, b }, ...hit }] : []; });
 const LAND = ['scooter', 'bike', 'car', 'minibus'], AFLOAT = ['jukung', 'speedboat', 'kayak'];
 /// Drives for `seconds` at `fps` and returns the vehicle.
 function ride(type, input, seconds, env = {}, { fps = 60, from = {} } = {}) {
@@ -783,15 +788,17 @@ test('a car runs wider than its wheels point, and braking loads its nose', () =>
 });
 
 test('a wall gives the vehicle back gently: outside it, slower, and without shivering', () => {
-  const wall = { solid: (x, z) => z < -20 };
+  const wall = { hits: among({ x: 0, z: -25, hx: 1, hz: 0, l: 60, w: 5 }) };
   for (const type of LAND) {
     const m = ride(type, { go: 1, turn: 0 }, 9, wall), seen = [];
-    assert.ok(outline(type, m.x, m.z, m.h).every(p => p[1] >= -20), type + ' went in');
+    assert.ok(outline(type, m.x, m.z, m.h, footing(m)).every(p => p[1] >= -20.02), type + ' went in');
     for (let i = 0; i < 180; i++) { advance(m, 1 / 60, { go: 1, turn: 0 }, { ...OPEN, ...wall }); seen.push(m.z); }
     assert.ok(Math.max(...seen) - Math.min(...seen) < 0.25, `${type} shivers over ${Math.max(...seen) - Math.min(...seen)} m`);
   }
   const m = ride('scooter', { go: 1, turn: 0 }, 1.5, wall, { from: { v: 14, z: -10 } });
   assert.ok(m.v > -3.2, 'the rebound is damped');
+  // at a slant it slides along, and is not held
+  const s = ride('scooter', { go: 1, turn: 0 }, 6, wall, { from: { v: 8, z: -14, h: 0.9 } }); assert.ok(s.x > 30 && s.z > -20.1 && s.v > 4 && s.h > 1.3, `${s.x.toFixed(1)}, ${s.z.toFixed(1)}: ${s.v.toFixed(1)} m/s`);
 });
 
 test('a boat drifts in a turn, rolls and pitches on the swell, and stays on the water', () => {
@@ -947,7 +954,7 @@ test('a wallet survives the save, and a damaged one starts again without harm', 
 
 // ---------------------------------------------------------------------------------- drinking (js/drunk.js)
 
-const flat = { solid: () => false, grip: () => 1, limit: () => Infinity, deep: () => false, swell: () => 0 };
+const flat = { solid: () => false, hits: () => [], grip: () => 1, limit: () => Infinity, deep: () => false, swell: () => 0 };
 /// The same ride for everyone: full speed ahead, a bend left, a bend right, again and again.
 const circuit = (b, { seconds = 20, top = 11, seed = 0, type = 'scooter' } = {}) => {
   const m = Object.assign(machine(type, 0, 0, 0), { b, n: seed * 9973, t: seed * 50 }), out = { slip: 0, roll: 0, fell: null, path: [] };
@@ -2037,7 +2044,8 @@ test('the bridges of Bali on foot: a street from bank to bank between low walls,
   const make = (town, walk) => { const b = fs.readFileSync(new URL(`data/${town}.bin`, W)); return box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', JSON.parse(read(`data/${town}.json`)).pois, getLookProfile('denpasar', town), walk); };
   const at = (T, x, z) => { if (!T) return 0; const c = (v, n) => Math.max(0, Math.min(n - 1.001, v)), u = c((x - T.x0) / T.step, T.nx), v = c((z - T.z0) / T.step, T.nz), i = Math.floor(u), j = Math.floor(v), k = j * T.nx + i, s = u - i, t = v - j, h = T.heights; return (h[k] * (1 - s) + h[k + 1] * s) * (1 - t) + (h[k + T.nx] * (1 - s) + h[k + T.nx + 1] * s) * t; };
   const plain = make('Canggu', false), geo = make('Canggu', true), sum = g => g.chunks.reduce((s, c) => s + c.indices.length, 0) - g.pick.ranges.reduce((s, n, i) => s + (i % 3 === 2 ? n : 0), 0);      // all but the houses
-  assert.ok(!('spans' in plain) && geo.spans.length >= 4 && sum(plain) > sum(geo), 'only the walk builds its own');
+  assert.ok(!('spans' in plain) && geo.spans.length >= 4, 'only the walk builds its own');
+  assert.ok(geo.pick.heights.length < plain.pick.heights.length && geo.pick.heights.length > plain.pick.heights.length * 0.88, 'on the walk no house stands in the middle of a street');
   const T = geo.terrain, ground = (x, z) => at(T, x, z), done = tidy(geo, ground, TOWNS.Canggu.area), A = TOWNS.Canggu.area, walls = geo.wares.parapet; assert.equal(done.streets.water, geo.spans.length);
   let seen = 0; for (const { points: p } of geo.spans) for (let i = 1; i < p.length; i++) {
     const [ax, az] = p[i - 1], [bx, bz] = p[i], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, x = (ax + bx) / 2, z = (az + bz) / 2; if (l < 6 || x < A.minX || x > A.maxX || z < A.minZ || z > A.maxZ) continue; seen++;
@@ -2623,7 +2631,7 @@ test('every errand asks for something hands know how to do, with a thing they kn
 
 test('one may always step away from somebody, never into them; walled in, one is let out', () => {
   const n = { x: 0, z: 0 }, story = { s: { x: 0.8, z: 0 }, crowd: [n], open: () => true, roam: AFOOT }, free = (x, z) => Story.prototype.free.call(story, x, z);
-  assert.ok(free(0.83, 0) && free(0.8, 0.05), 'away, and round'); assert.ok(!free(0.75, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(0.85, 0));
+  assert.ok(free(0.75, 0), 'near, as one passes in a street'); story.s.x = 0.4; assert.ok(free(0.43, 0) && free(0.4, 0.05), 'away, and round'); assert.ok(!free(0.36, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(CORE - 0.02, 0));
   // a nook half a metre wide with somebody standing in the way out of it
   const wall = (x, z) => Math.abs(z) > 0.3 && Math.abs(x) < 3 || x > 1.4 && x < 3 && Math.abs(z) < 4, me = { s: { x: 0.95, z: 0 }, crowd: [n], heading: 0, phase: 0, playerTone: {}, stuck: 2, open: (x, z) => !wall(x, z), roam: { ...AFOOT, passes: (x, z) => !wall(x, z) }, roams: x => x < -1 || x > 3, wayOut: () => assert.fail('no need to be carried off') };
   for (const f of ['free', 'leads', 'squeeze']) me[f] = Story.prototype[f]; assert.ok(!me.leads(0.95, 0) && me.leads(-3.4, 0)); let k = 0; for (me.squeeze(1 / 60); me.exit && k < 600; k++) me.squeeze(1 / 60); assert.ok(k > 10 && k < 400 && me.leads(me.s.x, me.s.z) && !wall(me.s.x, me.s.z), `${k}: ${me.s.x}, ${me.s.z}`);
@@ -2863,9 +2871,51 @@ test('courting: a no stays a no, trust comes first, and it is always the same fo
 
 test('a step in a quarrel goes past whoever stands by, or round them, and never into a wall', () => {
   const at = (crowd, wall = () => false) => { const s = Object.create(Story.prototype); Object.defineProperty(s, 'crowd', { value: crowd }); return Object.assign(s, { s: { x: 0, z: 0 }, w: { redraw() {} }, roam: { passes: (x, z) => !wall(x, z) } }); };
-  const beside = at([{ x: 0.7, z: 0.3 }]); assert.ok(!beside.free(0.1, 0), 'on a walk one keeps one’s distance'); for (let i = 0; i < 8; i++) beside.shoved(0.1, 0); assert.ok(beside.s.x > 0.6, 'past them: ' + beside.s.x);
+  const beside = at([{ x: 0.45, z: 0.2 }]); assert.ok(!beside.free(0.12, 0), 'on a walk one does not go through people'); for (let i = 0; i < 8; i++) beside.shoved(0.1, 0); assert.ok(beside.s.x > 0.6, 'past them: ' + beside.s.x);
   const before = at([{ x: 0.6, z: 0 }]); for (let i = 0; i < 14; i++) before.shoved(0.1, 0); assert.ok(before.s.x > 0.7 && Math.abs(before.s.z) > 0.2, 'round them: ' + [before.s.x, before.s.z]);
   const shut = at([], x => x > 0.35); for (let i = 0; i < 14; i++) shut.shoved(0.1, 0); assert.ok(shut.s.x <= 0.35, 'not into a wall');
+});
+
+// ------------------------------------------------------------------------------------------------ bodies and wheels
+
+test('nobody passes through anybody: bodies that meet part softly, whoever cannot move stays, and an empty place takes one back', () => {
+  const one = (n, x, z, more) => ({ n, x, z, r: GIRTH.person, w: 1, y: 0, ...more }), run = (list, s, each = () => {}) => { let least = Infinity, jump = 0; for (let t = 0; t < s; t += 1 / 60) { each(1 / 60); part(list, 1 / 60); for (const b of list) { b.x += b.px; b.z += b.pz; jump = Math.max(jump, Math.hypot(b.px, b.pz)); } for (const a of list) for (const b of list) if (a.n < b.n) least = Math.min(least, Math.hypot(a.x - b.x, a.z - b.z)); } return { least, jump }; };
+  // two who walk straight at each other: they go round, and both get there
+  const a = one(0, -2, 0, { go: true }), b = one(1, 2, 0, { go: true }), { least } = run([a, b], 4, dt => { a.x += 1.3 * dt; b.x -= 1.3 * dt; }); assert.ok(least > GIRTH.person * 1.2, `${least} m between them`); assert.ok(a.x > 2 && b.x < -2 && Math.abs(a.z) < 1, `${a.x}, ${b.x}`);
+  // a crowd in one spot opens up; somebody seated does not move
+  const seat = one(0, 0, 0, { w: 0 }), crowd = [seat, ...Array.from({ length: 14 }, (_, i) => one(i + 1, Math.sin(i) * 0.3, Math.cos(i * 1.7) * 0.3))]; run(crowd, 3); assert.ok(seat.x === 0 && seat.z === 0);
+  for (const p of crowd) for (const q of crowd) if (p.n < q.n) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > GIRTH.person * 2 - 0.04, 'still in one another');
+  // on a bridge over the lane, or arm in arm: not in each other's way
+  const up = one(0, 0, 0, { y: 3 }), down = one(1, 0.1, 0); run([up, down], 1); assert.ok(down.x === 0.1); const l = one(0, 0, 0), m = one(1, 0.3, 0, { with: l }); run([l, m], 1); assert.ok(m.x === 0.3);
+});
+
+/// Bodies in an open place: `people` as the crew draws them, the visitor first.
+function bodied(people, more = {}) {
+  const s = { s: { x: people[0].x, z: people[0].z }, now: 1000, open: () => true, slide(dx, dz) { this.s.x += dx; this.s.z += dz; }, fauna: { can: () => true }, ...more }, b = new Bodies(s), dt = 1 / 60;
+  const tick = (move = () => {}, animals = []) => { s.now += dt * 1000; for (const p of people) { p.x = p.px ?? p.x; p.z = p.pz ?? p.z; } people[0].x = s.s.x; people[0].z = s.s.z; move(dt); for (const p of people) { p.px = p.x; p.pz = p.z; p.state = 'idle'; } b.step(dt, people, animals); return b; };
+  return { s, b, tick, dt };
+}
+
+test('the visitor meets people, dogs and wheels: solid, never stuck; a scooter that comes slowly is stepped away from, a fast one hurts, and a real person never falls', () => {
+  const you = { x: 0, z: 0 }, ayu = { x: 0.2, z: 0, npc: { id: 'ayu' } }, w = bodied([you, ayu]); for (let i = 0; i < 90; i++) w.tick(); assert.ok(Math.hypot(w.s.s.x - (ayu.px + w.b.shift('ayu')[0]), w.s.s.z - (ayu.pz + w.b.shift('ayu')[1])) > 0.5, 'they stand in each other');
+  assert.ok(w.b.blocks(w.s.s.x * 0 + ayu.x, ayu.z, w.s.s.x, w.s.s.z), 'into somebody'); const dx = w.s.s.x - ayu.x, dz = w.s.s.z - ayu.z; assert.ok(!w.b.blocks(w.s.s.x + dx, w.s.s.z + dz, w.s.s.x, w.s.s.z), 'away from them');
+  const dog = { kind: 'dog', x: 5, z: 0, heading: 0 }, tail = { kind: 'dog', x: 5.1, z: 0, act: 'sleep', heading: 0 }, d = bodied([{ x: 4.95, z: 0.05 }]); for (let i = 0; i < 90; i++) d.tick(() => {}, [dog, tail]); assert.ok(tail.x === 5.1 && Math.hypot(dog.x - tail.x, dog.z - tail.z) > GIRTH.dog * 1.7, 'a dog in a dog');
+  // a scooter from the south towards somebody
+  const hit = (v, person, seconds = 3) => { const st = bodied([{ x: 30, z: 0 }, person]); let z = 9, worst = 0; for (let i = 0; i < seconds * 60; i++) { st.tick(); const z0 = z; z -= v / 60; worst = Math.max(worst, st.b.meet(boxOf(0, z, 0, footing(machine('scooter', 0, 0, 0)), v, WEIGHT.scooter), 0, z0, 1 / 60)?.level || 0); } return { worst, ...st }; };
+  assert.equal(hit(3, { x: 0.1, z: 0, npc: { id: 'a' } }).worst, 0, 'one steps aside in time'); assert.equal(hit(11, { x: 0.1, z: -9, heading: Math.PI, npc: { id: 'a' } }).worst, 0, 'one sees it come'); const seated = { x: 0.1, z: 0, seat: {}, npc: { id: 'b' } }; assert.ok(hit(10, seated).worst === 1, 'held: only shaken');
+  const fast = hit(13, { x: 0.05, z: 0, npc: { id: 'c' } }, 1.1); assert.ok(fast.worst >= 2 && fast.b.lying(...['x', 'z'].map((k, i) => fast.b.list.find(b => b.id === 'c')[k])), `level ${fast.worst}`); assert.ok(/[A-Za-z]/.test(fast.b.said.text));
+  assert.ok(hit(13, { x: 0.05, z: 0, npc: { id: 'd', real: true } }, 1.1).worst <= 1, 'a real person never falls');
+});
+
+test('what stops wheels is something one sees: outlines and things between the hubs and the roof, not a slab, a canopy or a box round a yard', () => {
+  const ring = [[0, 0], [10, 0], [10, 6], [0, 6]], yard = [[20, 0], [40, 0], [40, 20], [20, 20]], hut = [[60, 0], [66, 0], [66, 6], [60, 6]], rings = [ring, yard, hut, ring.map(([x, z]) => [100 - x, z])], coords = rings.flat(2), starts = [0, 4, 8, 12, 16];
+  const things = [{ x: 0, z: 30, ux: 1, uz: 0, hw: 1, hd: 1, y: 0, top: SILL - 0.04 }, { x: 10, z: 30, ux: 1, uz: 0, hw: 1, hd: 1, y: ROOF + 0.1, top: 1 }, { x: 20, z: 30, ux: 1, uz: 0, hw: 1, hd: 1, y: 0, top: 1 }, { x: 30, z: 30, r: 0.2, y: 0, top: 4 }, { x: 40, z: 30, r: 2, y: 0, top: 4, leaves: true }];
+  const story = { w: { ground: () => 0, streets: { pick: { heights: [4, 0, 4, 4], bases: [0, 0, 3, 0], starts, coords } }, eachRing: (x, z, r, visit) => rings.forEach((_, i) => visit(coords, starts[i], starts[i + 1], i)) }, obstacles: { near: (x, z) => things.filter(o => Math.hypot(o.x - x, o.z - z) < 16) } };
+  const W = new Wheels(story, { rolling: [], fleet: new Map(), lots: [], riding: null }), half = [0.92, 0.25], at = (x, z, h = 0) => W.hits(x, z, h, half).map(c => c.what);
+  assert.ok(at(5, 0.4).includes('house') && at(95, 0.4).includes('house')); assert.deepEqual(at(5, -1.2), []); assert.deepEqual(at(20.1, 8), [], 'the edge of a yard'); assert.deepEqual(at(60, 3), [], 'under a hut on stilts');
+  assert.deepEqual([at(0, 30), at(10, 30), at(40, 30)], [[], [], []], 'a slab, a canopy, a crown'); assert.ok(at(20, 28.5).includes('thing') && at(30, 29.2).includes('thing'));
+  for (const c of W.hits(5, 0.4, 0, half)) assert.ok(c.nz < -0.9 && c.deep < 2, 'one comes out on the side of the street');
+  assert.ok(W.outlines(5, 0).some(([what, line]) => what === 'house' && line.length === 5));
 });
 
 // ------------------------------------------------------------------------------------------------ the whole island

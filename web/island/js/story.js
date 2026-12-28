@@ -168,6 +168,7 @@ export class Story {
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
     this.accident = new Accident(this);                   // what happens when something on wheels and they meet
     this.bodies = new Bodies(this);                       // nobody walks through anybody
+    if (new URLSearchParams(globalThis.location?.search || '').has('debug')) import('./overlay.js').then(({ Overlay }) => { this.overlay = new Overlay(this); });       // what one runs into, drawn
     this.manners = new Manners(this);                     // how those one does not know take what one does
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
@@ -1241,6 +1242,7 @@ export class Story {
     const errand = this.city.jobs.goal(), cab = this.city.hail.trip?.state === 'here' && this.city.hail.trip.m;
     if (errand) this.drawMarker(ctx, view, errand, SAFFRON);
     if (cab) this.drawMarker(ctx, view, cab, SAFFRON);
+    this.overlay?.paint(ctx, view);
     if (this.taking) { this.taking = false; this.develop(layer); }
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.small.draw(target); }

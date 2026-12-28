@@ -69,8 +69,8 @@ function local(mesh, x, z, ux, uz, front = 1) {
 }
 
 /// A house. `mesh` is seen from anywhere, the copies in `props` only from close by; `front` is the long side
-/// that faces the street.
-function baliHouse(mesh, props, b, info, rnd, front) {
+/// that faces the street, `paved(x, z)` whether a street is there.
+function baliHouse(mesh, props, b, info, rnd, front, paved) {
   const { ring, h, box } = b;
   const size = Math.abs(signedArea(ring));
   const pickOf = list => list[Math.floor(rnd() * list.length)];
@@ -150,7 +150,7 @@ function baliHouse(mesh, props, b, info, rnd, front) {
       put('base', u, plinth, wid / 2 - 0.16);
     }
     put('beam', 0, eave - 0.34, wid / 2 - 0.16, len - 0.2);
-    put('steps', 0, 0, wid / 2 + 0.15, 1, plinth);
+    if (!paved?.(...far.at(0, wid / 2 + 0.55))) put('steps', 0, 0, wid / 2 + 0.15, 1, plinth);       // a house right on the street has its steps inside
   }
   put('door', 0, plinth, face, 1, Math.min(2.15, eave - plinth - 0.35) / 2.15);
 
@@ -169,15 +169,17 @@ function baliFronts(roads) {
   for (const r of roads) {
     for (let i = 0; i + 1 < r.points.length; i++) {
       const a = r.points[i], b = r.points[i + 1];
-      lanes.add({ a, b }, Math.min(a[0], b[0]) - 30, Math.min(a[1], b[1]) - 30, Math.max(a[0], b[0]) + 30, Math.max(a[1], b[1]) + 30);
+      lanes.add({ a, b, half: ROAD_WIDTH[r.kind] / 2 || 0 }, Math.min(a[0], b[0]) - 30, Math.min(a[1], b[1]) - 30, Math.max(a[0], b[0]) + 30, Math.max(a[1], b[1]) + 30);
     }
   }
   const nearest = (x, z) => lanes.at(x, z).reduce((best, s) => Math.min(best, segmentDistance(x, z, s.a, s.b)), 60);
-  return ({ box }) => {
+  const front = ({ box }) => {
     if (!box) return 1;
     const { cx, cz, ux, uz, wid } = box, out = wid / 2 + 3;
     return nearest(cx - uz * out, cz + ux * out) <= nearest(cx + uz * out, cz - ux * out) ? 1 : -1;
   };
+  front.paved = (x, z) => lanes.at(x, z).some(s => segmentDistance(x, z, s.a, s.b) < s.half);
+  return front;
 }
 
 /// Whether a house stands within `d` metres of (x, z), d up to 30.

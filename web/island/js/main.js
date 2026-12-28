@@ -314,7 +314,7 @@ function eachRing(x, z, r, visit) {
       for (const i of grid.cells.get(cx * 100000 + cz) || []) {
         if (seen.has(i)) continue;
         seen.add(i);
-        visit(geo.pick.coords, geo.pick.starts[i], geo.pick.starts[i + 1]);
+        visit(geo.pick.coords, geo.pick.starts[i], geo.pick.starts[i + 1], i);
       }
     }
   }

@@ -88,6 +88,47 @@ function inRing(x, z, ring) {
   return inside;
 }
 
+/// The houses without those that shut a street. Outlines and centre lines come from different hands and do not always agree:
+/// where the houses leave no way through (`PASS` metres, or most of a narrower lane) between the two sides of a street, the
+/// smallest of those in it goes, then the next; and none stands on the crown of a real street (`CROWN` metres either side of its line). Temples, landmarks, the grounds of a large hotel and what stands on stilts stay,
+/// and a way may end inside a house.
+const PASS = 2.5, CROWN = 1.3, GROUNDS = 700;
+function offStreets({ buildings, roads }) {
+  const cells = new Map(), size = 16, key = (i, j) => i * 100003 + j, gone = new Set(), met = new Map(), boxes = [];
+  buildings.forEach((b, n) => {
+    const ring = b.rings[0]; if (!ring || ring.length < 3 || b.landmark || b.minH > 0 || !(b.h > 0)) return;
+    const area = Math.abs(signedArea(ring)); if (area > GROUNDS) return;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    boxes[n] = [x0, z0, x1, z1, area];       // known in every cell from which a street can touch it
+    for (let i = Math.floor((x0 - 7.5) / size); i <= Math.floor((x1 + 7.5) / size); i++) for (let j = Math.floor((z0 - 7.5) / size); j <= Math.floor((z1 + 7.5) / size); j++) { const k = key(i, j); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(n); }
+  });
+  for (const r of roads) for (const p of r.points) { const k = key(Math.round(p[0]), Math.round(p[1])); if (!met.has(k)) met.set(k, new Set()); met.get(k).add(r); }
+  const ends = (r, [x, z]) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of met.get(key(Math.round(x) + i, Math.round(z) + j)) || []) if (o !== r) return false; return true; };       // no other street has a point there
+  const NOBODY = [], about = (x, z, r) => { const l = cells.get(key(Math.floor(x / size), Math.floor(z / size))); return l ? l.filter(n => { const b = boxes[n]; return !gone.has(n) && x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r; }) : NOBODY; };
+  const at = (x, z, near = about(x, z, 0)) => near.filter(n => { const b = boxes[n]; return x > b[0] && x < b[2] && z > b[1] && z < b[3] && inRing(x, z, buildings[n].rings[0]); });
+  for (const r of roads) {
+    if (!(r.kind >= 0 && r.kind < 10)) continue;
+    const wide = ROAD_WIDTH[r.kind], need = Math.min(PASS, wide * 0.7), across = [], line = []; for (let u = -wide / 2 + 0.2; u <= wide / 2 - 0.19; u += (wide - 0.4) / Math.max(4, Math.ceil(wide / 0.4))) across.push(u);
+    const gap = across[1] - across[0];
+    for (let k = 0; k + 1 < r.points.length; k++) { const [ax, az] = r.points[k], [bx, bz] = r.points[k + 1], l = Math.hypot(bx - ax, bz - az); if (l < 0.01) continue; for (let d = 0; d < l; d += 1.2) line.push([ax + (bx - ax) * d / l, az + (bz - az) * d / l, -(bz - az) / l, (bx - ax) / l]); }
+    if (ends(r, r.points[0])) while (line.length && at(line[0][0], line[0][1]).length) line.shift();
+    if (ends(r, r.points.at(-1))) while (line.length && at(line.at(-1)[0], line.at(-1)[1]).length) line.pop();
+    for (const [x, z, nx, nz] of line) {
+      const near = about(x, z, wide / 2); if (!near.length) continue;
+      const inWay = across.map(u => at(x + nx * u, z + nz * u, near)); if (inWay.every(l => !l.length)) continue;
+      if (r.kind > 1) inWay.forEach((l, i) => { if (Math.abs(across[i]) < CROWN) l.forEach(n => gone.add(n)); });
+      for (;;) {
+        let best = 0, run = 0; for (const l of inWay) { run = l.some(n => !gone.has(n)) ? 0 : run + gap; best = Math.max(best, run); }
+        if (best >= need) break;
+        let least = null, small = Infinity; for (const l of inWay) for (const n of l) if (!gone.has(n) && boxes[n][4] < small) { small = boxes[n][4]; least = n; }
+        gone.add(least);
+      }
+    }
+  }
+  if (!gone.size) return buildings;
+  const kept = buildings.filter((b, n) => !gone.has(n)); kept.forEach((b, i) => { b.index = i; }); return kept;
+}
+
 function turn(a, b, c) {
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 }
@@ -1662,7 +1703,7 @@ function building(mesh, b, city, island) {
   const tropical = style === STYLE.balinese || style === STYLE.javanese ||
     (style === STYLE.colonial && city === BALI);
   if (tropical && island) {
-    baliHouse(mesh, island.props, b, info, rnd, island.front);
+    baliHouse(mesh, island.props, b, info, rnd, island.front, island.paved);
     return;
   }
   if (tropical) {
@@ -2843,8 +2884,9 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
   const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it
   if (over) { district.roads = district.roads.flatMap(r => ashore(r.points, over).map(points => ({ ...r, points }))); district.buildings = district.buildings.filter(b => b.landmark || !b.rings[0]?.length || !hanging(b.rings[0], over)); district.buildings.forEach((b, i) => { b.index = i; }); }
-  const all = district.buildings, town = walk && walk.plan?.length ? walk : null;
-  if (town) { rankStreets(district.roads, town.plan); variedHeights(all); }
+  const town = walk && walk.plan?.length ? walk : null; if (town) rankStreets(district.roads, town.plan);
+  if (walk) district.buildings = offStreets(district);
+  const all = district.buildings; if (town) variedHeights(all);
   const ground = groundFrom(district.terrain);
   if (walk && walk.land === 'scrub') district.greens = district.greens.filter(g => { if (g.kind !== 7) return true; const h = g.ring.map(p => ground(p[0], p[1])); return Math.max(...h) - Math.min(...h) < 0.6; });      // a pond on a slope is no water on dry ground
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxH: 0, maxGround: 0 };
@@ -2920,7 +2962,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     }
     if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, town.letters); if (open) rooms.push(open); }
     else if (b.far) farHouse(mesh, b);
-    else building(mesh, b, city, front && { props, front: front(b) });
+    else building(mesh, b, city, front && { props, front: front(b), paved: walk ? front.paved : null });
     if (kitChosen.has(b) && (!land || (b.key & 7) === 0)) populateRoofKit(kit, b, look, random(b.seed * 53 + (land ? b.key & 0xffff : b.index)));
     const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
       lit.find(p => Math.hypot(p.x - b.c[0], p.z - b.c[1]) < 130);
