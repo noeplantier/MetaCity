@@ -3675,3 +3675,14 @@ test('the land goes up and down: four towns have their relief, the country round
   const cover = kind => ({ size: 4, box: [0, 0, 1 / 100, 1 / 100], map: new Uint8Array(16).fill(kind) }), bare = kind => sown(null, { box: [0, 0, 1 / 100, 1 / 100], cover: cover(kind) })[0];
   assert.equal(bare(255), 0); assert.equal(bare(5), 0); assert.equal(bare(3), 51); assert.equal(bare(0), 0);
 });
+
+test('a field lies on the squares of the relief: whole, without a gap, in few triangles', () => {
+  const read = f => fs.readFileSync(inWeb(f), 'utf8'), box = vm.createContext({ module: { exports: {} }, console, performance }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js'), box);
+  const nx = 12, nz = 12, step = 16, heights = Float32Array.from({ length: nx * nz }, (_, k) => 6 + 3 * Math.sin(k % nx * 0.7) + 2 * Math.cos(Math.floor(k / nx) * 0.9)); box.land_ = { nx, nz, x0: -40, z0: -30, step, heights };
+  box.ring_ = [[-20, -11], [97, 3], [120, 88], [31, 71], [-9, 120]];
+  const { data, index } = vm.runInContext('(() => { const f = new Flat(groundFrom(land_), land_); f.polygon(ring_, G.FARM); return f; })()', box), at = i => [data[i * 6], data[i * 6 + 1], data[i * 6 + 2]];
+  let area = 0, worst = 0; const on = (x, z) => { const u = (x + 40) / step, v = (z + 30) / step, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, h = (a, b) => heights[(j + b) * nx + i + a]; return s > t ? h(0, 0) + (h(1, 0) - h(0, 0)) * s + (h(1, 1) - h(1, 0)) * t : h(0, 0) + (h(1, 1) - h(0, 1)) * s + (h(0, 1) - h(0, 0)) * t; };
+  for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => at(index[i + k])); area += Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2; const m = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3); worst = Math.max(worst, Math.abs(m[1] - on(m[0], m[2]))); }
+  let whole = 0; box.ring_.forEach(([x, z], i) => { const [p, q] = box.ring_[(i + 1) % box.ring_.length]; whole += (x * q - p * z) / 2; }); whole = Math.abs(whole);
+  assert.ok(Math.abs(area - whole) < whole * 0.001, `${area.toFixed(1)} m² of ${whole.toFixed(1)}`); assert.ok(worst < 0.2, `${worst.toFixed(3)} m off the land`); assert.ok(index.length / 3 < whole / 256 * 6, `${index.length / 3} triangles for ${(whole / 256).toFixed(0)} squares`);
+});

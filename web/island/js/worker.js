@@ -1900,6 +1900,37 @@ class Flat {
     return true;
   }
 
+  /// Cuts a triangle of a field along the squares of the relief and their diagonals (reliefGrid), so that it lies on them exactly. The fields
+  /// of Canggu, halved until they were short, came to 386 000 triangles that still left it by some centimetres; this way they are 112 000.
+  alongGrid(a, b, c, push) {
+    const { x0, z0, step } = this.terrain, near = v => Math.round(v * 1000) / 1000;
+    const keep = (shape, side) => {
+      const out = [];
+      for (let i = 0; i < shape.length; i++) {
+        const p = shape[i], q = shape[(i + 1) % shape.length], here = side(p), next = side(q);
+        if (here >= 0) out.push(p);
+        if (here > 0 && next < 0 || here < 0 && next > 0) { const t = here / (here - next); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+      }
+      return out;
+    };
+    const span = (shape, k) => { let lo = Infinity, hi = -Infinity; for (const p of shape) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return [Math.floor(lo + 1e-6), Math.ceil(hi - 1e-6)]; };
+    const whole = [a, b, c].map(p => [(p[0] - x0) / step, (p[1] - z0) / step]), [j0, j1] = span(whole, 1);
+    for (let j = j0; j < j1; j++) {
+      const row = keep(keep(whole, p => p[1] - j), p => j + 1 - p[1]); if (row.length < 3) continue;
+      const [i0, i1] = span(row, 0);
+      for (let i = i0; i < i1; i++) {
+        const square = keep(keep(row, p => p[0] - i), p => i + 1 - p[0]); if (square.length < 3) continue;
+        for (const way of [1, -1]) {
+          const piece = keep(square, p => (p[0] - i - p[1] + j) * way).map(p => [near(p[0] * step + x0), near(p[1] * step + z0)]);
+          for (let k = 2; k < piece.length; k++) {
+            const [p, q, r] = [piece[0], piece[k - 1], piece[k]];
+            if (Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) > 0.02) { push(p); push(q); push(r); }
+          }
+        }
+      }
+    }
+  }
+
   /// Where along a to b (0 to 1) a strip of this half-width has to bend to follow the ground: a
   /// piece is cut only where its edges would otherwise leave the ground by more than FOLLOW, and
   /// never shorter than 7 m.
@@ -1991,7 +2022,8 @@ class Flat {
       }
       for (const p of [a, b, c]) this.index.push(corner(p));
     };
-    for (let i = 0; i < triangles.length; i += 3) split(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
+    const over = kind >= G.PARK && kind <= G.ALLOTMENT && !this.terrain.fine;
+    for (let i = 0; i < triangles.length; i += 3) (over ? (a, b, c) => this.alongGrid(a, b, c, p => this.index.push(corner(p))) : split)(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
   }
 
   /// A painted crossing: bars of 62 cm every 1.20 m across a road, u across it and v along. Each bar is a shape of its own, for the ground's

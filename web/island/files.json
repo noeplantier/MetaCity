@@ -204,7 +204,7 @@
 "js/props3d.js": "36c5ee37638a",
 "js/quarters.js": "b0a67ea31d74",
 "js/refine.js": "ebaa1c7cdd9a",
-"js/renderer.js": "5e33b978c8d3",
+"js/renderer.js": "9b9bba40a0f5",
 "js/ridekit.js": "c2d2f1a8348d",
 "js/riders.js": "444641f6d4f0",
 "js/rides.js": "457dabcc3b35",
@@ -257,7 +257,7 @@
 "js/wellbeing.js": "180155184ba4",
 "js/wheels.js": "2dcbc39eebfe",
 "js/wild.js": "97b6f0af9f1b",
-"js/worker.js": "12ff87d49781",
+"js/worker.js": "8588b73d1541",
 "manifest.webmanifest": "731d2b1c378a"
 },
 "asked": {

@@ -1516,6 +1516,7 @@ vec3 lampground(vec3 p, vec3 R, out float shine) {
 void main() {
   vec2 p = vWorld.xz;
   vec2 wp = fwidth(p), wuv = fwidth(vUV);
+  vec2 dx = dFdx(p), dy = dFdy(p);                    // here and not further down: once the dots of a river have gone their own way those beside them have no neighbours to compare with
   vec3 lie_ = cross(dFdx(vWorld), dFdy(vWorld)); float climb = length(lie_.xz) / max(abs(lie_.y), 1e-6), storey = vWorld.y / 0.45 + 0.217, storeyWide = fwidth(storey);       // how steep the land is here, and its height in steps of a terrace
   float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0), fine = far < 1.0 ? mix(noise(p * 0.9), 0.5, far) : 0.5, broad = noise(p * 0.045);
   vec4 info = texture(uInfo, (p - uBox.xy) * uBox.zw);
@@ -1538,12 +1539,16 @@ void main() {
       info.g = info.b + (out_ > -19.0 ? (uReef.x > 0.0 ? 0.04 : 0.15) * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07); else info.g = info.b; }
   }
   bool surface = laid == 19 || (laid >= 1 && laid <= 9);
-  if (uWetMode != 0 && surface && info.g > 0.5) {
+  float brink = clamp(fwidth(info.g) * 0.75, 0.0005, 0.2); vec4 river = vec4(0.0);       // the edge of the water is as soft as a dot is wide, not a staircase
+  if (uWetMode != 0 && surface && info.g > 0.5 - brink) {
     bool stream = uWetMode == 3 && uStyle > 0.5 && out_ < -12.0;       // where the land has a relief the sea is drawn apart, and a river lies on the ground of its own bed
     if ((stream || uWetMode == 2) && uStyle > 0.5 && out_ < -12.0) {   // a river: across it, 2 m on, a direction that does not jump from pixel to pixel
       riverAcross = vec2(texture(uInfo, (p + vec2(2.0, 0.0) - uBox.xy) * uBox.zw).b, texture(uInfo, (p + vec2(0.0, 2.0) - uBox.xy) * uBox.zw).b) - info.b;
     }
-    if (stream || uWetMode == 2) { outColor = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), 1.0); return; }
+    if (stream || uWetMode == 2) {
+      river = vec4(finish(water(vWorld, uStyle > 0.5 ? clamp(info.g, 0.0, 1.0) : offShore(info.b, uBox, p), sunShadow(vWorld, vec3(0.0, 1.0, 0.0))), vWorld), smoothstep(0.5 - brink, 0.5 + brink, info.g));
+      if (river.a > 0.995) { outColor = vec4(river.rgb, 1.0); return; }
+    }
   }
   vec3 albedo;
   float mirror = 0.0, crop = 0.0;                    // crop: how much of this is a rice field
@@ -1734,7 +1739,6 @@ void main() {
   }
 
   if (uPaint > 0.5 && kind != 20 && kind != 21) {  // the painted pictures, and what lies about on them
-    vec2 dx = dFdx(p), dy = dFdy(p);
     mat2 askew = mat2(0.8, 0.6, -0.6, 0.8);           // turned, so no blade or leaf lines up with the streets
     vec2 a = askew * p, ax = askew * dx, ay = askew * dy;
     float closeUp = 1.0 - smoothstep(30.0, 90.0, length(vWorld - uEye));
@@ -1866,8 +1870,7 @@ void main() {
     }
   }
 
-  vec3 gN = cross(dFdx(vWorld), dFdy(vWorld));
-  vec3 N = dot(gN, gN) > 1e-8 ? normalize(gN) : vec3(0.0, 1.0, 0.0);    // the slope of the hill; straight up on flat ground
+  vec3 N = dot(lie_, lie_) > 1e-8 ? normalize(lie_) : vec3(0.0, 1.0, 0.0);    // the slope of the hill; straight up on flat ground
   if (N.y < 0.0) N = -N;
   float steep = surface || laid == 0 ? smoothstep(0.45, 0.85, length(N.xz) / max(N.y, 0.05)) : 0.0;
   if (steep > 0.0) {                                  // too steep to hold soil: bare layered rock
@@ -1917,7 +1920,7 @@ void main() {
     if (swept.x > 0.0) col = mix(col, openWater(vWorld, shade, 0.0, 0.0), swept.x);
     if (swept.y > 0.0) col = mix(col, foamLight(shade), min(swept.y, 0.92));
   }
-  outColor = vec4(finish(col, vWorld), 1.0);
+  outColor = vec4(mix(finish(col, vWorld), river.rgb, river.a), 1.0);
 }`;
 
 const WATER_FS = COMMON + WATERLIB + WETLIB + `
@@ -3042,10 +3045,15 @@ export class Renderer {
     const tiles = [];
     for (let first = 0; first < nz - 1;) {
       const count = Math.min(rows, nz - first);
+      const bands = [];                                 // of sixteen rows, with how low and how high the land goes there: only those in view are drawn
+      for (let r = 0; r < count - 1; r += 16) {
+        const to = Math.min(count - 1, r + 16); let low = Infinity, high = -Infinity;
+        for (let k = (first + r) * nx; k < (first + to + 1) * nx; k++) { const h = heights[k]; if (h < low) low = h; if (h > high) high = h; }
+        bands.push({ from: r, to, min: [grid[2], low * 0.1 - 0.5, grid[3] + (first + r) * grid[4]], max: [grid[2] + (nx - 1) * grid[4], high * 0.1 + 0.5, grid[3] + (first + to) * grid[4]] });
+      }
       tiles.push({
-        row: first,
+        row: first, bands,
         count: (count - 1) * (nx * 2 + 2) - 2,
-        triangles: (count - 1) * (nx - 1) * 2,
         vao: this.array(() => {
           gl.bindBuffer(gl.ARRAY_BUFFER, heightBuffer);
           gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 1, gl.SHORT, false, 0, first * nx * 2);
@@ -4054,6 +4062,7 @@ export class Renderer {
       }
     };
 
+    const planes = frame.planes || frustum(frame.viewProj);
     // the sky first; then the ground, its layers painted in order
     gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
     const painting = this.evening || this.goldenHour;
@@ -4078,9 +4087,14 @@ export class Renderer {
       for (const tile of scene.relief.tiles) {
         gl.bindVertexArray(tile.vao);
         gl.uniform1f(relief.at('uRow'), tile.row);
-        gl.drawElements(gl.TRIANGLE_STRIP, tile.count, gl.UNSIGNED_SHORT, 0);
-        this.stats.draws++;
-        this.stats.tris += tile.triangles;
+        const seen = tile.bands.filter(b => visible(planes, b.min, b.max)), per = scene.relief.start[3] * 2 + 2;
+        for (let i = 0, j; i < seen.length; i = j) {
+          for (j = i + 1; j < seen.length && seen[j].from === seen[j - 1].to;) j++;
+          const rows = seen[j - 1].to - seen[i].from;
+          gl.drawElements(gl.TRIANGLE_STRIP, rows * per - 2, gl.UNSIGNED_SHORT, seen[i].from * per * 2);
+          this.stats.draws++;
+          this.stats.tris += rows * (per - 4);
+        }
       }
       if (scene.closer) { this.use('ground', frame); gl.bindVertexArray(scene.closer.vao); drawEls(scene.closer.count); }
       this.use('ground', frame);                          // the far distance, only where no hill has been drawn: under them it cost as much as they do
@@ -4104,7 +4118,6 @@ export class Renderer {
     }
 
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
-    const planes = frame.planes || frustum(frame.viewProj);
     if (this.wild) {                                      // the story's trees near by, first: they hide a good part of the houses
       this.wild.follow(frame.eye[0], frame.eye[2]);
       this.wild.draw(this, { ...frame, planes });
