@@ -6,7 +6,7 @@
 // A vehicle that comes at somebody makes them step aside; when it is too fast for that, it hits them, and they stumble or
 // go down the way they were pushed (impact.js, falls.js), then get up again.
 
-import { MASS, closing, fallsClear, lasts, sweep, thrown, weigh } from './impact.js';
+import { MASS, SLIDE, closing, eases, fallsClear, lasts, sweep, thrown, weigh } from './impact.js';
 import { fallen, stumble } from './falls.js';
 
 export const GIRTH = { person: 0.27, dog: 0.22, monkey: 0.17, cat: 0.14, chicken: 0.12 };      // metres: the radius of a capsule
@@ -139,23 +139,23 @@ export class Bodies {
 
   /// It reaches them: pushed out of it, and down when it was fast.
   struck(b, box, hit, v) {
-    const st = this.story, vx = box.hx * v, vz = box.hz * v, speed = closing(vx, vz, 0, 0, hit.nx, hit.nz); if (b.o?.down) return { level: 0, down: true };
+    const st = this.story, vx = box.hx * v, vz = box.hz * v, speed = closing(vx, vz, 0, 0, hit.nx, hit.nz); if (b.o?.down) return speed > 0 ? { level: 0, down: true, part: hit.t } : { level: 0, speed };          // one may back away from them
     if (b.a) { this.nudge(b, hit.nx * (hit.deep + 0.05), hit.nz * (hit.deep + 0.05)); b.a.fled = 1.4; b.a.goal = null; return null; }          // an animal is quicker than any wheel
     this.shove(b, hit.nx * (hit.deep + 0.04), hit.nz * (hit.deep + 0.04));
     const blow = weigh('foot', speed, MASS.foot, box.m || MASS.scooter), kind = b.actor.npc?.real || b.held; if (!blow.level) return { level: 0, speed };
     const level = kind ? 1 : blow.level, px = vx + hit.nx * speed * 0.6, pz = vz + hit.nz * speed * 0.6, l = Math.hypot(px, pz) || 1, far = thrown({ ...blow, level });
     const way = fallsClear(b.actor.heading || 0, px / l, pz / l, (x, z) => st.open(b.x + x, b.z + z));
-    b.o.down = { since: st.now, level, long: level > 1 ? lasts(level) : 720, way: way.way, side: way.side, sx: px / l * far * 2.6, sz: pz / l * far * 2.6, left: 0.77 }; b.o.leap = null; b.w = 0; this.hits++;
+    b.o.down = { since: st.now, level, long: level > 1 ? lasts(level) : 720, way: way.way, side: way.side, sx: px / l * far * 2.6, sz: pz / l * far * 2.6, left: SLIDE }; b.o.leap = null; b.w = 0; this.hits++;
     const p = st.stage?.company?.met?.get(b.id); if (p) p.stops = st.now + b.o.down.long; if (b.actor.npc?.life) b.actor.npc.life.hold = b.o.down.long / 1000;
     const words = HURT[level]; this.said = { b, text: words[this.count++ % words.length], from: st.now + (level > 1 ? 900 : 60), until: st.now + (level > 1 ? 5200 : 2600) };
     st.sound?.play?.('thud', 0, level > 1 ? 1 : 0.5); if (level > 1) st.lives?.stir?.('crash', b.x, b.z);
-    return { level, speed, nx: -hit.nx, nz: -hit.nz, down: level > 1, who: b };
+    return { level, speed, nx: -hit.nx, nz: -hit.nz, down: level > 1, who: b, part: hit.t };
   }
 
   /// Somebody on the ground, or caught off balance: they slide to a stop, lie there, get up.
   lie(b, dt) {
     const { o } = b, d = o.down, t = this.story.now - d.since;
-    if (d.left > 0) { const k = Math.max(0, d.left / 0.77); d.left -= dt; this.shove(b, d.sx * k * dt, d.sz * k * dt); }
+    if (d.left > 0) { const k = eases(d.left, dt); d.left -= dt; this.shove(b, d.sx * k, d.sz * k); }
     b.actor.x = b.x; b.actor.z = b.z;
     if (t >= d.long) { o.down = null; return; }
     const { p, pitch, roll } = d.level > 1 ? fallen(d, t) : stumble(d, t / d.long);
