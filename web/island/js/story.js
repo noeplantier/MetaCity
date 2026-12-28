@@ -27,6 +27,7 @@ import { Folk } from './folk.js';
 import { Together } from './together.js';
 import { Accident } from './accident.js';
 import { Manners } from './manners.js';
+import { Minds } from './minds.js';
 import { Mingle } from './mingle.js';
 import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
@@ -176,6 +177,7 @@ export class Story {
     this.watch = new Watch(this);                         // the five kulkul
     this.wardrobe = new Wardrobe(this);                   // who is played, and in what
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));      // what people think of the visitor
+    this.inner = new Minds(this);                         // what goes on in their heads
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
     this.accident = new Accident(this);                   // what happens when something on wheels and they meet
@@ -321,7 +323,7 @@ export class Story {
     if (from?.ride && this.drive.riding) { Object.assign(this.drive.riding.m, from.ride.m); this.drive.first = from.ride.first; }
     if (from) cam.yaw = from.yaw;
     if (!this.drive.riding) { this.drive.dash(); this.loosen(); }
-    this.bonds.moved(place(this.town)); this.folk.minds.clear(); this.folk.greeted.clear();
+    this.bonds.moved(place(this.town)); this.inner.reset(); this.folk.minds.clear(); this.folk.greeted.clear();
     this.bazaar.moved(); this.city.moved(); this.crew?.moved();
     this.atlas.moved(next.chart);
     this.sound.change(this.town.ambiance.sound);
@@ -506,7 +508,7 @@ export class Story {
     this.body.reset();
     this.play.reset();
     this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
-    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town)); this.minds();
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town)); this.minds(); this.inner.reset();
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
     this.atlas.pin = null;
@@ -670,7 +672,7 @@ export class Story {
   step(dt, now) {
     this.dt = dt;
     this.now = now;
-    const padded = this.pad.step(dt), go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
+    this.inner.step(dt); const padded = this.pad.step(dt), go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
     this.pickup.step();
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
@@ -709,7 +711,7 @@ export class Story {
 
   /// What one does to people does not stop with them: the street hears of it (uproar.js), and words of regret count.
   minds() {
-    this.bonds.told = (id, deed) => { if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
+    this.bonds.told = (id, deed) => { this.inner.told(id, deed); if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
   }
 
   /// Whoever one speaks, dances or fights with: they stay where they are.
@@ -1134,7 +1136,8 @@ export class Story {
   interactWith(n) {
     if (n.life?.carries && n.life.brings) { n.life.say('One second, my hands are full.', this.now); return; }       // they are bringing somebody their plate
     this.waveUntil = this.now + 1400;
-    const c = this.folk.scene(n), d = this.dialogue(n, c);
+    const c = this.folk.scene(n), shut = this.folk.shuts(n, c); if (shut) { this.render(n, shut); return; }
+    const d = this.dialogue(n, c);
     this.folk.meet(c);
     this.render(n, d);
   }
@@ -1148,7 +1151,7 @@ export class Story {
       return { text: o.ask, choices: [{ ...o.yes, advance: true }, { ...o.no }] };
     }
     if (done) this.thanked.add(done.id);
-    const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : c.known || c.heard ? this.folk.hello(c) : npc.talk.text;
+    const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : this.folk.kindness(npc, c)?.text || (c.known || c.heard ? this.folk.hello(c) : npc.talk.text);
     return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), this.folk.way(npc)] };
   }
 

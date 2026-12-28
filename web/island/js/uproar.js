@@ -20,6 +20,7 @@ const SAYS = {
   fast: { first: ['Woi! Pelan-pelan! There are kids here!', 'Slow down! This is not a racetrack!', 'Hati-hati! Are you crazy?'], more: ['Every day it’s the same with these scooters!', 'One day you’ll kill somebody!'] },
   crash: { first: ['Astaga! Look what you did!', 'Hey! Somebody owns that, you know!', 'You’ve wrecked it! Completely wrecked it!'], more: ['You think that repairs itself?', 'Do you know how many months I worked for that?', 'You’re not going anywhere before we’ve talked.', 'At least say something!'] },
   strike: { first: ['You hit them! I saw you! Everybody saw you!', 'Stop! What is the matter with you?', 'Enough! Stop it, now!'], more: ['We don’t do that here. We don’t do that!', 'You should be ashamed of yourself.', 'Go home. Go home and think about what you did.', 'Shame on you! In the middle of the street!'] },
+  pest: { first: ['There! This one! I have asked, and I have asked, and I have asked!', 'Four times I said no. Is there another word for it where you come from?', 'I only wanted to be left in peace. Is that so difficult?'], more: ['Go on, tell them why you wouldn’t stop!', 'A person’s time is not a public bench.', 'I’m not angry. I’m finished.'] },
   rude: { first: ['What did you just say to me?', 'Excuse me? Say that again!', 'I was being polite with you!'], more: ['Nobody talks to me like that. Nobody.', 'You owe me an apology.'] },
 };
 /// Those who only saw it.

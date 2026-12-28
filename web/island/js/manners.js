@@ -5,6 +5,7 @@
 // about; those who live here remember longer (bonds.js), and have their own ways of taking things (lives.js).
 
 import { own } from './counterpart.js';
+import { SIGNS } from './minds.js';
 import { claps } from './song.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), bend = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -21,7 +22,7 @@ const SAYS = {
   saw: ['Aduh! They’re fighting!', 'Hey! Stop it, come on!', 'Help! Somebody come!', 'This world has gone mad…'],
 };
 /// What a feeling is called, beside their name.
-export const FEELINGS = { cross: 'angry', upset: 'on edge', afraid: 'wary', moved: 'charmed', glad: 'in a good mood', bright: 'in a very good mood', low: 'not having the best day' };
+export const FEELINGS = { shut: 'not talking to you', fears: 'afraid of you', hunger: 'hungry', thirst: 'thirsty', tired: 'tired', heat: 'too hot', tense: 'wound up', serene: 'at peace', cross: 'angry', upset: 'on edge', afraid: 'wary', moved: 'charmed', glad: 'in a good mood', bright: 'in a very good mood', low: 'not having the best day' };
 
 /// How a push is taken: `heat`: how much they have had already, `run`: whether one was running, `hot`, `shy`: what they are
 /// like. Returns { heat, mood, pose, says, long }.
@@ -71,7 +72,7 @@ export class Manners {
       const [bx, bz] = m.back; if (bx || bz) { const k = Math.min(1, dt * 7), x = p.at.x + bx * k, z = p.at.z + bz * k; if (st.open(x, z)) { p.at.x = x; p.at.z = z; } m.back = Math.hypot(bx, bz) < 0.02 ? [0, 0] : [bx * (1 - k), bz * (1 - k)]; }
       if (d > 7 || p.key === held || p.more?.seat || p.done === 'gone' || st.talking || st.together?.busy || st.drunk?.down) { m.wait = 0; continue; }
       const towards = d > 0.05 ? (ax * dx + az * dz) / d : 0;
-      if (m.pose && this.still(p)) p.at.heading += clamp(bend(Math.atan2(-ax, az) - p.at.heading), -7 * dt, 7 * dt);
+      if (m.pose && !SIGNS.has(m.pose) && this.still(p)) p.at.heading += clamp(bend(Math.atan2(-ax, az) - p.at.heading), -7 * dt, 7 * dt);
       if (t < m.cool) continue;
       if (m.mood === 'afraid' && d < 2.6 && (run > 0.3 && towards > 0.6 || d < 1.5)) { this.react(p, m, { mood: 'afraid', pose: this.still(p) ? 'plead' : null, says: 'fear', long: 2.2 }); this.recoil(p, m, s.x, s.z, 0.7); continue; }
       if (d < (run > RUNS ? TOUCH + 0.25 : TOUCH) && run > 0.35 && towards > 0.62) {
@@ -86,7 +87,7 @@ export class Manners {
   /// What it does to the way they are drawn: laid over what they were doing.
   over(p) {
     const m = this.minds.get(p.key); if (!m) return null; const t = this.now, you = this.story.s, near = Math.hypot(p.at.x - you.x, p.at.z - you.z) < 9;
-    if (m.pose && t < m.ends) return { state: m.pose, phase: t - m.since, pace: 1, gaze: you, smile: 0, hold: null };
+    if (m.pose && t < m.ends) return p.state === 'walk' && SIGNS.has(m.pose) ? null : { state: m.pose, phase: t - m.since, pace: 1, gaze: SIGNS.has(m.pose) ? null : you, smile: 0, hold: null };
     return m.mood && near ? { gaze: you, smile: m.mood === 'moved' ? 0.7 : 0 } : null;
   }
 
@@ -107,7 +108,9 @@ export class Manners {
   /// How somebody feels at this moment, in a few words; '' when there is nothing to say of it.
   feeling(who, key) {
     const m = this.minds.get(key); if (m?.mood && this.now < m.till) return FEELINGS[m.mood];
+    const { inner } = this.story, mind = who.live?.mind || inner?.all.get(who.id); if (mind?.shut > inner?.clock) return FEELINGS.shut; if (inner?.tie(who.id).fear > 34) return FEELINGS.fears;
     const regard = this.story.bonds?.regard(who.id) ?? 0; if (regard < -25) return FEELINGS[own(who.id, 22) > 0.5 ? 'afraid' : 'cross'];
-    const mood = who.live?.mood; return mood === undefined ? '' : mood > 0.6 ? FEELINGS.bright : mood > 0.3 ? FEELINGS.glad : mood < -0.35 ? FEELINGS.low : '';
+    if (!mind) return ''; const lack = mind.lack?.[0]; if (lack) return FEELINGS[lack];
+    return { glow: mind.v > 0.6 ? FEELINGS.bright : FEELINGS.glad, serene: FEELINGS.serene, tense: FEELINGS.tense, low: FEELINGS.low, even: '' }[mind.mood];
   }
 }

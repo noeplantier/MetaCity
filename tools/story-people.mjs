@@ -90,6 +90,15 @@ export async function people(root, check) {
     check('street: they cost next to nothing', await R(`(() => { const s = __story, L = s.streetlife, t = performance.now(); for (let i = 0; i < 300; i++) L.step(1 / 60, s.now, [s.s.x, s.s.z]); return (performance.now() - t) / 300; })()`) < 0.5);
     check('street: dogs lie about in the town, none of them on the carriageway', await R(`(() => { const s = __story, p = s.fauna.pack; return p.length > 15 && p.filter(d => d.placed).every(d => !['sleep', 'lie'].includes(d.act) || !(s.kerb(d.x, d.z) > 0)); })()`), await R(`(() => { const s = __story; return s.fauna.pack.length + ' dogs ' + JSON.stringify(s.fauna.pack.filter(d => d.placed && s.kerb(d.x, d.z) > 0).map(d => [d.act, +s.kerb(d.x, d.z).toFixed(2), +d.x.toFixed(1), +d.z.toFixed(1)])); })()`));
 
+    // ---- what goes on in their heads (minds.js)
+    const heads = await R(`JSON.stringify((() => { const s = __story, I = s.inner, P = s.lives.people, far = P.filter(p => Math.hypot(p.b.x - s.s.x, p.b.z - s.s.z) > 40).length; return { fine: I.fine, all: I.all.size, far, of: P.every(p => p.mind && I.all.get(p.id) === p.mind) }; })())`).then(JSON.parse);
+    check('minds: everyone has one; only those within forty metres are thought through', heads.of && heads.far > 10 && heads.fine < heads.all, JSON.stringify(heads));
+    check('minds: they cost next to nothing', await R(`(() => { const s = __story, t = performance.now(); for (let i = 0; i < 400; i++) s.inner.step(0.25); return (performance.now() - t) / 400; })()`) < 0.6);
+    await R(`(() => { const s = __story, p = s.lives.find('made'); s.close(); Object.assign(p.mind, { v: -0.6, a: 0.1, strain: 0, rung: 0, shut: 0 }); })()`); await meet('made'); const low = await write('How are you feeling?'), plan = await write('What are you working towards?'), day = await write('What is your day like?');
+    check('minds: how they feel, what they work towards and what their day is like are theirs to tell', low.length > 12 && plan.length > 40 && day.length > 40 && new Set([low, plan, day]).size === 3, `${low} / ${plan} / ${day}`);
+    check('minds: and one can lend a hand with it', await R(`[...document.querySelectorAll('#story-talk-choices button')].some(b => b.textContent === 'Tell them they’ll get there' || __story.inner.of('made').project.hand && b.textContent.startsWith(__story.inner.of('made').project.hand))`));
+    const signs = await R(`JSON.stringify((() => { const s = __story, p = s.lives.find('made'); s.close(); s.inner.shows(p.mind, 'yawn', p, null); Object.assign(p, { mode: 'do', act: 'watch', until: 1e9, talk: null, says: null }); return [s.lives.pose(p, s.lives.now, false)?.state, p.mind.sign?.what || p.mind.sign]; })())`).then(JSON.parse); check('minds: a yawn is seen on them', signs[0] === 'yawn', JSON.stringify(signs));
+
     // ---- kept, and gone
     await R('__story.save()'); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.lives', 60000);
     check('people: they remember after a reload', await R(`__story.s.social.me.name === 'Noé' && __story.bonds.of('nyoman').met`));

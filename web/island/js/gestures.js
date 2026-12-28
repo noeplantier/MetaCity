@@ -90,7 +90,7 @@ const sunk = q => 0.4 * (1 - Math.cos(1.9 * q)) + 0.42 * (1 - Math.cos(0.4 * q))
 export function bow(away, up, q = 0) { let l = 0.1; while (l < 1.05 && Math.hypot(1.02 + 0.36 * Math.cos(l) - up - sunk(q), away - 0.36 * Math.sin(l)) > 0.585) l += 0.03; return l; }
 /// A glass is brought in one hand, a plate in both.
 export const single = a => !!a?.hold && !a.wide && !/plate|food/.test(a.hold);
-export const GESTURES = new Set(['touch', 'cue', 'hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer', 'scold', 'crossed', 'hips', 'fist', 'waveoff']);
+export const GESTURES = new Set(['touch', 'cue', 'hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer', 'scold', 'crossed', 'hips', 'fist', 'waveoff', 'halt', 'sigh', 'yawn', 'mop', 'fan', 'rub', 'throat']);
 /// How often hands meet that clap, a second; and how far apart they are, 0 to 1, `s` seconds after the first.
 export const applause = s => Math.abs(Math.sin(Math.PI * 2.15 * s)) ** 0.75;
 
@@ -166,6 +166,20 @@ export function gesture(p, state, s, t, a = null) {
     const on = ease(0, 0.35, s); set(p, 'l', between(ARMS.rest, HIP, on)); set(p, 'r', between(ARMS.rest, HIP, on)); p.lean = 0.07 * on; p.nod = -0.05 * on + 0.03 * sin(t * 1.9); p.turn = 0.12 * sin(s * 3.2) * ease(0.2, 0.7, sin(s * 0.8)); p.side = 0.04 * sin(t * 0.5);
   } else if (state === 'waveoff') {                                   // a hand thrown at one: go on, off with you
     const f = ease(0, 0.22, s) - ease(0.75, 1.3, s), over = ease(0.22, 0.45, s); set(p, 'r', between(ARMS.rest, between([1.2, 0.2, 1.6, 0.5, 0.6, -0.4], [1.0, 0.75, 0.25, -0.2, 0.9, 0.5], over), f)); p.turn = 0.35 * f; p.nod = -0.1 * f; p.twist = 0.2 * f;
+  } else if (state === 'halt') {                                      // a flat palm between two people: that is near enough
+    const f = ease(0, 0.28, s) - ease(1.9, 2.4, s), beat = 0.05 * sin(s * 6.3) * ease(0.3, 0.6, s); set(p, 'r', between(ARMS.rest, ARMS.push, f)); p.ar += beat; set(p, 'l', between(ARMS.rest, ARMS.folded, f)); p.lean = -0.05 * f; p.nod = 0.03 * f; p.turn = 0.07 * sin(s * 4.2) * f;
+  } else if (state === 'sigh') {                                      // the shoulders come up with the breath, and drop with it; the head goes to one side
+    const in_ = ease(0, 0.8, s) - ease(0.95, 1.5, s), out = ease(0.95, 1.5, s) - ease(1.9, 2.4, s); set(p, 'r', ARMS.rest); set(p, 'l', ARMS.rest); p.el += 0.16 * in_; p.er += 0.16 * in_; p.al -= 0.1 * in_; p.ar -= 0.1 * in_; p.lean = -0.07 * in_ + 0.07 * out; p.nod = -0.17 * in_ + 0.2 * out; p.turn = 0.16 * out; p.ol += 0.07 * in_; p.or += 0.07 * in_;
+  } else if (state === 'yawn') {                                      // the back of a hand before the mouth, the chest full, the other arm a little way out
+    const f = ease(0, 0.6, s) - ease(2.3, 3, s), full = ease(0.5, 1.4, s) - ease(1.8, 2.5, s); set(p, 'r', between(ARMS.rest, ARMS.mouth, f)); set(p, 'l', between(ARMS.rest, [0.25, 0.5, 0.7, -0.3, 0.3, 0], 0.55 * full)); p.nod = 0.05 * f - 0.24 * full; p.lean = -0.09 * full; p.side = 0.05 * full;
+  } else if (state === 'mop') {                                       // a wrist across the brow, from one side to the other, then shaken off
+    const f = ease(0, 0.45, s) - ease(1.5, 2, s), over = ease(0.55, 1.35, s), off = ease(1.8, 2, s) - ease(2.35, 2.6, s); set(p, 'r', between(ARMS.rest, between([1.05, 0.34, 2.3, 0.75, 1.2, -0.2], [1.05, 0.1, 2.05, 0.1, 1.2, -0.2], over), f)); p.er += 0.4 * off; p.or += 0.14 * off + 0.03 * sin(s * 30) * off; p.nod = 0.12 * f; p.turn = 0.12 * f - 0.24 * over * f; p.lean = 0.02;
+  } else if (state === 'fan') {                                       // a hand that makes its own wind
+    const f = ease(0, 0.4, s) - ease(3, 3.5, s); set(p, 'r', between(ARMS.rest, [0.62, 0.36, 2.05, 0.25, 0.5, 0.1], f)); p.hr += 0.5 * sin(s * 15) * f; p.wr += 0.18 * sin(s * 15) * f; p.nod = -0.1 * f; p.turn = -0.12 * f; p.lean = -0.03 * f; p.side = 0.04 * f;
+  } else if (state === 'rub') {                                       // a hand goes round on the belly, the eyes look for a kitchen
+    const f = ease(0, 0.4, s) - ease(1.9, 2.3, s); set(p, 'r', between(ARMS.rest, ARMS.belly, f)); p.ar += 0.05 * sin(s * 6.4) * f; p.br += 0.12 * Math.cos(s * 6.4) * f; p.nod = 0.13 * f; p.turn = 0.2 * sin(s * 1.6) * f; p.lean = 0.04 * f;
+  } else if (state === 'throat') {                                    // two fingers at the throat, and a swallow
+    const f = ease(0, 0.4, s) - ease(1.7, 2.1, s); set(p, 'r', between(ARMS.rest, between(ARMS.cup, ARMS.mouth, 0.5), f)); p.nod = -0.12 * f + 0.1 * (ease(0.9, 1.1, s) - ease(1.2, 1.4, s)); p.lean = -0.02 * f;
   } else if (state === 'touch') {                                     // a hand goes to a thing (`at`), wherever it is, stays on it, and comes back after `last` seconds
     const last = a?.last ?? 1e9, f = ease(0, 0.5, s) - ease(last - 0.5, last, s), up = a?.up ?? 1, d = a?.at ? far(a.at) : 0.5, low = up < 0.66, q = low ? depth(up) * 0.92 : 0, r = a?.left ? 'l' : 'r', o = a?.left ? 'r' : 'l';
     p.lean = (low ? Math.max(0.22 + q * 0.62, bow(d, up, q)) : Math.min(0.75, bow(d + 0.04, up) - 0.1)) * f; set(p, r, between(ARMS.rest, low ? ARMS.down : ARMS.reach, f)); if (a?.both) set(p, o, between(ARMS.rest, low ? ARMS.down : ARMS.reach, f)); else if (low) { p['a' + o] = 0.75 * f; p['e' + o] = 0.2 + 0.7 * f; }

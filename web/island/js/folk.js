@@ -3,6 +3,7 @@
 // know (who, where, doing what, how things stand between them, what is told in town) and hands it to the engine that
 // finds the words. That engine is parley.js; `folk.engine` may be given another one that answers the same way.
 import { LABELS } from './activities.js';
+import { ACTS } from './lives.js';
 import { BANDS, band } from './bonds.js';
 import { LOCAL, ideas, opening } from './parley.js';
 import { soulOf } from './souls.js';
@@ -124,13 +125,15 @@ export class Folk {
   scene(p) {
     const st = this.story, { town } = st, who = this.person(p), { live, soul, id } = who, bonds = st.bonds, b = bonds?.known(id) ? bonds.of(id) : null, seen = live && st.lives.whereabouts(live), q = st.quest?.();
     if (!this.minds.has(id)) this.minds.set(id, {});
+    const { inner } = st;
     const friend = live && Object.keys(soul.ties || {}).map(k => st.lives.find(k)).filter(f => f && f !== live).sort(() => this.dice() - 0.5)[0], about = friend && st.lives.whereabouts(friend);
     const told = bonds?.s.me.name && !b?.told && Object.keys(soul.ties || {}).find(k => bonds.known(k) && bonds.of(k).told);
     return {
       id, soul, names: this.names(), known: !!b && b.n > 0, named: this.named(who), me: b?.told ? bonds.s.me : {}, sky: st.hour || st.sky || 'day', doing: seen?.me || (who.npc?.routine?.work ? 'Working, as you can see' : soul.does || 'Nothing special, watching people go by'),
       with: live?.talk ? st.lives.other(live).soul.name : null, regard: bonds?.regard(id) ?? 0, rep: bonds?.s.rep ?? 0, level: band(b?.t ?? 0), rumour: bonds?.rumour() || null, recent: bonds?.recent(id) || null, feels: st.manners?.minds.get(p.key || id)?.mood || null, sang: !!st.together?.song?.lately, tipsy: st.drunk?.b || 0, hurt: (st.drunk?.s?.hurt || 0) > 20, mood: live?.mood ?? 0.2, old: this.aged(p), prays: live?.act === 'pray', hunger: live?.hunger ?? 0.3,
-      busy: soul.temper.busy > 0.55, dice: this.dice, memory: this.minds.get(id), where: k => this.where(k), spot: k => this.spot(k), sells: !!st.bazaar?.shops?.[who.npc?.id],
+      busy: soul.temper.busy > 0.55, act: live?.mode === 'do' ? ACTS[live.act].free : 1, dice: this.dice, memory: this.minds.get(id), where: k => this.where(k), spot: k => this.spot(k), sells: !!st.bazaar?.shops?.[who.npc?.id],
       town: town.sayings, here: town.name, places: Object.fromEntries(shown(town, 'talk').map(p => [p.id, p.called ? [p.name, ...p.called] : p.name])), experts: town.experts, host: town.stores[town.eats]?.keeper || null, sunset: town.coast?.faces === 'west',
+      mind: inner?.of(id, soul) || null, tie: inner?.tie(id) || null, past: inner && bonds ? bonds.past(id) : [],
       quest: q ? { giver: q.giver, name: st.npc?.(q.giver)?.name || '', title: q.title } : null, heard: told ? { name: bonds.s.me.name, from: st.lives?.find(told)?.soul.name || this.names()[told] } : null,
       gossip: friend && Math.hypot(friend.b.x - who.x, friend.b.z - who.z) > 12 ? `${friend.soul.name} ${about.doing}${about.place ? ', ' + about.place : ''}. ${friend.mood < -0.3 ? 'Not having the best day.' : friend.mood > 0.45 ? 'And in a very good mood.' : 'Same as ever.'}` : null,
     };
@@ -146,13 +149,32 @@ export class Folk {
         { label: 'Watch in silence as they pass', go: () => ({ text: 'The scent of flowers and incense lingers in the street.', choices: [] }) },
       ] };
     }
-    const c = this.scene(p);
+    const c = this.scene(p), shut = this.shuts(p, c); if (shut) return shut;
     this.meet(c);
-    return { text: opening(c), choices: this.choices(p, c) };
+    const again = this.again(c), kind = again ? null : this.kindness(p, c);
+    if (again?.end) return { text: again.text, choices: [], end: true };
+    return { text: again?.text || kind?.text || opening(c), choices: this.choices(p, c) };
+  }
+
+  /// Somebody who has had enough of one: what they say to it, and the only two things left to say to them. Null when they will talk.
+  shuts(p, c) {
+    const text = this.story.inner?.shuts(c.id);
+    return text ? { text, choices: [{ label: 'I’m sorry', go: () => this.say(p, 'I’m really sorry') }, { label: 'All right', go: () => null }], end: false } : null;
+  }
+  /// Somebody from here sees that one is in a bad way, and does something about it.
+  kindness(p, c) {
+    const kind = this.story.inner?.kindness(c); if (kind?.gives) this.story.handover?.begin(p.live || p, { gets: kind.gives });
+    return kind || null;
+  }
+
+  /// Come back to somebody one has only just left, or called away from their plate: it wears on them. What they say to it, or null.
+  again(c) {
+    const { inner } = this.story, t = inner?.clock ?? 0, m = c.memory, soon = m.left !== undefined && t - m.left < 22, busy = c.mind && c.act !== undefined && c.act < 0.5; if (!inner || !soon && !busy) return null;
+    return inner.bother(c.id, soon ? 0.3 : 0.16, { quiet: true });
   }
 
   /// The first words of someone one walks up to.
-  hello(c) { return opening(c); }
+  hello(c) { return this.again(c)?.text || opening(c); }
 
   /// A meeting begins: they will remember it, and one who was told of the visitor now knows them.
   meet(c) {
@@ -170,7 +192,16 @@ export class Folk {
 
   choices(p, c = this.scene(p)) {
     const bye = c.soul.local ? 'Suksma, sampai jumpa' : 'Thanks, see you!';
-    return [...(p.live && this.story.city?.stores.choices(p) || []), ...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
+    const inner = this.story.inner, can = (inner?.offers(c) || []).slice(0, this.room > 2 ? 2 : 1).map(o => ({ label: o.label, go: () => this.give(p, o) }));
+    return [...(p.live && this.story.city?.stores.choices(p) || []), ...can, ...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
+  }
+
+  /// Something is done for them: water held out, a hand with what they are working on.
+  give(p, offer) {
+    const st = this.story, c = this.scene(p), r = st.inner.take(c, offer); if (!r) return { text: 'Never mind. It’s the thought.', choices: this.choices(p) };
+    if (r.gives) st.handover?.begin(p.live || p, { gives: r.gives }); const who = this.person(p).live; if (r.laugh && who) who.laugh = st.lives.now;
+    if (r.over) st.toast(`${c.named && c.soul.name || 'They'} did it: ${r.over} is finished, and you had a hand in it`, 4200);
+    st.save(); return { text: r.text, choices: this.choices(p) };
   }
 
   /// The visitor says something; what comes back is what the dialogue box shows next. An engine that takes its time
@@ -190,7 +221,9 @@ export class Folk {
 
   /// What an answer changes: trust, names, the map, the town's opinion.
   heard(p, c, r) {
-    const st = this.story, bonds = st.bonds, id = c.id, name = c.soul.name || 'someone';
+    const st = this.story, bonds = st.bonds, id = c.id, name = c.soul.name || 'someone', tried = r.bother ? st.inner?.bother(id, r.bother, { quiet: true }) : null;
+    if (tried) r = { ...r, text: tried.rung === 1 ? `${tried.text} ${r.text}` : tried.text, end: r.end || tried.end, deeds: tried.rung > 1 ? [] : r.deeds };
+    c.memory.left = st.inner?.clock;
     if (bonds) {
       const b = bonds.of(id), was = band(b.t);
       if (r.facts?.name || r.facts?.from) { Object.assign(bonds.s.me, r.facts); b.told ||= !!r.facts.name; }
