@@ -82,9 +82,25 @@ export class Table {
     return true;
   }
 
+  /// Whoever of the house is nearest to the place one sits at and has nothing else in hand.
+  waiter() {
+    const L = this.story.lives, spot = this.now.spot, far = p => Math.hypot(p.b.x - spot.x, p.b.z - spot.z);
+    return (this.house.staff || [this.house.keeper]).map(id => L?.find(id)).filter(p => p && !p.talk && L.spoken !== p.id && !(p.seated > 0) && !p.plan?.errand && far(p) < 45).sort((a, b) => far(a) - far(b))[0];
+  }
+
+  /// Somebody steps up with the bill, to within reach of where one will stand: it is paid from hand to hand, not across the garden.
+  call() {
+    const n = this.now, st = this.story, L = st.lives, who = this.waiter(); if (!who || n.calls) return; n.calls = who;
+    const [x, z] = st.open(...n.from) ? n.from : st.wayOut(...n.from), away = p => Math.hypot(p[0] - who.b.x, p[1] - who.b.z), to = Array.from({ length: 12 }, (_, k) => [x + Math.sin(k * Math.PI / 6) * 1.2, z - Math.cos(k * Math.PI / 6) * 1.2]).filter(p => st.open(...p)).sort((a, b) => away(a) - away(b))[0];
+    if (!to || away([x, z]) < 2.4) return;
+    const plan = { act: 'idle', spot: null, errand: () => { L.begin(who, 'idle', null); who.b.heading = Math.atan2(x - who.b.x, -(z - who.b.z)); who.until = L.now + 14; } };
+    Object.assign(who, { mode: 'think', plan, spot: null, act: 'idle' });
+    L.paths.ask(who.b, { x: to[0], z: to[1] }, way => { if (who.plan !== plan) return; if (!way) { L.begin(who, 'idle', null); who.plan = null; return; } Object.assign(who, { mode: 'go', way, leg: 1, run: false, hurry: 1.35 }); });
+  }
+
   /// Someone of the warung comes with it.
   send(plate) {
-    const L = this.story.lives, spot = this.now.spot, who = (this.house.staff || [this.house.keeper]).map(id => L.find(id)).filter(p => p && !p.talk && L.spoken !== p.id && !(p.seated > 0) && !p.plan?.errand && Math.hypot(p.b.x - spot.x, p.b.z - spot.z) < 45).sort((a, b) => Math.hypot(a.b.x - spot.x, a.b.z - spot.z) - Math.hypot(b.b.x - spot.x, b.b.z - spot.z))[0];
+    const L = this.story.lives, spot = this.now.spot, who = this.waiter();
     plate.state = 'coming'; plate.since = this.story.now;
     if (!who) return;
     // as near the place as there is room: at arm's length of it, over the shoulder of whoever sits there or from the side
@@ -146,6 +162,7 @@ export class Table {
   settle() {
     const n = this.now, st = this.story, total = this.total();
     if (!total) return this.rise();
+    this.call();
     const waits = n.plates.some(p => p.state === 'kitchen' || p.state === 'coming'), pay = tip => ({ label: tip ? `Pay and leave ${rp(tip)} extra` : `Pay ${rp(total)}`, go: () => { this.pay(tip); return null; } });
     st.render({ name: this.cook, role: 'The bill', till: true }, { text: `${n.bill.map(b => `${GOODS[b.id].name} ${rp(b.ask)}`).join(', ')}. ${n.bill.length > 1 ? `That’s ${rp(total)}. ` : ''}${waits ? 'There’s still something in the kitchen, are you sure?' : 'Was it good?'}`, clear: true,
       choices: [pay(0), ...(total + 5000 <= this.eco.balance ? [pay(5000)] : []), { label: 'Stay a little longer', go: () => null }] });
@@ -159,6 +176,8 @@ export class Table {
     st.sound.play?.('coin');
     st.toast(due < total ? `${name} writes the rest down in a notebook. Terima kasih!` : `Paid ${rp(due + tip)}. Terima kasih, see you tomorrow!`, 3200);
     this.rise();
+    const near = (this.house.staff || [who]).map(id => st.lives?.find(id)).filter(p => p?.b).map(p => ({ p, d: Math.hypot(p.b.x - st.s.x, p.b.z - st.s.z) })).sort((a, b) => a.d - b.d)[0];
+    if (due && near && !st.handover?.begin(near.p, { gives: 'hold_note' }) && n.calls) this.owes = { who: n.calls, until: st.now + 9000, at: [st.s.x, st.s.z] };      // from hand to hand, as soon as they are there
     st.bazaar.after();
   }
 
@@ -176,7 +195,8 @@ export class Table {
   step() {
     const n = this.now, st = this.story, t = st.now;
     this.left = this.left.filter(p => p.until > t);
-    if (!n) return this.left.length > 0;
+    if (this.owes) { const { who, until, at } = this.owes; if (n || t > until || Math.hypot(st.s.x - at[0], st.s.z - at[1]) > 5) this.owes = null; else if (Math.hypot(who.b.x - st.s.x, who.b.z - st.s.z) < 2.6 && st.handover.begin(who, { gives: 'hold_note' })) this.owes = null; }
+    if (!n) return this.left.length > 0 || !!this.owes;
     for (const p of n.plates) {
       if (p.state === 'kitchen' && t > p.due) this.send(p);
       if (p.state === 'coming' && p.lands) { if (t > p.lands) this.land(p, p.by); } else if (p.state === 'coming' && (t - p.since > PATIENCE || (!p.by && t - p.since > 2500) || (p.by && !p.by.plan && t - p.since > 1500))) this.land(p);

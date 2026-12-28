@@ -299,7 +299,7 @@ class Mesh {
     this.u8[o + 22] = info.cols || 0; this.u8[o + 23] = info.flags || 0;
     if (this.tint) {
       this.u8[o + 24] = this.tint[0]; this.u8[o + 25] = this.tint[1]; this.u8[o + 26] = this.tint[2];
-      this.u8[o + 27] = 255;
+      this.u8[o + 27] = this.tint[3] || 255;                         // below 255 (never under 128): kept clean, no rain or street dirt
     }
     this.f32[o / 4 + 7] = this.base;
     const min = this.min, max = this.max;
@@ -1900,6 +1900,37 @@ class Flat {
     return true;
   }
 
+  /// Cuts a triangle of a field along the squares of the relief and their diagonals (reliefGrid), so that it lies on them exactly. The fields
+  /// of Canggu, halved until they were short, came to 386 000 triangles that still left it by some centimetres; this way they are 112 000.
+  alongGrid(a, b, c, push) {
+    const { x0, z0, step } = this.terrain, near = v => Math.round(v * 1000) / 1000;
+    const keep = (shape, side) => {
+      const out = [];
+      for (let i = 0; i < shape.length; i++) {
+        const p = shape[i], q = shape[(i + 1) % shape.length], here = side(p), next = side(q);
+        if (here >= 0) out.push(p);
+        if (here > 0 && next < 0 || here < 0 && next > 0) { const t = here / (here - next); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+      }
+      return out;
+    };
+    const span = (shape, k) => { let lo = Infinity, hi = -Infinity; for (const p of shape) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return [Math.floor(lo + 1e-6), Math.ceil(hi - 1e-6)]; };
+    const whole = [a, b, c].map(p => [(p[0] - x0) / step, (p[1] - z0) / step]), [j0, j1] = span(whole, 1);
+    for (let j = j0; j < j1; j++) {
+      const row = keep(keep(whole, p => p[1] - j), p => j + 1 - p[1]); if (row.length < 3) continue;
+      const [i0, i1] = span(row, 0);
+      for (let i = i0; i < i1; i++) {
+        const square = keep(keep(row, p => p[0] - i), p => i + 1 - p[0]); if (square.length < 3) continue;
+        for (const way of [1, -1]) {
+          const piece = keep(square, p => (p[0] - i - p[1] + j) * way).map(p => [near(p[0] * step + x0), near(p[1] * step + z0)]);
+          for (let k = 2; k < piece.length; k++) {
+            const [p, q, r] = [piece[0], piece[k - 1], piece[k]];
+            if (Math.abs((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) > 0.02) { push(p); push(q); push(r); }
+          }
+        }
+      }
+    }
+  }
+
   /// Where along a to b (0 to 1) a strip of this half-width has to bend to follow the ground: a
   /// piece is cut only where its edges would otherwise leave the ground by more than FOLLOW, and
   /// never shorter than 7 m.
@@ -1991,7 +2022,8 @@ class Flat {
       }
       for (const p of [a, b, c]) this.index.push(corner(p));
     };
-    for (let i = 0; i < triangles.length; i += 3) split(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
+    const over = kind >= G.PARK && kind <= G.ALLOTMENT && !this.terrain.fine;
+    for (let i = 0; i < triangles.length; i += 3) (over ? (a, b, c) => this.alongGrid(a, b, c, p => this.index.push(corner(p))) : split)(ring[triangles[i]], ring[triangles[i + 1]], ring[triangles[i + 2]]);
   }
 
   /// A painted crossing: bars of 62 cm every 1.20 m across a road, u across it and v along. Each bar is a shape of its own, for the ground's
@@ -2381,7 +2413,7 @@ function plant(city, buildings, roads, greens, free, ground, land = null, dry = 
         rnd.at(x, z);
         const px = x + (rnd() - 0.5) * gap * 0.8, pz = z + (rnd() - 0.5) * gap * 0.8;
         if (inRing(px, pz, g.ring) && free(px, pz, 1)) {
-          add(px, pz, bali && rnd() < 0.55 ? 1 : (g.kind === 1 && rnd() < 0.35 ? 2 : 0), 0.7 + rnd() * 0.6);
+          add(px, pz, bali && rnd() < 0.55 ? 1 : (g.kind === 1 && rnd() < 0.35 && !bali ? 2 : 0), 0.7 + rnd() * 0.6);
         }
       }
     }
@@ -2942,7 +2974,7 @@ function focuses(city, pois) {
 }
 
 /// `walk`: for the Island Story, where one goes on foot; it answers the bridges over water as lines (`spans`) instead of drawing them.
-/// `walk.plan`: a town with a plan of its streets has shops along them (shops.js); { plan, keep, letters, area }.
+/// `walk.plan`: a town with a plan of its streets has shops along them (shops.js); { plan, keep, fronts, area }.
 /// `land`: instead of a town's file, a piece of the island cut out of its tiles (country.js).
 function build(buffer, city, pois = [], profile = null, walk = false, land = null) {
   const look = profile || defaultProfile(city);
@@ -2986,7 +3018,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (city === BALI && walk) { largeHouses(all, district.greens); for (const b of all) if (b.grand) bounds.maxH = Math.max(bounds.maxH, b.h + b.base); }
   if (land) Object.assign(bounds, { minX: land.box[0], maxX: land.box[2], minZ: land.box[1], maxZ: land.box[3], maxH: Math.max(bounds.maxH, 12) });
   const close = land ? all.filter(b => !b.far) : all, lines = land ? district.roads.filter(r => r.points.some(([x, z], i) => { const [a, c] = r.points[Math.max(0, i - 1)]; return Math.min(x, a) < land.close[2] && Math.max(x, a) > land.close[0] && Math.min(z, c) < land.close[3] && Math.max(z, c) > land.close[1]; })) : district.roads;       // where one may get to: what is worth its details
-  const rooms = [], yards = [];                                        // the ground before the shops, down to the street
+  const rooms = [], yards = [], hung = town ? hangings() : null;                                        // the ground before the shops, down to the street
   if (town) { const first = all.length; yards.push(...shopRows({ ...town, roads: district.roads, buildings: all, water: district.water, greens: district.greens }).yards); all.slice(first).forEach(survey); }
 
   // Tiles, so whatever is off screen is skipped (and each can number its vertices in 16 bits).
@@ -3028,7 +3060,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
       footing(mesh, b, ground);
     }
-    if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, town.letters); if (open) rooms.push(open); }
+    if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, hung, town.fronts); if (open) rooms.push(open); }
     else if (b.far) farHouse(mesh, b);
     else building(mesh, b, city, front && { props, front: front(b), paved: walk ? front.paved : null });
     if (kitChosen.has(b) && (!land || (b.key & 7) === 0)) populateRoofKit(kit, b, look, random(b.seed * 53 + (land ? b.key & 0xffff : b.index)));
@@ -3158,7 +3190,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   return {
     chunks: chunks.map(packed),
     details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
-    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]), rooms, stock: stock.pack(), urban: builtUpStrips(district.roads) }),
+    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,

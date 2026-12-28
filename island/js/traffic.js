@@ -517,7 +517,7 @@ export class Traffic {
       const forward = lane[0].dir > 0;
       for (let k = 0; k < lane.length; k++) {
         const item = lane[k];
-        let target = item.cruise, lead = lane[forward ? k + 1 : k - 1], gap, beyond = false;
+        let target = item.cruise * (item.springs?.slope ? Math.max(0.55, Math.min(1.1, 1 - 1.7 * item.springs.slope)) : 1), lead = lane[forward ? k + 1 : k - 1], gap, beyond = false;
         if (lead) gap = Math.abs(lead.s - item.s);
         else if (item.next && (item.dir > 0 ? item.path.length - item.s : item.s) < 45) {      // nobody ahead on this street: look into the next
           const { path, i, dir } = item.next, ahead = (dir > 0 ? path.fwd : path.rev) || [], entry = path.at[i];

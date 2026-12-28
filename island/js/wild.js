@@ -663,16 +663,17 @@ export class Wild {
     const dt = Math.min(0.1, Math.max(0, time - this.then)), seen = this.renderer.seen, [ex, ey, ez] = this.eye, hides = new Set(); this.then = time;
     if (seen?.[3] > 0) {
       const to = [seen[0] - ex, seen[1] + 0.35 - ey, seen[2] - ez];
+      const by = seen[4] || 0;                                    // close to somebody's hands: nothing hangs before the glass, nor over them
       for (const p of this.close(ex, ez)) {
         const [mid, wide, high, , thick] = CROWNS[p.kind], flat = to[0] * to[0] + to[2] * to[2] || 1, f = ((p.x - ex) * to[0] + (p.z - ez) * to[2]) / flat;
         if (thick && f > 0 && f < 0.93 && Math.hypot(p.x - ex - to[0] * f, p.z - ez - to[2] * f) < thick * p.size + 0.12) { hides.add(p); continue; }        // the trunk itself
-        const w = 0.86 * wide * p.size, h = 0.86 * high * p.size, a = [(p.x - ex) / w, (p.y + mid * p.size - ey) / h, (p.z - ez) / w], b = [to[0] / w, to[1] / h, to[2] / w];
+        const w = 0.86 * wide * p.size + by, h = 0.86 * high * p.size + by, a = [(p.x - ex) / w, (p.y + mid * p.size - ey) / h, (p.z - ez) / w], b = [to[0] / w, to[1] / h, to[2] / w];
         const t = Math.max(0, Math.min(0.93, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (b[0] * b[0] + b[1] * b[1] + b[2] * b[2] || 1)));
         if (Math.hypot(a[0] - b[0] * t, a[1] - b[1] * t, a[2] - b[2] * t) < 1) hides.add(p);
       }
     }
     for (const p of hides) if (!this.faded.has(p)) this.faded.set(p, 1);
-    for (const [p, v] of this.faded) { const to = hides.has(p) ? THIN : 1, next = v + Math.max(-4 * dt, Math.min(4 * dt, to - v)); if (next >= 1 && !hides.has(p)) this.faded.delete(p); else this.faded.set(p, next); }
+    for (const [p, v] of this.faded) { const to = hides.has(p) ? (seen?.[4] ? 0 : THIN) : 1, next = v + Math.max(-4 * dt, Math.min(4 * dt, to - v)); if (next >= 1 && !hides.has(p)) this.faded.delete(p); else this.faded.set(p, next); }
   }
 
   draw(renderer, frame) {
@@ -693,7 +694,7 @@ export class Wild {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     for (const [p, v] of this.faded) {
       const d = Math.hypot(p.x - this.eye[0], p.z - this.eye[2]), i = d < this.reach[0] ? 0 : 1, form = this.forms[p.kind][i];
-      if (d >= this.reach[1] || !p.ours && this.cleared(clear, p.x, p.z)) continue;
+      if (v < 0.02 || d >= this.reach[1] || !p.ours && this.cleared(clear, p.x, p.z)) continue;
       form.count = 0; this.write(form, p); gl.uniform2f(program.at('uCut'), 0, v);
       gl.colorMask(false, false, false, false); this.copies(program, form, i, renderer.stats);
       gl.colorMask(true, true, true, false); gl.enable(gl.BLEND); this.copies(program, form, i, renderer.stats); gl.disable(gl.BLEND); gl.colorMask(true, true, true, true);

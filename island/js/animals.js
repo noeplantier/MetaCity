@@ -8,6 +8,7 @@ import { multiply } from './renderer.js';
 import { Dogs } from './doglife.js';
 import { Troop } from './macaques.js';
 import { Cats } from './cats.js';
+import { hatch } from './fowlform.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -15,7 +16,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 
 export const KINDS = ['dog', 'cat', 'chicken', 'bird', 'monkey', 'fish', 'dragonfly'];
 const SPEED = { dog: 1.0, cat: 0.7, chicken: 0.5, fish: 0.5 };
-const COATS = { dog: ['#c9a26b', '#2a2623', '#e6dccb', '#8a5a34'], cat: ['#d9a15b', '#3a3836', '#cfc8bd'], chicken: ['#f1ece0', '#b5652c', '#4a3a30'], fish: ['#c7e0e4', '#f2b36b', '#9fc0c8'] };
+const COATS = { dog: ['#c9a26b', '#2a2623', '#e6dccb', '#8a5a34'], cat: ['#d9a15b', '#3a3836', '#cfc8bd'], chicken: ['#f1ece0', '#b5652c', '#4a3a30', '#c2581c'], fish: ['#c7e0e4', '#f2b36b', '#9fc0c8'] };
 const GROUND = ['dog', 'cat', 'chicken'];
 
 // ------------------------------------------------------------------------------------------------ the animals
@@ -115,7 +116,7 @@ export class Fauna {
     if (s.w.sea(x, z) && Math.hypot(x - a.home[0], z - a.home[1]) < a.r) { a.x = x; a.z = z; } else a.heading += Math.PI * 0.6;
   }
 
-  /// Items to draw this frame: world position, height above the ground and the animal itself. `all`: the dogs and the
+  /// Items to draw this frame: world position, the height it is at (the land's and its own above it) and the animal itself. `all`: the dogs and the
   /// monkeys too, where kennel.js does not draw them.
   items(all = false) {
     const s = this.story;
@@ -249,6 +250,9 @@ export class Soundscape {
     if (name === 'clap') { this.tone(1150, 0.05, 0.016 * level, 'square', 0.7); this.tone(740, 0.06, 0.014 * level, 'sawtooth', 0.6); }
     if (name === 'applause') for (let i = 0; i < 22; i++) setTimeout(() => this.ctx && this.tone(rand(850, 1700), 0.04, 0.009 * level, i % 2 ? 'square' : 'sawtooth', 0.7), rand(0, 1700));
     if (name === 'shaker') this.tone(5200, 0.03, 0.006 * level, 'square', 0.9);
+    if (name === 'click') { this.tone(2350, 0.045, 0.05 * level, 'triangle', 0.8); this.tone(4100, 0.02, 0.02 * level, 'sine', 0.9); }                  // two billiard balls
+    if (name === 'pot') { this.tone(190, 0.1, 0.09, 'sine', 0.6); setTimeout(() => this.ctx && this.rush(480, 0.3, 0.05, 0.9), 60); }
+    if (name === 'keys') for (const at of [0, 170, 330, 520]) setTimeout(() => this.ctx && this.tone(1480, 0.07, 0.012, 'square'), at);
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
     if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);
@@ -315,12 +319,20 @@ export class Soundscape {
 }
 
 // ------------------------------------------------------------------------------ 3D bodies
-// Dogs, cats, chickens and birds as rounded figures for the same renderer as the people. Bones: 0 body, 1 head,
+// Birds as rounded figures for the same renderer as the people, and dogs and cats until their own body is there; hens and
+// cocks have theirs from fowlform.js. Bones: 0 body, 1 head,
 // 2 to 5 legs, 6 tail, 7 and 8 wings.
 export const SOLID_ANIMALS = new Set(['dog', 'cat', 'chicken', 'bird']);
 const PLAIN = 6, STILL = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const rgbOf = hex => [0, 1, 2].map(i => (hex.length > 4 ? parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) : parseInt(hex[1 + i], 16) * 17) / 255);
 const BLACK = [0.07, 0.05, 0.04], BILL = [0.91, 0.63, 0.17], COMB = [0.75, 0.13, 0.1];
+
+/// The plumage behind each coat, and the meshes that are ready (fowlform.js makes them): none is drawn before it is.
+const PLUME = { '#f1ece0': 'white', '#b5652c': 'red', '#4a3a30': 'dark', '#c2581c': 'jago' }, hatched = new Map();
+function fowl(coat, fine) {
+  const kind = PLUME[coat] || 'red', key = kind + fine; if (!hatched.has(key)) { hatched.set(key, null); hatch(kind, fine).then(mesh => hatched.set(key, mesh)); }
+  return hatched.get(key) || null;
+}
 
 export function animalShape(kind, coat) {
   const shape = new Shape(), c = rgbOf(coat), shade = c.map(v => v * 0.72), k = kind === 'cat' ? 0.62 : 1;
@@ -339,21 +351,6 @@ export function animalShape(kind, coat) {
     }
     for (const [x, z, bone] of [[0.08, 0.17, 2], [-0.08, 0.17, 3], [0.08, -0.2, 4], [-0.08, -0.2, 5]]) tube([[x, 0.016, z + 0.018, 0.03, 0.04, bone], [x, 0.065, z, 0.023, 0.025, bone], [x, 0.21, z, 0.03, 0.033, bone], [x, 0.41, z, 0.052, 0.07, bone]]);
     tube([[0, 0.46, -0.27, 0.032, 0.032, 6], [0, 0.57, -0.38, 0.025, 0.025, 6], [0, 0.7, -0.39, 0.017, 0.017, 6], [0, 0.775, -0.32, 0.005, 0.005, 6]]);
-  } else if (kind === 'chicken') {
-    ball([0, 0.2, -0.01], 0.086, 0.096, 0.132, 0, c, 14, 10);
-    tube([[0, 0.22, 0.07, 0.046, 0.05, 1], [0, 0.315, 0.112, 0.028, 0.03, 1]]);
-    ball([0, 0.335, 0.118], 0.043, 0.047, 0.047, 1);
-    ball([0, 0.33, 0.174], 0.011, 0.011, 0.028, 1, BILL, 6, 4);
-    ball([0, 0.39, 0.112], 0.008, 0.024, 0.031, 1, COMB);
-    ball([0, 0.3, 0.154], 0.008, 0.019, 0.01, 1, COMB, 6, 4);
-    for (const side of [1, -1]) ball([side * 0.033, 0.345, 0.142], 0.007, 0.007, 0.007, 1, BLACK, 6, 4);
-    ball([0, 0.29, -0.132], 0.028, 0.086, 0.056, 6, shade);
-    ball([0, 0.255, -0.152], 0.05, 0.05, 0.052, 6);
-    for (const [side, wing, leg] of [[1, 7, 2], [-1, 8, 3]]) {
-      ball([side * 0.082, 0.21, -0.02], 0.018, 0.056, 0.096, wing, shade);
-      tube([[side * 0.038, 0.012, 0.005, 0.008, 0.008, leg], [side * 0.038, 0.135, 0, 0.012, 0.012, leg]], BILL, 6);
-      ball([side * 0.038, 0.009, 0.022], 0.019, 0.007, 0.034, leg, BILL, 8, 3);
-    }
   } else {
     ball([0, 0, 0], 0.055, 0.05, 0.15, 0, c, 10, 8);
     ball([0, 0.025, 0.16], 0.042, 0.04, 0.045, 1);
@@ -397,9 +394,10 @@ export function beasts(items, eye, now, ground) {
     if (!SOLID_ANIMALS.has(a.kind) || away > (bird ? 220 : 70)) return;
     const floor = ground(x, z), size = bird ? 1.7 : 1, heading = bird ? a.heading + a.phase * 0.002 + Math.PI : a.heading;
     const c = Math.cos(heading) * size, s = Math.sin(heading) * size;
-    const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, x, floor + (y || 0), z, 1];
+    const root = [-c, 0, -s, 0, 0, size, 0, 0, s, 0, -c, 0, x, y ?? floor, z, 1];
     const data = new Float32Array(13 * 16);
     animalBones(a, now / 1000, i * 1.7).forEach((b, j) => data.set(multiply(root, b), j * 16));
+    if (a.kind === 'chicken') { const near = away < 9 && fowl(a.coat, 1), mesh = near || fowl(a.coat, 2); if (mesh) out.push({ id: a.kind + a.coat, data, ground: floor, near: !!near, build: () => mesh }); return; }
     out.push({ id: a.kind + a.coat, data, ground: floor, near: away < 25, build: () => animalShape(a.kind, a.coat) });
   });
   return out;

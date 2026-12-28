@@ -15,6 +15,7 @@ import { servedAt, tableAt } from './kits.js';
 import { chatter, hailing } from './parley.js';
 import { soulOf } from './souls.js';
 import { between, placed, routine, stance } from './training.js';
+import { afoot, grade } from './slopes.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const bend = a => Math.atan2(Math.sin(a), Math.cos(a)), turn = (from, to, by) => from + clamp(bend(to - from), -by, by), face = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
@@ -381,7 +382,7 @@ export class Lives {
     p.wait = Math.max(0, (p.wait || 0) + dt * (nearer ? -3 : 1));
     if (d < (last ? 0.12 : 0.4) || (last && p.plan?.errand && d < 0.9 && p.wait > 0.5)) { p.leg++; if (last) this.sitOr(p); return; }      // a plate can be handed over a chair
     if (p.wait > 5) { p.plan = null; p.spot = null; p.wait = 0; this.begin(p, 'idle', null); return; }  // no way through: something else, then
-    const course = Math.atan2(dx, -dz), off = Math.abs(bend(course - b.heading)), top = p.run ? JOG : STROLL * p.pace * (p.hurry || 1);
+    const course = Math.atan2(dx, -dz), off = Math.abs(bend(course - b.heading)), top = (p.run ? JOG : STROLL * p.pace * (p.hurry || 1)) * afoot(grade(this.story.w.ground, b.x, b.z, b.heading));
     const want = Math.min(top, last && !p.run ? 0.25 + 1.5 * d : top) * (off > 1.2 ? 0.25 : 1);
     b.speed = b.speed + clamp(want - b.speed, -dt * 4, dt * 2.2);
     const step = Math.min(d, b.speed * dt), round = p.wait > 0.25 || p.round > 0;

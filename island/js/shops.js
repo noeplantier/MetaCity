@@ -21,7 +21,29 @@ const TRADES_OF = {
   boutique: ['BATIK', 'LINEN', 'SURF', 'KERAMIK', 'PERAK', 'ROTAN', 'SANDAL', 'YOGA'],
   warung: ['WARUNG', 'NASI CAMPUR', 'BAKSO', 'SATE', 'NASI GORENG', 'MIE AYAM', 'ES KELAPA'],
   minimart: ['MINIMARKET', 'TOKO'],
+  resto: ['RESTO', 'SEAFOOD', 'RUMAH_MAKAN'], spa: ['SPA'], karaoke: ['KARAOKE'], biliar: ['BILIAR'], club: ['CLUB'],
 };
+const OPEN = new Set(['resto', 'spa', 'karaoke', 'biliar', 'club']);
+/// What stands on the shelves of each (signart.js), and the lists that hang by the door.
+const SHELVED = { APOTEK: ['obat', 'obat', 'sabun'], PULSA: ['snack', 'kaleng'], BUKU: ['buku'], SEPATU: ['sepatu'], 'TOKO KAIN': ['kain'], PENJAHIT: ['kain'], KUNCI: ['cat', 'kaleng'], 'CAT DAN PAKU': ['cat', 'cat', 'kaleng'], FOTOKOPI: ['buku', 'kaleng'], HELM: ['cat'], SALON: ['sabun'],
+  mart: ['snack', 'minuman', 'kaleng', 'sabun', 'snack', 'botol'], warung: ['snack', 'minuman', 'toples', 'kaleng'], cafe: ['toples', 'roti', 'toples', 'botol'], bar: ['botol', 'botol', 'toples'], toko: ['snack', 'sabun', 'kaleng', 'minuman'] };
+const LISTED = { LAUNDRY: 'laundry', 'SEWA MOTOR': 'sewa', SURF: 'surf', YOGA: 'yoga', 'JUS BUAH': 'jus', SPA: 'pijat', KARAOKE: 'karaoke', BILIAR: 'happy', CLUB: 'musik', RESTO: 'menu_resto', SEAFOOD: 'menu_resto', cafe: 'menu_kopi', warung: 'menu_warung', resto: 'menu_warung' };
+const HANGS = { cafe: 'cup', ROTI: 'bread', 'ES KRIM': 'cone', 'JUS BUAH': 'coconut', 'ES KELAPA': 'coconut', warung: 'bowl', RESTO: 'fish', SEAFOOD: 'fish', resto: 'bowl', SALON: 'scissors', PENJAHIT: 'scissors', APOTEK: 'cross', LAUNDRY: 'washer', KARAOKE: 'mic', BILIAR: 'ball', SPA: 'lotus', YOGA: 'lotus', SURF: 'wave', KUNCI: 'key', 'SEWA MOTOR': 'scooter', BENGKEL: 'scooter', HELM: 'scooter', minimart: 'card' };
+/// A street of Bali is one place to eat after another. What the first draw made a shop-house is, more often than not, something
+/// else: told by where it stands alone, so that the streets themselves stay as they were.
+function recast(s) {
+  const draw = k => { const v = Math.sin(s.x * 12.9898 + s.z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); }, become = kind => { const list = TRADES_OF[kind]; s.kind = kind; s.word = list[Math.floor(draw(2) * list.length)]; }, r = draw(1);
+  if (s.kind === 'ruko') {
+    if (s.len >= 7.2 && s.wid >= 7 && r < 0.17) become(['karaoke', 'biliar', 'club', 'biliar', 'karaoke'][Math.floor(draw(3) * 5)]);
+    else if (s.len >= 5.6 && s.wid >= 6.6 && r < 0.40) become(draw(4) < 0.55 ? 'resto' : 'cafe');
+    else if (s.len * s.wid < 74 && r < 0.52) { become('warung'); s.storeys = 1; }
+    else if (s.len >= 5 && r > 0.88) become('spa');
+  } else if (s.kind === 'boutique' && s.len >= 6 && r < 0.18) become('resto');
+  if ((OPEN.has(s.kind) || s.kind === 'cafe') && s.storeys > 2) s.storeys = 2;
+  if (s.kind === 'club') s.storeys = 1;
+  if (s.kind === 'minimart' && s.len >= 7.5) s.bank = ['biru', 'jingga', 'kuning'][Math.floor(draw(5) * 3)];
+  return s;
+}
 const STOREY = 3.2, GROUND = 3.6;
 
 /// Gives each street the class and the rank its town's plan has for it: `r.kind`, `r.plan`.
@@ -88,7 +110,7 @@ function shopRows({ roads, plan, buildings, water, greens, keep, area }) {
   };
   const said = {};
   const word = kind => { const list = TRADES_OF[kind]; if (!list) return ''; said[kind] = (said[kind] ?? Math.floor(rnd() * list.length)) + 1; return list[said[kind] % list.length]; };
-  const shop = (kind, x, z, ux, uz, len, wid, more) => ({ kind, x, z, ux, uz, len, wid, word: word(kind), storeys: kind === 'warung' ? 1 : kind === 'minimart' ? 1 + (rnd() < 0.35 ? 1 : 0) : kind === 'ruko' ? 2 + (rnd() < 0.3 ? 1 : 0) : 1 + (rnd() < 0.6 ? 1 : 0), ...more });
+  const shop = (kind, x, z, ux, uz, len, wid, more) => recast({ kind, first: kind, x, z, ux, uz, len, wid, word: word(kind), storeys: kind === 'warung' ? 1 : kind === 'minimart' ? 1 + (rnd() < 0.35 ? 1 : 0) : kind === 'ruko' ? 2 + (rnd() < 0.3 ? 1 : 0) : 1 + (rnd() < 0.6 ? 1 : 0), ...more });
 
   // the houses that already stand along those streets
   for (const b of buildings) {
@@ -170,7 +192,7 @@ function shopRows({ roads, plan, buildings, water, greens, keep, area }) {
           put = { x, z, ux, uz, len, wid }; break;
         }
         if (!put) { s += 2.4; continue; }
-        const kind = kindOf(put.len, put.wid, true), own = shop(kind, put.x, put.z, put.ux, put.uz, put.len, put.wid, { room: back, was: false });
+        const own = shop(kindOf(put.len, put.wid, true), put.x, put.z, put.ux, put.uz, put.len, put.wid, { room: back, was: false });
         const ring = rect(put.x, put.z, put.len, put.wid, put.ux, put.uz), seed = Math.floor(rnd() * 256);
         const b = { index: index++, style: STYLE.balinese, seed, h: topOf(own), landmark: 0, flags: 0, minH: 0, roof: 0, wallMaterial: 0, roofH: 0, wallColour: null, roofColour: null, rings: [ring], shop: own };
         taken.push(b);
@@ -178,7 +200,7 @@ function shopRows({ roads, plan, buildings, water, greens, keep, area }) {
         rows.add(box, put.x - reach, put.z - reach, put.x + reach, put.z + reach);
         const w = put.wid / 2 + back / 2;
         yards.push({ x: put.x - put.uz * w, z: put.z + put.ux * w, ux: put.ux, uz: put.uz, hl: put.len / 2 + 0.2, hw: back / 2 + 0.05, shop: own });
-        s += put.len + (kind === 'ruko' && rnd() < 0.75 ? 0.06 : 0.9 + rnd() * 2.2);
+        s += put.len + (own.first === 'ruko' && rnd() < 0.75 ? 0.06 : 0.9 + rnd() * 2.2);
         left--;
       }
     }
@@ -218,16 +240,8 @@ function builtUpStrips(roads) {
 
 // ---------------------------------------------------------------------------------- one shop
 
-/// `word` painted in strokes round (u, y), `high` tall, standing off the wall at `w`. Never wider than `most`.
-function painted_words(k, letters, word, u, y, w, high, most, ink) {
-  const step = 5.6, wide = word.length * step - 1.6, s = Math.min(high / 6, most / wide), half = 0.46 * s, from = u - wide * s / 2, foot = y - 3 * s;
-  [...word].forEach((c, i) => (letters[c] || []).forEach(line => {
-    for (let n = 0; n + 3 < line.length; n += 2) {
-      const ax = from + (i * step + line[n]) * s, ay = foot + line[n + 1] * s, bx = from + (i * step + line[n + 2]) * s, by = foot + line[n + 3] * s, l = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / l * half, dy = (by - ay) / l * half;
-      k.face([[ax - dx + dy, ay - dy - dx, w], [bx + dx + dy, by + dy - dx, w], [bx + dx - dy, by + dy + dx, w], [ax - dx - dy, ay - dy + dx, w]], [0, 0, 1], ink, M.FLAT);
-    }
-  }));
-}
+/// What signboards.js will hang: `names` of pictures (signart.js) and nine numbers for each board.
+const hangings = () => { const names = [], of = new Map(), list = []; return { names, list, id: name => of.get(name) ?? (of.set(name, names.push(name) - 1), names.length - 1), pack: () => ({ names, list: new Float32Array(list) }) }; };
 /// Corrugated or slatted sheets: planks of the wood material, narrow, across or upright.
 function slats(k, u, w, wide, y0, y1, colour, step, upright = false) {
   painted(k.mesh, colour, () => { const pts = [[u - wide / 2, y0], [u + wide / 2, y0], [u + wide / 2, y1], [u - wide / 2, y1]].map(([a, y]) => { const [x, z] = k.at(a, w); return [x, y, z]; }), [ox, oz] = k.at(0, 1), [cx, cz] = k.at(0, 0);
@@ -246,12 +260,13 @@ function awning(k, u, wide, w, y, out, colour) {
 /// A shop, a café, a warung or a house being built, on the footprint of `b`. `far` is seen from anywhere, `near` from close by;
 /// what is repeated from shop to shop (shelves, tables, window frames...) goes into `stock`, by name (stock.js).
 /// Answers the room one may walk into, or null: { at: [x, z, ux, uz, half its length, half its depth, its ceiling], base,
-/// kind, word, keeper: [x, z, heading], seats: [[x, z, heading], ...], bars: [[ax, az, bx, bz], ...] }.
-function shopHouse(mesh, fine, props, stock, b, letters) {
+/// kind, word, keeper: [x, z, heading], seats: [[x, z, heading], ...], bars: [[ax, az, bx, bz], ...], plays: [[what one may do, x, z, heading, x and z of what it is done with], ...] }.
+/// `hung`: where its boards go (hangings); `fronts`: how each is made and the colour of its ground (signart.js, FRONTS).
+function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) {
   const s = b.shop, rnd = random(b.seed * 197 + Math.round(Math.abs(s.x) * 3 + Math.abs(s.z) * 5)), of = list => list[Math.floor(rnd() * list.length)];
   mesh.base = fine.base = b.base; mesh.tint = fine.tint = null;
   const far = local(mesh, s.x, s.z, s.ux, s.uz), near = local(fine, s.x, s.z, s.ux, s.uz), info = { seed: b.seed, style: b.style, flags: 0 };
-  const { len: L, wid: W } = s, face = W / 2, G = GROUND, top = G + (s.storeys - 1) * STOREY, wall = of(SHOP.walls), [board, ink] = s.kind === 'minimart' ? [[46, 120, 92], [246, 246, 238]] : of(SHOP.signs), F0 = FLOOR;
+  const { len: L, wid: W } = s, face = W / 2, G = GROUND, top = G + (s.storeys - 1) * STOREY, wall = of(SHOP.walls), board = fronts[s.word]?.bg || of(SHOP.signs)[0], F0 = FLOOR;
   /// One of the things of stock.js at (u, w), `y` up, looking to the front or, turned by quarters, to a side; `sx`, `sy`: stretched.
   const set = (name, u, w, y = F0, { sx = 1, sy = 1, quarter = 0, paint = rnd() * 0.99 } = {}) => {
     const [x, z] = far.at(u, w); let ux = s.ux, uz = s.uz;
@@ -260,23 +275,49 @@ function shopHouse(mesh, fine, props, stock, b, letters) {
   };
   const roof = (len, wid, u, w, y, pitch, over, mat, colour) => { const [cx, cz] = far.at(u, w); mesh.tint = colour; const t = hipRoof(mesh, { cx, cz, ux: s.ux, uz: s.uz, len, wid }, y, pitch, 5, over, mat, PLAIN); mesh.tint = null; return t; };
   /// The ground floor open to the street: a room `deep` metres deep under what stands above it.
-  const room = (deep, high, floor = SHOP.floor, inner = wall) => {
-    const back = face - deep, dim = inner.map(v => v * 0.82);
-    far.sides(0, -deep / 2, L, W - deep, 0, high, inner, M.FLAT);
-    for (const e of [-1, 1]) far.box(e * (L / 2 - 0.09), face - deep / 2, 0.18, deep, 0, high, wall, M.FLAT);
-    far.face([[-L / 2, F0, back], [L / 2, F0, back], [L / 2, F0, face], [-L / 2, F0, face]], [0, 1, 0], floor, M.STONE);
+  const room = (deep, high, floor = SHOP.floor, inner = wall, outer = wall) => {
+    const back = face - deep, clean = [...inner.slice(0, 3), 200], dim = [...inner.slice(0, 3).map(v => v * 0.82), 200], q = L / 2 - 0.186;
+    far.sides(0, -deep / 2, L, W - deep, 0, high, outer, M.FLAT);
+    for (const e of [-1, 1]) far.box(e * (L / 2 - 0.09), face - deep / 2, 0.18, deep, 0, high, outer, M.FLAT);
+    far.face([[-q, F0, back + 0.006], [q, F0, back + 0.006], [q, high, back + 0.006], [-q, high, back + 0.006]], [0, 0, 1], clean, M.FLAT); for (const e of [-1, 1]) far.face([[e * q, F0, back], [e * q, F0, face - 0.01], [e * q, high, face - 0.01], [e * q, high, back]], [-e, 0, 0], clean, M.FLAT);       // what one sees from within is kept clean
+    far.face([[-L / 2, F0, back], [L / 2, F0, back], [L / 2, F0, face], [-L / 2, F0, face]], [0, 1, 0], [...floor, 200], M.STONE);
     far.face([[-L / 2, 0, face], [L / 2, 0, face], [L / 2, F0, face], [-L / 2, F0, face]], [0, 0, 1], SHOP.concrete, M.FLAT);
     far.face([[-L / 2, high, back], [L / 2, high, back], [L / 2, high, face], [-L / 2, high, face]], [0, -1, 0], dim, M.FLAT);
     const [x, z] = far.at(0, face - deep / 2 + 0.12);
-    open = { at: [x, z, s.ux, s.uz, L / 2 - 0.18, deep / 2 + 0.12, high], base: b.base, kind: s.kind, word: s.word, was: !!s.was, keeper: null, seats: [], bars: [] };
+    open = { at: [x, z, s.ux, s.uz, L / 2 - 0.18, deep / 2 + 0.12, high], base: b.base, kind: s.kind, word: s.word, was: !!s.was, keeper: null, seats: [], bars: [], plays: [] };
     return back;
   };
   let open = null;
   const keeper = (u, w) => { open.keeper = [...far.at(u, w), Math.atan2(-s.uz, -s.ux)]; };                // looks out to the street
+  const long = (u, w) => { set('meja_panjang', u, w); for (const x of [-0.48, 0.48]) for (const e of [-1, 1]) open.seats.push([...far.at(u + x, w + e * 0.68), e > 0 ? Math.atan2(s.uz, s.ux) : Math.atan2(-s.uz, -s.ux)]); };
   const table = (u, w) => { set('meja_kafe', u, w); for (const e of [-1, 1]) open.seats.push([...far.at(u + e * 0.62, w), Math.atan2(-e * s.ux, e * s.uz)]); };
   const bar = (...line) => open.bars.push(...line.slice(1).map((p, i) => [...far.at(...line[i]), ...far.at(...p)]));
   const flat = (len, wid, u, w, y, colour) => { far.sides(u, w, len, wid, y, y + 0.55, colour, M.FLAT); far.box(u, w, len + 0.14, wid + 0.14, y + 0.55, y + 0.63, colour.map(v => v * 0.86), M.FLAT); mesh.tint = [176, 172, 162]; mesh.cap(far.around(u, w, len, wid), y + 0.02, M.FLAT, info); mesh.tint = null; };
-  const sign = (y, high, wide, w, words = s.word) => { far.box(0, w + 0.06, wide, 0.12, y, y + high, board, M.FLAT); painted_words(near, letters, words, 0, y + high / 2, w + 0.135, high * 0.56, wide - 0.5, ink); };
+  /// A picture hung at (u, w), its foot `y` up, `wide` by `high`, looking as `set` does; `whole`: all of it, else as much as keeps its shape.
+  const hang = (name, u, w, y, wide, high, { deep = 0.03, quarter = 0, whole = true } = {}) => {
+    const [x, z] = far.at(u, w); let ux = s.ux, uz = s.uz; for (let k = 0; k < quarter; k++) [ux, uz] = [-uz, ux];
+    const crop = whole ? 1 : Math.min(1, wide / (high * 4)); hung.list.push(x, b.base + y, z, Math.atan2(-uz, ux), wide, high, deep, hung.id(name), crop < 1 ? Math.max(1, Math.round(crop * 999)) + 1000 * Math.floor(rnd() * 1000) : 0);
+  };
+  /// The shop's sign across its front, its foot at `y`, `wide` in all: the same twice or three times on a long one. Answers its height.
+  const sign = (y, wide, w, tall = 1) => {
+    const n = Math.max(1, Math.ceil(wide / 9.2)), one = wide / n, high = Math.min(1, Math.max(0.42, one / 7.8)) * tall;
+    far.box(0, w + 0.06, wide, 0.12, y, y + high, board, M.FLAT); for (let i = 0; i < n; i++) hang('f:' + s.word, (i + 0.5) * one - wide / 2, w + 0.121, y, one - 0.02, high, { deep: 0.02 });
+    return high;
+  };
+  /// Its small sign, out over the pavement, and the list by its door.
+  const blade = (e, y = 2.62) => { const name = HANGS[s.word] || HANGS[s.kind]; if (!name || s.room < 0.9) return; const u = e * (L / 2 - 0.32); hang('r:' + name, u, face + 0.46, y, 0.62, 0.62, { deep: 0.07, quarter: 1 }); near.box(u - 0.035, face + 0.4, 0.03, 0.8, y + 0.64, y + 0.67, SHOP.dark, M.FLAT); };
+  const posted = (u, w = face + 0.02, y = F0 + 0.95, size = 0.5) => hang('s:' + (LISTED[s.word] || LISTED[s.kind] || 'menu_warung'), u, w, y, size, size * 1.5, { deep: 0.02 });
+  /// Shelves along the back from u0 to u1, full of what `kinds` says.
+  const shelves = (u0, u1, w, kinds) => {
+    const n = Math.max(1, Math.round(u1 - u0)), one = (u1 - u0) / n, bays = Math.max(1, Math.round((u1 - u0) / 1.8)), wide = (u1 - u0) / bays; if (u1 - u0 < 0.5) return;
+    for (let i = 0; i < n; i++) set('rak_kosong', u0 + (i + 0.5) * one, w, F0, { sx: one });
+    for (let i = 0; i < bays; i++) for (const y of [0.12, 0.62, 1.12, 1.62]) hang('p:' + of(kinds), u0 + (i + 0.5) * wide, w + 0.02, F0 + y + 0.002, wide - 0.04, 0.45, { deep: 0.27, whole: false });
+  };
+  const cooler = (u, w) => { set('kulkas', u, w); for (const y of [0.17, 0.56, 0.96, 1.36]) hang('p:' + (rnd() < 0.8 ? 'minuman' : 'kaleng'), u, w + 0.2, F0 + y, 0.61, 0.36, { deep: 0.26, whole: false }); };
+  /// Something one may do there, standing at (u, w) and looking to the back, or to [along u, along w]; `on`: the middle of what it is done with.
+  const play = (what, u, w, [a, c] = [0, -1], on = [u, w]) => open.plays.push([what, ...far.at(u, w), Math.atan2(s.ux * a - s.uz * c, -(s.uz * a + s.ux * c)), ...far.at(...on)]);
+  /// A front closed but for a door `gap` wide at `du`: its two sides, `high` tall, which one does not walk through.
+  const closed = (gap, high, skin, du = 0) => { for (const [a, c] of [[-L / 2, du - gap / 2], [du + gap / 2, L / 2]]) if (c - a > 0.1) { far.box((a + c) / 2, face - 0.07, c - a, 0.14, 0, high, skin, M.FLAT); bar([a, face - 0.07], [c, face - 0.07]); } far.box(du, face - 0.07, gap, 0.14, 2.35, high, skin, M.FLAT); };
   const tank = () => { const [x, z] = far.at(L * 0.24, -W * 0.22); painted(mesh, rnd() < 0.5 ? [222, 128, 44] : [58, 110, 178], () => mesh.lathe(x, z, [[0.5, top], [0.5, top + 1.05], [0.05, top + 1.3]], 8, M.LEAD, PLAIN)); };
   /// A window of a newer house on the front (side 0) or a side (1, -1), `v` along it: a frame and dark glass from afar, their thickness from near.
   const pane = (side, v, wide, y0, y1, pale) => {
@@ -317,12 +358,11 @@ function shopHouse(mesh, fine, props, stock, b, letters) {
     far.sides(0, 0, L, W, 2.95, 3.1, wall, M.FLAT);
     roof(L, W, 0, 0, 3.1, 0.62, 0.75, M.TILE, of(ISLE.roofs));
     for (const e of [-1, 1]) near.sides(e * (L / 2 - 0.3), face - 0.1, 0.12, 0.12, F0, 2.95, SHOP.teak, M.WOOD);
-    for (let u = -L / 2 + 0.9; u < L / 2 - 0.5; u += 1.05) set('rak', u, back + 0.02);
-    set('saji', -L / 2 + 0.75, face - 0.6); if (L > 5) set('saji', -L / 2 + 1.78, face - 0.6);
-    table(L / 2 - 1.15, face - 1); keeper(L > 5 ? -L / 2 + 1.26 : -L / 2 + 0.75, face - 1.3);
-    awning(far, 0, L * 0.94, face, 2.92, 1.25, of(SHOP.cloth));
-    far.box(0, face + 0.5, Math.min(L * 0.7, 3.4), 0.06, 3.0, 3.55, board, M.FLAT); painted_words(near, letters, s.word, 0, 3.27, face + 0.54, 0.32, Math.min(L * 0.7, 3.4) - 0.3, ink);
-    for (const e of [-1, 1]) near.sides(e * Math.min(L * 0.3, 1.5), face + 0.5, 0.05, 0.05, 2.5, 3.0, SHOP.teak, M.FLAT);
+    const eats = L > 7 ? 2 : 1; shelves(-L / 2 + 0.3, L / 2 - 1.85, back + 0.02, SHELVED.warung); set('kompor', L / 2 - 1.05, back + 0.36);
+    set('saji', -L / 2 + 0.75, face - 0.6); hang('c:harga', -L / 2 + 0.75, face - 0.32, F0 + 0.34, 0.72, 0.4, { deep: 0.01 }); if (L > 5) { set('saji', -L / 2 + 1.78, face - 0.6); hang('c:kapur', -L / 2 + 1.78, face - 0.32, F0 + 0.34, 0.72, 0.4, { deep: 0.01 }); }
+    if (eats > 1) long(L / 2 - 1.5, face - 1.05); else table(L / 2 - 1.15, face - 1); keeper(L > 5 ? -L / 2 + 1.26 : -L / 2 + 0.75, face - 1.3);
+    const wide = Math.min(L * 0.96, 8.4), up = 2.5; for (const e of [-1, 1]) near.sides(e * (wide / 2 - 0.06), face + 0.86, 0.06, 0.06, 0.1, up + 0.9, SHOP.bamboo, M.FLAT); sign(up, wide, face + 0.8, 0.92);
+    posted(L / 2 - 0.42, face - 0.02, F0 + 1.05, 0.46); blade(-1, 1.9); if (s.room > 1.4 && rnd() < 0.5) cooler(L / 2 - 0.42, face + 0.05);
     return open;
   }
 
@@ -346,10 +386,11 @@ function shopHouse(mesh, fine, props, stock, b, letters) {
     far.box(u0, back + 1.15, long, 0.55, F0, F0 + 1.02, SHOP.teak, M.WOOD); far.box(u0, back + 1.15, long + 0.12, 0.68, F0 + 1.02, F0 + 1.08, [214, 208, 196], M.FLAT); near.box(u0 - long * 0.25, back + 1.12, 0.55, 0.4, F0 + 1.08, F0 + 1.46, SHOP.steel, M.STEEL);
     keeper(u0 + long * 0.15, back + 0.56); bar([-L / 2, back + 1.44], [u0 + long / 2 + 0.05, back + 1.44], [u0 + long / 2 + 0.05, back]);
     for (let i = 0; i < n; i++) set('rak_bar', u0 - long / 2 + (i + 0.5) * long / n, back + 0.02, F0, { sx: long / n });
-    slats(far, L / 2 - 1.4, back + 0.03, 2, 0.6, 2.8, SHOP.teak, 0.12, true);
+    slats(far, L / 2 - 1.4, back + 0.03, 2, 0.6, 2.8, SHOP.teak, 0.12, true); for (const e of [-1, 0, 1]) hang(e ? 's:' + (e < 0 ? LISTED[s.word] || 'menu_kopi' : of(['yoga', 'musik', 'surf', 'happy'])) : 's:jus', L / 2 - 1.4 + e * 0.6, back + 0.05, F0 + 1.2, 0.5, 0.75, { deep: 0.02 });
+    hang('c:kapur', u0 + long * 0.28, back + 1.43, F0 + 0.3, 0.9, 0.5, { deep: 0.01 }); hang('p:' + (['ROTI', 'KUE', 'SARAPAN'].includes(s.word) ? 'roti' : 'toples'), u0 - long * 0.02, back + 1.02, F0 + 1.085, Math.min(1.1, long * 0.4), 0.26, { deep: 0.26, whole: false }); hang('c:qr', u0 + long * 0.44, back + 1.3, F0 + 1.09, 0.2, 0.12, { deep: 0.01 });
     for (let u = -L / 2 + 1.3; u < L / 2 - 0.95; u += 2.3) { const w = face - deep * 0.32; table(u, w); set('lampu', u, w, G - 0.95); }
     if (s.room > 1.2) for (const e of [-1, 1]) { const [x, z] = far.at(e * (L / 2 - 0.85), face + 0.26); stock.put('bak', x, b.base + KERB_HIGH, z, s.ux, s.uz, 1, 1, rnd() * 0.99); }
-    sign(G - (up ? -0.12 : 0.62), 0.5, Math.min(L * 0.5, 3.6), up ? face + 0.08 : face - 0.04);
+    sign(G - (up ? -0.12 : 0.66), Math.min(L * 0.78, 6), up ? face + 0.08 : face - 0.04, 0.86); blade(1); posted(-L / 2 + 0.16, face + 0.02, F0 + 1.1, 0.42);
     return open;
   }
 
@@ -368,10 +409,43 @@ function shopHouse(mesh, fine, props, stock, b, letters) {
       }
     }
     if (s.storeys > 1) for (let i = 0; i < n; i++) pane(0, -L / 2 + (i + 0.5) * step, Math.min(1.3, step * 0.5), G + 0.85, top - 0.55, false); else if (rnd() < 0.5) awning(far, 0, L * 0.9, face, G - 0.02, 1, of(SHOP.cloth));
-    painted_words(near, letters, s.word, 0, s.storeys > 1 ? G + 0.36 : G + 0.24, face + 0.06, 0.32, L * 0.6, SHOP.dark);
+    { const wide = Math.min(L * 0.94, 6.4); hang('f:' + s.word, 0, face + 0.04, s.storeys > 1 ? G + 0.04 : G - 0.12, wide, wide / 8.4, { deep: 0.012 }); } blade(-1); if (n > 2) posted(-L / 2 + step * ((door + 2) % n + 0.5) + r + 0.42 < L / 2 ? -L / 2 + step * ((door + 2) % n + 0.5) + r + 0.42 : -L / 2 + 0.34, face + 0.03, 1.1, 0.42);
     if (s.room > 1) { const [x, z] = far.at(L / 2 - 0.7, face + 0.45); stock.put('pot', x, b.base + KERB_HIGH, z, s.ux, s.uz, 1, 1, rnd() * 0.99); }
     if (rnd() < 0.5) set('kondensor', L / 2 - 0.8, face, top - 0.72); tank();
     return;
+  }
+
+  if (OPEN.has(s.kind)) {
+    const up = s.storeys > 1, dark = s.kind === 'club' ? [66, 63, 78, 160] : s.kind === 'karaoke' ? [112, 82, 152, 160] : s.kind === 'biliar' ? [92, 142, 118, 160] : null, shell = SHOP.walls[Math.floor(rnd() * 3)], deep = Math.min({ resto: 6.4, spa: 4.4, karaoke: 4.8, biliar: 5.4, club: 7 }[s.kind], W * 0.78);
+    const back = room(deep, G, { resto: [150, 112, 78], spa: [196, 180, 150], karaoke: [104, 70, 106], biliar: [134, 128, 118], club: [58, 56, 68] }[s.kind], dark || shell, shell), side = u => Math.sign(u);
+    if (up) { far.sides(0, 0, L, W, G, top, shell, M.FLAT); dress(1); const n = Math.max(1, Math.round(L / 2.8)); for (let i = 0; i < n; i++) pane(0, -L / 2 + (i + 0.5) * L / n, Math.min(1.5, L / n * 0.6), G + 1.25, top - 0.5, true); if (rnd() < 0.7) set('kondensor', L / 2 - 0.7, face, G + 0.3); }
+    if (s.kind === 'resto' && !up && rnd() < 0.6) { roof(L, W, 0, 0, G, 0.8, 0.9, M.THATCH, null); far.sides(0, 0, L, W, G - 0.2, G + 0.05, SHOP.teak, M.WOOD); } else { flat(L, W, 0, 0, top, shell); tank(); }
+    open.lamps = [[...far.at(0, back + deep * (s.kind === 'karaoke' || s.kind === 'club' ? 0.9 : 0.5)), 2.6]];         // where there is a screen to look at, by the door
+    if (s.kind === 'resto') {                                     // tables in rows down to the street, the kitchen in sight at the back
+      const posts = Math.max(1, Math.round(L / 3.4)); for (let i = 0; i <= posts; i++) far.sides(-L / 2 + 0.16 + i * (L - 0.32) / posts, face - 0.14, 0.18, 0.18, F0, G, SHOP.teak, M.WOOD);
+      const counter = L * 0.42, c0 = -L / 2 + 0.4 + counter / 2; far.box(c0, back + 1.35, counter, 0.5, F0, F0 + 1.0, SHOP.teak, M.WOOD); far.box(c0, back + 1.35, counter + 0.1, 0.62, F0 + 1.0, F0 + 1.05, [206, 198, 184], M.FLAT); bar([-L / 2, back + 1.62], [c0 + counter / 2 + 0.05, back + 1.62], [c0 + counter / 2 + 0.05, back]);
+      set('kompor', c0 - counter * 0.2, back + 0.36); shelves(c0 + 0.45, c0 + counter / 2, back + 0.02, SHELVED.bar); keeper(c0 + counter * 0.18, back + 0.8); hang('s:' + (LISTED[s.word] || LISTED.resto), c0 + counter / 2 + 0.75, back + 0.03, F0 + 1.1, 0.7, 1.05, { deep: 0.03 }); hang('c:kapur', c0, back + 1.61, F0 + 0.28, 1.1, 0.55, { deep: 0.01 }); if (L > 6.6) cooler(L / 2 - 0.6, back + 0.02);
+      const rows = Math.max(1, Math.floor((deep - 2.1) / 2)), many = Math.max(1, Math.floor((L - 0.6) / 2.5)); for (let r = 0; r < rows; r++) for (let i = 0; i < many; i++) { const u = -L / 2 + 0.3 + (i + 0.5) * (L - 0.6) / many, w = face - 1.15 - r * 2; long(u, w); set('lampu', u, w, G - 0.95); }
+      if (s.room > 1.2) for (const e of [-1, 1]) { const [x, z] = far.at(e * (L / 2 - 0.85), face + 0.26); stock.put('bak', x, b.base + KERB_HIGH, z, s.ux, s.uz, 1, 1, rnd() * 0.99); }
+      sign(up ? G + 0.06 : G - 0.72, Math.min(L * 0.86, 7.4), up ? face + 0.04 : face - 0.02, 0.92); posted(-L / 2 + 0.16, face + 0.02, F0 + 1.0, 0.5); blade(1);
+    } else if (s.kind === 'biliar') {                             // two tables or three under their lamps, open to the street
+      const many = Math.max(1, Math.floor((L - 1.6) / 2.75)), step = (L - 1.5) / many; for (let i = 0; i < many; i++) { const u = -L / 2 + 0.2 + (i + 0.5) * step, w = back + deep * 0.5; set('biliar', u, w, F0, { quarter: 1 }); set('bola', u, w, F0, { quarter: 1 }); play('pool', u, Math.min(face - 0.45, w + 1.66), [0, -1], [u, w]); }
+      set('kasir', L / 2 - 0.85, back + 1.5); keeper(L / 2 - 0.85, back + 0.85); cooler(L / 2 - 0.5, back + 0.02); shelves(L / 2 - 2.0, L / 2 - 0.95, back + 0.02, SHELVED.bar); hang('c:skor', -L * 0.12, back + 0.03, F0 + 1.35, 1.7, 0.85, { deep: 0.03 });
+      for (const e of [-1, 1]) set('kursi_bar', e * (L / 2 - 0.42), face - 0.6); sign(G - 0.16, L * 0.94, face + 0.02); posted(-L / 2 + 0.09, face + 0.02, F0 + 1.0, 0.4); blade(1);
+    } else if (s.kind === 'karaoke') {                            // a door in a dark front; a screen with the words, two sofas, the desk
+      const gap = Math.min(2.6, L * 0.36), wide = Math.min(3, L * 0.42), h = wide * 0.56; closed(gap, G - 0.12, dark); far.box(0, back + 0.05, wide + 0.16, 0.08, F0 + 0.86, F0 + 1.02 + h, SHOP.dark, M.FLAT); hang('c:lirik', 0, back + 0.1, F0 + 0.94, wide, h, { deep: 0.03 });
+      for (const e of [-1, 1]) { set('sofa', e * (L / 2 - 0.68), back + Math.min(deep * 0.42, 1.9), F0, { quarter: e < 0 ? 3 : 1 }); hang('c:panggung', e * (L / 2 - 0.2), back + deep * 0.42, F0 + 2.3, 2.2, 0.32, { deep: 0.02, quarter: e < 0 ? 3 : 1 }); posted(e * (gap / 2 + 0.5), face + 0.01, F0 + 0.75, 0.62); }
+      set('kasir', L / 2 - 1.05, face - 0.75, F0, { quarter: 1 }); keeper(L / 2 - 0.6, face - 0.95); open.keeper[2] = Math.atan2(-s.uz, -s.ux); play('sing', 0, back + 1.75); sign(G - 0.16, L * 0.94, face + 0.02, 1.1); blade(1);
+    } else if (s.kind === 'club') {                               // black, one door, a wall of lights behind whoever plays, a bar
+      const gap = Math.min(2.8, L * 0.34), wide = Math.min(5.2, L * 0.6); closed(gap, G - 0.1, dark); for (const e of [-1, 1]) near.box(e * (gap / 2 + 0.05), face + 0.02, 0.05, 0.05, F0, 2.35, [176, 107, 255], M.FLAT);
+      hang('c:panggung', 0, back + 0.04, F0 + 0.95, wide, Math.min(wide * 0.46, G - 1.5), { deep: 0.04 }); set('dj', 0, back + 0.75); const a = -L / 2 + 0.95, w0 = back + deep * 0.62; far.box(a, w0, 0.55, deep * 0.44, F0, F0 + 1.05, [52, 36, 70], M.FLAT); far.box(a, w0, 0.66, deep * 0.46, F0 + 1.05, F0 + 1.1, [176, 107, 255], M.FLAT); bar([a + 0.34, w0 - deep * 0.23], [a + 0.34, w0 + deep * 0.23], [-L / 2, w0 + deep * 0.23]);
+      for (const k of [-1, 0, 1]) { set('kursi_bar', a + 0.66, w0 + k * deep * 0.14); } for (const y of [1.3, 1.75]) hang('p:botol', -L / 2 + 0.2, w0, F0 + y, deep * 0.42, 0.36, { deep: 0.16, quarter: 3, whole: false }); keeper(a - 0.42, w0); play('party', L * 0.1, back + deep * 0.6); posted(gap / 2 + 0.6, face + 0.01, F0 + 0.8, 0.62); hang('s:happy', -gap / 2 - 0.6, face + 0.01, F0 + 0.8, 0.62, 0.93, { deep: 0.02 }); sign(G - 0.14, L * 0.9, face + 0.02, 1.1);
+    } else {                                                      // a spa: massage tables between curtains, the desk by the door
+      const gap = Math.min(2.4, L * 0.4), du = L / 2 - gap / 2 - 0.35, many = Math.max(1, Math.floor((L - 0.6) / 1.75)); closed(gap, G - 0.12, shell, du); slats(far, (-L / 2 + du - gap / 2) / 2, face + 0.012, du - gap / 2 + L / 2 - 0.5, 0.5, 2.5, SHOP.teak, 0.12, true);
+      for (let i = 0; i < many; i++) { const u = -L / 2 + 0.3 + (i + 0.5) * (L - 0.6) / many; set('dipan', u, back + 1.25); if (i) set('tirai', u - (L - 0.6) / many / 2, back + 0.7, F0, { quarter: 1 }); if (i) set('tirai', u - (L - 0.6) / many / 2, back + 1.7, F0, { quarter: 1 }); play('spa', u + 0.62, back + 1.7, [-1, 0], [u, back + 1.25]); }
+      set('kasir', du - gap / 2 - 0.75, face - 0.85); keeper(du - gap / 2 - 0.75, face - 1.45); set('pot', -L / 2 + 0.55, face - 0.6); hang('r:lotus', du - gap / 2 - 0.75, face - 0.56, F0 + 0.25, 0.5, 0.5, { deep: 0.02 }); sign(G - 0.16, L * 0.92, face + 0.02, 0.96); posted(du - gap / 2 - 0.42, face + 0.03, F0 + 0.8, 0.56); blade(1);
+    }
+    return open;
   }
 
   // a shop-house, or the larger one where one buys everything
@@ -393,14 +467,23 @@ function shopHouse(mesh, fine, props, stock, b, letters) {
     for (let f = 1; f < s.storeys; f++) if (rnd() < 0.75) set('kondensor', (rnd() < 0.5 ? -1 : 1) * (L / 2 - 0.6), face, G + (f - 1) * STOREY + (old ? 0.4 : 0.14));
   }
   flat(L, W, 0, 0, top, wall); tank();
-  sign(G - 0.18, mart ? 0.95 : 0.72, L - 0.1, face + (s.storeys > 1 ? 0.48 : 0.02));
+  sign(G - 0.18, L - 0.1, face + (s.storeys > 1 ? 0.48 : 0.02), mart ? 1.08 : 1); if (!shut) blade(rnd() < 0.5 ? -1 : 1);
   if (shut) { slats(far, 0, face - 0.12, L - 0.36, F0, G - 0.18, of([[150, 156, 160], [96, 118, 132], [170, 160, 140]]), 0.1); return null; }
   if (!mart && rnd() < 0.5) awning(far, 0, L - 0.2, face + 0.05, G - 0.22, 1.35, of(SHOP.cloth));
   const row = (name, u0, u1, w, quarter = 0) => { const n = Math.max(1, Math.round(u1 - u0)), one = (u1 - u0) / n; for (let i = 0; i < n; i++) set(name, u0 + (i + 0.5) * one, w, F0, { sx: one, quarter }); };
   if (mart) {                                                     // glass doors in slim frames, tills, aisles
     const n = Math.max(2, Math.round(L / 1.9)); for (let i = 0; i <= n; i++) near.sides(-L / 2 + 0.2 + i * (L - 0.4) / n, face - 0.06, 0.06, 0.08, F0, G - 0.2, SHOP.steel, M.STEEL); near.box(0, face - 0.06, L - 0.3, 0.08, 2.45, 2.53, SHOP.steel, M.STEEL);
-    row('rak', -L / 2 + 0.4, L / 2 - 0.4, back + 0.02); row('rak', -L / 2 + 0.6, L / 2 - 2.6, back + 1.6);
-    set('kasir', L / 2 - 1.2, face - 1.2); keeper(L / 2 - 1.2, face - 1.85);
+    const cabin = s.bank && deep > 3.1 ? 1.78 : 0, cold = Math.min(3, Math.floor(L / 3)); shelves(-L / 2 + 0.35, L / 2 - 0.4 - cold * 0.74, back + 0.02, SHELVED.mart); for (let i = 0; i < cold; i++) cooler(L / 2 - 0.78 - i * 0.74, back + 0.02);
+    if (deep > 2.9) shelves(-L / 2 + (cabin ? cabin + 0.35 : 0.6), L / 2 - 2.7, back + 1.5, SHELVED.mart);
+    set('kasir', L / 2 - 1.2, face - 1.2); hang('c:kasir', L / 2 - 1.4, face - 1.23, F0 + 1.1, 0.3, 0.2, { deep: 0.01 }); hang('c:rokok', L / 2 - 1.2, face - 0.9, F0 + 0.3, 0.9, 0.45, { deep: 0.01 }); keeper(L / 2 - 1.2, face - 1.85);
+    for (const [name, u] of [['buka', 0.12], ['dorong', 0.36], ['parkir', 0.24]]) hang('c:' + name, L * u - (name === 'parkir' ? 0.1 : 0), face + 0.0, F0 + (name === 'parkir' ? 0.7 : 1.3), 0.36, 0.18, { deep: 0.006 });
+    if (cabin) {                                                  // a cabin of its own for the cash machine: one walks in from the street
+      const u = -L / 2 + 0.1 + cabin / 2, in_ = 1.72, colour = fronts.banks?.[s.bank] || [30, 70, 130], pale = [226, 232, 236, 200], left = -L / 2 + 0.192, up_ = 2.5;
+      far.box(-L / 2 + 0.1 + cabin, face - in_ / 2, 0.08, in_, F0, 2.95, pale, M.FLAT); far.box(u, face - in_, cabin, 0.08, F0, 2.95, pale, M.FLAT); far.box(u, face - in_ / 2, cabin, in_, 2.5, 2.56, [240, 242, 244, 200], M.FLAT); far.face([[left, F0, face - in_], [left, F0, face - 0.02], [left, up_, face - 0.02], [left, up_, face - in_]], [1, 0, 0], pale, M.FLAT); far.box(u, face - in_ + 0.055, cabin - 0.1, 0.03, 1.95, 2.3, colour.concat(200), M.FLAT); far.box(u, face - in_ / 2, 1.0, 0.16, 2.47, 2.505, [255, 252, 240, 200], M.FLAT); far.box(u, face + 0.0, cabin + 0.08, 0.12, 2.36, 2.95, colour, M.FLAT);
+      for (const e of [-1, 1]) far.box(u + e * (cabin / 2 - 0.02), face + 0.0, 0.1, 0.12, KERB_HIGH, 2.36, colour, M.FLAT); far.box(u - cabin / 2 + 0.12, face + 0.44, 0.05, 0.84, F0, 2.3, SHOP.steel, M.STEEL);           // its door stands open
+      hang('h:' + s.bank, u, face + 0.065, 2.42, cabin, 0.5, { deep: 0.03 }); set('mesin_atm', u, face - in_ + 0.05); hang('c:atm', u - 0.09, face - in_ + 0.352, F0 + 1.27, 0.42, 0.3, { deep: 0.006 }); hang('c:rokok', u + cabin / 2 - 0.05, face - 0.8, F0 + 1.4, 0.3, 0.15, { deep: 0.006, quarter: 1 }); hang('c:peta', u - cabin / 2 + 0.06, face - 0.9, F0 + 1.3, 0.44, 0.3, { deep: 0.006, quarter: 3 });
+      bar([-L / 2 + 0.1 + cabin, face + 0.05], [-L / 2 + 0.1 + cabin, face - in_], [-L / 2, face - in_]); play('atm', u, face - in_ + 0.98, [0, -1], [u, face - in_ + 0.05]); open.bank = s.bank; open.lamps = [[...far.at(u, face - in_ / 2), 2.3]];
+    }
     return open;
   }
   const u0 = -L / 2 + 0.3, u1 = L / 2 - 0.3, till = (rnd() < 0.5 ? -1 : 1) * L * 0.2;
@@ -408,8 +491,13 @@ function shopHouse(mesh, fine, props, stock, b, letters) {
   if (s.word === 'LAUNDRY') { for (let u = u0 + 0.4; u < u1 - 0.3; u += 0.7) set('mesin', u, back + 0.36); set('kasir', till, back + 1.6); }
   else if (s.word === 'BENGKEL' || s.word === 'SEWA MOTOR') { set('alat', -L * 0.12, back + 0.02); set('ban', L / 2 - 1.1, back + 0.6); if (L > 6) set('ban', -L / 2 + 1, back + 1.5); }
   else if (s.word === 'BUNGA') { for (let u = u0 + 0.8; u < u1 - 0.6; u += 1.6) set('bunga', u, back + 0.5); }
-  else if (s.word === 'SALON' || s.word === 'SPA') { set('kasir', till, back + 1.6); row('rak_bar', u0 + 0.3, u1 - 0.3, back + 0.02); set('bunga', -till, back + 0.6, F0, { sx: 0.6 }); }
-  else { const cloth = ['TOKO KAIN', 'PENJAHIT', 'SEPATU'].includes(s.word); row(cloth ? 'rak_kain' : s.word === 'APOTEK' ? 'rak_obat' : 'rak', u0, u1, back + 0.02); set('etalase', till, back + 1.5); if (L > 5.6) set('etalase', till + (till < 0 ? 1.02 : -1.02), back + 1.5); if (s.word === 'PENJAHIT') set('gaun', -till, face - 0.6); }
+  else if (s.word === 'SALON') { set('kasir', till, back + 1.6); shelves(u0 + 0.3, u1 - 0.3, back + 0.02, SHELVED.SALON); set('bunga', -till, back + 0.6, F0, { sx: 0.6 }); }
+  else {
+    if (s.word === 'HELM') row('rak_helm', u0, u1, back + 0.02); else shelves(u0, u1, back + 0.02, SHELVED[s.word] || SHELVED.toko);
+    set('etalase', till, back + 1.5); if (L > 5.6) set('etalase', till + (till < 0 ? 1.02 : -1.02), back + 1.5); if (s.word === 'PENJAHIT') set('gaun', -till, face - 0.6); if (s.word === 'FOTOKOPI') set('mesin_foto', -till, back + 0.95);
+    hang('c:qr', till + 0.2, back + 1.52, F0 + 1.03, 0.2, 0.12, { deep: 0.01 });
+  }
+  posted((till < 0 ? 1 : -1) * (L / 2 - 0.09), face + 0.02, F0 + 1.05, 0.34); if (['PULSA', 'APOTEK'].includes(s.word) || rnd() < 0.3) cooler((till < 0 ? 1 : -1) * (L / 2 - 0.62), face - 0.8);
   return open;
 }
 

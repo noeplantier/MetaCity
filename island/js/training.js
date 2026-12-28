@@ -25,7 +25,7 @@ function along(rows, u) {
 const arms = (p, [a, o, e, b, w, h]) => { p.al = p.ar = a; p.ol = p.or = o; p.el = p.er = e; p.bl = p.br = b; p.wl = p.wr = w; p.hl = p.hr = h; p.tuck = 0; };
 
 /// The states characters.js hands over. `_off`: between two sets, still at the machine.
-export const TRAINING = new Set(['lift_bench', 'lift_dead', 'lift_curl', 'lift_press', 'lift_pull', 'lift_legs', 'lift_pushup', 'lift_crunch', 'bench_off', 'pull_off', 'legs_off', 'mat_off', 'crunch_off', 'breathe']);
+export const TRAINING = new Set(['lift_bench', 'lift_dead', 'lift_curl', 'lift_press', 'lift_pull', 'lift_legs', 'lift_pushup', 'lift_crunch', 'bench_off', 'pull_off', 'legs_off', 'mat_off', 'crunch_off', 'breathe', 'prone', 'supine']);
 
 const plank = u => Math.acos(0.05 + 0.24 * clamp(u, 0, 1));                      // how far a body on its hands leans, from upright
 const hinge = u => { const d = 1 - clamp(u, 0, 1); return { lean: 1.1 * d, thigh: 1.35 * d, knee: 1.77 * d }; };
@@ -54,6 +54,8 @@ export function train(p, state, u, t) {
   } else if (state === 'lift_crunch' || state === 'crunch_off') {
     const up = state === 'crunch_off' ? 0 : u;
     p.tl = p.tr = 0.87; p.kl = p.kr = 1.78; p.fl = p.fr = QUARTER; p.out = 0.06; p.lean = 0.72 * up; p.nod = 0.3 * up; arms(p, state === 'crunch_off' ? BELLY : TEMPLES);
+  } else if (state === 'prone' || state === 'supine') {                           // laid out on a table, the arms along the body
+    const on = state === 'prone' ? 1 : 0; p.tl = p.tr = -0.03; p.kl = p.kr = 0.06; p.fl = p.fr = on ? 0.95 : -0.3; p.out = on ? 0.02 : 0.24; p.al = p.ar = 0.02; p.ol = p.or = 0.2; p.el = p.er = 0.12; p.wl = p.wr = on ? 1.4 : -0.6; p.nod = on ? 0.02 : 0.05; p.lean = 0.008 * Math.sin(t * 1.4);
   } else if (state === 'mat_off') {                                               // sitting on the mat, leaning on the hands, getting one's breath back
     p.lean = -0.3 + 0.012 * puff; p.tl = 1.72; p.tr = 1.56; p.kl = 1.25; p.kr = 0.7; p.al = p.ar = -0.42; p.el = p.er = 0.08; p.ol = p.or = 0.28; p.nod = 0.02; p.out = 0.14;
   } else {                                                                        // on one's feet, hands on the hips

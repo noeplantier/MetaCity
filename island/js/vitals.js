@@ -77,7 +77,7 @@ export function live(s, f, dt, how = {}) {
   s.water = clamp(s.water - ((rest ? 0.8 : 1) + 0.3 * walk + 2 * run + 2 * effort) * (0.7 + 0.75 * heat) * k / 28);
   s.protein = clamp(s.protein - k / 24);
   const top = ceiling(s), fuel = s.food > EMPTY && s.water > EMPTY ? 1 : 0.5;
-  if (run) s.energy = clamp(s.energy - k / (0.62 + f.fit * 0.0135) * (1 + 0.3 * heat));
+  if (run) s.energy = clamp(s.energy - k / (0.62 + f.fit * 0.0135) * (1 + 0.3 * heat + 0.8 * effort));            // uphill one is out of breath sooner
   else if (!effort && s.energy < top) s.energy = Math.min(top, s.energy + k / 0.62 * (0.6 + f.fit / 125) * fuel * [walk ? 0.45 : 1, 1.7, 2.2][rest]);
   else if (s.energy > top) s.energy = Math.max(top, s.energy - k / 0.9);
   s.tired = clamp(s.tired + (rest ? [0, -13, -22][rest] : 1 + 0.2 * walk + 2.4 * run + 1.6 * effort) * k / 54);

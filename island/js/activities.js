@@ -9,6 +9,7 @@ import { rod, lump, stack, turned } from './refine.js';
 import { quad, triangle, brick } from './shapes.js';
 import { perlin, ease } from './drunk.js';
 import { named } from './town.js';
+import { Petting } from './petting.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -146,7 +147,7 @@ export class Play {
     let hens = 0;
     for (const a of st.fauna.list) {
       const d = Math.hypot(a.x - x, a.z - z);
-      if (a.kind === 'dog' || a.kind === 'cat') take('pet', d, 2.6, a);
+      if (a.kind === 'dog' || a.kind === 'cat') take('pet', d, 2.2, a);
       if (a.kind === 'chicken' && d < 6) hens++;
     }
     if (hens && !this.grains.length) take('feed', 2.4, 9, null);
@@ -160,6 +161,7 @@ export class Play {
     const n = this.now;
     if (!n) return null;
     if (n.id === 'sit') return 'Stand up';
+    if (n.id === 'pet') return n.hand.near && n.hand.out === null ? 'Let it go' : null;
     if (n.id === 'rice') return `Plant (${n.k}/${SHOOTS})`;
     if (n.id === 'kite') return n.held > 30 ? 'Bring the kite in' : 'Pull the string';
     if (n.id === 'fish') return n.bite ? 'Strike!' : n.shown ? null : 'Put the line away';
@@ -172,7 +174,7 @@ export class Play {
     this.now = { id: o.id, at, since: st.now };
     const face = (x, z) => { st.heading = Math.atan2(x - st.s.x, -(z - st.s.z)); };
     if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('No hurry. Listen.', 2600); }
-    if (o.id === 'pet') { face(at.x, at.z); at.held = 3; at.goal = null; at.fled = 0; at.heading = Math.atan2(st.s.x - at.x, -(st.s.z - at.z)); st.sound.play?.(at.kind === 'cat' ? 'purr' : 'sniff'); }
+    if (o.id === 'pet') { at.held = 3; at.goal = null; at.fled = 0; this.now.hand = new Petting(st, at); }
     if (o.id === 'feed') this.scatter();
     if (o.id === 'pray') { const a = at.yaw || 0; face(at.x + Math.sin(a) * 4, at.z - Math.cos(a) * 4); this.canang(0); }
     if (o.id === 'gamelan') { const c = Math.cos(at.yaw), s = Math.sin(at.yaw); st.s.x = at.x - s * 0.74; st.s.z = at.z + c * 0.74; st.heading = at.yaw; this.listen(3); }
@@ -187,6 +189,7 @@ export class Play {
     const n = this.now, st = this.story;
     if (!n) return;
     if (n.id === 'sit') this.stop();
+    if (n.id === 'pet') n.hand.leave();
     if (n.id === 'rice') this.plant();
     if (n.id === 'kite') { if (n.held > 30) { this.stop(); st.toast('The kite comes down and is folded with care.', 2600); } else n.pull = true; }
     if (n.id === 'fish') { if (n.bite) this.strike(); else if (!n.shown) { this.stop(); st.toast('Line put away.', 1800); } }
@@ -210,7 +213,7 @@ export class Play {
     this.laid = this.laid.filter(l => st.now - l.since < 6e5);
     if (!n) return this.grains.length > 0 || this.laid.some(l => Math.hypot(l.x - st.s.x, l.z - st.s.z) < 40);
     const go = st.intent();
-    if (n.id !== 'kite' && go.mag > 0.3 && st.now - n.since > 500 && !st.talking) { this.stop(); return true; }
+    if (n.id !== 'kite' && go.mag > 0.3 && st.now - n.since > 500 && !st.talking) { if (n.id !== 'pet') this.stop(); else if (n.hand.near) n.hand.leave(); else this.stop(); if (!this.now) return true; }
     if ((n.id === 'pray' || n.id === 'gamelan') && !st.talking) { this.stop(); return true; }       // the panel was closed
     if (n.id === 'sit') {
       if (!n.counted) n.calm += dt;
@@ -218,10 +221,11 @@ export class Play {
       if (n.calm > 14 && !n.counted) { n.counted = true; this.reward('sit', 'rest', 'You took the time to look'); }
     }
     if (n.id === 'pet') {
-      n.at.held = 0.5;
-      if (st.now - n.since > 2600) {
-        const cat = n.at.kind === 'cat', first = !this.s.done.pet;
-        this.stop();
+      if (n.hand.out === null) n.at.held = 0.5; const said = n.hand.step(dt), cat = n.at.kind === 'cat';
+      if (said === 'enough') st.toast(cat ? 'Its tail beats: it has had enough' : 'It shakes itself and trots off, pleased', 2600);
+      if (n.hand.over) this.stop();
+      if (said === 'good') {
+        const first = !this.s.done.pet;
         this.reward('pet', 'kind', first ? 'It comes to you by itself. When you travel, don’t touch an animal you don’t know: there is rabies in Bali' : cat ? 'The cat closes its eyes' : 'The dog leans against your leg');
       }
     }
@@ -374,8 +378,9 @@ export class Play {
     const n = this.now;
     if (!n) return null;
     if (n.id === 'sit') return { state: 'rest', seat: { y: n.at.y, pitch: 0, roll: 0 } };
+    if (n.id === 'pet') return n.hand.body();
     if (n.id === 'gamelan') return { state: 'mallet', seat: { y: 0.38 + this.story.w.ground(n.at.x, n.at.z), pitch: 0, roll: 0 }, phase: this.hit && this.story.now - this.hit < 260 ? 1 - (this.story.now - this.hit) / 260 : 0 };
-    return { state: { pet: 'crouch', feed: 'scatter', pray: 'offer', rice: 'plant', kite: 'kite', fish: 'angle' }[n.id] };
+    return { state: { feed: 'scatter', pray: 'offer', rice: 'plant', kite: 'kite', fish: 'angle' }[n.id] };
   }
 
   /// The instances for the stage.
