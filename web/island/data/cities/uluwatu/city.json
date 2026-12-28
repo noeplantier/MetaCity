@@ -7,7 +7,7 @@
   "land": "scrub",
   "ambiance": { "light": "day", "tint": [255, 225, 170, 0], "sound": ["wind", "birds", "bells"] },
   "fauna": [
-    { "kind": "monkey", "at": [-27, -63], "n": 4, "r": 16 },
+    { "kind": "monkey", "at": [-27, -63], "n": 8, "r": 11 },
     { "kind": "dog", "at": [110, -80], "n": 2, "r": 30 },
     { "kind": "chicken", "at": [250, -145], "n": 3, "r": 10 },
     { "kind": "bird", "at": [40, -100], "n": 5, "r": 100 },

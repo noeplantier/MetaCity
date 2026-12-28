@@ -2500,7 +2500,7 @@ export class Crew {
     gl.depthFunc(gl.LESS);                                         // depth is written: a shadow never darkens itself twice
     each(shade, true, casts);
     gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
-    this.kennel?.draw(renderer, frame);                            // the dogs (kennel.js)
+    for (const k of this.kennels || []) k.draw(renderer, frame);     // the dogs, the macaques (kennel.js)
     if (culled) gl.enable(gl.CULL_FACE);
     gl.bindVertexArray(null);
   }

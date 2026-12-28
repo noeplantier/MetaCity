@@ -14,6 +14,7 @@ import { shapeOf, vitals } from './vitals.js';
 import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Kennel } from './kennel.js';
+import { MACAQUES } from './macaques.js';
 import { Atlas } from './atlas.js';
 import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
@@ -286,7 +287,7 @@ export class Story {
   move(next, from = null) {
     const { cam } = this, was = this.town.id;
     for (const k of ['town', 'quests', 'coast', 'reach', 'inland', 'obstacles', 'crowd', 'gone', 'fauna', 'play', 'stage', 'lives', 'yard', 'streetlife', 'promenade', 'surfers', 'inModel']) this[k] = next[k];
-    this.fauna.story = this.fauna.dogs.story = this.play.story = this;
+    this.fauna.story = this.fauna.dogs.story = this.fauna.apes.story = this.play.story = this;
     if (!from || from.other) this.take(this.load());
     if (from) {
       const { fleet } = this.s, mine = from.fleet;
@@ -1372,7 +1373,9 @@ export class Story {
     others.push(...this.city.actors());
     this.kennel ||= new Kennel(this.w);
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
-    this.crew.kennel = this.kennel;
+    this.troop ||= new Kennel(this.w, MACAQUES);
+    this.troop.frame(this.now, this.fauna.apes.pack, this.pose.eye);
+    this.crew.kennels = [this.kennel, this.troop];
     this.crew.water = this.drive?.riding || this.city.aboard ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));

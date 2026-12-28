@@ -2044,6 +2044,42 @@ test('a street dog: one closed skin on its bones, feet that stay where they are 
   for (const posture of Object.keys(POSTURES)) { const b = new Body(0.7); for (let i = 0; i < 240; i++) b.pose({ x: 3, z: 4, heading: 2, posture, speed: 0 }, 1 / 60, flat); assert.ok([...b.bones].every(v => Number.isFinite(v) && Math.abs(v) < 3), posture); }
 });
 
+test('a macaque: one skin on its bones, five fingers, locks of hair, a tail that lies on the ground and hands that reach', async () => {
+  const [{ BONE, BONES, BUILDS, COAT, JOINTS, LOCK, REST: AT, macaqueMesh }, { Body, POSTURES, gaitOf }] = await Promise.all(['macaqueform', 'macaquemotion'].map(n => import(`../web/island/js/${n}.js`)));
+  for (const build of Object.keys(BUILDS)) for (const fine of [2, 3]) {
+    const m = macaqueMesh(build, fine), f = new Float32Array(m.vertices.buffer), b = m.vertices, used = new Set(), kinds = new Set(); let top = 0;
+    for (let i = 0; i < m.points; i++) { const at = i * 28 + 20; assert.ok([0, 1, 2].every(q => Number.isFinite(f[i * 7 + q]))); top = Math.max(top, f[i * 7 + 1]); kinds.add(b[i * 28 + 19]); for (let q = 0; q < 4; q++) if (b[at + 4 + q] > 60) { assert.ok(b[at + q] < BONES); used.add(b[at + q]); } assert.ok(Math.abs(b[at + 4] + b[at + 5] + b[at + 6] + b[at + 7] - 255) < 6); }
+    assert.ok(top > 0.45 && top < 0.58 && m.points < 65536 && m.count / 3 < 16000 && m.index.every(i => i < m.points), `${build} ${fine}: ${top}`);
+    assert.equal(used.size, BONES, 'every bone moves some of it: brow, lip, jaw, two joints to the fingers, a thumb, eight to the tail'); assert.equal(m.locks > 6000, fine === 2); assert.equal(kinds.has(LOCK), fine === 2); assert.equal(m.skin + m.locks, m.count, 'the locks come last');
+    // four fingers and a thumb: as many separate tips past the knuckles as there should be, on each limb
+    const tips = z => { const xs = []; for (let i = 0; i < m.points; i++) if (b[i * 28 + 19] === COAT && f[i * 7 + 1] < 0.02 && f[i * 7] > 0 && f[i * 7 + 2] > z && f[i * 7 + 2] < z + 0.02) xs.push(f[i * 7]); xs.sort((p, q) => p - q); return xs.filter((x, k) => !k || x - xs[k - 1] > 0.0008).length; }; assert.ok(tips(0.165) >= 4 && tips(-0.098) >= 4);
+  }
+  const flat = () => 0;
+  for (const v of [0.5, 0.75, 1.5, 3.6]) {
+    const b = new Body(0.3); let z = 0, last = null, slide = 0, held = 0; for (let i = 0; i < 300; i++) { z -= v / 60; b.pose({ x: 0, z, heading: 0, posture: 'walk', speed: v }, 1 / 60, flat); const now = b.feet.map(p => [p.x, p.z, p.lift]); if (i > 60) now.forEach((p, k) => { if (!p[2] && !last[k][2]) { held++; slide = Math.max(slide, Math.hypot(p[0] - last[k][0], p[1] - last[k][1])); } }); last = now; }
+    assert.ok(slide < 1e-4 && held > 100, `at ${v} m/s a hand slides ${slide}`);
+  }
+  assert.ok(gaitOf(3.6).run > 0.99 && gaitOf(0.7).run === 0);
+  const where = (b, bone) => b.shape[bone][1], live = (posture, seconds = 5, each) => { const b = new Body(0.7); for (let i = 0; i < seconds * 60; i++) { b.pose({ x: 3, z: 4, heading: 2, posture, speed: 0 }, 1 / 60, flat); if (i > 90) each?.(b); } return b; };
+  for (const posture of Object.keys(POSTURES)) { const b = live(posture); assert.ok([...b.bones].every(v => Number.isFinite(v) && Math.abs(v) < 2), posture); for (let i = 0; i < JOINTS; i++) assert.ok(where(b, BONE.tail + i)[1] > 0, `${posture}: the tail goes into the ground`); }
+  let least = 9; live('eat', 9, b => { const tip = where(b, BONE.limb[1] + 4); least = Math.min(least, Math.hypot(...tip.map((v, q) => v - b.mouth[q]))); }); assert.ok(least < 0.05, `the hand gets no nearer the mouth than ${(least * 100).toFixed(1)} cm`);
+  const calm = live('stand'), angry = live('threat'), lift = (b, bone, rest) => { const [H, at, r] = b.shape[BONE.head], p = [0, 1, 2].map(k => at[k] + H[k * 3] * (rest[0] - r[0]) + H[k * 3 + 1] * (rest[1] - r[1]) + H[k * 3 + 2] * (rest[2] - r[2])); return where(b, bone)[1] - p[1]; };
+  assert.ok(lift(angry, BONE.brow, AT.brow) > lift(calm, BONE.brow, AT.brow) + 0.003, 'the brows go up'); assert.ok(where(live('sit'), BONE.head)[1] > 0.3);
+});
+
+test('a troop of macaques: they groom, eat and stroll about home, stare back, and bound away from who runs', async () => {
+  const { Fauna } = await import('../web/island/js/animals.js'), { PACE: SPEED } = await import('../web/island/js/macaques.js'); let state = 11; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
+  try {
+    const s = { s: { x: 60, z: 60 }, open: (x, z) => Math.hypot(x - 3, z) > 0.8, land: () => true, w: { solid: (x, z) => Math.hypot(x - 3, z) < 0.6, ground: () => 0, sea: () => false }, sound: { play() {} } }, f = new Fauna(s, [{ kind: 'monkey', at: [0, 0], n: 8, r: 9 }]), P = f.apes.pack; f.apes.dice = dice;
+    assert.ok(P.length === 8 && f.items().length === 0 && f.items(true).length === 8, 'drawn as bodies, not as pictures'); assert.deepEqual([...new Set(P.map(a => a.build))].sort(), ['anak', 'betina', 'jantan']);
+    const seen = new Set(); let now = 0, pairs = 0;
+    const live = (seconds, each = () => {}) => { for (let i = 0; i < seconds * 30; i++) { now += 1000 / 30; const was = P.map(a => [a.x, a.z]); f.step(1 / 30, now); P.forEach((a, k) => { seen.add(a.act); assert.ok(Math.hypot(a.x - was[k][0], a.z - was[k][1]) < SPEED.bound / 30 + 0.01, 'no leaps'); assert.ok(!s.w.solid(a.x, a.z), 'inside something'); assert.ok(Math.hypot(a.x, a.z) < 20, 'gone from home'); if (a.act === 'pick') { pairs++; const d = Math.hypot(a.x - a.with.x, a.z - a.with.z); assert.ok(a.with.with === a && d < 0.85, `${d} m from the one it grooms`); } }); each(); } };
+    live(500); for (const act of ['sit', 'eat', 'pick', 'groomed', 'forage', 'stroll', 'itch', 'chase']) assert.ok(seen.has(act), `none was ever seen to ${act}`); assert.ok(pairs > 300);
+    const a = P[0]; a.nerve = 0; if (a.with) f.apes.part(a); f.apes.rest(a, 'sit', 30); a.goal = null; s.s.x = a.x + 1.5; s.s.z = a.z; live(1.2); assert.ok(['threat', 'flee'].includes(a.act), 'the male opens his mouth at who stands over him: ' + a.act);
+    f.apes.rest(a, 'sit', 30); s.running = true; const from = [a.x, a.z]; live(2.5, () => {}); assert.ok(Math.hypot(a.x - from[0], a.z - from[1]) > 1.5, 'it does not wait for who runs');
+  } finally { Math.random = chance; }
+});
+
 test('dogs lead their own lives: they sleep off the road, keep about home, make way, and come to a table', async () => {
   const { Fauna } = await import('../web/island/js/animals.js'), noise = [], wheels = [];
   let state = 5; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
