@@ -66,7 +66,7 @@ export function joined(own, round) {
   out.land = { points: list(land.points, round.land.points), kinds: list(land.kinds, round.land.kinds), starts: following(land.starts, round.land.starts, land.points.length / 2) };
   for (const k of ['chunks', 'details', 'kerbs', 'spans']) if (round[k]) out[k] = [...(own[k] || []), ...round[k]];
   out.ground = { ...own.ground, parts: [...own.ground.parts, ...round.ground.parts] };
-  for (const k of ['trees', 'posts', 'signals']) out[k] = list(own[k], round[k]);
+  for (const k of ['trees', 'posts', 'pools', 'signals']) out[k] = list(own[k], round[k]);
   for (const k of ['props', 'kit']) out[k] = lists(own[k], round[k]);
   const a = own.bounds, b = round.bounds, most = (k, of) => of(a[k], b[k]);
   out.bounds = { minX: most('minX', Math.min), minZ: most('minZ', Math.min), maxX: most('maxX', Math.max), maxZ: most('maxZ', Math.max), maxH: most('maxH', Math.max), maxGround: most('maxGround', Math.max) };

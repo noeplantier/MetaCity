@@ -106,15 +106,22 @@ export function seated(type, steer = 0, look = {}) {
 /// The riders one passes: a man, a woman, and whoever sits behind. Red stands for the shirt, green for the trousers.
 const RIDERS = {
   man: { body: 'man', topKind: 'shirt', bottomKind: 'trousers' }, woman: { body: 'woman', topKind: 'shirt', bottomKind: 'trousers' }, pillion: { body: 'woman', topKind: 'tee', bottomKind: 'trousers', behind: true },
+  man_stop: { body: 'man', topKind: 'shirt', bottomKind: 'trousers', stops: true }, woman_stop: { body: 'woman', topKind: 'shirt', bottomKind: 'trousers', stops: true },      // the left foot on the ground
 };
 export const RIDER_KINDS = Object.keys(RIDERS);
 const shirt = { kind: KIND.cloth, rgb: [1, 0, 0] }, trousers = { kind: KIND.cloth, rgb: [0, 1, 0] }, helmet = { kind: KIND.cloth, rgb: [0, 0, 1] }, skin = { kind: KIND.skin, rgb: [1, 1, 1] };
+
+/// The same, stopped: the left foot flat on the road beside the board.
+function footDown(pose, s) {
+  const at = v => { const { bones } = skeleton({ ...pose, tl: v[0], kl: v[1], spread: v[2], side: 0.05 }); return place(bones[8], 0.095, 0.08, 0); };
+  const [tl, kl, spread] = reach(at, [0.9, 0.9, 0.3], [0.3, SEAT + 0.075 - s.seat[1], 0.16], [0, 0, 0], [1.4, 1.7, 0.75]); return { ...pose, tl, kl, spread, side: 0.05, fl: 0.02 };
+}
 
 /// One of them on the seat of a scooter, its origin the scooter's own; `q` as for the machines.
 export function makeRider(name, q = 0) {
   const who = RIDERS[name], look = { ...who, skin: 'medium', top: '#ff0000', bottom: '#00ff00', accent: '#0000ff', hairColor: '#1a1210' };
   const body = buildBody({ ...npcBody(look, true), cell: [0.0155, 0.026, 0.05][q], coarse: 2 }), s = SCOOTERS.sharp;
-  const pose = who.behind ? { ...posture('ride', {}, 0, 0), ...PILLION } : seated('sharp');
+  const pose = who.behind ? { ...posture('ride', {}, 0, 0), ...PILLION } : who.stops ? footDown(seated('sharp'), s) : seated('sharp');
   const { bones } = skeleton(pose), dx = who.behind ? -0.6 : s.seat[0], up = (who.behind ? 0.845 : s.seat[1]) - SEAT, o = new Form(q);
   const put = (p, n, w) => {                                            // the figure looks along its z, its left is its x
     const P = [0, 0, 0], N = [0, 0, 0];

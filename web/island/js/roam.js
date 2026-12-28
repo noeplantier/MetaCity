@@ -23,6 +23,16 @@ export function reachOf(area, bounds, room = 30) {
   return { minX: Math.min(area.minX, bounds.minX - room), maxX: Math.max(area.maxX, bounds.maxX + room), minZ: Math.min(area.minZ, bounds.minZ - room), maxZ: Math.max(area.maxZ, bounds.maxZ + room) };
 }
 
+/// A cat's leap: the spring from both feet, one hand on the coping, the body laid out sideways over it with both legs together,
+/// and down on the balls of the feet, knees bent. A high wall is caught with both hands first, a foot against it.
+/// { hips: how high they are, metres in the world; roll, pitch, yaw: how the body lies; side: 1 the legs to the left; grip,
+/// other: where the hands hold; air: how much of that there is }.
+export function leaping(o, size = 1) {
+  const u = o.t, stand = 0.9 * size, start = o.tall ? 0.27 : 0.14, over = soft((u - start) / 0.2) * (1 - soft((u - 0.64) / 0.2)), dip = 0.2 * size * Math.sin(Math.PI * clamp(u / (o.tall ? 0.16 : 0.2), 0, 1)), crouch = 0.34 * size * Math.sin(Math.PI * clamp((u - 0.8) / 0.2, 0, 1)) ** 0.8;
+  const peak = o.top + 0.37 * size, hangs = o.tall ? mix(o.low + stand, Math.max(o.low + stand, o.top - 0.62 * size), soft((u - 0.08) / 0.16)) : o.low + stand, up = soft((u - (o.tall ? 0.24 : 0.12)) / (o.tall ? 0.26 : 0.32)), down = soft((u - 0.58) / 0.27);
+  return { hips: mix(mix(hangs, peak, up), o.lands + stand, down) - dip - crouch, roll: 1.3 * over * o.side, pitch: 0.12 * over - 0.1 * soft((u - 0.6) / 0.1) * (1 - soft((u - 0.8) / 0.1)), yaw: -0.42 * over * o.side, side: o.side, grip: o.grip, other: o.other, over, tall: o.tall };
+}
+
 export class Roam {
   constructor(story) {
     this.story = story;
@@ -43,11 +53,23 @@ export class Roam {
 
   /// Metres of water at (x, z): the deeper the further from where it is dry. The water is the one that is drawn, the district's own.
   depth(x, z) {
+    const pool = this.pool(x, z); if (pool) return pool.deep;
     const { coast, inland, w } = this.story, dry = w.ground(x, z) / 0.6;      // where the land has a relief, the foot of a cliff may lie over the outline of the sea
     if (dry >= 1 || !inland.at(x, z) || coast.pier(x, z)) return 0;
     let bank = FAR[FAR.length - 1];
     for (const r of FAR) if (ROUND.some(([a, b]) => !inland.at(x + a * r, z + b * r))) { bank = r; break; }
     return coast.known && coast.covers(x, z) && coast.off(x, z) > -40 ? seabed(bank, coast.reef) * (1 - Math.max(0, dry)) : Math.min(1.6, bank * 0.36);      // the bank of a river is steeper than a beach
+  }
+
+  /// The pool one is in at (x, z), or null: a step at one end, and one swims at the other.
+  pool(x, z) {
+    const list = this.story.w.pools; if (!list?.length) return null;
+    if (this.pooled !== list) { this.pooled = list; this.pools = new Map(); for (let i = 0; i < list.length; i += 7) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const k = (Math.floor(list[i] / 6) + a) * 100000 + Math.floor(list[i + 1] / 6) + b; (this.pools.get(k) || this.pools.set(k, []).get(k)).push(i); } }
+    for (const i of this.pools.get(Math.floor(x / 6) * 100000 + Math.floor(z / 6)) || []) {
+      const dx = x - list[i], dz = z - list[i + 1], u = dx * list[i + 2] + dz * list[i + 3], v = dz * list[i + 2] - dx * list[i + 3];
+      if (Math.abs(u) < list[i + 4] && Math.abs(v) < list[i + 5]) return { deep: 0.75 + 0.95 * soft((u + list[i + 4] - 0.5) / 1.6), top: list[i + 6] };
+    }
+    return null;
   }
 
   /// The top of what one stands on at (x, z), metres in the world, for feet at `feet`: the ground, or something low enough to step on.
@@ -70,21 +92,21 @@ export class Roam {
 
   /// Where one comes down on the other side of what stands ahead, going along (dx, dz): { x, z, top }, or null.
   beyond(dx, dz) {
-    const st = this.story, { x, z } = st.s, feet = this.feet; let top = -Infinity;
+    const st = this.story, { x, z } = st.s, feet = this.feet; let top = -Infinity, first = 0, last = 0;
     if (st.w.room?.(x, z)) return null;                  // nobody climbs a shop's counter
     for (let t = 0.25; t <= 0.8; t += 0.11) {            // a cliff: the next hold up, a body's reach at a time
       const px = x + dx * t, pz = z + dz * t, y = st.w.ground(px, pz);
-      if (y - feet > STEP && y - feet < CLIMB && this.passes(px, pz, null, y)) return { x: px, z: pz, top: y };
+      if (y - feet > STEP && y - feet < CLIMB && this.passes(px, pz, null, y)) return { x: px, z: pz, top: y, wall: t };
     }
     for (let t = 0.1; t <= REACH; t += 0.1) {
       const px = x + dx * t, pz = z + dz * t, o = st.obstacles.hit(px, pz, st.girth, null, feet + STEP);
       if (!this.may(px, pz) || !st.roomy(px, pz)) return null;
-      if (o) { if (!o.climb || o.y + o.top - feet > CLIMB) return null; top = Math.max(top, o.y + o.top); }
-      else if (top > -Infinity && !st.crowd.some(n => Math.hypot(n.x - px, n.z - pz) < 0.7)) return { x: px, z: pz, top };
+      if (o) { if (!o.climb || o.y + o.top - feet > CLIMB) return null; top = Math.max(top, o.y + o.top); first ||= t; last = t; }
+      else if (top > -Infinity && !st.crowd.some(n => Math.hypot(n.x - px, n.z - pz) < 0.7)) return { x: px, z: pz, top, wall: (first + last) / 2, thick: last - first };
     }
     if (top === -Infinity) return null;
     const px = x + dx * 0.9, pz = z + dz * 0.9;          // too wide to get over in one go: one stands on it
-    return this.floor(px, pz, top) >= top - 0.05 ? { x: px, z: pz, top } : null;
+    return this.floor(px, pz, top) >= top - 0.05 ? { x: px, z: pz, top, wall: first + 0.36 } : null;
   }
 
   /// On a seat, a saddle, a bed: the ground has nothing to say.
@@ -103,7 +125,10 @@ export class Roam {
     const to = this.beyond(dx, dz); this.pushed = 0;
     if (!to) return false;
     const low = this.feet, high = to.top - low;
-    this.over = { from: [x, z], to: [to.x, to.z], low, top: to.top, t: 0, long: 0.55 + 0.35 * high, high, heading: Math.atan2(dx, -dz) };
+    const lands = this.floor(to.x, to.z, to.top), side = (this.leaps = -(this.leaps || -1)), wall = to.wall ?? 0.45, rx = -dz, rz = dx;       // the legs go to the left (1) and the right hand holds, then the other way round
+    this.over = { from: [x, z], to: [to.x, to.z], low, top: to.top, lands, t: 0, long: high > 1.25 ? 0.75 + 0.36 * high : 0.52 + 0.3 * high, high, side, tall: high > 1.25, heading: Math.atan2(dx, -dz), quick: st.speed || 0,
+      grip: [x + dx * wall + rx * side * 0.17, to.top, z + dz * wall + rz * side * 0.17], other: [x + dx * wall - rx * side * 0.21, to.top, z + dz * wall - rz * side * 0.21] };
+    st.sound?.play?.('cloth', 0, 0.6);
     return true;
   }
 
@@ -113,11 +138,13 @@ export class Roam {
   climbing(dt) {
     const o = this.over; if (!o) return false;
     const st = this.story, s = st.s; o.t = Math.min(1, o.t + dt / o.long);
-    const u = o.t, go = 0.28 * soft(u / 0.4) + 0.72 * soft((u - 0.38) / 0.5);
+    const u = o.t, go = o.tall ? 0.16 * soft(u / 0.3) + 0.84 * soft((u - 0.34) / 0.6) : 0.35 * u + 0.65 * soft((u - 0.06) / 0.86);
     s.x = mix(o.from[0], o.to[0], go); s.z = mix(o.from[1], o.to[1], go);
-    const land = this.floor(o.to[0], o.to[1], o.top), y = u < 0.55 ? mix(o.low, o.top, soft(u / 0.5)) : mix(o.top, land, soft((u - 0.62) / 0.38) ** 1.4);
+    const land = o.lands, y = u < 0.55 ? mix(o.low, o.top, soft(u / 0.5)) : mix(o.top, land, soft((u - 0.62) / 0.3) ** 1.4);
     this.up = y - st.w.ground(s.x, s.z); this.fall = 0; st.heading = o.heading;
-    if (u >= 1) { this.over = null; this.up = land - st.w.ground(s.x, s.z); st.speed = 0.6; }
+    if (!o.held && u > 0.24) { o.held = true; st.hand?.({ on: 'touch' }); st.sound?.play?.('thud', 0, 0.35); }
+    if (!o.fell && u > 0.82) { o.fell = true; st.sound?.play?.('thud', 0, 0.3 + 0.25 * Math.min(1, o.top - land)); }
+    if (u >= 1) { this.over = null; this.up = land - st.w.ground(s.x, s.z); st.speed = Math.max(0.6, o.quick * 0.8); }
     return true;
   }
 
@@ -126,6 +153,7 @@ export class Roam {
     if (this.over) return;
     const st = this.story, { x, z } = st.s, ground = st.w.ground(x, z), deep = this.depth(x, z);
     this.water += (deep - this.water) * Math.min(1, dt * 5);
+    const brim = this.pool(x, z); this.brim = brim ? brim.top - ground : 0;       // the water of a pool stands higher than the garden
     const was = this.swims; this.swims = this.water > (was ? DEEP - 0.22 : DEEP);
     if (deep < 0.2 && st.open(x, z)) this.shore = [x, z];
     if (this.water > 0.04) {                             // in the water: the feet go down with the ground under it
@@ -158,19 +186,19 @@ export class Roam {
   /// How the body is held, for characters.js: null on dry ground.
   body(size = 1) {
     const o = this.over, st = this.story;
-    if (o) return { state: 'climb', clip: 'idle', phase: o.t, y: this.up, tall: o.high };
-    if (!this.swims) return Math.abs(this.up) > 0.004 ? { y: this.up } : null;
+    if (o) return { state: 'climb', clip: 'idle', phase: o.t, y: this.up, tall: o.high, leap: leaping(o, size) };
+    if (!this.swims) return Math.abs(this.up) > 0.004 ? { y: this.up + (this.water > 0.04 ? this.brim || 0 : 0) } : null;
     const f = this.flat, k = soft(Math.abs(f)), bob = 0.025 * Math.sin(st.now / 700), lie = f >= 0 ? 1.36 : -1.4;
     const back = 0.82 * k * Math.sin(Math.abs(lie)) * size * Math.sign(lie), h = st.heading;                          // the middle of the body stays where one is
     return { state: 'swim', clip: 'idle', phase: this.stroke, pace: f < 0 ? -1 : k + this.hard * k, x: st.s.x - Math.sin(h) * back, z: st.s.z + Math.cos(h) * back,
-      y: mix(-1.36, f >= 0 ? -0.33 : -0.2, k) * size + bob, tilt: { pitch: lie * k, roll: f > 0 ? rolled(this.stroke) * soft(this.hard) * k : 0, y: 0 } };
+      y: mix(-1.36, f >= 0 ? -0.33 : -0.2, k) * size + bob + (this.brim ? this.brim + 0.2 * k : 0), tilt: { pitch: lie * k, roll: f > 0 ? rolled(this.stroke) * soft(this.hard) * k : 0, y: 0 } };
   }
 
   /// What the water shows of whoever is in it (wake.js), or null.
   wake(light) {
     if (this.water < 0.06 || this.over) return null;
     const st = this.story, { x, z } = st.s;
-    return { x, y: st.w.ground(x, z), z, deep: this.water, heading: st.heading, speed: st.speed, lie: soft(Math.abs(this.flat)), t: st.now / 1000, light };
+    return { x, y: this.pool(x, z)?.top ?? st.w.ground(x, z), z, deep: this.water, heading: st.heading, speed: st.speed, lie: soft(Math.abs(this.flat)), t: st.now / 1000, light };
   }
 
   /// How much lower the camera looks from.

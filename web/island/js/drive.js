@@ -14,7 +14,8 @@ import { LEFT, NAMES, TURN, dressTraffic, fit, typeOf } from './riding.js';
 import { named } from './town.js';
 import { HOME, called } from './quarters.js';
 import { Priority } from './priority.js';
-import { MASS, box, touch } from './impact.js';
+import { MASS, box, closing, touch } from './impact.js';
+import { cost, knock, limps, read, told, whole, written } from './damage.js';
 import { Wheels, glide } from './wheels.js';
 
 export const STEP = 1 / 60;
@@ -267,8 +268,12 @@ export class Drive {
     for (const [id, { m, home }] of this.fleet)
       if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id]) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
     const on = this.riding && !this.moment?.off ? this.riding.id : null;
-    return on || Object.keys(at).length || this.paid.size ? { on, at, street: this.street, ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
+    const hurt = this.scars(id => id);
+    return on || hurt || Object.keys(at).length || this.paid.size ? { on, at, street: this.street, ...(hurt ? { hurt } : {}), ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
   }
+
+  /// What is dented here, under the names `name` gives: { id: how (damage.js) }, or null.
+  scars(name, of = [...this.fleet]) { const out = {}; for (const [id, v] of of) { const w = written(v.hurt); if (w) out[name(id)] = w; } return Object.keys(out).length ? out : null; }
 
   /// What was moved here, as things from elsewhere: the next ground has other vehicles standing about, and one's own stay where one left them.
   uproot() {
@@ -279,7 +284,7 @@ export class Drive {
       if (id !== 'mine') guests[name(id)] = guest || { type: m.type, ...(look ? { look } : {}), accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#8a8f94' };
     }
     if (kept.on && !at[name(kept.on)]) return { ...kept, on: null };
-    return { on: kept.on && name(kept.on), at, guests };
+    const hurt = this.scars(name, [...this.fleet].filter(([id]) => at[name(id)])); return { on: kept.on && name(kept.on), at, guests, ...(hurt ? { hurt } : {}) };
   }
 
   restore(saved) {
@@ -299,6 +304,7 @@ export class Drive {
       this.take(v);
       Object.assign(v.m, { x: place[0], z: place[1], h: place[2], fuel: clamp(place[3], 0, TYPES[v.m.type].tank) });
     }
+    for (const [id, w] of Object.entries(saved.hurt || {})) { const v = this.fleet.get(id), h = read(w); if (v && h) { v.hurt = h; if (v.item) v.item.hurt = h; } }
     const on = this.fleet.get(saved.on);
     if (on) { this.take(on); this.riding = on; this.first = false; this.sync(); this.story.cam.yaw = on.m.h; }
   }
@@ -313,24 +319,24 @@ export class Drive {
   /// What goes along to another town: the vehicle one drives, and those one left within `reach` metres. Here they are gone;
   /// there they come as { at, guests, on }, like a saved fleet.
   along(to, reach = 260) {
-    const { s, town } = this.story, kept = this.dump(), at = {}, guests = {}; let on = null;
+    const { s, town } = this.story, kept = this.dump(), at = {}, guests = {}, hurt = {}; let on = null;
     for (const [id, v] of [...this.fleet]) {
       const ridden = v === this.riding, { m, accent, guest } = v, look = guest ? guest.look : m.look;
       if (!ridden && (!kept?.at[id] || Math.hypot(m.x - s.x, m.z - s.z) > reach)) continue;
       const name = called(id, town.id, to, v.home); at[name] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
       if (name.includes(':')) guests[name] = guest || { type: m.type, ...(look ? { look } : {}), accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#8a8f94' };
       if (id === 'mine') s.city.moto.in = to;
-      if (ridden) on = name;
+      if (ridden) on = name; if (written(v.hurt)) hurt[name] = written(v.hurt);
       this.send(v);
     }
-    return { at, guests, on };
+    return { at, guests, on, ...(Object.keys(hurt).length ? { hurt } : {}) };
   }
 
   /// Everything back where it stood, with a full tank.
   reset() {
     this.riding = this.moment = null; this.paid.clear();
     for (const [id, v] of this.fleet) if (v.guest) this.fleet.delete(id);
-    for (const v of this.fleet.values()) { const fresh = machine(v.m.type, ...v.home); Object.assign(v.m, fresh); }
+    for (const v of this.fleet.values()) { const fresh = machine(v.m.type, ...v.home); Object.assign(v.m, fresh); v.hurt = null; if (v.item) v.item.hurt = null; }
     this.dash();
   }
 
@@ -454,7 +460,7 @@ export class Drive {
   /// Out of the scenery or of the parked traffic, into the visitor's hands.
   take(v) {
     if (v.loose) return;
-    v.loose = true;
+    v.loose = true; v.hurt ||= v.item?.hurt || null;
     if (v.item) v.item.free = true;
     if (v.prop) this.story.gone.add(v.prop);
   }
@@ -513,11 +519,31 @@ export class Drive {
     s.toast(k.boat ? 'Get closer to the shore to get off' : 'No room to get off here', 2600);
   }
 
+  /// What a knock leaves on the machine one drives, and on the other one: `own` its speed before, `it` what it met (accident.js).
+  harm(v, own, it, fell = 0) {
+    const s = this.story, { m } = v; if (!m.look || TYPES[m.type].boat || !fell && s.now < (v.harmedAt || 0) + 260) return []; v.harmedAt = s.now;
+    const rides = s.stage?.rides, two = !!TYPES[m.type].lean, speed = fell ? Math.abs(it?.speed || 0) : closing(it.vx, it.vz, own.vx, own.vz, it.nx, it.nz), now = s.now / 1000;
+    const hit = (h, heading, lean, nx, nz, soft, down, at, vel, paint) => {
+      const fx = Math.sin(heading), fz = -Math.cos(heading), ahead = -(nx * fx + nz * fz), right = -(-nx * fz + nz * fx), long = lean ? 0.75 : 1.9, wide = lean ? 0.25 : 0.8;
+      const broken = knock(h, { two: lean, ahead, right, speed, soft, fell: down }, this.dice || Math.random); if (!broken.length) return broken;
+      const a = down ? 0.2 : ahead * long, r = down ? down * 0.4 : right * wide, x = at.x + fx * a - fz * r, z = at.z + fz * a + fx * r;
+      rides?.shards.burst(broken, { x, y: s.w.ground(x, z) + (down ? 0.25 : lean ? 0.75 : 0.8), z, vx: vel[0] * 0.8, vz: vel[1] * 0.8, paint, now }); return broken;
+    };
+    const rgb = c => (typeof c === 'string' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255) : c || [0.5, 0.5, 0.5]);
+    const broken = hit(v.hurt ||= whole(), m.h, two, fell ? 0 : it.nx, fell ? 0 : it.nz, it?.kilos === MASS.foot, fell, m, [own.vx, own.vz], rgb(v.item?.rgb || v.accent)); if (v.item) v.item.hurt = v.hurt;
+    const other = !fell && it.item; let theirs = [];
+    if (other && other.look && other.hx !== undefined) theirs = hit(other.hurt ||= whole(), Math.atan2(other.hx, -other.hz), KINDS[other.kind] === 'scooter', -it.nx, -it.nz, false, 0, { x: other.px, z: other.pz }, [it.vx, it.vz], rgb(other.rgb));
+    const all = [...broken, ...theirs]; if (all.length) { if (all.some(k => /windscreen|crack|lamp|mirror/.test(k))) s.sound?.play('glass', 0, all.includes('windscreen') ? 1 : 0.5); if (speed > 3) s.sound?.play('crunch', 0, Math.min(1, speed / 12)); s.hand?.({ on: 'crash', hard: Math.min(1, speed / 12) }); }
+    const line = told(broken); if (line) { v.told = line; s.toast?.(line + '.', 4200); }
+    if (broken.length) s.save?.(); return broken;
+  }
+
   /// Off the saddle: the rider beside it, the scooter on its side until someone picks it up.
   /// `how`: a shock did it (accident.js), which then says what follows.
   tumble(how = null) {
     const { m } = this.riding, s = this.story, side = m.roll < 0 ? -1 : 1, to = this.beside();
     if (to) [s.s.x, s.s.z] = to;
+    this.harm(this.riding, { vx: Math.sin(m.h) * m.v, vz: -Math.cos(m.h) * m.v }, { speed: Math.max(Math.abs(m.v), how ? 4 : 1.5) }, side);          // it slides on that flank
     Object.assign(m, { v: 0, u: 0, steer: 0, stun: 0, skid: 0, fell: false, roll: 1.32 * side, pitch: 0, y: 0.24, down: true });
     this.riding = this.moment = null;
     this.leaving = false;
@@ -529,6 +555,7 @@ export class Drive {
   pump(k, m = null) { return this.story.town.fuel.map(f => ({ ...f, n: this.story.npc(f.who) })).find(f => f.n && f.boat === !!k.boat && (!m || Math.hypot(f.n.x - m.x, f.n.z - m.z) < f.reach)); }
 
   refill(m, k) {
+    const mends = this.pump({}, m), v = this.riding, asks = v?.hurt && !k.boat ? cost(v.hurt, !!k.lean) : 0; this.toMend = mends && asks ? { v, asks, n: mends.n } : null;
     if (!k.tank || m.fuel > k.tank * 0.95) return;
     const host = this.pump(k, m);
     this.toFill = host && k.tank - m.fuel > 0.2 ? { m, k, n: host.n } : null;                       // asked once one stands on the ground
@@ -536,8 +563,9 @@ export class Drive {
 
   /// The neighbour by whom one stopped sells what the tank lacks.
   sell() {
-    const f = this.toFill;
-    this.toFill = null;
+    const f = this.toFill, r = this.toMend;
+    this.toFill = this.toMend = null;
+    if (r) { this.story.render(r.n, this.story.bazaar.mend(r.n, r.asks * 1000, r.v.told, () => { r.v.hurt = null; if (r.v.item) r.v.item.hurt = null; r.v.told = ''; this.story.sound?.play('iron'); this.story.save?.(); }), true); return; }
     if (!f) return;
     this.story.render(f.n, this.story.bazaar.fuel(f.n, f.k.tank - f.m.fuel, litres => { f.m.fuel = Math.min(f.k.tank, f.m.fuel + litres); }), true);
   }
@@ -554,7 +582,7 @@ export class Drive {
     }
     if (!v) return null;
     const input = this.moment ? { go: 0, turn: 0 } : this.leaving ? { go: Math.abs(v.m.v) > 0.4 ? -Math.sign(v.m.v) : 0, turn: 0 } : this.controls();
-    const was = v.m.v, x0 = v.m.x, z0 = v.m.z;
+    const was = v.m.v, x0 = v.m.x, z0 = v.m.z, bent = limps(v.hurt); if (input.go > 0) input.go *= bent.fast; if (bent.pull && Math.abs(was) > 1) input.turn = clamp(input.turn + bent.pull * Math.min(1, Math.abs(was) / 7), -1, 1);
     this.refused = null; this.others = TYPES[v.m.type].boat ? undefined : this.wheels.others(v.m.x, v.m.z);
     this.room = TYPES[v.m.type].boat ? Infinity : this.sight(v.m); this.from = [v.m.x, v.m.z];
     v.m.b = s.drunk.b;

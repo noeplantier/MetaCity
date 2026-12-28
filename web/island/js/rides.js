@@ -9,6 +9,8 @@ import { SCOOTERS, rig } from './scooters.js';
 import { CARS, carRig, carHalf, cabin } from './cars.js';
 import { LEFT, RIDER_KINDS, TURN, dressTraffic, typeOf } from './riding.js';
 import { buildLater } from './ridework.js';
+import { Springs, bump } from './bumps.js';
+import { GLASS, Shards, hurtOf, pack } from './damage.js';
 
 const RIDE_VS = `#version 300 es
 precision highp float;
@@ -19,6 +21,11 @@ layout(location = 3) in vec3 aData;      // kind, bone, shade
 layout(location = 4) in vec4 iPlace;     // x, y, z, heading
 layout(location = 5) in vec4 iPose;      // pitch, roll, steering, how far the wheels have turned
 layout(location = 6) in vec4 iPaint;     // its colour; a number of its own, below 0 while it is on the road
+#ifdef HURT
+layout(location = 7) in vec4 iHurt;      // how stoved in: front, rear, left, right (damage.js)
+layout(location = 8) in vec4 iLost;      // the windscreen; the mirrors, 1 hanging, 2 gone; the lamps
+uniform vec4 uEnds, uMirror;             // front, rear, half width, 1 on two wheels; a mirror's root x, y, z, how high it is
+#endif
 uniform mat4 uViewProj;
 uniform vec4 uHubs;                      // front x, y, rear x, y
 uniform vec4 uStem;                      // a point of the steering axis, its direction
@@ -31,11 +38,36 @@ uniform vec3 uEye;
 out float vShade;
 flat out int vKind;
 flat out float vSeed;
+#ifdef HURT
+flat out vec4 vHurt, vLost, vEnds;
+#endif
 #endif
 vec3 about(vec3 v, vec3 k, float a) { float c = cos(a), s = sin(a); return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c); }
 void main() {
   vec3 p = aPos, n = aNormal;
   int bone = int(aData.y + 0.5);
+#ifdef HURT
+  if (iHurt.x + iHurt.y + iHurt.z + iHurt.w + iLost.x + iLost.y + iLost.z > 0.0) {
+    bool two = uEnds.w > 0.5; float own = abs(iPaint.w) * 17.0, w = uEnds.z;
+    float lost = p.z < 0.0 ? iLost.y : iLost.z;
+    if (lost > 0.5 && abs(p.z) > uMirror.z && p.y > uMirror.y - 0.02 && p.y < uMirror.y + uMirror.w && abs(p.x - uMirror.x) < 0.17 && bone == (two ? 3 : 0)) {
+      vec3 root = vec3(uMirror.x, uMirror.y, sign(p.z) * uMirror.z);
+      if (lost > 1.5) p = mix(root, p, 0.06);                                        // snapped off: the stump of its stalk
+      else { float s = sign(p.z) * (two ? 2.05 : 1.25); p = about(p - root, vec3(1.0, 0.0, 0.0), s) + root; n = about(n, vec3(1.0, 0.0, 0.0), s); p.y -= 0.02; }      // by its cable
+    } else if (bone == 0 || bone == 3) {
+      float nose = smoothstep(two ? 0.42 : 1.05, 0.0, uEnds.x - p.x), tail = smoothstep(two ? 0.42 : 0.95, 0.0, p.x - uEnds.y);
+      float fold = 0.55 + 0.45 * sin(p.z * 6.3 + own) * cos(p.y * 8.1 + own * 1.7), crease = sin(p.z * 11.0 + p.y * 15.0 + own);
+      float in_ = (iHurt.x * nose - iHurt.y * tail) * (two ? 0.09 : 0.36) * fold; p.x -= in_;
+      if (!two) p.y += (iHurt.x * nose * step(0.72, p.y) * 0.11 + iHurt.y * tail * step(0.8, p.y) * 0.06) * (0.5 + 0.5 * sin(p.x * 9.0 + own));          // the bonnet buckles up
+      n += vec3(0.0, crease * 0.45, cos(p.y * 13.0 + own) * 0.5) * (iHurt.x * nose + iHurt.y * tail) * (two ? 0.4 : 0.85);
+      float hangs = smoothstep(0.62, 0.56, p.y) * (smoothstep(0.34, 0.2, uEnds.x - p.x) * max(0.0, iHurt.x - 0.45) + smoothstep(0.34, 0.2, p.x - uEnds.y) * max(0.0, iHurt.y - 0.45)) * (two ? 0.0 : 1.0), low = clamp(0.5 + 0.5 * p.z / w * (sin(own * 3.0) > 0.0 ? 1.0 : -1.0), 0.0, 1.0);
+      p.y -= hangs * low * low * 0.42; p.x += hangs * low * 0.10 * sign(p.x);             // the bumper hangs by one corner
+      float side = p.z < 0.0 ? iHurt.z : iHurt.w, dent = smoothstep(w * 0.45, w, abs(p.z)) * side * exp(-pow((p.x - 0.35 * sin(own * 5.0)) / (two ? 0.32 : 0.75), 2.0)) * smoothstep(two ? 0.95 : 1.15, 0.6, p.y);
+      p.z -= sign(p.z) * dent * (two ? 0.028 : 0.13); n += vec3(sin(p.x * 13.0 + own), sin(p.y * 17.0 + own), 0.0) * dent * 0.55;
+      n = normalize(n);
+    }
+  }
+#endif
   if (bone == 1 || bone == 2) {
     vec3 hub = vec3(bone == 1 ? uHubs.xy : uHubs.zw, 0.0);
     p = about(p - hub, vec3(0.0, 0.0, 1.0), -iPose.w) + hub;
@@ -65,6 +97,9 @@ void main() {
   vInto = vec3(dot(d, ahead), d.y, dot(d, right));
   vLocal = aPos; vColor = aColor; vPaint = iPaint.rgb; vSeed = iPaint.w;
   vKind = int(aData.x + 0.5); vShade = aData.z / 255.0;
+#ifdef HURT
+  vHurt = iHurt; vLost = iLost; vEnds = uEnds;
+#endif
 #endif
   gl_Position = uViewProj * vec4(world, 1.0);
 }`;
@@ -74,6 +109,9 @@ in vec3 vWorld, vNormal, vLocal, vInto, vColor, vPaint;
 in float vShade;
 flat in int vKind;
 flat in float vSeed;
+#ifdef HURT
+flat in vec4 vHurt, vLost, vEnds;
+#endif
 uniform vec4 uHubs, uCabin, uSeats;       // the cabin: half width, foot of the windows, roof, front seats; back wall, windscreen, rows, their distance
 out vec4 outColor;
 // What a polished thing sees around it: the sky, the uneven line of trees and roofs, the road.
@@ -112,6 +150,20 @@ vec3 inside(vec3 p, vec3 d) {
   }
   return col;
 }
+#ifdef HURT
+// Broken glass at p (metres across the pane), from at: x how white, y a gap it fell out of. k: how badly.
+vec2 crazed(vec2 p, vec2 at, float k) {
+  vec2 d = p - at; float r = length(d) + 1e-4, a = atan(d.y, d.x), px = max(fwidth(p.x) + fwidth(p.y), 0.0006), reach = 0.10 + 1.7 * k * k + 0.25 * k, own = floor(abs(vSeed) * 90.0);
+  float n = 13.0 + floor(k * 9.0), ray = a * n / 6.2832 + 0.55 * (noise(vec2(a * 2.0 + own, r * 5.0)) - 0.5), id = floor(ray), off = abs(fract(ray) - 0.5) * 6.2832 / n * r;
+  float long_ = reach * (0.35 + 0.65 * noise(vec2(id * 7.3 + own, 1.5))), rays = (1.0 - smoothstep(0.0011, 0.0011 + px, off)) * (1.0 - smoothstep(long_ * 0.85, long_, r));
+  float gap_ = 0.05 + 0.05 * r, ring = r / gap_ + 0.8 * noise(vec2(id * 3.7 + own, 2.0)), rings = (1.0 - smoothstep(0.0009, 0.0009 + px, abs(fract(ring) - 0.5) * gap_)) * step(0.42 + 0.35 * smoothstep(0.0, reach, r), noise(vec2(id * 5.1 + own, floor(ring) * 2.3))) * step(r, long_);
+  float star = max(rays, rings * 0.8) * clamp(0.0042 / px, 0.35, 1.0) + (1.0 - smoothstep(0.012, 0.03 + 0.05 * k, r + 0.02 * noise(p * 60.0))) * 0.85;
+  float all_ = smoothstep(0.66, 0.8, k); vec2 q = p * 58.0, c = floor(q), f = fract(q); float d1 = 9.0, d2 = 9.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = vec2(float(i), float(j)), o = vec2(noise((c + g) * 3.1), noise((c + g) * 3.1 + 17.0)); float e = length(g + o - f); if (e < d1) { d2 = d1; d1 = e; } else d2 = min(d2, e); }
+  float crumbs = 0.62 + 0.38 * smoothstep(0.02, 0.2, d2 - d1), gap = all_ * step(noise(p * 5.0 + abs(vSeed) * 40.0) * 0.55 + r * 0.95, (k - 0.66) * 1.9);
+  return vec2(max(star * 0.85, all_ * crumbs), gap);
+}
+#endif
 void main() {
   vec3 V = normalize(uEye - vWorld), N = normalize(vNormal);
   bool behind = dot(N, V) < -0.12;                                     // the inside of a panel
@@ -146,6 +198,24 @@ void main() {
     float grain = noise(vLocal.xz * 420.0) + noise(vLocal.xy * 420.0);
     albedo *= 0.92 + 0.08 * grain; gloss = 0.3; rough = 0.4; sheen = 0.12; wide = 12.0;
   }
+#ifdef HURT
+  vec2 star = vec2(0.0);
+  if (vHurt.x + vHurt.y + vHurt.z + vHurt.w + vLost.x + vLost.w > 0.0) {
+    bool two = vEnds.w > 0.5; vec3 face = cross(dFdx(vLocal), dFdy(vLocal)); face /= max(length(face), 1e-9);
+    float nose = smoothstep(two ? 0.45 : 0.9, 0.0, vEnds.x - vLocal.x), tail = smoothstep(two ? 0.45 : 0.8, 0.0, vLocal.x - vEnds.y);
+    float beside = smoothstep(0.35, 0.8, abs(vLocal.z) / vEnds.z) * smoothstep(two ? 1.0 : 1.05, 0.75, vLocal.y) * (vLocal.z < 0.0 ? vHurt.z : vHurt.w), ends = max(vHurt.x * nose, vHurt.y * tail), worn = max(beside, ends * 0.85);
+    if (vKind == 5 && (two || vLocal.x > uCabin.w && vLocal.y > uCabin.y - 0.05 && abs(face.z) < 0.6) && vLost.x > 0.02) star = crazed(vec2(vLocal.z, two ? vLocal.y : length(vLocal.xy - vec2(uSeats.y, uCabin.y)) * (vLocal.y > uCabin.y ? 1.0 : -1.0)) * (two ? 2.2 : 1.0), two ? vec2(0.05, 2.35) : vec2((fract(abs(vSeed) * 5.3) - 0.5) * 0.8, 0.38), vLost.x);
+    else if (worn > 0.03 && (vKind == 0 || vKind == 1 || vKind == 13 || vKind == 3)) {
+      vec2 along = abs(face.x) > 0.75 ? vLocal.zy : vLocal.xy; float own = abs(vSeed) * 31.0;                    // it slid along the road: strokes, not spots
+      float fine = noise(vec2(along.x * 3.1 + own, along.y * 95.0)) * 0.6 + noise(vec2(along.x * 7.0, along.y * 210.0 + own)) * 0.4, patch_ = noise(along * vec2(2.2, 5.5) + own), s = smoothstep(0.0, 0.10, fine * 0.62 + patch_ * 0.62 - mix(1.0, two ? 0.56 : 0.63, worn));
+      float deep = smoothstep(0.75, 1.05, worn * (0.45 + patch_)) * s;
+      albedo = mix(albedo, two ? mix(albedo * 0.45 + 0.28, vec3(0.13), deep) : mix(vec3(0.58, 0.58, 0.56), vec3(0.40, 0.39, 0.38), deep), s * 0.92); gloss *= 1.0 - 0.8 * s; sheen *= 1.0 - 0.7 * s;
+      float line = abs(noise(along * 9.0 + own * 2.0) - 0.5), split = two ? (1.0 - smoothstep(0.004, 0.006 + fwidth(line), line)) * smoothstep(0.45, 0.7, worn) * step(0.55, noise(along * 4.0 + own)) : 0.0; albedo *= 1.0 - 0.9 * split; gloss *= 1.0 - split;       // and it split
+    }
+    if ((vKind == 6 || vKind == 3 && vLocal.x > 0.2 && !two || vKind == 5 && !two && vLocal.y < uCabin.y - 0.1) && nose > 0.2 && vLost.w > 0.5) { star = crazed(vec2(vLocal.z, vLocal.y) * 2.0, vec2(sign(vLocal.z) * vEnds.z * 1.3, vLocal.y > 0.8 ? 1.9 : 1.4), 0.62); glow = vec3(0.0); albedo *= 0.35; }
+    if (vKind == 4 && (vLocal.z < 0.0 ? vLost.y : vLost.z) > 0.5) star = crazed(vLocal.zy * 3.0, vLocal.zy * 3.0 * 0.96, 0.4);
+  }
+#endif
   float ndv = max(dot(N, V), 0.0), ndl = max(dot(N, uSunDir), 0.0), shade = sunShadow(vWorld, N), open = vShade * (behind ? 0.45 : 1.0);
   vec3 hemi = mix(uBounce * 0.75, mix(uHorizon, uZenith, 0.5), N.y * 0.5 + 0.5);
 #ifdef NIGHT
@@ -165,7 +235,43 @@ void main() {
     col = mix(col, seen * low, fresnel * gloss);
     col += uSunColor * pow(max(dot(N, H), 0.0), wide * 4.0) * shade * sheen * ndl * 1.2;
   }
+#ifdef HURT
+  if (star.x > 0.0 || star.y > 0.0) {                                                // glass that is white with cracks, and a hole into the dark
+    vec3 white = vec3(0.74, 0.80, 0.79) * (uSunColor * (0.25 + 0.75 * ndl * shade) + hemi) * 0.62;
+    col = mix(col, white, clamp(star.x, 0.0, 1.0) * 0.86); if (star.y > 0.5) col = bare ? inside(vLocal, normalize(vInto)) * 0.8 : vec3(0.012);
+  }
+#endif
   col += lin(glow);
+  outColor = vec4(finish(col, vWorld), 1.0);
+}`;
+
+// What broke off, lying in the road.
+const BIT_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec4 iAt;       // x, y, z, heading
+layout(location = 2) in vec4 iShape;    // length, width, how it is tilted, a number of its own; below 0: glass
+layout(location = 3) in vec3 iColor;
+uniform mat4 uViewProj;
+out vec3 vWorld, vNormal, vTint;
+flat out float vGlass;
+void main() {
+  float own = abs(iShape.w); vec2 q = aCorner * iShape.xy * (1.0 + 0.55 * vec2(sin(own * 40.0 + aCorner.y * 3.0), cos(own * 27.0 + aCorner.x * 3.0)));
+  float c = cos(iShape.z), s = sin(iShape.z), lift = 0.25 * iShape.y * (abs(aCorner.x) - 0.5);
+  vec3 p = vec3(q.x, q.y * s + lift * c, q.y * c - lift * s); vNormal = vec3(0.0, c, -s);
+  float ch = cos(iAt.w), sh = sin(iAt.w); mat2 turn = mat2(ch, sh, -sh, ch); p.xz = turn * p.xz; vNormal.xz = turn * vNormal.xz;
+  vWorld = iAt.xyz + p; vWorld.y = max(vWorld.y, iAt.y - 0.004 + 0.3 * abs(p.y)); vTint = iColor; vGlass = iShape.w < 0.0 ? 1.0 : 0.0;
+  gl_Position = uViewProj * vec4(vWorld, 1.0);
+}`;
+const BIT_FS = COMMON + `
+in vec3 vWorld, vNormal, vTint;
+flat in float vGlass;
+out vec4 outColor;
+void main() {
+  vec3 V = normalize(uEye - vWorld), N = normalize(vNormal); if (dot(N, V) < 0.0) N = -N;
+  float ndl = max(dot(N, uSunDir), 0.0), shade = sunShadow(vWorld, N); vec3 hemi = mix(uHorizon, uZenith, 0.5) * 0.8;
+  vec3 col = lin(vTint) * (uSunColor * ndl * shade * 1.3 + hemi), H = normalize(V + uSunDir); float spark = pow(max(dot(N, H), 0.0), mix(24.0, 160.0, vGlass));
+  col += uSunColor * spark * shade * mix(0.18, 2.4, vGlass) + vGlass * skyColor(reflect(-V, N)) * 0.35;
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
 
@@ -212,14 +318,15 @@ void main() {
   outColor = vec4(0.02, 0.035, 0.05, 0.55 * (1.0 - smoothstep(0.0, 0.4, length(d))));
 }`;
 
-const scooter = s => ({ ...rig(s), half: [0.8, 0.16], cabin: [0, 0, 0, 0, 0, 0, 0, 0] }), car = s => ({ ...carRig(s), half: carHalf(s), cabin: cabin(s) });
+const scooter = s => ({ ...rig(s), half: [0.8, 0.16], cabin: [0, 0, 0, 0, 0, 0, 0, 0], ends: [s.front[0] + s.r[0], s.rear[0] - s.r[0], 0.2, 1], mirror: [s.grip[0] + 0.03, s.grip[1] + 0.02, s.grip[2] - 0.15, 0.22] });
+const car = s => ({ ...carRig(s), half: carHalf(s), cabin: cabin(s), ends: [s.side[2][0], s.bed ? s.bed[1] : Math.min(...s.side.map(p => p[0])), s.half, 0], mirror: [s.panes[0][0][0], s.panes[0][0][1] + 0.01, s.half - 0.03, 0.20] });
 export const MODELS = {
   ...Object.fromEntries(Object.entries(SCOOTERS).map(([name, s]) => [name, scooter(s)])),
   ...Object.fromEntries(Object.entries(CARS).map(([name, s]) => [name, car(s)])), taxi: car(CARS.mpv),
   ...Object.fromEntries(RIDER_KINDS.map(name => [name, { ...scooter(SCOOTERS.sharp), half: null, cabin: [-1, 0, 0, 0, 0, 0, 0, 0] }])),       // below 0: a person, the paint their shirt's
 };
 export const NAMES_3D = Object.keys(MODELS);
-const FLOATS = 12, TAU = Math.PI * 2;
+const FLOATS = 20, TAU = Math.PI * 2;
 const SEEN = { scooter: 130, van: 190, car: 190 };                    // metres, as far as the traffic draws its own in detail
 const DRAWN = new Set(['scooter', 'car', 'suv', 'van', 'taxi']);      // the kinds of traffic taken over
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
@@ -236,6 +343,7 @@ export class Rides {
     this.meshes = new Map();
     this.asked = new Set();
     this.list = [];
+    this.shards = new Shards();
     this.ready = false;                                                 // until every type is there from afar, the older shapes stay
     renderer.lasting = true; this.adopt(); renderer.lasting = false;
     renderer.rides = this;
@@ -249,8 +357,14 @@ export class Rides {
     const r = this.renderer, gl = r.gl;
     r.programs.ride = r.program(RIDE_VS, RIDE_FS);
     r.night.ride = [RIDE_VS, RIDE_FS];
-    r.programs.rideCast = r.program(RIDE_VS.replace('precision highp float;', 'precision highp float;\n#define FLATTENED'), CAST_FS);
+    const sore = [RIDE_VS, RIDE_FS].map(s => s.replace('precision highp float;', 'precision highp float;\n#define HURT'));      // those with a dent: what it takes to draw one is not paid for the others
+    r.programs.rideHurt = r.program(...sore); r.night.rideHurt = sore;
+    r.programs.rideCast = r.program(RIDE_VS.replace('precision highp float;', 'precision highp float;\n#define HURT\n#define FLATTENED'), CAST_FS);
     r.programs.rideUnder = r.program(UNDER_VS, UNDER_FS);
+    r.programs.rideBit = r.program(BIT_VS, BIT_FS); r.night.rideBit = [BIT_VS, BIT_FS];
+    this.bits = { vao: gl.createVertexArray(), data: gl.createBuffer() }; gl.bindVertexArray(this.bits.vao);
+    r.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -0.7, 0.9, -1, 1, 0.5, -1, -0.7, 1, 0.5, -0.6, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bits.data); for (const [k, n, at] of [[1, 4, 0], [2, 4, 16], [3, 3, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 44, at); gl.vertexAttribDivisor(k, 1); }
     this.under = { vao: gl.createVertexArray(), data: gl.createBuffer() };
     gl.bindVertexArray(this.under.vao);
     r.buffer(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
@@ -284,7 +398,7 @@ export class Rides {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, small ? new Uint16Array(index) : index, gl.STATIC_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, data);
-    for (let k = 0; k < 3; k++) { gl.enableVertexAttribArray(4 + k); gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, FLOATS * 4, k * 16); gl.vertexAttribDivisor(4 + k, 1); }
+    for (let k = 0; k < 5; k++) { gl.enableVertexAttribArray(4 + k); gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, FLOATS * 4, k * 16); gl.vertexAttribDivisor(4 + k, 1); }
     gl.bindVertexArray(null);
     return { vao, data, count: index.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT };
   }
@@ -295,7 +409,7 @@ export class Rides {
   /// before the houses. The older shapes give way to these once `ready`.
   gather(story) {
     const { w, pose: { eye }, drive, gone, town } = story, dt = Math.min(0.1, Math.max(0, (story.now - (this.then || 0)) / 1000)), near = (x, z, r) => (x - eye[0]) ** 2 + (z - eye[2]) ** 2 < r * r;
-    this.then = story.now;
+    this.then = story.now; if (this.shards.step(dt, story.now / 1000, w.ground)) w.redraw();
     this.list.length = 0;
     if (!this.ready) return;
     this.left ||= town.scene.props.flatMap((p, i) => (LEFT[p.model] ? [{ p, name: typeOf(LEFT[p.model], i), far: SEEN[LEFT[p.model]], x: p.x, z: p.z, y: w.ground(p.x, p.z), h: (p.yaw || 0) + Math.PI, paint: hex(p.accent), seed: chance(i, 3) }] : []));
@@ -307,10 +421,10 @@ export class Rides {
       v.tip = v.tip === undefined ? tip : v.tip + (tip - v.tip) * Math.min(1, dt * 7);       // onto its side stand and off it
       v.spin = ((v.spin || 0) + m.v * dt / MODELS[m.look].hubs[1]) % (TAU * 60);
       this.list.push({ name: m.look, x: m.x, y: w.ground(m.x, m.z) + m.y, z: m.z, h: m.h, pitch: m.pitch, roll: m.roll - 0.11 * v.tip, steer: Math.max(-TURN, Math.min(TURN, m.steer)) - 0.34 * v.tip, spin: v.spin,
-                       paint: v.item ? v.item.rgb : hex(v.accent), seed: 0.4, parked: !used && !m.down });
+                       paint: v.item ? v.item.rgb : hex(v.accent), seed: 0.4, parked: !used && !m.down, hurt: v.hurt || v.item?.hurt });
     }
     const traffic = w.traffic;
-    dressTraffic(traffic);
+    dressTraffic(traffic); this.ground = w.ground; this.eye = eye;
     for (const item of traffic?.close || []) if (item.look && !item.free) this.pass(item, dt);
     const rows = this.renderer.refined?.things.get('scooter'), clear = this.renderer.clearings;
     for (const k of rows?.near || []) {
@@ -329,23 +443,43 @@ export class Rides {
   /// One of the traffic, whoever is on it included. It comes round a corner in its own time and leans into it.
   pass(item, dt) {
     const h = Math.atan2(item.hx, -item.hz), two = !!SCOOTERS[item.look], moving = !!(item.cruise || item.speed), seed = chance(item.n, 5);
-    if (!moving) { this.park({ name: item.look, x: item.px, y: item.py, z: item.pz, h, paint: item.rgb, seed }); return; }
+    if (!moving) { this.park({ name: item.look, x: item.px, y: item.py, z: item.pz, h, paint: item.rgb, seed, hurt: item.hurt }); return; }
     const off = item.seenH === undefined ? 0 : wrap(h - item.seenH), step = Math.abs(off) > 2.4 || item.towed ? off : off * Math.min(1, dt * 5);       // near by the traffic turns them itself, wheel after wheel
     item.seenH = item.seenH === undefined ? h : item.seenH + step;
     const rate = dt > 0 && Math.abs(step) < 1 ? step / dt : 0, lean = two ? Math.max(-0.45, Math.min(0.45, Math.atan(rate * item.speed / 9.81))) : 0, turn = Math.max(-0.35, Math.min(0.35, item.towed ? Math.atan(2.4 * rate / Math.max(1.5, item.speed)) : off * 0.5));
     item.lean = (item.lean || 0) + (lean - (item.lean || 0)) * Math.min(1, dt * 6);
     item.turned = ((item.turned || 0) + item.speed * dt / MODELS[item.look].hubs[1]) % (TAU * 60);
-    const at = { x: item.px, y: item.py, z: item.pz, h: item.seenH, roll: item.lean, seed };
-    this.list.push({ ...at, name: item.look, steer: two ? turn * 0.3 : turn, spin: item.turned, paint: item.rgb });
+    const M = MODELS[item.look], sh = Math.sin(item.seenH), ch = -Math.cos(item.seenH), base = M.hubs[0] - M.hubs[2], spring = item.springs ||= new Springs(), away = Math.hypot(item.px - this.eye[0], item.pz - this.eye[2]);
+    if (away < 95) {                                                    // it stands on the road as it is: along the slope, on its springs, nose down when it brakes
+      const under = k => [item.px + sh * k, item.pz + ch * k], [fx, fz] = under(M.hubs[0]), [rx, rz] = under(M.hubs[2]), g = this.ground;
+      spring.over(bump(fx, fz), bump(rx, rz), base);
+      spring.step(dt, { front: g(fx, fz), rear: g(rx, rz), base, bank: two ? 0 : Math.atan2(g(item.px + ch * 0.6, item.pz - sh * 0.6) - g(item.px - ch * 0.6, item.pz + sh * 0.6), 1.2), v: item.speed, turn: two ? 0 : rate * item.speed, soft: two ? 2.3 : 1.5, dive: two ? 0.010 : 0.0065 });
+    } else { spring.was = null; spring.pitch = spring.pitch || 0; spring.roll = spring.roll || 0; spring.y = 0; }
+    const at = { x: item.px, y: item.py + spring.y, z: item.pz, h: item.seenH, roll: item.lean + spring.roll - 0.045 * (item.foot || 0), pitch: spring.pitch, seed };
+    this.list.push({ ...at, name: item.look, steer: two ? turn * 0.3 : turn, spin: item.turned, paint: item.rgb, hurt: item.hurt });
     if (!two) return;
-    const s = SCOOTERS[item.look], from = SCOOTERS.sharp, dx = s.seat[0] - from.seat[0], dy = s.seat[1] - from.seat[1], sit = { ...at, x: at.x + Math.sin(at.h) * dx, y: at.y + dy, z: at.z - Math.cos(at.h) * dx, person: true };
-    const shirt = k => SHIRTS[Math.floor(chance(item.n, k) * SHIRTS.length)];
-    this.list.push({ ...sit, name: chance(item.n, 6) < 0.6 ? 'man' : 'woman', paint: shirt(8), seed: chance(item.n, 9) });
-    if (chance(item.n, 7) < 0.24) this.list.push({ ...sit, name: 'pillion', paint: shirt(10), seed: chance(item.n, 11) });
+    // whoever rides is not part of the machine: they stay more upright in a bend, give with the bumps a moment late, lean on
+    // their hands when it brakes, and put a foot down when it stops
+    const s = SCOOTERS[item.look], from = SCOOTERS.sharp, dx = s.seat[0] - from.seat[0], dy = s.seat[1] - from.seat[1], t = this.then / 1000 + seed * 40;
+    const give = item.give ||= { y: 0, v: 0 }; for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 60) { const q = Math.min(left, 1 / 60); give.v += ((spring.y - give.y) * 190 - give.v * 13) * q; give.y += give.v * q; }
+    item.foot = Math.max(0, Math.min(1, (item.foot || 0) + (item.speed < 0.35 ? dt * 3 : -dt * 4)));
+    const sway = item.speed > 0.5 ? 0.012 * Math.sin(t * 1.7) : 0.02 * Math.sin(t * 0.6), rises = Math.max(-0.02, Math.min(0.03, (spring.y - give.y) * -0.9));
+    const sit = { ...at, x: at.x + Math.sin(at.h) * dx, y: at.y + dy + rises, z: at.z - Math.cos(at.h) * dx, roll: at.roll * 0.82 + sway, pitch: spring.slope * 0.7 + spring.p * 0.5 + Math.max(-0.09, Math.min(0.04, spring.acc * 0.016)), person: true };
+    const shirt = k => SHIRTS[Math.floor(chance(item.n, k) * SHIRTS.length)], who = chance(item.n, 6) < 0.6 ? 'man' : 'woman';
+    this.list.push({ ...sit, name: item.foot > 0.5 ? who + '_stop' : who, paint: shirt(8), seed: chance(item.n, 9) });
+    if (chance(item.n, 7) < 0.24) this.list.push({ ...sit, roll: at.roll * 0.88 - sway, name: 'pillion', paint: shirt(10), seed: chance(item.n, 11) });
   }
 
   /// One vehicle for this frame: {name, x, y, z, h, pitch, roll, steer, spin, paint: [r, g, b], seed, parked}.
   add(v) { this.list.push(v); }
+
+  /// The pieces in the road, all in one go.
+  litter(renderer, frame) {
+    const near = this.shards.list.filter(b => (b.x - frame.eye[0]) ** 2 + (b.z - frame.eye[2]) ** 2 < 45 * 45); if (!near.length) return; const gl = renderer.gl;
+    renderer.use('rideBit', frame); gl.disable(gl.CULL_FACE); gl.bindVertexArray(this.bits.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.bits.data);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(near.flatMap((b, i) => [b.x, b.y, b.z, b.h, b.l, b.w, b.tilt, (b.kind === GLASS ? -1 : 1) * (0.05 + (b.born * 0.37 + i * 0.173) % 1), ...b.paint])), gl.DYNAMIC_DRAW);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, near.length); gl.bindVertexArray(null); renderer.stats.draws++; renderer.stats.tris += near.length * 2;
+  }
 
   draw(renderer, frame) {
     const gl = renderer.gl, { eye, planes } = frame, groups = new Map(), under = [];
@@ -354,21 +488,24 @@ export class Rides {
     seen.sort((a, b) => a.d - b.d);
     const [fine, plain, most] = this.phone ? [8, 26, 3] : [13, 42, 6];
     seen.forEach((v, i) => {
-      const q = v.d < fine && i < most ? 0 : v.d < plain ? 1 : 2, key = v.name + q;
-      if (!groups.has(key)) groups.set(key, { name: v.name, q, data: [], n: 0 });
+      const q = v.d < fine && i < most ? 0 : v.d < plain ? 1 : 2, hurt = !!v.hurt && hurtOf(v.hurt) > 0, key = v.name + q + (hurt ? '!' : '');
+      if (!groups.has(key)) groups.set(key, { name: v.name, q, hurt, data: [], n: 0 });
       const g = groups.get(key);
       g.n++;
-      g.data.push(v.x, v.y, v.z, v.h, v.pitch || 0, v.roll || 0, v.steer || 0, v.spin || 0, ...v.paint, (v.parked ? 1 : -1) * (0.001 + (v.seed || 0)));
+      g.data.push(v.x, v.y, v.z, v.h, v.pitch || 0, v.roll || 0, v.steer || 0, v.spin || 0, ...v.paint, (v.parked ? 1 : -1) * (0.001 + (v.seed || 0)), ...pack(v.hurt));
       if (v.d < 90 && !v.person) under.push(v.x, v.y, v.z, v.h, ...MODELS[v.name].half);
     });
+    this.litter(renderer, frame);
     if (!seen.length) return;
     gl.disable(gl.CULL_FACE);
-    const program = renderer.use('ride', frame);
-    for (const g of groups.values()) {
+    let program = null, was = null;
+    for (const g of [...groups.values()].sort((a, b) => a.hurt - b.hurt)) {
+      if (g.hurt !== was) { was = g.hurt; program = renderer.use(g.hurt ? 'rideHurt' : 'ride', frame); }
       const m = this.mesh(g.name, g.q);
       if (!m) continue;
       gl.uniform4fv(program.at('uCabin'), MODELS[g.name].cabin.slice(0, 4)); gl.uniform4fv(program.at('uSeats'), MODELS[g.name].cabin.slice(4));
       gl.uniform4fv(program.at('uHubs'), MODELS[g.name].hubs); gl.uniform4fv(program.at('uStem'), MODELS[g.name].stem);
+      if (g.hurt) { gl.uniform4fv(program.at('uEnds'), MODELS[g.name].ends); gl.uniform4fv(program.at('uMirror'), MODELS[g.name].mirror); }
       gl.bindVertexArray(m.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.data);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g.data), gl.DYNAMIC_DRAW);
@@ -400,7 +537,7 @@ export class Rides {
     for (const [name, s] of shadows) {
       const m = this.meshes.get(name + 2);
       if (!m) continue;
-      gl.uniform4fv(cast.at('uHubs'), MODELS[name].hubs); gl.uniform4fv(cast.at('uStem'), MODELS[name].stem);
+      gl.uniform4fv(cast.at('uHubs'), MODELS[name].hubs); gl.uniform4fv(cast.at('uStem'), MODELS[name].stem); gl.uniform4fv(cast.at('uEnds'), MODELS[name].ends); gl.uniform4fv(cast.at('uMirror'), MODELS[name].mirror);
       gl.bindVertexArray(m.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, m.data);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(s.data), gl.DYNAMIC_DRAW);

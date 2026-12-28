@@ -10,6 +10,7 @@
 import { chance } from './disorder.js';
 import { KINDS, WIDTH } from './traffic.js';
 import { WARDROBE } from './crowd.js';
+import { Tides } from './tides.js';
 
 /// What a town's file may say, and a town that says nothing.
 ///   dogs                  how many a kilometre of street
@@ -153,7 +154,7 @@ export class Streetlife {
   /// `rules`: the town's `living`.
   constructor(story, where, folk, rules, dice = Math.random) {
     Object.assign(this, { story, folk, dice, rules: { ...LIVING, ...rules }, posts: where?.posts || [], stops: where?.stops || [], now: 0 });
-    this.people = new Map(); this.calls = new Map(); this.crossing = []; this.next = { look: 0, gather: 0, cross: 4, call: 6 }; this.about = [];
+    this.people = new Map(); this.calls = new Map(); this.crossing = []; this.next = { look: 0, gather: 0, cross: 4, call: 6 }; this.about = []; this.tides = new Tides(story, dice);
   }
 
   between(a, b) { return a + this.dice() * (b - a); }
@@ -207,7 +208,8 @@ export class Streetlife {
   traffic(dt, [x, z], most) {
     const T = this.story.w?.traffic; if (!T?.paths) return;
     this.wheels = (T.close || []).filter(v => v.speed > 0.8 && !v.free && v.px !== undefined && Math.abs(v.px - x) < 90 && Math.abs(v.pz - z) < 90);
-    if (this.now > this.next.gather) { this.next.gather = this.now + 0.7; if (this.rules.walkers) this.gather(T, x, z, this.rules.walkers * Math.min(1, most / 14) * (this.story.sky === 'evening' ? this.rules.evening : 1)); }
+    this.tides.step(dt, T, x, z, T.density?.vehicles ?? 1, most < 14);
+    if (this.now > this.next.gather || this.tides.fresh) { this.next.gather = this.now + 0.7; if (this.rules.walkers) this.gather(T, x, z, this.rules.walkers * Math.min(1, most / 14) * this.tides.now.feet * (this.tides.now.late ? this.rules.evening : 1)); }
     if (this.now > this.next.cross) { this.next.cross = this.now + 60 / Math.max(0.01, this.rules.crossings) * this.between(0.6, 1.4); if (this.rules.crossings) this.cross(T, x, z); }
     if (this.now > this.next.call) { this.next.call = this.now + 1.1; if (this.rules.calls) this.pull(T, x, z); }
     this.over(T, dt);
@@ -224,10 +226,11 @@ export class Streetlife {
     }
     let about = 0; const spare = [];
     for (const i of this.walkers) { if (i.px === undefined) continue; const d = Math.hypot(i.px - x, i.pz - z); if (d < 105) about++; else if (d > 190) spare.push(i); }
-    for (let need = Math.min(3, goal - about); need > 0 && spare.length; need--) {
-      const look = this.story.cam?.yaw || 0, spots = this.walks.filter(([px, pz]) => { const d = Math.hypot(px - x, pz - z), ahead = ((px - x) * Math.sin(look) - (pz - z) * Math.cos(look)) / d; return d > (ahead > 0.4 ? 84 : 45) && d < 104; });       // further off where one is looking
-      if (!spots.length) return;                                    // far out at sea there is no street to put anybody on
-      const [, , path, s] = spots[Math.floor(this.dice() * spots.length)], item = spare.splice(Math.floor(this.dice() * spare.length), 1)[0];
+    const { fresh, passing } = this.tides, main = p => passing?.get(p) < 16; let need = Math.min(fresh ? 60 : 3, goal - about); this.tides.fresh = false; if (need <= 0) return;
+    const look = this.story.cam?.yaw || 0, spots = this.walks.filter(([px, pz]) => { const d = Math.hypot(px - x, pz - z), ahead = ((px - x) * Math.sin(look) - (pz - z) * Math.cos(look)) / d; return d > (fresh ? 5 : ahead > 0.4 ? 84 : 45) && d < 104; }), along = spots.filter(p => main(p[2]));       // further off where one is looking
+    if (!spots.length) return;                                      // far out at sea there is no street to put anybody on
+    for (; need > 0 && spare.length; need--) {
+      const from = along.length && this.dice() < 0.7 ? along : spots, [, , path, s] = from[Math.floor(this.dice() * from.length)], item = spare.splice(Math.floor(this.dice() * spare.length), 1)[0];
       Object.assign(item, { path, s, seg: 1, dir: this.dice() < 0.5 ? 1 : -1, side: path.kind >= 2 && path.kind <= 5 ? (WIDTH[path.kind] / 2 + 1.5) * (this.dice() < 0.5 ? 1 : -1) : (this.dice() - 0.5) * WIDTH[path.kind] * 0.8, aside: undefined, looked: undefined, wanted: undefined, px: undefined });
       if (this.dice() < 0.4 && spare.length) {                      // two who walk together
         const other = spare.pop(); Object.assign(other, { path, s: clamp(s - 0.1, 0, path.length), seg: 1, dir: item.dir, side: item.side + (item.side > 0 ? 0.75 : -0.75), speed: item.speed, aside: undefined, looked: undefined, wanted: undefined, px: undefined });

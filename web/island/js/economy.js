@@ -380,6 +380,13 @@ export class Bazaar {
   }
 
   /// Filling a tank: `litres` missing, sold by `n`. Whoever cannot pay is not left by the road.
+  /// The one who sells petrol also has a box of spanners, and a cousin with spare mirrors.
+  mend(n, asks, what, done) {
+    const cost = round(asks), poor = cost > this.eco.balance;
+    return { text: `${what ? what + '. ' : ''}Aduh, what happened? ${poor ? `That’s ${rp(cost)} of parts, and you don’t have it. Come back when you do.` : `I have the parts. ${rp(cost)}, and it’s like new.`}`,
+      choices: [...(poor ? [] : [{ label: `Repair it, ${rp(cost)}`, go: () => { if (this.eco.pay(cost, n.name, 'vehicle', 'Repair')) { done(); this.after(); } return null; } }]), { label: 'It still runs', go: () => null }] };
+  }
+
   fuel(n, litres, fill) {
     const cost = round(litres * 12000), poor = cost > this.eco.balance;
     return { text: poor ? `A full tank would be ${rp(cost)}. You don’t have that? Take a litre, you’ll owe me a smile.` : `${litres.toFixed(1)} litres short: ${rp(cost)} for a full tank.`,

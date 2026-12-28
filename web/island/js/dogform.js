@@ -166,9 +166,9 @@ function lay(x, y, z, n) {
   return d.map(v => v / l);
 }
 
-const index = Object.fromEntries([['pelvis', 0], ['chest', 1], ['neck', 2], ['head', 3], ['jaw', 4], ['tongue', 5], ...[0, 1, 2, 3, 4].map(i => ['t' + i, 18 + i])]);
+export const index = Object.fromEntries([['pelvis', 0], ['chest', 1], ['neck', 2], ['head', 3], ['jaw', 4], ['tongue', 5], ...[0, 1, 2, 3, 4].map(i => ['t' + i, 18 + i])]);
 /// A leg's bones are named without a side: f0 is 6 on the left and 9 on the right.
-const boneOf = (name, right) => (name in index ? index[name] : name[1] === 'p' ? (name[0] === 'f' ? 25 : 27) + right : (name[0] === 'f' ? 6 : 12) + 3 * right + Number(name[1]));
+export const boneOf = (name, right) => (name in index ? index[name] : name[1] === 'p' ? (name[0] === 'f' ? 25 : 27) + right : (name[0] === 'f' ? 6 : 12) + 3 * right + Number(name[1]));
 
 /// The making of a mesh, whatever the animal: `bone(name, right)` numbers a bone, `fur(x, y, z, kind)` and `lay(x, y, z, n)`
 /// say how long the hair is and which way it lies, metres. It packs 28 bytes a corner: place, normal and length of hair,
