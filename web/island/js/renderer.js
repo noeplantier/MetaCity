@@ -65,7 +65,7 @@ const forCliff = source => forSurf(source).replace('#define SURF 1', '#define SU
 
 export const SURFLIB = `
 uniform mediump sampler2DArray uSurf;   // tone and marks: grass 0, earth 1, sand 2, asphalt 3, plaster 4, paving 5
-uniform float uPaint;                   // 1 in the Island Story, the golden hour and the evening; at 0 not a pixel changes
+const float uPaint = 1.0;
 `;
 
 export const COMMON = `#version 300 es
@@ -81,14 +81,14 @@ uniform float uTime;
 uniform mat4 uLight;
 uniform sampler2DShadow uShadow;
 uniform float uTexel;
-uniform int uCity;
+const int uCity = 4;       // Bali, the only one of the cities in this game: as a constant it leaves the others' code out of the shaders. Left in, that code made the ground 1 ms dearer
 uniform int uStreet;     // 1 where the ground floors have doors and recessed fronts
 uniform mat4 uLightNear;
 uniform sampler2DShadow uShadowNear;
 uniform float uNear;       // 1 when the close-up shadow map is in use
 uniform float uNearTexel;
 uniform float uShadowMode; // 0: off, 1: close-only/fast, 2: full
-uniform float uStyle;      // 1: the painted look of the Island Story; 0 leaves every other view as it was
+const float uStyle = 1.0;  // the look of the Island Story, the only one here
 uniform vec3 uLookWallA, uLookWallB, uLookStone, uLookTrim, uLookGlass, uLookFoliageA, uLookFoliageB, uLookAwning, uLookDepthTint;
 uniform vec4 uLookFacade, uLookAtmo;
 uniform vec3 uLookStreet;
@@ -1517,9 +1517,7 @@ void main() {
   vec2 p = vWorld.xz;
   vec2 wp = fwidth(p), wuv = fwidth(vUV);
   vec3 lie_ = cross(dFdx(vWorld), dFdy(vWorld)); float climb = length(lie_.xz) / max(abs(lie_.y), 1e-6), storey = vWorld.y / 0.45 + 0.217, storeyWide = fwidth(storey);       // how steep the land is here, and its height in steps of a terrace
-  float fine = noise(p * 0.9), broad = noise(p * 0.045);
-  float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0);
-  fine = mix(fine, 0.5, far);
+  float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0), fine = far < 1.0 ? mix(noise(p * 0.9), 0.5, far) : 0.5, broad = noise(p * 0.045);
   vec4 info = texture(uInfo, (p - uBox.xy) * uBox.zw);
   laid = vKind;
   bool paddy = false, own = uCoverBox.z <= 0.0;       // a field of the country: rice; and where a town says itself what lies there
@@ -1536,8 +1534,8 @@ void main() {
     vec2 in_ = (p - uBox.xy) * uBox.zw;
     out_ = seaward(p);
     if (OPEN_BEACH && out_ > -19.0) info.g = 0.5 + clamp(out_, -0.5, 0.5);          // an open beach: the shore as the coast has it (coast.js), and what the waves do above it
-    else if (all(equal(in_, clamp(in_, 0.02, 0.98))))
-      info.g = info.b + (out_ > -19.0 ? (uReef.x > 0.0 ? 0.04 : 0.15) * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07);
+    else if (all(equal(in_, clamp(in_, 0.02, 0.98)))) { if (info.b > 0.2)          // further from the water nothing here makes water of it
+      info.g = info.b + (out_ > -19.0 ? (uReef.x > 0.0 ? 0.04 : 0.15) * sin(uTime * 0.55 + noise(p * 0.05) * 5.0) + 0.10 * (noise(p * 0.16) - 0.5) + 0.05 * (noise(p * 1.1 + vec2(uTime * 0.2, 0.0)) - 0.5) : (noise(p * 0.7) - 0.5) * 0.16 + (noise(p * 2.6) - 0.5) * 0.07); else info.g = info.b; }
   }
   bool surface = laid == 19 || (laid >= 1 && laid <= 9);
   if (uWetMode != 0 && surface && info.g > 0.5) {
@@ -1560,7 +1558,7 @@ void main() {
     bool strip = laid >= 10 && laid <= 17;
     if (uStreets > 0.5 && all(equal(f_, clamp(f_, 0.002, 0.998)))) {
       vec4 F = texture(uField, f_);
-      kerb_ = F.b * 8.0 - 4.0; trail = F.a * 8.0 - 4.0; sandy = smoothstep(0.7, 0.95, F.r); worn = smoothstep(0.50, 0.66, F.r + (noise(p * 1.7) - 0.5) * 0.12) * (1.0 - sandy);
+      kerb_ = F.b * 8.0 - 4.0; trail = F.a * 8.0 - 4.0; sandy = smoothstep(0.7, 0.95, F.r); worn = F.r > 0.43 && sandy < 1.0 ? smoothstep(0.50, 0.66, F.r + (noise(p * 1.7) - 0.5) * 0.12) * (1.0 - sandy) : 0.0;
       if (F.r > 0.24 && F.r < 0.99 && max(kerb_, trail) < -0.3 && (laid <= 9 || laid == 19)) {      // the map goes from one to the other within a step: tongues of sand and tufts, not a band of bare earth
         vec2 e = vec2(2.2, 0.0);
         rim = max(max(texture(uField, f_ + e.xy * uFieldBox.zw).r, texture(uField, f_ - e.xy * uFieldBox.zw).r), max(texture(uField, f_ + e.yx * uFieldBox.zw).r, texture(uField, f_ - e.yx * uFieldBox.zw).r)) > 0.985;
@@ -1592,7 +1590,7 @@ void main() {
       albedo = mix(albedo, sprawl(p, wp.x + wp.y), smoothstep(15.0, 45.0, beyondCity(p)));
     }
     float open = (1.0 - smoothstep(0.0, 0.09, info.r)) * (1.0 - smoothstep(0.0, 0.3, info.b));
-    float beside = uStyle > 0.5 ? smoothstep(-3.4, -2.7, max(kerb_, trail) + (noise(p * 0.8) - 0.5) * 0.7) : 0.0;       // the story: grass, not a crop, along a street (field.js)
+    float beside = uStyle > 0.5 && max(kerb_, trail) > -3.8 ? smoothstep(-3.4, -2.7, max(kerb_, trail) + (noise(p * 0.8) - 0.5) * 0.7) : 0.0;       // the story: grass, not a crop, along a street (field.js)
     if ((own ? uFields == 1 : paddy) && open > 0.0) {                // rice paddies where nothing is built
       crop = open;
       vec2 q = mat2(0.94, -0.34, 0.34, 0.94) * p;
@@ -1608,19 +1606,23 @@ void main() {
       rice *= 0.9 + (0.16 - 0.10 * uPaint) * row + 0.12 * (noise(q * 0.3) - 0.5);
       float dike = max(band(q.x / size.x, 0.0, 0.035, fwidth(q.x) / size.x), band(q.y / size.y, 0.0, 0.05, fwidth(q.y) / size.y));
       float lip = 0.0, wall_ = 0.0;                   // the story: on a slope rice stands in steps along it, each held up by a bank of its own
-      if (uStyle > 0.5 && climb > 0.004) { float wide_ = min(climb * 1.05, 0.26); lip = band(storey, 0.0, wide_, storeyWide); wall_ = band(storey, 1.0 - wide_ * 0.8, wide_ * 0.8, storeyWide); dike = max(dike, lip); }
+      if (uStyle > 0.5 && climb > 0.004) { float wide_ = min(climb * 1.05, 0.26); lip = band(storey, 0.0, wide_, storeyWide); wall_ = band(storey, 1.0 - wide_ * 0.8, 1.0, storeyWide); dike = max(dike, lip); }
       float close_ = (1.0 - clamp(max(wp.x, wp.y) * 2.2 - 0.2, 0.0, 1.0)) * (1.0 - uPaint);    // painted: blades, not a grid of clumps
       vec2 spot_ = q / vec2(0.34, 0.8), tuft = fract(spot_) - 0.5;
-      float clump = 1.0 - smoothstep(0.2, 0.55, length(tuft * vec2(1.0, 0.7) + 0.35 * vec2(hash21(floor(spot_)) - 0.5, hash21(floor(spot_) + 7.0) - 0.5)));
+      float clump = close_ <= 0.0 ? 0.0 : 1.0 - smoothstep(0.2, 0.55, length(tuft * vec2(1.0, 0.7) + 0.35 * vec2(hash21(floor(spot_)) - 0.5, hash21(floor(spot_) + 7.0) - 0.5)));
       vec3 between = pick >= 0.82 ? vec3(0.34, 0.47, 0.40) : rice * 0.80;          // flooded, or bare earth
       vec3 planted = pick >= 0.82 ? vec3(0.40, 0.58, 0.28) : min(rice * 1.18, vec3(1.0));
       rice = mix(rice, mix(between, planted, clump), close_);
-      vec3 bank = mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), smoothstep(0.35, 0.65, noise(p * 0.8)));
-      if (uStyle > 0.5) bank = mix(vec3(0.40, 0.33, 0.22), vec3(0.34, 0.40, 0.17), smoothstep(0.35, 0.65, noise(p * 0.8)));
-      rice = mix(rice, bank, dike); rice = mix(rice, vec3(0.25, 0.20, 0.13) * (0.8 + 0.4 * noise(p * 2.7)), wall_ * 0.85); dike = max(dike, wall_);
-      float trod = uStyle > 0.5 ? smoothstep(0.4, 0.85, texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).r + (noise(p * 1.9) - 0.5) * 0.35) : 0.0;      // worn bare by feet (field.js)
-      rice = mix(rice, vec3(0.44, 0.36, 0.24) * (0.85 + 0.3 * noise(p * 3.1)), trod * 0.9);
-      rice = mix(rice, mix(vec3(0.47, 0.45, 0.24), vec3(0.36, 0.47, 0.19), smoothstep(0.3, 0.6, noise(p * 0.5))) * (0.85 + 0.3 * noise(p * 2.3)), beside);
+      if (dike > 0.0) {
+        float mossy = smoothstep(0.35, 0.65, noise(p * 0.8));
+        rice = mix(rice, uStyle > 0.5 ? mix(vec3(0.40, 0.33, 0.22), vec3(0.34, 0.40, 0.17), mossy) : mix(vec3(0.54, 0.45, 0.29), vec3(0.36, 0.50, 0.20), mossy), dike);
+      }
+      if (uStyle > 0.5 && pick < 0.82) rice += (rice - vec3(0.25, 0.20, 0.13)) * 0.6 * smoothstep(20.0, 110.0, length(vWorld - uEye)) * (1.0 - dike);       // from afar one sees the leaves in the sun, not the mud between them
+      if (wall_ > 0.0) { rice = mix(rice, vec3(0.25, 0.20, 0.13) * (0.8 + 0.4 * noise(p * 2.7)), wall_ * 0.85); dike = max(dike, wall_); }
+      float trod = uStyle > 0.5 ? texture(uField, (p - uFieldBox.xy) * uFieldBox.zw).r : 0.0;      // worn bare by feet (field.js)
+      trod = trod > 0.22 ? smoothstep(0.4, 0.85, trod + (noise(p * 1.9) - 0.5) * 0.35) : 0.0;
+      if (trod > 0.0) rice = mix(rice, vec3(0.44, 0.36, 0.24) * (0.85 + 0.3 * noise(p * 3.1)), trod * 0.9);
+      if (beside > 0.0) rice = mix(rice, mix(vec3(0.47, 0.45, 0.24), vec3(0.36, 0.47, 0.19), smoothstep(0.3, 0.6, noise(p * 0.5))) * (0.85 + 0.3 * noise(p * 2.3)), beside);
       albedo = mix(albedo, rice, open);
       crop *= 1.0 - beside;
       if (pick >= 0.82) mirror = (uStyle > 0.5 ? 0.62 : 0.5) * open * (1.0 - dike) * (1.0 - clump * close_) * (1.0 - trod) * (1.0 - beside);
@@ -1639,7 +1641,7 @@ void main() {
     if (uCity == 4 && open < 0.5) {                  // yards between the houses: stone, earth, garden
       float built = 1.0 - open * 2.0;
       float paved = smoothstep(0.52, 0.58, noise(p * 0.085 + 31.0)) * built;
-      float stones = smoothstep(0.42, 0.58, noise(p * 2.7)) * (1.0 - clamp(max(wp.x, wp.y) * 2.0 - 0.3, 0.0, 1.0));
+      float stones = paved > 0.0 ? smoothstep(0.42, 0.58, noise(p * 2.7)) * (1.0 - clamp(max(wp.x, wp.y) * 2.0 - 0.3, 0.0, 1.0)) : 0.0;
       albedo = mix(albedo, vec3(0.69, 0.63, 0.52) * (0.9 + 0.14 * fine + 0.14 * (stones - 0.5)), paved);
       float earth = smoothstep(0.60, 0.72, noise(p * 0.16 + 57.0)) * built * (1.0 - paved);
       albedo = mix(albedo, vec3(0.66, 0.51, 0.35) * (0.88 + 0.2 * fine), earth);
@@ -1788,7 +1790,7 @@ void main() {
       albedo = mix(albedo * (1.0 + (s.r - 0.5) * 0.85), vec3(0.30, 0.38, 0.17), s.g * 0.6);
     } else if (soil) {
       vec2 g = textureGrad(uSurf, vec3(a / 2.6, 0.0), ax / 2.6, ay / 2.6).rg;
-      vec2 e = textureGrad(uSurf, vec3(p / 3.2, 1.0), dx / 3.2, dy / 3.2).rg;
+      vec2 e = green < 1.0 ? textureGrad(uSurf, vec3(p / 3.2, 1.0), dx / 3.2, dy / 3.2).rg : vec2(0.5, 0.0);
       vec3 leafy = mix(albedo * (1.0 + (g.r - 0.5) * 0.9), albedo * vec3(1.22, 1.03, 0.72), g.g * 0.4);
       vec3 bare = mix(albedo * (1.0 + (e.r - 0.5) * 0.75), mix(vec3(0.48, 0.35, 0.19), vec3(0.36, 0.29, 0.19), uStyle), e.g * mix(0.55, 0.35, uStyle));
       albedo = mix(bare, leafy, green);
@@ -1856,9 +1858,9 @@ void main() {
     if (uStyle > 0.5) {                                // the story: greens as grass is, and wet earth along the river
       albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
-      if (out_ < -19.0) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
+      if (out_ < -19.0 && info.b > 0.24) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
       if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 || kind == 18 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
-      if (!road && kind != 10 && kind != 18) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
+      if (!road && kind != 10 && kind != 18 && worn > 0.0) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
       if (kind == 10) albedo = mix(dust, mix(albedo * 0.86, vec3(0.63, 0.57, 0.475) * uSand * (0.84 + 0.32 * noise(p * 1.4)), black * sandy), smoothstep(0.0, 0.35, trail));
       if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
     }
@@ -4071,8 +4073,6 @@ export class Renderer {
     this.stats.draws++; this.stats.tris++;
 
     if (scene.relief) {
-      this.use('ground', frame);
-      quad(scene.land);                                   // the far distance
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
       const relief = this.use('groundRelief', frame);
       for (const tile of scene.relief.tiles) {
@@ -4083,6 +4083,8 @@ export class Renderer {
         this.stats.tris += tile.triangles;
       }
       if (scene.closer) { this.use('ground', frame); gl.bindVertexArray(scene.closer.vao); drawEls(scene.closer.count); }
+      this.use('ground', frame);                          // the far distance, only where no hill has been drawn: under them it cost as much as they do
+      gl.depthMask(false); gl.depthRange(1, 1); quad(scene.land); gl.depthRange(0, 1); gl.depthMask(true);
       if (scene.sea) { this.use('water', frame); quad(scene.sea); }
       const ground = this.use('ground', frame);
       gl.uniform1f(ground.at('uLift'), 0.12);
