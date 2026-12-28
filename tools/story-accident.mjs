@@ -54,7 +54,7 @@ export async function accidents(root, check) {
           if (far > 12 && far < 25 && [-1.2, 0, 1.2].every(w => s.w.solid(x + hx * (far + 0.8) - hz * w, z + hz * (far + 0.8) + hx * w))) return [x, z, h, far]; } }
       return null; })()`);
     const ids = await S(`({ scooter: [...d.fleet.values()].find(v => v.m.type === 'scooter').id, car: d.lots.find(l => d.lotMachine(l).type === 'car').id })`), got = {};
-    for (const [type, speeds] of [['scooter', [3, 10]], ['car', [13]]]) for (const v of speeds) {
+    for (const [type, speeds] of [['scooter', [2.5, 10]], ['car', [13]]]) for (const v of speeds) {
       got[type + v] = await t.run(`(async () => { const s = __story, d = s.drive, frame = () => new Promise(r => requestAnimationFrame(r)); s.accident.reset(); s.drunk.down = null; s.body.s.health = 100; if (d.riding) d.riding = null; d.paid.add('${ids[type]}');
         d.board(d.fleet.get('${ids[type]}') || d.lots.find(l => l.id === '${ids[type]}')); for (let k = 0; k < 200 && (d.moment || !d.riding); k++) await frame();
         const m = d.riding.m, back = ${run[3]} - 6; for (const o of d.fleet.values()) if (o !== d.riding && Math.hypot(o.m.x - ${run[0]}, o.m.z - ${run[1]}) < 60) o.m.x += 300;
@@ -64,7 +64,7 @@ export async function accidents(root, check) {
         const e = s.actors()[0], w = s.drunk.down && { back: Math.PI, front: 0, side: Math.PI / 2 * s.drunk.down.side }[s.drunk.down.way]; if (w !== null && w !== undefined && e) out.lies = [0.6, 1.2].map(q => s.w.solid(s.s.x + Math.sin(s.heading + w) * q, s.s.z - Math.cos(s.heading + w) * q)); return out; })()`);
       await t.until('!__story.accident.held', 9000);
     }
-    check('a scooter that only nudges a wall stays up', !got.scooter3.hit && got.scooter3.on && got.scooter3.lost < 1, JSON.stringify(got.scooter3));
+    check('a scooter that only nudges a wall stays up', !got['scooter2.5'].hit && got['scooter2.5'].on && got['scooter2.5'].lost < 1, JSON.stringify(got['scooter2.5']));
     check('at speed one comes off it, badly, and does not lie in the wall', got.scooter10.hit && got.scooter10.level === 3 && !got.scooter10.on && got.scooter10.lost > 10 && got.scooter10.offer === null && !got.scooter10.lies?.some(Boolean), JSON.stringify(got.scooter10));
     check('in a car the belt holds: shaken, and still at the wheel', got.car13.hit && got.car13.on && got.car13.belt && got.car13.lost > 5 && got.car13.lost < got.scooter10.lost + 5, JSON.stringify(got.car13));
     check('shocks: no page errors', !t.errors.length && !t.logs.length, [...t.errors, ...t.logs].slice(0, 3).join(' | '));
