@@ -813,9 +813,9 @@ export class Story {
     return false;
   }
 
-  /// Land with a body's room around it: no sea, no wall, nothing standing there. `from`: where the one who asks stands.
+  /// Land with a body's room around it: no sea, no pool, no wall, nothing standing there. `from`: where the one who asks stands.
   open(x, z, from = null) {
-    if (!this.land(x, z) || this.obstacles.hit(x, z, BODY, from)) return false;
+    if (!this.land(x, z) || this.roam?.pool?.(x, z) || this.obstacles.hit(x, z, BODY, from)) return false;
     return this.roomy(x, z);
   }
 
