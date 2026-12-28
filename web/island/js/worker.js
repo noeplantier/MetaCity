@@ -299,7 +299,7 @@ class Mesh {
     this.u8[o + 22] = info.cols || 0; this.u8[o + 23] = info.flags || 0;
     if (this.tint) {
       this.u8[o + 24] = this.tint[0]; this.u8[o + 25] = this.tint[1]; this.u8[o + 26] = this.tint[2];
-      this.u8[o + 27] = 255;
+      this.u8[o + 27] = this.tint[3] || 255;                         // below 255 (never under 128): kept clean, no rain or street dirt
     }
     this.f32[o / 4 + 7] = this.base;
     const min = this.min, max = this.max;
@@ -2942,7 +2942,7 @@ function focuses(city, pois) {
 }
 
 /// `walk`: for the Island Story, where one goes on foot; it answers the bridges over water as lines (`spans`) instead of drawing them.
-/// `walk.plan`: a town with a plan of its streets has shops along them (shops.js); { plan, keep, letters, area }.
+/// `walk.plan`: a town with a plan of its streets has shops along them (shops.js); { plan, keep, fronts, area }.
 /// `land`: instead of a town's file, a piece of the island cut out of its tiles (country.js).
 function build(buffer, city, pois = [], profile = null, walk = false, land = null) {
   const look = profile || defaultProfile(city);
@@ -2986,7 +2986,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (city === BALI && walk) { largeHouses(all, district.greens); for (const b of all) if (b.grand) bounds.maxH = Math.max(bounds.maxH, b.h + b.base); }
   if (land) Object.assign(bounds, { minX: land.box[0], maxX: land.box[2], minZ: land.box[1], maxZ: land.box[3], maxH: Math.max(bounds.maxH, 12) });
   const close = land ? all.filter(b => !b.far) : all, lines = land ? district.roads.filter(r => r.points.some(([x, z], i) => { const [a, c] = r.points[Math.max(0, i - 1)]; return Math.min(x, a) < land.close[2] && Math.max(x, a) > land.close[0] && Math.min(z, c) < land.close[3] && Math.max(z, c) > land.close[1]; })) : district.roads;       // where one may get to: what is worth its details
-  const rooms = [], yards = [];                                        // the ground before the shops, down to the street
+  const rooms = [], yards = [], hung = town ? hangings() : null;                                        // the ground before the shops, down to the street
   if (town) { const first = all.length; yards.push(...shopRows({ ...town, roads: district.roads, buildings: all, water: district.water, greens: district.greens }).yards); all.slice(first).forEach(survey); }
 
   // Tiles, so whatever is off screen is skipped (and each can number its vertices in 16 bits).
@@ -3028,7 +3028,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     if (b.base - b.low > 0.5 && !(b.minH > 0) && b.landmark !== 25) {   // footing on a slope
       footing(mesh, b, ground);
     }
-    if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, town.letters); if (open) rooms.push(open); }
+    if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, hung, town.fronts); if (open) rooms.push(open); }
     else if (b.far) farHouse(mesh, b);
     else building(mesh, b, city, front && { props, front: front(b), paved: walk ? front.paved : null });
     if (kitChosen.has(b) && (!land || (b.key & 7) === 0)) populateRoofKit(kit, b, look, random(b.seed * 53 + (land ? b.key & 0xffff : b.index)));
@@ -3158,7 +3158,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   return {
     chunks: chunks.map(packed),
     details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
-    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]), rooms, stock: stock.pack(), urban: builtUpStrips(district.roads) }),
+    ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw }) => [x, z, ux, uz, hl, hw]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
     terrain: district.terrain,

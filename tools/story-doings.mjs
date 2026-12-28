@@ -72,7 +72,11 @@ export async function doings(root, check) {
     const spot = await S(`(() => { const a = s.fauna.list.find(a => a.kind === 'dog'); a.goal = null; a.wait = 99; for (let k = 0; k < 16; k++) { const x = a.x + Math.sin(k * 0.39) * 1.5, z = a.z - Math.cos(k * 0.39) * 1.5; if (s.open(x, z)) return [x, z]; } })()`);
     await go(...spot); const said = await button();           // someone walking by may be closer than the dog: they are gone a moment later
     check('a dog may be approached', await t.until(`document.querySelector('#story-act span').textContent === 'Hold out your hand'`, 8000), said); await press('KeyE');
-    check('it stays while it is petted, and the button is put away', await S('p.now.at.held > 0') && await button() === ''); await t.sleep(2700);
+    check('one goes up to it, and it stays', await t.until('!!__story.play.now?.hand?.near && __story.play.now.at.held > 0', 9000) !== false); await t.sleep(1500);
+    // the palm, from the bones as they are drawn: the right forearm is the seventh of them
+    const palm = await S(`(() => { const row = s.crew.list?.find(q => q.hero), h = p.now?.hand; if (!row || !h?.at) return null; const m = row.data, b = 6 * 16, [x, y, z] = [-0.212, 0.80, 0.02], w = [0, 1, 2].map(k => m[b + k] * x + m[b + 4 + k] * y + m[b + 8 + k] * z + m[b + 12 + k]); return { gap: Math.hypot(w[0] - h.at.x, w[1] - h.at.y, w[2] - h.at.z), away: Math.hypot(s.s.x - p.now.at.x, s.s.z - p.now.at.z), eye: !!s.pose.eye }; })()`);
+    check('a hand lies on its head, not in the air before it', !!palm && palm.gap < 0.3 && palm.away < 1.3, JSON.stringify(palm)); await t.until('__story.s.play.done.pet === 1', 6000);
+    check('it is let go with the same button', await button() === 'Let it go', await button()); await press('KeyE'); await t.sleep(1200);
     check('then it goes on its way', await S('p.now === null && s.s.play.done.pet === 1'));
     await S('(() => { const a = s.fauna.list.find(a => a.kind === "chicken"); for (let k = 0; k < 16; k++) { const x = a.x + Math.sin(k * 0.39) * 3, z = a.z - Math.cos(k * 0.39) * 3; if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.w.redraw(); return 1; })()'); await t.sleep(300);
     check('the hens may be fed', await button() === 'Feed the hens'); await press('KeyE'); await t.sleep(400);

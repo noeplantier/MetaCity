@@ -17,6 +17,7 @@ import { Priority } from './priority.js';
 import { MASS, box, closing, touch } from './impact.js';
 import { cost, knock, limps, read, told, whole, written } from './damage.js';
 import { Wheels, glide } from './wheels.js';
+import { Saddle, grade, rest, tug } from './slopes.js';
 
 export const STEP = 1 / 60;
 const G = 9.81, TAU = Math.PI * 2, RAILWAY = 10;
@@ -91,8 +92,9 @@ function roll(m, k, input, env) {
   if (go > 0) push = m.v < -0.05 ? Math.min(k.brake * go, hold) : Math.min(k.acc * go, hold * 0.7);
   else if (go < 0) push = m.v > 0.05 ? -Math.min(k.brake * -go, hold) : m.v > -2.2 ? k.acc * 0.5 * go : 0;
   const before = m.v, rest = (still + drag * m.v * m.v + (1 - mu) * 1.6) * STEP;
-  m.v += push * STEP;
-  m.v = Math.abs(m.v) <= rest && !push ? 0 : m.v - Math.sign(m.v) * Math.min(rest, Math.abs(m.v));
+  const pull = tug(env.slope ? env.slope(m) : 0, m.v, go, push);                                // downhill it runs, uphill it labours
+  m.v += (push + pull) * STEP;
+  m.v = Math.abs(m.v) <= rest && !push && !pull ? 0 : m.v - Math.sign(m.v) * Math.min(rest, Math.abs(m.v));
   const dir = Math.sign(m.v) || Math.sign(go) || 1, most = env.limit(m, dir);
   if (Math.abs(m.v) > most) m.v = dir * Math.max(most, Math.abs(m.v) - (env.last?.() ? 40 : 9) * STEP);      // on the last half metre before a temple's court or a drop the wheels lock
   const a = (m.v - before) / STEP;
@@ -230,7 +232,7 @@ export class Drive {
     this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
     this.wheels = new Wheels(story, this);
-    this.env = { solid: (x, z) => this.solid(x, z), hits: (m, x, z, h) => this.wheels.hits(x, z, h, footing(m), this.others), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), last: () => this.last, deep: (x, z) => this.deep(x, z), swell };
+    this.env = { solid: (x, z) => this.solid(x, z), hits: (m, x, z, h) => this.wheels.hits(x, z, h, footing(m), this.others), grip: (x, z) => this.grip(x, z), limit: (m, dir) => this.limit(m, dir), slope: m => grade(this.story.w.ground, m.x, m.z, m.h, 0.9), last: () => this.last, deep: (x, z) => this.deep(x, z), swell };
     const { moto } = story.s.city || {};
     if (moto && (moto.in || story.town.of || story.town.id) === story.town.id) this.own(moto);      // before the saved places: it has one too; unless it stands in another quarter (quarters.js)
     this.restore(story.s.fleet);
@@ -588,6 +590,7 @@ export class Drive {
     v.m.b = s.drunk.b;
     advance(v.m, dt, input, this.env);
     if (v.m.fell) { this.tumble(); return true; }
+    if (!TYPES[v.m.type].boat) this.jolt(v, dt);
     const { struck } = v.m; v.m.struck = null;
     if (struck && s.accident?.ridden(v, struck, struck.it) && !this.riding) return true;
     if (!TYPES[v.m.type].boat && this.ran(v, was, x0, z0, dt)) return true;
@@ -618,6 +621,12 @@ export class Drive {
     const kilos = MASS[m.type]; m.v *= kilos / (kilos + MASS.foot * 1.5); m.stun = Math.max(m.stun, 0.2);
     s.bazaar.deed('reckless', '', got.level > 1 ? 'You knocked someone down' : 'You bumped into someone');
     return !!s.accident?.ridden(v, { vx: Math.sin(m.h) * was, vz: -Math.cos(m.h) * was }, { nx: got.nx, nz: got.nz, vx: 0, vz: 0, kilos: MASS.foot }) && !this.riding;
+  }
+
+  /// It lies along the road, on its springs; a hole is heard, felt in the hands, and costs a little speed.
+  jolt(v, dt) {
+    const { m } = v, k = TYPES[m.type], half = (m.base || k.base) / 2, hit = (v.saddle ||= new Saddle()).step(m, dt, this.story.w.ground, [half, -half], k.lean ? 0 : 0.7, m.type === 'bike' ? 3.4 : k.lean ? 2.2 : 1.5);
+    if (hit > 0.25) { m.v *= 1 - 0.05 * hit; this.story.sound?.play('thud', 0, 0.4 * hit); this.story.hand?.({ on: 'bump', hard: hit }); }
   }
 
   controls() {
@@ -702,8 +711,8 @@ export class Drive {
 
   /// Where the rider sits, in the world.
   seat() {
-    const { m } = this.riding, [a, up] = m.seat || TYPES[m.type].seat || [0, 0.6], out = Math.sin(m.roll) * up;
-    return [m.x + Math.sin(m.h) * a + Math.cos(m.h) * out, this.story.w.ground(m.x, m.z) + m.y + Math.cos(m.roll) * up, m.z - Math.cos(m.h) * a + Math.sin(m.h) * out];
+    const { m } = this.riding, [a, up] = m.seat || TYPES[m.type].seat || [0, 0.6], out = Math.sin(m.roll) * up, tip = m.lie?.pitch || 0, on = a * Math.cos(tip) - up * Math.sin(tip);
+    return [m.x + Math.sin(m.h) * on + Math.cos(m.h) * out, this.story.w.ground(m.x, m.z) + m.y + (m.lie?.y || 0) + Math.cos(m.roll) * Math.cos(tip) * up + a * Math.sin(tip), m.z - Math.cos(m.h) * on + Math.sin(m.h) * out];
   }
 
   /// The camera's wishes: {eye, target} over the handlebars, else how far, how low and how high it stands.
@@ -714,7 +723,7 @@ export class Drive {
       const [x, y, z] = this.seat(), sin = Math.sin(this.story.cam.yaw), cos = Math.cos(this.story.cam.yaw), back = this.story.w.wide() ? 0.12 : 0.5;       // a phone held upright sees less to the sides
       return { eye: [x - sin * back, y + 0.8, z + cos * back], target: [x + sin * 6, y - 1.1, z - cos * 6] };
     }
-    return { far: far + Math.abs(m.v) * 0.24, pitch, up };
+    return { far: far + Math.abs(m.v) * 0.24, pitch: pitch - clamp((m.lie?.pitch || 0) * 0.5, -0.12, 0.12), up: up + (m.lie?.y || 0) * 0.7 };          // it looks along the road, up a hill or down
   }
 
   /// The visitor's body while on a vehicle: null on foot, {hidden} inside a car, else where it sits and how it leans.
@@ -726,7 +735,7 @@ export class Drive {
     const seat = this.seat(), foot = off ? this.moment.to : this.moment?.from || [seat[0], seat[2]], hop = Math.sin(t * Math.PI) * 0.22;
     const state = in_ < 0.4 ? 'walk' : !k.seat ? 'idle' : m.type === 'kayak' ? 'paddle' : k.boat ? 'sail' : m.type === 'bike' ? 'pedal' : 'ride';
     return { x: foot[0] + (seat[0] - foot[0]) * in_, z: foot[1] + (seat[2] - foot[1]) * in_, state, phase: state === 'pedal' || m.type === 'bike' ? this.pedal(m, CADENCE) : m.type === 'kayak' ? this.pedal(m, STROKE) : s.now / 160, hold: state === 'paddle' ? 'hold_paddle' : undefined, heading: m.h, on: m.seat ? { type: m.look, steer: clamp(m.steer, -TURN, TURN) } : null,
-             seat: in_ < 0.4 ? null : { y: ground + (seat[1] - ground) * in_ + hop * (1 - in_), roll: m.roll * in_, pitch: m.pitch * in_ } };
+             seat: in_ < 0.4 ? null : { y: ground + (seat[1] - ground) * in_ + hop * (1 - in_), roll: m.roll * in_, pitch: (m.pitch + (m.lie?.pitch || 0) * 0.85) * in_ } };
   }
 
   /// How far the pedals, or the paddle, have gone round: as one has gone along, and not when one rolls back. `rate`: for a metre.
@@ -739,11 +748,11 @@ export class Drive {
   /// The bicycles and the boats near enough to be seen, for the stage; what has an engine and wheels is drawn by rides.js.
   props(eye) {
     const out = [], stage = this.story.stage;
-    for (const { m, accent } of this.fleet.values()) {
-      const name = m.type === 'kayak' && m === this.riding?.m && !this.moment ? 'kayak_bare' : MODEL[m.type], away = Math.hypot(m.x - eye[0], m.z - eye[2]);      // the paddle is in one's hands
+    for (const v of this.fleet.values()) {
+      const { m, accent } = v, name = m.type === 'kayak' && m === this.riding?.m && !this.moment ? 'kayak_bare' : MODEL[m.type], away = Math.hypot(m.x - eye[0], m.z - eye[2]);      // the paddle is in one's hands
       if (!name || away > REACH[m.type]) continue;
       const k = TYPES[m.type], s = FLIP[m.type] || 1, ground = this.story.w.ground(m.x, m.z), afloat = k.boat && this.deep(m.x, m.z);
-      if (m.type === 'bike') { out.push(...bicycle({ x: m.x, y: ground + m.y, z: m.z, h: m.h, roll: m.roll, pitch: -m.pitch, turned: m.turned, accent, away, shade: k.half })); continue; }
+      if (m.type === 'bike') { const on = v === this.riding && m.lie || rest(v, this.story.w.ground, true); out.push(...bicycle({ x: m.x, y: ground + m.y + (on.y || 0), z: m.z, h: m.h, roll: m.roll, pitch: -m.pitch - on.pitch, turned: m.turned, accent, away, shade: k.half })); continue; }
       out.push({ name: away > 40 && stage?.layer.has(name + '_far') ? name + '_far' : name, x: m.x, z: m.z, y: ground + m.y - (afloat ? k.draught || 0.08 : 0), yaw: m.h + (s > 0 ? Math.PI : 0),
                  roll: m.roll * s, pitch: -m.pitch * s, accent, shade: afloat ? 0 : k.half });
     }

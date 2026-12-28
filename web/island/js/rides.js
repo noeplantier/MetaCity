@@ -10,6 +10,7 @@ import { CARS, carRig, carHalf, cabin } from './cars.js';
 import { LEFT, RIDER_KINDS, TURN, dressTraffic, typeOf } from './riding.js';
 import { buildLater } from './ridework.js';
 import { Springs, bump } from './bumps.js';
+import { rest } from './slopes.js';
 import { GLASS, Shards, hurtOf, pack } from './damage.js';
 
 const RIDE_VS = `#version 300 es
@@ -410,7 +411,7 @@ export class Rides {
   gather(story) {
     const { w, pose: { eye }, drive, gone, town } = story, dt = Math.min(0.1, Math.max(0, (story.now - (this.then || 0)) / 1000)), near = (x, z, r) => (x - eye[0]) ** 2 + (z - eye[2]) ** 2 < r * r;
     this.then = story.now; if (this.shards.step(dt, story.now / 1000, w.ground)) w.redraw();
-    this.list.length = 0;
+    this.list.length = 0; this.ground = w.ground; this.eye = eye; this.lain ||= new Map();
     if (!this.ready) return;
     this.left ||= town.scene.props.flatMap((p, i) => (LEFT[p.model] ? [{ p, name: typeOf(LEFT[p.model], i), far: SEEN[LEFT[p.model]], x: p.x, z: p.z, y: w.ground(p.x, p.z), h: (p.yaw || 0) + Math.PI, paint: hex(p.accent), seed: chance(i, 3) }] : []));
     for (const v of this.left) if (!gone.has(v.p) && near(v.x, v.z, v.far)) this.park(v);
@@ -420,11 +421,12 @@ export class Rides {
       const used = v === drive.riding, tip = used || m.down || m.half ? 0 : 1;
       v.tip = v.tip === undefined ? tip : v.tip + (tip - v.tip) * Math.min(1, dt * 7);       // onto its side stand and off it
       v.spin = ((v.spin || 0) + m.v * dt / MODELS[m.look].hubs[1]) % (TAU * 60);
-      this.list.push({ name: m.look, x: m.x, y: w.ground(m.x, m.z) + m.y, z: m.z, h: m.h, pitch: m.pitch, roll: m.roll - 0.11 * v.tip, steer: Math.max(-TURN, Math.min(TURN, m.steer)) - 0.34 * v.tip, spin: v.spin,
+      const on = used && m.lie || rest(v, w.ground, !!SCOOTERS[m.look]);
+      this.list.push({ name: m.look, x: m.x, y: w.ground(m.x, m.z) + m.y + on.y, z: m.z, h: m.h, pitch: m.pitch + on.pitch, roll: m.roll + on.roll - 0.11 * v.tip, steer: Math.max(-TURN, Math.min(TURN, m.steer)) - 0.34 * v.tip, spin: v.spin,
                        paint: v.item ? v.item.rgb : hex(v.accent), seed: 0.4, parked: !used && !m.down, hurt: v.hurt || v.item?.hurt });
     }
     const traffic = w.traffic;
-    dressTraffic(traffic); this.ground = w.ground; this.eye = eye;
+    dressTraffic(traffic);
     for (const item of traffic?.close || []) if (item.look && !item.free) this.pass(item, dt);
     const rows = this.renderer.refined?.things.get('scooter'), clear = this.renderer.clearings;
     for (const k of rows?.near || []) {
@@ -436,8 +438,8 @@ export class Rides {
 
   /// Something left standing: a scooter leans on its stand, its bars turned.
   park(v) {
-    const two = !!SCOOTERS[v.name];
-    this.list.push({ ...v, roll: two ? -0.11 : 0, steer: two ? -0.2 - 0.25 * v.seed : 0.12 * (v.seed - 0.5), spin: v.seed * 5, parked: true });
+    const two = !!SCOOTERS[v.name], key = v.x * 8191 + v.z, on = this.lain.get(key) || rest({}, this.ground, two, v); this.lain.set(key, on); if (this.lain.size > 6000) this.lain.clear();
+    this.list.push({ ...v, pitch: on.pitch, roll: on.roll - (two ? 0.11 : 0), steer: two ? -0.2 - 0.25 * v.seed : 0.12 * (v.seed - 0.5), spin: v.seed * 5, parked: true });
   }
 
   /// One of the traffic, whoever is on it included. It comes round a corner in its own time and leans into it.

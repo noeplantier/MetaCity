@@ -2882,9 +2882,9 @@ test('a vehicle on the road and the visitor: a shock by its weight and speed, on
 // ---------------------------------------------------------------------------------- the busy streets of a town (js/shops.js, stock.js, pavement.js)
 
 test('Canggu has shops along its busy streets: off the road, off one another, each open one kept and filled with things that have a shape', async () => {
-  const { reserved } = await import('../web/island/js/disorder.js'), { STROKES } = await import('../web/island/js/streetware.js'), { STOCK, STOCK_SEEN, INDOORS } = await import('../web/island/js/stock.js'), { HALF } = await import('../web/island/js/roads.js'), { keepers } = await import('../web/island/js/streetlife.js');
+  const { reserved } = await import('../web/island/js/disorder.js'), { CELLS, FRONTS, WIDE } = await import('../web/island/js/signart.js'), { STOCK, STOCK_SEEN, INDOORS } = await import('../web/island/js/stock.js'), { HALF } = await import('../web/island/js/roads.js'), { keepers } = await import('../web/island/js/streetlife.js');
   const box = vm.createContext({ module: { exports: {} }, console, performance }); box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js'), box);
-  const b = fs.readFileSync(inWeb('data/Canggu.bin')), town = TOWNS.Canggu, make = walk => box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', [], null, walk), geo = make({ plan: town.plan, keep: reserved(town), letters: STROKES, area: town.area }), plain = make(true);
+  const b = fs.readFileSync(inWeb('data/Canggu.bin')), town = TOWNS.Canggu, make = walk => box.module.exports.build(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), 'denpasar', [], null, walk), geo = make({ plan: town.plan, keep: reserved(town), fronts: FRONTS, area: town.area }), plain = make(true);
   assert.ok(!plain.yards && !plain.rooms && !plain.stock, 'without a plan there is none of it');
   assert.ok(geo.yards.length > 500 && geo.rooms.length > 300, `${geo.yards.length} forecourts, ${geo.rooms.length} open shops`);
   const { coords, starts, kinds } = geo.lanes, cells = new Map(), cell = (x, z) => Math.floor(x / 40) * 10007 + Math.floor(z / 40);
@@ -2902,6 +2902,34 @@ test('Canggu has shops along its busy streets: off the road, off one another, ea
   assert.ok(over < geo.rooms.length * 0.02, `${over} on the edge of a lane`); assert.ok(INDOORS.every(n => STOCK[n]));
   const posts = keepers(geo.rooms, { ...town.streets.living, sellers: 1, stools: 1 }); assert.equal(posts.filter(p => p.kind === 'keeper').length, geo.rooms.length); assert.ok(posts.every(p => p.kind !== 'keeper' || p.trade.every(t => t.what && t.job && t.does)));
   assert.equal(keepers(geo.rooms, { sellers: 0, stools: 0 }).length, 0);
+  // signs, menus and shelves: every one is a picture that is painted, of a size one could hang; and there is something to do in the places for it
+  const { names, list } = geo.boards; assert.ok(names.every(n => CELLS[n]), names.filter(n => !CELLS[n]).join()); assert.ok(list.length % 9 === 0 && list.every(Number.isFinite) && list.length / 9 > 4000, `${list.length / 9} boards`);
+  for (let i = 0; i < list.length; i += 9) assert.ok(names[list[i + 7]] && list[i + 4] > 0.1 && list[i + 4] < 10 && list[i + 5] > 0.08 && list[i + 5] < 3.2 && list[i + 6] < 0.4, `${names[list[i + 7]]}: ${list.slice(i + 4, i + 7)}`);
+  const does = new Map(); for (const { at: [x, z, ux, uz, hl, hw], plays, word, bank } of geo.rooms) for (const [what, px, pz, h, ax, az] of plays) { does.set(what, (does.get(what) || 0) + 1); assert.ok(what !== 'atm' || bank); for (const [a, c] of [[px, pz], [ax, az]]) assert.ok(Math.abs((a - x) * ux + (c - z) * uz) < hl + 0.2 && Math.abs((c - z) * ux - (a - x) * uz) < hw + 0.1, `${word}: ${what} outside`); assert.ok(what === 'party' || what === 'sing' || Math.sin(h) * (ax - px) - Math.cos(h) * (az - pz) > 0, `${word}: one turns one's back to the ${what}`); }
+  for (const [what, least] of [['atm', 6], ['spa', 20], ['sing', 5], ['pool', 10], ['party', 3]]) assert.ok(does.get(what) >= least, `${what}: ${does.get(what)}`);
+});
+
+test('every picture of the shops has its own place on the sheet, and no real bank is named before its owner said yes', async () => {
+  const { BANKS, CELLS, FACES, FRONTS, WIDE } = await import('../web/island/js/signart.js'), { cleared } = await import('../web/island/js/economy.js'), all = Object.entries(CELLS).filter(([, c]) => Array.isArray(c)), clearances = JSON.parse(read('data/clearances.json'));
+  assert.ok(all.length > 60); for (const [n, [x, y, w, h]] of all) assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= WIDE && y + h <= CELLS.tall, n);
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const [a, [x, y, w, h]] = all[i], [b, [p, q, r, s]] = all[j]; assert.ok(x + w <= p || p + r <= x || y + h <= q || q + s <= y, `${a} over ${b}`); }
+  for (const word of Object.keys(FACES)) assert.ok(CELLS['f:' + word] && FRONTS[word] && (FRONTS[word].bg || [0]).every(v => v >= 0 && v <= 255), word);
+  const real = /\b(BNI|BRI|BCA|MANDIRI|MUAMALAT|INDOMARET|ALFAMART|CIRCLE K|BINTANG|TELKOMSEL|PERTAMINA)\b/i, told = JSON.stringify([FACES, BANKS]); assert.ok(!real.test(told), told.match(real)?.[0]);
+  for (const id of Object.keys(BANKS)) { const c = clearances['bank_' + id]; assert.ok(c && c.mark && c.fallback, id); assert.equal(cleared(clearances, 'bank_' + id), false); }
+});
+
+test('billiards: the balls roll, drop, never leave the table, and a good eye clears it', async () => {
+  const { BALL, LONG, SHOTS, WIDE, easiest, rack, respot, roll, rolling, sight, strike } = await import('../web/island/js/billiards.js'), { outline, praise, station, swing } = await import('../web/island/js/haunts.js');
+  const fresh = rack(); assert.equal(fresh.length, 10); for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) assert.ok(Math.hypot(fresh[i].p - fresh[j].p, fresh[i].q - fresh[j].q) >= BALL * 2, `${i} in ${j}`);
+  let seed = 11; const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647; let shots = 0;
+  for (let game = 0; game < 6; game++) {
+    const b = rack(); let n = 0; while (b.some(x => x.n && !x.in) && n < 60) {
+      strike(b, easiest(b) + (dice() - 0.5) * 0.01, n ? 0.45 : 1); n++; let t = 0; for (; rolling(b) && t < 15; t += 1 / 60) for (const e of roll(b, 1 / 60)) assert.ok(e.hard >= 0); assert.ok(t < 12, `it rolled for ${t.toFixed(1)} s`); respot(b); assert.ok(b.every(x => x.in || Math.abs(x.p) < 1.14 && Math.abs(x.q) < 0.6));
+    } shots += n; } assert.ok(shots / 6 < SHOTS + 6, `${(shots / 6).toFixed(1)} shots a game`);
+  const s = sight(fresh, Math.PI); assert.equal(s.ball.n, 1); assert.ok(Math.abs(s.far - (0.55 + 0.42 - 2 * BALL)) < 1e-6 && sight(fresh, 0).ball === null && Math.abs(sight(fresh, 0).p - (LONG - BALL)) < 1e-6);
+  const w = rack(); w[0].in = true; assert.ok(respot(w) && !w[0].in && !respot(w));
+  for (let a = 0; a < 6.3; a += 0.3) { const [p, q] = outline(station({ p: 0.4, q: -0.2 }, a)); assert.ok(Math.abs(p) > 1.4 || Math.abs(q) > 0.9, 'one stands on the table'); assert.ok((0.4 - p) * Math.cos(a) + (-0.2 - q) * Math.sin(a) > 0.5 && Math.abs((0.4 - p) * Math.sin(a) - (-0.2 - q) * Math.cos(a)) < 1e-6, 'behind the ball, in line'); }
+  assert.ok(swing(0) === 0 && swing(Math.PI / 2.5) > 0.99 && praise(9) !== praise(0) && WIDE < LONG);
 });
 
 test('a pavement runs along both sides of a busy street, away from the road, and one steps up onto it little by little', async () => {
@@ -3433,6 +3461,30 @@ test('a road is the same for everybody: its holes are found where they are, and 
   assert.ok(deepest < -0.015); assert.equal(typeof inHole(3, 3) === 'boolean' || inHole(3, 3) === null || typeof inHole(3, 3) === 'object' || typeof inHole(3, 3) === 'number', true); assert.ok(SIZE > 2);
   const s = new Springs(); let most = 0; for (let t = 0; t < 6; t += 1 / 60) { const x = t * 8, q = s.step(1 / 60, { front: bump(x + 0.6, 3), rear: bump(x - 0.6, 3), base: 1.2, bank: 0, v: 8, turn: 0, soft: 1, dive: 0, sway: 0 }) || s; assert.ok(Number.isFinite(q.y ?? s.y ?? 0)); most = Math.max(most, Math.abs(q.pitch ?? s.pitch ?? 0)); }
   assert.ok(most > 0.002 && most < 0.5, 'thrown by ' + most);
+});
+
+test('a hill is felt: slower up it, further down it, wheels along the road, and nothing ever stuck on it', async () => {
+  const L = await import('../web/island/js/slopes.js'), { TYPES, advance, machine } = await import('../web/island/js/drive.js'), hill = g => (x, z) => -z * g;            // north (h = 0) is up
+  assert.ok(Math.abs(L.grade(hill(0.12), 5, 5, 0) - 0.12) < 1e-9 && Math.abs(L.grade(hill(0.12), 5, 5, Math.PI) + 0.12) < 1e-9 && Math.abs(L.grade(hill(0.12), 5, 5, Math.PI / 2)) < 1e-9);
+  assert.ok(L.afoot(0) > 0.97 && L.afoot(0) <= 1.08 && L.afoot(0.1) < 0.85 && L.afoot(0.1) > 0.7 && L.afoot(0.25) < L.afoot(0.1) && L.afoot(-0.05) >= L.afoot(0) && L.afoot(-0.3) < 0.8 && L.afoot(2) >= 0.4);
+  assert.ok(L.leaning(0.2) > 0.08 && L.leaning(-0.2) < -0.08 && L.labour(0.02, 1.4) === 0 && L.labour(0.15, 1.4) > 0.1 && L.labour(0.15, 4) > L.labour(0.15, 1.4) && L.labour(5, 5) <= 1);
+  const run = (type, g, go, time, v = 0) => { const m = machine(type, 0, 0, 0), ground = hill(g), env = { solid: () => false, hits: () => [], grip: () => 0.8, limit: () => 99, last: () => 0, deep: () => false, swell: () => 0, slope: m_ => L.grade(ground, m_.x, m_.z, m_.h, 0.9) }; m.v = v; for (let t = 0; t < time; t += 1 / 60) advance(m, 1 / 60, { go, turn: 0 }, env); return m; };
+  for (const type of ['scooter', 'bike', 'car', 'minibus']) {
+    const flat = run(type, 0, 1, 14).v, up = run(type, 0.12, 1, 14).v, wall = run(type, 0.24, 1, 14).v, down = run(type, -0.12, 0, 9, 2).v; assert.ok(up < flat * 0.92 && up > 0.6, `${type} up: ${up} of ${flat}`); assert.ok(wall > 0.5 && wall <= up, `${type} on the steepest street: ${wall}`);
+    assert.ok(down > 4, `${type} runs away downhill: ${down}`); assert.equal(run(type, 0.2, 0, 3).v, 0, 'left standing it stays'); assert.ok(Math.abs(run(type, -0.2, -1, 6, 6).v) < 2.6, 'its brakes hold downhill'); assert.ok(TYPES[type].acc > 0);
+  }
+  const { hole } = await import('../web/island/js/bumps.js'); let deep = null; for (let i = 0; i < 40 && !deep; i++) { const h = hole(i, -4); if (h && !h.patch) deep = h; }
+  const m = machine('scooter', deep.x, deep.z + 20, 0), S = new L.Saddle(); m.v = 6; let hits = 0; for (let t = 0; t < 5; t += 1 / 60) { m.z -= m.v / 60; const hit = S.step(m, 1 / 60, hill(0.1), [0.61, -0.61]); assert.ok(hit >= 0 && hit <= 1); hits += hit > 0; assert.ok(Math.abs(m.lie.y) < 0.12 && Math.abs(m.lie.pitch - Math.atan(0.1)) < 0.2 && Number.isFinite(m.lie.roll)); }
+  assert.ok(hits > 0 && hits < 5, 'a hole is felt once: ' + hits); const left = { x: 0, z: 0, h: 0 }, on = L.rest(left, hill(0.1), true); assert.ok(Math.abs(on.pitch - Math.atan(0.1)) < 1e-6 && on.roll === 0 && L.rest(left, hill(0.5), true) === on, 'worked out once');
+  assert.ok(L.rest({ x: 0, z: 0, h: Math.PI / 2 }, hill(0.1), false).roll > 0.09, 'its left is higher: it leans right');
+});
+
+test('the palm feels what is touched, hit or ridden over: once at a time, as hard as it was, not when one asked for calm', async () => {
+  const { Haptics } = await import('../web/island/js/haptics.js'), sent = [], pads = []; let calm = false;
+  const h = new Haptics(() => calm, { vibrate: p => (sent.push(p), true), getGamepads: () => [null, { vibrationActuator: { playEffect: (kind, how) => { pads.push(how); return Promise.resolve(); } } }] });
+  assert.equal(h.feel({ on: 'knock' }, 1000), true); assert.equal(h.feel({ on: 'touch' }, 1020), false, 'too soon'); assert.equal(h.feel({ on: 'bump', hard: 0.5 }, 1200), true); assert.equal(h.feel({ on: 'nothing known' }, 1400), true);
+  assert.deepEqual(sent.map(p => p.length), [1, 1, 1]); assert.ok(sent[1][0] < 16 && sent[1][0] >= 5); assert.ok(pads.length === 3 && pads[0].strongMagnitude > pads[1].strongMagnitude && pads.every(p => p.strongMagnitude <= 1 && p.duration > 0));
+  calm = true; assert.equal(h.feel({ on: 'knock' }, 9000), false); assert.equal(new Haptics(() => false, {}).feel({ on: 'knock' }, 5), false, 'a device that cannot'); assert.equal(new Haptics(() => false, { vibrate: () => { throw new Error('no'); } }).feel({ on: 'knock' }, 5), false);
 });
 
 test('a knock breaks what it hits: the nose, a mirror, the windscreen, the flank one goes down on, and it is kept', async () => {

@@ -90,7 +90,7 @@ const sunk = q => 0.4 * (1 - Math.cos(1.9 * q)) + 0.42 * (1 - Math.cos(0.4 * q))
 export function bow(away, up, q = 0) { let l = 0.1; while (l < 1.05 && Math.hypot(1.02 + 0.36 * Math.cos(l) - up - sunk(q), away - 0.36 * Math.sin(l)) > 0.585) l += 0.03; return l; }
 /// A glass is brought in one hand, a plate in both.
 export const single = a => !!a?.hold && !a.wide && !/plate|food/.test(a.hold);
-export const GESTURES = new Set(['hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer', 'scold', 'crossed', 'hips', 'fist', 'waveoff']);
+export const GESTURES = new Set(['touch', 'cue', 'hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer', 'scold', 'crossed', 'hips', 'fist', 'waveoff']);
 /// How often hands meet that clap, a second; and how far apart they are, 0 to 1, `s` seconds after the first.
 export const applause = s => Math.abs(Math.sin(Math.PI * 2.15 * s)) ** 0.75;
 
@@ -166,6 +166,13 @@ export function gesture(p, state, s, t, a = null) {
     const on = ease(0, 0.35, s); set(p, 'l', between(ARMS.rest, HIP, on)); set(p, 'r', between(ARMS.rest, HIP, on)); p.lean = 0.07 * on; p.nod = -0.05 * on + 0.03 * sin(t * 1.9); p.turn = 0.12 * sin(s * 3.2) * ease(0.2, 0.7, sin(s * 0.8)); p.side = 0.04 * sin(t * 0.5);
   } else if (state === 'waveoff') {                                   // a hand thrown at one: go on, off with you
     const f = ease(0, 0.22, s) - ease(0.75, 1.3, s), over = ease(0.22, 0.45, s); set(p, 'r', between(ARMS.rest, between([1.2, 0.2, 1.6, 0.5, 0.6, -0.4], [1.0, 0.75, 0.25, -0.2, 0.9, 0.5], over), f)); p.turn = 0.35 * f; p.nod = -0.1 * f; p.twist = 0.2 * f;
+  } else if (state === 'touch') {                                     // a hand goes to a thing (`at`), wherever it is, stays on it, and comes back after `last` seconds
+    const last = a?.last ?? 1e9, f = ease(0, 0.5, s) - ease(last - 0.5, last, s), up = a?.up ?? 1, d = a?.at ? far(a.at) : 0.5, low = up < 0.66, q = low ? depth(up) * 0.92 : 0, r = a?.left ? 'l' : 'r', o = a?.left ? 'r' : 'l';
+    p.lean = (low ? Math.max(0.22 + q * 0.62, bow(d, up, q)) : Math.min(0.75, bow(d + 0.04, up) - 0.1)) * f; set(p, r, between(ARMS.rest, low ? ARMS.down : ARMS.reach, f)); if (a?.both) set(p, o, between(ARMS.rest, low ? ARMS.down : ARMS.reach, f)); else if (low) { p['a' + o] = 0.75 * f; p['e' + o] = 0.2 + 0.7 * f; }
+    if (q) { p.tl = 1.9 * q * f; p.kl = 2.3 * q * f + 0.03; p.tr = 1.75 * q * f; p.kr = 2.21 * q * f + 0.03; p.out = 0.16 + 0.12 * q * f; } p.nod = (0.2 - 0.12 * q) * f; p.twist = (a?.left ? -0.12 : 0.12) * f;
+  } else if (state === 'cue') {                                       // down over a billiard table: the front hand on the cloth, the back one on the butt, the chin over the stick
+    const f = ease(0, 0.6, s), low = a?.stands ? 0 : 1; p.lean = 0.12 + (0.86 * low) * f; p.nod = (0.1 - 0.62 * low) * f; p.tl = (0.42 * low) * f; p.kl = 0.03 + 0.3 * low * f; p.tr = (-0.1 * low) * f; p.kr = 0.03 + 0.1 * low * f; p.out = 0.2; p.twist = 0.34 * low * f;
+    set(p, 'l', between(ARMS.rest, [1.5, 0.05, 0.12, 0, -1.2, -0.4], f * low)); set(p, 'r', between(ARMS.rest, [0.1, 0.35, 1.5, 0.1, 0.2, 0], f));
   } else if (state === 'browse') {                                    // leaning over the baskets: a fruit is picked up, felt, smelt, put back
     const beat = s % 6.4, out = ease(0.2, 0.8, beat) - ease(1.2, 1.8, beat) + ease(4.2, 4.9, beat) - ease(5.3, 5.9, beat), up = ease(1.3, 2, beat) - ease(3.8, 4.4, beat), sniff = ease(2.3, 2.7, beat) - ease(3.2, 3.6, beat);
     set(p, 'r', between(between(ARMS.rest, ARMS.reach, out), between(ARMS.cup, ARMS.mouth, 0.72 * sniff), up)); set(p, 'l', ARMS.rest); p.lean = 0.06 + 0.13 * out; p.nod = 0.34 - 0.16 * sniff; p.turn = 0.16 * sin(t * 0.45) * (1 - up); p.tip = 0;

@@ -18,6 +18,7 @@ import { Hands } from './hands.js';
 import { cutOf, growHair } from './hair.js';
 import { headwear } from './headwear.js';
 import { Wake } from './wake.js';
+import { grade, leaning } from './slopes.js';
 
 const TAU = Math.PI * 2;
 
@@ -2419,6 +2420,7 @@ export class Crew {
       if (a.sits?.back) { const back = a.sits.back * a.sits.f * (1 - (want.up || 0)); want.lean = (want.lean || 0) - back; want.nod = (want.nod || 0) + back * 0.32; }      // into the canvas of a beach chair
       if (a.hail) { const [f, o, e, b, w, h] = ARMS.wave, to = (key, v) => { want[key] += (v - want[key]) * a.hail; }; to('ar', f); to('or', o + 0.05 * Math.sin(a.t * 8.5)); to('er', e); to('br', b + 0.2 * Math.sin(a.t * 8.5)); to('wr', w); to('hr', h); }       // a hand up without stopping
       if (a.dip) want.nod += 0.24 * a.dip;
+      if (kind === 'walk' && near && !a.seat && !a.sits && !a.y) { const g = leaning(grade(this.world.ground, a.x, a.z, a.heading)); m.hill = (m.hill || 0) + (g - (m.hill || 0)) * Math.min(1, dt * 5); want.lean += m.hill; want.nod -= m.hill * 0.45; }        // into the slope, looking where it goes
       this.gaze(m, a, want, you, dt);
       const heart = near ? (m.heart ||= new Heart(id)) : null;
       if (heart) {                                                   // what they feel holds the body too: a lowered head, bent arms, a short breath

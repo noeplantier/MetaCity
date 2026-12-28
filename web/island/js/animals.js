@@ -249,6 +249,9 @@ export class Soundscape {
     if (name === 'clap') { this.tone(1150, 0.05, 0.016 * level, 'square', 0.7); this.tone(740, 0.06, 0.014 * level, 'sawtooth', 0.6); }
     if (name === 'applause') for (let i = 0; i < 22; i++) setTimeout(() => this.ctx && this.tone(rand(850, 1700), 0.04, 0.009 * level, i % 2 ? 'square' : 'sawtooth', 0.7), rand(0, 1700));
     if (name === 'shaker') this.tone(5200, 0.03, 0.006 * level, 'square', 0.9);
+    if (name === 'click') { this.tone(2350, 0.045, 0.05 * level, 'triangle', 0.8); this.tone(4100, 0.02, 0.02 * level, 'sine', 0.9); }                  // two billiard balls
+    if (name === 'pot') { this.tone(190, 0.1, 0.09, 'sine', 0.6); setTimeout(() => this.ctx && this.rush(480, 0.3, 0.05, 0.9), 60); }
+    if (name === 'keys') for (const at of [0, 170, 330, 520]) setTimeout(() => this.ctx && this.tone(1480, 0.07, 0.012, 'square'), at);
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
     if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);

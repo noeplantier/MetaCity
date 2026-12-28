@@ -10,6 +10,7 @@ import { droneShapes, DRONE_VS, DRONE_FS, HUBS, ROTOR_HEIGHT } from './drone.js'
 import { islandShapes } from './island.js';
 import { paintSurfaces, painted, SIZE as SURFACE, LAYERS as SURFACES } from './surfaces.js';
 import { LUT, paintLook } from './grade.js';
+import { SHARE, SIZE as CELL } from './bumps.js';
 import { getLookProfile, LOD, hexLinear, hexRgb } from './look.js';
 
 export const MOODS = {
@@ -1298,7 +1299,7 @@ void main() {
   }
 
   if (uPaint > 0.5 && vMat != 27 && vMat != 28) {    // weathered walls and roofs: not glass, not what glows, not water
-    float bare = (1.0 - clamp(gloss * (vMat == 29 ? 4.0 : 1.0), 0.0, 1.0)) * (1.0 - step(0.001, dot(emissive, vec3(1.0))));
+    float bare = (1.0 - clamp(gloss * (vMat == 29 ? 4.0 : 1.0), 0.0, 1.0)) * (1.0 - step(0.001, dot(emissive, vec3(1.0)))) * (tinted && vColour.a < 0.9 ? 0.12 : 1.0);       // indoors neither rain nor street
     float upright = 1.0 - smoothstep(0.4, 0.7, abs(N.y));
     vec2 along = normalize(vec2(-N.z, N.x) + vec2(1e-5, 0.0));
     vec2 at = mix(vWorld.xz, vec2(dot(vWorld.xz, along), vWorld.y), step(0.5, upright)) / 3.0;
@@ -1466,11 +1467,14 @@ uniform vec4 uBox;
 uniform int uWetMode;        // 0 none, 2 water at ground level, 3 water drawn apart
 uniform int uFields;         // 1 rice fields in the open, 2 dry scrub
 uniform float uStreets;      // 1 once the story's map of its streets is there (field.js)
+const float CELL = ${CELL.toFixed(1)}, SHARE = ${SHARE.toFixed(4)};
 
 const float HALF[9] = float[9](1.9, 3.25, 4.25, 5.25, 6.5, 7.0, 7.5, 2.75, 1.0);
 const float WIDE[8] = float[8](0.9, 1.9, 3.25, 4.25, 5.25, 6.5, 7.0, 7.5);        // half of each strip as drawn, footpath to motorway
 
 // The rest of the city, only suggested: streets, blocks, roofs and a few parks, one tone far away.
+// The holes and patches the wheels find (js/bumps.js), from the very same numbers.
+float chanceOf(ivec2 c, int k) { uint h = uint(c.x) * 374761393u + uint(c.y) * 668265263u + uint(k) * 1274126177u; h = (h ^ (h >> 13)) * 1103515245u; return float(h ^ (h >> 16)) / 4294967296.0; }
 vec3 sprawl(vec2 p, float w) {
   float turn = uCity == 2 ? 0.506 : uCity == 1 ? 0.62 : 0.2;        // Manhattan's grid is turned 29 degrees
   vec2 q = vec2(cos(turn) * p.x + sin(turn) * p.y, cos(turn) * p.y - sin(turn) * p.x);
@@ -1790,6 +1794,24 @@ void main() {
     }
     vec2 wide = textureGrad(uSurf, vec3(a / 19.0, 4.0), ax / 19.0, ay / 19.0).rg;    // large stains, which hide the repeat
     albedo *= 1.0 + (wide.r - 0.5) * (road && uStyle > 0.5 ? 0.18 : 0.5);
+    if (road && uStyle > 0.5 && max(wp.x, wp.y) < 0.12) {
+      ivec2 c = ivec2(floor(p / CELL)); float v = chanceOf(c, 1);
+      if (v < SHARE) {
+        bool mended = v < SHARE * 0.45; float own = chanceOf(c, 2), r = mended ? 0.45 + 0.5 * own : 0.16 + 0.24 * own; vec2 q = (p - (vec2(c) + 0.2 + 0.6 * vec2(chanceOf(c, 3), chanceOf(c, 4))) * CELL) / r;
+        if (dot(q, q) < 4.0) {
+          float px = max(wp.x, wp.y) / r, rag = (noise(p * 7.0) - 0.5) * 0.5 + (noise(p * 23.0) - 0.5) * 0.22;
+          if (mended) {                                  // newer asphalt, laid square, its seam run with tar
+            float ang = own * 3.1, d = max(abs(q.x * cos(ang) + q.y * sin(ang)), abs(q.y * cos(ang) - q.x * sin(ang)) * 1.35) + rag * 0.1, in_ = 1.0 - smoothstep(0.92 - px, 0.92 + px, d);
+            albedo = mix(albedo, vec3(0.185, 0.18, 0.18) * (0.9 + 0.3 * noise(p * 60.0)), in_ * 0.75); albedo *= 1.0 - 0.55 * (1.0 - smoothstep(0.02, 0.05 + px, abs(d - 0.93)));
+          } else {                                       // broken away down to the gravel: a sharp edge, its wall dark on the side of the sun, stones and dust within, cracks round it
+            float d = length(q) + rag, in_ = 1.0 - smoothstep(0.86 - px, 0.86 + px, d), side = dot(q / max(length(q), 1e-3), normalize(uSunDir.xz + 1e-4)), wall_ = smoothstep(0.42, 0.86, d) * in_;
+            vec3 gravel = mix(vec3(0.36, 0.31, 0.25), vec3(0.62, 0.57, 0.49), smoothstep(0.45, 0.75, noise(p * 46.0))) * (0.75 + 0.35 * noise(p * 17.0));
+            albedo = mix(albedo, gravel * mix(1.0, side > 0.0 ? 0.36 : 1.18, wall_ * min(1.0, abs(side) * 1.6)), in_);
+            float crack = (1.0 - smoothstep(0.02, 0.05 + px, abs(noise(p * 5.0 + 9.0) - 0.5))) * (1.0 - in_) * (1.0 - smoothstep(1.1, 1.9, d)); albedo *= 1.0 - 0.5 * crack - 0.16 * (1.0 - in_) * (1.0 - smoothstep(0.86, 1.25, d));
+          }
+        }
+      }
+    }
     if (road) {                                        // manhole covers
       vec2 cell = floor(p / 19.0);
       float r = length(p - (cell + 0.25 + 0.5 * vec2(hash21(cell), hash21(cell + 5.0))) * 19.0);
@@ -1859,7 +1881,8 @@ void main() {
 #ifdef NIGHT
   ambient *= mix(vec3(1.0), NIGHT_AMBIENT, uNight);
 #endif
-  vec3 col = lin(albedo) * (uSunColor * max(uSunDir.y, 0.0) * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
+  float sunny = max(uSunDir.y, 0.0); if (uStyle > 0.5 && N.y < 0.9999) sunny = max(0.12 * sunny, sunny + (dot(N, uSunDir) - sunny) * 1.25);       // a slope that faces the sun is lighter, its other side darker: that is how one sees a hill
+  vec3 col = lin(albedo) * (uSunColor * sunny * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
 #ifdef NIGHT
   float shine;                                                              // the lamps drawn out on the road, mostly where it is wet
   vec3 V0 = normalize(uEye - vWorld);
@@ -2839,7 +2862,7 @@ export class Renderer {
   init() {
     const gl = this.gl;
     this.compiled = new Map(); this.surfs = false; this.lasting = false; this.greenery = null;
-    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.rides = null; this.rock = null; this.breakers = null;      // whatever was added to the old context is gone with it
+    this.layer = null; this.crew = null; this.ownPeople = false; this.lanterns = null; this.wild = null; this.field = null; this.refined = null; this.boards = null; this.rides = null; this.rock = null; this.breakers = null;      // whatever was added to the old context is gone with it
     this.programs = {
       building: this.program(BUILDING_VS, BUILDING_FS),
       ground: this.program(GROUND_VS, GROUND_FS),
@@ -3067,7 +3090,7 @@ export class Renderer {
     this.scene.owned.forEach(b => gl.deleteBuffer(b));
     this.scene.arrays.forEach(a => gl.deleteVertexArray(a));
     this.scene.textures.forEach(t => gl.deleteTexture(t));
-    this.field = this.refined = this.wild = this.rock = this.breakers = null; this.surf(false);
+    this.field = this.refined = this.boards = this.wild = this.rock = this.breakers = null; this.surf(false);
     if (this.scene.info) gl.deleteTexture(this.scene.info);
     if (this.scene.cover) gl.deleteTexture(this.scene.cover.texture);
     this.scene = null;
@@ -3216,7 +3239,7 @@ export class Renderer {
     const posts = district.kit?.lamp || [];
     scene.lamps = [];
     for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 16]);
-    for (const { at, base } of district.rooms || []) scene.lamps.push([at[0], base + at[6] - 0.6, at[1], 7]);       // an open shop of the story lights the street before it
+    for (const { at, base, lamps } of district.rooms || []) scene.lamps.push([at[0], base + at[6] - 0.6, at[1], 7], ...(lamps || []).map(([x, z, y]) => [x, base + y, z, 4.5]));       // an open shop of the story lights the street before it
     scene.traffic = null;
     this.drawPlan(district);
     this.castShadows(scene.bounds);
@@ -4085,6 +4108,7 @@ export class Renderer {
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
     if (this.refined) this.refined.draw(treeProg, planes, this.stats, frame.eye);
     this.drawKit(treeProg, frame.eye, planes, true);
+    if (this.boards) this.boards.draw(this, frame);                             // the signs of the shops and what is painted on their shelves
     if (this.layer && this.programs.model) this.layer.draw(this, frame);        // the story's own models
     if (this.crew) this.crew.draw(this, { ...frame, planes });                                 // and its hero and neighbours
     if (this.rides) this.rides.draw(this, { ...frame, planes });                // and its scooters and cars

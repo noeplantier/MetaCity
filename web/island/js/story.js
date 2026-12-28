@@ -48,6 +48,8 @@ import { Roam, STEP, reachOf } from './roam.js';
 import { Bodies, CORE } from './bodies.js';
 import { Brink } from './brink.js';
 import { Surfers } from './surfers.js';
+import { afoot, grade } from './slopes.js';
+import { Haptics } from './haptics.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -190,6 +192,7 @@ export class Story {
     this.makeStage();                                     // the town's 3D places
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
+    this.haptics = new Haptics(() => this.drunk.calm); this.hand = what => this.haptics.feel(what);       // what the palm feels
     this.box = new TalkBox(this, { say: text => this.tell(text), leave: () => this.close() });
     if (matchMedia('(pointer: coarse)').matches) this.folk.room = 2;
     this.waveUntil = 0;
@@ -522,7 +525,7 @@ export class Story {
       if (this.talking && event.code === 'KeyY') { event.preventDefault(); this.box.press(); return; }
       if (event.code === 'KeyC') { event.preventDefault(); this.atlas.show(true); }
       else if (event.code === 'KeyE') { event.preventDefault(); this.interact(); }
-      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.city.gym.now) this.city.gym.leave(); else if (this.body.pause) this.body.rise(); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else if (this.talking || !$('story-talk').hidden) this.close(); else this.board.show(true); }
+      else if (event.code === 'Escape') { if (this.bazaar.open) this.bazaar.show(false); else if (this.city.haunts.now) this.city.haunts.leave(); else if (this.city.gym.now) this.city.gym.leave(); else if (this.body.pause) this.body.rise(); else if (this.play.now && $('story-talk').hidden) this.play.stop(); else if (this.immersive && $('story-talk').hidden) this.immerse(false); else if (this.talking || !$('story-talk').hidden) this.close(); else this.board.show(true); }
       else if (event.code === 'KeyH') this.immerse(!this.immersive);
       else if (event.code === 'KeyP') this.picture();
       else if (event.code === 'KeyI') this.bazaar.show(!this.bazaar.open);
@@ -711,11 +714,12 @@ export class Story {
   /// Lets go of whatever holds one without a way out. Nobody should ever see it happen.
   unhold() {
     const { drunk, body, play } = this, { table, gym, hail, boats, quarters } = this.city;
-    console.warn('held without a way out', { fall: drunk.held, shock: this.accident.held, table: !!table.now, gym: !!gym.now, body: body.held, ride: hail.aboard, boat: boats.held, play: play.now?.id });
+    console.warn('held without a way out', { fall: drunk.held, shock: this.accident.held, table: !!table.now, gym: !!gym.now, haunt: this.city.haunts.now?.what, body: body.held, ride: hail.aboard, boat: boats.held, play: play.now?.id });
     if (drunk.held) { drunk.down = null; drunk.bent = 0; }
     if (this.accident.held) this.accident.end();
     if (table.now) table.rise();
     if (gym.now) gym.leave();
+    if (this.city.haunts.now) this.city.haunts.reset();
     if (play.now) play.stop();
     if (body.held) { body.pause = body.night = null; drunk.faded(false); }
     if (hail.aboard) hail.skip();
@@ -740,7 +744,7 @@ export class Story {
     if (off && !lead) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
     const course = wants ? Math.atan2(go.dx, -go.dz) : lead?.course ?? this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
-    const aim = wants ? this.roam.pace((this.running ? RUN * fit.top : WALK) * Math.max(0.35, go.mag) * pace * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))), this.running) : 0;
+    const aim = wants ? this.roam.pace((this.running ? RUN * fit.top : WALK) * Math.max(0.35, go.mag) * pace * afoot(this.hill = this.roam.swims ? 0 : grade(this.w.ground, this.s.x, this.s.z, this.heading)) * Math.max(0.12, Math.cos(Math.min(aside, Math.PI / 2))), this.running) : 0;
     this.speed += Math.max(-dt * (this.speed > 2.4 ? 10 : 5.5), Math.min(dt * (this.running ? 6.5 : 4.2), aim - this.speed));
     this.heading = turnTo(this.heading, course, dt * (8.5 - 0.9 * Math.min(5, this.speed)));
     this.moving = wants || this.speed > 0.08;
