@@ -1,7 +1,7 @@
 // Island Story: a hand on a dog's head, or a cat's. One goes up to it, slowly, gets down to its height, and the palm lies on
 // its fur and follows it: the point it strokes is on the animal's own skull (kennel.js), wherever it holds it. It ends when
 // one gets up, or when the animal has had enough: a cat says so with its tail.
-import { gait } from './gait.js';
+import { gait } from './characters.js';
 
 const wrap = v => Math.atan2(Math.sin(v), Math.cos(v)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), soft = v => v * v * (3 - 2 * v);
 const HEAD = 3, NECK = 2;                                       // bones (dogform.js)

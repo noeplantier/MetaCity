@@ -74,6 +74,7 @@ import { CARS, carHalf } from '../web/island/js/cars.js';
 import { SCOOTERS } from '../web/island/js/scooters.js';
 import { LEFT, NAMES, RIDER_KINDS, TURN, fit, seated, typeOf } from '../web/island/js/riding.js';
 import { build } from '../web/island/js/ridework.js';
+import { ABOARD, FOLK, HELMETS, SEATED, SKINS, TROUSERS } from '../web/island/js/riders.js';
 import { Obstacles, footprint } from '../web/island/js/obstacles.js';
 import { ENV_PROPS, PLACE_PROPS, QUEST_PROPS } from '../web/island/js/props3d.js';
 import { islandShapes } from '../web/island/js/island.js';
@@ -1131,10 +1132,10 @@ test('the new modules of the story are in the offline list', () => {
 
 // ---------------------------------------------------------------------------------- the vehicles seen (js/scooters.js, cars.js, riding.js)
 
-test('every vehicle and rider is sound at its three levels of detail, stands on the ground and stays light', () => {
-  const most = name => (SCOOTERS[name] ? [32000, 6500, 1200] : RIDER_KINDS.includes(name) ? [10000, 3600, 1000] : [60000, 13000, 2400]);
+test('every vehicle and rider is sound at its three levels of detail, stands on the ground and stays light', () => offline(async () => {
+  const most = name => (SCOOTERS[name] ? [32000, 6500, 1200] : RIDER_KINDS.includes(name) ? [18000, 6800, 2500] : [60000, 13000, 2400]);
   for (const name of [...Object.keys(SCOOTERS), ...Object.keys(CARS), 'taxi', ...RIDER_KINDS]) for (const q of [0, 1, 2]) {
-    const { vertices, index } = build(name, q), at = new Float32Array(vertices.buffer), normal = new Int8Array(vertices.buffer), n = vertices.length / 24, low = [9, 9, 9], high = [-9, -9, -9];
+    const { vertices, index } = await build(name, q), at = new Float32Array(vertices.buffer), normal = new Int8Array(vertices.buffer), n = vertices.length / 24, low = [9, 9, 9], high = [-9, -9, -9];
     assert.ok(index.length % 3 === 0 && index.length / 3 < most(name)[q], `${name} ${q}: ${index.length / 3} triangles`);
     assert.ok(index.every(i => i < n), `${name} ${q}: a corner that is not there`);
     for (let i = 0; i < n; i++) {
@@ -1145,6 +1146,39 @@ test('every vehicle and rider is sound at its three levels of detail, stands on 
     assert.ok(Math.abs(low[1]) < 0.03, `${name} ${q} stands at ${low[1]}`);
     if (!SCOOTERS[name]) { const [l, w] = carHalf(CARS[name === 'taxi' ? 'mpv' : name]); assert.ok(high[0] - low[0] < l * 2 + 0.45 && Math.abs(high[2] + low[2]) < 0.05 && high[2] < w + 0.3, `${name} is ${high[0] - low[0]} m long`); }
   }
+}));
+
+test('whoever rides has the head of a person: a face of skin looking ahead, eyes, and a helmet round the skull that leaves it free', () => offline(async () => {
+  for (const name of RIDER_KINDS) for (const q of [0, 1]) {
+    const { vertices: b } = await build(name, q), at = new Float32Array(b.buffer), n = b.length / 24, head = { skin: [], hat: [], eyes: 0 }; let top = 0;
+    for (let i = 0; i < n; i++) top = Math.max(top, at[i * 6 + 1]);
+    for (let i = 0; i < n; i++) {
+      const [x, y, z] = at.subarray(i * 6, i * 6 + 3), [r, g, l, kind] = b.subarray(i * 24 + 16, i * 24 + 20), ahead = (b[i * 24 + 12] << 24 >> 24) / 127; if (y < top - 0.27) continue;
+      if (kind === 12) head.skin.push([x, y, z, ahead]); else if (kind === 11 && l > 120 && r < 60 && g < 60) head.hat.push([x, y, z]); else if (kind === 11 && r > 190 && r < 220 && g < 205) head.eyes++;
+    }
+    const span = (l, k) => Math.max(...l.map(p => p[k])) - Math.min(...l.map(p => p[k])), front = head.skin.filter(p => p[3] > 0.4);
+    assert.ok(front.length > (q ? 25 : 90), `${name} ${q}: ${front.length} points of a face`); assert.ok(head.eyes >= 8, `${name} ${q}: no eyes`);
+    assert.ok(span(front, 2) > 0.07 && span(front, 2) < 0.19, `${name} ${q}: a face ${span(front, 2)} m wide`);
+    assert.ok(span(head.hat, 2) > 0.19 && span(head.hat, 2) < 0.29 && span(head.hat, 0) < 0.36, `${name} ${q}: a helmet of ${span(head.hat, 2)} by ${span(head.hat, 0)} m`);
+  }
+}));
+
+test('those in the cars are pictured from all sides: nothing cut off, a back first and a face last, and the one played alone', () => offline(async () => {
+  const { lookOf } = await import('../web/island/js/characters.js'), cell = 64, { views } = ABOARD;
+  const cellAt = (p, j) => { let some = 0, edge = 0, skin = 0; for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) { const s = (y * p.wide + j * cell + x) * 4; if (!p.data[s + 3]) continue; some++; if (!x || x === cell - 1 || !y) edge++; if (y < cell * 0.26 && p.data[s] > p.data[s + 2] * 1.3 && p.data[s] > 70) skin++; } return { some, edge, skin }; };
+  for (let k = 0; k < SEATED - 1; k++) { const one = await build('aboard', { cell, nth: k }); assert.deepEqual([one.wide, one.tall], [views * cell, cell]); for (let j = 0; j < views; j++) { const c = cellAt(one, j); assert.ok(c.some > cell * cell * 0.15 && !c.edge, `${k} from side ${j}: ${JSON.stringify(c)}`); } assert.ok(cellAt(one, views - 1).skin > 2 * cellAt(one, 0).skin + 8, `${k} has no face`); }
+  const you = await build('aboard', { cell, look: lookOf('you', outfit(chosen(null))) }); assert.deepEqual([you.wide, you.tall], [views * cell, cell]); assert.ok(cellAt(you, views - 1).skin > 20);
+}));
+
+test('the people of the traffic: adults of their own, always the same on the same scooter, the nearest few drawn by the crew', async () => {
+  const { Rides } = await import('../web/island/js/rides.js');
+  assert.equal(FOLK.length, 10); assert.ok(FOLK.filter(f => f.body === 'woman').length >= 4);
+  for (const f of FOLK) { const n = Math.floor(f.code * 64); assert.equal(TROUSERS[n & 3], f.tone.bottom); assert.equal(HELMETS[(n >> 2) & 3], f.tone.accent); assert.ok(n >> 4 < SKINS.length && f.tone.gear === 'helmet' && !f.tone.young); }
+  const rides = Object.assign(Object.create(Rides.prototype), { faces: new Set(), phone: false, eye: [0, 1.6, 0], crew: { has: npc => npc.dress !== 'folk99' } }), item = (n, x) => ({ n, look: 'city', px: x, pz: 0, speed: 4 });
+  const street = Array.from({ length: 30 }, (_, n) => item(n, 2 + n)); rides.face(street); assert.deepEqual([...rides.faces].map(i => i.n), [0, 1, 2, 3]);
+  rides.phone = true; rides.face(street); assert.equal(rides.faces.size, 2); rides.phone = false; street[0].free = true; street[1].speed = 0; rides.face(street); assert.deepEqual([...rides.faces].map(i => i.n), [2, 3, 4, 5]);
+  rides.crew.has = () => false; rides.face(street); assert.equal(rides.faces.size, 0, 'nobody is handed over before their body is there');
+  const who = n => rides.riders(item(n, 0)).map(r => r?.dress); for (let n = 0; n < 80; n++) { assert.deepEqual(who(n), who(n)); assert.notEqual(who(n)[0], who(n)[1]); } assert.ok(new Set(Array.from({ length: 80 }, (_, n) => who(n)[0])).size === 10);
 });
 
 test('the n-th vehicle of a kind is always of the same type, and every type has a name and its own size', () => {
@@ -1171,7 +1205,7 @@ test('a rider of any size has both hands on the grips and both feet on the board
 
 test('no maker or model of vehicle is named in the game', () => {
   const makers = /\b(honda|yamaha|suzuki|toyota|daihatsu|mitsubishi|kawasaki|nmax|vario|scoopy|lexi|avanza|xenia|innova|brio|agya|ayla|jimny|carry|gran ?max|xpander|hiace)\b/i;
-  for (const file of ['js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/rides.js', 'js/ridework.js', 'js/drive.js', 'js/story-data.js']) assert.ok(!makers.test(read(file)), `${file}: ${read(file).match(makers)?.[0]}`);
+  for (const file of ['js/scooters.js', 'js/cars.js', 'js/riding.js', 'js/riders.js', 'js/rides.js', 'js/ridework.js', 'js/drive.js', 'js/story-data.js']) assert.ok(!makers.test(read(file)), `${file}: ${read(file).match(makers)?.[0]}`);
 });
 
 // ---------------------------------------------------------------------------------- the town's economy and transport

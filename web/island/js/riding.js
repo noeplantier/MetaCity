@@ -1,11 +1,9 @@
 // People on the vehicles of the story: which type each vehicle is, how a rider of any size reaches the grips and the
-// foot boards of theirs, and the riders one passes on the road, sculpted like the neighbours, seated once and for all.
+// foot boards of theirs. Who rides past is in riders.js.
 
-import { posture, skeleton, npcBody } from './characters.js';
-import { buildBody } from './body.js';
+import { posture, skeleton } from './characters.js';
 import { SCOOTERS } from './scooters.js';
 import { CARS, carHalf } from './cars.js';
-import { Form, M, KIND } from './ridekit.js';
 import { KINDS } from './traffic.js';
 
 /// The types met for each kind of thing the town and its traffic place.
@@ -101,46 +99,21 @@ export function seated(type, steer = 0, look = {}) {
   return out;
 }
 
-// ------------------------------------------------------------------------------------------------ the others on the road
-
-/// The riders one passes: a man, a woman, and whoever sits behind. Red stands for the shirt, green for the trousers.
-const RIDERS = {
-  man: { body: 'man', topKind: 'shirt', bottomKind: 'trousers' }, woman: { body: 'woman', topKind: 'shirt', bottomKind: 'trousers' }, pillion: { body: 'woman', topKind: 'tee', bottomKind: 'trousers', behind: true },
-  man_stop: { body: 'man', topKind: 'shirt', bottomKind: 'trousers', stops: true }, woman_stop: { body: 'woman', topKind: 'shirt', bottomKind: 'trousers', stops: true },      // the left foot on the ground
-};
-export const RIDER_KINDS = Object.keys(RIDERS);
-const shirt = { kind: KIND.cloth, rgb: [1, 0, 0] }, trousers = { kind: KIND.cloth, rgb: [0, 1, 0] }, helmet = { kind: KIND.cloth, rgb: [0, 0, 1] }, skin = { kind: KIND.skin, rgb: [1, 1, 1] };
-
-/// The same, stopped: the left foot flat on the road beside the board.
-function footDown(pose, s) {
-  const at = v => { const { bones } = skeleton({ ...pose, tl: v[0], kl: v[1], spread: v[2], side: 0.05 }); return place(bones[8], 0.095, 0.08, 0); };
-  const [tl, kl, spread] = reach(at, [0.9, 0.9, 0.3], [0.3, SEAT + 0.075 - s.seat[1], 0.16], [0, 0, 0], [1.4, 1.7, 0.75]); return { ...pose, tl, kl, spread, side: 0.05, fl: 0.02 };
+const halted = new Map();
+/// Someone on it who stops: `f` from 0, both feet on the board, to 1, the left one on the road.
+export function halting(type, look, f, pose) {
+  const key = type + (look.tall || 1) + ',' + (look.slim || 1); if (!halted.has(key)) halted.set(key, footDown(seated(type, 0, look), SCOOTERS[type]));
+  const to = halted.get(key), k = f * f * (3 - 2 * f); for (const j of ['tl', 'kl', 'spread', 'side', 'fl']) pose[j] = (pose[j] || 0) + (to[j] - (pose[j] || 0)) * k;
+  return pose;
 }
 
-/// One of them on the seat of a scooter, its origin the scooter's own; `q` as for the machines.
-export function makeRider(name, q = 0) {
-  const who = RIDERS[name], look = { ...who, skin: 'medium', top: '#ff0000', bottom: '#00ff00', accent: '#0000ff', hairColor: '#1a1210' };
-  const body = buildBody({ ...npcBody(look, true), cell: [0.0155, 0.026, 0.05][q], coarse: 2 }), s = SCOOTERS.sharp;
-  const pose = who.behind ? { ...posture('ride', {}, 0, 0), ...PILLION } : who.stops ? footDown(seated('sharp'), s) : seated('sharp');
-  const { bones } = skeleton(pose), dx = who.behind ? -0.6 : s.seat[0], up = (who.behind ? 0.845 : s.seat[1]) - SEAT, o = new Form(q);
-  const put = (p, n, w) => {                                            // the figure looks along its z, its left is its x
-    const P = [0, 0, 0], N = [0, 0, 0];
-    for (const [b, f] of w) { const m = bones[b], a = place(m, ...p); for (let i = 0; i < 3; i++) { P[i] += a[i] * f; N[i] += (m[i] * n[0] + m[i + 4] * n[1] + m[i + 8] * n[2]) * f; } }
-    const l = Math.hypot(...N) || 1;
-    return [P[2] + dx, P[1] + up, -P[0], N[2] / l, N[1] / l, -N[0] / l];
-  };
-  const v = body.vertices, at = i => put([v[i * 13], v[i * 13 + 1], v[i * 13 + 2]], [v[i * 13 + 3], v[i * 13 + 4], v[i * 13 + 5]], [[v[i * 13 + 10], 1 - v[i * 13 + 12]], [v[i * 13 + 11], v[i * 13 + 12]]]);
-  const what = i => (v[i * 13 + 9] === 1 ? (v[i * 13 + 1] < 0.1 ? M.dark : skin) : v[i * 13 + 7] > v[i * 13 + 6] ? trousers : shirt);       // bare feet get shoes
-  for (let t = 0; t < body.indices.length; t += 3) { const [a, b, c] = [body.indices[t], body.indices[t + 1], body.indices[t + 2]], m = [a, b, c].map(what), most = m[0] === m[1] || m[0] === m[2] ? m[0] : m[1]; o.tri(at(a), at(b), at(c), most); }
-  // the helmet, open at the face, and the eyes under it
-  const from = o.mark, solid = (c, r, m, more) => { const mark = o.mark; o.lump(c, r, m, more); for (const one of o.t.slice(mark)) one.v = one.v.map(p => put([-p[2], p[1], p[0]], [-p[5], p[4], p[3]], [[2, 1]])); };
-  o.lump([0.012, 1.645, 0], [0.138, 0.137, 0.118], helmet, { nu: 12, nv: 18, square: 0.92 });
-  o.cut(from, (x, y) => Math.max(0.045 - x + (y - 1.6) * 0.18, y - 1.685), null); o.cut(from, (x, y) => y - 1.555 + x * 0.12, null);
-  if (q === 0) o.cut(from, (x, y) => Math.max(0.03 - x + (y - 1.6) * 0.18, y - 1.697), M.dark);
-  for (const one of o.t.slice(from)) one.v = one.v.map(p => put([-p[2], p[1], p[0]], [-p[5], p[4], p[3]], [[2, 1]]));
-  if (q < 2) {
-    solid([0.112, 1.695, 0], [0.05, 0.012, 0.085], helmet, { nu: 6, nv: 12, turn: -0.12 });
-    for (const side of [-1, 1]) solid([0.0865, 1.607, side * 0.031], [0.006, 0.0065, 0.0125], M.dark, { nu: 4, nv: 8 });
-  }
-  return o;
+// ------------------------------------------------------------------------------------------------ the others on the road
+
+/// The shapes of the riders one passes (riders.js): a man, a woman, whoever sits behind, and the first two with a foot on the ground.
+export const RIDER_KINDS = ['man', 'woman', 'pillion', 'man_stop', 'woman_stop'];
+
+/// The pose of someone who has stopped: the left foot flat on the road beside the board.
+export function footDown(pose, s) {
+  const at = v => { const { bones } = skeleton({ ...pose, tl: v[0], kl: v[1], spread: v[2], side: 0.05 }); return place(bones[8], 0.095, 0.08, 0); };
+  const [tl, kl, spread] = reach(at, [0.9, 0.9, 0.3], [0.3, SEAT + 0.075 - s.seat[1], 0.16], [0, 0, 0], [1.4, 1.7, 0.75]); return { ...pose, tl, kl, spread, side: 0.05, fl: 0.02 };
 }
