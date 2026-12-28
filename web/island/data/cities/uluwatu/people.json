@@ -69,7 +69,7 @@
         "pattern": "batik"
       },
       "gauge": 1,
-      "shop": { "goods": ["kelapa", "pisang", "manggis", "air"], "dear": 1.15, "zone": "market", "bargains": true, "hello": "A fresh coconut? I’ll open it in front of you, and you drink in the shade." },
+      "shop": { "goods": ["kelapa", "pisang", "manggis", "air", "kacamata"], "dear": 1.15, "zone": "market", "bargains": true, "hello": "A fresh coconut? I’ll open it in front of you, and you drink in the shade." },
       "fuel": { "reach": 16, "boat": false, "out": "Out of petrol: push it to Luh, she keeps a few bottles of petrol" },
       "ambient": ["A fresh coconut, and the heat becomes a memory.", "We sell walkers whatever the earth is willing to give."],
       "talk": {

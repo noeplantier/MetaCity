@@ -232,6 +232,11 @@ const phone = () => model([DARK, SCREEN, [0.86, 0.9, 0.92]], o => {
   for (let k = 0; k < 4; k++) quad(o, [-0.028, 0.05 - k * 0.028, 0.0058], [0.028 - 0.012 * (k % 2), 0.05 - k * 0.028, 0.0058], [0.028 - 0.012 * (k % 2), 0.062 - k * 0.028, 0.0058], [-0.028, 0.062 - k * 0.028, 0.0058], 2);
   lump(o, -0.02, 0.058, -0.006, 0.009, 0.009, 0.003, 0, 3, 8);
 });
+/// Dark glasses, folded open: as wide as a face, the temples behind.
+const shades = () => model([[0.07, 0.07, 0.08], [0.13, 0.12, 0.12]], o => {
+  for (const s of [-1, 1]) { lump(o, s * 0.034, 0, 0, 0.030, 0.023, 0.0035, 0, 6, 14); rod(o, [[s * 0.066, 0.008, 0, 0.0022], [s * 0.068, 0.006, -0.07, 0.0018], [s * 0.066, -0.012, -0.115, 0.0020]], 1, 6); }
+  rod(o, [[-0.010, 0.008, 0, 0.0022], [0.010, 0.008, 0, 0.0022]], 1, 6);
+});
 const glass = () => model([GLASS, ORANGE, STRAW], o => { turned(o, 0, 0, [[0.027, -0.055], [0.029, -0.05], [0.032, 0.035]], 1, 12); turned(o, 0, 0, [[0.0325, 0.03], [0.034, 0.058], [0.031, 0.056], [0.0305, 0.032]], 0, 12); rod(o, [[0.01, -0.02, 0, 0.0028], [0.024, 0.1, 0.004, 0.0028]], 2, 5); });
 const bottle = () => model([CLEAR, CAP, WHITE], o => { turned(o, 0, 0, [[0.029, -0.085], [0.031, -0.08], [0.031, 0.05], [0.026, 0.072], [0.012, 0.094], [0.012, 0.104]], 0, 12); turned(o, 0, 0, [[0.0318, -0.03], [0.0318, 0.025]], 2, 12); turned(o, 0, 0, [[0.0135, 0.094], [0.0135, 0.097], [0.012, 0.098]], 1, 10); });
 const plate = () => model([LEAF, RICE, CHILLI, GREEN, [0.5, 0.3, 0.14]], o => { turned(o, 0, 0, [[0.05, 0], [0.1, 0.012], [0.112, 0.02], [0.1, 0.019], [0.05, 0.008], [0.002, 0.008]], 0, 18); lump(o, 0, 0.022, 0, 0.045, 0.026, 0.045, 1, 5, 10); lump(o, 0.058, 0.02, 0.02, 0.024, 0.012, 0.02, 4, 4, 8); lump(o, -0.055, 0.019, 0.025, 0.024, 0.01, 0.022, 3, 4, 8); lump(o, 0.005, 0.02, -0.06, 0.022, 0.01, 0.015, 2, 4, 8); });
@@ -284,7 +289,7 @@ const sack = () => model([[0.72, 0.56, 0.38], [0.6, 0.45, 0.29], [0.88, 0.85, 0.
 });
 /// When a thing goes from the one hand to the other, seconds from the start of the gesture.
 export const PASSES = 0.74;
-export const HELD_PROPS = { hold_note: note, hold_bag: sack, hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_bite: bite, hold_scrap: scrap, hold_broom: broom };
+export const HELD_PROPS = { hold_note: note, hold_bag: sack, hold_laptop: laptop, hold_mic: mic, hold_paddle: paddle, hold_spade: spade, hold_phone: phone, hold_glasses: shades, hold_glass: glass, hold_bottle: bottle, hold_plate: plate, hold_fruit: fruit, hold_bite: bite, hold_scrap: scrap, hold_broom: broom };
 
 /// What is lifted: a bar lies across both palms, a dumbbell in each.
 function weights(a) {

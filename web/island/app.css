@@ -165,6 +165,8 @@ body.story {
 .alert { display: none; width: 18px; height: 18px; fill: var(--sun, #ffd23f); stroke: #2b1108; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #story-bag .alert { position: absolute; top: -5px; right: -4px; width: 19px; height: 19px; }
 #story-bag.low .alert, .gauge.low .alert { display: inline-block; }
+/* somebody small and quick has it */
+#story-phone.gone svg { opacity: 0.3; } #story-phone.gone { outline: 2px dashed rgba(255, 184, 163, 0.85); outline-offset: -4px; }
 #story-bag.low { border-color: var(--sun); }
 @media (min-width: 900px) { #story-bag { padding: 0 14px 0 12px; } #story-bag b { display: inline; } #story-buttons { flex-direction: row-reverse; } }
 @media (max-height: 500px) { #story-side { flex-direction: row-reverse; } }

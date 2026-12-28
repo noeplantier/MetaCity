@@ -57,6 +57,7 @@ export const GOODS = {
   jagung: { name: 'Grilled corn', base: 15000, kind: 'food', hold: 'hold_fruit' },
   keripik: { name: 'Banana keripik', base: 12000, kind: 'food' },
   lilin: { name: 'Surf wax', base: 25000, kind: 'thing' },
+  kacamata: { name: 'Sunglasses', base: 60000, kind: 'wear', wears: 'glasses' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
   tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14 },
   arak: { name: 'Village arak', base: 60000, kind: 'alcohol', alcohol: 26 },
@@ -415,6 +416,7 @@ export class Bazaar {
   use(id) {
     const s = this.story, g = GOODS[id], n = s.near && s.near.role ? s.near : null;
     if (!this.eco.hold(id)) return;
+    if (g.wears) { s.wear(g.wears); return; }
     if (g.alcohol) { this.story.drunk.sip(id, g, this.eco); return; }
     if (n) {
       this.eco.put(id, -1); s.handover?.begin(n, { gives: 'hold_bag' });
@@ -451,7 +453,7 @@ export class Bazaar {
 
   draw() {
     const s = this.story, held = Object.keys(GOODS).filter(id => this.eco.hold(id)), giving = s.near?.role ? s.near.name : null;
-    const ring = $('story-wheel-ring'), hint = $('story-wheel-hint'), slots = Math.max(6, held.length), verb = g => (g.alcohol ? 'Drink' : giving ? 'Give to ' + giving : g.kind === 'drink' ? 'Drink' : g.kind === 'food' ? 'Eat' : 'Keep');
+    const ring = $('story-wheel-ring'), hint = $('story-wheel-hint'), slots = Math.max(6, held.length), verb = g => (g.wears ? (s.wears(g.wears) ? 'Take off' : 'Put on') : g.alcohol ? 'Drink' : giving ? 'Give to ' + giving : g.kind === 'drink' ? 'Drink' : g.kind === 'food' ? 'Eat' : 'Keep');
     const said = !held.length ? 'Your bag is empty' : giving ? `Tap: give to ${giving}` : 'Tap: eat or drink';
     ring.classList.toggle('full', slots > 8);
     ring.replaceChildren(...Array.from({ length: slots }, (_, i) => {

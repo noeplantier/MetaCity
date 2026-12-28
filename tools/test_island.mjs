@@ -2761,7 +2761,7 @@ test('no class says the same thing twice: the later one would quietly take the p
 
 test('every errand asks for something hands know how to do, with a thing they know how to hold', () => {      // three are still drawn flat, and simply count: a flute, a frame, a torch
   for (const town of Object.values(TOWNS)) for (const q of town.quests) for (const st of q.steps) { if (st.do) assert.ok(st.do in HANDWORK, `${town.name}, ${q.id}: ${st.do}`); if (st.type === 'goto' && st.prop && HANDWORK[st.do || 'take'] && !FINDS[st.prop] && !['flute', 'frame', 'torch'].includes(st.prop)) assert.fail(`${town.name}, ${q.id}: no hand knows a ${st.prop}`); if (st.do === 'give') assert.ok(st.to in everyone(town), `${q.id}: given to nobody`); }
-  for (const [name, w] of Object.entries(FINDS)) { assert.ok({ ...QUEST_PROPS, ...TOWN_PROPS, ...SEA_PROPS }[name] || name === 'canang' || name === 'offering' || name === 'jukung' || BOAT_PROPS[name], `${name} has no shape`); assert.ok(w.up > 0 && w.gap > 0.3, name); }
+  for (const [name, w] of Object.entries(FINDS)) { assert.ok({ ...QUEST_PROPS, ...TOWN_PROPS, ...SEA_PROPS, ...HELD_PROPS }[name] || name === 'canang' || name === 'offering' || name === 'jukung' || BOAT_PROPS[name], `${name} has no shape`); assert.ok(w.up > 0 && w.gap > 0.3, name); }
 });
 
 test('one may always step away from somebody, never into them; walled in, one is let out', () => {
@@ -3912,4 +3912,35 @@ test('water for whoever is parched, a hand with what they are working on; and th
   p.mind.done = 0.9; story.folk.minds.clear(); story.folk.say(p, 'What are you working towards?'); const end = story.folk.give(p, inner.offers(c()).find(o => o.id === 'hand')); assert.equal(end.text, project.done); assert.notEqual(p.mind.project.id, project.id); assert.ok(story.bonds.rumour()[0].includes('see something through'));
   // kindness comes unasked, once in a while, and never from somebody one has frightened
   Object.assign(p.mind.nature, { warm: 0.9 }); story.body = { s: { water: 10, food: 60, tired: 10 } }; const k = inner.kindness(c()); assert.equal(k.need, 'water'); assert.ok(story.body.s.water > 40); story.body.s.water = 5; assert.equal(inner.kindness(c()), null); inner.hosted = 0; story.bonds.touch(p.id, 'strike'); assert.equal(inner.kindness(c()), null);
+});
+
+test('a macaque that steals: from behind, all innocence when looked at; it gives it back for fruit, lets go when chased, bites a hand', async () => {
+  const { Fauna } = await import('../web/island/js/animals.js'), { Thieves, LOOT, BAIT } = await import('../web/island/js/thieves.js'), chance = Math.random; let n = 7; Math.random = () => { n = Math.imul(n ^ n >>> 15, n | 1) + 0x6d2b79f5 | 0; return ((n ^ n >>> 14) >>> 0) / 4294967296; };
+  try {
+    const place = (items = {}, dice = seeded(5)) => {
+      const eco = new Economy(purse({ rp: 50000 })), told = [], st = { s: { x: 4, z: 0, step: 0, worn: {} }, heading: 0, speed: 0, moving: false, now: 0, stage: { ready: true }, w: { ground: () => 0, solid: () => false, sea: () => false }, open: () => true, land: () => true, toast: t => told.push(t), hurt: 0, act: (...a) => { st.acted = a; }, wears: w => st.s.worn[w] && !!eco.hold('kacamata') && st.thieves?.gone !== w, redress: () => { st.dressed = (st.dressed || 0) + 1; } };
+      st.bazaar = { eco, after() {} }; st.body = { hurt: h => { st.hurt += h; } }; for (const [id, k] of Object.entries(items)) eco.put(id, k); st.fauna = new Fauna(st, [{ kind: 'monkey', at: [0, 0], n: 6, r: 3 }]); st.thieves = new Thieves(st, dice);
+      const T = st.fauna.apes, go = (seconds, until = () => false) => { for (let i = 0; i < seconds * 30; i++) { st.now += 1000 / 30; for (const a of T.pack) T.step(a, 1 / 30, Math.hypot(a.x - st.s.x, a.z - st.s.z), st.now); st.thieves.step(1 / 30); if (until()) return true; } return false; };
+      const she = T.pack.find(a => a.build === 'betina'); for (const a of T.pack) { a.nosy = a === she ? 0.9 : 0; if (a !== she) { a.x += 60; a.home = [a.x, a.z]; } } Object.assign(she, { x: 0, z: 0, home: [0, 0], r: 11 }); T.rest(she, 'sit', 1e9); return { st, T, she, go, eco, told, th: st.thieves };
+    };
+    // it comes from behind, by itself; it never takes what an errand waits for
+    let p = place(); p.st.heading = Math.PI / 2; assert.ok(p.go(90, () => p.th.gone === 'phone'), 'nobody steals'); assert.match(p.told[0], /has your phone/); assert.equal(p.she.loot, 'phone'); assert.ok(p.go(10, () => p.th.now.phase === 'keep')); assert.ok(Math.hypot(p.she.x - 4, p.she.z) > 4, 'it stays within reach'); assert.equal(p.she.up || 0, 0);
+    p = place(); p.st.quest = () => ({ steps: [{ type: 'photo', target: {} }] }); assert.deepEqual(p.th.wants(), []); assert.ok(!p.go(60, () => p.th.gone));
+    // looked at, it sits there and scratches, and in the end gives up
+    p = place(); p.st.heading = Math.PI / 2; p.th.begin(p.she, 'phone'); p.go(0.6); p.st.heading = -Math.PI / 2; p.go(2); const at = p.she.x; assert.ok(p.she.averted && !p.she.goal); p.go(2.5); assert.equal(p.she.posture, 'itch'); assert.ok(Math.abs(p.she.x - at) < 0.05, 'it goes on under one’s eyes'); p.go(9); assert.equal(p.th.now, null); assert.equal(p.she.plan, null); assert.equal(p.th.gone, null);
+    // on one's back: as high as a face for the glasses, and down again
+    const steal = (q, what) => { q.st.heading = Math.PI / 2; q.th.begin(q.she, what); let top = 0; assert.ok(q.go(20, () => { top = Math.max(top, q.she.up || 0); return q.th.now?.phase === 'keep'; }), what); return top; };
+    p = place({ kacamata: 1 }); p.st.s.worn.glasses = true; assert.ok(steal(p, 'glasses') > 0.95); assert.equal(p.st.wears('glasses'), false); assert.equal(p.eco.hold('kacamata'), 1, 'they are still one’s own'); assert.equal(p.th.offer(), null, 'from six metres nobody bargains');
+    // fruit for the glasses: it comes, takes it, lays them down, one picks them up
+    p.eco.put('pisang'); p.st.s.x = p.she.x + 2.4; p.st.s.z = p.she.z; const o = p.th.offer(); assert.match(o.label, /^Offer it: bananas/); p.th.begins(o); assert.equal(p.th.body().state, 'touch'); assert.ok(p.go(8, () => p.th.now?.gave), 'it does not come'); assert.equal(p.eco.hold('pisang'), 0); assert.ok(Math.hypot(p.she.x - p.st.s.x, p.she.z - p.st.s.z) < 1); assert.equal(p.th.props().length, 1); assert.ok(p.go(6, () => !p.th.now)); assert.equal(p.th.gone, null); assert.ok(p.st.wears('glasses')); assert.equal(p.st.acted[0], 'take');
+    // a snack is eaten, and that is that
+    p = place({ pisang: 2 }); steal(p, 'snack'); assert.equal(p.eco.hold('pisang'), 1); assert.equal(p.th.offer(), null); assert.ok(p.go(14, () => !p.th.now)); assert.equal(p.she.loot, null);
+    // chased, it runs further, and sooner or later lets go of it; one picks it up
+    p = place(); steal(p, 'phone'); let runs = 0; for (; runs < 12 && p.th.now.phase !== 'lies'; runs++) { p.st.s.x = p.she.x + 2.5; p.st.s.z = p.she.z; p.st.speed = 4; p.st.moving = true; p.go(0.2); p.st.speed = 0; p.st.moving = false; p.go(10, () => ['keep', 'lies'].includes(p.th.now.phase)); } assert.ok(runs > 1 && runs < 8, `${runs} runs`); p.st.s.x = p.th.now.x + 0.6; p.st.s.z = p.th.now.z; assert.match(p.th.offer().label, /^Pick up your phone/); p.th.begins(p.th.offer()); assert.ok(p.go(3, () => !p.th.now)); assert.equal(p.th.gone, null);
+    // the bare hand: mostly it bites, never badly; sometimes one is quicker
+    let bitten = 0, quick = 0; const luck = seeded(9); for (let k = 0; k < 24; k++) { const q = place({}, luck); steal(q, 'phone'); q.st.s.x = q.she.x + 1.3; q.st.s.z = q.she.z; const it = q.th.offer(); assert.match(it.label, /^Snatch/); q.th.begins(it); if (q.st.hurt) { bitten++; assert.equal(q.st.hurt, 5); assert.ok(q.th.gone); } else { quick++; assert.equal(q.th.gone, null); } } assert.ok(bitten > quick && quick > 2, `${bitten} bitten, ${quick} quick`);
+    // left alone it is bored; far away somebody brings it back; and leaving town, one has everything
+    p = place(); steal(p, 'phone'); assert.ok(p.go(100, () => p.th.now.phase === 'lies'), 'it keeps it for ever'); p.st.s.x += 90; p.go(1); assert.equal(p.th.gone, null); assert.match(p.told.at(-1), /runs up with your phone/); p = place(); steal(p, 'phone'); p.th.reset(); assert.equal(p.th.gone, null); assert.equal(p.she.loot, null);
+    for (const id of BAIT) assert.ok(GOODS[id], id); for (const l of Object.values(LOOT)) assert.ok(HELD_PROPS[l.hold], l.hold);
+  } finally { Math.random = chance; }
 });
