@@ -1912,6 +1912,7 @@ layout(location = 2) in float aPart;
 layout(location = 3) in vec4 aPlace;   // x, y, z, size
 layout(location = 4) in vec3 aKind;    // rotation, type, tint
 uniform mat4 uViewProj;
+uniform vec3 uEye;
 uniform float uTime;
 uniform int uProps;
 out vec3 vWorld;
@@ -1919,16 +1920,17 @@ out vec3 vNormal;
 flat out int vPart;
 flat out float vTint;
 uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+uniform vec2 uGrown;      // metres: plants are whole up to the first and have shrunk to nothing at the second, where their square is left out
 uniform vec3 uLodAt;      // x, z, radius: where the story's own trees (wild.js) stand in for these; 0 everywhere else
 bool cleared(vec2 at) {
   for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
   return false;
 }
 void main() {
-  if ((aPlace.y < 1.5 && cleared(aPlace.xz)) || ((uProps != 0 || aKind.y != 2.0) && distance(aPlace.xz, uLodAt.xy) < uLodAt.z)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (((uProps == 0 || aPlace.y < 1.5) && cleared(aPlace.xz)) || ((uProps != 0 || aKind.y != 2.0) && distance(aPlace.xz, uLodAt.xy) < uLodAt.z)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float c = cos(aKind.x), s = sin(aKind.x);
   mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-  vec3 p = turn * (aPos * (uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0)));
+  vec3 p = turn * (aPos * (uProps == 0 ? vec3(aPlace.w * (1.0 - smoothstep(uGrown.x, uGrown.y, distance(aPlace.xz, uEye.xz)))) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0)));
   if (aPart > 0.5 && aPart < 10.0 && uProps == 0) p.xz += sin(uTime * 1.3 + aPlace.x * 0.2 + aPlace.z * 0.17) * 0.012 * p.y;   // a light breeze
   if (abs(aPart - 38.0) < 0.4) {
     float rise = fract(uTime * 0.22 + fract(aPlace.x * 0.13 + aPlace.z * 0.17));
@@ -1939,6 +1941,7 @@ void main() {
   vWorld = p + aPlace.xyz;
   vNormal = turn * aNormal;
   vPart = int(aPart + 0.5);
+  if (uProps == 0 && vPart == 7 && aKind.y > 9.5) vPart = aKind.y > 10.5 ? -2 : -1;          // a banyan, a mango tree
   vTint = uProps == 2 ? fract(aKind.z) : aKind.z;           // small things of the island carry their depth ahead of the paint
   gl_Position = uViewProj * vec4(vWorld, 1.0);
 }`;
@@ -1973,9 +1976,11 @@ void main() {
     float comb = 0.5 + 0.5 * sin((vWorld.x * 1.3 + vWorld.z * 1.7) * 11.0);
     albedo = mix(vec3(0.20, 0.44, 0.13), vec3(0.46, 0.64, 0.19), fract(vTint * 3.7)) * (1.0 - 0.22 * comb * fine);
   }
-  if (vPart == 7 || vPart == 8) {                                              // Bali's canopy, deep and varied
-    albedo = mix(vec3(0.07, 0.25, 0.11), vec3(0.24, 0.43, 0.10), fract(vTint * 3.7));
-    if (vPart == 8) albedo = mix(vec3(0.13, 0.34, 0.09), vec3(0.34, 0.52, 0.12), fract(vTint * 5.3));
+  if (vPart == 7 || vPart == 8 || vPart < 0) {                                 // Bali's canopy, deep and varied
+    albedo = mix(vec3(0.15, 0.25, 0.10), vec3(0.32, 0.41, 0.10), fract(vTint * 3.7));                // the colours the story's own leaves have from afar (wild.js)
+    if (vPart == -1) albedo = mix(vec3(0.13, 0.23, 0.10), vec3(0.29, 0.37, 0.10), fract(vTint * 3.7));
+    if (vPart == -2) albedo = mix(vec3(0.14, 0.24, 0.10), vec3(0.30, 0.39, 0.10), fract(vTint * 3.7));
+    if (vPart == 8) albedo = mix(vec3(0.21, 0.345, 0.10), vec3(0.43, 0.52, 0.13), fract(vTint * 3.7));
     if (vPart == 7) albedo = mix(albedo, mix(vec3(0.33, 0.35, 0.18), vec3(0.50, 0.47, 0.25), fract(vTint * 3.7)), uDry * 0.8);
     float leaf = noise(vec2(vWorld.x + vWorld.z * 0.7, vWorld.y * 1.3) * 1.9);
     albedo *= 1.0 + 0.7 * (leaf - 0.5) * (1.0 - clamp(fwidth(vWorld.y) * 1.5, 0.0, 1.0));
@@ -2056,7 +2061,7 @@ void main() {
 #endif
   float ao = vPart == 1 ? 0.72 + 0.28 * clamp(N.y + 0.5, 0.0, 1.0) : house ? 0.94 : vPart >= 10 ? 0.95 : 0.8;
   vec3 col = lin(albedo) * (uSunColor * wrap * shade * (house ? 1.45 : 1.35) + ambient * (house ? 0.80 : 0.85) * ao);
-  if (vPart == 7 || vPart == 8) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
+  if (vPart == 7 || vPart == 8 || vPart < 0) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
   col += lin(albedo) * lamplight(vWorld, N) * 1.8 * uNight;
   if (vPart == 32) col += lin(vec3(1.0, 0.86, 0.58)) * (0.25 + 0.45 * uLookAtmo.x);
   if (vPart == 39) col += lin(vec3(1.0, 0.34, 0.16)) * (0.45 + 0.65 * uLookAtmo.x);
@@ -2355,7 +2360,7 @@ bool cleared(vec2 at) {
   return false;
 }
 void main() {
-  if ((aPlace.y < 1.5 && cleared(aPlace.xz)) || ((uProps != 0 || aKind.y != 2.0) && distance(aPlace.xz, uLodAt.xy) < uLodAt.z)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (((uProps == 0 || aPlace.y < 1.5) && cleared(aPlace.xz)) || ((uProps != 0 || aKind.y != 2.0) && distance(aPlace.xz, uLodAt.xy) < uLodAt.z)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float c = cos(aKind.x), s = sin(aKind.x);
   vec3 size = uProps == 0 ? vec3(aPlace.w) : vec3(aPlace.w, aKind.y, uProps == 2 && aKind.z >= 1.0 ? floor(aKind.z) * 0.05 : 1.0);
   vec3 p = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c) * (aPos * size) + aPlace.xyz;
@@ -2490,6 +2495,7 @@ function away({ min, max }, p) {
   return Math.hypot(...p.map((v, i) => Math.max(min[i] - v, 0, v - max[i])));
 }
 
+const EVER = [1e8, 2e8];       // metres: never too far
 const DETAIL_RANGE = 320;      // metres beyond which post boxes and benches are under a pixel or two
 
 function visible(planes, min, max) {
@@ -2502,7 +2508,7 @@ function visible(planes, min, max) {
 
 function treeShapes() {
   // broadleaf, palm, conifer; then Bali's garden plants: banana, frangipani, flowering shrub
-  const shapes = [[], [], [], [], [], [], [], [], [], []];   // 6, 7: the canopy, light enough to draw far off
+  const shapes = Array.from({ length: 12 }, () => []);       // from 6 on: the canopy, light enough to draw far off
   const trunk = (out, r, y0, y1, lean0, lean1, part = 0) => {
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2;
@@ -2594,31 +2600,35 @@ function treeShapes() {
     const p = [Math.cos(a) * r, 0.6 + high * 0.66, Math.sin(a) * r];
     triangle(shapes[5], [p[0] - 0.15, p[1], p[2] - 0.05], [p[0] + 0.12, p[1] + 0.1, p[2] - 0.1], [p[0] + 0.02, p[1] + 0.04, p[2] + 0.15], 4);
   }
-  // a broad crown: three faceted tufts on a short trunk
-  const tuft = (out, [x, y, z], r, high) => {
-    const ring = Array.from({ length: 6 }, (_, k) => {
-      const a = k / 6 * Math.PI * 2 + x;
-      return [x + Math.cos(a) * r, y + (k % 2 ? 0.25 : -0.2), z + Math.sin(a) * r];
-    });
-    ring.forEach((p, k) => {
-      triangle(out, p, [x, y + high, z], ring[(k + 1) % 6], 7);
-      triangle(out, p, ring[(k + 1) % 6], [x, y - high * 0.6, z], 7);
-    });
+  // The trees far off. Each stands exactly as the story's own does (wild.js: the same trunk, the same clumps of leaves), so that
+  // coming nearer nothing is seen to change.
+  const tuft = (out, [x, y, z], r, squash, part) => {
+    const ring = Array.from({ length: 5 }, (_, k) => { const a = k / 5 * Math.PI * 2 + x * 3 + z; return [x + Math.cos(a) * r, y + (k % 2 ? 0.16 : -0.12) * r, z + Math.sin(a) * r]; });
+    ring.forEach((p, k) => { const q = ring[(k + 1) % 5]; triangle(out, p, [x, y + r * squash, z], q, part); triangle(out, p, q, [x, y - r * squash * 0.8, z], part); });
   };
-  trunk(shapes[6], 0.3, 0, 3.4, 0, 0);
-  tuft(shapes[6], [0, 4.7, 0], 2.9, 2.0);
-  tuft(shapes[6], [2.0, 3.8, 0.9], 2.0, 1.4);
-  tuft(shapes[6], [-1.6, 3.9, -1.4], 2.1, 1.5);
-  // a tall coconut palm, its fronds two triangles each
-  trunk(shapes[7], 0.22, 0, 5.5, 0, 0.4);
-  trunk(shapes[7], 0.17, 5.5, 10.2, 0.4, 1.2);
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), lift = i % 2 ? 1.1 : 0.1;
-    const root = [1.2, 10.2, 0], tip = [1.2 + dx * 3.9, 9.0 + lift, dz * 3.9];
-    for (const side of [-1, 1]) {
-      triangle(shapes[7], root, [1.2 + dx * 2.2 - dz * 1.15 * side, 10.2 + lift * 0.8, dz * 2.2 + dx * 1.15 * side], tip, 8);
+  const ringed = (n, turn, from, r, y, big) => Array.from({ length: n }, (_, i) => { const a = i * Math.PI * 2 / n + turn; return [Math.cos(a) * r(i), y(i), Math.sin(a) * r(i), big(i)]; });
+  // a rain tree, wide and flat
+  trunk(shapes[6], 0.3, 0, 3.6, 0, 0);
+  for (const [x, y, z, r] of [[0.2, 6.3, 0.1, 1.5], ...ringed(6, 0.3, 0, i => 2.5 + (i % 2) * 0.75, i => 5 + (i % 3) * 0.32, i => 1.45 + (i % 2) * 0.12)]) tuft(shapes[6], [x, y, z], r * 1.12, 0.78, 7);
+  shapes[0] = shapes[6];
+  // a mango tree, a dark dome
+  trunk(shapes[10], 0.3, 0, 2.6, 0, 0);
+  for (const [x, y, z, r] of [[0, 6.5, 0, 1.5], ...ringed(5, 0.5, 0, () => 2.15, i => 3.6 + (i % 2) * 0.3, () => 1.55), ...ringed(4, 1.1, 0, () => 1.5, i => 5.3 + (i % 2) * 0.25, () => 1.45)]) tuft(shapes[10], [x, y, z], r * 1.12, 0.98, 7);
+  // a banyan: a trunk as thick as a hut, roots let down round it, a crown like a hill
+  trunk(shapes[11], 1.15, 0, 4.6, 0, 0);
+  for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.35, x = Math.cos(a) * 3, z = Math.sin(a) * 3; for (const [dx, dz] of [[0.09, 0], [0, 0.09]]) { triangle(shapes[11], [x - dx, 0, z - dz], [x + dx, 0, z + dz], [x + dx, 5.4, z + dz], 0); triangle(shapes[11], [x - dx, 0, z - dz], [x + dx, 5.4, z + dz], [x - dx, 5.4, z - dz], 0); } }
+  for (const [x, y, z, r] of [[0, 10.4, 0, 2], ...ringed(8, 0.2, 0, i => 5 + (i % 2) * 0.7, i => 6.1 + (i % 3) * 0.4, () => 1.95), ...ringed(6, 0.6, 0, () => 3, i => 8.7 + (i % 2) * 0.4, () => 2)]) tuft(shapes[11], [x, y, z], r * 1.16, 0.95, 7);
+  // coconut palms, the tall one and the one of the avenues: a trunk that leans, fronds that rise, arch and hang
+  const palm = (out, tall, lean, reach) => {
+    trunk(out, 0.24, 0, tall * 0.5, 0, lean * 0.25); trunk(out, 0.18, tall * 0.5, tall, lean * 0.25, lean);
+    for (let i = 0; i < 29; i += 2) {                   // every other one of the story's, as in its own light form
+      const age = i / 28, a = i * 2.399 + 0.12, dx = Math.cos(a), dz = Math.sin(a), long = reach * (0.82 + 0.2 * Math.min(1, age * 4)), rise = 3.1 - age * 3.1, fall = 0.57 + age * 0.52;
+      const at = t => [lean + dx * long * t * (1 - 0.12 * fall * t), tall + rise * t - fall * long * t * t * 0.5, dz * long * t * (1 - 0.12 * fall * t)], root = at(0), mid = at(0.5), tip = at(1);
+      for (const side of [-1, 1]) { const edge = [mid[0] - dz * 0.5 * side, mid[1] - 0.42, mid[2] + dx * 0.5 * side]; triangle(out, root, edge, mid, 8); triangle(out, mid, edge, tip, 8); }
     }
-  }
+  };
+  palm(shapes[7], 10.2, 1.2, 4.3);
+  shapes[1] = []; palm(shapes[1], 8.3, 1.05, 4.0);
   // the thorn trees of dry limestone: a short crooked trunk, a flat open crown
   trunk(shapes[8], 0.15, 0, 1.5, 0, 0.25); trunk(shapes[8], 0.1, 1.5, 2.8, 0.25, 0.7);
   for (const [x, y, z, r] of [[0.7, 3.2, 0, 1.45], [-0.7, 3.0, 0.7, 1.1], [1.7, 2.9, -0.9, 1.0]]) { const from = shapes[8].length; blob(shapes[8], [x, y, z], r, 0.36); for (let i = from + 6; i < shapes[8].length; i += 7) shapes[8][i] = 7; }
@@ -3181,7 +3191,7 @@ export class Renderer {
     const t = district.trees;
     for (let i = 0; i < t.length; i += 7) byType[t[i + 5]].push(t[i], t[i + 1], t[i + 2], t[i + 3], t[i + 4], t[i + 5], t[i + 6]);
     scene.plants = byType.slice(3, 6).map((list, i) => this.squares(this.shapes[i + 3], list, 240)).filter(Boolean);
-    scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 8, 16)).filter(Boolean);
+    scene.canopy = byType.slice(6).map((list, i) => this.squares(this.shapes[i + 6], list, 280, 12, 22)).filter(Boolean);        // as wide and as high as the largest banyan and the tallest palm
     scene.props = Object.entries(district.props || {}).map(([name, list]) => {
       const group = this.squares(this.islandShapes[name], list, 260);
       if (group) group.name = name;
@@ -3500,6 +3510,7 @@ export class Renderer {
     const sets = [[scene.canopy, reach, 0], [point ? scene.plants : [], DETAIL_RANGE, 0], [point ? scene.props : [], DETAIL_RANGE, 2]];
     for (const [list, range, stretched] of sets) {
       if (!list.length) continue;
+      if (countStat) gl.uniform2f(program.at('uGrown'), ...(range < 1e6 ? [range * 0.82, range - 4] : EVER));
       if (stretched && this.wild) gl.uniform3fv(program.at('uLodAt'), ZERO3);
       gl.uniform1i(program.at('uProps'), stretched);        // small things are stretched along x and y (2: and z, for a unit box)
       for (const plant of list) {
@@ -3517,6 +3528,7 @@ export class Renderer {
       }
     }
     gl.uniform1i(program.at('uProps'), 0);
+    if (countStat) gl.uniform2f(program.at('uGrown'), ...EVER);
   }
 
   /// Instanced street & roof kit grouped by stretch/material with 3-tier distance LOD.
@@ -4068,6 +4080,7 @@ export class Renderer {
     gl.disable(gl.CULL_FACE);
     if (this.refined) this.refined.follow(frame.eye[0], frame.eye[2]);
     const treeProg = this.use('tree', frame);
+    gl.uniform2f(treeProg.at('uGrown'), ...EVER);
     this.drawTrees(planes, true);
     this.drawPlants(treeProg, frame.eye, planes, this.tier.canopyReach ?? Infinity, true);
     if (this.refined) this.refined.draw(treeProg, planes, this.stats, frame.eye);
@@ -4115,6 +4128,7 @@ export class Renderer {
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
     }
     if (this.breakers) this.breakers.draw(this, { ...frame, planes });           // the waves of an open beach, over whoever stands in them
+    if (this.wild) this.wild.thin(this, { ...frame, planes });                  // the trees that stand before whom the camera follows, over all that is behind them
     if (frame.drone) this.drawDrone(frame);
     if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
     if (film) this.develop(film);

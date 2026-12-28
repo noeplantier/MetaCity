@@ -13,23 +13,23 @@ const WINDS = 0.36;                                      // seconds before a blo
 const pick = (list, dice) => list[Math.floor(dice() * list.length)];
 
 const SAYS = {
-  shoved: ['Hé ! Ça va pas ?', 'Doucement ! Qu’est-ce qui te prend ?', 'Tu m’as poussé, là ?', 'Aduh ! Regarde où tu mets les mains.'],
-  again: ['Arrête ça tout de suite.', 'Encore une fois et ça va mal finir.', 'Je te préviens. Laisse-moi.'],
-  struck: ['Aïe ! Mais tu es malade !', 'Aduh ! Au secours !', 'Tolong ! Quelqu’un !'],
-  fight: ['Tu l’auras voulu.', 'Bon. Viens, alors.', 'D’accord. On règle ça.'],
-  enough: ['Stop… C’est bon. On arrête.', 'Ça suffit. Tu as gagné, content ?', 'Pitié, assez.'],
-  won: ['Reste assis. C’est fini.', 'Voilà. Rentre chez toi.', 'Je ne voulais pas. Calme-toi.'],
-  helped: ['Merci… On n’aurait jamais dû en arriver là.', 'Bon. Sans rancune, alors.', 'Tu frappes, puis tu aides. Il faudra choisir.'],
-  left: ['C’est ça, va-t’en !', 'Et ne reviens pas !', 'Voilà. Mieux comme ça.'],
-  peace: ['Bon… D’accord. Oublions ça.', 'Tidak apa-apa. Mais ne recommence pas.', 'Va. Ça ira.'],
-  round: ['Stop ! Arrêtez !', 'Hé, ça suffit, vous deux !', 'Panggil pecalang ! Appelez les pecalang !', 'Tenang, tenang !'],
-  guards: ['Cukup ! Ça suffit. Chacun de son côté.', 'On se calme. Ici, personne ne se bat.'],
+  shoved: ['Hey! What’s wrong with you?', 'Easy! What’s got into you?', 'Did you just push me?', 'Aduh! Watch where you put your hands.'],
+  again: ['Stop that right now.', 'Once more and this will end badly.', 'I’m warning you. Leave me alone.'],
+  struck: ['Ow! Are you out of your mind?', 'Aduh! Help!', 'Tolong! Somebody!'],
+  fight: ['You asked for it.', 'Fine. Come on, then.', 'All right. Let’s settle this.'],
+  enough: ['Stop… That’s enough. We’re done.', 'That’s enough. You won, happy?', 'Please, enough.'],
+  won: ['Stay down. It’s over.', 'There. Go home.', 'I didn’t want this. Calm down.'],
+  helped: ['Thank you… It should never have come to this.', 'All right. No hard feelings, then.', 'You hit, then you help. You’ll have to choose.'],
+  left: ['That’s right, get away!', 'And don’t come back!', 'There. Better like this.'],
+  peace: ['Well… All right. Let’s forget it.', 'Tidak apa-apa. But don’t do it again.', 'Go on. I’ll be fine.'],
+  round: ['Stop! Stop it!', 'Hey, that’s enough, you two!', 'Panggil pecalang! Call the pecalang!', 'Tenang, tenang!'],
+  guards: ['Cukup! That’s enough. Each to your own side.', 'Calm down. Nobody fights here.'],
 };
 
 /// How ready someone is to give it back, 0 to 1: their temper, and something of their own.
 export const nerve = (soul, own) => clamp(0.55 * own + 0.45 * (1 - (soul?.temper?.calm ?? 0.6)) + 0.12, 0, 1);
 /// Whether one may lay a hand on them at all.
-export const spared = (who, what = {}) => !!(who.soul?.real || who.soul?.young || /ancien|doyen|prêtre|mangku|guérisseu|sage-femme/i.test(who.soul?.job || '') || what.old || what.prays);
+export const spared = (who, what = {}) => !!(who.soul?.real || who.soul?.young || /elder|former|priest|mangku|healer|midwife/i.test(who.soul?.job || '') || what.old || what.prays);
 
 /// What somebody does after a shove or a blow. `anger`: what they have had so far (a shove 1, a blow 2).
 export function answer({ nerve: n, anger, struck }) {
@@ -132,7 +132,7 @@ export class Scuffle {
     if (n.mode === 'reel') { p.show('reel', Math.min(1, n.t / 0.9)); p.turn(face, dt * 3); if (n.t > 0.9) { this.to(n.after); if (n.after === 'flee') st.lives?.stir('fight', p.x, p.z); } }
     else if (n.mode === 'scold' || n.mode === 'warn') { p.show(n.mode === 'warn' ? 'argue' : 'talk', n.t); p.turn(face, dt * 5); if (n.t > (n.mode === 'warn' ? 4.5 : 3.2)) this.to('leave'); }
     else if (n.mode === 'fight') this.fight(dt, n, p, d, face);
-    else if (n.mode === 'lies') { p.lie(n.t < DOWN ? Math.min(1, n.t / 0.45) : Math.max(0, 1 - (n.t - DOWN) / RISE), n.t); if (n.t > DOWN + RISE) { const { helped } = n; this.to('yield'); n.helped = helped; p.say(pick(helped ? SAYS.helped : SAYS.enough, this.dice)); if (!helped) st.toast?.('C’est fini. Laisse-lui de l’air.', 2600); } }
+    else if (n.mode === 'lies') { p.lie(n.t < DOWN ? Math.min(1, n.t / 0.45) : Math.max(0, 1 - (n.t - DOWN) / RISE), n.t); if (n.t > DOWN + RISE) { const { helped } = n; this.to('yield'); n.helped = helped; p.say(pick(helped ? SAYS.helped : SAYS.enough, this.dice)); if (!helped) st.toast?.('It’s over. Give them some air.', 2600); } }
     else if (n.mode === 'yield') { p.show(n.t < 2.2 && !n.helped ? 'plead' : 'sore', n.t); p.turn(face, dt * 4); if (n.t > 4) this.to('leave'); }
     else if (n.mode === 'flee' || n.mode === 'leave') return this.over(n.mode);
     if (n.mode === 'fight' || n.mode === 'lies') this.crowd(p);

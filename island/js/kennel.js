@@ -4,7 +4,7 @@
 // again, a little further out each time, with fewer hairs left on each.
 
 import { COMMON, frustum } from './renderer.js';
-import { whelp } from './dogform.js';
+import { BONES, whelp } from './dogform.js';
 import { Body } from './dogmotion.js';
 
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -24,7 +24,43 @@ const COLLARS = ['#a33327', '#2d5e8a', '#3f6b3c', '#c08a2a'].map(rgb);
 const MUZZLE = { kampung: 1, gunung: 0.94, anak: 0.72 };
 export const COATS_OF_DOGS = COATS.length;
 
-const SKIN = `#version 300 es
+/// Hair by hair, for whatever has a coat.
+export const HAIR = `float hash31(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.1337)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float blot(vec3 p) { return (noise(p.xy + 7.3) + noise(p.zy + 2.1) + noise(p.xz + 4.7)) / 3.0; }
+/// How tall the hair growing at this point is, 0 to 1: each stands in a cell drawn out the way the coat lies. The cells
+/// grow with distance, so that a hair is never thinner than a dot of the screen.
+float hairs(vec3 p, vec3 lay) {
+  float wide = max(length(dFdx(p)), length(dFdy(p))) * 0.8, level = log2(max(wide / 0.0011, 1.0)), at = floor(level);
+  vec3 q = p - lay * dot(p, lay) * 0.82;
+  float size = 0.0011 * exp2(at);
+  return mix(hash31(floor(q / size) + 40.0), hash31(floor(q / size * 0.5) + 90.0), smoothstep(0.3, 1.0, level - at));
+}
+`;
+/// How a coat, a wet eye or bare skin takes the light: from N, V, L, H, albedo, furry, hollow, rough, gloss, shine, through
+/// to col. A kind of 1 is an eye.
+export const LIGHT = `  float ndl = dot(N, L), ndv = max(dot(N, V), 0.0), shade = sunShadow(vWorld, L), low = smoothstep(0.0, 0.34, vWorld.y - uFloor);
+  vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
+#ifdef NIGHT
+  ambient *= mix(vec3(1.0), NIGHT_AMBIENT * 0.65, uNight);
+  ambient += vec3(0.058, 0.06, 0.085) * uNight;
+#endif
+  float wrap = furry ? 0.22 : 0.08, diffuse = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0), gain = mix(1.12, 0.75, uNight), ao = (0.70 + 0.30 * smoothstep(-0.9, 0.5, N.y)) * mix(0.72, 1.0, low) * hollow;
+  vec3 col = lin(albedo) * (uSunColor * diffuse * shade * gain * mix(1.0, hollow, 0.6) + ambient * 0.9 * ao);
+  if (shine > 0.0) {                                                      // light runs along the hair, not round the body
+    vec3 T = normalize(vComb + N * 0.25); float th = dot(T, H), sh = sqrt(max(0.0, 1.0 - th * th));
+    col += (lin(albedo) * 0.9 + 0.03) * uSunColor * pow(sh, 26.0) * 0.22 * shade * smoothstep(-0.1, 0.4, ndl) * hollow;
+    col += lin(mix(albedo, vec3(1.0), 0.3)) * mix(uHorizon, uSunColor, 0.45) * pow(1.0 - ndv, 3.5) * 0.24 * hollow * smoothstep(-0.7, 0.4, N.y);      // the halo of a coat against the light
+  }
+  if (through > 0.0) col += lin(vec3(0.85, 0.42, 0.30)) * uSunColor * pow(clamp(dot(-L, V), 0.0, 1.0), 2.0) * 0.35 * through * shade;
+  if (gloss > 0.0) {
+    float a = rough * rough, d = max(dot(N, H), 0.0), k = d * d * (a * a - 1.0) + 1.0;
+    col += uSunColor * a * a / max(3.14159 * k * k, 1e-4) * 0.05 * gloss * shade * max(ndl, 0.0) + skyColor(reflect(-V, N)) * (0.05 + 0.6 * pow(1.0 - ndv, 5.0)) * gloss * (0.8 - 0.4 * uNight);
+    if (vKind == 1) col += vec3(0.95, 0.97, 1.0) * pow(max(dot(normalize(V + vec3(-0.35, 0.6, 0.4)), N), 0.0), 90.0) * 0.5;
+  }
+  col += lin(albedo) * lamplight(vWorld, N) * 1.15 * uNight * hollow;
+`;
+/// What a body with a skeleton starts with, in the shader: `bones` of them, three rows each.
+export const skinned = bones => `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aNormal;     // w: length of the hair
@@ -33,11 +69,12 @@ layout(location = 3) in float aKind;
 layout(location = 4) in uvec4 aBones;
 layout(location = 5) in vec4 aWeights;
 uniform mat4 uViewProj;
-uniform vec4 uBone[87];                   // three rows a bone, about uAt
+uniform vec4 uBone[${bones * 3}];                   // three rows a bone, about uAt
 uniform vec3 uAt;
 uniform float uShells;
 vec4 row(int k) { return uBone[int(aBones.x) * 3 + k] * aWeights.x + uBone[int(aBones.y) * 3 + k] * aWeights.y + uBone[int(aBones.z) * 3 + k] * aWeights.z + uBone[int(aBones.w) * 3 + k] * aWeights.w; }
 `;
+const SKIN = skinned(BONES);
 const DOG_VS = SKIN + `
 out vec3 vWorld, vNormal, vRest, vRestN, vLay, vComb;
 out float vUp;
@@ -61,17 +98,7 @@ uniform vec3 uA, uB, uC, uCollar;
 uniform vec4 uMark, uMore;
 uniform float uSeed, uShells, uLid, uMuzzle, uFloor;
 out vec4 outColor;
-float hash31(vec3 p) { p = fract(p * vec3(0.1031, 0.1130, 0.1337)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-float blot(vec3 p) { return (noise(p.xy + 7.3) + noise(p.zy + 2.1) + noise(p.xz + 4.7)) / 3.0; }
-/// How tall the hair growing at this point is, 0 to 1: each stands in a cell drawn out the way the coat lies. The cells
-/// grow with distance, so that a hair is never thinner than a dot of the screen.
-float hairs(vec3 p, vec3 lay) {
-  float wide = max(length(dFdx(p)), length(dFdy(p))) * 0.8, level = log2(max(wide / 0.0011, 1.0)), at = floor(level);
-  vec3 q = p - lay * dot(p, lay) * 0.82;
-  float size = 0.0011 * exp2(at);
-  return mix(hash31(floor(q / size) + 40.0), hash31(floor(q / size * 0.5) + 90.0), smoothstep(0.3, 1.0, level - at));
-}
-vec3 coat(vec3 p) {
+${HAIR}vec3 coat(vec3 p) {
   float big = blot(p * 9.0 + uSeed * 31.0), small = blot(p * 34.0 + uSeed * 11.0), side = abs(p.x);
   bool head = p.z > 0.285 && p.y > 0.545, tail = p.z < -0.27 && p.y > 0.45;
   float under = head ? smoothstep(0.642, 0.618, p.y + (small - 0.5) * 0.02) * 0.9 * smoothstep(0.285, 0.335, p.z + (small - 0.5) * 0.03) : tail ? smoothstep(0.02, -0.02, dot(vRestN, vec3(0.0, 0.86, 0.5))) * 0.8 : smoothstep(0.385, 0.325, p.y + (big - 0.5) * 0.07) * smoothstep(0.25, 0.31, p.y) * smoothstep(0.30, -0.25, vRestN.x * sign(p.x) + vRestN.y * 0.4) + smoothstep(0.18, 0.225, p.z) * smoothstep(0.44, 0.38, p.y) * 0.6 + smoothstep(0.03, -0.05, vRestN.x * sign(p.x)) * smoothstep(0.32, 0.27, p.y) * 0.55 + smoothstep(0.10, 0.03, p.y) * 0.45;
@@ -128,29 +155,10 @@ void main() {
     shine = 1.0;
   }
   if (vKind == 3 && dot(N, V) < 0.0 || vKind == 2 && dot(N, V) < 0.0) N = -N;
-  float ndl = dot(N, L), ndv = max(dot(N, V), 0.0), shade = sunShadow(vWorld, L), low = smoothstep(0.0, 0.34, vWorld.y - uFloor);
-  vec3 ambient = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
-#ifdef NIGHT
-  ambient *= mix(vec3(1.0), NIGHT_AMBIENT * 0.65, uNight);
-  ambient += vec3(0.058, 0.06, 0.085) * uNight;
-#endif
-  float wrap = furry ? 0.22 : 0.08, diffuse = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0), gain = mix(1.12, 0.75, uNight), ao = (0.70 + 0.30 * smoothstep(-0.9, 0.5, N.y)) * mix(0.72, 1.0, low) * hollow;
-  vec3 col = lin(albedo) * (uSunColor * diffuse * shade * gain * mix(1.0, hollow, 0.6) + ambient * 0.9 * ao);
-  if (shine > 0.0) {                                                      // light runs along the hair, not round the body
-    vec3 T = normalize(vComb + N * 0.25); float th = dot(T, H), sh = sqrt(max(0.0, 1.0 - th * th));
-    col += (lin(albedo) * 0.9 + 0.03) * uSunColor * pow(sh, 26.0) * 0.22 * shade * smoothstep(-0.1, 0.4, ndl) * hollow;
-    col += lin(mix(albedo, vec3(1.0), 0.3)) * mix(uHorizon, uSunColor, 0.45) * pow(1.0 - ndv, 3.5) * 0.24 * hollow * smoothstep(-0.7, 0.4, N.y);      // the halo of a coat against the light
-  }
-  if (through > 0.0) col += lin(vec3(0.85, 0.42, 0.30)) * uSunColor * pow(clamp(dot(-L, V), 0.0, 1.0), 2.0) * 0.35 * through * shade;
-  if (gloss > 0.0) {
-    float a = rough * rough, d = max(dot(N, H), 0.0), k = d * d * (a * a - 1.0) + 1.0;
-    col += uSunColor * a * a / max(3.14159 * k * k, 1e-4) * 0.05 * gloss * shade * max(ndl, 0.0) + skyColor(reflect(-V, N)) * (0.05 + 0.6 * pow(1.0 - ndv, 5.0)) * gloss * (0.8 - 0.4 * uNight);
-    if (vKind == 1) col += vec3(0.95, 0.97, 1.0) * pow(max(dot(normalize(V + vec3(-0.35, 0.6, 0.4)), N), 0.0), 90.0) * 0.5;
-  }
-  col += lin(albedo) * lamplight(vWorld, N) * 1.15 * uNight * hollow;
-  outColor = vec4(finish(col, vWorld), 1.0);
+${LIGHT}  outColor = vec4(finish(col, vWorld), 1.0);
 }`;
-const FLAT_VS = SKIN + `
+/// Its shadow, laid on the ground.
+export const flatOf = skin => skin + `
 uniform vec3 uSun;
 void main() {
   if (aKind > 0.5 && aKind < 2.5 || aKind > 3.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -158,7 +166,7 @@ void main() {
   p -= sun * (p.y / sun.y); p.y = 0.04;
   gl_Position = uViewProj * vec4(uAt + p, 1.0);
 }`;
-const FLAT_FS = `#version 300 es
+export const FLAT_FS = `#version 300 es
 precision highp float;
 uniform float uDark;
 out vec4 outColor;
@@ -170,18 +178,32 @@ export function lookOf(seed, coat = Math.floor(seed * 9973) % COATS.length) {
   return { ...c, seed: own(1), size: (c.build === 'gunung' ? 1.02 : 0.93) + 0.14 * own(2), collar: own(3) < 0.45 ? COLLARS[Math.floor(own(4) * COLLARS.length)] : [-1, 0, 0] };
 }
 
-export class Kennel {
-  constructor(world) { this.world = world; this.list = []; this.meshes = new Map(); }
+/// What the kennel keeps: how one is made, moved, dressed and drawn. Another animal brings its own (macaques.js).
+const DOGS = {
+  name: 'dog', shaders: [DOG_VS, DOG_FS], flat: [flatOf(SKIN), FLAT_FS], make: whelp, tall: 0.3, reach: 1.3, hair: (away, mobile) => (away < (mobile ? 5 : 9) ? (mobile ? 7 : away < 4 ? 16 : 10) : 0),
+  pose(a, dt, ground) {
+    a.look ||= lookOf(a.seed ?? 0.37, a.coatKind); a.body ||= new Body(a.look.seed);
+    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'stand', speed: a.going || 0, wag: a.wag || 0, look: a.eyes || null, bark: a.mouth || 0, tilt: a.tilt || 0, brisk: a.brisk || 0 }, dt, ground);
+  },
+  dress(gl, dog, a, now) {
+    const l = a.look;
+    gl.uniform3fv(dog.at('uA'), l.a); gl.uniform3fv(dog.at('uB'), l.b); gl.uniform3fv(dog.at('uC'), l.c); gl.uniform3fv(dog.at('uCollar'), l.collar);
+    gl.uniform4fv(dog.at('uMark'), l.mark); gl.uniform4fv(dog.at('uMore'), l.more); gl.uniform1f(dog.at('uSeed'), l.seed); gl.uniform1f(dog.at('uMuzzle'), MUZZLE[l.build]);
+    gl.uniform1f(dog.at('uLid'), Math.max(a.body.lid, (now / 1000 + l.seed * 9) % 4.3 < 0.13 ? 1 : 0));
+  },
+};
 
-  /// `dogs`: the animals of animals.js that are dogs; each gets its body and its look the first time it is seen.
+export class Kennel {
+  constructor(world, of = DOGS) { this.world = world; this.of = of; this.list = []; this.meshes = new Map(); }
+
+  /// `dogs`: the animals of animals.js that live here; each gets its body and its look the first time it is seen.
   frame(now, dogs, eye) {
     const dt = Math.max(0, Math.min(0.1, (now - (this.now ?? now)) / 1000)); this.now = now; this.list = [];
     const ground = (x, z) => this.world.ground(x, z);
     for (const a of dogs) {
       const away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       if (away > 75) { a.body = null; continue; }
-      a.look ||= lookOf(a.seed ?? 0.37, a.coatKind); a.body ||= new Body(a.look.seed);
-      a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'stand', speed: a.going || 0, wag: a.wag || 0, look: a.eyes || null, bark: a.mouth || 0, tilt: a.tilt || 0, brisk: a.brisk || 0 }, dt, ground);
+      this.of.pose(a, dt, ground);
       this.list.push({ a, away });
     }
     this.list.sort((p, q) => p.away - q.away);
@@ -191,7 +213,7 @@ export class Kennel {
     const key = build + fine;
     if (!this.meshes.has(key)) {
       this.meshes.set(key, null);
-      whelp(build, fine).then(m => {
+      this.of.make(build, fine).then(m => {
         if (this.gl !== gl) return;
         const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, m.vertices, gl.STATIC_DRAW);
@@ -200,42 +222,41 @@ export class Kennel {
         gl.enableVertexAttribArray(4); gl.vertexAttribIPointer(4, 4, gl.UNSIGNED_BYTE, 28, 20);
         gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, 28, 24);
         gl.bindVertexArray(null);
-        this.meshes.set(key, { vao, count: m.count }); this.world.redraw?.();
+        this.meshes.set(key, { vao, count: m.count, skin: m.skin || m.count }); this.world.redraw?.();
       });
     }
     return this.meshes.get(key);
   }
 
   draw(renderer, frame) {
-    const gl = renderer.gl;
-    if (this.gl !== gl || !renderer.programs.dog) {                 // the first time, and again after a lost context
+    const gl = renderer.gl, { name, shaders, flat: shade } = this.of;
+    if (this.gl !== gl || !renderer.programs[name]) {                 // the first time, and again after a lost context
       this.gl = gl; this.meshes = new Map();
-      renderer.programs.dog = renderer.program(DOG_VS, DOG_FS); renderer.programs.dogShade = renderer.program(FLAT_VS, FLAT_FS); renderer.night.dog = [DOG_VS, DOG_FS];
+      renderer.programs[name] = renderer.program(...shaders); renderer.programs[name + 'Shade'] = renderer.program(...shade); renderer.night[name] = shaders;
     }
     const planes = frame.planes || frustum(frame.viewProj), mobile = renderer.tier?.name === 'mobile';
-    const shown = this.list.filter(({ a }) => a.body && planes.every(q => q[0] * a.x + q[1] * (a.body.base + 0.3) + q[2] * a.z + q[3] > -1.3 * Math.hypot(q[0], q[1], q[2]))).map(({ a, away }) => {
+    const shown = this.list.filter(({ a }) => a.body && planes.every(q => q[0] * a.x + q[1] * (a.body.base + this.of.tall) + q[2] * a.z + q[3] > -this.of.reach * Math.hypot(q[0], q[1], q[2]))).map(({ a, away }) => {
       const want = away < (mobile ? 0 : 8) ? 1 : away < (mobile ? 14 : 22) ? 2 : 3, got = [want, ...[2, 3, 1].filter(f => f !== want)].map(f => (f === want ? this.mesh(gl, a.look.build, f) : this.meshes.get(a.look.build + f))).find(Boolean);
       return got && { a, away, mesh: got };
     }).filter(Boolean);
     if (!shown.length) return;
     gl.disable(gl.CULL_FACE);
     const bones = (p, a) => { gl.uniform4fv(p.at('uBone[0]'), a.body.bones); gl.uniform3f(p.at('uAt'), a.x, a.body.base, a.z); };
-    const dog = renderer.use('dog', frame);
+    const dog = renderer.use(name, frame);
     for (const { a, away, mesh } of shown) {
-      const l = a.look, hair = away < (mobile ? 5 : 9) ? (mobile ? 7 : away < 4 ? 16 : 10) : 0;
-      bones(dog, a);
-      gl.uniform3fv(dog.at('uA'), l.a); gl.uniform3fv(dog.at('uB'), l.b); gl.uniform3fv(dog.at('uC'), l.c); gl.uniform3fv(dog.at('uCollar'), l.collar);
-      gl.uniform4fv(dog.at('uMark'), l.mark); gl.uniform4fv(dog.at('uMore'), l.more); gl.uniform1f(dog.at('uSeed'), l.seed); gl.uniform1f(dog.at('uMuzzle'), MUZZLE[l.build]); gl.uniform1f(dog.at('uFloor'), a.body.base);
-      gl.uniform1f(dog.at('uLid'), Math.max(a.body.lid, (this.now / 1000 + l.seed * 9) % 4.3 < 0.13 ? 1 : 0)); gl.uniform1f(dog.at('uShells'), 0);
+      const hair = this.of.hair(away, mobile);
+      bones(dog, a); this.of.dress(gl, dog, a, this.now);
+      gl.uniform1f(dog.at('uFloor'), a.body.base); gl.uniform1f(dog.at('uShells'), 0);
       gl.bindVertexArray(mesh.vao);
-      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
-      renderer.stats.draws++; renderer.stats.tris += mesh.count / 3;
+      const count = this.of.locks && away > this.of.locks(mobile) ? mesh.skin : mesh.count;                  // the locks of a coat are for close by
+      gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+      renderer.stats.draws++; renderer.stats.tris += count / 3;
       if (!hair) continue;
       gl.uniform1f(dog.at('uShells'), hair);
-      gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0, hair);
-      renderer.stats.draws++; renderer.stats.tris += mesh.count / 3 * hair;
+      gl.drawElementsInstanced(gl.TRIANGLES, mesh.skin, gl.UNSIGNED_SHORT, 0, hair);
+      renderer.stats.draws++; renderer.stats.tris += mesh.skin / 3 * hair;
     }
-    const flat = renderer.programs.dogShade;
+    const flat = renderer.programs[name + 'Shade'];
     gl.useProgram(flat.program);
     gl.uniformMatrix4fv(flat.at('uViewProj'), false, frame.viewProj); gl.uniform3fv(flat.at('uSun'), renderer.scene.sun); gl.uniform1f(flat.at('uDark'), renderer.evening ? 0.22 : 0.34);
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);

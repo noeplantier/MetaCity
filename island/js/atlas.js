@@ -17,38 +17,38 @@ export const ARRIVED = 7;                                  // metres from a pin 
 const CREAM = '#fff8ea', CORAL = '#f4694a', TEAL = '#1f8f84', AMBER = '#c9811a', BLUE = '#2f6ba8', INK = '#10323c', LEAF = '#2e9d64', PLUM = '#7a3f8f', BRICK = '#a8432c', DONE = '#93a19c';
 export const KINDS = {
   quest: { label: 'Missions', colour: CORAL },
-  town: { label: 'Villes', colour: BRICK },
-  spot: { label: 'Ailleurs', colour: LEAF },
-  place: { label: 'Lieux', colour: BLUE },
-  shop: { label: 'Commerces', colour: PLUM },
-  act: { label: 'Activités', colour: TEAL },
-  ride: { label: 'Véhicules', colour: AMBER },
-  npc: { label: 'Habitants', colour: INK },
+  town: { label: 'Towns', colour: BRICK },
+  spot: { label: 'Elsewhere', colour: LEAF },
+  place: { label: 'Places', colour: BLUE },
+  shop: { label: 'Shops', colour: PLUM },
+  act: { label: 'Things to do', colour: TEAL },
+  ride: { label: 'Vehicles', colour: AMBER },
+  npc: { label: 'People', colour: INK },
 };
 const ACT_TEXT = {
-  pray: 'Un sanggah où déposer un canang, avec respect.',
-  gamelan: 'Un gangsa : quelques notes de la gamme selisir.',
-  rice: 'Une parcelle de rizière à repiquer, pieds dans l’eau.',
-  kite: 'Un champ ouvert au vent pour un layang-layang.',
-  fish: 'Un bord d’eau où lancer la ligne.',
-  sit: 'Un endroit pour s’asseoir et regarder passer le village.',
-  pet: 'Des animaux qui viennent si l’on tend la main.',
-  feed: 'Des poules à nourrir.',
+  pray: 'A sanggah where you may lay a canang, with respect.',
+  gamelan: 'A gangsa: a few notes of the selisir scale.',
+  rice: 'A plot of rice to plant, feet in the water.',
+  kite: 'A field open to the wind, for a layang-layang.',
+  fish: 'A water’s edge to cast a line.',
+  sit: 'A place to sit and watch the village go by.',
+  pet: 'Animals that come if you hold out a hand.',
+  feed: 'Hens to feed.',
 };
 /// What a place one visits is, and what one finds there, when its file has no words of its own (data/cities/<town>/places.json).
 const PLACE_TEXT = {
-  marche: ['Marché', 'Des étals, des fruits, et les nouvelles du matin.'],
-  temple: ['Lieu sacré', 'On s’y tient couvert et à voix basse. Pendant une prière, on reste sur le côté.'],
-  plage: ['Plage', 'Du sable, l’eau, et le temps qu’on y passe.'],
-  riziere: ['Rizières', 'On marche sur les digues, jamais dans les plants.'],
-  banjar: ['Banjar', 'La maison du quartier : c’est là que les habitants décident ensemble.'],
-  falaise: ['Falaise', 'La vue est grande, le bord aussi : reste sur le chemin.'],
-  port: ['Port', 'Des quais, des billets, des valises, et les bateaux qui partent vers les îles.'],
-  rue: ['Rue', 'Des façades, des scooters et du monde à toute heure.'],
+  marche: ['Market', 'Stalls, fruit, and the news of the morning.'],
+  temple: ['Sacred place', 'Cover up and keep your voice low. During a prayer, stay to the side.'],
+  plage: ['Beach', 'Sand, water, and the time you spend there.'],
+  riziere: ['Rice fields', 'Walk on the dykes, never among the plants.'],
+  banjar: ['Banjar', 'The neighbourhood’s house: this is where people decide things together.'],
+  falaise: ['Cliff', 'The view is wide and so is the drop: stay on the path.'],
+  port: ['Harbour', 'Quays, tickets, suitcases, and the boats that leave for the islands.'],
+  rue: ['Street', 'Shopfronts, scooters and people at any hour.'],
 };
-const clock = h => `${Math.floor(h)} h${h % 1 ? ' ' + String(Math.round(h % 1 * 60)).padStart(2, '0') : ''}`;
+const clock = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 /// When a place is open: '' when nobody knows.
-export const openAt = hours => (!hours ? '' : hours[0] === 0 && hours[1] === 24 ? 'jour et nuit' : `de ${clock(hours[0])} à ${clock(hours[1])}`);
+export const openAt = hours => (!hours ? '' : hours[0] === 0 && hours[1] === 24 ? 'day and night' : `from ${clock(hours[0])} to ${clock(hours[1])}`);
 /// Which small drawing tells what a shop is.
 const sells = p => (p.table ? 'bowl' : p.motors ? 'scooter' : p.gym ? 'weights' : p.clothes === 'all' ? 'shirt' : p.kind === 'surf' ? 'board' : 'basket');
 
@@ -62,34 +62,34 @@ export function marksOf(story) {
     const step = on ? q.steps[s.step] : q.steps[0], paused = !on && !done && (s.paused?.[q.id] || 0) > 0;
     out.push({
       kind: 'quest', id: q.id, x: at.x, z: at.z, title: q.title, done, on, paused,
-      sub: done ? 'Terminée' : on ? 'Mission suivie' : paused ? 'En pause' : 'Disponible',
-      text: done ? q.after : (on || paused ? (q.steps[on ? s.step : s.paused[q.id]] || step).text : `${giver.name} (${giver.role}) a besoin d’aide. ${step.text}`),
+      sub: done ? 'Finished' : on ? 'Mission followed' : paused ? 'Paused' : 'Available',
+      text: done ? q.after : (on || paused ? (q.steps[on ? s.step : s.paused[q.id]] || step).text : `${giver.name} (${giver.role}) needs help. ${step.text}`),
       reward: done ? '' : q.reward,
     });
   }
   for (const [id, p] of Object.entries(story.play?.spots || {})) {
     if (!LABELS[id]) continue;
-    out.push({ kind: 'act', id, x: p.x, z: p.z, title: LABELS[id], sub: 'Activité', text: ACT_TEXT[id] || '', glyph: id });
+    out.push({ kind: 'act', id, x: p.x, z: p.z, title: LABELS[id], sub: 'Activity', text: ACT_TEXT[id] || '', glyph: id });
   }
   for (const p of Object.values(story.town?.places || {})) {
     if (p.interaction !== 'visit' || !p.shown.includes('map')) continue;
-    const [sub, text] = PLACE_TEXT[p.kind] || ['Lieu', ''];
+    const [sub, text] = PLACE_TEXT[p.kind] || ['Place', ''];
     out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub, hours: openAt(p.hours), text: p.text || text, glyph: p.kind });
   }
   const land = story.w?.island, { frame } = story.w || {}, aims = story.city?.quarters.aims() || [];
   for (const t of land?.towns || []) {
     if (t.id === story.town.id) continue;
     const [x0, z0, x1, z1] = t.area, u = land.frame(t.at, t.lat).from((x0 + x1) / 2, (z0 + z1) / 2), [x, z] = frame.to(u), way = aims.find(a => a.way.to === t.id)?.way;
-    out.push({ kind: 'town', id: t.id, x, z, title: t.name, sub: 'Ville', far: true, way, glyph: 'town', text: 'Ses histoires, ses gens, ses boutiques. Pose un repère et vas-y par la route, ou prends le bemo.' });
+    out.push({ kind: 'town', id: t.id, x, z, title: t.name, sub: 'Town', far: true, way, glyph: 'town', text: 'Its stories, its people, its shops. Set a marker and go by road, or take the bemo.' });
   }
-  for (const a of land ? [] : aims) out.push({ kind: 'place', id: a.id, x: a.x, z: a.z, title: 'Vers ' + a.title, sub: 'Route', way: a.way, glyph: 'route', text: `${a.note[0].toUpperCase() + a.note.slice(1)}. Un pilote t’y emmène d’où tu veux ; sur ton véhicule, va jusqu’au panneau.` });
+  for (const a of land ? [] : aims) out.push({ kind: 'place', id: a.id, x: a.x, z: a.z, title: 'To ' + a.title, sub: 'Road', way: a.way, glyph: 'route', text: `${a.note[0].toUpperCase() + a.note.slice(1)}. A driver takes you there from anywhere; on your own vehicle, ride up to the sign.` });
   for (const [id, p] of Object.entries(story.city?.stores.list || {})) out.push({ kind: 'shop', id, x: p.x, z: p.z, title: p.name, sub: p.what, hours: openAt(p.hours), text: p.text, glyph: sells(p) });
   const till = story.bazaar?.till, mine = story.drive?.fleet?.get('mine');
-  if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'Le distributeur', sub: 'Argent du jeu', text: 'De quoi remplir ta poche avec ce qui reste sur le compte de voyage.' });
-  if (mine && mine !== story.drive.riding) out.push({ kind: 'ride', id: 'mine', x: mine.m.x, z: mine.m.z, title: 'Ton scooter', sub: 'À toi', text: 'Il est resté où tu l’as laissé. Le téléphone (G) peut le faire ramener.', mine: true });
+  if (till) out.push({ kind: 'shop', id: 'till', glyph: 'till', x: till.x, z: till.z, title: 'The cash machine', sub: 'Game money', text: 'Enough to fill your pocket with what is left on your travel account.' });
+  if (mine && mine !== story.drive.riding) out.push({ kind: 'ride', id: 'mine', x: mine.m.x, z: mine.m.z, title: 'Your scooter', sub: 'Yours', text: 'It is still where you left it. The phone (G) can have it brought back.', mine: true });
   const { minX, maxX, minZ, maxZ } = story.reach || story.town?.area || { minX: -1e5, maxX: 1e5, minZ: -1e5, maxZ: 1e5 };                     // the streets go on past the town; one does not
-  (story.drive?.marks(1e5) || []).filter(([x, z]) => (!mine || x !== mine.m.x || z !== mine.m.z) && x > minX && x < maxX && z > minZ && z < maxZ).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Véhicule libre', sub: 'Véhicule', text: 'Approche-toi et appuie sur E pour monter.' }));
-  for (const n of story.crowd || []) out.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, title: n.name, sub: n.role, text: 'Va le voir et appuie sur E pour parler.' });
+  (story.drive?.marks(1e5) || []).filter(([x, z]) => (!mine || x !== mine.m.x || z !== mine.m.z) && x > minX && x < maxX && z > minZ && z < maxZ).forEach(([x, z], i) => out.push({ kind: 'ride', id: 'ride' + i, x, z, title: 'Free vehicle', sub: 'Vehicle', text: 'Walk up to it and press E to get on.' }));
+  for (const n of story.crowd || []) out.push({ kind: 'npc', id: n.id, x: n.x, z: n.z, title: n.name, sub: n.role, text: 'Go and see them, and press E to talk.' });
   return out;
 }
 
@@ -103,9 +103,8 @@ const RANK = { npc: 0, ride: 1, act: 2, place: 3, shop: 4, quest: 5, town: 6, sp
 const NEAR = 32, CLOSEST = 7;                                // pixels at which two marks become one; the most pixels a metre
 const AFAR = [0.11, 0.24];                                   // pixels a metre: under the first only the island is shown, over the second the town's own sheet lies on it
 const FAR = 400;                                             // metres from which one may be taken to a place picked anywhere
-const GROUPS = [['quest', 'Missions'], ['town', 'Villes de Bali'], ['place', 'Lieux'], ['shop', 'Commerces'], ['act', 'À faire'], ['ride', 'Véhicules'], ['npc', 'Habitants']];
+const GROUPS = [['quest', 'Missions'], ['town', 'Towns of Bali'], ['place', 'Places'], ['shop', 'Shops'], ['act', 'To do'], ['ride', 'Vehicles'], ['npc', 'People']];
 const esc = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const of = name => (/^[aeiouyâéèêîôh]/i.test(name) ? 'd’' : 'de ') + name;
 const signOf = m => (m.kind === 'town' ? 'town' : m.kind === 'spot' ? 'dot' : m.kind === 'ride' ? 'scooter' : m.kind === 'npc' ? 'person' : m.glyph);
 
 export class Atlas {
@@ -332,8 +331,8 @@ export class Atlas {
     const land = this.story.w.island, { frame } = this.story.w; if (!land) { this.select(null); return; }
     let u = frame.from(x, z); const wet = !land.dry(u); if (wet) { u = land.shore(u); [x, z] = frame.to(u); }
     const near = land.near(u), d = near ? land.far(near.at, u) : 0, high = Math.round(land.height(u));
-    this.select({ kind: 'spot', id: 'spot', x, z, far: true, title: near ? near.name : 'Bali', sub: [wet ? 'La côte' : land.regency(u), high > 40 ? `${high} m d’altitude` : ''].filter(Boolean).join(' · '), glyph: 'dot',
-      text: near && d > 300 ? `À ${metres(d)} ${of(near.name)}.` : 'Tout Bali est ouvert : choisis où aller.' });
+    this.select({ kind: 'spot', id: 'spot', x, z, far: true, title: near ? near.name : 'Bali', sub: [wet ? 'The coast' : land.regency(u), high > 40 ? `${high} m above the sea` : ''].filter(Boolean).join(' · '), glyph: 'dot',
+      text: near && d > 300 ? `${metres(d)} from ${near.name}.` : 'All of Bali is open: choose where to go.' });
   }
 
   /// What is drawn under a finger.
@@ -351,7 +350,7 @@ export class Atlas {
     $('atlas-list').innerHTML = GROUPS.filter(([kind]) => !this.hidden.has(kind)).map(([kind, title]) => {
       const all = (this.marks || []).filter(m => m.kind === kind).sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || (a.done ? 1 : 0) - (b.done ? 1 : 0) || (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || far(a) - far(b)), few = kind === 'ride' ? all.slice(0, 3) : kind === 'npc' ? all.slice(0, 8) : all;
       return few.length ? `<h3>${title}</h3>` + few.map(m => `<button data-i="${this.marks.indexOf(m)}" data-kind="${kind}"${m.on ? ' class="on"' : m.done ? ' class="done"' : ''}><i>${kind === 'quest' ? (m.done ? '✓' : m.on ? '!' : '?') : glyphSvg(signOf(m))}</i><span><b>${esc(m.title)}</b><small>${esc(m.hours || m.sub || '')}</small></span><em>${away(far(m))}</em></button>`).join('') : '';
-    }).join('') || '<p>Rien à montrer : rallume un filtre.</p>';
+    }).join('') || '<p>Nothing to show: switch a filter back on.</p>';
   }
 
   select(m) {
@@ -370,12 +369,12 @@ export class Atlas {
     $('atlas-card-sub').textContent = [m.sub, m.hours].filter(Boolean).join(' · ') + ' · ' + away(d);
     $('atlas-card-title').textContent = m.title;
     $('atlas-card-text').textContent = m.text;
-    $('atlas-card-reward').textContent = m.reward ? 'Récompense : ' + m.reward : '';
+    $('atlas-card-reward').textContent = m.reward ? 'Reward: ' + m.reward : '';
     $('atlas-card-reward').hidden = !m.reward;
     const go = $('atlas-go'), pinned = this.pin && this.pin.x === m.x && this.pin.z === m.z;
     go.disabled = m.kind === 'quest' && m.done;
     $('atlas-ride').hidden = !m.far || d < FAR || !this.isle;
-    go.textContent = m.kind === 'quest' ? (m.done ? 'Mission terminée' : m.on ? 'Continuer la mission' : m.paused ? 'Reprendre la mission' : 'Commencer la mission') : pinned ? 'Repère posé' : 'Poser un repère';
+    go.textContent = m.kind === 'quest' ? (m.done ? 'Mission finished' : m.on ? 'Continue the mission' : m.paused ? 'Resume the mission' : 'Start the mission') : pinned ? 'Marker set' : 'Set a marker';
     $('atlas-unpin').hidden = !this.pin;
     this.trip(m, d);
   }
@@ -385,7 +384,7 @@ export class Atlas {
     if (m.way) m = { ...m, x: m.way.x, z: m.way.z };
     const box = $('atlas-trip'), r = (d > 25 || m.way) && (m.way || !m.far || this.here(m)) && !(m.kind === 'quest' && m.done) ? this.story.city?.reach(m) : null, eco = this.story.bazaar.eco, how = (q, id, name) => (q ? `<button data-how="${id}"${q.fare > eco.balance ? ' disabled' : ''}><b>${name}</b><span>${rp(q.fare)} · ${lasting(q.time)}</span></button>` : '');
     box.hidden = !r;
-    box.innerHTML = r ? `<p>${m.way ? 'Jusqu’au panneau, à pied : ' + (r.foot ? `${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'aucun chemin par les rues') : r.foot ? `À pied : ${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'Aucun chemin à pied par les rues'}</p>${how(r.moto, 'moto', 'Moto')}${how(r.car, 'car', 'Voiture')}` : '';
+    box.innerHTML = r ? `<p>${m.way ? 'To the sign, on foot: ' + (r.foot ? `${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'no way by the streets') : r.foot ? `On foot: ${metres(r.foot.length)} · ${lasting(r.foot.time)}` : 'No way on foot by the streets'}</p>${how(r.moto, 'moto', 'Scooter')}${how(r.car, 'car', 'Car')}` : '';
   }
 
   /// Whether a place lies on the ground one is on, where the streets are known.
@@ -395,20 +394,20 @@ export class Atlas {
   take() {
     const m = this.picked, st = this.story; if (!m) return;
     this.show(false);
-    if (!st.idle) { st.toast('Termine d’abord ce que tu fais.', 2600); return; }
+    if (!st.idle) { st.toast('Finish what you’re doing first.', 2600); return; }
     const u = st.w.frame.from(m.x, m.z), town = st.w.island.townBy(u);
     this.pin = null;
-    st.travel(m.kind === 'town' ? { town: m.id } : town.d < 0 ? { town: town.id, at: u } : { at: u }, `En bemo vers ${m.title} · ${metres(Math.hypot(m.x - st.s.x, m.z - st.s.z))}`);
+    st.travel(m.kind === 'town' ? { town: m.id } : town.d < 0 ? { town: town.id, at: u } : { at: u }, `By bemo to ${m.title} · ${metres(Math.hypot(m.x - st.s.x, m.z - st.s.z))}`);
   }
 
   /// Calls a driver to go to the place picked.
   call(how) {
     const m = this.picked, s = this.story, no = m && s.city.hail.order({ x: (m.way || m).x, z: (m.way || m).z, title: m.way ? m.way.name : m.title, way: m.way }, how);
     if (!m) return;
-    if (no) { s.toast({ busy: 'Un pilote est déjà en route.', hands: 'Termine d’abord ce que tu fais.', poor: 'Il te manque de l’argent pour ça.' }[no] || 'Aucune rue assez près : rapproche-toi de la route.', 2600); return; }
+    if (no) { s.toast({ busy: 'A driver is already on the way.', hands: 'Finish what you’re doing first.', poor: 'You don’t have enough money for that.' }[no] || 'No street close enough: get nearer to the road.', 2600); return; }
     this.show(false);
     s.city.strip();
-    s.toast('Demande envoyée à Kaki Angin', 2200);
+    s.toast('Request sent to Kaki Angin', 2200);
   }
 
   /// Follows the mission picked, or pins the place picked, and gives the game back.
@@ -417,11 +416,11 @@ export class Atlas {
     if (!m) return;
     if (m.kind === 'quest') {
       if (m.done) return;
-      if (!m.on) { s.choose(m.id); s.toast('Mission : ' + m.title, 2600); }
+      if (!m.on) { s.choose(m.id); s.toast('Mission: ' + m.title, 2600); }
       this.pin = null;
     } else {
       this.pin = { x: m.x, z: m.z, title: m.title, kind: m.kind };
-      s.toast('Repère posé : ' + m.title, 2200);
+      s.toast('Marker set: ' + m.title, 2200);
     }
     this.show(false);
   }
@@ -429,7 +428,7 @@ export class Atlas {
   /// Drops the pin once one stands by it.
   step() {
     if (this.pin && Math.hypot(this.pin.x - this.story.s.x, this.pin.z - this.story.s.z) < ARRIVED) {
-      this.story.toast('Tu y es : ' + this.pin.title, 2200);
+      this.story.toast('You’re there: ' + this.pin.title, 2200);
       this.pin = null;
     }
   }

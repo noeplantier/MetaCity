@@ -95,7 +95,7 @@ export class Quarters {
   /// The road out one stands by: near enough to its sign.
   here() { const { x, z } = this.story.s; return this.ways.find(w => Math.hypot(w.x - x, w.z - z) < w.r) || null; }
   /// The same as somewhere a driver may take one.
-  aim(w) { return { id: 'way:' + w.to, x: w.x, z: w.z, title: w.name, way: w, note: `${metres(w.km * 1000)} par ${w.by}` }; }
+  aim(w) { return { id: 'way:' + w.to, x: w.x, z: w.z, title: w.name, way: w, note: `${metres(w.km * 1000)} by ${w.by}` }; }
   aims() { return this.ways.map(w => this.aim(w)); }
 
   /// Whether one's own scooter stands in this quarter: where one bought it, or where one last left it.
@@ -106,23 +106,23 @@ export class Quarters {
   /// On foot: a driver, for one does not walk that far.
   offer() {
     const w = !this.city.hail.trip && this.here();
-    return w ? { id: 'way', d: Math.hypot(w.x - this.story.s.x, w.z - this.story.s.z), label: `Aller à ${w.name}`, way: w } : null;
+    return w ? { id: 'way', d: Math.hypot(w.x - this.story.s.x, w.z - this.story.s.z), label: `Go to ${w.name}`, way: w } : null;
   }
   begin(w) { this.city.phone('go'); if (this.city.drawer.page?.id === 'phone') { this.city.tap(this.city.drawer.page, 'aim', 'way:' + w.to); this.city.drawer.reveal(); } }
 
   /// On a vehicle with wheels: what the button says there.
-  verb() { const v = this.story.drive?.riding, w = v && !TYPES[v.m.type].boat && this.here(); return w ? `Vers ${w.name}` : null; }
+  verb() { const v = this.story.drive?.riding, w = v && !TYPES[v.m.type].boat && this.here(); return w ? `To ${w.name}` : null; }
 
   /// One is asked before taking the big road.
   ask(w = this.here()) {
     const st = this.story, { m } = st.drive.riding, k = TYPES[m.type], pump = st.drive.pump(k);
     Object.assign(m, { v: 0, u: 0 });
     st.keys.clear();
-    const drunk = st.drunk.b >= WARN, dry = k.tank && m.fuel < SPARE, text = drunk ? 'Tu as trop bu pour la grande route. Laisse le véhicule ici : un pilote t’y emmène.' : dry ? `Le réservoir est presque vide. ${pump?.out || 'Fais le plein avant de partir.'}` : `${metres(w.km * 1000)} par ${w.by}. Compte ${lasting(w.km * 1000 / PACE[m.type])}. ${m.type === 'bike' ? 'À vélo, on roule sur le bas-côté et on boit avant de partir.' : 'On roule à gauche.'}`;
-    st.render({ name: `Vers ${w.name}`, role: 'La route', till: true }, { text, clear: true, choices: [
-      ...(drunk || dry ? [] : [{ label: `Rouler jusqu’à ${w.name}`, go: () => { this.leave(w); return null; } }]),
-      { label: 'Descendre ici', go: () => { st.drive.leave(); return null; } },
-      { label: 'Rester par ici', go: () => null }] });
+    const drunk = st.drunk.b >= WARN, dry = k.tank && m.fuel < SPARE, text = drunk ? 'You’ve had too much to drink for the main road. Leave the vehicle here: a driver will take you.' : dry ? `The tank is almost empty. ${pump?.out || 'Fill up before you leave.'}` : `${metres(w.km * 1000)} by ${w.by}. Allow ${lasting(w.km * 1000 / PACE[m.type])}. ${m.type === 'bike' ? 'On a bicycle, keep to the shoulder and drink before you leave.' : 'Keep left.'}`;
+    st.render({ name: `To ${w.name}`, role: 'The road', till: true }, { text, clear: true, choices: [
+      ...(drunk || dry ? [] : [{ label: `Drive to ${w.name}`, go: () => { this.leave(w); return null; } }]),
+      { label: 'Get off here', go: () => { st.drive.leave(); return null; } },
+      { label: 'Stay around here', go: () => null }] });
   }
 
   // ------------------------------------------------------------------------------ on the way
@@ -136,7 +136,7 @@ export class Quarters {
     st.bazaar.wait(w.km * 1000 / PACE[type], true);
     const with_ = v && { id: v.id, type, look: v.m.look, accent: v.accent, home: v.home, fuel: Math.round(Math.max(TYPES[type].tank ? 0.2 : 0, v.m.fuel - w.km * (THIRST[type] || 0)) * 100) / 100 };
     const kept = v && { id: v.id, in: this.city.s.moto?.in };
-    st.travel({ town: w.to }, `En route vers ${w.name} · ${metres(w.km * 1000)}`, {
+    st.travel({ town: w.to }, `On the way to ${w.name} · ${metres(w.km * 1000)}`, {
       pack: () => {
         if (v?.id === 'mine') this.city.s.moto.in = w.to;
         if (v) st.drive.send(v);
@@ -148,5 +148,5 @@ export class Quarters {
   }
 
   /// The first words where one arrives.
-  hello(came) { if (came && typeof came.from === 'string' && Number.isFinite(came.km)) this.story.toast(`${this.story.town.name} · ${metres(came.km * 1000)} depuis ${came.from}`, 4200); }
+  hello(came) { if (came && typeof came.from === 'string' && Number.isFinite(came.km)) this.story.toast(`${this.story.town.name} · ${metres(came.km * 1000)} from ${came.from}`, 4200); }
 }

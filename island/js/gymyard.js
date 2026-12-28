@@ -34,7 +34,7 @@ export function gymAt({ x: gx, z: gz, yaw, haunt, keeper }) {
     canopy: { ...roof, yaw, hw: 7.9, hd: 2.7, y: 2.75, top: 0.7 },
     /// Where its people are: at the desk, on the machines, on the mats, or watching a set.
     spots: [
-      { haunt, acts: ['sell', 'phone', 'drink'], ...spot(-6.1, -3.35, FRONT), fixed: true, who: [keeper], me: 'Je tiens l’accueil', they: 'tient l’accueil' },
+      { haunt, acts: ['sell', 'phone', 'drink'], ...spot(-6.1, -3.35, FRONT), fixed: true, who: [keeper], me: 'I run the front desk', they: 'runs the front desk' },
       train('run1', ['tread']), train('run2', ['tread']), train('pull', ['pulldown'], { seat: 0.53 }), train('legs', ['legs'], { seat: 0.56 }),
       train('bench1', ['bench'], { seat: 0.565 }), train('bench2', ['bench'], { seat: 0.565 }), train('dead', ['deadlift']), train('bells1', ['curl']), train('bells2', ['curl']),
       train('mat2', ['crunch'], { seat: 0.135 }), train('mat3', ['stretch'], { gear: 'mat3' }),

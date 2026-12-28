@@ -6,9 +6,10 @@
 import { COMMON, RICELIB, SKY_VS } from './renderer.js';
 import { MAP, mapBox, roadMap, stations, decode } from './roads.js';
 import { KINDS } from './traffic.js';
+import { ahead } from './priority.js';
 import { FAR_STEP } from './coast.js';
 
-const SCOOTER = KINDS.indexOf('scooter');
+const SCOOTER = KINDS.indexOf('scooter'), DRIFT = 0.55;         // DRIFT: metres a second a vehicle moves over at most
 
 const SIZE = MAP;
 export const LAND = 20, FAR_OUT = 235;                 // the sea's distance is written from 20 m inland to 235 m out, a metre a step
@@ -299,6 +300,14 @@ export class Field {
       const s = Math.sign(want) || 1, wide = item.kind === SCOOTER ? 0.5 : 1.1;
       for (let k = 0; k < 6 && this.solid(x + nx * (want + s * wide), z + nz * (want + s * wide)) && !this.solid(x + nx * (want - s * wide), z + nz * (want - s * wide)); k++) want -= s * 0.4;
     }
+    item.pinch = false;
+    if (!afoot && this.solid && item.minded && item.cruise) {       // and where one stands further on: it moves over in time, and slows down for it
+      const wide = item.kind === SCOOTER ? 0.75 : 1.25;
+      for (const far of [4, 8, 12, 16]) {
+        const p = ahead(item, far, 0); if (!p) break; const free = o => !this.solid(p.x - p.hz * o, p.z + p.hx * o), s = Math.sign(want) || 1; if (free(want + s * wide) && free(want)) continue;
+        for (let k = 1; k <= 8; k++) if (free(want - s * (k * 0.35 - wide)) && free(want - s * k * 0.35)) { want -= s * k * 0.35; item.pinch = true; break; }
+      }
+    }
     item.wanted = want;
     return this.aside(item, want, afoot);
   };
@@ -313,8 +322,8 @@ export class Field {
   }
 
   aside(item, want, afoot) {
-    const most = afoot ? 0.02 : 0.05;
-    return item.aside = item.aside === undefined ? want : item.aside + Math.max(-most, Math.min(most, want - item.aside));
+    const dt = Math.max(0, Math.min(0.1, (item.clock ?? 0) - (item.kept_at ?? 0))) || (item.clock === undefined ? 1 / 60 : 0), most = (afoot ? 1 : item.pinch ? DRIFT * 2 : DRIFT) * dt; item.kept_at = item.clock;
+    return item.aside = item.aside === undefined ? want : item.aside + Math.max(-most, Math.min(most, (want - item.aside) * (1 - Math.exp(-dt * (item.pinch ? 5 : 2.2)))));
   }
 
   /// Can something grow in the square from (x, z), `side` metres wide?

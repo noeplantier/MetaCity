@@ -32,34 +32,34 @@ export class Jobs {
     const job = this.list()[k], st = this.story;
     if (!job || this.now) return false;
     this.now = { ...job, taken: 0 };
-    st.toast(`${job.what} : à prendre, ${job.a.title}.`, 3400);
+    st.toast(`${job.what}: to pick up, ${job.a.title}.`, 3400);
     st.w.redraw();
     return true;
   }
 
-  drop() { this.now = null; this.story.toast('Course rendue. Une autre fois.', 2200); this.story.w.redraw(); }
+  drop() { this.now = null; this.story.toast('Errand handed back. Another time.', 2200); this.story.w.redraw(); }
 
   /// Where to go next.
-  goal() { const j = this.now; return j ? { ...(j.taken ? j.b : j.a), title: j.taken ? `Remettre : ${j.b.title}` : `Prendre : ${j.a.title}` } : null; }
+  goal() { const j = this.now; return j ? { ...(j.taken ? j.b : j.a), title: j.taken ? `Hand over: ${j.b.title}` : `Pick up: ${j.a.title}` } : null; }
   /// Seconds left for the bonus.
   left() { const j = this.now; return j?.taken ? Math.max(0, j.limit - (this.story.now - j.taken) / 1000) : null; }
 
   offer() {
     const g = this.goal(), { x, z } = this.story.s;
-    return g && Math.hypot(g.x - x, g.z - z) < NEAR ? { id: 'job', d: 0.4, label: this.now.taken ? `Remettre le colis à ${this.now.taker}` : 'Prendre le colis' } : null;
+    return g && Math.hypot(g.x - x, g.z - z) < NEAR ? { id: 'job', d: 0.4, label: this.now.taken ? `Hand the parcel to ${this.now.taker}` : 'Take the parcel' } : null;
   }
 
   begin() {
     const j = this.now, st = this.story;
     st.act('hand', 'parcel', { gives: !!j.taken });
-    if (!j.taken) { j.taken = st.now; st.toast(`${j.giver} te confie : ${j.what[0].toLowerCase() + j.what.slice(1)}. Prime si tu arrives en ${lasting(j.limit)}.`, 4200); st.w.redraw(); return; }
+    if (!j.taken) { j.taken = st.now; st.toast(`${j.giver} trusts you with: ${j.what[0].toLowerCase() + j.what.slice(1)}. A bonus if you get there within ${lasting(j.limit)}.`, 4200); st.w.redraw(); return; }
     const quick = this.left() > 0, sum = j.pay + (quick ? j.bonus : 0);
-    st.bazaar.eco.receive(sum, j.taker, 'work', `Livraison : ${j.what.toLowerCase()}`);
+    st.bazaar.eco.receive(sum, j.taker, 'work', `Delivery: ${j.what.toLowerCase()}`);
     this.city.s.jobs++;
     this.now = null;
     st.sound.play?.('coin');
     st.bazaar.after();
-    st.bazaar.deed('help', 'job' + this.city.s.jobs, `+${rp(sum)}${quick ? ', prime comprise' : ''}`) || st.toast(`+${rp(sum)}${quick ? ', prime comprise' : ''}`, 3400);
+    st.bazaar.deed('help', 'job' + this.city.s.jobs, `+${rp(sum)}${quick ? ', bonus included' : ''}`) || st.toast(`+${rp(sum)}${quick ? ', bonus included' : ''}`, 3400);
     st.w.redraw();
   }
 

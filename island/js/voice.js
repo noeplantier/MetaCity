@@ -6,24 +6,24 @@
 export const VOICE_KEY = 'mc-story-voice';
 const LONGEST = 12000;                                      // ms the microphone stays open at most
 export const TROUBLE = {
-  'not-allowed': 'Le micro est bloqué pour ce site. Tu peux l’autoriser dans les réglages du navigateur, ou écrire.',
-  'service-not-allowed': 'Le navigateur refuse la reconnaissance vocale ici. Écris plutôt.',
-  'audio-capture': 'Aucun micro trouvé. Écris plutôt.',
-  'no-speech': 'Je n’ai rien entendu. Réessaie, ou écris.',
-  network: 'La reconnaissance vocale a besoin du réseau et ne répond pas. Écris plutôt.',
-  'language-not-supported': 'Le français n’est pas disponible pour la voix ici. Écris plutôt.',
+  'not-allowed': 'The microphone is blocked for this site. You can allow it in the browser’s settings, or type.',
+  'service-not-allowed': 'The browser refuses speech recognition here. Type instead.',
+  'audio-capture': 'No microphone found. Type instead.',
+  'no-speech': 'I didn’t hear anything. Try again, or type.',
+  network: 'Speech recognition needs the network and isn’t answering. Type instead.',
+  'language-not-supported': 'English isn’t available for voice here. Type instead.',
 };
 /// What the visitor agrees to, for each way the sound may go.
 export const TERMS = {
-  local: { text: 'Le micro s’ouvre pour une phrase, puis se ferme. Ta voix est transcrite sur cet appareil : rien n’est enregistré, rien n’est envoyé.', yes: 'Utiliser le micro' },
-  service: { text: 'Le micro s’ouvre pour une phrase, puis se ferme. MetaCity n’enregistre rien, mais ton navigateur peut envoyer le son au service de son éditeur pour le transcrire.', yes: 'D’accord, utiliser le micro' },
-  pack: { text: 'Ton navigateur sait transcrire le français sans rien envoyer, une fois la langue présente sur l’appareil. S’il lui manque, il la télécharge.', yes: 'Préparer le français ici' },
+  local: { text: 'The microphone opens for one sentence, then closes. Your voice is transcribed on this device: nothing is recorded, nothing is sent.', yes: 'Use the microphone' },
+  service: { text: 'The microphone opens for one sentence, then closes. MetaCity records nothing, but your browser may send the sound to its maker’s service to transcribe it.', yes: 'All right, use the microphone' },
+  pack: { text: 'Your browser can transcribe English without sending anything, once the language is on the device. If it’s missing, it downloads it.', yes: 'Prepare English here' },
 };
 
 export class Voice {
   /// `scope`: where the browser keeps its recognition; `store`: get and set, for the visitor's answer; `inApp`: inside the
   /// iPhone app, whose web view has none that works.
-  constructor({ scope = globalThis, store = null, inApp = false, lang = 'fr-FR' } = {}) {
+  constructor({ scope = globalThis, store = null, inApp = false, lang = 'en-US' } = {}) {
     this.Api = inApp || scope.isSecureContext === false ? null : scope.SpeechRecognition || scope.webkitSpeechRecognition || null;
     this.store = store; this.lang = lang; this.now = null;
   }
@@ -56,7 +56,7 @@ export class Voice {
     if (way === 'local' && 'processLocally' in ear) ear.processLocally = true;
     const close = () => { if (one.over) return; one.over = true; clearTimeout(one.timer); if (this.now === one) this.now = null; if (one.quiet) { on.end?.(); return; } if (one.text) on.done?.(one.text); else if (!one.failed) on.fail?.(TROUBLE['no-speech']); on.end?.(); };
     ear.onresult = event => { one.text = Array.from(event.results, r => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim(); on.part?.(one.text); if (event.results[event.results.length - 1].isFinal) ear.stop(); };
-    ear.onerror = event => { if (event.error === 'aborted') return; one.failed = true; one.text = ''; on.fail?.(TROUBLE[event.error] || 'La voix ne passe pas. Écris plutôt.'); };
+    ear.onerror = event => { if (event.error === 'aborted') return; one.failed = true; one.text = ''; on.fail?.(TROUBLE[event.error] || 'Your voice isn’t getting through. Type instead.'); };
     ear.onend = close;
     one.timer = setTimeout(() => ear.stop(), LONGEST);
     try { ear.start(); } catch { one.failed = true; on.fail?.(TROUBLE['service-not-allowed']); close(); return false; }

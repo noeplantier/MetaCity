@@ -14,6 +14,7 @@ import { shapeOf, vitals } from './vitals.js';
 import { Play, habits, KEEP_OPEN } from './activities.js';
 import { Fauna, Soundscape, drawAnimal, beasts, garden, plants, SOLID_ANIMALS } from './animals.js';
 import { Kennel } from './kennel.js';
+import { MACAQUES } from './macaques.js';
 import { Atlas } from './atlas.js';
 import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
@@ -40,6 +41,7 @@ import { Obstacles } from './obstacles.js';
 import { Engaged, Watchdog } from './engage.js';
 import { Pickup } from './pickup.js';
 import { Roam, STEP, reachOf } from './roam.js';
+import { Bodies, CORE } from './bodies.js';
 import { Brink } from './brink.js';
 import { Surfers } from './surfers.js';
 
@@ -57,10 +59,10 @@ const CORAL = '#ff7f61', SAND = '#f3e6c8', LEAF = '#6fcf8b', SAFFRON = '#e8a21f'
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
 const MOOD_KEY = 'mc-story-mood';
-const MOODS = { day: 'jour', golden: 'doré', evening: 'soir' }, FROM_DAWN = { golden: 'aube', day: 'jour', evening: 'soir' };      // a town that looks east begins with the dawn
+const MOODS = { day: 'jour', golden: 'golden', evening: 'soir' }, FROM_DAWN = { golden: 'aube', day: 'jour', evening: 'soir' };      // a town that looks east begins with the dawn
 /// The flat drawing that stands in for a model of the scenery that could not be loaded.
 const ICONS = { candi_bentar: 'offering', meru: 'offering', tedung: 'banner', penjor: 'banner', lantern_post: 'banner', string_lights: 'banner', stall: 'basket', jukung: 'jukung' };
-const TILL = { name: 'Distributeur', role: 'Argent du jeu', x: 0, z: 0, till: true };
+const TILL = { name: 'Cash machine', role: 'Game money', x: 0, z: 0, till: true };
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const turnTo = (from, to, k) => from + (((to - from + Math.PI) % TAU + TAU) % TAU - Math.PI) * clamp(k, 0, 1);
 
@@ -166,6 +168,8 @@ export class Story {
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
     this.accident = new Accident(this);                   // what happens when something on wheels and they meet
+    this.bodies = new Bodies(this);                       // nobody walks through anybody
+    if (new URLSearchParams(globalThis.location?.search || '').has('debug')) import('./overlay.js').then(({ Overlay }) => { this.overlay = new Overlay(this); });       // what one runs into, drawn
     this.manners = new Manners(this);                     // how those one does not know take what one does
     this.city = new City(this);                           // the wallet, the shops, the warung's tables, the rides, the errands
     this.engaged = new Engaged();                         // the one thing one is in the middle of
@@ -283,7 +287,7 @@ export class Story {
   move(next, from = null) {
     const { cam } = this, was = this.town.id;
     for (const k of ['town', 'quests', 'coast', 'reach', 'inland', 'obstacles', 'crowd', 'gone', 'fauna', 'play', 'stage', 'lives', 'yard', 'streetlife', 'promenade', 'surfers', 'inModel']) this[k] = next[k];
-    this.fauna.story = this.fauna.dogs.story = this.play.story = this;
+    this.fauna.story = this.fauna.dogs.story = this.fauna.apes.story = this.play.story = this;
     if (!from || from.other) this.take(this.load());
     if (from) {
       const { fleet } = this.s, mine = from.fleet;
@@ -341,7 +345,7 @@ export class Story {
     } catch (error) { console.warn('travel', error); }
     this.away = null; done(ok);
     this.drunk.faded(false);
-    if (!ok) this.toast('Pas de réseau pour y aller. Réessaie dans un moment.', 3600);
+    if (!ok) this.toast('No signal to get there. Try again in a moment.', 3600);
     return ok;
   }
 
@@ -480,7 +484,7 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset(); this.manners.reset(); this.accident.reset();
+    this.watch.reset(); this.together.reset(); this.manners.reset(); this.accident.reset(); this.bodies.reset();
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
@@ -515,7 +519,7 @@ export class Story {
       else if (event.code === 'KeyP') this.picture();
       else if (event.code === 'KeyI') this.bazaar.show(!this.bazaar.open);
       else if (event.code === 'KeyV') this.toggleEyes();
-      else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Son coupé' : 'Son activé', 1600); }
+      else if (event.code === 'KeyM') { this.sound.mute(!this.sound.muted); this.w.store.set(MUTE_KEY, this.sound.muted ? '1' : '0'); this.toast(this.sound.muted ? 'Sound off' : 'Sound on', 1600); }
       else if (/^(Digit|Numpad)[1-9]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
     });
@@ -537,16 +541,16 @@ export class Story {
     $('story-shutter').onclick = () => this.picture();
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && this.tookScreen) { this.tookScreen = false; this.immerse(false); } });
     $('sticks').hidden = false;                           // the left thumbstick walks; the right one is drone-only
-    $('stick-left').setAttribute('aria-label', 'Marcher');
+    $('stick-left').setAttribute('aria-label', 'Walk');
   }
 
   confirmReset() {
     const button = $('story-reset'), label = button.querySelector('span');
-    const calm = () => { delete button.dataset.sure; button.classList.remove('sure'); label.textContent = 'Recommencer'; };
+    const calm = () => { delete button.dataset.sure; button.classList.remove('sure'); label.textContent = 'Start over'; };
     if (button.dataset.sure) { calm(); this.reset(); return; }
     button.dataset.sure = '1';
     button.classList.add('sure');
-    label.textContent = 'Sûr ?';
+    label.textContent = 'Sure?';
     setTimeout(calm, 3000);
   }
 
@@ -561,7 +565,7 @@ export class Story {
     const root = document.documentElement;
     if (on) {
       root.requestFullscreen?.()?.then(() => { this.tookScreen = true; }).catch(() => {});       // where the browser can
-      this.toast('Plein écran : la pastille MetaCity rend l’interface', 2600);
+      this.toast('Full screen: the MetaCity button brings the interface back', 2600);
     } else if (this.tookScreen) {
       this.tookScreen = false;
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -579,7 +583,7 @@ export class Story {
     this.mood = this.nextMood;
     this.w.store.set(MOOD_KEY, this.mood);
     this.paintSky();
-    this.toast('Ambiance : ' + this.moods[this.mood], 1600);
+    this.toast('Mood: ' + this.moods[this.mood], 1600);
   }
 
   /// A picture of what is on screen, without the interface. It never leaves the device unless the visitor shares it.
@@ -601,7 +605,7 @@ export class Story {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      this.toast('Photo enregistrée', 2200);
+      this.toast('Photo saved', 2200);
     }, 'image/png');
   }
 
@@ -611,7 +615,7 @@ export class Story {
   paintSky() {
     const want = this.mood || (this.golden ? 'golden' : 'day'), button = $('story-mood');
     button.dataset.mood = want;
-    button.setAttribute('aria-label', 'Ambiance : ' + this.moods[want]);
+    button.setAttribute('aria-label', 'Mood: ' + this.moods[want]);
     button.querySelector('small').textContent = this.moods[want];
     $('story').classList.toggle('evening', want === 'evening');
     if (want !== this.sky) { this.sky = want; this.w.ambiance(want); }
@@ -830,9 +834,9 @@ export class Story {
   }
 
   /// Whether one gets to (x, z) from a step away (`from`: where one is): nothing, nobody in the way.
-  free(x, z, from = this.s, room = 0.9) {
+  free(x, z, from = this.s, room = CORE) {
     const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < room && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
-    return this.roam.passes(x, z, from) && !this.crowd.some(near) && !this.pickup?.bump(x, z, ox, oz) && !this.stage?.crowds(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
+    return this.roam.passes(x, z, from) && !(this.bodies?.list.length ? this.bodies.blocks(x, z, ox, oz) : this.crowd.some(near)) && !this.pickup?.bump(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -847,7 +851,8 @@ export class Story {
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1) * (1 - 0.34 * (this.together?.close || 0));
     // a roof hangs over the edge of many a street: the camera goes down under it, gently, and comes up again after it
-    let low = 1; if (w.eaves && sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = w.eaves(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
+    const wild = this.stage?.wild, roofs = (ax, az) => Math.min(w.eaves?.(ax, az) ?? Infinity, wild ? wild.under(ax, az) : Infinity);        // and under the leaves of a tree, which stay whole
+    let low = 1; if (sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = roofs(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
     const far = !this.ducked || Math.hypot(x - this.ducked.x, z - this.ducked.z) > 3, k = far ? low : this.ducked.k + clamp(low - this.ducked.k, -0.05, 0.025);
     this.ducked = { k, x, z }; sp *= k;
     // never behind a house or a gate, nor inside anything; what hides only part of them, a trunk or a post, may stand between
@@ -889,8 +894,8 @@ export class Story {
     this.eyes = !this.eyes;
     if (this.eyes) this.heading = this.cam.yaw; else this.cam.pitch = Math.max(this.cam.pitch, 0.06);
     const button = $('story-eye');
-    if (button) { button.setAttribute('aria-pressed', String(this.eyes)); button.title = this.eyes ? 'Vue de derrière (V)' : 'Vue à hauteur d’yeux (V)'; }
-    this.toast(this.eyes ? 'À hauteur d’yeux' : 'Vue de derrière', 1400);
+    if (button) { button.setAttribute('aria-pressed', String(this.eyes)); button.title = this.eyes ? 'View from behind (V)' : 'Eye-level view (V)'; }
+    this.toast(this.eyes ? 'Eye level' : 'View from behind', 1400);
     this.w.redraw();
   }
 
@@ -990,7 +995,7 @@ export class Story {
     this.s.step = this.s.paused?.[this.s.quest] || 0;
     if (this.s.paused) delete this.s.paused[this.s.quest];
     this.ui();
-    this.toast(`${q.title} · terminée — ${gains.join(' · ')} — ${q.reward}`, 6500);
+    this.toast(`${q.title} · finished — ${gains.join(' · ')} — ${q.reward}`, 6500);
     const choices = q.choice.options.map(o => ({ label: o.label, reply: o.reply, harmony: o.harmony }));
     this.render(giver, { text: q.thanks + ' ' + q.choice.ask, choices }, d2(giver, this.s) > REACH * 2.6);
   }
@@ -1005,7 +1010,7 @@ export class Story {
     }
     const button = $('story-act'), riding = this.drive?.riding;
     if (riding) {                                          // on a vehicle the button only gets one off
-      const word = this.city.quarters.verb() || 'Descendre';          // or, by the sign of the big road, takes one further
+      const word = this.city.quarters.verb() || 'Get off';          // or, by the sign of the big road, takes one further
       if (this.near !== riding || this.verb !== word) { this.near = riding; this.verb = word; this.shot = false; this.ride = null; button.querySelector('span').textContent = word; }
       button.hidden = !!this.drive.moment || !!this.talking && !this.remote || this.city.held;
       return;
@@ -1051,12 +1056,12 @@ export class Story {
     if (this.play.now) { button.hidden = !verb; button.querySelector('span').textContent = verb || ''; return; }
     if (spot) { button.hidden = false; button.querySelector('span').textContent = spot.label; return; }
     if (deed) { button.hidden = false; button.querySelector('span').textContent = this.play.label(deed); return; }
-    if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = ride.fee ? `Louer ${ride.the} · ${rp(ride.fee)}` : 'Prendre ' + ride.the; return; }
+    if (ride && !this.talking) { button.hidden = false; button.querySelector('span').textContent = ride.fee ? `Rent ${ride.the} · ${rp(ride.fee)}` : 'Take ' + ride.the; return; }
     button.hidden = !best && !shot && !till && !other;
     if (other) button.querySelector('span').textContent = this.folk.label(other);
-    if (till) button.querySelector('span').textContent = 'Retirer de l’argent';
-    if (shot) button.querySelector('span').textContent = 'Prendre la photo';
-    else if (best) button.querySelector('span').textContent = 'Parler à ' + best.name;
+    if (till) button.querySelector('span').textContent = 'Take out money';
+    if (shot) button.querySelector('span').textContent = 'Take the photo';
+    else if (best) button.querySelector('span').textContent = 'Talk to ' + best.name;
   }
 
   interact() {
@@ -1084,7 +1089,7 @@ export class Story {
 
   /// A word with a neighbour.
   interactWith(n) {
-    if (n.life?.carries && n.life.brings) { n.life.say('Une seconde, j’ai les mains pleines.', this.now); return; }       // they are bringing somebody their plate
+    if (n.life?.carries && n.life.brings) { n.life.say('One second, my hands are full.', this.now); return; }       // they are bringing somebody their plate
     this.waveUntil = this.now + 1400;
     const c = this.folk.scene(n), d = this.dialogue(n, c);
     this.folk.meet(c);
@@ -1128,7 +1133,7 @@ export class Story {
   engage(npc, t) {
     const rode = !!this.drive?.riding;
     this.engaged.begin({ kind: 'talk', key: npc, again: 0, reach: REACH * 2.6, barred: () => !rode && !!this.drive?.riding, other: () => (rode && this.drive?.riding ? this.s : npc.folk ? this.folk.stands(npc.folk) : this.crowd.includes(npc) ? npc : null),
-      undone: why => { if (this.talking !== npc) return; if (why === 'silence') { const by = npc.life || npc.folk?.live; this.close(); by?.say?.('Bon, je te laisse. Sampai nanti !', this.now); } else if (why !== 'other') this.close(); } }, t);
+      undone: why => { if (this.talking !== npc) return; if (why === 'silence') { const by = npc.life || npc.folk?.live; this.close(); by?.say?.('Well, I’ll leave you to it. Sampai nanti!', this.now); } else if (why !== 'other') this.close(); } }, t);
   }
 
   /// The visitor's turn: their hands move, then the other answers.
@@ -1185,7 +1190,7 @@ export class Story {
 
   ui() {
     const q = this.quest(), st = q && q.steps[this.s.step];
-    this.board.tell(q ? q.title : 'Balade libre', st ? st.text : !this.town.quests.length ? this.beyond() : `${this.town.quests.length === 3 ? 'Les trois' : 'Toutes les'} histoires sont racontées. Flâne, salue, respire.`);
+    this.board.tell(q ? q.title : 'Free roam', st ? st.text : !this.town.quests.length ? this.beyond() : `${this.town.quests.length === 3 ? 'All three' : 'All the'} stories have been told. Wander, say hello, breathe.`);
     const golden = !!st?.golden || (this.air || this.town.ambiance.light) === 'golden';
     this.golden = golden;
     this.paintSky();
@@ -1205,7 +1210,7 @@ export class Story {
   /// Out in the country: the town nearest by, where stories wait.
   beyond() {
     const { island, frame } = this.w, near = island?.townBy(frame.from(this.s.x, this.s.z)), town = near && island.towns.find(t => t.id === near.id);
-    return town ? `Tout Bali est ouvert. Des histoires t’attendent à ${town.name}.` : 'Tout Bali est ouvert. Flâne, salue, respire.';
+    return town ? `All of Bali is open. Stories are waiting for you in ${town.name}.` : 'All of Bali is open. Wander, say hello, breathe.';
   }
 
   // ------------------------------------------------------------------------------ painting
@@ -1239,6 +1244,7 @@ export class Story {
     const errand = this.city.jobs.goal(), cab = this.city.hail.trip?.state === 'here' && this.city.hail.trip.m;
     if (errand) this.drawMarker(ctx, view, errand, SAFFRON);
     if (cab) this.drawMarker(ctx, view, cab, SAFFRON);
+    this.overlay?.paint(ctx, view);
     if (this.taking) { this.taking = false; this.develop(layer); }
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.small.draw(target); }
@@ -1367,10 +1373,13 @@ export class Story {
     others.push(...this.city.actors());
     this.kennel ||= new Kennel(this.w);
     this.kennel.frame(this.now, this.fauna.pack, this.pose.eye);
-    this.crew.kennel = this.kennel;
+    this.troop ||= new Kennel(this.w, MACAQUES);
+    this.troop.frame(this.now, this.fauna.apes.pack, this.pose.eye);
+    this.crew.kennels = [this.kennel, this.troop];
     this.crew.water = this.drive?.riding || this.city.aboard ? null : this.roam.wake(LIGHT[this.sky] ?? 1);
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
+    this.bodies.step(since, [...actors, ...extras, ...others], this.fauna.list);
     this.crew.frame(this.now, [...actors, ...extras, ...others], this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
@@ -1408,6 +1417,7 @@ export class Story {
       out.push({ x: foot.x, y: foot.y, h, q: foot.q, tone, front, side, t, detail: l < NEAR && h > 50, ...extra });
     };
     for (const p of this.actors()) {
+      if (p.npc) { const [ox, oz] = this.bodies.shift(p.npc.id); p.x += ox; p.z += oz; }
       if (p.npc && this.w.occluded(eye, p.x, this.w.ground(p.x, p.z) + 1.4, p.z)) continue;
       place(p.x, p.z, p.heading, p.npc ? p.npc.tone : this.playerTone, { npc: p.npc, state: p.state, phase: p.phase, t: p.t, solid: this.inModel.has(p.npc || 'player') });
     }
@@ -1455,7 +1465,7 @@ export class Story {
     }
     if (this.talking) return;
     const full = taken.filter(r => !r.name || r.sought);   // the HUD and the one to find; and the second bubble steps aside for the first
-    for (const v of [...[this.accident.voice()].filter(Boolean), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
+    for (const v of [...[this.accident.voice(), this.bodies.voice()].filter(Boolean), ...this.together.voices(), ...this.city.voices(), ...this.manners.voices(), ...(this.lives?.voices() || [])].slice(0, 2)) { const at = place(v.x, v.z); if (at) full.push(bubble(ctx, v.text, at.x, at.y - 24, view.w, full)); }
   }
 
   drawProp(ctx, view, target) {

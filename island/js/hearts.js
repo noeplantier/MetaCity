@@ -16,14 +16,14 @@ export function feels({ id, soul, regard = 0, old = false, prays = false }) {
 }
 
 const SAYS = {
-  apart: ['C’est gentil, mais non. On parle d’autre chose ?', 'Ha ! Garde ça pour quelqu’un d’autre. Un café, plutôt ?', 'Non, merci. Et ce n’est pas une question d’insister.'],
-  taken: ['C’est gentil, mais il y a déjà quelqu’un dans ma vie.', 'Tu tombes mal : je suis en couple. Mais merci, ça fait plaisir.', 'Mon cœur est pris. Le reste de ma journée, non : on peut discuter.'],
-  never: ['Ça me touche, mais non. Sans rancune ?', 'Non, je ne crois pas. Mais tu as du courage.', 'Je préfère qu’on reste amis, d’accord ?'],
-  later: ['On se connaît à peine ! Commence par me dire comment tu t’appelles.', 'Doucement… Ici, on prend d’abord un café, puis on verra.', 'Peut-être. Reviens me parler demain, et après-demain.'],
-  yes: ['Ah… Tu me fais rougir. Continue.', 'J’attendais que tu le dises, figure-toi.', 'Toi, tu sais parler aux gens. Tu fais quoi, là, tout de suite ?', 'Tu me plais bien aussi.'],
-  again: ['Je t’ai dit non. On s’arrête là.', 'Non, c’est non. Bonne journée.'],
-  soft: ['J’ai dit doucement ! Parle-moi d’autre chose.', 'Pas si vite. Raconte-moi plutôt ta journée.'],
-  drink: ['Un jus de coco, alors. C’est toi qui portes les verres.', 'Un kopi, volontiers. Je te raconte tout.'],
+  apart: ['That’s kind, but no. Shall we talk about something else?', 'Ha! Keep that one for somebody else. Coffee instead?', 'No, thank you. And it’s not a matter of insisting.'],
+  taken: ['That’s kind, but there’s already someone in my life.', 'Bad timing: I’m with someone. But thank you, that’s nice to hear.', 'My heart is taken. The rest of my day isn’t: we can talk.'],
+  never: ['I’m touched, but no. No hard feelings?', 'No, I don’t think so. But that took courage.', 'I’d rather we stayed friends, all right?'],
+  later: ['We hardly know each other! Start by telling me your name.', 'Slowly… Here we have a coffee first, then we’ll see.', 'Maybe. Come and talk to me tomorrow, and the day after.'],
+  yes: ['Oh… You’re making me blush. Go on.', 'I was waiting for you to say it, you know.', 'You do know how to talk to people. What are you doing, right now?', 'I like you too.'],
+  again: ['I told you no. Let’s stop there.', 'No means no. Have a good day.'],
+  soft: ['I said slowly! Talk to me about something else.', 'Not so fast. Tell me about your day instead.'],
+  drink: ['A coconut juice, then. You’re carrying the glasses.', 'A kopi, gladly. I’ll tell you everything.'],
 };
 /// Their answer (parley.js, SAY). `court`: what one may then propose (together.js).
 export function court(c) {

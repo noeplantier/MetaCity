@@ -6,21 +6,21 @@
 import { BONE, BONES, REST } from './dogform.js';
 
 const { sin, cos, hypot, max, min, abs, PI } = Math, TAU = PI * 2;
-const clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, f) => a + (b - a) * f, ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
+export const clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, f) => a + (b - a) * f, ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
 
 // ---- rotations, nine numbers by rows; +pitch: nose down, or tail up; +yaw: towards the dog's left; +roll: left side up
-const pitch = a => { const c = cos(a), s = sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; };
-const yaw = a => { const c = cos(a), s = sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
-const roll = a => { const c = cos(a), s = sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
-const mul = (a, b) => { const o = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return o; };
-const turn = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const by9 = (m, f) => m.map(v => v * f);
-const by = (v, f) => [v[0] * f, v[1] * f, v[2] * f];
+export const pitch = a => { const c = cos(a), s = sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; };
+export const yaw = a => { const c = cos(a), s = sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+export const roll = a => { const c = cos(a), s = sin(a); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+export const mul = (a, b) => { const o = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return o; };
+export const turn = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const unit = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const by9 = (m, f) => m.map(v => v * f);
+export const by = (v, f) => [v[0] * f, v[1] * f, v[2] * f];
 /// Axes with y along `d` and x as near to `side` as can be, by columns.
-const axes = (d, side) => { const y = unit(d), z = unit(cross(side, y)), x = cross(y, z); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
-const flip = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+export const axes = (d, side) => { const y = unit(d), z = unit(cross(side, y)), x = cross(y, z); return [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]; };
+export const flip = m => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 
 // ---- the legs: left front, right front, left hind, right hind
 const LEGS = [0, 1, 2, 3].map(i => {
@@ -29,7 +29,7 @@ const LEGS = [0, 1, 2, 3].map(i => {
 });
 
 /// Where the joint between `a` and `c` is, bent towards `pole`. A leg asked for more than its length is let stretch a little.
-function joint(a, c, l1, l2, pole) {
+export function joint(a, c, l1, l2, pole) {
   const d = sub(c, a), l = hypot(...d) || 1e-6, u = by(d, 1 / l);
   if (l > (l1 + l2) * 0.999) return add(a, by(d, l1 / (l1 + l2)));
   const x = clamp((l1 * l1 - l2 * l2 + l * l) / (2 * l), -l1, l1), h = Math.sqrt(max(0, l1 * l1 - x * x));

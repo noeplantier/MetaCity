@@ -2,7 +2,7 @@
   "places": [
     {
       "id": "plage",
-      "name": "La plage de Sanur",
+      "name": "Sanur beach",
       "kind": "plage",
       "x": 131.2,
       "z": -1326.6,
@@ -10,11 +10,11 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "sur la plage", "x": 96.7, "z": -1296.1, "r": 46, "loungers": 62 }
+      "haunt": { "name": "on the beach", "x": 96.7, "z": -1296.1, "r": 46, "loungers": 62 }
     },
     {
       "id": "warung",
-      "name": "Le warung de Bu Wati",
+      "name": "Bu Wati’s warung",
       "kind": "warung",
       "x": 36.2,
       "z": -1269.7,
@@ -22,22 +22,22 @@
       "interaction": "table",
       "hours": [5, 21],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au warung, sous les cocotiers", "x": 36.2, "z": -1269.7, "r": 15 },
+      "haunt": { "name": "at the warung, under the coconut palms", "x": 36.2, "z": -1269.7, "r": 15 },
       "store": {
-        "what": "Cuisine balinaise",
+        "what": "Balinese cooking",
         "keeper": "wati",
         "r": 0,
-        "text": "Prends un tabouret, côté arbre ou côté sable. Komang apporte la carte.",
+        "text": "Take a stool, on the tree side or the sand side. Komang brings the menu.",
         "dear": 0.95,
         "sign": "Warung Bu Wati",
         "staff": ["komang", "wati"],
-        "at": "chez Bu Wati"
+        "at": "at Bu Wati’s"
       }
     },
     {
       "id": "digue",
-      "name": "La digue aux pêcheurs",
-      "called": ["digue", "jetée", "pêcheurs", "bateau", "bateaux"],
+      "name": "The fishermen’s jetty",
+      "called": ["digue", "jetty", "fishermen", "bateau", "bateaux", "breakwater", "boat", "boats"],
       "kind": "plage",
       "x": 103.38,
       "z": -1231.08,
@@ -46,12 +46,12 @@
       "interaction": "fish",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au bout de la digue", "x": 96.46, "z": -1240.39, "r": 24 }
+      "haunt": { "name": "at the end of the jetty", "x": 96.46, "z": -1240.39, "r": 24 }
     },
     {
       "id": "sepeda",
-      "name": "Les vélos de Made",
-      "called": ["vélos", "vélo", "bicyclettes"],
+      "name": "Made’s bicycles",
+      "called": ["bicycles", "bicycle", "bikes", "bike"],
       "kind": "boutique",
       "x": 79.82,
       "z": -1302.58,
@@ -59,12 +59,12 @@
       "interaction": "visit",
       "hours": [5, 18],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à sa location de vélos", "x": 79.45, "z": -1303.05, "r": 8 }
+      "haunt": { "name": "at the bicycle rental", "x": 79.45, "z": -1303.05, "r": 8 }
     },
     {
       "id": "kain",
-      "name": "Les sarongs de Bu Rai",
-      "called": ["sarongs", "sarong", "vêtements"],
+      "name": "Bu Rai’s sarongs",
+      "called": ["sarongs", "sarong", "clothes"],
       "kind": "boutique",
       "x": 49.81,
       "z": -1281.57,
@@ -72,22 +72,22 @@
       "interaction": "store",
       "hours": [7, 18],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à son étal de sarongs", "x": 49.81, "z": -1281.57, "r": 6 },
+      "haunt": { "name": "at the sarong stall", "x": 49.81, "z": -1281.57, "r": 6 },
       "store": {
-        "what": "Sarongs et chapeaux",
+        "what": "Sarongs and hats",
         "keeper": "rai",
         "r": 1.75,
-        "label": "Regarder les sarongs",
-        "text": "Des tissus sur un fil, le vent fait la vitrine. On essaie avant d’acheter.",
+        "label": "Look at the sarongs",
+        "text": "Fabrics on a line, with the wind as a shop window. You try before you buy.",
         "clothes": ["kamen-laut", "kamen-manggis", "kemeja-daun", "kaos-laut", "topi-anyam"],
         "dear": 0.95,
-        "at": "au bord de la promenade"
+        "at": "by the promenade"
       }
     },
     {
       "id": "perahu",
-      "name": "Le chantier des jukung",
-      "called": ["chantier", "jukung", "barques"],
+      "name": "The jukung yard",
+      "called": ["chantier", "jukung", "barques", "yard", "outriggers"],
       "kind": "plage",
       "x": 50.8,
       "z": -1269.6,
@@ -95,12 +95,12 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au chantier des barques", "x": 53.4, "z": -1270.3, "r": 13 }
+      "haunt": { "name": "at the boat yard", "x": 53.4, "z": -1270.3, "r": 13 }
     },
     {
       "id": "autel",
-      "name": "Le pelinggih de la plage",
-      "called": ["pelinggih", "autel"],
+      "name": "The beach pelinggih",
+      "called": ["pelinggih", "autel", "shrine", "altar"],
       "kind": "temple",
       "x": 105.8,
       "z": -1313.7,
@@ -111,11 +111,11 @@
       "hours": null,
       "shown": ["talk", "phone", "map"],
       "with": "oka",
-      "haunt": { "name": "près du petit autel de la plage", "x": 105.8, "z": -1313.7, "r": 8 }
+      "haunt": { "name": "near the small shrine on the beach", "x": 105.8, "z": -1313.7, "r": 8 }
     },
     {
       "id": "argent",
-      "name": "Le distributeur",
+      "name": "The cash machine",
       "kind": "argent",
       "x": 70,
       "z": -1342.6,
@@ -123,13 +123,13 @@
       "interaction": "till",
       "hours": [0, 24],
       "shown": ["talk", "phone", "map"],
-      "at": "derrière la pelouse, au bord de la petite route"
+      "at": "behind the lawn, by the small road"
     },
-    { "id": "chambre", "name": "Ta chambre", "kind": "chambre", "x": -31, "z": -1359, "yaw": 2.5, "source": "game", "interaction": "sleep", "hours": null, "shown": [] },
+    { "id": "chambre", "name": "Your room", "kind": "chambre", "x": -31, "z": -1359, "yaw": 2.5, "source": "game", "interaction": "sleep", "hours": null, "shown": [] },
     {
       "id": "pasar",
-      "name": "Les étals du matin",
-      "called": ["étals", "marché"],
+      "name": "The morning stalls",
+      "called": ["stalls", "market"],
       "kind": "marche",
       "x": 283.3,
       "z": -1451.6,
@@ -137,16 +137,16 @@
       "interaction": "store",
       "hours": [5, 11],
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "aux étals du matin", "x": 283, "z": -1451.4, "r": 10 },
+      "haunt": { "name": "at the morning stalls", "x": 283, "z": -1451.4, "r": 10 },
       "store": {
-        "what": "Fruits",
+        "what": "Fruit",
         "keeper": "putri",
         "r": 1.75,
-        "label": "Regarder les fruits",
-        "text": "Ce qui est arrivé cette nuit de la montagne. À onze heures, on remballe.",
+        "label": "Look at the fruit",
+        "text": "What came down from the mountains last night. By eleven we pack up.",
         "goods": ["pisang", "manggis", "rambutan", "jeruk"],
         "dear": 0.95,
-        "at": "au bout de Jalan Kesumasari"
+        "at": "at the end of Jalan Kesumasari"
       }
     },
     {
@@ -161,12 +161,12 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "à la plage de Semawang", "x": 318, "z": -1443.2, "r": 26 }
+      "haunt": { "name": "at Semawang beach", "x": 318, "z": -1443.2, "r": 26 }
     },
     {
       "id": "nid",
-      "name": "Le nid de tortue",
-      "called": ["nid", "tortues", "tortue"],
+      "name": "The turtle nest",
+      "called": ["nid", "tortues", "tortue", "nest", "turtles", "turtle"],
       "kind": "plage",
       "x": 357.6,
       "z": -1516.1,
@@ -174,7 +174,7 @@
       "interaction": "visit",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "près du nid de tortue", "x": 357.6, "z": -1516.1, "r": 8 }
+      "haunt": { "name": "near the turtle nest", "x": 357.6, "z": -1516.1, "r": 8 }
     },
     {
       "id": "mertasari",
@@ -189,11 +189,11 @@
       "hours": null,
       "shown": ["talk", "phone", "map"]
     },
-    { "id": "lapangan", "name": "Le grand champ de Semawang", "called": ["champ", "layangan", "grands cerfs-volants"], "kind": "jeu", "x": 84, "z": -1450, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"], "haunt": { "name": "au champ de Semawang, sous les grands cerfs-volants", "x": 84, "z": -1449, "r": 34 } },
+    { "id": "lapangan", "name": "The big field in Semawang", "called": ["champ", "layangan", "big kites", "field"], "kind": "jeu", "x": 84, "z": -1450, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"], "haunt": { "name": "in the Semawang field, under the big kites", "x": 84, "z": -1449, "r": 34 } },
     {
       "id": "vent",
-      "name": "Le champ des cerfs-volants",
-      "called": ["cerfs-volants", "cerf-volant"],
+      "name": "The kite field",
+      "called": ["cerfs-volants", "cerf-volant", "kites", "kite"],
       "kind": "jeu",
       "x": -569,
       "z": -974,
@@ -202,23 +202,23 @@
       "interaction": "kite",
       "hours": null,
       "shown": ["talk", "phone", "map"],
-      "haunt": { "name": "au champ des cerfs-volants", "x": -569, "z": -974, "r": 9 }
+      "haunt": { "name": "in the kite field", "x": -569, "z": -974, "r": 9 }
     },
     { "id": "cemara", "name": "Jalan Cemara", "kind": "rue", "x": -211, "z": -1389, "source": "osm:way/34326630", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
-    { "id": "cemaranord", "name": "Jalan Cemara, côté nord", "kind": "rue", "x": -265, "z": -1203, "source": "osm:way/37375321", "interaction": "visit", "hours": null, "shown": ["map"] },
+    { "id": "cemaranord", "name": "Jalan Cemara, north side", "kind": "rue", "x": -265, "z": -1203, "source": "osm:way/37375321", "interaction": "visit", "hours": null, "shown": ["map"] },
     { "id": "kesumasari", "name": "Jalan Kesumasari", "kind": "rue", "x": 223, "z": -1498, "source": "osm:way/47994701", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     { "id": "duyung", "name": "Jalan Duyung", "kind": "rue", "x": 338, "z": -1850, "source": "osm:way/67524204", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     { "id": "tamblingan", "name": "Jalan Danau Tamblingan", "called": ["Tamblingan"], "kind": "rue", "x": 76, "z": -1668, "source": "osm:way/1534086795", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     { "id": "banjar", "name": "Banjar Semawang", "kind": "banjar", "x": 52.5, "z": -1626.5, "source": "osm:way/568882220", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] }
   ],
   "errands": [
-    ["warung", "digue", "Deux kopi et un riz pour les pêcheurs", "Bu Wati", "Pak Ketut"],
-    ["pasar", "warung", "Un régime de bananes", "Putri", "Bu Wati"],
-    ["sepeda", "semawang", "Une clé de huit et une chambre à air", "Made", "Sinta"],
-    ["kain", "autel", "Un sarong blanc, repassé", "Bu Rai", "Bu Oka"],
-    ["warung", "perahu", "Un café sans sucre", "Bu Wati", "Pak Nengah"],
-    ["semawang", "nid", "De l’eau fraîche pour la garde", "Sinta", "Nia"],
-    ["pasar", "autel", "Des fleurs coupées cette nuit", "Putri", "Bu Oka"]
+    ["warung", "digue", "Two kopi and a rice for the fishermen", "Bu Wati", "Pak Ketut"],
+    ["pasar", "warung", "A bunch of bananas", "Putri", "Bu Wati"],
+    ["sepeda", "semawang", "An eight-millimetre spanner and an inner tube", "Made", "Sinta"],
+    ["kain", "autel", "A white sarong, ironed", "Bu Rai", "Bu Oka"],
+    ["warung", "perahu", "A coffee without sugar", "Bu Wati", "Pak Nengah"],
+    ["semawang", "nid", "Cold water for the watch", "Sinta", "Nia"],
+    ["pasar", "autel", "Flowers cut last night", "Putri", "Bu Oka"]
   ],
   "vehicles": {
     "scooter1": ["scooter", 61, -1342.4, 1.75, "#d9a63a"],

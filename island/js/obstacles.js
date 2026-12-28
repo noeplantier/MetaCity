@@ -21,8 +21,8 @@ const CLIMBED = new Set(['wall', 'parapet', 'plinth', 'slab', 'base', 'steps', '
 /// Unit boxes that are also told how deep they are.
 const DEEP = new Set(['plinth', 'slab', 'ridge']);
 /// A plant of size 1: how thick it is to walk into, and the crown a camera keeps out of: [radius, its middle, half its height].
-const TRUNK = { broad: 0.34, coconut: 0.27, palm: 0.28, banana: 0.3, frangipani: 0.24, shrub: 0.62, thorn: 0.2, scrub: 0.5 };
-const CROWN = { broad: [1.9, 4.5, 1.6], frangipani: [1.1, 2.6, 0.7], shrub: [0.8, 0.6, 0.7], banana: [0.7, 1.4, 1.0] };
+const TRUNK = { broad: 0.34, coconut: 0.27, palm: 0.28, banana: 0.3, frangipani: 0.24, shrub: 0.62, thorn: 0.2, scrub: 0.5, mango: 0.32, banyan: 1.15 };
+const CROWN = { broad: [3.2, 5.2, 1.6], mango: [2.6, 4.7, 2.3], banyan: [5.6, 7.6, 3.6], frangipani: [1.1, 2.6, 0.7], shrub: [0.8, 0.6, 0.7], banana: [0.7, 1.4, 1.0] };
 
 /// The part of a triangle between two heights, as a polygon.
 function band(points, low, high) {

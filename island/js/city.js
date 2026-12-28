@@ -3,7 +3,7 @@
 // drawn). The wallet, the phone and its rides are everywhere; the shops, the table, the gym, the deliveries and the scooter
 // seller are where the town's folder has them.
 import { Stores, DRINKS, menuOf } from './stores.js';
-import { named, of, shown } from './town.js';
+import { named, shown } from './town.js';
 import { GOODS, rp } from './economy.js';
 import { BRAND, DELIVERY, Hail } from './hail.js';
 import { Boats, ticketOf } from './boats.js';
@@ -184,8 +184,8 @@ export class City {
     const el = $('story-trip'), t = this.hail.trip, j = this.jobs.now, left = t && this.hail.left(), sea = !t && !j && this.live && this.boats.strip();
     el.hidden = !t && !j && !sea;
     if (el.hidden) return;
-    const [head, text] = sea ? sea : t ? [BRAND, t.state === 'search' ? 'On cherche un pilote…' : t.state === 'coming' ? `${t.who.name} arrive · ${lasting(left)}` : t.state === 'here' ? `${t.who.name} est là · ${metres(Math.hypot(t.m.x - this.story.s.x, t.m.z - this.story.s.z))}` : `${t.to.title} · ${lasting(left || 1)}`]
-      : ['Livraison', j.taken ? `${j.b.title} · ${this.jobs.left() > 0 ? `prime : ${lasting(this.jobs.left())}` : 'prime perdue'}` : `À prendre : ${j.a.title}`];
+    const [head, text] = sea ? sea : t ? [BRAND, t.state === 'search' ? 'Looking for a driver…' : t.state === 'coming' ? `${t.who.name} is on the way · ${lasting(left)}` : t.state === 'here' ? `${t.who.name} is here · ${metres(Math.hypot(t.m.x - this.story.s.x, t.m.z - this.story.s.z))}` : `${t.to.title} · ${lasting(left || 1)}`]
+      : ['Delivery', j.taken ? `${j.b.title} · ${this.jobs.left() > 0 ? `bonus: ${lasting(this.jobs.left())}` : 'bonus lost'}` : `To pick up: ${j.a.title}`];
     el.querySelector('b').textContent = head; el.querySelector('span').textContent = text;
   }
 
@@ -206,7 +206,7 @@ export class City {
 
   phone(tab = null) {
     if (this.drawer.page?.id === 'phone') { this.drawer.hide(); return; }
-    if (!this.live || !this.streets) { this.story.toast('Pas encore de réseau. Une seconde.', 1800); return; }
+    if (!this.live || !this.streets) { this.story.toast('No signal yet. One second.', 1800); return; }
     const page = this.phonePage();
     if (tab) page.tab = tab;
     this.drawer.show(page);
@@ -215,8 +215,8 @@ export class City {
   phonePage() {
     const st = this.story, { eats, errands, garage } = st.town, page = {
       id: 'phone', tab: this.jobs.now && !this.hail.trip ? 'work' : 'go', to: null,
-      tabs: [['go', 'Courses'], eats && ['eat', 'Repas'], errands.length && ['work', 'Livrer'], (garage || this.s.moto) && ['moto', 'Mon scooter']].filter(Boolean),
-      title: () => BRAND, sub: () => `Moto, voiture${eats ? ', repas' : ''} · tu as ${rp(st.bazaar.eco.balance)}`,
+      tabs: [['go', 'Rides'], eats && ['eat', 'Meals'], errands.length && ['work', 'Deliver'], (garage || this.s.moto) && ['moto', 'My scooter']].filter(Boolean),
+      title: () => BRAND, sub: () => `Scooter, car${eats ? ', meals' : ''} · you have ${rp(st.bazaar.eco.balance)}`,
       body: () => ({ go: () => this.goBody(page), eat: () => this.eatBody(), work: () => this.workBody(), moto: () => this.motoBody() }[page.tab]()),
       foot: () => ({ go: () => this.goFoot(page), eat: () => '', work: () => '', moto: () => '' }[page.tab]()),
       on: (act, v) => this.tap(page, act, v),
@@ -228,57 +228,57 @@ export class City {
   aims() {
     const st = this.story, { x, z } = st.s, q = st.target?.(), j = this.jobs.goal(), pin = st.atlas.pin, far = p => Math.hypot(p.x - x, p.z - z), out = [];
     const put = (id, p, note) => { if (far(p) > 70 && !out.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 12)) out.push({ id, x: p.x, z: p.z, title: p.title, note }); };
-    if (pin) put('pin', { ...pin, title: pin.title || 'Ton repère' }, 'Ton repère');
-    if (j) put('job', { ...j, title: j.title.replace(/^[^:]+: /, '') }, 'La livraison');
-    if (q) put('quest', { ...q, title: st.quest().title }, 'La mission');
+    if (pin) put('pin', { ...pin, title: pin.title || 'Your marker' }, 'Your marker');
+    if (j) put('job', { ...j, title: j.title.replace(/^[^:]+: /, '') }, 'The delivery');
+    if (q) put('quest', { ...q, title: st.quest().title }, 'The mission');
     for (const [id, p] of Object.entries(this.places).sort((a, b) => far(a[1]) - far(b[1]))) put(id, p, '');
     return [...out, ...this.quarters.aims()];
   }
 
   tripCard() {
     const t = this.hail.trip, m = t.m, left = this.hail.left(), at = m ? m.at / m.line.length : 0;
-    const say = { search: 'On cherche un pilote…', coming: `Arrive dans ${lasting(left || 5)}`, here: 'Il t’attend au bord de la route', mount: 'En route', ride: `Encore ${lasting(left || 5)}`, stop: 'Arrivé' }[t.state];
-    return `<div class="trip"><p><b>${t.state === 'search' ? BRAND : esc(t.who.name)}</b><small>${t.how === 'car' ? 'Voiture blanche' : 'Scooter prune, chemise safran'}</small></p><p class="say">${say}</p><u><i style="width:${Math.round((t.state === 'here' ? 1 : at) * 100)}%"></i></u>
-      <dl><div><dt>${t.goods ? 'Commande' : 'Destination'}</dt><dd>${esc(t.goods ? t.goods.map(id => GOODS[id].name).join(', ') : t.to.title)}</dd></div><div><dt>À payer</dt><dd>${rp(t.fare)}</dd></div>${t.time ? `<div><dt>Trajet</dt><dd>${metres(t.length)} · ${lasting(t.time)}</dd></div>` : ''}</dl></div>`;
+    const say = { search: 'Looking for a driver…', coming: `Arriving in ${lasting(left || 5)}`, here: 'Waiting for you by the road', mount: 'On the way', ride: `${lasting(left || 5)} to go`, stop: 'Arrived' }[t.state];
+    return `<div class="trip"><p><b>${t.state === 'search' ? BRAND : esc(t.who.name)}</b><small>${t.how === 'car' ? 'White car' : 'Plum scooter, saffron shirt'}</small></p><p class="say">${say}</p><u><i style="width:${Math.round((t.state === 'here' ? 1 : at) * 100)}%"></i></u>
+      <dl><div><dt>${t.goods ? 'Order' : 'Destination'}</dt><dd>${esc(t.goods ? t.goods.map(id => GOODS[id].name).join(', ') : t.to.title)}</dd></div><div><dt>To pay</dt><dd>${rp(t.fare)}</dd></div>${t.time ? `<div><dt>Ride</dt><dd>${metres(t.length)} · ${lasting(t.time)}</dd></div>` : ''}</dl></div>`;
   }
 
   goBody(page) {
     if (this.hail.trip) return this.tripCard();
-    const { x, z } = this.story.s, all = this.aims(), list = some => `<ul class="cards aims">${some.map(a => `<li class="${page.to?.id === a.id ? 'on' : ''}"><button class="try" data-do="aim" data-v="${a.id}" aria-pressed="${page.to?.id === a.id}"><p><b>${esc(a.title)}</b><small>${a.note || `Un lieu ${of(this.story.town.name)}`}</small></p><em>${metres(a.way ? a.way.km * 1000 : Math.hypot(a.x - x, a.z - z))}</em></button></li>`).join('')}</ul>`, away = all.filter(a => a.way);
-    return `<h3>Où va-t-on ?</h3>${list(all.filter(a => !a.way))}${away.length ? `<h3>Plus loin</h3>${list(away)}` : ''}`;
+    const { x, z } = this.story.s, all = this.aims(), list = some => `<ul class="cards aims">${some.map(a => `<li class="${page.to?.id === a.id ? 'on' : ''}"><button class="try" data-do="aim" data-v="${a.id}" aria-pressed="${page.to?.id === a.id}"><p><b>${esc(a.title)}</b><small>${a.note || `A place in ${this.story.town.name}`}</small></p><em>${metres(a.way ? a.way.km * 1000 : Math.hypot(a.x - x, a.z - z))}</em></button></li>`).join('')}</ul>`, away = all.filter(a => a.way);
+    return `<h3>Where to?</h3>${list(all.filter(a => !a.way))}${away.length ? `<h3>Further away</h3>${list(away)}` : ''}`;
   }
 
   goFoot(page) {
     const t = this.hail.trip;
-    if (t) return t.state === 'ride' ? button('Passer le trajet', 'skip', '', { kind: 'main', off: !this.hail.verb() }) : this.hail.aboard ? '' : button(t.goods ? 'Annuler la commande' : 'Annuler la course', 'cancel');
-    if (!page.to) return '<p>Choisis où aller : le prix et la durée s’affichent avant de partir.</p>';
+    if (t) return t.state === 'ride' ? button('Skip the ride', 'skip', '', { kind: 'main', off: !this.hail.verb() }) : this.hail.aboard ? '' : button(t.goods ? 'Cancel the order' : 'Cancel the ride', 'cancel');
+    if (!page.to) return '<p>Choose where to go: the price and the time are shown before you leave.</p>';
     const { moto, car } = page.to.quote, one = (q, how, name) => (q ? `<button class="fare" data-do="call" data-v="${how}"${q.fare > this.story.bazaar.eco.balance ? ' disabled' : ''}><b>${name}</b><strong>${rp(q.fare)}</strong><small>${lasting(q.time)} · ${metres(q.length)}</small></button>` : '');
     const left = Math.min(moto?.walk ?? 1e9, car?.walk ?? 1e9);                                      // the edge of a cliff, a field: no street goes there
-    return moto || car ? `<div class="fares">${one(moto, 'moto', 'Moto')}${one(car, 'car', 'Voiture')}</div>${left > 60 ? `<p>La rue n’y va pas : il reste ${metres(left)} à pied.</p>` : ''}` : '<p>C’est à deux pas : à pied, tu y es plus vite.</p>';
+    return moto || car ? `<div class="fares">${one(moto, 'moto', 'Scooter')}${one(car, 'car', 'Car')}</div>${left > 60 ? `<p>The street doesn’t go all the way: ${metres(left)} left on foot.</p>` : ''}` : '<p>It’s right there: you’re quicker on foot.</p>';
   }
 
   eatBody() {
     if (this.hail.trip) return this.tripCard();
     const { town } = this.story;
-    return `<p class="tell">La cuisine ${of(esc(named(town, town.stores[town.eats].keeper)))} vient à toi. ${rp(DELIVERY)} de livraison, à payer à l’arrivée.</p><ul class="cards menu">${menuOf(town.stores[town.eats]).filter(id => !DRINKS.includes(id) || id === 'jeruk').map(id => { const ask = this.stores.ask(town.eats, GOODS[id].base); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${rp(ask)} + livraison</small></p>${button(`<strong>${rp(ask + DELIVERY)}</strong>`, 'meal', id, { off: ask + DELIVERY > this.story.bazaar.eco.balance })}</li>`; }).join('')}</ul>`;
+    return `<p class="tell">${esc(named(town, town.stores[town.eats].keeper))}’s cooking comes to you. ${rp(DELIVERY)} for delivery, to pay on arrival.</p><ul class="cards menu">${menuOf(town.stores[town.eats]).filter(id => !DRINKS.includes(id) || id === 'jeruk').map(id => { const ask = this.stores.ask(town.eats, GOODS[id].base); return `<li><span class="pic">${picture(id)}</span><p><b>${esc(GOODS[id].name)}</b><small>${rp(ask)} + delivery</small></p>${button(`<strong>${rp(ask + DELIVERY)}</strong>`, 'meal', id, { off: ask + DELIVERY > this.story.bazaar.eco.balance })}</li>`; }).join('')}</ul>`;
   }
 
   workBody() {
     const j = this.jobs.now;
-    if (j) return `<div class="trip"><p><b>${esc(j.what)}</b><small>Pour ${esc(j.taker)}, de la part de ${esc(j.giver)}</small></p><p class="say">${j.taken ? `À remettre : ${esc(j.b.title)}` : `À prendre : ${esc(j.a.title)}`}</p><dl><div><dt>Payé</dt><dd>${rp(j.pay)}</dd></div><div><dt>Prime</dt><dd>${j.taken ? (this.jobs.left() > 0 ? `${rp(j.bonus)}, encore ${lasting(this.jobs.left())}` : 'Trop tard') : `${rp(j.bonus)} en moins de ${lasting(j.limit)}`}</dd></div></dl></div>${button('Rendre la course', 'quit')}`;
-    return `<p class="tell">Prends un colis, porte-le à pied, à scooter ou avec un pilote. Payé à la remise.</p><ul class="cards jobs">${this.jobs.list().map((o, k) => `<li><p><b>${esc(o.what)}</b><small>${esc(o.a.title)} → ${esc(o.b.title)} · ${metres(o.length)}</small><small>${rp(o.pay)}, plus ${rp(o.bonus)} en moins de ${lasting(o.limit)}</small></p>${button('Accepter', 'job', k)}</li>`).join('')}</ul>`;
+    if (j) return `<div class="trip"><p><b>${esc(j.what)}</b><small>For ${esc(j.taker)}, from ${esc(j.giver)}</small></p><p class="say">${j.taken ? `Deliver to: ${esc(j.b.title)}` : `Pick up at: ${esc(j.a.title)}`}</p><dl><div><dt>Pays</dt><dd>${rp(j.pay)}</dd></div><div><dt>Bonus</dt><dd>${j.taken ? (this.jobs.left() > 0 ? `${rp(j.bonus)}, ${lasting(this.jobs.left())} left` : 'Too late') : `${rp(j.bonus)} in under ${lasting(j.limit)}`}</dd></div></dl></div>${button('Give up the errand', 'quit')}`;
+    return `<p class="tell">Pick up a parcel, take it on foot, by scooter or with a driver. Paid on delivery.</p><ul class="cards jobs">${this.jobs.list().map((o, k) => `<li><p><b>${esc(o.what)}</b><small>${esc(o.a.title)} → ${esc(o.b.title)} · ${metres(o.length)}</small><small>${rp(o.pay)}, plus ${rp(o.bonus)} in under ${lasting(o.limit)}</small></p>${button('Accept', 'job', k)}</li>`).join('')}</ul>`;
   }
 
   motoBody() {
     const m = this.s.moto, v = this.story.drive?.fleet.get('mine'), { garage, stores } = this.story.town, shop = this.places[garage];
-    if (m && !v) return `<p class="tell">Ton scooter est resté ${m.in === HOME ? 'au bord de la route, plus loin' : `à ${esc(m.in || this.story.town.id)}`}.</p>${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { kind: 'main', off: TOW > this.story.bazaar.eco.balance })}`;
-    if (!v) return `<p class="tell">Tu n’as pas encore de scooter. ${esc(this.seller)} en vend d’occasion, ${esc(stores[garage].at)}.</p>${button('Montrer où', 'show', garage, { kind: 'main' })}`;
+    if (m && !v) return `<p class="tell">Your scooter is still ${m.in === HOME ? 'by the road, further on' : `in ${esc(m.in || this.story.town.id)}`}.</p>${button(`Have it brought here · ${rp(TOW)}`, 'tow', '', { kind: 'main', off: TOW > this.story.bazaar.eco.balance })}`;
+    if (!v) return `<p class="tell">You don’t have a scooter yet. ${esc(this.seller)} sells used ones, ${esc(stores[garage].at)}.</p>${button('Show me where', 'show', garage, { kind: 'main' })}`;
     const d = Math.hypot(v.m.x - this.story.s.x, v.m.z - this.story.s.z);
-    return `<div class="trip"><p><b>Ton scooter</b><small>Garé à ${metres(d)}</small></p></div><div class="stack">${button('Où est-il ?', 'mine', '', { kind: 'main' })}${button(`Le faire ramener ici · ${rp(TOW)}`, 'tow', '', { off: d < 25 || TOW > this.story.bazaar.eco.balance })}${shop ? button(`Retourner chez ${esc(this.seller)}`, 'show', garage) : ''}</div>`;
+    return `<div class="trip"><p><b>Your scooter</b><small>Parked ${metres(d)} away</small></p></div><div class="stack">${button('Where is it?', 'mine', '', { kind: 'main' })}${button(`Have it brought here · ${rp(TOW)}`, 'tow', '', { off: d < 25 || TOW > this.story.bazaar.eco.balance })}${shop ? button(`Back to ${esc(this.seller)}’s`, 'show', garage) : ''}</div>`;
   }
 
   tap(page, act, v) {
-    const st = this.story, why = { poor: 'Il te manque de l’argent pour ça.', far: 'Aucune rue assez près : rapproche-toi de la route.', busy: 'Un pilote est déjà en route.', hands: 'Termine d’abord ce que tu fais.' };
+    const st = this.story, why = { poor: 'You don’t have enough money for that.', far: 'No street close enough: get nearer to the road.', busy: 'A driver is already on the way.', hands: 'Finish what you’re doing first.' };
     if (act === 'aim') { const a = this.aims().find(o => o.id === v); page.to = a && { ...a, quote: { moto: this.hail.quote(a, 'moto'), car: this.hail.quote(a, 'car') } }; }
     if (act === 'call' || act === 'meal') { const no = act === 'call' ? this.hail.order(page.to, v) : this.hail.order(null, 'moto', [v]); if (no) st.toast(why[no], 2600); else page.to = null; this.strip(); }
     if (act === 'cancel') this.hail.cancel();
@@ -286,7 +286,7 @@ export class City {
     if (act === 'job') { this.jobs.take(Number(v)); this.strip(); this.drawer.hide(); return; }
     if (act === 'quit') { this.jobs.drop(); this.strip(); }
     if (act === 'show') { const p = this.places[v]; this.pin(p.x, p.z, p.title); this.drawer.hide(); return; }
-    if (act === 'mine') { const { m } = st.drive.fleet.get('mine'); this.pin(m.x, m.z, 'Ton scooter'); this.drawer.hide(); return; }
+    if (act === 'mine') { const { m } = st.drive.fleet.get('mine'); this.pin(m.x, m.z, 'Your scooter'); this.drawer.hide(); return; }
     if (act === 'tow') this.tow();
     this.drawer.draw();
   }
@@ -294,13 +294,13 @@ export class City {
   /// The nephew of whoever sold it brings the scooter to the nearest kerb.
   tow() {
     const st = this.story, k = this.hail.kerb(st.s.x, st.s.z, 'moto');
-    if (!k) return st.toast('Aucune rue assez près d’ici.', 2400);
-    if (!st.bazaar.eco.pay(TOW, this.seller || BRAND, 'vehicle', 'Scooter ramené')) return st.toast('Il te manque de l’argent pour ça.', 2400);
+    if (!k) return st.toast('No street close enough to here.', 2400);
+    if (!st.bazaar.eco.pay(TOW, this.seller || BRAND, 'vehicle', 'Scooter brought back')) return st.toast('You don’t have enough money for that.', 2400);
     const e = this.streets.near(k.x, k.z)[0], h = Math.atan2(e.x - k.x, -(e.z - k.z)) + Math.PI / 2;
     this.garageMoto([k.x, k.z, h]);
     st.sound.play?.('horn'); st.bazaar.after();
-    this.pin(k.x, k.z, 'Ton scooter');
+    this.pin(k.x, k.z, 'Your scooter');
     this.drawer.hide();
-    st.toast(`${this.seller ? `Le neveu ${of(this.seller)}` : `Un pilote de ${BRAND}`} l’a posé au bord de la route, plein fait.`, 3200);
+    st.toast(`${this.seller ? `${this.seller}’s nephew` : `A ${BRAND} driver`} left it by the road, tank full.`, 3200);
   }
 }

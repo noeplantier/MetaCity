@@ -88,6 +88,47 @@ function inRing(x, z, ring) {
   return inside;
 }
 
+/// The houses without those that shut a street. Outlines and centre lines come from different hands and do not always agree:
+/// where the houses leave no way through (`PASS` metres, or most of a narrower lane) between the two sides of a street, the
+/// smallest of those in it goes, then the next; and none stands on the crown of a real street (`CROWN` metres either side of its line). Temples, landmarks, the grounds of a large hotel and what stands on stilts stay,
+/// and a way may end inside a house.
+const PASS = 2.5, CROWN = 1.3, GROUNDS = 700;
+function offStreets({ buildings, roads }) {
+  const cells = new Map(), size = 16, key = (i, j) => i * 100003 + j, gone = new Set(), met = new Map(), boxes = [];
+  buildings.forEach((b, n) => {
+    const ring = b.rings[0]; if (!ring || ring.length < 3 || b.landmark || b.minH > 0 || !(b.h > 0)) return;
+    const area = Math.abs(signedArea(ring)); if (area > GROUNDS) return;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    boxes[n] = [x0, z0, x1, z1, area];       // known in every cell from which a street can touch it
+    for (let i = Math.floor((x0 - 7.5) / size); i <= Math.floor((x1 + 7.5) / size); i++) for (let j = Math.floor((z0 - 7.5) / size); j <= Math.floor((z1 + 7.5) / size); j++) { const k = key(i, j); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(n); }
+  });
+  for (const r of roads) for (const p of r.points) { const k = key(Math.round(p[0]), Math.round(p[1])); if (!met.has(k)) met.set(k, new Set()); met.get(k).add(r); }
+  const ends = (r, [x, z]) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const o of met.get(key(Math.round(x) + i, Math.round(z) + j)) || []) if (o !== r) return false; return true; };       // no other street has a point there
+  const NOBODY = [], about = (x, z, r) => { const l = cells.get(key(Math.floor(x / size), Math.floor(z / size))); return l ? l.filter(n => { const b = boxes[n]; return !gone.has(n) && x > b[0] - r && x < b[2] + r && z > b[1] - r && z < b[3] + r; }) : NOBODY; };
+  const at = (x, z, near = about(x, z, 0)) => near.filter(n => { const b = boxes[n]; return x > b[0] && x < b[2] && z > b[1] && z < b[3] && inRing(x, z, buildings[n].rings[0]); });
+  for (const r of roads) {
+    if (!(r.kind >= 0 && r.kind < 10)) continue;
+    const wide = ROAD_WIDTH[r.kind], need = Math.min(PASS, wide * 0.7), across = [], line = []; for (let u = -wide / 2 + 0.2; u <= wide / 2 - 0.19; u += (wide - 0.4) / Math.max(4, Math.ceil(wide / 0.4))) across.push(u);
+    const gap = across[1] - across[0];
+    for (let k = 0; k + 1 < r.points.length; k++) { const [ax, az] = r.points[k], [bx, bz] = r.points[k + 1], l = Math.hypot(bx - ax, bz - az); if (l < 0.01) continue; for (let d = 0; d < l; d += 1.2) line.push([ax + (bx - ax) * d / l, az + (bz - az) * d / l, -(bz - az) / l, (bx - ax) / l]); }
+    if (ends(r, r.points[0])) while (line.length && at(line[0][0], line[0][1]).length) line.shift();
+    if (ends(r, r.points.at(-1))) while (line.length && at(line.at(-1)[0], line.at(-1)[1]).length) line.pop();
+    for (const [x, z, nx, nz] of line) {
+      const near = about(x, z, wide / 2); if (!near.length) continue;
+      const inWay = across.map(u => at(x + nx * u, z + nz * u, near)); if (inWay.every(l => !l.length)) continue;
+      if (r.kind > 1) inWay.forEach((l, i) => { if (Math.abs(across[i]) < CROWN) l.forEach(n => gone.add(n)); });
+      for (;;) {
+        let best = 0, run = 0; for (const l of inWay) { run = l.some(n => !gone.has(n)) ? 0 : run + gap; best = Math.max(best, run); }
+        if (best >= need) break;
+        let least = null, small = Infinity; for (const l of inWay) for (const n of l) if (!gone.has(n) && boxes[n][4] < small) { small = boxes[n][4]; least = n; }
+        gone.add(least);
+      }
+    }
+  }
+  if (!gone.size) return buildings;
+  const kept = buildings.filter((b, n) => !gone.has(n)); kept.forEach((b, i) => { b.index = i; }); return kept;
+}
+
 function turn(a, b, c) {
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 }
@@ -1662,7 +1703,7 @@ function building(mesh, b, city, island) {
   const tropical = style === STYLE.balinese || style === STYLE.javanese ||
     (style === STYLE.colonial && city === BALI);
   if (tropical && island) {
-    baliHouse(mesh, island.props, b, info, rnd, island.front);
+    baliHouse(mesh, island.props, b, info, rnd, island.front, island.paved);
     return;
   }
   if (tropical) {
@@ -2230,6 +2271,31 @@ function offDecks(points, decks) {
   return out;
 }
 
+/// The old trees: one outside the wall of most temples, not before its gate, and here and there one that a village grew round.
+/// Each only where a crown that wide has room.
+function banyans(buildings, free, room, ground, box, stand) {
+  const even = (x, z) => !ground || Math.abs(ground(x + 2, z) - ground(x - 2, z)) + Math.abs(ground(x, z + 2) - ground(x, z - 2)) < 1.4;
+  const fits = (x, z, size) => free(x, z, 1.4 * size + 0.4) && !room.cut(x, z, 11, size) && even(x, z), done = [];
+  const settle = (x, z, size) => { stand(x, z, size); done.push([x, z]); return true; };
+  const temple = ({ ring, c }) => {
+    const own = speck(Math.round(c[0]), Math.round(c[1])), gate = Math.atan2((ring[0][1] + ring[1][1]) / 2 - c[1], (ring[0][0] + ring[1][0]) / 2 - c[0]);
+    for (const size of [0.85 + own * 0.35, 0.85, 0.68, 0.55]) for (let k = 0; k < 14; k++) {
+      const a = own * 6.28 + k * 2.399, off = Math.abs(((a - gate) % 6.2832 + 9.4248) % 6.2832 - 3.1416); if (off < 0.7) continue;
+      let out = 0; for (let r = 1; r < 90; r++) if (inRing(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, ring)) out = r;
+      for (const more of [3.4, 5.5, 8]) { const r = out + more * Math.max(0.8, size), x = c[0] + Math.cos(a) * r, z = c[1] + Math.sin(a) * r; if (fits(x, z, size)) return settle(x, z, size); }
+    }
+  };
+  const area = box || [Infinity, Infinity, -Infinity, -Infinity], each = 230;
+  for (const b of buildings) { if (b.landmark === 25 && b.ring && b.c) temple(b); if (!box && b.c) { area[0] = Math.min(area[0], b.c[0]); area[1] = Math.min(area[1], b.c[1]); area[2] = Math.max(area[2], b.c[0]); area[3] = Math.max(area[3], b.c[1]); } }
+  for (let i = Math.floor(area[0] / each); i <= Math.floor(area[2] / each); i++) for (let j = Math.floor(area[1] / each); j <= Math.floor(area[3] / each); j++) {
+    if (speck(i * 7 + 3, j * 5 + 1) > 0.62) continue;
+    for (let k = 0; k < 26; k++) {
+      const x = (i + speck(i * 31 + k, j)) * each, z = (j + speck(i, j * 31 + k)) * each, size = 0.62 + 0.45 * speck(i + k, j - k);
+      if (!done.some(d => Math.hypot(d[0] - x, d[1] - z) < 90) && fits(x, z, size)) { settle(x, z, size); break; }
+    }
+  }
+}
+
 /// The rocks a breakwater is made of, thrown along each of its sides that stands in the sea.
 function riprap(greens, water, props) {
   const wet = wetness(water), rnd = dice(4127);
@@ -2243,15 +2309,58 @@ function riprap(greens, water, props) {
   });
 }
 
+/// The leaves of a tree of size 1, by its type in the list: how far they reach from the trunk, and how high up they begin.
+const LEAVES = { 0: [4.6, 3.1], 6: [4.6, 3.1], 10: [3.5, 1.9], 11: [7.4, 3.5], 8: [2.6, 2.2], 1: [3.6, 6.2], 7: [3.9, 7.8], 4: [1.7, 1.5], 3: [1.7, 1.0] };
+
+/// A tree is always whole: none grows through a house. (x, z, type, size) => [x, z, type, size] where it has room, smaller, a step
+/// away or as a palm that stands over the roof instead; null where nothing would do.
+function roomy(buildings, free) {
+  const grid = new Grid(16);
+  for (const b of buildings) {
+    if (!b.ring || b.landmark === 25) continue;
+    const xs = b.ring.map(p => p[0]), zs = b.ring.map(p => p[1]);
+    const box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; grid.add({ ring: b.ring, top: (b.h || 3) + (b.minH || 0) + 0.8, box }, box[0] - 9, box[1] - 9, box[2] + 9, box[3] + 9);
+  }
+  const cut = (x, z, type, size) => {                 // the house in the way, and which way is out
+    const [wide, low] = LEAVES[type]; let worst = null;
+    for (const { ring, top, box: [x0, z0, x1, z1] } of grid.at(x, z)) {
+      const near = Math.min(worst ? worst.d : Infinity, wide * size * 0.85); if (top <= low * size || x < x0 - near || x > x1 + near || z < z0 - near || z > z1 + near) continue;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], ux = b[0] - a[0], uz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz || 1))), dx = x - a[0] - ux * t, dz = z - a[1] - uz * t, d = Math.hypot(dx, dz);
+        if (d < wide * size * 0.85 && (!worst || d < worst.d)) worst = { d, dx, dz, top };
+      }
+    }
+    return worst;
+  };
+  const room = (x, z, type, size) => {
+    if (!LEAVES[type]) return [x, z, type, size];
+    const first = cut(x, z, type, size); if (!first) return [x, z, type, size];
+    const tall = type === 1 || type === 7, palm = Math.max(size, (first.top + 0.4) / LEAVES[7][1]);
+    if (tall && palm <= 1.5 && !cut(x, z, type, Math.max(size, (first.top + 0.4) / LEAVES[type][1])) && (first.top + 0.4) / LEAVES[type][1] <= 1.6) return [x, z, type, Math.max(size, (first.top + 0.4) / LEAVES[type][1])];
+    const l = first.d || 1;
+    for (const [step, less] of [[2, 1], [3.5, 1], [0, 0.78], [2, 0.8], [3.5, 0.75], [0, 0.6], [2.5, 0.6]]) {
+      const s = size * less, px = x + first.dx / l * step, pz = z + first.dz / l * step; if (s < 0.45 || step && !free(px, pz, 1)) continue;
+      if (!cut(px, pz, type, s)) return [px, pz, type, s];
+    }
+    return !tall && type !== 11 && palm <= 1.5 && !cut(x, z, 7, palm) ? [x, z, 7, palm] : null;
+  };
+  return Object.assign(room, { cut });
+}
+
 /// `dry`: on limestone, where the coconuts are few: thorn trees, frangipani and bushes instead.
 function plant(city, buildings, roads, greens, free, ground, land = null, dry = false, rim = []) {
   const trees = [];
   const rnd = dice(911);
   const bali = city === BALI;
-  const put = (x, z, type, size) =>
-    trees.push(x, ground ? ground(x, z) : 0, z, size, rnd() * Math.PI * 2, type, rnd());
+  const room = bali ? roomy(buildings, free) : null, old = [];      // `old`: the banyans, and the ground each keeps to itself
+  const venerable = (x, z, size) => { old.push([x, z, (5.4 * size) ** 2]); trees.push(x, ground ? ground(x, z) : 0, z, size, speck(Math.round(x * 4), Math.round(z * 4)) * 6.28, 11, speck(Math.round(z * 4), Math.round(x * 4))); };
+  if (room) banyans(buildings, free, room, ground, land ? land.close || land.box : null, venerable);
+  const put = (x, z, type, size) => {
+    const turn = rnd() * Math.PI * 2, tint = rnd(), at = room ? room(x, z, type, size) : [x, z, type, size]; if (!at || old.some(b => (b[0] - at[0]) ** 2 + (b[1] - at[1]) ** 2 < b[2])) return;
+    trees.push(at[0], ground ? ground(at[0], at[1]) : 0, at[1], at[3], turn, at[2], tint);
+  };
   const add = !dry ? put : (x, z, type, size) => {
-    const pick = speck(Math.round(x * 4), Math.round(z * 4)), tall = type === 1 || type === 7;
+    const pick = speck(Math.round(x * 4), Math.round(z * 4)), tall = type === 1 || type === 7; if (type === 10 && pick >= 0.16) type = 6;
     if (type === 3) return put(x, z, pick < 0.25 ? 3 : 9, size);
     if (type === 4 || type === 5) return put(x, z, type === 5 && pick < 0.45 ? 9 : type, size);
     if (tall && pick < 0.09 || !tall && pick < 0.16) return put(x, z, type, size * 0.85);
@@ -2843,8 +2952,9 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
   const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it
   if (over) { district.roads = district.roads.flatMap(r => ashore(r.points, over).map(points => ({ ...r, points }))); district.buildings = district.buildings.filter(b => b.landmark || !b.rings[0]?.length || !hanging(b.rings[0], over)); district.buildings.forEach((b, i) => { b.index = i; }); }
-  const all = district.buildings, town = walk && walk.plan?.length ? walk : null;
-  if (town) { rankStreets(district.roads, town.plan); variedHeights(all); }
+  const town = walk && walk.plan?.length ? walk : null; if (town) rankStreets(district.roads, town.plan);
+  if (walk) district.buildings = offStreets(district);
+  const all = district.buildings; if (town) variedHeights(all);
   const ground = groundFrom(district.terrain);
   if (walk && walk.land === 'scrub') district.greens = district.greens.filter(g => { if (g.kind !== 7) return true; const h = g.ring.map(p => ground(p[0], p[1])); return Math.max(...h) - Math.min(...h) < 0.6; });      // a pond on a slope is no water on dry ground
   const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxH: 0, maxGround: 0 };
@@ -2920,7 +3030,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     }
     if (b.shop) { const open = shopHouse(mesh, shopPart(...b.c), props, stock, b, town.letters); if (open) rooms.push(open); }
     else if (b.far) farHouse(mesh, b);
-    else building(mesh, b, city, front && { props, front: front(b) });
+    else building(mesh, b, city, front && { props, front: front(b), paved: walk ? front.paved : null });
     if (kitChosen.has(b) && (!land || (b.key & 7) === 0)) populateRoofKit(kit, b, look, random(b.seed * 53 + (land ? b.key & 0xffff : b.index)));
     const near = !(b.flags & F.PART) && !b.landmark && b.h > 14 && b.h < 140 && b.style <= 1 &&
       lit.find(p => Math.hypot(p.x - b.c[0], p.z - b.c[1]) < 130);

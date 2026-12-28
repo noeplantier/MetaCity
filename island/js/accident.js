@@ -10,17 +10,17 @@ import { stumble } from './falls.js';
 import { KINDS } from './traffic.js';
 import { TYPES } from './drive.js';
 
-const $ = id => document.getElementById(id), TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
 const BODY = 0.32, STUMBLE = 620, GRACE = 1600;            // the room one takes, metres; milliseconds; how long one is left alone once back on one's feet
 const SPENT = 4;                                           // the health with which nobody gets up again on their own
 const FEET = 9;                                            // metres a second: faster than anyone runs
-const NAMES = { scooter: 'Un scooter', car: 'Une voiture', suv: 'Une voiture', taxi: 'Un taxi', van: 'Un van', bus: 'Un bus', decker: 'Un bus' };
+const NAMES = { scooter: 'A scooter', car: 'A car', suv: 'A car', taxi: 'A taxi', van: 'A van', bus: 'A bus', decker: 'A bus' };
 const SORRY = {
-  1: ['Hati-hati ! Doucement !', 'Eh ! Attention à toi !', 'Pelan-pelan ! Regarde la route.'],
-  2: ['Aduh ! Maaf ! Rien de cassé ?', 'Maaf, maaf ! Ça va ?', 'Astaga ! Assieds-toi un moment.'],
-  3: ['Astaga ! Ne bouge pas, respire.', 'Ya Tuhan… Maaf ! Tu m’entends ?', 'Aduh ! Reste au sol, prends ton temps.'],
+  1: ['Hati-hati! Easy!', 'Hey! Watch yourself!', 'Pelan-pelan! Watch the road.'],
+  2: ['Aduh! Maaf! Anything broken?', 'Maaf, maaf! Are you all right?', 'Astaga! Sit down for a moment.'],
+  3: ['Astaga! Don’t move, just breathe.', 'Ya Tuhan… Maaf! Can you hear me?', 'Aduh! Stay down, take your time.'],
 };
-const TITLE = { 1: 'Bousculade', 2: 'Choc', 3: 'Choc violent' };
+const TITLE = { 1: 'Knocked about', 2: 'A crash', 3: 'A hard crash' };
 
 export class Accident {
   constructor(story) {
@@ -99,7 +99,7 @@ export class Accident {
     if (item && blow.level) { item.speed *= blow.level > 1 ? 0.3 : 0.5; item.wait = st.w.traffic.time + (blow.level > 1 ? 4 + blow.level : 1.2); item.kept = 0; }
     if (!blow.level) return false;
     const px = vx - ux * 0.35 + hit.nx * speed * 0.5, pz = vz - uz * 0.35 + hit.nz * speed * 0.5, l = Math.hypot(px, pz) || 1;
-    this.begin(blow, px / l, pz / l, `${NAMES[kind] || NAMES.scooter} t’a ${blow.level > 1 ? 'fait tomber' : 'touché'}`);
+    this.begin(blow, px / l, pz / l, `${NAMES[kind] || NAMES.scooter} ${blow.level > 1 ? 'knocked you down' : 'brushed you'}`);
     this.say(blow.level, b); if (blow.level > 1) st.sound?.play('horn', 0.15);
     return true;
   }
@@ -127,7 +127,7 @@ export class Accident {
   near(x, z) { return [...(this.story.w.traffic?.sense?.wheels || []).filter(i => i.box && !i.free && !i.gone).map(i => i.box), ...this.fleet()].some(b => Math.abs(b.x - x) < 6 && Math.abs(b.z - z) < 6 && touch(b, x, z, 0.1)); }
 
   /// Someone near enough to have seen it.
-  watched() { const { s, crowd, stage } = this.story, near = (x, z) => Math.hypot(x - s.x, z - s.z) < 14; return crowd.find(n => near(n.x, n.z))?.name || ((stage?.walkers || []).some(w => w.at && near(w.at.x, w.at.z)) ? 'Quelqu’un' : null); }
+  watched() { const { s, crowd, stage } = this.story, near = (x, z) => Math.hypot(x - s.x, z - s.z) < 14; return crowd.find(n => near(n.x, n.z))?.name || ((stage?.walkers || []).some(w => w.at && near(w.at.x, w.at.z)) ? 'Somebody' : null); }
 
   /// The seconds that follow, until one stands on one's own feet again.
   pass(dt) {
@@ -148,7 +148,7 @@ export class Accident {
     if (st.drunk.down && !st.drunk.fainted) st.drunk.down = null;
     if (!st.drive?.riding) { if (!st.roam.swims && !st.free(s.x, s.z, s, 0.4)) { const [x, z] = st.wayOut(s.x, s.z); s.x = x; s.z = z; } st.keys.clear(); st.speed = 0; st.moving = false; }
     if (n.level > 1 && st.body.s.health <= SPENT) { st.body.collapse(); this.card = null; }                // nothing left to get up with: one comes round somewhere safe, looked after
-    else if (n.level > 1 && !n.belt) st.toast(n.helped ? `${n.helped} t’aide à te relever. Tu boites un peu.` : 'Debout. Tu boites un peu.', 3200);
+    else if (n.level > 1 && !n.belt) st.toast(n.helped ? `${n.helped} helps you up. You’re limping a little.` : 'Back on your feet. You’re limping a little.', 3200);
     this.ui(); st.ui(); st.save();
   }
 
@@ -172,16 +172,6 @@ export class Accident {
     return false;
   }
 
-  /// What stands, or comes, at the point where the vehicle touched: which way it throws one back, its speed, its weight.
-  against(m, at) {
-    const st = this.story; let best = null, near = 0.6;
-    for (const b of [...(st.w.traffic?.sense?.wheels || []).filter(i => i.box && !i.free).map(i => i.box), ...this.fleet().filter(b => !b.you)]) { const hit = Math.abs(b.x - at[0]) < 5 && Math.abs(b.z - at[1]) < 5 && touch(b, at[0], at[1], 0.35); if (hit && hit.deep > near - 0.6) { near = hit.deep + 0.6; best = [b, hit]; } }
-    if (best) { const [b, hit] = best; return { nx: hit.nx, nz: hit.nz, vx: b.hx * b.v, vz: b.hz * b.v, kilos: b.m || MASS[b.item && KINDS[b.item.kind] !== 'scooter' ? 'car' : 'scooter'], item: b.item, b }; }
-    let nx = 0, nz = 0; for (let k = 0; k < 16; k++) { const x = Math.sin(k / 16 * TAU), z = Math.cos(k / 16 * TAU); if (!st.drive.solid(at[0] + x * 0.4, at[1] + z * 0.4)) { nx += x; nz += z; } }
-    const l = Math.hypot(nx, nz); if (l < 0.5) { nx = -Math.sin(m.h) * Math.sign(m.v || 1); nz = Math.cos(m.h) * Math.sign(m.v || 1); } else { nx /= l; nz /= l; }
-    return { nx, nz, vx: 0, vz: 0, kilos: MASS.wall };
-  }
-
   /// The vehicle one rides hit something: `own` its speed before, `it` what it hit. True when that changed anything.
   ridden(v, own, it) {
     const st = this.story, { m } = v, k = TYPES[m.type]; if (st.now < this.safe || this.now) return false;
@@ -193,12 +183,12 @@ export class Accident {
     if (k.lean && blow.level > 1) {                       // off the saddle, and on the way one was going
       const px = own.vx * 0.6 + it.nx * speed * 0.5, pz = own.vz * 0.6 + it.nz * speed * 0.5, l = Math.hypot(px, pz) || 1;
       st.drive.tumble({ ...blow, px: px / l, pz: pz / l, fault });
-      if (fault) st.bazaar.deed('reckless', '', 'Choc : va moins vite');
-      this.begin(blow, px / l, pz / l, `Chute ${m.type === 'bike' ? 'de vélo' : 'de scooter'}`); return true;
+      if (fault) st.bazaar.deed('reckless', '', 'Crash: slow down');
+      this.begin(blow, px / l, pz / l, `You fell off your ${m.type === 'bike' ? 'bicycle' : 'scooter'}`); return true;
     }
     st.body.hurt(blow.hurt); this.count++; this.safe = st.now + 900;
-    this.hurtAt = st.now; if (fault) st.bazaar.deed('reckless', '', 'Choc : va moins vite');
-    this.card = { title: k.lean || blow.level < 2 ? 'Choc léger' : TITLE[blow.level], why: k.lean ? 'Tu tiens bon sur la selle' : 'La ceinture a tenu', hurt: blow.hurt, level: blow.level, since: st.now, long: 2400 };
+    this.hurtAt = st.now; if (fault) st.bazaar.deed('reckless', '', 'Crash: slow down');
+    this.card = { title: k.lean || blow.level < 2 ? 'A light knock' : TITLE[blow.level], why: k.lean ? 'You hold on to the saddle' : 'The seat belt held', hurt: blow.hurt, level: blow.level, since: st.now, long: 2400 };
     if (!k.lean && blow.level > 1) { this.now = { since: st.now, level: blow.level, hurt: blow.hurt, long: blow.level > 2 ? 1900 : 900, belt: true, shock: blow.shock }; m.v *= 0.3; m.stun = this.now.long / 1000; st.keys.clear(); if (blow.level > 2) st.lives?.stir('crash', m.x, m.z); }
     this.ui(); return true;
   }
@@ -227,7 +217,7 @@ export class Accident {
     if (!c) return;
     if (this.told !== c) {
       this.told = c; el.dataset.level = c.level;
-      el.querySelector('b').textContent = c.title; el.querySelector('span').textContent = c.why; el.querySelector('em').textContent = `Santé −${c.hurt}`;
+      el.querySelector('b').textContent = c.title; el.querySelector('span').textContent = c.why; el.querySelector('em').textContent = `Health −${c.hurt}`;
     }
     const n = this.now, bar = el.querySelector('i'); bar.hidden = !(n && n.level > 1);
     if (!bar.hidden) bar.style.transform = `scaleX(${Math.min(1, (this.story.now - n.since) / n.long).toFixed(3)})`;

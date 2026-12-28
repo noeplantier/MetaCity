@@ -3,7 +3,7 @@
     {
       "id": "kadek",
       "name": "Kadek",
-      "role": "Moniteur de surf",
+      "role": "Surf instructor",
       "x": 15,
       "z": -40,
       "face": -1.8,
@@ -23,32 +23,32 @@
         "role": "youth"
       },
       "gauge": 2,
-      "ambient": ["La mer ne se commande pas : on lui demande la permission.", "Le premier « debout » est toujours une surprise, pour tout le monde."],
+      "ambient": ["You don’t give the sea orders: you ask its permission.", "The first time standing up is always a surprise, for everybody."],
       "talk": {
-        "text": "Salut ! Ici, la vague est douce : parfaite pour commencer.",
+        "text": "Hi! The wave is gentle here: perfect to start with.",
         "choices": [
-          { "label": "C’est difficile, le surf ?", "reply": "Moins que de rester humble. Les deux demandent de tomber souvent." },
-          { "label": "Quand y a-t-il le moins de monde ?", "reply": "À l’aube. La plage appartient alors aux pêcheurs et aux chiens." }
+          { "label": "Is surfing hard?", "reply": "Not as hard as staying humble. Both mean falling often." },
+          { "label": "When is it least crowded?", "reply": "At dawn. That’s when the beach belongs to the fishermen and the dogs." }
         ]
       },
       "soul": {
-        "job": "moniteur de surf",
-        "does": "J’apprends aux gens à tomber sans se faire mal. Se lever, ça vient tout seul après.",
-        "from": "D’ici. J’ai su lire les vagues avant de savoir lire l’heure.",
+        "job": "surf instructor",
+        "does": "I teach people to fall without hurting themselves. Standing up comes by itself after that.",
+        "from": "From here. I could read the waves before I could read the time.",
         "temper": [0.85, 0.6, 0.7, 0.6],
         "likes": ["surf", "sport"],
-        "ties": { "ngurah": ["aîné", 0.8, "Ngurah m’a sorti de l’eau quand j’avais neuf ans. Il me le rappelle chaque été."], "wayan": ["voisin", 0.6, "Wayan sait où est le banc de sable avant tout le monde. Il ne le dit qu’à moitié."] },
+        "ties": { "ngurah": ["elder", 0.8, "Ngurah pulled me out of the water when I was nine. He reminds me every summer."], "wayan": ["neighbour", 0.6, "Wayan knows where the sandbank is before anyone else. He only half tells you."] },
         "about": {
-          "surf": "Regarde tes pieds, tu tombes. Regarde la plage, tu y vas. C’est toute la leçon, le reste est de l’eau salée.",
-          "sport": "Rame dix minutes par jour et tes bras te remercieront dans un mois. Le premier jour, ils te détestent.",
-          "mer": "Entre deux drapeaux, jamais ailleurs. Le courant ne se voit pas, il se respecte."
+          "surf": "Look at your feet, you fall. Look at the beach, you go there. That’s the whole lesson, the rest is salt water.",
+          "sport": "Paddle ten minutes a day and your arms will thank you in a month. On the first day they hate you.",
+          "mer": "Between two flags, never anywhere else. You can’t see the current, you respect it."
         }
       }
     },
     {
       "id": "putu",
       "name": "Putu",
-      "role": "Marchande ambulante",
+      "role": "Beach seller",
       "x": 116,
       "z": -60,
       "face": 2.4,
@@ -69,128 +69,128 @@
         "pattern": "batik"
       },
       "gauge": 1,
-      "shop": { "goods": ["air", "kelapa", "keripik"], "dear": 1.1, "zone": "beach", "bargains": true, "hello": "Eau fraîche, coco, chips de banane. Et l’ombre de mon chapeau, offerte." },
-      "fuel": { "reach": 16, "boat": false, "out": "Réservoir vide : pousse jusqu’à Putu, son cousin lui laisse des bouteilles d’essence" },
-      "ambient": ["Sarongs, eau fraîche, sourires : tout est au même prix.", "Les enfants courent, les parents me cherchent. Ça m’arrive tous les jours."],
+      "shop": { "goods": ["air", "kelapa", "keripik"], "dear": 1.1, "zone": "beach", "bargains": true, "hello": "Cold water, coconut, banana crisps. And the shade of my hat, for free." },
+      "fuel": { "reach": 16, "boat": false, "out": "Out of petrol: push it to Putu, her cousin leaves her bottles of petrol" },
+      "ambient": ["Sarongs, cold water, smiles: all at the same price.", "Children run, parents look for me. It happens every day."],
       "talk": {
-        "text": "Une boisson fraîche ? La plage donne soif, même quand elle est belle.",
+        "text": "A cold drink? The beach makes you thirsty, even when it’s beautiful.",
         "choices": [
-          { "label": "Tu es là depuis longtemps ?", "reply": "Depuis avant les grands hôtels. Ma grand-mère vendait déjà ici, avec un panier." },
-          { "label": "Que conseilles-tu aux familles ?", "reply": "De garder un œil sur les petits, et un autre sur les drapeaux de plage." }
+          { "label": "Have you been here long?", "reply": "Since before the big hotels. My grandmother already sold here, with a basket." },
+          { "label": "What do you advise families?", "reply": "To keep one eye on the little ones, and the other on the beach flags." }
         ]
       },
       "soul": {
-        "job": "marchande ambulante",
-        "does": "Je marche avec mon panier : boissons, sarongs, un mot gentil. À midi, je me mets à l’ombre et ce sont les clients qui marchent.",
-        "from": "De Tuban, juste au sud. Je viens à pied, le long de l’eau.",
+        "job": "beach seller",
+        "does": "I walk with my basket: drinks, sarongs, a kind word. At noon I sit in the shade and the customers do the walking.",
+        "from": "From Tuban, just to the south. I come on foot, along the water.",
         "temper": [0.9, 0.6, 0.6, 0.75],
         "likes": ["marche", "famille"],
-        "ties": { "ngurah": ["ami", 0.8, "Ngurah garde un œil sur les enfants, moi sur Ngurah."], "made": ["cousin", 0.6, "Made raconte Kuta aux visiteurs. Quand il se trompe, je tousse."] },
+        "ties": { "ngurah": ["friend", 0.8, "Ngurah keeps an eye on the children, I keep an eye on Ngurah."], "made": ["cousin", 0.6, "Made tells visitors about Kuta. When he gets it wrong, I cough."] },
         "about": {
-          "marche": "Le premier client de la journée porte chance. On lui fait un prix, et on touche les autres articles avec son billet.",
-          "famille": "Ma nièce me suit partout. Enfin, elle croit que c’est moi qui la suis.",
-          "touristes": "Dis non avec un sourire et sans t’arrêter. On se comprend très bien, et personne n’est fâché."
+          "marche": "The first customer of the day brings luck. You give them a good price, and touch the other things with their banknote.",
+          "famille": "My niece follows me everywhere. Well, she thinks I’m the one following her.",
+          "touristes": "Say no with a smile and keep walking. Everybody understands, and nobody’s upset."
         }
       }
     },
     {
       "id": "wayan",
       "name": "Wayan",
-      "role": "Pêcheur",
+      "role": "Fisherman",
       "x": 30,
       "z": -130,
       "face": -2.2,
       "routine": { "work": true },
       "tone": { "skin": "deep", "hair": "short", "hairColor": "#241812", "topKind": "tee", "top": "#b8c4c9", "bottomKind": "shorts", "bottom": "#3d5a6c", "sandals": "bare", "accent": "#d9b45c", "gear": "hat", "role": "fisher" },
       "gauge": 2,
-      "shop": { "goods": ["ikan"], "dear": 1, "zone": "beach", "bargains": true, "hello": "Pêché avant le jour. Si tu le veux plus frais, il faudra te lever." },
-      "ambient": ["On répare les filets avant que la mer les réclame.", "Le poisson ne connaît pas les frontières entre les plages."],
+      "shop": { "goods": ["ikan"], "dear": 1, "zone": "beach", "bargains": true, "hello": "Caught before daylight. If you want it fresher, you’ll have to get up." },
+      "ambient": ["We mend the nets before the sea asks for them.", "Fish don’t know where one beach ends and the next begins."],
       "talk": {
-        "text": "Om Swastiastu. Ici, on pêche à l’aube, quand les visiteurs dorment encore.",
+        "text": "Om Swastiastu. We fish at dawn here, while the visitors are still asleep.",
         "choices": [
-          { "label": "Que pêchez-vous ?", "reply": "Du thon, de la bonite, parfois un poisson-lune qui nous regarde de travers." },
-          { "label": "La plage change-t-elle ?", "reply": "Chaque saison. Elle recule, avance, et nous apprend la patience." }
+          { "label": "What do you catch?", "reply": "Tuna, bonito, sometimes a sunfish that gives us a funny look." },
+          { "label": "Does the beach change?", "reply": "Every season. It backs away, it comes forward, and it teaches us patience." }
         ]
       },
       "soul": {
-        "job": "pêcheur",
-        "does": "Je sors avant le jour, je rentre quand les autres arrivent. Entre les deux, le filet et moi, on discute.",
-        "from": "De Kedonganan, au sud de l’aéroport. Là-bas, la plage est un port.",
+        "job": "fisherman",
+        "does": "I go out before daylight and come back when the others arrive. In between, the net and I have a talk.",
+        "from": "From Kedonganan, south of the airport. The beach there is a harbour.",
         "temper": [0.5, 0.9, 0.35, 0.6],
         "likes": ["mer", "meteo"],
-        "ties": { "kadek": ["voisin", 0.6, "Kadek vit sur la mer, moi de la mer. On ne se lève pas à la même heure."], "ngurah": ["ami", 0.8, "Ngurah et moi, on a connu la plage sans une seule chaise longue."] },
+        "ties": { "kadek": ["neighbour", 0.6, "Kadek lives on the sea, I live from it. We don’t get up at the same time."], "ngurah": ["friend", 0.8, "Ngurah and I knew the beach without a single lounger."] },
         "about": {
-          "mer": "La mer donne à ceux qui rentrent à temps. Les autres, elle les garde.",
-          "meteo": "Si la presqu’île, au sud, paraît proche, il pleuvra. Si elle paraît loin, il fait beau. Si tu ne la vois plus, il pleut déjà.",
-          "animaux": "Les tortues reviennent pondre là où elles sont nées. On leur laisse la place, et on éteint les lampes."
+          "mer": "The sea gives to those who come home on time. The others it keeps.",
+          "meteo": "If the peninsula, to the south, looks close, it will rain. If it looks far, it’s fine. If you can’t see it, it’s already raining.",
+          "animaux": "Turtles come back to lay where they were born. We leave them room, and we turn off the lamps."
         }
       }
     },
     {
       "id": "ngurah",
       "name": "Ngurah",
-      "role": "Ancien sauveteur",
+      "role": "Former lifeguard",
       "x": 23,
       "z": -243,
       "face": -1.3,
       "routine": { "to": [6, -4], "rest": 8 },
       "tone": { "skin": "deep", "hair": "short", "hairColor": "#c9c5bd", "topKind": "shirt", "top": "#d93a3a", "bottomKind": "shorts", "bottom": "#2b3a55", "sandals": "#3a2a20", "accent": "#d93a3a", "gear": "cap", "role": "elder" },
       "gauge": 2,
-      "ambient": ["J’ai sorti des centaines de nageurs de l’eau. La mer est un bon professeur.", "Un drapeau rouge, c’est une politesse : écoute-le."],
+      "ambient": ["I’ve pulled hundreds of swimmers out of the water. The sea is a good teacher.", "A red flag is good manners: listen to it."],
       "talk": {
-        "text": "Assieds-toi : les vagues, comme les histoires, reviennent toujours.",
+        "text": "Sit down: waves, like stories, always come back.",
         "choices": [
-          { "label": "Pourquoi les drapeaux ?", "reply": "Rouge : on ne se baigne pas. Jaune : on reste attentif. Le vert est rare, mais il existe." },
-          { "label": "Quel est ton plus beau souvenir ?", "reply": "Une fillette retrouvée avant que sa mère sache qu’elle était perdue." }
+          { "label": "Why the flags?", "reply": "Red: no swimming. Yellow: stay alert. Green is rare, but it exists." },
+          { "label": "What’s your best memory?", "reply": "A little girl found before her mother knew she was lost." }
         ]
       },
       "soul": {
-        "job": "ancien sauveteur",
-        "does": "Je suis à la retraite. Je viens tous les jours vérifier que la mer aussi.",
-        "from": "De Kuta, du temps où l’on disait « le village ».",
+        "job": "former lifeguard",
+        "does": "I’m retired. I come every day to check that the sea is too.",
+        "from": "From Kuta, from the days when people called it “the village”.",
         "temper": [0.75, 0.85, 0.5, 0.3],
         "likes": ["mer", "village"],
         "ties": {
-          "kadek": ["élève", 0.8, "Kadek était un poisson rouge dans l’océan. Maintenant, c’est lui qui surveille les autres."],
-          "putu": ["amie", 0.8, "Putu connaît tous les enfants de la plage par leur prénom. Moi, par leur chapeau."]
+          "kadek": ["pupil", 0.8, "Kadek was a goldfish in the ocean. Now he’s the one watching the others."],
+          "putu": ["friend", 0.8, "Putu knows every child on the beach by first name. I know them by their hats."]
         },
         "about": {
-          "mer": "Un courant t’emporte ? Ne lutte pas : nage le long de la plage, lève un bras, et respire.",
-          "village": "Il y avait une rue, un puits et beaucoup de cocotiers. On se couchait tôt : il n’y avait rien à éclairer.",
-          "soir": "La nuit, on ne se baigne pas. Même les bons nageurs. Surtout les bons nageurs."
+          "mer": "A current takes you away? Don’t fight it: swim along the beach, raise an arm, and breathe.",
+          "village": "There was one street, one well and lots of coconut palms. We went to bed early: there was nothing to light up.",
+          "soir": "You don’t swim at night. Not even good swimmers. Especially good swimmers."
         }
       }
     },
     {
       "id": "made",
       "name": "Made",
-      "role": "Guide de quartier",
+      "role": "Neighbourhood guide",
       "x": 156,
       "z": 40,
       "face": 1,
       "routine": { "to": [8, 6], "rest": 6 },
       "tone": { "skin": "light", "hair": "short", "hairColor": "#1d1511", "topKind": "shirt", "top": "#3b8ea5", "bottomKind": "trousers", "bottom": "#444b52", "sandals": "#3a2a20", "accent": "#f2c14e", "role": "guide" },
       "gauge": 1,
-      "ambient": ["Kuta a été un village de pêcheurs avant d’être ce que tu vois.", "Chaque rue ici porte le nom d’une histoire."],
+      "ambient": ["Kuta was a fishing village before it was what you see.", "Every street here carries the name of a story."],
       "talk": {
-        "text": "Om Swastiastu. Je montre le quartier à ceux qui veulent le comprendre.",
+        "text": "Om Swastiastu. I show the neighbourhood to people who want to understand it.",
         "choices": [
-          { "label": "Qu’y avait-il avant les hôtels ?", "reply": "Des cocotiers, des filets, et un petit temple devant la mer. Le temple est toujours là." },
-          { "label": "Quelle est la meilleure heure pour marcher ?", "reply": "L’aube pour le calme, la fin d’après-midi pour la lumière. Midi, pour dormir." }
+          { "label": "What was here before the hotels?", "reply": "Coconut palms, nets, and a small temple facing the sea. The temple is still here." },
+          { "label": "What’s the best time for a walk?", "reply": "Dawn for the quiet, late afternoon for the light. Noon, for sleeping." }
         ]
       },
       "soul": {
-        "job": "guide de quartier",
-        "does": "Je fais marcher les gens dans les ruelles. Deux heures, trois temples, et personne ne regarde son téléphone.",
-        "from": "De Legian, juste au nord. Une rue de différence, et on en parle encore.",
+        "job": "neighbourhood guide",
+        "does": "I walk people through the lanes. Two hours, three temples, and nobody looks at their phone.",
+        "from": "From Legian, just to the north. One street apart, and we still argue about it.",
         "temper": [0.75, 0.7, 0.85, 0.5],
         "likes": ["village", "touristes"],
-        "ties": { "putu": ["cousine", 0.6, "Putu tousse quand je me trompe. Elle a souvent la gorge sèche."], "ngurah": ["aîné", 0.7, "La moitié de mes histoires viennent de Ngurah. L’autre moitié aussi, mais il ne s’en souvient plus."] },
+        "ties": { "putu": ["cousin", 0.6, "Putu coughs when I get it wrong. Her throat is often dry."], "ngurah": ["elder", 0.7, "Half my stories come from Ngurah. The other half too, but he doesn’t remember."] },
         "about": {
-          "village": "Les ruelles, ici, suivent les anciens murs des cours. Si tu te perds, tu te perds comme en mille neuf cent trente.",
-          "touristes": "Marche à gauche, laisse passer les offrandes, et lève la tête : le plus beau est au-dessus des vitrines.",
-          "temple": "Le petit temple de la plage regarde la mer, pas les gens. On le salue, on ne le traverse pas.",
-          "scooter": "Dans une ruelle, le scooter klaxonne pour dire « je suis là », pas « pousse-toi ». Ça change tout."
+          "village": "The lanes here follow the old courtyard walls. If you get lost, you get lost the way people did in nineteen thirty.",
+          "touristes": "Walk on the left, let the offerings go by, and look up: the best part is above the shop windows.",
+          "temple": "The small temple on the beach looks at the sea, not at people. You greet it, you don’t cut through it.",
+          "scooter": "In a lane a scooter honks to say “I’m here”, not “move over”. It changes everything."
         }
       }
     }
@@ -199,16 +199,16 @@
   "extras": [],
   "experts": { "surf": "kadek", "sport": "kadek", "mer": "ngurah", "marche": "putu", "famille": "putu", "touristes": "putu", "meteo": "wayan", "animaux": "wayan", "village": "made", "temple": "made", "scooter": "made", "soir": "ngurah" },
   "sayings": {
-    "clothes": "au Kios Baju, à côté du marché de Canggu",
-    "where": { "text": "Tu cherches quoi, exactement ? La plage, les ruelles, quelqu’un ?", "suggest": ["Où est la plage ?", "Où est Jalan Poppies I ?", "Où est Kadek ?"] },
-    "price": "Pour une boisson, vois Putu.",
+    "clothes": "at Kios Baju, next to the market in Canggu",
+    "where": { "text": "What exactly are you looking for? The beach, the lanes, someone?", "suggest": ["Where is the beach?", "Where is Jalan Poppies I?", "Where is Kadek?"] },
+    "price": "For a drink, see Putu.",
     "feeds": "putu",
-    "hungry": ["Putu a des chips de banane et du coco frais.", "Wayan a du poisson. Putu a de quoi boire. À vous trois, ça fait un repas."],
-    "eaten": "Pas encore ? Alors passe voir Putu.",
+    "hungry": ["Putu has banana crisps and fresh coconut.", "Wayan has fish. Putu has something to drink. The three of you make a meal."],
+    "eaten": "Not yet? Then drop in on Putu.",
     "advice": {
-      "day": ["Perds-toi dans les ruelles Poppies. Elles finissent toutes par rendre les gens.", "Va voir Kadek avant midi : l’eau est plus douce, et lui aussi."],
-      "golden": ["Va sur la plage maintenant, et tourne le dos aux boutiques."],
-      "evening": ["Les ruelles, le soir, sont plus calmes que la grande rue. Marche à gauche."]
+      "day": ["Get lost in the Poppies lanes. They all give people back in the end.", "Go and see Kadek before noon: the water is gentler, and so is he."],
+      "golden": ["Go to the beach now, and turn your back on the shops."],
+      "evening": ["In the evening the lanes are quieter than the main street. Walk on the left."]
     }
   }
 }

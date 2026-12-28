@@ -2,8 +2,8 @@
  "places": [
   {
    "id": "loket",
-   "name": "Le guichet des bateaux",
-   "called": ["guichet", "billets", "billet", "terminal"],
+   "name": "The boat ticket office",
+   "called": ["guichet", "billets", "billet", "terminal", "ticket office", "tickets", "ticket"],
    "kind": "port",
    "x": 106.05,
    "z": -5621.76,
@@ -11,12 +11,12 @@
    "interaction": "visit",
    "hours": [7, 17],
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "au terminal des bateaux", "x": 119, "z": -5598, "r": 20}
+   "haunt": {"name": "at the boat terminal", "x": 119, "z": -5598, "r": 20}
   },
   {
    "id": "dermaga",
-   "name": "Les pontons",
-   "called": ["pontons", "quais", "bateaux", "bateau"],
+   "name": "The pontoons",
+   "called": ["pontons", "quais", "bateaux", "bateau", "pontoons", "pontoon", "docks", "dock", "boats", "boat"],
    "kind": "port",
    "x": 121.07,
    "z": -5605.35,
@@ -24,11 +24,11 @@
    "interaction": "visit",
    "hours": null,
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "sur les pontons", "x": 196, "z": -5660, "r": 42}
+   "haunt": {"name": "on the pontoons", "x": 196, "z": -5660, "r": 42}
   },
   {
    "id": "argent",
-   "name": "Le distributeur",
+   "name": "The cash machine",
    "kind": "argent",
    "x": 114.1,
    "z": -5592.3,
@@ -36,12 +36,12 @@
    "interaction": "till",
    "hours": [0, 24],
    "shown": ["talk", "phone", "map"],
-   "at": "à côté du terminal, face aux bancs"
+   "at": "next to the terminal, facing the benches"
   },
   {
    "id": "terbit",
    "name": "Pantai Matahari Terbit",
-   "called": ["Matahari Terbit", "lever du soleil"],
+   "called": ["Matahari Terbit", "sunrise"],
    "kind": "plage",
    "x": 343,
    "z": -5220,
@@ -49,11 +49,11 @@
    "interaction": "visit",
    "hours": null,
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "à la plage du soleil levant", "x": 344, "z": -5218, "r": 24}
+   "haunt": {"name": "at the sunrise beach", "x": 344, "z": -5218, "r": 24}
   },
   {
    "id": "warung",
-   "name": "Le warung de Bu Kompiang",
+   "name": "Bu Kompiang’s warung",
    "kind": "warung",
    "x": 311,
    "z": -5279,
@@ -61,13 +61,13 @@
    "interaction": "table",
    "hours": [5, 20],
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "au warung du soleil levant", "x": 311, "z": -5279, "r": 15},
-   "store": {"what": "Cuisine balinaise", "keeper": "kompiang", "r": 0, "text": "Prends un tabouret, le soleil arrive par la gauche. Le café est déjà chaud.", "dear": 0.95, "sign": "Warung Bu Kompiang", "staff": ["tari", "kompiang"], "at": "chez Bu Kompiang"}
+   "haunt": {"name": "at the sunrise warung", "x": 311, "z": -5279, "r": 15},
+   "store": {"what": "Balinese cooking", "keeper": "kompiang", "r": 0, "text": "Take a stool, the sun comes in from the left. The coffee’s already hot.", "dear": 0.95, "sign": "Warung Bu Kompiang", "staff": ["tari", "kompiang"], "at": "at Bu Kompiang’s"}
   },
   {
    "id": "jetee",
-   "name": "La jetée de Segara",
-   "called": ["jetée", "pêcheurs"],
+   "name": "The Segara jetty",
+   "called": ["jetty", "fishermen"],
    "kind": "plage",
    "x": 399.6,
    "z": -5185,
@@ -76,7 +76,7 @@
    "interaction": "fish",
    "hours": null,
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "au bout de la jetée de Segara", "x": 392, "z": -5181, "r": 16}
+   "haunt": {"name": "at the end of the Segara jetty", "x": 392, "z": -5181, "r": 16}
   },
   {
    "id": "segara",
@@ -89,12 +89,12 @@
    "interaction": "visit",
    "hours": null,
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "à la plage de Segara", "x": 398, "z": -5118, "r": 34}
+   "haunt": {"name": "at Segara beach", "x": 398, "z": -5118, "r": 34}
   },
   {
    "id": "autel",
-   "name": "Le petit autel de Segara",
-   "called": ["autel", "pelinggih"],
+   "name": "The small shrine of Segara",
+   "called": ["autel", "pelinggih", "shrine", "altar"],
    "kind": "temple",
    "x": 376.3,
    "z": -5113.7,
@@ -117,12 +117,12 @@
    "interaction": "visit",
    "hours": null,
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "à la plage de Sindhu", "x": 517, "z": -3843, "r": 22}
+   "haunt": {"name": "at Sindhu beach", "x": 517, "z": -3843, "r": 22}
   },
   {
    "id": "kain",
-   "name": "Les sarongs de Bu Astini",
-   "called": ["sarongs", "sarong", "vêtements"],
+   "name": "Bu Astini’s sarongs",
+   "called": ["sarongs", "sarong", "clothes"],
    "kind": "boutique",
    "x": 523.6,
    "z": -3787.4,
@@ -130,13 +130,13 @@
    "interaction": "store",
    "hours": [8, 19],
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "à son étal de sarongs", "x": 523.4, "z": -3787, "r": 7},
-   "store": {"what": "Sarongs et chapeaux", "keeper": "astini", "r": 1.9, "label": "Regarder les sarongs", "text": "Des tissus de Klungkung et de Gianyar. Touche, déplie, compare : le vent aide.", "clothes": ["kamen", "sarung_batik", "topi"], "dear": 0.95, "sign": "Kain Bu Astini", "at": "chez Bu Astini, sur le sable de Sindhu"}
+   "haunt": {"name": "at the sarong stall", "x": 523.4, "z": -3787, "r": 7},
+   "store": {"what": "Sarongs and hats", "keeper": "astini", "r": 1.9, "label": "Look at the sarongs", "text": "Fabrics from Klungkung and Gianyar. Touch, unfold, compare: the wind helps.", "clothes": ["kamen", "sarung_batik", "topi"], "dear": 0.95, "sign": "Kain Bu Astini", "at": "at Bu Astini’s, on the sand of Sindhu"}
   },
   {
    "id": "perahu",
-   "name": "Les barques de Sindhu",
-   "called": ["barques", "jukung"],
+   "name": "The boats of Sindhu",
+   "called": ["barques", "jukung", "outriggers"],
    "kind": "plage",
    "x": 504,
    "z": -3922,
@@ -144,12 +144,12 @@
    "interaction": "visit",
    "hours": null,
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "près des barques de Sindhu", "x": 504, "z": -3921, "r": 15}
+   "haunt": {"name": "near the Sindhu boats", "x": 504, "z": -3921, "r": 15}
   },
   {
    "id": "sepeda",
-   "name": "Les vélos de Sindhu",
-   "called": ["vélos", "vélo"],
+   "name": "The bicycles of Sindhu",
+   "called": ["bicycles", "bicycle"],
    "kind": "boutique",
    "x": 493.4,
    "z": -3942.2,
@@ -157,12 +157,12 @@
    "interaction": "visit",
    "hours": [6, 19],
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "à la location de vélos", "x": 493.4, "z": -3942, "r": 8}
+   "haunt": {"name": "at the bicycle rental", "x": 493.4, "z": -3942, "r": 8}
   },
   {
    "id": "pasar",
    "name": "Pasar Malam Sindhu",
-   "called": ["marché de nuit", "marché", "pasar"],
+   "called": ["night market", "market", "pasar"],
    "kind": "marche",
    "x": 2.4,
    "z": -3882.6,
@@ -170,8 +170,8 @@
    "interaction": "store",
    "hours": [17, 24],
    "shown": ["talk", "phone", "map"],
-   "haunt": {"name": "au marché de nuit", "x": 2, "z": -3881, "r": 18},
-   "store": {"what": "Fruits et jus", "keeper": "jun", "r": 1.9, "label": "Voir l’étal", "text": "La fumée des brochettes, les blenders, les tabourets. On mange debout, assis, ou les deux.", "goods": ["pisang", "manggis", "rambutan", "jeruk"], "dear": 0.95, "sign": "Buah Jun", "at": "au marché de nuit de Sindhu"}
+   "haunt": {"name": "at the night market", "x": 2, "z": -3881, "r": 18},
+   "store": {"what": "Fruit and juice", "keeper": "jun", "r": 1.9, "label": "See the stall", "text": "Smoke from the skewers, blenders, stools. You eat standing, sitting, or both.", "goods": ["pisang", "manggis", "rambutan", "jeruk"], "dear": 0.95, "sign": "Buah Jun", "at": "at the Sindhu night market"}
   },
   {
    "id": "pura",
@@ -209,12 +209,12 @@
   }
  ],
  "errands": [
-  ["warung", "dermaga", "Trois cafés pour les marins du quai 2", "Bu Kompiang", "Alit"],
-  ["loket", "jetee", "Une glacière oubliée", "Ratna", "Pak Cening"],
-  ["kain", "sepeda", "Un sarong pour la selle, long comme un bras", "Bu Astini", "Pak Lodra"],
-  ["jetee", "warung", "Des sardines, sorties il y a dix minutes", "Pak Cening", "Bu Kompiang"],
-  ["pasar", "perahu", "Deux jus d’orange amère", "Jun", "Pak Lodra"],
-  ["sindhu", "pasar", "Une caisse de charbon", "Bu Astini", "Jun"]
+  ["warung", "dermaga", "Three coffees for the sailors on dock 2", "Bu Kompiang", "Alit"],
+  ["loket", "jetee", "A forgotten cool box", "Ratna", "Pak Cening"],
+  ["kain", "sepeda", "A sarong for the saddle, as long as an arm", "Bu Astini", "Pak Lodra"],
+  ["jetee", "warung", "Sardines, landed ten minutes ago", "Pak Cening", "Bu Kompiang"],
+  ["pasar", "perahu", "Two bitter orange juices", "Jun", "Pak Lodra"],
+  ["sindhu", "pasar", "A crate of charcoal", "Bu Astini", "Jun"]
  ],
  "vehicles": {
   "bike1": ["bike", 494.6, -3939.6, 1.7, "#2f8f86", {"hire": 25000, "from": "lodra"}],

@@ -1,6 +1,6 @@
 {
   "places": [
-    { "id": "plage", "name": "La plage de Kuta", "kind": "plage", "x": 5, "z": -100, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
+    { "id": "plage", "name": "Kuta beach", "kind": "plage", "x": 5, "z": -100, "source": "game", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     { "id": "pantaikuta", "name": "Jalan Pantai Kuta", "kind": "rue", "x": 17, "z": -98, "source": "osm:way/172741156", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     { "id": "poppies1", "name": "Jalan Poppies I", "kind": "rue", "x": 172, "z": 15, "source": "osm:way/25119943", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },
     { "id": "poppies2", "name": "Jalan Poppies II", "kind": "rue", "x": 214, "z": -324, "source": "osm:way/715213155", "interaction": "visit", "hours": null, "shown": ["talk", "phone", "map"] },

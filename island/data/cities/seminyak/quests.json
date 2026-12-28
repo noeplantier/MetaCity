@@ -1,23 +1,23 @@
 [
   {
     "id": "nuit",
-    "title": "La nuit de Seminyak",
+    "title": "Seminyak by night",
     "giver": "komang",
-    "hint": "Komang l’a sans doute oublié sur un banc, à l’est, derrière les terrasses.",
+    "hint": "Komang must have left it on a bench, to the east, behind the terraces.",
     "steps": [
       {
         "type": "talk",
         "target": "komang",
-        "text": "Parle à Komang, le jeune musicien.",
+        "text": "Talk to Komang, the young musician.",
         "offer": {
-          "ask": "J’ai perdu mon suling, la flûte de bambou de mon grand-père, juste avant le concert de ce soir. Je crois l’avoir posé sur un banc, près des terrasses. Tu veux bien aller voir ?",
+          "ask": "I’ve lost my suling, my grandfather’s bamboo flute, right before tonight’s concert. I think I put it on a bench, near the terraces. Would you go and see?",
           "yes": {
-            "label": "Je le cherche.",
-            "reply": "Merci. C’est vers l’est, derrière les terrasses : un banc, sous une lampe."
+            "label": "I’ll look for it.",
+            "reply": "Thank you. It’s to the east, behind the terraces: a bench, under a lamp."
           },
           "no": {
-            "label": "Plus tard.",
-            "reply": "D’accord, mais le concert commence quand le soleil se couche."
+            "label": "Later.",
+            "reply": "All right, but the concert starts when the sun goes down."
           }
         }
       },
@@ -29,35 +29,35 @@
           "r": 8
         },
         "prop": "flute",
-        "text": "Cherche le suling près des terrasses.",
-        "found": "Le suling est sur le banc, intact. Quelqu’un l’avait posé bien en vue, sans y toucher."
+        "text": "Look for the suling near the terraces.",
+        "found": "The suling is on the bench, unharmed. Somebody had left it in plain sight, without touching it."
       },
       {
         "type": "return",
         "target": "komang",
-        "text": "Rapporte le suling à Komang."
+        "text": "Take the suling back to Komang."
       }
     ],
-    "thanks": "Mon suling ! Ce soir, la rue aura sa musique.",
-    "after": "La nuit commence mieux quand on a sa mélodie.",
-    "reward": "Une chanson dédiée",
+    "thanks": "My suling! Tonight the street will have its music.",
+    "after": "The night starts better when you have your tune.",
+    "reward": "A song just for you",
     "harmony": {
       "pawongan": 12,
       "parahyangan": 4
     },
     "choice": {
-      "ask": "Je joue où ce soir : dans la rue, pour tout le monde, ou devant le petit temple, pour la cérémonie ?",
+      "ask": "Where do I play tonight: in the street, for everyone, or in front of the small temple, for the ceremony?",
       "options": [
         {
-          "label": "Dans la rue, pour tous",
-          "reply": "Alors la nuit sera à tout le monde.",
+          "label": "In the street, for everyone",
+          "reply": "Then the night will belong to everyone.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Devant le temple, doucement",
-          "reply": "Un air calme, sans micro. Ça plaira aux dieux comme aux voisins.",
+          "label": "In front of the temple, softly",
+          "reply": "A quiet tune, without a microphone. The gods will like it, and so will the neighbours.",
           "harmony": {
             "parahyangan": 6
           }
@@ -67,23 +67,23 @@
   },
   {
     "id": "marche",
-    "title": "Le marché du soir",
+    "title": "The evening market",
     "giver": "ayu",
-    "hint": "Le marché du soir est au sud-est, entre les étals de fruits. Ayu t’y attend.",
+    "hint": "The evening market is to the south-east, among the fruit stalls. Ayu is waiting for you there.",
     "steps": [
       {
         "type": "talk",
         "target": "ayu",
-        "text": "Parle à Ayu, au coin de la rue.",
+        "text": "Talk to Ayu, at the corner of the street.",
         "offer": {
-          "ask": "Ce soir, je porte mes paniers au marché. Des visiteurs veulent photographier mes canang pour les revendre en ligne : je refuse. Tu m’accompagnes, juste pour porter ?",
+          "ask": "Tonight I’m taking my baskets to the market. Some visitors want to photograph my canang to sell them online: I said no. Will you come with me, just to carry?",
           "yes": {
-            "label": "Je porte.",
-            "reply": "Merci. Le marché est au sud-est, après le carrefour. Je te suis de loin."
+            "label": "I’ll carry.",
+            "reply": "Thank you. The market is to the south-east, after the crossroads. I’ll follow you from a distance."
           },
           "no": {
-            "label": "Plus tard.",
-            "reply": "Ça va, mes bras sont solides. Mais la nuit tombe vite."
+            "label": "Later.",
+            "reply": "It’s fine, my arms are strong. But night falls fast."
           }
         }
       },
@@ -96,35 +96,35 @@
         },
         "prop": "basket",
         "do": "put",
-        "text": "Porte le panier jusqu’au marché du soir.",
-        "found": "Tu poses le panier sur l’étal. Les fleurs sentent bon. Personne n’achète une offrande : on en reçoit une avec son riz."
+        "text": "Carry the basket to the evening market.",
+        "found": "You put the basket on the stall. The flowers smell good. Nobody buys an offering: you’re given one with your rice."
       },
       {
         "type": "return",
         "target": "ayu",
-        "text": "Retourne voir Ayu."
+        "text": "Go back to Ayu."
       }
     ],
-    "thanks": "Le panier est arrivé, les fleurs aussi, et les offrandes restent des offrandes.",
-    "after": "Mes bras te remercient. Mes dieux aussi.",
-    "reward": "Un bouquet de frangipanier",
+    "thanks": "The basket arrived, so did the flowers, and offerings are still offerings.",
+    "after": "My arms thank you. So do my gods.",
+    "reward": "A bunch of frangipani",
     "harmony": {
       "parahyangan": 10,
       "pawongan": 6
     },
     "choice": {
-      "ask": "Un visiteur propose de payer pour poser avec les offrandes. Je lui dis quoi ?",
+      "ask": "A visitor offers to pay to pose with the offerings. What do I say?",
       "options": [
         {
-          "label": "Refuser avec le sourire",
-          "reply": "On ne vend pas un merci. Mais je lui offre un thé.",
+          "label": "Say no with a smile",
+          "reply": "You don’t sell a thank-you. But I’ll offer a cup of tea.",
           "harmony": {
             "parahyangan": 6
           }
         },
         {
-          "label": "Lui apprendre à faire un canang",
-          "reply": "Un geste qu’on apprend vaut mieux qu’une photo qu’on achète.",
+          "label": "Teach them to make a canang",
+          "reply": "A gesture you learn is worth more than a photo you buy.",
           "harmony": {
             "pawongan": 6
           }
@@ -134,23 +134,23 @@
   },
   {
     "id": "sunset",
-    "title": "Le dernier sunset",
+    "title": "The last sunset",
     "giver": "gede",
-    "hint": "Au bout des rizières, à l’ouest : le sentier de la plage. Des piquets orange y ont poussé.",
+    "hint": "At the end of the rice fields, to the west: the beach path. Orange stakes have grown there.",
     "steps": [
       {
         "type": "talk",
         "target": "gede",
-        "text": "Parle à Gede, le doyen du banjar.",
+        "text": "Talk to Gede, the elder of the banjar.",
         "offer": {
-          "ask": "Un projet immobilier veut fermer le sentier qui mène à la plage, là où tout le quartier regarde le soleil tomber. On ne se bat pas : on parle. Va voir le sentier, que je sache de quoi je parle.",
+          "ask": "A property project wants to close the path to the beach, where the whole neighbourhood watches the sun go down. We don’t fight: we talk. Go and see the path, so that I know what I’m talking about.",
           "yes": {
-            "label": "J’y vais.",
-            "reply": "Prends le chemin des rizières, à l’ouest. Le sentier est tout au bout."
+            "label": "On my way.",
+            "reply": "Take the track through the rice fields, to the west. The path is right at the end."
           },
           "no": {
-            "label": "Plus tard.",
-            "reply": "Le sentier sera là. Pour combien de temps ?"
+            "label": "Later.",
+            "reply": "The path will be there. For how long?"
           }
         }
       },
@@ -163,36 +163,36 @@
         },
         "prop": "banner",
         "do": "look",
-        "text": "Va voir le sentier de la plage, à l’ouest.",
-        "found": "Des piquets orange barrent un tiers du sentier. Tu notes, tu regardes, sans toucher à rien."
+        "text": "Go and see the beach path, to the west.",
+        "found": "Orange stakes block a third of the path. You take notes, you look, without touching anything."
       },
       {
         "type": "return",
         "target": "gede",
-        "text": "Raconte ce que tu as vu à Gede."
+        "text": "Tell Gede what you saw."
       }
     ],
-    "thanks": "Avec ce que tu as vu, le banjar a de quoi parler calmement avec le projet.",
-    "after": "Le sentier reste ouvert. Le soleil te remercie.",
-    "reward": "Une place au banjar, un soir de coucher de soleil",
+    "thanks": "With what you saw, the banjar can have a calm talk with the project.",
+    "after": "The path stays open. The sun thanks you.",
+    "reward": "A seat at the banjar, one evening at sunset",
     "harmony": {
       "pawongan": 10,
       "palemahan": 6,
       "parahyangan": 2
     },
     "choice": {
-      "ask": "À la réunion du banjar, on demande un sentier garanti ouvert, ou une rangée d’arbres tout du long ?",
+      "ask": "At the banjar meeting, do we ask for a path guaranteed to stay open, or a row of trees all along it?",
       "options": [
         {
-          "label": "Un sentier garanti ouvert",
-          "reply": "Oui : le passage d’abord, les discours ensuite.",
+          "label": "A path guaranteed to stay open",
+          "reply": "Yes: the way through first, the speeches later.",
           "harmony": {
             "pawongan": 6
           }
         },
         {
-          "label": "Des arbres le long du sentier",
-          "reply": "De l’ombre pour les marcheurs, des racines pour la terre.",
+          "label": "Trees along the path",
+          "reply": "Shade for the walkers, roots for the soil.",
           "harmony": {
             "palemahan": 6
           }

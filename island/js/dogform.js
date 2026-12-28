@@ -23,7 +23,7 @@ export const BUILDS = {
   anak: { girth: 1.12, ruff: 0.006, fur: 1.2, muzzle: 0.72, skull: 1.22 },
 };
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const f = clamp((v - a) / (b - a), 0, 1); return f * f * (3 - 2 * f); };
 
 /// The masses: from a to b, their radii there; `k`: how softly it melts into the rest; `flat`: how wide against how deep;
 /// `on(t)`: the bones it hangs on, t of the way along. `pair`: one on each side. `cut`: taken away instead.
@@ -78,7 +78,7 @@ const jaw = m => [
 ];
 
 /// How far (x, y, z) is from a mass, and t, how far along it that is.
-function near(q, x, y, z, out) {
+export function near(q, x, y, z, out) {
   if (q.pair) x = Math.abs(x);
   const { a, b, ra, rb, flat } = q, cx = a[0], px = (x - cx) / flat, bx = (b[0] - cx) / flat, by = b[1] - a[1], bz = b[2] - a[2], py = y - a[1], pz = z - a[2];
   const l2 = bx * bx + by * by + bz * bz, rr = ra - rb, a2 = l2 - rr * rr, il2 = 1 / l2, h = px * bx + py * by + pz * bz, v = h - l2;
@@ -89,7 +89,7 @@ function near(q, x, y, z, out) {
 }
 
 /// The skin itself: below 0 inside, above outside.
-function field(list) {
+export function field(list) {
   const got = { t: 0 };
   return (x, y, z) => {
     let d = 1;
@@ -105,10 +105,10 @@ function field(list) {
 }
 
 /// Lines of a grid from `lo` to `hi`, `step(v)` apart: closer together where the shape is fine.
-function lines(lo, hi, step) { const out = [lo]; while (out[out.length - 1] < hi) out.push(out[out.length - 1] + step(out[out.length - 1])); return out; }
+export function lines(lo, hi, step) { const out = [lo]; while (out[out.length - 1] < hi) out.push(out[out.length - 1] + step(out[out.length - 1])); return out; }
 
 /// The surface where `f` is 0, one point for each cell it crosses, joined into quads: { points, normals, index }.
-function skinOf(f, X, Y, Z) {
+export function skinOf(f, X, Y, Z) {
   const nx = X.length, ny = Y.length, nz = Z.length, at = (i, j, k) => (k * ny + j) * nx + i, grid = new Float32Array(nx * ny * nz).fill(9), B = 5;
   // whole blocks far from the skin are passed over
   for (let k0 = 0; k0 < nz; k0 += B) for (let j0 = 0; j0 < ny; j0 += B) for (let i0 = 0; i0 < nx; i0 += B) {
@@ -170,30 +170,26 @@ const index = Object.fromEntries([['pelvis', 0], ['chest', 1], ['neck', 2], ['he
 /// A leg's bones are named without a side: f0 is 6 on the left and 9 on the right.
 const boneOf = (name, right) => (name in index ? index[name] : name[1] === 'p' ? (name[0] === 'f' ? 25 : 27) + right : (name[0] === 'f' ? 6 : 12) + 3 * right + Number(name[1]));
 
-/// The mesh of one build: `fine` 1 for one lying at one's feet, 2 across the street, 3 further. `vertices` is packed, 28
-/// bytes each: place, normal and length of hair, lay of the hair and what it is, four bones and their weights.
-export function dogMesh(build = 'kampung', fine = 1) {
-  const shape = BUILDS[build], list = masses(shape), out = { p: [], n: [], fur: [], lay: [], kind: [], bones: [], weights: [], index: [] }, s = [0, 1, 1.75, 3][fine];
-  const got = { t: 0 };
+/// The making of a mesh, whatever the animal: `bone(name, right)` numbers a bone, `fur(x, y, z, kind)` and `lay(x, y, z, n)`
+/// say how long the hair is and which way it lies, metres. It packs 28 bytes a corner: place, normal and length of hair,
+/// lay of the hair and what it is, four bones and their weights.
+export function tailor({ bone, fur, lay }) {
+  const out = { p: [], n: [], fur: [], lay: [], kind: [], bones: [], weights: [], index: [] }, got = { t: 0 };
+  /// A skin over masses: a point of it hangs on the bones of those it lies on.
   const put = (skin, parts, kind) => {
     const base = out.p.length / 3;
     for (let i = 0; i < skin.points.length; i += 3) {
       const p = skin.points.slice(i, i + 3), n = skin.normals.slice(i, i + 3), [x, y, z] = p, right = x < 0 ? 1 : 0, pull = new Map();
       const d = parts.map(q => (q.cut ? 1 : near(q, x, y, z, got) + (got.t, 0))), least = Math.min(...d);
-      parts.forEach((q, k) => { const w = Math.exp(-(d[k] - least) / 0.011); if (q.cut || w < 0.01) return; near(q, x, y, z, got); for (const [name, part] of q.on(got.t)) if (part > 0) { const b = boneOf(name, right); pull.set(b, (pull.get(b) || 0) + w * part); } });
+      parts.forEach((q, k) => { const w = Math.exp(-(d[k] - least) / 0.011); if (q.cut || w < 0.01) return; near(q, x, y, z, got); for (const [name, part] of q.on(got.t)) if (part > 0) { const b = bone(name, right); pull.set(b, (pull.get(b) || 0) + w * part); } });
       const four = [...pull].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = four.reduce((a, [, w]) => a + w, 0);
-      out.p.push(...p); out.n.push(...n); out.kind.push(kind); out.fur.push(kind === COAT ? furAt(x, y, z, build) : 0.0012); out.lay.push(...lay(x, y, z, n));
+      out.p.push(...p); out.n.push(...n); out.kind.push(kind); out.fur.push(fur(x, y, z, kind)); out.lay.push(...lay(x, y, z, n));
       for (let k = 0; k < 4; k++) { out.bones.push(four[k]?.[0] || 0); out.weights.push((four[k]?.[1] || 0) / sum); }
     }
     for (const i of skin.index) out.index.push(base + i);
   };
-  const fineZ = z => (z > 0.30 ? 0.0056 : (z > 0.14 && z < 0.21) || (z > -0.25 && z < -0.185) ? 0.0078 : 0.0115) * s, fineY = y => (y < 0.045 ? 0.0056 : y > 0.60 && y < 0.72 ? 0.0056 : 0.0110) * s;
-  put(skinOf(field(list), lines(-0.142, 0.146, x => (Math.abs(x) < 0.045 ? 0.0058 : 0.0056) * s), lines(-0.006, 0.735, fineY), lines(-0.555, 0.535, fineZ)), list, COAT);
-  const lower = jaw(shape.muzzle);
-  put(skinOf(field(lower), lines(-0.03, 0.03, () => 0.0056 * s), lines(0.585, 0.64, () => 0.0052 * s), lines(0.345, 0.495, () => 0.0074 * s)), lower, JAW);
-
-  // what is not skin: the eyes, the tongue, the ears, a collar
-  const point = (p, n, kind, bones, fur = 0) => { out.p.push(...p); out.n.push(...n); out.kind.push(kind); out.fur.push(fur); out.lay.push(...lay(...p, n)); for (let k = 0; k < 4; k++) { out.bones.push(bones[k]?.[0] || 0); out.weights.push(bones[k]?.[1] || 0); } return out.p.length / 3 - 1; };
+  const point = (p, n, kind, bones, hair = 0, along = null) => { out.p.push(...p); out.n.push(...n); out.kind.push(kind); out.fur.push(hair); out.lay.push(...(along || lay(...p, n))); for (let k = 0; k < 4; k++) { out.bones.push(bones[k]?.[0] || 0); out.weights.push(bones[k]?.[1] || 0); } return out.p.length / 3 - 1; };
+  /// A sheet of rows and columns, or a tube when it is closed.
   const sheet = (rows, cols, at, kind, bones, closed = false, furry = 0) => {
     const first = out.p.length / 3, P = Array.from({ length: rows }, (_, j) => Array.from({ length: cols }, (__, i) => at(i / (closed ? cols : cols - 1), j / (rows - 1))));
     const pick = (j, i) => P[clamp(j, 0, rows - 1)][closed ? (i + cols) % cols : clamp(i, 0, cols - 1)];
@@ -203,6 +199,28 @@ export function dogMesh(build = 'kampung', fine = 1) {
     }));
     for (let j = 0; j + 1 < rows; j++) for (let i = 0; i < (closed ? cols : cols - 1); i++) { const a = first + j * cols + i, b = first + j * cols + (i + 1) % cols, c = a + cols, d = b + cols; out.index.push(a, b, c, b, d, c); }
   };
+  const pack = () => {
+    const n = out.p.length / 3, data = new ArrayBuffer(n * 28), f = new Float32Array(data), b = new Int8Array(data), u = new Uint8Array(data);
+    for (let i = 0; i < n; i++) {
+      for (let q = 0; q < 3; q++) { f[i * 7 + q] = out.p[i * 3 + q]; b[i * 28 + 12 + q] = Math.round(out.n[i * 3 + q] * 127); b[i * 28 + 16 + q] = Math.round(out.lay[i * 3 + q] * 127); }
+      u[i * 28 + 15] = Math.min(255, Math.round(out.fur[i] * 4000)); u[i * 28 + 19] = out.kind[i];
+      for (let k = 0; k < 4; k++) { u[i * 28 + 20 + k] = out.bones[i * 4 + k]; u[i * 28 + 24 + k] = Math.round(out.weights[i * 4 + k] * 255); }
+    }
+    return { vertices: u, index: new Uint16Array(out.index), count: out.index.length, points: n };
+  };
+  return { out, put, point, sheet, pack };
+}
+
+/// The mesh of one build: `fine` 1 for one lying at one's feet, 2 across the street, 3 further. `vertices` is packed, 28
+/// bytes each: place, normal and length of hair, lay of the hair and what it is, four bones and their weights.
+export function dogMesh(build = 'kampung', fine = 1) {
+  const shape = BUILDS[build], list = masses(shape), s = [0, 1, 1.75, 3][fine], { put, point, sheet, pack } = tailor({ bone: boneOf, fur: (x, y, z, kind) => (kind === COAT ? furAt(x, y, z, build) : 0.0012), lay });
+  const fineZ = z => (z > 0.30 ? 0.0056 : (z > 0.14 && z < 0.21) || (z > -0.25 && z < -0.185) ? 0.0078 : 0.0115) * s, fineY = y => (y < 0.045 ? 0.0056 : y > 0.60 && y < 0.72 ? 0.0056 : 0.0110) * s;
+  put(skinOf(field(list), lines(-0.142, 0.146, x => (Math.abs(x) < 0.045 ? 0.0058 : 0.0056) * s), lines(-0.006, 0.735, fineY), lines(-0.555, 0.535, fineZ)), list, COAT);
+  const lower = jaw(shape.muzzle);
+  put(skinOf(field(lower), lines(-0.03, 0.03, () => 0.0056 * s), lines(0.585, 0.64, () => 0.0052 * s), lines(0.345, 0.495, () => 0.0074 * s)), lower, JAW);
+
+  // what is not skin: the eyes, the tongue, the ears, a collar
   const few = fine > 1;
   for (const side of [1, -1]) {
     sheet(few ? 4 : 8, few ? 6 : 12, (u, v) => { const a = u * Math.PI * 2, e = (v - 0.5) * Math.PI, r = 0.0094; return [side * 0.0276 + r * Math.cos(e) * Math.sin(a), 0.6565 + r * Math.sin(e), 0.3998 + r * Math.cos(e) * Math.cos(a)]; }, EYE, () => [[BONE.head, 1]], true);
@@ -216,27 +234,28 @@ export function dogMesh(build = 'kampung', fine = 1) {
   }
   for (const s_ of [1, -1]) sheet(few ? 5 : 9, few ? 3 : 5, (u, v) => { const a = (u - 0.5) * 2 * s_, w = 0.0125 * Math.sqrt(1 - Math.max(0, v - 0.7) ** 2 / 0.092); return [a * w, 0.6165 - 0.0022 * (1 - a * a) + s_ * 0.0012, 0.398 + 0.070 * v * shape.muzzle]; }, TONGUE, (u, v) => { const f = ease(0.35, 0.9, v); return [[BONE.tongue, f], [BONE.jaw, 1 - f]]; });
   sheet(few ? 3 : 4, few ? 10 : 20, (u, v) => { const a = u * Math.PI * 2, r = 0.0625 * shape.girth + shape.ruff * 0.75 + (v > 0.2 && v < 0.8 ? 0.0095 : 0.004), h = (v - 0.5) * 0.021, up = [0, 0.733, 0.68], ahead = [0, -0.68, 0.733]; return [0, 1, 2].map(q => [0, 0.532, 0.243][q] + up[q] * h + (q === 0 ? Math.sin(a) * r * 0.86 : ahead[q] * Math.cos(a) * r)); }, COLLAR, () => [[BONE.neck, 1]], true);
-
-  const n = out.p.length / 3, data = new ArrayBuffer(n * 28), f = new Float32Array(data), b = new Int8Array(data), u = new Uint8Array(data);
-  for (let i = 0; i < n; i++) {
-    for (let q = 0; q < 3; q++) { f[i * 7 + q] = out.p[i * 3 + q]; b[i * 28 + 12 + q] = Math.round(out.n[i * 3 + q] * 127); b[i * 28 + 16 + q] = Math.round(out.lay[i * 3 + q] * 127); }
-    u[i * 28 + 15] = Math.min(255, Math.round(out.fur[i] * 4000)); u[i * 28 + 19] = out.kind[i];
-    for (let k = 0; k < 4; k++) { u[i * 28 + 20 + k] = out.bones[i * 4 + k]; u[i * 28 + 24 + k] = Math.round(out.weights[i * 4 + k] * 255); }
-  }
-  return { vertices: u, index: new Uint16Array(out.index), count: out.index.length, points: n };
+  return pack();
 }
 
-let worker = null; const waiting = new Map();
+/// Makes meshes in a worker of their own while the game goes on, or here when there can be none. `url`: the module that is
+/// also the worker (see `apart`); `make(build, fine)`: the work.
+export function nursery(url, make) {
+  let worker = null; const waiting = new Map();
+  return (build, fine) => {
+    if (worker === null) {
+      try {
+        worker = new Worker(url, { type: 'module' });
+        worker.onmessage = ({ data }) => { waiting.get(data.key)?.(data.mesh); waiting.delete(data.key); };
+        worker.onerror = () => { worker = false; for (const [key, done] of waiting) { const [b, f] = key.split(':'); done(make(b, +f)); } waiting.clear(); };
+      } catch { worker = false; }
+    }
+    if (!worker) return Promise.resolve(make(build, fine));
+    return new Promise(done => { waiting.set(build + ':' + fine, done); worker.postMessage([build, fine]); });
+  };
+}
+/// In the worker: answers with what `make` makes.
+export function apart(make) { if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = ({ data: [build, fine] }) => { const mesh = make(build, fine); self.postMessage({ key: build + ':' + fine, mesh }, [mesh.vertices.buffer, mesh.index.buffer]); }; }
+
 /// The same, made elsewhere while the game goes on.
-export function whelp(build, fine) {
-  if (worker === null) {
-    try {
-      worker = new Worker(import.meta.url, { type: 'module' });
-      worker.onmessage = ({ data }) => { waiting.get(data.key)?.(data.mesh); waiting.delete(data.key); };
-      worker.onerror = () => { worker = false; for (const [key, done] of waiting) { const [b, f] = key.split(':'); done(dogMesh(b, +f)); } waiting.clear(); };
-    } catch { worker = false; }
-  }
-  if (!worker) return Promise.resolve(dogMesh(build, fine));
-  return new Promise(done => { waiting.set(build + ':' + fine, done); worker.postMessage([build, fine]); });
-}
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = ({ data: [build, fine] }) => { const mesh = dogMesh(build, fine); self.postMessage({ key: build + ':' + fine, mesh }, [mesh.vertices.buffer, mesh.index.buffer]); };
+export const whelp = nursery(import.meta.url, dogMesh);
+apart(dogMesh);
