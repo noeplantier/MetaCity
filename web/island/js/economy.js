@@ -58,6 +58,7 @@ export const GOODS = {
   keripik: { name: 'Banana keripik', base: 12000, kind: 'food' },
   lilin: { name: 'Surf wax', base: 25000, kind: 'thing' },
   kacamata: { name: 'Sunglasses', base: 60000, kind: 'wear', wears: 'glasses' },
+  tabir: { name: 'Sunscreen', base: 45000, kind: 'cream' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
   tuak: { name: 'Tuak', base: 15000, kind: 'alcohol', alcohol: 14 },
   arak: { name: 'Village arak', base: 60000, kind: 'alcohol', alcohol: 26 },
@@ -417,6 +418,7 @@ export class Bazaar {
     const s = this.story, g = GOODS[id], n = s.near && s.near.role ? s.near : null;
     if (!this.eco.hold(id)) return;
     if (g.wears) { s.wear(g.wears); return; }
+    if (g.kind === 'cream') { this.eco.put(id, -1); s.states?.cream(); s.act?.('rub', null); this.after(); return; }
     if (g.alcohol) { this.story.drunk.sip(id, g, this.eco); return; }
     if (n) {
       this.eco.put(id, -1); s.handover?.begin(n, { gives: 'hold_bag' });
@@ -429,7 +431,7 @@ export class Bazaar {
   taste(id) {
     const s = this.story, g = GOODS[id]; if (!this.eco.hold(id)) return;
     if (g.alcohol) { s.drunk.sip(id, g, this.eco); return; }
-    this.eco.put(id, -1); s.drunk.eat(g.kind); s.body.feed(id);
+    this.eco.put(id, -1); s.drunk.eat(g.kind); s.body.feed(id); if (g.kind === 'drink') s.states?.drank();
     s.act(g.kind === 'drink' ? 'drink' : 'eat', g.hold || (g.kind === 'drink' ? 'hold_bottle' : 'hold_fruit'), { bag: true });
     s.toast(g.kind === 'drink' ? `${g.name}: nice and cold.` : `${g.name}: enak!`, 2600);
     this.after();

@@ -1,4 +1,5 @@
-// What the island does with one, and one with it, in headless Chrome with real keys and clicks: macaques that steal.
+// What the island does with one, and one with it, in headless Chrome with real keys and clicks: macaques that steal,
+// the sun, the heart, and what one should not swallow.
 // Beside the quests in story-play.mjs; alone: node tools/story-systems.mjs   (one browser, about a minute)
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,7 +23,30 @@ async function thieves(t, { R, J, press, say }) {
   await t.goto(t.base + '?town=Uluwatu&skip=1'); await t.until('!!window.__story?.stage?.ready && __story.settled && !!__story.lives', 60000); say('nothing is lost for good: they are back after a reload', await J(`__story.wears('glasses') && !__story.thieves.gone`));
 }
 
-const PARTS = { thieves };
+/// The sun on one's head, somebody who has had too much of it, somebody who has had something else, and the heart.
+async function states(t, { R, J, press, say }) {
+  await t.goto(t.base + '?town=Canggu&skip=1'); await t.until('!!window.__story?.stage?.ready && __story.settled && !!__story.lives', 60000);
+  const pick = async words => { const ok = await R(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => ${words}.test(b.textContent)); b?.click(); return !!b; })()`); await t.sleep(250); return ok; };
+  await R(`(() => { const s = __story; s.close(); s.mood = 'day'; s.paintSky(); s.drunk.setCalm(false); s.city.moments.wait = 1e9; s.s.x = -522; s.s.z = 40; s.states.s.sun = 99.8; s.w.redraw(); })()`);
+  say('one stands in the open, in the sun', await t.until('!__story.states.shaded && __story.states.s.stroke', 6000)); await t.sleep(700);
+  say('sunstroke is said, seen, and slows one down', await J(`[/Sunstroke/.test(document.getElementById('story-need').textContent), +getComputedStyle(document.getElementById('story-veil')).getPropertyValue('--glare') > 0.5, !__story.states.gait().run, !!__story.w.renderer().haze]`).then(v => v.every(Boolean)));
+  await R('__story.drunk.setCalm(true)'); await t.sleep(700); say('“Reduce motion effects”: the picture is still, and one is no better for it', await J(`[!__story.w.renderer().haze, __story.states.s.stroke, +getComputedStyle(document.getElementById('story-veil')).getPropertyValue('--glare') < 0.4]`).then(v => v.every(Boolean))); await R('__story.drunk.setCalm(false)');
+  const spot = await J(`(() => { const s = __story; for (let r = 4; r < 60; r += 3) for (let k = 0; k < 16; k++) { const x = s.s.x + Math.sin(k * 0.39) * r, z = s.s.z + Math.cos(k * 0.39) * r; if (s.open(x, z) && s.states.shade(x, z)) { s.s.x = x; s.s.z = z; s.w.redraw(); return [x, z]; } } return null; })()`);
+  say('there is shade not far', !!spot && await t.until('__story.states.shaded', 4000), JSON.stringify(spot)); const before = await J('__story.states.s.sun'); await R(`(() => { const e = __story.bazaar.eco; e.put('air', 3); __story.bazaar.taste('air'); })()`); await t.sleep(500); say('shade and water bring one round', await J('__story.states.s.sun') < before - 20);
+
+  const scene = async (kind, sky) => { await R(`(() => { const s = __story, m = s.city.moments; s.close(); m.reset(); s.mood = '${sky}'; s.paintSky(); s.s.x = -102; s.s.z = 532; s.heading = s.cam.yaw = 0.8; s.states.s.sun = 0; s.w.redraw(); m.start('${kind}'); m.wait = 1e9; })()`); await t.until(`__story.city.moments.now?.mode === 'on'`, 40000);
+    await R(`(() => { const s = __story, a = s.city.moments.parts[0].at; for (let r = 1.3; r < 2.4; r += 0.3) for (let k = 0; k < 24; k++) { const q = a.heading + k * 0.262, x = a.x + Math.sin(q) * r, z = a.z - Math.cos(q) * r; if (s.open(x, z)) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = Math.atan2(a.x - x, -(a.z - z)); s.w.redraw(); return; } } })()`); await t.sleep(500); return R('document.getElementById("story-act").textContent'); };
+  let label = await scene('struck', 'day'); say('somebody has had too much sun, and one can help', /Help them/.test(label) && await J(`__story.city.moments.parts[0].more.feel?.faint > 0`), label);
+  await press('KeyE'); say('with water', await pick('/drink, slowly/') && await J(`__story.city.moments.now?.out === 'helped' && __story.bazaar.eco.hold('air') === 1`)); await R('__story.close()');
+  label = await scene('wired', 'evening'); say('somebody has taken something, and a friend is worried', /Give them a hand/.test(label) && await J(`__story.city.moments.parts[0].more.feel?.high > 0 && !__story.city.moments.parts[0].who.tone.glasses`), label);
+  await press('KeyE'); say('nobody knows what it was', await pick('/What have they taken/') && /You look like somebody/.test(await R('document.getElementById("story-talk-text").textContent'))); await pick('/What’s in it/'); await pick('/Give me one/');
+  say('what one risks is said before a yes', /years in prison/.test(await R('document.getElementById("story-talk-text").textContent')) && await J('__story.states.s.high === 0')); say('and no is still possible', await pick('/You’re right/') && await J('__story.states.s.high === 0')); await R('__story.close()');
+
+  await R(`(() => { const s = __story, p = s.lives.people.find(p => s.states && s.open(p.b.x + 1.2, p.b.z)) || s.lives.people[0]; window.__p = p; for (let i = 0; i < 4; i++) s.states.fall(p.id); s.bonds.of(p.id).t = 70; s.s.x = p.b.x + 1.2; s.s.z = p.b.z; s.w.redraw(); })()`); await t.sleep(900);
+  say('the heart goes faster near somebody one is fond of', await J(`__story.states.sweet?.id === __p.id && __story.states.mine({}).love > 0.3`)); await R('__story.save()'); await t.goto(t.base + '?town=Canggu&skip=1'); await t.until('!!window.__story?.stage?.ready && __story.settled', 60000); say('and it is kept', await J('Object.keys(__story.states.s.hearts).length === 1'));
+}
+
+const PARTS = { thieves, states };
 /// `STORY_SYSTEMS=thieves`: only those parts, to go over a failure alone.
 export async function systems(root, check) {
   const only = process.env.STORY_SYSTEMS?.split(','), t = await session({ root, mobile: false, width: 800, height: 520, scale: 1 }), R = q => t.run(q), J = async q => { const v = await R(`JSON.stringify(${q})`); return v === undefined ? v : JSON.parse(v); };

@@ -2385,7 +2385,7 @@ test('a quarter belongs to its town, with a road there and back, a ground of its
 });
 
 test('one life in all of Bali: what one is and has goes along, where one stands and what one drives stay', () => {
-  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, open = { id: HOME, name: 'Batuan' }, life = { gauges: [61, 50, 40], purse: { rp: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, done: [], fleet: { at: {}, on: null } };
+  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, open = { id: HOME, name: 'Batuan' }, life = { gauges: [61, 50, 40], purse: { rp: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 }, states: { sun: 12 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, done: [], fleet: { at: {}, on: null } };
   assert.deepEqual(Object.keys(life).sort(), [...LIFE].sort());
   let towns = parted({ Canggu: { x: 9 } }, quarter, { ...life, ...place });
   assert.deepEqual(towns, { Canggu: { x: 9 }, Pasir: { ...place, of: HOME }, [HOME]: life }); assert.deepEqual(joined(towns, quarter), { ...place, of: HOME, ...life });
@@ -3912,6 +3912,26 @@ test('water for whoever is parched, a hand with what they are working on; and th
   p.mind.done = 0.9; story.folk.minds.clear(); story.folk.say(p, 'What are you working towards?'); const end = story.folk.give(p, inner.offers(c()).find(o => o.id === 'hand')); assert.equal(end.text, project.done); assert.notEqual(p.mind.project.id, project.id); assert.ok(story.bonds.rumour()[0].includes('see something through'));
   // kindness comes unasked, once in a while, and never from somebody one has frightened
   Object.assign(p.mind.nature, { warm: 0.9 }); story.body = { s: { water: 10, food: 60, tired: 10 } }; const k = inner.kindness(c()); assert.equal(k.need, 'water'); assert.ok(story.body.s.water > 40); story.body.s.water = 5; assert.equal(inner.kindness(c()), null); inner.hosted = 0; story.bonds.touch(p.id, 'strike'); assert.equal(inner.kindness(c()), null);
+});
+
+test('the sun adds up in the open and goes in the shade; past a point only shade and water help', async () => {
+  const { States, states, exposed, trip, TRIP, WARM, STROKE, OVER } = await import('../web/island/js/states.js'), run = (s, seconds, how) => { for (let t = 0; t < seconds; t += 0.5) exposed(s, 0.5, { sky: 'day', water: 80, ...how }); return s.sun; }, time = how => { const s = states(); let t = 0; while (s.sun < STROKE && t < 5000) { exposed(s, 1, { sky: 'day', water: 80, ...how }); t++; } return t; };
+  assert.ok(time({}) >= 300 && time({}) <= 480, `${time({})} s of midday sun before a stroke`); assert.ok(time({ water: 10 }) < time({}) * 0.7, 'sooner when thirsty'); assert.ok(time({ hat: true, glasses: true }) > time({}) * 1.6, 'a hat helps'); assert.equal(time({ sky: 'evening' }), 5000, 'the moon burns nobody'); assert.equal(time({ shade: true }), 5000);
+  const s = states(); run(s, 420, {}); assert.ok(s.stroke); run(s, 20, { shade: true }); assert.ok(s.stroke, 'it does not go at once'); run(s, 60, { shade: true }); assert.ok(!s.stroke && s.sun < OVER);
+  const creamed = states(); creamed.cream = 900; assert.ok(run(creamed, 200, {}) < WARM * 0.5, 'cream'); assert.ok(run({ ...states(), sun: 90 }, 20, { swims: true }) < 45, 'the sea cools');
+  // the other thing: it comes, it stays, and it is paid for
+  assert.deepEqual(trip(0), { up: 0, down: 0 }); assert.ok(trip(TRIP[0] + 20).up > 0.95 && trip(TRIP[0] + 20).down === 0); const after = trip(TRIP[0] + TRIP[1] + 45); assert.ok(after.up < 0.05 && after.down > 0.9, 'the price comes when the rest has gone'); assert.ok(trip(TRIP[0] + TRIP[1] + TRIP[2]).down < 0.01);
+  // anything odd in a save is nothing at all
+  assert.deepEqual(states({ sun: 'NaN', hearts: { 'canggu.ayu': 2, '<b>': 3, x: -1 }, high: -4, stroke: 1 }), { ...states(), hearts: { 'canggu.ayu': 2 } }); assert.deepEqual(states(JSON.parse(JSON.stringify(states({ sun: 40, cream: 100 })))), states({ sun: 40, cream: 100 }));
+
+  const told = [], liking = { 'canggu.ayu': 70 }, st = { s: { x: 0, z: 0, states: states() }, w: { ground: () => 0, renderer: () => ({ scene: { sun: [0, 0.9, -0.43] } }), shaded: x => x > 20, things: { shade: [40, 0, 40, 1, 0, 1, 0] } }, stage: { wild: { close: () => [{ kind: 'mango', x: -30, z: -2, size: 1 }] } }, sky: 'day', body: { s: { water: 80, health: 100, energy: 100, tired: 0 }, roof: false }, drunk: { calm: false, faint: why => told.push('faint ' + why) }, toast: t => told.push(t), bonds: { feels: id => ({ affection: liking[id] || 0 }), rep: () => 0 }, lives: { people: [{ id: 'canggu.ayu', b: { x: 2, z: 0 }, soul: { name: 'Ayu' } }] }, save: () => 0 };
+  const S = new States(st); assert.ok(!S.shade(0, 0)); assert.ok(S.shade(25, 0), 'a wall'); assert.ok(S.shade(-30, 0), 'a tree'); assert.ok(S.shade(40.5, 40), 'a parasol');
+  assert.equal(S.fondness('canggu.ayu'), 0, 'fond of somebody is not in love'); for (let i = 0; i < 3; i++) S.fall('canggu.ayu'); S.step(0.6); const face = S.mine({}); assert.ok(face.love > 0.6, JSON.stringify(face)); assert.equal(told.filter(t => /heart goes/.test(t)).length, 1); S.fall('canggu.ayu', false); assert.equal(S.fondness('canggu.ayu'), 0, 'a no is a no');
+  // sunstroke slows one down, and is said; fewer effects: nothing moves, and it is no less serious
+  S.s.sun = 99.9; for (let i = 0; i < 4; i++) S.step(0.5); assert.ok(S.s.stroke && !S.gait().run && S.gait().pace < 0.8 && S.needs()[0].id === 'sun' && S.swim > 0); st.drunk.calm = true; assert.equal(S.swim, 0); assert.equal(S.needs()[0].level, 2); st.drunk.calm = false;
+  // held out in the street: every way but one is a no, and what it risks is said before the yes
+  const words = []; let d = S.offered({}, how => words.push(how)); assert.equal(d.choices.length, 3); d.choices[2].go(); d = d.choices[1].go(); assert.equal(d.choices.length, 2); d = d.choices[1].go(); assert.match(d.text, /law is merciless/); assert.equal(S.s.high, 0); d.choices[1].go(); assert.ok(S.s.high > 0); assert.deepEqual(words, ['no', 'yes']);
+  S.s.bad = false; st.s.x = 25; const health = st.body.s.health; for (let i = 0; i < 700; i++) S.step(0.5); assert.equal(S.s.high, 0, 'it ends'); assert.ok(st.body.s.health < health - 5 && st.body.s.tired > 25, 'and is paid for'); S.take(() => 0); assert.ok(S.s.bad); for (let i = 0; i < 300; i++) S.step(0.5); assert.ok(told.includes('faint zat'), 'or ends on the ground');
 });
 
 test('a macaque that steals: from behind, all innocence when looked at; it gives it back for fruit, lets go when chased, bites a hand', async () => {

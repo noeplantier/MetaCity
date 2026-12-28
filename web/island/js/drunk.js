@@ -90,6 +90,8 @@ const WHY = {
   arak: 'Easy now. You slept for hours. Unlabelled arak can contain methanol, and that can kill: never touch it again.',
   soif: 'Easy now. The sun is fierce and you had stopped drinking water. A sip every ten minutes, even when you’re not thirsty.',
   choc: 'Easy now. A knock like that needs care: rest, and look properly before you cross.',
+  zat: 'Easy now. You were found on the ground with your heart going like a drum. Whatever that was, nobody can tell you, and next time nobody may be passing. Water, sleep, and somebody to sit with you.',
+  soleil: 'Easy now. That is sunstroke: head pounding, skin on fire, no more sweat. Shade, water in small sips, a wet cloth on the neck. And a hat, please.',
   faible: 'Easy now. You were running on nerves, without food or sleep. A body has to be fed and put to bed.',
 };
 
@@ -108,7 +110,7 @@ export class Drunk {
 
   get s() { return this.story.s.drink; }
   get b() { return this.s.b; }
-  get view() { return eyes(this.b, this.calm); }
+  get view() { return Math.max(eyes(this.b, this.calm), this.story.states?.swim || 0); }
   get coarse() { const v = this.view; return v > 0.6 ? 0.72 : v > 0.15 ? 0.86 : 1; }     // in steps: each change makes new buffers
   get held() { return !!this.down || this.bent > this.story.now; }      // no walking for now
 

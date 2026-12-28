@@ -15,13 +15,13 @@ import { drivable } from './streets.js';
 import { roll } from './hail.js';
 import { SCOOTERS } from './scooters.js';
 import { Paths } from './lives.js';
-import { CREATORS, DANCERS, DISPUTES, GILA, HARD, LEAVERS, NOMADS, PARTIES, REUNIONS } from './moment-words.js';
+import { CREATORS, DANCERS, DISPUTES, GILA, HARD, LEAVERS, NOMADS, PARTIES, REUNIONS, STRUCK, WIRED } from './moment-words.js';
 
 /// What a town may say, and one that says nothing. `every`: seconds between two scenes; `first`: before the first; `kinds`:
 /// how likely each is against the others, 0 never.
-export const MOMENTS = { every: [70, 150], first: [16, 34], kinds: { dispute: 3, reunion: 3, party: 2, dancers: 1.5, nomads: 1.5, creators: 1.5, leavers: 1.5, brawl: 0.35, gila: 0 } };
+export const MOMENTS = { every: [70, 150], first: [16, 34], kinds: { dispute: 3, reunion: 3, party: 2, dancers: 1.5, nomads: 1.5, creators: 1.5, leavers: 1.5, struck: 0.9, wired: 0.7, brawl: 0.35, gila: 0 } };
 /// And how much of that is left by day, in the low sun, in the evening.
-const HOURS = { dispute: [1, 0.8, 0.6], reunion: [1, 1, 0.8], party: [0.6, 1, 1], dancers: [0.2, 0.8, 1.4], nomads: [1.2, 0.8, 0], creators: [1, 1.4, 0.2], leavers: [0, 0.3, 1.5], brawl: [0.1, 0.3, 1], gila: [0.35, 0.9, 1.6] };
+const HOURS = { dispute: [1, 0.8, 0.6], reunion: [1, 1, 0.8], party: [0.6, 1, 1], dancers: [0.2, 0.8, 1.4], nomads: [1.2, 0.8, 0], creators: [1, 1.4, 0.2], leavers: [0, 0.3, 1.5], struck: [1.4, 0.3, 0], wired: [0, 0.4, 1.5], brawl: [0.1, 0.3, 1], gila: [0.35, 0.9, 1.6] };
 const SKIES = ['day', 'golden', 'evening'], TAU = Math.PI * 2;
 const NEAR = 15, LOST = 70, REACH = 3.4;                 // metres: from where one hears them; from where they are let go; to have a hand in it
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), soft = v => { const f = clamp(v, 0, 1); return f * f * (3 - 2 * f); };
@@ -104,8 +104,8 @@ export class Moments {
   }
 
   /// Somebody new, of one of these kinds of people.
-  hire(kinds, at) {
-    const seed = Math.floor(this.dice() * 1000), about = new Set(this.parts.map(p => p.who.id)); let who = this.folk.of(kinds, seed); for (let i = 1; about.has(who.id) && i < 6; i++) who = this.folk.of(kinds, seed + i * kinds.length);
+  hire(kinds, at, suits = () => true) {
+    const seed = Math.floor(this.dice() * 1000), about = new Set(this.parts.map(p => p.who.id)); let who = this.folk.of(kinds, seed); for (let i = 1; (about.has(who.id) || !suits(who)) && i < 12; i++) who = this.folk.of(kinds, seed + i * kinds.length);
     const key = `p.m${++this.count}`;
     return this.part(key, seed, who, at);
   }
@@ -124,6 +124,7 @@ export class Moments {
     const home = this.hidden(...spot, 11, 24) || this.hidden(...spot); if (!home) { this.now = null; return false; }
     for (let i = 0; i < n; i++) {
       const from = i && made.apart ? this.hidden(...spot, 11, 24) || home : home, p = this.hireFor(m, i, { x: from.x, z: from.z }); p.late = made.apart ? 0 : i * 0.75; this.parts = this.parts.concat(p);
+      if (made.ails && !i) { p.ails = made.ails === 'zat' ? 'high' : 'faint'; p.brisk = made.ails === 'zat' ? 1.5 : 0.7; }
       this.bring(m, p, m.marks[i]);
     }
     return true;
@@ -137,7 +138,7 @@ export class Moments {
   }
   hireFor(m, i, at) {
     if (m.kind === 'gila' && i === 0) return this.buzz(at);
-    return this.hire(m.cast[i], at);
+    return this.hire(m.cast[i], at, m.ails && !i ? who => !who.tone.glasses && !who.tone.hat && !who.does?.young : undefined);      // one has to see their eyes, and why the sun got them
   }
   /// A phone shows fewer people.
   get small() { return this.story.w.renderer?.()?.tier?.name === 'mobile'; }
@@ -149,6 +150,8 @@ export class Moments {
     if (kind === 'dancers') return { cast: DANCERS.cast, lines: DANCERS.lines, words: DANCERS, glad: true };
     if (kind === 'nomads') return { cast: NOMADS.cast, lines: this.pick(NOMADS.lines), words: NOMADS };
     if (kind === 'creators') return { cast: CREATORS.cast, lines: CREATORS.lines, words: CREATORS };
+    if (kind === 'struck') return { cast: STRUCK.cast, lines: STRUCK.lines, words: STRUCK, ails: 'soleil' };
+    if (kind === 'wired') return { cast: WIRED.cast, lines: WIRED.lines, words: WIRED, ails: 'zat' };
     if (kind === 'leavers') return { cast: LEAVERS.cast, lines: LEAVERS.lines, words: LEAVERS };
     return { cast: [[], ['resto', 'warga', 'hotel']], lines: GILA.pesters, words: GILA, apart: true, rides: this.dice() < 0.4 };
   }
@@ -177,7 +180,7 @@ export class Moments {
     if (d > LOST && m.mode !== 'come' || d > LOST * 1.6) { this.drop(); return false; }
     const held = st.talking && (this.talk || this.parts.some(p => p.key === st.talking.folk?.key));
     if (this.ride) this.rides_(dt, m);
-    if (m.mode === 'come') this.come(dt, m); else if (m.mode === 'on') { if (!held) this.go(dt, m, d); } else if (m.mode === 'fight') this.bout(dt, m); else if (m.mode === 'dance') this.party(dt, m, d); else if (m.mode === 'leave') this.leave(dt, m);
+    if (m.mode === 'come') this.come(dt, m); else if (m.mode === 'on') { if (!held) this.go(dt, m, d); } else if (m.mode === 'fight') this.bout(dt, m); else if (m.mode === 'dance') this.party(dt, m, d); else if (m.mode === 'wait') this.await_(m); else if (m.mode === 'leave') this.leave(dt, m);
     this.look(dt, m, held);
     return true;
   }
@@ -220,6 +223,7 @@ export class Moments {
   go(dt, m, d) {
     m.next -= dt; if (m.next > 0) return;
     if (d > NEAR && m.i === 0 && m.t < 40) { m.turn = Math.floor(m.t / 3) % this.parts.length; m.pose = m.heat ? 'argue' : 'talk'; m.next = 1; return; }
+    if (m.ails === 'soleil' && !m.out && this.parts[0].ails) this.parts[0].rests = true;                  // down on one's heels: the legs have had enough
     const line = m.lines[m.i++];
     if (!line) { this.after(m); return; }
     const [who, text, pose] = line; m.turn = who % this.parts.length; m.pose = pose || (m.heat ? 'argue' : 'talk'); m.since = this.story.now; this.say(this.parts[m.turn], text); m.next = lasts(text) + 0.25;
@@ -242,7 +246,30 @@ export class Moments {
     if (m.kind === 'nomads') { if (!m.bye && this.dice() < 0.5) { m.bye = true; this.tell(m, NOMADS.lines.find(l => l !== m.lines) || m.lines); return; } if (!m.last) { m.last = true; this.tell(m, NOMADS.bye.map((t, i) => [i, t, 'hail'])); return; } this.disperse(true); return; }
     if (m.kind === 'creators') { if (!m.last) { m.last = true; this.tell(m, [[0, 'Wait, let me see… We’re keeping it!', 'phone'], [1, 'Hallelujah.', 'laugh']]); return; } this.disperse(false, true); return; }
     if (m.kind === 'gila') { this.told(m); return; }
+    if (m.ails) { this.worse(m); return; }
     this.disperse(true);
+  }
+
+  /// Somebody is unwell and nobody has done anything about it yet: they talk on, it gets worse, and the friend calls for help.
+  worse(m) {
+    const { words } = m, p = this.parts[0], rescue = this.story.rescue;
+    if (m.out) { p.rests = false; if (m.out !== 'left') { m.out = 'left'; this.tell(m, words.bye ? words.bye.map((t, i) => [1 - i, t]) : [[1, words.thanks, 'hail']]); return; } this.disperse(); return; }
+    if (!m.last) { m.last = true; this.tell(m, words.more); return; }
+    if (words.fall && !m.falls) { m.falls = true; p.rests = true; this.tell(m, words.fall); return; }
+    if (rescue?.call?.({ key: p.key, at: p.at, why: m.ails, with: 1 })) { m.out = 'called'; m.mode = 'wait'; m.t = 0; this.say(this.parts[1], words.call); return; }
+    this.say(this.parts[1] || p, words.alone || words.bye[0]); p.rests = false; this.disperse();
+  }
+  /// The ambulance is on its way, or there: it says when it has done with them.
+  await_(m) { if (this.story.rescue?.minds?.(this.parts[0].key) && m.t < 420) return; const p = this.parts[0]; p.rests = false; if (p.taken) this.parts = this.parts.filter(q => q !== p); m.mode = 'on'; if (this.parts.length) this.disperse(true); else this.drop(); }
+  /// The three things one can do for them, and the one question there is no answer to.
+  tend(m) {
+    const st = this.story, [p, q] = this.parts, { words } = m, eco = st.bazaar?.eco, id = p.key.replace(/[^a-z0-9.]/g, ''), done = (who, line, deed = 'aid') => { m.out = 'helped'; m.i = m.lines.length; this.say(who, line); m.next = lasts(line) + 0.6; if (deed) { st.bonds?.touch(id, deed, this.called(p)); st.gain?.({ pawongan: 2 }); st.save?.(); st.ui?.(); } };
+    const list = []; if (eco?.hold('air')) list.push([m.ails === 'zat' ? 'Small sips. I’ll hold the bottle. (water)' : 'Here, drink, slowly. (water)', () => { eco.put('air', -1); st.bazaar.after?.(); p.more.hold = 'hold_bottle'; st.act?.('give', 'hold_bottle'); done(p, words.water); }]);
+    if (m.ails === 'soleil') list.push(['Lean on me. Into the shade, now.', () => { st.act?.('hand'); done(p, words.shade); }]); else list.push(['Sit with them until it passes.', () => { p.rests = true; done(q || p, words.thanks); st.toast?.(words.stay, 5600); }]);
+    if (st.rescue?.call) list.push(['I’m calling an ambulance.', () => { if (st.rescue.call({ key: p.key, at: p.at, why: m.ails, by: 'you' })) { m.out = 'called'; m.mode = 'wait'; m.t = 0; p.rests = true; this.say(q || p, words.call); st.bonds?.touch(id, 'aid', this.called(p)); } else done(q || p, words.thanks); }]);
+    if (m.ails === 'zat') list.push(['What have they taken?', () => { this.say(q || p, words.what_); m.next = lasts(words.what_) + 0.4; if (!m.shown) { m.shown = true; st.render?.({ till: true, name: this.called(p), role: 'Holding out a closed hand' }, st.states.offered(p, how => { if (how === 'yes') this.say(q || p, 'Oh, brilliant. Now there are two of you.'); })); return true; } }]);
+    list.push(['Leave them to it.', () => {}]);
+    this.ask(m.ails === 'zat' ? 'Something is wrong' : 'Too much sun', `${this.called(p)} and ${q ? this.called(q) : 'nobody'}`, { text: words.ask, choices: list });
   }
 
   /// Everyone on their way: `apart`, each by theirs, or all by the same one; `side`: side by side.
@@ -368,6 +395,7 @@ export class Moments {
       if (p.act) { p.state = p.act.state; p.phase = p.act.state === 'reel' ? p.act.t / p.act.long : BLOWS[p.act.state] ? Math.min(1, p.act.t / p.act.long) : p.act.t; more.smile = 0; continue; }
       if (m.mode === 'fight') { p.state = i < 2 ? 'guard' : p.v > 0.1 ? p.state : 'plead'; if (p.state === 'guard') p.phase = m.t; continue; }
       if (m.mode === 'dance') { p.state = 'dance'; p.phase = beat(m.dance || 'groove', t) + (i % 2) * Math.PI; more.dance = m.dance || 'groove'; continue; }
+      if (p.ails) { more.feel = { [p.ails]: m.out && m.out !== 'called' ? 0.4 : 1 }; if (p.ails === 'high' && !p.rests && !p.line && m.mode === 'on' && !held) { p.state = 'dance'; p.phase = beat('groove', t * 1.25); more.dance = 'groove'; more.smile = 0.6; continue; } }
       if (p.rests) { p.state = 'squat'; p.phase = t; more.gaze = m.d < 5 ? you : null; more.hold = null; continue; }
       const talks = on && p.line; more.gaze = held ? you : c || (m.d < 4 ? you : null);
       p.state = held ? (m.heat ? 'listen' : 'idle') : talks || on && m.i === 0 ? m.pose || 'talk' : m.pose === 'cheer' && m.next > 0.4 ? 'clap' : m.pose === 'laugh' && own(p.key, 4) > 0.4 && m.next > 0.8 ? 'laugh' : 'listen';
@@ -400,6 +428,7 @@ export class Moments {
     if ((m.kind === 'party' || m.kind === 'dancers') && m.mode === 'dance' && !this.story.together?.dancing) return ['Dance with them', () => { const i = DANCES.findIndex(d => d.id === (m.dance || 'groove')); this.near('cheer'); this.story.together.dance(Math.max(0, i)); }];
     if (m.kind === 'nomads' && !m.joined && m.mode === 'on') return ['Join them', () => { m.joined = true; this.say(this.parts[0], m.words.join); m.turn = 0; m.pose = 'talk'; m.next = lasts(m.words.join) + 0.3; this.near('chat'); }];
     if (m.kind === 'creators' && !m.held && !m.last) return ['Hold the phone', () => { m.held = true; this.story.act?.('photo', 'hold_phone'); m.last = true; this.tell(m, m.words.held.map((t, i) => [i, t, i ? 'laugh' : 'cheer'])); this.near('chat'); }];
+    if (m.ails) return m.mode === 'on' && !m.out ? [m.ails === 'zat' ? 'Give them a hand' : 'Help them', () => this.tend(m)] : null;
     if (m.kind === 'gila') { const r = this.ride; if (r && r.state === 'down') return ['Help him up', () => { r.helped = true; this.story.act?.('hand'); this.story.bonds?.touch('bulegila', 'aid', GILA.name); }]; return !m.out && (m.told || m.fell) && !this.parts[0].lies && r?.state !== 'rides' ? ['Look after him', () => this.care(m)] : null; }
     return null;
   }
@@ -408,7 +437,7 @@ export class Moments {
 
   /// How each of the two is called: by a first name when it is known, else by what one sees of them.
   called(p) { const who = p.who; return who.what || 'someone'; }
-  ask(title, role, d) { const st = this.story; this.talk = true; const done = go => () => { this.talk = false; go(); st.close(); return KEEP; }; st.render({ till: true, name: title, role }, { text: d.text, clear: true, choices: d.choices.map(([label, go]) => ({ label, go: done(go) })) }); }
+  ask(title, role, d) { const st = this.story; this.talk = true; const done = go => () => { this.talk = false; if (!go()) st.close(); return KEEP; }; st.render({ till: true, name: title, role }, { text: d.text, clear: true, choices: d.choices.map(([label, go]) => ({ label, go: done(go) })) }); }
 
   mediate(m) {
     const [a, b] = this.parts, st = this.story, A = this.called(a), B = this.called(b), peace = deed => { m.out = 'peace'; m.i = m.lines.length; m.next = 0.6; m.hard = false; if (deed) this.near('mediate'); }, side = (p, q) => { m.out = 'split'; m.hard = false; m.i = m.lines.length; m.next = 1.6; this.say(p, 'Ah! Thank you. You see?'); this.say(q, 'Of course…'); st.bonds?.touch(p.key.replace(/[^a-z0-9.]/g, ''), 'compliment'); };

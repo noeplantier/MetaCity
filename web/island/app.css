@@ -545,6 +545,9 @@ body.padded :is(#story-moves, #story-act) kbd { display: none; }
 #story-veil::before, #story-veil::after { content: ''; position: absolute; inset: 0; transition: opacity 1.4s ease; }
 #story-veil::before { background: radial-gradient(120% 90% at 50% 45%, transparent 52%, rgba(255, 176, 92, 0.3)); opacity: var(--hot); }
 #story-veil::after { background: radial-gradient(105% 85% at 50% 50%, transparent 40%, rgba(20, 10, 14, 0.62)); opacity: var(--weak); }
+#story-veil i { position: absolute; inset: 0; transition: opacity 1.4s ease; }
+#story-veil .high { --turn: 0deg; background: radial-gradient(110% 80% at 18% 30%, hsla(calc(300deg + var(--turn)), 80%, 62%, 0.32), transparent 58%), radial-gradient(110% 80% at 84% 74%, hsla(calc(190deg + var(--turn)), 80%, 58%, 0.3), transparent 58%); opacity: var(--high, 0); }
+#story-veil .glare { background: radial-gradient(90% 70% at 62% 0%, rgba(255, 246, 220, 0.72), rgba(255, 238, 200, 0.16) 55%, transparent 78%); opacity: var(--glare, 0); }
 
 /* an exercise: what, how heavy, how many, and how much breath is left */
 #story-gym {

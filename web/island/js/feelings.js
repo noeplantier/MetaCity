@@ -38,6 +38,9 @@ export const FEELS = {
   yawn: { open: 1, lids: -1.1, raise: 0.35, wet: 0.2, nod: -0.05, puff: 0.9, up: 4, off: 3 },
   sigh: { open: 0.22, inner: 0.4, lids: -0.5, down: 0.3, puff: 1, up: 5, off: 2 },
   prayer: { lids: -1.6, nod: 0.04, up: 2, off: 2.5 },
+  love: { smile: 0.62, inner: 0.3, raise: 0.12, lids: -0.1, flush: 0.85, pupil: 1, cock: 0.1, nod: 0.02, puff: 0.35, up: 1.2, off: 0.5 },
+  high: { pupil: 1, lids: 0.5, smile: 0.4, press: 0.7, flush: 0.35, sweat: 0.75, puff: 0.6, bend: 0.12, up: 0.5, off: 0.3 },
+  faint: { flush: -0.55, sweat: 0.7, lids: -0.6, inner: 0.5, down: 0.3, open: 0.12, nod: 0.16, lean: 0.07, puff: 0.7, up: 0.8, off: 0.4 },
 };
 export const NAMES = Object.keys(FEELS);
 const PULL = NAMES.map(n => Float32Array.from(MUSCLES, k => FEELS[n][k] || 0)), UP = NAMES.map(n => FEELS[n].up), OFF = NAMES.map(n => FEELS[n].off);
@@ -140,7 +143,7 @@ export class Feelings {
       if (s.food < 22 || s.water < 20) blend(feel, { sad: 0.25, tired: 0.4 });
       if (s.health < 45) blend(feel, { pain: clamp((45 - s.health) / 60, 0, 0.6) });
     }
-    if (st.accident?.hurt) blend(feel, { pain: 0.8 });
+    if (st.accident?.hurt) blend(feel, { pain: 0.8 }); st.states?.mine(feel);
     const met = st.talking; if (met && met.x !== undefined) blend(feel, { joy: 0.28 });
     return feel;
   }
@@ -154,7 +157,7 @@ export class Feelings {
       if (!a.npc) { blend(feel, this.mine()); a.feel = feel; continue; }
       const live = a.npc.life || null, id = live?.id || String(a.npc.id).replace(/^extra/, 'e').replace(/[^a-z0-9.]/g, ''), did = bonds?.deeds.get(id);
       if (did && clock - did[1] < LAST) blend(feel, AFTER[did[0]], Math.pow(0.5, (clock - did[1]) / HALF));
-      blend(feel, st.inner?.shown(id, d));
+      blend(feel, st.inner?.shown(id, d)); if (d < 7) { const k = st.states?.fondness(id); if (k) blend(feel, { love: k * (1.25 - d / 7) }); }
       if (d < 9) { const m = st.manners?.minds.get(a.npc.id); if (m?.mood && t < m.till) blend(feel, MOODS[m.mood]); }
       if (d < 8 && bonds) { const r = bonds.regard(id); if (r > 26) blend(feel, { joy: 0.35, tender: Math.min(0.5, (r - 26) / 120) }); else if (r < -25) blend(feel, { doubt: 0.5, anger: Math.min(0.45, -r / 160) }); }
       for (const e of this.scenes) { const q = Math.hypot(a.x - e.x, a.z - e.z); if (q < e.r && e.but !== a.npc.id) blend(feel, e.feel, (1 - q / e.r * 0.5) * (1 - (t - e.from) / e.long)); }

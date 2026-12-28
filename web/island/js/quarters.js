@@ -10,7 +10,7 @@ import { START, SAVINGS } from './economy.js';
 import { TYPES } from './drive.js';
 import { WARN } from './drunk.js';
 
-export const LIFE = ['gauges', 'purse', 'drink', 'play', 'social', 'body', 'city'];
+export const LIFE = ['gauges', 'purse', 'drink', 'play', 'social', 'body', 'city', 'states'];
 export const PACE = { moto: 9.5, car: 11, scooter: 9.5, bike: 4.5, minibus: 10 };              // metres a second on the big road
 const THIRST = { scooter: 0.1, car: 0.25, minibus: 0.3 };                                      // litres for a kilometre
 const SPARE = 0.4;                                                                             // litres one does not set off without

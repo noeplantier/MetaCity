@@ -363,6 +363,13 @@ const storyWorld = {
   get sheer() { return current.sheer; },                      // (x, z): whether that is a cliff, where nobody can stand; null without any (cliffs.js)
   get bounds() { return current.geo.bounds; },
   solid: (x, z) => buildingAt(x, z) >= 0 && !roomAt(x, z),
+  /// Whether a building stands between (x, z), at the height of a head, and the sun.
+  shaded(x, z, sun) {
+    const flat = Math.hypot(sun[0], sun[2]), y = current.ground(x, z) + 1.5; if (flat < 1e-4 || !current?.grid) return false; const dx = sun[0] / flat, dz = sun[2] / flat, up = sun[1] / flat, far = Math.min(26, 13 / up); let dark = false;
+    eachRing(x + dx * far / 2, z + dz * far / 2, far / 2 + 1, (c, from, to, i) => { if (dark || to - from < 3) return; const top = topOf(i); if (top <= y) return;
+      for (let k = from, j = to - 1; k < to; j = k++) { const px = c[j * 2], pz = c[j * 2 + 1], ex = c[k * 2] - px, ez = c[k * 2 + 1] - pz, det = dx * ez - dz * ex; if (Math.abs(det) < 1e-8) continue; const t = ((px - x) * ez - (pz - z) * ex) / det, u = ((px - x) * dz - (pz - z) * dx) / det; if (t > 0 && t < far && u >= 0 && u <= 1 && y + t * up < top) { dark = true; return; } } });
+    return dark;
+  },
   room: (x, z) => roomAt(x, z),                               // the open shop there, or null (shops.js)
   /// How high the edge of a roof hangs here, metres in the world; Infinity where none does (bali.js: it reaches 0.8 m past its walls, a little lower than their top).
   eaves(x, z) { let low = Infinity; for (let k = 0; k < 8; k++) { const i = buildingAt(x + Math.cos(k * Math.PI / 4), z + Math.sin(k * Math.PI / 4)); if (i >= 0) { const { heights, bases } = current.geo.pick; low = Math.min(low, bases[i] + Math.max(2.5, heights[i] * 0.68) - 0.8); } } return low; },

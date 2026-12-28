@@ -45,7 +45,8 @@ export class Wellbeing {
   // ------------------------------------------------------------------------------ each frame
 
   /// Under the gym's roof, or seated at the warung: out of the sun.
-  get shade() { const { x, z } = this.story.s; return !!this.story.town.gym?.shades(x, z) || !!this.story.city?.table.now; }
+  get roof() { const { x, z } = this.story.s; return !!this.story.town.gym?.shades(x, z) || !!this.story.city?.table.now; }
+  get shade() { return this.roof || !!this.story.states?.shaded; }
 
   step(dt) {
     const st = this.story, s = this.s, f = this.f, gym = st.city.gym, ride = !!st.drive?.riding || st.city.aboard;
@@ -96,7 +97,7 @@ export class Wellbeing {
   // ------------------------------------------------------------------------------ what one is told
 
   tell() {
-    const st = this.story, list = needs(this.s, 0, this.heat).filter(n => n.id !== 'energy' || !st.city.gym.now);
+    const st = this.story, list = [...(st.states?.needs() || []), ...needs(this.s, 0, this.heat)].filter(n => n.id !== 'energy' || !st.city.gym.now).sort((a, b) => b.level - a.level);
     const el = $('story-need'), top = list[0];
     const text = top ? top.text : '';
     if (el.textContent !== text) { el.textContent = text; el.hidden = !text; el.dataset.level = top?.level || 0; }
@@ -202,11 +203,12 @@ export class Wellbeing {
   }
 
   state() {
-    const s = this.s, drunk = this.story.drunk.b, list = needs(s, drunk, this.heat);
+    const s = this.s, drunk = this.story.drunk.b, more = this.story.states, sun = more?.s.sun || 0, list = [...(more?.needs() || []), ...needs(s, drunk, this.heat)].sort((a, b) => b.level - a.level);
     const say = { health: [70, 'Sturdy', 'Frail'], food: [55, 'Full', s.food < LOW ? 'Hungry' : 'A little hungry'], water: [55, 'Well hydrated', s.water < LOW ? 'Thirsty' : 'Keep an eye on it'], energy: [60, 'Plenty of breath', 'Needs work'], rest: [60, 'Rested', s.tired > 72 ? 'Tired' : 'A little weary'] };
     const row = (id, name, v, word) => `<li class="${tone(v)}" data-v="${id}"><span>${name}</span><b><i style="width:${v.toFixed(0)}%"></i></b><em>${Math.round(v)}</em><small>${word}</small></li>`;
     return `<ul class="body-rows">${RINGS.map(([id, name]) => { const v = value(s, id), [over, good, less] = say[id]; return row(id, name, v, v >= over ? good : less); }).join('')}
-      <li data-v="drunk" class="${drunk >= 50 ? 'low' : ''}"><span>Drunkenness</span><b><i style="width:${drunk.toFixed(0)}%"></i></b><em>${Math.round(drunk)}</em><small>${drunk < 1 ? 'Sober' : drunk < 50 ? 'You can feel it' : 'Don’t drive'}</small></li></ul>
+      <li data-v="drunk" class="${drunk >= 50 ? 'low' : ''}"><span>Drunkenness</span><b><i style="width:${drunk.toFixed(0)}%"></i></b><em>${Math.round(drunk)}</em><small>${drunk < 1 ? 'Sober' : drunk < 50 ? 'You can feel it' : 'Don’t drive'}</small></li>
+      <li data-v="sun" class="${sun >= 78 ? 'low' : ''}"><span>Sun</span><b><i style="width:${sun.toFixed(0)}%"></i></b><em>${Math.round(sun)}</em><small>${more?.s.stroke ? 'Sunstroke' : more?.shaded ? 'In the shade' : sun < 30 ? 'Fine' : sun < 55 ? 'Warm skin' : 'Find some shade'}</small></li></ul>
       <p class="tell">${esc(list.length ? list.map(n => n.text).join('. ') + '.' : this.heat > 0.8 ? 'All is well. In the sun, drink more often: heat empties the bottle twice as fast.' : 'All is well. Eat, drink, walk: the rest follows.')}</p>`;
   }
 
