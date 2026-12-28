@@ -32,6 +32,7 @@ import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
 import { Haunts } from './haunts.js';
 import { Handover, aside } from './handover.js';
+import { Doors } from './doors.js';
 import { City, cityLife } from './city.js';
 import { HOME, LIFE, gathered, joined, moved, parted, place } from './quarters.js';
 import { Bonds, social } from './bonds.js';
@@ -180,6 +181,7 @@ export class Story {
     this.bodies = new Bodies(this);                       // nobody walks through anybody
     if (new URLSearchParams(globalThis.location?.search || '').has('debug')) import('./overlay.js').then(({ Overlay }) => { this.overlay = new Overlay(this); });       // what one runs into, drawn
     this.manners = new Manners(this);                     // how those one does not know take what one does
+    this.obstacles.doors = this.doors = new Doors(this);  // gates, the doors of shops, whoever answers a knock
     this.handover = new Handover(this);                   // money, a bag, a hand
     this.uproar = new Uproar(this);                       // and how long the street stays angry
     this.mingle = new Mingle(this);                       // what they have to say to each other
@@ -236,6 +238,7 @@ export class Story {
       this.inland = w.shore?.inland || new Inland(this.reach, w.water, w.traffic?.paths, WIDTH);
     }, () => {
       this.obstacles = new Obstacles(w, (x, z) => town.scene.clearings.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
+      this.obstacles.doors = this.doors;
       town.scene.solids.forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: w.ground(o.x, o.z), top: 1.2, ...o }));
     }, () => {
       this.crowd = this.town.npcs.map(n => ({ ...n, tone: { ...n.tone, town: town.id, trade: n.role }, heading: n.face, home: [n.x, n.z], leg: 0, rest: 2 + Math.random() * 4, phase: 0, walking: false, waveUntil: 0, wasNear: false }));
@@ -732,6 +735,7 @@ export class Story {
     if (play.now) play.stop();
     if (body.held) { body.pause = body.night = null; drunk.faded(false); }
     if (hail.aboard) hail.skip();
+    this.doors.stop();
     if (boats.held) boats.drop();
     if (quarters.off) { quarters.off = null; drunk.faded(false); }
     this.w.redraw();
@@ -766,7 +770,7 @@ export class Story {
     this.stuck = gone < this.speed * dt * 0.3 ? (this.stuck || 0) + dt : 0;
     if (dt > 0 && gone < this.speed * dt * 0.5) this.speed = Math.max(gone / dt, this.speed - dt * 14);
     if (this.stuck > 0.15) this.moving = false;                         // stopped by something: one stands before it, not in the middle of a step
-    if (push && !lead && gone < this.speed * dt * 0.6 + 1e-4) { if (this.roam.against(go.dx, go.dz, dt)) this.stuck = 0; } else this.roam.pushed = 0;
+    if (push && !lead && gone < this.speed * dt * 0.6 + 1e-4) { if (this.doors?.against(go.dx, go.dz) || this.roam.against(go.dx, go.dz, dt)) this.stuck = 0; } else this.roam.pushed = 0;
     if (push && !lead && this.stuck > 1.2) this.squeeze(dt);
     return true;
   }
@@ -805,6 +809,7 @@ export class Story {
   /// Moves in small steps, sliding along a wall instead of stopping dead against it.
   slide(dx, dz) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.25)), sx = dx / n, sz = dz / n, s = this.s;
+    if (this.doors?.bump(s.x + dx, s.z + dz, RADIUS * 0.5, s.x, s.z) && this.doors.against(dx, dz)) return;        // one does not slide along a door: one pushes it
     const climb = (x, z) => this.w.ground(x, z) - this.w.ground(s.x, s.z) < STEP;     // steeper than about 65 degrees is climbed with the hands (roam.js); down it one falls
     for (let i = 0; i < n; i++) {
       const high = this.w.ground(s.x, s.z);
@@ -836,8 +841,11 @@ export class Story {
   roomy(x, z) { if (this.brink?.at(x, z)) return false; for (const [ox, oz] of RING) if (this.w.solid(x + ox * RADIUS, z + oz * RADIUS)) return false; return true; }
   get girth() { return BODY; }
 
-  /// Whether one can get anywhere from (x, z), and is not shut in a yard whose gate is closed.
+  /// Whether one can get anywhere from (x, z), and is not shut in between walls.
   roams(x, z, step = 0.5, enough = 3200) {
+    this.obstacles.pass = true; try { return this.reaches(x, z, step, enough); } finally { this.obstacles.pass = false; }          // a gate can be opened
+  }
+  reaches(x, z, step, enough) {
     const seen = new Set(['0:0']), queue = [[0, 0]];
     while (queue.length && seen.size < enough) {
       const [i, j] = queue.pop();
@@ -862,7 +870,7 @@ export class Story {
   /// Whether one gets to (x, z) from a step away (`from`: where one is): nothing, nobody in the way.
   free(x, z, from = this.s, room = CORE) {
     const { x: ox, z: oz } = from, near = n => { const d = Math.hypot(n.x - x, n.z - z); return d < room && d < Math.hypot(n.x - ox, n.z - oz); };      // one may always step away from somebody
-    return this.roam.passes(x, z, from) && !(this.bodies?.list.length ? this.bodies.blocks(x, z, ox, oz) : this.crowd.some(near)) && !this.pickup?.bump(x, z, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
+    return this.roam.passes(x, z, from) && !(this.bodies?.list.length ? this.bodies.blocks(x, z, ox, oz) : this.crowd.some(near)) && !this.pickup?.bump(x, z, ox, oz) && !this.doors?.bump(x, z, RADIUS * 0.5, ox, oz) && !this.drive?.bump(x, z, RADIUS * 0.8, ox, oz) && !this.city?.bump(x, z, RADIUS * 0.8, ox, oz);
   }
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
@@ -1415,7 +1423,7 @@ export class Story {
     this.crew.hulls = this.city.live ? this.city.boats.hulls(LIGHT[this.sky] ?? 1) : null;
     others.push(...this.together.cast([actors, extras, others])); this.manners.listen(others); this.manners.listen(extras); this.manners.listen(actors.slice(1));
     const all = [...actors, ...extras, ...others];
-    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all); this.handover.step(since, all);
+    this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all); this.handover.step(since, all); this.doors.step(since, all);
     const wheels = this.stage.rides; wheels?.gather(this); if (wheels?.ready) wheels.list.push(...this.city.rides());
     this.crew.frame(this.now, wheels?.people.length ? all.concat(wheels.people) : all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
     const props = this.pickup.props();

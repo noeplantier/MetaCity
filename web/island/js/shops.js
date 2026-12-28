@@ -44,7 +44,7 @@ function recast(s) {
   if (s.kind === 'minimart' && s.len >= 7.5) s.bank = ['biru', 'jingga', 'kuning'][Math.floor(draw(5) * 3)];
   return s;
 }
-const STOREY = 3.2, GROUND = 3.6;
+const STOREY = 3.2, GROUND = 3.6, DOORWAY = 1.84;           // metres; the doorway of a closed front: two leaves of 0.92 (doors.js)
 
 /// Gives each street the class and the rank its town's plan has for it: `r.kind`, `r.plan`.
 function rankStreets(roads, plan) {
@@ -284,7 +284,7 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
     far.face([[-L / 2, 0, face], [L / 2, 0, face], [L / 2, F0, face], [-L / 2, F0, face]], [0, 0, 1], SHOP.concrete, M.FLAT);
     far.face([[-L / 2, high, back], [L / 2, high, back], [L / 2, high, face], [-L / 2, high, face]], [0, -1, 0], dim, M.FLAT);
     const [x, z] = far.at(0, face - deep / 2 + 0.12);
-    open = { at: [x, z, s.ux, s.uz, L / 2 - 0.18, deep / 2 + 0.12, high], base: b.base, kind: s.kind, word: s.word, was: !!s.was, keeper: null, seats: [], bars: [], plays: [] };
+    open = { at: [x, z, s.ux, s.uz, L / 2 - 0.18, deep / 2 + 0.12, high], base: b.base, kind: s.kind, word: s.word, was: !!s.was, keeper: null, seats: [], bars: [], plays: [], doors: [] };
     return back;
   };
   let open = null;
@@ -316,6 +316,8 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
   const cooler = (u, w) => { set('kulkas', u, w); for (const y of [0.17, 0.56, 0.96, 1.36]) hang('p:' + (rnd() < 0.8 ? 'minuman' : 'kaleng'), u, w + 0.2, F0 + y, 0.61, 0.36, { deep: 0.26, whole: false }); };
   /// Something one may do there, standing at (u, w) and looking to the back, or to [along u, along w]; `on`: the middle of what it is done with.
   const play = (what, u, w, [a, c] = [0, -1], on = [u, w]) => open.plays.push([what, ...far.at(u, w), Math.atan2(s.ux * a - s.uz * c, -(s.uz * a + s.ux * c)), ...far.at(...on)]);
+  /// Two leaves that turn (doors.js), `half` metres each, at `u` along the front.
+  const door = (kind, u, half, w = face - 0.07) => open.doors.push([kind, ...far.at(u, w), half, b.base + F0]);
   /// A front closed but for a door `gap` wide at `du`: its two sides, `high` tall, which one does not walk through.
   const closed = (gap, high, skin, du = 0) => { for (const [a, c] of [[-L / 2, du - gap / 2], [du + gap / 2, L / 2]]) if (c - a > 0.1) { far.box((a + c) / 2, face - 0.07, c - a, 0.14, 0, high, skin, M.FLAT); bar([a, face - 0.07], [c, face - 0.07]); } far.box(du, face - 0.07, gap, 0.14, 2.35, high, skin, M.FLAT); };
   const tank = () => { const [x, z] = far.at(L * 0.24, -W * 0.22); painted(mesh, rnd() < 0.5 ? [222, 128, 44] : [58, 110, 178], () => mesh.lathe(x, z, [[0.5, top], [0.5, top + 1.05], [0.05, top + 1.3]], 8, M.LEAD, PLAIN)); };
@@ -334,7 +336,11 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
     for (const e of [-1, 1]) for (let f = 1; f < s.storeys; f++) for (const v of W > 8 ? [-W * 0.24, W * 0.2] : [-W * 0.08]) if (rnd() < 0.62) pane(e, v, 0.9, G + (f - 1) * STOREY + 1, G + (f - 1) * STOREY + 2.2, rnd() < 0.6);
   };
   // the ground before it, laid down to the pavement
-  { const deep = s.room, stone = of(SHOP.paving); far.box(0, face + deep / 2 + 0.02, L + 0.3, deep + 0.1, 0, KERB_HIGH, stone, M.FLAT); for (let u = -L / 2 + 1.4; u < L / 2 - 0.6; u += 1.4) near.face([[u - 0.012, KERB_HIGH + 0.004, face], [u + 0.012, KERB_HIGH + 0.004, face], [u + 0.012, KERB_HIGH + 0.004, face + deep], [u - 0.012, KERB_HIGH + 0.004, face + deep]], [0, 1, 0], stone.map(v => v * 0.6), M.FLAT); }
+  { const deep = s.room, stone = of(SHOP.paving); const a = s.apron, reach = s.reach || L / 2 + 0.2, top = (u, w) => { if (!a) return KERB_HIGH; const p = u / reach * 0.5 + 0.5, q = (w - face + 0.05) / (deep + 0.1); return (a[0] * (1 - p) + a[1] * p) * (1 - q) + (a[2] * (1 - p) + a[3] * p) * q - b.base; };
+    const e = L / 2 + 0.15, w1 = face + deep + 0.07, n = a && Math.abs(a[0] - a[1] - a[2] + a[3]) > 0.06 ? Math.ceil(L / 2) : 1, dark = stone.map(v => v * 0.8); far.face([[-e, top(-e, w1) - 0.5, w1], [e, top(e, w1) - 0.5, w1], [e, top(e, w1), w1], [-e, top(-e, w1), w1]], [0, 0, 1], dark, M.FLAT);
+    for (let i = 0; i < n; i++) { const u0 = -e + 2 * e * i / n, u1 = -e + 2 * e * (i + 1) / n; far.face([[u0, top(u0, w1), w1], [u1, top(u1, w1), w1], [u1, top(u1, face - 0.02), face - 0.02], [u0, top(u0, face - 0.02), face - 0.02]], [0, 1, 0], stone, M.FLAT); }
+    for (const k of [-1, 1]) { const q = [[k * e, top(k * e, w1), w1], [k * e, top(k * e, face), face], [k * e, Math.min(top(k * e, face), top(k * e, w1)) - 0.6, face], [k * e, top(k * e, w1) - 0.5, w1]]; far.face(k > 0 ? q.reverse() : q, [k, 0, 0], dark, M.FLAT); }
+    for (let u = -L / 2 + 1.4; u < L / 2 - 0.6; u += 1.4) near.face([[u - 0.012, top(u, face) + 0.006, face], [u + 0.012, top(u, face) + 0.006, face], [u + 0.012, top(u, face + deep) + 0.006, face + deep], [u - 0.012, top(u, face + deep) + 0.006, face + deep]], [0, 1, 0], stone.map(v => v * 0.6), M.FLAT); }
 
   if (s.kind === 'works') {                                       // a house being built: posts, slabs, bricks half way up
     const n = Math.max(1, Math.round((L - 0.3) / 3.4)), m = Math.max(1, Math.round((W - 0.3) / 3.6)), grey = SHOP.concrete;
@@ -433,15 +439,15 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
       set('kasir', L / 2 - 0.85, back + 1.5); keeper(L / 2 - 0.85, back + 0.85); cooler(L / 2 - 0.5, back + 0.02); shelves(L / 2 - 2.0, L / 2 - 0.95, back + 0.02, SHELVED.bar); hang('c:skor', -L * 0.12, back + 0.03, F0 + 1.35, 1.7, 0.85, { deep: 0.03 });
       for (const e of [-1, 1]) set('kursi_bar', e * (L / 2 - 0.42), face - 0.6); sign(G - 0.16, L * 0.94, face + 0.02); posted(-L / 2 + 0.09, face + 0.02, F0 + 1.0, 0.4); blade(1);
     } else if (s.kind === 'karaoke') {                            // a door in a dark front; a screen with the words, two sofas, the desk
-      const gap = Math.min(2.6, L * 0.36), wide = Math.min(3, L * 0.42), h = wide * 0.56; closed(gap, G - 0.12, dark); far.box(0, back + 0.05, wide + 0.16, 0.08, F0 + 0.86, F0 + 1.02 + h, SHOP.dark, M.FLAT); hang('c:lirik', 0, back + 0.1, F0 + 0.94, wide, h, { deep: 0.03 });
+      const gap = DOORWAY, wide = Math.min(3, L * 0.42), h = wide * 0.56; closed(gap, G - 0.12, dark); door('dark', 0, gap / 2); far.box(0, back + 0.05, wide + 0.16, 0.08, F0 + 0.86, F0 + 1.02 + h, SHOP.dark, M.FLAT); hang('c:lirik', 0, back + 0.1, F0 + 0.94, wide, h, { deep: 0.03 });
       for (const e of [-1, 1]) { set('sofa', e * (L / 2 - 0.68), back + Math.min(deep * 0.42, 1.9), F0, { quarter: e < 0 ? 3 : 1 }); hang('c:panggung', e * (L / 2 - 0.2), back + deep * 0.42, F0 + 2.3, 2.2, 0.32, { deep: 0.02, quarter: e < 0 ? 3 : 1 }); posted(e * (gap / 2 + 0.5), face + 0.01, F0 + 0.75, 0.62); }
       set('kasir', L / 2 - 1.05, face - 0.75, F0, { quarter: 1 }); keeper(L / 2 - 0.6, face - 0.95); open.keeper[2] = Math.atan2(-s.uz, -s.ux); play('sing', 0, back + 1.75); sign(G - 0.16, L * 0.94, face + 0.02, 1.1); blade(1);
     } else if (s.kind === 'club') {                               // black, one door, a wall of lights behind whoever plays, a bar
-      const gap = Math.min(2.8, L * 0.34), wide = Math.min(5.2, L * 0.6); closed(gap, G - 0.1, dark); for (const e of [-1, 1]) near.box(e * (gap / 2 + 0.05), face + 0.02, 0.05, 0.05, F0, 2.35, [176, 107, 255], M.FLAT);
+      const gap = DOORWAY, wide = Math.min(5.2, L * 0.6); closed(gap, G - 0.1, dark); door('dark', 0, gap / 2); for (const e of [-1, 1]) near.box(e * (gap / 2 + 0.05), face + 0.02, 0.05, 0.05, F0, 2.35, [176, 107, 255], M.FLAT);
       hang('c:panggung', 0, back + 0.04, F0 + 0.95, wide, Math.min(wide * 0.46, G - 1.5), { deep: 0.04 }); set('dj', 0, back + 0.75); const a = -L / 2 + 0.95, w0 = back + deep * 0.62; far.box(a, w0, 0.55, deep * 0.44, F0, F0 + 1.05, [52, 36, 70], M.FLAT); far.box(a, w0, 0.66, deep * 0.46, F0 + 1.05, F0 + 1.1, [176, 107, 255], M.FLAT); bar([a + 0.34, w0 - deep * 0.23], [a + 0.34, w0 + deep * 0.23], [-L / 2, w0 + deep * 0.23]);
       for (const k of [-1, 0, 1]) { set('kursi_bar', a + 0.66, w0 + k * deep * 0.14); } for (const y of [1.3, 1.75]) hang('p:botol', -L / 2 + 0.2, w0, F0 + y, deep * 0.42, 0.36, { deep: 0.16, quarter: 3, whole: false }); keeper(a - 0.42, w0); play('party', L * 0.1, back + deep * 0.6); posted(gap / 2 + 0.6, face + 0.01, F0 + 0.8, 0.62); hang('s:happy', -gap / 2 - 0.6, face + 0.01, F0 + 0.8, 0.62, 0.93, { deep: 0.02 }); sign(G - 0.14, L * 0.9, face + 0.02, 1.1);
     } else {                                                      // a spa: massage tables between curtains, the desk by the door
-      const gap = Math.min(2.4, L * 0.4), du = L / 2 - gap / 2 - 0.35, many = Math.max(1, Math.floor((L - 0.6) / 1.75)); closed(gap, G - 0.12, shell, du); slats(far, (-L / 2 + du - gap / 2) / 2, face + 0.012, du - gap / 2 + L / 2 - 0.5, 0.5, 2.5, SHOP.teak, 0.12, true);
+      const gap = DOORWAY, du = L / 2 - gap / 2 - 0.35, many = Math.max(1, Math.floor((L - 0.6) / 1.75)); closed(gap, G - 0.12, shell, du); door('teak', du, gap / 2); slats(far, (-L / 2 + du - gap / 2) / 2, face + 0.012, du - gap / 2 + L / 2 - 0.5, 0.5, 2.5, SHOP.teak, 0.12, true);
       for (let i = 0; i < many; i++) { const u = -L / 2 + 0.3 + (i + 0.5) * (L - 0.6) / many; set('dipan', u, back + 1.25); if (i) set('tirai', u - (L - 0.6) / many / 2, back + 0.7, F0, { quarter: 1 }); if (i) set('tirai', u - (L - 0.6) / many / 2, back + 1.7, F0, { quarter: 1 }); play('spa', u + 0.62, back + 1.7, [-1, 0], [u, back + 1.25]); }
       set('kasir', du - gap / 2 - 0.75, face - 0.85); keeper(du - gap / 2 - 0.75, face - 1.45); set('pot', -L / 2 + 0.55, face - 0.6); hang('r:lotus', du - gap / 2 - 0.75, face - 0.56, F0 + 0.25, 0.5, 0.5, { deep: 0.02 }); sign(G - 0.16, L * 0.92, face + 0.02, 0.96); posted(du - gap / 2 - 0.42, face + 0.03, F0 + 0.8, 0.56); blade(1);
     }
@@ -480,7 +486,7 @@ function shopHouse(mesh, fine, props, stock, b, hung = hangings(), fronts = {}) 
     if (cabin) {                                                  // a cabin of its own for the cash machine: one walks in from the street
       const u = -L / 2 + 0.1 + cabin / 2, in_ = 1.72, colour = fronts.banks?.[s.bank] || [30, 70, 130], pale = [226, 232, 236, 200], left = -L / 2 + 0.192, up_ = 2.5;
       far.box(-L / 2 + 0.1 + cabin, face - in_ / 2, 0.08, in_, F0, 2.95, pale, M.FLAT); far.box(u, face - in_, cabin, 0.08, F0, 2.95, pale, M.FLAT); far.box(u, face - in_ / 2, cabin, in_, 2.5, 2.56, [240, 242, 244, 200], M.FLAT); far.face([[left, F0, face - in_], [left, F0, face - 0.02], [left, up_, face - 0.02], [left, up_, face - in_]], [1, 0, 0], pale, M.FLAT); far.box(u, face - in_ + 0.055, cabin - 0.1, 0.03, 1.95, 2.3, colour.concat(200), M.FLAT); far.box(u, face - in_ / 2, 1.0, 0.16, 2.47, 2.505, [255, 252, 240, 200], M.FLAT); far.box(u, face + 0.0, cabin + 0.08, 0.12, 2.36, 2.95, colour, M.FLAT);
-      for (const e of [-1, 1]) far.box(u + e * (cabin / 2 - 0.02), face + 0.0, 0.1, 0.12, KERB_HIGH, 2.36, colour, M.FLAT); far.box(u - cabin / 2 + 0.12, face + 0.44, 0.05, 0.84, F0, 2.3, SHOP.steel, M.STEEL);           // its door stands open
+      for (const e of [-1, 1]) far.box(u + e * (cabin / 2 - 0.02), face + 0.0, 0.1, 0.12, KERB_HIGH, 2.36, colour, M.FLAT); door('glass', u, 0.82, face - 0.02);
       hang('h:' + s.bank, u, face + 0.065, 2.42, cabin, 0.5, { deep: 0.03 }); set('mesin_atm', u, face - in_ + 0.05); hang('c:atm', u - 0.09, face - in_ + 0.352, F0 + 1.27, 0.42, 0.3, { deep: 0.006 }); hang('c:rokok', u + cabin / 2 - 0.05, face - 0.8, F0 + 1.4, 0.3, 0.15, { deep: 0.006, quarter: 1 }); hang('c:peta', u - cabin / 2 + 0.06, face - 0.9, F0 + 1.3, 0.44, 0.3, { deep: 0.006, quarter: 3 });
       bar([-L / 2 + 0.1 + cabin, face + 0.05], [-L / 2 + 0.1 + cabin, face - in_], [-L / 2, face - in_]); play('atm', u, face - in_ + 0.98, [0, -1], [u, face - in_ + 0.05]); open.bank = s.bank; open.lamps = [[...far.at(u, face - in_ / 2), 2.3]];
     }

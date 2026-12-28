@@ -9,9 +9,9 @@ export const GAP = 1.12, FAR = 1.7, CALL = 4.4;                 // how close one
 const PACE = 1.35, LONG = { pay: 1.5, get: 1.5, shake: 2.1 };   // metres a second; how long each lasts, seconds
 
 /// The eye beside two who are close to each other, low, on the side where nothing stands. `was`: where it was; null when both sides are taken.
-export function aside(st, o, [ax, az], [bx, bz], { away = 1.75, up = 0.98, on = 0.55, over = 0 } = {}) {
+export function aside(st, o, [ax, az], [bx, bz], { away = 1.75, up = 0.98, on = 0.55, over = 0, first = 1 } = {}) {
   const mx = (ax + bx) / 2, mz = (az + bz) / 2, g = st.w.ground(mx, mz), h = Math.atan2(bx - ax, -(bz - az)), c = Math.cos(h), s = Math.sin(h);
-  o.side ||= [1, -1].find(k => [0.45, 0.75, 1].every(d => !st.w.inside?.(mx + c * d * away * k, g + up, mz + s * d * away * k))) || 0; if (!o.side) return null;
+  o.side ||= [first, -first].find(k => [0.45, 0.75, 1].every(d => !st.w.inside?.(mx + c * d * away * k, g + up, mz + s * d * away * k))) || 0; if (!o.side) return null;
   const eye = [mx + c * away * o.side - s * over, g + up, mz + s * away * o.side + c * over], target = [mx, g + on, mz], was = o.view || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 5), mix = (p, q) => p.map((v, i) => v + (q[i] - v) * k);
   eye[1] = Math.max(eye[1], st.w.ground(eye[0], eye[2]) + 0.45);
   return o.view = { eye: mix(was.eye, eye), target: mix(was.target, target), near: 0.1, seen: [mx, g + on, mz, 1, 0.4] };       // no leaf before the lens, nor over the hands (wild.js)

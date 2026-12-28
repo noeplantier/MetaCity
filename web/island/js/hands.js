@@ -46,6 +46,8 @@ export function round(r) {
   return known.get(key);
 }
 const FLAT = { g: GRIPS.lay, at: (j, side) => [side * (j.palm - 0.003), 0.7, j.middle] }, PINCH = { g: GRIPS.pinch, at: (j, side) => [side * (j.palm - 0.048), 0.722, j.middle + 0.012] };
+/// The knuckles of a fist, and how long there is between two knocks (doors.js), seconds.
+const KNUCKLE = { at: (j, side) => [side * (j.palm - 0.04), 0.79, j.middle] }, RAP = 0.24;
 const PLATE = { g: GRIPS.plate, at: (j, side) => [side * (j.palm - 0.002), 0.7, j.middle] }, BALL = { g: GRIPS.ball, at: (j, side) => [side * (j.palm - 0.041), 0.71, j.middle + 0.004] };
 /// A phone lies across the palm (`psi`: how far from straight across): one way to read it, another to hold it up.
 const READ = { g: GRIPS.phone, psi: 0.3, at: (j, side) => [side * (j.palm - 0.0095), 0.718, j.middle + 0.02] }, RAISED = { g: GRIPS.raised, psi: 0.75, at: (j, side) => [side * (j.palm - 0.0145), 0.72, j.middle + 0.03] };
@@ -223,13 +225,14 @@ export const PLANS = {
     const one = side => {
       const at = side === RIGHT || !a.both ? spot : plus(spot, [a.wide || 0.2, 0, 0]);
       if (how === 'press') { const beat = Math.max(0, Math.sin(c.t * 5.6)) * (Math.sin(c.t * 0.9) > -0.5 ? 1 : 0), n = Math.floor(c.t * 5.6 / (2 * Math.PI)); return { ...handAt(palmed(unit([way[0] - side * 0.12, way[1] - 0.25, way[2]]), unit([0, -0.8, -0.35]), side), side, [side * c.tip[0], c.tip[1], c.tip[2]], plus(at, [0.03 * Math.sin(n * 2.4), 0.03 * (1 - beat), 0.025 * Math.cos(n * 1.7)])), g: GRIPS.point, k, how: { out: [0.8, -1, 0] } }; }
+      if (how === 'knock') { const beat = clamp(Math.sin((c.s - 0.42) / RAP * 2 * Math.PI + Math.PI / 2) * 0.5 + 0.5, 0, 1), on = c.s > 0.3 && c.s < 0.42 + 3 * RAP ? 1 - beat : 0.75; return { ...handAt(palmed([side * -0.1, 0.12, 1], [side * -0.75, -0.65, 0.1], side), side, KNUCKLE.at(c.j, side), plus(at, [0, 0.02 * on, -0.085 * on])), g: GRIPS.fist, k, how: { out: [0.7, -1, 0] } }; }
       if (how === 'hold') { const hold = round(a.thick || 0.018), axis = a.axis || UP; return { ...round_(c, side, hold, axis, at, { start: 0.2 }), k }; }
       if (how === 'shake' || how === 'pass') {                          // towards the other's hand: palm against palm, or a thing by its edge, which stays between the two while it goes over
         const to = unit([spot[0], 0, spot[2]]), left = cross(UP, to), shut = ease(0.34, 0.5, s) - ease(last - 0.62, last - 0.46, s); if (how === 'shake') return { ...handAt(palmed(plus(to, UP, -0.12), left, side), side, FLAT.at(c.j, side), plus(at, left, -0.003)), g: mixed(GRIPS.open, GRIPS.fist, 0.46 * shut), k, how: { out: [0.7, -1, 0] } };
         return { ...handAt(palmed(plus(to, UP, 0.1), unit(plus(UP, left, 0.7)), side), side, PINCH.at(c.j, side), plus(at, to, -0.045)), g: mixed(LOOSE, PINCH.g, a.hold ? 1 : shut * 0.6), k, how: { out: [0.7, -1, 0] } };
       }
       const n = a.normal || [0, 1, 0], stroke = how === 'stroke' ? Math.sin(c.t * 2.6) : 0, along = a.along ? unit(minus(c.inside([a.at.x + a.along[0], a.at.y, a.at.z + a.along[1]]), spot)) : AHEAD, by = plus(plus(at, along, 0.085 * stroke), n, 0.006 + 0.02 * Math.max(0, how === 'stroke' ? Math.cos(c.t * 2.6) : 0));
-      const point = unit(plus(way, n, -dot(way, n))); return { ...handAt(palmed(point, times(n, -1), side), side, FLAT.at(c.j, side), by), g: how === 'pat' ? GRIPS.open : FLAT.g, k, how: { out: [0.8, -0.9, -0.1] } };
+      const point = a.fingers ? unit(plus(a.fingers, n, -dot(a.fingers, n))) : unit(plus(way, n, -dot(way, n))); return { ...handAt(palmed(point, times(n, -1), side), side, FLAT.at(c.j, side), by), g: how === 'pat' ? GRIPS.open : FLAT.g, k, how: { out: [0.8, -0.9, -0.1] } };
     };
     return { left: a.both || a.left ? one(LEFT) : null, right: a.both || !a.left ? one(RIGHT) : null, things: a.thing ? [a.thing] : how === 'pass' && a.hold ? [{ name: a.hold, side: RIGHT, p: PINCH, hang: unit([spot[0], 0, spot[2]]), ahead: 0.045 * (1 - ease(0, 0.35, Math.abs(s - PASSES))), scale: 1 }] : [] };
   },

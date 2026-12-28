@@ -127,6 +127,9 @@ export class Obstacles {
     this.own = [];                          // the town's own places: added once their models are known
   }
 
+  /// Whether the gate number `i` lets one through: doors.js says so, once there are any.
+  ajar(i) { return !!this.doors && (this.pass || this.doors.ajar(i)); }
+
   wait(x, z, name, i) {
     const key = Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
     (this.waiting.get(key) || this.waiting.set(key, []).get(key)).push(name, i);
@@ -182,6 +185,7 @@ export class Obstacles {
     const size = tall.toFixed(1);
     if (!boxes.has(size)) boxes.set(size, always || footprint(mesh, { stride: 7, scale: +size }));
     const ux = Math.cos(angle), uz = -Math.sin(angle), deep = DEEP.has(name) && paint >= 1 ? Math.floor(paint) / 20 : 1;
+    if (name === 'gate') keep({ x, z, ux, uz, hw: 0.68 * long, hd: 0.05, y, top: 2.36 * tall, door: i }), keep({ x, z, ux, uz, hw: 0.68 * long, hd: 0.42, y: y + 2.4 * tall, top: 1.9 * tall, leaves: true });          // its two leaves (doors.js), and the roof over them
     for (const [bx, bz, hw, hd, top] of boxes.get(size)) keep({ x: x + bx * long * ux - bz * deep * uz, z: z + bx * long * uz + bz * deep * ux, ux, uz, hw: hw * long, hd: hd * deep, y, top, climb: CLIMBED.has(name) });
   }
 
@@ -189,7 +193,7 @@ export class Obstacles {
   /// `over`: what does not reach this height is stepped on (roam.js).
   hit(x, z, room, from = null, over = -Infinity) {
     for (const o of this.near(x, z)) {
-      if (o.leaves || o.y + o.top <= over) continue;
+      if (o.leaves || o.y + o.top <= over || o.door !== undefined && this.ajar(o.door)) continue;
       const d = away(o, x, z);
       if (d >= room) continue;
       if (from) { const was = away(o, from.x, from.z); if (was < room && d >= was) continue; }
@@ -199,10 +203,10 @@ export class Obstacles {
   }
 
   /// What stands right under (x, z), a foot's width around it.
-  under(x, z) { return this.near(x, z).filter(o => !o.leaves && away(o, x, z) < 0.12); }
+  under(x, z) { return this.near(x, z).filter(o => !o.leaves && o.door === undefined && away(o, x, z) < 0.12); }
 
   /// Is (x, y, z), a camera's place, inside something or in the `leaves` of a tree?
   inside(x, y, z, room = 0.3, leaves = true) {
-    return this.near(x, z).some(o => (leaves || !o.leaves) && y > o.y - room && y < o.y + o.top + room && away(o, x, z) < room);
+    return this.near(x, z).some(o => (leaves || !o.leaves) && !(o.door !== undefined && this.ajar(o.door)) && y > o.y - room && y < o.y + o.top + room && away(o, x, z) < room);
   }
 }

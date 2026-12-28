@@ -103,11 +103,6 @@ const FINE = {
     const roof = (y, w, d, high, w1, d1) => { const r = (a, b, h) => [[-a, h, b], [a, h, b], [a, h, -b], [-a, h, -b]], rows = [r(w * 0.94, d * 0.9, y), r(w, d, y + 0.02), r(w * 1.01, d * 1.02, y + 0.14), r((w + w1) / 2 * 0.94, (d + d1) / 2 * 0.86, y + high * 0.55), r(w1, d1, y + high)]; for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) quad(o, rows[i][k], rows[i][(k + 1) % 4], rows[i + 1][(k + 1) % 4], rows[i + 1][k], IJUK); quad(o, ...rows[4], IJUK); };
     roof(2.68, 1.78, 0.98, 0.78, 0.95, 0.3); brick(o, -0.8, 0.8, 3.42, 3.56, -0.26, 0.26, STONE); roof(3.56, 1.05, 0.56, 0.6, 0.34, 0.06);
     flame(o, 0, 4.12, 0, 0.5, BRICK);
-    for (const s of [-1, 1]) {                                  // two leaves, shut: nothing shows between them
-      const a = [s * 0.68, 0, 0], b = [0, 0, 0], n = 5;
-      quad(o, a, b, [b[0], 2.36, b[2]], [a[0], 2.36, a[2]], TEAK);
-      for (let k = 0; k < n; k++) { const y = 0.16 + k * 0.45, p = t => [a[0] + (b[0] - a[0]) * t, 0, a[2] + (b[2] - a[2]) * t], c = p(0.16), d = p(0.84); quad(o, [c[0], y, c[2] + 0.02], [d[0], y, d[2] + 0.02], [d[0], y + 0.34, d[2] + 0.02], [c[0], y + 0.34, c[2] + 0.02], k % 2 ? GOLD : BRICK); }
-    }
     brick(o, -0.66, 0.66, -0.1, 0.12, -0.45, 0.45, SHADE); brick(o, -0.8, 0.8, -0.1, 0.05, 0.45, 0.8, SHADE);
   },
   post(o) {                                                    // a metre high, stretched to the height of the porch
@@ -234,6 +229,24 @@ function temple(o, towers) {
   });
 }
 
+/// One leaf of that gate, on its hinge at x = 0, its free edge at x = 0.68: carved panels in a frame, a boss of bronze and its ring, the same on both faces.
+export function gateLeaf(o = []) {
+  brick(o, 0.004, 0.677, 0.03, 2.36, -0.022, 0.022, TEAK);
+  for (const k of [-1, 1]) {
+    const flat = (x0, x1, y0, y1, z0, z1, part) => brick(o, x0, x1, y0, y1, Math.min(k * z0, k * z1), Math.max(k * z0, k * z1), part);
+    for (const [y0, y1, crown] of [[0.12, 0.6, 0], [0.7, 1.12, 1], [1.44, 2.24, 2]]) {
+      flat(0.085, 0.595, y0, y1, 0.02, 0.03, GOLD); flat(0.098, 0.582, y0 + 0.013, y1 - 0.013, 0.028, 0.036, TEAK); flat(0.13, 0.55, y0 + 0.045, y1 - 0.045, 0.034, 0.038, BRICK);
+      const cy = (y0 + y1) / 2, r = Math.min(0.19, (y1 - y0) * 0.42);                    // a lotus: eight petals round a boss, its leaves in the corners
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, dx = Math.sin(a), dy = Math.cos(a), p = (u, v, z) => [0.34 + dx * u + dy * v, cy + dy * u - dx * v, k * z], tip = p(r, 0, 0.039), top = p(r * 0.58, 0, 0.058), in_ = p(r * 0.18, 0, 0.044); for (const e of [-1, 1]) { const w = p(r * 0.6, e * r * 0.3, 0.039), turn = e * k > 0; triangle(o, ...(turn ? [in_, w, top] : [w, in_, top]), TEAK); triangle(o, ...(turn ? [w, tip, top] : [tip, w, top]), TEAK); } }
+      lump(o, 0.34, cy, k * 0.045, r * 0.2, r * 0.2, 0.02, GOLD, 4, 8);
+      if (crown) for (const [x, y] of [[0.16, y0 + 0.075], [0.52, y0 + 0.075], [0.16, y1 - 0.075], [0.52, y1 - 0.075]]) lump(o, x, y, k * 0.038, 0.022, 0.022, 0.012, TEAK, 4, 6);
+    }
+    flat(0.05, 0.63, 1.2, 1.36, 0.02, 0.03, GOLD); lump(o, 0.52, 1.28, k * 0.034, 0.04, 0.04, 0.026, GOLD, 5, 9);
+    rod(o, Array.from({ length: 13 }, (_, i) => { const a = i / 12 * TAU; return [0.52 + Math.sin(a) * 0.05, 1.225 + Math.cos(a) * 0.05, k * 0.058, 0.006]; }), GOLD, 5);
+  }
+  return o;
+}
+
 const cellOf = (i, j) => i * 1048576 + j;
 export const NEAR = 48;                    // metres; past it the thing is under ten pixels a hand
 
@@ -266,9 +279,17 @@ export class Refined {
       gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(3, 1);
       gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(4, 1);
       gl.bindVertexArray(null);
-      this.things.set(name, { list, cells, vao, places, corners: shape.length / 7, near: [], count: 0, reach: loose ? (SEEN[name] || REACH) * far : 0 });
+      this.things.set(name, { list, cells, vao, places, corners: shape.length / 7, leaf: name === 'gate' ? this.leaf() : null, near: [], count: 0, reach: loose ? (SEEN[name] || REACH) * far : 0 });
     }
     renderer.refined = this;
+  }
+
+  /// The leaf of a gate, which turns by itself (doors.js: `swing(i)`, how far that one is open).
+  leaf() {
+    const { renderer } = this, { gl } = renderer, shape = new Float32Array(gateLeaf()), vao = gl.createVertexArray(); renderer.scene.arrays.push(vao); gl.bindVertexArray(vao);
+    renderer.shape({ buffer: renderer.buffer(gl.ARRAY_BUFFER, shape) }); const places = renderer.buffer(gl.ARRAY_BUFFER, new Float32Array(7), gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 28, 0); gl.vertexAttribDivisor(3, 1); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 3, gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(4, 1);
+    return { vao, places, corners: shape.length / 7 };
   }
 
   has(name) { return this.things.has(name) && (name !== 'scooter' || !!this.renderer.rides?.ready); }
@@ -284,6 +305,12 @@ export class Refined {
     }
   }
 
+  /// The two leaves of the gate at `k`, on their hinges.
+  hang(out, list, k) {
+    const [x, y, z, long, angle, tall, paint] = list.subarray ? list.subarray(k, k + 7) : list.slice(k, k + 7), a = this.swing?.(k) || 0;
+    for (const s of [-1, 1]) out.push(x + s * 0.68 * long * Math.cos(angle), y, z - s * 0.68 * long * Math.sin(angle), long, s < 0 ? angle - a : angle - Math.PI + a, tall, paint);
+  }
+
   /// With the tree program in use. Without `stats` it draws the shadows of the wares: nothing else here casts its own.
   draw(program, planes, stats, eye = null) {
     const gl = this.renderer.gl;
@@ -291,13 +318,13 @@ export class Refined {
     gl.uniform3f(program.at('uLodAt'), 0, 0, 0);
     for (const [name, t] of this.things) {                    // `away`: { name, x, z } of the one put away for now
       if (!t.near.length || !t.vao || (!stats && !t.reach)) continue;
-      const data = [];
+      const data = [], leaves = t.leaf ? [] : null;
       for (const k of t.near) {
         const x = t.list[k], y = t.list[k + 1] + 1.5, z = t.list[k + 2], r = 4 + t.list[k + 3] * 0.6; if (this.away && this.away.name === name && Math.hypot(x - this.away.x, z - this.away.z) < 0.6) continue;
         if (t.reach && eye) {                                 // it comes up out of nothing over its last few metres, rather than all at once
           const up = Math.min(1, (t.reach - Math.hypot(x - eye[0], z - eye[2])) / (t.reach * 0.14));
           if (up > 0 && (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2])))) for (let c = 0; c < 7; c++) data.push(c === 5 || c === 3 && up < 1 ? t.list[k + c] * up : t.list[k + c]);
-        } else if (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2]))) for (let c = 0; c < 7; c++) data.push(t.list[k + c]);
+        } else if (!planes || planes.every(q => q[0] * x + q[1] * y + q[2] * z + q[3] > -r * 1.4 * Math.hypot(q[0], q[1], q[2]))) { for (let c = 0; c < 7; c++) data.push(t.list[k + c]); if (leaves) this.hang(leaves, t.list, k); }
       }
       if (!data.length) continue;
       gl.bindVertexArray(t.vao);
@@ -305,6 +332,7 @@ export class Refined {
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, t.corners, data.length / 7);
       if (stats) { stats.draws++; stats.tris += t.corners / 3 * data.length / 7; }
+      if (leaves) { gl.bindVertexArray(t.leaf.vao); gl.bindBuffer(gl.ARRAY_BUFFER, t.leaf.places); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(leaves), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLES, 0, t.leaf.corners, leaves.length / 7); if (stats) { stats.draws++; stats.tris += t.leaf.corners / 3 * leaves.length / 7; } }
     }
     gl.bindVertexArray(null);
     gl.uniform1i(program.at('uProps'), 0);

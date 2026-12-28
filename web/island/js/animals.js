@@ -246,6 +246,10 @@ export class Soundscape {
     if (name === 'glass') { this.rush(6200, 0.35, 0.10 * level, 0.6); for (let i = 0; i < 5 + 9 * level; i++) setTimeout(() => this.ctx && this.tone(rand(2600, 6400), 0.16, 0.014 * level, 'triangle', 0.9), rand(0, 520)); }
     if (name === 'crunch') { this.rush(620, 0.28, 0.22 * level, 0.5); this.rush(2400, 0.16, 0.08 * level, 0.7); this.tone(82, 0.22, 0.16 * level, 'sine', 0.5); }
     if (name === 'thud') { this.tone(120, 0.12, 0.10 * level, 'sine', 0.5); this.tone(340, 0.05, 0.03 * level, 'triangle', 0.4); }
+    if (name === 'creak') { for (const [at, f, l] of [[0, 210, 0.16], [90, 262, 0.13], [210, 236, 0.2], [400, 300, 0.12]]) setTimeout(() => this.ctx && this.tone(f, l, 0.012 * level, 'sawtooth', 1.22), at); this.rush(420, 0.7, 0.03 * level, 0.6); }          // wood on its hinges
+    if (name === 'swing') { this.rush(700, 0.5, 0.035 * level, 0.6); this.tone(980, 0.03, 0.014 * level, 'square', 0.8); }
+    if (name === 'latch') { this.tone(150, 0.1, 0.075 * level, 'sine', 0.55); this.tone(1650, 0.028, 0.02 * level, 'square', 0.7); }
+    if (name === 'knock') { this.tone(196, 0.075, 0.12 * level, 'sine', 0.62); this.tone(610, 0.03, 0.035 * level, 'triangle', 0.6); }
     if (name === 'drum') this.tone(96, 0.2, 0.085 * level, 'sine', 0.55);
     if (name === 'clap') { this.tone(1150, 0.05, 0.016 * level, 'square', 0.7); this.tone(740, 0.06, 0.014 * level, 'sawtooth', 0.6); }
     if (name === 'applause') for (let i = 0; i < 22; i++) setTimeout(() => this.ctx && this.tone(rand(850, 1700), 0.04, 0.009 * level, i % 2 ? 'square' : 'sawtooth', 0.7), rand(0, 1700));
