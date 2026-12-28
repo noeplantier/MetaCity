@@ -3702,3 +3702,90 @@ test('past the relief the land goes on at the height of its edge, and at the sea
   const { edgeOf } = await import('../web/island/js/renderer.js'), of = heights => edgeOf({ grid: [3, 3], heights: Int16Array.from(heights) });
   assert.equal(of([10400, 10300, 10500, 10280, 900, 10400, 10310, 10290, 10450]), 1028); assert.equal(of([300, 0, -20, 400, 500, 0, 200, 100, 0]), 0);
 });
+
+test('a door: the leaf turns on its hinge, swings open, falls shut, and stands in the way until it has given way', async () => {
+  const { Doors, KINDS: SORTS, THROUGH, ANSWERS, AGAIN, handle, hourly, leaf, side, swing } = await import('../web/island/js/doors.js');
+  for (const kind of Object.keys(SORTS)) for (const s of [-1, 1]) for (const turn of [0, 0.7, 2.4]) {
+    const d = { kind, x: 5, z: -3, y: 2, ux: Math.cos(turn), uz: Math.sin(turn), half: 0.9, a: 0, v: 0, to: 0 }, hinge = leaf(d, s);
+    assert.ok(Math.abs(Math.hypot(hinge.x - 5, hinge.z + 3) - 0.9) < 1e-9 && Math.hypot(hinge.x + hinge.dx * 0.9 - 5, hinge.z + hinge.dz * 0.9 + 3) < 1e-9, 'shut, both leaves meet in the middle');
+    for (const w of [-1, 1]) { const shut = handle(d, s, w); assert.ok(side(d, shut.x, shut.z) * w > 0 && Math.hypot(shut.x - 5, shut.z + 3) < 0.3 && Math.abs(shut.y - 2 - SORTS[kind].up) < 1e-9, 'the handle is on one’s own side, by the free edge'); }
+    d.to = -SORTS[kind].wide; let t = 0, through = 0; for (; t < 4; t += 1 / 60) { swing(d, 1 / 60); assert.ok(Math.abs(d.a) <= SORTS[kind].wide + 0.061, 'past its stop'); if (!through && Math.abs(d.a) > THROUGH) through = t; }
+    assert.ok(through > 0.05 && through < 0.9, `${kind}: ${through.toFixed(2)} s before one gets through`); assert.ok(Math.abs(d.a - d.to) < 0.02 && Math.abs(d.v) < 0.05, `${kind} never comes to rest`);
+    const open = leaf(d, s); assert.ok(side(d, open.x + open.dx * 0.9, open.z + open.dz * 0.9) < -0.8, 'it opens away from who pushed'); d.to = 0; for (t = 0; t < 6; t += 1 / 60) swing(d, 1 / 60); assert.equal(d.a, 0, `${kind} does not fall shut`);
+  }
+  // a shop's door, walked into, opened by hand, walked through, and shut behind one
+  const heard = [], room = { at: [0, 0, 1, 0], base: 0, doors: [['glass', 0, 0, 0.82, 0.12]] }, st = { now: 0, s: { x: 0.1, z: 0.62 }, heading: 0, moving: true, speed: 1, keys: new Set(), close() {}, free: () => true, phase: 0, playerTone: {}, hand() {}, sound: { play: n => heard.push(n) }, w: { rooms: [room], things: {}, ground: () => 0, redraw() {} }, obstacles: { near: () => [] } }, D = new Doors(st);
+  assert.equal(D.bump(0.1, 0.2, 0.22, 0.1, 0.62), true, 'a shut door is no hole in the wall'); assert.equal(D.bump(1.6, 0.2, 0.22, 1.6, 0.62), false); assert.equal(D.bump(0.1, 0.62, 0.22, 0.1, 0.25), false, 'one may step back from it'); assert.equal(D.shut(room, 0, 3), true); assert.equal(D.offer().label, 'Open the door');
+  assert.equal(D.against(1, 0), false, 'along it is not into it'); assert.equal(D.against(0, -1), true); assert.ok(D.holds); const you = { x: 0.1, z: 0.62, state: 'idle' }; let reach = 9, freed = 0;
+  for (let i = 0; i < 120 && D.act; i++) { st.now += 1000 / 60; if (D.act.free) { st.s.z -= 1.2 / 60; you.z = st.s.z; } D.step(1 / 60, [you]); if (D.act?.point) reach = Math.min(reach, Math.hypot(D.act.point.x - st.s.x, D.act.point.z - st.s.z)); if (!freed && !D.holds) freed = i / 60; }
+  assert.ok(reach < 0.85, `the handle is ${reach.toFixed(2)} m away`); assert.ok(freed > 0.3 && freed < 1.4, `${freed.toFixed(2)} s`); assert.equal(D.bump(0.1, 0.2, 0.22, 0.1, 0.62), false); assert.equal(D.shut(room, 0, 3), false); assert.ok(heard.includes('swing'));
+  st.s.z = you.z = -4; for (let i = 0; i < 400; i++) D.step(1 / 60, [you]); assert.equal(D.around()[0].a, 0, 'it shuts by itself'); assert.ok(heard.includes('latch'));
+  // others go through as well, and nobody has to be asked
+  D.step(1 / 60, [you, { x: 0, z: 0.7, state: 'walk' }]); assert.ok(D.around()[0].to < 0);
+  for (const when of ['morning', 'day', 'evening', 'night']) assert.ok(ANSWERS[when].length > 3 && ANSWERS[when].every(l => /^[\x20-\x7e…’éü]+$/u.test(l)), when); assert.ok(AGAIN.length > 3); assert.deepEqual([hourly(7), hourly(13), hourly(20), hourly(2), hourly(2, 'day'), hourly(13, 'evening')], ['morning', 'day', 'evening', 'night', 'day', 'evening']);
+});
+
+test('the gate of a yard is a wall until it is open, and the camera still minds its roof', async () => {
+  const { Obstacles } = await import('../web/island/js/obstacles.js'), gate = new Float32Array([0, 0, 0, 1, 0, 1, 0.5]), o = new Obstacles({ things: { gate }, trees: new Float32Array(0), posts: new Float32Array(0), ground: () => 0 });
+  const leaves = o.near(0, 0).find(b => b.door === 0); assert.ok(leaves, 'its leaves are a thing of their own'); assert.ok(o.hit(0, 0, 0.2)); o.doors = { ajar: i => i === 0 }; assert.ok(!o.hit(0, 0, 0.2), 'open, one walks through'); assert.ok(o.hit(1, 0, 0.2) || o.hit(-1, 0, 0.2) || o.hit(1.2, 0, 0.2), 'its pillars stay');
+});
+
+test('the floor of a shop is level, whatever the land does, and its forecourt runs down to the street', async () => {
+  const { Pavements } = await import('../web/island/js/pavement.js'), { roadMap: mapped, stations: along } = await import('../web/island/js/roads.js').catch(() => ({})); assert.ok(Pavements);
+  const land = (x, z) => 4 + x * 0.12 + z * 0.05, P = Object.create(Pavements.prototype), rooms = [{ at: [0, 0, 1, 0, 4, 3], base: 4.4 }], yard = [0, 5, 1, 0, 4, 2, 4.52, 4.52, 4.2, 4.9];
+  Object.defineProperty(P, 'land', { value: land }); P.courts = { at: () => [yard] }; P.room = undefined;
+  const top = (x, z) => land(x, z) + P.apron(x, z); assert.ok(Math.abs(top(-3.9, 3.02) - 4.52) < 0.02 && Math.abs(top(3.9, 3.02) - Math.max(4.52, land(3.9, 3.02) + 0.02)) < 0.02, 'level with the floor at the door'); assert.ok(Math.abs(top(-3.99, 6.99) - 4.2) < 0.02, 'down to the street'); assert.equal(P.apron(9, 9), 0);
+  for (let x = -3.9; x < 3.8; x += 0.25) for (let z = 3.05; z < 6.8; z += 0.25) assert.ok(Math.abs(top(x + 0.25, z) - top(x, z)) < 0.2 && P.apron(x, z) >= 0.02, 'a step in it');
+});
+
+test('what an animal feels comes at once, goes slowly, and shows: by its ears, its tail, its back', async () => {
+  const [{ FEELS, HEARD, Mood, SHOWS, felt, showing }, { Body, POSTURES }, { REST: AT }] = await Promise.all(['instinct', 'dogmotion', 'dogform'].map(n => import(`../web/island/js/${n}.js`)));
+  const m = new Mood('dog'); assert.equal(m.top, null); m.feel('joy', 1); const glad = m.joy; assert.ok(glad > 0.8 && new Mood('monkey').feel('joy', 1).joy > glad && new Mood('cat').feel('joy', 1).joy < glad && new Mood('chicken').feel('joy', 1).joy < 0.3, 'by their wits');
+  m.feel('joy', 0.2); assert.equal(m.joy, glad, 'told twice, it is no less glad'); m.step(1); assert.ok(m.joy < glad && m.joy > glad - 0.2); m.feel('fear', 1); assert.equal(m.top, 'fear'); assert.ok(m.shown.joy < 0.3, 'fear hides the rest'); for (let i = 0; i < 60; i++) m.step(1); assert.equal(m.top, null); for (const f of FEELS) assert.equal(m[f], 0);
+  for (const kind in SHOWS) for (const f in SHOWS[kind]) for (const k in SHOWS[kind][f]) assert.ok(Number.isFinite(SHOWS[kind][f][k])); for (const h of Object.values(HEARD)) assert.ok(h.r > 5 && h.r <= 40 && h.fear <= 1 && h.keen > 0);
+  assert.equal(showing(SHOWS.dog, null), null); assert.equal(showing(SHOWS.dog, { joy: 0 }), null); assert.ok(Math.abs(felt([[{ t0: -2 }, 1]], 't0', 0.5, true)) < 0.5, 'sitting, its tail stays on the ground');
+  const seen = (moods, posture = 'stand', more = {}) => { const b = new Body(0.4); for (let i = 0; i < 90; i++) b.pose({ x: 0, z: 0, heading: 0, posture, speed: 0, moods, ...more }, 1 / 30, () => 0); const at = (bone, p) => [0, 1, 2].map(r => b.bones[bone * 12 + r * 4] * p[0] + b.bones[bone * 12 + r * 4 + 1] * p[1] + b.bones[bone * 12 + r * 4 + 2] * p[2] + b.bones[bone * 12 + r * 4 + 3]); return { tail: at(22, AT.tip)[1], ear: at(23, [0.034, 0.75, 0.338])[2], back: at(1, AT.chest)[1], nose: at(3, [0, 0.64, 0.42])[1], b, at }; };
+  const calm = seen(null), fear = seen({ fear: 1 }), anger = seen({ anger: 1 }), joy = seen({ joy: 1 }), sad = seen({ sad: 1 }), keen = seen({ keen: 1 });
+  assert.ok(fear.tail < 0.3 && fear.tail < calm.tail - 0.25, `between its legs: ${fear.tail.toFixed(2)} of ${calm.tail.toFixed(2)}`); assert.ok(anger.tail > calm.tail && sad.tail < calm.tail - 0.1, 'up, and down'); assert.ok(fear.back < calm.back - 0.02 && anger.back >= calm.back - 0.005, 'low, and tall');
+  assert.ok(fear.nose < calm.nose - 0.03 && keen.nose > calm.nose, 'its head too'); assert.ok(fear.ear > keen.ear, 'ears back, ears up'); assert.ok(joy.b.p.tongue > 0.3);
+  for (const p of ['shake', 'belly', 'cower', 'howl', 'yawn'].filter(p => POSTURES[p])) { const s = seen({ joy: 0.5 }, p); assert.ok([...s.b.bones].every(Number.isFinite), p); assert.ok(s.nose > -0.02, `${p}: its head is in the ground`); }
+  const back = seen(null, 'belly'), paws = [25, 26, 27, 28].map((bone, i) => back.at(bone, (i < 2 ? AT.front : AT.hind)[3].map((v, k) => (k || i % 2 === 0 ? v : -v)))[1]); assert.ok(paws.every(y => y > 0.12), `on its back, its paws are in the air: ${paws.map(y => y.toFixed(2))}`);
+});
+
+test('dogs feel: one hides from a crash and shakes it off, one barks at it; a friend comes when waved to, rolls over, sees you off, and comes to you when you are down', async () => {
+  const { Fauna } = await import('../web/island/js/animals.js'), noise = []; let state = 9; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
+  try {
+    const s = { now: 0, s: { x: 30, z: 0 }, open: () => true, land: () => true, kerb: () => -5, w: { solid: () => false, ground: () => 0, sea: () => false, traffic: { close: [] } }, sound: { play: n => noise.push(n) } }, f = new Fauna(s, [{ kind: 'dog', at: [0, 0], n: 3, r: 3 }]), [shy, bold, mild] = f.pack; f.dogs.dice = dice;
+    const put = (a, x, z, temper) => Object.assign(a, { x, z, home: [0, 0], r: 20, temper, goal: null, then: null, act: 'stand', wait: 30, going: 0, placed: true, barks: 0, chatAt: 1e9, metAt: 1e9 }), live = (seconds, each = () => {}) => { for (let i = 0; i < seconds * 30; i++) { s.now += 1000 / 30; f.step(1 / 30, s.now); each(); } };
+    put(shy, 0, 0, 0.1); put(bold, 0, 6, 0.9); put(mild, 0, -6, 0.45); live(0.5); f.hear('crash', 4, 0); const were = new Set(); live(1); assert.ok(noise.includes('bark'), 'nobody barks at it'); assert.ok(shy.mood.fear > 0.5 && bold.mood.anger > 0.3 && mild.mood.keen > 0.3, JSON.stringify([shy.mood, bold.mood]));
+    live(16, () => were.add(shy.act)); for (const act of ['cower', 'shake']) assert.ok(were.has(act), `it does not ${act}: ${[...were]}`); assert.ok(Math.hypot(shy.x - 4, shy.z) > 5, 'it stays by the crash');
+    // waved to
+    for (const a of [shy, bold]) put(a, 0, 90, a.temper); put(mild, 24, 0, 0.45); mild.mood.fear = 0; live(0.3); f.beckon(); live(0.4); assert.ok(Math.abs(mild.tilt) > 0.2 || mild.goal, 'it does not even tilt its head'); live(7.5); assert.ok(Math.hypot(mild.x - 30, mild.z) < 1.6, 'it does not come'); assert.equal(mild.act, 'meet');
+    // stroked: glad, then on its back; then it shakes itself, and goes along
+    live(3, () => { mild.held = 0.5; }); assert.equal(mild.posture, 'sit'); assert.ok(mild.wag > 0.8 && mild.friend === 1); live(4, () => { mild.held = 0.5; }); assert.equal(mild.posture, 'belly'); mild.held = 0; live(0.3); assert.equal(mild.act, 'shake'); live(1.2); assert.notEqual(mild.act, 'shake');
+    s.moving = true; let far = 0; live(8, () => { s.s.x += 1.2 / 30; far = Math.max(far, Math.hypot(mild.x - s.s.x, mild.z)); }); s.moving = false; assert.ok(far < 9, `it stays behind: ${far.toFixed(1)} m`);
+    mild.follow = 1; live(1); assert.equal(mild.act, 'miss'); assert.ok(mild.mood.sad > 0.6 && mild.wag < 0.2); live(2); assert.ok(noise.includes('whine'), 'and says nothing');
+    // back after a while: at a run, and beside itself
+    s.s.x += 300; live(60); s.s.x = mild.x + 10; s.s.z = mild.z; put(mild, mild.x, mild.z, 0.45); live(0.6); assert.ok(mild.mood.joy > 0.7 && mild.going > 1.5, `${mild.act} ${mild.going}`); live(5); assert.ok(noise.includes('yip')); assert.ok(Math.hypot(mild.x - s.s.x, mild.z - s.s.z) < 9);
+    // and when one lies on the ground
+    put(mild, s.s.x + 7, s.s.z, 0.45); s.accident = { held: true }; live(5); assert.equal(mild.act, 'worry'); assert.ok(Math.hypot(mild.x - s.s.x, mild.z - s.s.z) < 1.3); s.accident.held = false; live(0.5); assert.equal(mild.act, 'meet'); assert.ok(mild.mood.joy > 0.6);
+    // one that holds the street to be its own growls at who comes too near, and touches nobody
+    put(bold, s.s.x + 2, s.s.z, 0.9); Object.assign(bold.mood, { joy: 0, fear: 0, sad: 0 }); bold.friend = 0; put(mild, 0, 90, 0.45); live(0.5); assert.equal(bold.act, 'warn'); assert.ok(noise.includes('growl')); live(12); assert.ok(Math.hypot(bold.x - s.s.x, bold.z - s.s.z) > 0.6);
+  } finally { Math.random = chance; }
+});
+
+test('macaques feel: a frightened young one goes to its mother’s arms, a male says no three times, and a nosy one holds out its hand to who keeps still', async () => {
+  const { Fauna } = await import('../web/island/js/animals.js'), { skin } = await import('../web/island/js/petting.js'), { MACAQUES } = await import('../web/island/js/macaques.js'), noise = []; let state = 21; const dice = () => { state = (state * 16807) % 2147483647; return state / 2147483647; }, chance = Math.random; Math.random = dice;
+  try {
+    const s = { now: 0, s: { x: 60, z: 60 }, open: () => true, land: () => true, w: { solid: () => false, ground: () => 0, sea: () => false }, sound: { play: n => noise.push(n) } }, f = new Fauna(s, [{ kind: 'monkey', at: [0, 0], n: 6, r: 4 }]), T = f.apes, P = T.pack, of = b => P.find(a => a.build === b); T.dice = dice;
+    const live = (seconds, each = () => {}) => { for (let i = 0; i < seconds * 30; i++) { s.now += 1000 / 30; f.step(1 / 30, s.now); each(); } }, calm = () => { for (const a of P) { T.part(a); a.then = null; T.rest(a, 'sit', 30); a.goal = null; a.nerve = 0; a.used = 0; for (const k of ['joy', 'fear', 'anger', 'sad', 'keen', 'tender']) a.mood[k] = 0; } };
+    calm(); const young = of('anak'), was = new Set(); f.hear('crash', young.x + 3, young.z); live(6, () => { was.add(young.act); if (young.act === 'hug') { assert.equal(young.with.act, 'hug'); assert.ok(Math.hypot(young.x - young.with.x, young.z - young.with.z) < 0.6 && young.touch); } }); assert.ok(was.has('hug'), `it does not go to its mother: ${[...was]}`);
+    // the male: each time a little plainer, and never a hand on anybody
+    calm(); const male = of('jantan'), steps = []; for (const a of P) if (a !== male) { a.x += 40; a.home = [a.x, a.z]; } s.s.x = male.x + 1.6; s.s.z = male.z; live(24, () => { if (['threat', 'slap'].includes(male.act) && steps.at(-1) !== male.act) steps.push(male.act); assert.ok(Math.hypot(male.x - s.s.x, male.z - s.s.z) > 0.55, 'on top of one'); }); assert.ok(steps[0] === 'threat' && steps.includes('slap'), steps.join()); assert.ok(noise.includes('chatter'));
+    // keep still, and one comes
+    calm(); const she = of('betina'); Object.assign(she, { nosy: 0.9 }); for (const a of P) if (a !== she) { a.nosy = 0; a.x += 50; a.home = [a.x, a.z]; } s.s.x = she.x + 3; s.s.z = she.z; s.moving = false; live(14, () => { if (she.act === 'ask') she.wait = 5; }); assert.equal(she.act, 'ask', 'it does not come'); const gap = Math.hypot(she.x - s.s.x, she.z - s.s.z); assert.ok(gap < 1.2, `${gap.toFixed(2)} m`);
+    live(2, () => { she.held = 0.5; MACAQUES.pose(she, 1 / 30, () => 0); }); assert.equal(she.posture, 'ask'); assert.ok(she.mood.tender > 0.4); const palm = skin(she, 16, [-0.07, 0, 0.17]); assert.ok(palm.y > 0.12 && Math.hypot(palm.x - s.s.x, palm.z - s.s.z) < gap - 0.12, 'its hand is not held out');
+    she.held = 0; live(0.4); assert.ok(she.mood.joy > 0.8 && noise.includes('coo')); live(4); assert.ok(Math.hypot(she.x - s.s.x, she.z - s.s.z) > gap + 0.5, 'it does not bound off');
+    calm(); s.s.x = she.x + 3; live(14, () => { if (she.act === 'ask') { s.moving = true; } }); assert.ok(she.act !== 'ask', 'one step, and it is gone');
+  } finally { Math.random = chance; }
+});

@@ -172,7 +172,7 @@ export class Doors {
 
   turn(d, dt) {
     if (d.to === d.a && !d.v) return false;
-    const was = Math.abs(d.a), gives = swing(d, dt); if (was > 0.02 && !d.a && Math.hypot(d.x - this.story.s.x, d.z - this.story.s.z) < 16) this.story.sound?.play?.('latch', 0, d.kind === 'gate' ? 1 : 0.6);
+    const was = Math.abs(d.a), gives = swing(d, dt); if (was && !d.a && Math.hypot(d.x - this.story.s.x, d.z - this.story.s.z) < 16) this.story.sound?.play?.('latch', 0, d.kind === 'gate' ? 1 : 0.6);
     return gives;
   }
   hear(d) { const far = Math.hypot(d.x - this.story.s.x, d.z - this.story.s.z); if (far < 14) this.story.sound?.play?.(KINDS[d.kind].sound, 0, 1 / (1 + far * 0.25)); }
@@ -212,7 +212,7 @@ export class Doors {
     const n = this.act, h = n.h, st = this.story, s = st.s; n.t += dt; if (!you || st.drive?.riding || n.t > 9) { this.act = null; return; }
     const at = { x: h.x + 0.24 * h.ux - 0.075 * h.uz, y: h.y + 1.42, z: h.z + 0.24 * h.uz + 0.075 * h.ux };
     if (n.on === null) { const g = [h.x + 0.05 * h.ux - 0.62 * h.uz, h.z + 0.05 * h.uz + 0.62 * h.ux]; if (!this.nears(g, h.x, h.z, dt, you)) return; if (Math.hypot(at.x - s.x, at.z - s.z) > 1.05) { this.act = null; return this.answer(h, true); } n.on = n.t; }
-    const q = n.t - n.on, beat = Math.floor((q - 0.42) / RAP); if (beat >= 0 && beat < 3 && beat >= n.beats) { n.beats = beat + 1; st.sound?.play?.('knock'); st.hand?.({ on: 'touch', hard: 0.7 }); }
+    const q = n.t - n.on, beat = Math.floor((q - 0.42) / RAP); if (beat >= 0 && beat < 3 && beat >= n.beats) { n.beats = beat + 1; st.sound?.play?.('knock'); if (!beat) st.fauna?.hear?.('knock', h.x, h.z); st.hand?.({ on: 'touch', hard: 0.7 }); }
     n.point = at; you.heading = st.heading; if (q > 2.1) n.free = true; if (q > 1.7 && !n.told) { n.told = true; this.answer(h); } if (q > 2.2) { this.act = null; return; }
     Object.assign(you, { state: 'touch', clip: 'idle', how: 'knock', at, left: false, both: false, up: 1.42, phase: q, last: 1.95, hold: null, bag: false, low: undefined, more: null, gaze: { x: h.x, z: h.z, eye: 1.5 } });
   }

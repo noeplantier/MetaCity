@@ -11,6 +11,7 @@ import { FLAT_FS, HAIR, LIGHT, flatOf, skinned } from './kennel.js';
 import { BONES } from './dogform.js';
 import { Body, kit } from './dogmotion.js';
 import { Dogs } from './doglife.js';
+import { HEARD, Mood } from './instinct.js';
 import { EYES, POSTURES, REST, litter } from './catform.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -145,7 +146,7 @@ const ENOUGH = 9;                                        // seconds of stroking 
 
 export class Cats extends Dogs {
   born(a, seed = this.dice()) {
-    Object.assign(a, { seed, temper: (seed * 5.37) % 1, trust: 0, posture: 'sit', act: 'sit', going: 0, wag: 0, mouth: 0, eyes: null, keen: 0.2, fright: 0, cross: 0, sense: this.dice() * 0.3, look: lookOf(seed) });
+    Object.assign(a, { seed, temper: (seed * 5.37) % 1, trust: 0, posture: 'sit', act: 'sit', going: 0, wag: 0, mouth: 0, eyes: null, keen: 0.2, fright: 0, cross: 0, mood: new Mood('cat'), sense: this.dice() * 0.3, look: lookOf(seed) });
     this.rest(a, this.dice() < 0.55 ? 'sleep' : 'loaf', this.between(4, 50)); return a;
   }
 
@@ -191,7 +192,15 @@ export class Cats extends Dogs {
   /// To the visitor's legs, and round them.
   come(a) { const you = this.story.s, q = Math.atan2(a.x - you.x, a.z - you.z), to = this.way(a, you.x + Math.sin(q) * 0.62, you.z + Math.cos(q) * 0.62); if (to) this.go(a, to, PACE.trot, 'greet', ['rub', 7]); else { a.act = 'rub'; a.wait = 5; } }
 
-  step(a, dt, near, now) {
+  /// A cat says it by itself: what it is told only makes its eyes wide and its coat stand up.
+  express(a, dt, now) { const m = a.mood; if (m.fear > 0.3) a.fright = Math.max(a.fright, m.fear * 0.9); a.keen = Math.max(a.keen, m.keen); }
+  hear(a, kind, x, z, d) {
+    const h = HEARD[kind]; if (!h || d > h.r || a.held > 0 || a.wait > 90) return; const near = 1 - 0.6 * d / h.r; a.mood.feel('keen', h.keen * near).feel('fear', h.fear * near);
+    if (a.act === 'sleep' && d > h.r * 0.4) return; if (a.mood.fear > 0.3 && !BUSY.has(a.act)) this.bolt(a, x, z, 6); else if (!a.goal && a.act !== 'arch') { a.act = 'watch'; a.prey = null; a.wait = 3; }
+  }
+  beckon(a, near) { if (a.act === 'sleep' || a.held > 0 || a.wait > 90) return; a.mood.feel('keen', 1); if (a.trust > 0.3 && near < 7) this.come(a); else if (!a.goal) { a.act = 'watch'; a.prey = null; a.wait = 4; } }
+
+  live(a, dt, near, now) {
     const s = this.story, you = s.s, t = now / 1000, face = (x, z, by = 3.2) => { a.heading += clamp(wrap(Math.atan2(x - a.x, -(z - a.z)) - a.heading), -by * dt, by * dt); };
     const eye = (x, z, high) => { const d = Math.hypot(x - a.x, z - a.z) || 1, side = -wrap(Math.atan2(x - a.x, -(z - a.z)) - a.heading); a.eyes = Math.abs(side) < 2 ? [clamp(side, -1.2, 1.2), clamp(-Math.atan2(high - 0.24, d) * 0.9, -0.85, 0.5)] : null; a.side = clamp(side, -1, 1); }, slow = v => { a.going += clamp(v - a.going, -9 * dt, 7 * dt); };
     a.mouth = Math.max(0, a.mouth - dt * 2.4); a.fright = Math.max(0, a.fright - dt * 0.35); a.keen = Math.max(0.12, a.keen - dt * 0.12); a.cross = Math.max(0, a.cross - dt * 0.05); a.brisk = 0; a.squint = 0; a.trusts = a.trust > 0.4 && near < 4; a.wag = a.cross > 0.35 ? a.cross : 0;
