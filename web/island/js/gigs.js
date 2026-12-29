@@ -8,7 +8,7 @@ import { MOTORS, PAINTS } from './stores.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
 import { HAPPY } from './bars.js';
 import { cost } from './damage.js';
-import { aside, shoulder } from './handover.js';
+import { across, aside, shoulder } from './handover.js';
 import { machine } from './drive.js';
 import { fit } from './riding.js';
 import { button, esc } from './drawer.js';
@@ -257,7 +257,7 @@ export class Gigs {
   pose() { const w = this.work, { pause } = this.story.body; return w && pause && pause.f >= 1 && !pause.out ? { state: 'type', hold: LAPTOP, board: 0.755, sits: { h: 0.45, f: 1 }, heading: this.story.heading, phase: w.t } : null; }
   camera() {
     const w = this.work, st = this.story, { pause } = st.body, b = this.sale || this.last;
-    if (b && (st.talking?.name === b.npc.name || b === this.last && st.handover?.on) && Math.hypot(b.at.x - st.s.x, b.at.z - st.s.z) < 4) return aside(st, b, [st.s.x, st.s.z], [b.at.x, b.at.z], { away: 2.3, up: 1.45, on: st.talking ? 0.72 : 1.05, over: 0.4 });
+    if (b && (st.talking?.name === b.npc.name || b === this.last && st.handover?.on) && Math.hypot(b.at.x - st.s.x, b.at.z - st.s.z) < 4) return st.talking ? across(st, b, [st.s.x, st.s.z], [b.at.x, b.at.z]) : aside(st, b, [st.s.x, st.s.z], [b.at.x, b.at.z], { away: 2.3, up: 1.45, on: 1.05, over: 0.4 });
     if (!w || !pause || pause.f < 1 || pause.out) return null; const h = w.q.h; return shoulder(st, w.view, [st.s.x, st.s.z], [st.s.x + Math.sin(h) * 0.7, st.s.z - Math.cos(h) * 0.7]);
   }
   actors() {

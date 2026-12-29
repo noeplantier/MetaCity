@@ -5,7 +5,7 @@
 
 import { rp } from './economy.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
-import { aside } from './handover.js';
+import { across } from './handover.js';
 
 const digit = v => (Number.isFinite(v) && v > 0 ? Math.min(9, Math.trunc(v)) : 0);
 export const parkOf = raw => { const o = raw && typeof raw === 'object' ? raw : {}; return { easy: digit(o.easy), owed: digit(o.owed) }; };
@@ -96,5 +96,5 @@ export class Parking {
     return true;
   }
   voice() { const v = this.said; return v ? { text: v.text, x: v.p.at.x, z: v.p.at.z } : null; }
-  camera() { const n = this.now, st = this.story, p = n?.p; return p && st.talking?.name === 'The pecalang' && Math.hypot(p.at.x - st.s.x, p.at.z - st.s.z) < 4 ? aside(st, n, [st.s.x, st.s.z], [p.at.x, p.at.z], { away: 2.3, up: 1.45, on: 0.72, over: 0.4 }) : null; }
+  camera() { const n = this.now, st = this.story, p = n?.p; return p && st.talking?.name === 'The pecalang' && Math.hypot(p.at.x - st.s.x, p.at.z - st.s.z) < 4 ? across(st, n, [st.s.x, st.s.z], [p.at.x, p.at.z]) : null; }
 }

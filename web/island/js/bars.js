@@ -217,7 +217,7 @@ export class Bars {
   hears(p, text, long = 0) { if (p) { this.said = this.said.filter(v => v.p !== p); this.said.push({ p, text, until: this.story.now + (long || 1500 + text.length * 48) }); } }
   /// Whoever waits keeps what they asked for over their head only as long as one would remember it said.
   voices() { return this.said.map(v => ({ text: v.text, x: v.p.at.x, z: v.p.at.z })); }
-  strip() { const s = this.shift; if (!s) return null; const n = s.orders.length, first = n && Math.max(0, SHIFT.patience - (this.story.now - s.orders[0].since) / 1000); return ['Bar shift', `${lasting(Math.max(0, s.left))} · ${n ? `${n} waiting, ${Math.round(first)} s` : 'all served'} · tips ${rp(s.tips)}`]; }
+  strip() { const s = this.shift; if (!s) return null; const n = s.orders.length, first = n && Math.max(0, SHIFT.patience - (this.story.now - s.orders[0].since) / 1000); return ['Bar shift', `${lasting(Math.max(0, s.left))} · ${n ? `${n} waiting, ${Math.round(first)} s` : s.tips ? `tips ${rp(s.tips)}` : 'all served'}`]; }
   get carrying() { return this.shift?.tray || null; }
   /// With a glass in the hand: carried to a table, or one's own.
   body(moving) {

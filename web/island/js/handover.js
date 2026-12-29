@@ -27,6 +27,9 @@ export function shoulder(st, o, [ax, az], [bx, bz]) {
   return o.view = { eye: mix(was.eye, eye), target: mix(was.target, target), near: 0.1, seen: [target[0], target[1], target[2], 1, 0.4] };
 }
 
+/// Two people talking business, seen from beside them and above what is written: from further off on a phone held upright.
+export function across(st, o, a, b) { const tall = typeof innerHeight === 'number' && innerHeight > innerWidth; return aside(st, o, a, b, tall ? { away: 3.7, up: 1.5, on: 0.3, over: 0.5 } : { away: 2.3, up: 1.45, on: 0.72, over: 0.4 }); }
+
 export class Handover {
   constructor(story) { this.story = story; this.now = null; }
 
