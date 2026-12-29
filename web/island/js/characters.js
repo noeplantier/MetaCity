@@ -1376,14 +1376,15 @@ export function joint([x, y, z], ax = 0, ay = 0, az = 0) {
   const g = cz * sy * cx + sz * sx, h = sz * sy * cx - cz * sx, i = cy * cx;
   return [a, b, c, 0, d, e, f, 0, g, h, i, 0, x - a * x - d * y - g * z, y - b * x - e * y - h * z, z - c * x - f * y - i * z, 1];
 }
-const SEAT = 0.86;                                    // metres from the sole to what one sits on
+const SEAT = 0.86, RUNG = 0.29;                       // metres from the sole to what one sits on; how high the rung of a bar stool is
 /// Sitting down on something `h` metres high, `f` of the way (0 standing, 1 seated): the thighs come up as far as brings the
-/// feet to the ground, the hips go square; what the arms and the head do is left as it is.
+/// feet to the ground, or on a high stool to its rung, the hips go square; what the arms and the head do is left as it is.
 export function seatedLegs(p, h, f, flat = false) {
   if (flat === 'bed') {                                                           // legs along the mattress, one knee up a little, heels on it; what the hands lean on is beside the hips
     const lay = { tl: 1.82, kl: 0.66, tr: 1.56, kr: 0.1, fl: 0, fr: 0, out: 0.1, shift: 0, tilt: 0, hip: 0, side: 0, ...(p.al < 0 && { al: -0.62, ar: -0.62, el: 0.5, er: 0.5, ol: 0.1, or: 0.1 }) };
     for (const key in lay) p[key] = (p[key] || 0) + (lay[key] - (p[key] || 0)) * f; return p;
   }
+  if (!flat && h > 0.62) h -= RUNG;
   const thigh = flat ? 1.5 : Math.acos(Math.max(-0.35, Math.min(0.8, (h + 0.04 - 0.5) / 0.4))), knee = flat ? 0.14 : thigh, to = (key, v) => { p[key] = (p[key] || 0) + (v - (p[key] || 0)) * f; };
   to('tl', thigh); to('tr', thigh - 0.04); to('kl', knee + (flat ? 0.3 : 0.06)); to('kr', knee - (flat ? 0 : 0.14)); to('fl', 0); to('fr', 0); to('out', 0.16);
   for (const key of ['shift', 'tilt', 'hip', 'side']) to(key, 0);

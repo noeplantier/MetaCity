@@ -129,7 +129,7 @@ export function lengthen(line, chains, to, z0, z1, step = 25, amiss = 120) {
   return [...from(own[0], -1, z0).reverse(), ...own, ...from(own[own.length - 1], 1, z1)];
 }
 
-const within = (x, z, ring) => { let odd = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd; } return odd; };
+export const within = (x, z, ring) => { let odd = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, az] = ring[i], [bx, bz] = ring[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd; } return odd; };
 
 export class Coast {
   /// `spec`: the town's `coast`; `area`: where one may walk; `water`: the district's own, { points, rings }; `decks`: the outlines of its jetties.
