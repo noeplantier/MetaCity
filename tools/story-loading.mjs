@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { TYPES, injected, session } from './story-lib.mjs';
 import { filesOf, written } from './island_files.mjs';
 
+/// The list is made when something is published, as on the public site: made while the game waits for it, it once took four seconds, and the game rightly played what it had.
 /// `state.over`: { name: change(text) } files that are not what the disk says; `state.down`: no network; `state.mute`: { name: how many times it is asked for in vain, nothing ever being answered }; `state.refuse`: { name: how many times it is refused at once }; `state.version`: the one files.json tells of.
 async function published(root) {
   const seen = [], state = { over: {}, down: false, mute: {}, muted: [], refuse: {}, refused: [], version: null }, put = (name, bytes) => { const data = injected('/' + name, bytes); return state.over[name] ? Buffer.from(state.over[name](data.toString())) : data; };
@@ -21,7 +22,7 @@ async function published(root) {
     seen.push(name + url.search); res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); res.end(data);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  return { server, base: `http://island.localhost:${server.address().port}/`, seen, state, publish(over, version = null) { Object.assign(state, { over, version }); list = null; }, taken: () => seen.splice(0).filter(n => !['files.json', 'sw.js', 'favicon.ico'].includes(n)) };
+  return { server, base: `http://island.localhost:${server.address().port}/`, seen, state, publish(over, version = null) { Object.assign(state, { over, version }); list = null; listed(); }, taken: () => seen.splice(0).filter(n => !['files.json', 'sw.js', 'favicon.ico'].includes(n)) };
 }
 
 /// Written before the page's own scripts: what stood there at the first picture after the loader, and the bare moments since.
@@ -31,7 +32,8 @@ const WATCH = `window.__first = null; window.__bare = 0; (() => { const look = (
 export async function loading(root, check) {
   const site = await published(root), t = await session({ root, site, scale: 1 });
   const open = async () => { await t.send('Page.navigate', { url: site.base + '?skip=1' }); const ok = await t.until('!!window.__first && document.getElementById("story-fade").hidden', 40000); await t.sleep(500); return ok; };
-  const kept = () => t.until('caches.open("story-files").then(c => c.match("files.json?whole")).then(r => !!r)', 40000);
+  // all of the version in force, not of the one before it
+  const kept = () => t.until('caches.open("story-files").then(c => Promise.all(["whole", "now"].map(k => c.match("files.json?" + k).then(r => r && r.text())))).then(([a, b]) => !!a && a === b)', 40000);
   try {
     await t.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH });
     check('the game opens', await open()); const first = await t.run('window.__first');
