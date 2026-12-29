@@ -219,14 +219,14 @@ export class Gigs {
   }
   sold(price) {
     const s = this.sale, st = this.story, share = price - s.floor, { who, v } = s; this.sale = null; this.shut(); if (st.drive.riding === v) st.drive.leave();
-    st.handover?.begin({ at: s.at }, { gets: 'hold_note' }); const d = Math.hypot(v.m.x - s.at.x, v.m.z - s.at.z), on = st.now + STANDS + Math.max(0, d - 0.55) / WALKS * 1000; this.last = { npc: s.npc, at: s.at, m: v.m, since: st.now + STANDS, until: on }; if (share) this.eco.receive(share, who.name, 'work', s.own ? 'Your scooter' : 'A scooter sold for the garage'); st.bazaar.after(); st.sound?.play?.('coin'); this.s.moto++;
+    st.handover?.begin({ at: s.at }, { gets: 'hold_note' }); const d = Math.hypot(v.m.x - s.at.x, v.m.z - s.at.z), on = st.now + STANDS + Math.max(0, d - 0.55) / WALKS * 1000; this.last = { npc: s.npc, at: s.at, m: v.m, since: st.now + STANDS, until: on }; if (share) this.eco.receive(share, who.name, 'work', s.own ? 'Your scooter' : 'A scooter sold for the garage'); st.bazaar.after(); st.sound?.play?.('coin'); this.s.moto++; if (s.own) this.city.s.moto = null;       // theirs from now on, whatever becomes of the page
     this.later = { rides: v, own: s.own, look: s.look, paint: s.paint, npc: s.npc, at: on, regret: s.fault && !s.told ? { at: st.now + 40000, name: who.name } : null };
     if (st.atlas?.pin?.title?.startsWith(who.name)) st.atlas.pin = null;
     const words = s.own ? `+${rp(price)}. It was a good scooter.` : `${rp(price)}: ${rp(s.floor)} for ${s.seller}, ${rp(share)} for you`; if (s.told || !s.fault) { if (!st.bazaar.deed('help', 'moto' + this.s.moto, words)) st.toast(words, 4200); } else st.toast(words, 4200); this.city.strip(); st.save?.();
   }
   /// The buyer rides off on it.
   rides(o) {
-    const st = this.story, { m } = o.rides, k = this.city.hail.kerb(m.x, m.z, 'moto') || m; st.drive.fleet.delete(o.rides.id); if (o.own) { this.city.s.moto = null; st.drive.own(null); }
+    const st = this.story, { m } = o.rides, k = this.city.hail.kerb(m.x, m.z, 'moto') || m; st.drive.fleet.delete(o.rides.id); if (o.own && !this.city.s.moto) st.drive.own(null);
     this.city.hail.leave({ ...this.city.hail.vehicle('moto', { p: [[k.x, k.z], [k.x + Math.sin(m.h), k.z - Math.cos(m.h)]], s: [0, 1], v: [0, 0], length: 1, time: 1 }), look: o.look, x: m.x, z: m.z, h: m.h, paint: hex(o.paint) }, { name: o.npc.name, npc: o.npc }); st.w.redraw();
   }
 

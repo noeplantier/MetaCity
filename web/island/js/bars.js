@@ -187,7 +187,7 @@ export class Bars {
     const st = this.story, g = this.glass, s = this.shift; this.said = this.said.filter(v => v.until > st.now);
     if (g && (g.over && st.now > g.over || st.drive?.riding || st.drunk.down)) this.glass = null; else if (g && (st.running && st.moving || Math.hypot(st.s.x - g.x, st.s.z - g.z) > AWAY)) { this.glass = null; st.toast('You leave the glass on the last table.', 2200); }
     if (!s) return !!g;
-    if (st.talking?.till) { st.w.redraw(); return true; }          // the clock stops while one is choosing
+    if (st.talking?.till) { for (const o of s.orders) o.since += dt * 1000; st.w.redraw(); return true; }          // the clock stops while one is choosing, theirs too
     s.left -= dt; const inside = this.guests(s.room), [cx, cz, , , hl, hw] = s.room.at, far = Math.hypot(st.s.x - cx, st.s.z - cz) - Math.hypot(hl, hw);
     if (far > SHIFT.walk || st.drive?.riding || st.drunk.down) { this.shift = null; s.tray = null; this.tired = st.now + 60000; if (s.tips) this.eco.receive(s.tips, this.name(s.room), 'tip', 'Tips'); const by = st.gain?.({ pawongan: -3 }) || []; st.bazaar.after(); st.toast(['You walked out in the middle of your shift', ...by].join(' · '), 3600); this.city.strip(); return true; }
     for (const o of [...s.orders]) if ((st.now - o.since) / 1000 > SHIFT.patience || !inside.includes(o.p)) { s.orders.splice(s.orders.indexOf(o), 1); if (inside.includes(o.p)) { s.lost++; this.hears(o.p, say(GIVEN, this.dice)); st.hand?.({ on: 'refuse' }); } }
