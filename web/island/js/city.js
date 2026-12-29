@@ -116,7 +116,7 @@ export class City {
   verb() { return this.story.doors.holds ? null : this.haunts.now ? this.haunts.verb() : this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.boats.held ? this.boats.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
   press() { if (this.story.doors.holds) return; if (this.haunts.now) this.haunts.press(); else if (this.table.now) this.table.press(); else if (this.gym.now) this.gym.press(); else if (this.boats.held) this.boats.press(); else if (this.hail.aboard) this.hail.skip(); else this.story.body.rise(); }
 
-  camera() { const there = this.haunts.camera(); return there ? there : this.hail.aboard ? this.hail.camera() : this.boats.held ? this.boats.camera() : this.story.play?.now?.hand?.camera() || this.story.thieves?.camera() || this.story.handover?.camera() || this.story.doors?.camera() || null; }
+  camera() { const there = this.haunts.camera(); return there ? there : this.hail.aboard ? this.hail.camera() : this.boats.held ? this.boats.camera() : this.story.play?.now?.hand?.camera() || this.story.thieves?.camera() || this.story.rescue?.camera() || this.story.handover?.camera() || this.story.doors?.camera() || null; }
   body(moving) {
     if (this.hail.aboard) return this.hail.body();
     if (this.boats.held) return this.boats.body();

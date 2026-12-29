@@ -321,6 +321,13 @@ export class Rescue {
     const { chest, knees, f } = lain(r.at, d.h, d.way, d.side), c = i ? knees : chest; return { state: 'touch', how: i ? 'stroke' : 'lay', both: true, wide: 0.17, at: { x: c[0], y: st.w.ground(c[0], c[1]) + 0.24, z: c[1] }, along: f, up: 0.24, phase: t, last: 1e9, gaze: { x: c[0], z: c[1], eye: 0.3 } };
   }
 
+  /// On coming round: the three of them, seen from the side the van does not stand on, above the panel.
+  camera() {
+    const st = this.story, r = this.run; if (!r?.found || r.settled || !st.talking) return null; const { x, z } = st.s, d = st.drunk.down;
+    if (!r.view) { const [cx, cz] = d ? lain(r.at, st.heading, d.way || 'side', d.side).knees : [x, z]; let best = [0, cx, cz + 3]; for (let k = 0; k < 16; k++) { const q = k * TAU / 16, ex = cx + Math.sin(q) * 3.3, ez = cz - Math.cos(q) * 3.3, far = Math.min(6, Math.hypot(ex - r.m.x, ez - r.m.z)) + (st.open(cx + Math.sin(q) * 1.8, cz - Math.cos(q) * 1.8) ? 1 : 0); if (st.open(ex, ez) && far > best[0]) best = [far, ex, ez]; } r.view = [best[1], best[2], cx, cz]; }
+    const [ex, ez, cx, cz] = r.view, g = st.w.ground(cx, cz); return { eye: [ex, Math.max(g, st.w.ground(ex, ez)) + 2.0, ez], target: [cx, g - 0.35, cz], near: 0.1 };
+  }
+
   voices() { return [...(this.run?.crew || []).filter(p => p.line && p.line.until > this.story.now).map(p => ({ text: p.line.text, x: p.at.x, z: p.at.z })), ...this.heard.filter(v => v.until > this.story.now)]; }
   /// What is left of its way, for the map.
   way() { const m = this.run?.state === 'comes' && this.run.m; if (!m) return null; const i = indexAt(m.line, m.at); return [[m.x, m.z], ...m.line.p.slice(i + 1)]; }

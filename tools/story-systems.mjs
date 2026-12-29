@@ -46,7 +46,26 @@ async function states(t, { R, J, press, say }) {
   say('the heart goes faster near somebody one is fond of', await J(`__story.states.sweet?.id === __p.id && __story.states.mine({}).love > 0.3`)); await R('__story.save()'); await t.goto(t.base + '?town=Canggu&skip=1'); await t.until('!!window.__story?.stage?.ready && __story.settled', 60000); say('and it is kept', await J('Object.keys(__story.states.s.hearts).length === 1'));
 }
 
-const PARTS = { thieves, states };
+/// Somebody badly knocked down, and oneself: one calls, it comes by road, two people see to it, and it goes again.
+async function rescue(t, { R, J, press, say }) {
+  await t.goto(t.base + '?town=Canggu&skip=1'); await t.until('!!window.__story?.stage?.ready && __story.settled && !!__story.lives', 60000);
+  const pick = async words => { const ok = await R(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => ${words}.test(b.textContent)); b?.click(); return !!b; })()`); await t.sleep(250); return ok; }, near = `(() => { const m = __story.rescue.run.m; m.at = Math.max(m.at, m.line.length - 60); return 1; })()`;
+  await R(`(() => { const s = __story; s.close(); s.mood = 'day'; s.paintSky(); s.drunk.setCalm(false); s.city.moments.wait = 1e9; s.bazaar.eco.s.rp = 400000; s.s.x = -102; s.s.z = 532; s.heading = s.cam.yaw = 0.8; s.w.redraw(); })()`); await t.sleep(1500);
+  const find = `__story.bodies.list.filter(b => !b.you && !b.a && !b.held && !b.actor.npc.real && __story.city.hail.kerb(b.x, b.z, 'car')?.walk < 20).sort((a, b) => Math.hypot(a.x - __story.s.x, a.z - __story.s.z) - Math.hypot(b.x - __story.s.x, b.z - __story.s.z))[0]`; await t.until(`!!${find}`, 15000);
+  const hit = await J(`(() => { const s = __story, b = ${find}; if (!b) return null; const got = s.bodies.struck(b, { x: b.x, z: b.z, hx: 0.6, hz: -0.8, l: 0.9, w: 0.4, v: 13, m: 1250 }, { nx: 0.6, nz: -0.8, deep: 0, t: 0 }, 13); for (let k = 0; k < 16; k++) { const x = b.x + 2.4 * Math.sin(k * 0.39), z = b.z + 2.4 * Math.cos(k * 0.39); if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.w.redraw(); return [got.level, s.rescue.run?.state]; })()`);
+  say('somebody is badly knocked down, and stays down', hit?.[0] === 3 && hit[1] === 'asks', JSON.stringify(hit)); await t.sleep(900); const label = await R('document.getElementById("story-act").textContent'); say('one can call an ambulance', /Call an ambulance/.test(label), label);
+  await press('KeyE', 500); const way = await J(`(() => { const r = __story.rescue.run; return [r?.state, r?.m?.line.time / 1.32, r?.m?.line.length]; })()`); say('it sets off, by road, and will be there within a minute', way[0] === 'comes' && way[1] < 60 && way[2] > 60, JSON.stringify(way)); say('and that is said', /ambulance is on its way/.test(await R('document.getElementById("story-toast").textContent')));
+  await t.sleep(1800); say('its siren is on, and those in its way know', await J(`(() => { const s = __story, m = s.rescue.sounding(); return !!m && m.v > 3 && s.w.traffic.sense.siren === m && s.city.rides().some(r => r.name === 'ambulance' && r.paint[0] >= 0.27); })()`)); await R(near);
+  say('two of them get out and kneel down', await t.until(`__story.rescue.run?.state === 'tends'`, 45000) && await J(`(() => { const a = __story.rescue.actors(); return a.length === 2 && a.every(a => a.state === 'touch' && Math.hypot(a.x - a.at.x, a.z - a.at.z) < 1); })()`)); say('whoever lies there still lies there', await J(`!!__story.rescue.run.down.held`));
+  await R(`(() => { const s = __story, r = s.rescue.run; for (let k = 0; k < 16; k++) { const x = r.at.x + 2 * Math.sin(k * 0.39), z = r.at.z + 2 * Math.cos(k * 0.39); if (s.open(x, z)) { s.s.x = x; s.s.z = z; break; } } s.w.redraw(); })()`); await t.sleep(500); const talk = await R('document.getElementById("story-act").textContent'); say('one can talk to them', /ambulance crew/.test(talk), talk);
+  await press('KeyE', 400); const had = await J('__story.bazaar.eco.balance'); say('and own up to it, and pay', await pick('/pay for the care/') && await J('__story.bazaar.eco.balance') === had - 90000); await R('__story.close()');
+  say('they are helped up, and it drives away', await t.until(`!__story.rescue.run && !__story.bodies.list.some(b => b.o?.down?.held)`, 45000));
+
+  await R(`(() => { const s = __story; s.city.hail.gone = []; s.body.s.health = 20; s.drunk.faint('choc'); })()`); say('one comes round where one fell, with two people over one', await t.until(`__story.talking?.name === 'Wira' && !!__story.drunk.down && __story.rescue.actors().length === 2`, 9000)); await t.sleep(400);
+  say('looked after on the spot', await pick('/see to it here/') && await J(`__story.body.s.health >= 60 && __story.drunk.s.hurt === 0`)); await pick('/Suksma/'); say('one is on one’s feet again', await t.until(`!__story.drunk.held && !__story.talking`, 9000)); say('and they leave', await t.until(`!__story.rescue.run`, 45000));
+}
+
+const PARTS = { thieves, states, rescue };
 /// `STORY_SYSTEMS=thieves`: only those parts, to go over a failure alone.
 export async function systems(root, check) {
   const only = process.env.STORY_SYSTEMS?.split(','), t = await session({ root, mobile: false, width: 800, height: 520, scale: 1 }), R = q => t.run(q), J = async q => { const v = await R(`JSON.stringify(${q})`); return v === undefined ? v : JSON.parse(v); };
