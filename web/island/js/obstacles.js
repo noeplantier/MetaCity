@@ -207,6 +207,11 @@ export class Obstacles {
 
   /// Is (x, y, z), a camera's place, inside something or in the `leaves` of a tree?
   inside(x, y, z, room = 0.3, leaves = true) {
-    return this.near(x, z).some(o => (leaves || !o.leaves) && !(o.door !== undefined && this.ajar(o.door)) && y > o.y - room && y < o.y + o.top + room && away(o, x, z) < room);
+    for (const o of this.near(x, z)) {
+      if (y <= o.y - room || y >= o.y + o.top + room || !leaves && o.leaves) continue;                                     // most are lower than a head: ruled out first
+      const far = (o.r || (o.round ||= Math.hypot(o.hw, o.hd))) + room; if (Math.abs(x - o.x) > far || Math.abs(z - o.z) > far) continue;
+      if (away(o, x, z) < room && !(o.door !== undefined && this.ajar(o.door))) return true;
+    }
+    return false;
   }
 }

@@ -241,7 +241,7 @@ function ringOf(pick, i) {
 }
 
 function makeGrid(pick) {
-  const cells = new Map(), size = 50;
+  const cells = new Map(), size = 50, boxes = pick.boxes = new Float64Array(pick.heights.length * 4).fill(NaN);        // round each building, so that most are ruled out at a glance
   for (let i = 0; i < pick.heights.length; i++) {
     const [a, b] = ringOf(pick, i);
     if (b - a < 3) continue;
@@ -250,6 +250,7 @@ function makeGrid(pick) {
       x0 = Math.min(x0, pick.coords[k * 2]); x1 = Math.max(x1, pick.coords[k * 2]);
       z0 = Math.min(z0, pick.coords[k * 2 + 1]); z1 = Math.max(z1, pick.coords[k * 2 + 1]);
     }
+    boxes.set([x0, z0, x1, z1], i * 4);
     for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
       for (let cz = Math.floor(z0 / size); cz <= Math.floor(z1 / size); cz++) {
         const key = cx * 100000 + cz;
@@ -262,6 +263,7 @@ function makeGrid(pick) {
 }
 
 function insideRing(x, z, pick, i) {
+  const q = pick.boxes, k4 = i * 4; if (q && (x < q[k4] || x > q[k4 + 2] || z < q[k4 + 1] || z > q[k4 + 3])) return false;
   const [a, b] = ringOf(pick, i), c = pick.coords;
   let inside = false;
   for (let k = a, j = b - 1; k < b; j = k++) {
@@ -302,7 +304,7 @@ function insideVolume(x, y, z) {
   if (room && y < room.base + room.at[6] - 0.15) return false;
   const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1 && insideRing(x, z, geo.pick, i)) return true;       // on a slope, its walls go down to the ground
+    if (insideRing(x, z, geo.pick, i) && y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1) return true;       // on a slope, its walls go down to the ground
   }
   return false;
 }

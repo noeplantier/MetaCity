@@ -58,6 +58,7 @@ import { Brink } from './brink.js';
 import { Surfers } from './surfers.js';
 import { afoot, grade } from './slopes.js';
 import { Haptics } from './haptics.js';
+import { Lens, CLOSE } from './lens.js';
 import { Pad } from './pad.js';
 
 const STEADY = { pace: 1, run: true };                   // how one walks when nothing is the matter
@@ -156,6 +157,7 @@ export class Story {
   /// `town`: as cities.js puts it together.
   constructor(world, town) {
     this.w = world;
+    this.lens = new Lens();                               // where the camera has room
     this.roam = new Roam(this);                           // steps, walls and water
     this.brink = new Brink(this);                         // cliffs
     for (const part of this.stand(town)) part();
@@ -906,15 +908,26 @@ export class Story {
     const far = !this.ducked || Math.hypot(x - this.ducked.x, z - this.ducked.z) > 3, k = far ? low : this.ducked.k + clamp(low - this.ducked.k, -0.05, 0.025);
     this.ducked = { k, x, z }; sp *= k;
     // never behind a house or a gate, nor inside anything; what hides only part of them, a trunk or a post, may stand between
-    const sides = [0, 0.32, -0.32], hidden = [0, 0, 0];
-    let d = 1;
-    for (let t = 1; t; t = t < reach && Math.min(t + 0.25, reach)) {
-      const ax = x - hx * cp * t, az = z - hz * cp * t, at = [ax, Math.max(eyeLine + sp * t, w.ground(ax, az) + 0.7), az];       // up a slope, the camera stays above the ground
-      sides.forEach((off, i) => { hidden[i] ||= this.obstacles.inside(at[0] + hz * off, at[1], at[2] - hx * off, 0.02, false) ? t : 0; });
-      if (w.inside(...at) || w.ground(x, z) < 3 && this.brink?.at(ax, az)) { d = Math.max(1, Math.min(d, t - 0.5)); break; }
-      if (hidden.every(Boolean)) { d = Math.max(1, Math.min(d, Math.max(...hidden) - 0.4)); break; }
-      if (!this.obstacles.inside(...at)) d = t;
-    }
+    const rx = -hz, rz = hx, least = ride ? 1 : CLOSE, shore = w.ground(x, z) < 3, solid = (ax, ay, az) => w.inside(ax, ay, az) || this.obstacles.inside(ax, ay, az, 0.02, false);
+    const behind = side => {                                     // how far back there is room, `side` metres to the right
+      const sx = x + rx * side, sz = z + rz * side, sides = [0, 0.32, -0.32], hidden = [0, 0, 0]; let d = least;
+      if (side) for (const k of [0.5, 1, 1.4]) if (solid(x + rx * side * k, eyeLine, z + rz * side * k)) return 0;
+      for (let t = least; t; t = t < reach && Math.min(t + (t < 1 ? 0.12 : 0.25), reach)) {
+        const ax = sx - hx * cp * t, az = sz - hz * cp * t, at = [ax, Math.max(eyeLine + sp * t, w.ground(ax, az) + 0.7), az];       // up a slope, the camera stays above the ground
+        for (let i = 0; i < 3; i++) if (!hidden[i] && this.obstacles.inside(ax + hz * sides[i], at[1], az - hx * sides[i], 0.02, false)) hidden[i] = t;
+        if (w.inside(ax, at[1], az) || shore && this.brink?.at(ax, az)) return Math.max(least, Math.min(d, t - (t < 1 ? 0.22 : 0.5)));
+        if (hidden[0] && hidden[1] && hidden[2]) return Math.max(least, Math.min(d, Math.max(...hidden) - (t < 1 ? 0.22 : 0.4)));
+        if (!this.obstacles.inside(ax, at[1], az, t < 1 ? 0.12 : 0.3)) d = t;
+      }
+      return d;
+    };
+    const eyeAt = (d, side) => {
+      const e = [x - hx * cp * d + rx * side, eyeLine + sp * d, z - hz * cp * d + rz * side]; if (w.eaves) e[1] = Math.min(e[1], Math.max(eyeLine, w.eaves(e[0], e[2]) - 0.1));
+      e[1] = Math.max(e[1], w.ground(e[0], e[2]) + 0.7); return e;
+    }, aimAt = side => [x + hx * 1.5 + rx * side, eyeLine - 0.55, z + hz * 1.5 + rz * side];
+    let d, side = 0;
+    if (ride) d = behind(0);
+    else ({ d, side } = this.lens.choose({ room: behind, at: (d, side) => ({ eye: eyeAt(d, side), target: aimAt(side) }), solid, chest: [x, eyeLine - 0.25, z], far: reach, aspect: w.canvas ? w.canvas.width / w.canvas.height : 1.6, half: Math.PI / 6, dt: this.dt, key: [x, z, c.yaw, c.pitch] }));
     // in a room with a wall towards the street it comes in with one
     const room = ride ? null : this.city?.haunts.inside(x, z); this.indoors = clamp((this.indoors || 0) + (room ? 1 : -1) * (this.dt || 1 / 60) * 2, 0, 1);
     if (room) { const f = this.indoors * this.indoors * (3 - 2 * this.indoors); d = Math.min(d, reach + (Math.max(0.6, Haunts.room(room, x, z, -hx * cp, -hz * cp)) - reach) * f); }
@@ -922,10 +935,8 @@ export class Story {
     const was = this.held, moved = was && Math.hypot(x - was.x, z - was.z) > 3;
     if (was && !moved && d > was.d + 0.09) d = was.d + 0.09;
     this.held = d < reach - 0.01 ? { d, x, z } : null;
-    const eye = [x - hx * cp * d, eyeLine + sp * d, z - hz * cp * d];
-    if (w.eaves) eye[1] = Math.min(eye[1], Math.max(eyeLine, w.eaves(eye[0], eye[2]) - 0.1));
-    eye[1] = Math.max(eye[1], w.ground(eye[0], eye[2]) + 0.7);
-    this.pose = { eye, target: [x + hx * 1.5, eyeLine - 0.55, z + hz * 1.5], near: clamp(d * 0.12, 0.12, 0.4), seen: [x, w.ground(x, z) + 0.95, z, ride ? 2 : 1.2] };       // held in by a wall, the lens must not cut through them; `seen`: the leaves before it part (wild.js)
+    const eye = eyeAt(d, side);
+    this.pose = { eye, target: aimAt(side), near: clamp(d * 0.12, 0.12, 0.4), seen: [x, w.ground(x, z) + 0.95, z, ride ? 2 : 1.2] };       // held in by a wall, the lens must not cut through them; `seen`: the leaves before it part (wild.js)
     const back = this.closeUp ? (this.now - this.closeAt) / 550 : 1;       // from a close view it goes back out in half a second
     if (back < 1 && Math.hypot(this.closeUp.eye[0] - eye[0], this.closeUp.eye[2] - eye[2]) < 9) { const k = back * back * (3 - 2 * back), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * k); this.pose.eye = mix(this.closeUp.eye, eye); this.pose.target = mix(this.closeUp.target, this.pose.target); this.pose.near = 0.12; } else this.closeUp = null;
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);

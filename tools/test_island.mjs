@@ -18,6 +18,7 @@ import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/island/js/coas
 import { beer, CEILING, cleared, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/island/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/island/js/drunk.js';
 import { Story, namePlace } from '../web/island/js/story.js';
+import { Lens } from '../web/island/js/lens.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/island/js/activities.js';
 import { fineShapes } from '../web/island/js/refine.js';
 import { CROWNS, KIND_OF, PLANTS, Wild, ball, plant as growShape, shrunk } from '../web/island/js/wild.js';
@@ -475,7 +476,7 @@ test('a painted colour comes through the tone curve as it was given', () => {
 });
 
 const camera = (wide, inside = () => false, things = () => false) => {
-  const story = { obstacles: { inside: things }, roam: AFOOT, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
+  const story = { lens: new Lens(), obstacles: { inside: things }, roam: AFOOT, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
   Story.prototype.follow.call(story);
   return story.pose;
 };
@@ -4114,4 +4115,19 @@ test('a worker that never comes is let go and another takes its place, and what 
   made = []; const shaper = new Shaper(() => new Fake(made.length > 0), rules); assert.deepEqual(await Promise.all([shaper.ask(1), shaper.ask(2), shaper.ask(3)]), [2, 4, 6]);
   await assert.rejects(shaper.ask('die'), /dead/); assert.equal(await shaper.ask(5), 10); assert.equal(made.length, 3);
   let up = false; made = []; const later = new Shaper(() => new Fake(up), rules); await assert.rejects(later.ask(1)); up = true; assert.equal(await later.ask(4), 8);          // asked again, it is tried again
+});
+
+test('the camera is never in a wall: with one’s back to it, it looks over the shoulder that is free, and stands back again in the open', async () => {
+  const { hidden, masked, CLOSE, SHOULDER } = await import('../web/island/js/lens.js');
+  // facing north (−z): behind is +z, the right is +x
+  const seen = (solid, frames = 90, lens = new Lens(), z = 0) => { let v; const at = (d, side) => ({ eye: [side, 1.7, z + d], target: [side, 1, z - 1.5] }), room = side => { if (side && solid(side * 1.4, 1.5, z)) return 0; let d = CLOSE; for (let t = CLOSE; t <= 5; t += 0.1) { if (solid(side, 1.7, z + t)) return Math.max(CLOSE, d - 0.2); d = t; } return 5; };
+    for (let i = 0; i < frames; i++) v = lens.choose({ room, at, solid, chest: [0, 1.2, z], far: 5, aspect: 1.6, half: Math.PI / 6, dt: 1 / 60, key: [0, z, 0, i < 2 ? 0 : 0.3] }); return v; };
+  assert.deepEqual(seen(() => false), { d: 5, side: 0 }, 'nothing about');
+  const wall = (x, y, z) => z > 0.8, close = seen(wall); assert.ok(close.d < 0.8 && Math.abs(Math.abs(close.side) - SHOULDER) < 1e-6, JSON.stringify(close));
+  const corner = (x, y, z) => z > 0.8 || x > 0.4; assert.ok(Math.abs(seen(corner).side + SHOULDER) < 1e-6, 'the shoulder away from the corner');
+  const alley = (x, y, z) => z > 0.8 || Math.abs(x) > 0.35, tight = seen(alley); assert.equal(tight.side, 0); assert.ok(tight.d >= CLOSE && tight.d < 0.8);
+  const beam = (x, y, z) => z > 2.4 && z < 3.2 && x > -0.3 && x < 1.4, beside = seen(beam); assert.ok(beside.d < 2.4 || beside.side < -0.4, 'not behind what hides the one played: ' + JSON.stringify(beside));
+  const lens = new Lens(); seen(wall, 90, lens); const back = seen(() => false, 260, lens, 40); assert.deepEqual([+back.d.toFixed(2), back.side], [5, 0]);
+  assert.equal(hidden(() => true, [0, 1.7, 2], [0, 1, -1], 2, 1.6, 0.5), 1); assert.equal(hidden(() => false, [0, 1.7, 2], [0, 1, -1], 2, 1.6, 0.5), 0); const half = hidden((x) => x > 0, [0, 1.7, 2], [0, 1, -1], 2, 1.6, 0.5); assert.ok(half >= 0.4 && half <= 0.6, 'the right half: ' + half);
+  assert.equal(masked((x, y, z) => z > 1 && z < 1.4, [0, 1.7, 4], [0, 1.2, 0]), 1); assert.equal(masked((x, y, z) => z > 1 && z < 1.4 && x > 0.05, [0, 1.7, 4], [0, 1.2, 0]), 0.5);
 });
