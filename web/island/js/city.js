@@ -20,6 +20,7 @@ import { Gym } from './gym.js';
 import { Haunts } from './haunts.js';
 import { Bars } from './bars.js';
 import { Gigs, gigsOf } from './gigs.js';
+import { Parking, parkOf } from './parking.js';
 import { HOME, Quarters } from './quarters.js';
 
 const $ = id => document.getElementById(id), count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
@@ -29,7 +30,7 @@ export const TOW = 15000;                                     // to have one's s
 /// What is kept in the save: the scooter one owns (and `in` which quarter it stands, once it has left the one it was bought in), how many meals, rides and errands, when one last ate (seconds of play), and the ticket one holds for a boat.
 export function cityLife(raw) {
   const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, m = c.moto;
-  return { moto: m && LOOKS.includes(m.look) && /^#[0-9a-f]{6}$/i.test(m.paint) ? { look: m.look, paint: m.paint, ...(typeof m.in === 'string' ? { in: m.in } : {}) } : null, meals: count(c.meals), rides: count(c.rides), jobs: count(c.jobs), ate: Number.isFinite(c.ate) && c.ate >= 0 ? c.ate : null, ...(c.gigs ? { gigs: gigsOf(c.gigs) } : {}), ...(ticketOf(c.boat) ? { boat: ticketOf(c.boat) } : {}) };
+  return { moto: m && LOOKS.includes(m.look) && /^#[0-9a-f]{6}$/i.test(m.paint) ? { look: m.look, paint: m.paint, ...(typeof m.in === 'string' ? { in: m.in } : {}) } : null, meals: count(c.meals), rides: count(c.rides), jobs: count(c.jobs), ate: Number.isFinite(c.ate) && c.ate >= 0 ? c.ate : null, ...(c.gigs ? { gigs: gigsOf(c.gigs) } : {}), ...(c.park ? { park: parkOf(c.park) } : {}), ...(ticketOf(c.boat) ? { boat: ticketOf(c.boat) } : {}) };
 }
 
 export class City {
@@ -42,6 +43,7 @@ export class City {
     this.haunts = new Haunts(this);
     this.bars = new Bars(this);
     this.gigs = new Gigs(this);
+    this.parking = new Parking(this);
     this.hail = new Hail(this);
     this.boats = new Boats(this);
     this.jobs = new Jobs(this);
@@ -60,7 +62,7 @@ export class City {
   }
 
   /// On another ground: its shops, tables, gym and streets.
-  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.boats.moved(); this.moments.moved(); this.gym.now = null; this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.story.doors?.reset(); this.gym.hall = this.story.town.gym; }
+  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.boats.moved(); this.moments.moved(); this.gym.now = null; this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.story.doors?.reset(); this.gym.hall = this.story.town.gym; }
 
   get s() { return (this.story.s.city ||= cityLife()); }
   /// Whether the town lives: its people are in their places, where they have any, and its streets are known.
@@ -85,7 +87,7 @@ export class City {
   }
 
   pin(x, z, title) { this.story.atlas.pin = { x, z, title }; this.story.w.redraw(); }
-  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.jobs.now = null; this.story.drive?.own(null); }
+  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.jobs.now = null; this.story.drive?.own(null); }
 
   // ------------------------------------------------------------------------------ what story.js asks
 
@@ -98,29 +100,29 @@ export class City {
   /// True while it needs frames; 'ride' when it moves the player.
   step(dt) {
     if (!this.live) return null;
-    const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = this.moments.step(dt), pours = this.bars.step(dt), earns = this.gigs.step(dt);
+    const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = this.moments.step(dt), pours = this.bars.step(dt), earns = this.gigs.step(dt), minded = this.parking.step(dt);
     if (this.jobs.now && this.jobs.carrying && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); } else if (this.hail.trip && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); if (this.drawer.page?.id === 'phone') this.drawer.draw(); }
     if (!this.hail.trip && !this.jobs.now && (!$('story-trip').hidden || this.boats.ticket || this.boats.held) && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); }
     if (this.jobs.now && $('story-trip').hidden) this.strip();
-    return rode || sail === 'ride' ? 'ride' : hail || sail || table || gym || scene || pours || earns ? true : null;
+    return rode || sail === 'ride' ? 'ride' : hail || sail || table || gym || scene || pours || earns || minded ? true : null;
   }
 
   /// What is at hand: a driver, a parcel, a stool, a shop.
   offer() {
     if (!this.live || this.held || this.drawer.open) return null;
-    const all = [this.story.rescue?.offer(), this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.haunts.offer(), this.bars.offer(), this.gigs.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer(), this.story.brink.offer(), this.story.thieves.offer(), this.story.doors.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    const all = [this.story.rescue?.offer(), this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.haunts.offer(), this.bars.offer(), this.gigs.offer(), this.parking.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer(), this.story.brink.offer(), this.story.thieves.offer(), this.story.doors.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
     return all ? { ...all, city: true, id: 'city:' + all.id + ':' + all.label } : null;
   }
 
   begin(o) {
     const kind = o.id.split(':')[1];
-    if (kind === 'rescue') this.story.rescue.begin(); else if (kind === 'bar') this.bars.begin(o); else if (kind === 'gig') this.gigs.begin(o); else if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'haunt') this.haunts.begin(o); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'thief') this.story.thieves.begins(o); else if (kind === 'door') this.story.doors.begin(o); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
+    if (kind === 'rescue') this.story.rescue.begin(); else if (kind === 'bar') this.bars.begin(o); else if (kind === 'gig') this.gigs.begin(o); else if (kind === 'park') this.parking.begin(); else if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'haunt') this.haunts.begin(o); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'thief') this.story.thieves.begins(o); else if (kind === 'door') this.story.doors.begin(o); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
   }
 
   verb() { return this.story.doors.holds ? null : this.haunts.now ? this.haunts.verb() : this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.boats.held ? this.boats.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
   press() { if (this.story.doors.holds) return; if (this.haunts.now) this.haunts.press(); else if (this.table.now) this.table.press(); else if (this.gym.now) this.gym.press(); else if (this.boats.held) this.boats.press(); else if (this.hail.aboard) this.hail.skip(); else this.story.body.rise(); }
 
-  camera() { const there = this.haunts.camera(); return there ? there : this.hail.aboard ? this.hail.camera() : this.boats.held ? this.boats.camera() : this.gigs.camera() || this.story.play?.now?.hand?.camera() || this.story.thieves?.camera() || this.story.rescue?.camera() || this.story.handover?.camera() || this.story.doors?.camera() || null; }
+  camera() { const there = this.haunts.camera(); return there ? there : this.hail.aboard ? this.hail.camera() : this.boats.held ? this.boats.camera() : this.gigs.camera() || this.parking.camera() || this.story.play?.now?.hand?.camera() || this.story.thieves?.camera() || this.story.rescue?.camera() || this.story.handover?.camera() || this.story.doors?.camera() || null; }
   body(moving) {
     if (this.hail.aboard) return this.hail.body();
     if (this.boats.held) return this.boats.body();
@@ -151,7 +153,7 @@ export class City {
     return !this.held && [...this.hail.all().map(v => v.m), ...(this.story.rescue?.all() || [])].some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5 && off(m, x, z) < room && off(m, x, z) < off(m, fromX, fromZ));
   }
 
-  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...(this.story.rescue?.voices() || []), ...this.bars.voices(), this.story.doors.voice()].filter(Boolean) : []; }
+  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...(this.story.rescue?.voices() || []), ...this.bars.voices(), this.parking.voice(), this.story.doors.voice()].filter(Boolean) : []; }
 
   // ------------------------------------------------------------------------------ the way there
 

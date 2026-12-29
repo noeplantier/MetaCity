@@ -11,7 +11,7 @@ import { shown } from './town.js';
 
 const SIDES = ['straight ahead of you', 'ahead, on your right', 'on your right', 'behind you, to the right', 'behind you', 'behind you, to the left', 'on your left', 'ahead, on your left'];
 /// How one speaks of someone whose name one does not know: by what they wear.
-const LOOKS = { pasar: 'the lady from the market', bapak: 'the man in the sarong', pemuda: 'the young man', gadis: 'the young woman', tukang: 'the man in the cap', ibu: 'the lady in the kebaya', kakek: 'the old man', peselancar: 'the surfer', voyageuse: 'the traveller', lin: 'the traveller in the cap', danseur: 'the traveller in yellow', yogi: 'the woman in yoga clothes', kurir: 'the delivery driver', jukir: 'the parking attendant' };
+const LOOKS = { pasar: 'the lady from the market', bapak: 'the man in the sarong', pemuda: 'the young man', gadis: 'the young woman', tukang: 'the man in the cap', ibu: 'the lady in the kebaya', kakek: 'the old man', peselancar: 'the surfer', voyageuse: 'the traveller', lin: 'the traveller in the cap', danseur: 'the traveller in yellow', yogi: 'the woman in yoga clothes', kurir: 'the delivery driver', jukir: 'the pecalang at the parking' };
 const WAIT = 8000;                                          // ms an engine may take before the town's own answers instead
 
 /// Which way `to` lies for someone at `from` facing `heading` (radians, 0 = north), in words.
