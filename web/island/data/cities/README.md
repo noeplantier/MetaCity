@@ -181,6 +181,24 @@ Its id goes in `QUARTERS` (`web/island/js/main.js`) with its town's, whose light
   `anchor`, on level ground, up to its `area`. Its street names: `python3 tools/story_names.py <quarter> --lines <file>`, with
   the `lines.jsonl` that `tools/extract_bali.mjs` writes.
 
+## clubs.json (data/clubs.json, one for the whole island)
+
+The great places one walks into: beach clubs, a cantina. `js/clubhouse.js` builds them with the ground they stand on, in a town or
+out in the country; `js/clubs.js` puts them on the map. A plan counts in metres from its middle: `u` to the right of someone who
+comes in from the front, `w` towards the front, `y` up from the lowest floor; angles in degrees, 0 looking to the front, 90 along `u`.
+
+- `at` latitude and longitude of the middle, `turn` the heading of the front, `half` half its size, `front` metres kept free before
+  the door, `after` the entry of `clearances.json` whose real name it would bear once cleared, `clear` circles without grass `[u, w, r]`.
+- `floors` `{ at: [u, w, long, deep], y, made: "tile" | "slab" (planks if left out), colour, kind, keeper: [u, w, deg] }`: each is a
+  room. The lowest `y` that keeps every floor clear of the land is found by itself. `stairs` `[u, w, wide, long, y0, y1, up, colour]`.
+- `pools` `{ ring, y, swim: [[u, w, half long, half wide, deg]] }`; `walls` `[u0, w0, u1, w1, foot, top, how, …]` with `how` one of
+  `boats`, `cane`, `drift`, `rail`, or a colour for plaster, then its arches `[along, wide, high, sill]`.
+- `posts`, `roofs` (`thatch`, `shingle`, `vault`, `flat`; `along: "w"` turns the ridge), `blocks`, `things` and `rows` (names of
+  `js/stock.js` and `js/clubware.js`), `lines` hung from one point to another, `boards` (`js/signart.js`), `lamps`, `bars`, `plays`
+  (`js/haunts.js`), `folk` (who is there, `hours`, `seat`, `y` below 0 in the water; a `waiter` brings what is asked for from a chair or a bed, `js/bars.js`), `spots` for the town's own people, `palms`.
+
+`node --test tools/test_island.mjs` checks the plans, `node tools/story-clubs.mjs web/island` walks through them.
+
 ## boats.json
 
 `web/island/data/boats.json` has the harbours, the lines, their hours and their fares. All of it is made up, to be changed there:

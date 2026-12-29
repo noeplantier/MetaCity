@@ -1951,11 +1951,11 @@ out vec3 vWorld;
 out vec3 vNormal;
 flat out int vPart;
 flat out float vTint;
-uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor; the fourth: only of grass, its palms are its own
 uniform vec2 uGrown;      // metres: plants are whole up to the first and have shrunk to nothing at the second, where their square is left out
 uniform vec3 uLodAt;      // x, z, radius: where the story's own trees (wild.js) stand in for these; 0 everywhere else
 bool cleared(vec2 at) {
-  for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
+  for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && uClear[i].w < 0.5 && distance(at, uClear[i].xy) < uClear[i].z) return true;
   return false;
 }
 void main() {
@@ -2385,10 +2385,10 @@ layout(location = 3) in vec4 aPlace;
 layout(location = 4) in vec3 aKind;
 uniform mat4 uLight;
 uniform int uProps;
-uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor
+uniform vec4 uClear[8];   // x, z, radius: the story's places, kept free of trees and small decor; the fourth: only of grass, its palms are its own
 uniform vec3 uLodAt;      // x, z, radius: where the story's own trees (wild.js) stand in for these; 0 everywhere else
 bool cleared(vec2 at) {
-  for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && distance(at, uClear[i].xy) < uClear[i].z) return true;
+  for (int i = 0; i < 8; i++) if (uClear[i].z > 0.0 && uClear[i].w < 0.5 && distance(at, uClear[i].xy) < uClear[i].z) return true;
   return false;
 }
 void main() {

@@ -1,6 +1,7 @@
 // A small GLB reader for the Island Story: meshes, one PBR material per file, a skin and its clips. It also
 // poses a skeleton at a given time, and, loaded as a Web Worker, fetches and decodes models off the main thread.
 // Used by the viewer (js/models.js) and by tools/prep_asset.mjs under Node.
+import { surely } from './steady.js';
 
 const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array };
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -160,7 +161,7 @@ export function pose(rig, name, time, out, at = 0, watch = 2) {
 
 /// Fetches and decodes one model; the picture is turned into a bitmap where that can be done.
 export async function fetchModel(url) {
-  const response = await fetch(url);
+  const response = await surely(url);
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   const model = decodeModel(await response.arrayBuffer());
   if (model.image) model.bitmap = await createImageBitmap(new Blob([model.image.bytes], { type: model.image.type }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

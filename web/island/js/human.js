@@ -8,13 +8,14 @@ import { earOf, flattened, hollows, measuresOf } from './features.js';
 import { mold } from './mold.js';
 import { jointed } from './fingers.js';
 import { physique } from './physique.js';
+import { surely } from './steady.js';
 
 const BASE = new URL('../assets/human/', import.meta.url);
 let shared = null;
 const builds = new Map(), heads = new Map();
 
 async function bytes(name) {
-  const r = await fetch(new URL(name, BASE));
+  const r = await surely(new URL(name, BASE));
   if (!r.ok) throw new Error('human: ' + name + ' ' + r.status);
   return r.arrayBuffer();
 }

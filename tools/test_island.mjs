@@ -18,6 +18,7 @@ import { Coast, Inland, OPEN as SEAWARD, distances } from '../web/island/js/coas
 import { beer, CEILING, cleared, DEEDS, Economy, FEE, GOODS, KINDS as PAYMENTS, NOTES, RITUAL, haggle, moved, notes, price, purse, rp, tradable } from '../web/island/js/economy.js';
 import { EASE, LAG, RATE, drink, ease, eyes, perlin, slur, sober, sobriety, tipsy, weave } from '../web/island/js/drunk.js';
 import { Story, namePlace } from '../web/island/js/story.js';
+import { Lens } from '../web/island/js/lens.js';
 import { FIELDFUL, FLOWERS, LABELS, NOTES as TONES, PLAY_PROPS, Play, catchOf, fly, gust, habits, phrase } from '../web/island/js/activities.js';
 import { fineShapes } from '../web/island/js/refine.js';
 import { CROWNS, KIND_OF, PLANTS, Wild, ball, plant as growShape, shrunk } from '../web/island/js/wild.js';
@@ -475,7 +476,7 @@ test('a painted colour comes through the tone curve as it was given', () => {
 });
 
 const camera = (wide, inside = () => false, things = () => false) => {
-  const story = { obstacles: { inside: things }, roam: AFOOT, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
+  const story = { lens: new Lens(), obstacles: { inside: things }, roam: AFOOT, s: { x: 0, z: 0 }, cam: { yaw: 0, pitch: 0.3, dist: 7.5 }, w: { ground: () => 0, inside, wide: () => wide } };
   Story.prototype.follow.call(story);
   return story.pose;
 };
@@ -676,7 +677,7 @@ async function keeper(site, net = {}, stores = new Map()) {
     return text === undefined ? new Response('', { status: 404 }) : new Response(text);
   };
   const self = { location: new URL('sw.js', base), addEventListener: (type, fn) => { on[type] = fn; }, skipWaiting() {}, clients: { claim() {} } };
-  vm.runInNewContext(read('sw.js'), { self, caches, fetch, crypto: globalThis.crypto, URL, Response, Uint8Array, Array, JSON, setTimeout: (fn, ms, ...more) => setTimeout(fn, Math.min(ms, 20), ...more).unref?.(), console });
+  vm.runInNewContext(read('sw.js'), { self, caches, fetch, crypto: globalThis.crypto, URL, Response, Blob, AbortController, clearTimeout, Uint8Array, Array, JSON, setTimeout: (fn, ms, ...more) => setTimeout(fn, Math.min(ms, 20), ...more).unref?.(), console });
   const until = async type => { const all = []; on[type]({ waitUntil: p => all.push(p) }); await Promise.all(all); }; await until('install'); await until('activate');
   const get = async (name, mode = 'cors') => { let answer = null; on.fetch({ request: { method: 'GET', url: base + name, mode }, respondWith: p => { answer = p; } }); return answer && (await answer).text(); };
   return { log, stores, get, open: () => get('', 'navigate'), settled: async names => { const all = []; on.message({ data: { settled: names }, waitUntil: p => all.push(p) }); await Promise.all(all); }, taken: () => log.splice(0) };
@@ -4093,4 +4094,71 @@ test('a pecalang walks up when one pulls in, and is talked down to five by the r
   q = place(); q.pull(); q.step(30); q.st.drive.riding = q.v; q.step(1); Object.assign(q.v.m, { x: 60, z: 5 }); q.step(0.2); assert.equal(q.P.now, null); assert.equal(q.st.gone, -2); assert.equal(q.city.s.park.owed, 1); Object.assign(q.v.m, { x: 2, z: 5 }); Object.assign(q.p.at, { x: 0, z: 0 }); q.p.to = null; q.st.drive.riding = null; q.step(0.1); assert.equal(q.P.now.why, 'lupa'); q.step(5); q.P.begin(); q.says(REASONS.lupa.fits); assert.equal(q.city.s.park.owed, 0); assert.equal(q.st.cash, 90000);
   q = place(); q.pull(); q.step(2); q.st.drive.riding = q.v; Object.assign(q.v.m, { x: 60 }); q.step(0.2); assert.equal(q.st.gone, 0, 'gone again at once is no parking'); q = place(); q.pull(); q.step(5); q.P.begin(); q.says('I’m not paying for that'); assert.equal(q.st.gone, -3); q = place(); q.pull(); q.step(60); assert.equal(q.P.now.state, 'waits'); assert.ok(!q.p.to); assert.equal(q.st.gone, 0, 'one may pay on the way out');
   for (const [more, comes] of [[{ type: 'bike' }, false], [{ type: 'kayak' }, false], [{ down: true }, false], [{ x: 40 }, false], [{ type: 'car' }, true]]) { q = place(0.99, more); q.pull(); assert.equal(!!q.P.now, comes, JSON.stringify(more)); } q = place(); q.st.cash = 500; q.pull(); q.step(5); q.P.begin(); q.says('Here you are: Rp 10.000'); assert.equal(q.st.short, 10000); assert.ok(q.P.now);
+});
+
+test('a file of which nothing comes is asked for again, one that comes slowly is left alone, and no network is said at once', async () => {
+  const { surely } = await import('../web/island/js/steady.js'), quick = [40, 60, 80]; let asked = 0;
+  const silent = (url, { signal }) => new Promise((_, no) => { asked++; signal.addEventListener('abort', () => no(signal.reason)); });
+  const dribble = n => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { await new Promise(r => setTimeout(r, 25)); c.enqueue(new Uint8Array([i])); } c.close(); } }), { headers: { 'content-type': 'text/x' } });
+  const late = await surely('a', { patience: quick, get: (u, i) => (asked < 1 ? silent(u, i) : (asked++, Promise.resolve(dribble(2)))) }); assert.equal(asked, 2); assert.deepEqual([...new Uint8Array(await late.arrayBuffer())], [0, 1]); assert.equal(late.headers.get('content-type'), 'text/x');
+  asked = 0; const slow = await surely('b', { patience: quick, get: async () => { asked++; return dribble(6); } }); assert.equal(asked, 1); assert.equal((await slow.arrayBuffer()).byteLength, 6);
+  asked = 0; await assert.rejects(surely('c', { patience: quick, get: silent }), /nothing came of c/); assert.equal(asked, 3);
+  asked = 0; await assert.rejects(surely('d', { patience: quick, get: async () => { asked++; throw new TypeError('no network'); } }), /no network/); assert.equal(asked, 1);
+  assert.equal((await surely('e', { patience: quick, get: async () => new Response('x', { status: 404 }) })).status, 404);
+});
+
+test('a worker that never comes is let go and another takes its place, and what it was asked is answered in order', async () => {
+  const { steady, Shaper } = await import('../web/island/js/steady.js'), rules = { patience: [30, 40], pause: 1 }; let made = [];
+  class Fake { constructor(ready, answer = d => ({ data: { district: d * 2 } })) { this.answer = answer; made.push(this); if (ready) setTimeout(() => this.onmessage?.({ data: { ready: true } }), 5); } postMessage(m) { setTimeout(() => (m === 'die' ? this.onerror({ message: 'dead' }) : this.onmessage(this.answer(m))), 2); } terminate() { this.gone = true; } }
+  const got = await steady(() => new Fake(made.length > 0), rules); assert.equal(made.length, 2); assert.equal(got, made[1]); assert.ok(made[0].gone && !made[1].gone);
+  made = []; await assert.rejects(steady(() => new Fake(false), rules), /did not come/); assert.ok(made.length === 2 && made.every(w => w.gone));
+  made = []; const shaper = new Shaper(() => new Fake(made.length > 0), rules); assert.deepEqual(await Promise.all([shaper.ask(1), shaper.ask(2), shaper.ask(3)]), [2, 4, 6]);
+  await assert.rejects(shaper.ask('die'), /dead/); assert.equal(await shaper.ask(5), 10); assert.equal(made.length, 3);
+  let up = false; made = []; const later = new Shaper(() => new Fake(up), rules); await assert.rejects(later.ask(1)); up = true; assert.equal(await later.ask(4), 8);          // asked again, it is tried again
+});
+
+test('the camera is never in a wall: with one’s back to it, it looks over the shoulder that is free, and stands back again in the open', async () => {
+  const { hidden, masked, CLOSE, SHOULDER } = await import('../web/island/js/lens.js');
+  // facing north (−z): behind is +z, the right is +x
+  const seen = (solid, frames = 90, lens = new Lens(), z = 0) => { let v; const at = (d, side) => ({ eye: [side, 1.7, z + d], target: [side, 1, z - 1.5] }), room = side => { if (side && solid(side * 1.4, 1.5, z)) return 0; let d = CLOSE; for (let t = CLOSE; t <= 5; t += 0.1) { if (solid(side, 1.7, z + t)) return Math.max(CLOSE, d - 0.2); d = t; } return 5; };
+    for (let i = 0; i < frames; i++) v = lens.choose({ room, at, solid, chest: [0, 1.2, z], far: 5, aspect: 1.6, half: Math.PI / 6, dt: 1 / 60, key: [0, z, 0, i < 2 ? 0 : 0.3] }); return v; };
+  assert.deepEqual(seen(() => false), { d: 5, side: 0 }, 'nothing about');
+  const wall = (x, y, z) => z > 0.8, close = seen(wall); assert.ok(close.d < 0.8 && Math.abs(Math.abs(close.side) - SHOULDER) < 1e-6, JSON.stringify(close));
+  const corner = (x, y, z) => z > 0.8 || x > 0.4; assert.ok(Math.abs(seen(corner).side + SHOULDER) < 1e-6, 'the shoulder away from the corner');
+  const alley = (x, y, z) => z > 0.8 || Math.abs(x) > 0.35, tight = seen(alley); assert.equal(tight.side, 0); assert.ok(tight.d >= CLOSE && tight.d < 0.8);
+  const beam = (x, y, z) => z > 2.4 && z < 3.2 && x > -0.3 && x < 1.4, beside = seen(beam); assert.ok(beside.d < 2.4 || beside.side < -0.4, 'not behind what hides the one played: ' + JSON.stringify(beside));
+  const lens = new Lens(); seen(wall, 90, lens); const back = seen(() => false, 260, lens, 40); assert.deepEqual([+back.d.toFixed(2), back.side], [5, 0]);
+  assert.equal(hidden(() => true, [0, 1.7, 2], [0, 1, -1], 2, 1.6, 0.5), 1); assert.equal(hidden(() => false, [0, 1.7, 2], [0, 1, -1], 2, 1.6, 0.5), 0); const half = hidden((x) => x > 0, [0, 1.7, 2], [0, 1, -1], 2, 1.6, 0.5); assert.ok(half >= 0.4 && half <= 0.6, 'the right half: ' + half);
+  assert.equal(masked((x, y, z) => z > 1 && z < 1.4, [0, 1.7, 4], [0, 1.2, 0]), 1); assert.equal(masked((x, y, z) => z > 1 && z < 1.4 && x > 0.05, [0, 1.7, 4], [0, 1.2, 0]), 0.5);
+});
+
+// ------------------------------------------------------------------------------------------------ the clubs one walks into
+
+test('the clubs: their plans hold together, under names of our own', async () => {
+  await import('../web/island/js/streetware.js'); const [{ STOCK, STOCK_SEEN }, { FACES, SHEETS, CARDS }, { cleared }] = await Promise.all(['stock', 'signart', 'economy'].map(n => import(`../web/island/js/${n}.js`)));
+  const { clubs } = JSON.parse(read('data/clubs.json')), clearances = JSON.parse(read('data/clearances.json')), signs = read('js/signart.js') + read('data/clubs.json') + read('js/streetlife.js'), art = { f: Object.keys(FACES), s: SHEETS, c: CARDS };
+  assert.ok(clubs.length >= 3 && new Set(clubs.map(c => c.id)).size === clubs.length);
+  for (const c of clubs) {
+    const [hu, hw] = c.half, on = (u, w, m = 0) => Math.abs(u) <= hu + m && Math.abs(w) <= hw + m, real = clearances[c.after], floor = (u, w) => c.floors.some(({ at: [a, b, l, d] }) => Math.abs(u - a) <= l / 2 + 0.01 && Math.abs(w - b) <= d / 2 + 0.01);
+    assert.ok(real && !cleared(clearances, c.after) && real.fallback === c.name && !signs.includes(real.mark), `${c.id}: the real name waits for its people's word`);
+    for (const { at: [u, w, l, d], y } of c.floors) assert.ok(on(Math.abs(u) + l / 2, Math.abs(w) + d / 2, 0.01) || on(u, w) && l / 2 + Math.abs(u) <= hu + 0.01 && d / 2 + Math.abs(w) <= hw + 0.01, `${c.id}: a floor leaves its ground: ${u}, ${w}, ${y}`);
+    // a stair leads from one height one stands at to another
+    for (const [u, w, wide, long, y0, y1, deg = 180] of c.stairs) { const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180), head = c.floors.filter(({ at: [a, b, l, d] }) => Math.abs(u + s * (long / 2 + 0.3) - a) < l / 2 && Math.abs(w + k * (long / 2 + 0.3) - b) < d / 2); assert.ok(head.some(f => Math.abs(f.y - y1) < 0.02), `${c.id}: the stair at ${u}, ${w} leads nowhere`); assert.ok((y1 - y0) / long < 1.05, `${c.id}: too steep at ${u}, ${w}`); }
+    for (const [name, u, w] of [...c.things, ...(c.rows || [])]) { assert.ok(STOCK[name] && STOCK_SEEN[name], `${c.id}: no such thing: ${name}`); assert.ok(on(u, w, 4), `${c.id}: ${name} at ${u}, ${w}`); }
+    for (const [name] of c.lines) assert.ok(STOCK[name], name); for (const [name] of c.boards) { const [kind, id] = name.split(':'); assert.ok(art[kind]?.includes(id), `${c.id}: no such board: ${name}`); }
+    for (const p of c.pools || []) for (const [u, w, a, b] of p.swim) for (const [i, j] of [[-0.6, 0], [0.6, 0], [0, -0.6], [0, 0.6]]) { const x = u + i * a, z = w + j * b; let odd = false; p.ring.forEach(([ax, az], k) => { const [bx, bz] = p.ring[(k + 1) % p.ring.length]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) odd = !odd; }); assert.ok(odd, `${c.id}: one swims beside the water at ${x}, ${z}`); }
+    for (const { kind, people } of c.folk) for (const [u, w, , more] of people) assert.ok(floor(u, w) || kind === 'keeper' && on(u, w), `${c.id}: somebody stands off its floors at ${u}, ${w}`), assert.ok(!more?.y || c.pools.some(p => p.swim.some(([a, b, l, d]) => Math.abs(u - a) < l && Math.abs(w - b) < d)), `${c.id}: somebody sunk into the floor at ${u}, ${w}`);
+  }
+});
+
+test('the clubs on their ground: every floor clear of the land, under two megabytes each, gone from where nobody has them', async () => {
+  const { land, build } = await theIsland(), { settled, among, hosting, plan } = await import('../web/island/js/clubs.js'), all = JSON.parse(read('data/clubs.json')), weigh = g => [...g.chunks, ...g.details, ...g.kerbs].reduce((s, c) => s + c.vertices.byteLength + c.indices.byteLength, 0);
+  const u = land.at(-8.6589135, 115.130455), frame = land.frame(u, -8.6589135), placed = settled(all, land, frame), make = async clubs => { const g = await land.ground(u, frame); g.clubs = clubs.map(c => ({ ...c })); return build(null, 'denpasar', [], null, true, g); };
+  const luna = placed.find(c => c.id === 'luna'); assert.ok(Math.hypot(luna.x, luna.z) < 1.5 && among(placed, { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, 100).length === 1);
+  const bare = await make([]), full = await make([luna]), more = weigh(full) - weigh(bare); assert.ok(!bare.rooms && !bare.stock && more > 4e4 && more + Object.values(full.stock).reduce((s, l) => s + l.byteLength, 0) < 2 * 1024 * 1024, `${more} bytes`);
+  assert.equal(full.rooms.map(r => r.club).join(), 'luna,luna,luna'); assert.equal(full.ramps.length, luna.stairs.length); assert.ok(full.rooms[0].keeper && full.rooms.flatMap(r => r.seats).length >= 40 && full.rooms.flatMap(r => r.folk).length >= 6);
+  const T = full.terrain, high = (x, z) => { const c = (v, n) => Math.max(0, Math.min(n - 1.001, v)), a = c((x - T.x0) / T.step, T.nx), b = c((z - T.z0) / T.step, T.nz), i = Math.floor(a), j = Math.floor(b), k = j * T.nx + i, s = a - i, t = b - j; return (T.heights[k] * (1 - s) + T.heights[k + 1] * s) * (1 - t) + (T.heights[k + T.nx] * (1 - s) + T.heights[k + T.nx + 1] * s) * t; };
+  if (T) for (const { at: [x, z, ux, uz, hl, hw], base } of full.rooms) for (const i of [-0.95, 0, 0.95]) for (const j of [-0.95, 0, 0.95]) { const px = x + ux * i * hl - uz * j * hw, pz = z + uz * i * hl + ux * j * hw; assert.ok(base + 0.27 > high(px, pz) - 0.1, `the land comes through the floor at ${px}, ${pz}`); }
+  const p = plan(luna), [ax, az] = p.at(3, 0), [bx, bz] = p.at(0, 5); assert.ok(Math.abs(Math.hypot(ax - luna.x, az - luna.z) - 3) < 1e-9 && Math.abs((ax - luna.x) * (bx - luna.x) + (az - luna.z) * (bz - luna.z)) < 1e-9); assert.ok(Math.abs(Math.sin(p.heading(0)) - (bx - luna.x) / 5) < 1e-9, 'looking to the front is looking along w');
+  const parts = hosting({ places: { places: [] }, scene: {} }, [luna]); assert.equal(parts.places.places[0].id, 'club_luna'); assert.ok(parts.scene.clearings.every(k => k[3] === 1), 'kept clear of grass, not of people');
 });

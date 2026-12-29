@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { TYPES, injected, session } from './story-lib.mjs';
 import { filesOf, written } from './island_files.mjs';
 
-/// `state.over`: { name: change(text) } files that are not what the disk says; `state.down`: no network; `state.version`: the one files.json tells of.
+/// `state.over`: { name: change(text) } files that are not what the disk says; `state.down`: no network; `state.mute`: { name: how many times it is asked for in vain, nothing ever being answered }; `state.version`: the one files.json tells of.
 async function published(root) {
-  const seen = [], state = { over: {}, down: false, version: null }, put = (name, bytes) => { const data = injected('/' + name, bytes); return state.over[name] ? Buffer.from(state.over[name](data.toString())) : data; };
+  const seen = [], state = { over: {}, down: false, mute: {}, muted: [], version: null }, put = (name, bytes) => { const data = injected('/' + name, bytes); return state.over[name] ? Buffer.from(state.over[name](data.toString())) : data; };
   let list = null; const listed = () => (list ||= Buffer.from(written({ ...filesOf(root, put), ...(state.version && { version: state.version }) })));
   const server = http.createServer((req, res) => {
     if (state.down) { req.socket.destroy(); return; }
     const url = new URL(req.url, 'http://x'), name = decodeURIComponent(url.pathname.slice(1)) || 'index.html'; let data;
+    if (state.mute[name] > 0) { state.mute[name]--; state.muted.push(name); return; }
     try { data = name === 'files.json' ? listed() : put(name, fs.readFileSync(path.join(root, name))); } catch { res.writeHead(404); res.end(); return; }
     seen.push(name + url.search); res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); res.end(data);
   });
@@ -56,8 +57,21 @@ export async function loading(root, check) {
   } finally { await t.close(); }
 }
 
+/// A telephone's network: some of what is asked for is never answered. Each time in a browser that has nothing yet.
+export async function mute(root, check, sets = [['a part of the workshop', { 'js/bali.js': 1, 'js/hotels.js': 1 }], ['the workshop itself', { 'js/worker.js': 2 }], ['the lie of the land', { 'data/bali/island.bin': 1, 'data/Canggu.bin': 1 }], ['the one played', { 'assets/human/human.bin': 1, 'assets/human/man-asian.bin': 1 }]]) {
+  for (const [what, names] of sets) {
+    const site = await published(root); site.state.mute = { ...names }; const t = await session({ root, site, scale: 1 }), since = Date.now();
+    try {
+      await t.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH }); await t.send('Page.navigate', { url: site.base + '?skip=1' });
+      const ok = await t.until('!!window.__first && document.getElementById("story-fade").hidden', 60000);
+      check(`the game opens though ${what} was asked for in vain`, ok && site.state.muted.length > 0, `${((Date.now() - since) / 1000).toFixed(1)} s; unanswered: ${site.state.muted.join(' ')}; “${await t.run('document.getElementById("loader-text").textContent')}”`);
+    } finally { await t.close(); }
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  await loading(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + 'loading: ' + name + (detail ? ' — ' + detail : '')); });
+  const only = process.argv[3], run = async (...a) => { if (only !== 'mute') await loading(...a); if (only !== 'open') await mute(...a); };
+  await run(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + 'loading: ' + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

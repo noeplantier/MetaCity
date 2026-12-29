@@ -53,6 +53,10 @@ export const FACES = {
   KARAOKE: ['tube', 'Suara Emas', 'FAMILY KARAOKE · ROOMS FROM 90K / HOUR', '#160f22', '#ff5fa8', '#5fd8ff', 'mic'],
   BILIAR: ['tube', 'Bola Delapan', 'BILLIARDS · 40K / HOUR · COLD DRINKS', '#0d1f18', '#7dffb0', '#ffcf4a', 'ball'],
   CLUB: ['tube', 'MALAM', 'CLUB · DJs FROM 10 PM · 21+', '#0a0a10', '#ffffff', '#b06bff', 'disc'],
+  // the great places (data/clubs.json)
+  layar: ['wood', 'Layar Beach House', 'KITCHEN · POOL · SUNSET FROM 5 PM', '#5d4632', '#f4e6c8', '#e0b25a', 'wave'],
+  ombak: ['light', 'OMBAK', 'BEACH CLUB|TWO POOLS · ONE BEACH', '#f7f4ec', '#12788f', '#12788f', 'wave'],
+  luna: ['tube', 'Cantina Luna', 'TACOS · MEZCAL & ARAK · DANCING', '#7a1748', '#ffd23f', '#ff7ab8', 'disc'],
 };
 /// The banks whose cash machines stand by the minimarkets, all made up, until data/clearances.json clears a real one: its name, its sign's two colours.
 export const BANKS = { biru: ['Bank Nusa Biru', '#0e3f86', '#f6b21b'], jingga: ['Bank Niaga Desa', '#0b6e78', '#f07b22'], kuning: ['Bank Mandala', '#12325e', '#ffc928'] };
