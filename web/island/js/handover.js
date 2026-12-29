@@ -18,6 +18,15 @@ export function aside(st, o, [ax, az], [bx, bz], { away = 1.75, up = 0.98, on = 
   return o.view = { eye: mix(was.eye, eye), target: mix(was.target, target), near: 0.1, seen: [mx, g + on, mz, 1, 0.4] };       // no leaf before the lens, nor over the hands (wild.js)
 }
 
+/// Over the shoulder of whoever stands in `a`, for want of room beside the two of them: a counter between two walls.
+export function shoulder(st, o, [ax, az], [bx, bz]) {
+  const g = st.w.ground(ax, az), h = Math.atan2(bx - ax, -(bz - az)), c = Math.cos(h), s = Math.sin(h), up = 1.72, at = ([back, side]) => [ax - s * back + c * side, az + c * back + s * side];
+  const free = q => [0.35, 0.7, 1].every(d => { const [x, z] = at([q[0] * d, q[1] * d]); return !st.w.inside?.(x, g + up, z) && !st.obstacles?.inside?.(x, g + up, z, 0.12, false); });
+  o.over ||= [[0.62, 0.62], [0.62, -0.62], [0.3, 0.72], [0.3, -0.72], [0.95, 0.4], [0.95, -0.4]].find(free) || 'none'; if (o.over === 'none') return null;
+  const [x, z] = at(o.over), eye = [x, g + up, z], target = [ax + (bx - ax) * 0.62, g + 1.08, az + (bz - az) * 0.62], was = o.view || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 5), mix = (p, q) => p.map((v, i) => v + (q[i] - v) * k);
+  return o.view = { eye: mix(was.eye, eye), target: mix(was.target, target), near: 0.1, seen: [target[0], target[1], target[2], 1, 0.4] };
+}
+
 export class Handover {
   constructor(story) { this.story = story; this.now = null; }
 
@@ -60,5 +69,5 @@ export class Handover {
     if (q > PASSES && !n.felt) { n.felt = true; st.hand?.({ on: shake ? 'touch' : 'pay', hard: shake ? 0.9 : 1 }); if (deed.kind === 'pay') st.sound?.play?.('coin'); }
   }
 
-  camera() { const n = this.now, s = this.story.s; return n && n.since !== null ? aside(this.story, n, [s.x, s.z], [n.at.x, n.at.z], { away: 1.55, up: 1.35, on: 1.12, over: 0.3 }) : null; }
+  camera() { const n = this.now, s = this.story.s; if (!n || n.since === null) return null; const a = [s.x, s.z], b = [n.at.x, n.at.z]; return n.over ? shoulder(this.story, n, a, b) : aside(this.story, n, a, b, { away: 1.55, up: 1.35, on: 1.12, over: 0.3 }) || shoulder(this.story, n, a, b); }
 }

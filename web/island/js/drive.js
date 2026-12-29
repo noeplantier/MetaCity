@@ -267,10 +267,10 @@ export class Drive {
   dump() {
     const at = {}, guests = {};
     for (const [id, { guest }] of this.fleet) if (guest) guests[id] = guest;
-    for (const [id, { m, home }] of this.fleet)
-      if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id]) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
-    const on = this.riding && !this.moment?.off ? this.riding.id : null;
-    const hurt = this.scars(id => id);
+    for (const [id, { m, home, sale }] of this.fleet)
+      if (!sale && (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id])) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
+    const on = this.riding && !this.moment?.off && !this.riding.sale ? this.riding.id : null;            // one that is being sold for somebody is not kept (gigs.js)
+    const hurt = this.scars(id => id, [...this.fleet].filter(([, v]) => !v.sale));
     return on || hurt || Object.keys(at).length || this.paid.size ? { on, at, street: this.street, ...(hurt ? { hurt } : {}), ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
   }
 

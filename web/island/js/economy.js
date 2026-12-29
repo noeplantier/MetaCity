@@ -64,11 +64,22 @@ export const GOODS = {
   arak: { name: 'Village arak', base: 60000, kind: 'alcohol', alcohol: 26 },
   arakgelap: { name: 'Unlabelled arak', base: 30000, kind: 'alcohol', alcohol: 30, doubt: true },
   bir: { name: 'Lintang Lager', base: 35000, kind: 'alcohol', alcohol: 12 },
+  // poured at a counter and drunk there, never in the bag (js/bars.js)
+  haribaik: { name: 'Hari Baik coffee', base: 5000, kind: 'drink', hold: 'hold_glass', glass: true },
+  rosella: { name: 'Rosella Cooler', base: 45000, kind: 'drink', hold: 'hold_glass', glass: true },
+  sloki: { name: 'Arak, by the glass', base: 15000, kind: 'alcohol', alcohol: 15, glass: true },
+  tuakgelas: { name: 'Tuak, by the cup', base: 10000, kind: 'alcohol', alcohol: 9, glass: true },
+  birgelas: { name: 'Lintang Lager, on tap', base: 40000, kind: 'alcohol', alcohol: 11, glass: true },
+  sour: { name: 'Passion Arak Sour', base: 95000, kind: 'alcohol', alcohol: 15, glass: true },
+  mule: { name: 'Tamarind Mule', base: 90000, kind: 'alcohol', alcohol: 13, glass: true },
+  pandan: { name: 'Pandan Collins', base: 90000, kind: 'alcohol', alcohol: 13, glass: true },
 };
 /// Whether a real name, brand or sign may be shown as it is: only with a written agreement (data/clearances.json).
 export const cleared = (clearances, id) => { const c = clearances?.[id]; return !!c && c.cleared === true && typeof c.proof === 'string' && !!c.proof.trim() && typeof c.mark === 'string'; };
 /// The name on the beer: the real brand once cleared, else a made-up one.
 export const beer = clearances => (cleared(clearances, 'beer') ? clearances.beer.mark : 'Lintang Lager');
+/// The sachet coffee of every warung, likewise.
+export const sachet = clearances => (cleared(clearances, 'sachet') ? clearances.sachet.mark : 'Hari Baik');
 export const RITUAL = ['canang', 'gebogan', 'offrande', 'banten'];
 /// May this be bought or sold at all? Never what is meant for a rite.
 export const tradable = id => !RITUAL.includes(id) && Object.hasOwn(GOODS, id);
@@ -168,6 +179,9 @@ export class Economy {
   /// The one note a person would hand over for `amount`, if the wallet has as much; else the exact sum.
   tender(amount) { return [...NOTES].reverse().find(v => v >= amount && v <= this.s.rp) || amount; }
 
+  /// Paid into the account rather than into the hand. Returns how much of it was kept.
+  transfer(amount, source, what = '') { if (!whole(amount)) return 0; const kept = Math.min(amount, CEILING - this.s.bank); if (kept) { this.s.bank += kept; this.write('work', kept, source, what + ', on the account'); } return kept; }
+
   tip(amount, who) { return this.pay(amount, who, 'tip'); }
   haggle(base, attempts, how) { return haggle(base, attempts, how); }
 
@@ -216,7 +230,7 @@ const ALERT = '<path d="M12 3L2 21h20zM12 10v5M12 18h.01"/>';
 export class Bazaar {
   constructor(story) {
     this.story = story;
-    GOODS.bir.name = beer(story.w.clearances);
+    GOODS.bir.name = beer(story.w.clearances); GOODS.birgelas.name = GOODS.bir.name + ', on tap'; GOODS.haribaik.name = sachet(story.w.clearances) + ' coffee';
     this.eco = new Economy(story.s.purse);
     this.shops = story.town.shops;
     this.till = story.town.till && (story.town.scene.props.find(p => p.model === 'atm') || story.town.till);     // the machine itself

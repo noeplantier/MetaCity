@@ -140,11 +140,15 @@ export class Drunk {
     if (st.drive && st.drive.temple(st.s.x, st.s.z) < 8) { st.toast('Not here: nobody drinks at a temple’s door.', 2600); return false; }
     if (!this.s.adult) { st.render(NOTE, this.notice(() => { this.sip(id, good, eco); return null; })); return false; }
     const before = this.b;
-    eco.put(id, -1);
-    drink(this.s, good.alcohol); st.body.feed(id, true);
-    st.act('drink', 'hold_bottle', { bag: true });
+    eco.put(id, -1); st.act('drink', 'hold_bottle', { bag: true });
+    this.taste(id, good, 1, before); return true;
+  }
+
+  /// What `share` of it does: all of a bottle, a third of a glass poured at a counter (bars.js).
+  taste(id, good, share = 1, before = this.b) {
+    const st = this.story; drink(this.s, good.alcohol * share); if (share >= 1 || this.dice() < share) st.body.feed(id, true);
     if (good.doubt && !this.s.ill && this.dice() < DOUBT) this.s.ill = 6;
-    if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'You’re loud, people turn round'))) st.toast(this.b >= WARN ? 'You’ve had too much to drink to drive. Water and a meal help.' : `${good.name}. One sip is enough to understand.`, 3200);
+    if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'You’re loud, people turn round'))) st.toast(this.b >= WARN ? 'You’ve had too much to drink to drive. Water and a meal help.' : `${good.name}. One sip is enough to understand.`, share < 1 ? 2200 : 3200);
     this.look();
     this.ui();
     st.bazaar.after();

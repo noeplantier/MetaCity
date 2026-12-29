@@ -193,7 +193,8 @@ export class Folk {
   choices(p, c = this.scene(p)) {
     const bye = c.soul.local ? 'Suksma, sampai jumpa' : 'Thanks, see you!';
     const inner = this.story.inner, can = (inner?.offers(c) || []).slice(0, this.room > 2 ? 2 : 1).map(o => ({ label: o.label, go: () => this.give(p, o) }));
-    return [...(p.live && this.story.city?.stores.choices(p) || []), ...can, ...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
+    const { gigs } = this.story.city || {}, job = !p.live && gigs && !gigs.site && [p.who?.id, p.who?.outfit].includes('nomade') ? [{ label: 'Do you need a website?', go: () => gigs.meet() }] : [];
+    return [...(p.live && this.story.city?.stores.choices(p) || []), ...job, ...can, ...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
   }
 
   /// Something is done for them: water held out, a hand with what they are working on.

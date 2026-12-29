@@ -319,7 +319,7 @@ export class Hail {
     const st = this.story, t = st.now / 1000;
     return this.all().filter(v => v.m.how === 'moto').map(({ m, who, here }) => {
       const [a, up] = SCOOTERS[m.look].seat, [x, y, z] = this.seat(m, [a, up]), wave = here ? (st.now - here) / 1000 : 9;
-      return { npc: (this.npcs ||= {})[who.sort] ||= { id: 'angin-' + who.sort, tone: { ...PEOPLE[who.sort].tone, town: st.town.id } }, x, z, heading: m.h, state: 'ride', phase: 0, t, on: { type: m.look, steer: m.steer }, seat: { y, roll: m.roll, pitch: m.pitch }, gaze: here ? st.s : null, hail: here && wave < 2.2 ? Math.sin(wave / 2.2 * Math.PI) ** 0.6 : 0, smile: 0.6 };
+      return { npc: who.npc || ((this.npcs ||= {})[who.sort] ||= { id: 'angin-' + who.sort, tone: { ...PEOPLE[who.sort].tone, town: st.town.id } }), x, z, heading: m.h, state: 'ride', phase: 0, t, on: { type: m.look, steer: m.steer }, seat: { y, roll: m.roll, pitch: m.pitch }, gaze: here ? st.s : null, hail: here && wave < 2.2 ? Math.sin(wave / 2.2 * Math.PI) ** 0.6 : 0, smile: 0.6 };
     });
   }
 

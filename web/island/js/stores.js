@@ -18,6 +18,7 @@ export const MENU = {
   injin: 'Warm black rice, coconut milk and banana.',
   laklak: 'Little pandan rice pancakes, grated coconut and palm sugar.',
   kopi: 'Finely ground, poured boiling. You wait for the grounds to settle.',
+  haribaik: 'A sachet, boiling water, a spoon left standing in the glass. The whole island runs on it.',
   jeruk: 'Pressed mandarins and ice.',
   kelapa: 'A nut opened with one stroke of the blade. You drink it, then you scrape it.',
   air: 'Nice and cold.',
@@ -33,8 +34,15 @@ export const SERVED = { ...MENU,
   cappuccino: 'Thick foam, served on a round of wood.',
   kopisusu: 'Coffee, milk, palm sugar and a lot of ice.',
   jagung: 'Grilled over embers, butter, chilli and lime.',
+  rosella: 'Hibiscus steeped overnight, lime, soda. Nothing in it that you’d regret.',
+  sloki: 'Rice arak, clear as water. It is not water.',
+  tuakgelas: 'Palm wine tapped this morning, cloudy, a little sour, still working.',
+  birgelas: 'Cold, with two fingers of foam.',
+  sour: 'Arak, passion fruit, lime and egg white, shaken until the tin freezes to the hand.',
+  mule: 'Arak, tamarind, ginger beer and crushed ice, in a copper mug.',
+  pandan: 'Arak infused with pandan leaf, lime, soda. Green, and proud of it.',
 };
-export const DRINKS = ['kopi', 'jeruk', 'kelapa', 'air', 'americano', 'cappuccino', 'kopisusu'];
+export const DRINKS = ['kopi', 'haribaik', 'jeruk', 'kelapa', 'air', 'americano', 'cappuccino', 'kopisusu'];
 /// What one may order in the house `store`.
 export const menuOf = store => store?.menu || Object.keys(MENU);
 
@@ -86,7 +94,7 @@ export class Stores {
     const [id, p] = Object.entries(this.list).find(([, s]) => s.keeper === (who.id || who.key)) || [];
     if (!id) return [];
     if (p.table) return [{ label: 'Eat here', go: () => { this.city.table.keep(); return null; } }];
-    return [{ label: p.gym ? 'I’d like a pass' : p.motors ? 'Do you sell scooters?' : p.clothes === 'all' ? 'May I try it?' : 'See the shop', go: () => { this.enter(id); return null; } }];
+    return [{ label: p.gym ? 'I’d like a pass' : p.motors ? 'Do you sell scooters?' : p.clothes === 'all' ? 'May I try it?' : 'See the shop', go: () => { this.enter(id); return null; } }, ...(p.motors && this.city.gigs && !this.city.gigs.sale ? [{ label: 'Anything I could sell for you?', go: () => this.city.gigs.terms() }] : [])];
   }
 
   enter(id) {

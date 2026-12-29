@@ -79,6 +79,8 @@ export const DRINKS = {
   hold_glass: straw(0.024, 0.1, 0.004, { r: 0.0315, y: -0.004, there: 0.38 }), hold_bottle: cup({ r: 0.031, y: 0, lip: [0.004, 0.104], tilt: [0.7, 1.4], way: [0.81, 0.72], there: -0.09 }),
   cup_air: cup({ r: 0.035, y: 0.06, lip: [0.038, 0.125] }), cup_jeruk: straw(0.03, 0.17, 0.006, { r: 0.035, y: 0.055 }), cup_kopisusu: straw(-0.024, 0.168, 0.008, { r: 0.035, y: 0.055 }),
   cup_kopi: cup({ r: 0.031, y: 0.05, lip: [0.033, 0.088], under: true }), cup_americano: cup({ r: 0.042, y: 0.04, lip: [0.0425, 0.062], under: true, ear: true }), cup_cappuccino: cup({ r: 0.042, y: 0.04, lip: [0.0425, 0.062], under: true, ear: true }),
+  cup_haribaik: cup({ r: 0.032, y: 0.05, lip: [0.035, 0.094] }), cup_sloki: cup({ r: 0.0215, y: 0.026, lip: [0.0235, 0.058] }), cup_tuakgelas: cup({ r: 0.035, y: 0.045, lip: [0.0385, 0.088] }), cup_birgelas: cup({ r: 0.034, y: 0.07, lip: [0.0385, 0.152] }),
+  cup_sour: cup({ r: 0.012, y: 0.06, lip: [0.047, 0.137] }), cup_mule: cup({ r: 0.041, y: 0.045, lip: [0.0425, 0.092], ear: true }), cup_pandan: straw(0.026, 0.198, 0.007, { r: 0.0315, y: 0.07 }), cup_rosella: straw(-0.026, 0.176, 0.008, { r: 0.0345, y: 0.06 }),
   cup_kelapa: straw(0.052, 0.215, 0.01, { r: 0.082, y: 0.07, two: true, tilt: [0.22, 0.32], way: [0.82, 0.82], there: 0.24 }),
 };
 const whole = name => String(name).replace(/_(half|done|up|under)$/, '');

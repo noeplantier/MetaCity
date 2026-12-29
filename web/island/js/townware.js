@@ -221,7 +221,8 @@ export const DISHES = {
 /// How wide a dish is where two hands take it, and how high up it, by what it is served on.
 export const RIMS = { ingke: [0.143, 0.024], bowl: [0.083, 0.042], enamel: [0.13, 0.021], basket: [0.128, 0.03] };
 export const widthOf = id => RIMS[DISHES[id]?.on || 'ingke'];
-export const CUPS = { jeruk: '#f0a02c', air: '#cfe6ee', kopi: '#2a1710', kelapa: '#5f9a48', americano: '#2a1710', cappuccino: '#d9b88a', kopisusu: '#b98458' };
+export const CUPS = { jeruk: '#f0a02c', air: '#cfe6ee', kopi: '#2a1710', kelapa: '#5f9a48', americano: '#2a1710', cappuccino: '#d9b88a', kopisusu: '#b98458', haribaik: '#8f5a34', sloki: '#e3ecea', tuakgelas: '#ece4cd', birgelas: '#e2a32c', sour: '#f0b03c', mule: '#b5652e', pandan: '#a9cf74', rosella: '#b3243c' };
+const ICE = '#e6f1f3', FOAM = '#fbf5e4', LIME = '#9cc24a';
 
 const WEAVE = ['#c9a56a', '#b18c52', '#a07c46'];
 /// A mound on a flat place: the upper half of a lump.
@@ -311,7 +312,37 @@ export function cup(id, left = 1, only = '') {
       turned(o, 0, 0, [[0.026, 0.008], [0.028, 0.012], [0.028, 0.02]], grounds, 16); if (left) { turned(o, 0, 0, [[0.028, 0.02], [0.032, 0.072]], full, 16); turned(o, 0, 0, [[0.032, 0.072], [0.0005, 0.072]], dye.of('#4a2a18'), 16); }
       turned(o, 0, 0, [[0.0325, 0.074], [0.0338, 0.088], [0.031, 0.088], [0.0302, 0.074]], glass, 16); return;
     }
+    if (id === 'haribaik') {                              // a plain ribbed glass, froth on top, the spoon left in it
+      turned(o, 0, 0, [[0.026, 0], [0.029, 0.008]], glass, 14); if (left) { turned(o, 0, 0, [[0.029, 0.008], [0.0335, 0.07]], full, 14); turned(o, 0, 0, [[0.0335, 0.07], [0.034, 0.078], [0.02, 0.081], [0.0005, 0.08]], dye.of('#d9b48a'), 14); }
+      turned(o, 0, 0, [[0.0342, 0.078], [0.0352, 0.094], [0.0328, 0.094], [0.032, 0.078]], glass, 14); rod(o, [[-0.008, 0.02, 0.006, 0.0018], [-0.03, 0.128, 0.012, 0.0018]], dye.of('#b9bfc2'), 5); return;
+    }
+    if (id === 'sloki') {                                 // thick-bottomed, three swallows and it is empty
+      turned(o, 0, 0, [[0.0185, 0], [0.0195, 0.012], [0.0005, 0.0125]], glass, 14); if (left) { turned(o, 0, 0, [[0.0195, 0.012], [0.0222, 0.046]], full, 14); turned(o, 0, 0, [[0.0222, 0.046], [0.0005, 0.046]], dye.of('#f5faf9'), 14); }
+      turned(o, 0, 0, [[0.0225, 0.046], [0.0235, 0.058], [0.0212, 0.058], [0.0205, 0.046]], glass, 14); return;
+    }
+    if (id === 'tuakgelas') {                             // half a joint of bamboo, planed at the lip
+      const cane = dye.of('#c5a45e'), knot = dye.of('#a5843f'), pale = dye.of('#e8d6a4'); turned(o, 0, 0, [[0.036, 0], [0.0365, 0.004], [0.0355, 0.012], [0.0365, 0.05], [0.0385, 0.088]], cane, 18); turned(o, 0, 0, [[0.0372, 0.004], [0.0385, 0.0075], [0.0372, 0.011]], knot, 18); turned(o, 0, 0, [[0.0385, 0.088], [0.0325, 0.088], [0.031, left ? 0.074 : 0.02]], pale, 18);
+      turned(o, 0, 0, [[0.0315, left ? 0.074 : 0.02], [0.0005, left ? 0.0745 : 0.0205]], left ? full : dye.of('#b99a5c'), 18); if (left) for (let k = 0; k < 7; k++) lump(o, 0.024 * Math.cos(k * 2.1), 0.0748, 0.024 * Math.sin(k * 2.1), 0.0035, 0.0014, 0.0035, dye.of('#fbf7ea'), 2, 6); return;
+    }
+    if (id === 'birgelas') {                              // tall, dewy, two fingers of foam
+      turned(o, 0, 0, [[0.027, 0], [0.0285, 0.012], [0.0005, 0.0125]], glass, 18); if (left) { turned(o, 0, 0, [[0.0285, 0.012], [0.032, 0.05], [0.037, 0.122]], full, 18); turned(o, 0, 0, [[0.037, 0.122], [0.0382, 0.148], [0.034, 0.158], [0.018, 0.162], [0.0005, 0.161]], dye.of(FOAM), 18); }
+      turned(o, 0, 0, [[0.0375, left ? 0.14 : 0.1], [0.0385, 0.152], [0.0365, 0.152], [0.0355, left ? 0.14 : 0.1]], glass, 18); if (!left) turned(o, 0, 0, [[0.03, 0.02], [0.0005, 0.0205]], dye.of(FOAM), 18); return;
+    }
+    if (id === 'sour') {                                  // a coupe on its stem, foam to the brim, half a passion fruit afloat
+      turned(o, 0, 0, [[0.034, 0], [0.034, 0.002], [0.006, 0.006], [0.0042, 0.02], [0.004, 0.07], [0.008, 0.082]], glass, 20); if (left) { turned(o, 0, 0, [[0.008, 0.084], [0.03, 0.098], [0.0445, 0.124]], full, 20); turned(o, 0, 0, [[0.0445, 0.124], [0.0452, 0.131], [0.03, 0.1335], [0.0005, 0.133]], dye.of(FOAM), 20); lump(o, 0.014, 0.1365, 0.008, 0.013, 0.006, 0.013, dye.of('#5a2a4a'), 4, 10); turned(o, 0.014, 0.008, [[0.0105, 0.1415], [0.0005, 0.142]], dye.of('#efb02e'), 10); for (let k = 0; k < 5; k++) lump(o, 0.014 + 0.0055 * Math.cos(k * 1.26), 0.1425, 0.008 + 0.0055 * Math.sin(k * 1.26), 0.0016, 0.001, 0.0016, dye.of('#231a14'), 2, 5); }
+      turned(o, 0, 0, [[0.0085, 0.083], [0.031, 0.097], [0.0462, 0.126], [0.0472, 0.137], [0.0452, 0.137], [0.0445, 0.127], [0.029, 0.0995], [0.0005, 0.086]], left ? glass : dye.of('#cfdfe0'), 20); return;
+    }
+    if (id === 'mule') {                                  // hammered copper, crushed ice, lime and a sprig
+      const dark = dye.of('#8a4720'), warm = dye.of('#d38a4c'); for (let r = 0; r < 6; r++) turned(o, 0, 0, [[0.0385 + r * 0.0006, r * 0.0148], [0.0408 + r * 0.0004, r * 0.0148 + 0.0074], [0.0391 + r * 0.0006, (r + 1) * 0.0148]], r % 2 ? warm : full, 20); turned(o, 0, 0, [[0.0425, 0.0888], [0.0433, 0.092], [0.0405, 0.092], [0.0395, 0.07], [0.0005, 0.07]], dark, 20);
+      rod(o, Array.from({ length: 8 }, (_, k) => { const a = -1.35 + k * 0.386; return [0.0395 + Math.cos(a) * 0.024, 0.046 + Math.sin(a) * 0.027, 0, 0.0038]; }), warm, 7);
+      if (left) { for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 0.031 * Math.sqrt((k + 0.5) / 16); lump(o, r * Math.cos(a), 0.083 + 0.006 * chance(k + 3), r * Math.sin(a), 0.0085, 0.006, 0.0075, dye.of(k % 3 ? ICE : '#c9dde0'), 3, 6); } turned(o, 0.012, -0.012, [[0.0135, 0.094], [0.0145, 0.0965], [0.0005, 0.0968]], dye.of(LIME), 12); for (let k = 0; k < 5; k++) lump(o, -0.014 + 0.007 * Math.cos(k * 1.3), 0.1 + 0.005 * k, -0.01 + 0.006 * Math.sin(k * 1.7), 0.0075, 0.003, 0.0055, dye.of(k % 2 ? '#3f7d3a' : '#5a9a46'), 3, 7); } return;
+    }
+    if (id === 'pandan') {                                // a long glass, ice all the way up, a knotted leaf
+      turned(o, 0, 0, [[0.0285, 0], [0.0295, 0.01], [0.0005, 0.0105]], glass, 16); if (left) { turned(o, 0, 0, [[0.0295, 0.01], [0.0328, 0.128]], full, 16); turned(o, 0, 0, [[0.0328, 0.128], [0.0005, 0.128]], dye.of('#c4e096'), 16); for (let k = 0; k < 5; k++) lump(o, 0.015 * Math.cos(k * 1.35), 0.129, 0.015 * Math.sin(k * 1.35), 0.0095, 0.007, 0.009, dye.of(ICE), 3, 6); sheet(o, (u, v) => [0.02 + 0.014 * (v - 0.5) - 0.016 * u, 0.118 + 0.092 * u, -0.012 + 0.012 * u * u], 6, 1, () => dye.of('#4c8a3a')); }
+      turned(o, 0, 0, [[0.0332, left ? 0.128 : 0.012], [0.0345, 0.152], [0.0325, 0.152], [0.0315, left ? 0.128 : 0.012]], glass, 16); rod(o, [[0.002, 0.02, 0, 0.003], [0.026, 0.198, 0.007, 0.003]], dye.of('#e9e2d0'), 6); return;
+    }
     turned(o, 0, 0, [[0.03, 0], [0.032, 0.006]], glass, 16);
+    if (id === 'rosella') { rod(o, [[0.004, 0.02, 0, 0.003], [-0.026, 0.176, 0.008, 0.003]], dye.of('#e9e2d0'), 6); if (left) turned(o, 0.03, -0.006, [[0.0005, 0.12], [0.017, 0.121], [0.018, 0.124], [0.0005, 0.125]], dye.of(LIME), 12); }
     if (left) { turned(o, 0, 0, [[0.032, 0.006], [0.037, 0.1]], full, 16); turned(o, 0, 0, [[0.037, 0.1], [0.0005, 0.1]], full, 16); for (let k = 0; k < 4; k++) lump(o, 0.016 * Math.cos(k * 1.7), 0.1, 0.016 * Math.sin(k * 1.7), 0.011, 0.007, 0.01, glass, 3, 6); }
     turned(o, 0, 0, [[0.0375, 0.1], [0.039, 0.125], [0.0365, 0.125], [0.0355, 0.1]], glass, 16);
     if (id === 'kopisusu') { if (left) turned(o, 0, 0, [[0.0325, 0.0065], [0.0338, 0.03]], dye.of('#5a3018'), 16); rod(o, [[0.004, 0.02, 0, 0.003], [-0.024, 0.168, 0.008, 0.003]], dye.of('#2f6f5a'), 6); }
@@ -320,6 +351,16 @@ export function cup(id, left = 1, only = '') {
 }
 
 /// The same dish as a picture for the menu.
+const POURED = {
+  haribaik: c => `<ellipse cx="24" cy="42" rx="12" ry="2.6" fill="#10323c" opacity=".16"/><path d="M14 12h20l-2.500 30h-15z" fill="#dce9ea" opacity="0.6"/><path d="M14.800 19h18.400l-1.900 22H16.700z" fill="${c}"/><path d="M14.500 15.500h19l-.400 5c-6 2-12.500 2-18.200 0z" fill="#d9b48a"/><path d="M20 30L15 5" stroke="#aab2b5" stroke-width="2" stroke-linecap="round"/><path d="M27 9c-2-3 2-4 0-7M32 9c-2-3 2-4 0-7" stroke="#b9a58c" stroke-width="1.500" fill="none" opacity="0.8"/>`,
+  sloki: c => `<ellipse cx="24" cy="41" rx="11" ry="2.600" fill="#10323c" opacity=".16"/><path d="M14 14h20l-2.400 27H16.400z" fill="#c3d5d6"/><path d="M15 20h18l-1.500 15h-15z" fill="${c}"/><path d="M18 17l1.500 20" stroke="#fff" stroke-width="2" opacity=".7" stroke-linecap="round"/>`,
+  tuakgelas: c => `<ellipse cx="24" cy="42" rx="13" ry="2.600" fill="#10323c" opacity=".16"/><path d="M12 13h24l-1.200 29H13.200z" fill="#c5a45e"/><path d="M13 31h22" stroke="#a5843f" stroke-width="2.600"/><ellipse cx="24" cy="13" rx="12" ry="4.200" fill="#e8d6a4"/><ellipse cx="24" cy="13.500" rx="9.500" ry="3" fill="${c}"/><path d="M17 19v20" stroke="#dcc07e" stroke-width="2.200" stroke-linecap="round"/>`,
+  birgelas: c => `<ellipse cx="24" cy="44" rx="10" ry="2.200" fill="#10323c" opacity=".16"/><path d="M14 7h20l-3 37H17z" fill="#dce9ea" opacity="0.6"/><path d="M15 15h18l-2.300 27H17.300z" fill="${c}"/><path d="M14 9c0-4 5-5 7-3 2-3 7-3 8 0 4-1 6 2 5 5l-.400 6H14.600z" fill="#fbf5e4"/><path d="M19 21l1 17" stroke="#fff" stroke-width="2" opacity=".5" stroke-linecap="round"/>`,
+  sour: c => `<ellipse cx="24" cy="43" rx="11" ry="2.400" fill="#cfdfe0"/><path d="M24 26v16" stroke="#cfdfe0" stroke-width="2.200"/><path d="M8 10h32c0 9-7 16-16 16S8 19 8 10z" fill="#dce9ea" opacity=".7"/><path d="M9.500 13h29c-1.500 7-7.500 12-14.500 12S11 20 9.500 13z" fill="${c}"/><ellipse cx="24" cy="11.500" rx="15" ry="3.200" fill="#fbf5e4"/><circle cx="28" cy="10" r="4.600" fill="#5a2a4a"/><circle cx="28" cy="10" r="3.300" fill="#efb02e"/><path d="M27 9.500v.1M29 9.400v.1M28 11.200v.1" stroke="#231a14" stroke-width="1.300" stroke-linecap="round"/>`,
+  mule: c => `<ellipse cx="22" cy="42" rx="14" ry="2.600" fill="#10323c" opacity=".16"/><path d="M34 19h3a6 6 0 0 1 0 14h-4" stroke="#d38a4c" stroke-width="3" fill="none"/><path d="M9 14h26l-1 28H10z" fill="${c}"/><path d="M9.300 21h25.400M9.600 28h24.800M9.800 35h24.400" stroke="#d38a4c" stroke-width="1.600" opacity=".8"/><path d="M10 13l4-5 5 3 4-5 5 4 6 3z" fill="#e6f1f3"/><circle cx="27" cy="9" r="4.500" fill="#9cc24a"/><path d="M15 9c-1-4 1-7 4-8 1 4 0 7-4 8z" fill="#3f7d3a"/>`,
+  pandan: c => `<ellipse cx="24" cy="44" rx="10" ry="2.200" fill="#10323c" opacity=".16"/><path d="M15 6h18l-2 38H17z" fill="#dce9ea" opacity="0.6"/><path d="M15.700 13h16.600L30.500 42h-13z" fill="${c}"/><rect x="18" y="14" width="7" height="7" rx="1.500" fill="#fff" opacity=".55"/><rect x="23" y="22" width="7" height="7" rx="1.500" fill="#fff" opacity=".45"/><path d="M20 16C16 9 15 5 17 1c5 4 6 9 5 15z" fill="#4c8a3a"/><path d="M26 34l5-32" stroke="#e9e2d0" stroke-width="2.200" stroke-linecap="round"/>`,
+  rosella: c => `<ellipse cx="24" cy="43" rx="11" ry="2.400" fill="#10323c" opacity=".16"/><path d="M13 8h22l-3 34H16z" fill="#dce9ea" opacity="0.55"/><path d="M14 14h20l-2.400 27H16.400z" fill="${c}"/><circle cx="33" cy="11" r="5.500" fill="#9cc24a"/><circle cx="33" cy="11" r="3.600" fill="#cfe59a"/><path d="M22 32L17 3" stroke="#e9e2d0" stroke-width="2.200" stroke-linecap="round"/>`,
+};
 export function picture(id) {
   const circle = (x, y, r, fill, more = '') => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${fill}"${more}/>`;
   if (!DISHES[id]) {
@@ -327,6 +368,7 @@ export function picture(id) {
     if (id === 'kelapa') return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 24c0-9 6-13 15-13s15 4 15 13-6 19-15 19S9 33 9 24z" fill="${c}"/><ellipse cx="24" cy="15" rx="10" ry="4.500" fill="#e9e2c4"/><ellipse cx="24" cy="15" rx="7" ry="3" fill="#fbf8ee"/><path d="M26 15l6-12 5-1" stroke="#c9402f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
     if (id === 'americano' || id === 'cappuccino') return `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="23" cy="38" rx="19" ry="5" fill="#b98a54"/><path d="M9 17h28v7a13 13 0 0 1-13 13h-2A13 13 0 0 1 9 24z" fill="${id === 'cappuccino' ? '#e9e4d8' : '#4a5651'}"/><path d="M37 20h3a5 5 0 0 1 0 10h-4" stroke="${id === 'cappuccino' ? '#e9e4d8' : '#4a5651'}" stroke-width="2.500" fill="none"/><ellipse cx="23" cy="17" rx="14" ry="4" fill="${id === 'cappuccino' ? '#e6cfa6' : '#2a1710'}"/></svg>`;
     if (id === 'kopi') return `<svg viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="39" rx="17" ry="4" fill="#efe9da"/><path d="M14 12h20l-2.500 26h-15z" fill="#dce9ea" opacity="0.55"/><path d="M15 18h18l-2 20H17z" fill="${c}"/><path d="M20 9c-2-3 2-4 0-7M27 9c-2-3 2-4 0-7" stroke="#f3ead4" stroke-width="1.600" fill="none" opacity="0.7"/></svg>`;
+    const pour = POURED[id]; if (pour) return `<svg viewBox="0 0 48 48" aria-hidden="true">${pour(c)}</svg>`;
     return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 8h22l-3 34H16z" fill="#dce9ea" opacity="0.55"/><path d="M14 15h20l-2.400 26H16.400z" fill="${c}"/><path d="M26 30l6-26" stroke="#c9402f" stroke-width="2" stroke-linecap="round"/></svg>`;
   }
   const s = 2.05, at = v => 24 + v * s, out = [];
