@@ -40,6 +40,7 @@ export const POSTURES = {
   fear: { y: -0.05, pitch: -0.10, nk: 0.10, hd: 0.05, fz: -0.02, t0: -0.60, t1: 0.06, t2: 0.1, brow: 0.5, lip: 1, jaw: 0.07 },
   upright: { pitch: -1.02, flex: 0.02, pz: -0.035, y: 0.028, nk: -0.55, hd: 0.0, hz: 0.045, hx: 0.012, t0: -0.55, t1: 0.05, t2: 0.12, brow: 0.35, do: ['hang', 'hang'] },
   slap: { y: -0.050, pitch: 0.12, nk: 0.40, hd: -0.18, fz: 0.03, t0: 0.85, t1: 0.10, t2: -0.22, brow: 1, jaw: 0.42, pout: 0.2, do: ['ground', 'slap'] },                       // a flat hand on the ground: no further
+  snatch: { seat: 0.4, pitch: -0.95, flex: 0.05, pz: 0, nk: -0.25, hd: 0, hz: 0.10, hx: 0.03, t0: -0.1, t1: 0.1, t2: -0.1, brow: 0.8, jaw: 0.25, do: ['part', 'part'] },                                            // in the air, both hands out
   ask: { ...SEAT, pitch: -1.0, flex: 0.40, nk: -0.10, hd: -0.02, do: ['knee', 'ask'] },
   hug: { ...SEAT, pitch: -0.98, flex: 0.40, nk: 0.05, hd: 0.10, hr: 0.22, hx: 0.052, lid: 0.35, do: ['hug', 'hug'] },
   yawn: { ...SEAT, nk: -0.62, hd: -0.42, lid: 0.85, jaw: 0.85, lip: 0.7, brow: 0.4, do: ['knee', 'knee'] },

@@ -69,7 +69,7 @@
         "pattern": "batik"
       },
       "gauge": 1,
-      "shop": { "goods": ["air", "kelapa", "keripik"], "dear": 1.1, "zone": "beach", "bargains": true, "hello": "Cold water, coconut, banana crisps. And the shade of my hat, for free." },
+      "shop": { "goods": ["air", "kelapa", "keripik", "kacamata", "tabir"], "dear": 1.1, "zone": "beach", "bargains": true, "hello": "Cold water, coconut, banana crisps. And the shade of my hat, for free." },
       "fuel": { "reach": 16, "boat": false, "out": "Out of petrol: push it to Putu, her cousin leaves her bottles of petrol" },
       "ambient": ["Sarongs, cold water, smiles: all at the same price.", "Children run, parents look for me. It happens every day."],
       "talk": {

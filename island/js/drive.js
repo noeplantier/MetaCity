@@ -227,7 +227,7 @@ export class Drive {
     }
     dressTraffic(this.traffic);
     this.rolling = [];                                                // the traffic within reach, as boxes: nobody walks or drives through it
-    if (this.traffic && story.accident !== null) this.traffic.sense = new Priority(this.traffic, { at: () => story.s, folk: (x, z, r) => story.accident?.folk(x, z, r) || [], fleet: () => story.accident?.fleet() || [], open: (x, z) => story.accident?.open(x, z) ?? true });
+    if (this.traffic && story.accident !== null) this.traffic.sense = new Priority(this.traffic, { at: () => story.s, folk: (x, z, r) => story.accident?.folk(x, z, r) || [], fleet: () => story.accident?.fleet() || [], open: (x, z) => story.accident?.open(x, z) ?? true, siren: () => story.rescue?.sounding() || null });
     this.lots = this.traffic ? this.traffic.items.map((item, i) => ({ item, id: 't' + i })).filter(({ item }) => !item.cruise && !item.speed && PARKED[KINDS[item.kind]]) : [];
     this.roads = roads || pave(this.traffic);
     this.sacred = [...story.town.scene.sacred.map(({ x, z, hw, hd }) => [[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]]), ...(story.w.yards ? story.w.yards() : [])];
@@ -267,10 +267,10 @@ export class Drive {
   dump() {
     const at = {}, guests = {};
     for (const [id, { guest }] of this.fleet) if (guest) guests[id] = guest;
-    for (const [id, { m, home }] of this.fleet)
-      if (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id]) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
-    const on = this.riding && !this.moment?.off ? this.riding.id : null;
-    const hurt = this.scars(id => id);
+    for (const [id, { m, home, sale }] of this.fleet)
+      if (!sale && (m.x !== home[0] || m.z !== home[1] || m.fuel !== TYPES[m.type].tank || guests[id])) at[id] = [HUNDRED(m.x), HUNDRED(m.z), Math.round(m.h * 1000) / 1000, HUNDRED(m.fuel)];
+    const on = this.riding && !this.moment?.off && !this.riding.sale ? this.riding.id : null;            // one that is being sold for somebody is not kept (gigs.js)
+    const hurt = this.scars(id => id, [...this.fleet].filter(([, v]) => !v.sale));
     return on || hurt || Object.keys(at).length || this.paid.size ? { on, at, street: this.street, ...(hurt ? { hurt } : {}), ...(this.paid.size ? { paid: [...this.paid] } : {}), ...(Object.keys(guests).length ? { guests } : {}) } : null;
   }
 

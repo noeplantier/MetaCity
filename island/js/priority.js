@@ -35,12 +35,12 @@ export const first = (a, b) => (a.path.kind - b.path.kind || (b.kind === 6) - (a
 
 export class Priority {
   /// `world`: { at(): the visitor { x, z }, folk(x, z, r): people on foot [{ x, z }], fleet(): the story's vehicles as boxes,
-  /// open(x, z): whether wheels may go there }.
+  /// open(x, z): whether wheels may go there, siren(): an ambulance on its way { x, z, h } or null }.
   constructor(T, world) { this.T = T; this.world = world; this.turn = 0; this.cells = new Map(); this.wheels = NONE; this.afoot = NONE; this.all = []; this.from = [1e9, 1e9]; this.patience = PATIENCE; }
 
   /// Who is about, once a step. The list is made anew twice a second, the places every step.
   look(dt) {
-    const { T } = this, { x, z } = this.world.at(); this.turn++; this.x = x; this.z = z;
+    const { T } = this, { x, z } = this.world.at(); this.turn++; this.x = x; this.z = z; this.siren = this.world.siren?.() || null;
     if ((this.next = (this.next || 0) - dt) <= 0 || Math.abs(this.from[0] - x) + Math.abs(this.from[1] - z) > 10) {      // or the visitor is somewhere else all at once
       this.next = 0.5; this.from = [x, z]; const near = i => i.px !== undefined && !i.gone && Math.abs(i.px - x) < NEAR + 12 && Math.abs(i.pz - z) < NEAR + 12;
       const was = this.wheels; this.wheels = []; this.afoot = [];
@@ -115,6 +115,7 @@ export class Priority {
     const base = (item.off || 0) - (item.swerve || 0), v = item.speed, reach = v * v / (2 * BRAKE) + v * 0.5 + 3.2 + item.box.l, { time } = this.T;
     item.waits = v < 0.25 && item.block ? (item.waits || 0) + dt : v < 0.25 ? item.waits || 0 : 0;
     this.others(item);
+    if (this.siren && this.pulls(item, dt)) return;
     if (item.waits > this.patience && (item.block?.item?.cruise || item.waits > STUCK && !item.block?.you)) { item.through = time + THROUGH; item.waits = 0; if (!item.block?.item?.cruise) { item.room = Infinity; item.block = null; item.freed = time + THROUGH; } }
     if (item.freed > time) return;
     const goes = item.through > time; let found = this.way(item, base + (item.veer || 0), reach + item.box.l, goes);
@@ -128,6 +129,15 @@ export class Priority {
     }
     if (!found) { item.room = Infinity; item.pace = 0; item.block = null; return; }
     item.room = found.far - (found.b.r ? 1.1 : stands ? 1.8 : 0.7); item.pace = found.pace; item.block = found.b;
+  }
+
+  /// An ambulance comes from behind, or towards one: to the edge of the road, and there one stops until it is past.
+  pulls(item, dt) {
+    if (!item.cruise) return false; const m = this.siren, fx = Math.sin(m.h), fz = -Math.cos(m.h), rx = item.px - m.x, rz = item.pz - m.z, along = rx * fx + rz * fz, across = -rx * fz + rz * fx;
+    if (along < -4 || along > 38 || Math.abs(across) > 6 || Math.abs(item.hx * fx + item.hz * fz) < 0.6) return false;
+    const base = (item.off || 0) - (item.swerve || 0), room = WIDTH[item.path.kind] / 2 + 0.25 - item.box.w - Math.abs(base), to = Math.sign(base || 1) * Math.max(0, Math.min(1, room));
+    if (Math.abs(to) > 0.12 && item.veer !== to && !this.way(item, base + to, item.box.l + 5, true)) item.veer = to;
+    item.room = 0; item.pace = Math.max(Math.abs((item.veer || 0) - (item.swerve || 0)) > 0.15 && along > 9 ? 2.2 : 0, item.speed - 3.4 * dt); item.block = null; item.waits = 0; return true;
   }
 
   /// Whether what one is passing is still beside one, where one would come back to.

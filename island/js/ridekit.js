@@ -13,7 +13,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 export const span = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
 /// What a surface is made of: how the shader treats it, then its own colour (paint takes the vehicle's).
-export const KIND = { paint: 0, plastic: 1, rubber: 2, metal: 3, chrome: 4, glass: 5, lamp: 6, red: 7, amber: 8, vinyl: 9, plate: 10, cloth: 11, skin: 12, lacquer: 13 };
+export const KIND = { paint: 0, plastic: 1, rubber: 2, metal: 3, chrome: 4, glass: 5, lamp: 6, red: 7, amber: 8, vinyl: 9, plate: 10, cloth: 11, skin: 12, lacquer: 13, beacon: 14 };
 const of = (kind, r = 1, g = r, b = r) => ({ kind: KIND[kind], rgb: [r, g, b] });
 export const M = {
   paint: of('paint'), black: of('plastic', 0.13, 0.13, 0.14), grey: of('plastic', 0.27, 0.27, 0.29), dark: of('plastic', 0.07, 0.07, 0.075), tyre: of('rubber', 0.15, 0.15, 0.155),

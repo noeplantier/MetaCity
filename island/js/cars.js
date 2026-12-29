@@ -5,7 +5,7 @@
 // A body is its outline seen from the side, how wide it is at each point and how its edges are rounded; the lamps, the
 // windows, the doors and the wheel arches are then cut into it along lines of their own.
 
-import { Form, M, outline, curve, span, clamp, mix, smooth } from './ridekit.js';
+import { Form, KIND, M, outline, curve, span, clamp, mix, smooth } from './ridekit.js';
 import { plate } from './scooters.js';
 
 const TAU = Math.PI * 2, C = -0.2;                      // C: past the middle, for outlines drawn on one half and seen on both
@@ -71,6 +71,10 @@ export const CARS = {
     tails: [[0.56, 0.62], [0.56, 0.78], [0.67, 0.78], [0.67, 0.62]], tailx: -1.5, gate: [[C, 0.56], [C, 1.66], [0.6, 1.66], [0.62, 1.12], [0.62, 0.58]], plates: [0.56, 0.7],
   },
 };
+
+/// The van with a raised roof and no windows at the back, white, with its red line, a green cross and its name (livery()).
+const LIFT = (x, y) => (y > 1.42 ? y + 0.2 * smooth(1.3, 0.35, x) : y);
+CARS.ambulance = { ...CARS.van, side: CARS.van.side.map(([x, y, ...f]) => [x, LIFT(x, y), ...f]), panes: CARS.van.panes.slice(0, 2), back: [[C, 1.24], [C, 1.76], [0.56, 1.755], [0.6, 1.25]], white: true };
 
 export const carRig = s => ({ hubs: [...s.front, ...s.rear], stem: [s.front[0], s.half - 0.12, 0, 1] });
 /// The cabin as the glass shows it: half width, sill of the windows, roof, and the front seats; back wall, windscreen, rows of seats, how far apart.
@@ -283,6 +287,26 @@ function flatbed(o, s) {
   o.mirror(from);
 }
 
+const lacquer = (r, g, b) => ({ kind: KIND.lacquer, rgb: [r, g, b] }), WHITE = lacquer(0.92, 0.93, 0.92), RED = lacquer(0.7, 0.05, 0.06), GREEN = lacquer(0.03, 0.42, 0.24), BEACON = { kind: KIND.beacon, rgb: [0.95, 0.07, 0.05] };
+/// Letters five rows high and three wide, a number for each row.
+const LETTERS = { A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [7, 4, 4, 4, 7], E: [7, 4, 6, 4, 7], L: [4, 4, 4, 4, 7], M: [5, 7, 7, 5, 5], N: [6, 5, 5, 5, 5], U: [5, 5, 5, 5, 7] };
+/// An ambulance over a plain van: all white, a line down each side, a cross, what it is in letters, and two lamps on the roof.
+function livery(o, s, b) {
+  for (const t of o.t) if (t.m.kind === KIND.paint) t.m = WHITE;
+  for (const side of [1, -1]) {
+    const out = 0.007, spot = (x, y) => [x, y, side * (b.wide(x, y) + out), 0, 0.05, side * 0.998];
+    const patch = (x0, x1, y0, y1, m, nx = 1) => { for (let i = 0; i < nx; i++) { const a = mix(x0, x1, i / nx), c = mix(x0, x1, (i + 1) / nx); o.tri(spot(a, y0), spot(c, y0), spot(c, y1), m); o.tri(spot(a, y0), spot(c, y1), spot(a, y1), m); } };
+    patch(-1.98, 1.5, 0.93, 1.03, RED, o.n(22, 6)); patch(-1.98, 1.5, 0.875, 0.9, GREEN, o.n(22, 6));
+    patch(-1.36, -1.04, 1.5, 1.61, GREEN, 2); patch(-1.255, -1.145, 1.395, 1.715, GREEN);
+    if (o.q === 2) continue;
+    const word = 'AMBULANCE', wide = 1.34, cell = wide / (word.length * 4 - 1), from = -1.2 - side * wide / 2;
+    [...word].forEach((c, i) => LETTERS[c].forEach((row, r) => { for (let k = 0; k < 3; k++) { if (!(row & (4 >> k))) continue; let e = k; while (e < 2 && row & (4 >> (e + 1))) e++; const x0 = from + side * (i * 4 + k) * cell, x1 = from + side * (i * 4 + e + 1) * cell; patch(Math.min(x0, x1), Math.max(x0, x1), 1.3 - (r + 1) * 0.032, 1.3 - r * 0.032, RED); k = e; } }));
+  }
+  const [, y] = b.reach(0.72);
+  o.box(0.6, 0.84, y - 0.01, y + 0.035, -0.52, 0.52, M.dark);
+  for (const side of [1, -1]) o.lump([0.72, y + 0.085, side * 0.32], [0.1, 0.075, 0.17], BEACON, { square: 0.5, nu: 6, nv: 10 });
+}
+
 /// One car, whole. `q`: 0 at arm's length, 1 across the street, 2 far away. `sign`: the lit box of a taxi.
 export function makeCar(name, q = 0, sign = false) {
   const s = CARS[name], o = new Form(q), b = body(o, s), z = s.half - (q === 2 ? 0.088 : 0.118);
@@ -292,6 +316,7 @@ export function makeCar(name, q = 0, sign = false) {
   if (s.boxy && q < 2) {
     for (const d of [1, -1]) { const x = d > 0 ? b.front + 0.03 : b.tail - 0.02; o.rod([[x - d * 0.1, 0.52, -s.half - 0.02, 0.05, 0.03], [x + d * 0.02, 0.52, -s.half + 0.12, 0.065, 0.045], [x + d * 0.035, 0.52, 0, 0.07, 0.05], [x + d * 0.02, 0.52, s.half - 0.12, 0.065, 0.045], [x - d * 0.1, 0.52, s.half + 0.02, 0.05, 0.03]], M.black, { sides: 10, bend: 20 }); }
   }
+  if (s.white) livery(o, s, b);
   if (sign) { const [, y] = b.reach(0.15); o.lump([0.15, y + 0.075, 0], [0.07, 0.065, 0.2], M.lamp, { square: 0.45 }); o.box(0.09, 0.21, y, y + 0.02, -0.16, 0.16, M.dark); }
   return o;
 }

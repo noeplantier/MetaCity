@@ -15,6 +15,7 @@ const HEAVY = { person: 1, dog: 3, monkey: 4, cat: 8, chicken: 10 };            
 const YOU = 0.45, REACH = 40, CELL = 1.3, TALL = 1.25;   // the visitor gives less way; metres round them that this is worked out; and how far apart two must be in height to pass
 const EASE = 1.4, SIDLE = 0.45, MOST = 2.4;              // metres a second one comes back; how much one slides round; metres one may be off one's way
 const NOTICE = 1.3, HEAR = 0.35, REACT = 450, LEAP = 2.9, ROOM = 0.34;      // seconds before a vehicle is there that one sees it, or hears it with one's back to it; ms before one moves; metres a second aside; metres it is given
+const LYING = { lie: 1e9, sit: 1, rise: 1 };                // until somebody has seen to them (rescue.js)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /// Pushes apart those of `list` who stand in one another: { x, z, r, w: how easily moved, 0 not at all, y, go: is walking }.
@@ -148,7 +149,7 @@ export class Bodies {
     b.o.down = { since: st.now, level, long: level > 1 ? lasts(level) : 720, way: way.way, side: way.side, sx: px / l * far * 2.6, sz: pz / l * far * 2.6, left: SLIDE }; b.o.leap = null; b.w = 0; this.hits++;
     const p = st.stage?.company?.met?.get(b.id); if (p) p.stops = st.now + b.o.down.long; if (b.actor.npc?.life) b.actor.npc.life.hold = b.o.down.long / 1000;
     const words = HURT[level]; this.said = { b, text: words[this.count++ % words.length], from: st.now + (level > 1 ? 900 : 60), until: st.now + (level > 1 ? 5200 : 2600) };
-    st.sound?.play?.('thud', 0, level > 1 ? 1 : 0.5); if (level > 1) st.lives?.stir?.('crash', b.x, b.z);
+    st.sound?.play?.('thud', 0, level > 1 ? 1 : 0.5); if (level > 1) st.lives?.stir?.('crash', b.x, b.z); if (level > 2) st.rescue?.hit?.(b);
     st.uproar?.raise({ x: b.x, z: b.z, level: level + 1, why: 'hit', who: b.id });
     return { level, speed, nx: -hit.nx, nz: -hit.nz, down: level > 1, who: b, part: hit.t };
   }
@@ -158,8 +159,8 @@ export class Bodies {
     const { o } = b, d = o.down, t = this.story.now - d.since;
     if (d.left > 0) { const k = eases(d.left, dt); d.left -= dt; this.shove(b, d.sx * k, d.sz * k); }
     b.actor.x = b.x; b.actor.z = b.z;
-    if (t >= d.long) { o.down = null; return; }
-    const { p, pitch, roll } = d.level > 1 ? fallen(d, t) : stumble(d, t / d.long);
+    if (t >= d.long && !d.held) { o.down = null; return; }
+    const { p, pitch, roll } = d.level > 1 ? fallen(d, t, d.held ? LYING : undefined) : stumble(d, t / d.long);
     Object.assign(b.actor, { state: 'fall', clip: 'idle', fall: p, tilt: { pitch, roll, y: 1e-4 }, hold: null, gaze: null, at: null, load: null });
   }
 

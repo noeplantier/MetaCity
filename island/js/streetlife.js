@@ -12,6 +12,7 @@ import { chance } from './disorder.js';
 import { KINDS, WIDTH } from './traffic.js';
 import { WARDROBE } from './crowd.js';
 import { Tides } from './tides.js';
+import { gait } from './characters.js';
 
 /// What a town's file may say, and a town that says nothing.
 ///   dogs                  how many a kilometre of street
@@ -144,14 +145,14 @@ const DOES = {
 };
 const TRADES = {
   rider: { id: 'kurir', local: true, tone: { skin: 'medium', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: '#c98a2b', bottomKind: 'trousers', bottom: '#2f3844', accent: '#5b2a4e', gear: 'helmet', tall: 0.98 } },
-  minder: { id: 'jukir', local: true, tone: { skin: 'deep', hair: 'short', hairColor: '#2a211c', topKind: 'shirt', top: '#d8662c', bottomKind: 'trousers', bottom: '#3c3f44', accent: '#e8d44c', gear: 'cap', tall: 0.95, beard: 'stubble' } },
+  minder: { id: 'jukir', local: true, tone: { body: 'man', skin: 'deep', hair: 'short', hairColor: '#17100d', topKind: 'shirt', top: '#1d1d20', bottomKind: 'sarong', bottom: '#2a2a2e', pattern: 'poleng', accent: '#c8553d', saput: true, gear: 'udeng', trade: 'pecalang', tall: 1 } },
 };
 const PAIRS = new Set(['table', 'bench', 'chat', 'crowd']);
 /// What those who are at work say of it (souls.js: `what` they are to someone who does not know them, their job, what they do).
 const WORDS = {
   seller: [{ what: 'the person who minds the stall', job: 'street vendor', does: 'I’ve been at the stall since five. Coffee first, change after.', likes: ['cuisine'] }, { what: 'the person behind the counter', job: 'snack seller', does: 'Fritters in the morning, ice in the afternoon. In the evening the leftovers are for the neighbours.', likes: ['marche'] }, { what: 'the person serving here', job: 'street cook', does: 'Rice, sambal, egg. Three things, but the same every day, and that’s the job.', likes: ['cuisine'] }],
   rider: [{ what: 'the delivery driver', job: 'delivery driver', does: 'I’m waiting for an order. Four minutes, says the phone. It has said so for a quarter of an hour.', likes: ['scooter'] }, { what: 'the delivery driver', job: 'delivery driver', does: 'Two nasi campur for the same street, at two different gates. Nobody put a number up.', likes: ['scooter'] }],
-  minder: [{ what: 'the parking attendant', job: 'parking attendant', does: 'I line up the scooters. Ten come in, twenty go out, and everybody finds their own.', likes: ['scooter'] }, { what: 'the parking attendant', job: 'parking attendant', does: 'I turn all the handlebars the same way. Nobody notices, but without it everything falls over.', likes: ['village'] }],
+  minder: [{ what: 'the pecalang at the parking', job: 'pecalang', does: 'I mind the parking for the banjar. I line up the scooters. Ten come in, twenty go out, and everybody finds their own.', likes: ['scooter'] }, { what: 'the pecalang at the parking', job: 'pecalang', does: 'The banjar gave me this street and a whistle. I turn all the handlebars the same way. Nobody notices, but without it everything falls over.', likes: ['village'] }],
   site: [{ what: 'the person from the building site', job: 'mason', does: 'We’re putting up a wall. Sand, water, cement, and shade when it comes by.', likes: ['travail'] }, { what: 'the person from the building site', job: 'tiler', does: 'I lay, I tap, I check the level. The level is always right.', likes: ['travail'] }],
 };
 
@@ -200,6 +201,13 @@ export class Streetlife {
     if (p.act === 'talk') for (const o of this.people.values()) if (o !== p && o.post === p.post) { o.act = 'talk'; o.held = null; o.until = p.until; o.t0 = this.now; }
   }
 
+  /// On their way to somebody ({ who, near }) or back to their post ({ home }), round what stands between. False once there.
+  strides(p, dt, now) {
+    const { at, home, to } = p, goal = to.home ? home : to.who, dx = goal.x - at.x, dz = goal.z - at.z, d = Math.hypot(dx, dz); if (d <= to.near + (to.there ? 0.9 : 0)) { if (to.home) { at.x = home.x; at.z = home.z; p.to = null; } else to.there = true; p.until = 0; return false; }
+    to.there = false; const h = Math.atan2(dx, -dz), l = Math.min(1.45 * dt, d - to.near * 0.98), way = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].find(a => this.story.open(at.x + Math.sin(h + a) * (l + 0.12), at.z - Math.cos(h + a) * (l + 0.12))); if (way === undefined) { if (to.home) { at.x = home.x; at.z = home.z; p.to = null; } return false; }
+    at.x += Math.sin(h + way) * l; at.z -= Math.cos(h + way) * l; at.heading += clamp(wrap(h + way - at.heading), -6 * dt, 6 * dt); p.phase = (p.strode = (p.strode || 0) + l * gait('walk', p.npc.tone, 1.2).rate); p.pace = 1.2; p.state = 'walk'; p.seen = now; p.more = { hold: null, gaze: to.home ? null : goal, smile: 0.35 }; return true;
+  }
+
   /// Everyone at their post near the visitor, as crowd.js wants its passers. `most`: how many at once.
   step(dt, now, visitor, spoken = null, speaking = true, most = 14) {
     this.now = now / 1000;
@@ -213,6 +221,7 @@ export class Streetlife {
     this.traffic(dt, visitor, most);
     const out = [], you = { x: visitor[0], z: visitor[1] };
     for (const p of this.about) {
+      if (p.to && this.strides(p, dt, now)) { out.push(p); continue; }
       if (!(p.until > this.now)) this.choose(p);
       const s = this.now - p.t0, { home, at } = p, talked = p.key === spoken, more = p.more = { sits: home.seat ? { h: home.seat, f: 1 } : null, hold: null, gaze: null, smile: 0.35 };
       let state = p.act; p.phase = state === 'drink' ? s % 9 : s; more.hold = p.held;
@@ -220,7 +229,7 @@ export class Streetlife {
         const o = this.about.find(q => q !== p && q.post === p.post && q.act === 'talk'), turn = Math.floor((this.now + p.post.x) / 5.5) % p.post.people.length;
         if (!o) state = home.seat ? 'sit' : 'idle'; else { state = turn === p.i ? 'talk' : 'listen'; more.gaze = o.at; if (turn !== p.i && Math.floor(this.now / 5.5 + p.post.z) % 7 === 0) { state = 'laugh'; p.phase = (this.now + p.post.x) % 5.5; if (p.phase > 2.4) state = 'listen'; } }
       }
-      if (p.post.kind === 'minder' && this.wheels) { const w = this.wheels.find(v => Math.hypot(v.px - at.x, v.pz - at.z) < 13 && (at.x - v.px) * v.hx + (at.z - v.pz) * v.hz > -2); if (w) { state = 'signal'; more.hold = null; more.gaze = { x: w.px, z: w.pz }; p.phase = this.now; if (!(p.blown > this.now)) { p.blown = this.now + 14; if (Math.hypot(at.x - you.x, at.z - you.z) < 22) this.story.sound?.play?.('whistle'); } } }
+      if (p.post.kind === 'minder' && this.wheels) { const r = this.story.drive?.riding?.m, w = [...(r && Math.abs(r.v) > 0.8 ? [{ px: r.x, pz: r.z, hx: Math.sin(r.h), hz: -Math.cos(r.h) }] : []), ...this.wheels].find(v => Math.hypot(v.px - at.x, v.pz - at.z) < 13 && (at.x - v.px) * v.hx + (at.z - v.pz) * v.hz > -2); if (w) { state = 'signal'; more.hold = null; more.gaze = { x: w.px, z: w.pz }; p.phase = this.now; if (!(p.blown > this.now)) { p.blown = this.now + 14; if (Math.hypot(at.x - you.x, at.z - you.z) < 22) this.story.sound?.play?.('whistle'); } } }
       if (talked) { state = speaking ? 'talk' : 'listen'; more.hold = null; more.gaze = you; }
       else if (state === 'idle' && Math.hypot(at.x - you.x, at.z - you.z) < 5) more.gaze = you;
       if (home.seat && state === 'idle') state = 'sit';

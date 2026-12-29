@@ -90,6 +90,8 @@ const WHY = {
   arak: 'Easy now. You slept for hours. Unlabelled arak can contain methanol, and that can kill: never touch it again.',
   soif: 'Easy now. The sun is fierce and you had stopped drinking water. A sip every ten minutes, even when you’re not thirsty.',
   choc: 'Easy now. A knock like that needs care: rest, and look properly before you cross.',
+  zat: 'Easy now. You were found on the ground with your heart going like a drum. Whatever that was, nobody can tell you, and next time nobody may be passing. Water, sleep, and somebody to sit with you.',
+  soleil: 'Easy now. That is sunstroke: head pounding, skin on fire, no more sweat. Shade, water in small sips, a wet cloth on the neck. And a hat, please.',
   faible: 'Easy now. You were running on nerves, without food or sleep. A body has to be fed and put to bed.',
 };
 
@@ -108,7 +110,7 @@ export class Drunk {
 
   get s() { return this.story.s.drink; }
   get b() { return this.s.b; }
-  get view() { return eyes(this.b, this.calm); }
+  get view() { return Math.max(eyes(this.b, this.calm), this.story.states?.swim || 0); }
   get coarse() { const v = this.view; return v > 0.6 ? 0.72 : v > 0.15 ? 0.86 : 1; }     // in steps: each change makes new buffers
   get held() { return !!this.down || this.bent > this.story.now; }      // no walking for now
 
@@ -138,11 +140,15 @@ export class Drunk {
     if (st.drive && st.drive.temple(st.s.x, st.s.z) < 8) { st.toast('Not here: nobody drinks at a temple’s door.', 2600); return false; }
     if (!this.s.adult) { st.render(NOTE, this.notice(() => { this.sip(id, good, eco); return null; })); return false; }
     const before = this.b;
-    eco.put(id, -1);
-    drink(this.s, good.alcohol); st.body.feed(id, true);
-    st.act('drink', 'hold_bottle', { bag: true });
+    eco.put(id, -1); st.act('drink', 'hold_bottle', { bag: true });
+    this.taste(id, good, 1, before); return true;
+  }
+
+  /// What `share` of it does: all of a bottle, a third of a glass poured at a counter (bars.js).
+  taste(id, good, share = 1, before = this.b) {
+    const st = this.story; drink(this.s, good.alcohol * share); if (share >= 1 || this.dice() < share) st.body.feed(id, true);
     if (good.doubt && !this.s.ill && this.dice() < DOUBT) this.s.ill = 6;
-    if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'You’re loud, people turn round'))) st.toast(this.b >= WARN ? 'You’ve had too much to drink to drive. Water and a meal help.' : `${good.name}. One sip is enough to understand.`, 3200);
+    if (!(before < 60 && this.b >= 60 && st.bazaar.deed('drunk', '', 'You’re loud, people turn round'))) st.toast(this.b >= WARN ? 'You’ve had too much to drink to drive. Water and a meal help.' : `${good.name}. One sip is enough to understand.`, share < 1 ? 2200 : 3200);
     this.look();
     this.ui();
     st.bazaar.after();
@@ -257,10 +263,16 @@ export class Drunk {
 
   wake() {
     const st = this.story, t = st.now - this.fainted;
-    if (t > 1300) this.faded(true);
+    if (t > 1300) this.faded(true); st.rescue?.soon?.();
     if (t < 1900) return;
     this.fainted = 0;
-    this.down = null;
+    if (st.rescue?.finds?.(this.why)) { this.faded(false); return; }        // found where one fell, and looked after there (rescue.js)
+    this.taken(this.why);
+  }
+
+  /// Somewhere safe, some hours later, looked after.
+  taken(why) {
+    const st = this.story; this.down = null; this.why = why;
     const { x, z, yaw } = st.town.start, paid = st.bazaar.care(CARE);
     Object.assign(st.s, { x, z });
     st.heading = st.cam.yaw = yaw;

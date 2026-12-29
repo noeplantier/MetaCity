@@ -27,6 +27,10 @@ import { Folk } from './folk.js';
 import { Together } from './together.js';
 import { Accident } from './accident.js';
 import { Manners } from './manners.js';
+import { Rescue } from './rescue.js';
+import { Thieves } from './thieves.js';
+import { States, states } from './states.js';
+import { Minds } from './minds.js';
 import { Mingle } from './mingle.js';
 import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
@@ -55,6 +59,8 @@ import { Surfers } from './surfers.js';
 import { afoot, grade } from './slopes.js';
 import { Haptics } from './haptics.js';
 import { Pad } from './pad.js';
+
+const STEADY = { pace: 1, run: true };                   // how one walks when nothing is the matter
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -176,6 +182,7 @@ export class Story {
     this.watch = new Watch(this);                         // the five kulkul
     this.wardrobe = new Wardrobe(this);                   // who is played, and in what
     this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town));      // what people think of the visitor
+    this.inner = new Minds(this);                         // what goes on in their heads
     this.folk = new Folk(this);                           // everyone one talks with
     this.together = new Together(this);                   // what one does with them besides talking: a dance, a quarrel
     this.accident = new Accident(this);                   // what happens when something on wheels and they meet
@@ -185,6 +192,9 @@ export class Story {
     this.brush = new Brush(this);                         // the hand that goes along what one walks by
     this.obstacles.doors = this.doors = new Doors(this);  // gates, the doors of shops, whoever answers a knock
     this.handover = new Handover(this);                   // money, a bag, a hand
+    this.states = new States(this);                       // the sun, the heart, and what one should not have swallowed
+    this.thieves = new Thieves(this);                     // small hands that want what one has
+    this.rescue = new Rescue(this);                       // the ambulance, for whoever is hurt
     this.uproar = new Uproar(this);                       // and how long the street stays angry
     this.mingle = new Mingle(this);                       // what they have to say to each other
     this.feelings = new Feelings(this);                   // and what shows of it on a face
@@ -196,7 +206,7 @@ export class Story {
     this.thanked = new Set();                             // errands already thanked for
     this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
     this.body = new Wellbeing(this);                      // hunger, thirst, breath, sleep, and what training does
-    this.playerTone = { ...outfit(this.wardrobe.choice), shape: shapeOf(this.body.f, this.body.who) };
+    this.playerTone = this.attire(this.wardrobe.choice);
     this.makeStage();                                     // the town's 3D places
     this.sound = new Soundscape(this.town.ambiance.sound);
     this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
@@ -321,7 +331,7 @@ export class Story {
     if (from?.ride && this.drive.riding) { Object.assign(this.drive.riding.m, from.ride.m); this.drive.first = from.ride.first; }
     if (from) cam.yaw = from.yaw;
     if (!this.drive.riding) { this.drive.dash(); this.loosen(); }
-    this.bonds.moved(place(this.town)); this.folk.minds.clear(); this.folk.greeted.clear();
+    this.bonds.moved(place(this.town)); this.inner.reset(); this.thieves.reset(); this.rescue.reset(); this.states.reset(); this.folk.minds.clear(); this.folk.greeted.clear();
     this.bazaar.moved(); this.city.moved(); this.crew?.moved();
     this.atlas.moved(next.chart);
     this.sound.change(this.town.ambiance.sound);
@@ -467,7 +477,9 @@ export class Story {
       drink: sobriety(raw.drink),
       play: habits(raw.play),
       social: social(raw.social),
+      ...(raw.states ? { states: states(raw.states) } : {}),            // the sun, the heart (states.js)
       body: vitals(raw.body),                                          // health, hunger, thirst, training (vitals.js)
+      ...(raw.worn && typeof raw.worn === 'object' ? { worn: { glasses: raw.worn.glasses === true } } : {}),
       ...(raw.city ? { city: cityLife(raw.city) } : {}),               // a scooter of one's own, meals, rides, errands
       ...(raw.fleet && typeof raw.fleet === 'object' && !Array.isArray(raw.fleet) ? { fleet: raw.fleet } : {}),       // where the vehicles were left
     };
@@ -505,8 +517,8 @@ export class Story {
     this.drunk.reset();
     this.body.reset();
     this.play.reset();
-    this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
-    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town)); this.minds();
+    this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.thieves.reset(); this.rescue.reset(); this.states.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
+    this.bonds = new Bonds(this.s.social, () => this.now / 1000, place(this.town)); this.minds(); this.inner.reset();
     this.folk = Object.assign(new Folk(this), { engine: this.folk.engine, room: this.folk.room });
     this.thanked.clear();
     this.atlas.pin = null;
@@ -670,15 +682,15 @@ export class Story {
   step(dt, now) {
     this.dt = dt;
     this.now = now;
-    const padded = this.pad.step(dt), go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
+    this.inner.step(dt); const padded = this.pad.step(dt), go = this.intent(); this.engaged.step(now / 1000, { x: this.s.x, z: this.s.z, push: go.mag > 0.05, away: this.pickup.away(go) });
     this.pickup.step();
     const turned = this.turnCamera(dt), giddy = this.drunk.step(dt);
     const played = this.play.step(dt), driven = this.drive?.step(dt) ?? null, town = this.city.step(dt), taken = town === 'ride';
     const moved = driven !== null ? driven : taken || this.walk(dt);
     if (driven !== null || taken) { this.moving = false; this.speed = 0; this.roam.rest(); }
     const shaken = this.accident.step(dt);
-    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.together.step(dt); this.manners.step(dt);
-    const spent = this.body.step(dt);
+    const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.thieves.step(dt) | this.rescue.step(dt) | this.together.step(dt); this.manners.step(dt);
+    const spent = this.body.step(dt) | this.states.step(dt);
     this.bonds.pass(dt);
     this.sound.step(now);
     this.bazaar.step(dt);
@@ -709,7 +721,7 @@ export class Story {
 
   /// What one does to people does not stop with them: the street hears of it (uproar.js), and words of regret count.
   minds() {
-    this.bonds.told = (id, deed) => { if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
+    this.bonds.told = (id, deed) => { this.inner.told(id, deed); if (deed === 'charm' || deed === 'insist') this.states.fall(id, deed === 'charm'); if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
   }
 
   /// Whoever one speaks, dances or fights with: they stay where they are.
@@ -752,10 +764,10 @@ export class Story {
   stroll(dt) {
     const go = this.intent(), push = go.mag > 0.05, lead = this.pickup.lead();             // stepping up to something, one goes by oneself
     if (lead) Object.assign(go, lead);
-    const { pace: steady, run: able, off } = this.drunk.gait(), fit = this.body.gait(), pace = steady * fit.pace, run = able && fit.run;
+    const { pace: steady, run: able, off } = this.drunk.gait(), fit = this.body.gait(), odd = this.states?.gait() || STEADY, pace = steady * fit.pace * odd.pace, run = able && fit.run && odd.run;
     const held = this.caught || this.engaged.still && !lead, wants = go.mag > 0.05 && !held;
     if (held) { this.speed = 0; this.exit = null; }
-    if (wants) this.running = go.run && run && !this.city?.jobs.carrying;
+    if (wants) this.running = go.run && run && !this.city?.jobs.carrying && !this.city?.bars?.carrying;
     if (off && !lead) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
     const course = wants ? Math.atan2(go.dx, -go.dz) : lead?.course ?? this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));
@@ -988,10 +1000,19 @@ export class Story {
 
   /// Plays someone else, or the same in other clothes (cast.js): seen at once, kept for next time.
   setCast(choice) {
-    this.playerTone = { ...outfit(choice), shape: shapeOf(this.body.f, this.body.who) };
+    this.playerTone = this.attire(choice);
     this.crew?.setPlayer(this.playerTone);
     this.w.redraw();
   }
+  /// `choice` as it is worn today: this body, and what one has put on out of the bag.
+  attire(choice) { return { ...outfit(choice), shape: shapeOf(this.body.f, this.body.who), ...(this.wears('glasses') ? { glasses: 'dark' } : {}) }; }
+  /// Whether one has `what` on: put on, still in one's possession, and not in the hands of a monkey.
+  wears(what) { return !!this.s.worn?.[what] && this.thieves?.gone !== what && !!this.bazaar?.eco.hold({ glasses: 'kacamata' }[what]); }
+  wear(what) {
+    if (this.thieves.gone === what) { this.toast('A macaque is wearing them. Trade it something to eat', 2800); return; }
+    const on = !this.s.worn?.[what]; this.s.worn = { ...this.s.worn, [what]: on }; this.redress(); this.toast(on ? 'You put your sunglasses on: easier on the eyes' : 'You take your sunglasses off', 2200); this.bazaar.after();
+  }
+  redress() { this.setCast(this.wardrobe.choice); }
 
   /// The same person, a little stronger or rounder than yesterday.
   setShape(shape) {
@@ -1134,7 +1155,8 @@ export class Story {
   interactWith(n) {
     if (n.life?.carries && n.life.brings) { n.life.say('One second, my hands are full.', this.now); return; }       // they are bringing somebody their plate
     this.waveUntil = this.now + 1400;
-    const c = this.folk.scene(n), d = this.dialogue(n, c);
+    const c = this.folk.scene(n), shut = this.folk.shuts(n, c); if (shut) { this.render(n, shut); return; }
+    const d = this.dialogue(n, c);
     this.folk.meet(c);
     this.render(n, d);
   }
@@ -1148,7 +1170,7 @@ export class Story {
       return { text: o.ask, choices: [{ ...o.yes, advance: true }, { ...o.no }] };
     }
     if (done) this.thanked.add(done.id);
-    const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : c.known || c.heard ? this.folk.hello(c) : npc.talk.text;
+    const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : this.folk.kindness(npc, c)?.text || (c.known || c.heard ? this.folk.hello(c) : npc.talk.text);
     return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), this.folk.way(npc)] };
   }
 
@@ -1363,7 +1385,7 @@ export class Story {
       const to = this.talking?.x !== undefined ? this.talking : this.near; if (to && to.x !== undefined && !to.till) you.gaze = to;
     }
     const ride = this.drive?.rider(), town = !ride && this.city?.body(moving(mine));
-    if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt(); const held = this.play.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); const roams = this.roam.body(); if (roams) Object.assign(you, roams, roams.state ? { hold: null, gaze: null } : {}); }
+    if (ride) Object.assign(you, ride, { clip: ride.state }); else if (town) { Object.assign(you, town, { clip: town.state }); if (town.on || (town.sits || town.gear || town.seat) && !this.talking) you.gaze = null; } else { you.tilt = this.drunk.tilt() || this.states.tilt(); const held = this.play.body() || this.thieves.body(); if (held && !you.tilt?.y) Object.assign(you, moving(mine) ? {} : held); const roams = this.roam.body(); if (roams) Object.assign(you, roams, roams.state ? { hold: null, gaze: null } : {}); }
     const lies = ride ? null : this.drunk.lying() || this.accident.body(); if (lies) Object.assign(you, lies, { at: null, sits: null, seat: null, gear: null, more: null, on: null, gives: null });
     const does = ride || town || you.tilt?.y ? null : this.together.body(moving(mine)); if (does) Object.assign(you, does);
     const speaking = this.speaking;
@@ -1428,7 +1450,7 @@ export class Story {
     this.mingle.step(since, all); this.uproar.step(since, all); this.bodies.step(since, all, this.fauna.list); this.feelings.tell(all); this.handover.step(since, all); this.doors.step(since, all); this.brush.step(since, all);
     const wheels = this.stage.rides; wheels?.gather(this); if (wheels?.ready) wheels.list.push(...this.city.rides());
     this.crew.frame(this.now, wheels?.people.length ? all.concat(wheels.people) : all, this.pose.eye, [...beasts(this.fauna.items(), this.pose.eye, this.now, ground), ...plants(!this.yard || this.stage.wild ? [] : this.yard, this.pose.eye, ground)]);
-    const props = this.pickup.props();
+    const props = this.pickup.props(); props.push(...this.thieves.props());
     if (this.drive) props.push(...this.drive.props(this.pose.eye));
     if (this.promenade) props.push(...this.promenade.props(this.pose.eye));
     if (this.surfers) props.push(...this.surfers.props(this.pose.eye));

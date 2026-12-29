@@ -27,6 +27,7 @@ export const FOOD = {
   serundeng: { food: 56, water: 4, energy: 14, protein: 38 }, mie: { food: 50, water: 6, energy: 13, protein: 16 }, kentang: { food: 34, water: -2, energy: 10, protein: 5 }, gorengan: { food: 26, water: 1, energy: 14, protein: 4 }, roti: { food: 30, water: 0, energy: 15, protein: 7 }, jagung: { food: 22, water: 6, energy: 10, protein: 5 },
   americano: { food: 1, water: 18, energy: 20, protein: 0 }, cappuccino: { food: 6, water: 16, energy: 18, protein: 4 }, kopisusu: { food: 7, water: 24, energy: 20, protein: 3 },
   jeruk: { food: 5, water: 40, energy: 9, protein: 1 }, air: { food: 0, water: 55, energy: 4, protein: 0 }, kelapa: { food: 6, water: 52, energy: 10, protein: 1 }, kopi: { food: 1, water: 14, energy: 20, protein: 0 },
+  haribaik: { food: 4, water: 14, energy: 16, protein: 1 }, rosella: { food: 3, water: 44, energy: 8, protein: 0 },
 };
 /// Alcohol fills nobody: it dries, it tires, and it is fat in the end.
 const DRUNK = { food: 2, water: -7, energy: -6, protein: 0 };
@@ -110,7 +111,7 @@ export function eat(s, f, id, alcohol = false) {
   const over = Math.max(0, s.food + g.food - 100), was = { food: s.food, water: s.water, energy: s.energy };
   s.food = clamp(s.food + g.food); s.water = clamp(s.water + g.water); s.protein = clamp(s.protein + g.protein);
   s.energy = clamp(s.energy + Math.min(g.energy, Math.max(0, ceiling(s) - s.energy) + (g.energy < 0 ? g.energy : 0)));
-  if (id === 'kopi') s.tired = clamp(s.tired - 8);
+  if (id === 'kopi' || id === 'haribaik') s.tired = clamp(s.tired - 8);
   f.fat = clamp(f.fat + over * 0.008 + (alcohol ? 0.08 : 0), 3);
   return { food: s.food - was.food, water: s.water - was.water, energy: s.energy - was.energy, over };
 }

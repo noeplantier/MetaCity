@@ -127,11 +127,11 @@ export const MACAQUES = {
   name: 'macaque', shaders: [VS, FS], flat: [flatOf(SKIN), FLAT_FS], make: littered, tall: 0.25, reach: 1.1, locks: mobile => (mobile ? 4 : 6.5), hair: (away, mobile) => (away < (mobile ? 4.5 : 8) ? (mobile ? 6 : away < 3.5 ? 14 : 9) : 0),
   pose(a, dt, ground) {
     a.look ||= lookOf(a.seed ?? 0.37, a.build || 'betina'); a.body ||= new Body(a.look.seed);
-    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'sit', speed: a.going || 0, look: a.eyes || null, face: a.face, smack: a.smack, reach: a.touch || null, brisk: a.brisk || 0, moods: a.moods, tilt: a.tilt || 0, holds: a.held > 0 }, dt, ground);
+    a.body.pose({ x: a.x, z: a.z, heading: a.heading, size: a.look.size, posture: a.posture || 'sit', speed: a.going || 0, look: a.eyes || null, face: a.face, smack: a.smack, reach: a.touch || null, brisk: a.brisk || 0, moods: a.moods, tilt: a.tilt || 0, holds: a.held > 0 || !!a.treat, y: a.up || 0 }, dt, ground);
   },
   dress(gl, p, a, now) {
     const l = a.look, blink = (now / 1000 + l.seed * 9) % 3.7 < 0.12 ? 1 : 0, still = Math.sin(now / 900 + l.seed * 40);
-    gl.uniform3fv(p.at('uA'), l.a); gl.uniform3fv(p.at('uB'), l.b); gl.uniform3fv(p.at('uC'), l.c); gl.uniform3fv(p.at('uFace'), l.face); gl.uniform3fv(p.at('uFood'), a.posture === 'eat' && !a.going ? l.food : [-1, 0, 0]);
+    gl.uniform3fv(p.at('uA'), l.a); gl.uniform3fv(p.at('uB'), l.b); gl.uniform3fv(p.at('uC'), l.c); gl.uniform3fv(p.at('uFace'), l.face); gl.uniform3fv(p.at('uFood'), a.posture === 'eat' && !a.going && (!a.loot || a.loot === 'snack') ? l.food : [-1, 0, 0]);
     gl.uniform1f(p.at('uSeed'), l.seed); gl.uniform1f(p.at('uMuzzle'), MUZZLE[l.build]); gl.uniform1f(p.at('uLid'), Math.max(a.body.lid, blink)); gl.uniform1f(p.at('uFlush'), a.flush = (a.flush ?? 0.25) + ((a.face?.brow > 0.5 || a.moods?.anger > 0.4 ? 0.95 : a.moods?.fear > 0.4 ? 0.05 : 0.25) - (a.flush ?? 0.25)) * 0.06);
     gl.uniform2f(p.at('uGaze'), clamp((a.gaze || 0) * 0.5 + 0.10 * Math.round(still), -0.35, 0.35), a.posture === 'eat' || a.posture === 'pick' ? -0.22 : 0.02);
   },
@@ -141,7 +141,7 @@ export const MACAQUES = {
 export const PACE = { walk: 0.72, trot: 1.5, bound: 3.6 };
 /// What one left to itself does next: how likely, for how long (seconds).
 const IDLE = [['sit', 20, 5, 14], ['eat', 24, 9, 26], ['forage', 12, 5, 12], ['itch', 8, 2.2, 4.5], ['hunch', 9, 12, 30], ['yawn', 3, 1.9, 2.3], ['groom', 26], ['stroll', 14], ['chase', 7]];
-const BUSY = new Set(['flee', 'threat', 'slap', 'fear', 'retreat', 'hug', 'ask', 'come']);
+const BUSY = new Set(['flee', 'threat', 'slap', 'fear', 'retreat', 'hug', 'ask', 'come', 'stalk', 'snatch', 'keep', 'trade']);      // the last four: thieves.js
 const PATIENCE = 4, NOSY = 0.45;                          // seconds somebody keeps still before one comes to look; which of them do
 
 export class Troop {
@@ -172,6 +172,7 @@ export class Troop {
   go(a, to, pace, act, then = null) { a.goal = to; a.pace = pace; a.act = act; a.wait = 0; a.then = then; }
 
   next(a) {
+    if (a.plan) { const [act] = a.then || [a.plan]; a.then = null; return this.rest(a, act, 1e9); }            // it is up to something (thieves.js)
     if (a.act === 'ask' && !(a.held > 0)) a.mood.feel('sad', 0.6);                             // nobody took its hand
     if (a.then) { const [act, time, other] = a.then; a.then = null; if (act === 'hug') { if (this.hold(a, other, time)) return; return this.rest(a, 'fear', 1.5); } if (act !== 'groom') return this.rest(a, act, time); if (this.sitBy(a, other, time)) return; }
     this.part(a); if (a.mood.fear > 0.4) return this.rest(a, a.seed < 0.5 ? 'sit' : 'upright', this.between(2, 4));       // not yet
@@ -222,6 +223,7 @@ export class Troop {
 
   /// What it makes of the visitor and of what drives past, a few times a second.
   notice(a, near) {
+    if (a.plan) return;
     const s = this.story, you = s.s, ride = s.drive?.riding?.m, rush = ride ? Math.abs(ride.v) > 1.5 : !!s.running, dx = you.x - a.x, dz = you.z - a.z;
     const still = !s.moving && !rush && !ride; if (still && near < 5) a.used = (a.used || 0) + 0.22; else if (s.moving || rush) a.used = 0;
     if (a.act === 'ask' || a.act === 'come') { if (!still && near < 3 && !(a.held > 0)) { this.rest(a, 'fear', 1.2); a.mood.feel('fear', 0.5); } return; }
@@ -264,6 +266,7 @@ export class Troop {
     if (a.sense <= 0) { a.sense = 0.22; this.notice(a, near); }
     const s = this.story, dx = s.s.x - a.x, dz = s.s.z - a.z, sees = near < 7 && a.act !== 'hunch' && a.act !== 'groomed' && a.act !== 'pick';
     const off = wrap(Math.atan2(dx, -dz) - a.heading), look = sees && Math.abs(off) < 1.5 && (near < 3 || Math.sin(now / 1700 + a.seed * 20) > 0.1); a.eyes = look ? [clamp(-off, -1.1, 1.1), clamp(-0.55 / Math.max(near, 0.8), -0.5, 0)] : null; a.gaze = look ? clamp(-off, -1, 1) : 0;       // it looks up, into the face
+    if (a.averted) { a.eyes = [0.75 * Math.sign(off || 1), 0.12]; a.gaze = 0; }                 // anywhere but there
     if (a.goal) {
       const gx = a.goal[0] - a.x, gz = a.goal[1] - a.z, d = Math.hypot(gx, gz), way = Math.atan2(gx, -gz), turn = wrap(way - a.heading);
       a.heading += clamp(turn, -dt * 7, dt * 7); a.going += (a.pace * (Math.abs(turn) > 1.1 ? 0.25 : d < 0.4 ? clamp(d * 2.6, 0.3, 1) : 1) - a.going) * Math.min(1, dt * 7);
@@ -275,8 +278,8 @@ export class Troop {
       if (a.turnTo !== undefined) { const turn = wrap(a.turnTo - a.heading); a.heading += clamp(turn, -dt * 3.4, dt * 3.4); if (Math.abs(turn) < 0.03) a.turnTo = undefined; }
       if ((a.wait -= dt) <= 0) this.next(a);
     }
-    a.posture = a.goal ? 'walk' : { stroll: 'sit', chase: 'sit', flee: 'sit', groom: 'sit', retreat: 'sit', come: 'sit' }[a.act] || a.act;
-    if (a.act === 'pick' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - Math.sin(b.heading) * 0.13 * k - a.x, bz = b.z + Math.cos(b.heading) * 0.13 * k - a.z; a.touch = [(-c * bx - n * bz) / k, 0.225 * (b.look?.size || 1) / k + 0.03, clamp((n * bx - c * bz) / k - 0.075, 0.12, 0.30)]; } else if (a.act === 'hug' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - a.x, bz = b.z - a.z; a.touch = [(-c * bx - n * bz) / k, 0.27 * (b.look?.size || 1) / k, (n * bx - c * bz) / k]; a.eyes = null; } else a.touch = null;
+    a.posture = a.goal ? 'walk' : { stroll: 'sit', chase: 'sit', flee: 'sit', groom: 'sit', retreat: 'sit', come: 'sit', stalk: 'sit', keep: 'eat', trade: 'ask' }[a.act] || a.act;
+    if (a.act === 'pick' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - Math.sin(b.heading) * 0.13 * k - a.x, bz = b.z + Math.cos(b.heading) * 0.13 * k - a.z; a.touch = [(-c * bx - n * bz) / k, 0.225 * (b.look?.size || 1) / k + 0.03, clamp((n * bx - c * bz) / k - 0.075, 0.12, 0.30)]; } else if (a.act === 'hug' && a.with) { const b = a.with, c = Math.cos(a.heading), n = Math.sin(a.heading), k = a.look?.size || 1, bx = b.x - a.x, bz = b.z - a.z; a.touch = [(-c * bx - n * bz) / k, 0.27 * (b.look?.size || 1) / k, (n * bx - c * bz) / k]; a.eyes = null; } else if (!a.plan) a.touch = null;
     if (a.act === 'ask' && this.dice() < dt * 0.35) this.story.sound?.play?.('coo', 1.1 + 0.3 * a.seed, 0.8);
     a.smack = a.act === 'pick' && Math.sin(now / 1300 + a.seed * 30) > 0.72;
     a.face = a.act === 'sit' && look && near < 2.6 ? { brow: 0.75 } : null; a.brisk = a.act === 'fear' || a.act === 'threat' || a.act === 'slap' ? 9 : 0;

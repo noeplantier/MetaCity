@@ -246,6 +246,7 @@ export class Soundscape {
     if (name === 'iron') for (const [f, l] of [[523, 0.03], [1187, 0.018], [2210, 0.008]]) this.tone(f, 0.22, l, 'triangle', 0.8);
     if (name === 'breath') this.tone(190, 0.34, 0.006 + 0.012 * freq, 'triangle', 0.55);
     if (name === 'ring') for (const at of [0, 110]) setTimeout(() => this.ctx && this.tone(2794, 0.4, 0.018, 'sine'), at);         // a bicycle's bell
+    if (name === 'siren') { this.tone(freq ? 610 : 455, 0.62, 0.05 * level, 'triangle', freq ? 0.98 : 1.02); this.tone(freq ? 1220 : 910, 0.6, 0.012 * level, 'sine'); }          // two notes, one after the other
     if (name === 'horn') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(430, 0.12, 0.05, 'square'), at);
     if (name === 'bark') { this.tone(freq * 1.5, 0.15, 0.10 * level, 'sawtooth', 0.42); this.tone(freq * 0.8, 0.13, 0.09 * level, 'square', 0.5); }
     if (name === 'whine') { const f = 760 * (freq || 1); this.tone(f, 0.34, 0.020 * level, 'sine', 1.35); setTimeout(() => this.ctx && this.tone(f * 1.32, 0.42, 0.017 * level, 'sine', 0.62), 260); }
