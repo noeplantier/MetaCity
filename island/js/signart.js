@@ -59,12 +59,15 @@ export const FACES = {
   tebing: ['light', 'CASA TEBING', 'CLIFF CLUB|POOL · TABLES · SUNSET BELOW', '#f6f1e6', '#1f5c78', '#c8643c', 'wave'],
   sarang: ['tube', 'Sarang Social', 'COCKTAILS · BILLIARDS · DANCING AFTER DARK', '#12352c', '#ffcf5a', '#7dffc8', 'disc'],
   tepi: ['wood', 'Tepi', 'ROOMS · BREAKFAST · THE EDGE', '#3f6276', '#f4ecd8', '#e8c27a', 'wave'],
+  lot_kelapa: ['wood', 'Parkir Kelapa', 'SCOOTERS · CARS · DAY & NIGHT', '#2f5b3a', '#f6f1e2', '#ffd65a', 'coconut'], lot_tebing: ['print', 'Parkir Tebing', 'BUSES · CARS · SCOOTERS · THE TEMPLE ON FOOT', '#1c4fa0', '#ffffff', '#ffd21f', 'wave'],
+  lot_fajar: ['wood', 'Parkir Fajar', 'FIVE MINUTES FROM THE SUNRISE', '#b4562f', '#fff3d8', '#ffd98a', 'scooter'], lot_aman: ['light', 'Aman Parkir', 'IN · OUT|SAFE', '#ffd21f', '#17181b', '#17181b', 'key'],
+  lot_senja: ['slim', 'Valet Senja', 'VALET · leave the key, keep the number', '#141416', '#f3e3b4', '#d9b45a', 'key'],
   luna: ['tube', 'Cantina Luna', 'TACOS · MEZCAL & ARAK · DANCING', '#7a1748', '#ffd23f', '#ff7ab8', 'disc'],
 };
 /// The banks whose cash machines stand by the minimarkets, all made up, until data/clearances.json clears a real one: its name, its sign's two colours.
 export const BANKS = { biru: ['Bank Nusa Biru', '#0e3f86', '#f6b21b'], jingga: ['Bank Niaga Desa', '#0b6e78', '#f07b22'], kuning: ['Bank Mandala', '#12325e', '#ffc928'] };
 export const ROUNDS = ['cup', 'scissors', 'cross', 'washer', 'mic', 'ball', 'lotus', 'bowl', 'coconut', 'wave', 'key', 'bread', 'fish', 'card', 'cone', 'scooter'];
-export const SHEETS = ['menu_kopi', 'menu_warung', 'menu_resto', 'pijat', 'sewa', 'surf', 'yoga', 'happy', 'musik', 'jus', 'laundry', 'karaoke'];
+export const SHEETS = ['menu_kopi', 'menu_warung', 'menu_resto', 'pijat', 'sewa', 'surf', 'yoga', 'happy', 'musik', 'jus', 'laundry', 'karaoke', 'tarif', 'tarif_valet'];
 export const SHELVES = ['snack', 'minuman', 'kaleng', 'sabun', 'obat', 'buku', 'sepatu', 'kain', 'cat', 'botol', 'toples', 'roti'];
 export const CARDS = ['buka', 'wifi', 'qr', 'parkir', 'atm', 'atm_menu', 'lirik', 'panggung', 'skor', 'kapur', 'toilet', 'dorong', 'harga', 'rokok', 'peta', 'kasir'];
 
@@ -161,6 +164,7 @@ const ROUND_OF = { cup: ['#f3efe6', '#23201c'], scissors: ['#b3336b', '#fff'], c
 function round(g, w, h, name) { const [bg, ink] = ROUND_OF[name]; box(g, 0, 0, w, h, bg); g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.arc(w / 2, h / 2, w * 0.43, 0, Math.PI * 2); g.stroke(); icon(g, name, w / 2, h / 2, w * 0.56, ink, 1.7); worn(g, w, h, 0.5, 0.08); }
 
 const LISTS = {
+  tarif: ['#1c4fa0', '#ffffff', 'Parking', ['Scooter 2.000', 'Car 5.000', 'Minibus 10.000', 'First minute free', 'Lock your bars', 'Helmets: ask us'], null], tarif_valet: ['#141416', '#f3e3b4', 'Valet', ['Scooter 5.000', 'Car 20.000', 'Minibus 30.000', 'Keys at the desk', 'Until 2 AM'], null],
   menu_kopi: ['#f6f1e6', '#2a241d', 'kopi', ['Espresso 25', 'Long black 28', 'Flat white 35', 'Iced palm sugar 32', 'Banana bread 30', 'Avocado toast 65'], 'kopisusu'], menu_warung: ['#ffe9b0', '#7a1f16', 'Menu', ['Nasi campur 25', 'Nasi goreng 25', 'Mie goreng 25', 'Ayam betutu 45', 'Es jeruk 10', 'Es kelapa 20'], 'nasi'],
   menu_resto: ['#24211e', '#f0dcb4', 'Tonight', ['Snapper, wood fire 145', 'Prawns, garlic 130', 'Pork ribs 160', 'Jackfruit rendang 85', 'Arak sour 95', 'Coconut tart 55'], 'sate'], pijat: ['#e9e2cf', '#3c4a3a', 'Massage', ['Balinese, 60 min 150', 'Deep tissue 200', 'Foot reflexology 100', 'Back and neck 90', 'Hot stones 250', 'Four hands 320'], null],
   sewa: ['#0c7f8c', '#ffffff', 'For rent', ['1 day 80', '1 week 450', '1 month 1.300', 'Surf rack 15', '2 helmets free', 'Fuel: yours'], null], surf: ['#1b5f86', '#ffffff', 'Surf', ['Lesson, 2 h 350', 'Board, 2 h 60', 'Board, 1 day 120', 'Wax 40', 'Low tide: reef!', 'High tide: go'], null],

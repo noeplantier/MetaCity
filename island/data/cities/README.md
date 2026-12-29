@@ -201,6 +201,27 @@ comes in from the front, `w` towards the front, `y` up from the lowest floor; an
 
 `node --test tools/test_island.mjs` checks the plans, `node tools/story-clubs.mjs web/island` walks through them.
 
+## parkings.json (data/parkings.json, one for the whole island)
+
+The car parks, one a town, each under a sign of its own. `js/parkyard.js` builds them with the tools of `clubhouse.js`, on the land
+as it lies: nothing in them has a floor, and every height is counted from the ground under it. `js/lots.js` says which bays are
+taken, works the barriers and the tickets; `js/parking.js` has the attendant ask what the sign says. A plan has the fields of a
+club that make sense outdoors (`at`, `turn`, `half`, `door`, `front`, `walls`, `posts`, `roofs`, `things`, `rows`, `boards`,
+`palms`; `lamps` count from the ground), and:
+
+- `ground` `asphalt`, `paving`, `dirt` or `sand`; `paved` its outline; `drives` `[u, wide]`, the ways in over the verge, as long as the street is far.
+- `bays` rows `[kind, u, w, u, w, how many, which way the noses point]`, `kind` being `m` a scooter, `c` a car, `b` a van; the lines
+  round them are painted by themselves. `arrows` `[u, w, deg, size]` and `hatch` `[u, w, long, deep, bands]` are painted too.
+- `gates` `["in" | "out", u, w, deg, long]`: where an arm is hinged and which way it lies. Where there are gates one takes a ticket
+  and pays on the way out (the first minute is free, and without money somebody lifts the arm after seven seconds); where there are
+  none, the attendant (`minders` `[u, w, deg]`) comes and asks.
+- `rate` rupiah for a `scooter`, a `car`, a `minibus`: the same as on the board (`tarif` in `js/signart.js`; a test compares them).
+- `busy` `[from, to]`, the full hours: the bays fill by the player's own clock, and one in five always stays free. The cars are
+  parked ones of the town's traffic, moved there: their list keeps its length and its order, which saved games count on.
+
+Four stand where OpenStreetMap draws a car park; in Seminyak the map has none of that size, and the valet's is on free ground.
+`node tools/story-lots.mjs web/island` parks in each of them (`LOTS=Kuta` for one alone).
+
 ## boats.json
 
 `web/island/data/boats.json` has the harbours, the lines, their hours and their fares. All of it is made up, to be changed there:

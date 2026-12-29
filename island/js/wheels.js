@@ -49,6 +49,7 @@ export class Wheels {
     for (const b of drive.rolling) if (close(b)) out.push({ what: 'traffic', key: b, b });
     for (const v of drive.fleet.values()) if (v !== drive.riding && close(v.m)) out.push({ what: 'vehicle', key: v, b: drive.boxOf(v.m) });
     for (const lot of drive.lots) { const { item } = lot; if (!item.free && !drive.fleet.has(lot.id) && item.px !== undefined && Math.abs(item.px - x) < 8 && Math.abs(item.pz - z) < 8 && !item.box) out.push({ what: 'vehicle', key: lot, b: drive.boxOf(drive.lotMachine(lot)) }); }
+    out.push(...this.story.city?.lots?.boxes(x, z) || []);          // a barrier that is down (lots.js)
     return out;
   }
 

@@ -12,6 +12,9 @@ export const parkOf = raw => { const o = raw && typeof raw === 'object' ? raw : 
 export const FAIR = 5000, MOST = 10000, LASTS = 1800;           // rupiah: what it comes to for who asks nicely, the most; seconds a place stays paid
 const REACH = 17, LEAVES = 24, PATIENT = 40, SOON = 10;         // metres a pecalang minds, gone at; seconds they stand by, one may change one's mind in
 
+/// In a car park the price is the one on the sign, and nobody argues with a sign.
+const SIGNED = ['{x}, Kak, as the sign says. You’re between the lines: I noticed.', '{x}. It’s painted up there, so for once I don’t have to explain it.'], CROOKED = '{x}, as the sign says. And the lines are only a suggestion, I see.';
+export const straight = (lot, m) => { for (let i = 0; i < lot.bays.length; i += 5) { const [x, z, dx, dz] = lot.bays.slice(i, i + 4); if (Math.hypot(x - m.x, z - m.z) < 0.7 && Math.abs(Math.sin(m.h) * dx - Math.cos(m.h) * dz) > 0.96) return true; } return false; };
 const MINDED = new Set(['scooter', 'car', 'minibus']);
 /// Why ten: what they say, the answer that fits, and what they say to that.
 export const REASONS = {
@@ -50,8 +53,9 @@ export class Parking {
   /// One has just got off `v`: whoever minds the row sets off.
   parked(v) {
     const st = this.story, { m } = v; if (m.down || !MINDED.has(m.type) || st.roam?.swims) return false; const p = this.minder(m.x, m.z); if (!p) return false; const key = p.post.x + ':' + p.post.z;
+    const lot = p.post.lot && st.w.lots?.find(l => l.id === p.post.lot); if (lot?.gates.length) return false;          // there one pays at the barrier (lots.js)
     if (this.now) this.over(); if (this.paid.get(key) > this.clock) { this.last = p; this.says(AGAIN); return false; }
-    const t = terms({ car: m.type !== 'scooter', evening: st.sky === 'evening' || st.sky === 'golden', friend: (st.bonds?.regard?.(p.npc.id) || 0) > 30, ...this.s }, this.dice);
+    const t = lot ? { ask: (lot.rate || {})[m.type] || FAIR, why: 'sign', neat: straight(lot, m) } : terms({ car: m.type !== 'scooter', evening: st.sky === 'evening' || st.sky === 'golden', friend: (st.bonds?.regard?.(p.npc.id) || 0) > 30, ...this.s }, this.dice);
     this.back = null; this.now = { p, v, key, ...t, since: st.now, left: PATIENT, tries: 0, state: 'comes' }; p.to = { who: st.s, near: 1.3 }; this.says(one(CALLS, this.dice)); st.sound?.play?.('whistle'); return true;
   }
   /// Settled, one way or the other: they go back to their place, once the note has changed hands.
@@ -60,13 +64,13 @@ export class Parking {
   offer() { const n = this.now, { s } = this.story; if (!n || this.story.drive?.riding) return null; const d = Math.hypot(n.p.at.x - s.x, n.p.at.z - s.z); return d < 2.3 ? { id: 'park', d: 0.18 + d * 0.05, label: 'Talk to the pecalang' } : null; }
   begin() {
     const n = this.now, st = this.story; if (!n) return; st.heading = Math.atan2(n.p.at.x - st.s.x, -(n.p.at.z - st.s.z)); const r = REASONS[n.why], x = rp(n.ask);
-    this.tell(n.asked ? `${x}, Kak. I’m still here.` : r ? n.ask === MOST ? one(r.says, this.dice) : `${one(r.says, this.dice)} …Eight, because you smiled.` : (n.why === 'teman' ? FRIEND : one(SMALL, this.dice)).replace('{x}', x)); n.asked = true;
+    this.tell(n.asked ? `${x}, Kak. I’m still here.` : r ? n.ask === MOST ? one(r.says, this.dice) : `${one(r.says, this.dice)} …Eight, because you smiled.` : (n.why === 'sign' ? n.neat ? one(SIGNED, this.dice) : CROOKED : n.why === 'teman' ? FRIEND : one(SMALL, this.dice)).replace('{x}', x)); n.asked = true;
   }
   tell(text) {
     const n = this.now, st = this.story, r = REASONS[n.why], keep = go => () => { go(); return KEEP; }, wrong = Object.keys(REASONS).filter(k => k !== n.why && !REASONS[k].fair && (k !== 'mobil' || n.why === 'mobil'));
     n.order ||= r ? [n.why, ...wrong.slice(0, r.fair ? 0 : 2)].map(k => [this.dice(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k) : [];
     st.render({ till: true, name: 'The pecalang', role: 'Minds the parking' }, { clear: true, text, choices: [
-      ...(r?.fair ? [] : [{ label: `Here you are: ${rp(n.ask)}`, go: keep(() => this.pays(n.ask, n.ask >= MOST)) }]),
+      ...(r?.fair ? [] : [{ label: `Here you are: ${rp(n.ask)}`, go: keep(() => this.pays(n.ask, n.ask >= MOST && n.why !== 'sign')) }]),
       ...(n.tries < 2 ? n.order.map(k => ({ label: REASONS[k].fits, go: keep(() => this.argues(k)) })) : []),
       { label: 'I’ll pay on my way out', go: keep(() => { st.close(); this.says(LATER); this.waits(); }) },
       { label: 'I’m not paying for that', go: keep(() => { st.close(); this.says(REFUSED); this.leaves(-3); }) }] });
@@ -80,7 +84,7 @@ export class Parking {
     const st = this.story, n = this.now, talked = !!words && !REASONS[n.why].fair; if (!this.eco.pay(sum, 'The pecalang', 'vehicle', 'Parking')) { st.close(); this.city.stores.short(sum); return false; }
     this.paid.set(n.key, this.clock + LASTS); st.close(); st.handover?.begin(n.p, { gives: 'hold_note' }); st.bazaar.after(); this.says(words || one(DONE, this.dice)); let by = [];
     if (easy) { this.s.easy = digit(this.s.easy + 1); by = st.gain?.({ pawongan: -2 }) || []; st.toast(['Word gets round: this one pays whatever is asked', ...by].join(' · '), 3600); }
-    else if (talked || n.why === 'lupa') { if (n.why === 'lupa') this.s.owed = 0; by = st.gain?.({ pawongan: 1 }) || []; st.bonds?.touch(n.p.npc.id, talked ? 'charm' : 'sorry'); st.toast([talked ? 'Five thousand, and a grin' : 'Nothing owed any more', ...by].join(' · '), 3000); } else st.bonds?.touch(n.p.npc.id, 'buy');
+    else if (talked || n.why === 'lupa') { if (n.why === 'lupa') this.s.owed = 0; by = st.gain?.({ pawongan: 1 }) || []; st.bonds?.touch(n.p.npc.id, talked ? 'charm' : 'sorry'); st.toast([talked ? 'Five thousand, and a grin' : 'Nothing owed any more', ...by].join(' · '), 3000); } else st.bonds?.touch(n.p.npc.id, n.neat ? 'charm' : 'buy');
     this.over(3600); st.save?.(); return true;
   }
   /// Back to their place: it can still be paid there.

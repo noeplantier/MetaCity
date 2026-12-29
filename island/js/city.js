@@ -20,7 +20,7 @@ import { Gym } from './gym.js';
 import { Haunts } from './haunts.js';
 import { Bars } from './bars.js';
 import { Gigs, gigsOf } from './gigs.js';
-import { Parking, parkOf } from './parking.js';
+import { Parking, parkOf } from './parking.js'; import { Lots } from './lots.js';
 import { HOME, Quarters } from './quarters.js';
 
 const $ = id => document.getElementById(id), count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
@@ -43,7 +43,7 @@ export class City {
     this.haunts = new Haunts(this);
     this.bars = new Bars(this);
     this.gigs = new Gigs(this);
-    this.parking = new Parking(this);
+    this.parking = new Parking(this); this.lots = new Lots(this.story);
     this.hail = new Hail(this);
     this.boats = new Boats(this);
     this.jobs = new Jobs(this);
@@ -62,7 +62,7 @@ export class City {
   }
 
   /// On another ground: its shops, tables, gym and streets.
-  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.boats.moved(); this.moments.moved(); this.gym.now = null; this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.story.doors?.reset(); this.gym.hall = this.story.town.gym; }
+  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.boats.moved(); this.moments.moved(); this.gym.now = null; this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.story.doors?.reset(); this.gym.hall = this.story.town.gym; }
 
   get s() { return (this.story.s.city ||= cityLife()); }
   /// Whether the town lives: its people are in their places, where they have any, and its streets are known.
@@ -87,7 +87,7 @@ export class City {
   }
 
   pin(x, z, title) { this.story.atlas.pin = { x, z, title }; this.story.w.redraw(); }
-  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.jobs.now = null; this.story.drive?.own(null); }
+  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.jobs.now = null; this.story.drive?.own(null); }
 
   // ------------------------------------------------------------------------------ what story.js asks
 
@@ -100,7 +100,7 @@ export class City {
   /// True while it needs frames; 'ride' when it moves the player.
   step(dt) {
     if (!this.live) return null;
-    const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = this.moments.step(dt), pours = this.bars.step(dt), earns = this.gigs.step(dt), minded = this.parking.step(dt);
+    const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = this.moments.step(dt), pours = this.bars.step(dt), earns = this.gigs.step(dt), minded = this.parking.step(dt), barred = this.lots.step(dt);
     if (this.jobs.now && this.jobs.carrying && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); } else if (this.hail.trip && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); if (this.drawer.page?.id === 'phone') this.drawer.draw(); }
     if (!this.hail.trip && !this.jobs.now && (!$('story-trip').hidden || this.boats.ticket || this.boats.held) && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); }
     if (this.jobs.now && $('story-trip').hidden) this.strip();
@@ -141,7 +141,7 @@ export class City {
   }
 
   props() {
-    const st = this.story, out = this.live ? [...this.table.props(), ...this.boats.props(), ...this.haunts.props(), ...st.doors.props(st.pose.eye), ...(st.rescue?.props() || [])] : [], on = st.drive?.riding?.m, land = on && (on.look || on.type === 'bike') && !on.half;
+    const st = this.story, out = this.live ? [...this.table.props(), ...this.boats.props(), ...this.haunts.props(), ...st.doors.props(st.pose.eye), ...this.lots.props(st.pose.eye), ...(st.rescue?.props() || [])] : [], on = st.drive?.riding?.m, land = on && (on.look || on.type === 'bike') && !on.half;
     if (this.jobs.carrying && land) { const b = 0.72, up = 0.92, side = Math.sin(on.roll) * up; out.push({ name: 'parcel', x: on.x - Math.sin(on.h) * b + Math.cos(on.h) * side, z: on.z + Math.cos(on.h) * b + Math.sin(on.h) * side, y: st.w.ground(on.x, on.z) + on.y + Math.cos(on.roll) * up, yaw: on.h, roll: on.roll }); }
     return out;
   }
@@ -153,7 +153,7 @@ export class City {
     return !this.held && [...this.hail.all().map(v => v.m), ...(this.story.rescue?.all() || [])].some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5 && off(m, x, z) < room && off(m, x, z) < off(m, fromX, fromZ));
   }
 
-  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...(this.story.rescue?.voices() || []), ...this.bars.voices(), this.parking.voice(), this.story.doors.voice()].filter(Boolean) : []; }
+  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...(this.story.rescue?.voices() || []), ...this.bars.voices(), this.parking.voice(), this.lots.voice(), this.story.doors.voice()].filter(Boolean) : []; }
 
   // ------------------------------------------------------------------------------ the way there
 
