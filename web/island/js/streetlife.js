@@ -98,8 +98,9 @@ export function places(rules, kit, rows, wares, ways) {
 
 /// Who comes to the places of the evening: a floor full of people before whoever plays, friends on the sofas of the karaoke,
 /// two or three round a billiard table. `hours`: from when to when, by the player's own clock.
-export function guests({ at: [cx, cz, ux, uz, hl, hw], kind, plays }, say = LIVING) {
+export function guests({ at: [cx, cz, ux, uz, hl, hw], kind, plays, club }, say = LIVING) {
   const at = (u, v) => [cx + ux * u - uz * v, cz + uz * u + ux * v], inward = Math.atan2(uz, ux), out = [], one = (u, v, h, more) => { const [x, z] = at(u, v); return { x, z, h, ...more }; }, own = i => chance(cx + i * 3.7, cz - i * 1.9, 143);
+  if (club) return out;                                                      // its plan says who is there
   if (kind === 'club' && plays?.[0]) {
     const [, px, pz] = plays[0], floor = []; for (let i = 0; i < 60 && floor.length < 9; i++) { const u = -hl * 0.36 + own(i) * hl * 1.18, v = -hw + 2.1 + own(i + 70) * (2 * hw - 3.1), p = one(u, v, inward + (own(i + 140) - 0.5) * 2.2, { act: 'party' }); if (Math.hypot(p.x - px, p.z - pz) > 0.95 && floor.every(q => Math.hypot(q.x - p.x, q.z - p.z) > 0.92)) floor.push(p); }
     for (const p of floor) out.push({ kind: 'party', x: p.x, z: p.z, people: [p], hours: [20, 4] });
@@ -116,14 +117,14 @@ export const during = ([from, to], h) => (from <= to ? h >= from && h < to : h >
 /// The shops one may walk into (shops.js: shopHouse), as posts: who keeps each, and who sits at its tables.
 export function keepers(rooms, rules) {
   const say = { ...LIVING, ...rules }, posts = [];
-  for (const { at: [cx, cz], kind, word, keeper, seats } of rooms) {
-    if (keeper && chance(cx, cz, 140) < say.sellers) posts.push({ kind: 'keeper', trade: TRADE[word] || TRADE[kind] || TRADE.ruko, x: keeper[0], z: keeper[1], people: [{ x: keeper[0], z: keeper[1], h: keeper[2] }] });
+  for (const { at: [cx, cz], kind, word, keeper, seats, club } of rooms) {
+    if (keeper && (club || chance(cx, cz, 140) < say.sellers)) posts.push({ kind: 'keeper', trade: TRADE[word] || TRADE[kind] || TRADE.ruko, x: keeper[0], z: keeper[1], people: [{ x: keeper[0], z: keeper[1], h: keeper[2] }] });
     for (let i = 0; i + 1 < seats.length; i += 2) {
       const people = [0, 1].filter(k => chance(...seats[i + k], 141) < say.stools).map(k => ({ x: seats[i + k][0], z: seats[i + k][1], h: seats[i + k][2], seat: STOOL }));
       if (people.length) posts.push({ kind: 'table', x: seats[i][0], z: seats[i][1], people });
     }
   }
-  for (const room of rooms) posts.push(...guests(room, say));
+  for (const room of rooms) posts.push(...guests(room, say), ...(room.folk || []).map(p => (p.trade ? { ...p, trade: TRADE[p.trade] || TRADE.club } : p)));      // those of a club: its own plan says (clubhouse.js)
   return posts;
 }
 
@@ -139,6 +140,7 @@ const DOES = {
   minder: [[5, 'idle'], [2, 'phone', 'hold_phone'], [1, 'drink', 'hold_bottle']],
   chat: [[7, 'talk'], [1, 'phone', 'hold_phone']],
   party: [[14, 'dance'], [2, 'cheer'], [2, 'drink', 'hold_glass'], [1, 'photo', 'hold_phone']],
+  dj: [[9, 'dance'], [3, 'browse'], [1, 'cheer']],
   crowd: [[6, 'talk'], [3, 'drink', 'hold_glass'], [2, 'clap'], [1, 'phone', 'hold_phone']],
   dig: [[6, 'dig', 'hold_spade'], [1, 'idle'], [1, 'drink', 'hold_bottle']],
   lay: [[5, 'crouch'], [2, 'squat'], [1, 'idle']],
@@ -166,6 +168,13 @@ const TRADE = {
   spa: [{ what: 'the person from the spa', job: 'massage', does: 'Shoulders are where people keep their work. I ask them to leave it at the door, with the shoes.', likes: ['travail'] }, { what: 'the person from the spa', job: 'massage', does: 'Coconut oil, an hour, no telephone. The telephone is the difficult part.', likes: ['travail'] }],
   karaoke: [{ what: 'the person at the desk', job: 'karaoke', does: 'Everybody says they don’t sing. Then I can’t get the microphone back.', likes: ['musique'] }, { what: 'the person at the desk', job: 'karaoke', does: 'We have four thousand songs. People ask for the same nine.', likes: ['musique'] }],
   biliar: [{ what: 'the person who keeps the tables', job: 'billiard hall', does: 'I brush the cloth every evening. By midnight I know who is in love: they stop looking at the balls.', likes: ['village'] }, { what: 'the person who keeps the tables', job: 'billiard hall', does: 'The table on the left runs a little to the wall. The regulars know. You didn’t hear it from me.', likes: ['village'] }],
+  layar: [{ what: 'the person behind the bar', job: 'bar', does: 'The counter was a fishing boat. It went out for thirty years; now the sea comes to it.', likes: ['musique'] }, { what: 'the person behind the bar', job: 'bar', does: 'At half past five nobody orders. They all turn to the water, and I look at their backs.', likes: ['village'] }],
+  ombak: [{ what: 'the person behind the bar', job: 'bar', does: 'Fourteen metres of bar and I walk all of it, forty times a day. That’s my beach.', likes: ['musique'] }, { what: 'the person behind the bar', job: 'bar', does: 'Water first, then the other thing. In this sun I don’t argue about it.', likes: ['village'] }],
+  luna: [{ what: 'the person behind the bar', job: 'bar', does: 'Lime, salt, and my grandmother’s sambal in the salsa. Nobody has complained in Spanish yet.', likes: ['cuisine'] }, { what: 'the person behind the bar', job: 'bar', does: 'We painted it ourselves. The pink was a mistake. Then everybody took its picture.', likes: ['musique'] }],
+  host_layar: [{ what: 'the host at the gate', job: 'host', does: 'Welcome to Layar! Beds by the pool are first come, first served. The stairs over there go up to the lookout.', likes: ['village'] }, { what: 'the host at the gate', job: 'host', does: 'Every board you see washed up or came off a boat. Mind the splinters, and enjoy the sunset.', likes: ['travail'] }],
+  host_ombak: [{ what: 'the host at the entrance', job: 'host', does: 'Welcome to Ombak! Two pools, one beach. The music starts softly at four and forgets itself by six.', likes: ['musique'] }, { what: 'the host at the entrance', job: 'host', does: 'Straight up the steps for the bar, down again for the water. If you get lost, follow the towels.', likes: ['village'] }],
+  host_luna: [{ what: 'the host at the door', job: 'host', does: 'Good evening, come in! Tables to the right, dancing to the left, trouble nowhere, please.', likes: ['musique'] }, { what: 'the host at the door', job: 'host', does: 'The fountain is not for feet. I say it every night, and every night somebody has feet.', likes: ['village'] }],
+  dj: [{ what: 'the person at the decks', job: 'DJ', does: 'Slow until the sun touches the water. After that it’s out of my hands.', likes: ['musique'] }, { what: 'the person at the decks', job: 'DJ', does: 'I take requests. I also forget them.', likes: ['musique'] }],
   club: [{ what: 'the person behind the bar', job: 'bar', does: 'Before ten it’s a room with lights. After ten it’s the only place in the street.', likes: ['musique'] }, { what: 'the person behind the bar', job: 'bar', does: 'I pour water for anyone who asks, and for a few who don’t.', likes: ['musique'] }],
   LAUNDRY: [{ what: 'the person from the laundry', job: 'laundry', does: 'We weigh it by the kilo and give it back the next day. The single socks wait in the box.', likes: ['travail'] }],
   BENGKEL: [{ what: 'the person from the garage', job: 'repairs', does: 'Tyres, brakes, chains. The salt from the sea keeps me in work all year.', likes: ['scooter'] }],
@@ -223,7 +232,7 @@ export class Streetlife {
     for (const p of this.about) {
       if (p.to && this.strides(p, dt, now)) { out.push(p); continue; }
       if (!(p.until > this.now)) this.choose(p);
-      const s = this.now - p.t0, { home, at } = p, talked = p.key === spoken, more = p.more = { sits: home.seat ? { h: home.seat, f: 1 } : null, hold: null, gaze: null, smile: 0.35 };
+      const s = this.now - p.t0, { home, at } = p, talked = p.key === spoken, more = p.more = { ...(home.y && { y: home.y }), sits: home.seat ? { h: home.seat, f: 1 } : null, hold: null, gaze: null, smile: 0.35 };
       let state = p.act; p.phase = state === 'drink' ? s % 9 : s; more.hold = p.held;
       if (state === 'talk') {
         const o = this.about.find(q => q !== p && q.post === p.post && q.act === 'talk'), turn = Math.floor((this.now + p.post.x) / 5.5) % p.post.people.length;

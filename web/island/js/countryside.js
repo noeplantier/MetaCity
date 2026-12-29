@@ -1,6 +1,7 @@
 // Island Story: the island between the towns. A town is written down (data/cities/); open country is made up from what the
 // island's own map says of the place one is at (land.js): its name, its temples, markets and beaches, what lies on the
 // horizon, how busy its roads are. What comes out has the shape of a town (cities.js), so that the one engine plays it.
+import { among, hosting } from './clubs.js';
 import { assemble } from './cities.js';
 import { WIDTH } from './traffic.js';
 
@@ -77,7 +78,7 @@ export function edgeOf({ x, z, dx, dz, kind }, { coords, starts }) {
 }
 
 /// The country round the middle of the ground `g` (land.js, ground), once the worker has made it.
-export function countryside(land, g, geo) {
+export function countryside(land, g, geo, clubs = []) {
   const u = [g.ox + g.cx / g.kx, g.oy - g.cz / g.kz], near = land.near(u, 3), beside = near && near.d < 5000 ? near.name : land.regency(u) || 'Bali';
   const area = { minX: g.cx - 700, maxX: g.cx + 700, minZ: g.cz - 700, maxZ: g.cz + 700 }, inside = ([x, z]) => Math.abs(x - g.cx) < 690 && Math.abs(z - g.cz) < 690;
   const way = byRoad(geo.lanes, g.cx, g.cz), road = way?.d < 600 ? way : { x: g.cx, z: g.cz, dx: 0, dz: -1 }, by = way && road === way ? edgeOf(way, geo.pick) : road, houses = geo.pick.heights.length, busy = Math.min(1, houses / 9000), eye = Math.max(2, land.height(u));
@@ -92,5 +93,5 @@ export function countryside(land, g, geo) {
     moments: { every: [120, 260], kinds: { reunion: 4, dispute: 2.4, party: 2.4, dancers: 0.4, nomads: 0, creators: 0.3, leavers: 0, brawl: 0 } },
   };
   const sayings = { where: { text: 'What are you looking for? The temple, the market, the road?', suggest: ['Where is the temple?', 'Where is the market?'] }, price: 'Ask at the warung, by the road.', hungry: ['There’s always a warung by the road. Follow the smell of grilled chicken.'], eaten: 'Not yet? Stop at the next warung.', advice: { day: ['Take the small roads. You go slower, you see more.'], golden: ['Go and see the rice fields now, while the light is low.'], evening: ['Go home by the main road, it’s lit.'], dawn: ['Look up at the volcano: at daybreak it has no clouds.'] } };
-  return assemble({ city, places: { places, errands: [], vehicles: {} }, people: { neighbours: [], regulars: [], extras: [], experts: {}, sayings }, scene: { clearings: [], sets: [], spots: [] }, quests: [] });
+  return assemble(hosting({ city, places: { places, errands: [], vehicles: {} }, people: { neighbours: [], regulars: [], extras: [], experts: {}, sayings }, scene: { clearings: [], sets: [], spots: [] }, quests: [] }, among(clubs, area)));
 }

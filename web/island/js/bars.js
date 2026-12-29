@@ -73,7 +73,7 @@ export class Bars {
   }
   /// How far one is from being served, 0 before the counter.
   off(c) { const { x, z } = this.story.s; return Math.min(Math.hypot(c.x - x, c.z - z), Math.max(0, Math.hypot(c.kx - x, c.kz - z) - c.deep + 0.1)); }
-  name(room) { return FACES[room.word]?.[1] || 'The place'; }
+  name(room) { return room.name || FACES[room.word]?.[1] || 'The place'; }
   /// What `id` costs here and now.
   ask(room, id) { const style = styleOf(room), { gauges } = this.story.s; return asked(GOODS[id].base, { dear: CARDS[style].dear * (this.happy(room) && GOODS[id].kind === 'alcohol' ? HAPPY : 1), zone: 'warung', gauge: gauges?.[1] ?? 50 }); }
   happy(room) { return styleOf(room) !== 'local' && this.story.sky === 'golden'; }

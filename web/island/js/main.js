@@ -3,6 +3,7 @@
 import { Renderer, perspective, lookAt, multiply, frustum } from './renderer.js';
 import { getLookProfile } from './look.js';
 import { loadCity, LANDS } from './cities.js';
+import { among, hosting, settled } from './clubs.js';
 import { Land } from './land.js';
 import { countryside, OPEN } from './countryside.js';
 import { Journey } from './journey.js';
@@ -79,7 +80,7 @@ const townsman = shaper(), countryman = shaper();
 const making = new Making();   // the worker that finishes a ground (making.js)
 hire();                        // and those that dress people (tailor.js)
 const listed = fetchChecked('data/index.json').then(r => r.json()), told = path => fetchChecked(path).then(r => r.json()).catch(() => null);
-const clearances = told('data/clearances.json'), boats = told('data/boats.json');       // without the first no real brand, without the second no boat sails
+const clearances = told('data/clearances.json'), boats = told('data/boats.json'), clubsOf = told('data/clubs.json');       // without the first no real brand, without the second no boat sails
 listed.catch(() => {});
 const things = import('./models.js'); things.catch(() => {});
 const been = new Set();        // the files of the places one went to: the service worker keeps them too (sw.js)
@@ -114,9 +115,10 @@ const breath = () => new Promise(resolve => (document.hidden ? setTimeout(resolv
 
 /// The open country round `u`, a point of the island (land.js, units), in the coordinates of `frame`: all of it, made aside.
 async function country(city, u, frame, rest) {
-  const land = await theIsland(), ground = await land.ground(u, frame), look = getLookProfile(city.id, null);
+  const land = await theIsland(), ground = await land.ground(u, frame), look = getLookProfile(city.id, null), clubs = settled(await clubsOf, land, frame, await clearances);
+  ground.clubs = among(clubs, { minX: ground.cx, maxX: ground.cx, minZ: ground.cz, maxZ: ground.cz }, ground.near);
   const geo = await build(null, city.id, [], look, true, ground); await rest();
-  const its = countryside(land, ground, geo); await rest();
+  const its = countryside(land, ground, geo, clubs); await rest();
   return raise({ city, district: { id: OPEN, name: its.name, mood: 'beachResort' }, meta: { pois: [] }, look, geo, town: its, frame, land: ground }, rest);
 }
 /// Where one left the game: the town, or the country and the point of it.
@@ -135,17 +137,19 @@ const shown = () => new Promise(resolve => setTimeout(resolve, 30));
 /// find oneself in the middle of it, and not come in by the road.
 async function village(city, district, rest, tell = () => {}, arriving = true) {
   const bare = district.ground === null, files = bare ? [] : [`data/${district.ground || district.id}.bin`, `data/${district.ground || district.id}.json`];       // bare: all its houses and streets are the island's
+  const meta_ = bare ? { pois: [] } : fetchChecked(files[1]).then(r => r.json()), frameOf = async anchor => { const land = await theIsland(); return land.frame(land.at(...anchor), anchor[0]); }; let clubs = [];
   const [buffer, meta, its, land] = await Promise.all([
     bare ? null : fetchChecked(files[0]).then(r => r.arrayBuffer()),
-    bare ? { pois: [] } : fetchChecked(files[1]).then(r => r.json()),
-    loadCity(district.id, path => fetchChecked(path).then(r => r.json())),
+    meta_,
+    loadCity(district.id, path => fetchChecked(path).then(r => r.json()), async parts => { clubs = settled(await clubsOf, await theIsland(), await frameOf((await meta_).anchor || parts.city.anchor), await clearances); return hosting(parts, among(clubs, parts.city.area)); }),
     theIsland(),
   ]);
   tell(0.4);
   if (arriving) welcome(its, store.get, TIER.name === 'mobile', !story);        // whom one will see first, and what
   things.then(({ Stage }) => Stage.ahead(renderer, its.scene)).catch(() => {});
   const anchor = meta.anchor || its.anchor, frame = land.frame(land.at(...anchor), anchor[0]), look = getLookProfile(city.id, district.id), round = { ...await land.around(frame, its.area), ...(bare ? { level: true, laid: its.laid } : { town: buffer.slice(0) }) }, { ox, oy, kx, kz, tiles, area } = round;
-  const plan = { plan: its.plan, keep: reserved(its), fronts: FRONTS, area: its.area, land: its.land, levels: its.scene.levels, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
+  const own = among(clubs, its.area); round.clubs = among(clubs, its.area, round.near).filter(c => !own.includes(c)); if (bare) round.clubs = own;
+  const plan = { plan: its.plan, keep: reserved(its), fronts: FRONTS, area: its.area, land: its.land, levels: its.scene.levels, clubs: own, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
   if (its.coast?.line) its.coast = { ...its.coast, line: lengthen(its.coast.line, round.coast, frame.to, round.cz - round.hd - round.far - 200, round.cz + round.hd + round.far + 200) };       // its measured shore, and that of the country on both sides
   const [geo, country] = bare ? [await build(null, city.id, [], look, plan, round), null] : await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
   if (bare) { const { minX, maxX, minZ, maxZ } = its.area; geo.sunlit = { ...geo.bounds, minX: minX - 350, maxX: maxX + 350, minZ: minZ - 350, maxZ: maxZ + 350 }; }

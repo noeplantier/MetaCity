@@ -251,7 +251,7 @@ export class Story {
       this.reach = reachOf(town.area, w.bounds);          // how far one may go: all the ground that is drawn, not only the town's own part
       this.inland = w.shore?.inland || new Inland(this.reach, w.water, w.traffic?.paths, WIDTH);
     }, () => {
-      this.obstacles = new Obstacles(w, (x, z) => town.scene.clearings.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r));
+      this.obstacles = new Obstacles(w, (x, z) => town.scene.clearings.some(([cx, cz, r, solid]) => !solid && Math.hypot(x - cx, z - cz) < r));
       this.obstacles.doors = this.doors;
       town.scene.solids.forEach(o => this.obstacles.put({ ux: 1, uz: 0, y: w.ground(o.x, o.z), top: 1.2, ...o }));
     }, () => {

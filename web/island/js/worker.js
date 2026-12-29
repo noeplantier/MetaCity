@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'korea.js');
+importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'clubhouse.js', 'korea.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -2982,6 +2982,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (walk && land?.town?.terrain) edged(land.town, land.area);
   const district = land ? country(land) : parse(buffer), rock = walk && district.terrain && !land?.town ? edged(district, land ? land.level ? land.area : [land.cx - 500, land.cz - 500, land.cx + 500, land.cz + 500] : walk.area ? [walk.area.minX, walk.area.minZ, walk.area.maxX, walk.area.maxZ] : [-400, -400, 400, 400], walk.levels) : null;
   if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
+  const clubs = (land ? land.clubs : walk?.clubs) || []; if (clubs.length) clubGround(district, clubs);      // the great places of the story (clubhouse.js)
   const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it
   if (over) { district.roads = district.roads.flatMap(r => ashore(r.points, over).map(points => ({ ...r, points }))); district.buildings = district.buildings.filter(b => b.landmark || !b.rings[0]?.length || !hanging(b.rings[0], over)); district.buildings.forEach((b, i) => { b.index = i; }); }
   const town = walk && walk.plan?.length ? walk : null; if (town) rankStreets(district.roads, town.plan);
@@ -3020,7 +3021,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (city === BALI && walk) { largeHouses(all, district.greens); for (const b of all) if (b.grand) bounds.maxH = Math.max(bounds.maxH, b.h + b.base); }
   if (land) Object.assign(bounds, { minX: land.box[0], maxX: land.box[2], minZ: land.box[1], maxZ: land.box[3], maxH: Math.max(bounds.maxH, 12) });
   const close = land ? all.filter(b => !b.far) : all, lines = land ? district.roads.filter(r => r.points.some(([x, z], i) => { const [a, c] = r.points[Math.max(0, i - 1)]; return Math.min(x, a) < land.close[2] && Math.max(x, a) > land.close[0] && Math.min(z, c) < land.close[3] && Math.max(z, c) > land.close[1]; })) : district.roads;       // where one may get to: what is worth its details
-  const rooms = [], yards = [], hung = town ? hangings() : null;                                        // the ground before the shops, down to the street
+  const rooms = [], ramps = [], yards = [], hung = town || clubs.length ? hangings() : null;                                        // the ground before the shops, down to the street
   if (town) { const first = all.length; yards.push(...shopRows({ ...town, roads: district.roads, buildings: all, water: district.water, greens: district.greens }).yards); all.slice(first).forEach(survey); if (ground) { all.slice(first).forEach(level); all.slice(0, first).forEach(level); for (const y of yards) {          // each forecourt from its floor down to the street
     const s = y.shop, at = (u, v) => ground(y.x + u * y.hl * y.ux - v * y.hw * y.uz, y.z + u * y.hl * y.uz + v * y.hw * y.ux); if (s?.base !== undefined) s.apron = y.tops = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => (v < 0 ? Math.max(s.base + 0.12, at(u, v) + 0.03) : at(u, v) + 0.12)); if (s) s.reach = y.hl;
   } } }
@@ -3043,7 +3044,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   const detailAt = (x, z) => fineCell(x, bounds.minX, bounds.maxX) + fine * fineCell(z, bounds.minZ, bounds.maxZ);
   const shopParts = new Map(), shopPart = (x, z) => { const k = Math.floor(x / 90) * 10007 + Math.floor(z / 90); return shopParts.get(k) || shopParts.set(k, new Mesh()).get(k); };
   const front = city === BALI ? baliFronts(lines) : null;
-  const props = city === BALI ? islandProps(ground) : null, stock = town ? islandProps(ground) : null;       // stock: what the shops are filled with (stock.js)
+  const props = city === BALI ? islandProps(ground) : null, stock = hung ? islandProps(ground) : null;       // stock: what the shops are filled with (stock.js)
   const kit = makeKit();
   // Keep the original budget (the eligible buildings among the first 1600 in the
   // OSM file), but spread those candidates over the whole district.
@@ -3089,6 +3090,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
       if (GREEN_KIND[g.kind] === kind && g.ring.length >= 3 && (!land || DRAWN.has(g.kind))) flat.polygon(g.ring, kind);
     }
   }
+  for (const c of clubs) for (const [kind, rings] of [[G.PEDESTRIAN, c.paved], [G.BEACH, c.sand]]) for (const r of rings || []) flat.polygon(r.map(p => c.place.at(...p)), kind);
   for (const s of district.streams || []) flat.ribbon(s.points, s.half * 2, G.WATER);
   const decks = walk ? district.greens.filter(g => g.kind === 9 && g.ring.length > 2) : [], paved = decks.length ? points => offDecks(points, decks) : points => [points];      // a jetty is its own floor: no paving on its boards
   for (const r of district.roads) if (r.kind === 0) for (const p of paved(r.points)) flat.ribbon(p, ROAD_WIDTH[0], G.FOOTWAY);
@@ -3101,7 +3103,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   const scramble = city === 'tokyo' && pois.find(p => /scramble crossing/i.test(p.name));
   const junctions = city === BALI ? [] : paintCrossings(flat, district.roads, scramble && [scramble.x, scramble.z]);
 
-  const standing = all.filter(b => b.ring), room = roads => { const free = occupancy(standing, [...roads, ...(district.streams || []), ...(land?.town?.roads || [])], [...district.water, ...(land?.town?.water || [])]), s = land?.sheet; return yards.length ? clearOf(free, yards) : s ? (x, z, margin) => !(x > s[0] && x < s[2] && z > s[1] && z < s[3]) && free(x, z, margin) : free; };
+  const standing = all.filter(b => b.ring), room = roads => { const all_ = occupancy(standing, [...roads, ...(district.streams || []), ...(land?.town?.roads || [])], [...district.water, ...(land?.town?.water || [])]), free = clubs.length ? clubFree(all_, clubs.map(c => c.place)) : all_, s = land?.sheet; return yards.length ? clearOf(free, yards) : s ? (x, z, margin) => !(x > s[0] && x < s[2] && z > s[1] && z < s[3]) && free(x, z, margin) : free; };
   const open = room(district.roads);
   const spans = walk ? [] : null, raised = bridges(tiles, tileAt, district.bridges, city, open, ground, district.roads, spans);
   const free = raised.length ? room([...district.roads, ...raised]) : open;
@@ -3113,6 +3115,8 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     ? baliPools({ tiles, tileAt, buildings: land ? standing.filter(b => !b.far) : standing, free: own, ground, props, posts, pools }) : free;
   const sheer = over;                                                                       // nothing is planted on the edge of a cliff but what holds on there (rockOf)
   const trees = plant(city, standing, district.roads, district.greens, sheer ? Object.assign((x, z, m) => !sheer(x, z) && clear(x, z, m), { edge: clear }) : clear, ground, district.land, walk && (land ? land.dry : walk.land === 'scrub'), rock?.rim);
+  const own_ = []; for (const c of clubs) { const made = clubHouse(c, { mesh: tiles[tileAt(c.x, c.z)], fine: shopPart(c.x, c.z), stock, hung, pools, trees: own_, posts, ground }); rooms.push(...made.rooms); ramps.push(...made.ramps); }
+  const grove = own_.length ? new Float32Array([...trees, ...own_]) : trees;
   furnishKit(kit, lines, free, ground, look);
   furnish(details, detailAt, lines, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props, posts });
   const kerbMeshes = new Map();
@@ -3194,6 +3198,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   return {
     chunks: chunks.map(packed),
     details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
+    ...(clubs.length && { rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
     ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw, tops }) => [x, z, ux, uz, hl, hw, ...(tops || [])]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
@@ -3202,7 +3207,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     ...(rock && { rock, closer: closer(district.terrain) }),
     water: { points: new Float32Array(waterPoints), rings: new Uint32Array(waterRings), bodies: new Uint32Array(waterBodies),
              quays: district.shores.length > 0 },
-    trees,
+    trees: grove,
     props: props ? props.pack() : {},
     posts: new Float32Array(posts || []),
     pools: new Float32Array(pools || []),

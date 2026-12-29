@@ -100,8 +100,8 @@ export function closeTo({ lanes, pick }, area, room = 260) {
 
 /// In a town with a plan of its streets: pavements along the busy ones (pavement.js), and what stands on them or before a
 /// shop put at their height.
-function pave(geo, { plan }, box, land, ways) {
-  const laid = geo.pavements = new Pavements({ map: ways, box, lanes: geo.lanes, plan, indoors: geo.indoors, yards: geo.yards, rooms: geo.rooms, walls: geo.props?.wall || [] }).over(land);
+function pave(geo, { plan = [] }, box, land, ways) {
+  const laid = geo.pavements = new Pavements({ map: ways, box, lanes: geo.lanes, plan, indoors: geo.indoors, yards: [...(geo.yards || []), ...(geo.ramps || [])], rooms: geo.rooms, walls: geo.props?.wall || [] }).over(land);
   geo.details.push(...laid.meshes(land).map(mesh => ({ ...mesh, flat: true })));
   for (const lists of [geo.props, geo.wares, geo.kit]) lift(lists, laid, land);
   geo.wares = { ...geo.wares, ...geo.stock };
@@ -119,7 +119,7 @@ export function finish(geo, what, round = null) {
   geo.lanes = near.lanes; geo.pick = near.pick;
   const { ways: laid } = tidy(geo, land, area, what), ways = roadMap(laid, box, MAP);
   geo.lanes = near.whole(geo.lanes); geo.pick = pick;
-  if (geo.yards) pave(geo, what, box, land, ways);
+  if (geo.yards || geo.rooms?.length) pave(geo, what, box, land, ways);      // a club out in the country has floors too
   const traffic = trafficOf(geo, what.traffic, heightOf(geo));
   if (geo.park) geo.park(traffic.items, KINDS);
   geo.parked = traffic.items.flatMap((item, i) => (item.spot ? [[i, item.spot]] : item.gone ? [[i, null]] : []));
