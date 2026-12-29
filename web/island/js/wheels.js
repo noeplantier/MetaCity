@@ -99,7 +99,7 @@ export function glide(m, x, z, h, env) {
   if (free) { m.x = x; m.z = z; m.h = h; }
   if (hard > 0.6) m.hit = hard;
   const { nx, nz, o } = worst;
-  if (hard > 0.5 && (!m.struck || hard > m.struck.hard)) m.struck = { hard, v, at: [x - nx * 0.5, z - nz * 0.5], vx: s0 * v, vz: c0 * v, it: { nx, nz, vx: o.b?.v ? o.b.hx * o.b.v : 0, vz: o.b?.v ? o.b.hz * o.b.v : 0, kilos: worst.what === 'traffic' || worst.what === 'vehicle' ? o.b.m || MASS.car : MASS.wall, item: o.b?.item, b: o.b } };
+  if (hard > 0.5 && (!m.struck || hard > m.struck.hard)) m.struck = { hard, v, at: [x - nx * 0.5, z - nz * 0.5], vx: s0 * v, vz: c0 * v, it: { nx, nz, vx: o.b?.v ? o.b.hx * o.b.v : 0, vz: o.b?.v ? o.b.hz * o.b.v : 0, kilos: ['traffic', 'vehicle', 'barrier'].includes(worst.what) ? o.b.m || MASS.car : MASS.wall, item: o.b?.item, b: o.b } };
   m.knock = Math.max(m.knock || 0, m.hit);
   if (Math.abs(along) > 0.8 || !free) {                    // straight into it: a fifth of the speed comes back, and the throttle is cut for a moment so that nothing shivers
     m.v = hard > 1.2 ? -v * 0.2 : 0; m.stun = Math.max(m.stun, hard > 1.2 ? 0.25 : 0.12); return;

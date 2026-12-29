@@ -43,6 +43,7 @@ export function within(ring, x, z) { let on = false; for (let i = 0, j = ring.le
 
 // ------------------------------------------------------------------------------------------------ the barriers and the tickets
 
+const ARM = 60;               // kilos an arm counts for in a shock: it gives, and stops one without throwing anybody off at the pace of a car park
 const NEAR = 6.5, OPEN = 1.42, FREE = 60, WAITS = 7;            // metres at which a barrier sees one coming; how far its arm lifts; seconds within which one owes nothing; and after which somebody lifts it by hand
 export const RATES = { scooter: 2000, car: 5000, minibus: 10000 };
 const FEES = new Set(Object.keys(RATES));
@@ -59,7 +60,7 @@ export class Lots {
   due(t, type, clock) { return !t || clock - t.since < FREE ? 0 : (t.rate || RATES)[type] || 0; }
   /// The arm as a box a vehicle runs into, while it is down (wheels.js).
   boxes(x, z) {
-    const out = []; for (const l of this.list) for (const g of l.gates) { if (Math.hypot(g.x - x, g.z - z) > g.long + 4 || this.arm(g).up > 0.8) continue; out.push({ what: 'barrier', b: { x: g.x + g.ux * g.long / 2, z: g.z + g.uz * g.long / 2, hx: g.ux, hz: g.uz, l: g.long / 2, w: 0.06, v: 0, m: 1e6 } }); }
+    const out = []; for (const l of this.list) for (const g of l.gates) { if (Math.hypot(g.x - x, g.z - z) > g.long + 4 || this.arm(g).up > 0.8) continue; out.push({ what: 'barrier', b: { x: g.x + g.ux * g.long / 2, z: g.z + g.uz * g.long / 2, hx: g.ux, hz: g.uz, l: g.long / 2, w: 0.06, v: 0, m: ARM } }); }
     return out;
   }
   say(text, g) { this.said = { text, x: g.x, z: g.z, until: this.story.now + 1800 + text.length * 44 }; }
