@@ -119,7 +119,7 @@ test('files.json has the print of every file as it is now, and index.html the mo
   for (const name of ['data/Canggu.bin', 'data/Canggu.json']) assert.ok(later.includes(name), name);
   assert.ok(![...list, ...later].some(name => ['sw.js', 'files.json'].includes(name)), 'neither the list nor who reads it is kept');
   const modules = [...read('index.html').matchAll(/modulepreload" href="js\/([\w-]+\.js)"/g)].map(m => m[1]);
-  assert.ok(modules.length > 100 && modules.includes('story.js') && new Set(modules).size === modules.length && !modules.includes('main.js'));
+  assert.ok(modules.length > 100 && modules.includes('story.js') && new Set(modules).size === modules.length && modules[0] === 'main.js');
 });
 
 test('every model is on the offline list', () => {
@@ -4096,14 +4096,16 @@ test('a pecalang walks up when one pulls in, and is talked down to five by the r
   for (const [more, comes] of [[{ type: 'bike' }, false], [{ type: 'kayak' }, false], [{ down: true }, false], [{ x: 40 }, false], [{ type: 'car' }, true]]) { q = place(0.99, more); q.pull(); assert.equal(!!q.P.now, comes, JSON.stringify(more)); } q = place(); q.st.cash = 500; q.pull(); q.step(5); q.P.begin(); q.says('Here you are: Rp 10.000'); assert.equal(q.st.short, 10000); assert.ok(q.P.now);
 });
 
-test('a file of which nothing comes is asked for again, one that comes slowly is left alone, and no network is said at once', async () => {
+test('a file of which nothing comes is asked for again, one refused is too, one that comes slowly is left alone', async () => {
   const { surely } = await import('../web/island/js/steady.js'), quick = [40, 60, 80]; let asked = 0;
   const silent = (url, { signal }) => new Promise((_, no) => { asked++; signal.addEventListener('abort', () => no(signal.reason)); });
   const dribble = n => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { await new Promise(r => setTimeout(r, 25)); c.enqueue(new Uint8Array([i])); } c.close(); } }), { headers: { 'content-type': 'text/x' } });
   const late = await surely('a', { patience: quick, get: (u, i) => (asked < 1 ? silent(u, i) : (asked++, Promise.resolve(dribble(2)))) }); assert.equal(asked, 2); assert.deepEqual([...new Uint8Array(await late.arrayBuffer())], [0, 1]); assert.equal(late.headers.get('content-type'), 'text/x');
   asked = 0; const slow = await surely('b', { patience: quick, get: async () => { asked++; return dribble(6); } }); assert.equal(asked, 1); assert.equal((await slow.arrayBuffer()).byteLength, 6);
   asked = 0; await assert.rejects(surely('c', { patience: quick, get: silent }), /nothing came of c/); assert.equal(asked, 3);
-  asked = 0; await assert.rejects(surely('d', { patience: quick, get: async () => { asked++; throw new TypeError('no network'); } }), /no network/); assert.equal(asked, 1);
+  asked = 0; await assert.rejects(surely('d', { patience: quick, pauses: [5, 5], get: async () => { asked++; throw new TypeError('no network'); } }), /no network/); assert.equal(asked, 3);
+  asked = 0; const back = await surely('e', { patience: quick, pauses: [5, 5], get: async () => { asked++; if (asked === 1) throw new TypeError('dropped'); if (asked === 2) return new Response('', { status: 503 }); return dribble(2); } }); assert.equal(asked, 3); assert.equal((await back.arrayBuffer()).byteLength, 2, 'dropped, refused, then there');
+  asked = 0; assert.equal((await surely('f', { patience: quick, pauses: [5, 5], get: async () => { asked++; return new Response('', { status: 404 }); } })).status, 404); assert.equal(asked, 1, 'what is not there is not asked for again');
   assert.equal((await surely('e', { patience: quick, get: async () => new Response('x', { status: 404 }) })).status, 404);
 });
 

@@ -21,6 +21,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="app.css">
   <!-- modules: written by tools/island_files.mjs -->
+  <link rel="modulepreload" href="js/main.js">
   <link rel="modulepreload" href="js/renderer.js">
   <link rel="modulepreload" href="js/look.js">
   <link rel="modulepreload" href="js/cities.js">
@@ -393,6 +394,18 @@
     <div class="track"><div id="loader-bar"></div></div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module">
+    // A network that drops one script of the hundred and seventy leaves a page where nothing runs: they are asked for again,
+    // three times (what has come is not fetched twice), then the page is opened anew, once.
+    const REFUSED = /module/i, says = document.getElementById('loader-text');
+    const begin = again => import('./js/main.js').then(() => { try { sessionStorage.removeItem('mc-story-refused'); } catch { /* private browsing */ } }, async error => {
+      if (!(error instanceof TypeError && REFUSED.test(error.message))) throw error;
+      if (again < 3) { await new Promise(go => setTimeout(go, 400 * 2 ** again)); return begin(again + 1); }
+      let once = false; try { once = !sessionStorage.getItem('mc-story-refused'); sessionStorage.setItem('mc-story-refused', '1'); } catch { /* the same */ }
+      if (once) return location.reload();
+      says.textContent = 'The game could not be loaded. Check the connection and open the page again.'; throw error;
+    });
+    begin(0);
+  </script>
 </body>
 </html>

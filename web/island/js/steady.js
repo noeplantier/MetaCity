@@ -5,19 +5,22 @@
 
 /// How long the first, the second and the third may take to be ready, milliseconds: each has longer, for a slow network.
 export const PATIENCE = [12000, 25000, 60000], PAUSE = 500;
+/// A request that is refused or dropped at once, as a busy network does with one in a hundred, is made again after these pauses.
+export const REFUSED = [400, 1600];
 
 /// `fetch`, asked again when nothing more comes. `patience`: how long each try may go without a single byte, milliseconds,
-/// so that a slow file that keeps coming is left alone.
-export async function surely(url, { patience = PATIENCE, get = fetch, ...init } = {}) {
-  let why = null;
-  for (const long of patience) {
+/// so that a slow file that keeps coming is left alone. `pauses`: before asking again for one that was refused; with no network at all that is said at once.
+export async function surely(url, { patience = PATIENCE, pauses = REFUSED, get = fetch, ...init } = {}) {
+  let why = null, refused = 0; const again = () => refused < pauses.length && globalThis.navigator?.onLine !== false && new Promise(go => setTimeout(go, pauses[refused++], true));
+  for (let i = 0; i < patience.length; i++) {
+    const long = patience[i];
     const stop = new AbortController(); let late = 0;
     const alive = () => { clearTimeout(late); late = setTimeout(() => stop.abort(new Error('nothing came of ' + url)), long); };
     try {
-      alive(); const response = await get(url, { ...init, signal: stop.signal }); if (!response.ok || !response.body) return response;
+      alive(); const response = await get(url, { ...init, signal: stop.signal }); if ((response.status === 429 || response.status >= 500) && await again()) { i--; continue; } if (!response.ok || !response.body) return response;
       const parts = []; for (const reader = response.body.getReader(); ;) { alive(); const { done, value } = await reader.read(); if (done) break; parts.push(value); }
       return new Response(new Blob(parts), { status: response.status, headers: { 'content-type': response.headers.get('content-type') || 'application/octet-stream' } });
-    } catch (error) { why = error; if (!stop.signal.aborted) throw error; } finally { clearTimeout(late); }        // no network at all is said at once
+    } catch (error) { why = error; if (!stop.signal.aborted) { clearTimeout(late); if (!await again()) throw error; i--; } } finally { clearTimeout(late); }
   }
   throw why;
 }

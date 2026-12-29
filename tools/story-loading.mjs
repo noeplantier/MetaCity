@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { TYPES, injected, session } from './story-lib.mjs';
 import { filesOf, written } from './island_files.mjs';
 
-/// `state.over`: { name: change(text) } files that are not what the disk says; `state.down`: no network; `state.mute`: { name: how many times it is asked for in vain, nothing ever being answered }; `state.version`: the one files.json tells of.
+/// `state.over`: { name: change(text) } files that are not what the disk says; `state.down`: no network; `state.mute`: { name: how many times it is asked for in vain, nothing ever being answered }; `state.refuse`: { name: how many times it is refused at once }; `state.version`: the one files.json tells of.
 async function published(root) {
-  const seen = [], state = { over: {}, down: false, mute: {}, muted: [], version: null }, put = (name, bytes) => { const data = injected('/' + name, bytes); return state.over[name] ? Buffer.from(state.over[name](data.toString())) : data; };
+  const seen = [], state = { over: {}, down: false, mute: {}, muted: [], refuse: {}, refused: [], version: null }, put = (name, bytes) => { const data = injected('/' + name, bytes); return state.over[name] ? Buffer.from(state.over[name](data.toString())) : data; };
   let list = null; const listed = () => (list ||= Buffer.from(written({ ...filesOf(root, put), ...(state.version && { version: state.version }) })));
   const server = http.createServer((req, res) => {
     if (state.down) { req.socket.destroy(); return; }
     const url = new URL(req.url, 'http://x'), name = decodeURIComponent(url.pathname.slice(1)) || 'index.html'; let data;
     if (state.mute[name] > 0) { state.mute[name]--; state.muted.push(name); return; }
+    if (state.refuse[name] > 0) { state.refuse[name]--; state.refused.push(name); res.writeHead(503, { 'cache-control': 'no-store' }); res.end(); return; }
     try { data = name === 'files.json' ? listed() : put(name, fs.readFileSync(path.join(root, name))); } catch { res.writeHead(404); res.end(); return; }
     seen.push(name + url.search); res.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); res.end(data);
   });
@@ -69,9 +70,21 @@ export async function mute(root, check, sets = [['a part of the workshop', { 'js
   }
 }
 
+/// A network that drops a part of what is asked for at once, as the public site does now and then.
+export async function refused(root, check, sets = [['scripts of the page, twice', { 'js/renderer.js': 2, 'js/drive.js': 2, 'js/clubs.js': 2, 'js/bonds.js': 2 }], ['the first script, twice', { 'js/main.js': 2 }], ['scripts of the story, twice', { 'js/story.js': 2, 'js/parley.js': 2 }], ['a script, more often than one asks', { 'js/story.js': 1, 'js/main.js': 5 }], ['its lists, twice', { 'data/index.json': 2, 'data/parkings.json': 2, 'data/bali/island.bin': 2 }]]) {
+  for (const [what, names] of sets) {
+    const site = await published(root); site.state.refuse = { ...names }; const t = await session({ root, site, scale: 1 }), since = Date.now();
+    try {
+      await t.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH }); await t.send('Page.navigate', { url: site.base + '?skip=1' });
+      const ok = await t.until('!!window.__first && document.getElementById("story-fade").hidden', 45000);
+      check(`the game opens though it was refused ${what}`, ok && site.state.refused.length >= Object.keys(names).length, `${((Date.now() - since) / 1000).toFixed(1)} s; refused: ${site.state.refused.join(' ')}; “${await t.run('document.getElementById("loader-text").textContent')}”`);
+    } finally { await t.close(); }
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let bad = 0;
-  const only = process.argv[3], run = async (...a) => { if (only !== 'mute') await loading(...a); if (only !== 'open') await mute(...a); };
+  const only = process.argv[3], run = async (...a) => { if (!only || only === 'open') await loading(...a); if (!only || only === 'mute') await mute(...a); if (!only || only === 'refused') await refused(...a); };
   await run(path.resolve(process.argv[2] || 'web/island'), (name, ok, detail = '') => { if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + 'loading: ' + name + (detail ? ' — ' + detail : '')); });
   process.exit(bad ? 1 : 0);
 }

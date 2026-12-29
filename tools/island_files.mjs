@@ -35,7 +35,7 @@ const FROM = '<!-- modules: written by tools/island_files.mjs -->', TO = '<!-- /
 /// index.html with the modules of the game to fetch at once, rather than each when the one before asks for it.
 export function ahead(web, html = fs.readFileSync(path.join(web, 'index.html'), 'utf8')) {
   const [a, b] = [html.indexOf(FROM), html.indexOf(TO)]; if (a < 0 || b < a) throw new Error('index.html has no place for its modules');
-  return html.slice(0, a + FROM.length) + '\n' + modulesOf(web, 'main.js').slice(1).map(name => `  <link rel="modulepreload" href="js/${name}">\n`).join('') + '  ' + html.slice(b);
+  return html.slice(0, a + FROM.length) + '\n' + modulesOf(web, 'main.js').map(name => `  <link rel="modulepreload" href="js/${name}">\n`).join('') + '  ' + html.slice(b);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
