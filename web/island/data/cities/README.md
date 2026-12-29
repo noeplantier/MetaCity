@@ -195,7 +195,7 @@ comes in from the front, `w` towards the front, `y` up from the lowest floor; an
   `boats`, `cane`, `drift`, `rail`, or a colour for plaster, then its arches `[along, wide, high, sill]`.
 - `posts`, `roofs` (`thatch`, `shingle`, `vault`, `flat`; `along: "w"` turns the ridge), `blocks`, `things` and `rows` (names of
   `js/stock.js` and `js/clubware.js`), `lines` hung from one point to another, `boards` (`js/signart.js`), `lamps`, `bars`, `plays`
-  (`js/haunts.js`), `folk` (who is there, `hours`, `seat`, `y` below 0 in the water), `spots` for the town's own people, `palms`.
+  (`js/haunts.js`), `folk` (who is there, `hours`, `seat`, `y` below 0 in the water; a `waiter` brings what is asked for from a chair or a bed, `js/bars.js`), `spots` for the town's own people, `palms`.
 
 `node --test tools/test_island.mjs` checks the plans, `node tools/story-clubs.mjs web/island` walks through them.
 

@@ -1380,6 +1380,10 @@ const SEAT = 0.86;                                    // metres from the sole to
 /// Sitting down on something `h` metres high, `f` of the way (0 standing, 1 seated): the thighs come up as far as brings the
 /// feet to the ground, the hips go square; what the arms and the head do is left as it is.
 export function seatedLegs(p, h, f, flat = false) {
+  if (flat === 'bed') {                                                           // legs along the mattress, one knee up a little, heels on it; what the hands lean on is beside the hips
+    const lay = { tl: 1.82, kl: 0.66, tr: 1.56, kr: 0.1, fl: 0, fr: 0, out: 0.1, shift: 0, tilt: 0, hip: 0, side: 0, ...(p.al < 0 && { al: -0.62, ar: -0.62, el: 0.5, er: 0.5, ol: 0.1, or: 0.1 }) };
+    for (const key in lay) p[key] = (p[key] || 0) + (lay[key] - (p[key] || 0)) * f; return p;
+  }
   const thigh = flat ? 1.5 : Math.acos(Math.max(-0.35, Math.min(0.8, (h + 0.04 - 0.5) / 0.4))), knee = flat ? 0.14 : thigh, to = (key, v) => { p[key] = (p[key] || 0) + (v - (p[key] || 0)) * f; };
   to('tl', thigh); to('tr', thigh - 0.04); to('kl', knee + (flat ? 0.3 : 0.06)); to('kr', knee - (flat ? 0 : 0.14)); to('fl', 0); to('fr', 0); to('out', 0.16);
   for (const key of ['shift', 'tilt', 'hip', 'side']) to(key, 0);
@@ -2321,7 +2325,7 @@ export class Crew {
     for (const a of actors) {
       const id = a.npc?.id || 'you', away = Math.hypot(eye[0] - a.x, eye[2] - a.z);
       a.drawn = true;
-      if (away > 150 || a.hidden) continue;
+      if (away > 150 || a.hidden || a.npc && away < 0.42 && Math.abs(eye[1] - this.world.ground(a.x, a.z) - (a.y || 0) - 0.9) < 1.1) continue;      // nor anybody whose head the eye is in
       const shade = away < (mobile ? 20 : 28), near = shade && (!a.npc?.stranger || away < (mobile ? STRANGE[0] : STRANGE[1])), detail = near, dress = a.npc?.dress || id;        // the human body, further off a lighter one of the same (sooner for a stranger: a street has many), then the simple figure; `dress`: who shares it
       const hero = id === 'you';
       let m = this.moods.get(id);
@@ -2335,7 +2339,7 @@ export class Crew {
       const mix = Math.min(1, (now - m.since) / (QUARREL.has(kind) ? 110 : 260));               // a blow does not wait
       if (m.from && mix < 1) for (const key in want) if (m.from[key] !== undefined && key !== 'dl' && key !== 'dr') want[key] = m.from[key] + (want[key] - m.from[key]) * mix * mix * (3 - 2 * mix);
       m.shown = { ...want };
-      if (a.sits) seatedLegs(want, a.sits.h / (m.look.tall || 1), a.sits.f, a.state === 'rest');
+      if (a.sits) seatedLegs(want, a.sits.h / (m.look.tall || 1), a.sits.f, a.sits.flat || a.state === 'rest');
       if (a.sits?.back) { const back = a.sits.back * a.sits.f * (1 - (want.up || 0)); want.lean = (want.lean || 0) - back; want.nod = (want.nod || 0) + back * 0.32; }      // into the canvas of a beach chair
       if (a.hail) { const [f, o, e, b, w, h] = ARMS.wave, to = (key, v) => { want[key] += (v - want[key]) * a.hail; }; to('ar', f); to('or', o + 0.05 * Math.sin(a.t * 8.5)); to('er', e); to('br', b + 0.2 * Math.sin(a.t * 8.5)); to('wr', w); to('hr', h); }       // a hand up without stopping
       if (a.dip) want.nod += 0.24 * a.dip;

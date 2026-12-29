@@ -140,6 +140,7 @@ const DOES = {
   minder: [[5, 'idle'], [2, 'phone', 'hold_phone'], [1, 'drink', 'hold_bottle']],
   chat: [[7, 'talk'], [1, 'phone', 'hold_phone']],
   party: [[14, 'dance'], [2, 'cheer'], [2, 'drink', 'hold_glass'], [1, 'photo', 'hold_phone']],
+  waiter: [[6, 'idle'], [3, 'browse'], [1, 'phone', 'hold_phone']],
   dj: [[9, 'dance'], [3, 'browse'], [1, 'cheer']],
   crowd: [[6, 'talk'], [3, 'drink', 'hold_glass'], [2, 'clap'], [1, 'phone', 'hold_phone']],
   dig: [[6, 'dig', 'hold_spade'], [1, 'idle'], [1, 'drink', 'hold_bottle']],
@@ -147,6 +148,7 @@ const DOES = {
 };
 const TRADES = {
   rider: { id: 'kurir', local: true, tone: { skin: 'medium', hair: 'short', hairColor: '#120d0a', topKind: 'shirt', top: '#c98a2b', bottomKind: 'trousers', bottom: '#2f3844', accent: '#5b2a4e', gear: 'helmet', tall: 0.98 } },
+  waiter: { id: 'pelayan', local: true, tone: { skin: 'medium', hair: 'short', hairColor: '#140f0c', topKind: 'shirt', top: '#f1ede2', bottomKind: 'sarong', bottom: '#3c5a63', accent: '#e0b25a', tall: 0.98 } },
   minder: { id: 'jukir', local: true, tone: { body: 'man', skin: 'deep', hair: 'short', hairColor: '#17100d', topKind: 'shirt', top: '#1d1d20', bottomKind: 'sarong', bottom: '#2a2a2e', pattern: 'poleng', accent: '#c8553d', saput: true, gear: 'udeng', trade: 'pecalang', tall: 1 } },
 };
 const PAIRS = new Set(['table', 'bench', 'chat', 'crowd']);
@@ -174,6 +176,7 @@ const TRADE = {
   host_layar: [{ what: 'the host at the gate', job: 'host', does: 'Welcome to Layar! Beds by the pool are first come, first served. The stairs over there go up to the lookout.', likes: ['village'] }, { what: 'the host at the gate', job: 'host', does: 'Every board you see washed up or came off a boat. Mind the splinters, and enjoy the sunset.', likes: ['travail'] }],
   host_ombak: [{ what: 'the host at the entrance', job: 'host', does: 'Welcome to Ombak! Two pools, one beach. The music starts softly at four and forgets itself by six.', likes: ['musique'] }, { what: 'the host at the entrance', job: 'host', does: 'Straight up the steps for the bar, down again for the water. If you get lost, follow the towels.', likes: ['village'] }],
   host_luna: [{ what: 'the host at the door', job: 'host', does: 'Good evening, come in! Tables to the right, dancing to the left, trouble nowhere, please.', likes: ['musique'] }, { what: 'the host at the door', job: 'host', does: 'The fountain is not for feet. I say it every night, and every night somebody has feet.', likes: ['village'] }],
+  waiter: [{ what: 'the person who waits on the tables', job: 'waiter', does: 'Eleven kilometres yesterday, says my phone. All of it between the bar and people’s elbows.', likes: ['travail'] }, { what: 'the person who waits on the tables', job: 'waiter', does: 'Sit anywhere you like. I’ll find you. I always find you.', likes: ['village'] }],
   dj: [{ what: 'the person at the decks', job: 'DJ', does: 'Slow until the sun touches the water. After that it’s out of my hands.', likes: ['musique'] }, { what: 'the person at the decks', job: 'DJ', does: 'I take requests. I also forget them.', likes: ['musique'] }],
   club: [{ what: 'the person behind the bar', job: 'bar', does: 'Before ten it’s a room with lights. After ten it’s the only place in the street.', likes: ['musique'] }, { what: 'the person behind the bar', job: 'bar', does: 'I pour water for anyone who asks, and for a few who don’t.', likes: ['musique'] }],
   LAUNDRY: [{ what: 'the person from the laundry', job: 'laundry', does: 'We weigh it by the kilo and give it back the next day. The single socks wait in the box.', likes: ['travail'] }],
@@ -212,9 +215,10 @@ export class Streetlife {
 
   /// On their way to somebody ({ who, near }) or back to their post ({ home }), round what stands between. False once there.
   strides(p, dt, now) {
-    const { at, home, to } = p, goal = to.home ? home : to.who, dx = goal.x - at.x, dz = goal.z - at.z, d = Math.hypot(dx, dz); if (d <= to.near + (to.there ? 0.9 : 0)) { if (to.home) { at.x = home.x; at.z = home.z; p.to = null; } else to.there = true; p.until = 0; return false; }
-    to.there = false; const h = Math.atan2(dx, -dz), l = Math.min(1.45 * dt, d - to.near * 0.98), way = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].find(a => this.story.open(at.x + Math.sin(h + a) * (l + 0.12), at.z - Math.cos(h + a) * (l + 0.12))); if (way === undefined) { if (to.home) { at.x = home.x; at.z = home.z; p.to = null; } return false; }
-    at.x += Math.sin(h + way) * l; at.z -= Math.cos(h + way) * l; at.heading += clamp(wrap(h + way - at.heading), -6 * dt, 6 * dt); p.phase = (p.strode = (p.strode || 0) + l * gait('walk', p.npc.tone, 1.2).rate); p.pace = 1.2; p.state = 'walk'; p.seen = now; p.more = { hold: null, gaze: to.home ? null : goal, smile: 0.35 }; return true;
+    const { at, home, to } = p; if (to.still) return false; while (to.way?.length && Math.hypot(to.way[0][0] - at.x, to.way[0][1] - at.z) < 0.35) to.way.shift();
+    const next = to.way?.[0], goal = next ? { x: next[0], z: next[1] } : to.home ? home : to.who, dx = goal.x - at.x, dz = goal.z - at.z, d = Math.hypot(dx, dz); if (!next && d <= to.near + (to.there ? 0.9 : 0)) { if (to.home) { at.x = home.x; at.z = home.z; p.to = null; } else to.there = true; p.until = 0; return false; }
+    to.there = false; const h = Math.atan2(dx, -dz), l = Math.min(1.45 * dt, next ? d : d - to.near * 0.98), way = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].find(a => this.story.open(at.x + Math.sin(h + a) * (l + 0.12), at.z - Math.cos(h + a) * (l + 0.12))); if (way === undefined) { if (to.home) { at.x = home.x; at.z = home.z; p.to = null; } return false; }
+    at.x += Math.sin(h + way) * l; at.z -= Math.cos(h + way) * l; at.heading += clamp(wrap(h + way - at.heading), -6 * dt, 6 * dt); p.phase = (p.strode = (p.strode || 0) + l * gait('walk', p.npc.tone, 1.2).rate); p.pace = 1.2; p.state = 'walk'; p.seen = now; p.more = { hold: to.hold || null, gaze: to.home || next ? null : goal, smile: 0.35 }; return true;
   }
 
   /// Everyone at their post near the visitor, as crowd.js wants its passers. `most`: how many at once.
@@ -223,7 +227,7 @@ export class Streetlife {
     if (this.now > this.next.look) {
       this.next.look = this.now + 0.6; const d = p => Math.hypot(p.x - visitor[0], p.z - visitor[1]);
       const hour = this.tides.clock().getHours(), late = this.story.sky === 'evening', near = this.posts.map(p => [d(p), p]).filter(([m, p]) => m < 78 && (!p.hours || late || during(p.hours, hour))).sort((a, b) => a[0] - b[0]); this.about = []; let n = 0;
-      const kept = near.filter(([m, p]) => m < 26 && (p.kind === 'seller' || p.kind === 'keeper')).slice(0, 2);       // however many eat there, somebody keeps the stall
+      const kept = near.filter(([m, p]) => m < 26 && (p.kind === 'seller' || p.kind === 'keeper')).slice(0, 2).concat(near.filter(([m, p]) => m < 40 && p.kind === 'waiter').slice(0, 1));       // however many eat there, somebody keeps the stall
       for (const [, post] of new Set([...kept, ...near])) { if (n >= most) break; post.people.forEach((h, i) => { const key = post.x + ':' + post.z + ':' + i; if (!this.people.has(key)) this.people.set(key, this.hire(post, i)); this.about.push(this.people.get(key)); n++; }); }
       for (const [key, p] of this.people) if (d(p.home) > 160) this.people.delete(key);
     }

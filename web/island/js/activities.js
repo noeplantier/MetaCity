@@ -10,6 +10,7 @@ import { quad, triangle, brick } from './shapes.js';
 import { perlin, ease } from './drunk.js';
 import { named } from './town.js';
 import { Petting } from './petting.js';
+import { GOODS } from './economy.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -165,7 +166,7 @@ export class Play {
   verb() {
     const n = this.now;
     if (!n) return null;
-    if (n.id === 'sit') return 'Stand up';
+    if (n.id === 'sit') { const g = this.story.city?.bars?.glass; return g?.left ? `Drink · ${GOODS[g.id].name}` : 'Stand up'; }
     if (n.id === 'pet') return n.hand.near && n.hand.out === null ? 'Let it go' : null;
     if (n.id === 'rice') return `Plant (${n.k}/${SHOOTS})`;
     if (n.id === 'kite') return n.held > 30 ? 'Bring the kite in' : 'Pull the string';
@@ -178,7 +179,7 @@ export class Play {
     st.keys.clear();
     this.now = { id: o.id, at, since: st.now };
     const face = (x, z) => { st.heading = Math.atan2(x - st.s.x, -(z - st.s.z)); };
-    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('No hurry. Listen.', 2600); }
+    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; const c = st.city?.bars?.seat(at.x, at.z); if (c) st.city.bars.table(c); else st.toast('No hurry. Listen.', 2600); }
     if (o.id === 'pet') { at.held = 3; at.goal = null; at.fled = 0; this.now.hand = new Petting(st, at); }
     if (o.id === 'feed') this.scatter();
     if (o.id === 'pray') { const a = at.yaw || 0; face(at.x + Math.sin(a) * 4, at.z - Math.cos(a) * 4); this.canang(0); }
@@ -193,7 +194,7 @@ export class Play {
   press() {
     const n = this.now, st = this.story;
     if (!n) return;
-    if (n.id === 'sit') this.stop();
+    if (n.id === 'sit') { const bars = this.story.city?.bars, g = bars?.glass; if (g?.left) { if (!(g.until > st.now)) bars.sip(); } else this.stop(); }
     if (n.id === 'pet') n.hand.leave();
     if (n.id === 'rice') this.plant();
     if (n.id === 'kite') { if (n.held > 30) { this.stop(); st.toast('The kite comes down and is folded with care.', 2600); } else n.pull = true; }
@@ -382,7 +383,12 @@ export class Play {
   body() {
     const n = this.now;
     if (!n) return null;
-    if (n.id === 'sit') return n.at.chair ? { state: 'sit', phase: 0, sits: { h: n.at.up, f: 1 } } : { state: 'rest', seat: { y: n.at.y, pitch: 0, roll: 0 } };
+    if (n.id === 'sit') {
+      const { acting: a, city } = this.story, sits = n.at.up ? { h: n.at.up, f: 1, flat: !n.at.chair && (n.at.up > 0.4 ? 'bed' : true) } : null, cup = city?.bars?.glass?.cup || null;
+      if (sits && a?.state === 'drink') return { state: 'drink', phase: (this.story.now - a.since) / 1000, hold: a.hold, sits };
+      if (sits && cup) return { state: 'drink', phase: 5, hold: cup, sits };        // in the hand, between two mouthfuls
+      return n.at.chair ? { state: 'sit', phase: 0, sits } : sits ? { state: 'rest', sits } : { state: 'rest', seat: { y: n.at.y, pitch: 0, roll: 0 } };
+    }
     if (n.id === 'pet') return n.hand.body();
     if (n.id === 'gamelan') return { state: 'mallet', seat: { y: 0.38 + this.story.w.ground(n.at.x, n.at.z), pitch: 0, roll: 0 }, phase: this.hit && this.story.now - this.hit < 260 ? 1 - (this.story.now - this.hit) / 260 : 0 };
     return { state: { feed: 'scatter', pray: 'offer', rice: 'plant', kite: 'kite', fish: 'angle' }[n.id] };

@@ -49,6 +49,7 @@
       "plays": [["party", -3.6, -3.4, 270]],
       "folk": [
         {"kind": "keeper", "trade": "host_layar", "people": [[25.4, 6.4, 60]]},
+        {"kind": "waiter", "trade": "waiter", "people": [[-12.6, -5.2, 200]]},
         {"kind": "dj", "trade": "dj", "hours": [14, 24], "people": [[-7.0, -3.4, 90]]},
         {"kind": "crowd", "people": [[-17.8, -5.35, 180, {"seat": 0.77}], [-16.7, -5.35, 180, {"seat": 0.77}]]},
         {"kind": "crowd", "people": [[1.4, 5.6, 120], [2.3, 4.9, 290]]},
@@ -113,6 +114,7 @@
       "plays": [["party", 10.2, 9.6, 180]],
       "folk": [
         {"kind": "keeper", "trade": "host_ombak", "people": [[9.3, -26.6, 180]]},
+        {"kind": "waiter", "trade": "waiter", "people": [[5.6, -14.2, 200]]},
         {"kind": "dj", "trade": "dj", "hours": [14, 24], "people": [[10.2, 2.1, 0]]},
         {"kind": "crowd", "people": [[-6.2, -14.25, 180, {"seat": 0.77}], [-4.7, -14.25, 180, {"seat": 0.77}]]},
         {"kind": "crowd", "people": [[2.4, -14.25, 180, {"seat": 0.77}], [3.8, -14.25, 180, {"seat": 0.77}]]},
@@ -172,6 +174,7 @@
       "plays": [["party", -8.2, -6.4, 180]],
       "folk": [
         {"kind": "keeper", "trade": "host_luna", "people": [[3.9, 10.4, 340]]},
+        {"kind": "waiter", "trade": "waiter", "people": [[-10.2, 4.2, 250]]},
         {"kind": "dj", "trade": "dj", "hours": [16, 2], "people": [[-9, -10.6, 0]]},
         {"kind": "crowd", "people": [[-10.45, -2.2, 270, {"seat": 0.77}], [-10.45, -0.8, 270, {"seat": 0.77}]]},
         {"kind": "crowd", "people": [[-10.45, 2, 270, {"seat": 0.77}], [-10.45, 3.2, 270, {"seat": 0.77}]]},

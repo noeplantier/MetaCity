@@ -398,6 +398,7 @@ const storyWorld = {
   get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
   get boards() { return current.geo.boards; },                // the signs, lists and full shelves of the shops (shops.js, signboards.js)
   get rooms() { return current.geo.rooms || []; },            // the shops one may walk into
+  roomAt: (x, z) => roomAt(x, z),                             // the one whose floor one stands on, or null
   get wares() { return current.geo.wares; },                  // what lies about in the streets, by name (disorder.js)
   get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
   get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]
