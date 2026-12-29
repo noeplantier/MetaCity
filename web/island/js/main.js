@@ -3,7 +3,7 @@
 import { Renderer, perspective, lookAt, multiply, frustum } from './renderer.js';
 import { getLookProfile } from './look.js';
 import { loadCity, LANDS } from './cities.js';
-import { among, hosting, settled } from './clubs.js';
+import { among, hosting, settled } from './clubs.js'; import { fullness } from './lots.js';
 import { Land } from './land.js';
 import { countryside, OPEN } from './countryside.js';
 import { Journey } from './journey.js';
@@ -24,7 +24,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-76';                            // the same name as in sw.js
+const CACHE = 'island-77';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -80,7 +80,7 @@ const townsman = shaper(), countryman = shaper();
 const making = new Making();   // the worker that finishes a ground (making.js)
 hire();                        // and those that dress people (tailor.js)
 const listed = fetchChecked('data/index.json').then(r => r.json()), told = path => fetchChecked(path).then(r => r.json()).catch(() => null);
-const clearances = told('data/clearances.json'), boats = told('data/boats.json'), clubsOf = told('data/clubs.json');       // without the first no real brand, without the second no boat sails
+const clearances = told('data/clearances.json'), boats = told('data/boats.json'), clubsOf = Promise.all([told('data/clubs.json'), told('data/parkings.json')]).then(([a, b]) => ({ ...a, lots: (b?.lots || []).map(l => ({ ...l, full: fullness(l.busy, new Date().getHours()) })) }));       // without the first no real brand, without the second no boat sails
 listed.catch(() => {});
 const things = import('./models.js'); things.catch(() => {});
 const been = new Set();        // the files of the places one went to: the service worker keeps them too (sw.js)
@@ -386,6 +386,7 @@ const storyWorld = {
   redraw: () => { dirty = true; },
   get frame() { return current.frame; },                      // from here to the points of the island and back (land.js)
   get island() { return island_; },
+  get lots() { return current.geo.lots || []; },              // the car parks of this ground: their bays, their barriers, their rates (lots.js)
   get clubs() { return current.clubs || []; },                // the great places of the whole island, in this ground's coordinates (clubs.js)
   get asked() { return given; },                              // whether the address says where in the country to begin
   prepare: to => prepare(to),

@@ -39,7 +39,7 @@ export const INTERACTIONS = [...PLAYS, 'visit', 'store', 'table', 'motors', 'gym
 /// Where a place is told of: by people one asks, among the destinations of the phone, on the map.
 export const SHOWN = ['talk', 'phone', 'map'];
 /// What a place is, for everyone who speaks of it (parley.js knows the words) and for its mark on the map.
-export const PLACE_KINDS = ['warung', 'marche', 'temple', 'plage', 'riziere', 'surf', 'argent', 'sport', 'boutique', 'chambre', 'jeu', 'banjar', 'falaise', 'rue', 'port'];
+export const PLACE_KINDS = ['warung', 'marche', 'temple', 'plage', 'riziere', 'surf', 'argent', 'sport', 'boutique', 'chambre', 'jeu', 'banjar', 'falaise', 'rue', 'port', 'parkir'];
 /// What grows where nothing is built: the numbers the shaders know (renderer.js, field.js). 0: plain grass.
 export const LANDS = { grass: 0, rice: 1, scrub: 2 };
 export const SKIES = ['day', 'golden', 'evening'];
@@ -100,7 +100,7 @@ export function assemble({ city, places, people, scene, quests, streets = {} }) 
   town.experts = people.experts || {};
   town.sayings = people.sayings || {};
 
-  town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], sacred: scene.sacred || [], solids: scene.solids || [], levels: scene.levels || [],
+  town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], lots: scene.lots || [], sacred: scene.sacred || [], solids: scene.solids || [], levels: scene.levels || [],
     people: (people.extras || []).map(({ who, ...e }, i) => ({ ...e, tone: bodied(`extra${i}-${city.id}`, e.tone) })) };
   town.scene.props = (scene.sets || []).flatMap(set => set.things.flatMap(row => { const [name, x, z, yaw, accent] = row; return name[0] === '@' ? KITS[name.slice(1)](x, z, yaw, accent, town) : [thing(row)]; }));
   town.scene.lines = scene.lines || {}; town.scene.rows = scene.rows || []; town.scene.promenade = scene.promenade || null; town.scene.surf = scene.surf || null;                                                          // set out by tidy.js, once the houses and the streets are known

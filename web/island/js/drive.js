@@ -347,6 +347,7 @@ export class Drive {
   grip(x, z) {
     const near = this.roads.get(Math.floor(x / 16) * 100000 + Math.floor(z / 16));
     if (near && near.some(([ax, az, bx, bz, half]) => reachTo(ax, az, bx, bz, x, z) < half)) return GRIP.road;
+    if (this.story.city?.lots?.at(x, z)) return GRIP.road;          // a car park is as firm as a street
     const { coast } = this.story, off = coast.off(x, z);
     return off > -coast.surf - 6 ? GRIP.wet : off > -coast.sand ? GRIP.sand : GRIP.soil;
   }

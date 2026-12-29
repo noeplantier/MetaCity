@@ -11,6 +11,7 @@ import { Coast, Inland } from './coast.js';
 import { reachOf } from './roam.js';
 import { sown } from './field.js';
 import { steady } from './steady.js';
+import { fillLots } from './lots.js';
 
 export const WET = 0.05;              // metres: where boats float, a hand above the ground
 
@@ -66,7 +67,7 @@ export function joined(own, round) {
   out.walk = { coords: list(walk.coords, round.walk.coords), starts: following(walk.starts, round.walk.starts, walk.coords.length / 2) };
   out.water = { ...water, points: list(water.points, round.water.points), rings: following(water.rings, round.water.rings, water.points.length / 2), bodies: following(water.bodies, round.water.bodies, water.rings.length - 1) };
   out.land = { points: list(land.points, round.land.points), kinds: list(land.kinds, round.land.kinds), starts: following(land.starts, round.land.starts, land.points.length / 2) };
-  for (const k of ['chunks', 'details', 'kerbs', 'spans']) if (round[k]) out[k] = [...(own[k] || []), ...round[k]];
+  for (const k of ['chunks', 'details', 'kerbs', 'spans', 'lots']) if (round[k]) out[k] = [...(own[k] || []), ...round[k]];
   out.ground = { ...own.ground, parts: [...own.ground.parts, ...round.ground.parts] };
   for (const k of ['trees', 'posts', 'pools', 'signals']) out[k] = list(own[k], round[k]);
   for (const k of ['props', 'kit']) out[k] = lists(own[k], round[k]);
@@ -111,6 +112,13 @@ function pave(geo, { plan = [] }, box, land, ways) {
   if (geo.street) geo.street.posts.push(...keepers(geo.rooms, geo.street.rules));
 }
 
+/// The car parks: who stands in their bays, and who minds them.
+function fill(geo, items) {
+  const { row } = fillLots(geo.lots, items, KINDS, heightOf(geo), geo.props?.scooter || []);
+  geo.props = { ...geo.props, scooter: Float32Array.from(row) };
+  if (geo.street) for (const lot of geo.lots) for (const p of lot.posts) geo.street.posts.push({ kind: 'minder', lot: lot.id, x: p.x, z: p.z, people: [p] });
+}
+
 /// Finishes `geo`; `round`: the country round it, when it is a town. `what`: { area, rules, living, keep, beach, rows, lines, plan, coast, traffic: { city, district, pois, density } }.
 export function finish(geo, what, round = null) {
   if (round) geo = joined(geo, round);
@@ -120,9 +128,10 @@ export function finish(geo, what, round = null) {
   geo.lanes = near.lanes; geo.pick = near.pick;
   const { ways: laid } = tidy(geo, land, area, what), ways = roadMap(laid, box, MAP);
   geo.lanes = near.whole(geo.lanes); geo.pick = pick;
-  if (geo.yards || geo.rooms?.length) pave(geo, what, box, land, ways);      // a club out in the country has floors too
+  if (geo.yards || geo.rooms?.length || geo.lots?.length) pave(geo, what, box, land, ways);      // a club out in the country has floors too
   const traffic = trafficOf(geo, what.traffic, heightOf(geo));
   if (geo.park) geo.park(traffic.items, KINDS);
+  if (geo.lots?.length) fill(geo, traffic.items);
   geo.parked = traffic.items.flatMap((item, i) => (item.spot ? [[i, item.spot]] : item.gone ? [[i, null]] : []));
   geo.coast = new Coast(what.coast, area, geo.water, geo.decks);
   geo.inland = new Inland(reachOf(area, geo.bounds), geo.water, traffic.paths, WIDTH);
