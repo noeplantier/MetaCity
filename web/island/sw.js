@@ -2,7 +2,7 @@
 // whichever version of the game it came with, and never again until its print changes; nothing older than the list is ever
 // played, and nothing that is not what the list says is kept. The list itself is asked for each time the game is opened.
 // With no network the last version that was kept whole is played.
-const VERSION = 'island-74';   // the same name as CACHE in js/main.js
+const VERSION = 'island-75';   // the same name as CACHE in js/main.js
 const KEPT = 'story-files', LIST = 'files.json', NOW = LIST + '?now', WHOLE = LIST + '?whole';
 const PATIENCE = 2500;         // milliseconds to wait for the list when an older one is at hand
 const SCOPE = new URL('./', self.location).href;
@@ -45,15 +45,25 @@ async function file(name, hash) {
   if (!coming.has(key)) coming.set(key, fetched(cache, name, key, hash).finally(() => coming.delete(key)));
   return (await coming.get(key)).clone();
 }
+/// The bytes of `url`, or an error when nothing has come for `long` milliseconds: a request that is never answered would hold the whole game up.
+async function taken(url, mode, long) {
+  const stop = new AbortController(); let late = 0; const alive = () => { clearTimeout(late); late = setTimeout(() => stop.abort(), long); };
+  try {
+    alive(); const response = await fetch(url, { cache: mode, signal: stop.signal }), parts = []; if (!response.ok) return { response };
+    for (const reader = response.body.getReader(); ;) { alive(); const { done, value } = await reader.read(); if (done) break; parts.push(value); }
+    return { response, bytes: await new Blob(parts).arrayBuffer() };
+  } catch (error) { if (stop.signal.aborted) return {}; throw error; } finally { clearTimeout(late); }
+}
 async function fetched(cache, name, key, hash) {
   let last;
   // as the browser may have it already; then by a name that no cache on the way can have an older file under
-  for (const [url, mode] of [[name, 'default'], [key, 'default'], [key, 'reload']]) {
-    const response = await fetch(url, { cache: mode }); if (!response.ok) { last ||= response; continue; }
-    const bytes = await response.arrayBuffer(), good = await print(bytes) === hash, whole = new Response(bytes, { headers: { 'content-type': response.headers.get('content-type') || 'application/octet-stream' } });
+  for (const [url, mode, long] of [[name, 'default', 10000], [key, 'default', 15000], [key, 'reload', 40000]]) {
+    const { response, bytes } = await taken(url, mode, long); if (!bytes) { last ||= response; continue; }
+    const good = await print(bytes) === hash, whole = new Response(bytes, { headers: { 'content-type': response.headers.get('content-type') || 'application/octet-stream' } });
     if (good) { await cache.put(key, whole.clone()).catch(() => {}); return whole; }            // no room left: played all the same
     last = whole;
   }
+  if (!last) throw new Error('nothing came of ' + name);
   return last;
 }
 

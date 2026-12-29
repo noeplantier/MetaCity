@@ -8,6 +8,7 @@ import { countryside, OPEN } from './countryside.js';
 import { Journey } from './journey.js';
 import { decked } from './brink.js';
 import { Making, heightOf, sheerFrom, trafficOf } from './making.js';
+import { Shaper, surely } from './steady.js';
 import { reserved } from './disorder.js';
 import { FRONTS } from './signart.js';
 import { SAVE_KEY } from './story-data.js';
@@ -22,7 +23,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-74';                            // the same name as in sw.js
+const CACHE = 'island-75';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -71,9 +72,9 @@ let journey = null;            // from one ground of the island to the next (jou
 // ---------------------------------------------------------------------------------- loading
 
 /// The two that make the shapes of a place (worker.js): a town in one, the country in the other, at the same time.
-const shaper = () => { const w = new Worker('js/worker.js'), jobs = []; w.onmessage = ({ data }) => { const job = jobs.shift(); if (data.error) job.reject(new Error(data.error)); else job.resolve(data.district); }; return { ask: (message, give) => new Promise((resolve, reject) => { jobs.push({ resolve, reject }); w.postMessage(message, give); }) }; };
+const shaper = () => new Shaper(() => new Worker('js/worker.js'));
 // Everything that has to be there is asked for now, side by side, not each when its turn comes: across a telephone's network every turn costs a tenth of a second.
-for (const name of ['country', 'cliffs', 'furniture', 'bali', 'hotels', 'shops', 'korea', 'lct', 'gwangan']) fetch(`js/${name}.js`).then(r => r.arrayBuffer()).catch(() => {});       // the parts of worker.js, which it can only load one after the other
+for (const name of ['country', 'cliffs', 'furniture', 'bali', 'hotels', 'shops', 'korea', 'lct', 'gwangan']) surely(`js/${name}.js`).catch(() => {});       // the parts of worker.js, which it can only load one after the other
 const townsman = shaper(), countryman = shaper();
 const making = new Making();   // the worker that finishes a ground (making.js)
 hire();                        // and those that dress people (tailor.js)
@@ -87,7 +88,7 @@ const been = new Set();        // the files of the places one went to: the servi
 const build = (buffer, city, pois, profile, walk, land = null) => (land ? countryman : townsman).ask({ buffer, city, pois, profile, walk, land }, [buffer, land?.town].filter(Boolean));
 
 async function fetchChecked(url) {
-  const response = await fetch(url);
+  const response = await surely(url);
   if (!response.ok) throw new Error(url + ' ' + response.status);
   return response;
 }

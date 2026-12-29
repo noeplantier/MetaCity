@@ -676,7 +676,7 @@ async function keeper(site, net = {}, stores = new Map()) {
     return text === undefined ? new Response('', { status: 404 }) : new Response(text);
   };
   const self = { location: new URL('sw.js', base), addEventListener: (type, fn) => { on[type] = fn; }, skipWaiting() {}, clients: { claim() {} } };
-  vm.runInNewContext(read('sw.js'), { self, caches, fetch, crypto: globalThis.crypto, URL, Response, Uint8Array, Array, JSON, setTimeout: (fn, ms, ...more) => setTimeout(fn, Math.min(ms, 20), ...more).unref?.(), console });
+  vm.runInNewContext(read('sw.js'), { self, caches, fetch, crypto: globalThis.crypto, URL, Response, Blob, AbortController, clearTimeout, Uint8Array, Array, JSON, setTimeout: (fn, ms, ...more) => setTimeout(fn, Math.min(ms, 20), ...more).unref?.(), console });
   const until = async type => { const all = []; on[type]({ waitUntil: p => all.push(p) }); await Promise.all(all); }; await until('install'); await until('activate');
   const get = async (name, mode = 'cors') => { let answer = null; on.fetch({ request: { method: 'GET', url: base + name, mode }, respondWith: p => { answer = p; } }); return answer && (await answer).text(); };
   return { log, stores, get, open: () => get('', 'navigate'), settled: async names => { const all = []; on.message({ data: { settled: names }, waitUntil: p => all.push(p) }); await Promise.all(all); }, taken: () => log.splice(0) };
@@ -4093,4 +4093,25 @@ test('a pecalang walks up when one pulls in, and is talked down to five by the r
   q = place(); q.pull(); q.step(30); q.st.drive.riding = q.v; q.step(1); Object.assign(q.v.m, { x: 60, z: 5 }); q.step(0.2); assert.equal(q.P.now, null); assert.equal(q.st.gone, -2); assert.equal(q.city.s.park.owed, 1); Object.assign(q.v.m, { x: 2, z: 5 }); Object.assign(q.p.at, { x: 0, z: 0 }); q.p.to = null; q.st.drive.riding = null; q.step(0.1); assert.equal(q.P.now.why, 'lupa'); q.step(5); q.P.begin(); q.says(REASONS.lupa.fits); assert.equal(q.city.s.park.owed, 0); assert.equal(q.st.cash, 90000);
   q = place(); q.pull(); q.step(2); q.st.drive.riding = q.v; Object.assign(q.v.m, { x: 60 }); q.step(0.2); assert.equal(q.st.gone, 0, 'gone again at once is no parking'); q = place(); q.pull(); q.step(5); q.P.begin(); q.says('I’m not paying for that'); assert.equal(q.st.gone, -3); q = place(); q.pull(); q.step(60); assert.equal(q.P.now.state, 'waits'); assert.ok(!q.p.to); assert.equal(q.st.gone, 0, 'one may pay on the way out');
   for (const [more, comes] of [[{ type: 'bike' }, false], [{ type: 'kayak' }, false], [{ down: true }, false], [{ x: 40 }, false], [{ type: 'car' }, true]]) { q = place(0.99, more); q.pull(); assert.equal(!!q.P.now, comes, JSON.stringify(more)); } q = place(); q.st.cash = 500; q.pull(); q.step(5); q.P.begin(); q.says('Here you are: Rp 10.000'); assert.equal(q.st.short, 10000); assert.ok(q.P.now);
+});
+
+test('a file of which nothing comes is asked for again, one that comes slowly is left alone, and no network is said at once', async () => {
+  const { surely } = await import('../web/island/js/steady.js'), quick = [40, 60, 80]; let asked = 0;
+  const silent = (url, { signal }) => new Promise((_, no) => { asked++; signal.addEventListener('abort', () => no(signal.reason)); });
+  const dribble = n => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { await new Promise(r => setTimeout(r, 25)); c.enqueue(new Uint8Array([i])); } c.close(); } }), { headers: { 'content-type': 'text/x' } });
+  const late = await surely('a', { patience: quick, get: (u, i) => (asked < 1 ? silent(u, i) : (asked++, Promise.resolve(dribble(2)))) }); assert.equal(asked, 2); assert.deepEqual([...new Uint8Array(await late.arrayBuffer())], [0, 1]); assert.equal(late.headers.get('content-type'), 'text/x');
+  asked = 0; const slow = await surely('b', { patience: quick, get: async () => { asked++; return dribble(6); } }); assert.equal(asked, 1); assert.equal((await slow.arrayBuffer()).byteLength, 6);
+  asked = 0; await assert.rejects(surely('c', { patience: quick, get: silent }), /nothing came of c/); assert.equal(asked, 3);
+  asked = 0; await assert.rejects(surely('d', { patience: quick, get: async () => { asked++; throw new TypeError('no network'); } }), /no network/); assert.equal(asked, 1);
+  assert.equal((await surely('e', { patience: quick, get: async () => new Response('x', { status: 404 }) })).status, 404);
+});
+
+test('a worker that never comes is let go and another takes its place, and what it was asked is answered in order', async () => {
+  const { steady, Shaper } = await import('../web/island/js/steady.js'), rules = { patience: [30, 40], pause: 1 }; let made = [];
+  class Fake { constructor(ready, answer = d => ({ data: { district: d * 2 } })) { this.answer = answer; made.push(this); if (ready) setTimeout(() => this.onmessage?.({ data: { ready: true } }), 5); } postMessage(m) { setTimeout(() => (m === 'die' ? this.onerror({ message: 'dead' }) : this.onmessage(this.answer(m))), 2); } terminate() { this.gone = true; } }
+  const got = await steady(() => new Fake(made.length > 0), rules); assert.equal(made.length, 2); assert.equal(got, made[1]); assert.ok(made[0].gone && !made[1].gone);
+  made = []; await assert.rejects(steady(() => new Fake(false), rules), /did not come/); assert.ok(made.length === 2 && made.every(w => w.gone));
+  made = []; const shaper = new Shaper(() => new Fake(made.length > 0), rules); assert.deepEqual(await Promise.all([shaper.ask(1), shaper.ask(2), shaper.ask(3)]), [2, 4, 6]);
+  await assert.rejects(shaper.ask('die'), /dead/); assert.equal(await shaper.ask(5), 10); assert.equal(made.length, 3);
+  let up = false; made = []; const later = new Shaper(() => new Fake(up), rules); await assert.rejects(later.ask(1)); up = true; assert.equal(await later.ask(4), 8);          // asked again, it is tried again
 });

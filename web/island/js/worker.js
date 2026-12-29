@@ -3256,6 +3256,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
       self.postMessage({ id, error: String(error && error.stack || error) });
     }
   };
+  self.postMessage({ ready: true });                               // all its parts are here (steady.js)
 } else if (typeof module !== 'undefined') {
   module.exports = { build, parse, triangulate, signedArea, orientedBox, bridged, inset };
 }
