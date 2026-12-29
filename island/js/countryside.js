@@ -1,7 +1,7 @@
 // Island Story: the island between the towns. A town is written down (data/cities/); open country is made up from what the
 // island's own map says of the place one is at (land.js): its name, its temples, markets and beaches, what lies on the
 // horizon, how busy its roads are. What comes out has the shape of a town (cities.js), so that the one engine plays it.
-import { among, hosting } from './clubs.js';
+import { among, hosting, doorstep } from './clubs.js';
 import { assemble } from './cities.js';
 import { WIDTH } from './traffic.js';
 
@@ -84,9 +84,10 @@ export function countryside(land, g, geo, clubs = []) {
   const way = byRoad(geo.lanes, g.cx, g.cz), road = way?.d < 600 ? way : { x: g.cx, z: g.cz, dx: 0, dz: -1 }, by = way && road === way ? edgeOf(way, geo.pick) : road, houses = geo.pick.heights.length, busy = Math.min(1, houses / 9000), eye = Math.max(2, land.height(u));
   const places = geo.marks.filter(m => TOLD[m[2]] && inside(m)).sort((a, b) => TOLD[b[2]] * !!b[3] - TOLD[a[2]] * !!a[3]).slice(0, 14)
     .map(([x, z, kind, name], i) => ({ id: 'm' + i, kind: MARKS[kind][0], name: name || MARKS[kind][1], x: +x.toFixed(1), z: +z.toFixed(1), interaction: 'visit', source: 'game', hours: null, shown: ['talk', 'phone', 'map'], haunt: { r: 14, name: 'around here' } }));
+  const goal = clubs.find(c => Math.hypot(c.x - g.cx, c.z - g.cz) < 4);            // one came for that very place: to its door
   const lies = horizon(land, u, eye), shore = shoreAt(land, u, geo.sea, g.cx, g.cz);
   const city = {
-    id: OPEN, name: beside, short: beside, area, start: { x: +by.x.toFixed(2), z: +by.z.toFixed(2), yaw: Math.atan2(road.dx, -road.dz) }, land: u[1] < BUKIT ? 'scrub' : 'rice',
+    id: OPEN, name: beside, short: beside, area, start: goal ? doorstep(goal) : { x: +by.x.toFixed(2), z: +by.z.toFixed(2), yaw: Math.atan2(road.dx, -road.dz) }, land: u[1] < BUKIT ? 'scrub' : 'rice',
     ambiance: { light: 'day', golden: u[0] > 845000 ? 'dawn' : 'golden', tint: [255, 214, 170, 0.02], sound: [...(shore ? ['surf'] : []), 'birds', 'crickets', ...(eye > 700 ? ['wind'] : [])] }, ...(lies ? { horizon: lies } : {}), fauna: [], events: [], ...(shore ? { coast: shore } : {}),
     streets: { traffic: { vehicles: 0.35 + 0.5 * busy, parked: 0.5, people: 0.5 + 0.3 * busy }, disorder: { stallGoods: 0.55, merchandise: 0.2, petrol: 0.5, gatePaving: 0.85, construction: 0.6, furniture: 6, banners: 0.8, litter: 3 }, living: { dogs: 8, sellers: 0.5, stools: 0.5, benches: 0.5, workers: 0.6, walkers: 8, calls: 2 } },
     population: { visitors: 0.1, kin: { warga: 24, keluarga: 16, tetua: 10, warung: 10, toko: 6 } },

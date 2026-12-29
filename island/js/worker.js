@@ -2980,7 +2980,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   const look = profile || defaultProfile(city);
   islandAt = null;
   if (walk && land?.town?.terrain) edged(land.town, land.area);
-  const district = land ? country(land) : parse(buffer), rock = walk && district.terrain && !land?.town ? edged(district, land ? land.level ? land.area : [land.cx - 500, land.cz - 500, land.cx + 500, land.cz + 500] : walk.area ? [walk.area.minX, walk.area.minZ, walk.area.maxX, walk.area.maxZ] : [-400, -400, 400, 400], walk.levels) : null;
+  const district = land ? country(land) : parse(buffer), rock = walk && district.terrain && !land?.town ? edged(district, land ? land.level ? land.area : [land.cx - 500, land.cz - 500, land.cx + 500, land.cz + 500] : walk.area ? [walk.area.minX, walk.area.minZ, walk.area.maxX, walk.area.maxZ] : [-400, -400, 400, 400], [...walk.levels || [], ...clubShelves(land ? land.clubs : walk.clubs)]) : null;
   if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
   const clubs = (land ? land.clubs : walk?.clubs) || []; if (clubs.length) clubGround(district, clubs);      // the great places of the story (clubhouse.js)
   const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it
@@ -3198,7 +3198,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   return {
     chunks: chunks.map(packed),
     details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
-    ...(clubs.length && { rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
+    ...(clubs.length && { ledges: clubLedges(clubs), rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
     ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw, tops }) => [x, z, ux, uz, hl, hw, ...(tops || [])]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),
@@ -3220,7 +3220,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     center,
     bounds,
     ...(spans && { spans }), ...(land && { cover: district.cover, marks: district.marks, names: roadNames(district.roads), sea: district.sea }),
-    ...(walk && { land: landOf(district.greens), decks: decks.map(g => g.ring) }),        // what grows where, for the story's map (chart.js); the jetties one walks out on (coast.js)
+    ...(walk && { land: landOf(district.greens), decks: [...decks.map(g => g.ring), ...clubLedges(clubs)] }),        // what grows where, for the story's map (chart.js); the jetties one walks out on (coast.js)
     openOn: look.signature?.openOnTemple ? nearestTemple(standing, center) : null,
   };
 }

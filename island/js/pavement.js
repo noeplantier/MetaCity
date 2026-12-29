@@ -157,8 +157,10 @@ export class Pavements {
   }
   /// The floor of a shop is level, whatever the land under it does (`land(x, z)`, once it is known).
   inside(x, z) { const r = this.room(x, z); return r ? (this.land && r.base !== undefined ? Math.max(0.02, r.base - this.land(x, z) + FLOOR) : FLOOR) : 0; }
+  /// Whether what one stands on there has a height of its own: a floor, the stair or the slope up to it.
+  level(x, z) { if (!this.land || !this.any(x, z) || this.on(x, z)) return false; const c = this.court(x, z); return c ? c.length >= 10 : this.room(x, z)?.base !== undefined; }
   /// Not part of what is sent from one thread to the other.
-  over(land) { Object.defineProperty(this, 'land', { value: land, enumerable: false, configurable: true }); return this; }
+  over(land) { Object.defineProperty(this, 'land', { value: land, enumerable: false, configurable: true }); this.tiles?.clear?.(); return this; }
   /// Something of ours stands in that rectangle.
   about(x0, z0, x1, z1) {
     const { near } = this;
@@ -167,14 +169,17 @@ export class Pavements {
   /// Whether there is a pavement, a forecourt or a shop within three metres or so of (x, z): asked for everything that moves.
   any(x, z) { const { near: n } = this, i = Math.floor((x - n.x) / 3), j = Math.floor((z - n.z) / 3); return i >= 0 && j >= 0 && i < n.wide && j < n.deep && n.on[j * n.wide + i] === 1; }
   /// The same for feet and wheels: read off a lattice of a quarter of a metre, so that a step is taken over that much and not
-  /// all at once. Each square of three metres is worked out the first time something stands in it.
-  step(x, z) {
+  /// all at once. Each square of three metres is worked out the first time something stands in it. `y`: how high the land is there,
+  /// when it is known: on a floor or a stair of ours one then stands at its height, whatever the land does between two dots.
+  step(x, z, y = null) {
     if (!this.any(x, z)) return 0;
     const { near } = this, i = Math.floor((x - near.x) / 3), j = Math.floor((z - near.z) / 3), k = j * near.wide + i, x0 = near.x + i * 3, z0 = near.z + j * 3;
     let tile = this.tiles.get(k);
-    if (!tile) { tile = new Float32Array(169); for (let b = 0; b < 13; b++) for (let a = 0; a < 13; a++) tile[b * 13 + a] = this.raise(x0 + a / 4, z0 + b / 4); this.tiles.set(k, tile); }
+    if (!tile) { tile = new Float32Array(338); for (let b = 0; b < 13; b++) for (let a = 0; a < 13; a++) { const p = x0 + a / 4, q = z0 + b / 4, n = b * 13 + a; tile[n] = this.raise(p, q); tile[n + 169] = this.level(p, q) ? this.land(p, q) + tile[n] : NaN; } this.tiles.set(k, tile); }
     const u = (x - x0) * 4, v = (z - z0) * 4, a = Math.max(0, Math.min(11, Math.floor(u))), b = Math.max(0, Math.min(11, Math.floor(v))), s = u - a, t = v - b, n = b * 13 + a;
-    return (tile[n] * (1 - s) + tile[n + 1] * s) * (1 - t) + (tile[n + 13] * (1 - s) + tile[n + 14] * s) * t;
+    const read = m => (tile[m] * (1 - s) + tile[m + 1] * s) * (1 - t) + (tile[m + 13] * (1 - s) + tile[m + 14] * s) * t;
+    if (y !== null) { const floor = read(n + 169) - y; if (floor === floor) return floor; }
+    return read(n);
   }
 
   /// The shop one may walk into that (x, z) is in, if any (shops.js: shopHouse).

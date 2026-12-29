@@ -24,7 +24,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-75';                            // the same name as in sw.js
+const CACHE = 'island-76';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -119,7 +119,7 @@ async function country(city, u, frame, rest) {
   ground.clubs = among(clubs, { minX: ground.cx, maxX: ground.cx, minZ: ground.cz, maxZ: ground.cz }, ground.near);
   const geo = await build(null, city.id, [], look, true, ground); await rest();
   const its = countryside(land, ground, geo, clubs); await rest();
-  return raise({ city, district: { id: OPEN, name: its.name, mood: 'beachResort' }, meta: { pois: [] }, look, geo, town: its, frame, land: ground }, rest);
+  return raise({ city, district: { id: OPEN, name: its.name, mood: 'beachResort' }, meta: { pois: [] }, look, geo, town: its, frame, land: ground, clubs }, rest);
 }
 /// Where one left the game: the town, or the country and the point of it.
 function lastPlace() {
@@ -154,7 +154,7 @@ async function village(city, district, rest, tell = () => {}, arriving = true) {
   const [geo, country] = bare ? [await build(null, city.id, [], look, plan, round), null] : await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
   if (bare) { const { minX, maxX, minZ, maxZ } = its.area; geo.sunlit = { ...geo.bounds, minX: minX - 350, maxX: maxX + 350, minZ: minZ - 350, maxZ: maxZ + 350 }; }
   tell(0.75); await rest();
-  const made = await raise({ city, district, meta, look, geo, round: country, town: its, frame, land: { cx: round.cx, cz: round.cz, hw: round.hw, hd: round.hd, near: round.near, far: round.far, town: district.id } }, rest);
+  const made = await raise({ city, district, meta, look, geo, round: country, town: its, frame, clubs, land: { cx: round.cx, cz: round.cz, hw: round.hw, hd: round.hd, near: round.near, far: round.far, town: district.id } }, rest);
   files.forEach(name => been.add(name));
   return made;
 }
@@ -171,7 +171,7 @@ async function raise(made, rest) {
   await rest();
   scene.props.push(...geo.rows);
   Object.assign(made, { ground: heightOf(geo), sheer: sheerFrom(geo.terrain), grid: makeGrid(geo.pick), own: {}, light: { fields: LANDS[town.land], low: town.ambiance.golden, ridge: town.horizon && new Float32Array(town.horizon.flat()) } });
-  decked(made, scene.props);
+  decked(made, scene.props, geo.ledges);
   renderer.aside(made.own, () => { renderer.load(geo, district.mood, city.id, district.id); Object.assign(renderer.scene, made.light); });
   await rest();
   made.traffic = trafficOf(geo, its, made.ground);
@@ -386,6 +386,7 @@ const storyWorld = {
   redraw: () => { dirty = true; },
   get frame() { return current.frame; },                      // from here to the points of the island and back (land.js)
   get island() { return island_; },
+  get clubs() { return current.clubs || []; },                // the great places of the whole island, in this ground's coordinates (clubs.js)
   get asked() { return given; },                              // whether the address says where in the country to begin
   prepare: to => prepare(to),
   arrive(made) { given = made.land && !made.land.town; lay(made); story.move(made.next); made.next = null; address(); },       // from far: nothing goes along but what the save says

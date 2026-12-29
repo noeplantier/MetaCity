@@ -4,7 +4,7 @@
 import { LABELS } from './activities.js';
 import { glyph, glyphSvg } from './glyphs.js';
 import { Chart } from './chart.js';
-import { Isle } from './isle.js';
+import { Isle } from './isle.js'; import { doorstep } from './clubs.js';
 import { HOME } from './quarters.js';
 import { lasting, metres } from './streets.js';
 import { rp } from './economy.js';
@@ -48,7 +48,7 @@ const PLACE_TEXT = {
 };
 const clock = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 /// When a place is open: '' when nobody knows.
-export const openAt = hours => (!hours ? '' : hours[0] === 0 && hours[1] === 24 ? 'day and night' : `from ${clock(hours[0])} to ${clock(hours[1])}`);
+export const openAt = hours => (!hours ? '' : typeof hours === 'string' ? hours : hours[0] === 0 && hours[1] === 24 ? 'day and night' : `from ${clock(hours[0])} to ${clock(hours[1])}`);
 /// Which small drawing tells what a shop is.
 const sells = p => (p.table ? 'bowl' : p.motors ? 'scooter' : p.gym ? 'weights' : p.clothes === 'all' ? 'shirt' : p.kind === 'surf' ? 'board' : 'basket');
 
@@ -74,8 +74,9 @@ export function marksOf(story) {
   for (const p of Object.values(story.town?.places || {})) {
     if (p.interaction !== 'visit' || !p.shown.includes('map')) continue;
     const [sub, text] = PLACE_TEXT[p.kind] || ['Place', ''];
-    out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub, hours: openAt(p.hours), text: p.text || text, glyph: p.kind });
+    out.push({ kind: 'place', id: p.id, x: p.x, z: p.z, title: p.name, sub: p.what || sub, hours: openAt(p.hours), text: p.text || text, glyph: p.kind });
   }
+  for (const c of story.w?.clubs || []) if (!story.town?.places?.['club_' + c.id]) out.push({ kind: 'place', id: 'club_' + c.id, x: c.x, z: c.z, title: c.name, sub: c.what, hours: openAt(c.hours), far: true, great: true, text: c.text, glyph: c.kind });       // the great places, wherever they are on the island
   const land = story.w?.island, { frame } = story.w || {}, aims = story.city?.quarters.aims() || [];
   for (const t of land?.towns || []) {
     if (t.id === story.town.id) continue;
@@ -395,7 +396,7 @@ export class Atlas {
     const m = this.picked, st = this.story; if (!m) return;
     this.show(false);
     if (!st.idle) { st.toast('Finish what you’re doing first.', 2600); return; }
-    const u = st.w.frame.from(m.x, m.z), town = st.w.island.townBy(u);
+    let u = st.w.frame.from(m.x, m.z); const town = st.w.island.townBy(u), club = m.great && town.d < 0 && st.w.clubs.find(c => 'club_' + c.id === m.id); if (club) { const door = doorstep(club); u = st.w.frame.from(door.x, door.z); }      // in a town, to its door; out in the country the ground is made round it (countryside.js)
     this.pin = null;
     st.travel(m.kind === 'town' ? { town: m.id } : town.d < 0 ? { town: town.id, at: u } : { at: u }, `By bemo to ${m.title} · ${metres(Math.hypot(m.x - st.s.x, m.z - st.s.z))}`);
   }
@@ -478,7 +479,7 @@ export class Atlas {
     const v = this.view, big = [], small = [];
     const rank = m => (m === this.picked ? 20 : m.on ? 15 : m.kind === 'quest' && m.done ? 1.5 : RANK[m.kind]), at = m => { const [x, y] = this.toScreen(m.x, m.z); return { m, x, y, more: [] }; };
     const picked = this.picked?.kind === 'spot' ? [this.picked] : [], near = v.scale > AFAR[0] || !this.isle;             // from very far, only what is worth a journey
-    for (const m of [...(this.marks || []), ...picked].filter(m => !this.hidden.has(m.kind) && (near || m.kind === 'town' || m.on || m.mine || m === this.picked)).sort((p, q) => rank(q) - rank(p))) {
+    for (const m of [...(this.marks || []), ...picked].filter(m => !this.hidden.has(m.kind) && (near || m.kind === 'town' || m.great || m.on || m.mine || m === this.picked)).sort((p, q) => rank(q) - rank(p))) {
       const spot = at(m), light = (m.kind === 'ride' && !m.mine || m.kind === 'npc') && v.scale < 1.7 && m !== this.picked;
       if (light) { small.push({ ...spot, small: true }); continue; }
       const over = m === this.picked || m.on ? null : big.find(s => Math.hypot(s.x - spot.x, s.y - spot.y) < NEAR);
@@ -499,7 +500,7 @@ export class Atlas {
     taken.push([px - 13, py - 13, px + 13, py + 13]);
     for (const s of [...this.spots].reverse()) {              // the titles, the great ones first, never one over another
       const { m } = s, strong = m === this.picked || m.on;
-      if (!seen(s) || s.small || !strong && v.scale < { quest: m.done ? 1.6 : 0.4, town: 0, spot: 0, place: 0.5, shop: 1.1, act: 1.5, ride: 2.4, npc: 2 }[m.kind]) continue;
+      if (!seen(s) || s.small || !strong && v.scale < (m.great ? 0.035 : { quest: m.done ? 1.6 : 0.4, town: 0, spot: 0, place: 0.5, shop: 1.1, act: 1.5, ride: 2.4, npc: 2 }[m.kind])) continue;
       ctx.font = `${strong ? 800 : 700} 12px -apple-system, system-ui, sans-serif`;
       const wide = ctx.measureText(m.title).width / 2 + (strong ? 9 : 3), box = [s.x - wide, s.y + 15, s.x + wide, s.y + (strong ? 35 : 30)];
       const over = t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1];

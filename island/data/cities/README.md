@@ -187,10 +187,12 @@ The great places one walks into: beach clubs, a cantina. `js/clubhouse.js` build
 out in the country; `js/clubs.js` puts them on the map. A plan counts in metres from its middle: `u` to the right of someone who
 comes in from the front, `w` towards the front, `y` up from the lowest floor; angles in degrees, 0 looking to the front, 90 along `u`.
 
-- `at` latitude and longitude of the middle, `turn` the heading of the front, `half` half its size, `front` metres kept free before
-  the door, `after` the entry of `clearances.json` whose real name it would bear once cleared, `clear` circles without grass `[u, w, r]`.
+- `at` latitude and longitude of the middle, `turn` the heading of the front, `half` half its size, `door` `[u, w, deg]` where one
+  arrives and looks in, `what` and `text` for the map, `front` metres kept free before the door, `after` the entry of `clearances.json` whose real name it would bear once cleared, `clear` circles without grass `[u, w, r]`.
 - `floors` `{ at: [u, w, long, deep], y, made: "tile" | "slab" (planks if left out), colour, kind, keeper: [u, w, deg] }`: each is a
   room. The lowest `y` that keeps every floor clear of the land is found by itself. `stairs` `[u, w, wide, long, y0, y1, up, colour]`.
+  Over the void a floor is `hung` (how thick it is), on `struts`, beams `[u, w, y, u, w, y, r, colour]` into the rock; `shelf` circles
+  `[u, w, r]` where the edge of a cliff (`js/cliffs.js`) is as flat as the floor on it.
 - `pools` `{ ring, y, swim: [[u, w, half long, half wide, deg]] }`; `walls` `[u0, w0, u1, w1, foot, top, how, …]` with `how` one of
   `boats`, `cane`, `drift`, `rail`, or a colour for plaster, then its arches `[along, wide, high, sill]`.
 - `posts`, `roofs` (`thatch`, `shingle`, `vault`, `flat`; `along: "w"` turns the ridge), `blocks`, `things` and `rows` (names of
