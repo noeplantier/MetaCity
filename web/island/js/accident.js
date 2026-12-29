@@ -50,6 +50,7 @@ export class Accident {
     const add = (o, m, half, v, kilos, more) => { const b = o.box ||= {}; Object.assign(b, { x: m.x, z: m.z, hx: Math.sin(m.h), hz: -Math.cos(m.h), l: half[0], w: half[1], v, m: kilos }, more); out.push(b); };
     for (const v of drive?.fleet.values() || []) { const { m } = v, k = TYPES[m.type]; if (!k.boat && near(m)) add(v, m, m.half || k.half, v === drive.riding ? m.v : 0, MASS[m.type], { you: v === drive.riding || undefined }); }
     for (const { m } of st.city?.hail?.all() || []) if (near(m)) add(m, m, m.half || TYPES.scooter.half, m.v || 0, MASS.scooter);
+    for (const m of st.rescue?.all() || []) if (near(m)) add(m, m, m.half, m.v || 0, MASS.minibus);
     const r = st.city?.moments?.ride; if (r && near(r)) add(r, r, TYPES.scooter.half, r.state === 'rides' ? r.m.v : 0, MASS.scooter);
     return out;
   }
@@ -149,6 +150,7 @@ export class Accident {
     if (!st.drive?.riding) { if (!st.roam.swims && !st.free(s.x, s.z, s, 0.4)) { const [x, z] = st.wayOut(s.x, s.z); s.x = x; s.z = z; } st.keys.clear(); st.speed = 0; st.moving = false; }
     if (n.level > 1 && st.body.s.health <= SPENT) { st.body.collapse(); this.card = null; }                // nothing left to get up with: one comes round somewhere safe, looked after
     else if (n.level > 1 && !n.belt) st.toast(n.helped ? `${n.helped} helps you up. You’re limping a little.` : 'Back on your feet. You’re limping a little.', 3200);
+    if (n.level > 2 && st.body.s.health > SPENT && !st.drive?.riding) st.rescue?.call({ key: 'you', at: st.s });                                     // it looked bad: somebody has called
     this.ui(); st.ui(); st.save();
   }
 

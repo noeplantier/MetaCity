@@ -13,6 +13,7 @@ import { bodied, wearing } from './looks.js';
 import { LASTS } from './gestures.js';
 import { servedAt, tableAt } from './kits.js';
 import { chatter, hailing } from './parley.js';
+import { Mind } from './minds.js';
 import { soulOf } from './souls.js';
 import { between, placed, routine, stance } from './training.js';
 import { afoot, grade } from './slopes.js';
@@ -28,9 +29,9 @@ const holds = spot => !!spot && !!(spot.seat || spot.gear);
 export const ACTS = {
   idle: { pose: 'idle', free: 1, last: [6, 14], hour: [0.5, 0.5, 0.5], me: 'Nothing, just a little break', they: 'is taking a break' },
   eat: { pose: 'eat', hold: 'hold_plate', free: 0.6, last: [24, 44], hour: [0.8, 0.8, 1.8], feeds: 1, me: 'I’m eating, as you can see. Nasi campur', they: 'is eating a nasi campur' },
-  drink: { pose: 'drink', hold: 'hold_glass', free: 0.9, last: [18, 34], hour: [0.8, 0.8, 1.2], me: 'I’m having something cold', they: 'is drinking a juice' },
+  drink: { pose: 'drink', hold: 'hold_glass', free: 0.9, last: [18, 34], hour: [0.8, 0.8, 1.2], slakes: 1, me: 'I’m having something cold', they: 'is drinking a juice' },
   phone: { pose: 'phone', hold: 'hold_phone', free: 0.75, last: [12, 26], hour: [0.6, 0.4, 0.8], me: 'I’m answering messages. Three people, same question', they: 'is tapping on a phone' },
-  sit: { pose: 'sit', free: 1, last: [20, 46], hour: [0.7, 0.9, 0.8], me: 'I’m resting my legs', they: 'is resting in the shade' },
+  sit: { pose: 'sit', free: 1, last: [20, 46], hour: [0.7, 0.9, 0.8], rests: 1, me: 'I’m resting my legs', they: 'is resting in the shade' },
   shop: { pose: 'browse', free: 0.85, last: [12, 24], hour: [1.2, 0.7, 0.15], me: 'I’m choosing fruit. I squeeze, I sniff, I put it back', they: 'is doing the shopping' },
   watch: { pose: 'idle', free: 1, last: [16, 36], hour: [0.7, 1.2, 0.6], me: 'I’m watching people go by', they: 'is watching people go by' },
   round: { pose: 'idle', free: 0.9, last: [5, 11], hour: [1.6, 1.2, 0.5], me: 'I’m doing my round with the basket. Mangosteen?', they: 'is going round the market, basket on the head' },
@@ -40,10 +41,10 @@ export const ACTS = {
   code: { pose: 'type', hold: 'hold_laptop', free: 0.7, last: [40, 80], hour: [2.2, 1.2, 1], me: 'I’m fixing a bug. There’s always one left', they: 'is working on a laptop' },
   sing: { pose: 'sing', hold: 'hold_mic', free: 0.1, last: [40, 70], hour: [0.02, 0.6, 2.4], me: 'I’m singing. Let me finish the chorus and I’m all yours', they: 'is singing at the microphone' },
   sweep: { pose: 'sweep', hold: 'hold_broom', free: 0.7, last: [18, 34], hour: [1, 0.8, 0.2], me: 'I’m sweeping. The leaves are ahead of me', they: 'is sweeping' },
-  stretch: { pose: 'stretch', free: 0.7, last: [18, 32], hour: [1, 1.4, 0.2], me: 'I’m stretching before my back decides for me', they: 'is stretching' },
-  jog: { pose: 'run', free: 0.1, last: [30, 50], hour: [0.8, 1.3, 0], me: 'I’m running! Well, I was', they: 'is running on the sand' },
+  stretch: { pose: 'stretch', free: 0.7, last: [18, 32], hour: [1, 1.4, 0.2], tires: 1, me: 'I’m stretching before my back decides for me', they: 'is stretching' },
+  jog: { pose: 'run', free: 0.1, last: [30, 50], hour: [0.8, 1.3, 0], tires: 1, me: 'I’m running! Well, I was', they: 'is running on the sand' },
   fish: { pose: 'angle', hold: 'play_rod', free: 0.8, last: [50, 100], hour: [0.9, 1.6, 0.9], me: 'I’m waiting for a bite. That’s the job', they: 'is fishing with a line' },
-  rest: { pose: 'rest', free: 0.8, last: [30, 60], hour: [0.8, 1, 0.1], me: 'I’m having a nap. Well, I was', they: 'is having a nap by the water' },
+  rest: { pose: 'rest', free: 0.8, last: [30, 60], hour: [0.8, 1, 0.1], rests: 1, me: 'I’m having a nap. Well, I was', they: 'is having a nap by the water' },
   tinker: { pose: 'crouch', free: 0.6, last: [14, 28], hour: [1, 0.7, 0.2], me: 'I’m tightening a screw. Always the same one', they: 'is fixing a scooter' },
   work: { pose: 'work', free: 0.7, last: [20, 40], hour: [1.4, 1, 0.7], me: 'I’m working', they: 'is working' },
   sell: { pose: 'idle', free: 1, last: [14, 30], hour: [1.4, 1.2, 1], me: 'I’m minding the stall', they: 'is minding the stall' },
@@ -60,6 +61,8 @@ export const ACTS = {
   chat: { pose: 'talk', free: 0.7, last: [16, 30], hour: [1, 1, 1.2], me: 'We’re talking', they: 'is chatting' },
 };
 const HOURS = ['day', 'golden', 'evening'];
+/// How much more an act tempts whoever lacks what it gives.
+const eases = (a, { hunger: h, thirst: d, tired: t, heat }) => (a.feeds ? 0.25 + 2.6 * h * h : a.slakes ? 0.5 + 1.9 * d * d : a.rests ? 0.7 + 1.2 * t * t + 0.5 * heat * heat : a.tires ? 1.15 - 0.6 * t - 0.4 * heat : 1);
 
 // ------------------------------------------------------------------------------------------------ finding one's way
 
@@ -153,16 +156,20 @@ export class Paths {
 // ------------------------------------------------------------------------------------------------ people
 
 export class Person {
-  /// `body` has x, z and heading: a neighbour of story.js, or nothing for a regular, who is their own.
-  constructor(id, soul, body = null) {
-    Object.assign(this, { id, soul, b: body || this, x: 0, z: 0, heading: 0, phase: Math.random() * 6, speed: 0, mode: 'do', act: 'idle', spot: null, since: 0, until: 0, way: null, leg: 0, seated: 0, hold: 0, cool: 0, quiet: 2 + Math.random() * 8, hunger: Math.random() * 0.6, mood: 0.2, says: null, talk: null, loves: {}, pace: 1, haunt: null });
-    this.calm = 0.1 + 0.3 * soul.temper.warm;
+  /// `body` has x, z and heading: a neighbour of story.js, or nothing for a regular, who is their own. `mind`: minds.js.
+  constructor(id, soul, body = null, mind = null) {
+    Object.assign(this, { id, soul, mind: mind || new Mind(id, soul), b: body || this, x: 0, z: 0, heading: 0, phase: Math.random() * 6, speed: 0, mode: 'do', act: 'idle', spot: null, since: 0, until: 0, way: null, leg: 0, seated: 0, hold: 0, cool: 0, quiet: 2 + Math.random() * 8, says: null, talk: null, loves: {}, pace: 1, haunt: null });
   }
+
+  get hunger() { return this.mind.needs.hunger; }
+  set hunger(v) { this.mind.needs.hunger = v; }
+  get mood() { return this.mind.v; }
+  set mood(v) { this.mind.v = v; }
 
   get at() { return this.b; }
   get walking() { return this.mode === 'go'; }
   say(text, now, ms = 1400 + text.length * 62) { this.says = { text, until: now + ms }; this.quiet = 14 + Math.random() * 26; }
-  feel(by) { this.mood = clamp(this.mood + by, -1, 1); }
+  feel(by) { this.mind.feel(by); }
 }
 
 /// One of a town's regulars (people.json) as the crew draws them: the clothes they are `dress`ed in, and all of their looks.
@@ -186,10 +193,10 @@ export class Lives {
     this.served = []; this.lay();
     const { regulars, souls } = story.town;
     this.regulars = regulars.map((r, i) => {
-      const { dress, tone } = regular(r, story.town.id), p = new Person(r.id, soulOf(r, i, !!dress.local, dress.tone.body === 'woman'));
+      const { dress, tone } = regular(r, story.town.id), soul = soulOf(r, i, !!dress.local, dress.tone.body === 'woman'), p = new Person(r.id, soul, null, story.inner?.of(r.id, soul));
       return Object.assign(p, { key: r.id, dress: dress.id, load: r.load, loves: r.loves || {}, pace: r.pace || 1, haunts: r.haunt, haunt: r.haunt[0], npc: { id: r.id, stranger: true, tone } });
     });
-    this.neighbours = story.crowd.filter(n => souls[n.id]).map((n, i) => { const p = new Person(n.id, soulOf({ ...souls[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), n); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
+    this.neighbours = story.crowd.filter(n => souls[n.id]).map((n, i) => { const soul = soulOf({ ...souls[n.id], name: n.name }, 50 + i, true, n.tone.body === 'woman'), p = new Person(n.id, soul, n, story.inner?.of(n.id, soul)); n.life = p; p.haunt = '@' + n.id; p.haunts = [p.haunt, p.haunt, p.haunt]; return p; });
     this.people = [...this.neighbours, ...this.regulars];
     this.talks = [];
     this.trouble = null;
@@ -237,7 +244,7 @@ export class Lives {
         if (act === 'serve' && !spot.counter) continue;
         const a = ACTS[act], love = p.loves[act] ?? (spot.who || p.load || spot.haunt[0] === '@' + p.id ? 1 : { sweep: 0, serve: 0, jog: 0, fish: 0, tinker: 0, stretch: 0, coach: 0, code: 0, sing: 0, pray: 0.12, photo: p.soul.local ? 0 : 0.4, work: 0 }[act] ?? (a.train ? 0 : 0.5));
         if (!love || !a.hour[h] || (p.load ? act !== 'round' : act === 'round')) continue;
-        const need = a.feeds ? 0.25 + 2.6 * p.hunger * p.hunger : 1, way = 1 + d2(p.b, spot) / 40, again = spot === p.spot ? (spot.who ? 0.7 : 0.15) : act === p.act ? 0.45 : 1;
+        const need = eases(a, p.mind.needs) * p.mind.tempts(act, this.hour), way = 1 + d2(p.b, spot) / 40, again = spot === p.spot ? (spot.who ? 0.7 : 0.15) : act === p.act ? 0.45 : 1;
         wants.push([love * a.hour[h] * need * again * (0.45 + dice()) / (first ? 1 : way), { act, spot }]);
       }
     }
@@ -330,7 +337,7 @@ export class Lives {
       const d = d2(p.b, you), far = d > FAR;
       if (p.says && now > p.says.until) p.says = null;
       p.hold = Math.max(0, p.hold - dt); p.cool -= dt; p.quiet -= dt;
-      p.hunger = Math.min(1, p.hunger + dt / 260); p.mood += (p.calm - p.mood) * Math.min(1, dt / 70);
+      if (!this.story.inner) p.mind.pass(dt);              // else minds.js sees to it, and further off more seldom
       if (p.id === spoken) { p.until += dt; p.b.speed = 0; if (!(p.seated > 0) && !p.spot?.fixed) p.b.heading = turn(p.b.heading, face(p.b, you), dt * 4); busy ||= d < 60; continue; }
       if (far) { this.elsewhere(p, d); continue; }
       if (tick) this.notice(p, you, d);
@@ -382,7 +389,7 @@ export class Lives {
     p.wait = Math.max(0, (p.wait || 0) + dt * (nearer ? -3 : 1));
     if (d < (last ? 0.12 : 0.4) || (last && p.plan?.errand && d < 0.9 && p.wait > 0.5)) { p.leg++; if (last) this.sitOr(p); return; }      // a plate can be handed over a chair
     if (p.wait > 5) { p.plan = null; p.spot = null; p.wait = 0; this.begin(p, 'idle', null); return; }  // no way through: something else, then
-    const course = Math.atan2(dx, -dz), off = Math.abs(bend(course - b.heading)), top = (p.run ? JOG : STROLL * p.pace * (p.hurry || 1)) * afoot(grade(this.story.w.ground, b.x, b.z, b.heading));
+    const course = Math.atan2(dx, -dz), off = Math.abs(bend(course - b.heading)), top = (p.run ? JOG : STROLL * p.pace * p.mind.pace * (p.hurry || 1)) * afoot(grade(this.story.w.ground, b.x, b.z, b.heading));
     const want = Math.min(top, last && !p.run ? 0.25 + 1.5 * d : top) * (off > 1.2 ? 0.25 : 1);
     b.speed = b.speed + clamp(want - b.speed, -dt * 4, dt * 2.2);
     const step = Math.min(d, b.speed * dt), round = p.wait > 0.25 || p.round > 0;
@@ -417,7 +424,7 @@ export class Lives {
 
   /// How things stand with the visitor, seen from `p`: what decides between a word, a wave, a nod and nothing.
   notice(p, you, d) {
-    const st = this.story, regard = st.bonds?.regard(p.id) ?? 0, a = ACTS[p.act], free = p.talk ? 0.4 : p.mode === 'go' ? (p.run ? 0.1 : p.plan?.act === 'serve' ? 0.4 : 0.8) : a.free;
+    const st = this.story, tie = st.inner?.tie(p.id), regard = Math.min(st.bonds?.regard(p.id) ?? 0, tie?.fear > 30 || st.inner?.all.get(p.id)?.shut > st.inner?.clock ? -26 : 100), a = ACTS[p.act], free = p.talk ? 0.4 : p.mode === 'go' ? (p.run ? 0.1 : p.plan?.act === 'serve' ? 0.4 : 0.8) : a.free;
     const fast = st.drive?.riding ? Math.abs(st.drive.riding.m?.v || 0) : 0, foot = st.drive?.riding ? 0 : st.speed || 0;
     if (fast > 7 && d < 5) { this.startle(p, you, 'Hey! Easy!'); st.bonds?.touch(p.id, 'fast', p.soul.name); return; }
     if (foot > 2.4 && d < 1.3 && Math.abs(bend(face(you, p.b) - st.heading)) < 0.9) { this.startle(p, you, ['Oops! Pelan-pelan.', 'Hey, look where you’re going!', 'Easy!'][Math.floor(this.dice() * 3)]); st.bonds?.touch(p.id, 'bump', p.soul.name); return; }
@@ -527,6 +534,8 @@ export class Lives {
     const b = p.b, a = ACTS[p.act], spoken0 = p.id === this.spoken, out = { x: b.x, z: b.z, heading: b.heading, phase: b.phase || 0, t, pace: 1, load: p.load, smile: clamp(p.mood * 0.7, 0, 0.9), feel: heartOf(p) }, s = this.now - p.since, wave = this.now - (p.wave ?? -9), still = p.seated > 0 && p.spot0 ? p.spot0 : p.seated > 0 ? p.spot : null;
     if (still?.seat) out.sits = { h: still.seat, f: p.seated * p.seated * (3 - 2 * p.seated), back: still.back };
     if (this.now - (p.laugh ?? -9) < 2.4) { out.state = 'laugh'; out.phase = this.now - p.laugh; if (spoken0) out.gaze = this.you(); return out; }
+    const sign = p.mind.sign, clock = this.story.inner?.clock ?? 0;
+    if (sign && clock - sign.since < sign.long && !(p.seated > 0) && !p.load && !p.jolt && !(p.mode === 'go' && b.speed > 0.06 && !(p.hold > 0) && !spoken0)) { out.state = sign.state; out.phase = clock - sign.since; if (spoken0 || sign.state === 'halt') out.gaze = this.you(); return out; }
     if (p.got && this.now - p.got.since < LASTS.hand) return Object.assign(out, { state: 'hand', hold: p.got.name, gives: false, phase: this.now - p.got.since, gaze: this.you() });
     if (p.look && this.now < p.look.until) out.gaze = p.look.live ? this.you() : p.look;
     if (this.now - (p.nod ?? -9) < 0.9) out.dip = Math.sin((this.now - p.nod) / 0.9 * Math.PI);

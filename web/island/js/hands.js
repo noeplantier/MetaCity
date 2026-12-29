@@ -79,6 +79,8 @@ export const DRINKS = {
   hold_glass: straw(0.024, 0.1, 0.004, { r: 0.0315, y: -0.004, there: 0.38 }), hold_bottle: cup({ r: 0.031, y: 0, lip: [0.004, 0.104], tilt: [0.7, 1.4], way: [0.81, 0.72], there: -0.09 }),
   cup_air: cup({ r: 0.035, y: 0.06, lip: [0.038, 0.125] }), cup_jeruk: straw(0.03, 0.17, 0.006, { r: 0.035, y: 0.055 }), cup_kopisusu: straw(-0.024, 0.168, 0.008, { r: 0.035, y: 0.055 }),
   cup_kopi: cup({ r: 0.031, y: 0.05, lip: [0.033, 0.088], under: true }), cup_americano: cup({ r: 0.042, y: 0.04, lip: [0.0425, 0.062], under: true, ear: true }), cup_cappuccino: cup({ r: 0.042, y: 0.04, lip: [0.0425, 0.062], under: true, ear: true }),
+  cup_haribaik: cup({ r: 0.032, y: 0.05, lip: [0.035, 0.094] }), cup_sloki: cup({ r: 0.0215, y: 0.026, lip: [0.0235, 0.058] }), cup_tuakgelas: cup({ r: 0.035, y: 0.045, lip: [0.0385, 0.088] }), cup_birgelas: cup({ r: 0.034, y: 0.07, lip: [0.0385, 0.152] }),
+  cup_sour: cup({ r: 0.012, y: 0.06, lip: [0.047, 0.137] }), cup_mule: cup({ r: 0.041, y: 0.045, lip: [0.0425, 0.092], ear: true }), cup_pandan: straw(0.026, 0.198, 0.007, { r: 0.0315, y: 0.07 }), cup_rosella: straw(-0.026, 0.176, 0.008, { r: 0.0345, y: 0.06 }),
   cup_kelapa: straw(0.052, 0.215, 0.01, { r: 0.082, y: 0.07, two: true, tilt: [0.22, 0.32], way: [0.82, 0.82], there: 0.24 }),
 };
 const whole = name => String(name).replace(/_(half|done|up|under)$/, '');
@@ -145,6 +147,7 @@ const sides = (c, at, half, point = [0, -0.18, 1], k = 1) => [LEFT, RIGHT].map(s
 /// are; `hull`: half the room it takes, where one does not walk, `span`: the same with its outriggers; `sea`: it is turned towards the sea.
 const ENDS = [[0, 1], [0, -1]], SIDES = [...ENDS, [1, 0], [-1, 0]];
 export const FINDS = {
+  hold_phone: { up: 0.02, gap: 0.42, light: true }, hold_glasses: { up: 0.02, gap: 0.42, light: true },
   parcel: { two: 0.193, up: 0.1, gap: 0.46, light: true, from: ENDS }, canang: { two: 0.088, up: 0.03, gap: 0.46, light: true, from: SIDES }, driftwood: { two: 0.37, up: 0.05, gap: 0.44, light: true, from: ENDS }, basket: { round: 0.0165, up: 0.68, gap: 0.46, light: true }, cable: { up: 0.035, gap: 0.46, light: true },
   offering: { two: 0.292, up: 0.34, gap: 0.46 }, board: { two: 0.238, up: 1.12, gap: 0.42, from: ENDS, sea: true }, sluice: { flat: true, up: 1.105, gap: 0.46, from: [[0.2, -1]] }, bucket: { up: 0.3, gap: 0.5, aside: 0.42 }, koper: { up: 0.63, gap: 0.5, aside: 0.42 }, jukung: { two: 0.085, up: 0.95, gap: 4.02, deep: 3.6, from: [[0, 1]], hull: [0.42, 3.7], span: [2.3, 3.7], sea: true },
 };

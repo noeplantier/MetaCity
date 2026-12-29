@@ -13,7 +13,7 @@ async function visit(root, check, part, play, town = 'Biaung') {
   const t = await session({ root, mobile: false, width: 700, height: 460, scale: 1 });
   const S = expr => t.run(`(() => { const s = __story, d = s.drive, eco = s.bazaar.eco; return JSON.stringify(${expr}); })()`).then(v => (v === undefined ? v : JSON.parse(v)));
   const press = async (code, wait = 200) => { await t.hold(code, 40); await t.sleep(wait); };
-  const ready = async () => { const up = await t.until('!!window.__story?.city?.streets && !!__story.stage?.ready && !document.getElementById("story").hidden', 60000); await t.sleep(400); return up; };
+  const ready = async () => { const up = await t.until('!!window.__story?.city?.streets && !!__story.stage?.ready && !__story.away && !document.getElementById("story").hidden', 60000); await t.sleep(400); return up; };
   const open = async (id = town) => { await t.goto(t.base + '?town=' + id); return ready(); };
   const put = async (x, z, h = 0) => { await S(`(s.close(), s.city.drawer.hide(), s.s.x = ${x}, s.s.z = ${z}, s.heading = s.cam.yaw = ${h}, s.w.redraw(), 1)`); await t.sleep(350); };
   const button = () => t.run('document.getElementById("story-act").hidden ? "" : document.getElementById("story-act").querySelector("span").textContent');
@@ -68,7 +68,7 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
 
   // nobody's name is known, but Arik's; he says who is who
   const nameless = await S(`s.folk.label(s.folk.around ? { kind: 'live', id: 'elsa', key: 'elsa', x: 0, z: 0, ...s.lives.find('elsa') } : null)`).catch(() => ''), host = await S(`(() => { const n = s.npc('arik'); n.routine = null; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = n.x + Math.sin(a) * 1.5, z = n.z - Math.cos(a) * 1.5; if (s.open(x, z)) return [x, z, Math.atan2(n.x - x, -(n.z - z))]; } return null; })()`);
-  await put(...host); await t.until('__story.near?.id === "arik"', 3000); await press('KeyE', 300); const told = await t.run('document.getElementById("story-toast").textContent'); await S('(s.close(), 1)');
+  await put(...host); await t.until('__story.near?.id === "arik"', 12000); await press('KeyE', 300); const told = await t.run('document.getElementById("story-toast").textContent'); await S('(s.close(), 1)');
   say('Arik says who is who', /^Arik introduces Olin, Oka, Redo, Noé, Elsa, Tomas, Marijeanne, Pakde and Pak Mangku/.test(told), [nameless, told]);
 
   // one speaks with each, by the button
@@ -105,11 +105,11 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
   const corn = await S('s.town.places.jagung'); await put(corn.x, corn.z, 0); say('Bu Luh sells her corn from the cart', await button() === 'Look at the cobs', await button());
 };
 
-/// The road to Sanur and back: with a driver, on a scooter for hire, on one's own.
+/// The road to Sanur and back: with a driver, on a scooter for hire, on one's own. Nobody is put down before a moving car.
 const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
   const saves = () => t.run('localStorage.getItem("mc-story-v2")').then(v => JSON.parse(v).towns), here = () => t.run('new URL(location.href).searchParams.get("town")');
-  const gate = async id => { await S(`(() => { const v = d.fleet.get('${id}'), m = v.m, w = s.town.ways[0]; s.s.x = m.x + Math.cos(m.h) * 0.9; s.s.z = m.z + Math.sin(m.h) * 0.9; d.board(v); return 1; })()`); await t.until('!__story.drive.moment && !!__story.drive.riding', 5000); await S('(() => { const m = d.riding.m, w = s.town.ways[0]; Object.assign(m, { x: w.x, z: w.z + 2, v: 0 }); s.w.redraw(); return 1; })()'); await t.sleep(500); };
-  const roll = async to => { const word = await button(); await press('KeyE', 300); const card = await panel(), before = await S('s.s.gauges'); await press('Digit1', 330); const told = await t.run('(f => (f.hidden || !f.classList.contains("active") ? "" : f.textContent))(document.getElementById("story-fade"))').catch(() => ''); await t.sleep(570); const there = await t.until(`new URL(location.href).searchParams.get('town') === '${to}'`, 6000) && await ready(); return { word, card, told, there, calm: JSON.stringify(before) === JSON.stringify(await S('s.s.gauges')) }; };
+  const gate = async id => { await S(`(() => { const v = d.fleet.get('${id}'), m = v.m, w = s.town.ways[0]; s.s.x = m.x + Math.cos(m.h) * 0.9; s.s.z = m.z + Math.sin(m.h) * 0.9; d.board(v); return 1; })()`); await t.until('!__story.drive.moment && !!__story.drive.riding', 5000); await t.until('(w => !(__story.w.traffic?.items || []).some(v => Math.hypot(v.px - w.x, v.pz - w.z) < 32))(__story.town.ways[0])', 15000); await S('(() => { const m = d.riding.m, w = s.town.ways[0]; Object.assign(m, { x: w.x, z: w.z + 2, v: 0 }); s.w.redraw(); return 1; })()'); await t.sleep(500); };
+  const roll = async to => { const word = await button(); await press('KeyE', 300); const card = await panel(), before = await S('s.s.gauges'); await press('Digit1', 330); const told = await t.run('(f => (f.hidden || !f.classList.contains("active") ? "" : f.textContent))(document.getElementById("story-fade"))').catch(() => ''); await t.sleep(570); const there = await t.until(`new URL(location.href).searchParams.get('town') === '${to}'`, 25000) && await ready(); return { word, card, told, there, calm: JSON.stringify(before) === JSON.stringify(await S('s.s.gauges')) }; };
 
   // straight into Biaung on a first visit: the purse of a first visit, kept with all of Bali
   const first = await S('({ purse: eco.balance, gauges: s.s.gauges })'); await S('(eco.receive(250000, "essai", "reward", "essai"), s.s.city, s.save(), 1)');
@@ -122,7 +122,7 @@ const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
   await t.until('!!__story.city.hail.trip?.m', 9000); await S('(() => { const m = s.city.hail.trip.m; m.at = Math.max(m.at, m.line.length - 6); s.city.drawer.hide(); return 1; })()');
   const came = await t.until('__story.city.hail.trip?.state === "here"', 20000); await S('(() => { const k = s.city.hail.trip.kerb; s.s.x = k.x; s.s.z = k.z; s.city.hail.begin(); return 1; })()');
   const off = await t.until('__story.city.hail.trip?.state === "ride"', 6000); await t.sleep(300); const skip = await button(); await press('KeyE', 900);
-  const there = await t.until('new URL(location.href).searchParams.get("town") === "Sanur"', 6000) && await ready(), now = await S('({ town: s.town.id, purse: eco.balance, rides: s.city.s.rides, open: s.open(s.s.x, s.s.z), start: Math.hypot(s.s.x - s.town.start.x, s.s.z - s.town.start.z), step: s.s.step, said: document.getElementById("story-toast").textContent })');
+  const there = await t.until('new URL(location.href).searchParams.get("town") === "Sanur"', 25000) && await ready(), now = await S('({ town: s.town.id, purse: eco.balance, rides: s.city.s.rides, open: s.open(s.s.x, s.s.z), start: Math.hypot(s.s.x - s.town.start.x, s.s.z - s.town.start.z), step: s.s.step, said: document.getElementById("story-toast").textContent })');
   say('a driver takes one to Sanur for the fare told', came && off && skip === 'Skip the ride' && there && now.town === 'Sanur' && now.purse === purse - fare && now.rides === 1 && now.open && now.start < 3 && /Sanur · 8\.0 km from Pantai Biaung/.test(now.said), { came, off, skip, fare, ...now });
   say('Sanur’s own missions begin there, Biaung’s waits where one left it', now.step === 0 && (await saves()).Biaung.step === 1);
 

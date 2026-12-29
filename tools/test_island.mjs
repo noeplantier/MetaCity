@@ -2385,7 +2385,7 @@ test('a quarter belongs to its town, with a road there and back, a ground of its
 });
 
 test('one life in all of Bali: what one is and has goes along, where one stands and what one drives stay', () => {
-  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, open = { id: HOME, name: 'Batuan' }, life = { gauges: [61, 50, 40], purse: { rp: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, done: [], fleet: { at: {}, on: null } };
+  const town = { id: 'Kota', name: 'Kota' }, quarter = { id: 'Pasir', name: 'Pasir', of: 'Kota' }, open = { id: HOME, name: 'Batuan' }, life = { gauges: [61, 50, 40], purse: { rp: 90000 }, drink: { b: 0 }, play: {}, social: { rep: 3 }, body: { health: 80 }, city: { meals: 2 }, states: { sun: 12 } }, place = { x: 1, z: 2, yaw: 0, quest: 'a', step: 1, done: [], fleet: { at: {}, on: null } };
   assert.deepEqual(Object.keys(life).sort(), [...LIFE].sort());
   let towns = parted({ Canggu: { x: 9 } }, quarter, { ...life, ...place });
   assert.deepEqual(towns, { Canggu: { x: 9 }, Pasir: { ...place, of: HOME }, [HOME]: life }); assert.deepEqual(joined(towns, quarter), { ...place, of: HOME, ...life });
@@ -2761,7 +2761,7 @@ test('no class says the same thing twice: the later one would quietly take the p
 
 test('every errand asks for something hands know how to do, with a thing they know how to hold', () => {      // three are still drawn flat, and simply count: a flute, a frame, a torch
   for (const town of Object.values(TOWNS)) for (const q of town.quests) for (const st of q.steps) { if (st.do) assert.ok(st.do in HANDWORK, `${town.name}, ${q.id}: ${st.do}`); if (st.type === 'goto' && st.prop && HANDWORK[st.do || 'take'] && !FINDS[st.prop] && !['flute', 'frame', 'torch'].includes(st.prop)) assert.fail(`${town.name}, ${q.id}: no hand knows a ${st.prop}`); if (st.do === 'give') assert.ok(st.to in everyone(town), `${q.id}: given to nobody`); }
-  for (const [name, w] of Object.entries(FINDS)) { assert.ok({ ...QUEST_PROPS, ...TOWN_PROPS, ...SEA_PROPS }[name] || name === 'canang' || name === 'offering' || name === 'jukung' || BOAT_PROPS[name], `${name} has no shape`); assert.ok(w.up > 0 && w.gap > 0.3, name); }
+  for (const [name, w] of Object.entries(FINDS)) { assert.ok({ ...QUEST_PROPS, ...TOWN_PROPS, ...SEA_PROPS, ...HELD_PROPS }[name] || name === 'canang' || name === 'offering' || name === 'jukung' || BOAT_PROPS[name], `${name} has no shape`); assert.ok(w.up > 0 && w.gap > 0.3, name); }
 });
 
 test('one may always step away from somebody, never into them; walled in, one is let out', () => {
@@ -3811,4 +3811,286 @@ test('the hand strays: along a wall, over a coping, round a trunk, through ripe 
   for (const q of await bodies()) for (const side of [1, -1]) for (const [what, p, n, off] of [['wall', [0.44, 1.1, -0.12], [-1, 0, 0], 0.065], ['wall', [0.3, 1.1, -0.34], [-1, 0, 0], 0.065], ['top', [0.45, 0.95, -0.1], [0, 1, 0], 0.065], ['trunk', [0.42, 1.1, -0.2], [-1, 0, 0], 0.065], ['rice', [0.46, 0.77, -0.1], [0, 1, 0], 0.085]]) {
     const b = { side, x: -side * p[0], y: p[1], z: p[2], n: [-side * n[0], n[1], n[2]], k: 1, what }; let far = 0; acted(q, { state: 'walk', brush: b }, 1.2, m => { if (m.s > 0.4) far = Math.max(far, apart(m.palm(side), [b.x, b.y, b.z])); }); assert.ok(far < off, `${q.id}, ${what}, ${side}: ${(far * 100).toFixed(1)} cm`);
   }
+});
+
+// ---------------------------------------------------------------------------- what goes on in people's heads (minds.js, bonds.js)
+
+const { FINE, LADDER, Mind, Minds, NEEDS, dayOf, flawOf, projectOf, recallLine } = await import('../web/island/js/minds.js'), heads = await import('../web/island/js/mind-words.js'), { RECALLS, STIRS } = await import('../web/island/js/bonds.js');
+const temperOf = (warm, calm, curious = 0.5, busy = 0.4) => ({ warm, calm, curious, busy });
+
+test('affection, trust and fear move apart, the last ten things are remembered by the meeting they belong to, and an old save is right as it is', () => {
+  let now = 0; const old = { rep: 4, me: { name: 'Mia' }, bonds: { 'canggu.ayu': { t: 40, n: 6, met: true, told: true, d: 'gift' } }, news: [] }, s = social(old), b = new Bonds(s, () => now, 'canggu');
+  assert.deepEqual(s.bonds, old.bonds, 'nothing lost, nothing made up'); assert.deepEqual(b.feels('ayu'), { trust: 40, affection: 0, fear: 0 }); assert.deepEqual(b.past('ayu'), []);
+  for (const deed of Object.keys(STIRS)) assert.ok(DONE_TO[deed], deed);
+  b.meet('ayu'); b.touch('ayu', 'dance'); now += 300; b.meet('ayu'); b.touch('ayu', 'strike'); let f = b.feels('ayu'); assert.ok(f.trust > 15 && f.fear > 40 && f.affection < 0, JSON.stringify(f));      // trusted a little still, and feared
+  now += 5; b.touch('ayu', 'strike'); now += 5; b.touch('ayu', 'sorry'); assert.deepEqual(b.past('ayu'), [{ deed: 'dance', ago: 1, times: 1 }, { deed: 'strike', ago: 0, times: 2 }, { deed: 'sorry', ago: 0, times: 1 }]); assert.ok(b.feels('ayu').fear < 90);
+  const fear = b.feels('ayu').fear; b.pass(240); b.pass(240); assert.ok(b.feels('ayu').fear < fear * 0.6, 'fear goes first');
+  for (let i = 0; i < 30; i++) { now += 1000; b.meet('ayu'); b.touch('ayu', ['greet', 'interest', 'tip'][i % 3]); } assert.equal(b.past('ayu').length, RECALLS);
+  const again = social(JSON.parse(JSON.stringify(s))); assert.deepEqual(again.bonds, s.bonds, 'and it comes back whole'); assert.ok(JSON.stringify(s.bonds['canggu.ayu']).length < 320);
+  // what is odd in a save goes, the rest stays
+  const odd = social({ bonds: { x: { t: 3, n: 1, a: 'much', f: -4, p: [['strike', 1, 1], ['fly', 1, 1], 7, ['greet', 'x', 1]], j: [1] }, y: { t: 1, n: 1, a: 1e9, f: 1e9, j: [2, 400] } } }).bonds; assert.deepEqual(odd.x, { t: 3, n: 1, met: false, told: false, p: [['strike', 1, 1]] }); assert.deepEqual([odd.y.a, odd.y.f, odd.y.j], [100, 100, [2, 100]]);
+  // those of the road are forgotten with the visit
+  b.touch('p0.4', 'aid'); assert.ok(b.feels('p0.4').affection > 0); b.moved('Kuta'); assert.equal(b.feels('p0.4').affection, 0);
+});
+
+test('a mind: the same person every time, a mood that comes back, a body that asks, and time that may pass all at once', () => {
+  const soul = { temper: temperOf(0.7, 0.6), local: true, job: 'fruit seller', likes: ['marche'] }, a = new Mind('sari', soul), b = new Mind('sari', soul); assert.deepEqual([a.v, a.a, a.needs, a.flaw, a.project.id], [b.v, b.a, b.needs, b.flaw, b.project.id]);
+  assert.notDeepEqual(new Mind('ayu', soul).needs, a.needs);
+  for (let i = 0; i < 240; i++) a.pass(0.25, { sun: 0.7 }); b.pass(60, { sun: 0.7 }); assert.ok(Math.abs(a.v - b.v) < 0.03 && NEEDS.every(n => Math.abs(a.needs[n] - b.needs[n]) < 0.04), 'a minute is a minute');
+  a.feel(-1.4); assert.ok(['tense', 'low'].includes(a.mood)); const low = a.v; a.needs = { hunger: 0, thirst: 0, tired: 0, heat: 0 }; for (let i = 0; i < 80; i++) a.pass(1, { sun: 0.1 }); assert.ok(a.v > low + 0.5, 'it passes');
+  // each need, and what answers it
+  a.needs = { hunger: 1, thirst: 1, tired: 1, heat: 1 }; assert.ok(a.lack && a.pace < 0.95); const worst = { ...a.needs }; a.pass(20, { eats: true, drinks: true, rests: true, sun: 0.1 }); for (const n of NEEDS) assert.ok(a.needs[n] < worst[n], n);
+  a.pass(5000, { sun: 0.7 }); assert.equal(a.lack, null, 'whoever was out of sight for an hour has seen to it');
+  // it shows
+  const face = (v, wound, needs = {}, tie = null, near = 0) => { const m = new Mind('x', soul); Object.assign(m, { v, a: wound }); Object.assign(m.needs, { hunger: 0, thirst: 0, tired: 0, heat: 0 }, needs); return m.face(tie, near); };
+  assert.ok(face(0.8, 0.7).joy > 0.3 && face(0.35, 0.1).calm > 0.1 && face(-0.7, 0.1).sad > 0.5 && face(-0.7, 0.8).doubt > 0.4 && face(0, 0, { tired: 1 }).tired > 0.8 && face(0, 0, { heat: 1 }).heat > 0.7);
+  assert.ok(face(0, 0, {}, { trust: 0, affection: 0, fear: 80 }, 1).fear > 0.6 && !face(0, 0, {}, { trust: 0, affection: 0, fear: 80 }, 0).fear && face(0, 0, {}, { trust: 0, affection: 80, fear: 0 }, 1).tender > 0.3);
+  for (const f of [face(1, 1), face(-1, 1, { tired: 1, heat: 1, hunger: 1 }, { trust: -90, affection: -90, fear: 90 }, 1)]) for (const [k, v] of Object.entries(f)) assert.ok(FELT.includes(k) && v > 0 && v <= 1, k);
+});
+
+test('being bothered goes up one rung at a time, sooner for some than for others, and comes down with time and a word', () => {
+  const kind = new Mind('kind', { temper: temperOf(0.9, 0.95), local: true }), curt = new Mind('curt', { temper: temperOf(0.2, 0.1), local: false }), climb = (m, fond = 0) => { const rungs = []; let n = 0; while (m.rung < 4 && n++ < 400) { const r = m.bother(0.12, fond); if (r) rungs.push([r, n]); } return rungs; };
+  const k = climb(kind), c = climb(curt); assert.deepEqual(k.map(r => r[0]), [1, 2, 3, 4]); assert.deepEqual(c.map(r => r[0]), [1, 2, 3, 4]); assert.ok(k[2][1] > c[2][1] * 1.7, `${k[2][1]} times against ${c[2][1]}`);
+  const fresh = () => new Mind('kind', { temper: temperOf(0.9, 0.95), local: true }); assert.ok(climb(fresh(), 80)[2][1] > climb(fresh(), 0)[2][1] && climb(fresh(), -80)[2][1] < climb(fresh(), 0)[2][1], 'one forgives those one is fond of');
+  const one = fresh(); assert.equal(one.bother(9), 1, 'never two at once, whatever was done'); assert.equal(one.bother(0.001), 0); one.bother(9); assert.equal(one.rung, 2); assert.equal(one.bother(9, 0, 2), 0, 'some do not go further'); one.soothe(0.55); assert.equal(one.rung, 0);
+  const cools = fresh(); climb(cools); for (let i = 0; i < 400; i++) cools.pass(1); assert.equal(cools.rung, 0); assert.ok(LADDER.every((v, i) => !i || v > LADDER[i - 1]));
+});
+
+test('the words for all this: nothing missing, nothing twice, nothing too long for the panel, and in proper English', () => {
+  const all = [], walk = (v, at) => { if (typeof v === 'string') { if (/\s/.test(v)) all.push([v, at]); } else if (v instanceof RegExp) return; else if (v && typeof v === 'object') for (const [k, o] of Object.entries(v)) if (!['id', 'side', 'fits', 'acts'].includes(k)) walk(o, `${at}.${k}`); };
+  for (const [k, v] of Object.entries(heads)) if (typeof v === 'object') walk(v, k); assert.ok(all.length > 330, `${all.length} lines`); assert.equal(new Set(all.map(l => l[0])).size, all.length, 'one line is there twice');
+  for (const [l, at] of all) { assert.ok(l.length < 215, `${at}: ${l.length}`); assert.ok(!/['"]|\.\.\.|\s\s|\bis,\b/.test(l), `${at}: ${l}`); assert.ok(!/\b(bule|natives?|Asians?|whites|Russians?|Australians?|French|Germans?|Americans?|Chinese|Indians?)\b/i.test(l), `${at} speaks for a country: ${l}`); }
+  for (const s of ['local', 'visitor']) { for (const m of ['glow', 'serene', 'tense', 'low', 'even']) assert.ok(heads.MOODS[s][m].length >= 4); for (const n of NEEDS) assert.ok(heads.LACKS[s][n].length >= 3); for (const r of ['stare', 'sigh', 'warn', 'refuse', 'help', 'shut']) assert.ok(heads.RUNGS[s][r].length >= 3); }
+  for (const [day] of heads.TRADED) assert.ok(heads.DAYBOOKS[day], day); for (const [id, b] of Object.entries(heads.DAYBOOKS)) for (const part of Object.values(b.acts)) for (const act of Object.keys(part)) assert.ok(ACTS[act], `${id}: ${act}`);
+  for (const p of heads.PROJECTS) { assert.equal(p.now.length, 3); assert.ok(!!p.cost !== !!p.long, p.id); assert.ok(p.fits.every(f => heads.DAYBOOKS[f] || SUBJECTS.includes(f)), p.id); }
+  for (const deed of Object.keys(DONE_TO)) if (!['crash', 'drums'].includes(deed)) assert.ok(heads.REMEMBERED[deed], deed);
+  // everybody of every town has a day, something they work towards, and a side
+  let flawed = 0, n = 0; for (const town of Object.values(TOWNS)) for (const [id, base] of Object.entries(everyone(town))) { const soul = soulOf(base), p = projectOf(id, soul); assert.ok(heads.DAYBOOKS[dayOf(soul)]); assert.equal(p.side, soul.local === false ? 'visitor' : 'local'); assert.notEqual(projectOf(id, soul, 1).id, p.id); n++; if (flawOf(id, soul)) flawed++; }
+  assert.ok(n > 60 && flawed > n * 0.2 && flawed < n * 0.6, `${flawed} of ${n}`); assert.equal(flawOf('x', { real: true }), null);
+});
+
+test('what they say comes from their mood, their day, what they are working towards and what one did to them', () => {
+  const ask = (c, said) => LOCAL.reply({ said, scene: c, history: [] }), tie = { trust: 0, affection: 0, fear: 0 };
+  const with_ = (id, over = {}, set = {}) => { const c = sceneFor(id, { tie: { ...tie }, past: [], ...over }); c.mind = Object.assign(new Mind(id, c.soul), set); c.mind.needs = { hunger: 0, thirst: 0, tired: 0, heat: 0, ...(set.needs || {}) }; return c; };
+  assert.ok(heads.MOODS.local.glow.some(l => ask(with_('ayu', {}, { v: 0.9, a: 0.8 }), 'How are you?').text.startsWith(l))); assert.ok(heads.MOODS.local.low.some(l => ask(with_('ayu', {}, { v: -0.6, a: 0.1 }), 'How are you?').text.startsWith(l)));
+  const dry = with_('ayu', { dice: () => 0.1 }, { needs: { thirst: 0.95 } }); assert.ok(heads.LACKS.local.thirst.some(l => ask(dry, 'How are you feeling?').text.includes(l)));
+  for (const said of ['What are you working towards?', 'What do you hope for?', 'How is the project coming along?', 'What’s your dream?']) assert.ok(understand(said).wants.includes('project'), said);
+  for (const said of ['What is your day like?', 'What are you doing tonight?', 'What do you do today?']) assert.ok(understand(said).wants.includes('day'), said); assert.ok(understand('What are you doing?').wants.includes('doing') && understand('What do you do for a living?').wants.includes('job'));
+  const c = with_('ayu'), why = ask(c, 'What are you working towards?'); assert.ok(why.text.startsWith(c.mind.project.why) && c.memory.project === 'told'); assert.ok(ideas({ ...c, known: true, memory: { greeted: true } })[0] !== undefined);
+  assert.ok(ask(c, 'What is your day like?').text.startsWith(heads.DAYBOOKS[c.mind.day].day));
+  // memory, told back
+  const hit = with_('ayu', { tie: { trust: -20, affection: -30, fear: 10 }, past: [{ deed: 'dance', ago: 1, times: 1 }, { deed: 'chat', ago: 0, times: 1 }, { deed: 'strike', ago: 0, times: 2 }] }), told = ask(hit, 'Do you remember me?').text; assert.match(told, /we danced\. .*you hit me, twice\./i); assert.ok(heads.VERDICTS.cold.some(v => told.endsWith(v)), told); assert.equal(recallLine({ ...hit, past: [{ deed: 'chat', ago: 0, times: 1 }] }), null);
+  // afraid: few words; asked three times the same: it wears on them
+  const scared = with_('made', { tie: { trust: 0, affection: 0, fear: 70 } }); assert.ok(heads.WARY.local.includes(opening(scared))); assert.ok(heads.WARY.local.includes(ask(scared, 'What’s your name?').text)); assert.ok((ask(scared, 'Where are you from?').text.match(/[.!?…](\s|$)/g) || []).length <= 1);
+  const again = with_('made'); assert.ok(!ask(again, 'What’s your name?').bother); assert.ok(ask(again, 'What’s your name?').bother > 0.2 && ask(again, 'What’s your name?').bother > 0.3);
+  // nothing anybody may say is without an answer, whoever is asked and in whatever state
+  for (const town of Object.values(TOWNS)) for (const id of Object.keys(everyone(town)).slice(0, 12)) for (const set of [{ v: 0.9, a: 0.9 }, { v: -0.9, a: 0.9, needs: { heat: 1 } }]) { const q = { ...sceneFor(id, { tie: { trust: 40, affection: 60, fear: 0 }, past: [{ deed: 'aid', ago: 3, times: 1 }] }, town) }; q.mind = Object.assign(new Mind(id, q.soul), set); for (const said of ['hi', 'How are you?', 'What is your day like?', 'What are you working towards?', 'Do you remember me?', 'What’s new?', 'tell me about surfing', '…']) { const { text } = ask(q, said); assert.ok(text.length > 1 && !/undefined|null|NaN/.test(text), `${id}: ${text}`); } }
+});
+
+test('minds near and far: those within forty metres are thought through, one of the others at a time; staring and following wear on them', () => {
+  const { story, lives } = townsfolk([0, 0]), said = [], inner = story.inner = new Minds(story, seeded(8)); inner.reset(); story.bonds.told = (id, deed) => inner.told(id, deed); story.uproar = { raise: o => said.push(o) }; story.moving = false;
+  const near = lives.people[0], P = lives.people; P.forEach((p, i) => { p.b.x = i ? 500 + i * 9 : 0; p.b.z = i ? 0 : -1.4; p.b.heading = Math.PI; Object.assign(p, { mode: 'do', act: 'watch', until: 1e9, talk: null }); });
+  const passes = new Map(); for (const p of P) { const { pass } = p.mind; p.mind.pass = function (...a) { passes.set(p.id, (passes.get(p.id) || 0) + 1); return pass.apply(this, a); }; }
+  for (let i = 0; i < 20; i++) inner.step(0.25); assert.equal(passes.get(near.id), 20); assert.equal(inner.fine, 1); const others = P.slice(1).reduce((s, p) => s + (passes.get(p.id) || 0), 0); assert.equal(others, 20, 'one at a time'); assert.ok(FINE === 40);
+  // one stands there and looks: first a question, then a sigh, a warning, and they have had enough
+  const heard = [], had = []; near.say = text => heard.push(text); lives.keeps = () => true; for (let i = 0; i < 4 * 400 && near.mind.rung < 4; i++) { inner.step(0.25); if (near.mind.rung !== had.at(-1)) had.push(near.mind.rung); }
+  assert.ok(heads.RUNGS.local.stare.includes(heard[0]), heard[0]); const most = story.quest?.() ? 2 : 4; assert.deepEqual(had.filter(Boolean).slice(0, 3), [1, 2, 3]); assert.equal(near.mind.rung, most); assert.equal(said.length, 1); assert.equal(said[0].why, 'pest'); assert.ok(inner.shuts(near.id)); assert.ok(story.bonds.past(near.id).some(e => e.deed === 'pester'));
+  assert.ok(story.folk.talk(near).choices.some(c => /sorry/.test(c.label)), 'they will not talk'); story.folk.say(near, 'I’m really sorry'); assert.equal(inner.shuts(near.id), null, 'until one says sorry');
+  // whoever an errand needs never sends one away
+  const giver = P[1]; story.quest = () => ({ giver: giver.id, steps: [], title: 'x' }); for (let i = 0; i < 60; i++) inner.bother(giver.id, 0.5, { quiet: true }); assert.equal(giver.mind.rung, 2); assert.equal(inner.shuts(giver.id), null);
+  // somebody else keeps it to themselves until a rung is reached; once shut, an errand opens them again
+  const other = P[2]; other.mind.strain = 0; other.mind.rung = 0; assert.equal(inner.bother(other.id, 0.01, { quiet: true }), null); let end = null; for (let i = 0; i < 60 && !end?.end; i++) end = inner.bother(other.id, 0.3, { quiet: true }) || end; assert.ok(end.text && end.rung === 3); assert.ok(inner.shuts(other.id)); assert.equal(story.folk.shuts(other, story.folk.scene(other)).choices.length, 2);
+  story.quest = () => ({ giver: 'nobody', steps: [{ type: 'talk', target: other.id }], title: 'x' }); story.s.step = 0; assert.equal(inner.shuts(other.id), null); assert.equal(story.folk.shuts(other, story.folk.scene(other)), null);
+});
+
+test('water for whoever is parched, a hand with what they are working on; and those who live here see it when one is in a bad way', () => {
+  const { story, lives } = townsfolk([0, 0]), inner = story.inner = new Minds(story, seeded(4)), eco = new Economy(purse({ rp: 100000 })); inner.reset(); let waited = 0; story.bazaar = { eco, after() {}, wait: s => { waited += s; }, shops: {} }; story.bonds.told = (id, deed) => inner.told(id, deed); story.lives.now = 0;
+  const p = lives.people.find(q => q.soul.local && q.mind.project), c = () => story.folk.scene(p); p.mind.needs = { hunger: 0, thirst: 0.9, tired: 0, heat: 0 }; assert.deepEqual(inner.offers(c()), [], 'with nothing in the bag'); eco.put('air');
+  const offer = inner.offers(c())[0]; assert.equal(offer.id, 'care'); const v = p.mind.v, r = inner.take(c(), offer); assert.ok(r.text && r.gives); assert.equal(eco.hold('air'), 0); assert.ok(p.mind.needs.thirst < 0.2 && p.mind.v > v && story.bonds.feels(p.id).affection > 5); assert.equal(inner.offers(c()).length, 0);
+  story.folk.say(p, 'What are you working towards?'); const { project } = p.mind, was = p.mind.done, hand = inner.offers(c()).find(o => o.id === 'hand'), cash = eco.balance; assert.ok(hand.label.includes(project.hand)); inner.take(c(), hand); assert.ok(p.mind.done > was); assert.ok(project.cost ? eco.balance === cash - project.cost : waited === project.long);
+  assert.deepEqual(story.bonds.of(p.id).j, [0, Math.round(p.mind.done * 100)]); assert.equal(inner.offers(c()).length, 0, 'once a visit'); const m = new Minds(story).of(p.id, p.soul); assert.ok(Math.abs(m.done - p.mind.done) < 0.01, 'it is there the next time');
+  p.mind.done = 0.9; story.folk.minds.clear(); story.folk.say(p, 'What are you working towards?'); const end = story.folk.give(p, inner.offers(c()).find(o => o.id === 'hand')); assert.equal(end.text, project.done); assert.notEqual(p.mind.project.id, project.id); assert.ok(story.bonds.rumour()[0].includes('see something through'));
+  // kindness comes unasked, once in a while, and never from somebody one has frightened
+  Object.assign(p.mind.nature, { warm: 0.9 }); story.body = { s: { water: 10, food: 60, tired: 10 } }; const k = inner.kindness(c()); assert.equal(k.need, 'water'); assert.ok(story.body.s.water > 40); story.body.s.water = 5; assert.equal(inner.kindness(c()), null); inner.hosted = 0; story.bonds.touch(p.id, 'strike'); assert.equal(inner.kindness(c()), null);
+});
+
+test('the sun adds up in the open and goes in the shade; past a point only shade and water help', async () => {
+  const { States, states, exposed, trip, TRIP, WARM, STROKE, OVER } = await import('../web/island/js/states.js'), run = (s, seconds, how) => { for (let t = 0; t < seconds; t += 0.5) exposed(s, 0.5, { sky: 'day', water: 80, ...how }); return s.sun; }, time = how => { const s = states(); let t = 0; while (s.sun < STROKE && t < 5000) { exposed(s, 1, { sky: 'day', water: 80, ...how }); t++; } return t; };
+  assert.ok(time({}) >= 300 && time({}) <= 480, `${time({})} s of midday sun before a stroke`); assert.ok(time({ water: 10 }) < time({}) * 0.7, 'sooner when thirsty'); assert.ok(time({ hat: true, glasses: true }) > time({}) * 1.6, 'a hat helps'); assert.equal(time({ sky: 'evening' }), 5000, 'the moon burns nobody'); assert.equal(time({ shade: true }), 5000);
+  const s = states(); run(s, 420, {}); assert.ok(s.stroke); run(s, 20, { shade: true }); assert.ok(s.stroke, 'it does not go at once'); run(s, 60, { shade: true }); assert.ok(!s.stroke && s.sun < OVER);
+  const creamed = states(); creamed.cream = 900; assert.ok(run(creamed, 200, {}) < WARM * 0.5, 'cream'); assert.ok(run({ ...states(), sun: 90 }, 20, { swims: true }) < 45, 'the sea cools');
+  // the other thing: it comes, it stays, and it is paid for
+  assert.deepEqual(trip(0), { up: 0, down: 0 }); assert.ok(trip(TRIP[0] + 20).up > 0.95 && trip(TRIP[0] + 20).down === 0); const after = trip(TRIP[0] + TRIP[1] + 45); assert.ok(after.up < 0.05 && after.down > 0.9, 'the price comes when the rest has gone'); assert.ok(trip(TRIP[0] + TRIP[1] + TRIP[2]).down < 0.01);
+  // anything odd in a save is nothing at all
+  assert.deepEqual(states({ sun: 'NaN', hearts: { 'canggu.ayu': 2, '<b>': 3, x: -1 }, high: -4, stroke: 1 }), { ...states(), hearts: { 'canggu.ayu': 2 } }); assert.deepEqual(states(JSON.parse(JSON.stringify(states({ sun: 40, cream: 100 })))), states({ sun: 40, cream: 100 }));
+
+  const told = [], liking = { 'canggu.ayu': 70 }, st = { s: { x: 0, z: 0, states: states() }, w: { ground: () => 0, renderer: () => ({ scene: { sun: [0, 0.9, -0.43] } }), shaded: x => x > 20, things: { shade: [40, 0, 40, 1, 0, 1, 0] } }, stage: { wild: { close: () => [{ kind: 'mango', x: -30, z: -2, size: 1 }] } }, sky: 'day', body: { s: { water: 80, health: 100, energy: 100, tired: 0 }, roof: false }, drunk: { calm: false, faint: why => told.push('faint ' + why) }, toast: t => told.push(t), bonds: { feels: id => ({ affection: liking[id] || 0 }), rep: () => 0 }, lives: { people: [{ id: 'canggu.ayu', b: { x: 2, z: 0 }, soul: { name: 'Ayu' } }] }, save: () => 0 };
+  const S = new States(st); assert.ok(!S.shade(0, 0)); assert.ok(S.shade(25, 0), 'a wall'); assert.ok(S.shade(-30, 0), 'a tree'); assert.ok(S.shade(40.5, 40), 'a parasol');
+  assert.equal(S.fondness('canggu.ayu'), 0, 'fond of somebody is not in love'); for (let i = 0; i < 3; i++) S.fall('canggu.ayu'); S.step(0.6); const face = S.mine({}); assert.ok(face.love > 0.6, JSON.stringify(face)); assert.equal(told.filter(t => /heart goes/.test(t)).length, 1); S.fall('canggu.ayu', false); assert.equal(S.fondness('canggu.ayu'), 0, 'a no is a no');
+  // sunstroke slows one down, and is said; fewer effects: nothing moves, and it is no less serious
+  S.s.sun = 99.9; for (let i = 0; i < 4; i++) S.step(0.5); assert.ok(S.s.stroke && !S.gait().run && S.gait().pace < 0.8 && S.needs()[0].id === 'sun' && S.swim > 0); st.drunk.calm = true; assert.equal(S.swim, 0); assert.equal(S.needs()[0].level, 2); st.drunk.calm = false;
+  // held out in the street: every way but one is a no, and what it risks is said before the yes
+  const words = []; let d = S.offered({}, how => words.push(how)); assert.equal(d.choices.length, 3); d.choices[2].go(); d = d.choices[1].go(); assert.equal(d.choices.length, 2); d = d.choices[1].go(); assert.match(d.text, /law is merciless/); assert.equal(S.s.high, 0); d.choices[1].go(); assert.ok(S.s.high > 0); assert.deepEqual(words, ['no', 'yes']);
+  S.s.bad = false; st.s.x = 25; const health = st.body.s.health; for (let i = 0; i < 700; i++) S.step(0.5); assert.equal(S.s.high, 0, 'it ends'); assert.ok(st.body.s.health < health - 5 && st.body.s.tired > 25, 'and is paid for'); S.take(() => 0); assert.ok(S.s.bad); for (let i = 0; i < 300; i++) S.step(0.5); assert.ok(told.includes('faint zat'), 'or ends on the ground');
+});
+
+test('an ambulance comes: the traffic goes to the edge of the road and waits, then goes on; its lamps swell and fade, nothing flashes', async () => {
+  const { lamps, lain, wayOf, CARE_WORDS, LATEST } = await import('../web/island/js/rescue.js');
+  // slow and soft: never dark, never faster than once in a second and a half, and still when one asked for less
+  let last = lamps(0), turns = 0, dir = 0; for (let t = 1 / 60; t < 9; t += 1 / 60) { const v = lamps(t); for (const k of [0, 1]) { assert.ok(v[k] >= 0.27 && v[k] <= 1); assert.ok(Math.abs(v[k] - last[k]) < 0.06, 'it jumps'); } const d = Math.sign(v[0] - last[0]); if (d && d !== dir) { turns++; dir = d; } last = v; } assert.ok(turns <= 13, `${turns} turns in nine seconds`); assert.deepEqual(lamps(1, true), lamps(1.4, true));
+  // where hands go on somebody lying there: the chest further from the feet than the knees, on the side one fell to
+  for (const h of [0, 1.3, -2]) for (const [way, side, want] of [['back', 1, [-Math.sin(h), Math.cos(h)]], ['front', 1, [Math.sin(h), -Math.cos(h)]], ['side', 1, [Math.cos(h), Math.sin(h)]], ['side', -1, [-Math.cos(h), -Math.sin(h)]]]) { const { chest, knees } = lain({ x: 5, z: 7 }, h, way, side); assert.ok(Math.abs((chest[0] - 5) * want[0] + (chest[1] - 7) * want[1] - 1.18) < 1e-9); assert.ok(Math.hypot(chest[0] - knees[0], chest[1] - knees[1]) > 0.5); }
+  // in the middle of the road as long as it drives, at its edge where it stops
+  const points = Array.from({ length: 61 }, (_, i) => [0, -i * 4, 4]), line = wayOf({ points, length: 240 }), mid = line.p[Math.floor(line.p.length / 2)], end = line.p.at(-1); assert.ok(Math.abs(mid[0]) < 0.5 && Math.abs(end[0]) > 1.2, `${mid[0]} then ${end[0]}`); for (let i = 1; i < line.p.length; i++) assert.ok(Math.abs(line.p[i][0] - line.p[i - 1][0]) < 0.5, 'no jump to the side'); assert.ok(line.time < LATEST);
+  // a car and a scooter ahead of it, one coming the other way, one in another street
+  const T = await roads([[4, [0, -200], [0, 200]], [4, [60, -200], [60, 200]]]), ahead = T.add('car', 0, 200, 1, 8), two = T.add('scooter', 0, 214, 1, 8), other = T.add('car', 1, 200, 1, 8); let siren = null; T.mind({ siren: () => siren });
+  const run = (s, more = () => {}) => { for (let k = 0; k < s * 60; k++) { more(1 / 60); T.step(1 / 60); } }; run(2); const was = [ahead.px, two.px]; siren = { x: 0, z: ahead.pz - 24 * Math.sign(ahead.hz), h: Math.atan2(ahead.hx, -ahead.hz) }; const v = 11 * Math.sign(ahead.hz);
+  run(8, dt => { siren.z += v * dt * (Math.abs(siren.z - ahead.pz) > 12 ? 1 : 0); }); assert.ok(ahead.speed < 0.3 && two.speed < 0.3, `they stop: ${ahead.speed}, ${two.speed}`); assert.ok(Math.abs(two.px) > Math.abs(was[1]) + 0.2, 'at the edge of the road'); assert.ok(other.speed > 5, 'the next street goes on as before');
+  siren = null; run(5); assert.ok(ahead.speed > 4 && two.speed > 4, 'and they go on'); assert.ok(Math.abs(two.swerve || 0) < 0.4);
+  for (const [why, sets] of Object.entries(CARE_WORDS)) for (const lines of sets) for (const [who, text] of lines) { assert.ok([0, 1, 2].includes(who) && text.length < 125, `${why}: ${text}`); assert.ok(!/\bmg\b|\bdose|gram/i.test(text)); }
+});
+
+test('somebody knocked down badly stays down until they are seen to: one calls or a witness does, the two kneel by them, and one is asked what happened', async () => {
+  const { Rescue, WITNESS, LATEST, THEIRS, HERE } = await import('../web/island/js/rescue.js');
+  const place = ({ rp = 200000 } = {}) => {
+    const eco = new Economy(purse({ rp })), log = [], bonds = [], b = { id: 'p.1', x: 8, z: -6, actor: { heading: 0.4, npc: { id: 'p.1', name: '' } }, o: { down: { since: 0, level: 3, way: 'back', side: 1, long: 5000 } } };
+    const st = { now: 0, sky: 'day', heading: 0, crowd: [], town: { id: 'canggu', start: { x: 0, z: 0, yaw: 0 } }, s: { x: 6, z: -6, gauges: [50, 50, 50] }, open: () => true, toast: t => log.push(t), act: () => {}, close() { st.talking = null; }, render(n, d) { st.talking = n; st.panel = d; }, gain: g => { log.push(g); return []; }, w: { ground: () => 0, redraw() {}, traffic: { items: [], yieldTo() {} } }, body: { s: { health: 30, water: 20 } }, drunk: { s: { hurt: 50 }, down: null, calm: false, taken: why => log.push('clinic ' + why) }, bodies: { of: new Map([[b.id, b.o]]), list: [b] }, bonds: { touch: (id, d) => bonds.push(d) }, uproar: { soothe: () => log.push('soothed'), bond: () => 'p.1' }, accident: { watched: () => 'Somebody' } };
+    st.bazaar = { eco, wait() {}, charge(a, w, k) { const due = Math.min(a, eco.balance); return eco.pay(due, w, k) ? 'Rp ' + due : ''; } };
+    const straight = (from, to) => { const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 4); return { length: n * 4, from: { d: 0 }, to: { x: to.x, z: to.z }, points: Array.from({ length: n + 1 }, (_, i) => [from.x + (to.x - from.x) * i / n, from.z + (to.z - from.z) * i / n, 4]) }; };
+    st.city = { live: true, streets: { route: straight }, hail: { kerb: (x, z) => (st.far ? null : { x: 0, z, walk: Math.abs(x) }), leave: () => log.push('gone') }, moments: { parts: [], seen: () => false, send: (p, to, then) => { p.way = [[p.at.x, p.at.z], to]; p.leg = 1; then(p.way); }, walk(p, dt, v) { const [x, z] = p.way[1], d = Math.hypot(x - p.at.x, z - p.at.z), k = Math.min(1, v * dt / (d || 1)); p.at.x += (x - p.at.x) * k; p.at.z += (z - p.at.z) * k; p.v = v; return d < 0.1; } } };
+    const R = st.rescue = new Rescue(st, seeded(4)), go = (s, until = () => false) => { for (let i = 0; i < s * 30; i++) { st.now += 1000 / 30; R.step(1 / 30); if (until()) return i / 30; } return null; };
+    return { st, R, b, go, log, bonds, eco };
+  };
+  // one calls oneself: in time, on the ground until then, hands on the chest and the knee
+  let p = place(); assert.ok(p.R.hit(p.b)); assert.equal(p.R.offer().label, 'Call an ambulance'); assert.ok(p.b.o.down.held); p.R.begin(); assert.equal(p.R.run.state, 'comes'); assert.ok(p.R.sounding() && p.R.minds('p.1')); const took = p.go(LATEST + 5, () => p.R.run.state !== 'comes'); assert.ok(took !== null && took <= LATEST, `${took} s`); assert.equal(p.R.sounding(), null);
+  assert.ok(p.go(20, () => p.R.run.state === 'tends') !== null); assert.ok(p.b.o.down.held); const two = p.R.actors(); assert.equal(two.length, 2); for (const a of two) { assert.equal(a.state, 'touch'); assert.ok(Math.hypot(a.x - a.at.x, a.z - a.at.z) < 0.9, 'within reach'); assert.ok(a.at.y < 0.4); } assert.equal(p.R.props()[0].name, 'medkit');
+  // somebody stands in their way and does not move: they ask for room, and kneel where they should all the same
+  let w = place(), walk = w.st.city.moments.walk; w.st.city.moments.walk = (q, dt, v) => { if (q.key === 'medis1' && Math.hypot(q.way[1][0] - q.at.x, q.way[1][1] - q.at.z) < 2) { q.v = 0; q.stuck += dt; return q.stuck > 9; } return walk(q, dt, v); };
+  assert.ok(w.R.hit(w.b)); w.R.begin(); assert.ok(w.go(LATEST + 30, () => w.R.run.state === 'tends') !== null); assert.ok(w.R.run.crew[1].push && !w.R.run.crew[0].push); for (const q of w.R.actors()) { assert.equal(q.state, 'touch'); assert.ok(Math.hypot(q.x - q.at.x, q.z - q.at.z) < 0.9, 'within reach'); }
+  // asked what happened, one owns up and pays
+  assert.match(p.R.offer().label, /ambulance crew/); p.R.begin(); assert.equal(p.st.panel.choices.length, 3); p.st.panel.choices[0].go(); assert.equal(p.eco.balance, 200000 - THEIRS); assert.deepEqual(p.bonds, ['sorry', 'aid']); assert.equal(p.R.offer(), null, 'once is enough'); p.st.talking = null;
+  assert.ok(p.go(40, () => !p.R.run) !== null); assert.ok(!p.b.o.down.held && p.log.includes('gone'), 'they get up, and it leaves');
+  // nobody calls: a witness does; one drives off, and that is remembered; without money no price is named
+  p = place({ rp: 1000 }); p.R.hit(p.b); p.st.s.x = 90; p.go(1); assert.deepEqual(p.bonds, ['rude']); assert.ok(p.log.some(t => /left somebody lying/.test(t))); p.go(WITNESS + 1); assert.ok(p.R.minds('p.1')); p.go(60, () => p.R.run.state === 'tends'); p.st.s.x = 6; assert.ok(p.R.offer(), 'one may still come back'); p.R.own(p.R.run); assert.equal(p.st.panel.choices.length, 2); p.st.panel.choices[1].go(); assert.equal(p.bonds.at(-1), 'rude'); assert.match(p.st.panel.text, /people behind you/);
+  // no street leads there: nobody is left lying for ever
+  p = place(); p.st.far = true; assert.equal(p.R.hit(p.b), false); assert.ok(!p.b.o.down.held); assert.equal(p.R.call({ key: 'x', at: { x: 0, z: 0 } }), false);
+  // the visitor, found on the ground: three ways out of it, none of which holds them there
+  for (const [i, left, health] of [[0, 200000, 30], [1, 200000 - HERE, 62], [2, 200000, 38]]) { p = place(); p.st.drunk.down = { since: 0, long: 1e9, side: 1, way: 'side', level: 2, sleeps: true }; assert.ok(p.R.finds('choc')); assert.equal(p.st.panel.choices.length, 3); assert.equal(p.R.actors().length, 2); p.st.panel.choices[i].go(); assert.equal(p.eco.balance, left); assert.equal(p.st.body.s.health, health); if (!i) { assert.ok(p.log.includes('clinic choc')); assert.equal(p.R.run, null); } else { assert.ok(!p.st.drunk.down.sleeps); p.st.talking = null; assert.ok(p.go(40, () => !p.R.run) !== null); } }
+  p = place(); p.st.drunk.down = { since: 0, long: 1e9, side: 1, way: 'side', level: 2, sleeps: true }; p.R.finds('zat'); p.st.talking = null; p.go(2); assert.ok(!p.st.drunk.down.sleeps, 'the panel closed without an answer: one is helped up all the same'); assert.equal(place().R.finds('arak'), false);
+  // on one's feet again: a look, paid for, and the limp is gone
+  p = place(); assert.ok(p.R.call({ key: 'you', at: p.st.s })); assert.ok(p.go(90, () => p.R.run.state === 'waits') !== null); assert.match(p.R.offer().label, /have a look/); p.R.begin(); p.st.panel.choices[0].go(); p.st.talking = null; p.go(20, () => p.R.run?.state === 'back'); assert.equal(p.st.drunk.s.hurt, 0); assert.equal(p.st.body.s.health, 90); assert.equal(p.eco.balance, 200000 - HERE);
+});
+
+test('a macaque that steals: from behind, all innocence when looked at; it gives it back for fruit, lets go when chased, bites a hand', async () => {
+  const { Fauna } = await import('../web/island/js/animals.js'), { Thieves, LOOT, BAIT } = await import('../web/island/js/thieves.js'), chance = Math.random; let n = 7; Math.random = () => { n = Math.imul(n ^ n >>> 15, n | 1) + 0x6d2b79f5 | 0; return ((n ^ n >>> 14) >>> 0) / 4294967296; };
+  try {
+    const place = (items = {}, dice = seeded(5)) => {
+      const eco = new Economy(purse({ rp: 50000 })), told = [], st = { s: { x: 4, z: 0, step: 0, worn: {} }, heading: 0, speed: 0, moving: false, now: 0, stage: { ready: true }, w: { ground: () => 0, solid: () => false, sea: () => false }, open: () => true, land: () => true, toast: t => told.push(t), hurt: 0, act: (...a) => { st.acted = a; }, wears: w => st.s.worn[w] && !!eco.hold('kacamata') && st.thieves?.gone !== w, redress: () => { st.dressed = (st.dressed || 0) + 1; } };
+      st.bazaar = { eco, after() {} }; st.body = { hurt: h => { st.hurt += h; } }; for (const [id, k] of Object.entries(items)) eco.put(id, k); st.fauna = new Fauna(st, [{ kind: 'monkey', at: [0, 0], n: 6, r: 3 }]); st.thieves = new Thieves(st, dice);
+      const T = st.fauna.apes, go = (seconds, until = () => false) => { for (let i = 0; i < seconds * 30; i++) { st.now += 1000 / 30; for (const a of T.pack) T.step(a, 1 / 30, Math.hypot(a.x - st.s.x, a.z - st.s.z), st.now); st.thieves.step(1 / 30); if (until()) return true; } return false; };
+      const she = T.pack.find(a => a.build === 'betina'); for (const a of T.pack) { a.nosy = a === she ? 0.9 : 0; if (a !== she) { a.x += 60; a.home = [a.x, a.z]; } } Object.assign(she, { x: 0, z: 0, home: [0, 0], r: 11 }); T.rest(she, 'sit', 1e9); return { st, T, she, go, eco, told, th: st.thieves };
+    };
+    // it comes from behind, by itself; it never takes what an errand waits for
+    let p = place(); p.st.heading = Math.PI / 2; assert.ok(p.go(90, () => p.th.gone === 'phone'), 'nobody steals'); assert.match(p.told[0], /has your phone/); assert.equal(p.she.loot, 'phone'); assert.ok(p.go(10, () => p.th.now.phase === 'keep')); assert.ok(Math.hypot(p.she.x - 4, p.she.z) > 4, 'it stays within reach'); assert.equal(p.she.up || 0, 0);
+    p = place(); p.st.quest = () => ({ steps: [{ type: 'photo', target: {} }] }); assert.deepEqual(p.th.wants(), []); assert.ok(!p.go(60, () => p.th.gone));
+    // looked at, it sits there and scratches, and in the end gives up
+    p = place(); p.st.heading = Math.PI / 2; p.th.begin(p.she, 'phone'); p.go(0.6); p.st.heading = -Math.PI / 2; p.go(2); const at = p.she.x; assert.ok(p.she.averted && !p.she.goal); p.go(2.5); assert.equal(p.she.posture, 'itch'); assert.ok(Math.abs(p.she.x - at) < 0.05, 'it goes on under one’s eyes'); p.go(9); assert.equal(p.th.now, null); assert.equal(p.she.plan, null); assert.equal(p.th.gone, null);
+    // on one's back: as high as a face for the glasses, and down again
+    const steal = (q, what) => { q.st.heading = Math.PI / 2; q.th.begin(q.she, what); let top = 0; assert.ok(q.go(20, () => { top = Math.max(top, q.she.up || 0); return q.th.now?.phase === 'keep'; }), what); return top; };
+    p = place({ kacamata: 1 }); p.st.s.worn.glasses = true; assert.ok(steal(p, 'glasses') > 0.95); assert.equal(p.st.wears('glasses'), false); assert.equal(p.eco.hold('kacamata'), 1, 'they are still one’s own'); assert.equal(p.th.offer(), null, 'from six metres nobody bargains');
+    // fruit for the glasses: it comes, takes it, lays them down, one picks them up
+    p.eco.put('pisang'); p.st.s.x = p.she.x + 2.4; p.st.s.z = p.she.z; const o = p.th.offer(); assert.match(o.label, /^Offer it: bananas/); p.th.begins(o); assert.equal(p.th.body().state, 'touch'); assert.ok(p.go(8, () => p.th.now?.gave), 'it does not come'); assert.equal(p.eco.hold('pisang'), 0); assert.ok(Math.hypot(p.she.x - p.st.s.x, p.she.z - p.st.s.z) < 1); assert.equal(p.th.props().length, 1); assert.ok(p.go(6, () => !p.th.now)); assert.equal(p.th.gone, null); assert.ok(p.st.wears('glasses')); assert.equal(p.st.acted[0], 'take');
+    // a snack is eaten, and that is that
+    p = place({ pisang: 2 }); steal(p, 'snack'); assert.equal(p.eco.hold('pisang'), 1); assert.equal(p.th.offer(), null); assert.ok(p.go(14, () => !p.th.now)); assert.equal(p.she.loot, null);
+    // chased, it runs further, and sooner or later lets go of it; one picks it up
+    p = place(); steal(p, 'phone'); let runs = 0; for (; runs < 12 && p.th.now.phase !== 'lies'; runs++) { p.st.s.x = p.she.x + 2.5; p.st.s.z = p.she.z; p.st.speed = 4; p.st.moving = true; p.go(0.2); p.st.speed = 0; p.st.moving = false; p.go(10, () => ['keep', 'lies'].includes(p.th.now.phase)); } assert.ok(runs > 1 && runs < 8, `${runs} runs`); p.st.s.x = p.th.now.x + 0.6; p.st.s.z = p.th.now.z; assert.match(p.th.offer().label, /^Pick up your phone/); p.th.begins(p.th.offer()); assert.ok(p.go(3, () => !p.th.now)); assert.equal(p.th.gone, null);
+    // the bare hand: mostly it bites, never badly; sometimes one is quicker
+    let bitten = 0, quick = 0; const luck = seeded(9); for (let k = 0; k < 24; k++) { const q = place({}, luck); steal(q, 'phone'); q.st.s.x = q.she.x + 1.3; q.st.s.z = q.she.z; const it = q.th.offer(); assert.match(it.label, /^Snatch/); q.th.begins(it); if (q.st.hurt) { bitten++; assert.equal(q.st.hurt, 5); assert.ok(q.th.gone); } else { quick++; assert.equal(q.th.gone, null); } } assert.ok(bitten > quick && quick > 2, `${bitten} bitten, ${quick} quick`);
+    // left alone it is bored; far away somebody brings it back; and leaving town, one has everything
+    p = place(); steal(p, 'phone'); assert.ok(p.go(100, () => p.th.now.phase === 'lies'), 'it keeps it for ever'); p.st.s.x += 90; p.go(1); assert.equal(p.th.gone, null); assert.match(p.told.at(-1), /runs up with your phone/); p = place(); steal(p, 'phone'); p.th.reset(); assert.equal(p.th.gone, null); assert.equal(p.she.loot, null);
+    for (const id of BAIT) assert.ok(GOODS[id], id); for (const l of Object.values(LOOT)) assert.ok(HELD_PROPS[l.hold], l.hold);
+  } finally { Math.random = chance; }
+});
+
+// ------------------------------------------------------------------------------ the counters and the bigger jobs (bars.js, gigs.js)
+
+test('the counters: each kind of house has its own card, every glass can be seen, held and drunk, and brand names stay behind made-up ones', async () => {
+  const { Bars, CARDS, POURED, known, shelf, styleOf } = await import('../web/island/js/bars.js'), { CUPS, picture } = await import('../web/island/js/townware.js'), { DRINKS: HELD } = await import('../web/island/js/hands.js'), { GOODS, sachet } = await import('../web/island/js/economy.js'), clear = JSON.parse(fs.readFileSync(new URL('../web/island/data/clearances.json', import.meta.url), 'utf8'));
+  assert.deepEqual(['resto', 'club', 'karaoke', 'cafe', 'warung', 'biliar', 'boutique'].map(kind => styleOf({ kind })), ['fancy', 'fancy', 'fancy', 'cafe', 'local', 'local', null]);
+  for (const id of POURED) { assert.ok(known(id), `${id} has a name, a price and a line`); assert.ok(HELD['cup_' + id], `${id} is held some way`); const m = ware('cup_' + id); if (GOODS[id].glass) assert.ok(m?.index.length > 200 && [...m.position].every(Number.isFinite), `${id} is a thing`); assert.match(picture(id), /^<svg viewBox="0 0 48 48"(?!.*(?:NaN|undefined))/, id); }
+  assert.ok(['sour', 'mule', 'pandan', 'birgelas', 'cappuccino'].every(id => CARDS.fancy.list.includes(id))); assert.ok(['haribaik', 'kopi', 'sloki', 'tuakgelas'].every(id => CARDS.local.list.includes(id))); assert.ok(!CARDS.local.list.includes('sour'));
+  for (const style of Object.keys(CARDS)) { assert.deepEqual([...shelf(style, 'strong'), ...shelf(style, 'soft')].sort(), [...CARDS[style].list].sort()); assert.ok(shelf(style, 'soft').length >= 3, 'nobody has to drink'); }
+  assert.equal(sachet(clear), 'Hari Baik'); assert.equal(clear.sachet.cleared, false); assert.equal(sachet({ sachet: { ...clear.sachet, cleared: true, proof: 'letter' } }), 'Good Day'); assert.ok(CUPS && Bars);
+});
+
+/// A room with its counter, its keeper and three guests; what story.js lends the counters, reduced to what they ask of it.
+const barAt = async ({ kind = 'resto', b = 0, sky = 'day', dice = () => 0.3 } = {}) => {
+  const { Bars } = await import('../web/island/js/bars.js'), st = { now: 1000, s: { x: 0, z: -1.2, gauges: [50, 50, 50] }, heading: 0, sky, w: { rooms: [{ at: [0, -4, 1, 0, 6, 5, 3], kind, word: 'RESTO', keeper: [0, 0, 0], seats: [], plays: [] }], redraw() {} }, open: (x, z) => z < -1.1, said: [], toasts: [], gone: {}, bank: 0, cash: 500000 };
+  const seat = (kind, x, z) => ({ post: { kind }, at: { x, z, heading: 0 }, base: { what: 'x' }, act: 'sit' }); st.streetlife = { now: 0, about: [seat('keeper', 0, 0), seat('table', -3, -4), seat('table', 0, -5), seat('table', 3, -4)] };
+  st.drunk = { b, s: { adult: true }, down: null, taste: (id, g, share) => { st.drunk.b += g.alcohol * share; }, eat() {}, notice: f => ({ text: 'n', choices: [{ label: 'ok', go: f }] }) }; st.body = { feed: id => { st.fed = id; } }; st.act = (state, hold) => { st.acted = [state, hold]; }; st.toast = t => st.toasts.push(t); st.render = (n, p) => { st.panel = p; st.talking = n; }; st.close = () => { st.panel = st.talking = null; }; st.gain = h => { for (const k in h) st.gone[k] = (st.gone[k] || 0) + h[k]; return [`${h.pawongan} Pawongan`]; };
+  st.bazaar = { eco: { get balance() { return st.cash; }, pay: v => (v <= st.cash ? (st.cash -= v, true) : false), receive: v => { st.cash += v; return true; } }, after() {}, deed: () => false }; st.together = { busy: false }; st.handover = { begin: (to, o) => { st.gave = o; return true; } }; st.city = { s: {}, jobs: {}, drawer: { show: p => { st.page = p; }, hide: () => { st.page = null; } }, strip() {}, stores: { short: v => { st.short = v; } }, story: st };
+  const bars = new Bars(st.city, dice); st.city.bars = bars; return { st, bars, run: s => { for (let t = 0; t < s; t += 0.1) { st.now += 100; bars.step(0.1); } } };
+};
+
+test('at a counter: paid from hand to hand, carried about, gone in three goes; too much and it is water; happy hour at sunset; a glass left behind is gone', async () => {
+  const { st, bars, run } = await barAt(), o = bars.offer(); assert.match(o.label, /^Order at /); bars.begin(o); assert.ok(st.page.body().includes('Passion Arak Sour')); assert.ok(!st.page.body().includes('Americano')); const ask = bars.ask(o.c.room, 'sour');
+  st.page.on('pour', 'sour'); assert.equal(st.cash, 500000 - ask); assert.deepEqual(st.gave, { gives: 'hold_note', gets: 'cup_sour' }); assert.equal(bars.offer(), null, 'not while hands are busy'); run(3.2); assert.equal(bars.body(true).state, 'tray'); assert.equal(bars.body(false).state, 'drink');
+  for (let k = 3; k > 0; k--) { const d = bars.offer(); assert.ok(d.sip); bars.begin(d); assert.deepEqual(st.acted, ['drink', 'cup_sour']); assert.equal(bars.glass.left, k - 1); run(3.6); } assert.equal(bars.glass, null); assert.ok(Math.abs(st.drunk.b - 15) < 1e-9, 'a glass is a glass, however it is drunk');
+  const far = await barAt({ b: 80 }), c = far.bars.counter(); assert.equal(far.bars.order(c, 'mule'), false); assert.equal(far.bars.glass.id, 'air'); assert.equal(far.st.cash, 500000, 'water is on the house'); assert.match(far.bars.said[0].text, /[Ww]ater/); far.st.s.z = -14; far.run(0.2); assert.equal(far.bars.glass, null);
+  const dusk = await barAt({ sky: 'golden' }), r = dusk.st.w.rooms[0]; assert.ok(dusk.bars.ask(r, 'sour') < ask * 0.85); assert.equal(dusk.bars.ask(r, 'americano'), bars.ask(r, 'americano')); const poor = await barAt(); poor.st.cash = 1000; assert.equal(poor.bars.order(poor.bars.counter(), 'sour'), false); assert.ok(poor.st.short); assert.equal(poor.bars.glass, null);
+  const local = await barAt({ kind: 'warung' }); local.bars.begin(local.bars.offer()); assert.ok(local.st.page.body().includes('Arak, by the glass')); const spa = await barAt({ kind: 'spa' }); assert.equal(spa.bars.offer(), null); const empty = await barAt(); empty.st.streetlife.about.shift(); assert.equal(empty.bars.offer(), null, 'nobody behind it, nothing poured');
+});
+
+test('a shift: what was asked for, poured, carried and set down within reach; the wrong glass is not taken; those who wait too long leave; walking out costs', async () => {
+  const { SHIFT, tipFor, wages } = await import('../web/island/js/bars.js'); assert.deepEqual(wages(5, 0, 20000), { base: 40000, each: 45000, tips: 20000, sum: 105000 }); assert.equal(wages(1, 3).base, 20000); assert.equal(wages(0, 4).sum, 0); assert.ok(tipFor(1) > tipFor(0.5) && tipFor(0) === 0);
+  const { st, bars, run } = await barAt({ dice: () => 0.4 }); bars.hired(bars.counter()); st.panel.choices[0].go(); assert.ok(bars.shift); run(1.5); const o = bars.shift.orders[0]; assert.ok(o); assert.ok(bars.voices().some(v => v.x === o.p.at.x)); assert.match(bars.strip()[1], /1 waiting/);
+  let w = bars.offer(); assert.ok(w.pour); bars.begin(w); const { GOODS } = await import('../web/island/js/economy.js'), right = GOODS[o.id].name; assert.equal(st.panel.choices.length, 4); assert.ok(st.panel.choices.some(c => c.label === right)); st.panel.choices.find(c => c.label !== right).go(); Object.assign(st.s, { x: o.p.at.x, z: o.p.at.z + 1 });
+  w = bars.offer(); assert.ok(w.serve); bars.begin(w); assert.equal(bars.shift.served, 0); assert.ok(bars.shift.tray); Object.assign(st.s, { x: 0, z: -1.2 }); bars.begin(bars.offer()); st.panel.choices.find(c => c.label === right).go(); Object.assign(st.s, { x: o.p.at.x, z: o.p.at.z + 1 }); bars.begin(bars.offer()); assert.equal(bars.shift.served, 1); assert.equal(bars.shift.tray, null); assert.equal(o.p.act, 'drink'); assert.ok(bars.shift.tips > 0);
+  run(SHIFT.patience + 14); assert.ok(bars.shift.lost >= 1, 'nobody waits for ever'); const had = st.cash; bars.shift.orders = []; bars.shift.left = 0; run(0.2); assert.equal(bars.shift, null); assert.ok(st.cash > had); assert.equal(st.city.s.gigs.bar, 1); bars.hired(bars.counter() || { c: 0, room: st.w.rooms[0], kx: 0, kz: 0 }); assert.equal(bars.shift, null, 'not straight again');
+  const off = await barAt(); off.bars.start(off.bars.counter()); off.bars.shift.tips = 5000; off.st.s.z = -60; off.run(0.2); assert.equal(off.bars.shift, null); assert.equal(off.st.gone.pawongan, -3); assert.equal(off.st.cash, 505000, 'the tips are one’s own');
+  for (const [k, pay] of [[0, true], [1, false], [2, false]]) { const q = await barAt({ dice: () => 0.1 }), { shift } = (q.bars.start(q.bars.counter()), q.bars); shift.heavy = -1; q.run(1.4); const h = shift.orders[0]; assert.ok(h.heavy); shift.tray = { id: h.id, cup: 'cup_x' }; q.bars.hand({ p: h.p, o: h }); assert.equal(q.st.panel.choices.length, 3); q.st.panel.choices[k].go(); assert.equal(shift.tray, null); assert.equal(!!shift.late, pay); if (!pay) assert.ok(q.st.gone.pawongan > 0); }
+});
+
+test('a website: more work pays more, a hurry pays best, tired or drunk hands leave faults, and what is late or broken pays less; an odd save is no site', async () => {
+  const { CLIENTS, SCOPES, UNIT, bid, due, gigsOf, pace, settled, siteOf, slips } = await import('../web/island/js/gigs.js');
+  assert.ok(SCOPES.every((s, i) => !i || s.units > SCOPES[i - 1].units && s.list > SCOPES[i - 1].list)); for (const s of SCOPES) { assert.ok(due(s.units, 'tight') > s.units * UNIT * 1.4, 'by tonight can be done'); assert.ok(due(s.units, 'calm') > due(s.units, 'tight') * 2); }
+  assert.ok(pace({ tired: 80 }) > pace() && pace({ drunk: 50 }) > pace({ tired: 80 })); assert.ok(slips({ drunk: 50 }) > slips({ tired: 80 }) && slips() < 0.15); const often = (r, trust) => { let n = 0; for (let k = 0; k < 400; k++) n += bid(100000, 100000 * r, { trust, dice: () => (k + 0.5) / 400 }).yes; return n / 400; };
+  assert.ok(often(0.75) > 0.9 && often(1) > 0.55 && often(1.25) < 0.45 && often(1.25, 0.25) > often(1.25)); assert.ok(bid(320000, 400000, { dice: () => 0.99 }).counter < 320000); const fee = 320000; assert.equal(settled({ fee, bonus: 80000 }), 400000); assert.equal(settled({ fee, bonus: 80000, late: true }), 240000); assert.ok(settled({ fee, bugs: 2 }) < fee && settled({ fee, bugs: 9 }) === settled({ fee, bugs: 3 }));
+  const ok = { who: 'mateus', scope: 'app', fee: 520000, bonus: 0, due: 400, units: 8, done: 2.5, bugs: 1, asked: false }; assert.deepEqual(siteOf(JSON.parse(JSON.stringify(ok))), ok); for (const odd of [null, 4, { ...ok, who: 'x' }, { ...ok, fee: 1e9 }, { ...ok, units: 99 }, { ...ok, due: NaN }]) assert.equal(siteOf(odd), null); assert.deepEqual(gigsOf({ bar: 2, site: -1, moto: 'x', now: ok }), { bar: 2, site: 0, moto: 0, now: ok }); assert.deepEqual(gigsOf(7), { bar: 0, site: 0, moto: 0 }); assert.ok(CLIENTS.every(c => c.me && c.wants && c.creep));
+  const { cityLife } = await import('../web/island/js/city.js'), keep = cityLife({ jobs: 3, gigs: { site: 1, now: ok } }); assert.equal(keep.jobs, 3); assert.deepEqual(keep.gigs.now, ok); assert.ok(!('gigs' in cityLife({ jobs: 3 })), 'an older save stays as it was');
+});
+
+test('a scooter to sell: worth what its state is worth; arguments move the offer once, a tall story can be caught, saying what is wrong buys patience; nobody is held for ever', async () => {
+  const { BUYERS, FAULT, FIX, bargain, worth } = await import('../web/island/js/gigs.js'), clean = worth('city'), hurt = worth('city', { hurt: { front: 0.8, rear: 0, left: 0.5, right: 0, glass: 0, lefty: 0, righty: 0, lamp: 0 } }); assert.ok(hurt < clean); assert.equal(clean - worth('city', { fault: true }), FAULT); assert.ok(FIX < FAULT, 'mending it pays');
+  let b = bargain(900000, { patience: 5, sharp: 0.5, dice: () => 0.9 }), before = b.offer; assert.ok(before < 700000 && before > 600000); assert.ok(b.say('true').offer > before); before = b.offer; const twice = b.say('true'); assert.ok(twice.again && twice.offer === before && twice.patience === 4); assert.ok(b.say('bluff').offer > before); b = bargain(900000, { patience: 5, sharp: 0.5, dice: () => 0.1 }); before = b.offer; const c = b.say('bluff'); assert.ok(c.caught && c.offer < before && c.patience === 3);
+  before = b.patience; assert.equal(b.say('honest').patience, before + 2); for (let k = 0; k < 9; k++) b.say('firm'); assert.equal(b.state, 'over'); assert.ok(b.offer <= b.top);
+  const rnd = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(77), earns = (who, mended) => { let sum = 0; for (let n = 0; n < 300; n++) { const value = worth('city', { fault: !mended }), floor = Math.round(worth('city', { fault: true }) * 0.8 / 5000) * 5000, b = bargain(value, { ...who, dice: rnd }); b.say('true'); if (!mended) b.say('honest'); while (b.patience > 1 && b.offer < b.top) b.say('firm'); sum += Math.max(0, b.offer - floor) - (mended ? FIX : 0); } return sum / 300; };
+  for (const who of BUYERS) { assert.ok(earns(who, true) > 60000, `${who.name}: an honest sale pays`); assert.ok(earns(who, false) > 40000); }
+});
+
+// ------------------------------------------------------------------------------ the parking (parking.js)
+
+test('the parking: two to ten thousand, each reason with an answer that fits; ten at once and leaving unpaid are remembered', async () => {
+  const { FAIR, MOST, REASONS, TALK, parkOf, terms } = await import('../web/island/js/parking.js'), rnd = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(41);
+  const day = Array.from({ length: 500 }, () => terms({}, rnd)), dusk = Array.from({ length: 500 }, () => terms({ evening: true }, rnd)), cars = Array.from({ length: 200 }, () => terms({ car: true }, rnd)), mean = l => l.reduce((n, t) => n + t.ask, 0) / l.length;
+  for (const t of [...day, ...dusk, ...cars]) { assert.ok(t.ask >= 2000 && t.ask <= MOST && t.ask % 1000 === 0); assert.equal(t.ask > FAIR, !!REASONS[t.why], t.why); } assert.ok(new Set(day.map(t => t.ask)).size >= 4); assert.ok(mean(dusk) > mean(day) && mean(cars) > mean(day)); assert.ok(mean(Array.from({ length: 500 }, () => terms({ easy: 5 }, rnd))) > mean(day), 'whoever pays anything is asked more');
+  assert.deepEqual(terms({ friend: true }), { ask: 2000, why: 'teman' }); assert.deepEqual(terms({ owed: 1, friend: true }), { ask: MOST, why: 'lupa' }); assert.deepEqual(parkOf({ easy: 40, owed: -2 }), { easy: 9, owed: 0 }); assert.deepEqual(parkOf('x'), { easy: 0, owed: 0 });
+  const lines = [...Object.values(REASONS).flatMap(r => [...r.says, r.fits, r.yes]), ...Object.values(TALK).flat()]; assert.ok(lines.every(l => l.length < 130)); assert.ok(!lines.some(l => /drunk|drink|alcohol|fast|speed|slow down|fell|helmet/i.test(l)), 'they mind the scooters, not the rider');
+});
+
+test('a pecalang walks up when one pulls in, and is talked down to five by the right answer; paid stays paid; riding off is not forgotten, changing one’s mind at once is', async () => {
+  const { Parking, REASONS, LASTS } = await import('../web/island/js/parking.js'), { Streetlife } = await import('../web/island/js/streetlife.js');
+  const place = (roll = 0.99, more = {}) => {
+    const st = { now: 0, sky: 'day', s: { x: 3, z: 5, gauges: [] }, heading: 0, cash: 100000, toasts: [], gone: 0, open: () => true, w: { redraw() {} }, drive: { riding: null, moment: null } }, p = { post: { kind: 'minder', x: 0, z: 0, people: [{}] }, home: { x: 0, z: 0, h: 0 }, at: { x: 0, z: 0, heading: 0 }, npc: { id: 'jukir1', tone: {} }, more: {} };
+    st.streetlife = { about: [p] }; st.toast = t => st.toasts.push(t); st.render = (n, q) => { st.panel = q; st.talking = n; }; st.close = () => { st.panel = st.talking = null; }; st.gain = h => { st.gone += h.pawongan; return []; }; st.handover = { begin: (to, o) => { st.gave = [to, o]; } };
+    st.bazaar = { eco: { s: { clock: 0 }, pay: v => (v <= st.cash ? (st.cash -= v, true) : false) }, after() {} }; const city = { story: st, s: {}, stores: { short: v => { st.short = v; } } }, P = new Parking(city, () => roll), v = { m: { type: 'scooter', x: 2, z: 5, h: 0, v: 0, ...more } };
+    const step = s => { for (let t = 0; t < s; t += 0.05) { st.now += 50; st.bazaar.eco.s.clock += 0.05; if (p.to) Streetlife.prototype.strides.call({ story: st }, p, 0.05, st.now); P.step(0.05); } }, pull = () => { st.drive.riding = v; step(0.1); st.drive.riding = null; step(0.1); }, says = l => { const c = st.panel.choices.find(c => c.label === l); assert.ok(c, l); return c.go(); }; return { st, p, P, v, step, pull, says, city };
+  };
+  let q = place(); q.pull(); assert.ok(q.P.now); assert.equal(q.P.now.ask, 10000); assert.ok(q.P.voice()); assert.equal(q.P.offer(), null, 'not from over there'); q.step(5); assert.ok(Math.hypot(q.p.at.x - 3, q.p.at.z - 5) < 1.5, 'they come up to one'); assert.equal(q.P.offer().label, 'Talk to the pecalang'); q.P.begin(); const { why } = q.P.now, wrong = Object.keys(REASONS).find(k => k !== why && k !== 'mobil' && k !== 'lupa');
+  assert.equal(q.st.panel.choices.length, 6); q.says(REASONS[wrong].fits); assert.equal(q.P.now.ask, 8000); assert.equal(q.st.cash, 100000); q.says(REASONS[why].fits); assert.equal(q.st.cash, 95000); assert.equal(q.st.gone, 1); assert.equal(q.st.gave[1].gives, 'hold_note'); assert.equal(q.P.now, null); q.step(3); assert.ok(Math.hypot(q.p.at.x - 3, q.p.at.z - 5) < 1.5, 'not before the note has changed hands'); q.step(8); assert.ok(Math.hypot(q.p.at.x, q.p.at.z) < 0.1 && !q.p.to, 'and go back to their place');
+  q.pull(); assert.equal(q.P.now, null, 'paid is paid'); assert.match(q.P.voice().text, /paid/); q.st.bazaar.eco.s.clock += LASTS; q.pull(); assert.ok(q.P.now);
+  q = place(); q.pull(); q.step(5); q.P.begin(); q.says('Here you are: Rp 10.000'); assert.equal(q.st.cash, 90000); assert.equal(q.st.gone, -2); assert.equal(q.city.s.park.easy, 1);
+  q = place(); q.pull(); q.step(30); q.st.drive.riding = q.v; q.step(1); Object.assign(q.v.m, { x: 60, z: 5 }); q.step(0.2); assert.equal(q.P.now, null); assert.equal(q.st.gone, -2); assert.equal(q.city.s.park.owed, 1); Object.assign(q.v.m, { x: 2, z: 5 }); Object.assign(q.p.at, { x: 0, z: 0 }); q.p.to = null; q.st.drive.riding = null; q.step(0.1); assert.equal(q.P.now.why, 'lupa'); q.step(5); q.P.begin(); q.says(REASONS.lupa.fits); assert.equal(q.city.s.park.owed, 0); assert.equal(q.st.cash, 90000);
+  q = place(); q.pull(); q.step(2); q.st.drive.riding = q.v; Object.assign(q.v.m, { x: 60 }); q.step(0.2); assert.equal(q.st.gone, 0, 'gone again at once is no parking'); q = place(); q.pull(); q.step(5); q.P.begin(); q.says('I’m not paying for that'); assert.equal(q.st.gone, -3); q = place(); q.pull(); q.step(60); assert.equal(q.P.now.state, 'waits'); assert.ok(!q.p.to); assert.equal(q.st.gone, 0, 'one may pay on the way out');
+  for (const [more, comes] of [[{ type: 'bike' }, false], [{ type: 'kayak' }, false], [{ down: true }, false], [{ x: 40 }, false], [{ type: 'car' }, true]]) { q = place(0.99, more); q.pull(); assert.equal(!!q.P.now, comes, JSON.stringify(more)); } q = place(); q.st.cash = 500; q.pull(); q.step(5); q.P.begin(); q.says('Here you are: Rp 10.000'); assert.equal(q.st.short, 10000); assert.ok(q.P.now);
 });

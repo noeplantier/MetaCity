@@ -216,6 +216,7 @@ void main() {
   else if (vKind == 6) { gloss = 0.8; glow = albedo * mix(0.35, 2.6, uNight); }
   else if (vKind == 7) { gloss = 0.9; sheen = 0.5; glow = albedo * mix(0.12, 1.5, uNight); }
   else if (vKind == 8) { gloss = 0.9; sheen = 0.5; glow = albedo * 0.1; }
+  else if (vKind == 14) { gloss = 0.9; sheen = 0.5; glow = albedo * (vLocal.z < 0.0 ? vPaint.r : vPaint.g) * mix(1.6, 3.4, uNight); }      // the lamps on the roof of an ambulance, one side then the other (rescue.js)
   else if (vKind == 12) { albedo = SKIN[int(abs(vSeed) * 4.0) & 3] * vColor; gloss = 0.25; rough = 0.6; sheen = 0.06; wide = 9.0; }
   else if (vKind == 11 && uCabin.x < 0.0) {                                            // whoever rides: shirt, trousers, helmet
     int n = int(abs(vSeed) * 64.0); float most = max(vColor.r, max(vColor.g, vColor.b));
@@ -380,7 +381,8 @@ export class Rides {
     renderer.lasting = true; this.adopt(); renderer.lasting = false;
     renderer.rides = this;
     this.people = []; this.faces = new Set(); this.cell = ABOARD.cell[this.phone ? 'phone' : 'computer']; this.known = [0, 0, this.cell * 0.7];
-    Promise.all(NAMES_3D.map(name => this.ask(name, 2))).then(() => { this.ready = true; NAMES_3D.forEach(name => this.ask(name, 1)); for (let nth = 0; nth < SEATED - 1; nth++) (pictured[nth] ||= buildLater('aboard', { cell: this.cell, nth })).then(made => this.picture(made, nth), () => { pictured[nth] = null; }); });
+    const usual = NAMES_3D.filter(name => name !== 'ambulance');         // that one is asked for when it is called
+    Promise.all(usual.map(name => this.ask(name, 2))).then(() => { this.ready = true; usual.forEach(name => this.ask(name, 1)); for (let nth = 0; nth < SEATED - 1; nth++) (pictured[nth] ||= buildLater('aboard', { cell: this.cell, nth })).then(made => this.picture(made, nth), () => { pictured[nth] = null; }); });
   }
 
   /// Whether this layer draws the traffic's near vehicles of a kind.

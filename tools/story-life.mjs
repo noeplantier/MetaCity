@@ -29,7 +29,7 @@ const clear = id => `(async () => { const s = __story, st = s.town.gym.stations.
 
 const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   await t.hold('KeyJ', 40); await t.sleep(250);
-  check('life: the page on the body opens on its key, with six lines', (await text('#town-title')) === 'Your body' && await R('document.querySelectorAll("#town-scroll .body-rows li").length') === 6);
+  check('life: the page on the body opens on its key, with seven lines', (await text('#town-title')) === 'Your body' && await R('document.querySelectorAll("#town-scroll .body-rows li").length') === 7);
   await t.hold('KeyJ', 40); await t.sleep(200); check('life: and closes on it', await R('document.getElementById("story-town").hidden'));
   check('life: five rings on the card', await R('document.querySelectorAll("#story-vitals span").length') === 5, await R('document.getElementById("story-vitals").getAttribute("aria-label")'));
 

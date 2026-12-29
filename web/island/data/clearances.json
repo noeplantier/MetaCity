@@ -1,6 +1,12 @@
 {
   "about": "Real brands and signs the Island Story would like to show. One is shown only when cleared is true and proof says where the written agreement is; otherwise the made-up one is.",
   "beer": { "mark": "Bintang", "cleared": false, "proof": null, "fallback": "Lintang Lager" },
+  "sachet": {
+    "mark": "Good Day",
+    "cleared": false,
+    "proof": null,
+    "fallback": "Hari Baik"
+  },
   "bank_biru": { "mark": "BNI", "cleared": false, "proof": null, "fallback": "Bank Nusa Biru" },
   "bank_jingga": { "mark": "BRI", "cleared": false, "proof": null, "fallback": "Bank Niaga Desa" },
   "bank_kuning": { "mark": "Mandiri", "cleared": false, "proof": null, "fallback": "Bank Mandala" },

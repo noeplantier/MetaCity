@@ -59,7 +59,7 @@ export async function drinks(root, check) {
     check('drunk: the picture blurs and the camera drifts', drunk[0] && drunk[1] && drunk[3] > 0.8 && await S('s.pose.target').then(p => Math.hypot(...p.map((v, i) => v - drunk[2][i])) > 0.005));
     await press('KeyI'); await t.run('document.getElementById("story-calm").click()'); await t.sleep(400); await S('(k.down = null, k.sickAt = 0, k.bent = 0, 1)'); await t.until('!__story.closeUp', 4000); await t.sleep(200);
     const still = await S('[r.haze, r.hazed, k.view, k.hears("Hello everybody"), s.pose.target]'); await t.sleep(600);
-    check('“Reduce the effects” removes every one of them', still[0] === null && still[1] === null && still[2] === 0 && still[3] === 'Hello everybody' && JSON.stringify(await S('s.pose.target')) === JSON.stringify(still[4]));
+    check('“Reduce motion effects” removes every one of them', still[0] === null && still[1] === null && still[2] === 0 && still[3] === 'Hello everybody' && JSON.stringify(await S('s.pose.target')) === JSON.stringify(still[4]));
     check('the level itself stays', await S('k.b > 80') && await t.run('document.getElementById("story-calm").getAttribute("aria-pressed")') === 'true');
     await press('KeyI');
 

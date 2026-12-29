@@ -83,7 +83,7 @@
       "hours": [8, 21],
       "shown": ["talk", "phone", "map"],
       "haunt": { "name": "at the board workshop", "x": -860, "z": 790, "r": 12 },
-      "store": { "what": "Surf", "keeper": "made", "r": 0, "text": "Lycra, shorts, bandana and wax. The boards will come later.", "clothes": ["surf", "celana-ombak", "ikat-kepala"], "goods": ["lilin", "air"], "dear": 1 }
+      "store": { "what": "Surf", "keeper": "made", "r": 0, "text": "Lycra, shorts, bandana and wax. The boards will come later.", "clothes": ["surf", "celana-ombak", "ikat-kepala"], "goods": ["lilin", "kacamata", "tabir", "air"], "dear": 1 }
     },
     { "id": "argent", "name": "The cash machine", "kind": "argent", "x": -664.6, "z": 171, "source": "game", "interaction": "till", "hours": [0, 24], "shown": ["talk", "phone", "map"], "at": "next to the warung" },
     {
