@@ -3,11 +3,13 @@
 import { Renderer, perspective, lookAt, multiply, frustum } from './renderer.js';
 import { getLookProfile } from './look.js';
 import { loadCity, LANDS } from './cities.js';
+import { among, hosting, settled } from './clubs.js';
 import { Land } from './land.js';
 import { countryside, OPEN } from './countryside.js';
 import { Journey } from './journey.js';
 import { decked } from './brink.js';
 import { Making, heightOf, sheerFrom, trafficOf } from './making.js';
+import { Shaper, surely } from './steady.js';
 import { reserved } from './disorder.js';
 import { FRONTS } from './signart.js';
 import { SAVE_KEY } from './story-data.js';
@@ -22,7 +24,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-74';                            // the same name as in sw.js
+const CACHE = 'island-75';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -71,14 +73,14 @@ let journey = null;            // from one ground of the island to the next (jou
 // ---------------------------------------------------------------------------------- loading
 
 /// The two that make the shapes of a place (worker.js): a town in one, the country in the other, at the same time.
-const shaper = () => { const w = new Worker('js/worker.js'), jobs = []; w.onmessage = ({ data }) => { const job = jobs.shift(); if (data.error) job.reject(new Error(data.error)); else job.resolve(data.district); }; return { ask: (message, give) => new Promise((resolve, reject) => { jobs.push({ resolve, reject }); w.postMessage(message, give); }) }; };
+const shaper = () => new Shaper(() => new Worker('js/worker.js'));
 // Everything that has to be there is asked for now, side by side, not each when its turn comes: across a telephone's network every turn costs a tenth of a second.
-for (const name of ['country', 'cliffs', 'furniture', 'bali', 'hotels', 'shops', 'korea', 'lct', 'gwangan']) fetch(`js/${name}.js`).then(r => r.arrayBuffer()).catch(() => {});       // the parts of worker.js, which it can only load one after the other
+for (const name of ['country', 'cliffs', 'furniture', 'bali', 'hotels', 'shops', 'korea', 'lct', 'gwangan']) surely(`js/${name}.js`).catch(() => {});       // the parts of worker.js, which it can only load one after the other
 const townsman = shaper(), countryman = shaper();
 const making = new Making();   // the worker that finishes a ground (making.js)
 hire();                        // and those that dress people (tailor.js)
 const listed = fetchChecked('data/index.json').then(r => r.json()), told = path => fetchChecked(path).then(r => r.json()).catch(() => null);
-const clearances = told('data/clearances.json'), boats = told('data/boats.json');       // without the first no real brand, without the second no boat sails
+const clearances = told('data/clearances.json'), boats = told('data/boats.json'), clubsOf = told('data/clubs.json');       // without the first no real brand, without the second no boat sails
 listed.catch(() => {});
 const things = import('./models.js'); things.catch(() => {});
 const been = new Set();        // the files of the places one went to: the service worker keeps them too (sw.js)
@@ -87,7 +89,7 @@ const been = new Set();        // the files of the places one went to: the servi
 const build = (buffer, city, pois, profile, walk, land = null) => (land ? countryman : townsman).ask({ buffer, city, pois, profile, walk, land }, [buffer, land?.town].filter(Boolean));
 
 async function fetchChecked(url) {
-  const response = await fetch(url);
+  const response = await surely(url);
   if (!response.ok) throw new Error(url + ' ' + response.status);
   return response;
 }
@@ -113,9 +115,10 @@ const breath = () => new Promise(resolve => (document.hidden ? setTimeout(resolv
 
 /// The open country round `u`, a point of the island (land.js, units), in the coordinates of `frame`: all of it, made aside.
 async function country(city, u, frame, rest) {
-  const land = await theIsland(), ground = await land.ground(u, frame), look = getLookProfile(city.id, null);
+  const land = await theIsland(), ground = await land.ground(u, frame), look = getLookProfile(city.id, null), clubs = settled(await clubsOf, land, frame, await clearances);
+  ground.clubs = among(clubs, { minX: ground.cx, maxX: ground.cx, minZ: ground.cz, maxZ: ground.cz }, ground.near);
   const geo = await build(null, city.id, [], look, true, ground); await rest();
-  const its = countryside(land, ground, geo); await rest();
+  const its = countryside(land, ground, geo, clubs); await rest();
   return raise({ city, district: { id: OPEN, name: its.name, mood: 'beachResort' }, meta: { pois: [] }, look, geo, town: its, frame, land: ground }, rest);
 }
 /// Where one left the game: the town, or the country and the point of it.
@@ -134,17 +137,19 @@ const shown = () => new Promise(resolve => setTimeout(resolve, 30));
 /// find oneself in the middle of it, and not come in by the road.
 async function village(city, district, rest, tell = () => {}, arriving = true) {
   const bare = district.ground === null, files = bare ? [] : [`data/${district.ground || district.id}.bin`, `data/${district.ground || district.id}.json`];       // bare: all its houses and streets are the island's
+  const meta_ = bare ? { pois: [] } : fetchChecked(files[1]).then(r => r.json()), frameOf = async anchor => { const land = await theIsland(); return land.frame(land.at(...anchor), anchor[0]); }; let clubs = [];
   const [buffer, meta, its, land] = await Promise.all([
     bare ? null : fetchChecked(files[0]).then(r => r.arrayBuffer()),
-    bare ? { pois: [] } : fetchChecked(files[1]).then(r => r.json()),
-    loadCity(district.id, path => fetchChecked(path).then(r => r.json())),
+    meta_,
+    loadCity(district.id, path => fetchChecked(path).then(r => r.json()), async parts => { clubs = settled(await clubsOf, await theIsland(), await frameOf((await meta_).anchor || parts.city.anchor), await clearances); return hosting(parts, among(clubs, parts.city.area)); }),
     theIsland(),
   ]);
   tell(0.4);
   if (arriving) welcome(its, store.get, TIER.name === 'mobile', !story);        // whom one will see first, and what
   things.then(({ Stage }) => Stage.ahead(renderer, its.scene)).catch(() => {});
   const anchor = meta.anchor || its.anchor, frame = land.frame(land.at(...anchor), anchor[0]), look = getLookProfile(city.id, district.id), round = { ...await land.around(frame, its.area), ...(bare ? { level: true, laid: its.laid } : { town: buffer.slice(0) }) }, { ox, oy, kx, kz, tiles, area } = round;
-  const plan = { plan: its.plan, keep: reserved(its), fronts: FRONTS, area: its.area, land: its.land, levels: its.scene.levels, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
+  const own = among(clubs, its.area); round.clubs = among(clubs, its.area, round.near).filter(c => !own.includes(c)); if (bare) round.clubs = own;
+  const plan = { plan: its.plan, keep: reserved(its), fronts: FRONTS, area: its.area, land: its.land, levels: its.scene.levels, clubs: own, ...(its.sparse && { fill: { ox, oy, kx, kz, area, keep: reserved(its), tiles: tiles.map(t => ({ ...t, buffer: t.buffer.slice(0) })) } }) };
   if (its.coast?.line) its.coast = { ...its.coast, line: lengthen(its.coast.line, round.coast, frame.to, round.cz - round.hd - round.far - 200, round.cz + round.hd + round.far + 200) };       // its measured shore, and that of the country on both sides
   const [geo, country] = bare ? [await build(null, city.id, [], look, plan, round), null] : await Promise.all([build(buffer, city.id, meta.pois, look, plan), build(null, city.id, [], getLookProfile(city.id, null), true, round)]);
   if (bare) { const { minX, maxX, minZ, maxZ } = its.area; geo.sunlit = { ...geo.bounds, minX: minX - 350, maxX: maxX + 350, minZ: minZ - 350, maxZ: maxZ + 350 }; }
@@ -240,7 +245,7 @@ function ringOf(pick, i) {
 }
 
 function makeGrid(pick) {
-  const cells = new Map(), size = 50;
+  const cells = new Map(), size = 50, boxes = pick.boxes = new Float64Array(pick.heights.length * 4).fill(NaN);        // round each building, so that most are ruled out at a glance
   for (let i = 0; i < pick.heights.length; i++) {
     const [a, b] = ringOf(pick, i);
     if (b - a < 3) continue;
@@ -249,6 +254,7 @@ function makeGrid(pick) {
       x0 = Math.min(x0, pick.coords[k * 2]); x1 = Math.max(x1, pick.coords[k * 2]);
       z0 = Math.min(z0, pick.coords[k * 2 + 1]); z1 = Math.max(z1, pick.coords[k * 2 + 1]);
     }
+    boxes.set([x0, z0, x1, z1], i * 4);
     for (let cx = Math.floor(x0 / size); cx <= Math.floor(x1 / size); cx++) {
       for (let cz = Math.floor(z0 / size); cz <= Math.floor(z1 / size); cz++) {
         const key = cx * 100000 + cz;
@@ -261,6 +267,7 @@ function makeGrid(pick) {
 }
 
 function insideRing(x, z, pick, i) {
+  const q = pick.boxes, k4 = i * 4; if (q && (x < q[k4] || x > q[k4 + 2] || z < q[k4 + 1] || z > q[k4 + 3])) return false;
   const [a, b] = ringOf(pick, i), c = pick.coords;
   let inside = false;
   for (let k = a, j = b - 1; k < b; j = k++) {
@@ -301,7 +308,7 @@ function insideVolume(x, y, z) {
   if (room && y < room.base + room.at[6] - 0.15) return false;
   const { grid, geo } = current, { bases } = geo.pick;
   for (const i of grid.cells.get(Math.floor(x / grid.size) * 100000 + Math.floor(z / grid.size)) || []) {
-    if (y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1 && insideRing(x, z, geo.pick, i)) return true;       // on a slope, its walls go down to the ground
+    if (insideRing(x, z, geo.pick, i) && y < topOf(i) && y > Math.min(bases[i], current.ground(x, z)) - 1) return true;       // on a slope, its walls go down to the ground
   }
   return false;
 }
@@ -391,6 +398,7 @@ const storyWorld = {
   get trees() { return current.geo.trees; },                  // every plant of the district, seven numbers each (worker.js)
   get boards() { return current.geo.boards; },                // the signs, lists and full shelves of the shops (shops.js, signboards.js)
   get rooms() { return current.geo.rooms || []; },            // the shops one may walk into
+  roomAt: (x, z) => roomAt(x, z),                             // the one whose floor one stands on, or null
   get wares() { return current.geo.wares; },                  // what lies about in the streets, by name (disorder.js)
   get street() { return current.geo.street; },                // who may be where in the streets, and where a scooter may pull in (streetlife.js)
   get worn() { return current.geo.worn; },                    // the ground worn bare by feet: [x, z, wide, deep]

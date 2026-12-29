@@ -66,7 +66,7 @@ export class Pavements {
     this.quads = new Cells(CELL); this.courts = new Cells(CELL);
     for (const y of yards) { const r = Math.abs(y[2] * y[4]) + Math.abs(y[3] * y[5]), s = Math.abs(y[3] * y[4]) + Math.abs(y[2] * y[5]); this.courts.add(y, y[0] - r, y[1] - s, y[0] + r, y[1] + s); }
     this.yards = yards; this.rooms = new Cells(CELL);
-    for (const room of rooms) { const [x, z, , , hl, hw] = room.at, r = Math.hypot(hl, hw); this.rooms.add(room, x - r, z - r, x + r, z + r); }
+    for (const room of [...rooms].sort((a, b) => b.base - a.base)) { const [x, z, , , hl, hw] = room.at, r = Math.hypot(hl, hw); this.rooms.add(room, x - r, z - r, x + r, z + r); }
     this.tiles = new Map();
     const near = this.near = { x: box[0], z: box[1], wide: Math.ceil(1 / box[2] / 3), deep: Math.ceil(1 / box[3] / 3) }; near.on = new Uint8Array(near.wide * near.deep);
     for (const [x, z, ux, uz, hl, hw] of [...yards, ...rooms.map(r => r.at)]) { const r = Math.abs(ux * hl) + Math.abs(uz * hw), s = Math.abs(uz * hl) + Math.abs(ux * hw); this.about(x - r, z - s, x + r, z + s); }

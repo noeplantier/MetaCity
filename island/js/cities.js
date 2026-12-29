@@ -49,11 +49,11 @@ export const FACES = Object.keys(OPEN);
 export const STREETS = { traffic: DENSITY, disorder: TIDY, living: LIVING };
 
 /// The town `id`, fetched. `read(path)` answers the JSON of a file. What is wrong with it is said, not hidden.
-export async function loadCity(id, read) {
+export async function loadCity(id, read, hosts = parts => parts) {
   const files = await Promise.all(PARTS.map(part => read(folder(id) + part + '.json'))), parts = Object.fromEntries(PARTS.map((part, i) => [part, files[i]]));
   if (parts.city.streets?.plan) parts.streets = await read(folder(id) + 'streets.json');
   for (const words of check(parts)) console.error(`${folder(id)} ${words}`);
-  return assemble(parts);
+  return assemble(await hosts(parts));
 }
 
 const by = (list, of) => Object.fromEntries(list.map(v => [v.id, of(v)]).filter(([, v]) => v !== undefined));

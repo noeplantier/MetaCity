@@ -10,5 +10,8 @@
   "bank_biru": { "mark": "BNI", "cleared": false, "proof": null, "fallback": "Bank Nusa Biru" },
   "bank_jingga": { "mark": "BRI", "cleared": false, "proof": null, "fallback": "Bank Niaga Desa" },
   "bank_kuning": { "mark": "Mandiri", "cleared": false, "proof": null, "fallback": "Bank Mandala" },
+  "la_brisa": { "mark": "La Brisa", "cleared": false, "proof": null, "fallback": "Layar Beach House" },
+  "finns": { "mark": "Finn’s Beach Club", "cleared": false, "proof": null, "fallback": "Ombak Beach Club" },
+  "mexicola": { "mark": "Mexicola", "cleared": false, "proof": null, "fallback": "Cantina Luna" },
   "putin": { "mark": "put.in", "cleared": true, "proof": "Told in writing by the maker of the game on 2026-12-25: the house agrees to its name and its real sign being shown, and its people to their first names", "fallback": "Kopi" }
 }

@@ -453,7 +453,7 @@ export class Stage {
     const r = this.layer.renderer;
     r.stylized = true;
     r.clearings = new Float32Array(32);
-    r.clearings.set((this.spec.clearings || []).slice(0, 8).flatMap(([x, z, d]) => [x, z, d, 0]));
+    r.clearings.set((this.spec.clearings || []).slice(0, 8).flatMap(([x, z, d, own = 0]) => [x, z, d, own]));
     if (r.scene) this.rides = r.rides || new Rides(r);
     this.layer.clear();
     this.arrange();

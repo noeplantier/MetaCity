@@ -47,7 +47,7 @@ export class Haunts {
     return best;
   }
 
-  name(p) { return FACES[p.room.word]?.[1] || 'The place'; }
+  name(p) { return p.room.name || FACES[p.room.word]?.[1] || 'The place'; }
   bank(p) { const id = 'bank_' + p.room.bank, all = this.story.w.clearances; return cleared(all, id) ? all[id].mark : BANKS[p.room.bank]?.[0] || 'Cash machine'; }
   /// Taken from the wallet, or told that it is not enough.
   pays(p, what) { const fee = FEES[p.what]; if (this.eco.pay(fee, this.name(p), 'pay', what)) { this.story.bazaar.after(); return true; } this.story.toast(`${rp(fee)} is more than you have on you. There’s a cash machine in most minimarts.`, 3200); return false; }
@@ -194,7 +194,7 @@ export class Haunts {
 
   /// The room (x, z) is in, `edge` metres and more from its open side. Null outside.
   inside(x, z, edge = 0.9) {
-    if (!this.kept || Math.hypot(x - this.kept.x, z - this.kept.z) > 4) this.kept = { x, z, rooms: (this.story.w.rooms || []).filter(r => SHUT.has(r.kind) && Math.hypot(r.at[0] - x, r.at[1] - z) < 24) };
+    if (!this.kept || Math.hypot(x - this.kept.x, z - this.kept.z) > 4) this.kept = { x, z, rooms: (this.story.w.rooms || []).filter(r => SHUT.has(r.kind) && !r.club && Math.hypot(r.at[0] - x, r.at[1] - z) < 24) };
     return this.kept.rooms.find(({ at: [cx, cz, ux, uz, hl, hw] }) => { const dx = x - cx, dz = z - cz; return Math.abs(dx * ux + dz * uz) < hl && Math.abs(dz * ux - dx * uz) < hw && dz * ux - dx * uz < hw - edge; }) || null;
   }
   /// How far the camera may go back along (dx, dz) before a wall of that room.

@@ -10,10 +10,13 @@ import { quad, triangle, brick } from './shapes.js';
 import { perlin, ease } from './drunk.js';
 import { named } from './town.js';
 import { Petting } from './petting.js';
+import { GOODS } from './economy.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+/// Where one may sit or lie on the things of the clubs: [across, along, how high, on a seat with the feet on the ground].
+const SEATS = { daybed: [[-0.4, -0.16, 0.43], [0.4, -0.16, 0.43]], kantong: [[-0.66, 0.02, 0.34], [0.66, 0.02, 0.34]], sofa_teras: [[-0.82, -0.04, 0.42, true], [0, -0.04, 0.42, true], [0.82, -0.04, 0.42, true]] }, STOOL = 0.465;
 export const LABELS = { pray: 'Lay a canang', gamelan: 'Play the gangsa', rice: 'Plant rice', kite: 'Fly the kite', fish: 'Fish with a line', sit: 'Sit down', pet: 'Hold out your hand', feed: 'Feed the hens' };
 const NAMES = { pray: 'Offering', gamelan: 'Gangsa', rice: 'Rice field', kite: 'Kite', fish: 'Fishing' };
 export const SHOOTS = 12, FIELDFUL = 72;                      // shoots in one go, and what the saved patch holds
@@ -133,6 +136,9 @@ export class Play {
         out.push({ x, z, y: list[i + 1] + 0.42, yaw: Math.atan2(fx - x, -(fz - z)) });
       }
     }
+    // the beds, bags and sofas of the clubs (clubware.js), and every chair at a table of a place one walks into
+    const w = this.story.w; for (const [name, places] of Object.entries(SEATS)) { const list = w.wares?.[name]; for (let i = 0; list && i < list.length; i += 7) { const c = Math.cos(list[i + 4]), s = Math.sin(list[i + 4]); for (const [u, v, up, chair] of places) out.push({ x: list[i] + u * c + v * s, z: list[i + 2] - u * s + v * c, y: list[i + 1] + up, up, yaw: Math.atan2(s, -c), chair }); } }
+    for (const room of w.rooms || []) for (const [x, z, h] of room.seats || []) out.push({ x, z, y: w.ground(x, z) + STOOL, up: STOOL, yaw: h, chair: true, near: 0.95 });
     return (this.seatList = out);
   }
 
@@ -143,7 +149,7 @@ export class Play {
     let best = null;
     const take = (id, d, reach, at) => { if (d < reach && (!best || d < best.d)) best = { id, d, at }; };
     for (const [id, p] of Object.entries(this.spots)) take(id, Math.hypot(p.x - x, p.z - z), p.r, p);
-    for (const p of this.seats()) take('sit', Math.hypot(p.x - x, p.z - z), 1.5, p);
+    for (const p of this.seats()) { const d = Math.hypot(p.x - x, p.z - z); if (d < (p.near || 1.5) && (!best || d < best.d) && !(st.streetlife?.about || []).some(q => Math.hypot(q.at.x - p.x, q.at.z - p.z) < 0.5)) take('sit', d, p.near || 1.5, p); }
     let hens = 0;
     for (const a of st.fauna.list) {
       const d = Math.hypot(a.x - x, a.z - z);
@@ -160,7 +166,7 @@ export class Play {
   verb() {
     const n = this.now;
     if (!n) return null;
-    if (n.id === 'sit') return 'Stand up';
+    if (n.id === 'sit') { const g = this.story.city?.bars?.glass; return g?.left ? `Drink · ${GOODS[g.id].name}` : 'Stand up'; }
     if (n.id === 'pet') return n.hand.near && n.hand.out === null ? 'Let it go' : null;
     if (n.id === 'rice') return `Plant (${n.k}/${SHOOTS})`;
     if (n.id === 'kite') return n.held > 30 ? 'Bring the kite in' : 'Pull the string';
@@ -173,7 +179,7 @@ export class Play {
     st.keys.clear();
     this.now = { id: o.id, at, since: st.now };
     const face = (x, z) => { st.heading = Math.atan2(x - st.s.x, -(z - st.s.z)); };
-    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; st.toast('No hurry. Listen.', 2600); }
+    if (o.id === 'sit') { Object.assign(this.now, { from: [st.s.x, st.s.z], calm: 0 }); st.s.x = at.x; st.s.z = at.z; st.heading = at.yaw; const c = st.city?.bars?.seat(at.x, at.z); if (c) st.city.bars.table(c); else st.toast('No hurry. Listen.', 2600); }
     if (o.id === 'pet') { at.held = 3; at.goal = null; at.fled = 0; this.now.hand = new Petting(st, at); }
     if (o.id === 'feed') this.scatter();
     if (o.id === 'pray') { const a = at.yaw || 0; face(at.x + Math.sin(a) * 4, at.z - Math.cos(a) * 4); this.canang(0); }
@@ -188,7 +194,7 @@ export class Play {
   press() {
     const n = this.now, st = this.story;
     if (!n) return;
-    if (n.id === 'sit') this.stop();
+    if (n.id === 'sit') { const bars = this.story.city?.bars, g = bars?.glass; if (g?.left) { if (!(g.until > st.now)) bars.sip(); } else this.stop(); }
     if (n.id === 'pet') n.hand.leave();
     if (n.id === 'rice') this.plant();
     if (n.id === 'kite') { if (n.held > 30) { this.stop(); st.toast('The kite comes down and is folded with care.', 2600); } else n.pull = true; }
@@ -377,7 +383,12 @@ export class Play {
   body() {
     const n = this.now;
     if (!n) return null;
-    if (n.id === 'sit') return { state: 'rest', seat: { y: n.at.y, pitch: 0, roll: 0 } };
+    if (n.id === 'sit') {
+      const { acting: a, city } = this.story, sits = n.at.up ? { h: n.at.up, f: 1, flat: !n.at.chair && (n.at.up > 0.4 ? 'bed' : true) } : null, cup = city?.bars?.glass?.cup || null;
+      if (sits && a?.state === 'drink') return { state: 'drink', phase: (this.story.now - a.since) / 1000, hold: a.hold, sits };
+      if (sits && cup) return { state: 'drink', phase: 5, hold: cup, sits };        // in the hand, between two mouthfuls
+      return n.at.chair ? { state: 'sit', phase: 0, sits } : sits ? { state: 'rest', sits } : { state: 'rest', seat: { y: n.at.y, pitch: 0, roll: 0 } };
+    }
     if (n.id === 'pet') return n.hand.body();
     if (n.id === 'gamelan') return { state: 'mallet', seat: { y: 0.38 + this.story.w.ground(n.at.x, n.at.z), pitch: 0, roll: 0 }, phase: this.hit && this.story.now - this.hit < 260 ? 1 - (this.story.now - this.hit) / 260 : 0 };
     return { state: { feed: 'scatter', pray: 'offer', rice: 'plant', kite: 'kite', fish: 'angle' }[n.id] };
