@@ -31,6 +31,13 @@ function clubCurve(points, n = 4) {
 }
 /// Nothing grows, is built or parked where a club stands, nor on the `front` metres before its door.
 function clubFree(free, places) { return (x, z, margin) => free(x, z, margin) && !places.some(p => p.inside(x, z, margin || 0, p.front)); }
+/// Where a plan stands at the edge of a cliff, the rock is as flat as its floor: [x, z, metres round] (cliffs.js).
+function clubShelves(clubs) { return (clubs || []).flatMap(c => (c.shelf || []).map(([u, w, r]) => [...clubPlace(c).at(u, w), r])); }
+/// Its floors, its stairs and the ground before its door, where it stands at the edge of a cliff: outlines one walks on, whatever drops beneath them (brink.js, coast.js).
+function clubLedges(clubs) {
+  const box = (c, [u, w, l, d]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => c.place.at(u + i * (l / 2 + 0.08), w + j * (d / 2 + 0.08)));       // no gap between two of them
+  return clubs.filter(c => c.shelf).flatMap(c => [...c.floors.map(f => box(c, f.at)), ...c.stairs.map(([u, w, wide, long, , , deg]) => box(c, deg % 180 ? [u, w, long, wide] : [u, w, wide, long])), ...(c.paved || []).map(r => r.map(p => c.place.at(...p)))]);
+}
 /// The houses and the small ways of the map that lie on its ground give way to it.
 function clubGround(district, clubs) {
   for (const c of clubs) {
@@ -52,6 +59,8 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground }) 
   const far = local(mesh, x, z, c.place.ux, c.place.uz), near = local(fine, x, z, c.place.ux, c.place.uz);
   const shade = (colour, by) => colour.map(v => Math.max(0, Math.min(255, v * by))), dyed = v => (typeof v === 'string' ? PLANKED[v] : v);
   const foot = (u, w, l, d) => { let low = Infinity; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) low = Math.min(low, land(u + i * l / 2, w + j * d / 2)); return Math.min(0, low - base) - 0.25; };
+  /// Where what stands at the height y begins: on the floor hung there, or down in the land.
+  const footing = (u, w, l, d, y) => { const f = c.floors.find(({ hung: h, at: [a, b, m, n], y: top }) => h && Math.abs(u - a) <= m / 2 + 0.1 && Math.abs(w - b) <= n / 2 + 0.1 && Math.abs(top - y) < 0.4); return f ? f.y - 0.1 : foot(u, w, l, d); };
 
   /// One of the things of the shops at (u, w), looking `deg`.
   const set = (name, u, w, deg = 0, y = 0, sx = 1, sy = 1, paint = rnd()) => { const [px, pz] = at(u, w), a = look(deg); stock.put(name, px, base + y, pz, a.ux, a.uz, sx, sy, Math.min(0.99, paint)); };
@@ -66,7 +75,8 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground }) 
   // ------------------------------------------------------------------------------ the floors, and the room each of them is
 
   for (const f of c.floors) {
-    const [u, w, l, d] = f.at, y = f.y, a = u - l / 2, b = u + l / 2, p = w - d / 2, q = w + d / 2, colour = dyed(f.colour || 'teak'), low = foot(u, w, l, d);
+    const [u, w, l, d] = f.at, y = f.y, a = u - l / 2, b = u + l / 2, p = w - d / 2, q = w + d / 2, colour = dyed(f.colour || 'teak'), low = f.hung ? y - f.hung : foot(u, w, l, d);          // `hung`: only as thick as that, over the void, on its posts
+    if (f.hung) far.box(u, w, l - 0.02, d - 0.02, low, y - 0.02, shade(colour, 0.7), M.WOOD);
     if (f.made === 'tile') {                                                 // small tiles in two colours, a border round them
       const step = f.step || 0.8, n = Math.max(1, Math.round((l - 0.8) / step)), m = Math.max(1, Math.round((d - 0.8) / step)), su = (l - 0.8) / n, sw = (d - 0.8) / m, [one, two] = f.tiles || [[214, 196, 164], [70, 122, 130]];
       far.box(u, w, l, d, low, y - 0.004, shade(one, 0.86), M.STONE);
@@ -85,7 +95,7 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground }) 
 
   // stairs: [u, w, wide, long, y at the foot, y at the head, the way up]
   for (const [u, w, wide, long, y0, y1, deg = 180, colour = 'teak'] of c.stairs || []) {
-    const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180), n = Math.max(2, Math.round((y1 - y0) / 0.19)), [px, pz] = at(u, w), turned = Math.abs(s) > 0.5, low = foot(u, w, turned ? long : wide, turned ? wide : long), way = Math.sign(turned ? s : k);
+    const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180), n = Math.max(2, Math.round((y1 - y0) / 0.19)), [px, pz] = at(u, w), turned = Math.abs(s) > 0.5, low = footing(u, w, turned ? long : wide, turned ? wide : long, y0), way = Math.sign(turned ? s : k);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5, y = y0 + (i + 1) * (y1 - y0) / n; far.box(u + s * t * long, w + k * t * long, turned ? long / n : wide, turned ? wide : long / n, i ? y0 + (i - 1) * (y1 - y0) / n : low, y, shade(dyed(colour), i % 2 ? 1 : 0.93), M.WOOD); }
     const foot0 = base + Math.max(y0, land(u - s * long / 2, w - k * long / 2) - base), head = base + y1, one = way > 0 ? [foot0, head] : [head, foot0];
     ramps.push([px, pz, c.place.ux, c.place.uz, (turned ? long : wide) / 2, (turned ? wide : long) / 2, ...(turned ? [one[0], one[1], one[0], one[1]] : [one[0], one[0], one[1], one[1]])]);
@@ -110,7 +120,7 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground }) 
 
   for (const [u0, w0, u1, w1, y0, y1, how, ...rest] of c.walls || []) {
     const [made, tint, more] = Array.isArray(how) ? ['plaster', how, rest[0]] : [how, ...rest];
-    const l = Math.hypot(u1 - u0, w1 - w0), du = (u1 - u0) / l, dw = (w1 - w0) / l, on = s => [u0 + du * s, w0 + dw * s], out = [-dw, 0, du], low = made === 'net' ? y0 : Math.min(y0, foot((u0 + u1) / 2, (w0 + w1) / 2, Math.abs(u1 - u0), Math.abs(w1 - w0)));
+    const l = Math.hypot(u1 - u0, w1 - w0), du = (u1 - u0) / l, dw = (w1 - w0) / l, on = s => [u0 + du * s, w0 + dw * s], out = [-dw, 0, du], low = made === 'net' ? y0 : Math.min(y0, footing((u0 + u1) / 2, (w0 + w1) / 2, Math.abs(u1 - u0), Math.abs(w1 - w0), y0));
     const pane = (k, s0, s1, a, b, colour, mat, step) => { const [p0, q0] = on(s0), [p1, q1] = on(s1), t = 0.05; for (const e of [1, -1]) { const pts = [[p0, a, q0], [p0, b, q0], [p1, b, q1], [p1, a, q1]].map(([u, y, w]) => [u + out[0] * t * e, y, w + out[2] * t * e]); boards(k, pts, [out[0] * e, 0, out[2] * e], colour, step || 0.16, mat); } boards(k, [[p0 + out[0] * t, b, q0 + out[2] * t], [p1 + out[0] * t, b, q1 + out[2] * t], [p1 - out[0] * t, b, q1 - out[2] * t], [p0 - out[0] * t, b, q0 - out[2] * t]], [0, 1, 0], shade(colour, 1.05), 0.4, M.LEAD); };
     if (made === 'boats') for (let s = 0; s < l - 0.05;) { const wide = Math.min(l - s, 0.24 + 0.34 * rnd()), top = y1 + (rnd() - 0.5) * 0.16; pane(far, s, s + wide - 0.012, low, top, shade(of(DRIFTED), 0.85 + 0.3 * rnd()), M.WOOD, 0.13); s += wide; }
     else if (made === 'cane') { pane(far, 0, l, low, y1, dyed(tint || 'bambu'), M.WOOD, 0.07); for (const y of [y0 + 0.35, (y0 + y1) / 2, y1 - 0.2]) for (const e of [1, -1]) { const [p0, q0] = on(0), [p1, q1] = on(l); boards(near, [[p0, y, q0], [p1, y, q1], [p1, y + 0.07, q1], [p0, y + 0.07, q0]].map(([u, v, w]) => [u + out[0] * 0.075 * e, v, w + out[2] * 0.075 * e]), [out[0] * e, 0, out[2] * e], shade(dyed(tint || 'bambu'), 0.72), 0.4, M.LEAD); } }
@@ -139,7 +149,9 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground }) 
 
   // ------------------------------------------------------------------------------ what holds the roofs, and the roofs
 
-  for (const [u, w, y0, y1, r = 0.11, colour = 'old'] of c.posts || []) { const g = Math.min(y0, foot(u, w, 0.3, 0.3)); pole(far, u, w, g, y1, r, shade(dyed(colour), 0.9 + 0.2 * rnd()), 0.1 * rnd()); const [px, pz] = at(u, w); posts.push(px - r, pz, px + r, pz); }
+  for (const [u, w, y0, y1, r = 0.11, colour = 'old'] of c.posts || []) { const g = Math.min(y0, footing(u, w, 0.3, 0.3, y0)); pole(far, u, w, g, y1, r, shade(dyed(colour), 0.9 + 0.2 * rnd()), 0.1 * rnd()); const [px, pz] = at(u, w); posts.push(px - r, pz, px + r, pz); }
+  // what holds a floor over the void: beams from one point to another, into the rock
+  for (const [u0, w0, y0, u1, w1, y1, r = 0.14, colour = 'dark'] of c.struts || []) { const [a, b] = [[u0, w0, y0], [u1, w1, y1]].map(([u, w, y]) => { const [px, pz] = at(u, w); return [px, y, pz]; }); painted(far.mesh, shade(dyed(colour), 0.9 + 0.2 * rnd()), () => tube(far.mesh, a, b, r, r, 6, M.LEAD, PLAIN)); }
   // a roof counts along its ridge (p) and across it (q); the ridge runs along u, or along w when the plan says so
   for (const { at: [u, w, l, d], y, rise = 1.4, ridge = null, over = 0.7, made = 'thatch', colour = null, fringe = 0.3, along = 'u' } of c.roofs || []) {
     const turn = along === 'w' ? ([p, v, q]) => [-q, v, p] : v => v, P = v => { const [p, h, q] = turn(v); return [u + p, h, w + q]; };

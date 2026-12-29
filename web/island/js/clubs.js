@@ -16,12 +16,15 @@ export function plan({ x, z, turn }) {
   return { at: (u, w) => [x + ux * u - uz * w, z + uz * u + ux * w], heading: deg => { const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180); return Math.atan2(ux * s - uz * k, -(uz * s + ux * k)); } };
 }
 
+/// Where one stands before its door, looking in: { x, z, yaw }.
+export function doorstep(c) { const { at, heading } = plan(c), [u, w, deg] = c.door, [x, z] = at(u, w); return { x: +x.toFixed(2), z: +z.toFixed(2), yaw: heading(deg) }; }
+
 /// The files of a town (cities.js) with its clubs in them.
 export function hosting(parts, clubs) {
   if (!clubs.length) return parts;
   const { places, scene } = parts;
   return { ...parts,
-    places: { ...places, places: [...places.places || [], ...clubs.map(c => ({ id: 'club_' + c.id, kind: c.kind, name: c.name, x: +c.x.toFixed(2), z: +c.z.toFixed(2), interaction: 'visit', source: 'game', hours: c.hours || null, shown: ['talk', 'phone', 'map'], haunt: { r: Math.min(...c.half), name: `at ${c.name}` } }))] },
+    places: { ...places, places: [...places.places || [], ...clubs.map(c => ({ id: 'club_' + c.id, kind: c.kind, name: c.name, x: +c.x.toFixed(2), z: +c.z.toFixed(2), interaction: 'visit', source: 'game', hours: c.hours || null, what: c.what, text: c.text, shown: ['talk', 'phone', 'map'], haunt: { r: Math.min(...c.half), name: `at ${c.name}` } }))] },
     scene: { ...scene, clearings: [...scene.clearings || [], ...clubs.flatMap(c => (c.clear || []).map(([u, w, r]) => [...plan(c).at(u, w).map(v => +v.toFixed(2)), r, 1]))],
       spots: [...scene.spots || [], ...clubs.flatMap(c => (c.spots || []).map(([acts, u, w, deg, more]) => [['club_' + c.id], acts, ...plan(c).at(u, w).map(v => +v.toFixed(2)), +plan(c).heading(deg).toFixed(3), more]))] } };
 }

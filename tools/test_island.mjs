@@ -3424,7 +3424,7 @@ async function cliffside(id) {
   const frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), around = { ...await land.around(frame, town.area), town: parse(bytes(own + '.bin')) }, { scene, streets } = town, keep = reserved(town);
   const near = structuredClone(build(bytes(own + '.bin'), 'denpasar', meta.pois, getLookProfile('denpasar', id), { plan: town.plan, keep, letters: STROKES, area: town.area, land: town.land, levels: scene.levels })), far = structuredClone(build(null, 'denpasar', [], getLookProfile('denpasar', null), true, around));
   const geo = finish(near, { area: town.area, rules: streets.disorder, living: streets.living, keep, beach: town.beach, rows: scene.rows, lines: scene.lines, plan: town.plan, coast: town.coast, traffic: { city: 'denpasar', district: id, pois: meta.pois, density: streets.traffic, area: town.area } }, far);
-  return { town, geo, ...decked({ ground: heightOf(geo), sheer: sheerFrom(geo.terrain) }, scene.props), coast: geo.coast };
+  return { town, geo, ...decked({ ground: heightOf(geo), sheer: sheerFrom(geo.terrain) }, scene.props, geo.ledges), coast: geo.coast };
 }
 
 test('a high coast is a cliff: ground up to its edge, rock below it, and nothing of the map over the drop; a low town has none of it', async () => {
@@ -4161,4 +4161,27 @@ test('the clubs on their ground: every floor clear of the land, under two megaby
   if (T) for (const { at: [x, z, ux, uz, hl, hw], base } of full.rooms) for (const i of [-0.95, 0, 0.95]) for (const j of [-0.95, 0, 0.95]) { const px = x + ux * i * hl - uz * j * hw, pz = z + uz * i * hl + ux * j * hw; assert.ok(base + 0.27 > high(px, pz) - 0.1, `the land comes through the floor at ${px}, ${pz}`); }
   const p = plan(luna), [ax, az] = p.at(3, 0), [bx, bz] = p.at(0, 5); assert.ok(Math.abs(Math.hypot(ax - luna.x, az - luna.z) - 3) < 1e-9 && Math.abs((ax - luna.x) * (bx - luna.x) + (az - luna.z) * (bz - luna.z)) < 1e-9); assert.ok(Math.abs(Math.sin(p.heading(0)) - (bx - luna.x) / 5) < 1e-9, 'looking to the front is looking along w');
   const parts = hosting({ places: { places: [] }, scene: {} }, [luna]); assert.equal(parts.places.places[0].id, 'club_luna'); assert.ok(parts.scene.clearings.every(k => k[3] === 1), 'kept clear of grass, not of people');
+});
+
+test('a club hung from a cliff: one stands on its floors, over the land and over the sea, and the rock stays under them', async () => {
+  const { land, build } = await theIsland(), [{ settled, among, plan }, { countryside }, { reserved }, { finish, heightOf }] = await Promise.all(['clubs', 'countryside', 'disorder', 'making'].map(n => import(`../web/island/js/${n}.js`))), all = JSON.parse(read('data/clubs.json'));
+  const c = all.clubs.find(k => k.id === 'tepi'), u = land.at(...c.at), frame = land.frame(u, c.at[0]), clubs = settled(all, land, frame), ground = await land.ground(u, frame); ground.clubs = among(clubs, { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, 60);
+  const raw = build(null, 'denpasar', [], null, true, ground), town = countryside(land, ground, raw, clubs), { scene, streets } = town, bare = heightOf({ ...raw, pavements: null });
+  const geo = finish(raw, { area: town.area, rules: streets.disorder, living: streets.living, keep: reserved(town), beach: town.beach, rows: scene.rows, lines: scene.lines, plan: town.plan, coast: town.coast, traffic: { city: 'denpasar', district: null, pois: [], density: 0, area: town.area } }), high = heightOf(geo);
+  const here = clubs.find(k => k.id === 'tepi'), { at } = plan(here), top = geo.rooms.reduce((m, r) => Math.max(m, r.base), -1e9) - Math.max(...c.floors.map(f => f.y)); let over = 0, seen = 0;
+  const stair = (a, b) => c.stairs.some(([p, q, w, l]) => Math.abs(a - p) < w / 2 + 0.4 && Math.abs(b - q) < l / 2 + 0.4);
+  for (const { at: [a, b, l, d], y } of c.floors.slice(0, 3)) for (let i = -0.92; i < 0.93; i += 0.115) for (let j = -0.92; j < 0.93; j += 0.115) {
+    const p = a + i * l / 2, q = b + j * d / 2; if (stair(p, q) || c.floors.some(f => f.y > y && Math.abs(p - f.at[0]) < f.at[2] / 2 + 0.3 && Math.abs(q - f.at[1]) < f.at[3] / 2 + 0.3)) continue;
+    const [x, z] = at(p, q); seen++; if (bare(x, z) < 1) over++;
+    assert.ok(Math.abs(high(x, z) - top - y - 0.27) < 0.03, `at ${p.toFixed(1)}, ${q.toFixed(1)} one stands ${(high(x, z) - top - y - 0.27).toFixed(2)} m off the floor`); assert.ok(bare(x, z) < top + y + 0.27, `the rock comes through the floor at ${p.toFixed(1)}, ${q.toFixed(1)}`);
+  }
+  assert.ok(seen > 400 && over > 200, `${over} of ${seen} over the sea`);
+});
+
+test('the great places are on the map from anywhere on the island, and one arrives before their door', async () => {
+  const { land } = await theIsland(), { settled, doorstep } = await import('../web/island/js/clubs.js'), { openAt } = await import('../web/island/js/atlas.js'), all = JSON.parse(read('data/clubs.json')), frame = land.frame(land.at(-8.6478, 115.1385), -8.6478), clubs = settled(all, land, frame);
+  const story = { s: { done: [] }, quest: () => null, quests: [], town: { id: 'Canggu', area: { minX: -900, maxX: 900, minZ: -900, maxZ: 900 }, places: { club_layar: { id: 'club_layar', kind: 'plage', name: 'Layar Beach House', x: 1, z: 2, interaction: 'visit', shown: ['map'], hours: '10 am – 11 pm', what: 'Beach house', text: 'x' } } }, w: { island: null, frame, clubs } };
+  const marks = marksOf(story).filter(m => m.id.startsWith('club_')); assert.equal(marks.length, all.clubs.length); assert.equal(new Set(marks.map(m => m.id)).size, marks.length, 'each once'); assert.ok(marks.every(m => m.title && m.sub && m.text && /am|pm/.test(m.hours))); assert.ok(marks.filter(m => m.far).length === all.clubs.length - 1);
+  assert.equal(openAt('4 pm – 2 am'), '4 pm – 2 am'); assert.equal(openAt([8, 22]), 'from 8:00 to 22:00');
+  for (const c of clubs) { const d = doorstep(c), [fx, fz] = [Math.sin(d.yaw), -Math.cos(d.yaw)], to = [c.x - d.x, c.z - d.z], far = Math.hypot(...to), [u, w] = c.door; assert.ok(!c.floors.some(({ at: [a, b, l, h] }) => Math.abs(u - a) < l / 2 && Math.abs(w - b) < h / 2) && far < Math.hypot(...c.half) + 8 && (to[0] * fx + to[1] * fz) / far > 0.3, `${c.id}: before the door, looking in`); }
 });

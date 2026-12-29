@@ -56,6 +56,9 @@ export const FACES = {
   // the great places (data/clubs.json)
   layar: ['wood', 'Layar Beach House', 'KITCHEN · POOL · SUNSET FROM 5 PM', '#5d4632', '#f4e6c8', '#e0b25a', 'wave'],
   ombak: ['light', 'OMBAK', 'BEACH CLUB|TWO POOLS · ONE BEACH', '#f7f4ec', '#12788f', '#12788f', 'wave'],
+  tebing: ['light', 'CASA TEBING', 'CLIFF CLUB|POOL · TABLES · SUNSET BELOW', '#f6f1e6', '#1f5c78', '#c8643c', 'wave'],
+  sarang: ['tube', 'Sarang Social', 'COCKTAILS · BILLIARDS · DANCING AFTER DARK', '#12352c', '#ffcf5a', '#7dffc8', 'disc'],
+  tepi: ['wood', 'Tepi', 'ROOMS · BREAKFAST · THE EDGE', '#3f6276', '#f4ecd8', '#e8c27a', 'wave'],
   luna: ['tube', 'Cantina Luna', 'TACOS · MEZCAL & ARAK · DANCING', '#7a1748', '#ffd23f', '#ff7ab8', 'disc'],
 };
 /// The banks whose cash machines stand by the minimarkets, all made up, until data/clearances.json clears a real one: its name, its sign's two colours.

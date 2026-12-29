@@ -1,16 +1,18 @@
 // Island Story: the edge of a cliff (cliffs.js). Nobody walks off it, nor drives, nor swims into the rock: one stops where one
 // sees it drop, is told what lies there, and gets down to the water by the holds the fishers use, or up again from below.
-import { DECK } from './surfware.js';
+import { DECK } from './surfware.js'; import { within } from './coast.js';
 
 const NEAR = 2.6, WIDE = 60, FALL = 3;                   // metres: how close one stands to it, how far across it is at most, and the least it drops
 const TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3];      // which way it is looked for, from straight ahead
 
-/// The decks out over the edge are ground too: `made` ({ ground, sheer }) gets them, `props` being what the town set out.
-export function decked(made, props) {
+/// The decks out over the edge are ground too: `made` ({ ground, sheer }) gets them, `props` being what the town set out, `ledges`
+/// the outlines of the floors a great place has there (clubhouse.js), whose height `ground` knows.
+export function decked(made, props, ledges = []) {
   const { ground, sheer } = made, [wide, deep] = DECK, decks = props.filter(p => p.model === 'cliff_deck').map(p => ({ x: p.x, z: p.z, cos: Math.cos(p.yaw || 0), sin: Math.sin(p.yaw || 0), y: ground(p.x, p.z) + 0.12 }));
-  if (!decks.length || !sheer) return made;
+  if (!(decks.length || ledges?.length) || !sheer) return made;
+  const floors = (ledges || []).map(ring => ({ ring, box: [0, 1].flatMap(k => [Math.min(...ring.map(p => p[k])), Math.max(...ring.map(p => p[k]))]) })), floor = (x, z) => floors.some(({ ring, box: [x0, x1, z0, z1] }) => x > x0 && x < x1 && z > z0 && z < z1 && within(x, z, ring));
   const on = (x, z, m) => { for (const d of decks) { const a = x - d.x, b = z - d.z; if (Math.abs(a) + Math.abs(b) < wide && Math.abs(a * d.cos + b * d.sin) < wide / 2 - m && Math.abs(b * d.cos - a * d.sin) < deep / 2 - m) return d; } return null; };
-  made.ground = (x, z) => on(x, z, 0)?.y ?? ground(x, z); made.sheer = (x, z) => sheer(x, z) && !on(x, z, 0.35); made.deck = (x, z) => !!on(x, z, 0);
+  made.ground = (x, z) => on(x, z, 0)?.y ?? ground(x, z); made.sheer = (x, z) => sheer(x, z) && !on(x, z, 0.35) && !floor(x, z); made.deck = (x, z) => !!on(x, z, 0) || floor(x, z);
   return made;
 }
 

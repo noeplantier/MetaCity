@@ -41,9 +41,10 @@ export function sheerFrom(terrain) {
 }
 /// The same with what lies on it: the pavements, a step above the street, and the water, whose top it is there, not its bed.
 export function heightOf(geo) {
-  const land = groundFrom(geo.terrain), { pavements } = geo; if (geo.terrain) pavements?.over?.(land);
+  const land = groundFrom(geo.terrain), { pavements } = geo;
   const top = geo.terrain ? (x, z) => { const h = land(x, z); return h >= 0 ? h : h < -1 || geo.inland?.at(x, z) ? 0 : h * Math.max(0, Math.min(1, -(geo.coast?.off(x, z) ?? -9) / 4)); } : land;
-  return pavements ? (x, z) => top(x, z) + pavements.step(x, z) : top;
+  if (geo.terrain) pavements?.over?.(top);                                                  // over the sea, from the water and not from its bed
+  return pavements ? (x, z) => { const y = top(x, z); return y + pavements.step(x, z, geo.terrain ? y : null); } : top;
 }
 
 const ABOUT = 400;                    // metres round where one goes before the next ground takes over: past that nobody could tell who is in the streets
