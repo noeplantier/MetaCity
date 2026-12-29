@@ -11,6 +11,7 @@ import { MODELS } from './rides.js';
 import { KINDS } from './traffic.js';
 import { REST } from './impact.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
+import { gait } from './characters.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI, soft = u => { const k = clamp(u, 0, 1); return k * k * (3 - 2 * k); };
 /// What is paid: looked after where one is, taken to the clinic, or for somebody one has knocked down.
@@ -113,6 +114,9 @@ export class Rescue {
     this.run = { key: b.id, id: st.uproar?.bond?.(b.actor) || null, who: npc.name || npc.life?.name || 'They', down: b.o.down, at: { x: b.x, z: b.z }, body: true, mine: true, why: 'choc', state: 'asks', t: 0, lines: [], i: 0 };
     return true;
   }
+
+  /// While the visitor is out: the two of them are made ready, so that they are there when the eyes open.
+  soon() { for (const npc of this.npcs()) this.story.crew?.has?.(npc, 1); }
 
   /// The visitor has come round after passing out: found, and already being looked after. False when no street leads there.
   finds(why) {
@@ -251,10 +255,17 @@ export class Rescue {
   /// Over to them, on foot.
   goes(dt, r) {
     const st = this.story, { moments } = st.city, moved = r.goal && Math.hypot(r.at.x - r.goal[0], r.at.z - r.goal[1]) > 1.4; if (r.missing) { this.say(r.crew[0], this.pick(ENDS.nobody)); this.leaves(r, 2.4); return; }
-    if (!r.goal || moved) { r.goal = [r.at.x, r.at.z]; const spots = this.spots(r); r.crew.forEach((p, i) => { p.there = false; p.face = [spots[i][2], spots[i][3]]; this.send(p, spots[i]); }); }
-    let there = 0; for (const p of r.crew) { p.in = Math.min(1, p.in + dt * 2.5); if ((p.late -= dt) > 0) continue; if (!p.there && p.way) p.there = moments.walk(p, dt, 2.5); if (p.there) { there++; p.v = 0; p.at.heading += clamp(wrap(Math.atan2(p.face[0] - p.at.x, -(p.face[1] - p.at.z)) - p.at.heading), -5 * dt, 5 * dt); } }
+    if (!r.goal || moved) { r.goal = [r.at.x, r.at.z]; const spots = this.spots(r); r.crew.forEach((p, i) => { p.there = p.push = false; p.spot = spots[i]; p.face = [spots[i][2], spots[i][3]]; this.send(p, spots[i]); }); }
+    let there = 0; for (const p of r.crew) { p.in = Math.min(1, p.in + dt * 2.5); if ((p.late -= dt) > 0) continue; if (!p.there && p.way) p.there = this.nears(p, dt, moments, r.t > 20); if (p.there) { there++; p.v = 0; p.at.heading += clamp(wrap(Math.atan2(p.face[0] - p.at.x, -(p.face[1] - p.at.z)) - p.at.heading), -5 * dt, 5 * dt); } }
     if (r.key === 'you') { if (Math.hypot(st.s.x - r.m.x, st.s.z - r.m.z) > GONE) { r.missing = true; return; } if (there) { r.state = 'waits'; r.t = 0; this.say(r.crew[0], this.pick(ENDS.you)); } return; }
-    if (there === 2 || r.t > 26) { r.state = 'tends'; r.t = 0; r.i = 0; r.next = 0.5; r.lines = this.pick(CARE_WORDS[r.why] || CARE_WORDS.choc); }
+    if (there === 2 || r.t > 45) { r.state = 'tends'; r.t = 0; r.i = 0; r.next = 0.5; r.lines = this.pick(CARE_WORDS[r.why] || CARE_WORDS.choc); }
+  }
+  /// One step nearer; whoever finds no way round those standing about asks for room, and goes straight there.
+  nears(p, dt, moments, late) {
+    const dx = p.spot[0] - p.at.x, dz = p.spot[1] - p.at.z, d = Math.hypot(dx, dz);
+    if (!p.push) { const done = moments.walk(p, dt, 2.5); if (done && d < 0.4) return true; if (!done && !late && (p.stuck < 2.5 || d > 8)) return false; p.push = true; this.say(p, 'A little room, please. Thank you.'); }
+    if (d < 0.08) return true;
+    const step = Math.min(d, 1.1 * dt); p.at.x += dx / d * step; p.at.z += dz / d * step; p.at.heading += clamp(wrap(Math.atan2(dx, -dz) - p.at.heading), -5 * dt, 5 * dt); p.v = step / dt; p.pace = 1; p.state = 'walk'; p.phase += step * gait('walk', p.who.tone, 1).rate; return false;
   }
   send(p, [x, z]) { this.story.city.moments.send(p, [x, z], way => { if (!way) { p.way = [[p.at.x, p.at.z], [x, z]]; p.leg = 1; } }); }
 

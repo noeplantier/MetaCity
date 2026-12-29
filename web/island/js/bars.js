@@ -46,16 +46,16 @@ const say = (list, dice) => list[Math.floor(dice() * list.length)];
 export const LINES = { ASKS, THANKS, LATE, GIVEN, WRONG, HEAVY, OPENS };
 
 export class Bars {
-  constructor(city, dice = Math.random) { Object.assign(this, { city, story: city.story, dice, glass: null, shift: null, said: [], at: null, list: [] }); }
+  constructor(city, dice = Math.random) { Object.assign(this, { city, story: city.story, dice, glass: null, shift: null, said: [], at: null, list: [], fronts: new Map() }); }
 
   get eco() { return this.story.bazaar.eco; }
-  reset() { this.glass = null; this.shift = null; this.said = []; this.at = null; }
+  reset() { this.glass = null; this.shift = null; this.said = []; this.at = null; this.fronts.clear(); }
 
   /// The counters around, looked up again every few steps: { room, x, z } where one stands, before whoever keeps it.
   around() {
     const { x, z } = this.story.s; if (this.at && Math.hypot(x - this.at[0], z - this.at[1]) < 3) return this.list;
     this.at = [x, z]; this.list = [];
-    for (const room of this.story.w.rooms || []) if (room.keeper && styleOf(room) && Math.hypot(room.at[0] - x, room.at[1] - z) < 18) { const c = this.front(room); if (c) this.list.push(c); }
+    for (const room of this.story.w.rooms || []) if (room.keeper && styleOf(room) && Math.hypot(room.at[0] - x, room.at[1] - z) < 18) { if (!this.fronts.has(room)) { const c = this.front(room); if (c) this.fronts.set(room, c); } const c = this.fronts.get(room); if (c) this.list.push(c); }
     return this.list;
   }
   /// The place one is served from: the nearest free ground on the far side of the counter.
@@ -165,7 +165,7 @@ export class Bars {
   hand({ p, o }) {
     const st = this.story, s = this.shift, { id, cup } = s.tray, right = o && o.id === id;
     st.heading = Math.atan2(p.at.x - st.s.x, -(p.at.z - st.s.z));
-    if (!right) { this.hears(p, say(WRONG, this.dice)); st.hand?.({ on: 'bad' }); return; }
+    if (!right) { this.hears(p, say(WRONG, this.dice)); st.hand?.({ on: 'refuse' }); return; }
     if (o.heavy) { this.judge(p, o); return; }
     s.tray = null; s.orders.splice(s.orders.indexOf(o), 1); s.served++; const left = 1 - (st.now - o.since) / 1000 / SHIFT.patience, tip = tipFor(left); s.tips += tip;
     st.handover?.begin(p, { gives: cup }); this.hears(p, say(left > 0.35 ? THANKS : LATE, this.dice)); this.drinks(p); st.sound?.play?.('dish'); st.hand?.({ on: 'good' }); if (tip) st.toast(`Tip: ${rp(tip)}`, 1500);
@@ -185,12 +185,12 @@ export class Bars {
 
   step(dt) {
     const st = this.story, g = this.glass, s = this.shift; this.said = this.said.filter(v => v.until > st.now);
-    if (g && (g.over && st.now > g.over || st.drive?.riding || st.drunk.down)) this.glass = null; else if (g && Math.hypot(st.s.x - g.x, st.s.z - g.z) > AWAY) { this.glass = null; st.toast('You leave the glass on the last table on the way out.', 2200); }
+    if (g && (g.over && st.now > g.over || st.drive?.riding || st.drunk.down)) this.glass = null; else if (g && (st.running && st.moving || Math.hypot(st.s.x - g.x, st.s.z - g.z) > AWAY)) { this.glass = null; st.toast('You leave the glass on the last table.', 2200); }
     if (!s) return !!g;
     if (st.talking?.till) { st.w.redraw(); return true; }          // the clock stops while one is choosing
     s.left -= dt; const inside = this.guests(s.room), [cx, cz, , , hl, hw] = s.room.at, far = Math.hypot(st.s.x - cx, st.s.z - cz) - Math.hypot(hl, hw);
     if (far > SHIFT.walk || st.drive?.riding || st.drunk.down) { this.shift = null; s.tray = null; this.tired = st.now + 60000; if (s.tips) this.eco.receive(s.tips, this.name(s.room), 'tip', 'Tips'); const by = st.gain?.({ pawongan: -3 }) || []; st.bazaar.after(); st.toast(['You walked out in the middle of your shift', ...by].join(' · '), 3600); this.city.strip(); return true; }
-    for (const o of [...s.orders]) if ((st.now - o.since) / 1000 > SHIFT.patience || !inside.includes(o.p)) { s.orders.splice(s.orders.indexOf(o), 1); if (inside.includes(o.p)) { s.lost++; this.hears(o.p, say(GIVEN, this.dice)); st.hand?.({ on: 'bad' }); } }
+    for (const o of [...s.orders]) if ((st.now - o.since) / 1000 > SHIFT.patience || !inside.includes(o.p)) { s.orders.splice(s.orders.indexOf(o), 1); if (inside.includes(o.p)) { s.lost++; this.hears(o.p, say(GIVEN, this.dice)); st.hand?.({ on: 'refuse' }); } }
     s.next -= dt; s.heavy -= dt;
     if (s.next <= 0 && s.left > 14 && s.orders.length < SHIFT.most) { s.next = SHIFT.every[0] + this.dice() * (SHIFT.every[1] - SHIFT.every[0]); this.wish(s, inside); }
     if (s.late && st.now > s.late.at) { const { p } = s.late; s.late = null; if (this.dice() < 0.6) { s.tips = Math.max(0, s.tips - 30000); const by = st.gain?.({ pawongan: -2 }) || []; this.hears(p, 'Did the floor move? The floor moved.'); st.toast([`Over goes the table. The mopping comes out of your tips: ${rp(30000)}`, ...by].join(' · '), 4200); } }
@@ -218,7 +218,8 @@ export class Bars {
   /// Whoever waits keeps what they asked for over their head only as long as one would remember it said.
   voices() { return this.said.map(v => ({ text: v.text, x: v.p.at.x, z: v.p.at.z })); }
   strip() { const s = this.shift; if (!s) return null; const n = s.orders.length, first = n && Math.max(0, SHIFT.patience - (this.story.now - s.orders[0].since) / 1000); return ['Bar shift', `${lasting(Math.max(0, s.left))} · ${n ? `${n} waiting, ${Math.round(first)} s` : s.tips ? `tips ${rp(s.tips)}` : 'all served'}`]; }
-  get carrying() { return this.shift?.tray || null; }
+  /// A full glass for somebody else: one walks, whatever the thumb says (story.js).
+  get carrying() { return !!this.shift?.tray; }
   /// With a glass in the hand: carried to a table, or one's own.
   body(moving) {
     const st = this.story, t = this.shift?.tray, g = this.glass; if (st.acting || st.handover?.on) return null;

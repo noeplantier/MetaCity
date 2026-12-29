@@ -11,6 +11,7 @@ import { cost } from './damage.js';
 import { across, aside, shoulder } from './handover.js';
 import { machine } from './drive.js';
 import { fit } from './riding.js';
+import { gait } from './characters.js';
 import { button, esc } from './drawer.js';
 import { lasting, metres } from './streets.js';
 
@@ -78,6 +79,7 @@ export function bargain(value, { patience = 4, sharp = 0.5, dice = Math.random }
   return b;
 }
 
+const STANDS = 3400, WALKS = 1.35;                              // milliseconds the hands take; metres a second, over to what one has just bought
 const say = (list, dice) => list[Math.floor(dice() * list.length)];
 export const TALK = {
   firm: ['Hm. You don’t blink much, do you. {x}.', 'My cousin sold his for less. But my cousin is an idiot. {x}.', 'You’re taking rice out of somebody’s mouth. Mine. {x}.'],
@@ -217,8 +219,8 @@ export class Gigs {
   }
   sold(price) {
     const s = this.sale, st = this.story, share = price - s.floor, { who, v } = s; this.sale = null; this.shut(); if (st.drive.riding === v) st.drive.leave();
-    st.handover?.begin({ at: s.at }, { gets: 'hold_note' }); this.last = { npc: s.npc, at: s.at, until: st.now + 6500 }; if (share) this.eco.receive(share, who.name, 'work', s.own ? 'Your scooter' : 'A scooter sold for the garage'); st.bazaar.after(); st.sound?.play?.('coin'); this.s.moto++;
-    this.later = { rides: v, own: s.own, look: s.look, paint: s.paint, npc: s.npc, at: st.now + 6500, regret: s.fault && !s.told ? { at: st.now + 40000, name: who.name } : null };
+    st.handover?.begin({ at: s.at }, { gets: 'hold_note' }); const d = Math.hypot(v.m.x - s.at.x, v.m.z - s.at.z), on = st.now + STANDS + Math.max(0, d - 0.55) / WALKS * 1000; this.last = { npc: s.npc, at: s.at, m: v.m, since: st.now + STANDS, until: on }; if (share) this.eco.receive(share, who.name, 'work', s.own ? 'Your scooter' : 'A scooter sold for the garage'); st.bazaar.after(); st.sound?.play?.('coin'); this.s.moto++;
+    this.later = { rides: v, own: s.own, look: s.look, paint: s.paint, npc: s.npc, at: on, regret: s.fault && !s.told ? { at: st.now + 40000, name: who.name } : null };
     if (st.atlas?.pin?.title?.startsWith(who.name)) st.atlas.pin = null;
     const words = s.own ? `+${rp(price)}. It was a good scooter.` : `${rp(price)}: ${rp(s.floor)} for ${s.seller}, ${rp(share)} for you`; if (s.told || !s.fault) { if (!st.bazaar.deed('help', 'moto' + this.s.moto, words)) st.toast(words, 4200); } else st.toast(words, 4200); this.city.strip(); st.save?.();
   }
@@ -262,6 +264,9 @@ export class Gigs {
   }
   actors() {
     const st = this.story, t = st.now / 1000, o = this.sale || this.last; if (!o || Math.hypot(o.at.x - st.s.x, o.at.z - st.s.z) > 70) return [];
+    if (o.m && st.now > o.since) {                               // over to the scooter, and on it
+      const dx = o.m.x - o.at.x, dz = o.m.z - o.at.z, d = Math.hypot(dx, dz) || 1, go = Math.min(Math.max(0, d - 0.55), (st.now - o.since) / 1000 * WALKS); return [{ npc: o.npc, x: o.at.x + dx / d * go, z: o.at.z + dz / d * go, heading: Math.atan2(dx, -dz), t, state: 'walk', clip: 'walk', phase: go * gait('walk', o.npc.tone, WALKS / 1.1).rate, pace: WALKS / 1.1, hold: null, gaze: null }];
+    }
     const talks = st.talking?.name === o.npc.name, near = Math.hypot(o.at.x - st.s.x, o.at.z - st.s.z) < 9; return [{ npc: o.npc, x: o.at.x, z: o.at.z, heading: near ? Math.atan2(st.s.x - o.at.x, -(st.s.z - o.at.z)) : o.at.h, t, state: talks ? 'talk' : 'listen', clip: 'idle', time: t, hold: null, phase: 0, pace: 1, gaze: near ? st.s : null }];
   }
 

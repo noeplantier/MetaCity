@@ -767,7 +767,7 @@ export class Story {
     const { pace: steady, run: able, off } = this.drunk.gait(), fit = this.body.gait(), odd = this.states?.gait() || STEADY, pace = steady * fit.pace * odd.pace, run = able && fit.run && odd.run;
     const held = this.caught || this.engaged.still && !lead, wants = go.mag > 0.05 && !held;
     if (held) { this.speed = 0; this.exit = null; }
-    if (wants) this.running = go.run && run && !this.city?.jobs.carrying;
+    if (wants) this.running = go.run && run && !this.city?.jobs.carrying && !this.city?.bars?.carrying;
     if (off && !lead) [go.dx, go.dz] = [go.dx * Math.cos(off) - go.dz * Math.sin(off), go.dx * Math.sin(off) + go.dz * Math.cos(off)];       // not quite where one meant to go
     // a body has weight: it gathers speed, slows before a sharp turn, and goes where it faces
     const course = wants ? Math.atan2(go.dx, -go.dz) : lead?.course ?? this.heading, aside = Math.abs(Math.atan2(Math.sin(course - this.heading), Math.cos(course - this.heading)));

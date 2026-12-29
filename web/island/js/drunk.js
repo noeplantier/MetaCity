@@ -263,7 +263,7 @@ export class Drunk {
 
   wake() {
     const st = this.story, t = st.now - this.fainted;
-    if (t > 1300) this.faded(true);
+    if (t > 1300) this.faded(true); st.rescue?.soon?.();
     if (t < 1900) return;
     this.fainted = 0;
     if (st.rescue?.finds?.(this.why)) { this.faded(false); return; }        // found where one fell, and looked after there (rescue.js)
