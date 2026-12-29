@@ -1,5 +1,5 @@
 {
-"version": "island-77",
+"version": "island-78",
 "kept": {
 "app.css": "8696774d8c4a",
 "assets/LICENSES.txt": "903b78179b8a",
@@ -90,7 +90,7 @@
 "icons/icon-192.png": "e0816ae19824",
 "icons/icon-512.png": "5dba3897590a",
 "icons/icon-maskable-512.png": "49febdaa7a2a",
-"index.html": "0c4eca44678c",
+"index.html": "f2f801b767f0",
 "js/accident.js": "57d2a27de395",
 "js/actions.js": "bfd62599dda0",
 "js/activities.js": "1f3bc90e3e4d",
@@ -193,7 +193,7 @@
 "js/macaqueform.js": "03649c011de8",
 "js/macaquemotion.js": "cf48aaba756a",
 "js/macaques.js": "2b4010ef3aba",
-"js/main.js": "6c9df25860db",
+"js/main.js": "5ade622b9e6f",
 "js/making.js": "1c8834ec0f68",
 "js/manners.js": "abe4f069ca8b",
 "js/mind-words.js": "b2c76aab90c4",
@@ -243,7 +243,7 @@
 "js/song.js": "49c72d3ebdae",
 "js/souls.js": "9ea7ea8c43fb",
 "js/states.js": "798ac93ad062",
-"js/steady.js": "07056c6d3cb7",
+"js/steady.js": "d2e4df096ccd",
 "js/stock.js": "f0749bfc7f62",
 "js/stores.js": "2db484019672",
 "js/story-data.js": "7cb92c53fc47",

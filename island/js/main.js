@@ -24,7 +24,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-77';                            // the same name as in sw.js
+const CACHE = 'island-78';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -652,7 +652,8 @@ if ('serviceWorker' in navigator && canCache) {
 }
 
 (async () => {
-  const asked = import('./story.js');               // its hundred modules come while the town is built
+  const again = (error, wait) => new Promise(go => setTimeout(go, wait)).then(() => import('./story.js'));
+  const asked = import('./story.js').catch(e => again(e, 500)).catch(e => again(e, 1500)).catch(e => again(e, 4000));               // its hundred modules come while the town is built; one refused, they are asked for again
   asked.catch(() => {});
   try {
     renderer = new Renderer(canvas, TIER);
