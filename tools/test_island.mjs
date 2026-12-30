@@ -4332,6 +4332,8 @@ test('the picture gets softer when a computer is out of breath, not for one late
   run(p, 3, 30); assert.ok(p.now.q < 2); const low = new Pace(mac); run(low, 30, 60); assert.deepEqual(low.now, { q: 1, shadow: 0, traffic: 0.2 });
   run(low, 90, 16.7); assert.equal(low.now.q, 2, 'and all the way back');
   const saver = new Pace(mac); run(saver, 20, 33.3, { cadence: 33.3 }); assert.equal(saver.now.q, 2, 'a screen held at thirty is not a slow computer');
+  const cap = new Pace(mac); run(cap, 60, 33.3); assert.equal(cap.now.q, 2, 'nor is one that was never told'); assert.equal(run(cap, 60, 33.3), 0); run(cap, 4, 60); assert.ok(cap.now.q < 2);
+  const heavy = new Pace(mac), end = t + 60; while (t < end) run(heavy, 1, heavy.now.q > 1.1 ? 33.3 : 16.7); assert.ok(heavy.now.q <= 1.25 && !heavy.held, 'one that is really too heavy stays light');
   // a step that is too much for it is tried less and less often
   const edge = new Pace(mac), at = t; let ups = 0; while (t < at + 900) { const was = edge.now.q; run(edge, 1, edge.now.q > 1.8 ? 30 : 16.7); if (edge.now.q > was && edge.now.q > 1.8) ups++; } assert.ok(ups > 1 && ups < 12, ups + ' times up in a quarter of an hour');
   const hurt = new Pace(mac); hurt.lighter(); run(hurt, 120, 16.7); assert.ok(hurt.now.shadow < 2 && hurt.now.q <= 1.5, 'once the card gave up, never again'); assert.ok(PACE.spell >= 1);

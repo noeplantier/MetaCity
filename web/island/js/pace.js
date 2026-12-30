@@ -19,7 +19,7 @@ export function ladder({ maxQ, minQ }) {
 
 export class Pace {
   /// `tier`: { maxQ, minQ, initQ }, how fine it may be, and how fine it begins.
-  constructor(tier) { this.steps = ladder(tier); this.i = Math.max(0, this.steps.findIndex(s => s.q <= tier.initQ + 0.01)); this.frames = []; this.works = []; this.since = null; this.good = 0; this.shut = new Map(); this.came = -1e9; }
+  constructor(tier) { this.steps = ladder(tier); this.i = Math.max(0, this.steps.findIndex(s => s.q <= tier.initQ + 0.01)); this.frames = []; this.works = []; this.since = null; this.good = 0; this.shut = new Map(); this.came = -1e9; this.fell = null; this.held = 0; }
   get now() { return this.steps[this.i]; }
 
   /// One frame drawn at `t` (seconds): `ms` since the one before, `work` of the processor in it, `moving` when they follow one another without a pause; `cadence`: the pace of the screen. True when the step changed.
@@ -28,15 +28,20 @@ export class Pace {
     if (this.since === null) { this.since = t; return false; }                                      // the first one after a pause counts the pause
     this.frames.push(ms); this.works.push(work); if (t - this.since < PACE.spell || this.frames.length < 8) return false;
     const slow = mid(this.frames), busy = mid(this.works); this.frames = []; this.works = []; this.since = t;
+    if (slow < this.held * 0.8) this.held = 0; cadence = Math.max(cadence, this.held);
     if (slow > Math.max(22, cadence * 1.35)) {
-      this.good = 0; if (this.i >= this.steps.length - 1) return false;
+      this.good = 0; this.fell ||= { from: this.i, ms: slow };
+      if (this.i >= this.steps.length - 1) {                       // all the way down for nothing: it is the browser that holds the pace (on a low battery it shows thirty a second), not the picture
+        if (this.fell.ms > 40 || Math.abs(slow - this.fell.ms) > 1.5 || this.fell.from === this.i) return false;
+        this.held = slow; this.i = Math.max(this.least || 0, this.fell.from); this.fell = null; for (const [k, v] of this.shut) if (v.until < Infinity) this.shut.delete(k); return true;
+      }
       if (t - this.came < PACE.failed) { const was = this.shut.get(this.i)?.long || PACE.rest / 2; this.shut.set(this.i, { until: t + Math.min(PACE.most, was * 2), long: Math.min(PACE.most, was * 2) }); this.came = -1e9; }
       this.i = Math.min(this.steps.length - 1, this.i + (slow > 45 ? 2 : 1)); return true;
     }
     if (slow > Math.max(18, cadence * 1.12) || busy > 11) { this.good = 0; return false; }
-    if (++this.good < PACE.sure || !this.i || (this.shut.get(this.i - 1)?.until || 0) > t) return false;
+    this.fell = null; if (++this.good < PACE.sure || !this.i || (this.shut.get(this.i - 1)?.until || 0) > t) return false;
     this.good = 0; this.i--; this.came = t; return true;
   }
   /// The graphics card gave up: from here on the picture is the lighter one.
-  lighter() { const at = this.steps.findIndex(s => s.shadow < 2); if (this.i < at) this.i = at; for (let k = 0; k < at; k++) this.shut.set(k, { until: Infinity, long: PACE.most }); }
+  lighter() { const at = this.steps.findIndex(s => s.shadow < 2); this.least = at; if (this.i < at) this.i = at; for (let k = 0; k < at; k++) this.shut.set(k, { until: Infinity, long: PACE.most }); }
 }
