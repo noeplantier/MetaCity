@@ -4321,3 +4321,32 @@ test('the car parks on their ground: nothing built on them, everything on the sl
     for (const g of lot.gates) assert.ok(Math.abs(g.y - high(g.x, g.z)) < 0.12); assert.ok(raw.street === undefined || geo.street.posts.some(q => q.lot === id));
   }
 });
+
+test('the picture gets softer when a computer is out of breath, not for one late frame, and finer again once it runs', async () => {
+  const { Pace, PACE, ladder } = await import('../web/island/js/pace.js'), mac = { maxQ: 2, minQ: 1, initQ: 1.5 }, phone = { maxQ: 3, minQ: 1.5, initQ: 3 };
+  for (const tier of [mac, phone, { maxQ: 1, minQ: 1, initQ: 1 }, { maxQ: 2, minQ: 2, initQ: 2 }]) { const l = ladder(tier); assert.ok(l.every((s, i) => s.q >= tier.minQ && s.q <= tier.maxQ && (!i || (s.q <= l[i - 1].q && s.shadow <= l[i - 1].shadow && s.traffic <= l[i - 1].traffic)))); }
+  let t = 0; const run = (p, s, ms, { work = 5, moving = true, cadence = 1000 / 60 } = {}) => { let n = 0; for (const end = t + s; t < end;) { t += ms / 1000; if (p.frame(t, ms, work, moving, cadence)) n++; } return n; };
+  const p = new Pace(mac); assert.deepEqual(p.now, { q: 1.5, shadow: 2, traffic: 1 }); assert.equal(new Pace(phone).now.q, 3);
+  assert.equal(run(p, 5, 16.7) + run(p, 0.4, 400) + run(p, 0.5, 16.7), 0, 'one frame that hung costs nothing');
+  run(p, 14, 16.7); assert.equal(p.now.q, 2, 'it runs: the finest there is'); assert.equal(p.now.shadow, 2);
+  run(p, 3, 30); assert.ok(p.now.q < 2); const low = new Pace(mac); run(low, 30, 60); assert.deepEqual(low.now, { q: 1, shadow: 0, traffic: 0.2 });
+  run(low, 90, 16.7); assert.equal(low.now.q, 2, 'and all the way back');
+  const saver = new Pace(mac); run(saver, 20, 33.3, { cadence: 33.3 }); assert.equal(saver.now.q, 2, 'a screen held at thirty is not a slow computer');
+  // a step that is too much for it is tried less and less often
+  const edge = new Pace(mac), at = t; let ups = 0; while (t < at + 900) { const was = edge.now.q; run(edge, 1, edge.now.q > 1.8 ? 30 : 16.7); if (edge.now.q > was && edge.now.q > 1.8) ups++; } assert.ok(ups > 1 && ups < 12, ups + ' times up in a quarter of an hour');
+  const hurt = new Pace(mac); hurt.lighter(); run(hurt, 120, 16.7); assert.ok(hurt.now.shadow < 2 && hurt.now.q <= 1.5, 'once the card gave up, never again'); assert.ok(PACE.spell >= 1);
+});
+
+test('a worker with nothing left to do goes home, and comes back when it is asked', async () => {
+  const { Shaper } = await import('../web/island/js/steady.js'), made = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  class Fake { constructor() { made.push(this); setTimeout(() => this.onmessage?.({ data: { ready: true } }), 2); } postMessage(n) { setTimeout(() => this.onmessage?.({ data: { district: n * 2 } }), 15); } terminate() { this.gone = true; } }
+  const s = new Shaper(() => new Fake(), { idle: 40 }); assert.equal(await s.ask(1), 2); assert.ok(!made[0].gone); await wait(20); assert.equal(await s.ask(2), 4); await wait(25); assert.ok(!made[0].gone, 'still about'); await wait(60); assert.ok(made[0].gone);
+  assert.deepEqual(await Promise.all([s.ask(3), s.ask(4)]), [6, 8]); assert.equal(made.length, 2); assert.ok(!made[1].gone);
+});
+
+test('the tides only go through the streets near the visitor, and miss none of them', async () => {
+  const { Tides } = await import('../web/island/js/tides.js'), paths = []; let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 400; n++) { const x = (rnd() - 0.5) * 3000, z = (rnd() - 0.5) * 3000, a = rnd() * 6.28, l = 40 + rnd() * 200; paths.push({ kind: 1 + (n % 7), points: [[x, z], [x + Math.cos(a) * l, z + Math.sin(a) * l]], at: [0, l], length: l }); }
+  const t = new Tides({ cam: { yaw: 0 } }), T = { paths }, all = [...t.lay(T).values()].flat(); assert.ok(all.length > 2000);
+  for (const [x, z] of [[0, 0], [-900, 740], [135, -135], [1500, 1500]]) { const near = [...t.round(T, x, z)], want = all.filter(p => Math.hypot(p.x - x, p.z - z) <= 135); assert.ok(want.every(p => near.includes(p))); assert.equal(new Set(near).size, near.length); assert.ok(near.length < all.length / 8); }
+});

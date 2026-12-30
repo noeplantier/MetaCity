@@ -558,7 +558,8 @@ export class Story {
       else if (/^(Digit|Numpad)[1-9]$/.test(event.code)) this.pick(Number(event.code.slice(-1)) - 1);
       else if (/^(Key[WASD]|Arrow|Shift)/.test(event.code)) { event.preventDefault(); this.keys.add(event.code); }
     });
-    for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => this.sound.start(), { once: true });       // sound may only begin after a touch or a key
+    const wakes = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], wake = () => { this.sound.start(); if (this.sound.ctx?.state === 'running') for (const type of wakes) window.removeEventListener(type, wake); };       // sound may only begin after a touch or a key, and not every browser takes the same one
+    for (const type of wakes) window.addEventListener(type, wake, { passive: true });
     window.addEventListener('keyup', event => { this.keys.delete(event.code); this.together.press(event.code, false); });
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('pagehide', () => this.save());
@@ -1294,7 +1295,7 @@ export class Story {
   /// Draws the people, the quest marker and the mini-map over the 3D view for this frame.
   paint(m, eye) {
     const canvas = this.w.canvas, layer = $('story-world');
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const { w, h } = this.w.box || { w: canvas.clientWidth, h: canvas.clientHeight }, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (layer.width !== Math.round(w * dpr) || layer.height !== Math.round(h * dpr)) {
       layer.width = Math.round(w * dpr);
       layer.height = Math.round(h * dpr);

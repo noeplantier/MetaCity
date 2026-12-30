@@ -2544,15 +2544,18 @@ export function frustum(m) {
 
 /// How far a point is from a tile's box.
 function away({ min, max }, p) {
-  return Math.hypot(...p.map((v, i) => Math.max(min[i] - v, 0, v - max[i])));
+  const x = Math.max(min[0] - p[0], 0, p[0] - max[0]), y = Math.max(min[1] - p[1], 0, p[1] - max[1]), z = Math.max(min[2] - p[2], 0, p[2] - max[2]);
+  return Math.sqrt(x * x + y * y + z * z);
 }
 
 const EVER = [1e8, 2e8];       // metres: never too far
 const DETAIL_RANGE = 320;      // metres beyond which post boxes and benches are under a pixel or two
 
 function visible(planes, min, max) {
-  return planes.every(p => p[0] * (p[0] > 0 ? max[0] : min[0]) + p[1] * (p[1] > 0 ? max[1] : min[1]) +
-                           p[2] * (p[2] > 0 ? max[2] : min[2]) + p[3] >= 0);
+  for (let i = 0; i < planes.length; i++) {
+    const p = planes[i]; if (!(p[0] * (p[0] > 0 ? max[0] : min[0]) + p[1] * (p[1] > 0 ? max[1] : min[1]) + p[2] * (p[2] > 0 ? max[2] : min[2]) + p[3] >= 0)) return false;
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------------- shapes
@@ -2721,7 +2724,7 @@ const STREET_PILOT = new Set(['Shibuya', 'LeMarais', 'MidtownManhattan', 'CityOf
 // ---------------------------------------------------------------------------------- renderer
 
 // The cinema pass, for the evening and the golden hour: what glows spills over its neighbours, the
-// shadows cool, the highlights warm and the corners darken. By day the picture goes straight to the screen.
+// shadows cool, the highlights warm and the corners darken. By day the picture is left as it is.
 const BRIGHT_FS = `#version 300 es
 precision mediump float;
 uniform sampler2D uSource;
@@ -2752,6 +2755,13 @@ void main() {
   sum += (texture(uSource, uv + uStep * 3.231).rgb + texture(uSource, uv - uStep * 3.231).rgb) * 0.070;
   outColor = vec4(sum, 1.0);
 }`;
+
+// The picture as it is, laid on the page.
+const PLAIN_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+out vec4 fragColor;
+void main() { fragColor = vec4(texelFetch(uSource, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }`;
 
 // The finishing of the golden hour and the evening: bloom, a filmic roll-off, the colours of grade.js, then what a
 // camera adds (colour fringes toward the edges, darker corners, grain).
@@ -2886,8 +2896,9 @@ const GROUND_OWN = ['scene', 'field', 'refined', 'boards', 'wild', 'rock', 'brea
 export class Renderer {
   constructor(canvas, tier = {}) {
     this.tier = tier;
-    const antialias = tier.antialias ?? true;
-    const gl = canvas.getContext('webgl2', { antialias, alpha: false, powerPreference: 'high-performance' });
+    // on a computer everything is drawn off the screen first, by day too: the page's own picture then needs neither samples nor depth, a hundred megabytes or two
+    this.aloof = tier.name === 'desktop'; const antialias = !this.aloof && (tier.antialias ?? true);
+    const gl = canvas.getContext('webgl2', { antialias, depth: !this.aloof, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('webgl2');
     this.gl = gl;
     this.canvas = canvas;
@@ -3375,7 +3386,7 @@ export class Renderer {
     };
     // dense screens hide the stair steps by themselves, and samples cost memory a phone does not have
     const dense = w / (this.canvas.clientWidth || w);
-    const samples = this.tier.antialias === false || dense >= 2.4 ? 0 : Math.min(dense >= 1.7 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
+    const samples = this.tier.antialias === false || dense >= 2.4 ? 0 : Math.min(dense >= 1.4 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
     const stored = format => {
       const buffer = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
@@ -3412,7 +3423,7 @@ export class Renderer {
   }
 
   develop(film) {
-    const gl = this.gl, mood = this.evening ? 'evening' : this.scene.low || 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
+    const gl = this.gl, day = !this.evening && !this.goldenHour, mood = this.evening ? 'evening' : this.scene.low || 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, film.target);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, film.flat.target);
     gl.blitFramebuffer(0, 0, film.w, film.h, 0, 0, film.w, film.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -3429,6 +3440,10 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.stats.draws++; this.stats.tris++;
     };
+    if (day) {                                                       // nothing is done to it by day
+      pass(this.programs.plain ||= this.program(SKY_VS, PLAIN_FS), film.flat, { target: null, width: film.w, height: film.h }, () => {});
+      gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); return;
+    }
     const { bright, spread, grade } = this.programs;
     const along = (x, y) => p => gl.uniform2f(p.at('uStep'), x, y);
     pass(bright, film.flat, film.a, p => { gl.uniform2f(p.at('uStep'), 1 / film.w, 1 / film.h); gl.uniform1f(p.at('uThreshold'), threshold); });
@@ -4059,7 +4074,7 @@ export class Renderer {
     if (painted(this) && !this.surfaces) this.surfaces = this.surfaceTexture();
     const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
     this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes + (this.surfaces ? SURFACE * SURFACE * SURFACES.length * 8 / 3 : 0);
-    const film = scene && (this.evening || this.goldenHour) ? this.filmBuffers() : null;
+    const film = scene && (this.aloof || this.evening || this.goldenHour) ? this.filmBuffers() : null;
     if (!film && this.film) this.dropFilm();
     gl.bindFramebuffer(gl.FRAMEBUFFER, film ? film.target : null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -4217,8 +4232,8 @@ export class Renderer {
     if (this.wild) this.wild.thin(this, { ...frame, planes });                  // the trees that stand before whom the camera follows, over all that is behind them
     if (frame.drone) this.drawDrone(frame);
     if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
+    if (this.shimmer && !this.evening && !this.goldenHour) this.swelter(this.shimmer, frame);
     if (film) this.develop(film);
-    if (this.shimmer && !film) this.swelter(this.shimmer, frame);
     if (this.haze) this.blear(...this.haze); else if (this.hazed) this.dropHaze();
     if (this.pall) this.drain(this.pall); else if (this.palled) { gl.deleteTexture(this.palled.map); this.palled = null; }
     gl.bindVertexArray(null);

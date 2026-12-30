@@ -42,13 +42,21 @@ export async function steady(make, { patience = PATIENCE, pause = PAUSE } = {}) 
   throw why;
 }
 
+/// After this long with nothing to do a worker is let go, and what it kept in memory with it (hundreds of megabytes, once it has made a town); the next job has another one come.
+export const IDLE = 20000;
+/// Calls `go` once `IDLE` has gone by without `again()` being called.
+export function leisure(go, long = IDLE) { let late = null; return () => { clearTimeout(late); late = setTimeout(go, long); late?.unref?.(); }; }
+
 /// One that makes the shapes of a place (worker.js), one after the other, in the order they are asked for.
 export class Shaper {
-  constructor(make, rules) { this.make = make; this.rules = rules; this.jobs = []; this.begin(); }
+  constructor(make, rules) { this.make = make; this.rules = rules; this.jobs = []; this.rests = leisure(() => this.rest(), rules?.idle); this.begin(); }
+
+  /// Nothing to do: it goes, and comes back when it is asked for something.
+  async rest() { const here = this.here, worker = await here?.catch(() => null); if (!worker || this.jobs.length || this.here !== here || this.asked) return; worker.terminate(); this.here = null; }
 
   begin() {
     this.here = steady(this.make, this.rules).then(worker => {
-      worker.onmessage = ({ data }) => { const job = this.jobs.shift(); if (data.error) job?.reject(new Error(data.error)); else job?.resolve(data.district); };
+      worker.onmessage = ({ data }) => { const job = this.jobs.shift(); if (data.error) job?.reject(new Error(data.error)); else job?.resolve(data.district); this.rests(); };
       worker.onerror = event => { event.preventDefault?.(); worker.terminate(); const lost = this.jobs.splice(0); this.begin(); for (const job of lost) job.reject(new Error(event.message || 'the worker went away')); };
       return worker;
     });
@@ -57,6 +65,6 @@ export class Shaper {
 
   async ask(message, give = []) {
     if (!this.here) this.begin();
-    const worker = await this.here; return new Promise((resolve, reject) => { this.jobs.push({ resolve, reject }); worker.postMessage(message, give); });
+    this.asked = (this.asked || 0) + 1; let worker; try { worker = await this.here; } finally { this.asked--; } return new Promise((resolve, reject) => { this.jobs.push({ resolve, reject }); worker.postMessage(message, give); });
   }
 }
