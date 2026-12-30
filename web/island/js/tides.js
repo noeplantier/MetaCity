@@ -17,20 +17,25 @@ export function tide(when = new Date()) {
   return { wheels: at(WHEELS) * (off && h > 5 && h < 10 ? 0.75 : 1) * (off && late ? 1.1 : 1), feet: at(FEET) * (off && late ? 1.15 : 1), late: h >= 20 || h < 5 };
 }
 
+const square = (x, z) => Math.floor(x / REACH) * 100000 + Math.floor(z / REACH);
+
 export class Tides {
   /// `story`: cam; `clock()`: what time it is for the player.
   constructor(story, dice = Math.random, clock = () => new Date()) { Object.assign(this, { story, dice, clock, next: 0, read: 0, now: tide(clock()), goal: 0, about: 0 }); }
 
-  /// Every place of the streets where one may come in, once for a town.
+  /// Every place of the streets where one may come in, once for a town: by squares as wide as one looks, so that only those near the visitor are ever gone through.
   lay(T) {
-    if (this.of === T) return this.places; this.of = T; this.places = [];
+    if (this.of === T) return this.squares; this.of = T; this.squares = new Map();
     for (const path of T.paths) if (SHARE[path.kind] && !path.lift && !path.away) for (let s = STEP / 2; s < path.length; s += STEP) {
       let i = 1; while (i < path.points.length - 1 && path.at[i] < s) i++;
       const a = path.points[i - 1], b = path.points[i], l = path.at[i] - path.at[i - 1] || 1, t = Math.min(1, (s - path.at[i - 1]) / l);
-      this.places.push({ path, s, x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, hx: (b[0] - a[0]) / l, hz: (b[1] - a[1]) / l });
+      const p = { path, s, x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, hx: (b[0] - a[0]) / l, hz: (b[1] - a[1]) / l }, key = square(p.x, p.z);
+      const list = this.squares.get(key); if (list) list.push(p); else this.squares.set(key, [p]);
     }
-    return this.places;
+    return this.squares;
   }
+  /// The places of the nine squares round the visitor: all those within `REACH`, and few others.
+  *round(T, x, z) { const all = this.lay(T); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) yield* all.get(square(x + a * REACH, z + b * REACH)) || []; }
 
   /// How much more a street brings when it leads past the visitor: `passing` holds how near each comes.
   lure(path) { const d = this.passing.get(path) ?? 1e9; return SHARE[path.kind] * (d < 16 ? 7 : d < 45 ? 2 : 1); }
@@ -42,7 +47,7 @@ export class Tides {
     // just come, by whatever way: nobody has seen the street yet, and it is as full as it should be at once
     const fresh = this.fresh = !this.from || this.of !== T || Math.hypot(x - this.from[0], z - this.from[1]) > 60; this.from = [x, z];
     const yaw = this.story.cam?.yaw || 0, sx = Math.sin(yaw), sz = -Math.cos(yaw), here = [], ways = []; let long = 0, main = 0; this.passing = new Map();
-    for (const p of this.lay(T)) {
+    for (const p of this.round(T, x, z)) {
       const rx = p.x - x, rz = p.z - z; if (Math.abs(rx) > REACH || Math.abs(rz) > REACH) continue;
       const d = Math.hypot(rx, rz); if (d > REACH) continue;
       here.push(p); p.d = d; if (d < (this.passing.get(p.path) ?? 1e9)) this.passing.set(p.path, d);
@@ -56,8 +61,9 @@ export class Tides {
       if (d < REACH) { this.about++; if (this.passing.get(i.path) < 16) along++; } else if (d > 230 && !i.free && !i.spot && !i.gone && !i.call && !i.hurt && !(i.still > T.time)) spare.push(i);
     }
     let need = Math.min(fresh ? most : 4, Math.round(Math.max(this.goal - this.about, Math.min(by - along, most + 8 - this.about))));
+    let sum = 0; const upTo = need > 0 && spare.length ? ways.map(w => (sum += this.lure(w.path))) : [];       // each place's share of the draw, on top of those before it
     for (let tries = fresh ? 160 : 10; need > 0 && tries > 0 && ways.length && spare.length; tries--) {
-      let p = null, sum = 0; for (const w of ways) { const k = this.lure(w.path); sum += k; if (this.dice() * sum < k) p = w; }
+      const drawn = this.dice() * sum; let lo = 0, hi = ways.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (upTo[m] > drawn) hi = m; else lo = m + 1; } const p = ways[lo];
       const to = fresh ? (this.dice() < 0.5 ? 1 : -1) : (x - p.x) * p.hx + (z - p.z) * p.hz >= 0 ? 1 : -1, together = this.dice() < 0.35 ? 2 + Math.floor(this.dice() * 2) : 1;     // two or three who ride out together
       for (let n = 0; n < together && need > 0 && spare.length; n++) {
         const k = Math.floor(this.dice() * spare.length), item = spare[k]; if (!T.move(item, p.path, p.s - to * n * 7, to)) break;

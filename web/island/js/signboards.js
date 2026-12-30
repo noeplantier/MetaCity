@@ -8,7 +8,7 @@ import { BANKS, CELLS, FRONTS, STRIPS, WIDE, dishes, paint } from './signart.js'
 /// How each is lit: paint and print by what falls on them; a lit box and a tube from within once it is dark; letters are only
 /// their own strokes; what is in a shop has the shop's lamps; a screen always shines.
 const PAINTED = 0, BOX = 1, TUBE = 2, LETTERS = 3, INSIDE = 4, SCREEN = 5;
-const SCREENS = new Set(['atm', 'atm_menu', 'lirik', 'panggung', 'kasir']);
+const SCREENS = new Set(['atm', 'atm_menu', 'lirik', 'panggung', 'kasir', 'game_ombak', 'game_kunang', 'game_ular', 'game_layang', 'mural']);
 export const kindOf = name => { const made = name[0] === 'f' && FRONTS[name.slice(2)]?.made; return made ? { light: BOX, tube: TUBE, wall: LETTERS }[made] || PAINTED : name[0] === 'h' ? BOX : name[0] === 'p' ? INSIDE : name[0] === 'c' && SCREENS.has(name.slice(2)) ? SCREEN : PAINTED; };
 /// From how far each kind of picture is put up, metres.
 export const SEEN = { f: 130, h: 90, r: 80, s: 46, p: 46, c: 40 };

@@ -96,6 +96,7 @@ uniform vec2 uLookDepth;
 uniform float uDry;             // 1 on the Bukit, where little rain stays: leaves there are small, greyer and yellower
 uniform float uNight;           // 1 in the evening ambiance, 0 by day
 uniform vec4 uLamps[16];        // x, y, z, reach: the lanterns and street lamps nearest the point of view
+uniform vec3 uLampTints[16];    // and the colour of each: the warm one of a street lamp, or what a place of the night has put up
 uniform int uLampCount;
 
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
@@ -108,8 +109,10 @@ float noise(vec2 p) {
 vec3 lin(vec3 c) { return c * c; }
 
 // The eye narrows: ten bulbs over a lane light it, and do not whiten it.
-vec3 narrowed(vec3 light) { float more = max(0.0, light.r - 0.24); return light * (light.r - more + more / (1.0 + more * 3.6)) / max(light.r, 0.001); }
+vec3 narrowed(vec3 light) { float top = max(light.r, max(light.g, light.b)), more = max(0.0, top - 0.24); return light * (top - more + more / (1.0 + more * 3.6)) / max(top, 0.001); }
 // The warm pools lamps and lanterns throw on what is near them. No lamps are given by day.
+// How far a light is from the warm one of a lamp nobody has coloured: 0 for that one, 1 for a blue, a violet, a green, a red.
+float hued(vec3 light) { return clamp(length(light.gb - vec2(0.5, 0.2) * light.r) / (max(light.r, max(light.g, light.b)) + 0.04) * 3.2, 0.0, 1.0); }
 vec3 lamplight(vec3 p, vec3 n) {
   vec3 sum = vec3(0.0);
   for (int i = 0; i < uLampCount; i++) {
@@ -117,7 +120,7 @@ vec3 lamplight(vec3 p, vec3 n) {
     float reach = uLamps[i].w, l = length(d);
     if (l >= reach) continue;
     float f = 1.0 - l / reach;
-    sum += vec3(1.0, 0.5, 0.2) * f * f * clamp(dot(n, d / max(l, 0.01)) * 0.7 + 0.4, 0.0, 1.0);
+    sum += uLampTints[i] * f * f * clamp(dot(n, d / max(l, 0.01)) * 0.7 + 0.4, 0.0, 1.0);
   }
   return narrowed(sum);
 }
@@ -546,7 +549,7 @@ void paddyAt(vec2 p, out float pick, out float dike) {
 }
 `;
 
-const NO_CLEARINGS = new Float32Array(32), NO_REEF = new Float32Array(2);
+const NO_CLEARINGS = new Float32Array(32), NO_REEF = new Float32Array(2), LAMP = [1, 0.5, 0.2];          // the light of a lamp nobody has coloured
 
 /// Building vertices are 16-bit steps inside their chunk: position = step * uScale + uOrigin.
 const NONE4 = new Float32Array(4), ZERO3 = new Float32Array(3), ONE3 = new Float32Array([1, 1, 1]);
@@ -1326,7 +1329,8 @@ void main() {
   vec3 lamps = lamplight(vWorld, N) * 2.2;
   col += lin(albedo) * lamps * uNight;
 #ifdef NIGHT
-  col += lin(albedo) * vec3(1.0, 0.50, 0.18) * (1.0 - smoothstep(0.4, 5.5, hy)) * (1.0 - abs(N.y)) * 0.55 / (1.0 + lamps.r * 3.0) * uNight;   // doors and shop fronts
+  float brightest = max(lamps.r, max(lamps.g, lamps.b));
+  col += lin(albedo) * vec3(1.0, 0.50, 0.18) * (1.0 - smoothstep(0.4, 5.5, hy)) * (1.0 - abs(N.y)) * 0.55 / (1.0 + brightest * 3.0) * (1.0 - 0.92 * hued(lamps)) * uNight;   // doors and shop fronts, but for a room lit in a colour of its own
 #endif
   if (gloss > 0.0) {
     vec3 R = reflect(-V, N);
@@ -1496,18 +1500,18 @@ vec3 sprawl(vec2 p, float w) {
 
 #ifdef NIGHT
 // lamplight() for level ground, and in the same loop what each lamp throws back toward the eye along R.
-vec3 lampground(vec3 p, vec3 R, out float shine) {
+vec3 lampground(vec3 p, vec3 R, out vec3 shine) {
   vec3 sum = vec3(0.0);
-  shine = 0.0;
+  shine = vec3(0.0);
   for (int i = 0; i < uLampCount; i++) {
     vec3 d = uLamps[i].xyz - p;
     float reach = uLamps[i].w, l = length(d);
     vec3 to = d / max(l, 0.01), off = R - to;
     off.y *= 0.2;
     float s = max(1.0 - dot(off, off) * 50.0, 0.0);
-    shine += s * s * s * clamp((60.0 - l) / 35.0, 0.0, 1.0);
+    shine += (uLampTints[i] + vec3(0.0, 0.10, 0.06)) * s * s * s * clamp((60.0 - l) / 35.0, 0.0, 1.0);
     float f = max(1.0 - l / reach, 0.0);
-    sum += vec3(1.0, 0.5, 0.2) * f * f * clamp(to.y * 0.7 + 0.4, 0.0, 1.0);
+    sum += uLampTints[i] * f * f * clamp(to.y * 0.7 + 0.4, 0.0, 1.0);
   }
   return narrowed(sum);
 }
@@ -1902,12 +1906,12 @@ void main() {
   float sunny = max(uSunDir.y, 0.0); if (uStyle > 0.5 && N.y < 0.9999) sunny = max(0.12 * sunny, sunny + (dot(N, uSunDir) - sunny) * 1.25);       // a slope that faces the sun is lighter, its other side darker: that is how one sees a hill
   vec3 col = lin(albedo) * (uSunColor * sunny * shade * 1.45 * mix(1.0, ao, 0.4) + ambient * 0.80 * ao);
 #ifdef NIGHT
-  float shine;                                                              // the lamps drawn out on the road, mostly where it is wet
+  vec3 shine;                                                               // the lamps drawn out on the road, mostly where it is wet
   vec3 V0 = normalize(uEye - vWorld);
   col += (lin(albedo) * 1.7 + 0.075) * lampground(vWorld, vec3(-V0.x, V0.y, -V0.z), shine) * uNight;      // even dark asphalt catches it
   col += (lin(albedo) + 0.012) * vec3(1.0, 0.50, 0.18) * smoothstep(0.08, 0.55, info.r) * 0.6 * uNight;    // what windows and doors spill
   if (mirror > 0.0 || (laid >= 10 && laid <= 17))
-    col += vec3(1.0, 0.60, 0.26) * shine * (0.08 + 0.9 * clamp(mirror * 1.4, 0.0, 1.0)) * uNight;
+    col += shine * (0.08 + 0.9 * clamp(mirror * 1.4, 0.0, 1.0)) * uNight;
 #else
   col += (lin(albedo) * 1.1 + 0.055) * lamplight(vWorld, vec3(0.0, 1.0, 0.0)) * uNight;      // even dark asphalt catches it
 #endif
@@ -1988,6 +1992,7 @@ void main() {
 }`;
 
 const TREE_FS = COMMON + SURFLIB + `
+const vec3 NEON[4] = vec3[4](vec3(0.16, 0.52, 1.0), vec3(0.62, 0.24, 1.0), vec3(0.18, 0.96, 0.50), vec3(1.0, 0.20, 0.38));          // part 43: the one its paint says; 44 to 47: blue, violet, green, red
 in vec3 vWorld;
 in vec3 vNormal;
 flat in int vPart;
@@ -2075,6 +2080,7 @@ void main() {
       outColor = vec4(finish(lin(mix(vec3(0.84, 0.87, 0.90), uHorizon, 0.35)), vWorld), 1.0);
       return;
     }
+    if (vPart >= 43) { vec3 own = NEON[clamp(vPart == 43 ? int(vTint * 4.0) : vPart - 44, 0, 3)]; float rim = abs(dot(N, normalize(uEye - vWorld))); outColor = vec4(finish(lin(mix(own, vec3(1.0), 0.03 + 0.16 * rim * rim * uNight)) * (0.7 + 0.35 * uNight), vWorld), 1.0); return; }      // a tube of light: whiter in its middle
     const vec3 KIT_PAL[13] = vec3[13](
       vec3(0.16, 0.17, 0.19), vec3(0.62, 0.65, 0.70), vec3(0.98, 0.90, 0.65), vec3(0.64, 0.34, 0.24),
       vec3(0.46, 0.30, 0.16), vec3(0.12, 0.20, 0.36), vec3(0.86, 0.28, 0.18), vec3(0.70, 0.68, 0.64),
@@ -2105,7 +2111,9 @@ void main() {
   if (vPart == 7 || vPart == 8 || vPart < 0) col += lin(albedo) * uSunColor * 0.3 * clamp(-N.y, 0.0, 1.0);   // sun through the leaves, seen from below
   col += lin(albedo) * lamplight(vWorld, N) * 1.8 * uNight;
   if (vPart == 32) col += lin(vec3(1.0, 0.86, 0.58)) * (0.25 + 0.45 * uLookAtmo.x);
-  if (vPart == 39) col += lin(vec3(1.0, 0.34, 0.16)) * (0.45 + 0.65 * uLookAtmo.x);
+  if (vPart == 39) {                                                            // the red that shines; not in a room lit in another colour
+    vec3 there = lamplight(vWorld, N);     col += lin(vec3(1.0, 0.34, 0.16)) * (0.45 + 0.65 * uLookAtmo.x) * (1.0 - 0.94 * uNight * hued(there));
+  }
   if (vPart == 1) col += lin(albedo) * uSunColor * pow(max(dot(normalize(vWorld - uEye), uSunDir), 0.0), 4.0) * shade * 0.6;   // light through leaves
   outColor = vec4(finish(col, vWorld), 1.0);
 }`;
@@ -2198,23 +2206,26 @@ const GLOW_VS = `#version 300 es
 uniform mat4 uViewProj;
 uniform vec3 uEye;
 uniform vec4 uLamps[16];
+uniform vec3 uLampTints[16];
 out vec2 vAt;
+flat out vec3 vTone;
 const vec2 CORNERS[6] = vec2[6](vec2(-1, -1), vec2(1, -1), vec2(-1, 1), vec2(-1, 1), vec2(1, -1), vec2(1, 1));
 void main() {
   vec3 lamp = uLamps[gl_InstanceID].xyz, ahead = normalize(lamp - uEye);
   vec3 right = normalize(cross(ahead, vec3(0.0, 1.0, 0.0))), up = cross(right, ahead);
-  vAt = CORNERS[gl_VertexID];
+  vAt = CORNERS[gl_VertexID]; vTone = uLampTints[gl_InstanceID] + vec3(0.0, 0.10, 0.06);
   // a little towards the eye, so the lamp itself does not cut its own light
   gl_Position = uViewProj * vec4(lamp - ahead * 0.6 + (right * vAt.x + up * vAt.y) * 1.5, 1.0);
 }`;
 const GLOW_FS = `#version 300 es
 precision mediump float;
 in vec2 vAt;
+flat in vec3 vTone;
 out vec4 outColor;
 void main() {
   float r = dot(vAt, vAt);
   if (r >= 1.0) discard;
-  outColor = vec4(vec3(1.0, 0.60, 0.26) * (0.45 * exp(-r * 20.0) + 0.14 * (1.0 - r) * (1.0 - r)), 1.0);
+  outColor = vec4(vTone * (0.45 * exp(-r * 20.0) + 0.14 * (1.0 - r) * (1.0 - r)), 1.0);
 }`;
 
 // What a vehicle's headlights lay on the road: a fan from its front, on the same instances as its shade.
@@ -2533,15 +2544,18 @@ export function frustum(m) {
 
 /// How far a point is from a tile's box.
 function away({ min, max }, p) {
-  return Math.hypot(...p.map((v, i) => Math.max(min[i] - v, 0, v - max[i])));
+  const x = Math.max(min[0] - p[0], 0, p[0] - max[0]), y = Math.max(min[1] - p[1], 0, p[1] - max[1]), z = Math.max(min[2] - p[2], 0, p[2] - max[2]);
+  return Math.sqrt(x * x + y * y + z * z);
 }
 
 const EVER = [1e8, 2e8];       // metres: never too far
 const DETAIL_RANGE = 320;      // metres beyond which post boxes and benches are under a pixel or two
 
 function visible(planes, min, max) {
-  return planes.every(p => p[0] * (p[0] > 0 ? max[0] : min[0]) + p[1] * (p[1] > 0 ? max[1] : min[1]) +
-                           p[2] * (p[2] > 0 ? max[2] : min[2]) + p[3] >= 0);
+  for (let i = 0; i < planes.length; i++) {
+    const p = planes[i]; if (!(p[0] * (p[0] > 0 ? max[0] : min[0]) + p[1] * (p[1] > 0 ? max[1] : min[1]) + p[2] * (p[2] > 0 ? max[2] : min[2]) + p[3] >= 0)) return false;
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------------- shapes
@@ -2710,7 +2724,7 @@ const STREET_PILOT = new Set(['Shibuya', 'LeMarais', 'MidtownManhattan', 'CityOf
 // ---------------------------------------------------------------------------------- renderer
 
 // The cinema pass, for the evening and the golden hour: what glows spills over its neighbours, the
-// shadows cool, the highlights warm and the corners darken. By day the picture goes straight to the screen.
+// shadows cool, the highlights warm and the corners darken. By day the picture is left as it is.
 const BRIGHT_FS = `#version 300 es
 precision mediump float;
 uniform sampler2D uSource;
@@ -2741,6 +2755,13 @@ void main() {
   sum += (texture(uSource, uv + uStep * 3.231).rgb + texture(uSource, uv - uStep * 3.231).rgb) * 0.070;
   outColor = vec4(sum, 1.0);
 }`;
+
+// The picture as it is, laid on the page.
+const PLAIN_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSource;
+out vec4 fragColor;
+void main() { fragColor = vec4(texelFetch(uSource, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }`;
 
 // The finishing of the golden hour and the evening: bloom, a filmic roll-off, the colours of grade.js, then what a
 // camera adds (colour fringes toward the edges, darker corners, grain).
@@ -2875,8 +2896,9 @@ const GROUND_OWN = ['scene', 'field', 'refined', 'boards', 'wild', 'rock', 'brea
 export class Renderer {
   constructor(canvas, tier = {}) {
     this.tier = tier;
-    const antialias = tier.antialias ?? true;
-    const gl = canvas.getContext('webgl2', { antialias, alpha: false, powerPreference: 'high-performance' });
+    // on a computer everything is drawn off the screen first, by day too: the page's own picture then needs neither samples nor depth, a hundred megabytes or two
+    this.aloof = tier.name === 'desktop'; const antialias = !this.aloof && (tier.antialias ?? true);
+    const gl = canvas.getContext('webgl2', { antialias, depth: !this.aloof, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('webgl2');
     this.gl = gl;
     this.canvas = canvas;
@@ -3284,7 +3306,7 @@ export class Renderer {
     const posts = district.kit?.lamp || [];
     scene.lamps = [];
     for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 16]);
-    for (const { at, base, lamps } of district.rooms || []) scene.lamps.push([at[0], base + at[6] - 0.6, at[1], 7], ...(lamps || []).map(([x, z, y]) => [x, base + y, z, 4.5]));       // an open shop of the story lights the street before it
+    for (const { at, base, lamps, tint, reach } of district.rooms || []) scene.lamps.push([at[0], base + at[6] - 0.6, at[1], reach || 7, tint], ...(lamps || []).map(([x, z, y, own]) => [x, base + y, z, 4.5, own || tint]));       // an open shop of the story lights the street before it
     for (const { lamps } of district.lots || []) scene.lamps.push(...lamps);          // the masts of a car park
     scene.traffic = null;
     this.drawPlan(district);
@@ -3300,9 +3322,9 @@ export class Renderer {
       const own = this.lanterns || [];
       const near = [...own, ...scene.lamps].map(l => [Math.hypot(l[0] - at.x, l[2] - at.z) - (own.includes(l) ? 25 : 0), l])
         .sort((a, b) => a[0] - b[0]).slice(0, 16);
-      const data = new Float32Array(64);
-      near.forEach(([, l], i) => data.set(l, i * 4));
-      scene.lampsAt = { x: at.x, z: at.z, lanterns: this.lanterns, data, count: near.length };
+      const data = new Float32Array(64), tints = new Float32Array(48);
+      near.forEach(([, l], i) => { for (let k = 0; k < 4; k++) data[i * 4 + k] = l[k]; tints.set(l[4] || LAMP, i * 3); });
+      scene.lampsAt = { x: at.x, z: at.z, lanterns: this.lanterns, data, tints, count: near.length };
     }
     return scene.lampsAt.count;
   }
@@ -3364,7 +3386,7 @@ export class Renderer {
     };
     // dense screens hide the stair steps by themselves, and samples cost memory a phone does not have
     const dense = w / (this.canvas.clientWidth || w);
-    const samples = this.tier.antialias === false || dense >= 2.4 ? 0 : Math.min(dense >= 1.7 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
+    const samples = this.tier.antialias === false || dense >= 2.4 ? 0 : Math.min(dense >= 1.4 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
     const stored = format => {
       const buffer = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
@@ -3401,7 +3423,7 @@ export class Renderer {
   }
 
   develop(film) {
-    const gl = this.gl, mood = this.evening ? 'evening' : this.scene.low || 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
+    const gl = this.gl, day = !this.evening && !this.goldenHour, mood = this.evening ? 'evening' : this.scene.low || 'golden', [threshold, bloom, vignette, curve, fringe, grain] = GRADES[mood];
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, film.target);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, film.flat.target);
     gl.blitFramebuffer(0, 0, film.w, film.h, 0, 0, film.w, film.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -3418,6 +3440,10 @@ export class Renderer {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.stats.draws++; this.stats.tris++;
     };
+    if (day) {                                                       // nothing is done to it by day
+      pass(this.programs.plain ||= this.program(SKY_VS, PLAIN_FS), film.flat, { target: null, width: film.w, height: film.h }, () => {});
+      gl.activeTexture(gl.TEXTURE0); gl.depthMask(true); return;
+    }
     const { bright, spread, grade } = this.programs;
     const along = (x, y) => p => gl.uniform2f(p.at('uStep'), x, y);
     pass(bright, film.flat, film.a, p => { gl.uniform2f(p.at('uStep'), 1 / film.w, 1 / film.h); gl.uniform1f(p.at('uThreshold'), threshold); });
@@ -3938,11 +3964,10 @@ export class Renderer {
     gl.uniform1f(p.at('uShadowMode'), frame.shadowMode ?? 2);
     gl.uniform1f(p.at('uStyle'), this.stylized ? 1 : 0);
     gl.uniform1f(p.at('uNight'), this.evening ? 1 : 0);
-    gl.uniform1f(p.at('uPaint'), painted(this) ? 1 : 0);
     gl.uniform1i(p.at('uSurf'), 9);
     const lamps = this.nearLamps(frame);
     gl.uniform1i(p.at('uLampCount'), lamps);
-    if (lamps) gl.uniform4fv(p.at('uLamps'), scene.lampsAt.data);
+    if (lamps) { gl.uniform4fv(p.at('uLamps'), scene.lampsAt.data); gl.uniform3fv(p.at('uLampTints'), scene.lampsAt.tints); }
     gl.uniform4fv(p.at('uClear'), this.clearings || NO_CLEARINGS);
     gl.uniform3fv(p.at('uLodAt'), this.wild ? this.wild.lod : ZERO3);
     const lk = scene.look;
@@ -4008,7 +4033,7 @@ export class Renderer {
     gl.useProgram(glow.program);
     gl.uniformMatrix4fv(glow.at('uViewProj'), false, frame.viewProj);
     gl.uniform3fv(glow.at('uEye'), frame.eye);
-    gl.uniform4fv(glow.at('uLamps'), lamps.data);
+    gl.uniform4fv(glow.at('uLamps'), lamps.data); gl.uniform3fv(glow.at('uLampTints'), lamps.tints);
     gl.bindVertexArray(null);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lamps.count);
@@ -4048,7 +4073,7 @@ export class Renderer {
     if (painted(this) && !this.surfaces) this.surfaces = this.surfaceTexture();
     const shadowBytes = (this.broad.size ** 2 + this.close.size ** 2) * 2;
     this.stats.memBytes = (scene?.gpuBytes || 0) + (scene?.planBytes || 0) + shadowBytes + (this.surfaces ? SURFACE * SURFACE * SURFACES.length * 8 / 3 : 0);
-    const film = scene && (this.evening || this.goldenHour) ? this.filmBuffers() : null;
+    const film = scene && (this.aloof || this.evening || this.goldenHour) ? this.filmBuffers() : null;
     if (!film && this.film) this.dropFilm();
     gl.bindFramebuffer(gl.FRAMEBUFFER, film ? film.target : null);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -4206,8 +4231,8 @@ export class Renderer {
     if (this.wild) this.wild.thin(this, { ...frame, planes });                  // the trees that stand before whom the camera follows, over all that is behind them
     if (frame.drone) this.drawDrone(frame);
     if (this.evening) { this.drawBeams(frame); this.drawGlows(frame); }
+    if (this.shimmer && !this.evening && !this.goldenHour) this.swelter(this.shimmer, frame);
     if (film) this.develop(film);
-    if (this.shimmer && !film) this.swelter(this.shimmer, frame);
     if (this.haze) this.blear(...this.haze); else if (this.hazed) this.dropHaze();
     if (this.pall) this.drain(this.pall); else if (this.palled) { gl.deleteTexture(this.palled.map); this.palled = null; }
     gl.bindVertexArray(null);

@@ -145,7 +145,7 @@ export const rungLine = (mind, rung, dice) => pick(RUNGS[mind.local ? 'local' : 
 
 /// What passed between them, as they would tell it: the two things that weigh most, and what they make of it. Null when there
 /// is nothing worth telling.
-const WEIGHT = { strike: 9, rude: 8, insult: 8, project: 8, aid: 7, quest: 7, shove: 6, pester: 6, gift: 6, insist: 6, hand: 6, dance: 5, care: 5, charm: 5, hosted: 4, mediate: 4, fast: 4, tip: 4, sorry: 4, sing: 3, compliment: 3, bump: 3, interest: 2.5, cheer: 2.5, tipsy: 2, flirt: 2, buy: 1.5, intro: 1.4, origin: 1, thanks: 1, greet: 0.6, chat: 0.5 };
+const WEIGHT = { strike: 9, rude: 8, insult: 8, project: 8, aid: 7, standup: 7, jeer: 7, vouch: 5, frown: 5, lookaway: 5, quest: 7, shove: 6, pester: 6, gift: 6, insist: 6, hand: 6, dance: 5, care: 5, charm: 5, hosted: 4, mediate: 4, fast: 4, tip: 4, sorry: 4, sing: 3, compliment: 3, bump: 3, interest: 2.5, cheer: 2.5, tipsy: 2, flirt: 2, buy: 1.5, intro: 1.4, origin: 1, thanks: 1, greet: 0.6, chat: 0.5 };
 export function recallLine(c) {
   const list = (c.past || []).filter(e => REMEMBERED[e.deed]).map((e, i) => ({ ...e, i, w: (WEIGHT[e.deed] || 0) * (e.ago ? 1 : 0.8) + Math.min(2, e.times * 0.3) })).sort((a, b) => b.w - a.w);
   if (!list.length || list[0].w < 1.2) return null;
@@ -255,7 +255,7 @@ export class Minds {
 
   /// Something was done to `id` (bonds.js, DEEDS): the mood goes with it, and a kind word or deed takes the edge off.
   told(id, deed) {
-    const by = { greet: 0.08, chat: 0.03, interest: 0.1, intro: 0.08, thanks: 0.06, compliment: 0.16, buy: 0.12, tip: 0.2, gift: 0.2, aid: 0.35, quest: 0.45, sorry: 0.1, dance: 0.35, charm: 0.3, care: 0.32, hand: 0.35, project: 0.7, hosted: 0.12, sing: 0.12, cheer: 0.1, mediate: 0.15, bump: -0.12, flirt: -0.02, insist: -0.3, shove: -0.45, strike: -0.8, insult: -0.45, rude: -0.6, fast: -0.2, tipsy: -0.08, pester: -0.25 }[deed] || 0;
+    const by = { greet: 0.08, chat: 0.03, interest: 0.1, intro: 0.08, thanks: 0.06, compliment: 0.16, buy: 0.12, tip: 0.2, gift: 0.2, aid: 0.35, standup: 0.4, jeer: -0.4, lookaway: -0.2, vouch: 0.25, frown: -0.25, quest: 0.45, sorry: 0.1, dance: 0.35, charm: 0.3, care: 0.32, hand: 0.35, project: 0.7, hosted: 0.12, sing: 0.12, cheer: 0.1, mediate: 0.15, bump: -0.12, flirt: -0.02, insist: -0.3, shove: -0.45, strike: -0.8, insult: -0.45, rude: -0.6, fast: -0.2, tipsy: -0.08, pester: -0.25 }[deed] || 0;
     const m = this.all.get(id); if (!m) return; if (by) m.feel(by); if (['sorry', 'gift', 'aid', 'tip', 'care', 'hand'].includes(deed)) m.soothe(deed === 'sorry' ? 0.55 : 0.8);
   }
 

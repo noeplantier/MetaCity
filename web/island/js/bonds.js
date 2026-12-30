@@ -15,12 +15,14 @@ export const DEEDS = {
   greet: [3, 600, 0], chat: [1.5, 35, 0], interest: [2, 90, 0], intro: [6, 1e9, 0], origin: [3, 1e9, 0], thanks: [1, 120, 0], compliment: [3, 420, 0], buy: [2, 120, 0], tip: [4, 300, 1], gift: [4, 300, 2],
   aid: [15, 60, 4], quest: [18, 0, 7], sorry: [6, 240, 1], tipsy: [-2, 120, -1], bump: [-3, 12, 0], flirt: [-1, 60, 0], charm: [4, 90, 0], insist: [-9, 30, -1], dance: [5, 180, 1], shove: [-9, 3, -1], strike: [-22, 2, -4], insult: [-16, 0, -4], rude: [-24, 0, -6], fast: [-4, 15, -2], crash: [0, 0, -5], drums: [0, 0, -9], sing: [2, 240, 1], mediate: [8, 60, 2], cheer: [3, 90, 1],
   care: [6, 90, 1], hand: [7, 45, 1], project: [12, 0, 3], hosted: [2, 120, 0], pester: [-8, 45, -2],
+  standup: [8, 60, 3], lookaway: [-4, 120, -2], jeer: [-10, 60, -4], vouch: [8, 60, 0], frown: [-10, 45, 0],          // in the street of the night (nights.js); the last two: what whoever minds the door makes of it
 };
 /// What it does to how fond they are of one, and to how much they fear one. What is not here only counts for trust.
 export const STIRS = {
   greet: [2, -2], chat: [1, -1], interest: [3, -2], intro: [3, -2], origin: [2, -1], thanks: [2, -1], compliment: [4, -2], buy: [1, 0], tip: [3, -1], gift: [5, -3], aid: [10, -10], quest: [9, -6], sorry: [4, -9], tipsy: [-2, 4],
   bump: [-3, 3], flirt: [0, 1], charm: [8, -2], insist: [-10, 10], dance: [8, -4], shove: [-12, 20], strike: [-24, 45], insult: [-16, 8], rude: [-22, 12], fast: [-4, 14], sing: [4, -1], mediate: [6, -4], cheer: [3, -1],
   care: [9, -6], hand: [8, -3], project: [12, -4], hosted: [5, -2], pester: [-9, 9],
+  standup: [9, -6], lookaway: [-5, 0], jeer: [-10, 4], vouch: [6, -4], frown: [-6, 2],
 };
 /// How many things that passed between two people are remembered.
 export const RECALLS = 10;
@@ -30,6 +32,7 @@ const TOLD = {
   dance: w => [`you danced with ${w}`, `someone was seen dancing with ${w}`], shove: w => [`you shoved ${w}`, `someone shoved ${w}`], strike: w => [`you hit ${w}`, `someone hit ${w}`],
   insult: w => [`you were rude to ${w}`, `someone was rude to ${w}`], rude: w => [`you showed ${w} no respect`, `someone showed ${w} no respect`], crash: () => ['people heard about your scooter crash', 'another scooter crash, over there'],
   sing: () => ['you sing in the street', 'someone was heard singing in the street'], mediate: () => ['you calmed a quarrel', 'someone calmed a quarrel, just like that, in passing'],
+  standup: w => [`you stepped in for ${w}`, `someone stepped in when ${w} couldn’t get away`], lookaway: () => ['you looked at your shoes when somebody needed a hand', 'someone looked the other way, down in the lane'], jeer: () => ['you laughed at somebody who needed a hand', 'someone was laughing at people, down in the lane'],
   drums: () => ['you had dealings with the pecalang', 'the pecalang stopped someone'], fast: () => ['you ride too fast near people', 'there’s a scooter going much too fast'], project: w => [`you helped ${w} see something through`, `${w} finished something, and not alone`], pester: w => [`you would not leave ${w} alone`, `someone would not leave ${w} alone`], tipsy: () => ['you had been drinking', 'someone was staggering down the street'], aid: w => [`you did ${w} a favour`, `someone did ${w} a favour`],
 };
 const MOST = 400, NEWS = 5, FRESH = 1500;                // seconds a small thing is remembered

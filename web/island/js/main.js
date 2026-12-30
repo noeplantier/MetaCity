@@ -16,6 +16,8 @@ import { SAVE_KEY } from './story-data.js';
 import { lengthen } from './coast.js';
 import { hire } from './tailor.js';
 import { welcome } from './welcome.js';
+import { Pace } from './pace.js';
+import { tuneIn } from './animals.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -24,7 +26,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-79';                            // the same name as in sw.js
+const CACHE = 'island-80';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -45,7 +47,7 @@ function detectTier() {
   const forced = clamp(Number(PARAMS.get('q')) || 0, 0, 3);
   const top = clamp(dpr, 1, mobile || tablet ? 3 : SHARP);
   const sharp = forced ? { antialias: true, minQ: forced, maxQ: forced, initQ: forced }
-    : { antialias: true, minQ: clamp(dpr / 2, 1, 1.5), maxQ: top, initQ: top };
+    : { antialias: true, minQ: clamp(dpr / 2, 1, 1.5), maxQ: top, initQ: mobile || tablet ? top : Math.min(top, 1.5) };       // a computer's screen is large: it begins softer, and gets finer once it is seen to run
   if (mobile) return { name: 'mobile', ...sharp, shadowBroad: 2048, shadowClose: 1024, shadowTexel: 2, planTexel: 2, planCompact: true, canopyReach: 380 };
   if (tablet) return { name: 'tablet', ...sharp, shadowBroad: 3072, shadowClose: 1536, canopyReach: 550 };
   return { name: 'desktop', ...sharp, shadowBroad: 4096, shadowClose: 2048, canopyReach: 950 };
@@ -79,6 +81,7 @@ for (const name of ['country', 'cliffs', 'furniture', 'bali', 'hotels', 'shops',
 const townsman = shaper(), countryman = shaper();
 const making = new Making();   // the worker that finishes a ground (making.js)
 hire();                        // and those that dress people (tailor.js)
+setTimeout(tuneIn, 60);        // the sound is opened behind the loading screen: a browser may stand still for seconds while it does
 const listed = fetchChecked('data/index.json').then(r => r.json()), told = path => fetchChecked(path).then(r => r.json()).catch(() => null);
 const clearances = told('data/clearances.json'), boats = told('data/boats.json'), clubsOf = Promise.all([told('data/clubs.json'), told('data/parkings.json')]).then(([a, b]) => ({ ...a, lots: (b?.lots || []).map(l => ({ ...l, full: fullness(l.busy, new Date().getHours()) })) }));       // without the first no real brand, without the second no boat sails
 listed.catch(() => {});
@@ -419,7 +422,8 @@ const storyWorld = {
     for (let i = 0; i < heights.length; i++) if (!(heights[i] > 0)) out.push(Array.from({ length: starts[i + 1] - starts[i] }, (_, k) => [coords[(starts[i] + k) * 2], coords[(starts[i] + k) * 2 + 1]]));
     return out;
   },
-  wide: () => canvas.clientWidth >= canvas.clientHeight,     // as matrices() picks the lens
+  get box() { return box; },                                  // how large the picture is on the page, without asking the page
+  wide: () => box.w >= box.h,     // as matrices() picks the lens
 };
 
 /// Is (x, z) in the sea? The district's water rings, filled the even-odd way.
@@ -456,57 +460,25 @@ async function start(asked) {
 // ---------------------------------------------------------------------------------- frames
 
 function matrices() {
-  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight), fov = (aspect < 1 ? 64 : 60) * Math.PI / 180;
+  const aspect = box.w / Math.max(1, box.h), fov = (aspect < 1 ? 64 : 60) * Math.PI / 180;
   const { eye, target, up, near = 0.4 } = story.pose;
   return { viewProj: multiply(perspective(fov, aspect, near || 0.4, 6000), lookAt(eye, target, up)), eye, fov };
 }
 
-let quality = TIER.initQ;
-let shadowLevel = 2;           // 2 full, 1 close/fast, 0 off
-let trafficBudget = 1.0;       // 1.0 -> 0.6 -> 0.35 -> 0.2
-let avgFrameMs = 14, recoveryStreak = 0, last = performance.now(), fpsSmooth = 60;
-let ceiling = TIER.maxQ, falls = 0;                 // how high the resolution may climb back
+const pace = new Pace(TIER);     // how fine it is drawn: the resolution, the shadows (2 full, 1 close/fast, 0 off), the traffic (pace.js)
+let { q: quality, shadow: shadowLevel, traffic: trafficBudget } = pace.now;
+const paced = () => { ({ q: quality, shadow: shadowLevel, traffic: trafficBudget } = pace.now); };
+let last = performance.now(), fpsSmooth = 60;
 let cadence = 1000 / 60, busy = false;              // what the screen allows, and whether we just drew
+// how large the picture is on the page: told when it changes, for to ask is to have the whole page laid out again, every frame
+const box = { w: canvas.clientWidth, h: canvas.clientHeight }, measure = () => { box.w = canvas.clientWidth; box.h = canvas.clientHeight; dirty = true; };
+new ResizeObserver(measure).observe(canvas);
 let lastPlanes = null;
 const debugEl = DEBUG ? (() => { const el = document.createElement('div'); el.id = 'debug-hud'; document.body.append(el); return el; })() : null;
 
-function applyBudget(frameMs) {
-  avgFrameMs = avgFrameMs * 0.85 + frameMs * 0.15;
-  // a screen held to 30 frames a second (Low Power Mode on a phone) is not an overloaded one
-  if (avgFrameMs > Math.max(22, cadence * 1.35)) {
-    recoveryStreak = 0;
-    // Resolution above two pixels per CSS pixel goes first. Then the shadows and the traffic, and
-    // only then the resolution that shows.
-    if (quality > SHARP + 0.01) {
-      quality = Math.max(SHARP, Math.round((quality - 0.25) * 100) / 100);
-      if (++falls >= 3) ceiling = quality;          // stop going back and forth
-    } else if (shadowLevel > 0) {
-      shadowLevel--;
-    } else if (trafficBudget > 0.25) {
-      trafficBudget = Math.max(0.2, Math.round((trafficBudget - 0.25) * 100) / 100);
-    } else if (quality > TIER.minQ + 0.01) {
-      quality = Math.max(TIER.minQ, Math.round((quality - 0.12) * 100) / 100);
-    }
-    avgFrameMs = 17;
-  } else if (avgFrameMs < 13) {
-    if (++recoveryStreak > 60) {
-      recoveryStreak = 0;
-      // Recover in reverse order: sharpness first, then the effects that were dropped, then the
-      // last step of sharpness.
-      const sharpTo = Math.min(SHARP, TIER.maxQ);
-      if (quality < sharpTo - 0.01) quality = Math.min(sharpTo, Math.round((quality + 0.08) * 100) / 100);
-      else if (trafficBudget < 1.0) trafficBudget = Math.min(1.0, Math.round((trafficBudget + 0.2) * 100) / 100);
-      else if (shadowLevel < 2) shadowLevel++;
-      else if (quality < ceiling - 0.01) quality = Math.min(ceiling, Math.round((quality + 0.25) * 100) / 100);
-    }
-  } else {
-    recoveryStreak = Math.max(0, recoveryStreak - 1);
-  }
-}
-
 function resize() {
   const q = quality * (story ? story.drunk.coarse : 1);           // a blurred picture needs fewer points, which pays for the blur
-  const w = Math.round(canvas.clientWidth * q), h = Math.round(canvas.clientHeight * q);
+  const w = Math.round(box.w * q), h = Math.round(box.h * q);
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
@@ -538,7 +510,7 @@ function frame(now) {
   dirty = false;
   draw(fast);
   if (elapsed > 0 && elapsed < 250) fpsSmooth = fpsSmooth * 0.85 + (1000 / elapsed) * 0.15;
-  applyBudget(Math.max(performance.now() - workStart, moving ? elapsed : 0));
+  if (pace.frame(now / 1000, elapsed, performance.now() - workStart, moving, cadence)) { paced(); dirty = true; }
   if (debugEl) {
     const st = renderer.stats;
     debugEl.textContent = `${TIER.name} q=${quality.toFixed(2)}/${window.devicePixelRatio || 1} ${canvas.width}×${canvas.height} sh=${shadowLevel} tr=${trafficBudget.toFixed(2)}\n` +
@@ -608,8 +580,7 @@ document.addEventListener('gesturestart', event => event.preventDefault());   //
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();
   lost = true;
-  quality = Math.min(quality, SHARP);                 // a phone short of memory gets the lighter picture
-  ceiling = quality;
+  pace.lighter(); paced();                            // short of memory, one gets the lighter picture
 });
 canvas.addEventListener('webglcontextrestored', () => {
   renderer.init();
@@ -622,7 +593,7 @@ canvas.addEventListener('webglcontextrestored', () => {
   dirty = true;
 });
 document.addEventListener('visibilitychange', () => { dirty = true; last = touched = performance.now(); });
-window.addEventListener('resize', () => { dirty = true; });
+window.addEventListener('resize', measure);
 
 /// The sky the town is seen under: 'day', 'golden' or 'evening'.
 function setAmbiance(name) {

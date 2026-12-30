@@ -292,7 +292,8 @@ test('no shader reads the painted surfaces outside its switch', () => {
     }
   }
   assert.ok(reads >= 9, `only ${reads} reads found`);
-  assert.match(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\), painted\(this\) \? 1 : 0\)/);
+  assert.match(read('js/renderer.js'), /^const float uPaint = 1\.0;/m);                      // the game's own ground is always painted
+  assert.doesNotMatch(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\)/, 'nothing is sent there: the people have ten vectors of that name, and to send them one number is an error with every picture');
 });
 
 test('the night changes nothing by day or by golden hour', () => {
@@ -337,7 +338,8 @@ test('the cinema colours: teal shadows, warm lights, and no colour turned inside
 
 test('the finishing is for the golden hour and the evening only', () => {
   const renderer = read('js/renderer.js');
-  assert.match(renderer, /const film = scene && \(this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
+  assert.match(renderer, /const film = scene && \(this\.aloof \|\| this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
+  assert.match(renderer, /const gl = this\.gl, day = !this\.evening && !this\.goldenHour, mood/); assert.match(renderer, /if \(day\) \{[^\n]*\n[^\n]*programs\.plain[^\n]*\n[^\n]*return;\n/);       // by day a computer's picture is laid on the page as it is
   assert.match(renderer, /if \(film\) this\.develop\(film\);/);
   assert.deepEqual(Object.keys(GRADES).sort(), ['dawn', 'evening', 'golden']);
   assert.deepEqual([Object.keys(LOOKS).sort(), Object.keys(SKIES).sort()], [Object.keys(GRADES).sort(), Object.keys(GRADES).sort()], 'each sky with its colours and its finishing');
@@ -491,7 +493,7 @@ test('on a wide screen the story opens to 60 degrees and the character keeps the
   const tan = fov => Math.tan(fov * Math.PI / 360);
   assert.ok(Math.abs(behind(camera(false)) - 7.5) < 1e-9, 'an upright screen is as it was');
   assert.ok(Math.abs(behind(camera(true)) * tan(lens[1]) - 7.5 * tan(50)) < 1e-9, 'as tall on a wide screen as through 50 degrees at 7.5 m');
-  assert.match(read('js/main.js'), /wide: \(\) => canvas\.clientWidth >= canvas\.clientHeight/);
+  assert.match(read('js/main.js'), /wide: \(\) => box\.w >= box\.h/);
 });
 
 test('the camera still comes in before a wall', () => {
@@ -3414,6 +3416,77 @@ test('somebody whose way one bars stops, asks to pass, and goes round without wa
   assert.ok(asked, 'they ask'); assert.ok(near > 0.8, `came within ${near} m`); assert.ok(p.at.z < -6, `is at ${p.at.z}`); assert.ok(Math.abs(p.at.z - z) < 0.6, 'and has caught up');
 });
 
+// ------------------------------------------------------------------------------------------------ the street of the night
+
+test('the claw takes what it is over, better in the middle, and nothing in it is rigged; a toy let go falls', async () => {
+  await import('../web/island/js/streetware.js'); await import('../web/island/js/stock.js'); const { FIRM, HOLDS, REACHES, TAKES, TIME, coin, falls, lower, turn, under } = await import('../web/island/js/arcade.js'), { CLAW, toys } = await import('../web/island/js/nightware.js'), all = toys();
+  assert.ok(all.length >= 10 && all.every(t => Math.abs(t.x) < CLAW.half && Math.abs(t.z) < CLAW.half && !(t.x < -0.05 && t.z > 0.05)), 'the toys lie in the box, and none on the slide');
+  const go = (dx, dz, toy) => { const c = coin(); c.x = toy.x + dx; c.z = toy.z + dz; lower(c); const said = []; for (let i = 0; i < 1200 && c.phase !== 'over'; i++) { const what = turn(c, 1 / 60); if (what) said.push(what); assert.ok([c.x, c.y, c.z, c.open].every(Number.isFinite)); } assert.equal(c.phase, 'over'); return { c, said }; };
+  for (const toy of all) { const { c, said } = go(0, 0, toy); assert.equal(said.join(), 'grab,won'); assert.equal(c.won, toy); }                       // right over it, it always holds
+  const alone = all.find(t => all.every(o => o === t || Math.hypot(o.x - t.x, o.z - t.z) > 0.16)), off = f => { const best = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.sin(k) * f * REACHES, Math.cos(k) * f * REACHES]).find(([x, z]) => under({ x: alone.x + x, z: alone.z + z })?.toy === alone); return go(...best, alone).said.join(); };
+  assert.equal(off(1 - (HOLDS + FIRM) / 2), 'grab,slip,lost'); assert.equal(off(1 - HOLDS * 0.5), 'miss,lost');
+  const slow = coin(); let t = 0; while (slow.phase === 'aim' && t++ < 60 * 60) turn(slow, 1 / 60, 1, 1); assert.ok(Math.abs(t / 60 - TIME) < 0.1 && slow.x <= CLAW.half && slow.z >= -CLAW.half, 'it comes down by itself, and never leaves its box');
+  const f = { y: 1.5, v: 0 }; let last = 2; for (let i = 0; i < 60; i++) { falls(f, 1 / 60); assert.ok(f.y <= last); last = f.y; } assert.equal(f.y, CLAW.floor); assert.ok(Object.values(TAKES).every(v => v > 0.3 && v < 2));
+});
+
+test('the light of the cabinets: it stays on its row, a good eye goes through all of it, and three misses are the end', async () => {
+  const { LIVES, ROUNDS, TABLE, light, place, play, press, width } = await import('../web/island/js/arcade.js'), dice = dicer(3);
+  for (let r = 0; r < ROUNDS; r++) for (let t = 0; t < 6; t += 0.05) { const v = light(t, r); assert.ok(v >= 0 && v <= 1); } assert.ok(width(0) > width(ROUNDS - 1) && width(ROUNDS - 1) >= 0.045);
+  const good = play(dice); while (!good.over) { assert.ok(good.mark > 0.05 && good.mark < 0.95); for (good.t = 0; Math.abs(light(good.t, good.round) - good.mark) > 0.01; good.t += 0.002) assert.ok(good.t < 6, 'the light comes to the mark'); assert.ok(press(good, dice).hit); }
+  assert.equal(good.round, ROUNDS); assert.equal(good.lives, LIVES); assert.equal(place(good.score), 0, `${good.score}`); const bad = play(dice); let n = 0; while (!bad.over) { bad.t = 0; bad.mark = 0.9; press(bad, dice); n++; } assert.equal(n, LIVES); assert.equal(bad.score, 0); assert.equal(place(0), TABLE.length);
+});
+
+const NIGHTLANE = JSON.parse(read('data/clubs.json')).clubs.find(c => c.night), { Nights, NIGHT, REGARD } = await import('../web/island/js/nights.js'), nightly = await import('../web/island/js/night-words.js'), { Bonds: Ties, social: tied } = await import('../web/island/js/bonds.js');
+
+test('what is said at night: short, naming no real person, brand or country, nothing about anybody’s body, and a no is always heard', () => {
+  const lines = []; const walk = v => { if (typeof v === 'string') lines.push(v); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.entries(v).forEach(([k, q]) => { if (!['cast', 'id', 'temper', 'likes', 'does'].includes(k)) walk(q); }); }; walk({ ...nightly }); assert.ok(lines.length > 90, `${lines.length}`);
+  for (const text of lines) { assert.ok(text.length <= 125, text); assert.ok(!/bintang|australi|russia|german|english|american|chinese|instagram|tiktok|gojek|sexy|\bhot\b|naked|\bass\b|\blegs\b (?!will)|breast|prostitut|escort|bitch|slut/i.test(text), text); }
+  const real = ['Arik', 'Olin', 'Oka', 'Redo', 'Noé', 'Elsa', 'Tomas', 'Marijeanne', 'Pakde', 'Mangku']; for (const text of lines) assert.ok(!real.some(n => new RegExp(`(^|[^\\p{L}])${n}([^\\p{L}]|$)`, 'u').test(text)), text);
+  for (const w of nightly.SUITORS) { assert.ok(['soft', 'slow', 'stubborn'].includes(w.temper) && w.push.length >= 2 && w.push.length <= 3 && w.open && w.no && w.water && w.jeer, w.id); assert.ok(w.temper !== 'slow' || w.sure, w.id); assert.ok(w.temper !== 'stubborn' || w.firm, w.id); }
+  for (const w of nightly.BOTHERS) { assert.equal(w.cast.length, 2); assert.ok(w.lines.filter(([who]) => who === 1).some(([, text]) => /\bno\b|rather|don’t|excuse me|back, please|home/i.test(text)), w.id); assert.ok(w.sorry); }
+  assert.ok(Object.values(TOWNS).every(t => !(t.npcs || []).some(n => n.name === nightly.MINDER.name)), 'she has a name of her own');
+});
+
+/// The lane, open and empty, in the evening, with one visitor in the middle of it.
+function lane() {
+  const { story } = square(), rounds = []; Object.assign(story, { sky: 'evening', bonds: new Ties(tied(null), () => story.now / 1000, 'T'), render: (who, d) => rounds.push([who, d]), close() {}, speakUntil: 0 }); story.w.clubs = [{ ...NIGHTLANE, x: 0, z: 0 }];
+  const other = { now: null, wait: 1 }, N = new Nights({ story, live: true, drawer: {}, held: false, streets: null, hail: {}, moments: other }, dicer(7)); story.bonds.told = (id, deed) => N.heard(id, deed); const said = [], say = N.say.bind(N); N.say = (p, text, ms) => { said.push([p.key, text]); say(p, text, ms); };
+  const run = (seconds, until = () => false) => { for (let k = 0; k < seconds * 30; k++) { story.now += 1000 / 30; N.step(1 / 30); if (until()) return true; } return false; }, at = (u, w) => { [story.s.x, story.s.z] = N.lane.at(u, w); }; at(0.4, 3); run(0.2);
+  return { story, N, said, run, at, other, rounds };
+}
+
+test('the lane: somebody minds it in the evening only, welcomes one, and the scenes of the street keep quiet in it', () => {
+  const { story, N, said, run, at, other } = lane(); assert.ok(N.guard && N.people().includes(N.guard) && N.people() === N.people(), 'the same list while nobody comes or goes'); assert.ok(other.wait >= 20);
+  const [u, w] = NIGHTLANE.night.minder; at(u + 0.4, w + 2.2); run(2); assert.ok(said.some(([k, t]) => k === 'kunang' && nightly.MINDER.hello.includes(t))); said.length = 0; run(20); assert.ok(!said.some(([k]) => k === 'kunang'), 'once');
+  story.sky = 'day'; run(0.1); assert.equal(N.guard, null); assert.equal(N.people().length, 0); assert.equal(N.start('suitor') && N.offer(), null);
+});
+
+test('somebody who has had one too many: every answer ends it, a no costs nothing, and kindness and unkindness are remembered', () => {
+  for (const w of nightly.SUITORS) for (const how of ['no', 'firm', 'water', 'dance', 'door', 'jeer', 'walk', 'silence']) {
+    const { story, N, said, run, at } = lane(), who = `${w.id}, ${how}`; assert.ok(N.start('suitor', w.id), who); const p = N.parts[0]; assert.ok(p.drunk && p.who.age >= 24 && !p.who.does?.young, `${who}: grown up`);
+    assert.ok(run(30, () => N.offer()), `${who}: they come`); assert.equal(N.offer().label, 'Answer them'); const d = Math.hypot(p.at.x - story.s.x, p.at.z - story.s.z); assert.ok(d > 0.9 && d < 2.2, `${who}: ${d.toFixed(2)} m`); let asked = 0;
+    if (how === 'walk') at(0.4, -14); else if (how !== 'silence') while (N.offer() && asked++ < 4) { N.reply(how); run(30, () => N.offer() || !N.now || N.now.mode === 'leave' || N.now.mode === 'dance'); }
+    assert.equal(asked > 1, how === 'no' && w.temper !== 'soft', `${who}: asked ${asked} times`); assert.ok(run(90, () => !N.now), `${who} ends: ${N.now?.mode}`); assert.equal(N.parts.length, 0);
+    const rep = story.bonds.s.rep, door = N.regard(); assert.ok(said.length >= 2); if (['no', 'firm', 'walk', 'door', 'silence'].includes(how)) assert.ok(rep === 0 && door === 0 && !N.treat, `${who}: a no costs nothing, ${rep}, ${door}`);
+    else if (how === 'water') assert.ok(rep > 0 && door > 0 && N.treat, who); else if (how === 'dance') assert.ok(rep > 0, who); else assert.ok(rep < 0 && door < 0 && !N.treat, who);
+    if (how === 'silence' || how === 'door') assert.ok(said.some(([k]) => k === 'kunang'), `${who}: she comes`); run(40, () => N.guard.mode === 'post'); assert.equal(N.guard.mode, 'post', `${who}: and goes back to her door`);
+  }
+});
+
+test('stepping in for somebody: thanked and remembered; laughing or looking away as well; and she is never late for long', () => {
+  for (const w of nightly.BOTHERS) for (const how of ['friend', 'no', 'water', 'door', 'laugh', 'away', 'wait']) {
+    const { story, N, said, run, at } = lane(), who = `${w.id}, ${how}`; assert.ok(N.start('bother', w.id), who); const { at: spot } = N.now; [story.s.x, story.s.z] = [spot[0] + 1.6, spot[1] + 1.2]; assert.ok(run(40, () => N.offer()), `${who}: it begins, ${N.now?.mode}`); assert.equal(N.offer().label, 'Step in'); const [, q] = N.parts;
+    if (how !== 'wait') N.help(how); assert.ok(run(120, () => !N.now), `${who} ends: ${N.now?.mode}`); const { rep } = story.bonds.s, door = N.regard(), them = story.bonds.regard?.(q.key.replace(/[^a-z0-9.]/g, '')) ?? 0;
+    if (how === 'wait') assert.ok(rep === 0 && door === 0 && said.some(([k]) => k === 'kunang'), who); else if (how === 'laugh' || how === 'away') assert.ok(rep < 0 && door < 0 && them < 0 && !N.treat, `${who}: ${rep}, ${door}, ${them}`); else assert.ok(rep > 0 && door > 0 && them > 0 && N.treat && said.some(([k, t]) => k === q.key && nightly.RELIEVED.includes(t)), `${who}: ${rep}, ${door}, ${them}`);
+  }
+});
+
+test('the door: one game on the house for a good deed; twice unkind and the games are shut, until one says sorry', () => {
+  const { story, N, run } = lane(), room = { club: NIGHTLANE.id }; assert.equal(N.door(room), null); assert.equal(N.door({ club: 'luna' }), null); assert.ok(!N.gift(room)); N.treat = true; assert.ok(N.gift(room) && !N.gift({ club: 'luna' })); assert.ok(N.door(room).free); assert.equal(N.door(room), null, 'once');
+  N.staff('frown'); assert.equal(N.door(room), null, 'one mistake is forgiven'); run(50); story.bonds.touch('p.m9', 'insist'); assert.ok(N.regard() <= REGARD.shut && N.door(room).no); assert.equal(N.guard.mode, 'goes', 'she comes over when one insists'); run(1); story.bonds.touch('kunang', 'sorry'); assert.equal(N.door(room), null);
+  assert.ok(NIGHT.every[0] >= 40);
+});
+
 // ------------------------------------------------------------------------------------------------ cliffs, and those who surf below them
 
 /// A town's whole ground, the island's around it included, as main.js has it made.
@@ -4137,12 +4210,12 @@ test('the camera is never in a wall: with one’s back to it, it looks over the 
 // ------------------------------------------------------------------------------------------------ the clubs one walks into
 
 test('the clubs: their plans hold together, under names of our own', async () => {
-  await import('../web/island/js/streetware.js'); const [{ STOCK, STOCK_SEEN }, { FACES, SHEETS, CARDS }, { cleared }] = await Promise.all(['stock', 'signart', 'economy'].map(n => import(`../web/island/js/${n}.js`)));
-  const { clubs } = JSON.parse(read('data/clubs.json')), clearances = JSON.parse(read('data/clearances.json')), signs = read('js/signart.js') + read('data/clubs.json') + read('js/streetlife.js'), art = { f: Object.keys(FACES), s: SHEETS, c: CARDS };
+  await import('../web/island/js/streetware.js'); const [{ STOCK, STOCK_SEEN }, { FACES, SHEETS, CARDS, ROUNDS }, { cleared }] = await Promise.all(['stock', 'signart', 'economy'].map(n => import(`../web/island/js/${n}.js`)));
+  const { clubs } = JSON.parse(read('data/clubs.json')), clearances = JSON.parse(read('data/clearances.json')), signs = read('js/signart.js') + read('data/clubs.json') + read('js/streetlife.js'), art = { f: Object.keys(FACES), s: SHEETS, c: CARDS, r: ROUNDS };
   assert.ok(clubs.length >= 3 && new Set(clubs.map(c => c.id)).size === clubs.length);
   for (const c of clubs) {
     const [hu, hw] = c.half, on = (u, w, m = 0) => Math.abs(u) <= hu + m && Math.abs(w) <= hw + m, real = clearances[c.after], floor = (u, w) => c.floors.some(({ at: [a, b, l, d] }) => Math.abs(u - a) <= l / 2 + 0.01 && Math.abs(w - b) <= d / 2 + 0.01);
-    assert.ok(real && !cleared(clearances, c.after) && real.fallback === c.name && !signs.includes(real.mark), `${c.id}: the real name waits for its people's word`);
+    if (c.invented) assert.ok(!c.after && !Object.values(clearances).some(r => r.mark === c.name || r.fallback === c.name) && FACES[c.id]?.[1] === c.name, `${c.id}: made up from end to end, and so is its name`); else assert.ok(real && !cleared(clearances, c.after) && real.fallback === c.name && !signs.includes(real.mark), `${c.id}: the real name waits for its people's word`);
     for (const { at: [u, w, l, d], y } of c.floors) assert.ok(on(Math.abs(u) + l / 2, Math.abs(w) + d / 2, 0.01) || on(u, w) && l / 2 + Math.abs(u) <= hu + 0.01 && d / 2 + Math.abs(w) <= hw + 0.01, `${c.id}: a floor leaves its ground: ${u}, ${w}, ${y}`);
     // a stair leads from one height one stands at to another
     for (const [u, w, wide, long, y0, y1, deg = 180] of c.stairs) { const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180), head = c.floors.filter(({ at: [a, b, l, d] }) => Math.abs(u + s * (long / 2 + 0.3) - a) < l / 2 && Math.abs(w + k * (long / 2 + 0.3) - b) < d / 2); assert.ok(head.some(f => Math.abs(f.y - y1) < 0.02), `${c.id}: the stair at ${u}, ${w} leads nowhere`); assert.ok((y1 - y0) / long < 1.05, `${c.id}: too steep at ${u}, ${w}`); }
@@ -4249,4 +4322,35 @@ test('the car parks on their ground: nothing built on them, everything on the sl
     const all = ['loket', 'tiket', 'palang', 'ganjal', 'lampu_parkir'].map(n => [n, geo.wares[n]]); for (const [n, l] of all) { assert.ok(l?.length >= 7, `${id}: no ${n}`); for (let i = 0; i < l.length; i += 7) assert.ok(Math.abs(l[i + 1] - high(l[i], l[i + 2])) < 0.12, `${id}: ${n} hangs ${(l[i + 1] - high(l[i], l[i + 2])).toFixed(2)} m off the ground`); }
     for (const g of lot.gates) assert.ok(Math.abs(g.y - high(g.x, g.z)) < 0.12); assert.ok(raw.street === undefined || geo.street.posts.some(q => q.lot === id));
   }
+});
+
+test('the picture gets softer when a computer is out of breath, not for one late frame, and finer again once it runs', async () => {
+  const { Pace, PACE, ladder } = await import('../web/island/js/pace.js'), mac = { maxQ: 2, minQ: 1, initQ: 1.5 }, phone = { maxQ: 3, minQ: 1.5, initQ: 3 };
+  for (const tier of [mac, phone, { maxQ: 1, minQ: 1, initQ: 1 }, { maxQ: 2, minQ: 2, initQ: 2 }]) { const l = ladder(tier); assert.ok(l.every((s, i) => s.q >= tier.minQ && s.q <= tier.maxQ && (!i || (s.q <= l[i - 1].q && s.shadow <= l[i - 1].shadow && s.traffic <= l[i - 1].traffic)))); }
+  let t = 0; const run = (p, s, ms, { work = 5, moving = true, cadence = 1000 / 60 } = {}) => { let n = 0; for (const end = t + s; t < end;) { t += ms / 1000; if (p.frame(t, ms, work, moving, cadence)) n++; } return n; };
+  const p = new Pace(mac); assert.deepEqual(p.now, { q: 1.5, shadow: 2, traffic: 1 }); assert.equal(new Pace(phone).now.q, 3);
+  assert.equal(run(p, 5, 16.7) + run(p, 0.4, 400) + run(p, 0.5, 16.7), 0, 'one frame that hung costs nothing');
+  run(p, 14, 16.7); assert.equal(p.now.q, 2, 'it runs: the finest there is'); assert.equal(p.now.shadow, 2);
+  run(p, 3, 30); assert.ok(p.now.q < 2); const low = new Pace(mac); run(low, 30, 60); assert.deepEqual(low.now, { q: 1, shadow: 0, traffic: 0.2 });
+  run(low, 90, 16.7); assert.equal(low.now.q, 2, 'and all the way back');
+  const saver = new Pace(mac); run(saver, 20, 33.3, { cadence: 33.3 }); assert.equal(saver.now.q, 2, 'a screen held at thirty is not a slow computer');
+  const cap = new Pace(mac); run(cap, 60, 33.3); assert.equal(cap.now.q, 2, 'nor is one that was never told'); assert.equal(run(cap, 60, 33.3), 0); run(cap, 4, 60); assert.ok(cap.now.q < 2);
+  const heavy = new Pace(mac), end = t + 60; while (t < end) run(heavy, 1, heavy.now.q > 1.1 ? 33.3 : 16.7); assert.ok(heavy.now.q <= 1.25 && !heavy.held, 'one that is really too heavy stays light');
+  // a step that is too much for it is tried less and less often
+  const edge = new Pace(mac), at = t; let ups = 0; while (t < at + 900) { const was = edge.now.q; run(edge, 1, edge.now.q > 1.8 ? 30 : 16.7); if (edge.now.q > was && edge.now.q > 1.8) ups++; } assert.ok(ups > 1 && ups < 12, ups + ' times up in a quarter of an hour');
+  const hurt = new Pace(mac); hurt.lighter(); run(hurt, 120, 16.7); assert.ok(hurt.now.shadow < 2 && hurt.now.q <= 1.5, 'once the card gave up, never again'); assert.ok(PACE.spell >= 1);
+});
+
+test('a worker with nothing left to do goes home, and comes back when it is asked', async () => {
+  const { Shaper } = await import('../web/island/js/steady.js'), made = [], wait = ms => new Promise(r => setTimeout(r, ms));
+  class Fake { constructor() { made.push(this); setTimeout(() => this.onmessage?.({ data: { ready: true } }), 2); } postMessage(n) { setTimeout(() => this.onmessage?.({ data: { district: n * 2 } }), 15); } terminate() { this.gone = true; } }
+  const s = new Shaper(() => new Fake(), { idle: 40 }); assert.equal(await s.ask(1), 2); assert.ok(!made[0].gone); await wait(20); assert.equal(await s.ask(2), 4); await wait(25); assert.ok(!made[0].gone, 'still about'); await wait(60); assert.ok(made[0].gone);
+  assert.deepEqual(await Promise.all([s.ask(3), s.ask(4)]), [6, 8]); assert.equal(made.length, 2); assert.ok(!made[1].gone);
+});
+
+test('the tides only go through the streets near the visitor, and miss none of them', async () => {
+  const { Tides } = await import('../web/island/js/tides.js'), paths = []; let k = 7; const rnd = () => (k = (k * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 400; n++) { const x = (rnd() - 0.5) * 3000, z = (rnd() - 0.5) * 3000, a = rnd() * 6.28, l = 40 + rnd() * 200; paths.push({ kind: 1 + (n % 7), points: [[x, z], [x + Math.cos(a) * l, z + Math.sin(a) * l]], at: [0, l], length: l }); }
+  const t = new Tides({ cam: { yaw: 0 } }), T = { paths }, all = [...t.lay(T).values()].flat(); assert.ok(all.length > 2000);
+  for (const [x, z] of [[0, 0], [-900, 740], [135, -135], [1500, 1500]]) { const near = [...t.round(T, x, z)], want = all.filter(p => Math.hypot(p.x - x, p.z - z) <= 135); assert.ok(want.every(p => near.includes(p))); assert.equal(new Set(near).size, near.length); assert.ok(near.length < all.length / 8); }
 });

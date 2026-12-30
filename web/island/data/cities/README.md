@@ -183,23 +183,31 @@ Its id goes in `QUARTERS` (`web/island/js/main.js`) with its town's, whose light
 
 ## clubs.json (data/clubs.json, one for the whole island)
 
-The great places one walks into: beach clubs, a cantina. `js/clubhouse.js` builds them with the ground they stand on, in a town or
+The great places one walks into: beach clubs, a cantina, a street of the night. `js/clubhouse.js` builds them with the ground they stand on, in a town or
 out in the country; `js/clubs.js` puts them on the map. A plan counts in metres from its middle: `u` to the right of someone who
 comes in from the front, `w` towards the front, `y` up from the lowest floor; angles in degrees, 0 looking to the front, 90 along `u`.
 
 - `at` latitude and longitude of the middle, `turn` the heading of the front, `half` half its size, `door` `[u, w, deg]` where one
-  arrives and looks in, `what` and `text` for the map, `front` metres kept free before the door, `after` the entry of `clearances.json` whose real name it would bear once cleared, `clear` circles without grass `[u, w, r]`.
+  arrives and looks in, `what` and `text` for the map, `front` metres kept free before the door, `after` the entry of `clearances.json` whose real name it would bear once cleared (`invented: true` instead for a place made up from end to end), `clear` circles without grass `[u, w, r]`.
 - `floors` `{ at: [u, w, long, deep], y, made: "tile" | "slab" (planks if left out), colour, kind, keeper: [u, w, deg] }`: each is a
   room. The lowest `y` that keeps every floor clear of the land is found by itself. `stairs` `[u, w, wide, long, y0, y1, up, colour]`.
   Over the void a floor is `hung` (how thick it is), on `struts`, beams `[u, w, y, u, w, y, r, colour]` into the rock; `shelf` circles
-  `[u, w, r]` where the edge of a cliff (`js/cliffs.js`) is as flat as the floor on it.
+  `[u, w, r]` where the edge of a cliff (`js/cliffs.js`) is as flat as the floor on it. The light of a room: `tint` its colour `[r, g, b]`
+  after dark, `reach` how far it goes, `shut: true` when daylight does not come in; `word` which of the trades of `js/streetlife.js` its
+  people talk of, `name` what the room is called.
 - `pools` `{ ring, y, swim: [[u, w, half long, half wide, deg]] }`; `walls` `[u0, w0, u1, w1, foot, top, how, …]` with `how` one of
   `boats`, `cane`, `drift`, `rail`, or a colour for plaster, then its arches `[along, wide, high, sill]`.
 - `posts`, `roofs` (`thatch`, `shingle`, `vault`, `flat`; `along: "w"` turns the ridge), `blocks`, `things` and `rows` (names of
   `js/stock.js` and `js/clubware.js`), `lines` hung from one point to another, `boards` (`js/signart.js`), `lamps`, `bars`, `plays`
   (`js/haunts.js`), `folk` (who is there, `hours`, `seat`, `y` below 0 in the water; a `waiter` brings what is asked for from a chair or a bed, `js/bars.js`), `spots` for the town's own people, `palms`.
 
-`node --test tools/test_island.mjs` checks the plans, `node tools/story-clubs.mjs web/island` walks through them.
+- `lamps` `[u, w, y, tint]`, the colour left out for an ordinary warm one; a thing or a row that takes a `paint` (0 to 1) has it last: which
+  colour a tube, a lantern or the screen of a cabinet glows in.
+- `night`: a lane that comes alive in the evening (`js/nights.js`, words in `js/night-words.js`). `minder` `[u, w, deg]` where whoever minds
+  its door stands, `doors` places in its rooms from where somebody comes out, `spots` places in the lane where a scene may be held.
+
+`node --test tools/test_island.mjs` checks the plans, `node tools/story-clubs.mjs web/island` walks through them, `node
+tools/story-night.mjs web/island` spends an evening in the lane.
 
 ## parkings.json (data/parkings.json, one for the whole island)
 

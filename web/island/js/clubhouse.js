@@ -8,6 +8,8 @@
 // from its lowest floor. A direction is told in degrees: 0 looks to the front, 90 along u, 180 to the back.
 
 const PLANKED = { teak: [150, 108, 72], old: [140, 122, 100], white: [226, 222, 212], dark: [84, 62, 46], pale: [196, 172, 138], grey: [158, 152, 142], bambu: [198, 170, 110] };
+/// What the cabinets of an arcade play, by the colour of their tubes (nightware.js: blue, violet, green, red).
+const GAMES = ['game_ombak', 'game_kunang', 'game_ular', 'game_layang'];
 /// What washed up and was nailed together again: the sides of old boats, each board with the paint it came with.
 const DRIFTED = [[104, 140, 148], [176, 150, 116], [74, 112, 128], [204, 196, 178], [150, 118, 84], [128, 96, 70], [186, 96, 74], [150, 172, 160], [214, 184, 116], [118, 104, 92], [92, 126, 118], [198, 178, 150]];
 
@@ -86,7 +88,7 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground, fr
       const n = Math.max(1, Math.round((f.across ? l : d) / 0.96)); far.sides(u, w, l, d, low, y, shade(colour, 0.72), M.WOOD);
       for (let i = 0; i < n; i++) { const tone = shade(colour, 0.92 + 0.16 * rnd()); if (f.across) { const u0 = a + i * l / n, u1 = u0 + l / n; boards(far, [[u0, y, p], [u0, y, q], [u1, y, q], [u1, y, p]], [0, 1, 0], [...tone, 230]); } else { const w0 = p + i * d / n, w1 = w0 + d / n; boards(far, [[a, y, w0], [b, y, w0], [b, y, w1], [a, y, w1]], [0, 1, 0], [...tone, 230]); } }
     }
-    const [px, pz] = at(u, w), room = { at: [px, pz, c.place.ux, c.place.uz, l / 2, d / 2, f.high || 3.4], base: base + y - FLOOR, kind: f.kind || 'deck', word: c.id, name: c.name, club: c.id, keeper: null, seats: [], bars: [], plays: [], doors: [], lamps: [], folk: [] };
+    const [px, pz] = at(u, w), room = { at: [px, pz, c.place.ux, c.place.uz, l / 2, d / 2, f.high || 3.4], base: base + y - FLOOR, kind: f.kind || 'deck', word: f.word || c.id, name: f.name || c.name, club: c.id, keeper: null, seats: [], bars: [], plays: [], doors: [], lamps: [], folk: [], ...(f.tint ? { tint: f.tint } : {}), ...(f.reach ? { reach: f.reach } : {}), ...(f.shut ? { shut: true } : {}) };        // `tint`: the colour its lamps shine in; `shut`: walls all round and a door
     if (f.keeper) room.keeper = [...at(f.keeper[0], f.keeper[1]), look(f.keeper[2]).h];
     rooms.push(room);
   }
@@ -198,18 +200,20 @@ function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground, fr
   for (const [name, u, w, deg = 0, y = null, sx = 1, sy = 1, paint] of c.things || []) {
     const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180), foot = y === null ? level(u, w) : y; set(name, u, w, deg, foot, sx, sy, paint);
     // a thing's own x runs towards (k, -s) in the plan and its front towards (s, k)
+    if (name === 'dingdong') hang('c:' + GAMES[Math.floor((paint ?? 0) * 4) % 4], u + s * 0.045, w + k * 0.045, foot + 0.985, 0.58, 0.5, deg, 0.012);
+    if (name === 'capit') set('cakar', u, w, deg, foot, sx, sy, paint);
     if (name === 'meja_kafe') for (const e of [-1, 1]) seat(u + e * 0.62 * k, w - e * 0.62 * s, deg - e * 90);
     if (name === 'meja_panjang' || name === 'meja_warna') for (const p of [-0.48, 0.48]) for (const e of [-1, 1]) seat(u + p * k + e * 0.68 * s, w - p * s + e * 0.68 * k, deg + (e > 0 ? 180 : 0));
   }
-  // rows of the same: [name, from u, w, to u, w, how many, looking, y, stretched]
-  for (const [name, u0, w0, u1, w1, n, deg = 0, y = null, sx = 1, sy = 1] of c.rows || []) for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5, u = u0 + (u1 - u0) * t, w = w0 + (w1 - w0) * t; set(name, u, w, deg, y === null ? level(u, w) : y, sx, sy); }
+  // rows of the same: [name, from u, w, to u, w, how many, looking, y, stretched, painted]
+  for (const [name, u0, w0, u1, w1, n, deg = 0, y = null, sx = 1, sy = 1, paint] of c.rows || []) for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5, u = u0 + (u1 - u0) * t, w = w0 + (w1 - w0) * t; set(name, u, w, deg, y === null ? level(u, w) : y, sx, sy, paint); }
   // what is hung from one point to another, a length of it at a time: [name, how long one is, u, w, y, u, w, y, how much it sags]
   for (const [name, unit, u0, w0, y0, u1, w1, y1, sag = 0.5] of c.lines || []) {
     const l = Math.hypot(u1 - u0, w1 - w0), n = Math.max(1, Math.round(l / unit)), deg = Math.atan2(-(w1 - w0), u1 - u0) * 180 / Math.PI, drop = t => y0 + (y1 - y0) * t - sag * 4 * t * (1 - t);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; set(name, u0 + (u1 - u0) * t, w0 + (w1 - w0) * t, deg, drop(t), l / n / unit, 1); }
   }
   for (const [name, u, w, y, wide, high, deg, deep] of c.boards || []) hang(name, u, w, y, wide, high, deg, deep);
-  for (const [u, w, y] of c.lamps || []) home(u, w).lamps.push([...at(u, w), y - (home(u, w).base - base)]);
+  for (const [u, w, y, tint] of c.lamps || []) home(u, w).lamps.push([...at(u, w), y - (home(u, w).base - base), ...(tint ? [tint] : [])]);
   for (const line of c.bars || []) for (let i = 0; i + 1 < line.length; i++) stop(...line[i], ...line[i + 1]);
   for (const [what, u, w, deg, p = u, q = w] of c.plays || []) home(u, w).plays.push([what, ...at(u, w), look(deg).h, ...at(p, q)]);
   for (const { kind, hours, people } of c.folk || []) { const list = people.map(([u, w, deg, more]) => { const [px, pz] = at(u, w); return { x: px, z: pz, h: look(deg).h, ...more }; }); home(people[0][0], people[0][1]).folk.push({ kind, x: list[0].x, z: list[0].z, people: list, ...(hours ? { hours } : {}) }); }
