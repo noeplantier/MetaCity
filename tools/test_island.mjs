@@ -68,6 +68,8 @@ import { Crowd, Population, SPORTSWEAR, WARDROBE, Way, called, parade } from '..
 import { Folk, far, towards } from '../web/island/js/folk.js';
 import { DEEDS as DONE_TO, BANDS, Bonds, band, social } from '../web/island/js/bonds.js';
 import { ACTS, Lives, Paths } from '../web/island/js/lives.js';
+import { handing } from '../web/island/js/table.js';
+import { servedAt } from '../web/island/js/kits.js';
 import { LOCAL, chatter, ideas, opening, understand } from '../web/island/js/parley.js';
 import { SUBJECTS, soulOf } from '../web/island/js/souls.js';
 import { KIN, RESTS } from '../web/island/js/looks.js';
@@ -2458,6 +2460,11 @@ test('put.in is laid out so that one walks through it: in from the scooters, alo
   const reached = (x, z) => [0, 1].some(a => [0, 1].some(b => cells.has(key(Math.floor((x - ox) / step) + a, Math.floor((z - oz) / step) + b))));
   for (const [place, acts, x, z, , o] of partsOf('Biaung').scene.spots) if ((place === 'putin' || place === '@arik') && !o?.fixed && !acts.includes('sing')) assert.ok(reached(x, z), `${acts} at ${x}, ${z} is shut in`);
   assert.ok(reached(...at(1.5, -1.6)) && reached(...at(-3.8, -1.5)) && !reached(...at(-1.7, 0)), 'along the counter, not through it');
+  // whoever serves gets to every seat, by the way of the game itself, and has room to hand the plate over
+  const can = (x, z) => !ways.hit(x, z, 0.27), P = new Paths(can), way = (a, b) => { const j = P.search(a, b); let r; do r = j.next(); while (!r.done); return r.value ? r.value.reduce((n, p, i, l) => n + (i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0) : Infinity; };
+  const posts = town.scene.life.spots.filter(q => q.haunt === 'putin' && q.acts.includes('serve')), eat = town.scene.life.spots.filter(q => q.haunt === 'putin' && q.seat && q.acts.includes('eat')); assert.ok(posts.length > 8 && eat.length > 25);
+  for (const q of eat) { const dish = servedAt(q, false), to = handing(q, dish, can, (x, z) => P.roomy(x, z), (x, z) => ways.inside(x, 1.5, z, 0.04, false)); assert.ok(to, `nobody can serve at ${q.x}, ${q.z}`); assert.ok(posts.every(p => way(p, { x: to[0], z: to[1] }) < 30), `too far round to ${q.x}, ${q.z}`); }
+  const [a, b] = [at(-4.1, -1.62), at(2.05, -1.75)]; assert.ok(way({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }) < 8, 'straight along the counter, not round by the garden');
   const boards = things.find(r => r[0] === 'signpost_beach')[5].text.split('|'); assert.ok(boards.length === 12 && boards.every(writable), 'every board can be written');
   assert.deepEqual(things.filter(r => r[0] in PUTIN_COVERS).length, 1); const [half, back, front, high] = PUTIN_COVERS.bar_roof; assert.ok(half > 5 && back < 0 && front > 0 && high > 1.95 && high < 2.4);
   const stage = { covers: [{ x: roof[1], z: roof[2], cos: c, sin: s, half, back, front, y: high }] }, under = (x, z) => Stage.prototype.under.call(stage, x, z), hall = (...a) => Stage.prototype.hall.call(stage, ...a);        // the camera stays with one under it
@@ -2470,6 +2477,7 @@ test('at put.in one sits where there is something to put a plate on, orders from
   assert.ok(eat.length > 25 && seats.every(s => Math.hypot(s.x - haunt.x, s.z - haunt.z) < haunt.r + 1.5), 'none of the stumps by the corn');
   for (const s of eat) assert.ok(s.top > 0.6 && s.top < 1.1 || s.board && Math.hypot(s.board[0] - s.x, s.board[1] - s.z) < 1.35 && s.board[2] < 0.75, JSON.stringify(s));
   seats.forEach((a, i) => seats.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.42, `two seats in one: ${JSON.stringify([a, b])}`))); assert.deepEqual([...new Set(eat.map(s => s.label || ''))].sort(), ['', 'Lean back in the blue chair', 'Pull up a chair', 'Sit down at the bar', 'Sit down at the boat']);
+  const rest = seats.filter(s => s.rest); assert.ok(rest.length === 1 && rest[0].label === 'Lie down in the hammock' && !rest[0].acts.includes('eat') && !rest[0].board);
   const card = menuOf(house); assert.ok(card.length > 5 && card.every(id => SERVED[id] && GOODS[id] && tradable(id)) && card.some(id => DRINKS.includes(id)) && card.some(id => !DRINKS.includes(id)) && !card.includes('bir'));
   assert.ok(menuOf(TOWNS.Canggu.stores.warung).includes('nasi') && !menuOf(TOWNS.Canggu.stores.warung).includes('serundeng'), 'the warung keeps its own');
 
