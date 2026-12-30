@@ -3964,7 +3964,6 @@ export class Renderer {
     gl.uniform1f(p.at('uShadowMode'), frame.shadowMode ?? 2);
     gl.uniform1f(p.at('uStyle'), this.stylized ? 1 : 0);
     gl.uniform1f(p.at('uNight'), this.evening ? 1 : 0);
-    gl.uniform1f(p.at('uPaint'), painted(this) ? 1 : 0);
     gl.uniform1i(p.at('uSurf'), 9);
     const lamps = this.nearLamps(frame);
     gl.uniform1i(p.at('uLampCount'), lamps);
