@@ -4,8 +4,12 @@
 
 import { cleared } from './economy.js';
 
-/// Circles [u, w, metres] over the whole of a car park: no shop is built on it, and nothing is left lying there.
-const cover = ([hu, hw]) => { const r = Math.min(hu, hw), long = Math.max(hu, hw) - r, n = Math.ceil(long * 2 / r) + 1; return Array.from({ length: n }, (_, i) => { const t = n > 1 ? -long + i * 2 * long / (n - 1) : 0; return hu > hw ? [t, 0, r + 1] : [0, t, r + 1]; }); };
+/// Circles [u, w, metres] over the whole of a car park, its corners too: no shop is built on it, no vehicle of the street left there.
+/// Each covers a cell of a grid, less the metre that `reserved` (disorder.js) adds.
+const cover = ([hu, hw]) => {
+  const side = Math.min(hu, hw, 10), [m, n] = [hu, hw].map(h => Math.ceil(h * 2 / side)), a = hu * 2 / m, b = hw * 2 / n, r = +(Math.hypot(a, b) / 2 - 0.6).toFixed(2);
+  return Array.from({ length: m * n }, (_, i) => [((i % m) + 0.5) * a - hu, (Math.floor(i / m) + 0.5) * b - hw, r]);
+};
 /// Each club where it stands in the coordinates of `frame` (land.js).
 /// The name of a real place is shown only once its people have agreed to it (data/clearances.json).
 export const settled = (all, land, frame, clearances = null) => [...(all?.clubs || []), ...(all?.lots || [])].map(c => { const [x, z] = frame.to(land.at(...c.at)); return { ...c, x, z, ...(c.lot && { clear: cover(c.half) }), name: cleared(clearances, c.after) ? clearances[c.after].mark : c.name }; });
