@@ -292,7 +292,8 @@ test('no shader reads the painted surfaces outside its switch', () => {
     }
   }
   assert.ok(reads >= 9, `only ${reads} reads found`);
-  assert.match(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\), painted\(this\) \? 1 : 0\)/);
+  assert.match(read('js/renderer.js'), /^const float uPaint = 1\.0;/m);                      // the game's own ground is always painted
+  assert.doesNotMatch(read('js/renderer.js'), /uniform1f\(p\.at\('uPaint'\)/, 'nothing is sent there: the people have ten vectors of that name, and to send them one number is an error with every picture');
 });
 
 test('the night changes nothing by day or by golden hour', () => {
@@ -337,7 +338,8 @@ test('the cinema colours: teal shadows, warm lights, and no colour turned inside
 
 test('the finishing is for the golden hour and the evening only', () => {
   const renderer = read('js/renderer.js');
-  assert.match(renderer, /const film = scene && \(this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
+  assert.match(renderer, /const film = scene && \(this\.aloof \|\| this\.evening \|\| this\.goldenHour\) \? this\.filmBuffers\(\) : null;/);
+  assert.match(renderer, /const gl = this\.gl, day = !this\.evening && !this\.goldenHour, mood/); assert.match(renderer, /if \(day\) \{[^\n]*\n[^\n]*programs\.plain[^\n]*\n[^\n]*return;\n/);       // by day a computer's picture is laid on the page as it is
   assert.match(renderer, /if \(film\) this\.develop\(film\);/);
   assert.deepEqual(Object.keys(GRADES).sort(), ['dawn', 'evening', 'golden']);
   assert.deepEqual([Object.keys(LOOKS).sort(), Object.keys(SKIES).sort()], [Object.keys(GRADES).sort(), Object.keys(GRADES).sort()], 'each sky with its colours and its finishing');
@@ -491,7 +493,7 @@ test('on a wide screen the story opens to 60 degrees and the character keeps the
   const tan = fov => Math.tan(fov * Math.PI / 360);
   assert.ok(Math.abs(behind(camera(false)) - 7.5) < 1e-9, 'an upright screen is as it was');
   assert.ok(Math.abs(behind(camera(true)) * tan(lens[1]) - 7.5 * tan(50)) < 1e-9, 'as tall on a wide screen as through 50 degrees at 7.5 m');
-  assert.match(read('js/main.js'), /wide: \(\) => canvas\.clientWidth >= canvas\.clientHeight/);
+  assert.match(read('js/main.js'), /wide: \(\) => box\.w >= box\.h/);
 });
 
 test('the camera still comes in before a wall', () => {
