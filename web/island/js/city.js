@@ -7,7 +7,7 @@ import { named, shown } from './town.js';
 import { GOODS, rp } from './economy.js';
 import { BRAND, DELIVERY, Hail } from './hail.js';
 import { Boats, ticketOf } from './boats.js';
-import { Moments } from './moments.js';
+import { Moments } from './moments.js'; import { Nights } from './nights.js';
 import { Drawer, button, esc } from './drawer.js';
 import { Jobs } from './jobs.js';
 import { LOOKS } from './drive.js';
@@ -47,7 +47,7 @@ export class City {
     this.hail = new Hail(this);
     this.boats = new Boats(this);
     this.jobs = new Jobs(this);
-    this.moments = new Moments(this);
+    this.moments = new Moments(this); this.nights = new Nights(this);
     this.quarters = new Quarters(this);
     this.wayAt = 0;
   }
@@ -62,7 +62,7 @@ export class City {
   }
 
   /// On another ground: its shops, tables, gym and streets.
-  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.boats.moved(); this.moments.moved(); this.gym.now = null; this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.story.doors?.reset(); this.gym.hall = this.story.town.gym; }
+  moved() { this.net = this.placeList = null; this.stores = new Stores(this); this.table = new Table(this); this.hail = new Hail(this); this.boats.moved(); this.moments.moved(); this.nights.moved(); this.gym.now = null; this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.story.doors?.reset(); this.gym.hall = this.story.town.gym; }
 
   get s() { return (this.story.s.city ||= cityLife()); }
   /// Whether the town lives: its people are in their places, where they have any, and its streets are known.
@@ -87,9 +87,12 @@ export class City {
   }
 
   pin(x, z, title) { this.story.atlas.pin = { x, z, title }; this.story.w.redraw(); }
-  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.jobs.now = null; this.story.drive?.own(null); }
+  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.nights.reset(); this.jobs.now = null; this.story.drive?.own(null); }
 
   // ------------------------------------------------------------------------------ what story.js asks
+
+  /// Those of the scenes of the street and of the night: the same list as long as nobody comes or goes.
+  scenes() { const a = this.moments.people(), b = this.nights.people(), w = this.met; return w?.a === a && w.b === b ? w.all : (this.met = { a, b, all: b.length ? a.concat(b) : a }).all; }
 
   /// Seated at a table, at the gym, taking a pause, asleep, on the way somewhere or leaving for another quarter: one does not walk.
   get held() { return !!this.table.now || !!this.gym.now || !!this.haunts.now || !!this.story.body?.held || this.aboard || !!this.quarters.off || !!this.story.doors?.holds; }
@@ -100,7 +103,7 @@ export class City {
   /// True while it needs frames; 'ride' when it moves the player.
   step(dt) {
     if (!this.live) return null;
-    const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = this.moments.step(dt), pours = this.bars.step(dt), earns = this.gigs.step(dt), minded = this.parking.step(dt), barred = this.lots.step(dt);
+    const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = [this.nights.step(dt), this.moments.step(dt)].some(Boolean), pours = this.bars.step(dt), earns = this.gigs.step(dt), minded = this.parking.step(dt), barred = this.lots.step(dt);
     if (this.jobs.now && this.jobs.carrying && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); } else if (this.hail.trip && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); if (this.drawer.page?.id === 'phone') this.drawer.draw(); }
     if (!this.hail.trip && !this.jobs.now && (!$('story-trip').hidden || this.boats.ticket || this.boats.held) && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); }
     if (this.jobs.now && $('story-trip').hidden) this.strip();
@@ -110,13 +113,13 @@ export class City {
   /// What is at hand: a driver, a parcel, a stool, a shop.
   offer() {
     if (!this.live || this.held || this.drawer.open) return null;
-    const all = [this.story.rescue?.offer(), this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.haunts.offer(), this.bars.offer(), this.gigs.offer(), this.parking.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.story.together.song.offer(), this.story.brink.offer(), this.story.thieves.offer(), this.story.doors.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
+    const all = [this.story.rescue?.offer(), this.hail.offer(), this.boats.offer(), this.jobs.offer(), this.table.offer(), this.stores.offer(), this.haunts.offer(), this.bars.offer(), this.gigs.offer(), this.parking.offer(), this.gym.offer(), this.quarters.offer(), this.moments.offer(), this.nights.offer(), this.story.together.song.offer(), this.story.brink.offer(), this.story.thieves.offer(), this.story.doors.offer()].filter(Boolean).sort((a, b) => a.d - b.d)[0];
     return all ? { ...all, city: true, id: 'city:' + all.id + ':' + all.label } : null;
   }
 
   begin(o) {
     const kind = o.id.split(':')[1];
-    if (kind === 'rescue') this.story.rescue.begin(); else if (kind === 'bar') this.bars.begin(o); else if (kind === 'gig') this.gigs.begin(o); else if (kind === 'park') this.parking.begin(); else if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'haunt') this.haunts.begin(o); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'thief') this.story.thieves.begins(o); else if (kind === 'door') this.story.doors.begin(o); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
+    if (kind === 'rescue') this.story.rescue.begin(); else if (kind === 'bar') this.bars.begin(o); else if (kind === 'gig') this.gigs.begin(o); else if (kind === 'park') this.parking.begin(); else if (kind === 'hail') this.hail.begin(); else if (kind === 'boat') this.boats.begin(o); else if (kind === 'job') this.jobs.begin(); else if (kind === 'stool') this.table.sit(o.at); else if (kind === 'haunt') this.haunts.begin(o); else if (kind === 'gym') this.gym.begin(o); else if (kind === 'way') this.quarters.begin(o.way); else if (kind === 'moment') this.moments.begin(); else if (kind === 'night') this.nights.begin(); else if (kind === 'brink') this.story.brink.begin(); else if (kind === 'thief') this.story.thieves.begins(o); else if (kind === 'door') this.story.doors.begin(o); else if (kind === 'mic') this.story.together.song.choose(o.mic); else this.stores.enter(o.store);
   }
 
   verb() { return this.story.doors.holds ? null : this.haunts.now ? this.haunts.verb() : this.table.now ? this.table.verb() : this.gym.now ? this.gym.verb() : this.boats.held ? this.boats.verb() : this.hail.aboard ? this.hail.verb() : this.story.body.verb(); }
@@ -153,7 +156,7 @@ export class City {
     return !this.held && [...this.hail.all().map(v => v.m), ...(this.story.rescue?.all() || [])].some(m => Math.abs(m.x - x) < 5 && Math.abs(m.z - z) < 5 && off(m, x, z) < room && off(m, x, z) < off(m, fromX, fromZ));
   }
 
-  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...(this.story.rescue?.voices() || []), ...this.bars.voices(), this.parking.voice(), this.lots.voice(), this.story.doors.voice()].filter(Boolean) : []; }
+  voices() { return this.live ? [this.hail.voice(), this.boats.voice(), ...this.moments.voices(), ...this.nights.voices(), ...(this.story.rescue?.voices() || []), ...this.bars.voices(), this.parking.voice(), this.lots.voice(), this.story.doors.voice()].filter(Boolean) : []; }
 
   // ------------------------------------------------------------------------------ the way there
 

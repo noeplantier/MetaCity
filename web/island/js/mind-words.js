@@ -156,6 +156,7 @@ export const HANDED = {
 
 /// What one did to them, as they would put it.
 export const REMEMBERED = {
+  standup: 'you stepped in when I couldn’t get away', lookaway: 'you looked at your shoes when I needed somebody', jeer: 'you laughed at me when it wasn’t funny', vouch: 'you looked after somebody in my lane', frown: 'you behaved badly in my lane',
   strike: 'you hit me', shove: 'you pushed me', insult: 'you insulted me', rude: 'you spoke to me as nobody should', bump: 'you walked straight into me', fast: 'you tore past me on a scooter', pester: 'you followed me about until I had to call out', insist: 'you would not take no for an answer', flirt: 'you tried your charm on me', tipsy: 'you smelt of arak',
   sorry: 'you said you were sorry', aid: 'you came when I needed somebody', quest: 'you did what you had promised', gift: 'you gave for the temple', tip: 'you left more than you had to', dance: 'we danced', charm: 'you said something that I kept', compliment: 'you said something kind', interest: 'you listened, properly', care: 'you saw what I needed before I had said it',
   hand: 'you gave me a hand with what I’m working on', project: 'you were there when I finished', hosted: 'you let me look after you', sing: 'you sang', mediate: 'you made peace between two hotheads', cheer: 'you clapped louder than anybody', buy: 'you bought from me', intro: 'you told me your name', origin: 'you told me where you’re from', thanks: 'you thanked me', greet: 'you greeted me as one should', chat: 'we talked',

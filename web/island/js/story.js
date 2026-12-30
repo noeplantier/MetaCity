@@ -723,7 +723,7 @@ export class Story {
 
   /// What one does to people does not stop with them: the street hears of it (uproar.js), and words of regret count.
   minds() {
-    this.bonds.told = (id, deed) => { this.inner.told(id, deed); if (deed === 'charm' || deed === 'insist') this.states.fall(id, deed === 'charm'); if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
+    this.bonds.told = (id, deed) => { this.inner.told(id, deed); this.city?.nights.heard(id, deed); if (deed === 'charm' || deed === 'insist') this.states.fall(id, deed === 'charm'); if (deed === 'sorry' || deed === 'aid' || deed === 'tip' || deed === 'gift') this.uproar.soothe(id); else if (deed === 'insult' || deed === 'rude') this.uproar.grudge(id, 'rude', 1); };
   }
 
   /// Whoever one speaks, dances or fights with: they stay where they are.
@@ -1441,7 +1441,7 @@ export class Story {
     if (!this.promenade && promenade) this.promenade = new Promenade(this, lines[promenade.line], promenade, company.folk);
     if (!this.surfers && this.town.scene.surf && this.coast?.breaks) this.surfers = new Surfers(this, this.town.scene.surf, company.folk);
     const along = this.promenade?.step(since, this.now, you, this.sky, spoken, speaking, [...company.passers.filter(p => !p.cruise).map(p => p.at), ...(this.lives?.people || []).map(p => p.b), ...this.crowd, ...this.fauna.pack], small ? 0.7 : 1) || NOBODY;
-    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), scene = this.city.moments.people(), riding = this.surfers?.step(since, this.now, you, this.w.clock, this.sky, spoken, small ? 0.6 : 1) || NOBODY, same = this.about?.a === along && this.about.b === sailing && this.about.c === scene && this.about.d === riding, going = sailing.length || scene.length || riding.length ? (same ? this.about : (this.about = { a: along, b: sailing, c: scene, d: riding, all: along.concat(sailing, scene, riding) })).all : along;
+    const sailing = this.city.boats.people(since, this.now, you, this.sky, spoken, speaking, this.crowd, small ? 0.6 : 1), scene = this.city.scenes(), riding = this.surfers?.step(since, this.now, you, this.w.clock, this.sky, spoken, small ? 0.6 : 1) || NOBODY, same = this.about?.a === along && this.about.b === sailing && this.about.c === scene && this.about.d === riding, going = sailing.length || scene.length || riding.length ? (same ? this.about : (this.about = { a: along, b: sailing, c: scene, d: riding, all: along.concat(sailing, scene, riding) })).all : along;
     const duty = this.streetlife?.about; if (duty && (this.stage.duty !== duty || this.stage.going !== going)) { Object.assign(this.stage, { duty, going, walkers: company.walkers.concat(duty, going) }); }       // nobody walks or rides through them
     const others = company.step(this.now, you, this.w.renderer().trafficSource, spoken, speaking, (this.streetlife?.step(since, this.now, you, spoken, speaking, small ? 9 : 14) || []).concat(going), this.sky, p => this.manners.over(p));
     for (const npc of company.around(this.now, you, this.w.renderer().trafficSource)) this.crew.expect(npc);

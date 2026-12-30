@@ -5,7 +5,7 @@
 
 import { quad, brick, triangle } from './shapes.js';
 import { turned, rod, lump, stack } from './refine.js';
-import { CLUBWARE, CLUB_ALOFT, CLUB_SEEN } from './clubware.js'; import { PARKWARE, PARK_ALOFT, PARK_SEEN } from './parkware.js';
+import { CLUBWARE, CLUB_ALOFT, CLUB_SEEN } from './clubware.js'; import { PARKWARE, PARK_ALOFT, PARK_SEEN } from './parkware.js'; import { NIGHTWARE, NIGHT_ALOFT, NIGHT_SEEN } from './nightware.js';
 
 const LEAF = 5, PETAL = 4, STONE = 10, TEAK = 12, GOLD = 13, WHITE = 16, DARK = 17, BRIGHT = 19, SKIN = 20, BAMBOO = 21,
       INK = 30, METAL = 31, LIT = 32, CLAY = 33, WOOD = 34, NAVY = 35, ORANGE = 36, GREY = 37, RED = 39, PINE = 41, MINT = 42;
@@ -51,7 +51,7 @@ const chair = (o, x, z, way) => {                                 // bent cane, 
 };
 
 export const STOCK = {
-  ...CLUBWARE, ...PARKWARE,
+  ...CLUBWARE, ...PARKWARE, ...NIGHTWARE,
   rak(o) { shelves(o, WOOD, [0.12, 0.62, 1.12, 1.62], mixed(o, 3, [RED, GOLD, NAVY, MINT, WHITE, ORANGE, CLAY, PINE, BRIGHT])); },
   rak_obat(o) { shelves(o, WHITE, [0.12, 0.54, 0.96, 1.38, 1.8], mixed(o, 91, [WHITE, MINT, WHITE, NAVY, PINE, WHITE, RED], 0.06, 0.13)); },
   rak_kain(o) {                                                // folded cloth in piles
@@ -176,7 +176,7 @@ export const STOCK = {
     brick(o, -1.27, 1.27, 0.58, 0.78, -0.7, 0.7, WOOD); brick(o, -1.14, 1.14, 0.78, 0.8, -0.57, 0.57, PINE); for (const z of [-0.635, 0.635]) brick(o, -1.27, 1.27, 0.78, 0.845, z - 0.065, z + 0.065, TEAK); for (const x of [-1.205, 1.205]) brick(o, x - 0.065, x + 0.065, 0.78, 0.845, -0.57, 0.57, TEAK);
     for (const z of [-0.555, 0.555]) brick(o, -1.1, 1.1, 0.8, 0.835, z - 0.016, z + 0.016, PINE); for (const x of [-1.03, 1.03]) for (const z of [-0.5, 0.5]) { turned(o, x, z, [[0.1, 0], [0.07, 0.08], [0.06, 0.3], [0.1, 0.5], [0.1, 0.6]], TEAK, 9); }
     for (const x of [-1.14, 0, 1.14]) for (const z of [-0.58, 0.58]) turned(o, x, z, [[0.062, 0.846], [0.05, 0.849], [0, 0.838]], INK, 10);
-    rod(o, [[0.62, 0.852, 0.1, 0.008], [1.5, 0.95, 0.42, 0.013]], BAMBOO, 6); rod(o, [[-0.9, 0.02, 0.76, 0.014], [-0.8, 1.42, 0.7, 0.007]], BAMBOO, 6); brick(o, 0.9, 0.93, 0.846, 0.87, 0.6, 0.63, NAVY);
+    rod(o, [[0.62, 0.852, 0.1, 0.008], [1.5, 0.95, 0.42, 0.013]], BAMBOO, 6); rod(o, [[-0.98, 0.01, 1.04, 0.014], [-0.72, 1.36, 0.535, 0.007]], BAMBOO, 6); brick(o, 0.9, 0.93, 0.846, 0.87, 0.6, 0.63, NAVY);
     for (const x of [-0.62, 0.62]) { turned(o, x, 0, [[0.25, 1.86], [0.2, 1.94], [0.06, 2.04], [0.02, 2.07]], PINE, 14); lump(o, x, 1.9, 0, 0.07, 0.06, 0.07, LIT, 4, 8); rod(o, [[x, 2.06, 0, 0.006], [x, 3.3, 0, 0.006]], DARK, 4); } brick(o, -0.7, 0.7, 2.07, 2.09, -0.012, 0.012, GOLD);
   },
   bola(o) {                                                    // the balls of a game left there; put away while one plays (haunts.js)
@@ -209,7 +209,7 @@ export const STOCK = {
   },
   kursi_bar(o) { turned(o, 0, 0, [[0.18, 0], [0.17, 0.02], [0.025, 0.04], [0.025, 0.7], [0.17, 0.72], [0.18, 0.76], [0, 0.775]], METAL, 12); turned(o, 0, 0, [[0.17, 0.73], [0.18, 0.77], [0.15, 0.79], [0, 0.792]], RED, 12); turned(o, 0, 0, [[0.14, 0.26], [0.15, 0.27], [0.14, 0.28]], METAL, 12); },
 };
-export const STOCK_SEEN = { ...CLUB_SEEN, ...PARK_SEEN, rak: 62, rak_obat: 62, rak_kain: 62, rak_bar: 52, meja_kafe: 62, lampu: 58, gaun: 70, mesin: 62, ban: 55, alat: 50, kondensor: 74, kusen: 88, kusen_kayu: 88, pagar: 80, bak: 80, bunga: 70, etalase: 48, saji: 55, kasir: 50,
+export const STOCK_SEEN = { ...CLUB_SEEN, ...PARK_SEEN, ...NIGHT_SEEN, rak: 62, rak_obat: 62, rak_kain: 62, rak_bar: 52, meja_kafe: 62, lampu: 58, gaun: 70, mesin: 62, ban: 55, alat: 50, kondensor: 74, kusen: 88, kusen_kayu: 88, pagar: 80, bak: 80, bunga: 70, etalase: 48, saji: 55, kasir: 50,
   rak_kosong: 58, kulkas: 60, rak_helm: 60, mesin_foto: 52, meja_panjang: 62, kompor: 52, biliar: 66, sofa: 55, dipan: 52, tirai: 58, mesin_atm: 48, dj: 58, kursi_bar: 46, bola: 34 };
 /// Not in anybody's way: up on a wall, or inside a shop, behind its front.
-export const INDOORS = [...CLUB_ALOFT, ...PARK_ALOFT, 'lampu', 'gaun', 'alat', 'kondensor', 'kusen', 'kusen_kayu', 'pagar', 'tirai'];
+export const INDOORS = [...CLUB_ALOFT, ...PARK_ALOFT, ...NIGHT_ALOFT, 'lampu', 'gaun', 'alat', 'kondensor', 'kusen', 'kusen_kayu', 'pagar', 'tirai'];

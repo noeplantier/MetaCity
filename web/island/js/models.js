@@ -28,6 +28,7 @@ import { cleared } from './economy.js';
 import { BICYCLE } from './bicycle.js';
 import { GYM_WARE } from './gymware.js';
 import { POOL_PROPS } from './billiards.js';
+import { ARCADE_PROPS } from './arcade.js';
 import { DOOR_PROPS } from './doors.js'; import { LOT_PROPS } from './lots.js';
 
 const STRIDE = 23;                       // place 4, skin+scale 4, top+bone row 4, bottom, hair, accent 3 each, tilt 2
@@ -468,7 +469,7 @@ export class Stage {
     const list = []; let since = performance.now();
     const register = (name, make) => list.push([name, make]);
     for (const [name, make] of Object.entries(QUEST_PROPS)) register(name, make);
-    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE, ...POOL_PROPS, ...DOOR_PROPS, ...LOT_PROPS })) register(name, make);
+    for (const [name, make] of Object.entries({ ...ENV_PROPS, ...PLACE_PROPS, ...RIDE_PROPS, ...BICYCLE, ...PLAY_PROPS, ...HELD_PROPS, ...TOWN_PROPS, ...GYM_WARE, ...POOL_PROPS, ...ARCADE_PROPS, ...DOOR_PROPS, ...LOT_PROPS })) register(name, make);
     const used = new Set([...this.spec.props.map(p => p.model), ...needs, ...(this.spec.surf ? ['surfboard', 'surfboard_far'] : [])]);
     for (const [name, make] of Object.entries({ ...SEA_PROPS, ...BAR_PROPS, ...BOAT_PROPS, ...SURF_PROPS })) if (used.has(name) || used.has(name.replace(/_[a-z]+$/, ''))) register(name, make);      // only in the towns that have them
     for (const name of used) { const [what, words] = name.split(':'); const make = WRITTEN[what] || BOAT_WORDS[what]; if (words && make) register(name, () => make(words)); }
