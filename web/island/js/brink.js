@@ -1,13 +1,16 @@
 // Island Story: the edge of a cliff (cliffs.js). Nobody walks off it, nor drives, nor swims into the rock: one stops where one
 // sees it drop, is told what lies there, and gets down to the water by the holds the fishers use, or up again from below.
-import { DECK } from './surfware.js'; import { within } from './coast.js';
+import { DECK } from './surfware.js'; import { within } from './coast.js'; import { PUTIN_FLOORS } from './putinware.js';
 
 const NEAR = 2.6, WIDE = 60, FALL = 3;                   // metres: how close one stands to it, how far across it is at most, and the least it drops
 const TURNS = [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3];      // which way it is looked for, from straight ahead
 
 /// The decks out over the edge are ground too: `made` ({ ground, sheer }) gets them, `props` being what the town set out, `ledges`
-/// the outlines of the floors a great place has there (clubhouse.js), whose height `ground` knows.
+/// the outlines of the floors a great place has there (clubhouse.js), whose height `ground` knows. So is the floor of a house
+/// that is set out as a thing (putinware.js): one stands on it, not in it.
 export function decked(made, props, ledges = []) {
+  const floored = props.filter(p => PUTIN_FLOORS[p.model]).map(p => { const [x0, x1, z0, z1, up] = PUTIN_FLOORS[p.model], c = Math.cos(p.yaw || 0), s = Math.sin(p.yaw || 0), y = made.ground(p.x, p.z) + up; return (x, z) => { const a = x - p.x, b = z - p.z, u = a * c + b * s, v = b * c - a * s; return u > x0 && u < x1 && v > z0 && v < z1 ? y : null; }; });
+  if (floored.length) { const { ground } = made; made.ground = (x, z) => { for (const f of floored) { const y = f(x, z); if (y !== null) return y; } return ground(x, z); }; }
   const { ground, sheer } = made, [wide, deep] = DECK, decks = props.filter(p => p.model === 'cliff_deck').map(p => ({ x: p.x, z: p.z, cos: Math.cos(p.yaw || 0), sin: Math.sin(p.yaw || 0), y: ground(p.x, p.z) + 0.12 }));
   if (!(decks.length || ledges?.length) || !sheer) return made;
   const floors = (ledges || []).map(ring => ({ ring, box: [0, 1].flatMap(k => [Math.min(...ring.map(p => p[k])), Math.max(...ring.map(p => p[k]))]) })), floor = (x, z) => floors.some(({ ring, box: [x0, x1, z0, z1] }) => x > x0 && x < x1 && z > z0 && z < z1 && within(x, z, ring));

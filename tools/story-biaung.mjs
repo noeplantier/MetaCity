@@ -83,14 +83,14 @@ const bar = async ({ t, S, press, put, button, panel, say }) => {
 
   // each kind of seat takes one
   const sat = {}, seat = kind => S(`(() => { const T = s.city.table; for (const q of T.stools()) { if ((q.label || 'Sit at a table') !== ${JSON.stringify(kind)} || !T.free(q)) continue; for (let k = 0; k < 16; k++) { const a = q.face + k / 16 * Math.PI * 2, x = q.x + Math.sin(a), z = q.z - Math.cos(a); if (!s.open(x, z) || s.crowd.concat(s.lives.people.map(p => p.b)).some(n => Math.hypot(n.x - x, n.z - z) < 2.4)) continue; const was = [s.s.x, s.s.z]; [s.s.x, s.s.z] = [x, z]; const o = s.city.offer(); [s.s.x, s.s.z] = was; if (o?.label === ${JSON.stringify(kind)}) return [x, z, Math.atan2(q.x - x, -(q.z - z))]; } } return null; })()`);
-  for (const kind of ['Sit down at the bar', 'Sit down at the boat', 'Sit facing the sea', 'Sit at a table']) {
+  for (const kind of ['Sit down at the bar', 'Sit down at the boat', 'Pull up a chair', 'Lean back in the blue chair', 'Lie down in the hammock', 'Sit at a table']) {
     const at = await seat(kind); if (!at) { sat[kind] = 'no free seat'; continue; }
     await S(`(s.fauna.pack.forEach(a => { if (Math.hypot(a.x - ${at[0]}, a.z - ${at[1]}) < 14) Object.assign(a, { x: a.x + 45, goal: null, wait: 60 }); }), 1)`);      // a dog who comes to the table would be offered a hand first
     await put(...at); const word = await button(); await press('KeyE', 350); const on = await S('!!s.city.table.now && s.city.table.now.spot.seat > 0.2');
     if (kind !== 'Sit at a table') { await S('(s.city.drawer.hide(), s.city.table.settle(), 1)'); await t.sleep(250); }
     if (word !== kind || !on || kind !== 'Sit at a table' && !await S('!s.city.table.now && s.open(s.s.x, s.s.z)')) sat[kind] = [word, on];
   }
-  say('one sits at the counter, at the boat, before the sea and at a table, and gets up on open ground', !Object.keys(sat).length, sat);
+  say('one sits at the counter, at the boat, in a chair, in the hammock and at a table, and gets up on open ground', !Object.keys(sat).length, sat);
 
   // a meal, from the menu to the bill
   const menu = await t.run('[...document.querySelectorAll(".cards.menu li b")].map(b => b.textContent).join(", ")'); say('the menu is the house’s own', /serundeng/i.test(menu) && !/Bintang/i.test(menu), menu);

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { decodeModel, parseGLB, variety } from '../web/island/js/glb.js';
 import { paintSurfaces, painted, SIZE, LAYERS } from '../web/island/js/surfaces.js';
 import { Renderer, forNight, GRADES, LIT, SKIES, unTone } from '../web/island/js/renderer.js';
-import { ModelLayer, PLANTED, withSigns } from '../web/island/js/models.js';
+import { ModelLayer, PLANTED, Stage, withSigns } from '../web/island/js/models.js';
 import { BARE, IDS, QUARTERS, TOWNS, everyone, groundOf, mapOf, partsOf } from './cities-lib.mjs';
 import { FACES, INTERACTIONS, LANDS, PARTS, PLACE_KINDS, PLAYS, SHOWN, STREETS, assemble, check, folder } from '../web/island/js/cities.js';
 import { named, shown } from '../web/island/js/town.js';
@@ -34,6 +34,7 @@ import { decked } from '../web/island/js/brink.js';
 import { BOAT, BOAT_PROPS, BOAT_WORDS } from '../web/island/js/boatware.js';
 import { MINUTE, Passage, SHUT, STAY, checkBoats, checkPort, clock, nextOf, phase, sailings, ticketOf } from '../web/island/js/boats.js';
 import { BAR_BIG, BAR_LIGHTS, BAR_PROPS, BAR_RESTS } from '../web/island/js/barware.js';
+import { PUTIN_BIG, PUTIN_COVERS, PUTIN_FEET, PUTIN_FLOORS, PUTIN_LIGHTS, PUTIN_PROPS, PUTIN_RESTS } from '../web/island/js/putinware.js';
 import { WRITTEN, roadSign, span, writable } from '../web/island/js/signs.js';
 import { HOME, LIFE, PACE, arrival, called as ridden, gathered, joined, moved as resettled, parted, place as opinions } from '../web/island/js/quarters.js';
 import { DRINKS, SERVED, menuOf } from '../web/island/js/stores.js';
@@ -2200,7 +2201,7 @@ const clone = v => JSON.parse(JSON.stringify(v)), inWeb = (...at) => path.join(W
 test('each town of the story is a folder of five files and its street names, with nothing wrong in them, and what would be wrong is found', () => {
   const folders = fs.readdirSync(inWeb('data', 'cities'), { withFileTypes: true }).filter(d => d.isDirectory());
   assert.deepEqual(folders.map(d => d.name).sort(), IDS.map(id => id.toLowerCase()).sort());
-  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, BOAT_PROPS, SURF_PROPS, BOAT_WORDS, WRITTEN, PLANTED].flatMap(Object.keys)]);
+  const known = new Set([...models(), 'scooter', 'parked_van', ...[QUEST_PROPS, ENV_PROPS, PLACE_PROPS, RIDE_PROPS, PLAY_PROPS, HELD_PROPS, TOWN_PROPS, GYM_WARE, SEA_PROPS, BAR_PROPS, PUTIN_PROPS, BOAT_PROPS, SURF_PROPS, BOAT_WORDS, WRITTEN, PLANTED].flatMap(Object.keys)]);
   for (const id of IDS) {
     assert.deepEqual(fs.readdirSync(inWeb(folder(id))).sort(), [...PARTS, 'names', ...(partsOf(id).city.streets.plan ? ['streets'] : [])].map(p => p + '.json').sort(), id);
     assert.deepEqual(check(partsOf(id), known), [], id); assert.equal(TOWNS[id].id, id);
@@ -2431,25 +2432,44 @@ test('an open beach: waves that rise well out and break on an even shore, and ev
 });
 
 test('what stands at the bar: whole, on the ground, light enough; its real sign only with a written word', () => {
-  for (const [name, make] of Object.entries(BAR_PROPS)) {
+  const all = { ...BAR_PROPS, ...PUTIN_PROPS }; assert.equal(Object.keys(all).length, Object.keys(BAR_PROPS).length + Object.keys(PUTIN_PROPS).length, 'no name twice');
+  for (const [name, make] of Object.entries(all)) {
     const m = make(), p = m.position, n = m.index.length / 3; let low = Infinity, high = -Infinity; for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]); }
-    assert.ok(p.every(Number.isFinite) && m.normal.every(Number.isFinite) && m.color.every(Number.isFinite) && n > 0 && n < 21800, `${name}: ${n} triangles`); assert.ok(low > -0.25 && low < 0.06 && high < 3.7, `${name} stands from ${low.toFixed(2)} to ${high.toFixed(2)} m`);
+    assert.ok(p.every(Number.isFinite) && m.normal.every(Number.isFinite) && m.color.every(Number.isFinite) && n > 0 && n < 21800, `${name}: ${n} triangles`); assert.ok(low > -0.25 && low < (/^bar_eaves/.test(name) ? 2 : 0.06) && high < (/^tree_/.test(name) ? 4.3 : 3.7), `${name} stands from ${low.toFixed(2)} to ${high.toFixed(2)} m`);
   }
   for (const list of [Object.keys(BAR_RESTS), Object.keys(BAR_LIGHTS), BAR_BIG]) for (const name of list) assert.ok(name in BAR_PROPS, name);
+  for (const list of [PUTIN_RESTS, PUTIN_LIGHTS, PUTIN_COVERS, PUTIN_FLOORS].map(Object.keys).concat([PUTIN_BIG])) for (const name of list) assert.ok(name in PUTIN_PROPS, name);
   const word = JSON.parse(read('data/clearances.json')).putin, yes = { mark: 'x', cleared: true, proof: 'letter of 1 January' };
   assert.ok(cleared({ a: yes }, 'a') && !cleared({ a: { ...yes, proof: ' ' } }, 'a') && !cleared({ a: { ...yes, cleared: 'true' } }, 'a') && !cleared({}, 'a') && !cleared(null, 'a')); assert.ok(word.mark && (!word.cleared || word.proof), 'nothing is cleared without its proof');
-  const signs = partsOf('Biaung').scene.sets.flatMap(s => s.things).filter(r => r[5]?.sign); assert.ok(signs.length && signs.every(r => r[5].sign === 'putin' && r[0] + '_own' in BAR_PROPS));
+  const signs = partsOf('Biaung').scene.sets.flatMap(s => s.things).filter(r => r[5]?.sign); assert.ok(signs.length && signs.every(r => r[5].sign === 'putin' && r[0] + '_own' in all));
   const props = TOWNS.Biaung.scene.props, shown = clearances => withSigns(props, clearances).filter(p => p.sign).map(p => p.model).sort(), plain = signs.map(r => r[0]).sort();
   assert.deepEqual(shown({ putin: { ...word, cleared: true, proof: 'a letter' } }), plain.map(m => m + '_own')); for (const none of [null, {}, { putin: { ...word, cleared: false } }, { putin: { ...word, cleared: true, proof: '' } }]) assert.deepEqual(shown(none), plain, 'without their word, plain ones');
   for (const text of ['BIAUNG', 'SANUR', 'NUSA PENIDA']) { const m = roadSign(text), xs = m.position.filter((_, i) => i % 3 === 0), wide = Math.max(...xs) - Math.min(...xs); assert.ok(wide > span(text) * 0.045 + 0.3 && m.index.length / 3 < 600, `${text}: ${wide.toFixed(2)} m`); }
   assert.ok(writable('NUSA PENIDA') && !writable('É') && !writable('x'));
 });
 
+test('put.in is laid out so that one walks through it: in from the scooters, along the counter, out into the garden and between the tables', () => {
+  const town = TOWNS.Biaung, all = { ...BAR_PROPS, ...PUTIN_PROPS }, round = { ketapang: 0.24, palem: 0.12, scooter: 0.4, crates: 0.5, pot_plant: 0.25, trash: 0.3 }, ways = new Obstacles({ ground: () => 0, things: {}, wares: {}, trees: [], posts: [] }), feet = {};
+  const things = partsOf('Biaung').scene.sets.find(s => s.place === 'putin').things, roof = things.find(r => r[0] === 'bar_roof'), c = Math.cos(roof[3]), s = Math.sin(roof[3]), at = (u, v) => [roof[1] + u * c - v * s, roof[2] + u * s + v * c];
+  for (const [name, x, z, yaw, , o] of things) { if (all[name]) ways.add(feet[name] ||= PUTIN_FEET[name] || footprint(all[name]().position), { x, z, yaw, scale: o?.scale || 1 }); else if (round[name]) ways.put({ x, z, r: round[name], y: 0, top: 2 }); else assert.equal(name, 'string_lights'); }
+  for (const name of ['bar_roof', 'bar_eaves', 'shade_tarp']) assert.ok(all[name]().position.every((v, i, p) => i % 3 !== 1 || !/eaves/.test(name) || v > 1.72), `${name}: nothing at the height of a face`);
+  const step = 0.2, cells = new Set(), key = (i, j) => i * 1000 + j, queue = [[0, 0]], home = [20, 24], [ox, oz] = at(12.2, 4); cells.add(0);
+  while (queue.length) { const [i, j] = queue.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, x = ox + u * step, z = oz + v * step; if (cells.has(key(u, v)) || Math.hypot(x - town.places.putin.haunt.x, z - town.places.putin.haunt.z) > home[1] || ways.hit(x, z, 0.27)) continue; cells.add(key(u, v)); queue.push([u, v]); } }
+  const reached = (x, z) => [0, 1].some(a => [0, 1].some(b => cells.has(key(Math.floor((x - ox) / step) + a, Math.floor((z - oz) / step) + b))));
+  for (const [place, acts, x, z, , o] of partsOf('Biaung').scene.spots) if ((place === 'putin' || place === '@arik') && !o?.fixed && !acts.includes('sing')) assert.ok(reached(x, z), `${acts} at ${x}, ${z} is shut in`);
+  assert.ok(reached(...at(1.5, -1.6)) && reached(...at(-3.8, -1.5)) && !reached(...at(-1.7, 0)), 'along the counter, not through it');
+  const boards = things.find(r => r[0] === 'signpost_beach')[5].text.split('|'); assert.ok(boards.length === 12 && boards.every(writable), 'every board can be written');
+  assert.deepEqual(things.filter(r => r[0] in PUTIN_COVERS).length, 1); const [half, back, front, high] = PUTIN_COVERS.bar_roof; assert.ok(half > 5 && back < 0 && front > 0 && high > 1.95 && high < 2.4);
+  const stage = { covers: [{ x: roof[1], z: roof[2], cos: c, sin: s, half, back, front, y: high }] }, under = (x, z) => Stage.prototype.under.call(stage, x, z), hall = (...a) => Stage.prototype.hall.call(stage, ...a);        // the camera stays with one under it
+  assert.ok(under(...at(0, 0)) === high && under(...at(0, front + 0.2)) === Infinity && under(...at(half + 0.2, 0)) === Infinity);
+  assert.ok(Math.abs(hall(...at(0, -1), -s, c) - (front + 1 - 0.4)) < 1e-6 && Math.abs(hall(...at(0, -1), c, s) - (half - 0.4)) < 1e-6 && hall(...at(0, front - 0.5), -s, c) === null && hall(...at(0, front + 1), -s, c) === null);
+});
+
 test('at put.in one sits where there is something to put a plate on, orders from its own card, and hears who is who', () => {
   const town = TOWNS.Biaung, house = town.stores[town.eats], { haunt } = town.places[town.eats], seats = town.scene.life.spots.filter(s => s.haunt === town.eats && s.seat), eat = seats.filter(s => s.acts.includes('eat'));
   assert.ok(eat.length > 25 && seats.every(s => Math.hypot(s.x - haunt.x, s.z - haunt.z) < haunt.r + 1.5), 'none of the stumps by the corn');
-  for (const s of eat) assert.ok(s.top > 0.6 && s.top < 1.1 || s.board && Math.hypot(s.board[0] - s.x, s.board[1] - s.z) < 1.35 && s.board[2] < 0.6, JSON.stringify(s));
-  seats.forEach((a, i) => seats.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.42, `two seats in one: ${JSON.stringify([a, b])}`))); assert.ok(new Set(eat.map(s => s.label || '')).size === 4);
+  for (const s of eat) assert.ok(s.top > 0.6 && s.top < 1.1 || s.board && Math.hypot(s.board[0] - s.x, s.board[1] - s.z) < 1.35 && s.board[2] < 0.75, JSON.stringify(s));
+  seats.forEach((a, i) => seats.slice(i + 1).forEach(b => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.42, `two seats in one: ${JSON.stringify([a, b])}`))); assert.deepEqual([...new Set(eat.map(s => s.label || ''))].sort(), ['', 'Lean back in the blue chair', 'Pull up a chair', 'Sit down at the bar', 'Sit down at the boat']);
   const card = menuOf(house); assert.ok(card.length > 5 && card.every(id => SERVED[id] && GOODS[id] && tradable(id)) && card.some(id => DRINKS.includes(id)) && card.some(id => !DRINKS.includes(id)) && !card.includes('bir'));
   assert.ok(menuOf(TOWNS.Canggu.stores.warung).includes('nasi') && !menuOf(TOWNS.Canggu.stores.warung).includes('serundeng'), 'the warung keeps its own');
 

@@ -54,7 +54,7 @@ north, a quarter turn (1.57) to the east.
 - `land`: what grows where nothing is built: `grass`, `rice` or `scrub` (dry limestone: thorn trees, low bushes, no stream, no paddy).
 - `ambiance`: `light` (`day`, `golden`, `evening`: the sky one arrives under), `tint` of the page, `sound`. `golden`: whose low
   sun it is, the evening's (`golden`, when left out) or the morning's (`dawn`, over an eastern sea).
-- `fauna` `[{kind, at: [x, z], n, r}]`: dog, chicken, bird, dragonfly, fish.
+- `fauna` `[{kind, at: [x, z], n, r, coat}]`: dog, chicken, bird, dragonfly, fish. `coat`: its colour, one of its kind's own when left out.
 - `streets`: every number must be there, and none that nobody reads.
   - `traffic` (1 is what the length of the streets calls for): `vehicles`, `parked`, `people`.
   - `disorder`: `scooterTurn`, `scooterStray`, `vehicleIrregularity`, `stallGoods`, `merchandise`, `petrol`, `gatePaving`,
@@ -128,7 +128,7 @@ haircut, the beard and the clothes of a photo given for that: the face is the ga
 
 - `sets` `[{place, things: [[model, x, z, yaw, accent, more]]}]`: what stands there. `@stall` and `@gym` are kits
   (`web/island/js/kits.js`). A `scooter` or `parked_van` one may drive away needs `{"id": "p<number>"}`, kept in the saves. `more` may
-  also have `y` (metres off the ground), `scale`, `text` (what a `road_sign` says, in capitals: `web/island/js/signs.js`) and `sign`, an
+  also have `y` (metres off the ground), `scale`, `text` (what a `road_sign` says, in capitals: `web/island/js/signs.js`; for `signpost_beach` its boards from the top down, `|` between two) and `sign`, an
   id of `web/island/data/clearances.json`: the house's real sign (`<model>_own`) only once it is cleared there, a plain one until then.
   `palm`, `frangipani`, `ketapang` and `palem` grow where they are put, even in a clearing.
   A harbour's things are in `web/island/js/boatware.js`; three of them are written on, with `text`: `boat_board` (`TO;HOURS/TO;HOURS`),
@@ -149,6 +149,7 @@ haircut, the beard and the clothes of a photo given for that: the face is the ga
 - `surf` `{at: [x, z], n: [day, low sun, evening], long}`: who surfs the waves off the shore nearest to `at`, over `long` metres of it, only
   where the coast has `breaks` (`web/island/js/surfers.js`). `cliff_deck` and `cliff_stairs` (`web/island/js/surfware.js`) go on the edge of a
   cliff, their back to the land: one walks out on the deck, and takes the stairs down.
+- `lawns` `[ring, …]`: outlines `[[x, z], …]` of grass that the map leaves out, drawn over the sand; no tree is planted there.
 - `clearings` `[[x, z, r]]`: kept free of trees and street things. `sacred` `[{x, z, hw, hd}]`: no vehicle, no fight.
   `solids` `[{x, z, r}]`: what one cannot walk through.
 
