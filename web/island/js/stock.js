@@ -5,7 +5,7 @@
 
 import { quad, brick, triangle } from './shapes.js';
 import { turned, rod, lump, stack } from './refine.js';
-import { CLUBWARE, CLUB_ALOFT, CLUB_SEEN } from './clubware.js';
+import { CLUBWARE, CLUB_ALOFT, CLUB_SEEN } from './clubware.js'; import { PARKWARE, PARK_ALOFT, PARK_SEEN } from './parkware.js';
 
 const LEAF = 5, PETAL = 4, STONE = 10, TEAK = 12, GOLD = 13, WHITE = 16, DARK = 17, BRIGHT = 19, SKIN = 20, BAMBOO = 21,
       INK = 30, METAL = 31, LIT = 32, CLAY = 33, WOOD = 34, NAVY = 35, ORANGE = 36, GREY = 37, RED = 39, PINE = 41, MINT = 42;
@@ -51,7 +51,7 @@ const chair = (o, x, z, way) => {                                 // bent cane, 
 };
 
 export const STOCK = {
-  ...CLUBWARE,
+  ...CLUBWARE, ...PARKWARE,
   rak(o) { shelves(o, WOOD, [0.12, 0.62, 1.12, 1.62], mixed(o, 3, [RED, GOLD, NAVY, MINT, WHITE, ORANGE, CLAY, PINE, BRIGHT])); },
   rak_obat(o) { shelves(o, WHITE, [0.12, 0.54, 0.96, 1.38, 1.8], mixed(o, 91, [WHITE, MINT, WHITE, NAVY, PINE, WHITE, RED], 0.06, 0.13)); },
   rak_kain(o) {                                                // folded cloth in piles
@@ -209,7 +209,7 @@ export const STOCK = {
   },
   kursi_bar(o) { turned(o, 0, 0, [[0.18, 0], [0.17, 0.02], [0.025, 0.04], [0.025, 0.7], [0.17, 0.72], [0.18, 0.76], [0, 0.775]], METAL, 12); turned(o, 0, 0, [[0.17, 0.73], [0.18, 0.77], [0.15, 0.79], [0, 0.792]], RED, 12); turned(o, 0, 0, [[0.14, 0.26], [0.15, 0.27], [0.14, 0.28]], METAL, 12); },
 };
-export const STOCK_SEEN = { ...CLUB_SEEN, rak: 62, rak_obat: 62, rak_kain: 62, rak_bar: 52, meja_kafe: 62, lampu: 58, gaun: 70, mesin: 62, ban: 55, alat: 50, kondensor: 74, kusen: 88, kusen_kayu: 88, pagar: 80, bak: 80, bunga: 70, etalase: 48, saji: 55, kasir: 50,
+export const STOCK_SEEN = { ...CLUB_SEEN, ...PARK_SEEN, rak: 62, rak_obat: 62, rak_kain: 62, rak_bar: 52, meja_kafe: 62, lampu: 58, gaun: 70, mesin: 62, ban: 55, alat: 50, kondensor: 74, kusen: 88, kusen_kayu: 88, pagar: 80, bak: 80, bunga: 70, etalase: 48, saji: 55, kasir: 50,
   rak_kosong: 58, kulkas: 60, rak_helm: 60, mesin_foto: 52, meja_panjang: 62, kompor: 52, biliar: 66, sofa: 55, dipan: 52, tirai: 58, mesin_atm: 48, dj: 58, kursi_bar: 46, bola: 34 };
 /// Not in anybody's way: up on a wall, or inside a shop, behind its front.
-export const INDOORS = [...CLUB_ALOFT, 'lampu', 'gaun', 'alat', 'kondensor', 'kusen', 'kusen_kayu', 'pagar', 'tirai'];
+export const INDOORS = [...CLUB_ALOFT, ...PARK_ALOFT, 'lampu', 'gaun', 'alat', 'kondensor', 'kusen', 'kusen_kayu', 'pagar', 'tirai'];

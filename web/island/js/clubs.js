@@ -4,9 +4,15 @@
 
 import { cleared } from './economy.js';
 
+/// Circles [u, w, metres] over the whole of a car park, its corners too: no shop is built on it, no vehicle of the street left there.
+/// Each covers a cell of a grid, less the metre that `reserved` (disorder.js) adds.
+const cover = ([hu, hw]) => {
+  const side = Math.min(hu, hw, 10), [m, n] = [hu, hw].map(h => Math.ceil(h * 2 / side)), a = hu * 2 / m, b = hw * 2 / n, r = +(Math.hypot(a, b) / 2 - 0.6).toFixed(2);
+  return Array.from({ length: m * n }, (_, i) => [((i % m) + 0.5) * a - hu, (Math.floor(i / m) + 0.5) * b - hw, r]);
+};
 /// Each club where it stands in the coordinates of `frame` (land.js).
 /// The name of a real place is shown only once its people have agreed to it (data/clearances.json).
-export const settled = (all, land, frame, clearances = null) => (all?.clubs || []).map(c => { const [x, z] = frame.to(land.at(...c.at)); return { ...c, x, z, name: cleared(clearances, c.after) ? clearances[c.after].mark : c.name }; });
+export const settled = (all, land, frame, clearances = null) => [...(all?.clubs || []), ...(all?.lots || [])].map(c => { const [x, z] = frame.to(land.at(...c.at)); return { ...c, x, z, ...(c.lot && { clear: cover(c.half) }), name: cleared(clearances, c.after) ? clearances[c.after].mark : c.name }; });
 /// Those whose middle is in the box `area`, `room` metres round it included.
 export const among = (clubs, { minX, maxX, minZ, maxZ }, room = 0) => clubs.filter(c => c.x > minX - room && c.x < maxX + room && c.z > minZ - room && c.z < maxZ + room);
 
@@ -22,9 +28,9 @@ export function doorstep(c) { const { at, heading } = plan(c), [u, w, deg] = c.d
 /// The files of a town (cities.js) with its clubs in them.
 export function hosting(parts, clubs) {
   if (!clubs.length) return parts;
-  const { places, scene } = parts;
+  const { places, scene } = parts, round = c => (c.clear || []).map(([u, w, r]) => [...plan(c).at(u, w).map(v => +v.toFixed(2)), r, 1]);
   return { ...parts,
-    places: { ...places, places: [...places.places || [], ...clubs.map(c => ({ id: 'club_' + c.id, kind: c.kind, name: c.name, x: +c.x.toFixed(2), z: +c.z.toFixed(2), interaction: 'visit', source: 'game', hours: c.hours || null, what: c.what, text: c.text, shown: ['talk', 'phone', 'map'], haunt: { r: Math.min(...c.half), name: `at ${c.name}` } }))] },
-    scene: { ...scene, clearings: [...scene.clearings || [], ...clubs.flatMap(c => (c.clear || []).map(([u, w, r]) => [...plan(c).at(u, w).map(v => +v.toFixed(2)), r, 1]))],
+    places: { ...places, places: [...places.places || [], ...clubs.map(c => ({ id: 'club_' + c.id, kind: c.kind, name: c.name, x: +c.x.toFixed(2), z: +c.z.toFixed(2), interaction: 'visit', source: 'game', hours: c.hours || null, what: c.what, text: c.text, shown: ['talk', 'phone', 'map'], ...(!c.lot && { haunt: { r: Math.min(...c.half), name: `at ${c.name}` } }) }))] },
+    scene: { ...scene, clearings: [...scene.clearings || [], ...clubs.filter(c => !c.lot).flatMap(round)], lots: clubs.filter(c => c.lot).flatMap(round),
       spots: [...scene.spots || [], ...clubs.flatMap(c => (c.spots || []).map(([acts, u, w, deg, more]) => [['club_' + c.id], acts, ...plan(c).at(u, w).map(v => +v.toFixed(2)), +plan(c).heading(deg).toFixed(3), more]))] } };
 }

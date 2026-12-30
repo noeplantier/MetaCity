@@ -45,6 +45,7 @@ const PLACE_TEXT = {
   falaise: ['Cliff', 'The view is wide and so is the drop: stay on the path.'],
   port: ['Harbour', 'Quays, tickets, suitcases, and the boats that leave for the islands.'],
   rue: ['Street', 'Shopfronts, scooters and people at any hour.'],
+  parkir: ['Car park', 'Painted bays, a price on a sign, and somebody with a whistle.'],
 };
 const clock = h => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 /// When a place is open: '' when nobody knows.

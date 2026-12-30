@@ -154,8 +154,8 @@ const at = ({ path: { points, at: run }, s, dir, side }) => {
 /// `places` of the town one is sent to.
 export function reserved({ scene, places = {}, npcs = [], start } = {}) {
   if (!scene) return start ? [[start.x, start.z, 3]] : [];
-  const { clearings = [], props = [], people = [], life, sacred = [], procession } = scene;
-  return [...clearings.map(([x, z, r]) => [x, z, r + 1]), ...props.filter(p => !p.area).map(p => [p.x, p.z, 1.8]), ...people.map(p => [p.x, p.z, 1.5]), ...(life?.spots || []).map(p => [p.x, p.z, 1.3]),
+  const { clearings = [], lots = [], props = [], people = [], life, sacred = [], procession } = scene;
+  return [...[...clearings, ...lots].map(([x, z, r]) => [x, z, r + 1]), ...props.filter(p => !p.area).map(p => [p.x, p.z, 1.8]), ...people.map(p => [p.x, p.z, 1.5]), ...(life?.spots || []).map(p => [p.x, p.z, 1.3]),
     ...Object.values(places).filter(p => p.shown.includes('talk')).map(p => [p.x, p.z, 3]), ...npcs.flatMap(n => [[n.x, n.z, 2], ...(n.home ? [[...n.home, 2]] : [])]), ...sacred.map(b => [b.x, b.z, Math.hypot(b.hw, b.hd)]),
     ...(procession?.path || []).map(([x, z]) => [x, z, 3]), ...(start ? [[start.x, start.z, 3]] : [])].filter(p => p.every(Number.isFinite));
 }

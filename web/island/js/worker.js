@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'clubhouse.js', 'korea.js');
+importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'clubhouse.js', 'parkyard.js', 'korea.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -1860,6 +1860,7 @@ const G = {
   SIDEWALK: 0, PARK: 1, FOREST: 2, SCRUB: 3, MEADOW: 4, FARM: 5, ORCHARD: 6, ALLOTMENT: 7,
   WATER: 8, BEACH: 9, FOOTWAY: 10, SERVICE: 11, STREET: 12, TERTIARY: 13, SECONDARY: 14,
   PRIMARY: 15, TRUNK: 16, MOTORWAY: 17, PEDESTRIAN: 18, LAND: 19, CROSSING: 20, PIER: 21,
+  YARD: 22, GRAVEL: 23,          // the ground of a car park (parkyard.js): asphalt, packed earth and stones
 };
 const GREEN_KIND = [G.PARK, G.FOREST, G.SCRUB, G.MEADOW, G.FARM, G.ORCHARD, G.ALLOTMENT, G.WATER, G.BEACH, G.PIER, G.PEDESTRIAN, G.PEDESTRIAN];      // the last two: the top of a breakwater, and a square laid with slabs
 const GREEN_ORDER = [G.BEACH, G.FARM, G.MEADOW, G.PARK, G.FOREST, G.SCRUB, G.ORCHARD, G.ALLOTMENT, G.WATER, G.PEDESTRIAN, G.PIER];
@@ -1958,7 +1959,7 @@ class Flat {
   }
 
   vertex(x, z, u, v, kind) {
-    this.data.push(x, this.ground ? this.ground(x, z) : 0, z, u, v, kind);
+    this.data.push(x, (this.ground ? this.ground(x, z) : 0) + (this.over || 0), z, u, v, kind);          // `over`: laid over the others, whatever way each was cut up to follow the land
     return this.n++;
   }
 
@@ -3090,16 +3091,18 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
       if (GREEN_KIND[g.kind] === kind && g.ring.length >= 3 && (!land || DRAWN.has(g.kind))) flat.polygon(g.ring, kind);
     }
   }
-  for (const c of clubs) for (const [kind, rings] of [[G.PEDESTRIAN, c.paved], [G.BEACH, c.sand]]) for (const r of rings || []) flat.polygon(r.map(p => c.place.at(...p)), kind);
+  for (const c of clubs) for (const [kind, rings] of [[G.PEDESTRIAN, c.lot ? null : c.paved], [G.BEACH, c.sand]]) for (const r of rings || []) flat.polygon(r.map(p => c.place.at(...p)), kind);
   for (const s of district.streams || []) flat.ribbon(s.points, s.half * 2, G.WATER);
   const decks = walk ? district.greens.filter(g => g.kind === 9 && g.ring.length > 2) : [], paved = decks.length ? points => offDecks(points, decks) : points => [points];      // a jetty is its own floor: no paving on its boards
   for (const r of district.roads) if (r.kind === 0) for (const p of paved(r.points)) flat.ribbon(p, ROAD_WIDTH[0], G.FOOTWAY);
   for (const r of district.roads) {
     if (r.kind >= 2 && r.kind <= 6) flat.ribbon(r.points, ROAD_WIDTH[r.kind] + 4.4, G.SIDEWALK);
   }
+  flat.over = 0.01; for (const c of clubs) if (c.lot) for (const r of c.paved) flat.polygon(r.map(p => c.place.at(...p)), PARK_GROUND[c.ground]); flat.over = 0;          // a car park goes over the verge, up to the street
   for (const kind of [9, 1, 8, 2, 3, 4, 5, 6, 7]) {
     for (const r of district.roads) if (r.kind === kind) for (const p of paved(r.points)) flat.ribbon(p, ROAD_WIDTH[kind], ROAD_KIND[kind]);
   }
+  for (const c of clubs) if (c.lot) { flat.over = 0.02; for (const r of parkDrives(c, district.roads, r => (r.plan ? r.plan.half : ROAD_WIDTH[r.kind] / 2))) flat.polygon(r, PARK_GROUND[c.ground]); flat.over = 0.035; for (const r of parkPaint(c)) flat.polygon(r.map(p => c.place.at(...p)), PAINT_KIND); flat.over = 0; }
   const scramble = city === 'tokyo' && pois.find(p => /scramble crossing/i.test(p.name));
   const junctions = city === BALI ? [] : paintCrossings(flat, district.roads, scramble && [scramble.x, scramble.z]);
 
@@ -3115,7 +3118,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     ? baliPools({ tiles, tileAt, buildings: land ? standing.filter(b => !b.far) : standing, free: own, ground, props, posts, pools }) : free;
   const sheer = over;                                                                       // nothing is planted on the edge of a cliff but what holds on there (rockOf)
   const trees = plant(city, standing, district.roads, district.greens, sheer ? Object.assign((x, z, m) => !sheer(x, z) && clear(x, z, m), { edge: clear }) : clear, ground, district.land, walk && (land ? land.dry : walk.land === 'scrub'), rock?.rim);
-  const own_ = []; for (const c of clubs) { const made = clubHouse(c, { mesh: tiles[tileAt(c.x, c.z)], fine: shopPart(c.x, c.z), stock, hung, pools, trees: own_, posts, ground }); rooms.push(...made.rooms); ramps.push(...made.ramps); }
+  const own_ = [], lots = []; for (const c of clubs) { const made = (c.lot ? parkYard : clubHouse)(c, { mesh: tiles[tileAt(c.x, c.z)], fine: shopPart(c.x, c.z), stock, hung, pools, trees: own_, posts, ground }); if (made.lot) { lots.push(made.lot); continue; } rooms.push(...made.rooms); ramps.push(...made.ramps); }
   const grove = own_.length ? new Float32Array([...trees, ...own_]) : trees;
   furnishKit(kit, lines, free, ground, look);
   furnish(details, detailAt, lines, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props, posts });
@@ -3198,7 +3201,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   return {
     chunks: chunks.map(packed),
     details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
-    ...(clubs.length && { ledges: clubLedges(clubs), rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
+    ...(clubs.length && { lots, ledges: clubLedges(clubs), rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
     ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw, tops }) => [x, z, ux, uz, hl, hw, ...(tops || [])]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
     ground: flat.pack(),

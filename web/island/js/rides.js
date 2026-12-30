@@ -565,12 +565,12 @@ export class Rides {
 
   draw(renderer, frame) {
     const gl = renderer.gl, { eye, planes } = frame, groups = new Map(), under = [];
-    const seen = this.list.filter(v => !planes || planes.every(p => p[0] * v.x + p[1] * (v.y + 0.7) + p[2] * v.z + p[3] > -3 * Math.hypot(p[0], p[1], p[2])));
+    const seen = this.list.filter(v => !planes || planes.every(p => p[0] * v.x + p[1] * (v.y + 0.7) + p[2] * v.z + p[3] > -(Math.hypot(...MODELS[v.name].half || [0.9]) + 0.8) * Math.hypot(p[0], p[1], p[2])));       // no farther out of the picture than it is long: what is not seen takes no one's place
     for (const v of seen) v.d = Math.hypot(v.x - eye[0], v.y + 0.6 - eye[1], v.z - eye[2]);
     seen.sort((a, b) => a.d - b.d);
-    const [fine, plain, most] = this.phone ? [8, 26, 3] : [13, 42, 6];
+    const [fine, plain, most, many] = this.phone ? [8, 26, 3, 14] : [13, 42, 6, 28];       // `many`: a row of forty scooters is not drawn whole to its end
     seen.forEach((v, i) => {
-      const q = v.d < fine && i < most ? 0 : v.d < plain ? 1 : 2, hurt = !!v.hurt && hurtOf(v.hurt) > 0, key = v.name + q + (hurt ? '!' : '');
+      const q = v.d < fine && i < most ? 0 : v.d < plain && i < many ? 1 : 2, hurt = !!v.hurt && hurtOf(v.hurt) > 0, key = v.name + q + (hurt ? '!' : '');
       if (!groups.has(key)) groups.set(key, { name: v.name, q, hurt, data: [], n: 0 });
       const g = groups.get(key);
       g.n++;

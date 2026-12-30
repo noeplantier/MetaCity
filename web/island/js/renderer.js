@@ -1697,6 +1697,15 @@ void main() {
     albedo *= 1.0 - 0.10 * max(band(p.x / 2.2, 0.0, 0.07, wp.x / 2.2), band(p.y / 2.2, 0.0, 0.07, wp.y / 2.2));
   } else if (kind == 20) {                          // the bars of a zebra crossing
     albedo = vec3(0.90, 0.89, 0.85) * (0.9 + 0.12 * noise(p * 2.0));
+  } else if (kind == 22) {                          // the asphalt of a car park: paler where cars turn, a drop of oil in many a bay
+    albedo = vec3(0.315, 0.31, 0.305) * (0.93 + 0.09 * fine + 0.16 * (noise(p * 0.09) - 0.5));
+    albedo *= 1.0 - 0.34 * smoothstep(0.70, 0.80, noise(p * 0.62 + 17.0)) * (1.0 - far);
+    albedo = mix(albedo, albedo * 1.16, smoothstep(0.55, 0.75, noise(p * 0.21 + 5.0)));
+  } else if (kind == 23) {                          // packed earth and small stones, darker where wheels turn
+    albedo = mix(vec3(0.60, 0.50, 0.37), vec3(0.50, 0.41, 0.30), smoothstep(0.35, 0.7, noise(p * 0.16) * 0.7 + noise(p * 0.7) * 0.3)) * (0.90 + 0.18 * fine);
+    float stone_ = noise(p * 13.0) * 0.65 + noise(p * 29.0 + 3.0) * 0.35;
+    albedo = mix(albedo, vec3(0.66, 0.62, 0.55) * (0.84 + 0.3 * noise(p * 4.0)), smoothstep(0.60, 0.72, stone_) * 0.38 * (1.0 - clamp(wp.x * 12.0, 0.0, 1.0)));
+    albedo *= 1.0 - 0.10 * (1.0 - smoothstep(0.24, 0.34, stone_)) * (1.0 - clamp(wp.x * 12.0, 0.0, 1.0));
   } else if (kind == 21) {                          // timber piers
     albedo = vec3(0.55, 0.44, 0.31) * (1.0 - 0.3 * band(p.x / 0.4, 0.0, 0.12, wp.x / 0.4)) * (0.9 + 0.2 * fine);
   } else {                                           // carriageway: 11 service .. 17 motorway
@@ -1863,8 +1872,8 @@ void main() {
       albedo *= mix(vec3(0.94, 0.95, 1.0), vec3(0.82, 0.72, 0.84), green);
       albedo = mix(albedo, vec3(dot(albedo, vec3(0.35, 0.55, 0.10))) * vec3(1.0, 1.02, 0.72), green * 0.3);        // a lawn by the sea is never that green
       if (out_ < -19.0 && info.b > 0.24) albedo = mix(albedo, vec3(0.27, 0.22, 0.15) * (0.8 + 0.4 * noise(p * 2.0)), smoothstep(0.24, 0.42, info.b) * 0.9 * (1.0 - smoothstep(-0.25, 0.1, max(kerb_, trail))));
-      if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, max(kerb_, kind == 10 || kind == 18 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
-      if (!road && kind != 10 && kind != 18 && worn > 0.0) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
+      if (!road) albedo = mix(albedo, dust, smoothstep(-0.9, 0.0, kind >= 22 ? -4.0 : max(kerb_, kind == 10 || kind == 18 ? -4.0 : trail)));       // earth worn bare beside a street, the same on both sides of its edge
+      if (!road && kind != 10 && kind != 18 && kind < 22 && worn > 0.0) albedo = mix(albedo, mix(vec3(0.47, 0.39, 0.285), vec3(0.39, 0.32, 0.23), noise(p * 0.9)) * (0.84 + 0.3 * noise(p * 5.3)), worn * 0.9);       // before a gate or a stall (disorder.js)
       if (kind == 10) albedo = mix(dust, mix(albedo * 0.86, vec3(0.63, 0.57, 0.475) * uSand * (0.84 + 0.32 * noise(p * 1.4)), black * sandy), smoothstep(0.0, 0.35, trail));
       if (road) albedo = mix(dust, albedo, smoothstep(0.0, 0.5, kerb_));
     }
@@ -3276,6 +3285,7 @@ export class Renderer {
     scene.lamps = [];
     for (let i = 0; i < posts.length; i += 7) scene.lamps.push([posts[i], posts[i + 1] + 4.6 * posts[i + 3], posts[i + 2], 16]);
     for (const { at, base, lamps } of district.rooms || []) scene.lamps.push([at[0], base + at[6] - 0.6, at[1], 7], ...(lamps || []).map(([x, z, y]) => [x, base + y, z, 4.5]));       // an open shop of the story lights the street before it
+    for (const { lamps } of district.lots || []) scene.lamps.push(...lamps);          // the masts of a car park
     scene.traffic = null;
     this.drawPlan(district);
     this.castShadows(scene.bounds);

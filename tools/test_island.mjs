@@ -119,7 +119,7 @@ test('files.json has the print of every file as it is now, and index.html the mo
   for (const name of ['data/Canggu.bin', 'data/Canggu.json']) assert.ok(later.includes(name), name);
   assert.ok(![...list, ...later].some(name => ['sw.js', 'files.json'].includes(name)), 'neither the list nor who reads it is kept');
   const modules = [...read('index.html').matchAll(/modulepreload" href="js\/([\w-]+\.js)"/g)].map(m => m[1]);
-  assert.ok(modules.length > 100 && modules.includes('story.js') && new Set(modules).size === modules.length && !modules.includes('main.js'));
+  assert.ok(modules.length > 100 && modules.includes('story.js') && new Set(modules).size === modules.length && modules[0] === 'main.js');
 });
 
 test('every model is on the offline list', () => {
@@ -4096,14 +4096,16 @@ test('a pecalang walks up when one pulls in, and is talked down to five by the r
   for (const [more, comes] of [[{ type: 'bike' }, false], [{ type: 'kayak' }, false], [{ down: true }, false], [{ x: 40 }, false], [{ type: 'car' }, true]]) { q = place(0.99, more); q.pull(); assert.equal(!!q.P.now, comes, JSON.stringify(more)); } q = place(); q.st.cash = 500; q.pull(); q.step(5); q.P.begin(); q.says('Here you are: Rp 10.000'); assert.equal(q.st.short, 10000); assert.ok(q.P.now);
 });
 
-test('a file of which nothing comes is asked for again, one that comes slowly is left alone, and no network is said at once', async () => {
+test('a file of which nothing comes is asked for again, one refused is too, one that comes slowly is left alone', async () => {
   const { surely } = await import('../web/island/js/steady.js'), quick = [40, 60, 80]; let asked = 0;
   const silent = (url, { signal }) => new Promise((_, no) => { asked++; signal.addEventListener('abort', () => no(signal.reason)); });
   const dribble = n => new Response(new ReadableStream({ async start(c) { for (let i = 0; i < n; i++) { await new Promise(r => setTimeout(r, 25)); c.enqueue(new Uint8Array([i])); } c.close(); } }), { headers: { 'content-type': 'text/x' } });
   const late = await surely('a', { patience: quick, get: (u, i) => (asked < 1 ? silent(u, i) : (asked++, Promise.resolve(dribble(2)))) }); assert.equal(asked, 2); assert.deepEqual([...new Uint8Array(await late.arrayBuffer())], [0, 1]); assert.equal(late.headers.get('content-type'), 'text/x');
   asked = 0; const slow = await surely('b', { patience: quick, get: async () => { asked++; return dribble(6); } }); assert.equal(asked, 1); assert.equal((await slow.arrayBuffer()).byteLength, 6);
   asked = 0; await assert.rejects(surely('c', { patience: quick, get: silent }), /nothing came of c/); assert.equal(asked, 3);
-  asked = 0; await assert.rejects(surely('d', { patience: quick, get: async () => { asked++; throw new TypeError('no network'); } }), /no network/); assert.equal(asked, 1);
+  asked = 0; await assert.rejects(surely('d', { patience: quick, pauses: [5, 5], get: async () => { asked++; throw new TypeError('no network'); } }), /no network/); assert.equal(asked, 3);
+  asked = 0; const back = await surely('e', { patience: quick, pauses: [5, 5], get: async () => { asked++; if (asked === 1) throw new TypeError('dropped'); if (asked === 2) return new Response('', { status: 503 }); return dribble(2); } }); assert.equal(asked, 3); assert.equal((await back.arrayBuffer()).byteLength, 2, 'dropped, refused, then there');
+  asked = 0; assert.equal((await surely('f', { patience: quick, pauses: [5, 5], get: async () => { asked++; return new Response('', { status: 404 }); } })).status, 404); assert.equal(asked, 1, 'what is not there is not asked for again');
   assert.equal((await surely('e', { patience: quick, get: async () => new Response('x', { status: 404 }) })).status, 404);
 });
 
@@ -4184,4 +4186,67 @@ test('the great places are on the map from anywhere on the island, and one arriv
   const marks = marksOf(story).filter(m => m.id.startsWith('club_')); assert.equal(marks.length, all.clubs.length); assert.equal(new Set(marks.map(m => m.id)).size, marks.length, 'each once'); assert.ok(marks.every(m => m.title && m.sub && m.text && /am|pm/.test(m.hours))); assert.ok(marks.filter(m => m.far).length === all.clubs.length - 1);
   assert.equal(openAt('4 pm – 2 am'), '4 pm – 2 am'); assert.equal(openAt([8, 22]), 'from 8:00 to 22:00');
   for (const c of clubs) { const d = doorstep(c), [fx, fz] = [Math.sin(d.yaw), -Math.cos(d.yaw)], to = [c.x - d.x, c.z - d.z], far = Math.hypot(...to), [u, w] = c.door; assert.ok(!c.floors.some(({ at: [a, b, l, h] }) => Math.abs(u - a) < l / 2 && Math.abs(w - b) < h / 2) && far < Math.hypot(...c.half) + 8 && (to[0] * fx + to[1] * fz) / far > 0.3, `${c.id}: before the door, looking in`); }
+});
+
+// ------------------------------------------------------------------------------------------------ the car parks
+
+const LOTS = JSON.parse(read('data/parkings.json')), BAYS = { m: [2.0, 0.72], c: [5.0, 2.4], b: [6.4, 3.0] };
+/// Do two rectangles { u, w, l, d, deg } (l along deg) lie over each other by more than `skin`?
+const overlaps = (a, b, skin = 0.06) => { const axes = r => { const t = r.deg * Math.PI / 180; return [[Math.sin(t), Math.cos(t)], [Math.cos(t), -Math.sin(t)]]; }, A = axes(a), B = axes(b), on = (r, R, n) => Math.abs(R[0][0] * n[0] + R[0][1] * n[1]) * r.l / 2 + Math.abs(R[1][0] * n[0] + R[1][1] * n[1]) * r.d / 2; return [...A, ...B].every(n => Math.abs((a.u - b.u) * n[0] + (a.w - b.w) * n[1]) < on(a, A, n) + on(b, B, n) - skin); };
+const baysOf = c => c.bays.flatMap(([kind, u0, w0, u1, w1, n, deg]) => Array.from({ length: n }, (_, i) => { const t = n > 1 ? i / (n - 1) : 0.5; return { kind, u: u0 + (u1 - u0) * t, w: w0 + (w1 - w0) * t, l: BAYS[kind][0], d: BAYS[kind][1], deg }; }));
+
+test('the car parks: their plans hold together, under signs of our own', async () => {
+  await import('../web/island/js/streetware.js'); const [{ STOCK, STOCK_SEEN, INDOORS }, { FACES, SHEETS, CARDS }, { cleared }, { PLACE_KINDS }, { PARKWARE }] = await Promise.all(['stock', 'signart', 'economy', 'cities', 'parkware'].map(n => import(`../web/island/js/${n}.js`)));
+  const clearances = JSON.parse(read('data/clearances.json')), signs = read('js/signart.js') + read('data/parkings.json'), art = { f: Object.keys(FACES), s: SHEETS, c: CARDS }, { lots } = LOTS;
+  assert.equal(lots.map(c => c.id).join(), 'lot_kelapa,lot_tebing,lot_fajar,lot_aman,lot_senja'); for (const [k, c] of Object.entries(clearances)) if (/park/.test(k)) assert.ok(!cleared(clearances, k) && !signs.includes(c.mark) && lots.some(l => l.after === k && l.name === c.fallback), `${k}: the real name waits for its people's word`);
+  for (const c of lots) {
+    const [hu, hw] = c.half, bays = baysOf(c), on = (u, w, m = 0) => Math.abs(u) <= hu + m && Math.abs(w) <= hw + m;
+    assert.ok(c.lot && PLACE_KINDS.includes(c.kind) && FACES[c.id]?.[1] === c.name && c.text && c.hours && c.rate.scooter < c.rate.car && c.rate.car < c.rate.minibus, c.id); assert.ok(c.boards.some(b => b[0] === 'f:' + c.id) && c.boards.some(b => b[0].startsWith('s:tarif')), `${c.id}: its sign and its prices hang there`);
+    // the prices painted are the prices asked
+    const board = c.boards.find(b => b[0].startsWith('s:tarif'))[0].slice(2), list = read('js/signart.js').match(new RegExp(`\\b${board}: \\[.*?\\], null\\]`))[0]; for (const [k, v] of Object.entries(c.rate)) assert.ok(list.toLowerCase().includes(`${k} ${String(v).replace(/(\d)(?=(\d{3})+$)/g, '$1.')}`), `${c.id}: ${k} ${v} is not what ${board} says`);
+    for (const b of bays) { const t = b.deg * Math.PI / 180, eu = Math.abs(Math.sin(t)) * b.l / 2 + Math.abs(Math.cos(t)) * b.d / 2, ew = Math.abs(Math.cos(t)) * b.l / 2 + Math.abs(Math.sin(t)) * b.d / 2; assert.ok(Math.abs(b.u) + eu <= hu + 0.05 && Math.abs(b.w) + ew <= hw + 0.05, `${c.id}: a bay leaves the ground at ${b.u.toFixed(1)}, ${b.w.toFixed(1)}`); }
+    bays.forEach((a, i) => bays.slice(i + 1).forEach(b => assert.ok(!overlaps(a, b), `${c.id}: two bays share the ground at ${a.u.toFixed(1)}, ${a.w.toFixed(1)}`)));
+    const solids = [...c.posts.map(([u, w, , , r]) => [u, w, r * 2, 'post']), ...c.things.filter(t => !INDOORS.includes(t[0])).map(([n, u, w]) => [u, w, 0.3, n]), ...(c.palms || []).map(([u, w]) => [u, w, 0.5, 'palm'])];
+    for (const [u, w, s, what] of solids) assert.ok(!bays.some(b => overlaps(b, { u, w, l: s, d: s, deg: 0 })), `${c.id}: ${what} stands in a bay at ${u}, ${w}`);
+    for (const [name, u, w] of [...c.things, ...c.rows]) { assert.ok(STOCK[name] && STOCK_SEEN[name], `${c.id}: no such thing: ${name}`); assert.ok(on(u, w), `${c.id}: ${name} at ${u}, ${w}`); }
+    for (const [name] of c.boards) { const [kind, id] = name.split(':'); assert.ok(art[kind]?.includes(id), `${c.id}: no such board: ${name}`); }
+    for (const [way, u, w, deg, long] of c.gates) { const e = deg ? -1 : 1, lane = { u: u + e * long / 2, w, l: 5, d: long - 0.7, deg: 0 }; assert.ok(way === 'in' || way === 'out'); assert.ok(!bays.some(b => overlaps(b, lane)) && !solids.some(([a, b, s, n]) => n !== 'palang' && overlaps({ u: a, w: b, l: s, d: s, deg: 0 }, lane)), `${c.id}: the way ${way} is not clear`); assert.ok(c.things.some(([n, a, b]) => n === 'palang' && Math.hypot(a - u, b - w) < 0.4), `${c.id}: an arm without its box`); }
+    assert.ok(c.gates.length === 0 || c.gates.length === 2 && c.gates.some(g => g[0] === 'out')); assert.equal(c.minders.length, 1); assert.ok(c.drives.length, c.id);
+  }
+  for (const [name, make] of Object.entries(PARKWARE)) { const o = []; make(o); assert.ok(o.length % 7 === 0 && o.length / 7 < 9000 && o.every(Number.isFinite), `${name}: ${o.length / 7} corners`); }
+});
+
+test('the bays fill up: by the hour, one in five always free, and the list of the parked keeps its order', async () => {
+  const { fillLots, fullness, within } = await import('../web/island/js/lots.js'), kinds = ['car', 'suv', 'van', 'taxi', 'decker', 'bus', 'scooter', 'person'];
+  assert.ok(fullness([10, 20], 14) > fullness([10, 20], 21) && fullness([10, 20], 21) > fullness([10, 20], 3)); assert.ok(fullness([17, 2], 23) === fullness([17, 2], 1) && fullness([17, 2], 1) > 0.8 && fullness([17, 2], 9) < 0.5);
+  const bays = []; for (let i = 0; i < 20; i++) bays.push(i * 0.8, 0, 0, 1, 0); for (let i = 0; i < 10; i++) bays.push(i * 2.6, 10, 0, 1, 1);
+  const lot = full => ({ id: 'a', full, bays, ring: [[-2, -2], [30, -2], [30, 14], [-2, 14]] }), path = {}, items = () => [...Array.from({ length: 6 }, (_, i) => ({ kind: 0, path, spot: { x: 200 + i * 50, z: 0, dx: 1, dz: 0 } })), { kind: 0, path, gone: true }, { kind: 1, path, gone: true }, { kind: 0, path, cruise: 5 }, { kind: 6, path, spot: { x: 1, z: 1, dx: 1, dz: 0 } }, { kind: 7 }];
+  const all = items(), before = all.slice(), l = lot(0.82), done = fillLots([l], all, kinds, () => 3, [9, 9, 9, 1, 0, 1, 0.5]); assert.deepEqual(all, before); assert.ok(all.every((v, i) => v === before[i]), 'the same, in the same order');
+  assert.ok(done.scooters > 8 && done.scooters <= 16 && done.row.length === (done.scooters + 1) * 7 && done.row[8] === 3, `${done.scooters} scooters`); assert.ok(done.cars >= 4 && done.cars <= 8, `${done.cars} cars`); assert.equal(l.taken.length, done.scooters + done.cars);
+  assert.ok(!all[6].gone && !all[7].gone && within(l.ring, all[6].spot.x, all[6].spot.z), 'those the streets had no room for come first'); assert.ok(!all[8].spot && all[9].spot.x === 1, 'nobody who drives by, and no scooter of the street'); const moved = all.slice(0, 6).map(v => v.spot.x < 40); assert.ok(!moved[0] || moved.every(Boolean), 'the farthest go before the nearest');
+  const again = lot(0.82); fillLots([again], items(), kinds, () => 3, []); assert.deepEqual(again.taken, l.taken); const night = lot(0.16); assert.ok(fillLots([night], items(), kinds, () => 3, []).row.length / 7 < done.scooters / 2);
+});
+
+test('the barrier: a ticket on the way in, the price of the sign on the way out, and never shut for good', async () => {
+  const { Lots, RATES } = await import('../web/island/js/lots.js'), gate = (way, z) => ({ way, x: 0, z, y: 0, ux: 1, uz: 0, long: 4 }), lot = { id: 'a', name: 'Aman Parkir', rate: RATES, gates: [gate('in', 0), gate('out', 40)], ring: [[-10, -10], [10, -10], [10, 50], [-10, 50]], bays: [] };
+  const m = { type: 'scooter', x: 2, z: -20 }, paid = [], eco = { s: { clock: 1000 }, rich: true, pay(sum) { if (!this.rich) return false; paid.push(sum); return true; } }, park = { s: { owed: 0 } }, said = [], story = { now: 0, w: { lots: [lot] }, drive: { riding: { m } }, bazaar: { eco, after() {} }, toast: x => said.push(x), save() {}, city: { parking: park } };
+  const L = new Lots(story), run = s => { for (let t = 0; t < s; t += 0.05) { story.now += 50; L.step(0.05); } }, [i, o] = lot.gates;
+  run(1); assert.ok(L.arm(i).up === 0 && L.boxes(2, 0).length === 1, 'down while nobody comes'); const { weigh, MASS } = await import('../web/island/js/impact.js'), arm = L.boxes(2, 0)[0].b.m; assert.ok(weigh('two', 7, MASS.scooter, arm).level < 2 && weigh('two', 16, MASS.scooter, arm).level > 1, 'one is held by it, and thrown only at the speed of a road'); m.z = -5; run(1.4); assert.ok(L.arm(i).up > 1.2 && L.boxes(2, 0).length === 0 && L.ticket.lot === 'a' && /2.000/.test(said[0])); m.z = 9; run(2); assert.ok(L.arm(i).up < 0.05, 'and down again behind one');
+  assert.equal(L.at(0, 20), lot); assert.equal(L.at(30, 20), null); eco.s.clock += 30; m.z = 36; run(1); assert.ok(!paid.length && L.arm(o).up > 0.8 && L.ticket === null, 'the first minute is free');
+  m.z = 60; run(2); L.ticket = { lot: 'a', since: 0, rate: RATES }; m.type = 'car'; m.z = 36; run(1); assert.deepEqual(paid, [5000]); assert.ok(L.arm(o).up > 0.8); m.z = 60; run(2); eco.rich = false; L.ticket = { lot: 'a', since: 0, rate: RATES }; m.z = 36; run(5); assert.ok(L.arm(o).up === 0 && L.boxes(2, 40).length === 1, 'no money: it stays down'); run(4); assert.ok(L.arm(o).up > 0.8 && park.s.owed === 1 && L.voice(), 'then somebody lifts it, and remembers');
+  m.type = 'kayak'; m.z = 60; run(3); m.z = 36; run(2); assert.equal(L.arm(o).up, 0); assert.equal(L.props([0, 0, 0]).length, 2); assert.equal(L.props([900, 0, 0]).length, 0); story.drive.riding = null; run(1); L.reset(); assert.ok(!L.ticket && !L.voice());
+});
+
+test('the car parks on their ground: nothing built on them, everything on the slope, under two megabytes each', async () => {
+  const { land, build } = await theIsland(), [{ settled, among, plan }, { countryside }, { reserved }, { finish, heightOf }, { within }] = await Promise.all(['clubs', 'countryside', 'disorder', 'making', 'lots'].map(n => import(`../web/island/js/${n}.js`))), weigh = g => [...g.chunks, ...g.details, ...g.kerbs].reduce((s, c) => s + c.vertices.byteLength + c.indices.byteLength, 0) + g.ground.parts.reduce((s, c) => s + (c.vertices?.byteLength || 0) + (c.indices?.byteLength || 0), 0);
+  for (const id of ['lot_tebing', 'lot_kelapa']) {
+    const c = LOTS.lots.find(l => l.id === id), u = land.at(...c.at), frame = land.frame(u, c.at[0]), clubs = settled({ clubs: [], lots: [{ ...c, full: 0.8 }] }, land, frame), here = clubs[0], make = async list => { const g = await land.ground(u, frame); g.clubs = list; return [g, build(null, 'denpasar', [], null, true, g)]; };
+    assert.ok(Math.hypot(here.x, here.z) < 1.5 && here.clear.length > 2); { const [hu, hw] = c.half, kept = reserved({ scene: { lots: here.clear } }); for (let a = -1; a <= 1; a += 0.1) for (let b = -1; b <= 1; b += 0.1) assert.ok(kept.some(([x, z, r]) => Math.hypot(a * hu - x, b * hw - z) < r), `${id}: the street may park at ${(a * hu).toFixed(1)}, ${(b * hw).toFixed(1)}`); } const [, bare] = await make([]), [ground, raw] = await make(among(clubs, { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, 60)), more = weigh(raw) - weigh(bare); assert.ok(more > 2e4 && more < 2 * 1024 * 1024, `${id}: ${more} bytes`); assert.equal(raw.lots.length, 1);
+    const [lot] = raw.lots, { at } = plan(here), p = raw.pick; for (let i = 0; i + 1 < p.starts.length; i++) for (let k = p.starts[i]; k < p.starts[i + 1]; k++) assert.ok(!within(lot.ring, p.coords[k * 2], p.coords[k * 2 + 1]), `${id}: a house in the car park`);
+    const town = countryside(land, ground, raw, clubs), geo = finish(raw, { area: town.area, rules: town.streets.disorder, living: town.streets.living, keep: reserved(town), beach: town.beach, rows: town.scene.rows, lines: town.scene.lines, plan: town.plan, coast: town.coast, traffic: { city: 'denpasar', district: null, pois: [], density: 1, area: town.area } }), high = heightOf(geo);
+    assert.equal(lot.bays.length / 5, baysOf(c).length); const [bx, bz] = at(baysOf(c)[0].u, baysOf(c)[0].w); assert.ok(Math.hypot(lot.bays[0] - bx, lot.bays[1] - bz) < 1e-6); const row = geo.props.scooter, inside = []; for (let i = 0; i < row.length; i += 7) if (within(lot.ring, row[i], row[i + 2])) inside.push(i);
+    assert.equal(inside.length, lot.taken.filter(i => lot.bays[i * 5 + 4] === 0).length, `${id}: the scooters in it are those of its bays`); for (const i of inside) assert.ok(Math.abs(row[i + 1] - high(row[i], row[i + 2])) < 0.02);
+    const all = ['loket', 'tiket', 'palang', 'ganjal', 'lampu_parkir'].map(n => [n, geo.wares[n]]); for (const [n, l] of all) { assert.ok(l?.length >= 7, `${id}: no ${n}`); for (let i = 0; i < l.length; i += 7) assert.ok(Math.abs(l[i + 1] - high(l[i], l[i + 2])) < 0.12, `${id}: ${n} hangs ${(l[i + 1] - high(l[i], l[i + 2])).toFixed(2)} m off the ground`); }
+    for (const g of lot.gates) assert.ok(Math.abs(g.y - high(g.x, g.z)) < 0.12); assert.ok(raw.street === undefined || geo.street.posts.some(q => q.lot === id));
+  }
 });

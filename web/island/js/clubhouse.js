@@ -48,12 +48,12 @@ function clubGround(district, clubs) {
   district.buildings.forEach((b, i) => { b.index = i; });
 }
 
-/// Builds the club `c`. `kit`: { mesh, fine (drawn close by only), stock, hung, pools, trees, posts, ground }. Answers { rooms, ramps }.
-function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground }) {
+/// Builds the club `c`. `kit`: { mesh, fine (drawn close by only), stock, hung, pools, trees, posts, ground }. `from`: its height, when it has no floor. Answers { rooms, ramps }.
+function clubHouse(c, { mesh, fine, stock, hung, pools, trees, posts, ground, from = -Infinity }) {
   const { at, look } = c.place, { x, z } = c, rnd = random(Math.round(Math.abs(x) * 7 + Math.abs(z) * 13) + 5), of = list => list[Math.floor(rnd() * list.length)];
   const land = (u, w) => (ground ? ground(...at(u, w)) : 0), rooms = [], ramps = [];
   // it stands clear of the ground wherever it has a floor
-  let base = -Infinity;
+  let base = from;
   for (const f of c.floors) { const [u, w, l, d] = f.at; for (let i = -1; i <= 1; i += 0.25) for (let j = -1; j <= 1; j += 0.25) base = Math.max(base, land(u + i * l / 2, w + j * d / 2) + 0.05 - f.y); }
   c.base = base; mesh.base = fine.base = base; mesh.tint = fine.tint = null;
   const far = local(mesh, x, z, c.place.ux, c.place.uz), near = local(fine, x, z, c.place.ux, c.place.uz);
