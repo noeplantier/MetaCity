@@ -57,6 +57,7 @@ export const GOODS = {
   jagung: { name: 'Grilled corn', base: 15000, kind: 'food', hold: 'hold_fruit' },
   keripik: { name: 'Banana keripik', base: 12000, kind: 'food' },
   lilin: { name: 'Surf wax', base: 25000, kind: 'thing' },
+  boneka: { name: 'Soft toy', base: 30000, kind: 'thing', keeps: 'It sits in your bag and looks out. Give it to somebody.' },
   kacamata: { name: 'Sunglasses', base: 60000, kind: 'wear', wears: 'glasses' },
   tabir: { name: 'Sunscreen', base: 45000, kind: 'cream' },
   // alcohol: points added to the level of js/drunk.js. doubt: nobody knows what is in the bottle
@@ -437,7 +438,7 @@ export class Bazaar {
     if (n) {
       this.eco.put(id, -1); s.handover?.begin(n, { gives: 'hold_bag' });
       if (!this.deed('share', n.id, `${g.name} for ${n.name}`)) s.toast(`${g.name} for ${n.name}. Terima kasih!`, 2600);
-    } else if (g.kind === 'thing') { s.toast('Keep it for someone who surfs.', 2600); return; } else { this.taste(id); return; }
+    } else if (g.kind === 'thing') { s.toast(g.keeps || 'Keep it for someone who surfs.', 2600); return; } else { this.taste(id); return; }
     this.after();
   }
 

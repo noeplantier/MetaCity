@@ -189,6 +189,10 @@ export function drawAnimal(ctx, a, x, y, u, dir, moving) {
 
 const NOTES = [293.7, 329.6, 392, 440, 523.3, 587.3];                 // a slendro-like scale
 
+/// The browser's sound, opened ahead of the first touch: it stays silent until then, and to open it may hold everything up for a second or three.
+let opened = null;
+export function tuneIn() { const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (opened || !AC) return opened; try { opened = new AC(); } catch { opened = null; } return opened; }
+
 export class Soundscape {
   constructor(layers) {
     this.layers = layers || [];
@@ -200,9 +204,8 @@ export class Soundscape {
   /// Browsers only let sound begin after a touch or a key: this is called from the first one.
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
+    if (!tuneIn()) return;
+    this.ctx = opened; if (this.ctx.state === 'suspended') this.ctx.resume();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.55;
     this.master.connect(this.ctx.destination);

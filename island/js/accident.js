@@ -59,7 +59,7 @@ export class Accident {
   folk(x, z, r) {
     const st = this.story, out = [], put = p => { if (p && Math.abs(p.x - x) < r && Math.abs(p.z - z) < r) out.push(p); };
     if (!st.drive?.riding && !st.city?.aboard) out.push({ x: st.s.x, z: st.s.z, you: true });
-    st.crowd.forEach(put); for (const w of st.stage?.walkers || []) put(w.at); for (const p of st.city?.moments?.parts || []) if (!p.flies) put(p.at);
+    st.crowd.forEach(put); for (const w of st.stage?.walkers || []) put(w.at); for (const p of [...(st.city?.moments?.parts || []), ...(st.city?.nights?.people() || [])]) if (!p.flies) put(p.at);
     return out;
   }
 

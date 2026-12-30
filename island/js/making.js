@@ -10,7 +10,7 @@ import { keepers } from './streetlife.js';
 import { Coast, Inland } from './coast.js';
 import { reachOf } from './roam.js';
 import { sown } from './field.js';
-import { steady } from './steady.js';
+import { leisure, steady } from './steady.js';
 import { fillLots } from './lots.js';
 
 export const WET = 0.05;              // metres: where boats float, a hand above the ground
@@ -158,12 +158,12 @@ function buffers(o, out = new Set()) {
 }
 
 export class Making {
-  constructor() { this.jobs = new Map(); this.count = 0; this.worker = null; this.here = this.start(); }
+  constructor() { this.jobs = new Map(); this.count = 0; this.worker = null; this.asked = 0; this.rests = leisure(() => { if (!this.worker || this.jobs.size || this.asked) return; this.worker.terminate(); this.worker = null; this.here = null; }); this.here = this.start(); }
 
   /// True once it is at work; false when it cannot be had, and everything is done on the spot.
   async start() {
     try { this.worker = await steady(() => new Worker(import.meta.url, { type: 'module' }), { patience: [12000, 25000] }); } catch { return false; }
-    this.worker.onmessage = ({ data }) => { const job = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) job?.reject(new Error(data.error)); else job?.resolve(data.out); };
+    this.worker.onmessage = ({ data }) => { const job = this.jobs.get(data.id); this.jobs.delete(data.id); if (data.error) job?.reject(new Error(data.error)); else job?.resolve(data.out); this.rests(); };
     this.worker.onerror = event => { console.warn('making', event.message, event.filename, event.lineno); event.preventDefault?.(); const lost = [...this.jobs.values()]; this.worker = null; this.jobs.clear(); for (const job of lost) job.reject(new Error('the worker went away')); };
     return true;
   }
@@ -173,7 +173,7 @@ export class Making {
   }
 
   /// `geo` finished. It is given away: use what comes back.
-  async finish(geo, what, round = null) { await this.here; return this.worker ? revived(await this.ask({ geo, what, round })) : finish(geo, what, round); }
+  async finish(geo, what, round = null) { this.asked++; try { await (this.here ||= this.start()); return this.worker ? revived(await this.ask({ geo, what, round })) : finish(geo, what, round); } finally { this.asked--; } }
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
