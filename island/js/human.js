@@ -9,6 +9,7 @@ import { mold } from './mold.js';
 import { jointed } from './fingers.js';
 import { physique } from './physique.js';
 import { surely } from './steady.js';
+import { crease, ownSeed } from './drapery.js';
 
 const BASE = new URL('../assets/human/', import.meta.url);
 let shared = null;
@@ -270,13 +271,15 @@ export function dressHuman(h, d, { FLAT }) {
       for (let j = 0; j < 3; j++) S[i * 3 + j] += D[i * 3 + j] * more;
     }
     loosen(S, g, i => on[i] || near[i].some(q => on[q]));
+    const top = g === garments[0] && !!wear.top, worn_ = []; for (let i = 0; i < ns; i++) if (on[i]) worn_.push(i);
+    crease(S, normals(S, index), worn_, { seed: ownSeed(d.look?.who), part: i => (top ? ARMS.has(bone[i]) ? 'sleeve' : 'trunk' : 'leg'), inside: i => F[i], tucked: top && !!(wear.wraps || []).length, low: top ? wear.top.sleeve || 1.19 : wear.pants?.y0 || 0, loose: top ? (wear.top.fitted ? 0.45 : wear.top.armless ? 0.6 : wear.top.rib ? 0.8 : 1) : wear.pants?.denim ? 0.7 : 1 });
     const H = S.slice();                            // the corners just past an edge, brought back onto it
     for (let i = 0; i < ns; i++) if (!on[i]) {
       let c = 0, x = 0, y = 0, z = 0;
       for (const q of near[i]) if (on[q]) { const t = clamp(F[q] / (F[q] - F[i]), 0, 1); c++; x += S[q * 3] + (S[i * 3] - S[q * 3]) * t; y += S[q * 3 + 1] + (S[i * 3 + 1] - S[q * 3 + 1]) * t; z += S[q * 3 + 2] + (S[i * 3 + 2] - S[q * 3 + 2]) * t; }
       if (c) { H[i * 3] = x / c; H[i * 3 + 1] = y / c; H[i * 3 + 2] = z / c; }
     }
-    return { g, on, deep, flat, M, S: H, light: hollows(H, M, near, ns, 22), at: new Int32Array(ns).fill(-1) };
+    return { g, on, deep, flat, M, S: H, light: hollows(H, normals(H, index), near, ns, 22), at: new Int32Array(ns).fill(-1) };
   });
   const skinAt = new Int32Array(n).fill(-1), lashColour = d.skin.map(c => c * (d.look?.body === 'woman' ? 0.14 : 0.3));
   const skinV = i => skinAt[i] >= 0 ? skinAt[i] : (skinAt[i] = put(i, colour[i] || lashColour, i < ns ? d.skinMat : FLAT, i < ns && worn.some(w => w.on[i]) ? -0.007 : 0));   // drawn in a little under cloth
@@ -289,7 +292,7 @@ export function dressHuman(h, d, { FLAT }) {
     if (w.at[i] >= 0) return w.at[i];
     const { S, g } = w, tuck = w !== worn[0] && worn[0].on[i] ? -0.008 : 0, c = g.denim ? washed(g.colour, i) : g.colour;       // and the waist of trousers under the shirt
     out.push(S[i * 3] + N[i * 3] * tuck, S[i * 3 + 1], S[i * 3 + 2] + N[i * 3 + 2] * tuck, 0, 0, 0, c[0], c[1], c[2], g.mat, bone[i], weight[i] ? other[i] : 0, weight[i] / 255);   // its normals come from its own triangles, in Shape.done()
-    uvs.push(1 - (1 - w.light[i]) * (N[i * 3 + 2] < 0 && !ARMS.has(bone[i]) ? 0.25 : 0.5), -1);        // cloth bridges what the skin under it folds into
+    uvs.push(1 - (1 - w.light[i]) * (N[i * 3 + 2] < 0 && !ARMS.has(bone[i]) ? 0.32 : ARMS.has(bone[i]) ? 0.5 : 0.3), -1);        // cloth bridges what the skin under it folds into
     return w.at[i] = out.length / 13 - 1;
   };
   for (let t = 0; t < index.length; t += 3) {

@@ -10,7 +10,7 @@ import { Form, KIND, M } from './ridekit.js';
 import { PILLION, footDown, seated } from './riding.js';
 
 /// What they wear besides their shirt, and their skin: the shader of the vehicles has the same lists (rides.js).
-export const TROUSERS = ['#232b3a', '#1c1c1f', '#6b5c45', '#44536a'], HELMETS = ['#17181b', '#dbd8cf', '#8e1a1c', '#1d3c70'], SKINS = ['#c08f6b', '#b27f5c', '#8f6044', '#d0a184'];
+export const TROUSERS = ['#232b3a', '#1c1c1f', '#6b5c45', '#44536a'], HELMETS = ['#17181b', '#dbd8cf', '#8e1a1c', '#1d3c70'], SKINS = ['#bb9076', '#ac8166', '#8a624b', '#caa38b'];
 const TONES = ['light', 'medium', 'deep', 'fair'];
 const HAIRS = { black: '#17100d', brown: '#4a3020', fair: '#8a6a42' };
 /// body, tone, shirt, trousers, helmet, hair, its colour, and what else is theirs.
