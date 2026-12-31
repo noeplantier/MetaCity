@@ -100,7 +100,7 @@ export function assemble({ city, places, people, scene, quests, streets = {} }) 
   town.experts = people.experts || {};
   town.sayings = people.sayings || {};
 
-  town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], lots: scene.lots || [], sacred: scene.sacred || [], solids: scene.solids || [], levels: scene.levels || [],
+  town.scene = { base: 'assets/', clearings: [...(scene.clearings || []), ...(town.gym ? [town.gym.clearing] : [])], canopies: town.gym ? [town.gym.canopy] : [], lots: scene.lots || [], sacred: scene.sacred || [], solids: scene.solids || [], levels: scene.levels || [], lawns: scene.lawns || [],
     people: (people.extras || []).map(({ who, ...e }, i) => ({ ...e, tone: bodied(`extra${i}-${city.id}`, e.tone) })) };
   town.scene.props = (scene.sets || []).flatMap(set => set.things.flatMap(row => { const [name, x, z, yaw, accent] = row; return name[0] === '@' ? KITS[name.slice(1)](x, z, yaw, accent, town) : [thing(row)]; }));
   town.scene.lines = scene.lines || {}; town.scene.rows = scene.rows || []; town.scene.promenade = scene.promenade || null; town.scene.surf = scene.surf || null;                                                          // set out by tidy.js, once the houses and the streets are known

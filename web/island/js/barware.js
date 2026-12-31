@@ -1,22 +1,22 @@
-// Island Story: a bar built by hand on the black sand of Biaung, after the user's own pictures of put.in: a long white hut
-// open to the sea, a roof beside it, and a garden of odd tables and beach chairs between painted pallets. What was looked at
-// is the arrangement, the shapes and the colours; every thing here is modelled anew, and its paintings are drawn for the game.
-// Nothing is measured on the spot. The bar's own sign and its name on a board (`…_own`) are only shown once its owners have
-// agreed (data/clearances.json); plain ones stand in for them until then.
+// Island Story: what the bars on the sand have standing about, after the user's own pictures of put.in on the black sand of
+// Biaung: low painted tables, beach chairs, stumps, a swing, boards, the corner where they sing. What was looked at is the
+// arrangement, the shapes and the colours; every thing here is modelled anew, and its paintings are drawn for the game. Nothing
+// is measured on the spot. put.in's house itself and what only it has is in putinware.js. Its own sign and its name on a board
+// (`…_own`) are only shown once its owners have agreed (data/clearances.json); plain ones stand in for them until then.
 // All stand on y = 0 and look along their +z.
 
 import { brick, quad, triangle } from './shapes.js';
 import { lump, rod, turned } from './refine.js';
 import { Dye, sheet, word } from './townware.js';
 import { advance, pen, span } from './signs.js';
-import { ACCENT, CLOTH, LIT, OWN, made } from './seaware.js';
+import { ACCENT, LIT, made } from './seaware.js';
 
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t;
 const chance = n => { const v = Math.sin(n * 78.233 + 19.17) * 43758.5453; return v - Math.floor(v); };
 const pick = (list, n) => list[Math.floor(chance(n) * list.length)];
 
 /// What `build` makes, set at `at`, tipped about its x, then turned about y.
-function placed(o, [x, y, z], yaw, tip, build) {
+export function placed(o, [x, y, z], yaw, tip, build) {
   const q = [], c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(tip), b = Math.sin(tip);
   build(q);
   const turn = (px, py, pz) => { const u = py * a - pz * b, v = py * b + pz * a; return [px * c + v * s, u, v * c - px * s]; };
@@ -28,21 +28,21 @@ function placed(o, [x, y, z], yaw, tip, build) {
 
 const depth = (z, x, y) => (typeof z === 'function' ? z(x, y) : z);
 /// A brush stroke through `points`, `wide` across, thinner where it ends.
-function stroke(o, points, wide, part, z = 0) {
+export function stroke(o, points, wide, part, z = 0) {
   const n = points.length, side = i => { const a = points[Math.max(0, i - 1)], b = points[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
   const at = (i, k) => { const [x, y] = points[i], [sx, sy] = side(i), w = wide / 2 * (i === 0 || i === n - 1 ? 0.6 : 1) * k, px = x + sx * w, py = y + sy * w; return [px, py, depth(z, px, py)]; };
   for (let i = 0; i + 1 < n; i++) quad(o, at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1), part);
 }
 /// A painted shape: its outline, going round against the clock.
-function patch(o, points, part, z = 0) {
+export function patch(o, points, part, z = 0) {
   const cx = points.reduce((s, p) => s + p[0], 0) / points.length, cy = points.reduce((s, p) => s + p[1], 0) / points.length, at = ([x, y]) => [x, y, depth(z, x, y)];
   points.forEach((p, i) => triangle(o, at([cx, cy]), at(p), at(points[(i + 1) % points.length]), part));
 }
-const ring = (x, y, rx, ry = rx, n = 16, from = 0, to = TAU) => Array.from({ length: n + (to - from < TAU - 0.01 ? 1 : 0) }, (_, k) => { const a = from + (to - from) * k / n; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; });
+export const ring = (x, y, rx, ry = rx, n = 16, from = 0, to = TAU) => Array.from({ length: n + (to - from < TAU - 0.01 ? 1 : 0) }, (_, k) => { const a = from + (to - from) * k / n; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; });
 const loop = p => [...p, p[0]];
 
-function sun(o, x, y, r, part, z) { patch(o, ring(x, y, r * 0.55), part, z); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.2, q = r * (k % 2 ? 1 : 0.86); stroke(o, [[x + Math.cos(a) * r * 0.68, y + Math.sin(a) * r * 0.68], [x + Math.cos(a) * q, y + Math.sin(a) * q]], r * 0.13, part, z); } }
-function waves(o, x0, x1, y, high, long, wide, part, z) { const n = Math.max(4, Math.round((x1 - x0) / long * 8)); stroke(o, Array.from({ length: n + 1 }, (_, k) => { const x = lerp(x0, x1, k / n); return [x, y + high * Math.sin((x - x0) / long * TAU)]; }), wide, part, z); }
+export function sun(o, x, y, r, part, z) { patch(o, ring(x, y, r * 0.55), part, z); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.2, q = r * (k % 2 ? 1 : 0.86); stroke(o, [[x + Math.cos(a) * r * 0.68, y + Math.sin(a) * r * 0.68], [x + Math.cos(a) * q, y + Math.sin(a) * q]], r * 0.13, part, z); } }
+export function waves(o, x0, x1, y, high, long, wide, part, z) { const n = Math.max(4, Math.round((x1 - x0) / long * 8)); stroke(o, Array.from({ length: n + 1 }, (_, k) => { const x = lerp(x0, x1, k / n); return [x, y + high * Math.sin((x - x0) / long * TAU)]; }), wide, part, z); }
 function fish(o, x, y, s, part, eye, z) {
   const way = Math.sign(s), r = Math.abs(s);
   patch(o, way > 0 ? ring(x, y, r, r * 0.46) : ring(x, y, r, r * 0.46), part, z);
@@ -50,12 +50,6 @@ function fish(o, x, y, s, part, eye, z) {
   patch(o, way > 0 ? tail : [...tail].reverse(), part, z);
   patch(o, ring(x + way * r * 0.55, y + r * 0.1, r * 0.1, r * 0.1, 8), eye, typeof z === 'function' ? (a, b) => z(a, b) + 0.001 : (z || 0) + 0.001);
   stroke(o, ring(x + way * r * 0.25, y, r * 0.18, r * 0.36, 8, -1.2, 1.2), r * 0.06, eye, typeof z === 'function' ? (a, b) => z(a, b) + 0.001 : (z || 0) + 0.001);
-}
-function turtle(o, x, y, s, shell, skin, z) {
-  const over = typeof z === 'function' ? (a, b) => z(a, b) + 0.001 : (z || 0) + 0.001;
-  for (const [a, l] of [[0.55, 1.5], [2.6, 1.5], [3.9, 1.2], [5.5, 1.2]]) { const c = Math.cos(a), d = Math.sin(a); patch(o, ring(x + c * s * l * 0.8, y + d * s * l * 0.72, s * 0.3, s * 0.2, 10), skin, z); }
-  patch(o, ring(x, y + s * 1.12, s * 0.24, s * 0.3, 10), skin, z); patch(o, ring(x, y, s * 0.82, s), shell, over);
-  for (const [a, b, c, d] of [[-0.4, 0.35, 0.4, 0.35], [-0.5, -0.3, 0.5, -0.3], [0, 0.35, 0, -0.75], [-0.4, 0.35, -0.7, 0.1], [0.4, 0.35, 0.7, 0.1]]) stroke(o, [[x + a * s, y + b * s], [x + c * s, y + d * s]], s * 0.07, skin, typeof z === 'function' ? (p, q) => z(p, q) + 0.002 : (z || 0) + 0.002);
 }
 function palm(o, x, y, high, trunk, leaf, z) {
   stroke(o, [[x, y], [x + high * 0.05, y + high * 0.35], [x + high * 0.15, y + high * 0.72]], high * 0.05, trunk, z);
@@ -67,14 +61,6 @@ const drops = (o, x, y, s, part, z) => { for (let k = 0; k < 5; k++) { const a =
 // ------------------------------------------------------------------------------------------- palm thatch
 
 const STRAW = ['#ab8f5c', '#9f8453', '#b4986a', '#937a4d', '#a58a60', '#8b7349'];
-/// A hanging fringe from (x0) to (x1) at height y: strands side by side, each of its own length and leaning a little.
-function fringe(o, x0, x1, y, z, long, wide, dyes, seed, out = 0.12) {
-  const n = Math.round((x1 - x0) / wide);
-  for (let k = 0; k < n; k++) {
-    const x = x0 + (k + 0.5) * wide, s = k * 1.37 + seed, l = long * (0.62 + 0.5 * chance(s)), lean = (chance(s + 3) - 0.5) * 0.09, w = wide * 0.66, dz = l * out + 0.02 * chance(s + 5), part = dyes[Math.floor(chance(s + 8) * dyes.length)], a = [x - w, y, z], b = [x + w, y, z], c = [x + lean + w * 0.25, y - l, z + dz], d = [x + lean - w * 0.35, y - l * 0.94, z + dz];
-    quad(o, d, c, b, a, part); quad(o, a, b, c, d, part);
-  }
-}
 /// Two slopes of it, laid in courses, its ridge bound with a roll: `front` and `back` along z, `high` at the ridge, `low` at the eaves.
 function thatch(o, dye, w, front, back, high, low) {
   const straw = STRAW.map(h => dye.of(h)), pole = dye.of('#7a5c36'), ridge = back + (front - back) * 0.5, NU = 84, ROWS = 7;
@@ -91,30 +77,15 @@ function thatch(o, dye, w, front, back, high, low) {
 const WHITES = ['#eae7dd', '#dfdbcf', '#f0ede5', '#d6d2c5'];
 const BOTTLES = ['#2f5d3a', '#7a4a22', '#cfdad6', '#8a2f2a', '#3b4a63', '#b98a3a', '#dfe5dc'];
 
-function bottle(o, x, y, z, high, part, cap, sides = 8) { const r = high * 0.13; turned(o, x, z, [[r, y], [r, y + high * 0.58], [r * 0.45, y + high * 0.72], [r * 0.36, y + high * 0.94], [r * 0.36, y + high * 0.95]], part, sides); turned(o, x, z, [[r * 0.42, y + high * 0.93], [r * 0.42, y + high], [0, y + high]], cap, sides); }
-function jar(o, x, y, z, r, high, glass, what, lid) { turned(o, x, z, [[r * 0.92, y], [r * 0.92, y + high * 0.6], [0, y + high * 0.6]], what, 10); turned(o, x, z, [[r, y + high * 0.6], [r, y + high * 0.84], [r * 0.8, y + high * 0.9]], glass, 10); turned(o, x, z, [[r * 0.86, y + high * 0.88], [r * 0.86, y + high], [0, y + high]], lid, 10); }
-/// A pot with leaves falling out of it.
-function hanging(o, x, y, z, seed, pot, leaves, cord) {
-  for (const a of [0.4, 2.5, 4.6]) rod(o, [[x, y + 0.55, z, 0.004], [x + Math.cos(a) * 0.09, y + 0.12, z + Math.sin(a) * 0.09, 0.004]], cord, 3);
-  turned(o, x, z, [[0.05, y], [0.09, y + 0.05], [0.1, y + 0.13], [0.085, y + 0.13], [0, y + 0.11]], pot, 10);
-  for (let k = 0; k < 9; k++) {
-    const a = k / 9 * TAU + seed, long = 0.22 + 0.34 * chance(k + seed * 7), c = Math.cos(a), s = Math.sin(a);
-    for (let j = 0; j < 5; j++) { const t = (j + 0.6) / 5, r = 0.08 + 0.09 * Math.sin(t * 2.2), py = y + 0.13 + 0.05 * Math.sin(t * 3) - long * t * t; leaf(o, [x + c * r, py, z + s * r], a + (j % 2 ? 0.9 : -0.9), 0.075, 0.5, leaves[(k + j) % leaves.length]); }
-  }
-}
+export function bottle(o, x, y, z, high, part, cap, sides = 8) { const r = high * 0.13; turned(o, x, z, [[r, y], [r, y + high * 0.58], [r * 0.45, y + high * 0.72], [r * 0.36, y + high * 0.94], [r * 0.36, y + high * 0.95]], part, sides); turned(o, x, z, [[r * 0.42, y + high * 0.93], [r * 0.42, y + high], [0, y + high]], cap, sides); }
+export function jar(o, x, y, z, r, high, glass, what, lid) { turned(o, x, z, [[r * 0.92, y], [r * 0.92, y + high * 0.6], [0, y + high * 0.6]], what, 10); turned(o, x, z, [[r, y + high * 0.6], [r, y + high * 0.84], [r * 0.8, y + high * 0.9]], glass, 10); turned(o, x, z, [[r * 0.86, y + high * 0.88], [r * 0.86, y + high], [0, y + high]], lid, 10); }
 /// One leaf, pointing along `turn`, `long` metres, falling by `fall`; seen from both sides.
-function leaf(o, [x, y, z], turn, long, fall, part) {
+export function leaf(o, [x, y, z], turn, long, fall, part) {
   const c = Math.cos(turn), s = Math.sin(turn), w = long * 0.34, tip = [x + c * long, y - long * fall, z + s * long], a = [x + c * long * 0.45 - s * w, y - long * fall * 0.2, z + s * long * 0.45 + c * w], b = [x + c * long * 0.45 + s * w, y - long * fall * 0.2, z + s * long * 0.45 - c * w], foot = [x, y, z];
   triangle(o, foot, a, tip, part); triangle(o, foot, tip, b, part); triangle(o, foot, tip, a, part); triangle(o, foot, b, tip, part);
 }
-/// Shells on a string, from one point to another, hanging a little.
-function garland(o, a, b, sag, n, parts, cord) {
-  const at = t => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t), lerp(a[2], b[2], t)];
-  rod(o, [0, 0.25, 0.5, 0.75, 1].map(t => [...at(t), 0.003]), cord, 3);
-  for (let k = 0; k < n; k++) { const [x, y, z] = at((k + 0.5) / n), s = 0.013 + 0.008 * chance(k * 3.1 + a[0]); lump(o, x, y - s * 0.6, z, s, s * 0.8, s * 0.55, pick(parts, k + a[1] * 9), 3, 5); }
-}
 /// A coffee machine of no make: a steel body, two groups, cups warming on its top.
-function espresso(o, x, y, z, dye) {
+export function espresso(o, x, y, z, dye) {
   const steel = dye.of('#c3c8c9'), dark = dye.of('#2c2b2a'), red = dye.of('#a83a2c'), cup = dye.of('#f3f0e6');
   brick(o, x - 0.36, x + 0.36, y + 0.03, y + 0.10, z - 0.24, z + 0.22, dark); brick(o, x - 0.36, x + 0.36, y + 0.10, y + 0.46, z - 0.24, z - 0.02, steel); brick(o, x - 0.36, x + 0.36, y + 0.32, y + 0.46, z - 0.02, z + 0.12, red, steel);
   for (const s of [-1, 1]) { turned(o, x + s * 0.17, z + 0.06, [[0.045, y + 0.24], [0.05, y + 0.32]], steel, 10); rod(o, [[x + s * 0.17, y + 0.25, z + 0.08, 0.016], [x + s * 0.17, y + 0.23, z + 0.24, 0.018]], dark, 7); rod(o, [[x + s * 0.31, y + 0.34, z + 0.12, 0.007], [x + s * 0.32, y + 0.2, z + 0.17, 0.006]], steel, 5); turned(o, x + s * 0.17, z + 0.05, [[0.022, y + 0.10], [0.032, y + 0.16], [0.028, y + 0.16], [0, y + 0.12]], cup, 9); }
@@ -122,92 +93,6 @@ function espresso(o, x, y, z, dye) {
   for (const a of [-0.3, 0.3]) for (const b of [-0.2, 0.18]) turned(o, x + a, z + b, [[0.02, y], [0.018, y + 0.03]], dark, 6);
   // and its mill, the beans showing
   turned(o, x + 0.55, z - 0.06, [[0.08, y], [0.08, y + 0.05], [0.06, y + 0.07], [0.065, y + 0.3], [0.04, y + 0.32]], dark, 10); turned(o, x + 0.55, z - 0.06, [[0.035, y + 0.32], [0.085, y + 0.42], [0.085, y + 0.5]], dye.of('#5a3820'), 10); turned(o, x + 0.55, z - 0.06, [[0.09, y + 0.5], [0.08, y + 0.52], [0, y + 0.525]], dark, 10);
-}
-
-/// The hut: ten metres long, four deep, white boards under a tin roof, its counter to the sea, a hatch beside it.
-function hut() {
-  const dye = new Dye(), white = WHITES.map(h => dye.of(h)), dark = dye.of('#46301f'), wood = ['#6d4729', '#5f3d23', '#7b5232'].map(h => dye.of(h)), tin = ['#c6cbca', '#b7bdbb', '#d2d6d3', '#bfb5a6', '#a88d72'].map(h => dye.of(h)), ochre = ['#c78f3e', '#bd8536', '#cf9a4a'].map(h => dye.of(h)), ink = dye.of('#f8f4e8'), night = dye.of('#24272a'), chalk = dye.of('#e8e6da'), tan = ['#cdb48c', '#c2a87e'].map(h => dye.of(h)), light = dye.of('#ffdf9c'), cane = ['#b98d55', '#9f7641'].map(h => dye.of(h)), steel = dye.of('#b9bfc1'), black = dye.of('#2c2b2a'), cord = dye.of('#d9cfb4'), shells = ['#f1e7d3', '#e2cdb0', '#d8b8a0', '#f8f4ea'].map(h => dye.of(h)), green = ['#4f8a3f', '#6fa54c', '#3c7034'].map(h => dye.of(h)), clay = dye.of('#b06a45'), glass = dye.of('#dbe6e4'), hex = ['#b3a48f', '#a59580', '#c0b29d', '#9b8a76'].map(h => dye.of(h)), straw = STRAW.map(h => dye.of(h)), brew = BOTTLES.map(h => dye.of(h)), blue = dye.of('#5aa0c8');
-  return made(dye, o => {
-    // the floor, and six-sided pavers before the counter
-    brick(o, -5.25, 5.25, -0.02, 0.05, -4.02, 0.62, dye.of('#9c9384'));
-    for (let j = 0; j < 6; j++) for (let i = 0; i < 37; i++) { const r = 0.165, x = -5.18 + i * 0.29 + (j % 2) * 0.145, z = 0.66 + j * 0.252; if (x > 5.3 || j === 5 && chance(i * 3.7) < 0.35) continue; const y = 0.045 + 0.012 * chance(i + j * 41), p = Array.from({ length: 6 }, (_, k) => { const a = (k + 0.5) / 6 * TAU; return [x + Math.cos(a) * r * 0.95, y, z + Math.sin(a) * r * 0.95]; }), c = pick(hex, i * 7 + j * 13); for (let k = 0; k < 6; k++) triangle(o, [x, y, z], p[(k + 1) % 6], p[k], c); }
-    for (const x of [-5.15, -1.72, 2.08, 5.15]) for (const z of [-3.9, 0]) rod(o, [[x, 0, z, 0.07], [x + 0.015, 1.2, z, 0.062], [x, z ? 2.36 : 2.62, z, 0.058]], white[2], 8);
-    // the walls: boards behind, tin on one side, the painted one on the other
-    for (let k = 0; k < 52; k++) brick(o, -5.2 + k * 0.2, -5.2 + k * 0.2 + 0.194, 0.02, 2.36 + 0.02 * chance(k), -4.0 + 0.012 * chance(k + 9), -3.965, pick(white, k * 1.7));
-    sheet(o, (u, v) => [5.2 + 0.014 * Math.sin(u * TAU * 26), 0.03 + v * 2.4, -4 + u * 4], 104, 1, u => (chance(Math.floor(u * 5) + 3) < 0.25 ? tin[3] : white[Math.floor(u * 5) % 2 ? 0 : 2]));
-    for (let k = 0; k < 16; k++) brick(o, -5.225, -5.19, 0.02 + k * 0.15, 0.02 + k * 0.15 + 0.146, -4.0, 0.02, pick(ochre, k * 2.3));
-    placed(o, [-5.232, 0, -2], -Math.PI / 2, 0, q => { sun(q, -1.25, 1.75, 0.34, ink, 0); palm(q, 1.05, 0.35, 1.5, ink, ink, 0); turtle(q, -0.1, 1.05, 0.27, ink, ochre[1], 0); fish(q, -1.15, 0.75, 0.22, ink, ochre[1], 0); fish(q, 0.55, 1.72, -0.16, ink, ochre[1], 0); for (const y of [0.2, 0.32]) waves(q, -1.8, 1.8, y, 0.035, 0.42, 0.028, ink, 0); drops(q, 1.55, 1.95, 0.13, ink, 0); drops(q, -0.55, 0.42, 0.1, ink, 0); });
-    // the counter: white boards, a thick dark top worn at its edge, a rail for the feet
-    for (let k = 0; k < 42; k++) brick(o, -4.74 + k * 0.16, -4.74 + k * 0.16 + 0.154, 0.05, 0.98, 0.29, 0.325 + 0.006 * chance(k * 3), pick(white, k * 2.9));
-    for (const x of [-4.74, 1.94]) brick(o, x, x + 0.04, 0.05, 0.98, -0.1, 0.3, white[1]);
-    for (let j = 0; j < 4; j++) { const z0 = -0.18 + j * 0.2; sheet(o, (u, v) => [-4.86 + u * 6.94, 1.045 + 0.004 * Math.sin(u * 40 + j), z0 + v * 0.196 + (j === 3 ? v * 0.045 * Math.sin(u * 33) : 0)], 24, 1, u => pick(wood, Math.floor(u * 3) + j * 5)); }
-    brick(o, -4.86, 2.08, 0.985, 1.042, -0.18, 0.6, dark);
-    rod(o, [[-4.7, 0.21, 0.44, 0.022], [1.95, 0.21, 0.44, 0.022]], cane[1], 7); for (const x of [-4.3, -2.2, -0.1, 1.7]) rod(o, [[x, 0.21, 0.44, 0.016], [x, 0.24, 0.32, 0.016]], cane[1], 5);
-    // on it: a jar of biscuits, coasters, a bell, two plants, the tips
-    jar(o, -4.45, 1.045, 0.1, 0.08, 0.24, glass, dye.of('#c08a4a'), dark); jar(o, -4.24, 1.045, 0.05, 0.065, 0.19, glass, dye.of('#8a5a34'), dark); for (let k = 0; k < 5; k++) turned(o, -1.4, 0.2, [[0.052, 1.045 + k * 0.012], [0.052, 1.055 + k * 0.012], [0, 1.055 + k * 0.012]], wood[k % 3], 12);
-    turned(o, 1.55, 0.12, [[0.075, 1.045], [0.09, 1.10], [0.095, 1.18], [0.08, 1.18], [0, 1.16]], clay, 12); for (let k = 0; k < 22; k++) leaf(o, [1.55, 1.17, 0.12], k * 2.4, 0.13 + 0.09 * chance(k), -0.9 + 0.09 * k, green[k % 3]);
-    turned(o, -0.35, 0.22, [[0.045, 1.045], [0.05, 1.07], [0.03, 1.105], [0, 1.112]], dye.of('#c9a24a'), 12); turned(o, -2.95, 0.02, [[0.05, 1.045], [0.058, 1.13], [0.054, 1.13], [0, 1.07]], glass, 10);
-    // behind: the long shelf, the machine, what is kept cold, the water
-    brick(o, -4.95, 1.5, 0.05, 0.86, -3.94, -3.36, wood[1]); brick(o, -5.0, 1.55, 0.86, 0.90, -3.96, -3.32, wood[0]); for (let k = 0; k < 8; k++) brick(o, -4.9 + k * 0.8, -4.9 + k * 0.8 + 0.76, 0.12, 0.82, -3.355, -3.345, wood[2]);
-    espresso(o, -3.75, 0.90, -3.62, dye);
-    for (const y of [1.36, 1.74]) { brick(o, -4.95, -0.62, y, y + 0.03, -3.94, -3.72, wood[2]); for (const x of [-4.8, -2.8, -0.75]) brick(o, x - 0.02, x + 0.02, y - 0.12, y, -3.94, -3.76, dark); }
-    for (let k = 0; k < 26; k++) { const up = k < 13, x = -4.82 + (k % 13) * 0.325; if (chance(k * 5.3) < 0.24) jar(o, x, up ? 1.39 : 1.77, -3.83, 0.055, 0.17, glass, pick(brew, k), dark); else bottle(o, x + 0.03 * chance(k), up ? 1.39 : 1.77, -3.83, 0.25 + 0.08 * chance(k * 2.1), pick(brew, k * 1.31), pick([dark, steel, cane[0]], k)); }
-    for (let k = 0; k < 12; k++) turned(o, -2.6 + (k % 6) * 0.1, -3.7 + Math.floor(k / 6) * 0.1, [[0.034, 0.90], [0.028, 1.02], [0, 1.02]], glass, 8);
-    turned(o, 1.2, -3.62, [[0.15, 0.90], [0.15, 1.24], [0.12, 1.29], [0.045, 1.33], [0.045, 1.37], [0, 1.37]], blue, 14); jar(o, 0.72, 0.90, -3.6, 0.09, 0.26, glass, dye.of('#e0a83e'), steel); jar(o, 0.48, 0.90, -3.62, 0.08, 0.22, glass, dye.of('#3f7a4a'), steel);
-    // the slate: headings, and lines of chalk where the prices are
-    brick(o, -0.42, 1.46, 1.40, 2.26, -3.95, -3.92, dark); brick(o, -0.37, 1.41, 1.45, 2.21, -3.922, -3.915, night);
-    word(o, 'KOPI', 0.06, 2.06, -3.913, 0.1, chalk); word(o, 'MAKAN', 0.98, 2.06, -3.913, 0.1, chalk);
-    for (const x of [-0.3, 0.6]) for (let k = 0; k < 7; k++) { const y = 1.97 - k * 0.072, w = 0.28 + 0.16 * chance(k + x * 9); stroke(o, [[x, y], [x + w * 0.5, y + 0.006], [x + w, y - 0.002]], 0.017, chalk, -3.913); stroke(o, [[x + 0.55, y], [x + 0.66, y]], 0.017, chalk, -3.913); }
-    // the kitchen behind the hatch: a stove, a wok, pans on hooks, enamel plates with a blue rim
-    brick(o, 2.3, 4.9, 0.05, 0.84, -3.9, -3.3, steel); brick(o, 2.25, 4.95, 0.84, 0.88, -3.92, -3.26, dye.of('#8d9496')); turned(o, 2.95, -3.6, [[0.08, 0.92], [0.17, 0.97], [0.23, 1.05], [0.22, 1.05], [0, 0.95]], black, 14); rod(o, [[3.16, 1.04, -3.55, 0.013], [3.42, 1.12, -3.42, 0.014]], wood[0], 6); turned(o, 3.75, -3.6, [[0.14, 0.92], [0.15, 1.10], [0.13, 1.10], [0, 1.08]], steel, 14); for (const x of [2.95, 3.75]) turned(o, x, -3.6, [[0.12, 0.88], [0.09, 0.92], [0, 0.92]], black, 10);
-    brick(o, 2.4, 4.8, 1.72, 1.75, -3.95, -3.74, wood[2]); rod(o, [[2.4, 1.6, -3.78, 0.008], [4.8, 1.6, -3.78, 0.008]], steel, 5); for (let k = 0; k < 6; k++) { const x = 2.6 + k * 0.4; rod(o, [[x, 1.6, -3.78, 0.006], [x, 1.42, -3.77, 0.006]], black, 4); turned(o, x, -3.76, k % 2 ? [[0.02, 1.26], [0.075, 1.31], [0.07, 1.42], [0, 1.41]] : [[0.015, 1.3], [0.045, 1.33], [0.05, 1.42], [0, 1.41]], k % 2 ? steel : black, 10); }
-    for (let k = 0; k < 9; k++) { turned(o, 4.45, -0.02 - 0.02, [[0.05, 0.99 + k * 0.014], [0.12, 1.004 + k * 0.014]], white[2], 16); turned(o, 4.45, -0.04, [[0.12, 1.004 + k * 0.014], [0.126, 1.008 + k * 0.014], [0.118, 1.01 + k * 0.014]], dye.of('#3f6ea0'), 16); }
-    // the hatch: its sill, its shutter propped up, shells along the edge
-    for (let k = 0; k < 19; k++) brick(o, 2.16 + k * 0.157, 2.16 + k * 0.157 + 0.151, 0.05, 0.94, -0.015, 0.02, pick(white, k * 4.1));
-    brick(o, 2.1, 5.16, 0.94, 0.985, -0.22, 0.24, dark, wood[0]);
-    placed(o, [3.62, 2.2, 0.03], 0, -1.18, q => { for (let k = 0; k < 14; k++) brick(q, -1.46 + k * 0.209, -1.46 + k * 0.209 + 0.203, -1.1, 0, -0.012, 0.014, pick(white, k * 3.3)); for (const y of [-0.95, -0.15]) brick(q, -1.46, 1.46, y - 0.04, y + 0.04, 0.014, 0.034, white[1]); });
-    for (const x of [2.32, 4.92]) rod(o, [[x, 0.99, 0.18, 0.014], [x, 1.8, 1.0, 0.013]], cane[1], 6);
-    for (let k = 0; k < 4; k++) garland(o, [2.2 + k * 0.73, 1.77, 1.05], [2.93 + k * 0.73, 1.77, 1.05], 0.13, 12, shells, cord);
-    for (let k = 0; k < 13; k++) { const x = 2.25 + k * 0.235, long = 0.16 + 0.2 * chance(k * 1.9); rod(o, [[x, 1.77, 1.05, 0.003], [x, 1.77 - long, 1.05, 0.003]], cord, 3); lump(o, x, 1.76 - long, 1.05, 0.02, 0.022, 0.012, pick(shells, k * 1.3), 3, 6); }
-    // over the counter: a beam, the tan cloth of the ceiling, the lamps of woven cane, two plants
-    brick(o, -5.22, 5.22, 2.40, 2.54, -0.04, 0.05, dark); for (const z of [-1.3, -2.6]) brick(o, -5.2, 5.2, 2.40, 2.48, z - 0.03, z + 0.03, dark);
-    sheet(o, (u, v) => [-5.1 + u * 10.2, 2.40 - 0.13 * Math.abs(Math.sin(u * Math.PI * 4)) * Math.sin(v * Math.PI) - 0.02 * Math.sin(u * 60) * v * (1 - v), -3.85 + v * 3.8], 48, 6, u => tan[Math.floor(u * 4) % 2]);
-    for (const [x, z] of [[-3.9, 0.12], [-1.75, 0.16], [0.4, 0.1], [3.6, -1.6]]) {
-      rod(o, [[x, 2.42, z, 0.005], [x, 2.02, z, 0.005]], black, 4);
-      sheet(o, (u, v) => { const a = u * TAU, r = 0.05 + 0.17 * Math.sin(Math.min(1, v * 1.15) * 1.45); return [x + Math.cos(a) * r, 2.06 - v * 0.27, z + Math.sin(a) * r]; }, 22, 6, (u, v) => ((Math.floor(u * 22) + Math.floor(v * 6)) % 2 ? cane[0] : cane[1]));
-      lump(o, x, 1.87, z, 0.05, 0.062, 0.05, light, 5, 9);
-    }
-    hanging(o, -2.85, 1.72, 0.34, 1, clay, green, cord); hanging(o, 1.72, 1.74, 0.32, 3, white[2], green, cord);
-    // the roof: sheets of tin, one of them older; palm thatch hangs along its front
-    sheet(o, (u, v) => [-5.55 + u * 11.1, 2.72 - v * 0.34 + 0.017 * Math.sin(u * TAU * 82), 1.32 - v * 5.9], 246, 1, u => { const n = Math.floor(u * 13); return n === 9 ? tin[4] : n === 4 ? tin[3] : tin[n % 3]; });
-    brick(o, -5.5, 5.5, 2.60, 2.68, 1.16, 1.22, dark);
-    fringe(o, -5.6, 5.6, 2.71, 1.25, 0.40, 0.045, straw.slice(3), 1, 0.05); fringe(o, -5.62, 5.62, 2.74, 1.29, 0.30, 0.055, straw, 2, 0.1);
-  }, { [light]: LIT });
-}
-
-/// The roof beside it: four trunks, palm thatch, a white wall drawn on, a cold cabinet, a door of shells.
-function terrace() {
-  const dye = new Dye(), trunk = ['#8a6a48', '#7b5c3c'].map(h => dye.of(h)), white = WHITES.map(h => dye.of(h)), ink = dye.of('#2b3a4a'), red = dye.of('#c4452f'), sea = dye.of('#2f7f9a'), gold = dye.of('#dca02f'), leaf_ = dye.of('#3f7f45'), slab = ['#a79c8b', '#b2a796'].map(h => dye.of(h)), clay = ['#a8573d', '#96492f', '#b5664a'].map(h => dye.of(h)), tin = ['#3f7fa8', '#366f95', '#4b8db6'].map(h => dye.of(h)), hole = dye.of('#17130f'), shells = ['#f1e7d3', '#e2cdb0', '#d8b8a0', '#f8f4ea', '#c9a98a'].map(h => dye.of(h)), cord = dye.of('#d9cfb4'), frame = dye.of('#25282b'), cold = dye.of('#e9f4f4'), brew = BOTTLES.map(h => dye.of(h)), light = dye.of('#ffdf9c'), black = dye.of('#2c2b2a');
-  return made(dye, o => {
-    // concrete, a border of bricks laid on edge
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) brick(o, -3 + i, -3 + i + 0.985, -0.02, 0.055 + 0.004 * chance(i + j * 7), -4.2 + j * 1.03, -4.2 + j * 1.03 + 1.015, slab[(i + j) % 2]);
-    for (let k = 0; k < 40; k++) brick(o, -3.06 + k * 0.153, -3.06 + k * 0.153 + 0.143, -0.02, 0.07 + 0.006 * chance(k), -0.07, 0.16, pick(clay, k)); for (const x of [-3.2, 3.0]) for (let k = 0; k < 27; k++) brick(o, x, x + 0.2, -0.02, 0.07 + 0.006 * chance(k + x), -4.2 + k * 0.155, -4.2 + k * 0.155 + 0.145, pick(clay, k * 2 + x));
-    for (const [x, z, high] of [[-2.9, -0.15, 2.42], [2.9, -0.15, 2.42], [0, -0.12, 2.42], [-2.9, -4.1, 2.42], [2.9, -4.1, 2.42]]) rod(o, [0, 0.3, 0.6, 1].map(t => [x + 0.05 * Math.sin(t * 5 + x), t * high, z + 0.03 * Math.cos(t * 4 + x), 0.085 - 0.02 * t]), trunk[x > 0 ? 0 : 1], 9);
-    for (const z of [-0.13, -4.1]) rod(o, [[-3.3, 2.44, z, 0.055], [0, 2.41, z, 0.05], [3.3, 2.44, z, 0.055]], trunk[0], 8);
-    thatch(o, dye, 7.1, 0.75, -4.95, 3.4, 2.44); for (const [z, s] of [[0.75, 1], [-4.95, -1]]) fringe(o, -3.55, 3.55, 2.47, z, 0.2, 0.06, STRAW.map(h => dye.of(h)), 7 + s, 0.05 * s);
-    // the wall and what was drawn on it; then the blue tin, its opening and the shells across it
-    for (let k = 0; k < 21; k++) brick(o, -2.95 + k * 0.2, -2.95 + k * 0.2 + 0.196, 0.05, 2.2, -4.1, -4.06, pick(white, k * 1.9));
-    const z = -4.055; sun(o, -2.35, 1.72, 0.32, gold, z); fish(o, -1.25, 1.62, 0.26, sea, white[2], z); fish(o, -0.35, 1.32, -0.19, red, white[2], z); turtle(o, -1.95, 0.98, 0.26, leaf_, ink, z); palm(o, 0.42, 0.62, 1.35, ink, leaf_, z);
-    for (const [y, c] of [[0.38, sea], [0.5, ink], [0.62, sea]]) waves(o, -2.85, 1.1, y, 0.045, 0.5, 0.035, c, z); drops(o, -0.85, 0.95, 0.14, red, z); drops(o, 0.05, 1.86, 0.11, gold, z); patch(o, ring(-0.85, 0.95, 0.05), gold, z + 0.002); word(o, 'SENYUM', -1.0, 2.0, z, 0.1, ink);
-    sheet(o, (u, v) => [1.27 + u * 0.32, 0.05 + v * 2.15, -4.08 + 0.014 * Math.sin(u * TAU * 3)], 18, 1, () => tin[0]); sheet(o, (u, v) => [2.55 + u * 0.38, 0.05 + v * 2.15, -4.08 + 0.014 * Math.sin(u * TAU * 4)], 22, 1, () => tin[2]); sheet(o, (u, v) => [1.59 + u * 0.96, 2.0 + v * 0.2, -4.08 + 0.014 * Math.sin(u * TAU * 9)], 36, 1, () => tin[1]);
-    quad(o, [1.59, 0.05, -4.3], [2.55, 0.05, -4.3], [2.55, 2.0, -4.3], [1.59, 2.0, -4.3], hole);
-    for (let k = 0; k < 11; k++) { const x = 1.64 + k * 0.087; rod(o, [[x, 2.0, -4.05, 0.003], [x, 0.22, -4.05, 0.003]], cord, 3); for (let j = 0; j < 11; j++) lump(o, x + 0.004 * Math.sin(j * 3 + k), 1.92 - j * 0.155 - 0.05 * chance(k), -4.045, 0.021, 0.026, 0.012, pick(shells, k * 13 + j), 2, 5); }
-    // the cold cabinet: its shelves full, no name on it
-    brick(o, 0.55, 1.2, 0.05, 0.22, -4.0, -3.42, frame); brick(o, 0.55, 1.2, 1.72, 1.92, -4.0, -3.42, frame); brick(o, 0.55, 0.59, 0.22, 1.72, -4.0, -3.42, frame); brick(o, 1.16, 1.2, 0.22, 1.72, -4.0, -3.42, frame); brick(o, 0.59, 1.16, 0.22, 1.72, -4.0, -3.97, cold);
-    for (let j = 0; j < 4; j++) { const y = 0.26 + j * 0.36; brick(o, 0.59, 1.16, y - 0.014, y, -3.97, -3.48, cold); for (let k = 0; k < 6; k++) bottle(o, 0.64 + k * 0.092, y, -3.56, 0.24, brew[(j * 2 + (k >> 1)) % brew.length], pick([gold, red, white[2]], j + k), 7); }
-    rod(o, [[1.13, 0.8, -3.40, 0.012], [1.13, 1.25, -3.40, 0.012]], cold, 5);
-    for (const x of [-1.6, 0.2, 1.9]) { rod(o, [[x, 3.3, -1.9, 0.005], [x, 2.24, -1.9, 0.005]], black, 4); lump(o, x, 2.18, -1.9, 0.055, 0.07, 0.055, light, 5, 9); turned(o, x, -1.9, [[0.02, 2.24], [0.05, 2.23]], black, 8); }
-  }, { [light]: LIT, [cold]: OWN });
 }
 
 // ------------------------------------------------------------------------------------------- what one sits at
@@ -226,21 +111,6 @@ function slab() {
     plank(o, 0, 1.9, 0.74, 0.745, 0.06, 1); for (const s of [-1, 1]) { plank(o, s * 0.64, 1.7, 0.28, 0.465, 0.05, 3 + s); for (const x of [-0.6, 0.6]) brick(o, x - 0.05, x + 0.05, 0, 0.42, s * 0.64 - 0.11, s * 0.64 + 0.11, leg); }
     for (const x of [-0.66, 0.66]) brick(o, x - 0.045, x + 0.045, 0, 0.69, -0.26, 0.26, leg); brick(o, -0.62, 0.62, 0.22, 0.28, -0.03, 0.03, leg);
   });
-}
-
-/// The white hull that became a table: slats across it, two logs to sit on, and over it a bent bamboo with cloths tied to it.
-function boat() {
-  const dye = new Dye(), hull = dye.of('#eeebe2'), worn = dye.of('#cfc8b8'), stripe = dye.of('#3a7ca5'), red = dye.of('#b8483a'), slat = ['#e4dfd2', '#d3ccbb', '#ece8dd', '#b9a88c'].map(h => dye.of(h)), log = dye.of('#6f5238'), cut = dye.of('#c9a877'), bark = dye.of('#5a4029'), cane = dye.of('#b99a5c'), knot = dye.of('#8d7140'), cloths = ['#c8553d', '#f2ead6', '#e0a83e', '#3f7f8f', '#f6f1e2'].map(h => dye.of(h));
-  const long = 3.7, wide = u => 0.47 * Math.pow(Math.sin(Math.PI * (0.045 + 0.91 * u)), 0.62), rise = u => 0.13 * Math.pow(Math.abs(u - 0.5) * 2, 3), arch = t => [lerp(-2.35, 2.3, t), 0.02 + 2.62 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.78 + 0.0)), 0.7), -0.98 + 0.5 * Math.sin(t * 2.6)];
-  return made(dye, o => {
-    sheet(o, (u, v) => { const a = Math.PI * v, w = wide(u); return [(u - 0.5) * long, 0.62 + rise(u) - Math.pow(Math.sin(a), 0.7) * (0.56 + rise(u) * 0.4), Math.cos(a) * w]; }, 26, 14, (u, v) => { const k = Math.abs(v - 0.5) * 2; return k > 0.86 ? stripe : k > 0.80 ? hull : k < 0.24 ? red : chance(Math.floor(u * 26) * 7 + Math.floor(v * 14)) < 0.16 ? worn : hull; });
-    for (const s of [-1, 1]) rod(o, Array.from({ length: 15 }, (_, k) => { const u = k / 14; return [(u - 0.5) * long, 0.632 + rise(u), s * wide(u), 0.022]; }), worn, 6);
-    for (let k = 0; k < 24; k++) { const u = (k + 1.1) / 25.2, w = wide(u) + 0.035, x = (u - 0.5) * long; brick(o, x - 0.062, x + 0.062, 0.615 + rise(u) * 0.55, 0.640 + rise(u) * 0.55 + 0.004 * chance(k), -w, w, pick(slat, k * 1.7)); }
-    for (const s of [-1, 1]) { rod(o, [[-1.55, 0.335, s * 0.92, 0.132], [-0.4, 0.33, s * 0.90, 0.136], [0.7, 0.34, s * 0.93, 0.128], [1.5, 0.33, s * 0.91, 0.125]], bark, 12); for (const x of [-1.55, 1.5]) placed(o, [x, 0.332, s * 0.915], Math.sign(x) * Math.PI / 2, 0, q => { patch(q, ring(0, 0, x < 0 ? 0.131 : 0.124, undefined, 12), cut, 0.001); stroke(q, loop(ring(0, 0, 0.07, undefined, 10)), 0.008, log, 0.003); }); for (const x of [-1.05, 1.0]) rod(o, [[x, 0.1, s * 0.92 - 0.17, 0.10], [x, 0.1, s * 0.92 + 0.17, 0.10]], log, 8); }
-    rod(o, Array.from({ length: 17 }, (_, k) => [...arch(k / 16), lerp(0.042, 0.02, k / 16)]), cane, 8);
-    for (let k = 1; k < 16; k++) { const [x, y, z] = arch(k / 16), r = lerp(0.046, 0.024, k / 16); lump(o, x, y, z, r, r, r, knot, 3, 7); }
-    [[0.36, 0], [0.47, 1], [0.58, 2], [0.69, 3], [0.80, 4]].forEach(([t, c]) => { const [x, y, z] = arch(t); sheet(o, (u, v) => [x + (u - 0.5) * 0.44 * (1 - 0.25 * v), y - 0.02 - v * (0.62 + 0.2 * chance(c)) - 0.05 * Math.sin(u * 3.1), z + 0.03 * Math.sin(u * 8 + v * 4 + c) * v], 7, 8, () => cloths[c]); });
-  }, Object.fromEntries(cloths.map(c => [c, CLOTH])), (x, y, z) => { let up = 0; for (const t of [0.36, 0.47, 0.58, 0.69, 0.80]) { const a = arch(t); if (Math.abs(a[0] - x) < 0.3) up = Math.max(up, (a[1] - y) / 0.8); } return Math.min(1, Math.max(0, up)) * 0.7; });
 }
 
 /// A round top at the height of a knee, for the beach chairs. `kind`: broken tiles on a block, pale with a hole through it on a
@@ -280,14 +150,6 @@ function stump() {
     placed(o, [0, 0.468, 0], 0, -Math.PI / 2, q => { for (const r of [0.05, 0.095, 0.13]) stroke(q, loop(ring(0.006, 0, r, r * 0.95, 14)), 0.006, ring_, 0); });
   });
 }
-function high() {
-  const dye = new Dye(), wood = TIMBER.map(h => dye.of(h)), dark = dye.of('#4a3222');
-  return made(dye, o => {
-    turned(o, 0, 0, [[0, 0.70], [0.155, 0.70], [0.165, 0.715], [0.165, 0.735], [0.15, 0.748], [0, 0.75]], wood[0], 16);
-    for (let k = 0; k < 4; k++) { const a = (k + 0.5) / 4 * TAU, c = Math.cos(a), s = Math.sin(a); rod(o, [[c * 0.19, 0, s * 0.19, 0.019], [c * 0.105, 0.71, s * 0.105, 0.021]], wood[3], 7); }
-    rod(o, Array.from({ length: 13 }, (_, k) => { const a = k / 12 * TAU; return [Math.cos(a) * 0.165, 0.25, Math.sin(a) * 0.165, 0.011]; }), dark, 5);
-  });
-}
 
 /// A long seat of split bamboo with a leaning back.
 function lounge() {
@@ -302,33 +164,6 @@ function lounge() {
 }
 
 // ------------------------------------------------------------------------------------------- the garden
-
-/// Painted pallets, stood on edge: 4.8 m of fence.
-function pallets() {
-  const dye = new Dye(), paint = ['#7d5aa0', '#e0739a', '#e58a35', '#e9c440', '#5f9e55', '#c9463a', '#4a90ae'].map(h => dye.of(h)), bare = dye.of('#9a8262');
-  return made(dye, o => {
-    for (const y of [0.2, 0.62, 1.0]) brick(o, -2.4, 2.4, y, y + 0.09, -0.055, -0.02, bare);
-    for (let k = 0; k < 32; k++) { const x = -2.36 + k * 0.15, top = 1.16 + 0.05 * Math.floor(k / 8 % 2) + 0.025 * chance(k), c = paint[Math.floor(k / 32 * 7 + chance(k * 3.3) * 2.4) % 7]; brick(o, x, x + 0.115, 0.03 + 0.02 * chance(k + 4), top, -0.02, 0.004, c); }
-    for (const x of [-2.36, -0.8, 0.8, 2.3]) brick(o, x, x + 0.08, 0, 1.12, -0.12, -0.055, bare);
-  });
-}
-/// 2.4 m of low white pickets, each its own height; and as much of rough branches, driven in and tied.
-function pickets() {
-  const dye = new Dye(), white = WHITES.map(h => dye.of(h)), wire = dye.of('#8a7a5e');
-  return made(dye, o => {
-    for (const y of [0.2, 0.48]) brick(o, -1.2, 1.2, y, y + 0.05, -0.04, -0.012, white[1]);
-    for (let k = 0; k < 16; k++) { const x = -1.17 + k * 0.15, h = 0.62 + 0.09 * chance(k * 2.7), l = 0.03 * (chance(k + 7) - 0.5), c = pick(white, k); placed(o, [x + 0.045, 0, 0], 0, 0, q => { quad(q, [-0.045, 0, 0.012], [0.045, 0, 0.012], [0.045 + l, h - 0.05, 0.012], [-0.045 + l, h - 0.05, 0.012], c); triangle(q, [-0.045 + l, h - 0.05, 0.012], [0.045 + l, h - 0.05, 0.012], [l, h, 0.012], c); quad(q, [0.045, 0, -0.012], [-0.045, 0, -0.012], [-0.045 + l, h - 0.05, -0.012], [0.045 + l, h - 0.05, -0.012], c); triangle(q, [0.045 + l, h - 0.05, -0.012], [-0.045 + l, h - 0.05, -0.012], [l, h, -0.012], c); for (const s of [-1, 1]) quad(q, [s * 0.045, 0, -0.012 * s], [s * 0.045, 0, 0.012 * s], [s * 0.045 + l, h - 0.05, 0.012 * s], [s * 0.045 + l, h - 0.05, -0.012 * s], c); }); }
-    rod(o, [[-1.2, 0.36, 0.016, 0.004], [1.2, 0.35, 0.016, 0.004]], wire, 3);
-  });
-}
-function branches() {
-  const dye = new Dye(), wood = ['#8f7d66', '#7c6a54', '#a3917a', '#6b5a46'].map(h => dye.of(h)), rope = dye.of('#c9b68c');
-  return made(dye, o => {
-    for (let k = 0; k < 9; k++) { const x = -1.16 + k * 0.29, h = 0.85 + 0.4 * chance(k * 3.1), l = 0.16 * (chance(k + 11) - 0.5); rod(o, [[x, -0.05, 0, 0.026], [x + l * 0.4, h * 0.5, 0.02 * Math.sin(k), 0.022], [x + l, h, 0.03 * Math.cos(k), 0.013]], wood[k % 4], 6); if (k % 2) rod(o, [[x + l * 0.6, h * 0.66, 0, 0.013], [x + l + 0.13, h * 0.9, 0.05, 0.008]], wood[(k + 1) % 4], 5); }
-    for (const [y, s] of [[0.36, 1], [0.70, 2]]) rod(o, Array.from({ length: 7 }, (_, k) => [-1.24 + k * 0.413, y + 0.05 * Math.sin(k * 1.9 + s), 0.032 * (k % 2 ? 1 : -1), 0.017]), wood[s], 6);
-    for (let k = 0; k < 9; k += 2) for (const y of [0.37, 0.71]) lump(o, -1.16 + k * 0.29, y, 0, 0.035, 0.028, 0.035, rope, 3, 6);
-  });
-}
 
 /// The trunk by the way in, white rope round it, a board for everywhere one could go from here.
 const WAYS = [['PANTAI', '#3f7f8f', 0.35], ['KOPI', '#8a4a2c', -0.5], ['OMBAK', '#2f6a9a', 0.8], ['NUSA PENIDA', '#d9892f', 0.12], ['KOTA', '#5f9e55', -0.95], ['PULANG', '#b8483a', -0.2], ['BULAN', '#4b4a78', 1.05]];
@@ -358,7 +193,7 @@ function sign(name) {
 
 /// The house's own sign, drawn by hand after it: a round green plate, « put.in Coffee » in broad round letters, a line, a cup
 /// that steams, a fork and a spoon. The plate is one unit across; x to the right, y up, from its middle.
-function plate(q, z, dyes) {
+export function plate(q, z, dyes) {
   const { green, white } = dyes, B = 0.034, X = 0.143, foot = -0.076, T = 0.0065;      // a letter's stroke, its height, the line it stands on; the fine line of the drawings
   const arc = (x, y, rx, ry, w, from, to, n) => { const at = (k, d) => { const a = (from + (to - from) * k / n) * Math.PI / 180; return [x + Math.cos(a) * (rx - d), y + Math.sin(a) * (ry - d), z + 0.003]; }; for (let k = 0; k < n; k++) quad(q, at(k, 0), at(k + 1, 0), at(k + 1, w), at(k, w), white); };
   const bar = (x0, x1, y0, y1) => quad(q, [x0, y0, z + 0.003], [x1, y0, z + 0.003], [x1, y1, z + 0.003], [x0, y1, z + 0.003], white);
@@ -447,23 +282,6 @@ function swing() {
     for (let k = 0; k < 9; k++) { const x = -1.1 + k * 0.25; triangle(o, [x, 2.38, 0.06], [x + 0.08, 2.2, 0.06], [x + 0.16, 2.38, 0.06], flag[k % 3]); triangle(o, [x + 0.16, 2.38, 0.06], [x + 0.08, 2.2, 0.06], [x, 2.38, 0.06], flag[k % 3]); }
   });
 }
-/// The shade sail, the green of old olives, on four poles.
-function sail() {
-  const dye = new Dye(), cloth = ['#b3a23c', '#a89736'].map(h => dye.of(h)), pole = dye.of('#8a6a48'), rope = dye.of('#d9cfb4'), C = [[-2.5, 2.85, 1.7], [2.5, 2.45, 1.8], [2.4, 3.05, -1.7], [-2.4, 2.4, -1.8]];
-  const at = (u, v) => { const p = [0, 1, 2].map(k => lerp(lerp(C[3][k], C[2][k], u), lerp(C[0][k], C[1][k], u), v)), in_ = 0.34; return [p[0] * (1 - in_ * 0.32 * Math.sin(v * Math.PI)), p[1] - 0.22 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), p[2] * (1 - in_ * Math.sin(u * Math.PI) * 0.5)]; };
-  return made(dye, o => {
-    sheet(o, at, 16, 12, (u, v) => (Math.floor(v * 6) % 2 ? cloth[0] : cloth[1]));
-    for (const [x, y, z] of C) { const px = x * 1.12, pz = z * 1.14; rod(o, [[px, -0.05, pz, 0.055], [px * 1.015, y + 0.25, pz * 1.015, 0.04]], pole, 8); rod(o, [[px * 1.014, y + 0.1, pz * 1.014, 0.008], [x, y, z, 0.008]], rope, 4); }
-  }, {}, null);
-}
-/// A round white tub for a tree, black sand in it.
-function tub() {
-  const dye = new Dye(), white = dye.of('#e6e2d7'), stain = dye.of('#c5bfb0'), soil = dye.of('#3a3632'), fallen = ['#b5793a', '#8f4a2c', '#c9a040'].map(h => dye.of(h));
-  return made(dye, o => {
-    turned(o, 0, 0, [[0.50, 0], [0.53, 0.05]], stain, 24); turned(o, 0, 0, [[0.53, 0.05], [0.585, 0.40], [0.60, 0.42], [0.60, 0.48], [0.585, 0.49], [0.52, 0.49], [0.51, 0.42]], white, 24); turned(o, 0, 0, [[0.52, 0.425], [0.2, 0.45], [0, 0.46]], soil, 18);
-    for (let k = 0; k < 9; k++) leaf(o, [0.4 * (chance(k) - 0.5), 0.455, 0.4 * (chance(k + 20) - 0.5)], k * 2.1, 0.13, 0.05, fallen[k % 3]);
-  });
-}
 /// What the sea leaves: a trunk worn grey, a root in the air. `n`: which of the two.
 function drift(n) {
   const dye = new Dye(), wood = ['#a89a86', '#978a76', '#b8ab98', '#857863'].map(h => dye.of(h));
@@ -547,14 +365,14 @@ function candle() {
 
 /// Soft shade under what stands low ([along its own z, radius]), the light each gives by evening ([along its own x, up, reach]),
 /// and what is seen from anywhere on the beach. models.js has the same for the rest of the towns' things.
-export const BAR_RESTS = { bar_hut: [[-3, 2.9], [-0.4, 2.4]], bar_terrace: [[-3.2, 2.2], [-0.8, 2.2]], table_slab: [[-0.5, 0.75], [0.5, 0.75]], table_boat: [[-0.7, 1.2], [0.7, 1.2]], table_mosaic: [[0, 0.55]], table_hole: [[0, 0.55]], table_painted: [[0, 0.55]], chair_beach: [[-0.1, 0.42]], stool_stump: [[0, 0.3]], stool_high: [[0, 0.26]],
-  bench_bamboo: [[0, 0.75]], fence_pallet: [[0, 0.5]], signpost: [[0, 0.22]], tub_tree: [[0, 0.45]], driftwood: [[0, 0.75]], song_corner: [[-0.4, 0.9], [0.4, 0.9]], cart_corn: [[0, 0.95]], wall_broken: [[0, 1.3], [1.1, 1]], bar_sign: [[0, 0.3]], bar_sign_own: [[-0.7, 0.24], [0.7, 0.24]], surf_painted: [[0.1, 0.5]], surf_painted_own: [[0.1, 0.5]] };
-export const BAR_LIGHTS = { bar_sign_own: [[0, 2.28, 4.5]], bar_hut: [[-3.8, 2.2, 6.5], [0, 2.2, 6.5], [3.7, 2.1, 5.5]], bar_terrace: [[-1.6, 2.3, 6], [1.6, 2.3, 6]], cart_corn: [[0.3, 1.6, 5.5]], song_corner: [[0, 2, 6.5]] };
-export const BAR_BIG = ['bar_hut', 'bar_terrace', 'fence_pallet', 'fence_branch', 'sail_shade', 'signpost', 'surf_painted', 'surf_painted_own', 'bar_sign_own', 'cart_corn', 'swing', 'wall_broken'];
+export const BAR_RESTS = { table_slab: [[-0.5, 0.75], [0.5, 0.75]], table_mosaic: [[0, 0.55]], table_hole: [[0, 0.55]], table_painted: [[0, 0.55]], chair_beach: [[-0.1, 0.42]], stool_stump: [[0, 0.3]],
+  bench_bamboo: [[0, 0.75]], signpost: [[0, 0.22]], driftwood: [[0, 0.75]], song_corner: [[-0.4, 0.9], [0.4, 0.9]], cart_corn: [[0, 0.95]], wall_broken: [[0, 1.3], [1.1, 1]], bar_sign: [[0, 0.3]], bar_sign_own: [[-0.7, 0.24], [0.7, 0.24]], surf_painted: [[0.1, 0.5]], surf_painted_own: [[0.1, 0.5]] };
+export const BAR_LIGHTS = { bar_sign_own: [[0, 2.28, 4.5]], cart_corn: [[0.3, 1.6, 5.5]], song_corner: [[0, 2, 6.5]] };
+export const BAR_BIG = ['signpost', 'surf_painted', 'surf_painted_own', 'bar_sign_own', 'cart_corn', 'swing', 'wall_broken'];
 
 export const BAR_PROPS = {
   wall_broken: broken, jar_candle: candle,
-  bar_hut: hut, bar_terrace: terrace, table_slab: slab, table_boat: boat, table_mosaic: () => low('mosaic'), table_hole: () => low('hole'), table_painted: () => low('painted'), chair_beach: chair, stool_stump: stump, stool_high: high, bench_bamboo: lounge,
-  fence_pallet: pallets, fence_picket: pickets, fence_branch: branches, signpost: signs, bar_sign: () => sign('KOPI'), bar_sign_own: ownSign, surf_painted: () => boards(), surf_painted_own: () => boards('PUT IN'), seesaw, swing, sail_shade: sail, tub_tree: tub, driftwood: () => drift(1), driftwood_small: () => drift(0),
+  table_slab: slab, table_mosaic: () => low('mosaic'), table_hole: () => low('hole'), table_painted: () => low('painted'), chair_beach: chair, stool_stump: stump, bench_bamboo: lounge,
+  signpost: signs, bar_sign: () => sign('KOPI'), bar_sign_own: ownSign, surf_painted: () => boards(), surf_painted_own: () => boards('PUT IN'), seesaw, swing, driftwood: () => drift(1), driftwood_small: () => drift(0),
   creeper: () => creeper(120), creeper_far: () => creeper(34), song_corner: corner, cart_corn: cart,
 };

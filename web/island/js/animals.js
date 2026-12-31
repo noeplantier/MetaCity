@@ -47,13 +47,13 @@ export class Fauna {
   }
 
   /// A place for one animal of `group`: on open ground within its range (or in the water, for fish), or nothing.
-  spawn({ kind, at, r }) {
+  spawn({ kind, at, r, coat }) {
     const s = this.story;
     for (let tries = 0; tries < 60; tries++) {
       const x = at[0] + rand(-r, r), z = at[1] + rand(-r, r);
       const shore = () => [[25, 0], [-25, 0], [0, 25], [0, -25]].some(([dx, dz]) => !s.w.sea(x + dx, z + dz));       // fish keep to the rocks and the shore
       const ok = kind === 'fish' ? s.w.sea(x, z) && shore() : kind === 'bird' || kind === 'dragonfly' ? true : s.open(x, z);
-      if (ok) return { kind, x, z, home: at, r, heading: rand(0, TAU), phase: rand(0, TAU), wait: rand(0, 3), goal: null, coat: pick(COATS[kind] || ['#555']), alt: kind === 'bird' ? rand(7, 18) : kind === 'dragonfly' ? rand(0.6, 1.8) : 0, fled: 0 };
+      if (ok) return { kind, x, z, home: at, r, heading: rand(0, TAU), phase: rand(0, TAU), wait: rand(0, 3), goal: null, coat: coat || pick(COATS[kind] || ['#555']), alt: kind === 'bird' ? rand(7, 18) : kind === 'dragonfly' ? rand(0.6, 1.8) : 0, fled: 0 };
     }
     return null;
   }

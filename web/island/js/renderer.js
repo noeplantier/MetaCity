@@ -1395,12 +1395,14 @@ const WETLIB = `
 // The story's beach, its few centimetres of relief: wind ripples on dry sand, and people's footprints in trails that
 // wander, left and right in turn, a heel, the ball of the foot and the toes pressed in and a rim of sand pushed up.
 // \`dry\` is 1 where the swell has not been; \`fine\` the metres one pixel spans. \`print\` says how deep a foot went.
-float beachRelief(vec2 p, float dry, float fine, out float print) {
+// trod: how much of it lies up the beach, where feet and not the wind have the last word.
+float beachRelief(vec2 p, float dry, float trod, float fine, out float print) {
   vec2 wind = vec2(0.8, 0.6);
   float ph = dot(p, wind) / 0.12 + noise(p * 0.9) * 3.4 + noise(p * 2.6) * 1.3;
-  float rip = pow(0.5 + 0.5 * sin(ph * 6.2832), 1.7) * 0.0042 * dry * smoothstep(0.42, 0.72, noise(p * 0.21 + 3.0)) * (0.4 + 0.6 * noise(p * 1.7 + 11.0))
+  float rip = pow(0.5 + 0.5 * sin(ph * 6.2832), 1.7) * 0.0042 * dry * (1.0 - 0.85 * trod) * smoothstep(0.42, 0.72, noise(p * 0.21 + 3.0)) * (0.4 + 0.6 * noise(p * 1.7 + 11.0))
             * (1.0 - smoothstep(0.008, 0.022, fine));       // in patches, never row upon row across the whole beach
   float h = rip + (noise(p * 0.55) - 0.5) * 0.06 * (1.0 - smoothstep(0.08, 0.3, fine));
+  if (trod > 0.0) h += trod * ((noise(p * 3.7) - 0.5) * 0.030 * (1.0 - smoothstep(0.03, 0.12, fine)) + (noise(p * 9.1 + 4.0) - 0.5) * 0.013 * (1.0 - smoothstep(0.012, 0.05, fine)));      // stirred, hollow by hollow
   print = 0.0;
   if (fine > 0.05) return h;
   vec2 base = floor(p / 7.0 - 0.5);
@@ -1772,16 +1774,16 @@ void main() {
 #ifndef NO_BEACH
         if (OPEN_BEACH) { if (out_ > -10.0) swept = swash(p, -out_); wet = max(smoothstep(-8.5, -3.0, out_ + (noise(p * 0.21) - 0.5) * 3.0) * 0.85, swept.z); }
 #endif
-        float dry = 1.0 - smoothstep(0.04, 0.16, info.b);
+        float dry = 1.0 - smoothstep(0.04, 0.16, info.b), trod = black * smoothstep(-17.0, -19.5, out_);
         if (black > 0.0) {                              // wind and sea sort volcanic sand: pale grains drift over the heavy dark ones, and lie in streaks along the ripples
           float drift = smoothstep(0.40, 0.74, noise(p * 0.13 + 7.0) * 0.58 + noise(p * 0.5 + 1.7) * 0.28 + noise(p * 2.3) * 0.14);
           albedo = mix(albedo, vec3(0.44, 0.40, 0.35) * (0.82 + 0.36 * s.r), drift * 0.44 * black * (1.0 - wet));
           float ph = dot(p, vec2(0.8, 0.6)) / 0.12 + noise(p * 0.9) * 3.4 + noise(p * 2.6) * 1.3;
-          albedo *= 1.0 + 0.15 * black * dry * sin(ph * 6.2832 + 0.9) * smoothstep(0.36, 0.66, noise(p * 0.21 + 3.0)) * closeUp * (1.0 - far) * (1.0 - smoothstep(0.008, 0.022, max(wp.x, wp.y)));
+          albedo *= 1.0 + 0.15 * black * dry * (1.0 - 0.85 * trod) * sin(ph * 6.2832 + 0.9) * smoothstep(0.36, 0.66, noise(p * 0.21 + 3.0)) * closeUp * (1.0 - far) * (1.0 - smoothstep(0.008, 0.022, max(wp.x, wp.y)));
         }
         if (closeUp > 0.0 && far < 0.9) {               // the relief, lit by the sun across its slopes
           float fine = max(wp.x, wp.y), pr;
-          float h0 = beachRelief(p, dry, fine, pr);
+          float h0 = beachRelief(p, dry, trod, fine, pr);
           // its slope from how it changes between neighbouring pixels: one evaluation, not three
           mat2 J = mat2(dx, dy);
           vec2 g = abs(determinant(J)) > 1e-12 ? inverse(transpose(J)) * vec2(dFdx(h0), dFdy(h0)) : vec2(0.0);

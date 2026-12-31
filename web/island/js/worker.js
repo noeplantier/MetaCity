@@ -2405,7 +2405,7 @@ function plant(city, buildings, roads, greens, free, ground, land = null, dry = 
   // parks and woods
   const cap = land ? 14000 : 6000;
   for (const g of greens) {
-    if (g.kind === 7 || g.kind === 8 || g.kind === 4 || g.kind >= 9) continue;   // water, beach, farmland, pier, breakwater
+    if (g.kind === 7 || g.kind === 8 || g.kind === 4 || g.kind >= 9 || g.bare) continue;   // water, beach, farmland, pier, breakwater
     const xs = g.ring.map(p => p[0]), zs = g.ring.map(p => p[1]);
     const gap = g.kind === 1 ? 7.5 : g.kind === 3 ? 18 : 10.5;
     const [x0, x1, z0, z1] = land ? [onGrid(Math.max(land.box[0], Math.min(...xs) - gap), 0, gap), Math.min(land.box[2], Math.max(...xs)), onGrid(Math.max(land.box[1], Math.min(...zs) - gap), 1, gap), Math.min(land.box[3], Math.max(...zs))] : [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
@@ -2983,6 +2983,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   if (walk && land?.town?.terrain) edged(land.town, land.area);
   const district = land ? country(land) : parse(buffer), rock = walk && district.terrain && !land?.town ? edged(district, land ? land.level ? land.area : [land.cx - 500, land.cz - 500, land.cx + 500, land.cz + 500] : walk.area ? [walk.area.minX, walk.area.minZ, walk.area.maxX, walk.area.maxZ] : [-400, -400, 400, 400], [...walk.levels || [], ...clubShelves(land ? land.clubs : walk.clubs)]) : null;
   if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
+  for (const ring of walk?.lawns || []) district.greens.push({ kind: 0, ring, bare: true });      // grass the map leaves out, with no tree in it
   const clubs = (land ? land.clubs : walk?.clubs) || []; if (clubs.length) clubGround(district, clubs);      // the great places of the story (clubhouse.js)
   const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it
   if (over) { district.roads = district.roads.flatMap(r => ashore(r.points, over).map(points => ({ ...r, points }))); district.buildings = district.buildings.filter(b => b.landmark || !b.rings[0]?.length || !hanging(b.rings[0], over)); district.buildings.forEach((b, i) => { b.index = i; }); }

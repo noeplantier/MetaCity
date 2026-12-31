@@ -110,6 +110,8 @@ export class Paths {
   /// Whether there is room to walk around cell (i, j): not a pocket between a table and its stools.
   wide(i, j) { let n = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (this.can(i + a, j + b)) n++; return n >= 5; }
 
+  roomy(x, z) { return this.wide(Math.round(x / this.cell), Math.round(z / this.cell)); }
+
   * search(a, b, most = 6000) {
     const from = this.foot(a.x, a.z), to = this.foot(b.x, b.z);
     if (!from || !to) return null;
