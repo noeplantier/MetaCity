@@ -21,7 +21,7 @@ export const HEROES = [
 ];
 
 /// Skin tones of the five, warmer and more varied than the town's three.
-export const HERO_SKINS = { warm: '#a26b4a', brown: '#8d5d41', medium: '#c08a66', light: '#e3b99e', tan: '#cd9f80' };
+export const HERO_SKINS = { warm: '#9a6e55', brown: '#875f49', medium: '#b88d72', light: '#dbbba6', tan: '#c7a188' };
 
 /// What one may wear. `local` outfits are the island's own; `visitor` ones are those of people passing through.
 /// A woman's variant (`her`) replaces what differs.

@@ -4382,3 +4382,31 @@ test('the tides only go through the streets near the visitor, and miss none of t
   const t = new Tides({ cam: { yaw: 0 } }), T = { paths }, all = [...t.lay(T).values()].flat(); assert.ok(all.length > 2000);
   for (const [x, z] of [[0, 0], [-900, 740], [135, -135], [1500, 1500]]) { const near = [...t.round(T, x, z)], want = all.filter(p => Math.hypot(p.x - x, p.z - z) <= 135); assert.ok(want.every(p => near.includes(p))); assert.equal(new Set(near).size, near.length); assert.ok(near.length < all.length / 8); }
 });
+
+test('skin stays on the narrow road human skin lies on, and people still differ', async () => {
+  const { lab, rgbOf, road, humanSkin } = await import('../web/island/js/skin.js'), { HERO_SKINS } = await import('../web/island/js/cast.js'), { SKINS } = await import('../web/island/js/characters.js');
+  const of = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), off = c => { const [L, a, b] = lab(c), [r, y] = road(L); return Math.hypot(a - r, b - y); };
+  for (const c of [[0.2, 0.5, 0.8], [1, 1, 1], [0.05, 0.02, 0.01]]) rgbOf(lab(c)).forEach((v, i) => assert.ok(Math.abs(v - c[i]) < 0.002, 'there and back'));
+  const clay = of('#b9794f'), skin = humanSkin(clay); assert.ok(off(clay) > 9 && off(skin) < off(clay) * 0.3, `${off(clay).toFixed(1)} to ${off(skin).toFixed(1)}`); assert.ok(Math.abs(lab(skin)[0] - lab(clay)[0]) < 0.6, 'as light as it was picked');
+  for (const h of [...Object.values(HERO_SKINS), ...Object.values(SKINS)]) assert.ok(off(of(h)) < 6, `${h} is ${off(of(h)).toFixed(1)} off the road`);
+  for (let L = 24; L <= 80; L += 4) { const c = rgbOf([L, ...road(L)]); assert.ok(c[0] > c[1] && c[1] > c[2], 'red, then green, then blue at ' + L); }
+  assert.ok(Math.hypot(...humanSkin(of('#c8906a')).map((v, i) => v - humanSkin(of('#c89a80'))[i])) > 0.01, 'two people of one lightness are not one person');
+});
+
+test('worn cloth: folds stand out from the body, never into it, leave the hems alone, and are nobody else\'s', async () => {
+  const { crease, ownSeed, onTrunk, onSleeve, onLeg } = await import('../web/island/js/drapery.js'), P = [], M = [], n = 60 * 40;
+  for (let j = 0; j < 40; j++) for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; P.push(0.17 * Math.sin(a), 1.0 + j * 0.011, 0.12 * Math.cos(a)); M.push(Math.sin(a), 0, Math.cos(a)); }
+  const all = [...Array(n).keys()], worn = (who, more = {}) => crease(Float64Array.from(P), M, all, { seed: ownSeed(who), part: () => 'trunk', inside: i => (P[i * 3 + 1] - 1.0), ...more }), out = S => all.map(i => (S[i * 3] - P[i * 3]) * M[i * 3] + (S[i * 3 + 2] - P[i * 3 + 2]) * M[i * 3 + 2]);
+  const a = out(worn('komang')), b = out(worn('kadek')); assert.ok(a.every(v => v >= -1e-9 && v < 0.026), 'out, and by no more than 26 mm'); assert.ok(Math.max(...a) > 0.006, 'and it shows'); assert.ok(all.slice(0, 60).every(i => a[i] === 0), 'the hem stays where it is');
+  assert.ok(all.some(i => Math.abs(a[i] - b[i]) > 0.004)); assert.deepEqual(out(worn('komang')), a, 'the same every time'); assert.ok(Math.max(...out(worn('komang', { loose: 0.45 }))) < Math.max(...a) * 0.6, 'a fitted one hardly creases');
+  for (let k = 0; k < 4000; k++) { const x = Math.sin(k) * 0.3, y = 0.1 + (k % 140) / 100, z = Math.cos(k * 1.7) * 0.15; for (const v of [onTrunk(x, y, z, 3, true), onTrunk(x, y, z, 3, false), onSleeve(x, y, z, 3, 0.9), onLeg(x, y, z, 3, 0.1)]) assert.ok(v >= 0 && v < 1.35, String(v)); }
+});
+
+test('a talk shows the face of the other: from beside one\'s shoulder, never through a wall, nor with somebody else in between', async () => {
+  const { faced } = await import('../web/island/js/handover.js'), stand = (over = {}) => ({ w: { ground: () => 5, inside: () => false }, obstacles: { inside: () => false }, dt: 1, pose: { eye: [0, 8, 6], target: [0, 6, 0] }, ...over }), face = [0, 6.55, -1.3];
+  const settle = (st, o = {}, others) => { let v; for (let k = 0; k < 12; k++) v = faced(st, o, [0, 0], [0, -1.3], face, others); return v; }, v = settle(stand());
+  assert.ok(Math.hypot(v.eye[0], v.eye[2] + 1.3) < 2.3 && v.eye[2] > 0, 'near, and from one\'s own side'); assert.ok(Math.abs(v.eye[0]) > 0.3, 'not through one\'s own head'); assert.ok(v.eye[1] > 6.4 && v.eye[1] < 6.8, 'at the height of the eyes'); assert.ok(v.target[1] < face[1], 'the face stands above what is written');
+  const walled = settle(stand({ w: { ground: () => 5, inside: x => x > 0.1 } })); assert.ok(v.eye[0] > 0 && walled.eye[0] < 0, 'a wall on that side: over the other shoulder');
+  assert.ok(settle(stand(), {}, [[0.24, -0.5]]).eye[0] < 0, 'somebody stands there: over the other shoulder'); assert.ok(settle(stand(), {}, [[0.2, -0.5], [-0.2, -0.5]]), 'on both sides: it cannot be helped');
+  assert.equal(faced(stand({ w: { ground: () => 5, inside: () => true } }), {}, [0, 0], [0, -1.3], face), null); assert.equal(faced(stand(), {}, [0, 0], [0, -5], face), null, 'nor from across the street');
+});

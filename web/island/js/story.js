@@ -35,7 +35,7 @@ import { Mingle } from './mingle.js';
 import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
 import { Haunts } from './haunts.js';
-import { Handover, aside } from './handover.js';
+import { Handover, aside, faced } from './handover.js';
 import { Doors } from './doors.js';
 import { Brush } from './brush.js';
 import { City, cityLife } from './city.js';
@@ -900,6 +900,8 @@ export class Story {
     if (this.eyes && !ride && !this.city.gym.now) { this.pose = this.eyeView(); return; }
     const mouthful = !ride && this.acting?.bag && !this.moving && aside(this, this.acting, [x, z], [x + Math.sin(this.heading) * 0.3, z - Math.cos(this.heading) * 0.3], { away: 1.15, up: 1.52, on: 1.32, over: -0.95 });       // what one eats and drinks is seen from close by
     if (mouthful) { this.pose = this.closeUp = mouthful; this.closeAt = this.now; return; }
+    const face = ride || !this.talking ? this.vis = null : this.faceToFace(x, z);
+    if (face) { this.pose = this.closeUp = face; this.closeAt = this.now; return; }
     const eyeLine = w.ground(x, z) + (ride ? ride.up : 1.45 + (this.lower = (this.lower || 0) + (this.roam.low - (this.lower || 0)) * 0.12));
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1) * (1 - 0.34 * (this.together?.close || 0));
@@ -941,6 +943,16 @@ export class Story {
     const back = this.closeUp ? (this.now - this.closeAt) / 550 : 1;       // from a close view it goes back out in half a second
     if (back < 1 && Math.hypot(this.closeUp.eye[0] - eye[0], this.closeUp.eye[2] - eye[2]) < 9) { const k = back * back * (3 - 2 * back), mix = (a, b) => a.map((v, i) => v + (b[i] - v) * k); this.pose.eye = mix(this.closeUp.eye, eye); this.pose.target = mix(this.closeUp.target, this.pose.target); this.pose.near = 0.12; } else this.closeUp = null;
     if (this.play?.now?.id === 'kite') this.play.lookUp(this.pose);
+  }
+
+  /// The view of a talk: the other's face, for as long as one stands there and leaves the camera alone; turned by hand, it goes back behind.
+  faceToFace(x, z) {
+    const npc = this.person(this.talking, this.remote), c = this.cam; if (!npc || this.moving || this.body.pause || this.city?.table.now) { this.vis = null; return null; }
+    if (this.vis?.npc !== npc) this.vis = { npc, yaw: c.yaw, pitch: c.pitch, free: false };
+    const v = this.vis; v.free ||= Math.abs(turnTo(0, c.yaw - v.yaw, Math.PI)) > 0.12 || Math.abs(c.pitch - v.pitch) > 0.12; if (v.free) return null;
+    const at = (npc.folk && this.folk.stands(npc.folk)) || npc, eyes = [at.face, npc.face, npc.life?.npc?.face, at.npc?.face].find(f => f && Math.hypot(f[0] - at.x, f[2] - at.z) < 0.9) || [at.x, this.w.ground(at.x, at.z) + (at.y || 0) + 1.55, at.z];
+    v.others ||= this.folk.around(x, z, 4).map(p => [p.x, p.z]).filter(([px, pz]) => Math.hypot(px - at.x, pz - at.z) > 0.3);
+    return faced(this, v, [x, z], [at.x, at.z], eyes, v.others);
   }
 
   /// On foot, as one's own eyes see: 1.6 m up and a hand's width before the face, so one's own head stays behind the
