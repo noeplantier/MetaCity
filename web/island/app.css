@@ -513,8 +513,7 @@ body.story.immersive #stick-left { opacity: 0.5; }
 #story-moves button span { font-size: 10.5px; font-weight: 800; line-height: 1; white-space: nowrap; }
 #story-moves [data-tone="food"] { --k: #e8922e; } #story-moves [data-tone="water"] { --k: #2f9fd6; } #story-moves [data-tone="money"] { --k: #3f9f5f; } #story-moves [data-tone="move"] { --k: #8b62c9; } #story-moves [data-tone="heart"] { --k: #e0567f; }
 #story-moves button[data-hard] { --k: #dd4f33; }
-#story-moves button[aria-disabled] { width: 46px; height: 46px; color: rgba(255, 250, 238, 0.86); background: rgba(8, 30, 42, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.26); box-shadow: none; }
-#story-moves.low button[aria-disabled] { width: 42px; height: 42px; }
+#story-moves button[aria-disabled] { width: 48px; height: 48px; color: rgba(255, 250, 238, 0.86); background: rgba(8, 30, 42, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.26); box-shadow: none; }
 #story-moves button[aria-disabled] svg { width: 19px; height: 19px; stroke: currentColor; } #story-moves button[aria-disabled] span { font-size: 9.5px; font-weight: 700; }
 #story-moves button:hover, #story-moves button:focus-visible, #story-moves button.aimed { background: var(--coral); border-color: #fff; color: #2b1108; outline: none; }
 #story-moves button:is(:hover, :focus-visible, .aimed) svg { stroke: currentColor; }
