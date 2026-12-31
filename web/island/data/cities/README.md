@@ -39,8 +39,6 @@ north, a quarter turn (1.57) to the east.
     relief of the island. Nobody walks off its edge; one gets down and up again anywhere (`web/island/js/brink.js`). The waves then
     break on the reef before it.
 - `of`, `ways`: a quarter and the roads between quarters, told below.
-- `sparse`: `true` for a town whose own file has only some of its houses. Those of today's map that find room between them are
-  added (`missing` in `web/island/js/country.js`), never in a street nor on a place of the story.
 - `anchor` `[latitude, longitude]`, only for a quarter without a ground of its own (told below): what its metres are counted from.
 - `laid` `{sand: [ring, …], paved: [ring, …]}`, only there: outlines `[[x, z], …]` of open sand and of paved squares the map
   leaves out. Nothing is planted or walled in on them.

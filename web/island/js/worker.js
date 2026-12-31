@@ -2403,17 +2403,19 @@ function plant(city, buildings, roads, greens, free, ground, land = null, dry = 
   const count = () => trees.length / 7;
 
   // parks and woods
-  const cap = land ? 14000 : 6000;
+  const cap = land ? 14000 : 6000, planted = g => !(g.kind === 7 || g.kind === 8 || g.kind === 4 || g.kind >= 9 || g.bare), apart = g => (g.kind === 1 ? 7.5 : g.kind === 3 ? 18 : 10.5);       // not water, beach, farmland, pier, breakwater
+  const wider = land ? 1 : Math.max(1, Math.sqrt(greens.reduce((n, g) => n + (planted(g) && g.ring.length > 2 ? Math.abs(signedArea(g.ring)) / apart(g) ** 2 : 0), 0) / (cap * 0.92)));       // more woods than trees: they stand further apart everywhere, and no wood is left without
   for (const g of greens) {
-    if (g.kind === 7 || g.kind === 8 || g.kind === 4 || g.kind >= 9 || g.bare) continue;   // water, beach, farmland, pier, breakwater
+    if (!planted(g)) continue;
     const xs = g.ring.map(p => p[0]), zs = g.ring.map(p => p[1]);
-    const gap = g.kind === 1 ? 7.5 : g.kind === 3 ? 18 : 10.5;
+    const gap = apart(g) * wider;
     const [x0, x1, z0, z1] = land ? [onGrid(Math.max(land.box[0], Math.min(...xs) - gap), 0, gap), Math.min(land.box[2], Math.max(...xs)), onGrid(Math.max(land.box[1], Math.min(...zs) - gap), 1, gap), Math.min(land.box[3], Math.max(...zs))] : [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     for (let x = x0; x < x1 && count() < cap; x += gap) {
       for (let z = z0; z < z1 && count() < cap; z += gap) {
         rnd.at(x, z);
         const px = x + (rnd() - 0.5) * gap * 0.8, pz = z + (rnd() - 0.5) * gap * 0.8;
         if (inRing(px, pz, g.ring) && free(px, pz, 1)) {
+          if (dry && g.kind === 1) { const old_ = rnd() < 0.24; put(px, pz, old_ ? 6 : 8, (old_ ? 0.8 : 1.05) + rnd() * 0.55); continue; }       // a wood of the Bukit: thorn trees whose crowns meet, and an older one here and there
           add(px, pz, bali && rnd() < 0.55 ? 1 : (g.kind === 1 && rnd() < 0.35 && !bali ? 2 : 0), 0.7 + rnd() * 0.6);
         }
       }
@@ -2982,7 +2984,6 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   islandAt = null;
   if (walk && land?.town?.terrain) edged(land.town, land.area);
   const district = land ? country(land) : parse(buffer), rock = walk && district.terrain && !land?.town ? edged(district, land ? land.level ? land.area : [land.cx - 500, land.cz - 500, land.cx + 500, land.cz + 500] : walk.area ? [walk.area.minX, walk.area.minZ, walk.area.maxX, walk.area.maxZ] : [-400, -400, 400, 400], [...walk.levels || [], ...clubShelves(land ? land.clubs : walk.clubs)]) : null;
-  if (walk?.fill) district.buildings.push(...missing(district, walk.fill));
   for (const ring of walk?.lawns || []) district.greens.push({ kind: 0, ring, bare: true });      // grass the map leaves out, with no tree in it
   const clubs = (land ? land.clubs : walk?.clubs) || []; if (clubs.length) clubGround(district, clubs);      // the great places of the story (clubhouse.js)
   const over = district.terrain?.fine && sheerOf(district.terrain);                         // the rock of a cliff: no street of the map crosses it and no house hangs from it

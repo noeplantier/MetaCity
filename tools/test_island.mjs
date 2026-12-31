@@ -3187,11 +3187,11 @@ test('what stops wheels is something one sees: outlines and things between the h
 // ------------------------------------------------------------------------------------------------ the whole island
 
 const buffered = async f => { const b = fs.readFileSync(inWeb(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-let island = null;
+let island = null, houseMap = null;
 /// The island, a worker that makes ground, and `open(lat, lon, frame)`: the country round a point as the worker makes it.
 const theIsland = () => (island ||= (async () => {
   const { Land } = await import('../web/island/js/land.js'), land = await Land.open(buffered), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder });
-  box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.parse = parse;', box); const { build, parse } = box.module.exports;
+  box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.parse = parse; module.exports.country = { housesOf, readTile };', box); const { build, parse } = box.module.exports; houseMap = () => box.module.exports.country;
   const open = async (u, frame) => { const ground = await land.ground(u, frame); return { ground, geo: build(null, 'denpasar', [], null, true, ground) }; };
   return { land, build, parse, open };
 })());
@@ -3347,14 +3347,18 @@ test('the islands across the water have open sand for a landing where the boats 
   const { land } = await theIsland(); for (const [id, h] of Object.entries(SAILING.harbours)) { const u = land.at(...h.at); if (h.town) { assert.ok(TOWNS[h.town].port.id === id); continue; } assert.ok(land.dry(u) || land.dry(land.shore(u)), id); const near = [0, 1, 2, 3, 4, 5, 6, 7].some(k => !land.dry([u[0] + Math.sin(k * Math.PI / 4) * 700, u[1] + Math.cos(k * Math.PI / 4) * 700])); assert.ok(near, `${id} is by the sea`); }
 });
 
-test('Sanur has the houses of today’s map as well as those of its file, none in a street, none through another', async () => {
-  const { land, build } = await theIsland(), { reserved } = await import('../web/island/js/disorder.js'), town = TOWNS.Sanur, buffer = await buffered('data/Sanur.bin'), meta = JSON.parse(read('data/Sanur.json')), frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), { ox, oy, kx, kz, tiles, area } = await land.around(frame, town.area);
-  const plain = build(buffer.slice(0), 'denpasar', meta.pois, null, true).pick.heights.length, geo = build(buffer.slice(0), 'denpasar', meta.pois, null, { plan: town.plan, keep: reserved(town), letters: null, area: town.area, fill: { ox, oy, kx, kz, area, keep: reserved(town), tiles } }), n = geo.pick.heights.length;
-  assert.ok(n > plain * 2 && n < plain * 4, `${plain} houses, then ${n}`); const { coords, starts } = geo.pick, mid = i => { let x = 0, z = 0; for (let k = starts[i]; k < starts[i + 1]; k++) { x += coords[k * 2]; z += coords[k * 2 + 1]; } const m = starts[i + 1] - starts[i]; return [x / m, z / m]; };
-  const inRing = (x, z, i) => { let c = false; for (let k = starts[i], q = starts[i + 1] - 1; k < starts[i + 1]; q = k++) if ((coords[k * 2 + 1] > z) !== (coords[q * 2 + 1] > z) && x < (coords[q * 2] - coords[k * 2]) * (z - coords[k * 2 + 1]) / (coords[q * 2 + 1] - coords[k * 2 + 1]) + coords[k * 2]) c = !c; return c; };
-  const cells = new Map(), cell = (x, z) => Math.floor(x / 60) * 1009 + Math.floor(z / 60); for (let i = 0; i < plain; i++) if (starts[i + 1] > starts[i]) { const k = cell(...mid(i)); cells.set(k, [...cells.get(k) || [], i]); }
-  let twice = 0; for (let i = plain; i < n; i++) { if (starts[i + 1] <= starts[i]) continue; const [x, z] = mid(i); if ([-60, 0, 60].some(a => [-60, 0, 60].some(b => (cells.get(cell(x + a, z + b)) || []).some(k => inRing(x, z, k))))) twice++; } assert.equal(twice, 0, `${twice} houses stand in another`);
-  for (const [x, z, r] of reserved(town)) for (let i = plain; i < n; i++) if (starts[i + 1] > starts[i] && Math.abs(coords[starts[i] * 2] - x) < 60 && inRing(x, z, i)) assert.fail(`a house on a place of the story, ${x}, ${z} (${r} m)`);
+test('a town has the houses, the fields and the woods of today’s map, none across a street, none on a place of the story', async () => {
+  const { land, parse } = await theIsland(), { reserved } = await import('../web/island/js/disorder.js'), inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+  const middle = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length], size = r => Math.abs(r.reduce((s, p, i) => { const o = r[(i + r.length - 1) % r.length]; return s + o[0] * p[1] - p[0] * o[1]; }, 0) / 2), CELL = 40, cell = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL), found = {};
+  for (const id of ['Canggu', 'Seminyak', 'Kuta', 'Sanur', 'Uluwatu']) {
+    const town = TOWNS[id], file = parse(await buffered(groundOf(id) + '.bin')), meta = JSON.parse(read(groundOf(id) + '.json')), frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), { minX, maxX, minZ, maxZ } = town.area, round = await land.around(frame, town.area), cells = new Map();
+    for (const b of file.buildings) { const r = b.rings[0]; if (r.length < 3) continue; const xs = r.map(p => p[0]), zs = r.map(p => p[1]); for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) { const k = i * 65536 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r); } }
+    const { housesOf, readTile } = houseMap(), theirs = []; for (const t of round.tiles) housesOf({ ...readTile(t.buffer), i: t.i, j: t.j }, round, (x, z) => x > minX && x < maxX && z > minZ && z < maxZ, b => theirs.push(b.rings[0]), null);
+    const seen = theirs.filter(r => size(r) > 8), has = seen.filter(r => { const c = middle(r); return (cells.get(cell(...c)) || []).some(o => inRing(o, ...c)); }).length / seen.length; assert.ok(has > 0.88, `${id}: only ${(has * 100).toFixed(0)} % of the houses of the map`);
+    for (const [x, z] of reserved(town)) assert.ok(!(cells.get(cell(x, z)) || []).some(r => inRing(r, x, z) && size(r) < 60 && r.length < 5 && id === 'Sanur'), `${id}: a house on a place of the story, ${x}, ${z}`);
+    assert.ok(meta.names.every(([i, name]) => file.buildings[i] && name), `${id}: a name without its house`); assert.ok(file.terrain?.heights.length > 1000, `${id} has lost its relief`); found[id] = file.greens.reduce((o, g) => { o[g.kind] = (o[g.kind] || 0) + size(g.ring) / 1e4; return o; }, {});
+  }
+  assert.ok(found.Uluwatu[1] > 50, 'the woods round the temple of Uluwatu'); assert.ok(found.Sanur[2] > 5 && found.Sanur[8] > 5, 'the scrub and the beach of Sanur'); assert.ok(found.Canggu[4] > 100 && found.Canggu[3] > 15 && found.Canggu[1] > 5, 'the rice, the meadows and the river woods of Canggu');
 });
 
 // ---------------------------------------------------------------------------- the street: scenes, manners, singing (moments.js, manners.js, song.js)

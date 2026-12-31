@@ -1527,7 +1527,7 @@ void main() {
   float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0), fine = far < 1.0 ? mix(noise(p * 0.9), 0.5, far) : 0.5, broad = noise(p * 0.045);
   vec4 info = texture(uInfo, (p - uBox.xy) * uBox.zw);
   laid = vKind;
-  bool paddy = false, own = uCoverBox.z <= 0.0;       // a field of the country: rice; and where a town says itself what lies there
+  float wooded = 0.0; bool paddy = false, own = uCoverBox.z <= 0.0;       // a field of the country: rice; and where a town says itself what lies there
   if (uCoverBox.z > 0.0 && vKind == 19) {
     vec2 c_ = (p + (vec2(noise(p * 0.31), noise(p * 0.31 + 19.0)) - 0.5) * 5.0 + (vec2(noise(p * 1.7), noise(p * 1.7 + 7.0)) - 0.5) * 1.6 - uCoverBox.xy) * uCoverBox.zw;       // no outline of a wood is a ruled line
     if (all(equal(c_, clamp(c_, 0.001, 0.999)))) laid = int(textureLod(uCover, c_, 0.0).r * 255.0 + 0.5);
@@ -1535,6 +1535,7 @@ void main() {
     if (laid == 0 || laid > 250) laid = 19;
     if (laid == 5 && uFields != 2) { laid = 19; paddy = true; }
   }
+  if (uFields == 2 && uStyle > 0.5 && laid >= 2 && laid <= 4) { wooded = laid == 2 ? 1.0 : laid == 3 ? 0.55 : 0.3; laid = 19; }       // on limestone a wood stands on the same dry ground, under its own dead leaves
   info.g = wetAt(uInfo, uBox, p);
   float out_ = -20.0;                                  // the story: metres off the beach, and an edge that the swell moves
   if (uStyle > 0.5) {
@@ -1644,6 +1645,7 @@ void main() {
         albedo = mix(mix(vec3(0.700, 0.640, 0.485), vec3(0.625, 0.570, 0.415), smoothstep(0.3, 0.7, 1.0 - n1 * 0.6 - n2 * 0.4)), vec3(0.450, 0.440, 0.290), mix(low_, 0.35, far) * 0.72);
         albedo = mix(albedo, vec3(0.735, 0.700, 0.605) * (0.86 + 0.22 * fine), mix(bare, 0.16, far) * 0.85);
         albedo *= 0.90 + 0.18 * small_;
+        if (wooded > 0.0) albedo = mix(albedo, mix(vec3(0.475, 0.395, 0.265), vec3(0.375, 0.400, 0.225), smoothstep(0.36, 0.62, n1 * 0.6 + small_ * 0.4)) * (0.84 + 0.30 * fine), wooded * 0.8);
       } else {
         float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
         albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
