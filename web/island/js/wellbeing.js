@@ -19,6 +19,7 @@ const RINGS = [
   ['energy', 'Energy', '<path d="M13 2.500L5.500 13.500H11l-1 8 7.500-11H12z"/>'],
   ['rest', 'Rest', '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>'],
 ];
+const PORTRAIT = 'assets/portraits/';
 const value = (s, id) => (id === 'rest' ? 100 - s.tired : s[id]);
 const tone = v => (v < 12 ? 'bad' : v < LOW ? 'low' : '');
 
@@ -90,6 +91,7 @@ export class Wellbeing {
 
   /// The picture answers to the body: once its build has moved by a visible step, it is made anew.
   figure() {
+    this.portrait($('story-vitals').querySelector('img'));
     const now = shapeOf(this.f, this.who), key = now.muscle + '/' + now.fat + this.who;
     if (key !== this.built) { this.built = key; this.story.setShape(now); }
   }
@@ -111,10 +113,17 @@ export class Wellbeing {
     if (!force && now === this.shown) return;
     this.shown = now;
     const el = $('story-vitals');
-    if (!el.firstElementChild) el.innerHTML = RINGS.map(([id, name, art]) => `<span data-v="${id}" title="${name}"><svg viewBox="0 0 24 24" aria-hidden="true">${art}</svg></span>`).join('');
+    if (!el.firstElementChild) el.innerHTML = RINGS.map(([id, name, art]) => `<span data-v="${id}" title="${name}">${id === 'health' ? '<img alt="" width="42" height="42" draggable="false">' : ''}<svg viewBox="0 0 24 24" aria-hidden="true">${art}</svg></span>`).join('');
+    this.portrait(el.querySelector('img'));
     for (const [id] of RINGS) { const v = value(s, id), ring = el.querySelector(`[data-v="${id}"]`); ring.style.setProperty('--p', v.toFixed(0)); ring.className = tone(v); }
     el.setAttribute('aria-label', `Your body: ${RINGS.map(([id, name]) => `${name.toLowerCase()} ${Math.round(value(s, id))} of 100`).join(', ')}`);
     if (this.story.city?.drawer.page?.id === 'body' && !this.night) this.refresh();
+  }
+
+  /// Whose health it is: the face of the one played, bareheaded once they have changed what they wear on it.
+  portrait(img) {
+    const face = this.story.wardrobe.portrait; if (!img || img.dataset.face === face) return;
+    img.dataset.face = face; img.onerror = () => { img.hidden = true; }; img.onload = () => { img.hidden = false; }; img.src = PORTRAIT + face + '.webp';
   }
 
   /// Warm light and shimmer in the heat, dark edges when thirsty or weak. Quiet when the visitor asked for fewer effects.
@@ -205,7 +214,7 @@ export class Wellbeing {
   state() {
     const s = this.s, drunk = this.story.drunk.b, more = this.story.states, sun = more?.s.sun || 0, list = [...(more?.needs() || []), ...needs(s, drunk, this.heat)].sort((a, b) => b.level - a.level);
     const say = { health: [70, 'Sturdy', 'Frail'], food: [55, 'Full', s.food < LOW ? 'Hungry' : 'A little hungry'], water: [55, 'Well hydrated', s.water < LOW ? 'Thirsty' : 'Keep an eye on it'], energy: [60, 'Plenty of breath', 'Needs work'], rest: [60, 'Rested', s.tired > 72 ? 'Tired' : 'A little weary'] };
-    const row = (id, name, v, word) => `<li class="${tone(v)}" data-v="${id}"><span>${name}</span><b><i style="width:${v.toFixed(0)}%"></i></b><em>${Math.round(v)}</em><small>${word}</small></li>`;
+    const row = (id, name, v, word) => `<li class="${tone(v)}" data-v="${id}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${RINGS.find(r => r[0] === id)[2]}</svg>${name}</span><b><i style="width:${v.toFixed(0)}%"></i></b><em>${Math.round(v)}</em><small>${word}</small></li>`;
     return `<ul class="body-rows">${RINGS.map(([id, name]) => { const v = value(s, id), [over, good, less] = say[id]; return row(id, name, v, v >= over ? good : less); }).join('')}
       <li data-v="drunk" class="${drunk >= 50 ? 'low' : ''}"><span>Drunkenness</span><b><i style="width:${drunk.toFixed(0)}%"></i></b><em>${Math.round(drunk)}</em><small>${drunk < 1 ? 'Sober' : drunk < 50 ? 'You can feel it' : 'Don’t drive'}</small></li>
       <li data-v="sun" class="${sun >= 78 ? 'low' : ''}"><span>Sun</span><b><i style="width:${sun.toFixed(0)}%"></i></b><em>${Math.round(sun)}</em><small>${more?.s.stroke ? 'Sunstroke' : more?.shaded ? 'In the shade' : sun < 30 ? 'Fine' : sun < 55 ? 'Warm skin' : 'Find some shade'}</small></li></ul>
