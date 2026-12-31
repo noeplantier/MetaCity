@@ -1173,6 +1173,15 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
     const n1 = mobile ? 26 : 40;
     s.tube(ys.map(y => row(y, 0)), n1, bottom, cloth);
     if (look.saput) s.tube([0.66, 0.75, 0.85, 0.93, 1.0].map(y => row(y, 0.006)), n1, [1, 1, 1], POLENG);
+    if (!woman) {                                   // what is left of the cloth falls in front in pleats, to a point between the feet: the kancut
+      const top_ = look.saput ? 0.7 : 0.965, hem = look.saput ? 0.655 : 0.965, n = mobile ? 9 : 13, wide = y => (0.036 + 0.012 * Math.sin((0.97 - y) * 2.6)) * Math.min(1, (y - 0.062) / 0.2) + 0.0006;
+      const rows_ = [top_, 0.64, 0.56, 0.46, 0.36, 0.26, 0.18, 0.12, 0.085, 0.064].filter((y, i) => !i || y < top_).map(y => {
+        const [, , z, , rz] = row(Math.max(y, 0.125), 0), w = wide(y), free = Math.max(0, Math.min(1, (hem - y) / 0.1)), off_ = 0.001 + 0.0125 * free, cx = 0.016 + 0.01 * (0.97 - y), k_ = give(Math.max(y, 0.125));
+        const p = (u, d) => { const x = cx + u * w; return [x, y, z + rz * Math.sqrt(Math.max(0, 1 - (x / row(Math.max(y, 0.125), 0)[3]) ** 2)) + d, side(x), k_(x)]; };
+        return [...Array.from({ length: n }, (_, q) => { const u = -1 + 2 * q / (n - 1), saw = ((u + 1) * 1.5) % 1; return p(u, off_ + 0.0135 * free * (1 - saw) * Math.min(1, w / 0.02)); }), p(1, 0), p(-1, 0)];
+      });
+      s.loft(rows_, bottom, cloth, 0);
+    }
     s.tube((look.belt ? [[0.986, 0.003], [0.988, 0.009], [1.0, 0.0105], [1.012, 0.009], [1.014, 0.001]] : [[0.966, 0.004], [0.97, 0.0095], [0.985, 0.0125], [0.997, 0.0105], [1.012, 0.0125], [1.026, 0.0095], [1.03, 0.001]]).map(([y, more]) => row(y, more)), n1, accent, CLOTH);
     if (!look.belt) {
     // the sash is knotted on one side, its two ends hanging
@@ -1950,7 +1959,7 @@ void main() {
     }
   } else if (m == 4) {                                                // original Balinese kawung batik
     if (hero) {
-      vec2 buv = vec2(around, vLocal.y) / 0.092;
+      vec2 buv = vec2(around, vLocal.y) / (human && vLocal.y > 1.52 ? 0.058 : 0.092);      // a finer print on what is worn on the head
       vec4 bt = texture(uHeroTex, vec3(buv, 3.0));
       vec4 wv = texture(uHeroTex, vec3(buv * 3.5, 1.0));
       N = perturb(N, vWorld, buv * 3.5, wv.rg * 2.0 - 1.0, 0.24);

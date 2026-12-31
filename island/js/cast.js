@@ -27,7 +27,7 @@ export const HERO_SKINS = { warm: '#9a6e55', brown: '#875f49', medium: '#b88d72'
 /// A woman's variant (`her`) replaces what differs.
 export const STYLES = [
   { id: 'adat', group: 'local', name: 'Temple dress', note: 'Kamen, a selendang tied at the waist, an udeng or a flower: what one wears to the pura, from here or from afar.',
-    tone: { topKind: 'shirt', top: '#f4f1e8', bottomKind: 'sarong', bottom: '#2c3f74', pattern: 'batik', accent: '#e8b04a', gear: 'udeng', saput: true, sandals: '#4a3526' },
+    tone: { topKind: 'shirt', top: '#f4f1e8', bottomKind: 'sarong', bottom: '#2c3f74', pattern: 'batik', accent: '#e8b04a', gear: 'udeng', udeng: '#efe2c4', saput: true, sandals: '#4a3526' },
     her: { topKind: 'kebaya', top: '#f6efe2', bottom: '#5a2f4a', accent: '#e8b23c', gear: null, saput: false, flower: '#fff1b8' } },
   { id: 'harian', group: 'local', name: 'Every day', note: 'A T-shirt, a sarong or shorts, flip-flops: everyday Bali.',
     tone: { topKind: 'tee', top: '#3f7f6a', bottomKind: 'sarong', bottom: '#6b4a2e', pattern: 'batik', accent: '#d9b45c', gear: null, sandals: '#3a2a20' },

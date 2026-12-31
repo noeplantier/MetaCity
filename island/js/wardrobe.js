@@ -1,24 +1,13 @@
 // Island Story: the panel where one picks who to play and what they wear. The game stays behind it; the camera turns
 // to face the one played, so every choice is seen on them at once. Each of the five has their own clothes, the temple's
 // sarong is lent, the rest is bought at the kiosk (stores.js) and kept. Kept between visits and towns.
-import { HEROES, STYLES, HERO_SKINS, CAST_KEY, CLOSET_KEY, OUTFIT_PRICE, PIECES, chosen, closet, mayWear } from './cast.js';
+import { HEROES, STYLES, CAST_KEY, CLOSET_KEY, OUTFIT_PRICE, PIECES, chosen, closet, mayWear, outfit } from './cast.js';
 import { rp } from './economy.js';
 
 const $ = id => document.getElementById(id);
 
-/// A small portrait for a hero card: a face in their skin, their hair, nothing else.
-function face(h) {
-  const skin = HERO_SKINS[h.skin], hair = h.hairColor, woman = h.body === 'woman';
-  const back = h.hair === 'long' ? `<path d="M9 17c0-9 5-12 11-12s11 3 11 12v13h-4V18H13v12H9z" fill="${hair}"/>` : '';
-  const bun = h.hair === 'bun' ? `<circle cx="20" cy="6.5" r="4.2" fill="${hair}"/>` : '';
-  return `<svg viewBox="0 0 40 40" aria-hidden="true">${back}${bun}
-    <path d="M8 40c1-7 6-10 12-10s11 3 12 10z" fill="${skin}" opacity="0.9"/>
-    <rect x="16.5" y="24" width="7" height="7" rx="2" fill="${skin}"/>
-    <ellipse cx="20" cy="18" rx="${woman ? 7.3 : 7.8}" ry="${woman ? 9 : 9.4}" fill="${skin}"/>
-    <path d="M12.3 16.5c0-6 3.6-8.6 7.7-8.6s7.7 2.6 7.7 8.6c-1.6-2.6-4-4-7.7-4s-6.1 1.4-7.7 4z" fill="${hair}"/>
-    <circle cx="17" cy="18.6" r="0.95" fill="#2a1a12"/><circle cx="23" cy="18.6" r="0.95" fill="#2a1a12"/>
-    <path d="M17.6 23.2c1.5 1 3.3 1 4.8 0" stroke="#6b3a2c" stroke-width="0.9" fill="none" stroke-linecap="round"/></svg>`;
-}
+/// Their portrait, taken in the game (tools/island_portraits.mjs).
+const face = h => `<img src="assets/portraits/${h.id}.webp" alt="" width="64" height="64" loading="lazy" draggable="false">`;
 
 export class Wardrobe {
   constructor(story) {
@@ -30,6 +19,8 @@ export class Wardrobe {
     if (!kept) this.keep();
   }
 
+  /// The name of the portrait that looks like the one played as they are now dressed: with what they came with on their head, or with nothing.
+  get portrait() { const c = this.choice, h = HEROES.find(h => h.id === c.who) || HEROES[0]; return h.id + (outfit(c).gear === outfit({ who: h.id, style: h.style }).gear ? '' : '-bare'); }
   keep() { this.story.w.store.set(CLOSET_KEY, JSON.stringify([...this.owned])); }
   own(id) { this.owned.add(id); this.keep(); if ($('cast-pieces')) this.pieces(); }
   /// The choice as it would be with `id` on: a whole outfit takes the place of the pieces, a piece goes over the outfit.
