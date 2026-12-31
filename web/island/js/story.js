@@ -77,7 +77,7 @@ const CORAL = '#ff7f61', SAND = '#f3e6c8', LEAF = '#6fcf8b', SAFFRON = '#e8a21f'
 const RING = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]];
 const MUTE_KEY = 'mc-story-mute';                           // M mutes the town's sounds; the choice is kept
 const MOOD_KEY = 'mc-story-mood';
-const MOODS = { day: 'jour', golden: 'golden', evening: 'soir' }, FROM_DAWN = { golden: 'aube', day: 'jour', evening: 'soir' };      // a town that looks east begins with the dawn
+const MOODS = { day: 'day', golden: 'golden hour', evening: 'evening' }, FROM_DAWN = { golden: 'dawn', day: 'day', evening: 'evening' };      // a town that looks east begins with the dawn
 /// The flat drawing that stands in for a model of the scenery that could not be loaded.
 const ICONS = { candi_bentar: 'offering', meru: 'offering', tedung: 'banner', penjor: 'banner', lantern_post: 'banner', string_lights: 'banner', stall: 'basket', jukung: 'jukung' };
 const TILL = { name: 'Cash machine', role: 'Game money', x: 0, z: 0, till: true };

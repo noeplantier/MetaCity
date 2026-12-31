@@ -26,7 +26,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-82';                            // the same name as in sw.js
+const CACHE = 'island-83';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -101,6 +101,7 @@ function progress(text, share) {
   $('loader').hidden = false;
   $('loader-text').textContent = text;
   $('loader-bar').style.width = Math.round(share * 100) + '%';
+  $('loader').style.setProperty('--load', share.toFixed(3));      // the sun comes up with it
 }
 /// The ground to open: that of a town, or that of a quarter under its town's light.
 function groundOf(name) {

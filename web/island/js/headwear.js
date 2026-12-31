@@ -92,16 +92,34 @@ export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }, bod
     s.loft([0.021, 0.02, 0.008, -0.004, -0.016, -0.02].map((d, k) => ring(az => on(az, mid(az) + d, (k === 0 || k === 5 ? 0.004 : 0.0095) + 0.0012 * Math.sin(d * 420 + Math.sin(az * 3))))), accent, CLOTH, 2);
     const knot = on(Math.PI, mid(Math.PI), 0.014); s.ball(knot, 0.012, 0.01, 0.009, 2, accent, CLOTH, 10, 6);
     for (const d of [-1, 1]) cord([knot, [knot[0] + d * 0.014, knot[1] - 0.022, knot[2] - 0.012], [knot[0] + d * 0.02, knot[1] - 0.062, knot[2] - 0.01]], 0.0016, 0.011, accent.map(c => c * 0.92), CLOTH, false);
-  } else if (look.gear === 'udeng') {                // a folded cloth tied round the head, higher on one side, its knot standing in front
-    const base = az => C[1] + (0.031 - 0.01 * ease(1.2, 2.8, off(az))) * up, tall = az => (0.044 + 0.014 * bell(off(az - 0.75), 0, 0.7) + 0.02 * bell(off(az), 0, 0.42)) * up;
-    dome(az => base(az) + tall(az) * 0.6, 0.012, accent.map(c => c * 0.86), BATIK);
-    for (let k = 0; k < 3; k++) {                     // three folds, each over the last
-      const from = 0.3 * k, to = from + 0.42, e = 0.0185 - 0.0028 * k, slant = az => 0.006 * Math.sin(az + k * 1.4);
-      s.loft([[from, -0.006], [from, 0], [(from + to) / 2, 0.0022], [to, 0], [to + 0.02, -0.007]].map(([t, d]) => ring(az => on(az, base(az) + tall(az) * t + slant(az) * (k ? 1 : 0.2), e + d))), accent.map(c => c * (1 - 0.05 * k)), BATIK, 2);
+  } else if (look.gear === 'udeng') {                // a square of cloth folded into a band and tied in front: two wings that rise from the knot, the right one higher, over a thin crown
+    const cloth = look.udeng ? hex(look.udeng) : accent, shade = f => cloth.map(c => c * f), W = Math.PI, fold = az => ((az + W) % TAU + TAU) % TAU - W;      // -pi to pi: below 0 their right
+    const base = az => C[1] + (0.027 - 0.016 * ease(0.9, 2.7, off(az)) + 0.007 * bell(off(az), 0, 0.3)) * up;                                              // low on the nape, lifted a little under the knot
+    const wing = (az, right) => { const a = fold(az) * (right ? -1 : 1); return (right ? 0.082 : 0.054) * ease(-0.16, 0.66, a) * (1 - 0.62 * ease(0.85, 2.6, a)) * (a > -0.16 ? 1 : 0); };   // its height, from the knot to behind the ear
+    dome(az => base(az) + 0.03 * up, 0.0105, shade(0.8), BATIK);
+    // the band under both, turned over at its foot
+    s.loft([[-0.004, 0.004], [-0.0045, 0.0125], [0, 0.0155], [0.012, 0.0165], [0.026, 0.0155], [0.031, 0.0085]].map(([d, e]) => ring(az => on(az, base(az) + d * up, e))), shade(0.95), BATIK, 2);
+    // each wing: a leaf of cloth folded double, standing off the head at its top, lying over the band at its foot
+    const cols = hi ? 34 : 20;
+    for (const right of [false, true]) {
+      const from = -0.34, to = 2.86, sheet = (t, e) => Array.from({ length: cols + 1 }, (_, q) => {
+        const a = from + (to - from) * q / cols, az = right ? -a : a, tall = (0.012 + 0.030 * ease(-0.34, 0.05, a) * (1 - ease(2.3, 2.86, a))) * up + wing(az, right) * up * 0.62;
+        const y = base(az) + 0.004 * up + tall * t + 0.0016 * Math.sin(a * 5 + (right ? 1 : 0)) * t, lean = 0.005 * t * t + 0.0025 * Math.sin(t * Math.PI);
+        const foot = base(az) + 0.02 * up, p = on(az, Math.min(y, foot), e + lean + (right ? 0.0028 : 0)), in_ = 1 - 2.6 * Math.max(0, y - foot) - 14 * Math.max(0, y - foot) ** 2;      // it stands up by itself, leaning in, clear of the crown
+        return [C[0] + (p[0] - C[0]) * in_, y, C[2] + (p[2] - C[2]) * in_];
+      });
+      const rows = [[0, 0.013], [0.03, 0.0185], [0.35, 0.0195], [0.7, 0.0185], [0.97, 0.018], [1, 0.0155], [0.7, 0.0125]].map(([t, e]) => sheet(t, e));
+      s.loft(right ? rows.map(r => r.reverse()) : rows, shade(right ? 1 : 0.92), BATIK, 2, 2, 0, false);
     }
-    const f = on(0, base(0) + tall(0) * 0.62, 0.02);
-    s.ball(f, 0.015, 0.011, 0.008, 2, accent, BATIK, 12, 7);
-    for (const d of [-1, 1]) cord([f, [f[0] + d * 0.009, f[1] + 0.02, f[2] + 0.004], [f[0] + d * 0.017, f[1] + 0.038, f[2] - 0.002], [f[0] + d * 0.02, f[1] + 0.05, f[2] - 0.012]].map((p, k) => p), 0.0022, 0.0085, accent.map(c => c * 0.94), BATIK, false);
+    // the knot, and its two short ends standing up like leaves
+    const f = on(0, base(0) + 0.024 * up, 0.0235);
+    s.ball(f, 0.0125, 0.0105, 0.0072, 2, shade(1), BATIK, 12, 7);
+    for (const d of [-1, 1]) {
+      const long = d < 0 ? 0.047 : 0.04, leaf = [[0, 0.0052], [0.2, 0.0085], [0.45, 0.0105], [0.7, 0.0082], [0.9, 0.0038], [1, 0.0006]].map(([t, w]) => {
+        const x = f[0] + d * (0.004 + 0.017 * t), y = f[1] + 0.004 + long * t, z = f[2] - 0.0005 + 0.003 * Math.sin(t * 2.6) - 0.004 * t; return [x, y, z, w];
+      });
+      s.loft(leaf.map(([x, y, z, w]) => Array.from({ length: 8 }, (_, k) => { const c = Math.cos(k / 8 * TAU), i = Math.sin(k / 8 * TAU); return [x + c * w, y - c * w * d * 0.35, z + i * 0.0016 - 0.0018 * (1 - Math.abs(c))]; })), shade(d < 0 ? 1 : 0.94), BATIK, 2);
+    }
   } else if (look.gear === 'panama') {               // straw, a crown pinched in front and creased along the top, a brim that dips before the eyes
     const straw = hex(look.hat || '#ece2cb'), y0 = C[1] + 0.044 * up, top = C[1] + R[1] + 0.017, foot = az => on(az, y0, 0.0115), weave = (az, k) => 0.0006 * Math.cos(az * 60 + k * Math.PI);
     const rim = az => { const p = foot(az), pinch = 0.013 * bell(off(az), 0.62, 0.3); return [C[0] + (p[0] - C[0]) * (0.86 - pinch * 5), 0, C[2] + (p[2] - C[2]) * (0.88 - pinch * 3)]; };

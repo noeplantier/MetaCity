@@ -4410,3 +4410,32 @@ test('a talk shows the face of the other: from beside one\'s shoulder, never thr
   assert.ok(settle(stand(), {}, [[0.24, -0.5]]).eye[0] < 0, 'somebody stands there: over the other shoulder'); assert.ok(settle(stand(), {}, [[0.2, -0.5], [-0.2, -0.5]]), 'on both sides: it cannot be helped');
   assert.equal(faced(stand({ w: { ground: () => 5, inside: () => true } }), {}, [0, 0], [0, -1.3], face), null); assert.equal(faced(stand(), {}, [0, 0], [0, -5], face), null, 'nor from across the street');
 });
+
+test('the opening shows Bali: the split gate as the mark, the scene, tips in English, and all of it before the game itself has come', () => {
+  const read = f => fs.readFileSync(new URL('../web/island/' + f, import.meta.url), 'utf8'), page = read('index.html'), loader = page.slice(page.indexOf('<div id="loader">'), page.indexOf('import(\'./js/main.js\')'));
+  for (const id of ['loader-text', 'loader-tip', 'loader-bar']) assert.equal(page.split(`id="${id}"`).length - 1, 1, id);
+  assert.ok(/<symbol id="mc-mark"/.test(page) && (page.match(/href="#mc-mark"/g) || []).length >= 4, 'one mark, everywhere'); assert.ok(!page.includes('mc-grad'), 'the old one is gone');
+  for (const name of ['mark', 'title', 'scene']) assert.match(page, new RegExp(`<!-- art: ${name} -->\\s*<\\S`), name + ' is drawn (node tools/island_art.mjs)');
+  assert.ok(!/<(img|link|script src)|url\((?!#)/.test(loader), 'nothing else to fetch for it'); assert.ok((loader.match(/<path/g) || []).length < 90 && loader.length < 24000, 'and it is light');
+  for (const size of [180, 192, 512]) { const png = fs.readFileSync(new URL(`../web/island/icons/icon-${size}.png`, import.meta.url)); assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [size, size]); }
+  assert.match(read('js/story.js'), /const MOODS = \{ day: 'day', golden: 'golden hour', evening: 'evening' \}/, 'the hours are told in English');
+});
+
+test('everyone one may play has a portrait, with and without what they wear on their head, and it is small', async () => {
+  const { Wardrobe } = await import('../web/island/js/wardrobe.js'), named = choice => Object.getOwnPropertyDescriptor(Wardrobe.prototype, 'portrait').get.call({ choice });
+  for (const h of HEROES) for (const end of ['', '-bare']) { const f = fs.readFileSync(new URL(`../web/island/assets/portraits/${h.id}${end}.webp`, import.meta.url)); assert.equal(f.toString('latin1', 8, 12), 'WEBP'); assert.ok(f.length > 1500 && f.length < 14000, `${h.id}${end}: ${f.length}`); }
+  assert.equal(named({ who: 'komang', style: 'adat' }), 'komang'); assert.equal(named({ who: 'komang', style: 'harian' }), 'komang-bare', 'the headcloth is off'); assert.equal(named({ who: 'rafi', style: 'ojek' }), 'rafi'); assert.equal(named({ who: 'rafi', style: 'surf' }), 'rafi-bare');
+  assert.match(fs.readFileSync(new URL('../web/island/assets/LICENSES.txt', import.meta.url), 'utf8'), /portraits\/\*\.webp/);
+});
+
+test('the small map names the street one is in, and nothing when one is in none', async () => {
+  const { streetAt } = await import('../web/island/js/minimap.js'), names = [{ name: 'Jalan A', points: [[0, 0], [100, 0]] }, { name: 'Gang B', points: [[50, 0], [50, 80]] }];
+  assert.equal(streetAt(names, 20, 4), 'Jalan A'); assert.equal(streetAt(names, 52, 40), 'Gang B'); assert.equal(streetAt(names, 20, 40), null); assert.equal(streetAt(names, 112, 0), 'Jalan A', 'just past its end'); assert.equal(streetAt([], 0, 0), null);
+});
+
+test('an udeng is tied as in Bali: a knot over the brow with two short ends, the right wing higher than the left, clear of the eyes', async () => {
+  const { headwear } = await import('../web/island/js/headwear.js'), { Shape } = await import('../web/island/js/form.js'), s = new Shape(), meta = { skullFit: [[0, 1.63, 0], [0.08, 0.1165, 0.098]], eyes: [[0.031, 1.625, 0.08]], eyeR: 0.012 };
+  headwear(s, { gear: 'udeng', udeng: '#efe2c4' }, meta, true, [0.9, 0.7, 0.3], { CLOTH: 0, BATIK: 4, GLOSS: 17 }); const top = [-9, -9]; let low = 9, front = 0;
+  for (let i = 0; i < s.v.length; i += 13) { const [x, y, z] = s.v.slice(i, i + 3); assert.ok([x, y, z].every(Number.isFinite)); if (Math.abs(x) > 0.045 && y > top[+(x > 0)]) top[+(x > 0)] = y; low = Math.min(low, y); if (Math.abs(x) < 0.02 && z > 0.1 && y > 1.68) front++; assert.equal(s.v[i + 10], 2, 'it goes with the head'); }
+  assert.ok(top[0] > top[1] + 0.008, `right ${top[0].toFixed(3)}, left ${top[1].toFixed(3)}`); assert.ok(low > 1.63, 'above the eyes'); assert.ok(front > 30, 'the knot stands in front');
+});

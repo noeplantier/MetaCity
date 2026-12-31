@@ -16,6 +16,8 @@ const ICONS = {
   flirt: 'M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.500 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z', sing: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6',
   fight: 'M6 11V8.500A1.500 1.500 0 0 1 9 8.500V8a1.500 1.500 0 0 1 3 0 1.500 1.500 0 0 1 3 0v.500a1.500 1.500 0 0 1 3 0V14c0 3.500-2 5.500-5 5.500h-2c-3 0-5-2-5-5zM6 12h6.500a1.500 1.500 0 0 1 0 3H10', shove: 'M3 12h11M10 8l4 4-4 4M18 5v14', sorry: 'M12 21V11M8.500 21V10L12 3l3.500 7v11M8.500 14 5 16v5M15.500 14l3.500 2v5',
 };
+/// What each belongs to, as its colour tells: what one takes in, what one pays, the body in movement, the heart.
+const TONES = { eat: 'food', drink: 'water', pay: 'money', dance: 'move', sing: 'move', club: 'move', joged: 'move', groove: 'move', flirt: 'heart', court: 'heart', invite: 'heart' };
 const PICTURE = { invite: 'dance', court: 'flirt', strike: 'fight', groove: 'dance', club: 'dance', joged: 'dance' };
 
 /// The first thing in the bag that is eaten, or drunk; what holds no alcohol first.
@@ -89,7 +91,7 @@ export class Wheel {
     const low = innerHeight < LOW.screen; this.spots = places(list, low); this.at = -1; const box = $('story-moves'), said = document.createElement('p'); said.setAttribute('aria-live', 'polite'); box.classList.toggle('low', low);
     box.replaceChildren(said, ...this.spots.map((o, i) => {
       const b = document.createElement('button'), dead = !o.go && !o.sub; b.dataset.move = o.id; b.style.cssText = `--x:${o.x.toFixed(1)}px;--y:${o.y.toFixed(1)}px`; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', this.words(o));
-      if (o.hard) b.dataset.hard = ''; if (dead) b.setAttribute('aria-disabled', 'true');
+      if (o.hard) b.dataset.hard = ''; if (TONES[o.id]) b.dataset.tone = TONES[o.id]; if (dead) b.setAttribute('aria-disabled', 'true');
       b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[PICTURE[o.id] || o.id] || ICONS.wave}"/></svg><span></span>${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}`; b.querySelector('span').textContent = o.word || o.label;
       b.onclick = () => this.pick(i); b.onpointerenter = b.onfocus = () => { said.textContent = this.words(o); }; return b;
     }));

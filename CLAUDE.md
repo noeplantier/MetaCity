@@ -69,6 +69,10 @@
   by that list: a file is fetched once and again only when its print changes, whatever its name was served as in between, and nothing older
   than the list is ever played. A new file needs no other list. `VERSION` in `sw.js` and `CACHE` in `main.js` still go up together at each
   publication. On `localhost` and `127.0.0.1` the service worker keeps nothing; `tools/story-loading.mjs` tries it for real on `island.localhost`.
+- The mark (a candi bentar, the split gate of a Balinese temple, whose two halves are the M of MetaCity), the title, the opening scene and the
+  home screen icons are drawn by `tools/island_art.mjs [web/island] [icons]` between the `art:` comments of `index.html` (2026-12-31): change
+  the numbers there, never the page. The portraits of the five (health ring, character panel) are photographs taken in the game:
+  run `node tools/island_portraits.mjs` after changing a face, hair or an outfit.
 - The game opens on a finished place: `main.js` keeps its loader until `Story.entire()` says the stage is there and everybody near by has a
   body, and has files, workers and bodies (`welcome.js`) started side by side meanwhile. Nobody is drawn in a makeshift body: who has none yet is not
   shown, then comes into view in half a second; `Crowd.around` has those behind one's back made ready. A page is only loaded anew
