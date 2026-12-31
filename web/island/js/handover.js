@@ -19,12 +19,20 @@ export function aside(st, o, [ax, az], [bx, bz], { away = 1.75, up = 0.98, on = 
 }
 
 /// Over the shoulder of whoever stands in `a`, for want of room beside the two of them: a counter between two walls.
-export function shoulder(st, o, [ax, az], [bx, bz]) {
-  const g = st.w.ground(ax, az), h = Math.atan2(bx - ax, -(bz - az)), c = Math.cos(h), s = Math.sin(h), up = 1.72, at = ([back, side]) => [ax - s * back + c * side, az + c * back + s * side];
+export function shoulder(st, o, [ax, az], [bx, bz], { up = 1.72, aim = null, places = [[0.62, 0.62], [0.62, -0.62], [0.3, 0.72], [0.3, -0.72], [0.95, 0.4], [0.95, -0.4]], clear = null } = {}) {
+  const g = st.w.ground(ax, az), h = Math.atan2(bx - ax, -(bz - az)), c = Math.cos(h), s = Math.sin(h), at = ([back, side]) => [ax - s * back + c * side, az + c * back + s * side];
   const free = q => [0.35, 0.7, 1].every(d => { const [x, z] = at([q[0] * d, q[1] * d]); return !st.w.inside?.(x, g + up, z) && !st.obstacles?.inside?.(x, g + up, z, 0.12, false); });
-  o.over ||= [[0.62, 0.62], [0.62, -0.62], [0.3, 0.72], [0.3, -0.72], [0.95, 0.4], [0.95, -0.4]].find(free) || 'none'; if (o.over === 'none') return null;
-  const [x, z] = at(o.over), eye = [x, g + up, z], target = [ax + (bx - ax) * 0.62, g + 1.08, az + (bz - az) * 0.62], was = o.view || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 5), mix = (p, q) => p.map((v, i) => v + (q[i] - v) * k);
+  o.over ||= (clear && places.find(q => free(q) && clear(at(q)))) || places.find(free) || 'none'; if (o.over === 'none') return null;
+  const [x, z] = at(o.over), eye = [x, g + up, z], target = aim ? aim(eye) : [ax + (bx - ax) * 0.62, g + 1.08, az + (bz - az) * 0.62], was = o.view || { eye: st.pose?.eye || eye, target: st.pose?.target || target }, k = 1 - Math.exp(-(st.dt || 1 / 60) * 5), mix = (p, q) => p.map((v, i) => v + (q[i] - v) * k);
   return o.view = { eye: mix(was.eye, eye), target: mix(was.target, target), near: 0.1, seen: [target[0], target[1], target[2], 1, 0.4] };
+}
+
+/// Whoever one talks to, seen as one sees them: their face, from beside one's own shoulder and above what is written.
+/// `face`: where their eyes are; `others`: [x, z] of those who had better not stand between. Null from too far, or where nothing leaves room for it.
+export function faced(st, o, a, b, face, others = []) {
+  const gap = Math.hypot(b[0] - a[0], b[1] - a[1]), tall = typeof innerHeight === 'number' && innerHeight > innerWidth; if (gap < 0.55 || gap > 3.4) return null;
+  const g = st.w.ground(a[0], a[1]), side = tall ? 0.36 : 0.44, clear = ([ex, ez]) => others.every(([x, z]) => { const dx = b[0] - ex, dz = b[1] - ez, k = Math.max(0, Math.min(1, ((x - ex) * dx + (z - ez) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ex + dx * k - x, ez + dz * k - z) > 0.42; }), places = [0.66, 0.4, 0.2].flatMap(back => [[back, side], [back, -side]]);
+  return shoulder(st, o, a, b, { up: Math.max(1.42, Math.min(1.78, face[1] - g + 0.05)), places, clear, aim: e => [face[0], face[1] - (tall ? 0.15 : 0.12) * Math.hypot(face[0] - e[0], face[1] - e[1], face[2] - e[2]), face[2]] });
 }
 
 /// Two people talking business, seen from beside them and above what is written: from further off on a phone held upright.

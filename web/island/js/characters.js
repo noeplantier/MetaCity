@@ -13,6 +13,7 @@ import { HANDS, tailored } from './tailor.js';
 import { TRAINING, train } from './training.js';
 import { PILLION, bars, halting, seated } from './riding.js';
 import { paintOf } from './features.js';
+import { humanSkin } from './skin.js';
 import { Heart, read } from './feelings.js';
 import { FINGERS_GLSL, packed } from './fingers.js';
 import { Hands } from './hands.js';
@@ -23,7 +24,7 @@ import { grade, leaning } from './slopes.js';
 
 const TAU = Math.PI * 2;
 
-export const SKINS = { light: '#d8a077', medium: '#b9794f', deep: '#8c5836' };
+export const SKINS = { light: '#cca489', medium: '#ad7e61', deep: '#835b44' };
 export const HAIRS = ['short', 'long', 'bun', 'curly'];
 export const STATES = ['idle', 'walk', 'run', 'talk', 'wave', 'work'];
 export const NEAR = 30;          // metres: closer than this a person is drawn in full detail
@@ -357,7 +358,7 @@ const TRADES = [['elder', /farmer/i], ['fisher', /fisherman/i], ['vendor', /sell
 /// `role` says which (elder, vendor, guide, youth, fisher, shaper, leader), and a sarong is batik unless its `pattern` is another.
 export const dressed = (id, tone) => (id === 'you' ? { ...tone, ...HERO } : { sandals: '#5b4a3c', ...tone, pattern: CLOTHS[tone?.pattern] ?? tone?.pattern ?? (tone?.bottomKind === 'sarong' ? BATIK : undefined), role: tone?.role || TRADES.find(([, words]) => words.test(tone?.trade))?.[0] });
 /// The neighbours' skins seen close, on the same bodies as the five one plays.
-const CLOSE_SKINS = { light: '#c08f6b', medium: '#b27f5c', deep: '#8f6044' };
+const CLOSE_SKINS = { light: '#bb9076', medium: '#ac8166', deep: '#8a624b' };
 
 const HERO_SKIN = '#9c6240';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -422,7 +423,7 @@ const COVERS = new Set(['cap', 'helmet', 'udeng', 'hat', 'bandana', 'panama']), 
 /// The features set into a finely sculpted face (body.js fineFace): eyeballs behind the cut lids, a lid that comes down
 /// to blink, lashes, brows, the dark line where the lips meet, and a short beard for those who wear one.
 function faceOn(s, look, hi) {
-  const woman = look.body === 'woman', hair = rgb(look.hairColor || '#1e1511'), skin = rgb(look.skinHex || HERO_SKIN);
+  const woman = look.body === 'woman', hair = rgb(look.hairColor || '#1e1511'), skin = humanSkin(rgb(look.skinHex || HERO_SKIN));
   const R = EYE.r, on = (x, y, cx, cy, cz, r) => cz + Math.sqrt(Math.max(0, r * r - (x - cx) ** 2 - (y - cy) ** 2));
   for (const side of [1, -1]) {
     const cx = side * EYE.x, cy = EYE.y, cz = EYE.z;
@@ -941,7 +942,7 @@ export function npcBody(look, mobile, fine = false) {
     wear.wraps.push({ y0: look.belt ? 0.99 : 0.975, y1: look.belt ? 1.018 : 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
   wear.shoes = !!look.shoes;
-  const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium);
+  const skin = humanSkin(rgb(look.skinHex || SKINS[look.skin] || SKINS.medium));
   return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape, traits: look.traits, visitor: look.visitor, roots: look.roots }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
     ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
 }
@@ -1010,7 +1011,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   const npc = !hero;
   // hero keeps full quality; NPCs: detail (<12m) readable but capped, near/far tiny.
   const s = new Shape(), n = hero ? (near ? 16 : 7) : sculpted ? 12 : (detail ? 4 : 4), woman = look.body === 'woman', k = look.slim || 1;
-  const skin = rgb(look.skinHex || SKINS[look.skin] || SKINS.medium), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
+  const skin = humanSkin(rgb(look.skinHex || SKINS[look.skin] || SKINS.medium)), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'sweat' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
   const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
@@ -1571,6 +1572,14 @@ void main() {
   mat4 m4 = cloth();
   vec4 world = dressed(m4, pos);
   vAlong = vec3(0.0); vLift = aData.w;
+  if (m == 0 || (m >= 3 && m <= 5)) {                                   // how far the elbow or the knee under this cloth is bent, and the hip
+    int b = int(aData.y + 0.5), o = int(aData.z + 0.5), k = b == 0 || b == 1 ? (aData.w > 0.0 ? o : 0) : b;
+    if (k >= 3 && k <= 10) {
+      int up = k == 4 || k == 6 || k == 8 || k == 10 ? k - 1 : k;
+      vec3 a = normalize(uBones[up][1].xyz);
+      vAlong = vec3(1.0 - dot(a, normalize(uBones[up + 1][1].xyz)), 1.0 - dot(a, normalize(uBones[up < 7 ? 1 : 0][1].xyz)), up < 7 ? 1.0 : 2.0);
+    }
+  }
   if (m == 14) {                                                        // which way the hair lies, at its root
     vec3 d = normalize((aColor - uPaint[5].xyz) / uPaint[6].xyz);
     vAlong = mat3(m4) * (d * dot(d, uCrown.xyz) - uCrown.xyz) * uCrown.w;
@@ -1624,7 +1633,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   c *= mix(vec3(1.0), vec3(1.05, 0.83, 0.8), clamp(red, 0.0, 1.45) * 0.75);
   c = mix(c, vec3(dot(c, vec3(0.36, 0.38, 0.26))) * vec3(1.10, 1.03, 0.95), 0.34 * max(0.0, -uSkin.x));
   vec2 ue = (q - vec2(ex - 0.002, -0.0135)) / vec2(0.013, 0.0045), so = (q - vec2(ex, 0.0105)) / vec2(0.017, 0.005);
-  c *= mix(vec3(1.0), vec3(0.88, 0.83, 0.86), exp(-dot(ue, ue)) * 0.55 * ahead);
+  c *= mix(vec3(1.0), vec3(0.88, 0.83, 0.86), exp(-dot(ue, ue)) * 0.4 * ahead);
   c *= mix(vec3(1.0), vec3(0.9, 0.82, 0.79), exp(-dot(so, so)) * 0.5 * ahead);
   // freckles over the nose and the cheeks
   if (uPaint[2].w > 0.0 && ahead > 0.0) {
@@ -1669,12 +1678,12 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   // brows: short hairs, upright by the nose and lying down towards the temple
   float t = (q.x - uPaint[1].x) / uPaint[2].x;
   if (t > -0.12 && t < 1.12 && ahead > 0.0) {
-    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - 0.6 * pow((s - 0.64) / 0.64, 2.0) : 1.0 - 1.5 * pow((s - 0.64) / 0.36, 2.0);
+    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - 0.6 * pow((s - 0.64) / 0.64, 2.0) : 1.0 - 0.78 * pow((s - 0.64) / 0.36, 2.0);
     float d = (q.y - uPaint[1].y - uPaint[1].z * (rise - 0.6)) / (uPaint[1].w * (0.62 + 0.38 * smoothstep(0.0, 0.3, s)) * (1.0 - 0.72 * smoothstep(0.5, 1.0, s)));
     float turn = mix(1.15, 0.12, smoothstep(0.0, 0.55, s)) - d * 0.25;
     vec2 lie = vec2(cos(turn), sin(turn)), r = vec2(dot(q, vec2(-lie.y, lie.x)) / 0.00062, dot(q, lie) / 0.0046);
     float body = smoothstep(1.25, 0.2, abs(d)) * smoothstep(-0.1, 0.16, t) * smoothstep(1.1, 0.82, t);
-    float strand = mix(smoothstep(0.62, 0.3, noise(r) - body * 0.32 + 0.12), 0.8, smoothstep(0.0005, 0.0016, px));
+    float strand = mix(smoothstep(0.62, 0.3, noise(r) - body * 0.32 + 0.12), 0.6, smoothstep(0.0005, 0.0016, px));
     c = mix(c, hair * 0.5, clamp(body * (0.35 + 0.75 * strand), 0.0, 1.0) * uPaint[0].w * ahead);
   }
   // lips: a bow above, fuller below, creased across, soft at the edge
@@ -1685,7 +1694,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     lip = smoothstep(-0.0012, 0.0016, d + (noise(p.xy * 700.0) - 0.5) * 0.0008) * smoothstep(1.02, 0.86, u) * smoothstep(uPaint[4].w - 0.034, uPaint[4].w - 0.022, p.z);
     vec3 tint = mix(uPaint[3].rgb, c * vec3(1.0, 0.72, 0.7), 0.35) * (0.9 + 0.2 * noise(vec2(p.x * 1500.0, p.y * 90.0)));
     c = mix(c, tint, lip * clamp(uPaint[3].w + (my > 0.0 ? 0.12 : 0.0), 0.0, 1.0));
-    c *= 1.0 - 0.6 * smoothstep(0.0016, 0.0, abs(my + 0.0006 * u)) * smoothstep(1.05, 0.9, u);
+    c *= 1.0 - 0.72 * smoothstep(0.0024, 0.0002, abs(my + 0.0006 * u)) * smoothstep(1.05, 0.9, u);
   }
   // a beard: its shadow in the skin, and the cut ends of the hairs
   if (uPaint[2].y != 0.0) {
@@ -1706,13 +1715,21 @@ vec3 bump(vec3 N, vec3 p, float h) {                                  // a relie
   return normalize(abs(det) * N - g);
 }
 float ridge(vec2 p) { float n = noise(p) * 2.0 - 1.0; return 1.0 - sqrt(n * n + 0.02); }
-float folds(vec3 p) {                                                 // how worn cloth creases: down the trunk, from the armpits, across a sleeve
+float folds(vec3 p, vec3 bent) {                                      // how worn cloth creases: down the trunk, from the armpits, across a sleeve; bent: how far the joint under it is, and the one above
   float side = abs(p.x), arm = smoothstep(0.155, 0.185, side) * step(0.9, p.y), leg = smoothstep(0.98, 0.86, p.y);
   float a = p.x * 0.8 + p.z * 0.55, swing = noise(vec2(a * 9.0, p.y * 3.0)) * 0.9;
-  float trunk = ridge(vec2(a * 32.0 + swing * 2.2, p.y * 5.0 + swing)) * 0.0034 * smoothstep(1.4, 1.05, p.y);
-  float sleeve = ridge(vec2(p.y * 38.0 + noise(p.zy * 26.0) * 1.6, atan(p.z, side - 0.19) * 0.9)) * 0.0026;
+  float trunk = ridge(vec2(a * 26.0 + swing * 2.2, p.y * 6.0 + swing * 1.6)) * 0.0042 * smoothstep(1.46, 1.2, p.y);
+  float sleeve = ridge(vec2(p.y * 38.0 + noise(p.zy * 26.0) * 1.6, atan(p.z, side - 0.19) * 0.9)) * 0.0034;
   float cloth = ridge(vec2(atan(side - 0.1, p.z) * 3.2 + noise(p.xy * 9.0) * 1.4, p.y * 6.0)) * 0.0036;
-  return mix(mix(trunk, sleeve, arm), cloth, leg) + (noise(p.xy * 60.0 + p.z * 40.0) - 0.5) * 0.0006;
+  float h = mix(mix(trunk, sleeve, arm), cloth, leg) + (noise(p.xy * 60.0 + p.z * 40.0) - 0.5) * 0.0006;
+  if (bent.z > 1.5) {                                                 // a knee: gathered behind it, drawn tight in front; and across the lap
+    float k = p.y - 0.5, l = p.y - 0.88, gather = exp(-k * k / 0.0042) * smoothstep(0.03, -0.03, p.z), lap = exp(-l * l / 0.0035) * smoothstep(-0.02, 0.05, p.z);
+    h += min(bent.x, 1.2) * gather * ridge(vec2(k * 44.0 + noise(p.xy * 22.0) * 1.8, p.x * 9.0)) * 0.0060 + min(bent.y, 1.0) * lap * ridge(vec2(l * 40.0 + side * 9.0 + noise(p.xy * 18.0) * 1.4, p.x * 7.0)) * 0.0058;
+  } else if (bent.z > 0.5) {                                          // an elbow: gathered in the crook
+    float k = p.y - 1.11, round_ = atan(side - 0.21, p.z), gather = exp(-k * k / 0.0036) * smoothstep(-0.035, 0.03, p.z);
+    h += min(bent.x, 1.2) * gather * ridge(vec2(k * 52.0 + sin(round_ + 0.6) * 0.9 + noise(p.zy * 24.0) * 1.6, round_ * 0.7)) * 0.0058;
+  }
+  return h;
 }
 float drape(vec3 p) {                                                 // a sarong: long falls from the waist, gathered in front
   float a = p.x * 0.85 + p.z * 0.5, swing = noise(vec2(a * 7.0, p.y * 2.2));
@@ -1783,6 +1800,7 @@ void growth(int m, vec3 N, vec3 V) {
     float in_ = 0.35 + thin * 1.2 - abs(f) * 2.0 * near, blur = clamp(far / w, 0.05, 1.0);
     if (lift >= 0.02) soft = mix(step(0.0, in_), smoothstep(-blur, blur, in_), uSoft);
     soft *= mix(1.0, mix(smoothstep(0.08, 0.92, there), 1.0, each), uSoft);
+    if (uSoft > 0.5) soft = max(soft, smoothstep(0.42, 0.72, there) * (lift < 0.02 ? 1.0 : smoothstep(0.1, 0.5, in_)) * (1.0 - each));      // well inside it, hair too far off to be told apart covers what is under it: no pattern of dots
   }
   if (keep < 0.5 || soft < 0.12) discard;
   vec3 T = normalize(vAlong - N * dot(vAlong, N) + 1e-5), B = cross(N, T);
@@ -1791,7 +1809,7 @@ void growth(int m, vec3 N, vec3 V) {
   float deep = m == 16 ? mix(0.5, 1.0, lift) * (0.82 + 0.3 * smoothstep(0.0, 0.5, vUv.y)) : mix(0.38, 1.08, smoothstep(0.0, 0.85, lift));
   vec3 tone = (hair + 0.035) * (0.8 + 0.34 * r1 + 0.24 * (lock - 0.5)) * (1.0 + 0.16 * lift);
   if (m == 15) tone = (hair + 0.03) * (0.72 + 0.32 * r1) * (1.0 + 0.16 * lift);
-  if (m == 15) tone = mix(mix(tone, tone * vec3(1.12, 0.93, 0.8), 0.7), vec3(dot(tone, vec3(0.17))) + tone * vec3(0.24, 0.17, 0.13), clamp(uPaint[2].y - 1.0, 0.0, 1.0));      // a dense one is darker than the hair
+  if (m == 15) tone = mix(mix(tone, tone * vec3(1.0, 0.92, 0.86), 0.7), vec3(dot(tone, vec3(0.17))) + tone * vec3(0.24, 0.17, 0.13), clamp(uPaint[2].y - 1.0, 0.0, 1.0));      // a dense one is darker than the hair
   vec3 L = normalize(uSunDir), H = normalize(L + V);
   float ndl = dot(N, L), shade = sunShadow(vWorld, L), wrap = clamp((ndl + 0.35) / 1.35, 0.0, 1.0);
   vec3 amb = mix(uBounce, mix(uHorizon, uZenith, 0.55), N.y * 0.5 + 0.5);
@@ -1960,9 +1978,9 @@ void main() {
     albedo *= 0.90 + 0.18 * mix(0.63, wv.b, seen);
     rough = 0.84; sheenStr = 0.24;
   } else if ((m == 1 || m == 12 || m == 13) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
-    vec2 suv = vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2);
-    vec4 sk = texture(uHeroTex, vec3(suv * 6.0, 0.0));
-    N = perturb(N, vWorld, suv * 6.0, sk.rg * 2.0 - 1.0, 0.13);
+    vec2 suv = human ? vec2(vLocal.y > 1.5 ? atan(vLocal.x, vLocal.z) * 0.085 : vLocal.x + vLocal.z, vLocal.y) / 0.03 : vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2) * 6.0;
+    vec4 sk = texture(uHeroTex, vec3(suv, 0.0));
+    N = perturb(N, vWorld, suv, sk.rg * 2.0 - 1.0, human ? 0.3 * smoothstep(0.0011, 0.0003, length(fwidth(vLocal))) : 0.13);
     albedo *= 0.95 + 0.08 * sk.a;
     vec3 fp = vLocal - vec3(0.0, uFace.yz);
     float nose = smoothstep(0.025, 0.0, abs(fp.x)) * smoothstep(0.078, 0.106, fp.z) * smoothstep(1.56, 1.59, fp.y) * smoothstep(1.64, 1.61, fp.y);
@@ -1979,8 +1997,8 @@ void main() {
       if (vLocal.y < 1.51) {                                          // below the neck: blood nearer the surface at the joints, the sun on the shoulders and forearms, small marks
         vec2 at = vec2(atan(vLocal.x, vLocal.z) * 0.3, vLocal.y); vec3 plain = albedo;
         float mottled = noise(at * 34.0) * 0.6 + noise(at * 90.0) * 0.4, sun = max(smoothstep(1.3, 1.44, vLocal.y) * clamp(vLocalN.y + 0.35, 0.0, 1.0), smoothstep(0.17, 0.23, abs(vLocal.x)) * 0.7);
-        albedo *= mix(vec3(1.03, 1.02, 1.02), vec3(0.97, 0.93, 0.91), mottled);
-        albedo *= mix(vec3(1.0), vec3(0.94, 0.85, 0.79), sun);
+        albedo *= mix(vec3(1.03, 1.025, 1.02), vec3(0.98, 0.96, 0.95), mottled);
+        albedo *= mix(vec3(1.0), vec3(0.93, 0.88, 0.85), sun);
         vec2 mark = at / 0.021, id = floor(mark);
         albedo *= 1.0 - 0.3 * step(0.94, hash21(id + 7.0)) * smoothstep(0.075, 0.03, length(fract(mark) - 0.25 - 0.5 * vec2(hash21(id), hash21(id + 4.0))));
         albedo = mix(plain, albedo, smoothstep(1.51, 1.4, vLocal.y)); rough += 0.06 * (mottled - 0.5);
@@ -1990,7 +2008,8 @@ void main() {
     rough = 0.2; specStr = 0.16;
   } else if (m == 11 && human) {                                      // behind the lips: the dark of the mouth, and the edge of the upper teeth
     float u = vLocal.x / (0.0255 * uPaint[9].x), tooth = smoothstep(-0.0006, 0.0, vLocal.y - uPaint[4].x - uPaint[9].w * min(u * u, 1.2)) * smoothstep(0.0195, 0.0155, abs(vLocal.x));
-    albedo = mix(vec3(0.3, 0.1, 0.09), vec3(0.8, 0.76, 0.68) * (1.0 - 0.3 * smoothstep(0.4, 0.5, abs(fract(vLocal.x / 0.0078) - 0.5))), tooth);
+    float parted = clamp(uExpr.x * 1.6 + uExpr.z * 1.6 + max(0.0, uExpr.y - 0.45) * 2.2 + uMood.z * 1.5, 0.0, 1.0); tooth *= parted;      // lips at rest meet: a dark line, no teeth
+    albedo = mix(mix(uPaint[3].rgb * 0.42, vec3(0.3, 0.1, 0.09), parted), vec3(0.8, 0.76, 0.68) * (1.0 - 0.3 * smoothstep(0.4, 0.5, abs(fract(vLocal.x / 0.0078) - 0.5))), tooth);
     hollow = mix(0.12, 0.6, tooth); rough = 0.5;
   } else if (m == 11 && hero) {                                       // hydrated lips
     rough = 0.28; specStr = 0.14;
@@ -1998,9 +2017,9 @@ void main() {
 
   // Cloth animated folds (motion-reactive normal crease + gentle AO darkening)
   if (human && (m == 0 || m == 3 || m == 4 || m == 5)) {
-    float h = (vUv.y < -0.5 ? folds(vLocal) : drape(vLocal)) * smoothstep(1.505, 1.485, vLocal.y);      // fading out, not cut: a slope needs its neighbours' height
+    float h = (vUv.y < -0.5 ? folds(vLocal, vAlong) : drape(vLocal)) * smoothstep(1.505, 1.485, vLocal.y);      // fading out, not cut: a slope needs its neighbours' height
     N = bump(N, vWorld, h);
-    albedo *= 0.93 + 0.07 * smoothstep(-0.004, 0.003, h);
+    albedo *= 0.74 + 0.26 * smoothstep(-0.0004, 0.0034, h);              // less light at the foot of a fold
     if (uPaint[8].w > 1.5 && m == 0 && vLocal.z > 0.0 && abs(vLocal.y - 1.29) < 0.07) albedo = lager(albedo, vLocal.xy);
     else if (uPaint[8].w > 0.5 && uPaint[8].w < 1.5 && m == 0 && vLocal.z > 0.0 && vLocal.y > 0.9 && vLocal.y < 1.47) albedo = buttons(albedo, vLocal);
   } else if ((m == 0 || m == 3 || m == 4) && hero) {
@@ -2025,14 +2044,20 @@ void main() {
   float sunGain = hero ? mix(1.18, 0.75, uNight) : 1.35;
   vec3 col = lin(albedo) * (uSunColor * diffuse * shade * sunGain + ambient * (hero ? 0.88 : 0.95) * ao);
   if (human && isSkin) {                                              // light goes further into skin the redder it is, and hollows keep some of it warm
-    vec3 deep = vec3(0.34, 0.23, 0.18), lit = clamp((ndl + deep) / (1.0 + deep), 0.0, 1.0), kept = pow(vec3(hollow), vec3(0.88, 1.06, 1.12));
+    vec3 round_ = normalize(vNormal); round_ *= sign(dot(round_, N) + 1e-4);      // red light comes out further on than it went in: it does not see the pores, and hardly a wrinkle
+    vec3 deep = vec3(0.34, 0.22, 0.17), lit = clamp((mix(vec3(ndl), vec3(dot(round_, L)), vec3(0.85, 0.5, 0.3)) + deep) / (1.0 + deep), 0.0, 1.0), kept = pow(vec3(hollow), vec3(0.95, 1.04, 1.08));
     float reach = mix(shade, 1.0, 0.08);
-    vec3 soft = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.45), warm = lin(albedo * vec3(1.0, 0.955, 0.94));             // a high sun leaves no face in the dark: chest, ground and sky light it from below
-    col = warm * (uSunColor * soft * mix(vec3(1.0), kept, 0.6) * reach * sunGain * 0.9 + (ambient * 0.95 * ao + uSunColor * 0.075 * shade * smoothstep(0.5, -0.6, N.y)) * kept);
+    vec3 soft = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.45), warm = lin(albedo * vec3(1.0, 0.985, 0.98));             // a high sun leaves no face in the dark: chest, ground and sky light it from below
+    col = warm * (uSunColor * soft * mix(vec3(1.0), kept, 0.6) * reach * sunGain * 0.9 + (mix(vec3(dot(ambient, vec3(0.33))), ambient, 0.35) * 0.95 * ao + uSunColor * 0.075 * shade * smoothstep(0.5, -0.6, N.y)) * mix(vec3(hollow), kept, 0.5));
     col /= 1.0 + 0.45 * max(max(col.r, col.g) - 0.42, 0.0);             // full sun does not bleach it
     col += lin(albedo) * vec3(0.4, 0.09, 0.04) * pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * (1.0 - ndv) * 0.35 * (1.0 - uNight * 0.7);
+    vec3 back_ = reflect(-V, N);                                      // skin is never quite dry: the sky lies on it, more and more towards the edge
+    col += mix(uBounce, mix(uHorizon, uZenith, clamp(back_.y, 0.0, 1.0)), smoothstep(-0.35, 0.3, back_.y)) * (0.03 + 0.30 * pow(1.0 - ndv, 4.0) * (1.0 - rough) * smoothstep(-0.5, 0.3, N.y)) * hollow * ao;
   } else if (human) {
-    col = lin(albedo) * (uSunColor * diffuse * mix(1.0, hollow, 0.45) * shade * sunGain + ambient * 0.88 * ao * hollow);
+    float through = 0.16 * (1.0 - 0.7 * uNight);                       // thin cloth lets a little of the sun round its folds
+    diffuse = max(diffuse, clamp((ndl + through) / (1.0 + through), 0.0, 1.0));
+    col = lin(min(albedo, vec3(0.9))) * (uSunColor * diffuse * mix(1.0, hollow, 0.6) * shade * sunGain + ambient * 0.88 * ao * hollow);
+    col /= 1.0 + 0.62 * max(max(col.r, col.g) - 0.36, 0.0);
   } else if (isSkin) {
     // Subsurface scattering warm terminator + subtle ear/nose backlight glow
     float sss = smoothstep(0.45, 0.0, abs(ndl)) * (0.35 + 0.65 * shade);
@@ -2050,7 +2075,9 @@ void main() {
     }
   }
   if (m == 17) col = mix(col, skyColor(reflect(-V, N)) * (0.8 - 0.4 * uNight), 0.05 + 0.6 * pow(1.0 - ndv, 5.0));
-  col += lin(albedo) * lamplight(vWorld, N) * (hero ? 1.15 : 1.8) * uNight;
+  vec3 lamp = lamplight(vWorld, N);                                   // the eye gets used to a lamp's orange, and sees a face under it as a face
+  if (human || isSkin) lamp = mix(vec3(dot(lamp, vec3(0.42, 0.40, 0.18))), lamp, isSkin ? 0.42 : 0.75);
+  col += lin(albedo) * lamp * (hero ? 1.15 : 1.8) * uNight;
   if (human) col += pow(1.0 - ndv, 4.0) * mix(uHorizon, uSunColor, 0.4) * lin(mix(albedo, vec3(1.0), 0.35)) * 0.1 * hollow * smoothstep(-0.4, 0.5, N.y);   // the sky at a grazing angle, not under a jaw
   else col += pow(1.0 - ndv, 3.0) * mix(uZenith, uSunColor, 0.3) * (hero ? (0.08 + 0.04 * uNight) : (0.11 + 0.12 * uNight));
   outColor = vec4(finish(col, vWorld), 1.0);
@@ -2409,6 +2436,7 @@ export class Crew {
           return l[2] < 0.12 * far ? null : [l[0] / far, l[1] / far, far * size];
         };
         const to = a.gaze || (a.npc && you && Math.hypot(you.x - a.x, you.z - a.z) < 5 ? you : null), aim = a.eyes ? at(a.eyes) : to ? at([to.x, to.eye ?? this.world.ground(to.x, to.z) + (to.y || 0) + (to.tall || 1) * (to.sits || to.seat ? 1.2 : 1.6), to.z]) : null, g = n => heart.get(n);
+        if (a.npc) { const e = [0, 1, 2].map(i => H[12 + i] + H[4 + i] * eyes[1] + H[8 + i] * eyes[2]); a.npc.face = [0, 1, 2].map(i => root[12 + i] + root[i] * e[0] + root[4 + i] * e[1] + root[8 + i] * e[2]); }      // for the camera of a talk
         const [gx, gy] = heart.sight.step(aim, a.t || 0, dt, { talk: a.state === 'talk', shy: heart.of('shy'), loose: heart.of('drunk'), lids: g('lids') });
         const happy = Math.min(1, a.state === 'laugh' || a.state === 'cheer' ? 1 : g('smile')), asleep = a.state === 'rest' && !a.eyes ? 1 : 0;
         feel = { feel: [g('furrow'), g('inner'), g('raise'), asleep ? -1.7 : g('lids')], mood: [g('down'), g('press') * (1 - talk), g('sneer'), Math.max(0, happy - 0.25) * 1.3], skin: [g('flush'), g('wet'), g('sweat'), 0], sight: [gx, gy, g('pupil'), aim && !heart.sight.aside ? Math.min(0.10, 0.032 / Math.max(0.3, heart.sight.far)) : 0], smile: happy, open: g('open') };

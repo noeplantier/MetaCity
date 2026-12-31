@@ -127,7 +127,7 @@ export function paintOf(look, meta, hair, rim = 99, shirt = 0) {
   const beard = look.beard === 'thick' ? 2 : look.beard === 'full' ? 1 : look.beard === 'moustache' ? -1 : look.beard === 'thin' ? -0.55 : look.beard ? 0.3 : 0;      // thin: a moustache kept short, drawn on the skin
   return new Float32Array([
     ...hair, f.dark,                                                                   // hair, how dark the brows are
-    brow[0][0] - 0.002, brow[0][1] - ey + (woman ? 0.0002 : -0.0006), f.arch, f.thick,      // where a brow starts, from the eye's height; its arch and thickness
+    brow[0][0] - 0.002, woman ? 0.0186 + (brow[0][1] - ey - 0.0205) * 0.4 : 0.0165 + (brow[0][1] - ey - 0.018) * 0.55, f.arch, f.thick,      // where a brow starts, from the eye's height; its arch and thickness
     (woman ? 0.0385 : 0.04) + (ex - 0.03), beard, f.blush, f.freckles,               // how long it is; beard, blush, freckles
     ...f.lip,                                                                          // the lips' colour, and how much of it
     meta.mouth[1], meta.mouth[3], meta.mouth[4], meta.mouth[2],                       // the mouth: height, upper lip, lower lip, how far forward
