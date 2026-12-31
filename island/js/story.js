@@ -904,7 +904,7 @@ export class Story {
     const hx = Math.sin(c.yaw), hz = -Math.cos(c.yaw), tilt = ride ? clamp(ride.pitch + c.pitch - 0.3, 0.04, 1.15) : c.pitch, cp = Math.cos(tilt); let sp = Math.sin(tilt);
     const reach = (ride ? ride.far * c.dist / 7.5 : c.dist) * (w.wide() ? STEP_IN : 1) * (1 - 0.34 * (this.together?.close || 0));
     // a roof hangs over the edge of many a street: the camera goes down under it, gently, and comes up again after it
-    const wild = this.stage?.wild, roofs = (ax, az) => Math.min(w.eaves?.(ax, az) ?? Infinity, wild ? wild.under(ax, az) : Infinity);        // and under the leaves of a tree, which stay whole
+    const wild = this.stage?.wild, eaves = (ax, az) => Math.min(w.eaves?.(ax, az) ?? Infinity, this.stage?.under?.(ax, az) ?? Infinity), roofs = (ax, az) => Math.min(eaves(ax, az), wild ? wild.under(ax, az) : Infinity);        // and under the leaves of a tree, which stay whole
     let low = 1; if (sp > 0.02) for (let t = 1; t <= reach; t += 0.75) { const e = roofs(x - hx * cp * t, z - hz * cp * t); if (eyeLine + sp * t > e) low = Math.min(low, Math.max(0.12, (e - eyeLine) / (sp * t))); }
     const far = !this.ducked || Math.hypot(x - this.ducked.x, z - this.ducked.z) > 3, k = far ? low : this.ducked.k + clamp(low - this.ducked.k, -0.05, 0.025);
     this.ducked = { k, x, z }; sp *= k;
@@ -923,15 +923,15 @@ export class Story {
       return d;
     };
     const eyeAt = (d, side) => {
-      const e = [x - hx * cp * d + rx * side, eyeLine + sp * d, z - hz * cp * d + rz * side]; if (w.eaves) e[1] = Math.min(e[1], Math.max(eyeLine, w.eaves(e[0], e[2]) - 0.1));
+      const e = [x - hx * cp * d + rx * side, eyeLine + sp * d, z - hz * cp * d + rz * side]; e[1] = Math.min(e[1], Math.max(eyeLine, eaves(e[0], e[2]) - 0.1));
       e[1] = Math.max(e[1], w.ground(e[0], e[2]) + 0.7); return e;
     }, aimAt = side => [x + hx * 1.5 + rx * side, eyeLine - 0.55, z + hz * 1.5 + rz * side];
     let d, side = 0;
     if (ride) d = behind(0);
     else ({ d, side } = this.lens.choose({ room: behind, at: (d, side) => ({ eye: eyeAt(d, side), target: aimAt(side) }), solid, chest: [x, eyeLine - 0.25, z], far: reach, aspect: w.canvas ? w.canvas.width / w.canvas.height : 1.6, half: Math.PI / 6, dt: this.dt, key: [x, z, c.yaw, c.pitch] }));
-    // in a room with a wall towards the street it comes in with one
-    const room = ride ? null : this.city?.haunts.inside(x, z); this.indoors = clamp((this.indoors || 0) + (room ? 1 : -1) * (this.dt || 1 / 60) * 2, 0, 1);
-    if (room) { const f = this.indoors * this.indoors * (3 - 2 * this.indoors); d = Math.min(d, reach + (Math.max(0.6, Haunts.room(room, x, z, -hx * cp, -hz * cp)) - reach) * f); }
+    // in a room with a wall towards the street it comes in with one, and stays on this side of the thatch under a roof with open sides
+    const room = ride ? null : this.city?.haunts.inside(x, z), hall = ride || room ? null : this.stage?.hall?.(x, z, -hx * cp, -hz * cp) ?? null; this.indoors = clamp((this.indoors || 0) + (room || hall !== null ? 1 : -1) * (this.dt || 1 / 60) * 2, 0, 1);
+    if (room || hall !== null) { const f = this.indoors * this.indoors * (3 - 2 * this.indoors); d = Math.min(d, reach + (Math.max(0.6, room ? Haunts.room(room, x, z, -hx * cp, -hz * cp) : hall) - reach) * f); }
     // it comes in at once, and goes back out gently after having been held in
     const was = this.held, moved = was && Math.hypot(x - was.x, z - was.z) > 3;
     if (was && !moved && d > was.d + 0.09) d = was.d + 0.09;

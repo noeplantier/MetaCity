@@ -26,7 +26,8 @@ export function needs(st) {
   const eco = st.bazaar.eco, table = st.city?.table, sat = table?.now, verb = sat && !sat.act ? table.verb() : null, out = [];
   for (const [id, label, kind] of [['eat', 'Eat', 'food'], ['drink', 'Drink', 'drink']]) {
     const served = sat?.plates.some(p => p.state === 'table' && p.left > 0 && (GOODS[p.id].kind === 'drink') === (kind === 'drink')), bag = held(eco, kind);
-    if (sat) out.push(served ? { id, label, go: () => table.press(label) } : { id, label, note: sat.act ? 'One mouthful at a time.' : 'Nothing in front of you yet: order from the menu.', ...(!sat.act && { go: () => st.city.drawer.show(table.menu()) }) });
+    if (sat?.spot?.rest) out.push({ id, label, note: 'Not lying down: get up first.' });
+    else if (sat) out.push(served ? { id, label, go: () => table.press(label) } : { id, label, note: sat.act ? 'One mouthful at a time.' : 'Nothing in front of you yet: order from the menu.', ...(!sat.act && { go: () => st.city.drawer.show(table.menu()) }) });
     else out.push(bag ? { id, label, note: GOODS[bag].name, go: () => st.bazaar.taste(bag) } : { id, label, note: kind === 'food' ? 'Nothing to eat in your bag. A warung is never far.' : 'Nothing to drink in your bag. Any stall has water.' });
   }
   const n = st.near?.role ? st.near : null, shop = n && st.bazaar.shops?.[n.id], thanks = n && st.town.thanks[n.id], ask = d => () => { st.render(n, d); };
