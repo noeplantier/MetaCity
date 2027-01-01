@@ -55,10 +55,10 @@ export async function clubs(root, check, only = null) {
     // ---- from wherever one is, the map knows them all, and the bemo stops before the door
     const to = all.length > 1 ? all[0] : null; if (to) {
       await t.goto(`${t.base}?town=Uluwatu&skip=1&q=2`); await t.until('!!window.__story?.stage?.ready && __story.settled && !__story.away && __story.idle', 60000); await t.sleep(600);
-      const known = await J(`(() => { const A = s.atlas; A.show(true); const l = A.marks.filter(m => m.id.startsWith('club_')); A.select(l.find(m => m.id === 'club_${to.id}')); document.getElementById('atlas-ride').click(); return l.map(m => [m.title, m.hours]); })()`); await t.sleep(1500);
+      const known = await J(`(() => { const A = s.atlas; A.show(true); const l = A.marks.filter(m => m.id.startsWith('club_')); A.select(l.find(m => m.id === 'club_${to.id}')); document.getElementById('atlas-ride').click(); return l.map(m => [m.title, m.hours, m.glyph || m.kind]); })()`); await t.sleep(1500);
       await t.until(`!!window.__story?.stage?.ready && __story.settled && !__story.away && (__story.w.rooms || []).some(r => r.club === '${to.id}')`, 60000); await t.sleep(400);
       const there = await J(`(() => { const p = s.town.places.club_${to.id}, a = ${to.turn} * Math.PI / 180, ux = -Math.cos(a), uz = -Math.sin(a), dx = s.s.x - p.x, dz = s.s.z - p.z; return { u: +(dx * ux + dz * uz).toFixed(1), w: +(dz * ux - dx * uz).toFixed(1), open: s.open(s.s.x, s.s.z) }; })()`);
-      check('the map knows every great place, and the bemo stops at their door', known.length === ['clubs', 'parkings', 'monuments'].reduce((n, f) => { const d = JSON.parse(fs.readFileSync(path.join(root, `data/${f}.json`))); return n + (d.lots || d[f]).length; }, 0) && known.every(([n, h]) => n && /am|pm|24 h/.test(h)) && there.open && Math.hypot(there.u - to.door[0], there.w - to.door[1]) < 6, JSON.stringify([known.length, there, to.door]));
+      check('the map knows every great place, and the bemo stops at their door', known.length === ['clubs', 'parkings', 'monuments'].reduce((n, f) => { const d = JSON.parse(fs.readFileSync(path.join(root, `data/${f}.json`))); return n + (d.lots || d[f]).length; }, 0) && known.every(([n, h, kind]) => n && (kind === 'patung' || /am|pm|24 h/.test(h))) && there.open && Math.hypot(there.u - to.door[0], there.w - to.door[1]) < 6, JSON.stringify([known.length, there, to.door]));
     }
   } finally { await t.close(); }
 }
