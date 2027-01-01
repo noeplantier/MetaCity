@@ -71,7 +71,7 @@ export async function talents(root, check) {
     // ---- Léa: the magazine pays, once a day for the same face
     await be('lea'); const face = await meet(); const bank = await S('s.bazaar.eco.s.bank'); await press('KeyR', 900);
     const paid = await S('s.bazaar.eco.s.bank') - bank; check('a portrait is paid into the account', paid >= 9000 && paid <= 60000, `${face}: ${paid}`);
-    await S('(T.back = 0, 1)'); check('the same face once a day', (await S('T.sitter() ? T.why() : "nobody"')).match(/today|nobody/), await S('[T.why(), T.sitter()?.id, [...T.shots], T.day]').then(JSON.stringify));
+    await S('(T.back = 0, 1)'); check('the same face once a day', await S('(() => { const [id, day] = [...T.shots].at(-1) || [], who = T.sitter()?.id; return day === T.day && (who === id ? /today/.test(T.why()) : true); })()'), await S('[T.why(), T.sitter()?.id, [...T.shots], T.day]').then(JSON.stringify));
     check('Léa bargains better than anybody: an eighth less', await S('T.of("price")') < 1);
 
     // ---- Jake: as fast as anybody has ever seen

@@ -48,12 +48,12 @@ const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
   check('life: one lies down under the bar', await t.until('__story.city.gym.now?.in >= 1 && __story.city.gym.now.lay >= 1', 6000) && await R('__story.city.actors !== undefined && !document.getElementById("story-gym").hidden'), lie);
   const kg = await R('__story.city.gym.now.kg'); await click('[data-gym=more]'); const more = await R('__story.city.gym.now.kg'); await click('[data-gym=less]');
   check('life: the load goes up and down', more > kg && await R('__story.city.gym.now.kg') === kg, `${kg}, then ${more} kg`);
-  const before = await body();
+  const before = await body(), built = await R('__story.playerTone.shape.muscle');
   for (let i = 0; i < 3; i++) { await t.until('!__story.city.gym.now.rep', 5000); await t.hold('KeyE', 40); await t.until('!!__story.city.gym.now.rep', 1500); if (!i) check('life: the bar is in the hands', /^bar_/.test(await R('__story.city.gym.body3d().hold || ""'))); }
   check('life: a set ends by itself after a moment', await t.until('!__story.city.gym.now.set', 12000));
   const after = await body();
   check('life: the set is in the book, and it was felt', after.book.length === 1 && after.book[0].ex === 'bench' && after.book[0].n === 3 && after.book[0].kg === kg && after.energy < before.energy && after.who.komang.lift > before.who.komang.lift, JSON.stringify(after.book));
-  check('life: nothing has changed on the outside after one set', await R('__story.playerTone.shape.muscle') === 0);
+  check('life: nothing has changed on the outside after one set', await R('__story.playerTone.shape.muscle') === built, String(built));
   await t.hold('Escape', 40); check('life: Escape puts one back on one’s feet, on clear ground', await t.until('!__story.city.gym.now', 5000) && await R('__story.open(__story.s.x, __story.s.z) && document.getElementById("story-gym").hidden'));
 
   // the belt
