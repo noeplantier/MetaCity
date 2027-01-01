@@ -123,7 +123,7 @@ try {
   await near('wayan'); await t.sleep(1200);
   const s1 = await state();
   const g1 = s1.gauges;
-  check('returning completes the quest, next quest offered', s1.quest === 'warung' && s1.step === 0 && s1.done.join() === 'subak', JSON.stringify({ quest: s1.quest, step: s1.step, done: s1.done }));
+  check('returning completes the quest, next quest offered', s1.quest === 'jago' && s1.step === 0 && s1.done.join() === 'subak', JSON.stringify({ quest: s1.quest, step: s1.step, done: s1.done }));
   check('gauges moved (Palemahan +14, Pawongan +4, Parahyangan +4)', g1[0] === 54 && g1[1] === 54 && g1[2] === 64, JSON.stringify(g1));
   check('gauge bars show the values', await t.run('document.querySelector("#story-gauges [data-gauge=palemahan] em").textContent') === '64');
   await t.shot('story-shots/play-done1.png');
@@ -131,6 +131,9 @@ try {
   await press('Digit1');                                                 // the offering at the source: Parahyangan +6
   check('the choice moves one gauge (Parahyangan +6)', JSON.stringify((await state()).gauges) === JSON.stringify([60, 54, 64]), JSON.stringify((await state()).gauges));
 
+  // the daring errands stand between the others and have a suite of their own (story-dares.mjs): here one goes on as if each were won, and nothing else changes
+  const past = () => t.run(`(() => { const s = __story, daring = q => q && q.steps.some(x => ['race', 'chase', 'leap', 'sneak'].includes(x.type)); while (daring(s.quest())) { s.s.done.push(s.s.quest); s.s.quest = s.quests.find(q => !s.s.done.includes(q.id))?.id || null; s.s.step = 0; } s.dares.reset(); s.ui(); return s.s.quest; })()`);
+  check('past the daring errand, the next one is offered', await past() === 'warung');
   const stood = await state(); await t.run('(() => { __story.s.x = undefined; __story.s.z = NaN; __story.w.redraw(); })()'); await t.sleep(900); const back = await state();
   check('whatever led nowhere, one is back where one stood', back.x === stood.x && back.z === stood.z, JSON.stringify([stood.x, stood.z, back.x, back.z]));
 
@@ -141,12 +144,13 @@ try {
   check('delivering to Putu: step 2', (await state()).step === 2);
   await near('ayu'); await t.sleep(1200);
   const s2 = await state();
-  check('quest 2 completed', s2.quest === 'planche' && s2.done.join() === 'subak,warung', JSON.stringify({ quest: s2.quest, done: s2.done }));
+  check('quest 2 completed', s2.quest === 'es' && s2.done.join() === 'subak,jago,warung', JSON.stringify({ quest: s2.quest, done: s2.done }));
   check('gauges after quest 2 (Pawongan +14, Palemahan −3)', JSON.stringify(s2.gauges) === JSON.stringify([60, 68, 61]), JSON.stringify(s2.gauges));
   await press('Digit1');
   check('quest 2 choice (Pawongan +6)', JSON.stringify((await state()).gauges) === JSON.stringify([60, 74, 61]), JSON.stringify((await state()).gauges));
 
   // ---- the save survives a reload (quest 3 in progress)
+  await past();
   await near('made'); await press('KeyE'); await press('Digit1');
   const q3 = await S('s.quest().steps[1].target');
   await t.sleep(300);
@@ -168,12 +172,13 @@ try {
   await t.shot('story-shots/play-photo.png');
   await press('KeyE'); await t.sleep(300);
   const s3 = await state();
-  check('the photo completes the third quest, the fourth is offered', s3.quest === 'canang' && s3.done.length === 3, JSON.stringify({ quest: s3.quest, done: s3.done }));
+  check('the photo completes the third quest, the next is offered', s3.quest === 'pantai' && s3.done.length === 5, JSON.stringify({ quest: s3.quest, done: s3.done }));
   check('a message from Made asks one last question', await t.run('!document.getElementById("story-talk").hidden && document.querySelectorAll("#story-talk-choices button").length === 2'));
   check('gauges after quest 3 (Parahyangan +14, Pawongan +4, Palemahan +3)', JSON.stringify(s3.gauges) === JSON.stringify([74, 78, 64]), JSON.stringify(s3.gauges));
   await press('Digit1');
   check('quest 3 choice (Palemahan +6)', JSON.stringify((await state()).gauges) === JSON.stringify([74, 78, 70]), JSON.stringify((await state()).gauges));
   // ---- quests 4 to 7: the places with models
+  await past();
   for (const [id, giver, via] of [['canang', 'ketut'], ['procession', 'luh'], ['marche', 'nengah', 'ayu'], ['filet', 'gede']]) {
     await near(giver); await press('KeyE'); await press('Digit1');
     check(id + ': accepted', (await state()).quest === id && (await state()).step === 1, JSON.stringify(await state()));
@@ -186,8 +191,8 @@ try {
   }
   const end = await state();
   check('the three paid errands paid, the four others did not', end.purse.rp === 225000 && end.purse.log.length === 3, 'Rp ' + end.purse.rp);
-  check('seven of seven: free walk, gauges within 0..100', end.quest === null && end.done.length === 7 && end.gauges.every(g => g >= 0 && g <= 100), JSON.stringify([end.done.length, end.gauges]));
-  check('the save is one life for all of Bali, and what belongs to the town', await t.run('(() => { const { v, towns } = JSON.parse(localStorage.getItem("mc-story-v2")); return v === 2 && Object.keys(towns).sort().join() === "Bali,Canggu" && !!towns.Bali.purse && !towns.Canggu.purse && towns.Canggu.done.length === 7; })()'));
+  check('all ten done: free walk, gauges within 0..100', end.quest === null && end.done.length === 10 && end.gauges.every(g => g >= 0 && g <= 100), JSON.stringify([end.done.length, end.gauges]));
+  check('the save is one life for all of Bali, and what belongs to the town', await t.run('(() => { const { v, towns } = JSON.parse(localStorage.getItem("mc-story-v2")); return v === 2 && Object.keys(towns).sort().join() === "Bali,Canggu" && !!towns.Bali.purse && !towns.Canggu.purse && towns.Canggu.done.length === 10; })()'));
   check('HUD says free walk', await t.run('document.getElementById("story-quest").textContent') === 'Free roam');
   await t.shot('story-shots/play-finished.png');
   await t.run('__story.save()');

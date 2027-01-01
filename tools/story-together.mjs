@@ -44,7 +44,7 @@ export async function together(root, check) {
     // ---- with somebody
     const first = await meet(); check('somebody is at hand', !!first && await S('!!T.whom()'), first || '');
     await press('KeyF'); check('the menu has what one does with somebody', await S('["invite", "court", "wave", "shove", "strike"].every(k => T.menu().some(m => m.id === k))'));
-    await press('Escape'); await S('(T.invite(T.whom(), true), 1)'); await t.sleep(1600);
+    await press('Escape'); await S('(T.invite(T.whom(), true), 1)'); await t.until('window.__story.together.partner?.pose?.state === "dance"', 5000); await t.sleep(600);      // they come over first, from two metres away or from one; then they keep at it
     const pair = await S('T.partner && { gap: Math.hypot(T.partner.x - s.s.x, T.partner.z - s.s.z), state: T.partner.pose?.state, facing: Math.cos(T.partner.heading - s.heading) }');
     check('two dance face to face, on one beat', pair?.state === 'dance' && pair.gap > 0.5 && pair.gap < 1 && pair.facing < -0.8, JSON.stringify(pair));
     const at = await S('[T.partner.from, T.partner.id]'); await press('KeyE'); check('they stop together', await S('!T.dancing && T.leaving.length === 1'));
