@@ -16,7 +16,7 @@ export const FRAMES = {
   komang: { fit: 40, muscle: 42, fat: 34 }, kadek: { fit: 42, muscle: 36, fat: 36 }, rafi: { fit: 34, muscle: 34, fat: 30 },
   lea: { fit: 34, muscle: 32, fat: 36 }, jake: { fit: 54, muscle: 54, fat: 28 },
 };
-const WOMEN = new Set(['kadek', 'lea']), TALL = { komang: 1.7, kadek: 1.61, rafi: 1.66, lea: 1.66, jake: 1.78 };
+const WOMEN = new Set(['kadek', 'lea']), TALL = { komang: 1.74, kadek: 1.64, rafi: 1.72, lea: 1.7, jake: 1.81 };
 
 /// What a mouthful brings: food, water, energy at once, and protein, which muscle is made of.
 export const FOOD = {
@@ -78,7 +78,7 @@ export function live(s, f, dt, how = {}) {
   s.water = clamp(s.water - ((rest ? 0.8 : 1) + 0.3 * walk + 2 * run + 2 * effort) * (0.7 + 0.75 * heat) * k / 28);
   s.protein = clamp(s.protein - k / 24);
   const top = ceiling(s), fuel = s.food > EMPTY && s.water > EMPTY ? 1 : 0.5;
-  if (run) s.energy = clamp(s.energy - k / (0.62 + f.fit * 0.0135) * (1 + 0.3 * heat + 0.8 * effort));            // uphill one is out of breath sooner
+  if (run) s.energy = clamp(s.energy - k / (0.62 + f.fit * 0.0135) * (1 + 0.3 * heat + 0.8 * effort) * (how.breath ?? 1));            // uphill one is out of breath sooner; `breath`: how much of it the one played spends
   else if (!effort && s.energy < top) s.energy = Math.min(top, s.energy + k / 0.62 * (0.6 + f.fit / 125) * fuel * [walk ? 0.45 : 1, 1.7, 2.2][rest]);
   else if (s.energy > top) s.energy = Math.max(top, s.energy - k / 0.9);
   s.tired = clamp(s.tired + (rest ? [0, -13, -22][rest] : 1 + 0.2 * walk + 2.4 * run + 1.6 * effort) * k / 54);

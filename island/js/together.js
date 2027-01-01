@@ -14,9 +14,10 @@ const YES = ['Come on!', 'With pleasure!', 'Oh yes, I love this beat.', 'Ayo, le
 const LASTS = 32;                                        // seconds one dances with somebody
 
 /// Whether somebody says yes to a dance: warm people, those who like one, evenings and drinks; not at work, not at prayer.
-export function willing({ soul, id, regard = 0, mood = 0, evening = false, busy = false }) {
+/// `charm`: what the one who asks adds to it.
+export function willing({ soul, id, regard = 0, mood = 0, evening = false, busy = false, charm = 0 }) {
   if (busy) return false;
-  return 0.5 * (soul?.temper?.warm ?? 0.5) + clamp(regard, -60, 60) / 80 + 0.2 * mood + (evening ? 0.15 : 0) + 0.35 * (own(id, 5) - 0.5) > 0.24;
+  return 0.5 * (soul?.temper?.warm ?? 0.5) + clamp(regard, -60, 60) / 80 + 0.2 * mood + (evening ? 0.15 : 0) + 0.35 * (own(id, 5) - 0.5) + charm > 0.24;
 }
 
 export class Together {
@@ -120,7 +121,7 @@ export class Together {
     const st = this.story, who = st.folk.person(p), regard = st.bonds?.regard(who.id) ?? 0, busy = who.live && (who.live.act === 'pray' || !!who.live.carries || who.live.plan?.act === 'serve') || p.kind === 'procession';
     if (st.drunk?.held) return;
     st.heading = Math.atan2(who.x - st.s.x, -(who.z - st.s.z));
-    const yes = fond || willing({ soul: who.soul, id: who.id, regard, mood: who.live?.mood ?? 0.2, evening: st.sky === 'evening', busy });
+    const yes = fond || willing({ soul: who.soul, id: who.id, regard, mood: who.live?.mood ?? 0.2, evening: st.sky === 'evening', busy, charm: st.talents?.of('charm', 0) ?? 0 });
     if (!yes) { this.word(p, who, pick(NO, this.dice)); st.bonds?.touch(who.id, 'greet', who.soul.name); return; }
     this.rest(false);
     const w = this.mate(p), near = fond || regard > 14 && own(who.id, 9) > 0.35, id = near ? (own(who.id, 3) > 0.5 ? 'latin' : 'slow') : ['groove', 'joged', 'club'][Math.floor(own(who.id, 3) * 3)];

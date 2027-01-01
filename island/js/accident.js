@@ -114,7 +114,7 @@ export class Accident {
     st.keys.clear(); st.speed = 0; st.moving = false; st.running = false; st.acting = null;
     if (st.talking) st.close(); st.together?.enough();
     st.sound?.play('thud', 0, level > 1 ? 1 : 0.5);
-    st.body.hurt(hurt);
+    st.body.hurt(Math.round(hurt * (st.talents?.of('crash') ?? 1)));
     if (level > 1) {
       st.drunk.fall('fall', side.side, { way: side.way, level }); st.drunk.limp(level > 2 ? 1 : 0.5);
       st.lives?.stir('crash', st.s.x, st.s.z);
@@ -189,7 +189,7 @@ export class Accident {
       if (fault) st.bazaar.deed('reckless', '', 'Crash: slow down');
       this.begin(blow, px / l, pz / l, `You fell off your ${m.type === 'bike' ? 'bicycle' : 'scooter'}${broke.length ? '. ' + v.told : ''}`); return true;
     }
-    st.body.hurt(blow.hurt); this.count++; this.safe = st.now + 900;
+    st.body.hurt(Math.round(blow.hurt * (st.talents?.of('crash') ?? 1))); this.count++; this.safe = st.now + 900;
     this.hurtAt = st.now; if (fault) st.bazaar.deed('reckless', '', 'Crash: slow down');
     this.card = { title: k.lean || blow.level < 2 ? 'A light knock' : TITLE[blow.level], why: broke.length ? v.told : k.lean ? 'You hold on to the saddle' : 'The seat belt held', hurt: blow.hurt, level: blow.level, since: st.now, long: 2400 };
     if (!k.lean && blow.level > 1) { this.now = { since: st.now, level: blow.level, hurt: blow.hurt, long: blow.level > 2 ? 1900 : 900, belt: true, shock: blow.shock }; m.v *= 0.3; m.stun = this.now.long / 1000; st.keys.clear(); if (blow.level > 2) st.lives?.stir('crash', m.x, m.z); }

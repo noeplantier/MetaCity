@@ -100,9 +100,9 @@ export class Bonds {
     if (TOLD[deed]) this.tell(deed, who);
     if (!id) return 0;
     this.told?.(id, deed);
-    const b = this.of(id), before = b.t; if (by) this.deeds.set(id, [deed, now]); if (MARKS.has(deed)) b.d = deed;
+    const b = this.of(id), before = b.t, much = by > 0 ? by * (this.fond?.() ?? 1) : by; if (by) this.deeds.set(id, [deed, now]); if (MARKS.has(deed)) b.d = deed;
     this.stir(b, deed);
-    b.t = clamp(b.t + by, -100, by > 0 ? Math.max(b.t, Math.min(100, 16 + 14 * Math.max(1, b.n))) : 100);           // friendship takes more than one meeting
+    b.t = clamp(b.t + much, -100, by > 0 ? Math.max(b.t, Math.min(100, 16 + 14 * Math.max(1, b.n))) : 100);           // friendship takes more than one meeting
     return b.t - before;
   }
 

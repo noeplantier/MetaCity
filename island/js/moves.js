@@ -22,7 +22,13 @@ export const beat = (id, t) => t * danceOf(id).bpm / 60 * Math.PI;
 export function dance(p, id, ph, own = 0.5) {
   const s = sin(ph), c = cos(ph), two = cos(2 * ph), l = Math.max(0, s), r = Math.max(0, -s), big = 0.8 + 0.4 * own;
   p.out = 0.2; p.spread = 0.1;
-  if (id === 'club') {
+  if (id === 'legong') {                                  // never a round movement: an accent, a hold, an accent. The eyes and the fingers lead
+    const snap = v => Math.tanh(3.2 * sin(v)) / Math.tanh(3.2), slow = snap(ph / 4), q = snap(ph / 2 + 0.6), quick = sin(ph * 4), sink = 0.5 + 0.5 * snap(ph / 2);
+    p.kl = 0.6 + 0.22 * sink + 0.14 * slow; p.kr = 0.6 + 0.22 * sink - 0.14 * slow; p.tl = 0.36 + 0.12 * sink + 0.1 * slow; p.tr = 0.36 + 0.12 * sink - 0.1 * slow; p.out = 0.62; p.spread = 0.14;
+    p.shift = 0.07 * slow; p.tilt = 0.17 * slow; p.hip = 0.14 * slow; p.side = -0.2 * slow; p.twist = -0.16 * q; p.lean = 0.1;
+    p.ol = 1.34 + 0.16 * slow; p.or = 1.34 - 0.16 * slow; p.al = 0.35 + 0.34 * Math.max(0, slow); p.ar = 0.35 + 0.34 * Math.max(0, -slow); p.el = 1.2 + 0.62 * Math.max(0, slow); p.er = 1.2 + 0.62 * Math.max(0, -slow);
+    p.hl = -0.95 + 0.12 * quick; p.hr = -0.95 - 0.12 * quick; p.wl = 0.55 * q + 0.1 * quick; p.wr = -0.55 * q + 0.1 * quick; p.turn = 0.34 * snap(ph); p.nod = 0.05 * q; p.bl = p.br = 0;
+  } else if (id === 'club') {
     const drive = 0.5 + 0.5 * two;                       // down on the beat
     p.shift = 0.05 * s; p.tilt = 0.06 * s * big; p.hip = 0.12 * s; p.twist = -0.2 * s * big; p.side = -0.06 * s; p.lean = 0.08 + 0.05 * drive; p.nod = 0.1 * drive - 0.05;
     p.kl = 0.24 + 0.3 * drive + 0.35 * r; p.kr = 0.24 + 0.3 * drive + 0.35 * l; p.tl = 0.13 + 0.15 * drive + 0.2 * r; p.tr = 0.13 + 0.15 * drive + 0.2 * l;
@@ -47,10 +53,35 @@ export function dance(p, id, ph, own = 0.5) {
   return p;
 }
 
+/// Silat: down on one leg, a hand near the ground, and the other leg goes round, flat and fast. `ph`: 0 to 1.
+function sweep(p, ph) {
+  const low = ease(0, 0.28, ph) * (1 - ease(0.72, 1, ph)), round = ease(0.3, 0.58, ph) * (1 - ease(0.78, 1, ph)), wind = ease(0.06, 0.3, ph) * (1 - ease(0.34, 0.5, ph));
+  p.kl = 0.2 + 1.75 * low; p.tl = 0.15 + 1.15 * low; p.fl = 0.25 * low; p.tr = 0.1 + 0.95 * low * round - 0.25 * wind; p.kr = 0.25 + 0.5 * wind - 0.2 * low * round; p.fr = -0.35 * round;
+  p.spread = 0.12 + 0.42 * low; p.out = 0.3; p.lean = 0.16 + 0.4 * low; p.hip = -0.5 * wind + 0.85 * round; p.twist = 0.45 * wind - 0.75 * round; p.turn = 0.25 * (wind - round); p.nod = -0.3 * low;
+  p.al = 0.7 + 0.35 * low; p.el = 1.5 - 0.95 * low; p.ol = 0.35 + 0.4 * low; p.bl = 0.2; p.ar = 0.55 - 0.9 * round * low; p.er = 1.9 - 1.1 * low * round; p.or = 0.35 + 0.75 * round; p.br = 0.2; p.wl = 0.5 * low; p.wr = -0.3;
+}
+
+/// A silat form, slow and exact: [when, left arm, its elbow, out, right arm, its elbow, out, left knee, right knee, left thigh, right thigh, apart, twist, lean, palms].
+const FORM = [
+  [0.00, 0.72, 2.05, 0.18, 0.72, 2.05, 0.18, 0.05, 0.05, 0.02, 0.02, 0.06, 0, 0.02, 0.2],
+  [0.14, 0.25, 0.55, 1.25, 0.25, 0.55, 1.25, 0.62, 0.62, 0.38, 0.38, 0.38, 0, 0.05, -0.9],
+  [0.28, 1.45, 0.25, 0.10, 0.20, 2.05, 0.42, 0.85, 0.20, 0.62, -0.35, 0.16, -0.42, 0.10, -1.1],
+  [0.42, 0.20, 2.05, 0.42, 1.50, 0.18, 0.08, 0.20, 0.90, -0.35, 0.66, 0.16, 0.48, 0.12, -1.1],
+  [0.56, 2.05, 0.95, 0.35, 0.35, 0.60, 0.70, 0.35, 1.55, 0.08, 1.35, 0.06, 0.16, -0.04, -0.5],
+  [0.70, 1.10, 1.25, 0.60, 1.10, 1.25, 0.60, 1.15, 1.15, 0.72, 0.72, 0.52, -0.12, 0.10, -1.0],
+  [0.84, 0.30, 0.30, 0.95, 1.55, 0.12, 0.06, 0.75, 0.25, 0.52, -0.30, 0.18, 0.36, 0.10, 0.3],
+  [1.00, 0.72, 2.05, 0.18, 0.72, 2.05, 0.18, 0.05, 0.05, 0.02, 0.02, 0.06, 0, 0.02, 0.2],
+];
+function form(p, ph) {
+  let i = 0; while (i < FORM.length - 2 && FORM[i + 1][0] <= ph) i++;
+  const a = FORM[i], b = FORM[i + 1], f = ease(a[0] + 0.015, b[0] - 0.045, ph), v = a.map((n, k) => n + (b[k] - n) * f);      // it arrives, and is held for an instant
+  [, p.al, p.el, p.ol, p.ar, p.er, p.or, p.kl, p.kr, p.tl, p.tr, p.spread, p.twist, p.lean] = v; p.hl = p.hr = v[14]; p.hip = 0.35 * p.twist; p.bl = p.br = 0.1; p.turn = -0.5 * p.twist; p.nod = 0.04; p.out = 0.3;
+}
+
 /// What one's body does in a quarrel. `ph`: 0 to 1 through a blow, a shove, a recoil; seconds for what lasts.
-export const QUARREL = new Set(['guard', 'jab', 'cross', 'shove', 'shield', 'reel', 'plead', 'sore']);
+export const QUARREL = new Set(['guard', 'jab', 'cross', 'shove', 'sweep', 'form', 'shield', 'reel', 'plead', 'sore']);
 /// Seconds each takes, and the moment in it (0 to 1) when it lands.
-export const BLOWS = { jab: [0.42, 0.42], cross: [0.55, 0.46], shove: [0.6, 0.4] };
+export const BLOWS = { jab: [0.42, 0.42], cross: [0.55, 0.46], shove: [0.6, 0.4], sweep: [1.05, 0.5] };
 
 function stance(p, t) {                                   // side on, light on the feet, both hands before the chin
   const b = 0.5 + 0.5 * sin(t * 6.4);
@@ -68,7 +99,9 @@ export function quarrel(p, state, ph, t) {
   } else if (state === 'shove') {
     const [, hit] = BLOWS.shove, back = ease(0, hit * 0.5, ph) * (1 - ease(hit * 0.5, hit, ph)), out = ease(hit * 0.5, hit, ph) * (1 - ease(hit + 0.15, 1, ph));
     p.twist = p.hip = p.turn = 0; both(p, 0.95 - 0.35 * back + 0.5 * out, 0.12, 1.75 + 0.2 * back - 1.55 * out, 0.1, 0, -1.1); p.lean = 0.08 - 0.08 * back + 0.32 * out; p.tl = 0.3 + 0.2 * out; p.kl = 0.35 + 0.2 * out;
-  } else if (state === 'shield') {                        // the forearms up before the face, the chin down
+  } else if (state === 'sweep') sweep(p, ph);
+  else if (state === 'form') form(p, ph);
+  else if (state === 'shield') {                          // the forearms up before the face, the chin down
     p.al = 1.35; p.ar = 1.28; p.el = 2.2; p.er = 2.25; p.bl = p.br = 0.45; p.ol = p.or = 0.02; p.nod = 0.32; p.lean = 0.2; p.kl += 0.14; p.kr += 0.14; p.tl += 0.08; p.tr += 0.08;
   } else if (state === 'reel') {                          // caught: the chest and the head go back, a foot behind
     const k = ease(0, 0.18, ph) * (1 - ease(0.45, 1, ph));

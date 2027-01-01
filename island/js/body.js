@@ -221,8 +221,8 @@ export function clothes(body, look) {
   }
   for (const layer of look.wraps || []) {
     out.push({
-      // the cloth's own fall, and never less than what it covers
-      f: (x, y, z, g) => Math.min(skirt(x, y, z, layer.y0, layer.y1, h => (layer.rx + 0.012 * Math.sin(clamp((h - 0.5) / 0.5, 0, 1) * Math.PI)) * k + layer.more, () => layer.rz * k + layer.more),
+      // the cloth's own fall (from the height `falls`, where it is cut close above), and never less than what it covers
+      f: (x, y, z, g) => Math.min(skirt(x, y, z, layer.y0, layer.falls ?? layer.y1, h => (layer.rx + 0.012 * Math.sin(clamp((h - 0.5) / 0.5, 0, 1) * Math.PI)) * k + layer.more, () => layer.rz * k + layer.more),
         Math.max(Math.min(g.trunk, g.leg) - 0.009 - layer.more, layer.y0 - y, y - layer.y1)),
       mat: layer.mat, colour: layer.colour, wrap: true,
     });

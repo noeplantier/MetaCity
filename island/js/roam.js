@@ -129,7 +129,7 @@ export class Roam {
     if (!to) return false;
     const low = this.feet, high = to.top - low;
     const lands = this.floor(to.x, to.z, to.top), side = (this.leaps = -(this.leaps || -1)), wall = to.wall ?? 0.45, rx = -dz, rz = dx;       // the legs go to the left (1) and the right hand holds, then the other way round
-    this.over = { from: [x, z], to: [to.x, to.z], low, top: to.top, lands, t: 0, long: high > 1.25 ? 0.75 + 0.36 * high : 0.52 + 0.3 * high, high, side, tall: high > 1.25, heading: Math.atan2(dx, -dz), quick: st.speed || 0,
+    this.over = { from: [x, z], to: [to.x, to.z], low, top: to.top, lands, t: 0, long: (high > 1.25 ? 0.75 + 0.36 * high : 0.52 + 0.3 * high) * (st.talents?.of('climb') ?? 1), high, side, tall: high > 1.25, heading: Math.atan2(dx, -dz), quick: st.speed || 0,
       grip: [x + dx * wall + rx * side * 0.17, to.top, z + dz * wall + rz * side * 0.17], other: [x + dx * wall - rx * side * 0.21, to.top, z + dz * wall - rz * side * 0.21] };
     st.sound?.play?.('cloth', 0, 0.6);
     return true;
