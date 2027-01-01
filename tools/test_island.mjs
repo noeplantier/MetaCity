@@ -4710,3 +4710,23 @@ test('every daring errand of every town can be done: the flags close enough to s
   }
   assert.ok(n >= 14 && kinds.size === 4, `${n} of ${[...kinds]}`);
 });
+
+test('the page one lands on is for a browser and a first look: never in the app, on a link to a place, nor twice in a visit', async () => {
+  const { wanted } = await import('../web/island/js/landing.js'), ask = (q, more) => wanted(new URLSearchParams(q), { app: false, played: false, ...more });
+  assert.equal(ask(''), true); for (const q of ['town=Kuta', 'at=-8.6,115.1', 'skip=1']) assert.equal(ask(q), false, q); assert.equal(ask('', { app: true }), false); assert.equal(ask('', { played: true }), false);
+  const config = JSON.parse(fs.readFileSync(inWeb('config.json'), 'utf8')); assert.deepEqual(Object.keys(config).sort(), ['analyticsUrl', 'buyUrl', 'contactEmail']); for (const v of Object.values(config)) assert.equal(typeof v, 'string');
+});
+
+test('what is counted: six things, in the browser only, and nothing of whoever plays', async () => {
+  const kept = {}, was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } } });
+  try {
+    const { track, counts, configure } = await import('../web/island/js/analytics.js'); configure({}); for (const n of ['landing', 'landing', 'first-quest', 'first-quest', 'something else']) track(n, { who: 'somebody' });
+    assert.deepEqual(Object.entries(counts()).map(([k, v]) => [k, v.n]), [['landing', 2], ['first-quest', 1]]); assert.ok(!/somebody/.test(JSON.stringify(kept)));
+  } finally { if (was) Object.defineProperty(globalThis, 'localStorage', was); else delete globalThis.localStorage; }
+});
+
+test('the trailer: three shots in eighteen seconds, a camera that glides from the first point to the last and never leaves the numbers', async () => {
+  const { SHOTS, along, Studio } = await import('../web/island/js/studio.js'); assert.equal(SHOTS.length, 3); assert.ok(SHOTS.reduce((a, s) => a + s.secs, 0) <= 20);
+  for (const s of SHOTS) for (const points of [s.path, s.look]) { assert.deepEqual(along(points, 0), points[0]); assert.deepEqual(along(points, 1), points.at(-1)); let was = points[0]; for (let i = 1; i <= 60; i++) { const p = along(points, i / 60); assert.ok(p.every(Number.isFinite) && Math.hypot(p[0] - was[0], p[1] - was[1]) < 3, s.name); was = p; } }
+  const st = { s: { x: 0, z: 0 }, w: { ground: () => 2 }, intent: () => ({ dx: 1, dz: 0, mag: 1, run: true }) }, d = new Studio(st); d.on = true; for (let i = 0; i < 600; i++) d.step(1 / 30); assert.ok(Math.abs(d.eye[0] - 40) < 0.01 && d.eye[1] >= 2.3, 'it stays near whoever holds it'); d.zoom(0.01); assert.equal(Math.round(d.pose().fov * 180 / Math.PI), 20);
+});

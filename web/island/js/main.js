@@ -19,6 +19,7 @@ import { welcome } from './welcome.js';
 import { Pace } from './pace.js';
 import { tuneIn } from './animals.js';
 import { inApp } from './shell.js';
+import { wanted, landing } from './landing.js'; import { configure, track } from './analytics.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -27,7 +28,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-88';                            // the same name as in sw.js
+const CACHE = 'island-89';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -466,8 +467,7 @@ async function start(asked) {
 // ---------------------------------------------------------------------------------- frames
 
 function matrices() {
-  const aspect = box.w / Math.max(1, box.h), fov = (aspect < 1 ? 64 : 60) * Math.PI / 180;
-  const { eye, target, up, near = 0.4 } = story.pose;
+  const { eye, target, up, near = 0.4, fov: own } = story.pose, aspect = box.w / Math.max(1, box.h), fov = own || (aspect < 1 ? 64 : 60) * Math.PI / 180;       // `own`: a lens somebody chose (studio.js)
   return { viewProj: multiply(perspective(fov, aspect, near || 0.4, 6000), lookAt(eye, target, up)), eye, fov };
 }
 
@@ -628,6 +628,13 @@ if ('serviceWorker' in navigator && canCache) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update?.().catch(() => {})).catch(error => console.warn('offline mode unavailable', error));
 }
 
+const SEEN = 'mc-island-played', seen = () => { try { return sessionStorage.getItem(SEEN) === '1'; } catch { return false; } };
+window.addEventListener('island:quest', () => track('first-quest')); window.addEventListener('island:photo', () => track('photo-export'));
+const greeted = told('config.json').catch(() => ({})).then(async read => {
+  const config = read || {}; configure(config);
+  if (wanted(PARAMS, { app: inApp(), played: seen() })) { await landing({ config, saved: !!store.get(SAVE_KEY), track }); try { sessionStorage.setItem(SEEN, '1'); } catch { /* it is shown again */ } }
+}).catch(error => console.warn('landing', error));
+
 (async () => {
   const again = (error, wait) => new Promise(go => setTimeout(go, wait)).then(() => import('./story.js'));
   const asked = import('./story.js').catch(e => again(e, 500)).catch(e => again(e, 1500)).catch(e => again(e, 4000));               // its hundred modules come while the town is built; one refused, they are asked for again
@@ -648,7 +655,9 @@ if ('serviceWorker' in navigator && canCache) {
     if (at.length === 2 && at.every(Number.isFinite)) { given = true; await roam(index.cities[0], (await theIsland()).at(...at)); }
     else if (want === OPEN && left.at) await roam(index.cities[0], left.at);
     else { const { city, district } = groundOf(want); await open(city, district); }
+    await greeted;                                            // the page one lands on, while the town is made ready behind it
     await start(asked);
+    setTimeout(() => track('5-min'), 300000);
     if ('serviceWorker' in navigator && canCache) navigator.serviceWorker.ready.then(({ active }) => active.postMessage({ settled: [...been] })).catch(() => {});       // and now for the rest, to play without a network
   } catch (error) {
     console.error(error);

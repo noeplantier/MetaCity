@@ -39,7 +39,7 @@ const enter = () => room.free > 0 ? (room.free--, null) : new Promise(r => { roo
 const leave = () => { const next = room.queue.shift(); if (next) next(); else room.free++; };
 
 /// `site`: { server, base } of one's own, seen through the browser's cache as a visitor sees it (story-loading.mjs).
-export async function session({ root, mobile = true, width = 390, height = 844, scale = 2, site = null }) {
+export async function session({ root, mobile = true, width = 390, height = 844, scale = 2, site = null, landing = false }) {
   await enter();
   const { server, base } = site || await serve(root);
   const profile = fs.mkdtempSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'chrome-story-'));
@@ -81,7 +81,8 @@ export async function session({ root, mobile = true, width = 390, height = 844, 
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   };
-  await send('Runtime.enable'); await send('Page.enable'); await send('Network.enable');
+  await send('Runtime.enable'); await send('Page.enable'); if (!landing) await send('Page.addScriptToEvaluateOnNewDocument', { source: 'try { sessionStorage.setItem("mc-island-played", "1"); } catch {}' });      // past the page one lands on
+  await send('Network.enable');
   if (!site) await send('Network.setCacheDisabled', { cacheDisabled: true });
   if (mobile) {
     await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });

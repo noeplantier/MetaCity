@@ -21,6 +21,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="phone.css">
+  <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="landing.css">
   <!-- modules: written by tools/island_files.mjs -->
   <link rel="modulepreload" href="js/main.js">
   <link rel="modulepreload" href="js/renderer.js">
@@ -42,6 +44,7 @@
   <link rel="modulepreload" href="js/pace.js">
   <link rel="modulepreload" href="js/animals.js">
   <link rel="modulepreload" href="js/shell.js">
+  <link rel="modulepreload" href="js/landing.js">
   <link rel="modulepreload" href="js/models.js">
   <link rel="modulepreload" href="js/story.js">
   <link rel="modulepreload" href="js/traffic.js">
@@ -124,6 +127,7 @@
   <link rel="modulepreload" href="js/thieves.js">
   <link rel="modulepreload" href="js/dares.js">
   <link rel="modulepreload" href="js/daring.js">
+  <link rel="modulepreload" href="js/studio.js">
   <link rel="modulepreload" href="js/states.js">
   <link rel="modulepreload" href="js/minds.js">
   <link rel="modulepreload" href="js/mingle.js">
@@ -280,6 +284,7 @@
           <button data-open="bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V6.500a4 4 0 0 1 8 0V8M5 8h14l1 10.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500zM9 12.500c1.500 1.600 4.500 1.600 6 0"/></svg><b>Bag</b><kbd>I</kbd></button>
           <button data-open="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM10.500 18.500h3"/><path d="M9 12.500l2-4h2l2 4"/></svg><b>Phone</b><kbd>G</kbd></button>
           <button data-open="body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15.500 3 12 3 8.700A4.700 4.700 0 0 1 12 7a4.700 4.700 0 0 1 9 1.700C21 12 19 15.500 12 20z"/></svg><b>Your body</b><kbd>J</kbd></button>
+          <button data-open="studio" title="A camera of your own: pictures and a trailer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg><b>Photo</b></button>
           <button id="story-who" aria-expanded="false" aria-controls="story-cast" title="Character and outfit (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c.6-4.6 3.3-7 7-7s6.4 2.4 7 7M9 14l3 3 3-3"/></svg><b>Character</b><kbd>O</kbd></button>
           <button id="story-mood" class="mood" data-mood="day" aria-label="Mood: day" title="Mood"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="m-day"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></g><g class="m-golden"><path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v4M5 11l2 2M19 11l-2 2M8 22h8"/></g><g class="m-evening"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><path d="M17 4v3M15.5 5.5h3"/></g></svg><b>Mood</b><small></small></button>
           <button id="story-eye" aria-pressed="false" title="Eye-level view (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><b>View</b><kbd>V</kbd></button>
