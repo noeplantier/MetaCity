@@ -1297,8 +1297,10 @@ void main() {
   } else if (vMat == 31) {                            // what was sculpted (monuments.js): u tells how much of the sky it sees, v how high on it one is, the flags what it is made of
     float sky_ = clamp(vUV.x / 50.0, 0.0, 1.0), hollow = 1.0 - smoothstep(0.3, 0.9, sky_), made = vInfo.w, top_ = smoothstep(0.35, 0.9, N.y);
     vec2 plan_ = abs(N.y) > 0.72 ? vWorld.xz : abs(N.x) > abs(N.z) ? vWorld.zy : vWorld.xy;                 // seen along the axis it faces most: nothing swirls on a round shape
-    vec2 stain_ = texture(uSurf, vec3(plan_ / 2.3, 4.0)).rg;
-    float patch_ = clamp(0.5 + (stain_.r - 0.5) * 1.9, 0.0, 1.0), fine_ = lodNear < 0.01 ? 0.5 : mix(0.5, texture(uSurf, vec3(plan_ / 0.31, 4.0)).r, lodNear), run_ = noise(vec2((vWorld.x + vWorld.z) * 3.1 + patch_ * 1.3, vWorld.y * 0.42)) * (0.62 + 0.55 * patch_);
+    float patch_ = 0.5, fine_ = 0.5;
+    if (uPaint > 0.5) { patch_ = clamp(0.5 + (texture(uSurf, vec3(plan_ / 2.3, 4.0)).r - 0.5) * 1.9, 0.0, 1.0); if (lodNear > 0.01) fine_ = mix(0.5, texture(uSurf, vec3(plan_ / 0.31, 4.0)).r, lodNear); }
+    else { patch_ = noise(plan_ * 1.3); fine_ = mix(0.5, noise(plan_ * 9.0), lodNear); }
+    float run_ = noise(vec2((vWorld.x + vWorld.z) * 3.1 + patch_ * 1.3, vWorld.y * 0.42)) * (0.62 + 0.55 * patch_);
     albedo = vColour.rgb; ao = mix(0.38, 1.0, sky_);
     if (made < 0.5) {                               // stone: coarse, paler where it is worn, lichen on what faces the sky, dark where the rain runs
       albedo *= 0.84 + 0.30 * fine_ * (0.5 + 0.5 * patch_) + 0.10 * sky_;
