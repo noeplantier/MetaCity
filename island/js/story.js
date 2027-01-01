@@ -31,6 +31,7 @@ import { Rescue } from './rescue.js';
 import { Thieves } from './thieves.js';
 import { Dares } from './dares.js';
 import { DARES, records } from './daring.js';
+import { Studio } from './studio.js';
 import { States, states } from './states.js';
 import { Minds } from './minds.js';
 import { Mingle } from './mingle.js';
@@ -201,6 +202,7 @@ export class Story {
     this.states = new States(this);                       // the sun, the heart, and what one should not have swallowed
     this.thieves = new Thieves(this);                     // small hands that want what one has
     this.dares = new Dares(this);                         // the races, the chases, the leaps
+    this.studio = new Studio(this);                       // a camera of one's own, for pictures and the trailer
     this.rescue = new Rescue(this);                       // the ambulance, for whoever is hurt
     this.uproar = new Uproar(this);                       // and how long the street stays angry
     this.mingle = new Mingle(this);                       // what they have to say to each other
@@ -504,6 +506,7 @@ export class Story {
   }
 
   save() {
+    if (this.studio?.rolling) return;                                 // the one played stands where a shot wants them: not a place to come back to
     const s = this.s, r = v => Math.round(v * 10) / 10, all = this.saves();
     this.savedAt = this.now || 0;
     all.v = 2;
@@ -543,6 +546,7 @@ export class Story {
   bind() {
     window.addEventListener('keydown', event => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (this.studio.on && !/^(Arrow|Key[WASD]$|Shift)/.test(event.code)) { if (event.code === 'Escape') { event.preventDefault(); this.studio.close(); } else if (event.code === 'KeyP') this.studio.shoot(); return; }
       if (this.board.open && /^(Escape|Key[A-Z])$/.test(event.code)) { this.board.show(false); if (event.code === 'Escape') { event.preventDefault(); return; } }
       if (this.atlas.open) { if (event.code === 'Escape' || event.code === 'KeyC') { event.preventDefault(); this.atlas.show(false); } return; }
       if (this.wardrobe.open) { if (event.code === 'Escape' || event.code === 'KeyO') { event.preventDefault(); this.wardrobe.show(false); } return; }
@@ -608,7 +612,7 @@ export class Story {
     const root = document.documentElement;
     if (on) {
       root.requestFullscreen?.()?.then(() => { this.tookScreen = true; }).catch(() => {});       // where the browser can
-      this.toast('Full screen: the MetaCity button brings the interface back', 2600);
+      if (!this.studio?.on) this.toast('Full screen: the MetaCity button brings the interface back', 2600);
     } else if (this.tookScreen) {
       this.tookScreen = false;
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -670,11 +674,12 @@ export class Story {
   /// Turns the gaze by so many radians: a finger, the mouse, the right stick of a pad.
   look(aside, down) {
     this.draggedAt = this.now;
+    if (this.studio?.on) { this.studio.drag(aside, -down); this.w.redraw(); return; }
     this.cam.yaw += aside;
     this.cam.pitch = clamp(this.cam.pitch + down, this.eyes ? -0.45 : 0.06, 1.15);         // one's own eyes may look up at the trees
   }
 
-  zoom(factor) { this.cam.dist = clamp(this.cam.dist * factor, 3.5, 16); }
+  zoom(factor) { if (this.studio?.on) { this.studio.zoom(factor); this.w.redraw(); return; } this.cam.dist = clamp(this.cam.dist * factor, 3.5, 16); }
 
   intent() {
     const k = this.keys, held = (...codes) => codes.some(code => k.has(code)) ? 1 : 0;
@@ -682,7 +687,7 @@ export class Story {
     const { x: sx, y: sy } = this.w.stick;
     const ahead = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - dead(sy);
     const side = held('KeyD') - held('KeyA') + dead(sx);
-    const yaw = this.cam.yaw, dx = Math.sin(yaw) * ahead + Math.cos(yaw) * side, dz = -Math.cos(yaw) * ahead + Math.sin(yaw) * side;
+    const yaw = this.studio?.on ? this.studio.yaw : this.cam.yaw, dx = Math.sin(yaw) * ahead + Math.cos(yaw) * side, dz = -Math.cos(yaw) * ahead + Math.sin(yaw) * side;
     const length = Math.hypot(dx, dz);
     return { dx: dx / (length || 1), dz: dz / (length || 1), mag: Math.min(1, length),
              run: k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(sx, sy) > 0.92 };
@@ -769,6 +774,7 @@ export class Story {
   }
 
   walk(dt) {
+    if (this.studio?.on) { this.studio.step(dt); this.moving = false; this.speed = 0; return true; }
     if (this.dares?.held) { this.moving = false; this.speed = 0; return true; }              // in the air (dares.js)
     if (this.roam.climbing(dt)) { this.moving = false; this.speed = 0; return true; }
     const moved = this.stroll(dt); this.roam.step(dt, this.speed);
@@ -905,6 +911,7 @@ export class Story {
 
   /// The camera sits behind the character and is pulled in when a building would stand in the way.
   follow() {
+    if (this.studio?.on) { this.pose = this.studio.pose(); return; }
     if (this.wardrobe?.open) { this.pose = this.wardrobe.pose(); return; }
     const shown = this.city?.pose();
     if (shown) { this.pose = shown; return; }
@@ -1012,7 +1019,7 @@ export class Story {
 
   progress(dt = 0) {
     const q = this.quest(), st = q && q.steps[this.s.step];
-    this.dares.step(dt); if (!st || st.type === 'talk' || st.type === 'photo' || DARES.includes(st.type)) return;
+    if (this.studio?.on) return; this.dares.step(dt); if (!st || st.type === 'talk' || st.type === 'photo' || DARES.includes(st.type)) return;
     const at = st.type === 'return' ? this.npc(st.target) : st.target, d = Math.hypot(at.x - this.s.x, at.z - this.s.z);
     if (d < (st.target.r || 6)) { if (!this.pickup.reach(st, d, dt)) this.advance(); } else this.pickup.within = 0;
   }
@@ -1092,6 +1099,7 @@ export class Story {
 
   /// The errand is done: the gauges move, then the giver (a message, if they are far) asks one last question.
   complete(q) {
+    globalThis.dispatchEvent?.(new CustomEvent('island:quest'));
     this.bonds.touch(q.giver, 'quest', this.npc(q.giver).name);
     { const who = this.folk.person(this.npc(q.giver)), given = this.city.handset.thanks(q.giver, this.npc(q.giver).name, who.soul.job, who.soul.local !== false); if (given) setTimeout(() => this.toast(`${this.npc(q.giver)?.name || 'They'} left you a phone number`, 3200), 6800); }
     const gains = this.gain(q.harmony), giver = this.npc(q.giver), wage = this.bazaar.wage(q.pay, giver.name);
@@ -1355,6 +1363,7 @@ export class Story {
     if (cab) this.drawMarker(ctx, view, cab, SAFFRON);
     this.overlay?.paint(ctx, view);
     if (this.taking) { this.taking = false; const snap = this.snap; this.snap = null; if (snap) snap(layer, a => this.headOf(view, a)); else this.develop(layer); }
+    if (this.studio.on) this.studio.drawn(this.w.canvas);
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.small.draw(target); }
   }
@@ -1421,6 +1430,7 @@ export class Story {
     const moving = state => state === 'walk' || state === 'run';
     const mine = this.moving ? (this.speed > 2.3 ? 'run' : 'walk') : this.waveUntil > this.now ? 'wave' : this.talking ? (this.saidUntil > this.now || !this.person(this.talking, this.remote) ? 'talk' : 'listen') : 'idle';
     const you = { npc: null, x: this.s.x, z: this.s.z, heading: this.heading, state: mine, clip: mine, breath: this.body.breath, phase: this.phase, pace: this.speed / (mine === 'run' ? RUN : EASY), t, time: moving(mine) ? stride(this.phase) : t };
+    if (this.studio?.rolling) you.hidden = true;                      // the trailer is of the place
     if (this.acting && (this.now > this.acting.until || this.speed > 0.5 || this.drive?.riding)) this.acting = null;
     if (mine !== 'walk' && mine !== 'run') {
       if (this.acting) { const { state, hold, at, low, bag, gives } = this.acting; Object.assign(you, { state, clip: 'idle', phase: (this.now - this.acting.since) / 1000, hold, at, low, bag, gives }); }

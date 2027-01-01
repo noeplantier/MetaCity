@@ -1,0 +1,532 @@
+/* Landing page for MetaCity : Island Story. Everything stays under #landing. */
+
+#landing {
+  --ld-night: #0b2a33;
+  --ld-deep: #071e25;
+  --ld-surface: #113641;
+  --ld-surface-hi: #174452;
+  --ld-line: rgba(255, 243, 221, 0.16);
+  --ld-coral: #ff8a6b;
+  --ld-coral-hi: #ff9c82;
+  --ld-coral-ink: #1e0e08;
+  --ld-cream: #fff3dd;
+  --ld-soft: #d1ddd9;
+  --ld-muted: #abc0c2;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  background: var(--ld-night);
+  color: var(--ld-cream);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-user-select: text;
+  user-select: text;
+  opacity: 1;
+  transition: opacity 220ms ease;
+}
+
+#landing.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#landing [hidden] {
+  display: none !important;
+}
+
+#landing *,
+#landing *::before,
+#landing *::after {
+  box-sizing: border-box;
+}
+
+#landing a {
+  color: inherit;
+  text-decoration: none;
+}
+
+#landing :is(button, a):focus-visible {
+  outline: 3px solid var(--ld-cream);
+  outline-offset: 3px;
+}
+
+#landing .ld-wrap {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+}
+
+/* 1. Hero */
+#landing .ld-hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  background: var(--ld-deep);
+}
+
+#landing .ld-hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  display: block;
+}
+
+#landing .ld-hero-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(7, 30, 37, 0.42) 0%, rgba(7, 30, 37, 0.24) 36%, rgba(11, 42, 51, 0.88) 78%, #0b2a33 100%);
+  pointer-events: none;
+}
+
+#landing .ld-hero-body {
+  position: relative;
+  z-index: 1;
+  padding-top: max(64px, calc(env(safe-area-inset-top) + 28px));
+  padding-bottom: max(56px, calc(env(safe-area-inset-bottom) + 36px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+#landing .ld-brand {
+  display: flex;
+  align-items: center;
+}
+
+#landing .ld-mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  stroke: none;
+  flex: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+
+#landing .ld-title {
+  margin: 0;
+  max-width: 16ch;
+  font-size: clamp(2.5rem, 6.2vw, 4.75rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: var(--ld-cream);
+}
+
+#landing .ld-title span { white-space: nowrap; }
+
+#landing .ld-lead {
+  margin: 0;
+  max-width: 34ch;
+  font-size: clamp(1.125rem, 2.2vw, 1.45rem);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ld-soft);
+}
+
+#landing .ld-note {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ld-muted);
+}
+
+/* Buttons */
+#landing .ld-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 26px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+#landing .ld-btn:active {
+  transform: scale(0.98);
+}
+
+#landing .ld-btn-primary {
+  background: var(--ld-coral);
+  color: var(--ld-coral-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+#landing .ld-btn-primary:hover {
+  background: var(--ld-coral-hi);
+}
+
+#landing .ld-btn-cream {
+  background: var(--ld-cream);
+  color: var(--ld-night);
+}
+
+#landing .ld-btn-cream:hover {
+  background: #ffffff;
+}
+
+#landing .ld-btn-quiet {
+  background: transparent;
+  color: var(--ld-cream);
+  border: 1.5px solid var(--ld-line);
+}
+
+#landing .ld-btn-quiet:hover {
+  background: var(--ld-surface-hi);
+}
+
+#landing .ld-play {
+  margin-top: 8px;
+  min-height: 54px;
+  padding: 14px 32px;
+  font-size: 1.06rem;
+}
+
+/* Sections */
+#landing .ld-section {
+  padding-block: clamp(44px, 7vw, 84px);
+}
+
+/* 2. Three reasons */
+#landing .ld-reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 36px;
+}
+
+#landing .ld-reason {
+  padding-top: 18px;
+  border-top: 2px solid var(--ld-coral);
+}
+
+#landing .ld-reason h2 {
+  margin: 0 0 8px;
+  font-size: 1.28rem;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--ld-cream);
+}
+
+#landing .ld-reason p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ld-soft);
+}
+
+/* 3. Pictures */
+#landing .ld-gallery-sec {
+  padding-block: clamp(16px, 4vw, 40px);
+}
+
+#landing .ld-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+#landing .ld-shot {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--ld-deep);
+  aspect-ratio: 16 / 9;
+}
+
+#landing .ld-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 4. Offer */
+#landing .ld-offer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+#landing .ld-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  padding: clamp(24px, 4vw, 36px);
+  border-radius: 20px;
+  background: var(--ld-surface);
+  border: 1px solid var(--ld-line);
+}
+
+#landing .ld-card-full {
+  background: var(--ld-deep);
+  border-color: rgba(255, 138, 107, 0.42);
+}
+
+#landing .ld-card h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.7rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ld-cream);
+}
+
+#landing .ld-card-copy {
+  margin: 0;
+  color: var(--ld-soft);
+  max-width: 38ch;
+}
+
+#landing .ld-card .ld-btn {
+  margin-top: auto;
+}
+
+#landing .ld-towns {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#landing .ld-towns li {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  background: var(--ld-surface);
+  color: var(--ld-cream);
+  border: 1px solid var(--ld-line);
+}
+
+#landing .ld-card-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+#landing .ld-soon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  background: var(--ld-surface-hi);
+  color: var(--ld-soft);
+  border: 1px dashed var(--ld-line);
+  cursor: default;
+}
+
+/* 5. Footer */
+#landing .ld-foot {
+  padding-top: 28px;
+  padding-bottom: max(48px, calc(env(safe-area-inset-bottom) + 32px));
+  border-top: 1px solid var(--ld-line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px 28px;
+  font-size: 0.88rem;
+  color: var(--ld-muted);
+}
+
+#landing .ld-foot p {
+  margin: 0;
+}
+
+#landing .ld-foot-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--ld-cream);
+}
+
+#landing .ld-foot-link:hover {
+  color: var(--ld-coral);
+}
+
+/* Sticky bottom CTA on phones */
+#landing .ld-dock {
+  display: none;
+}
+
+@media (max-width: 719px) {
+  #landing .ld-hero-body {
+    padding-bottom: max(44px, calc(env(safe-area-inset-bottom) + 28px));
+    gap: 14px;
+  }
+
+  #landing .ld-mark {
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
+  }
+
+  #landing .ld-play {
+    width: 100%;
+    max-width: 340px;
+  }
+
+  #landing .ld-reasons {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  #landing .ld-gallery {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: max(20px, env(safe-area-inset-left));
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 12px;
+    padding-bottom: 4px;
+  }
+
+  #landing .ld-gallery::-webkit-scrollbar {
+    display: none;
+  }
+
+  #landing .ld-gallery::after {
+    content: "";
+    flex: 0 0 max(8px, env(safe-area-inset-right));
+  }
+
+  #landing .ld-shot {
+    flex: 0 0 82%;
+    scroll-snap-align: start;
+    border-radius: 14px;
+  }
+
+  #landing .ld-offer {
+    grid-template-columns: 1fr;
+  }
+
+  #landing .ld-card .ld-btn,
+  #landing .ld-card-actions,
+  #landing .ld-card-actions .ld-btn {
+    width: 100%;
+  }
+
+  #landing .ld-foot {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  #landing .ld-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    padding: 10px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: var(--ld-deep);
+    border-top: 1px solid var(--ld-line);
+  }
+
+  #landing .ld-dock .ld-btn {
+    width: 100%;
+    max-width: 420px;
+  }
+}
+
+/* Landscape phones (e.g. 852x393) */
+@media (max-height: 500px) and (min-width: 520px) {
+  #landing .ld-hero-body {
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: max(24px, calc(env(safe-area-inset-bottom) + 16px));
+    gap: 10px;
+  }
+
+  #landing .ld-mark {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+
+  #landing .ld-title {
+    font-size: clamp(1.9rem, 5vw, 2.75rem);
+    max-width: 24ch;
+  }
+
+  #landing .ld-lead {
+    font-size: 1.05rem;
+  }
+
+  #landing .ld-play {
+    margin-top: 4px;
+    min-height: 46px;
+    padding: 10px 26px;
+  }
+
+  #landing .ld-gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  #landing .ld-foot {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  #landing .ld-dock {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    padding: 8px max(20px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    background: var(--ld-deep);
+    border-top: 1px solid var(--ld-line);
+  }
+
+  #landing .ld-dock .ld-btn {
+    min-height: 44px;
+    padding: 10px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #landing,
+  #landing .ld-btn {
+    transition: none;
+  }
+}
