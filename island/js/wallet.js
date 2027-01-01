@@ -8,6 +8,7 @@ import { button, esc } from './drawer.js';
 export const LABELS = {
   pay: ['Purchase', 'shop'], receive: ['Received', 'in'], work: ['Work', 'in'], reward: ['Reward', 'in'], meal: ['Meals', 'food'], delivery: ['Meal delivered', 'food'], clothes: ['Clothes', 'shop'], vehicle: ['Vehicle', 'road'],
   gym: ['Gym', 'other'], ride: ['Ride', 'road'], fuel: ['Fuel', 'road'], tip: ['Tip', 'other'], gift: ['Gift', 'other'], atm: ['Withdrawal', 'other'], fee: ['Fee', 'other'], fine: ['Fine', 'other'], care: ['Care', 'other'],
+  loan: ['Loan', 'in'], repay: ['Paid back', 'other'], send: ['Sent', 'other'], bank: ['Paid in', 'other'],
 };
 export const FILTERS = [['all', 'All'], ['in', 'Earned'], ['food', 'Meals'], ['shop', 'Shops'], ['road', 'Transport'], ['other', 'Other']];
 
@@ -47,7 +48,7 @@ const since = (clock, now) => { if (clock === undefined) return ''; const m = Ma
 /// What came in and went out; money moved from the account to the pocket is neither.
 export function totals(log) {
   let came = 0, went = 0;
-  for (const [kind, sum] of log) if (kind !== 'atm' && kind !== 'fee') { if (sum > 0) came += sum; else went -= sum; }
+  for (const [kind, sum] of log) if (kind !== 'atm' && kind !== 'fee' && kind !== 'bank') { if (sum > 0) came += sum; else went -= sum; }
   return { came, went };
 }
 

@@ -20,6 +20,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="phone.css">
   <!-- modules: written by tools/island_files.mjs -->
   <link rel="modulepreload" href="js/main.js">
   <link rel="modulepreload" href="js/renderer.js">
@@ -199,10 +200,14 @@
   <link rel="modulepreload" href="js/bars.js">
   <link rel="modulepreload" href="js/gigs.js">
   <link rel="modulepreload" href="js/parking.js">
+  <link rel="modulepreload" href="js/handset.js">
+  <link rel="modulepreload" href="js/contacts.js">
   <link rel="modulepreload" href="js/voice.js">
   <link rel="modulepreload" href="js/ridekit.js">
   <link rel="modulepreload" href="js/arms.js">
   <link rel="modulepreload" href="js/clubware.js">
+  <link rel="modulepreload" href="js/handset-art.js">
+  <link rel="modulepreload" href="js/phone-words.js">
   <!-- /modules -->
 </head>
 <body class="story">
@@ -251,7 +256,7 @@
         </div>
         <div id="story-buttons">
           <button id="story-bag" hidden aria-expanded="false" aria-controls="story-wheel" title="Bag (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V6.500a4 4 0 0 1 8 0V8M5 8h14l1 10.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 4 18.500zM9 12.500c1.500 1.600 4.500 1.600 6 0"/></svg><b></b><svg class="alert" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 21h20zM12 10v5M12 18h.01"/></svg></button>
-          <button id="story-phone" hidden aria-controls="story-town" aria-label="Phone: rides, meals, deliveries" title="Phone: rides, meals, deliveries (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM10.500 18.500h3"/><path d="M9 12.500l2-4h2l2 4"/></svg></button>
+          <button id="story-phone" hidden aria-controls="story-handset" aria-label="Phone" title="Phone: messages, calls, money, rides (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM10.500 18.500h3"/><path d="M9 12.500l2-4h2l2 4"/></svg></button>
         </div>
       </div>
     </section>
@@ -319,6 +324,8 @@
       <button id="story-view" aria-label="Handlebar view" title="Handlebar view (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8c3 0 4 3 8 3s5-3 8-3M4 8v3M20 8v3M12 11v8M9 19h6"/></svg></button>
     </div>
     <section id="story-gym" aria-label="Exercise" hidden></section>
+    <section id="story-handset" role="dialog" aria-label="Phone" hidden></section>
+    <div id="story-banner" role="status" hidden></div>
     <button id="story-act" hidden><kbd>E</kbd><span></span></button>
     <button id="story-more" hidden aria-expanded="false" aria-controls="story-moves" aria-label="What to do: wave, eat, drink, pay, dance, fight… (F)"><svg class="gestures" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.500" r="2"/><path d="M13 8.500 11 14l3.500 3v4.500M11 14l-3 3.500-3.500.500M12.500 9.500 8 8.500 5.500 5M13 9l4 2.500 3-2.500"/></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6z"/></svg></button>
     <button id="story-gift" hidden><svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25.500" pathLength="1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg><kbd>R</kbd></button>
