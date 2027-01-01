@@ -94,6 +94,8 @@ def main():
     os.makedirs(OUTPUT, exist_ok=True)
     for path in sorted(glob.glob(os.path.join(GROUNDS, "*.json"))):
         ident = ground(path)["id"]
+        if os.path.exists(os.path.join(build_web_data.ISLAND, ident + ".bin")):
+            continue                                          # a town, not a quarter: its ground is build_island_towns.mjs's
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         data["greenZones"] = [g for g in data["greenZones"] if g["kind"] != "natural=water"]      # banks, some of them open lines: the water is in the extras

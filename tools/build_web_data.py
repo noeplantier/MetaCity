@@ -25,7 +25,7 @@ import struct
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "MetaCity", "Resources")
 OUTPUT = os.path.join(ROOT, "web", "data")
-ISLAND = os.path.join(ROOT, "web", "island", "data")      # the Island Story shares no file with the viewer: Bali is written there too
+ISLAND = os.path.join(ROOT, "web", "island", "data")      # Bali is the Island Story's alone: its grounds are made by build_story_grounds.py and build_island_towns.mjs
 EXTRAS = os.path.join(ROOT, "tools", "web_extras")
 
 # Hand-shaped landmarks whose own look matters more than the surveyed volumes (clock faces, the
@@ -44,7 +44,7 @@ RISE = {2: 0.24, 3: 0.24, 4: 0.55, 5: 0.5, 6: 0.7, 7: 0.14, 8: 0.3, 9: 0.2}
 
 # The cities the web viewer ships, in menu order.
 CITIES = [("tokyo", "Tokyo"), ("paris", "Paris"), ("newyork", "New York"),
-          ("london", "Londres"), ("denpasar", "Bali"), ("seoul", "Séoul"), ("busan", "Busan")]
+          ("london", "Londres"), ("seoul", "Séoul"), ("busan", "Busan")]
 
 # Order matters: the shader and the geometry worker index these.
 STYLES = ["modernGlass", "modernConcrete", "colonial", "government", "religious", "balinese",
@@ -698,15 +698,6 @@ def build_district(district):
     return binary, meta, len(items)
 
 
-def give(source, target):
-    """A first ground for a town the Island Story has not got yet. Those it has are its own: brought up to date with
-    tools/build_island_towns.mjs, with the relief of tools/build_relief.mjs under them."""
-    if os.path.exists(target):
-        return
-    with open(source, "rb") as f, open(target, "wb") as g:
-        g.write(f.read())
-
-
 def main():
     with open(os.path.join(RESOURCES, "CityManifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
@@ -736,11 +727,6 @@ def main():
 
     with open(os.path.join(OUTPUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump({"cities": index, "bytes": total}, f, ensure_ascii=False, separators=(",", ":"))
-    bali = next(city for city in index if city["id"] == "denpasar")
-    for name in (district["id"] + end for district in bali["districts"] for end in (".bin", ".json")):
-        give(os.path.join(OUTPUT, name), os.path.join(ISLAND, name))
-    with open(os.path.join(ISLAND, "index.json"), "w", encoding="utf-8") as f:
-        json.dump({"cities": [bali]}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"total {total / 1e6:.1f} MB")
 
 

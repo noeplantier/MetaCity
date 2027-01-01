@@ -1,0 +1,445 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		168A75CD0AA1F13E42C113CC /* IslandStoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2D5387F91F06E4C2DBCE9E /* IslandStoryTests.swift */; };
+		91CCF0D979A238702CF7EA56 /* IslandView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4F5ED57C92D23F297B9221 /* IslandView.swift */; };
+		93988015F95DAF3405456CBD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8AC7BD792B3864B59098D10D /* Assets.xcassets */; };
+		9D34D369190CFA025D4BBDCF /* IslandStoryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C239FCC7FC98B22B0FEA41 /* IslandStoryApp.swift */; };
+		B2DF14A1A9D5DDC02D724B5C /* island in Resources */ = {isa = PBXBuildFile; fileRef = 56F5838FE4BE96F28D978741 /* island */; };
+		B31B246767F47798F1CB6D5E /* IslandFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77D07678FA374C3F940B398E /* IslandFiles.swift */; };
+		EE2FDE3D6626054D88F8A615 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B859F3BE59FC18C29E6D04A2 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4182F31A70029DF93A96103C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 85C1477266656D4E05CF56A5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 19535303CD362AB587D36ABF;
+			remoteInfo = IslandStory;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		17632FAF2DED2BC58C275206 /* IslandStoryTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = IslandStoryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		56F5838FE4BE96F28D978741 /* island */ = {isa = PBXFileReference; lastKnownFileType = folder; name = island; path = ../web/island; sourceTree = SOURCE_ROOT; };
+		77D07678FA374C3F940B398E /* IslandFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandFiles.swift; sourceTree = "<group>"; };
+		8AC7BD792B3864B59098D10D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		951B513C6E6797C8E2F7BCE8 /* IslandStory.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = IslandStory.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E4F5ED57C92D23F297B9221 /* IslandView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandView.swift; sourceTree = "<group>"; };
+		A1C239FCC7FC98B22B0FEA41 /* IslandStoryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStoryApp.swift; sourceTree = "<group>"; };
+		B859F3BE59FC18C29E6D04A2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		EC2D5387F91F06E4C2DBCE9E /* IslandStoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandStoryTests.swift; sourceTree = "<group>"; };
+		F07608D15271807D735B1A70 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		55269343E597A88678190EC5 /* MetaCity-canggu3d */ = {
+			isa = PBXGroup;
+			children = (
+				E4B927360DE4CB397529A4D4 /* web */,
+			);
+			name = "MetaCity-canggu3d";
+			path = ..;
+			sourceTree = "<group>";
+		};
+		7D5F6EBE2E66CA21755E22F3 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				8AC7BD792B3864B59098D10D /* Assets.xcassets */,
+				F07608D15271807D735B1A70 /* Info.plist */,
+				77D07678FA374C3F940B398E /* IslandFiles.swift */,
+				A1C239FCC7FC98B22B0FEA41 /* IslandStoryApp.swift */,
+				9E4F5ED57C92D23F297B9221 /* IslandView.swift */,
+				B859F3BE59FC18C29E6D04A2 /* PrivacyInfo.xcprivacy */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		9CFE4013F01A143F6A556B98 = {
+			isa = PBXGroup;
+			children = (
+				7D5F6EBE2E66CA21755E22F3 /* App */,
+				55269343E597A88678190EC5 /* MetaCity-canggu3d */,
+				DA0FC670F6711A5337509382 /* Tests */,
+				A7BF852AEA7DDA7D7D82E402 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A7BF852AEA7DDA7D7D82E402 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				951B513C6E6797C8E2F7BCE8 /* IslandStory.app */,
+				17632FAF2DED2BC58C275206 /* IslandStoryTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DA0FC670F6711A5337509382 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				EC2D5387F91F06E4C2DBCE9E /* IslandStoryTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		E4B927360DE4CB397529A4D4 /* web */ = {
+			isa = PBXGroup;
+			children = (
+				56F5838FE4BE96F28D978741 /* island */,
+			);
+			path = web;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		19535303CD362AB587D36ABF /* IslandStory */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7C0584FB0644E8A21D1173DF /* Build configuration list for PBXNativeTarget "IslandStory" */;
+			buildPhases = (
+				C72B078A0B35229E85ED8043 /* Sources */,
+				B7068F240E8470938A45D553 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = IslandStory;
+			packageProductDependencies = (
+			);
+			productName = IslandStory;
+			productReference = 951B513C6E6797C8E2F7BCE8 /* IslandStory.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E1BA944DB43BBB3455B523B6 /* IslandStoryTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6EC1BE048C00DAE42F3BEEE1 /* Build configuration list for PBXNativeTarget "IslandStoryTests" */;
+			buildPhases = (
+				F6B90C4B6B724DA97842044C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				61F582F0B8473709FD4C8C7D /* PBXTargetDependency */,
+			);
+			name = IslandStoryTests;
+			packageProductDependencies = (
+			);
+			productName = IslandStoryTests;
+			productReference = 17632FAF2DED2BC58C275206 /* IslandStoryTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		85C1477266656D4E05CF56A5 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					19535303CD362AB587D36ABF = {
+						DevelopmentTeam = CX3S4W8M46;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = EA00BB21E705CA3B3F2365D4 /* Build configuration list for PBXProject "IslandStory" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9CFE4013F01A143F6A556B98;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A7BF852AEA7DDA7D7D82E402 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				19535303CD362AB587D36ABF /* IslandStory */,
+				E1BA944DB43BBB3455B523B6 /* IslandStoryTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B7068F240E8470938A45D553 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				93988015F95DAF3405456CBD /* Assets.xcassets in Resources */,
+				EE2FDE3D6626054D88F8A615 /* PrivacyInfo.xcprivacy in Resources */,
+				B2DF14A1A9D5DDC02D724B5C /* island in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C72B078A0B35229E85ED8043 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B31B246767F47798F1CB6D5E /* IslandFiles.swift in Sources */,
+				9D34D369190CFA025D4BBDCF /* IslandStoryApp.swift in Sources */,
+				91CCF0D979A238702CF7EA56 /* IslandView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F6B90C4B6B724DA97842044C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				168A75CD0AA1F13E42C113CC /* IslandStoryTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		61F582F0B8473709FD4C8C7D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 19535303CD362AB587D36ABF /* IslandStory */;
+			targetProxy = 4182F31A70029DF93A96103C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		18C26A5C90733DF9CEF80CCE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = CX3S4W8M46;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacity.islandstory;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		1B0448231C6443FF1211DD20 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacity.islandstory.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IslandStory.app/IslandStory";
+			};
+			name = Release;
+		};
+		23296B4D2A0BFDD2F3FDB3DA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.10;
+			};
+			name = Release;
+		};
+		2D6A21543AF0D3C5F2E1BFFD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = CX3S4W8M46;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacity.islandstory;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4883752E839D3E9EE9D867A9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.metacity.islandstory.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IslandStory.app/IslandStory";
+			};
+			name = Debug;
+		};
+		B2B774B49D315C0EC686A56A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.10;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6EC1BE048C00DAE42F3BEEE1 /* Build configuration list for PBXNativeTarget "IslandStoryTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4883752E839D3E9EE9D867A9 /* Debug */,
+				1B0448231C6443FF1211DD20 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7C0584FB0644E8A21D1173DF /* Build configuration list for PBXNativeTarget "IslandStory" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2D6A21543AF0D3C5F2E1BFFD /* Debug */,
+				18C26A5C90733DF9CEF80CCE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EA00BB21E705CA3B3F2365D4 /* Build configuration list for PBXProject "IslandStory" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2B774B49D315C0EC686A56A /* Debug */,
+				23296B4D2A0BFDD2F3FDB3DA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 85C1477266656D4E05CF56A5 /* Project object */;
+}

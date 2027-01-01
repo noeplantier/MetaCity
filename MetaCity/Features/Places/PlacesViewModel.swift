@@ -197,9 +197,6 @@ final class PlacesViewModel: ObservableObject {
             return ["restoran fine dining Jakarta Sudirman", "wisata Kota Tua Jakarta",
                     "café specialty Kemang Jakarta", "rooftop bar Jakarta Sudirman",
                     "kuliner halal Jakarta"]
-        case "denpasar":
-            return ["beach club Seminyak Bali", "restaurant Seminyak Bali", "warung Canggu",
-                    "spa Bali Seminyak", "sunset bar Canggu", "yoga Canggu Bali"]
         case "bandung":
             return ["café Dago Bandung", "restoran heritage Braga Bandung",
                     "factory outlet Bandung", "wisata kuliner Bandung", "angkringan Bandung"]

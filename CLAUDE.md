@@ -2,14 +2,21 @@
 
 ## Two 3D renderers — read this first (2026-12-13)
 
-- The **web viewer in `web/` is the reference** for 3D. It draws the 30 districts of Tokyo, Paris,
-  New York, London, Bali, Seoul and Busan **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
+- The **web viewer in `web/` is the reference** for 3D. It draws the 25 districts of Tokyo, Paris,
+  New York, London, Seoul and Busan **inside the app too**, in a `WKWebView` (`WebDistrictView.swift`,
   `WebCity.swift`). The folder is bundled as it is (folder reference, works offline).
 - The crown of Busan's Landmark Tower (Haeundae LCT The Sharp, 411.6 m) is drawn by `web/js/lct.js`:
   a dark band under a screen with a sagging edge and a white blade with its aircraft light. The shaft
   is a surveyed part that `PART_SHAPES` in `tools/build_web_data.py` tags with landmark code 69. Typical
   shape from photographs, not surveyed (no source gives the figures).
 - Which districts it covers comes from `web/data/index.json`; no list in Swift.
+- **Bali is not in MetaCity any more: it is MetaCity: Island Story, an app of its own** (2027-01-01). `IslandStory/` is its Xcode project
+  (`cd IslandStory && xcodegen`, bundle `com.metacity.islandstory`, no package, no account, no network): one `WKWebView` on the files of
+  `web/island/`, bundled as they are. The page asks the app for two things only, through `web/island/js/shell.js`: a tap in the palm and the
+  share sheet for a picture. MetaCity's own build takes `web/island` out of its bundle (`postBuildScripts` in `project.yml`), and its manifest,
+  places, activities and contacts have nothing of Bali. On the site, `#denpasar/…` and `?story=1` lead to `island/`. The towns' maps the
+  game's tools read are in `tools/story_grounds/`. Drawing code for Bali left in the viewer (`bali.js`, `island.js`, `uCity == 4`…) is no
+  longer reached by any district.
 - Gwangan Bridge (Busan) is drawn in full by `web/js/gwangan.js`, from crossings that
   `great_bridges()` in `tools/build_web_data.py` cuts into pieces and codes by level: 20 to 119 is a deck
   (level - 19) * 0.6 m up, 125 and 126 the two decks of the suspended span (truss, pylons, cables). Heights
@@ -51,9 +58,9 @@
   `props`). It is typical layout, not surveyed.
 - **The Island Story is a game of its own, in `web/island/`** (2026-12-26): its page, styles, modules, data, models, manifest and offline
   copy. It shares no file with the viewer, and a test (`tools/test_web.mjs`) fails if either asks for the other's. Its `js/main.js` opens
-  a town, draws it and hands it to `story.js`; `?town=Kuta` picks the town, `../#denpasar/Kuta` is the way back. `renderer.js`, `worker.js`
+  a town, draws it and hands it to `story.js`; `?town=Kuta` picks the town. There is no way out of it: nothing in it leads to the viewer. `renderer.js`, `worker.js`
   and the few modules they need were copied when the two were parted and go their own ways: a repair wanted in both is made twice.
-  Bali's districts are the same in both (`build_web_data.py` writes them there too). Unit tests: `node --test tools/test_island.mjs`; in a
+  Unit tests: `node --test tools/test_island.mjs`; in a
   browser: `node tools/story-play.mjs` and the other suites. Old links (`?story=1`) are sent there. Saves (`mc-story-*`) are untouched.
   In the notes below a file named without a folder is the game's when the note is about the story.
 - **The game is the whole island, without a wall and without a loading page** (2026-12-26). One always stands on one ground a kilometre or two
@@ -66,7 +73,6 @@
   `marche`, the outfits' ids…): they are never shown. `parley.js` still understands a question put in French, and answers in English.
 - The five towns' own files (`web/island/data/<Town>.bin/.json`) follow OpenStreetMap of 2026-12-24 (2027-01-01): `node tools/build_island_towns.mjs
   <distilled> [web/island] [Town…]` writes their houses, fields, woods and beaches again from the distilled map (`tools/extract_bali.mjs`) and may be run twice.
-  `build_web_data.py` leaves them alone.
 - The monuments (2027-01-01) are `web/island/data/monuments.json` (where, on what, how large) and `web/island/assets/monuments/*.bin`, sculpted offline by
   `node tools/make_monuments.mjs [names]` (`sculpt.mjs`: clay as distances, `monument-figures.mjs`: bodies, crowns, cloth). They go down the path of the
   clubs: `clubs.js` settles them, `monuments.js` builds them in the worker. Our own sculptures, real names pending in `clearances.json`; the memorials

@@ -147,7 +147,8 @@
 body.story:has(#story-handset:not([hidden])) :is(#story-hud, #sticks, #story-act, #story-more, #story-gift, #story-stop, #story-moves, #story-song, #story-cue, #story-banner, #story-dash) { visibility: hidden; }
 
 @media (max-width: 620px) {
-  #story-handset { --h: min(100dvh - 58px - env(safe-area-inset-bottom), 860px); --w: min(calc(100vw - 30px), max(296px, calc(var(--h) * 0.475))); justify-content: center; align-items: flex-end; padding: 0 0 calc(6px + env(safe-area-inset-bottom)); background: rgba(4, 14, 26, 0.34); }
+  #story-handset { --h: min(100dvh - 58px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 860px); --w: min(calc(100vw - 30px), max(296px, calc(var(--h) * 0.475))); justify-content: center; align-items: flex-end; padding: 0 0 calc(6px + env(safe-area-inset-bottom)); background: rgba(4, 14, 26, 0.34); }
+  #story-handset[data-app="camera"] { padding: 0 0 calc(6px + env(safe-area-inset-bottom)); }
   .ph-away { right: auto; left: 50%; top: -50px; transform: translateX(-50%); }
 }
 @media (max-height: 560px) { #story-handset { --h: calc(100dvh - 10px); } .ph-widgets { display: none; } .ph-glass[data-app="home"] .ph-body { padding-top: 4.200em; } .ph-poster { padding-top: 3.600em; } .ph-poster .ph-face.big { width: 4.500em; height: 4.500em; } .ph-time strong { font-size: 4em; } }

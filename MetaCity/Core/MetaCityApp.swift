@@ -44,17 +44,16 @@ struct MetaCityApp: App {
             RootView(environment: environment, session: session)
                 .task(priority: .background) {
                     // Pre-warm entity cache at startup (day mode only — night is cached on
-                    // first toggle). Skips the four largest districts by building count:
-                    // Malioboro (2,746 buildings), Kraton (2,922), Seminyak (1,939), Canggu
-                    // (9,402 after bbox expansion 2026-07-06) — each produces 50–100K vertex
+                    // first toggle). Skips the largest districts by building count:
+                    // Malioboro (2,746 buildings), Kraton (2,922) — each produces 50–100K vertex
                     // buffer allocations on the main
                     // actor, causing multi-frame hitches during launch. Those load
                     // on-demand on first user visit. The remaining districts (Jakarta ×5,
-                    // Bandung ×2, Kuta, Sanur) are small enough to prefetch without perceptible cost.
+                    // Bandung ×2) are small enough to prefetch without perceptible cost.
                     // Paris/Bordeaux districts qualify as heavy (2,100–5,863 buildings each).
                     // UK/Iberia/Italy districts: CityOfLondon 2,404 / Westminster 2,362 / Salamanca 2,463 /
                     // CentroStorico 4,917. Malasana 2,534. Montmartre (5,863) heaviest in the app.
-                    let heavyDistricts: Set<String> = ["Malioboro", "Kraton", "Seminyak", "Canggu", "Uluwatu",
+                    let heavyDistricts: Set<String> = ["Malioboro", "Kraton",
                                                         "Montmartre", "LeMarais", "SaintGermain", "LaDefense",
                                                         "VieuxBordeaux", "LesChartrons",
                                                         "CityOfLondon", "Westminster", "Salamanca", "CentroStorico",

@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DISTRICTS = ['tokyo/Shibuya', 'paris/LaDefense', 'newyork/MidtownManhattan', 'london/CityOfLondon', 'denpasar/Canggu'];
+const DISTRICTS = ['tokyo/Shibuya', 'paris/LaDefense', 'newyork/MidtownManhattan', 'london/CityOfLondon'];
 const CHROME = process.env.CHROME
   || (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';

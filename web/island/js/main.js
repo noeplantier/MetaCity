@@ -18,6 +18,7 @@ import { hire } from './tailor.js';
 import { welcome } from './welcome.js';
 import { Pace } from './pace.js';
 import { tuneIn } from './animals.js';
+import { inApp } from './shell.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -26,7 +27,7 @@ const store = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
   set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private browsing */ } },
 };
-const CACHE = 'island-86';                            // the same name as in sw.js
+const CACHE = 'island-87';                            // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
@@ -609,7 +610,7 @@ function setAmbiance(name) {
 
 // ---------------------------------------------------------------------------------- start
 
-if (location.protocol === 'metacity-web:') document.body.classList.add('in-app');       // inside the iOS app
+if (inApp()) document.body.classList.add('in-app');       // in the app of its own (shell.js)
 /// Opens the game anew if this one is not the latest: while it is still loading, or as one comes back to it, never under one's feet.
 /// Once for each version, should the network hold on to the old one.
 async function renew() {

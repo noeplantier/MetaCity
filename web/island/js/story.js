@@ -59,6 +59,7 @@ import { Brink } from './brink.js';
 import { Surfers } from './surfers.js';
 import { afoot, grade } from './slopes.js';
 import { Haptics } from './haptics.js';
+import { hands, inApp } from './shell.js';
 import { Lens, CLOSE } from './lens.js';
 import { Pad } from './pad.js';
 
@@ -570,7 +571,6 @@ export class Story {
     $('story-act').onclick = () => this.interact();
     $('story-view').onclick = () => this.drive?.toggleView();
     $('story-talk-close').onclick = () => this.close();
-    $('story-quit').onclick = () => { this.save(); location.href = '../#denpasar/' + (this.town.home || this.town.id); };
     $('story-reset').onclick = () => this.confirmReset();
     $('story-mood').onclick = () => this.cycleMood();
     $('story-full').onclick = () => this.immerse(true);
@@ -599,7 +599,7 @@ export class Story {
     $('story').classList.toggle('immersive', on);
     document.body.classList.toggle('immersive', on);
     $('story-restore').hidden = !on;
-    $('story-shutter').hidden = !on || document.body.classList.contains('in-app');       // the app has nowhere to save it yet
+    $('story-shutter').hidden = !on;
     this.hudAt = -1e9;                                       // speech bubbles may use the space
     const root = document.documentElement;
     if (on) {
@@ -636,6 +636,7 @@ export class Story {
     g.font = `700 ${Math.round(c.width / 48)}px -apple-system, system-ui, sans-serif`; g.textAlign = 'right'; g.fillStyle = 'rgba(255, 255, 255, 0.85)';
     g.shadowColor = 'rgba(0, 20, 30, 0.6)'; g.shadowBlur = 6;
     g.fillText('MetaCity · ' + this.town.name, c.width * 0.975, c.height * 0.965);
+    if (inApp()) { this.photo = { width: c.width, height: c.height }; hands(c.toDataURL('image/jpeg', 0.92)); return; }
     c.toBlob(async blob => {
       if (!blob) return;
       this.photo = { size: blob.size, width: c.width, height: c.height };

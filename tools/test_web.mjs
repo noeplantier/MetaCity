@@ -213,11 +213,14 @@ test('the viewer and the Island Story share no file: each folder stands by itsel
   assert.deepEqual(shell().list.filter(entry => entry.startsWith('island') || /cities|story|assets/.test(entry)), []);
 });
 
-test('one leaves the game for the district one was in, and an old address of the game still leads to it', () => {
-  assert.match(read('island/js/story.js'), /location\.href = '\.\.\/#denpasar\/'/);
-  assert.match(read('js/main.js'), /LEAVING = PARAMS\.get\('story'\) === '1' && !EMBED;\nif \(LEAVING\) location\.replace\('island\/'/);
-  const towns = JSON.parse(read('island/data/index.json')).cities[0].districts.map(d => d.id), offered = /STORY_TOWNS = \[([^\]]+)\]/.exec(read('js/main.js'))[1].match(/\w+/g);
-  assert.deepEqual(offered.sort(), towns.sort());
+test('Bali is a game of its own: the viewer has none of it, and an address that asked for it here leads to the game', () => {
+  const index = JSON.parse(read('data/index.json')), towns = JSON.parse(read('island/data/index.json')).cities[0].districts.map(d => d.id);
+  assert.ok(!index.cities.some(c => c.id === 'denpasar')); assert.equal(index.cities.flatMap(c => c.districts).length, 25);
+  for (const town of towns) for (const end of ['.bin', '.json']) assert.ok(!fs.existsSync(path.join(WEB, 'data', town + end)), town + end);
+  assert.ok(!/Bali|Island Story|story-go/.test(read('index.html') + read('app.css')), 'the page of the viewer speaks of it');
+  const line = /const BALI = [^\n]+\nconst LEAVING = [^\n]+\nif \(LEAVING\) [^\n]+/.exec(read('js/main.js'))[0], goes = (search, hash, embed = false) => { let to = null; new Function('PARAMS', 'location', 'EMBED', line)(new URLSearchParams(search), { hash, replace: u => { to = u; } }, embed); return to; };
+  assert.equal(goes('', '#denpasar/Canggu'), 'island/?town=Canggu'); assert.equal(goes('', '#denpasar'), 'island/'); assert.equal(goes('story=1', ''), 'island/'); assert.equal(goes('story=1&town=Sanur', ''), 'island/?town=Sanur');
+  for (const hash of ['', '#tokyo/Shibuya', '#paris']) assert.equal(goes('', hash), null, hash); assert.equal(goes('', '#denpasar/Canggu', true), null, 'an embedded viewer stays where it is');
 });
 
 test('the two offline copies leave each other alone', () => {
@@ -226,8 +229,7 @@ test('the two offline copies leave each other alone', () => {
   assert.match(ours, /new URL\('island\/', self\.registration\.scope\)/);
 });
 
-test('Bali has the same districts in both; the ground of the game’s towns is its own (build_island_towns.mjs), and build_web_data.py leaves it alone', () => {
-  const ours = JSON.parse(read('data/index.json')).cities.find(c => c.id === 'denpasar').districts, theirs = JSON.parse(read('island/data/index.json')).cities[0].districts; assert.deepEqual(theirs, ours);
-  for (const { id } of theirs) { const [a, b] = ['data', 'island/data'].map(d => fs.readFileSync(path.join(WEB, d, `${id}.bin`))); assert.equal(a[a.length - 1], 0, `${id}: the viewer's is level`); assert.equal(b.toString('latin1', 0, 4), 'MCD2'); assert.ok(b.readUInt32LE(4) > a.readUInt32LE(4), `${id}: ${b.readUInt32LE(4)} houses, and the viewer has ${a.readUInt32LE(4)}`); assert.deepEqual(JSON.parse(read(`island/data/${id}.json`)).anchor, JSON.parse(read(`data/${id}.json`)).anchor); }
-  assert.match(fs.readFileSync(path.join(WEB, '../tools/build_web_data.py'), 'utf8'), /def give\(source, target\):[^]{0,300}if os\.path\.exists\(target\):\s+return/);
+test('the grounds of the Island Story are made from maps of its own, not from the app\'s', () => {
+  for (const { id } of JSON.parse(read('island/data/index.json')).cities[0].districts) { const map = path.join(WEB, '../tools/story_grounds', id + '.json'); assert.ok(JSON.parse(fs.readFileSync(map, 'utf8')).roads.length > 50, id); assert.ok(!fs.existsSync(path.join(WEB, '../MetaCity/Resources/Districts', id + '.json')), id); }
+  assert.doesNotMatch(fs.readFileSync(path.join(WEB, '../tools/build_web_data.py'), 'utf8'), /denpasar/);
 });

@@ -85,6 +85,12 @@ export async function phone(root, check) {
     await go(); await M('(s.close(), 1)'); await m.sleep(1200); await M('(s.city.phone("messages"), 1)'); await m.sleep(700);
     const box = JSON.parse(await m.run('(() => { const b = document.querySelector("#story-handset .ph-case").getBoundingClientRect(), a = document.querySelector(".ph-away").getBoundingClientRect(); return JSON.stringify({ w: innerWidth, h: innerHeight, l: b.left, r: b.right, t: b.top, b: b.bottom, away: [a.top, a.height], sticks: getComputedStyle(document.getElementById("sticks")).visibility }); })()'));
     check('phone: held in the hand it fits the screen, with the way out within reach, and the thumbsticks step aside', box.l >= 0 && box.r <= box.w && box.t >= 40 && box.b <= box.h && box.away[0] >= 0 && box.away[1] >= 44 && box.sticks === 'hidden', JSON.stringify(box));
+    await m.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });        // a telephone with a notch and a bar to swipe
+    for (const app of ['home', 'camera']) {
+      const n = JSON.parse(await m.run(`(() => { __story.city.handset.go('${app}'); const q = s => document.querySelector(s).getBoundingClientRect(), b = q('#story-handset .ph-case'), a = q('.ph-away'); return JSON.stringify([a.top, b.top - a.bottom, innerHeight - b.bottom, b.width].map(Math.round)); })()`));
+      check(`phone: under a notch, the way out stays clear of it (${app})`, n[0] >= 62 && n[1] >= 0 && n[2] >= 34 && n[3] >= 296, JSON.stringify(n));
+    }
+    check('phone: what one looks through is not in its own picture', await M('!s.actors().some(a => !a.npc && a.hold === "hold_phone") && s.eyes'));
     check('phone: in the hand, no page errors', !m.errors.length, m.errors.slice(0, 3).join(' | '));
   } finally { await m.close(); }
 }

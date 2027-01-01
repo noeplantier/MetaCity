@@ -92,6 +92,8 @@ if (process.argv.includes('icons')) {
     const { execFileSync } = await import('node:child_process'), icons = path.join(root, 'icons'), big = path.join(icons, 'icon-512.png');
     await t.goto(t.base + 'manifest.webmanifest'); await draw(512, true); await t.shot(path.join(icons, 'icon-maskable-512.png')); await draw(512, false); await t.shot(big);
     for (const [size, name] of [[192, 'icon-192.png'], [180, 'icon-180.png'], [512, 'icon-maskable-512.png'], [512, 'icon-512.png']]) execFileSync('sips', ['-z', size, size, name.includes('mask') ? path.join(icons, name) : big, '--out', path.join(icons, name)].map(String), { stdio: 'ignore' });
+    // the app of its own wants one large square, without transparency and without rounded corners (IslandStory/)
+    const app = path.join(root, '../../IslandStory/App/Assets.xcassets/AppIcon.appiconset'); if (fs.existsSync(app)) { await t.send('Emulation.setDeviceMetricsOverride', { width: 512, height: 512, deviceScaleFactor: 2, mobile: false }); await draw(512, false); await t.shot(path.join(app, 'icon-1024.png')); }
     console.log(fs.readdirSync(icons).map(f => `${f} ${(fs.statSync(path.join(icons, f)).size / 1024).toFixed(0)} KB`).join(', '));
   } finally { await t.close(); }
 }

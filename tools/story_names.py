@@ -5,7 +5,7 @@
     python3 tools/story_names.py canggu     one
     python3 tools/story_names.py pelabuhan --lines <distilled>/lines.jsonl      a quarter on the island's own ground (`anchor`)
 
-Reads the names the district's own data keeps (MetaCity/Resources/Districts/<Town>.json, or tools/story_grounds/ for a quarter),
+Reads the names the district's own data keeps (tools/story_grounds/<Town>.json),
 which come from OpenStreetMap, and writes web/island/data/cities/<town>/names.json: [[name, class, [x, z, x, z, ...]], ...], in metres,
 class 3 for a road that carries through traffic, 2 for a street, 1 for a lane or a path. Nothing is fetched, nothing is made up.
 """
@@ -108,10 +108,9 @@ def main(town, lines=None):
     if 'anchor' in city and not lines:
         print(f'{town}: left as it is, for want of --lines')
         return
-    quarter = ROOT / 'tools' / 'story_grounds' / f"{city['id']}.json"
     area, streets = city['area'], {}
     box = (area['minX'] - MARGIN, area['maxX'] + MARGIN, area['minZ'] - MARGIN, area['maxZ'] + MARGIN)
-    roads = island_roads(lines, city['anchor'], box) if 'anchor' in city else json.loads((quarter if quarter.exists() else ROOT / 'MetaCity' / 'Resources' / 'Districts' / f"{city['id']}.json").read_text())['roads']
+    roads = island_roads(lines, city['anchor'], box) if 'anchor' in city else json.loads((ROOT / 'tools' / 'story_grounds' / f"{city['id']}.json").read_text())['roads']
     for road in roads:
         name, line = (road.get('name') or '').strip(), [(p['x'], p['z']) for p in road['points']]
         for part in inside(line, box) if name else []:

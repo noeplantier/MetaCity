@@ -1335,7 +1335,7 @@ test('the interface is one thing: every part of it is in the page once, and in i
   for (const file of ['hud', 'minimap', 'atlas', 'economy', 'wellbeing', 'kulkul']) for (const [, id] of fs.readFileSync(new URL(`../web/island/js/${file}.js`, import.meta.url), 'utf8').matchAll(/\$\('((?:story|atlas)-[\w-]+)'\)/g)) assert.equal(count(id), 1, `${file}.js wants #${id}`);
   const part = (from, to) => page.slice(page.indexOf(`id="${from}"`), page.indexOf(`id="${to}"`)), hud = part('story-hud', 'story-panel'), menu = part('story-panel', 'story-wheel');
   for (const id of ['story-menu', 'story-quest', 'story-vitals', 'story-kulkul', 'story-need', 'story-toast', 'story-map', 'story-bag', 'story-phone']) assert.ok(hud.includes(`id="${id}"`), id);
-  for (const id of ['story-gauges', 'story-who', 'story-mood', 'story-eye', 'story-full', 'story-reset', 'story-quit']) assert.ok(menu.includes(`id="${id}"`), id + ' is in the menu');
+  for (const id of ['story-gauges', 'story-who', 'story-mood', 'story-eye', 'story-full', 'story-reset']) assert.ok(menu.includes(`id="${id}"`), id + ' is in the menu');
   assert.ok((hud.match(/<button/g) || []).length <= 6, 'few buttons while one plays');
 });
 
@@ -4622,4 +4622,21 @@ test('the phone: the Balinese calendar says the right day, and every application
   for (const [y, m, d, feast] of [[2026, 6, 17, 'Galungan'], [2026, 6, 27, 'Kuningan'], [2027, 1, 13, 'Galungan'], [2026, 4, 4, 'Saraswati']]) { const p = on(y, m, d); assert.equal(p.next[0], 0, `${feast} ${y}-${m}-${d}: ${p.next}`); assert.match(p.next[1], new RegExp(feast)); }
   const drawn = new Set(); for (const id of [...DOCK, ...GRID]) { assert.ok(APPS[id], id); const s = icon(id).replace(/id="[^"]*"|url\([^)]*\)/g, ''); assert.ok(s.length > 120 && !drawn.has(s), id); drawn.add(s); }
   for (const id of Object.keys(PAPERS)) for (const hour of ['dawn', 'day', 'golden', 'evening']) assert.ok(paper(id, hour, '#c9532f').length > 200); for (const hour of ['dawn', 'day', 'golden', 'evening']) assert.match(timeOf(hour, 4000), /^\d{1,2}:\d\d$/);
+});
+
+test('the game stands by itself: no way into another MetaCity, and its own app is asked for what only a telephone can do', async () => {
+  const page = fs.readFileSync(new URL('../web/island/index.html', import.meta.url), 'utf8'), dir = new URL('../web/island/js/', import.meta.url);
+  assert.ok(!page.includes('story-quit') && !/(href|src)="\.\.\//.test(page), 'the page leads out of its folder');
+  for (const f of fs.readdirSync(dir)) assert.ok(!/['"`]\.\.\/(#|index)/.test(fs.readFileSync(new URL(f, dir), 'utf8')), f + ' leads out of the game');
+  const { feels, hands, inApp } = await import('../web/island/js/shell.js'), { Haptics } = await import('../web/island/js/haptics.js');
+  assert.ok(!inApp() && !feels('pay') && !hands('data:image/jpeg;base64,AA'), 'in a browser there is no app to ask');
+  const told = []; globalThis.webkit = { messageHandlers: { app: { postMessage: m => told.push(m) } } };
+  try {
+    assert.ok(inApp() && new Haptics(() => false, {}).feel({ on: 'knock', hard: 0.5 }, 1000), 'felt through the app');
+    assert.ok(!new Haptics(() => true, {}).feel({ on: 'knock' }, 1000), 'and not by whoever asked for calm');
+    assert.ok(hands('data:image/jpeg;base64,AA') && !hands('https://example.com/a.jpg'), 'only a picture of the game');
+    assert.deepEqual(told, [{ feel: 'knock', hard: 0.5 }, { picture: 'data:image/jpeg;base64,AA' }]);
+  } finally { delete globalThis.webkit; }
+  const swift = fs.readFileSync(new URL('../IslandStory/App/IslandView.swift', import.meta.url), 'utf8'), made = fs.readFileSync(new URL('../IslandStory/project.yml', import.meta.url), 'utf8');
+  assert.ok(swift.includes('name: "app"') && made.includes('path: ../web/island') && !/Firebase|GoogleSignIn|path: \.\.\/web$/m.test(made), 'the app carries the game and nothing else');
 });

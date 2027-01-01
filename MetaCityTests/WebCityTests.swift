@@ -6,11 +6,11 @@ final class WebCityTests: XCTestCase {
     private let web = WebCity.shared
     private var districts: [DistrictEntry] { CityManifest.shared.allDistricts.filter { web.covers($0.id) } }
 
-    func testTheViewerDrawsTheThirtyDistricts() {
-        XCTAssertEqual(web.districtIds.count, 30)
+    func testTheViewerDrawsTheTwentyFiveDistricts() {
+        XCTAssertEqual(web.districtIds.count, 25)
         XCTAssertEqual(Set(districts.map(\.id)), web.districtIds, "a viewer district the app does not know")
         XCTAssertEqual(Set(web.districtIds.compactMap { web.path(for: $0)?.components(separatedBy: "/").first }),
-                       ["tokyo", "paris", "newyork", "london", "denpasar", "seoul", "busan"])
+                       ["tokyo", "paris", "newyork", "london", "seoul", "busan"])
     }
 
     func testEveryDistrictShipsItsGeometryInTheApp() throws {
@@ -43,30 +43,23 @@ final class WebCityTests: XCTestCase {
         }
     }
 
-    func testTheStoryOpensInCangguAndIsToldApartFromTheDistrictPage() throws {
-        let story = try XCTUnwrap(web.storyURL)
-        XCTAssertEqual(web.path(for: WebCity.storyDistrictId), "denpasar/Canggu")
-        XCTAssertEqual(story.query, "town=Canggu")
-        XCTAssertTrue(WebCity.isStory(story))
-        XCTAssertTrue(web.file(for: story)?.path.hasSuffix("web/island/index.html") == true, "the query must not change the file served")
-        // The road to another town stays in the game.
-        XCTAssertTrue(WebCity.isStory(try XCTUnwrap(URL(string: "?town=Biaung", relativeTo: story)?.absoluteURL)))
-        // Quitting is the page going back to the viewer, as js/story.js writes it: that one is not the story.
-        let quit = try XCTUnwrap(URL(string: "../#denpasar/Canggu", relativeTo: story)?.absoluteURL)
-        XCTAssertFalse(WebCity.isStory(quit))
-        XCTAssertEqual(web.file(for: quit)?.lastPathComponent, "index.html")
-        XCTAssertFalse(WebCity.isStory(try XCTUnwrap(web.pageURL(for: "Canggu"))))
-        XCTAssertFalse(WebCity.isStory(try XCTUnwrap(URL(string: "\(WebCity.scheme)://app/index.html?story=1"))), "an old address is the viewer's")
+    /// Bali is an app of its own, MetaCity: Island Story (IslandStory/): nothing of it is left in this one.
+    func testBaliIsNotInThisApp() throws {
+        let root = try XCTUnwrap(web.root)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("island").path), "the game is in the bundle")
+        XCTAssertFalse(CityManifest.shared.islands.contains { $0.id == "bali" })
+        XCTAssertFalse(CityManifest.shared.allCities.contains { $0.id == "denpasar" })
+        for name in ["Canggu", "Seminyak", "Kuta", "Sanur", "Uluwatu"] {
+            XCTAssertFalse(web.covers(name), name)
+            XCTAssertNil(CangguPOICollection.load(for: name), name)
+        }
     }
 
-    func testTheStoryShipsItsFilesInTheApp() throws {
-        for name in ["island/js/main.js", "island/js/story.js", "island/index.html", "island/data/Canggu.bin"] {
-            let file = try XCTUnwrap(web.file(for: XCTUnwrap(URL(string: "\(WebCity.scheme)://app/\(name)"))))
-            XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), name)
-        }
-        let page = try String(contentsOf: XCTUnwrap(web.root).appendingPathComponent("island/index.html"), encoding: .utf8)
-        for part in ["id=\"story\"", "id=\"story-quit\"", "id=\"story-talk\""] {
-            XCTAssertTrue(page.contains(part), part)
-        }
+    /// What the app puts forward by name has to be in it.
+    func testTheCitiesPutForwardAreInTheManifest() {
+        let ids = Set(CityManifest.shared.allCities.map(\.id)), names = Set(CityManifest.shared.allCities.map(\.displayName))
+        XCTAssertTrue(DiscoverViewModel.visibleCityIds.isSubset(of: ids))
+        XCTAssertTrue(DiscoverViewModel.vitrineCityNames.isSubset(of: names), "\(DiscoverViewModel.vitrineCityNames.subtracting(names))")
+        MainActor.assumeIsolated { XCTAssertTrue(Set(ActivitiesViewModel.vitrineCityIDs).isSubset(of: ids)) }
     }
 }

@@ -66,17 +66,6 @@ struct DistrictRenderProfile {
             return .init(nightWindowDensityBoost: 1.05, facadeDepthScale: 1.0, weatheringIntensity: 0.42)
         case "Kraton":
             return .init(nightWindowDensityBoost: 0.90, facadeDepthScale: 1.0, weatheringIntensity: 0.50)
-        // Bali — tropical humidity, moderate weathering on volcanic stone compounds
-        case "Seminyak":
-            return .init(nightWindowDensityBoost: 0.85, facadeDepthScale: 1.0, weatheringIntensity: 0.30)
-        case "Kuta":
-            return .init(nightWindowDensityBoost: 0.90, facadeDepthScale: 1.0, weatheringIntensity: 0.28)
-        case "Canggu":
-            return .init(nightWindowDensityBoost: 0.70, facadeDepthScale: 1.10, weatheringIntensity: 0.32)
-        case "Sanur":
-            return .init(nightWindowDensityBoost: 0.80, facadeDepthScale: 1.0, weatheringIntensity: 0.25)
-        case "Uluwatu":
-            return .init(nightWindowDensityBoost: 0.75, facadeDepthScale: 1.0, weatheringIntensity: 0.28)
         // Paris Le Marais — maximum facade relief: 1.15× bands, high residential lit density
         case "LeMarais":
             return .init(nightWindowDensityBoost: 1.20, facadeDepthScale: 1.15, weatheringIntensity: 0.52)

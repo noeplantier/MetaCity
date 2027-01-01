@@ -6,7 +6,7 @@ final class ActivitiesViewModel: ObservableObject {
     // MARK: - City selection
 
     /// The 5 vitrine showcase cities — always shown as chips regardless of the focused Discover city.
-    static let vitrineCityIDs: [String] = ["paris", "tokyo", "vancouver", "jakarta", "denpasar"]
+    static let vitrineCityIDs: [String] = ["paris", "tokyo", "vancouver", "jakarta", "newyork"]
 
     let availableCities: [CityEntry]
 
