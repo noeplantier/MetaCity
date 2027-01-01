@@ -194,7 +194,14 @@ export class Folk {
     const bye = c.soul.local ? 'Suksma, sampai jumpa' : 'Thanks, see you!';
     const inner = this.story.inner, can = (inner?.offers(c) || []).slice(0, this.room > 2 ? 2 : 1).map(o => ({ label: o.label, go: () => this.give(p, o) }));
     const { gigs } = this.story.city || {}, job = !p.live && gigs && !gigs.site && [p.who?.id, p.who?.outfit].includes('nomade') ? [{ label: 'Do you need a website?', go: () => gigs.meet() }] : [];
-    return [...(p.live && this.story.city?.stores.choices(p) || []), ...job, ...can, ...ideas(c).slice(0, this.room).map(label => ({ label, go: () => this.say(p, label) })), this.way(p), { label: bye, go: () => this.say(p, bye) }];
+    const number = this.number(p, c, () => this.choices(p));
+    return [...(p.live && this.story.city?.stores.choices(p) || []), ...job, ...can, ...ideas(c).slice(0, this.room - number.length).map(label => ({ label, go: () => this.say(p, label) })), ...number, this.way(p), { label: bye, go: () => this.say(p, bye) }];
+  }
+
+  /// Somebody one begins to know may be asked for their number: one choice, or none (handset.js).
+  number(p, c, then) {
+    const at = p.live?.b || p, a = c.named && c.soul.name && this.story.city?.handset?.offer(c.id, { name: c.soul.name, job: c.soul.job, local: c.soul.local !== false, at: { x: at.x, z: at.z, tall: (p.tone || p.who?.tone || p.live?.npc?.tone)?.tall } }, then);
+    return a ? [a] : [];
   }
 
   /// Something is done for them: water held out, a hand with what they are working on.

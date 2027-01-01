@@ -135,10 +135,10 @@ export const streets = async (check, { R }, name = 'streets', least = { things: 
 };
 
 const phone = check => async ({ t, R, J, text }) => {
-  await R('__story.city.phone("go")'); await t.sleep(400);
-  const box = await J('(() => { const b = document.getElementById("story-town").getBoundingClientRect(), all = [...document.querySelectorAll("#story-town button")].filter(e => e.offsetParent).map(e => e.getBoundingClientRect()); return { w: innerWidth, h: innerHeight, l: b.left, r: b.right, b: b.bottom, small: all.filter(r => r.height < 38 || r.width < 38).length, out: all.filter(r => r.right > innerWidth + 1 && !r.width).length }; })()');
-  check('city: on a phone the panel fits the screen, with buttons for a thumb', box.l >= 0 && box.r <= box.w && box.b <= box.h + 1 && box.small === 0, JSON.stringify(box));
-  check('city: on a phone the thumbstick steps aside', await R('getComputedStyle(document.getElementById("sticks")).visibility === "hidden"') && (await text('#town-title')).length > 0);
+  await R('__story.city.phone("go")'); await t.sleep(800);
+  const box = await J('(() => { const b = document.querySelector("#story-handset .ph-case").getBoundingClientRect(), all = [...document.querySelectorAll("#story-handset .ph-body button, #story-handset .ph-nav button, #story-handset .ph-tray button")].filter(e => e.offsetParent && getComputedStyle(e).visibility !== "hidden").map(e => e.getBoundingClientRect()); return { w: innerWidth, h: innerHeight, l: b.left, r: b.right, b: b.bottom, small: all.filter(r => r.height < 38 || r.width < 38).length, out: all.filter(r => r.right > innerWidth + 1 && !r.width).length }; })()');
+  check('city: on a phone the one in the game fits the screen, with buttons for a thumb', box.l >= 0 && box.r <= box.w && box.b <= box.h + 1 && box.small === 0, JSON.stringify(box));
+  check('city: on a phone the thumbstick steps aside', await R('getComputedStyle(document.getElementById("sticks")).visibility === "hidden"') && /Kaki Angin/.test(await text('#story-handset .ph-body')));
 };
 
 export async function city(root, check) {

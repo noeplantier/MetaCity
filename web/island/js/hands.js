@@ -348,7 +348,7 @@ function boned(chest, arm, side, k) {
 
 const TURN = 0.32;                                    // seconds from one thing one does to the next
 /// What one does sitting with a hand that is not needed on one's thigh: it leaves from there and comes back there.
-const LAPPED = new Set(['drink', 'eat', 'dine', 'phone', 'photo', 'greet', 'hail', 'hand', 'listen', 'idle', 'sit', 'offer', 'type']);
+const LAPPED = new Set(['drink', 'eat', 'dine', 'phone', 'call', 'photo', 'greet', 'hail', 'hand', 'listen', 'idle', 'sit', 'offer', 'type']);
 export class Hands {
   constructor() { this.key = ''; this.s = 0; this.since = -9; this.arms = null; this.from = null; this.grips = [GRIPS.rest, GRIPS.rest]; this.were = null; this.things = []; this.kept = []; this.had = new Set(); this.ways = {}; this.grip = new Float32Array(32); }
 

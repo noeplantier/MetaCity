@@ -275,6 +275,14 @@ export class Soundscape {
     if (name === 'click') { this.tone(2350, 0.045, 0.05 * level, 'triangle', 0.8); this.tone(4100, 0.02, 0.02 * level, 'sine', 0.9); }                  // two billiard balls
     if (name === 'pot') { this.tone(190, 0.1, 0.09, 'sine', 0.6); setTimeout(() => this.ctx && this.rush(480, 0.3, 0.05, 0.9), 60); }
     if (name === 'keys') for (const at of [0, 170, 330, 520]) setTimeout(() => this.ctx && this.tone(1480, 0.07, 0.012, 'square'), at);
+    if (name === 'note') for (const [f, at] of [[1174.700, 0], [1568, 90], [1174.700, 190]]) setTimeout(() => this.ctx && this.tone(f, 0.5, 0.030, 'sine'), at);                        // the phone: three keys of a gangsa, very small
+    if (name === 'sent') { this.tone(620, 0.12, 0.030, 'sine', 1.9); setTimeout(() => this.ctx && this.tone(1240, 0.07, 0.014, 'sine', 1.3), 70); }
+    if (name === 'received') { this.tone(880, 0.10, 0.030, 'sine', 0.72); this.tone(1320, 0.06, 0.012, 'triangle'); }
+    if (name === 'dial') this.tone(425, 1, 0.022, 'sine');
+    if (name === 'buzz') { for (const at of [0, 420]) setTimeout(() => { if (!this.ctx) return; this.tone(92, 0.32, 0.055, 'sawtooth'); for (const [f, t] of [[784, 0], [988, 110], [1175, 220]]) setTimeout(() => this.ctx && this.tone(f, 0.45, 0.030, 'sine'), t); }, at); }
+    if (name === 'hang') for (const at of [0, 190]) setTimeout(() => this.ctx && this.tone(425, 0.13, 0.024, 'sine'), at);
+    if (name === 'unlock') { this.tone(1568, 0.05, 0.016, 'triangle', 0.9); setTimeout(() => this.ctx && this.tone(2093, 0.07, 0.013, 'triangle'), 55); }
+    if (name === 'shutter') { this.rush(3200, 0.05, 0.09, 0.7); setTimeout(() => this.ctx && this.rush(2100, 0.07, 0.07, 0.6), 75); }
     if (name === 'plop') this.tone(210, 0.14, 0.12, 'sine', 2.1);
     if (name === 'cluck') for (let i = 0; i < 6; i++) setTimeout(() => this.ctx && this.tone(520 + (i % 3) * 60, 0.07, 0.035, 'triangle', 0.7), i * 170);
     if (name === 'purr') for (let i = 0; i < 24; i++) setTimeout(() => this.ctx && this.tone(52, 0.06, 0.09, 'triangle'), i * 80);

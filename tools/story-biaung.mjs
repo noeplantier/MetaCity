@@ -128,7 +128,7 @@ const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
 
   // back on a hired scooter, from the sign
   await S('(() => { const k = s.town.ways[0]; s.s.x = k.x; s.s.z = k.z; s.w.redraw(); return 1; })()'); await t.sleep(400); say('on foot, the road sign calls a driver', await button() === 'Go to Pantai Biaung', await button());
-  await press('KeyE', 400); const chosen = await t.run('(() => { const box = document.getElementById("town-scroll").getBoundingClientRect(), on = document.querySelector("#town-scroll .on"), r = on?.getBoundingClientRect(); return JSON.stringify([on?.innerText.split("\\n")[0], !!r && r.top >= box.top && r.bottom <= box.bottom + 1, document.querySelectorAll("#town-foot .fare").length]); })()');
+  await press('KeyE', 400); const chosen = await t.run('(() => { const box = document.querySelector("#story-handset .ph-body").getBoundingClientRect(), on = document.querySelector("#story-handset .ph-body .on"), r = on?.getBoundingClientRect(); return JSON.stringify([on?.innerText.split("\\n")[0], !!r && r.top >= box.top && r.bottom <= box.bottom + 1, document.querySelectorAll("#story-handset .ph-tray .fare").length]); })()');
   say('and its page shows where one is going, with the fares', chosen === '["Pantai Biaung",true,2]', chosen); await S('(s.city.drawer.hide(), 1)');
   await S(`(() => { d.fleet.get('scooter1').hired = true; return 1; })()`); await gate('scooter1'); const tank = await S('d.riding.m.fuel'), back = await roll('Biaung');
   const on = await S('({ id: d.riding?.id || null, fuel: d.riding?.m.fuel, at: s.town.ways[0] && [s.s.x, s.s.z], open: s.w.solid(s.s.x, s.s.z) === false, step: s.s.step, purse: eco.balance })');
@@ -145,7 +145,7 @@ const road = async ({ t, S, press, open, ready, put, button, panel, say }) => {
   // one's own scooter, left behind, then brought
   await S(`(() => { s.city.s.moto = { look: 'city', paint: '#c9402f' }; const w = s.town.ways[0]; s.city.garageMoto([w.x + 2, w.z + 8, 0]); return 1; })()`); await t.sleep(200); await gate('mine'); const over = await roll('Sanur'), mine = await S('[d.riding?.id || null, s.city.s.moto]');
   say('one’s own scooter comes along, and stays one’s own', over.there && mine[0] === 'mine' && mine[1].in === 'Sanur', mine);
-  await S('(d.leave(), s.save(), 1)'); await open('Biaung'); await S(`(s.city.phone('moto'), 1)`); await t.sleep(200); const left = await t.run('document.querySelector(".tell")?.textContent || ""'), before = await S('[!!d.fleet.get("mine"), eco.balance]');
+  await S('(d.leave(), s.save(), 1)'); await open('Biaung'); await S(`(s.city.phone('moto'), 1)`); await t.sleep(200); const left = await t.run('document.querySelector("#story-handset .tell")?.textContent || ""'), before = await S('[!!d.fleet.get("mine"), eco.balance]');
   await S('(() => { const w = s.town.ways[0]; s.s.x = w.x; s.s.z = w.z + 4; return 1; })()'); await t.run('document.querySelector("[data-do=tow]").click()'); await t.sleep(300); const tow = await S('[!!d.fleet.get("mine"), s.city.s.moto.in, eco.balance]');
   say('left in Sanur, it is brought to Biaung for a fee', /still/.test(left) && !before[0] && tow[0] && tow[1] === 'Biaung' && tow[2] < before[1], [left, before, tow]);
 

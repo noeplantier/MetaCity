@@ -29,6 +29,7 @@ export const ARMS = {
   cup: [-0.19, -0.05, 1.63, 0.97, 0.75, 0.06],
   plate: [-0.08, -0.04, 1.13, -0.89, 0.09, 0.67],
   phone: [0.09, -0.04, 1.89, 1.12, 1.5, 0.45],
+  ear: [0.62, 0.36, 2.42, 0.12, 0.6, 0.1],
   tap: [-0.07, 0.47, 2.4, 0.66, -1.06, -0.31],
   eyes: [0.87, 0.58, 1.72, 0.59, 1.07, -0.24],
   palms: [-0.08, 0.02, 2.4, 0.98, 0.1, -0.92],
@@ -90,7 +91,7 @@ const sunk = q => 0.4 * (1 - Math.cos(1.9 * q)) + 0.42 * (1 - Math.cos(0.4 * q))
 export function bow(away, up, q = 0) { let l = 0.1; while (l < 1.05 && Math.hypot(1.02 + 0.36 * Math.cos(l) - up - sunk(q), away - 0.36 * Math.sin(l)) > 0.585) l += 0.03; return l; }
 /// A glass is brought in one hand, a plate in both.
 export const single = a => !!a?.hold && !a.wide && !/plate|food/.test(a.hold);
-export const GESTURES = new Set(['touch', 'cue', 'hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer', 'scold', 'crossed', 'hips', 'fist', 'waveoff', 'halt', 'sigh', 'yawn', 'mop', 'fan', 'rub', 'throat']);
+export const GESTURES = new Set(['touch', 'cue', 'hand', 'put', 'gather', 'heave', 'type', 'sing', 'eat', 'dine', 'drink', 'phone', 'call', 'photo', 'take', 'greet', 'hail', 'listen', 'laugh', 'argue', 'browse', 'sweep', 'stretch', 'startle', 'traystill', 'signal', 'dig', 'clap', 'cheer', 'scold', 'crossed', 'hips', 'fist', 'waveoff', 'halt', 'sigh', 'yawn', 'mop', 'fan', 'rub', 'throat']);
 /// How often hands meet that clap, a second; and how far apart they are, 0 to 1, `s` seconds after the first.
 export const applause = s => Math.abs(Math.sin(Math.PI * 2.15 * s)) ** 0.75;
 
@@ -127,6 +128,8 @@ export function gesture(p, state, s, t, a = null) {
     if (beside) { p.twist = 0.32 * beside * there; p.side = 0.14 * beside * there; p.turn = 0.34 * beside * there; p.up = there; }       // from a low table beside the chair, one sits up for it
   } else if (state === 'phone') {                                     // read in one hand, the other thumb now and then
     set(p, 'r', ARMS.phone); set(p, 'l', between(ARMS.rest, ARMS.tap, 0.93 + 0.05 * sin(t * 5.1) * ease(0, 0.5, sin(t * 0.7)))); p.nod = 0.36 - 0.3 * ease(0.93, 0.99, sin(t * 0.41)); p.turn = -0.12 + 0.05 * sin(t * 0.5);
+  } else if (state === 'call') {                                      // held to the ear, the head a little on it, the other hand saying the rest
+    const talk = 0.5 + 0.5 * sin(t * 1.3); set(p, 'r', ARMS.ear); set(p, 'l', between(ARMS.rest, ARMS.tap, 0.28 * talk * ease(0.2, 0.8, sin(t * 0.43)))); p.nod = 0.04 + 0.03 * sin(t * 1.9); p.turn = 0.08 * sin(t * 0.37); p.side = 0.05;
   } else if (state === 'photo') {
     set(p, 'r', ARMS.eyes); set(p, 'l', a ? ARMS.rest : ARMS.eyes); p.nod = 0.06; p.lean = -0.02;
   } else if (state === 'gather') {                                    // on one's heels for a while, turning from what lies there to the bucket

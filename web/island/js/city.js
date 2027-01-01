@@ -22,6 +22,8 @@ import { Bars } from './bars.js';
 import { Gigs, gigsOf } from './gigs.js';
 import { Parking, parkOf } from './parking.js'; import { Lots } from './lots.js';
 import { HOME, Quarters } from './quarters.js';
+import { Handset } from './handset.js';
+import { lineOf } from './contacts.js';
 
 const $ = id => document.getElementById(id), count = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
 const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
@@ -30,7 +32,7 @@ export const TOW = 15000;                                     // to have one's s
 /// What is kept in the save: the scooter one owns (and `in` which quarter it stands, once it has left the one it was bought in), how many meals, rides and errands, when one last ate (seconds of play), and the ticket one holds for a boat.
 export function cityLife(raw) {
   const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, m = c.moto;
-  return { moto: m && LOOKS.includes(m.look) && /^#[0-9a-f]{6}$/i.test(m.paint) ? { look: m.look, paint: m.paint, ...(typeof m.in === 'string' ? { in: m.in } : {}) } : null, meals: count(c.meals), rides: count(c.rides), jobs: count(c.jobs), ate: Number.isFinite(c.ate) && c.ate >= 0 ? c.ate : null, ...(c.gigs ? { gigs: gigsOf(c.gigs) } : {}), ...(c.park ? { park: parkOf(c.park) } : {}), ...(ticketOf(c.boat) ? { boat: ticketOf(c.boat) } : {}) };
+  return { moto: m && LOOKS.includes(m.look) && /^#[0-9a-f]{6}$/i.test(m.paint) ? { look: m.look, paint: m.paint, ...(typeof m.in === 'string' ? { in: m.in } : {}) } : null, meals: count(c.meals), rides: count(c.rides), jobs: count(c.jobs), ate: Number.isFinite(c.ate) && c.ate >= 0 ? c.ate : null, ...(c.gigs ? { gigs: gigsOf(c.gigs) } : {}), ...(c.park ? { park: parkOf(c.park) } : {}), ...(ticketOf(c.boat) ? { boat: ticketOf(c.boat) } : {}), ...(c.phone ? { phone: lineOf(c.phone) } : {}) };
 }
 
 export class City {
@@ -49,15 +51,17 @@ export class City {
     this.jobs = new Jobs(this);
     this.moments = new Moments(this); this.nights = new Nights(this);
     this.quarters = new Quarters(this);
+    this.handset = new Handset(this);
     this.wayAt = 0;
   }
 
   bind() {
     this.drawer.bind();
     this.gym.bind();
+    this.handset.bind();
     $('story-phone').onclick = () => this.phone();
     $('story-wheel-purse').onclick = () => this.wallet();
-    $('story-trip').onclick = () => this.phone();
+    $('story-trip').onclick = () => this.phone(this.hail.trip ? (this.hail.trip.goods ? 'eat' : 'go') : this.jobs.now || this.gigs.strip() ? 'work' : 'go');
     $('story-phone').hidden = false;
   }
 
@@ -87,7 +91,7 @@ export class City {
   }
 
   pin(x, z, title) { this.story.atlas.pin = { x, z, title }; this.story.w.redraw(); }
-  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.nights.reset(); this.jobs.now = null; this.story.drive?.own(null); }
+  reset() { this.drawer.hide(); this.table.now = null; this.gym.reset(); this.haunts.reset(); this.bars.reset(); this.gigs.reset(); this.parking.reset(); this.lots.reset(); this.hail.trip = null; this.hail.gone = []; this.boats.reset(); this.moments.reset(); this.nights.reset(); this.jobs.now = null; this.handset.reset(); this.story.drive?.own(null); }
 
   // ------------------------------------------------------------------------------ what story.js asks
 
@@ -103,11 +107,12 @@ export class City {
   /// True while it needs frames; 'ride' when it moves the player.
   step(dt) {
     if (!this.live) return null;
+    const rings = this.handset.step(dt);
     const rode = this.hail.aboard, hail = this.hail.step(dt), sail = this.boats.step(), table = this.table.step(dt), gym = this.haunts.step(dt) || this.gym.step(dt), scene = [this.nights.step(dt), this.moments.step(dt)].some(Boolean), pours = this.bars.step(dt), earns = this.gigs.step(dt), minded = this.parking.step(dt), barred = this.lots.step(dt);
     if (this.jobs.now && this.jobs.carrying && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); } else if (this.hail.trip && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); if (this.drawer.page?.id === 'phone') this.drawer.draw(); }
     if (!this.hail.trip && !this.jobs.now && (!$('story-trip').hidden || this.boats.ticket || this.boats.held) && this.story.now - (this.toldAt || 0) > 500) { this.toldAt = this.story.now; this.strip(); }
     if (this.jobs.now && $('story-trip').hidden) this.strip();
-    return rode || sail === 'ride' ? 'ride' : hail || sail || table || gym || scene || pours || earns || minded ? true : null;
+    return rode || sail === 'ride' ? 'ride' : hail || sail || table || gym || scene || pours || earns || minded || rings ? true : null;
   }
 
   /// What is at hand: a driver, a parcel, a stool, a shop.
@@ -216,25 +221,12 @@ export class City {
   garageMoto(at) { const { moto } = this.s; if (at && moto && !this.quarters.keeps(moto)) moto.in = this.story.town.id; this.story.drive?.own(moto, at); }
   demoSpot() { return this.story.drive.stand; }
 
-  phone(tab = null) {
+  /// Takes the phone out, on one of its applications when `app` names one (handset.js); out already, it goes back in the pocket.
+  phone(app = null) {
     if (this.story.thieves?.gone === 'phone') { this.story.toast('A macaque has your phone. Trade it something to eat', 2800); return; }
     if (this.drawer.page?.id === 'phone') { this.drawer.hide(); return; }
     if (!this.live || !this.streets) { this.story.toast('No signal yet. One second.', 1800); return; }
-    const page = this.phonePage();
-    if (tab) page.tab = tab;
-    this.drawer.show(page);
-  }
-
-  phonePage() {
-    const st = this.story, { eats, errands, garage } = st.town, page = {
-      id: 'phone', tab: this.jobs.now && !this.hail.trip ? 'work' : 'go', to: null,
-      tabs: [['go', 'Rides'], eats && ['eat', 'Meals'], errands.length && ['work', 'Work'], (garage || this.s.moto) && ['moto', 'My scooter']].filter(Boolean),
-      title: () => BRAND, sub: () => `Scooter, car${eats ? ', meals' : ''} · you have ${rp(st.bazaar.eco.balance)}`,
-      body: () => ({ go: () => this.goBody(page), eat: () => this.eatBody(), work: () => this.workBody(), moto: () => this.motoBody() }[page.tab]()),
-      foot: () => ({ go: () => this.goFoot(page), eat: () => '', work: () => '', moto: () => '' }[page.tab]()),
-      on: (act, v) => this.tap(page, act, v),
-    };
-    return page;
+    this.handset.take(app);
   }
 
   /// Where a driver may take one, the nearest first; the pin and the mission's next step before all, the other quarters of the town (`way`) last.
