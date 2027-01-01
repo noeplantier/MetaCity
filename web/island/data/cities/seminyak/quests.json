@@ -66,6 +66,96 @@
     }
   },
   {
+    "id": "tamu",
+    "title": "Not on the list",
+    "giver": "komang",
+    "hint": "The guards look from side to side. Wait till their eyes go the other way, and walk.",
+    "pay": 90000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "komang",
+        "text": "Talk to Komang.",
+        "offer": {
+          "ask": "Our singer left her lucky earrings at last night’s party. She won’t sing without them. I’m not on the list. You’re not on the list. The guards ARE the list. Could you… not exist, for two minutes?",
+          "yes": {
+            "label": "I don’t exist.",
+            "reply": "Perfect, I can’t see you any more. Stay out of their eyes, and don’t run."
+          },
+          "no": {
+            "label": "Buy her new ones.",
+            "reply": "Lucky ones? Where? At what price?"
+          }
+        }
+      },
+      {
+        "type": "sneak",
+        "from": {
+          "x": -16.3,
+          "z": -88.2
+        },
+        "target": {
+          "x": -12.5,
+          "z": -60,
+          "r": 2
+        },
+        "watch": [
+          {
+            "x": -11.1,
+            "z": -76.2,
+            "yaw": -0.3,
+            "reach": 8,
+            "swing": 1.6,
+            "pace": 0.7,
+            "since": 4.6
+          },
+          {
+            "x": -18.4,
+            "z": -63.2,
+            "yaw": 0.5,
+            "reach": 9,
+            "swing": 1.6,
+            "pace": 0.7,
+            "since": 4
+          }
+        ],
+        "text": "Get the singer’s earrings without being seen.",
+        "found": "Two silver hoops under a lounger. Lucky, indeed.",
+        "caught": "Good evening! And you are… not on this list."
+      },
+      {
+        "type": "return",
+        "target": "komang",
+        "text": "Go back to Komang."
+      }
+    ],
+    "thanks": "She has kissed the earrings, then me, then the guitar. We’re playing tonight, thanks to you!",
+    "after": "You’re on the list now. Every list.",
+    "reward": "A song with your name in it",
+    "harmony": {
+      "pawongan": 12
+    },
+    "choice": {
+      "ask": "What do we open with tonight?",
+      "options": [
+        {
+          "label": "The one everybody can sing",
+          "reply": "Then the guards will sing too. They know it.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "The old one, for the temple’s feast",
+          "reply": "Slow, and with the lights down. Yes.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
     "id": "marche",
     "title": "The evening market",
     "giver": "ayu",
@@ -127,6 +217,121 @@
           "reply": "A gesture you learn is worth more than a photo you buy.",
           "harmony": {
             "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "paket",
+    "title": "Three dresses, one scooter",
+    "giver": "ayu",
+    "hint": "On two wheels through the quarter, flag after flag. Look at the next one before you leave the last.",
+    "pay": 120000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "ayu",
+        "text": "Talk to Ayu, at the workshop.",
+        "offer": {
+          "ask": "Three dresses, a fashion show in five minutes, and my rider is “nearly there” since noon. The shop next door is sending theirs at the same time. Whoever arrives first is on the stage. Can you ride in traffic without crying?",
+          "yes": {
+            "label": "Put them on my back.",
+            "reply": "Wrapped twice! The flag is on the street. Third drum, and no puddles."
+          },
+          "no": {
+            "label": "I cry in traffic.",
+            "reply": "Everybody does. Some of us do it faster."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "ride",
+        "course": [
+          [
+            -34.9,
+            17.4
+          ],
+          [
+            -38,
+            62
+          ],
+          [
+            -40.1,
+            130.1
+          ],
+          [
+            26.8,
+            131.9
+          ],
+          [
+            73,
+            128.5
+          ],
+          [
+            119.2,
+            125.1
+          ],
+          [
+            180.8,
+            115.4
+          ],
+          [
+            254.3,
+            98.9
+          ],
+          [
+            306,
+            88.2
+          ]
+        ],
+        "time": 58,
+        "gold": 44,
+        "rival": "Reza",
+        "text": "On two wheels: get the dresses there before Reza.",
+        "won": "I stopped at a red light. Who stops at a red light?",
+        "lost": "I can see you in my mirror. You’re tiny.",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "shirt",
+          "top": "#1c1d22",
+          "bottomKind": "trousers",
+          "bottom": "#3c414b",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "ayu",
+        "text": "Go back to Ayu."
+      }
+    ],
+    "thanks": "They opened the show with mine! The green one got applause. From seamstresses! Do you know how rare that is?",
+    "after": "My rider has arrived, by the way. Yesterday’s.",
+    "reward": "A shirt made to measure",
+    "harmony": {
+      "pawongan": 12
+    },
+    "choice": {
+      "ask": "I have cloth left over from the show. What shall it become?",
+      "options": [
+        {
+          "label": "Uniforms for the school band",
+          "reply": "In green silk. They’ll be unbearable.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Cloths for the shrines of the street",
+          "reply": "The whole street will shine.",
+          "harmony": {
+            "parahyangan": 6
           }
         }
       ]

@@ -27,7 +27,7 @@ import { ROOF, SILL, Wheels } from '../web/island/js/wheels.js';
 import { Bodies, CORE, GIRTH, part } from '../web/island/js/bodies.js';
 import { MASS as WEIGHT, SLIDE, box as boxOf, eases, meet as meets } from '../web/island/js/impact.js';
 import { BICYCLE, CADENCE, GEAR, bicycle } from '../web/island/js/bicycle.js';
-import { SEA_PROPS } from '../web/island/js/seaware.js';
+import { SEA_PROPS, STACK } from '../web/island/js/seaware.js';
 import { SURF_PROPS } from '../web/island/js/surfware.js';
 import { Surfers, checkSurf, waterAt, waveAt } from '../web/island/js/surfers.js';
 import { decked } from '../web/island/js/brink.js';
@@ -91,7 +91,9 @@ import { measure } from '../web/island/js/tailor.js';
 import { loadHuman } from '../web/island/js/human.js';
 import { RETIRED, ahead, filesOf, printOf, written } from './island_files.mjs';
 import { Pickup } from '../web/island/js/pickup.js';
-import { HANDWORK } from '../web/island/js/story-quests.js';
+import { HANDWORK, checkQuests } from '../web/island/js/story-quests.js';
+import { Course, DARES, WAYS, checkDare, eased, flight, height, medal, purse as daringPurse, records, rival, seen } from '../web/island/js/daring.js';
+import { Dares } from '../web/island/js/dares.js';
 import { held as inBag, meant, needs, places, ring, towards as pointed } from '../web/island/js/actions.js';
 import { Pad, pushed } from '../web/island/js/pad.js';
 
@@ -2356,6 +2358,7 @@ test('the things of the seafront and the bicycle: whole, on the ground, light en
     const m = make(), p = m.position; let low = Infinity, high = -Infinity; size[name] = m.index.length / 3;
     for (let i = 1; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]); }
     assert.ok(p.every(Number.isFinite) && m.color.every(Number.isFinite) && size[name] > 0 && size[name] < 21800, `${name}: ${size[name]} triangles`);
+    if (/^karang/.test(name)) { assert.ok(low < -STACK[2] - 0.5 && high < 1 && Math.max(...p.filter((_, i) => i % 3 !== 1).map(Math.abs)) < STACK[1] + 0.25, `${name}: in the sea from ${low.toFixed(1)} to ${high.toFixed(1)} m, its origin on top`); continue; }
     if (['cliff_deck', 'cliff_stairs'].includes(name)) { assert.ok(name === 'cliff_deck' ? low < -3 && high < 3 : low < -23 && low > -27 && high < 1.1, `${name}: ${low.toFixed(1)} to ${high.toFixed(1)} m, held by the rock`); continue; }      // over the edge of a cliff
     if (/^surfboard/.test(name)) { assert.ok(low > -0.16 && high < 0.13, `${name} lies on the water, its fins in it`); continue; }
     if (!['ride_wheel', 'ride_crank', 'ride_bike'].includes(name)) assert.ok(low > -0.1 && low < 0.06 && high < 3.4, `${name} stands from ${low.toFixed(2)} to ${high.toFixed(2)} m`);
@@ -3322,6 +3325,7 @@ test('the next ground is asked for in time, ahead of where one goes, and not whi
   const log = [], ground = { cx: 0, cz: 0 }, story = { s: { x: 0, z: 0 }, idle: true }, page = { near: () => null, make: async at => { log.push(['make', ...at]); return { ground: { cx: at[0], cz: at[1] } }; }, swap: made => log.push(['swap', made.ground.cx]), drop: () => log.push(['drop']) }, j = new Journey(page, story);
   let now = 1000; const go = async (dx, n, at = ground) => { for (let i = 0; i < n; i++) { story.s.x += dx; now += 320; j.step(now, at); await null; await null; } };
   await go(4, 130); assert.equal(log[0][0], 'make'); assert.ok(log[0][1] > 500); const swapped = log.findIndex(l => l[0] === 'swap'); assert.ok(swapped === 1, JSON.stringify(log.slice(0, 4)));
+  log.length = 0; Object.assign(story.s, { x: NaN }); const lost = new Journey(page, story); await go(0, 3); for (let i = 0; i < 6; i++) { now += 320; lost.step(now, ground); await null; } assert.ok(!log.some(l => l[0] === 'make'), 'no ground round nowhere');
   log.length = 0; story.s.x = 0; story.idle = false; const k = new Journey(page, story); now = 1e6; for (let i = 0; i < 130; i++) { story.s.x += 4; now += 320; k.step(now, ground); await null; await null; } assert.ok(!log.some(l => l[0] === 'swap'), 'never in the middle of something');
 });
 
@@ -4639,4 +4643,70 @@ test('the game stands by itself: no way into another MetaCity, and its own app i
   } finally { delete globalThis.webkit; }
   const swift = fs.readFileSync(new URL('../IslandStory/App/IslandView.swift', import.meta.url), 'utf8'), made = fs.readFileSync(new URL('../IslandStory/project.yml', import.meta.url), 'utf8');
   assert.ok(swift.includes('name: "app"') && made.includes('path: ../web/island') && !/Firebase|GoogleSignIn|path: \.\.\/web$/m.test(made), 'the app carries the game and nothing else');
+});
+
+// ------------------------------------------------------------------------------------------------ daring errands
+
+test('the rules of a race, a leap and a watch: the other one never goes back, gets there in time, tires with one’s tries; the eyes see ahead, and less from afar', () => {
+  const line = new Course([[0, 0], [30, 0], [30, 40]]); assert.equal(line.long, 70); assert.deepEqual([line.spot(0).x, line.spot(50).z, line.spot(999).z], [0, 20, 40]);
+  assert.equal(line.done(1, 10, 0), 10); assert.equal(line.done(2, 30, 10), 40); assert.equal(line.done(1, -50, 0), 0); assert.equal(line.done(3, 0, 0), 70);
+  let last = 0; for (let t = 0; t <= 40; t += 0.25) { const at = rival(t, 40); assert.ok(at >= last - 1e-9 && at <= 1, `at ${t} s: ${at}`); last = at; } assert.equal(rival(40, 40), 1);
+  assert.ok(eased(40, 1) === 40 && eased(40, 3) > eased(40, 2) && eased(40, 50) <= 48);
+  assert.deepEqual([20, 24, 30].map(t => medal(t, { gold: 20, time: 30 })), ['gold', 'silver', 'bronze']); assert.ok(daringPurse(100000, 'gold') > daringPurse(100000, 'silver') && daringPurse(100000, 'bronze') === 0);
+  for (const drop of [1, 6, 14]) { const t = flight(drop); assert.ok(Math.abs(height(drop, t)) < 1e-9 && height(drop, 0) === drop && height(drop, t / 2) > 0, 'down to the water, not through it'); }
+  const w = { x: 0, z: 0, yaw: 0, reach: 10 }; assert.ok(seen(w, 0, 0, -4) > seen(w, 0, 0, -9) && seen(w, 0, 0, -9) > 0); assert.equal(seen(w, 0, 0, 4), 0, 'not behind them'); assert.equal(seen(w, 0, 0, -12), 0); assert.ok(seen(w, 0, 0, 3, { running: true }) > 0.5, 'but one is heard'); assert.ok(seen(w, 0, 0, -6, { still: true }) < seen(w, 0, 0, -6));
+  const turns = { ...w, swing: 1.2, pace: 1 }; assert.equal(seen(turns, Math.PI / 2, 0, -5), 0); assert.ok(seen(turns, 0, 0, -5) > 0);
+  assert.deepEqual(records({ a: { best: 31.2, medal: 'gold', tries: 2 }, b: { best: 'x', medal: 'gold' }, c: { best: 12, medal: 'platinum' }, d: { best: 20, medal: 'silver' } }, new Set(['a', 'b', 'c'])), { a: { best: 31.2, medal: 'gold', tries: 2 } });
+});
+
+/// A street with nothing in it, and a story of one daring step followed by nothing.
+function dared(s, more = {}) {
+  const told = [], fauna = { list: [], can: () => true, spawn: ({ kind, at }) => ({ kind, x: at[0], z: at[1], home: at, r: 5, heading: 0, phase: 0 }) };
+  const st = { now: 0, dt: 1 / 30, s: { x: 0, z: 0, quest: 'q', step: 0, done: [] }, speed: 0, heading: 0, running: false, cam: { yaw: 0 }, town: { id: 'T' }, quests: [{ id: 'q', pay: 50000, steps: [s] }], fauna, w: { ground: () => 0, solid: () => false, redraw() {} }, obstacles: { inside: () => false }, roam: { up: 0, water: 0, swims: false, depth: () => 0, rest() {} }, quest() { return this.quests.find(q => q.id === this.s.quest); }, advance() { this.s.step++; this.s.done.push('q'); this.s.quest = null; }, toast(t) { told.push(t); }, bazaar: { wage: v => told.push('+' + v) }, ...more };
+  const d = new Dares(st, () => 0.5); return { st, d, told, go(seconds, each = () => {}) { for (let t = 0; t < seconds - 1e-9; t += 1 / 30) { st.now += 1000 / 30; each(); d.step(1 / 30); } } };
+}
+
+test('a race: one stands still for the drums, goes flag to flag, wins or loses, begins again, and may run it once more when it is done', () => {
+  const s = { type: 'race', by: 'foot', course: [[0, 0], [20, 0], [40, 0], [40, 20]], time: 20, gold: 14, rival: 'Rai', text: 'x', won: 'Again.', lost: 'Slow.' }; assert.deepEqual(checkDare(s), []);
+  const g = dared(s), { st, d } = g, run = v => () => { const r = d.run; if (r?.phase !== 'on') { st.speed = 0; return; } const [x, z] = s.course[r.gate], k = Math.hypot(x - st.s.x, z - st.s.z) || 1; st.speed = v; st.s.x += (x - st.s.x) / k * v / 30; st.s.z += (z - st.s.z) / k * v / 30; };
+  g.go(1); assert.equal(d.run.phase, 'count'); assert.equal(d.actors().length, 1); assert.ok(d.props([0, 0, 0]).length >= 4, 'the flags stand before the drums');
+  st.s.x = 12; g.go(0.1); assert.equal(d.run, null, 'too soon: it begins again'); st.s.x = 0;
+  g.go(3.2); assert.equal(d.run.phase, 'on'); g.go(22, run(1)); assert.equal(d.run.phase, 'lost'); assert.ok(g.told.at(-1).includes('Slow.') && st.s.quest === 'q', 'lost, and nothing is over'); assert.equal(d.offer().id, 'dare:again');
+  Object.assign(st.s, { x: 0, z: 0 }); st.speed = 0; g.go(3.3); assert.ok(d.run.time > s.time, 'the other one is a little tired too'); g.go(14, run(6)); assert.equal(st.s.quest, null); assert.equal(st.s.dares.q.medal, 'gold'); assert.ok(g.told.includes('+50000'));
+  Object.assign(st.s, { x: 1, z: 0 }); g.go(0.1); const again = d.offer(); assert.match(again.label, /Race Rai again/); d.begin(again); g.go(3.3); assert.equal(d.run.phase, 'on'); g.go(14, run(5)); assert.ok(d.run === null && d.rerun === null && g.told.filter(t => t === '+50000').length === 1, 'the same medal is not paid twice');
+  const wheels = dared({ ...s, by: 'ride' }); wheels.go(1); assert.ok(!wheels.d.run && /two wheels/.test(wheels.told[0])); wheels.st.drive = { riding: { m: { type: 'scooter', v: 0 } } }; wheels.go(3.5); assert.equal(wheels.d.run.phase, 'on'); assert.equal(wheels.d.rides().length, 1); assert.equal(wheels.d.actors()[0].state, 'ride'); const on = wheels.st.drive; wheels.st.drive = {}; wheels.go(5); assert.ok(wheels.d.run.phase === 'on' && /Get back on/.test(wheels.told.at(-1)), 'a fall is not the end of it'); wheels.st.drive = on; wheels.go(0.1); assert.equal(wheels.d.run.off, 0); wheels.st.drive = {}; wheels.go(13); assert.equal(wheels.d.run.phase, 'lost', 'one got off');
+});
+
+test('a chase: the hen keeps its distance, stays about, tires, and is caught by whoever keeps at it', () => {
+  const s = { type: 'chase', at: { x: 10, z: 0, r: 12 }, text: 'x', found: 'Got it.' }; assert.deepEqual(checkDare(s), []);
+  const g = dared(s), { st, d } = g; g.go(0.1); const a = d.hen; assert.ok(a && st.fauna.list.includes(a) && a.led);
+  let farthest = 0, tired = false; g.go(40, () => { if (d.run === null) return; const dx = a.x - st.s.x, dz = a.z - st.s.z, k = Math.hypot(dx, dz) || 1; if (k > 1.4) { st.s.x += dx / k * 4.8 / 30; st.s.z += dz / k * 4.8 / 30; } farthest = Math.max(farthest, Math.hypot(a.x - 10, a.z)); if (a.tired > 0) tired = true; if (d.offer()) { d.begin(d.offer()); } });
+  assert.ok(tired || a.slips > 0, 'it never tired'); assert.ok(farthest < 30, `it went ${farthest.toFixed(0)} m off`); assert.equal(st.s.quest, null, 'caught within forty seconds'); assert.ok(!st.fauna.list.includes(a));
+});
+
+test('a leap ends in the water, swimming; past a watch one is seen in front of them, and not behind', () => {
+  const leap = { type: 'leap', from: { x: 0, z: 0 }, to: { x: 5, z: 0 }, text: 'x', found: 'Cold.' }; assert.deepEqual(checkDare(leap), []);
+  const g = dared(leap, { w: { ground: x => (x < 1 ? 8 : 0), solid: () => false, redraw() {} } }), { st, d } = g; g.go(0.1); d.begin(d.offer()); assert.ok(d.held && d.body().state === 'wave'); let top = 0; g.go(1.6, () => { top = Math.max(top, d.run?.y || 0); if (d.held) assert.ok([...d.camera().eye, ...d.camera().target].every(Number.isFinite) && d.body().y > -2); }); assert.ok(top > 8, 'up before down'); g.go(2); assert.ok(!d.held && st.roam.swims && st.s.x === 5 && st.s.quest === null);
+  Object.assign(st.s, { x: 0, z: 0, done: ['q'] }); st.roam.swims = false; const more = d.offer(); assert.equal(more.label, 'Jump again'); d.begin(more); let held = 0; g.go(3.5, () => { held += d.held; }); assert.ok(held > 30 && !d.held && !d.rerun && st.roam.swims && st.s.x === 5, 'once more, for the fun of it');
+  const s = { type: 'sneak', from: { x: 0, z: 0 }, target: { x: 0, z: -20, r: 2 }, watch: [{ x: 0, z: -12, yaw: Math.PI, reach: 9 }], text: 'x', found: 'Got it.', caught: 'You there!' }; assert.deepEqual(checkDare(s), []);
+  const shy = dared(s); shy.go(4); assert.ok(shy.d.run.seen === 0); let was = setTimeout; shy.d.again = function () { this.run = null; }; shy.st.s.z = -7; shy.go(2); assert.ok(shy.told.some(t => /You there/.test(t)), 'seen in front of them'); void was;
+  Object.assign(shy.st.s, { x: 6, z: -14 }); shy.go(3); assert.ok(!(shy.d.run?.seen > 0), 'not from behind'); Object.assign(shy.st.s, { x: 0, z: -19 }); shy.go(0.2); assert.equal(shy.st.s.quest, null);
+});
+
+test('whoever one has raced asks for another go by message, if one has their number and the errand is over', () => {
+  const s = { type: 'race', by: 'foot', course: [[7, 3], [27, 3], [47, 3], [47, 23]], time: 20, gold: 14, rival: 'Rai', text: 'x' }, { st, d } = dared(s), book = new Set();
+  Object.assign(st.quests[0], { giver: 'rai', title: 'To the gate' }); st.bonds = { key: who => 't.' + who }; st.city = { handset: { contacts: { has: k => book.has(k) } } };
+  st.s.done = ['q']; assert.equal(d.rematch(() => 0), null, 'no number, no message'); book.add('t.rai'); const [who, words, pin] = d.rematch(() => 0.99); assert.equal(who, 't.rai'); assert.match(words, /Rai/); assert.deepEqual(pin, [7, 3, 'To the gate']);
+  st.s.dares = { q: { best: 15.5, medal: 'silver', tries: 1 } }; assert.match(d.rematch(() => 0)[1], /15\.5|15,5|luck/); st.s.done = []; assert.equal(d.rematch(() => 0), null, 'not while the errand is still to be done');
+});
+
+test('every daring errand of every town can be done: the flags close enough to see, the times within one’s legs, and nobody of put.in in it but to ask', () => {
+  const quick = { foot: 4.8, ride: 13, swim: 2.1 }, kinds = new Set(); let n = 0;
+  for (const [id, town] of Object.entries(TOWNS)) for (const q of town.quests) for (const s of q.steps.filter(x => DARES.includes(x.type))) {
+    n++; kinds.add(s.type); const at = `${id}/${q.id}`, inside = ([x, z]) => x > town.area.minX - 60 && x < town.area.maxX + 60 && z > town.area.minZ - 60 && z < town.area.maxZ + 60;
+    if (s.type === 'race') { const { long } = new Course(s.course), legs = s.course.slice(1).map((p, i) => Math.hypot(p[0] - s.course[i][0], p[1] - s.course[i][1])); assert.ok(s.course.every(inside), at + ': off the map'); assert.ok(Math.max(...legs) < 85 && Math.min(...legs) > WAYS[s.by].r, `${at}: ${legs.map(Math.round)}`); assert.ok(s.gold > long / quick[s.by] * 1.05, `${at}: gold in ${s.gold} s for ${long.toFixed(0)} m is beyond anybody`); assert.ok(s.time > s.gold * 1.15 && s.time < 200, `${at}: ${s.time} s`); assert.ok(!/arik|olin|oka|redo|noé|elsa|tomas|marijeanne|pakde|mangku/i.test(s.rival)); }
+    if (s.type === 'leap') { const d = Math.hypot(s.to.x - s.from.x, s.to.z - s.from.z); assert.ok(d > 2 && d < 10 && inside([s.from.x, s.from.z]), at); }
+    if (s.type === 'sneak') { const d = Math.hypot(s.target.x - s.from.x, s.target.z - s.from.z); assert.ok(d > 14 && d < 60 && s.watch.length >= 2, at); for (const w of s.watch) assert.ok(Math.hypot(w.x - s.from.x, w.z - s.from.z) > w.reach + 1, at + ': seen from the start'); }
+  }
+  assert.ok(n >= 14 && kinds.size === 4, `${n} of ${[...kinds]}`);
 });

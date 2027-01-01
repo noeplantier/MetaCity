@@ -132,6 +132,110 @@
     }
   },
   {
+    "id": "tangga",
+    "title": "The drummer’s legs",
+    "giver": "dewa",
+    "hint": "On foot along the cliff, flag after flag. Save your breath: hold the run where it is flat.",
+    "pay": 90000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "dewa",
+        "text": "Talk to Dewa.",
+        "offer": {
+          "ask": "Our drummer Surya says that drumming is all in the legs. Legs! To prove it he races anybody, every evening, along the cliff. He has never lost, and he has never been so annoying. Would you do the whole troupe a kindness?",
+          "yes": {
+            "label": "With pleasure.",
+            "reply": "First flag, stand still. He will count the drums himself, he can’t help it."
+          },
+          "no": {
+            "label": "I’m here for the view.",
+            "reply": "So was the last one. He’s still out of breath."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "foot",
+        "course": [
+          [
+            62.5,
+            -137.5
+          ],
+          [
+            87.4,
+            -112.6
+          ],
+          [
+            107,
+            -90.5
+          ],
+          [
+            74.3,
+            -73
+          ],
+          [
+            47.6,
+            -51.3
+          ],
+          [
+            22,
+            -30.7
+          ]
+        ],
+        "time": 51,
+        "gold": 40,
+        "rival": "Surya",
+        "text": "On foot: race Surya along the cliff.",
+        "won": "You were off the beat. But you were ahead of it.",
+        "lost": "It’s all in the legs, I keep saying it!",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "bare",
+          "top": "#9a6a48",
+          "bottomKind": "sarong",
+          "bottom": "#2a2a2e",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "dewa",
+        "text": "Go back to Dewa."
+      }
+    ],
+    "thanks": "He has gone quiet. Seventy voices tonight, and not one word about legs. The troupe owes you a seat.",
+    "after": "He says it’s in the arms, now.",
+    "reward": "The best seat at the kecak",
+    "harmony": {
+      "pawongan": 8,
+      "parahyangan": 6
+    },
+    "choice": {
+      "ask": "He’s asking for something to hold on to. What do I give him?",
+      "options": [
+        {
+          "label": "The opening solo tonight",
+          "reply": "He’ll play it as if he had won.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "The offering before the fire",
+          "reply": "That will slow him down, in a good way.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
     "id": "kecak",
     "title": "The evening kecak",
     "giver": "dewa",
@@ -257,6 +361,77 @@
           "reply": "Very good. The sea already brings its own back up, it doesn’t need ours.",
           "harmony": {
             "palemahan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "lompat",
+    "title": "The jumping rock",
+    "giver": "arya",
+    "hint": "Down the stairs of Suluban, swim out to the rock that stands in the sea, climb the rope, and jump off the far side.",
+    "pay": 100000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "arya",
+        "text": "Talk to Arya.",
+        "offer": {
+          "ask": "People always ask me where to jump. I tell them: nowhere. Except from one rock, in the sea, at Suluban, where it’s deep and only when the swell is asleep. It’s asleep. I’ll watch the water. The rest is between you and your knees.",
+          "yes": {
+            "label": "Show me the rock.",
+            "reply": "Down the stairs, swim out, and there’s a rope. At the top: arms up, look at the horizon, never down. And shout if you like. Everybody shouts."
+          },
+          "no": {
+            "label": "My knees say no.",
+            "reply": "Listen to them. They’ll tell you when."
+          }
+        }
+      },
+      {
+        "type": "leap",
+        "from": {
+          "x": 342.9,
+          "z": -1640,
+          "r": 2.4
+        },
+        "to": {
+          "x": 336.7,
+          "z": -1640,
+          "r": 2
+        },
+        "text": "Jump from Arya’s rock.",
+        "found": "The cold, the silence, then the light. You come up laughing."
+      },
+      {
+        "type": "return",
+        "target": "arya",
+        "text": "Go back to Arya."
+      }
+    ],
+    "thanks": "I counted the seconds! You shouted, by the way. In three languages.",
+    "after": "The rock has your name now. Only I know it.",
+    "reward": "The secret of the jumping rock",
+    "harmony": {
+      "palemahan": 10,
+      "parahyangan": 4
+    },
+    "choice": {
+      "ask": "Others will want to come. What do I tell them?",
+      "options": [
+        {
+          "label": "Only with you, and only when it’s calm",
+          "reply": "Good. A rock has no mercy, but I have a whistle.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "To greet the sea before they jump",
+          "reply": "A flower first. Then the fool.",
+          "harmony": {
+            "parahyangan": 6
           }
         }
       ]

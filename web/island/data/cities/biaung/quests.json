@@ -70,6 +70,125 @@
     }
   },
   {
+    "id": "esbatu",
+    "title": "No ice at put.in",
+    "giver": "arik",
+    "hint": "On two wheels to the ice man by the big road, flag after flag. Another bar has sent somebody too.",
+    "pay": 110000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "arik",
+        "text": "Talk to Arik, at the bar.",
+        "offer": {
+          "ask": "The bar is full and the ice is gone! The ice man up by the big road has one sack left, and the place down the beach has just sent Dedi for it. I can’t leave the counter. You can. Go go go!",
+          "yes": {
+            "label": "One sack of ice, coming.",
+            "reply": "The flag is on the street. Third drum. If you see Dedi, don’t wave."
+          },
+          "no": {
+            "label": "Warm drinks are healthy.",
+            "reply": "Say that again, louder, in front of the customers."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "ride",
+        "course": [
+          [
+            81.3,
+            -125.1
+          ],
+          [
+            77,
+            -185.2
+          ],
+          [
+            127,
+            -198.3
+          ],
+          [
+            86.4,
+            -259.5
+          ],
+          [
+            73.5,
+            -281.6
+          ],
+          [
+            44.5,
+            -350.8
+          ],
+          [
+            16.4,
+            -420.1
+          ],
+          [
+            24.1,
+            -494.5
+          ],
+          [
+            34,
+            -568.9
+          ],
+          [
+            37.7,
+            -604
+          ]
+        ],
+        "time": 68,
+        "gold": 52,
+        "rival": "Dedi",
+        "text": "On two wheels: get to the last sack of ice before Dedi.",
+        "won": "Fine. Can I at least have a cold drink at yours?",
+        "lost": "Last sack! Bye bye!",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "shirt",
+          "top": "#2f8f8a",
+          "bottomKind": "shorts",
+          "bottom": "#d5532f",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "arik",
+        "text": "Go back to Arik."
+      }
+    ],
+    "thanks": "Listen to that sound in the glasses. That’s you, that sound. The first one is on the house.",
+    "after": "Dedi came by. He had a cold drink. We’re friends now, it’s terrible.",
+    "reward": "The first cold glass of the evening",
+    "harmony": {
+      "pawongan": 12
+    },
+    "choice": {
+      "ask": "There’s a bit of ice left over. Who gets it?",
+      "options": [
+        {
+          "label": "The fishermen, for their catch",
+          "reply": "They’ll bring us one of the fish. You watch.",
+          "harmony": {
+            "palemahan": 6
+          }
+        },
+        {
+          "label": "The neighbours, for their Sunday",
+          "reply": "And then they’ll all end up here. Clever.",
+          "harmony": {
+            "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
     "id": "dimanche",
     "title": "Sunday morning",
     "giver": "dewi",
@@ -129,6 +248,73 @@
         {
           "label": "Go and talk to them",
           "reply": "It takes longer, and it works better. I’ll bring cakes, people listen better with their mouths full.",
+          "harmony": {
+            "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "jenderal",
+    "title": "The General is out",
+    "giver": "gede",
+    "hint": "She is somewhere by the boats. She turns short and runs out of breath: stay on her.",
+    "pay": 60000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "gede",
+        "text": "Talk to Pak Gede, by the boats.",
+        "offer": {
+          "ask": "My hen is called the General. She inspects the boats every morning. Today she inspected the road. Bring her back before she reaches the market: she’d take command of it.",
+          "yes": {
+            "label": "Where was she last seen?",
+            "reply": "Between the boats. Don’t run straight at her: she reads minds. Tire her out."
+          },
+          "no": {
+            "label": "I outrank no hen.",
+            "reply": "Nobody does."
+          }
+        }
+      },
+      {
+        "type": "chase",
+        "at": {
+          "x": 114,
+          "z": -89,
+          "r": 14
+        },
+        "coat": "#e9e2d4",
+        "text": "Catch the General.",
+        "found": "The General surrenders, with conditions."
+      },
+      {
+        "type": "return",
+        "target": "gede",
+        "text": "Go back to Pak Gede."
+      }
+    ],
+    "thanks": "Look at her eyes. She respects you. It took me four years.",
+    "after": "She has laid an egg on your side of the boat. It’s a medal.",
+    "reward": "An egg, with honours",
+    "harmony": {
+      "palemahan": 10,
+      "pawongan": 4
+    },
+    "choice": {
+      "ask": "She needs a post worthy of her rank. Where?",
+      "options": [
+        {
+          "label": "On the bow, when I go fishing",
+          "reply": "The fish will salute.",
+          "harmony": {
+            "palemahan": 6
+          }
+        },
+        {
+          "label": "At the gate, to greet the visitors",
+          "reply": "Nobody will be late any more.",
           "harmony": {
             "pawongan": 6
           }

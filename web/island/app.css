@@ -155,6 +155,16 @@ body.story {
 @media (max-height: 500px) { #story-vitals { min-height: 44px; } #story-vitals [data-v="health"] { width: 40px; height: 40px; } #story-vitals img { left: -3px; top: -2.5px; width: 46px; height: 46px; clip-path: circle(15.8px at 23px 22.5px); } #story-vitals span:not([data-v="health"]) { width: 25px; height: 25px; } }
 #story-need, #story-tipsy { padding: 6px 12px; border-radius: 14px; font-size: 12px; font-weight: 650; line-height: 1.3; color: #ffe08a; }
 #story-need[data-level="2"] { color: #ffb3a0; }
+/* A race, a chase, a watch to get past: the clock, in the middle, over the street. */
+#story-dare { position: absolute; left: 50%; top: max(14px, calc(env(safe-area-inset-top) + 8px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; min-width: 190px; max-width: min(74vw, 340px); padding: 8px 18px 10px; border-radius: 20px; background: rgba(7, 32, 40, 0.86); color: #fff8ea; text-align: center; pointer-events: none; }
+#story-dare[hidden] { display: none; }
+#story.daring #story-card { display: none; }                          /* while it is on, this says what the errand is */
+#story-dare b { font-size: 30px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+#story-dare small { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: rgba(255, 248, 234, 0.82); text-wrap: balance; }
+#story-dare span { width: 100%; height: 4px; margin-top: 5px; border-radius: 2px; background: rgba(255, 248, 234, 0.18); overflow: hidden; }
+#story-dare i { display: block; height: 100%; width: 0; border-radius: 2px; background: #6fcf8b; }
+#story-dare[data-how="late"] b { color: #ffb3a0; } #story-dare[data-how="late"] i { background: #f4694a; }
+#story-dare[data-how="count"] b { font-size: 58px; line-height: 1; color: #ffd23f; }
 
 /* a shock: what it was, what it cost, and how far one is on the way back to one's feet */
 #story-shock { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; align-items: baseline; padding: 7px 13px 8px; border-radius: 15px; max-width: min(100%, 300px); overflow: hidden; line-height: 1.3; animation: story-shock-in 0.24s ease-out; }
@@ -206,7 +216,7 @@ body.story {
 #story-phone.gone svg { opacity: 0.3; } #story-phone.gone { outline: 2px dashed rgba(255, 184, 163, 0.85); outline-offset: -4px; }
 #story-bag.low { border-color: var(--sun); }
 @media (min-width: 900px) { #story-bag { padding: 0 14px 0 12px; } #story-bag b { display: inline; } #story-buttons { flex-direction: row-reverse; } }
-@media (max-height: 500px) { #story-side { flex-direction: row-reverse; } }
+@media (max-height: 500px) { #story-side { flex-direction: row-reverse; } #story-where { display: none; } }      /* on its side a telephone has the fight button there: the map says where one is */
 
 /* a harmony: its name, how full it is */
 .gauge { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name name" "bar value"; gap: 3px 7px; align-items: center; min-width: 0; font-size: 11.5px; font-weight: 700; color: #fff; }
@@ -724,4 +734,5 @@ body.story:has(#story-gym:not([hidden])) #sticks { visibility: hidden; }
 #story.immersive #story-toast { position: absolute; left: 0; right: 0; top: 56px; width: fit-content; max-width: min(440px, 100%); margin: 0 auto; text-align: center; }
 @media (max-width: 640px) { #story.immersive #story-toast { top: 108px; } }                       /* under the shutter */
 @media (min-width: 1181px) { #story-toast { position: absolute; left: 0; right: 0; top: 0; width: fit-content; max-width: min(420px, calc(100% - 740px)); margin: 0 auto; text-align: center; } }
+#story.daring #story-toast { position: absolute; left: 0; right: 0; top: calc(max(14px, env(safe-area-inset-top) + 8px) + 116px); width: fit-content; max-width: min(360px, 74vw); margin: 0 auto; text-align: center; }      /* under the clock of a race */
 @media (prefers-reduced-motion: reduce) { .gauge i { transition: none; } }
