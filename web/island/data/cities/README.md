@@ -39,8 +39,6 @@ north, a quarter turn (1.57) to the east.
     relief of the island. Nobody walks off its edge; one gets down and up again anywhere (`web/island/js/brink.js`). The waves then
     break on the reef before it.
 - `of`, `ways`: a quarter and the roads between quarters, told below.
-- `sparse`: `true` for a town whose own file has only some of its houses. Those of today's map that find room between them are
-  added (`missing` in `web/island/js/country.js`), never in a street nor on a place of the story.
 - `anchor` `[latitude, longitude]`, only for a quarter without a ground of its own (told below): what its metres are counted from.
 - `laid` `{sand: [ring, …], paved: [ring, …]}`, only there: outlines `[[x, z], …]` of open sand and of paved squares the map
   leaves out. Nothing is planted or walled in on them.
@@ -247,3 +245,20 @@ no company, no real timetable, no real price.
 1. Its district must be in `web/data/` (`tools/build_web_data.py`).
 2. Make the folder and its five files, then `python3 tools/story_names.py <town>` for the names; put its id in `STORY_TOWNS` (`web/js/main.js`), and `node tools/island_files.mjs` to have its files kept.
 3. `node tools/test_web.mjs` says what is wrong, then `node tools/story-towns.mjs` plays it once it has a line there.
+
+## monuments.json (data/monuments.json, one for the whole island)
+
+Each monument is written like a club, in metres from its middle, and is built by js/monuments.js:
+
+- `at` [lat, lon], where OpenStreetMap has it; `turn`, the compass bearing it looks to; `round`, the metres of ground it takes: less than the
+  road round it leaves, or the road would run into it; `lawn`, metres more without a tree.
+- `finish`: what it is made of, `andesite`, `paras`, `white`, `bronze`, `copper`, `painted` or `candi`.
+- `works`: the sculptures, `{ work, at: [u, y, w], turn, size, tall, made }`. `work` is a file of assets/monuments, `size` how many times the two metres
+  of a figure, `tall` stretches it upwards, `made` gives it another finish.
+- `drums`, round steps: [u, w, radius, height, radius, height, sides, colour, material, solid]; `blocks`, `floors`, `stairs`, `pools` as in clubs.json. A pool
+  has a line round it nobody steps over, but for one that is `open`; `fence`, more such lines.
+- `after`: the real name in clearances.json. It shows only once its makers agreed.
+- `seen`: from how many metres it is drawn, when that is more than the ground near by.
+
+A memorial (`what: "Memorial"`) gets no scene, no seller and nothing to do.
+

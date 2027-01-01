@@ -3187,11 +3187,11 @@ test('what stops wheels is something one sees: outlines and things between the h
 // ------------------------------------------------------------------------------------------------ the whole island
 
 const buffered = async f => { const b = fs.readFileSync(inWeb(f)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-let island = null;
+let island = null, houseMap = null;
 /// The island, a worker that makes ground, and `open(lat, lon, frame)`: the country round a point as the worker makes it.
 const theIsland = () => (island ||= (async () => {
   const { Land } = await import('../web/island/js/land.js'), land = await Land.open(buffered), box = vm.createContext({ module: { exports: {} }, console, performance, TextDecoder });
-  box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.parse = parse;', box); const { build, parse } = box.module.exports;
+  box.importScripts = (...f) => f.forEach(n => vm.runInContext(read('js/' + n), box)); vm.runInContext(read('js/worker.js') + '\n;module.exports.parse = parse; module.exports.country = { housesOf, readTile };', box); const { build, parse } = box.module.exports; houseMap = () => box.module.exports.country;
   const open = async (u, frame) => { const ground = await land.ground(u, frame); return { ground, geo: build(null, 'denpasar', [], null, true, ground) }; };
   return { land, build, parse, open };
 })());
@@ -3347,14 +3347,18 @@ test('the islands across the water have open sand for a landing where the boats 
   const { land } = await theIsland(); for (const [id, h] of Object.entries(SAILING.harbours)) { const u = land.at(...h.at); if (h.town) { assert.ok(TOWNS[h.town].port.id === id); continue; } assert.ok(land.dry(u) || land.dry(land.shore(u)), id); const near = [0, 1, 2, 3, 4, 5, 6, 7].some(k => !land.dry([u[0] + Math.sin(k * Math.PI / 4) * 700, u[1] + Math.cos(k * Math.PI / 4) * 700])); assert.ok(near, `${id} is by the sea`); }
 });
 
-test('Sanur has the houses of today’s map as well as those of its file, none in a street, none through another', async () => {
-  const { land, build } = await theIsland(), { reserved } = await import('../web/island/js/disorder.js'), town = TOWNS.Sanur, buffer = await buffered('data/Sanur.bin'), meta = JSON.parse(read('data/Sanur.json')), frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), { ox, oy, kx, kz, tiles, area } = await land.around(frame, town.area);
-  const plain = build(buffer.slice(0), 'denpasar', meta.pois, null, true).pick.heights.length, geo = build(buffer.slice(0), 'denpasar', meta.pois, null, { plan: town.plan, keep: reserved(town), letters: null, area: town.area, fill: { ox, oy, kx, kz, area, keep: reserved(town), tiles } }), n = geo.pick.heights.length;
-  assert.ok(n > plain * 2 && n < plain * 4, `${plain} houses, then ${n}`); const { coords, starts } = geo.pick, mid = i => { let x = 0, z = 0; for (let k = starts[i]; k < starts[i + 1]; k++) { x += coords[k * 2]; z += coords[k * 2 + 1]; } const m = starts[i + 1] - starts[i]; return [x / m, z / m]; };
-  const inRing = (x, z, i) => { let c = false; for (let k = starts[i], q = starts[i + 1] - 1; k < starts[i + 1]; q = k++) if ((coords[k * 2 + 1] > z) !== (coords[q * 2 + 1] > z) && x < (coords[q * 2] - coords[k * 2]) * (z - coords[k * 2 + 1]) / (coords[q * 2 + 1] - coords[k * 2 + 1]) + coords[k * 2]) c = !c; return c; };
-  const cells = new Map(), cell = (x, z) => Math.floor(x / 60) * 1009 + Math.floor(z / 60); for (let i = 0; i < plain; i++) if (starts[i + 1] > starts[i]) { const k = cell(...mid(i)); cells.set(k, [...cells.get(k) || [], i]); }
-  let twice = 0; for (let i = plain; i < n; i++) { if (starts[i + 1] <= starts[i]) continue; const [x, z] = mid(i); if ([-60, 0, 60].some(a => [-60, 0, 60].some(b => (cells.get(cell(x + a, z + b)) || []).some(k => inRing(x, z, k))))) twice++; } assert.equal(twice, 0, `${twice} houses stand in another`);
-  for (const [x, z, r] of reserved(town)) for (let i = plain; i < n; i++) if (starts[i + 1] > starts[i] && Math.abs(coords[starts[i] * 2] - x) < 60 && inRing(x, z, i)) assert.fail(`a house on a place of the story, ${x}, ${z} (${r} m)`);
+test('a town has the houses, the fields and the woods of today’s map, none across a street, none on a place of the story', async () => {
+  const { land, parse } = await theIsland(), { reserved } = await import('../web/island/js/disorder.js'), inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+  const middle = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length], size = r => Math.abs(r.reduce((s, p, i) => { const o = r[(i + r.length - 1) % r.length]; return s + o[0] * p[1] - p[0] * o[1]; }, 0) / 2), CELL = 40, cell = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL), found = {};
+  for (const id of ['Canggu', 'Seminyak', 'Kuta', 'Sanur', 'Uluwatu']) {
+    const town = TOWNS[id], file = parse(await buffered(groundOf(id) + '.bin')), meta = JSON.parse(read(groundOf(id) + '.json')), frame = land.frame(land.at(...meta.anchor), meta.anchor[0]), { minX, maxX, minZ, maxZ } = town.area, round = await land.around(frame, town.area), cells = new Map();
+    for (const b of file.buildings) { const r = b.rings[0]; if (r.length < 3) continue; const xs = r.map(p => p[0]), zs = r.map(p => p[1]); for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) { const k = i * 65536 + j; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r); } }
+    const { housesOf, readTile } = houseMap(), theirs = []; for (const t of round.tiles) housesOf({ ...readTile(t.buffer), i: t.i, j: t.j }, round, (x, z) => x > minX && x < maxX && z > minZ && z < maxZ, b => theirs.push(b.rings[0]), null);
+    const seen = theirs.filter(r => size(r) > 8), has = seen.filter(r => { const c = middle(r); return (cells.get(cell(...c)) || []).some(o => inRing(o, ...c) || Math.hypot(middle(o)[0] - c[0], middle(o)[1] - c[1]) < 5); }).length / seen.length; assert.ok(has > 0.9, `${id}: only ${(has * 100).toFixed(0)} % of the houses of the map`);
+    for (const [x, z] of reserved(town)) assert.ok(!(cells.get(cell(x, z)) || []).some(r => inRing(r, x, z) && size(r) < 60 && r.length < 5 && id === 'Sanur'), `${id}: a house on a place of the story, ${x}, ${z}`);
+    assert.ok(meta.names.every(([i, name]) => file.buildings[i] && name), `${id}: a name without its house`); assert.ok(file.terrain?.heights.length > 1000, `${id} has lost its relief`); found[id] = file.greens.reduce((o, g) => { o[g.kind] = (o[g.kind] || 0) + size(g.ring) / 1e4; return o; }, {});
+  }
+  assert.ok(found.Uluwatu[1] > 50, 'the woods round the temple of Uluwatu'); assert.ok(found.Sanur[2] > 5 && found.Sanur[8] > 5, 'the scrub and the beach of Sanur'); assert.ok(found.Canggu[4] > 100 && found.Canggu[3] > 15 && found.Canggu[1] > 5, 'the rice, the meadows and the river woods of Canggu');
 });
 
 // ---------------------------------------------------------------------------- the street: scenes, manners, singing (moments.js, manners.js, song.js)
@@ -4287,6 +4291,50 @@ test('the great places are on the map from anywhere on the island, and one arriv
   const marks = marksOf(story).filter(m => m.id.startsWith('club_')); assert.equal(marks.length, all.clubs.length); assert.equal(new Set(marks.map(m => m.id)).size, marks.length, 'each once'); assert.ok(marks.every(m => m.title && m.sub && m.text && /am|pm/.test(m.hours))); assert.ok(marks.filter(m => m.far).length === all.clubs.length - 1);
   assert.equal(openAt('4 pm – 2 am'), '4 pm – 2 am'); assert.equal(openAt([8, 22]), 'from 8:00 to 22:00');
   for (const c of clubs) { const d = doorstep(c), [fx, fz] = [Math.sin(d.yaw), -Math.cos(d.yaw)], to = [c.x - d.x, c.z - d.z], far = Math.hypot(...to), [u, w] = c.door; assert.ok(!c.floors.some(({ at: [a, b, l, h] }) => Math.abs(u - a) < l / 2 && Math.abs(w - b) < h / 2) && far < Math.hypot(...c.half) + 8 && (to[0] * fx + to[1] * fz) / far > 0.3, `${c.id}: before the door, looking in`); }
+});
+
+// ------------------------------------------------------------------------------------------------ the monuments
+
+const CARVED = JSON.parse(read('data/monuments.json')).monuments, carving = name => buffered(`assets/monuments/${name}.bin`);
+
+test('the monuments: where the map has them, under names of our own, the memorials left in peace', async () => {
+  const { cleared } = await import('../web/island/js/economy.js'), clearances = JSON.parse(read('data/clearances.json')), { FINISH, MADE_OF } = (() => { const box = vm.createContext({ module: { exports: {} }, M: {}, PLAIN: {} }); vm.runInContext(read('js/monuments.js'), box); return box.module.exports; })(), licences = read('assets/LICENSES.txt'), files = fs.readdirSync(inWeb('assets/monuments'));
+  assert.ok(CARVED.length >= 18 && new Set(CARVED.map(c => c.id)).size === CARVED.length); const words = read('data/monuments.json') + read('js/monuments.js');
+  for (const c of CARVED) {
+    const real = clearances[c.after]; assert.ok(real && !cleared(clearances, c.after) && real.fallback === c.name && real.mark !== c.name && !words.includes(real.mark), `${c.id}: the real name waits for its makers' word`);
+    assert.ok(c.kind === 'patung' && c.what && c.text.length > 60 && c.works.length && FINISH[c.finish] && c.round > 2 && Math.hypot(c.door[0], c.door[1]) < c.round, c.id); assert.ok(c.at[0] < -8 && c.at[0] > -8.9 && c.at[1] > 114.4 && c.at[1] < 115.8, `${c.id} is not in Bali`);
+    for (const w of c.works) { assert.ok(files.includes(w.work + '.bin') && w.size > 0 && (!w.made || FINISH[w.made]), `${c.id}: ${w.work}`); assert.ok(Math.hypot(w.at[0], w.at[2]) < c.round, `${c.id}: ${w.work} stands off its ground`); }
+    for (const [u, w, l, d] of c.blocks || []) assert.ok(Math.hypot(Math.abs(u) + l / 2, Math.abs(w) + d / 2) < c.round + 3, `${c.id}: a block off its ground`); for (const p of c.pools || []) for (const [u, w] of p.ring) assert.ok(Math.hypot(u, w) < c.round, `${c.id}: its water on the road`);
+    if (c.what === 'Memorial') assert.ok(!c.spots && !c.folk && !c.things && !c.night, `${c.id}: one only stands there`);
+  }
+  for (const f of files) assert.ok(CARVED.some(c => c.works.some(w => w.work + '.bin' === f)), `${f}: nobody shows it`); assert.ok(licences.includes('monuments/*.bin') && Object.values(FINISH).every(f => MADE_OF.every(k => f[k]?.length === 4)));
+});
+
+test('the sculptures: whole skins, a light one of each for afar, nothing heavy to fetch', async () => {
+  let heaviest = 0, sum = 0; for (const f of fs.readdirSync(inWeb('assets/monuments'))) {
+    const file = await carving(f.slice(0, -4)), top = new DataView(file); assert.equal(String.fromCharCode(...new Uint8Array(file, 0, 4)), 'PATG'); const long = top.getUint32(4, true); heaviest = Math.max(heaviest, file.byteLength); sum += file.byteLength; const counts = [];
+    for (const from of [8, 8 + long + (-long & 3)]) {
+      const d = new DataView(file, from), n = d.getUint32(0, true), m = d.getUint32(4, true), to = 32 + n * 10; counts.push(m / 3); assert.ok(n > 100 && m % 3 === 0 && from + to + m * 2 <= file.byteLength, f); let least = 1, lit = 0; for (let i = 0; i < m; i++) assert.ok(d.getUint16(to + i * 2, true) < n, `${f}: a corner that is not there`);
+      for (let i = 0, o = 32; i < n; i++, o += 10) { const l = Math.hypot(d.getInt8(o + 6), d.getInt8(o + 7), d.getInt8(o + 8)) / 127, last = d.getUint8(o + 9); least = Math.min(least, l); lit += (last & 31) / 31; assert.ok(last >> 5 < 6, `${f}: made of nothing known`); } assert.ok(least > 0.9 && lit / n > 0.2, `${f}: ${least}, ${lit / n}`);
+      const edges = new Map(); for (let i = 0; i < m; i += 3) for (let k = 0; k < 3; k++) { const a = d.getUint16(to + (i + k) * 2, true), b = d.getUint16(to + (i + (k + 1) % 3) * 2, true), key = Math.min(a, b) * 65536 + Math.max(a, b); edges.set(key, (edges.get(key) || 0) + 1); } const open = [...edges.values()].filter(v => v === 1).length; assert.ok(open / edges.size < 0.03, `${f}: ${open} open edges of ${edges.size}`);
+    }
+    assert.ok(counts[1] < counts[0] * 0.25, `${f}: ${counts}`);
+  }
+  assert.ok(heaviest < 800e3 && sum < 6e6, `${heaviest}, ${sum}`);
+  assert.ok(!Object.keys(filesOf(WEB).kept).some(name => name.startsWith('assets/monuments/')), 'fetched where one meets them, not on the first visit');
+});
+
+test('the monuments on their ground: on their island of the crossroads, no house in them, one shape near and one from afar', async () => {
+  const { land, build } = await theIsland(), { settled, among, worksOf } = await import('../web/island/js/clubs.js'), weigh = g => [...g.chunks, ...g.details, ...g.kerbs].reduce((s, c) => s + c.vertices.byteLength + c.indices.byteLength, 0);
+  for (const id of ['catur', 'banda']) {
+    const c = CARVED.find(m => m.id === id), u = land.at(...c.at), frame = land.frame(u, c.at[0]), placed = settled({ monuments: CARVED }, land, frame), make = async list => { const g = await land.ground(u, frame); g.clubs = list; g.works = await worksOf(list, carving); return build(null, 'denpasar', [], null, true, g); }, here = placed.find(m => m.id === id);
+    assert.ok(Math.hypot(here.x, here.z) < 1.5 && here.half[0] === c.round && here.clear[0][2] === c.round); const near = among(placed, { minX: 0, maxX: 0, minZ: 0, maxZ: 0 }, 450), full = await make(near), skins = full.details.filter(d => d.from || full.details.some(o => o.from && o.from === d.reach)), more = weigh({ chunks: skins, details: [], kerbs: [] }); assert.ok(near.includes(here) && more > 1e5 && more < 6e6, `${id}: ${more} bytes`);
+    const pairs = full.details.filter(d => d.from); assert.equal(pairs.length, near.length); for (const far of pairs) { const close = full.details.find(d => d.reach === far.from && d.min.join() === far.min.join() && d.max.join() === far.max.join()); assert.ok(close && !close.from && close.solid && far.solid && far.reach > far.from && far.indices.length < close.indices.length * 0.3, `${id}: one of its two shapes is always there`); }
+    const p = full.pick; for (let i = 0; i + 1 < p.starts.length; i++) for (let k = p.starts[i]; k < p.starts[i + 1]; k++) assert.ok(Math.hypot(p.coords[k * 2] - here.x, p.coords[k * 2 + 1] - here.z) > c.round, `${id}: a house in it`); let round = 0; for (let i = 0; i < full.posts.length; i += 4) if (Math.hypot(full.posts[i] - here.x, full.posts[i + 1] - here.z) < c.round) round++; assert.ok(round > 11, `${id}: one walks through it`);
+    // its ground is the island the roads leave: none of them, on the island's own map, comes nearer than that
+    const q = full.lanes; let nearest = 1e9; for (let i = 0; i + 1 < q.starts.length; i++) if (q.kinds[i] > 2) for (let k = q.starts[i]; k < q.starts[i + 1]; k++) nearest = Math.min(nearest, Math.hypot(q.coords[k * 2] - here.x, q.coords[k * 2 + 1] - here.z)); assert.ok(nearest > c.round + 1.5 && nearest < c.round + 30, `${id}: a road at ${nearest}`);
+  }
+  { const c = CARVED.find(m => m.id === 'gwk'), u = land.at(...c.at), frame = land.frame(u, c.at[0]), placed = settled({ monuments: CARVED }, land, frame); assert.ok(among(placed, { minX: 1000, maxX: 1000, minZ: 0, maxZ: 0 }, 450).some(m => m.id === 'gwk') && !among(placed, { minX: 1400, maxX: 1400, minZ: 0, maxZ: 0 }, 450).length, 'the tallest of them is seen from a kilometre off'); }
 });
 
 // ------------------------------------------------------------------------------------------------ the car parks

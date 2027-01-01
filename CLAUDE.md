@@ -64,6 +64,13 @@
 - **All that shows or is said in the game is in English** (2026-12-28): dialogue, buttons, quests, places, the voice (`en-US`). Indonesian and
   Balinese words, and the game's prices (`Rp 33.000`), stay as they are. Keys in the data are not text and stay French (`riz`, `plage`,
   `marche`, the outfits' ids…): they are never shown. `parley.js` still understands a question put in French, and answers in English.
+- The five towns' own files (`web/island/data/<Town>.bin/.json`) follow OpenStreetMap of 2026-12-24 (2027-01-01): `node tools/build_island_towns.mjs
+  <distilled> [web/island] [Town…]` writes their houses, fields, woods and beaches again from the distilled map (`tools/extract_bali.mjs`) and may be run twice.
+  `build_web_data.py` leaves them alone.
+- The monuments (2027-01-01) are `web/island/data/monuments.json` (where, on what, how large) and `web/island/assets/monuments/*.bin`, sculpted offline by
+  `node tools/make_monuments.mjs [names]` (`sculpt.mjs`: clay as distances, `monument-figures.mjs`: bodies, crowns, cloth). They go down the path of the
+  clubs: `clubs.js` settles them, `monuments.js` builds them in the worker. Our own sculptures, real names pending in `clearances.json`; the memorials
+  (`what: "Memorial"`) have nothing to do and nobody posted at them.
 - **After any change in `web/island/`, run `node tools/island_files.mjs`** (2026-12-27). It writes `files.json`, the list of the game's files
   with the print of what each holds, and the `modulepreload` lines of `index.html`; a unit test fails when they are out of date. `sw.js` goes
   by that list: a file is fetched once and again only when its print changes, whatever its name was served as in between, and nothing older

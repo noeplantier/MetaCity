@@ -226,10 +226,8 @@ test('the two offline copies leave each other alone', () => {
   assert.match(ours, /new URL\('island\/', self\.registration\.scope\)/);
 });
 
-test('Bali is the same in both: the ground and the names of a district are copied by build_web_data.py, the relief of the story set under them', () => {
-  for (const { id } of JSON.parse(read('island/data/index.json')).cities[0].districts) for (const end of ['bin', 'json']) {
-    const ours = fs.readFileSync(path.join(WEB, 'data', `${id}.${end}`)), theirs = fs.readFileSync(path.join(WEB, 'island/data', `${id}.${end}`)); if (ours.equals(theirs)) continue;
-    assert.equal(end, 'bin', id); const n = ours.length - 1; assert.ok(ours[n] === 0 && ours.subarray(0, n).equals(theirs.subarray(0, n)), `${id}.${end}`);
-    assert.equal(theirs[n], 1); assert.equal(theirs.length - n, 18 + theirs.readUInt16LE(n + 2) * theirs.readUInt16LE(n + 4) * 2, `${id}: nothing but its relief`);
-  }
+test('Bali has the same districts in both; the ground of the game’s towns is its own (build_island_towns.mjs), and build_web_data.py leaves it alone', () => {
+  const ours = JSON.parse(read('data/index.json')).cities.find(c => c.id === 'denpasar').districts, theirs = JSON.parse(read('island/data/index.json')).cities[0].districts; assert.deepEqual(theirs, ours);
+  for (const { id } of theirs) { const [a, b] = ['data', 'island/data'].map(d => fs.readFileSync(path.join(WEB, d, `${id}.bin`))); assert.equal(a[a.length - 1], 0, `${id}: the viewer's is level`); assert.equal(b.toString('latin1', 0, 4), 'MCD2'); assert.ok(b.readUInt32LE(4) > a.readUInt32LE(4), `${id}: ${b.readUInt32LE(4)} houses, and the viewer has ${a.readUInt32LE(4)}`); assert.deepEqual(JSON.parse(read(`island/data/${id}.json`)).anchor, JSON.parse(read(`data/${id}.json`)).anchor); }
+  assert.match(fs.readFileSync(path.join(WEB, '../tools/build_web_data.py'), 'utf8'), /def give\(source, target\):[^]{0,300}if os\.path\.exists\(target\):\s+return/);
 });

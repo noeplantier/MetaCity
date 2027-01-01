@@ -19,8 +19,8 @@ function clubPlace(c) {
   const a = c.turn * Math.PI / 180, ux = -Math.cos(a), uz = -Math.sin(a), [hu, hw] = c.half;
   const at = (u, w) => [c.x + ux * u - uz * w, c.z + uz * u + ux * w];
   const look = (deg = 0) => { const s = Math.sin(deg * Math.PI / 180), k = Math.cos(deg * Math.PI / 180), fx = ux * s - uz * k, fz = uz * s + ux * k; return { ux: fz, uz: -fx, h: Math.atan2(fx, -fz) }; };
-  const inside = (x, z, m = 0, ahead = 0) => { const dx = x - c.x, dz = z - c.z, w = dz * ux - dx * uz; return Math.abs(dx * ux + dz * uz) < hu + m && w > -hw - m && w < hw + ahead + m; };
-  return { ux, uz, at, look, inside, front: c.front || 0, ring: [[-hu, -hw], [hu, -hw], [hu, hw], [-hu, hw]].map(p => at(...p)) };
+  const inside = c.round ? (x, z, m = 0) => Math.hypot(x - c.x, z - c.z) < c.round + m : (x, z, m = 0, ahead = 0) => { const dx = x - c.x, dz = z - c.z, w = dz * ux - dx * uz; return Math.abs(dx * ux + dz * uz) < hu + m && w > -hw - m && w < hw + ahead + m; };
+  return { ux, uz, at, look, inside, front: c.front || 0, lawn: c.lawn || 0, ring: c.round ? Array.from({ length: 20 }, (_, i) => at(Math.cos(i * Math.PI / 10) * c.round, Math.sin(i * Math.PI / 10) * c.round)) : [[-hu, -hw], [hu, -hw], [hu, hw], [-hu, hw]].map(p => at(...p)) };
 }
 /// A closed line through `points`, rounded: `n` points between two of them.
 function clubCurve(points, n = 4) {
@@ -31,8 +31,8 @@ function clubCurve(points, n = 4) {
   }
   return out;
 }
-/// Nothing grows, is built or parked where a club stands, nor on the `front` metres before its door.
-function clubFree(free, places) { return (x, z, margin) => free(x, z, margin) && !places.some(p => p.inside(x, z, margin || 0, p.front)); }
+/// Nothing grows, is built or parked where a club stands, nor on the `front` metres before its door, nor on its `lawn` round it.
+function clubFree(free, places) { return (x, z, margin) => free(x, z, margin) && !places.some(p => p.inside(x, z, (margin || 0) + p.lawn, p.front)); }
 /// Where a plan stands at the edge of a cliff, the rock is as flat as its floor: [x, z, metres round] (cliffs.js).
 function clubShelves(clubs) { return (clubs || []).flatMap(c => (c.shelf || []).map(([u, w, r]) => [...clubPlace(c).at(u, w), r])); }
 /// Its floors, its stairs and the ground before its door, where it stands at the edge of a cliff: outlines one walks on, whatever drops beneath them (brink.js, coast.js).

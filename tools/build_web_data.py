@@ -698,25 +698,13 @@ def build_district(district):
     return binary, meta, len(items)
 
 
-def lie_of(data):
-    """The relief at the end of a town's ground file (tools/build_relief.mjs), or nothing where the town is level."""
-    for at in range(len(data) - 18):
-        if data[at] == 1 and data[at + 1] == 0:
-            wide, high = struct.unpack_from("<HH", data, at + 2)
-            if wide > 1 and high > 1 and at + 18 + wide * high * 2 == len(data):
-                return data[at:]
-    return b""
-
-
 def give(source, target):
-    """The Island Story's own copy: the same ground, and the relief it has been given stays under it."""
-    with open(source, "rb") as f:
-        data = f.read()
-    if target.endswith(".bin") and not lie_of(data) and os.path.exists(target):
-        with open(target, "rb") as f:
-            data = data[:-1] + (lie_of(f.read()) or b"\0")
-    with open(target, "wb") as f:
-        f.write(data)
+    """A first ground for a town the Island Story has not got yet. Those it has are its own: brought up to date with
+    tools/build_island_towns.mjs, with the relief of tools/build_relief.mjs under them."""
+    if os.path.exists(target):
+        return
+    with open(source, "rb") as f, open(target, "wb") as g:
+        g.write(f.read())
 
 
 def main():
