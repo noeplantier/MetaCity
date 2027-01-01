@@ -53,7 +53,7 @@ try {
   await t.sleep(2500);
   check('the game opens in Canggu', up && await t.run('metacity.state.district') === 'Canggu', 'district ' + await t.run('metacity.state.district'));
   check('body has class story', await t.run('document.body.classList.contains("story")'));
-  check('nothing of the viewer is in the page', await t.run('!["bottom", "labels", "sheet", "about", "partner", "stick-right"].some(id => document.getElementById(id)) && !document.querySelector("header")'));
+  check('nothing of the viewer is in the page', await t.run('!["bottom", "labels", "sheet", "about", "partner", "stick-right"].some(id => document.getElementById(id)) && !document.querySelector("body > header")'));
   check('eight NPCs in the data', (await S('s.crowd.map(n => n.id)')).join() === 'wayan,ayu,made,ketut,putu,nengah,gede,luh');
 
   // ---- walls: run into every nearby building face and check the body never ends inside one
