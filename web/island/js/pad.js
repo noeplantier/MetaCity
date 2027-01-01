@@ -42,7 +42,7 @@ export class Pad {
   /// What one may choose from on the screen: the answers of a talk, the lines of a drawer. The nearest of them is on top.
   choices() {
     if (typeof document === 'undefined') return [];
-    for (const id of ['story-cast', 'story-atlas', 'story-town', 'story-wheel', 'story-talk']) { const box = document.getElementById(id); if (box && !box.hidden) { const all = [...box.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent); if (all.length) return all; } }
+    for (const id of ['story-handset', 'story-cast', 'story-atlas', 'story-town', 'story-wheel', 'story-talk']) { const box = document.getElementById(id); if (box && !box.hidden) { const all = [...box.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent); if (all.length) return all; } }
     return [];
   }
 

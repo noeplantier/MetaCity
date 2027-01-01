@@ -4547,3 +4547,79 @@ test('an udeng is tied as in Bali: a knot over the brow with two short ends, the
   for (let i = 0; i < s.v.length; i += 13) { const [x, y, z] = s.v.slice(i, i + 3); assert.ok([x, y, z].every(Number.isFinite)); if (Math.abs(x) > 0.045 && y > top[+(x > 0)]) top[+(x > 0)] = y; low = Math.min(low, y); if (Math.abs(x) < 0.02 && z > 0.1 && y > 1.68) front++; assert.equal(s.v[i + 10], 2, 'it goes with the head'); }
   assert.ok(top[0] > top[1] + 0.008, `right ${top[0].toFixed(3)}, left ${top[1].toFixed(3)}`); assert.ok(low > 1.63, 'above the eyes'); assert.ok(front > 30, 'the knot stands in front');
 });
+
+// ---------------------------------------------------------------------------------------------------- the phone (contacts.js, handset-art.js, phone-words.js)
+
+const { Contacts, LATE: REMIND, NAGS, STEP: TEN, THREAD, amount, judge: lends, lineOf, wanted } = await import('../web/island/js/contacts.js');
+/// A phone with nobody but the family on it: `go(s)` lets time pass, in steps of a tenth of a second.
+const phoneOf = (who = 'komang', money = {}, dice = seeded(3)) => {
+  const eco = new Economy(purse({ rp: 150000, bank: 1500000, ...money })), told = [], story = { now: 0, hour: 'day', s: { x: 0, z: 0, body: { health: 100, food: 90 } }, town: { name: 'Canggu' }, wardrobe: { choice: { who } }, city: { s: {} }, toast: t => told.push(t), save() {} }; eco.s.clock = 1000; story.bazaar = { eco, after() {} };
+  const c = new Contacts(story, dice); c.s.quiet = true;
+  return { c, eco, story, told, go(s) { for (let i = 0; i < s * 10; i++) { story.now += 100; eco.s.clock += 0.1; c.step(0.1); } }, last: key => c.s.log[key].at(-1) };
+};
+
+test('the phone: every voice answers everything, nobody on it bears a name twice, and what is said is short and in English', async () => {
+  const { CHIPS, KEYS, KIN, TOWNSFOLK, TOWN_NEEDS, VOICES } = await import('../web/island/js/phone-words.js'), ids = new Set();
+  for (const [name, v] of Object.entries(VOICES)) for (const k of KEYS) assert.ok(v[k]?.length && v[k].every(t => t.length > 1 && t.length < 190), `${name}.${k}`);
+  assert.deepEqual(Object.keys(KIN).sort(), HEROES.map(h => h.id).sort());
+  for (const h of HEROES) { assert.ok(KIN[h.id].length >= 4); for (const k of KIN[h.id]) { assert.ok(!ids.has(k.id), k.id); ids.add(k.id); assert.match(k.id, /^[a-z]{2}\.[a-z]+$/); assert.ok(VOICES[k.voice], k.voice); assert.ok(k.nudges.length >= 2 && k.needs.every(([sum, text]) => sum % TEN === 0 && text.length > 8), k.id); assert.ok(k.trust >= 20 && k.purse >= 50000); } for (const what of Object.keys(CHIPS)) assert.ok(CHIPS[what][h.id] || CHIPS[what].komang, `${what} ${h.id}`); }
+  assert.ok(TOWNSFOLK.local.length && TOWNSFOLK.visitor.length && TOWN_NEEDS.local.length);
+});
+
+test('the phone: sums are read as people write them, and a message is taken for what it is', () => {
+  for (const [text, sum] of [['lend me 100k', 100000], ['50 ribu please', 50000], ['1 juta', 1000000], ['200.000', 200000], ['can I have 50', 50000], ['1.5 juta', 1500000], ['99 million', 5000000], ['money', 0]]) assert.equal(amount(text), sum, text);
+  for (const [text, what] of [['can you lend me some money', 'money'], ['tu peux me preter de l’argent ?', 'money'], ['where are you?', 'where'], ['I will pay you back', 'repay'], ['tell me a joke', 'joke'], ['love you', 'love'], ['you idiot', 'insult'], ['hello', 'hello'], ['come over', 'come'], ['what are you doing', 'doing'], ['sorry', 'sorry']]) assert.equal(wanted(text)[0], what, text);
+  assert.deepEqual(wanted('the temple by the river'), []);
+});
+
+test('the phone: a friend lends what they can, and not to somebody who has not paid back', () => {
+  assert.equal(lends({ trust: 90, purse: 400000 }, 300000).why, 'lend'); const some = lends({ trust: 40, purse: 400000 }, 400000); assert.equal(some.why, 'part'); assert.ok(some.sum > 0 && some.sum < 400000 && some.sum % TEN === 0);
+  assert.equal(lends({ trust: 90, purse: 100000 }, 2000000).why, 'short'); assert.equal(lends({ trust: 5, purse: 400000 }, 20000).why, 'early'); assert.equal(lends({ trust: 90, purse: 400000, owes: 10000 }, 20000).why, 'owed'); assert.equal(lends({ trust: 90, purse: 400000, just: true }, 20000).why, 'again');
+});
+
+test('the phone: money asked of a friend comes on the account, is given back once, and is reminded three times at most', () => {
+  const p = phoneOf(), key = p.c.all()[0].key, had = p.eco.s.bank, trust = p.c.trust(key);
+  p.c.write(key, 'Can you lend me 100k?'); assert.equal(p.eco.s.bank, had, 'they think about it first'); assert.ok(p.c.due.length); p.go(12);
+  const lent = p.c.owes(key); assert.ok(lent > 0 && lent <= 100000); assert.equal(p.eco.s.bank, had + lent); assert.equal(p.last(key)[3], 'in'); assert.equal(p.eco.s.log.at(-1)[0], 'loan');
+  p.c.write(key, 'and 50k more?'); p.go(12); assert.equal(p.eco.s.bank, had + lent, 'nothing more before it is paid back'); assert.ok(p.c.trust(key) <= trust);
+  p.c.s.quiet = false; p.c.s.next = 1e9; p.go(REMIND + 60); assert.equal(p.c.s.owe[key][2], 1, 'one reminder'); p.go(2400); assert.equal(p.c.s.owe[key][2], NAGS, 'and no more than three'); const was = p.c.trust(key);
+  assert.ok(p.c.repay(key)); assert.equal(p.eco.s.bank, had); assert.equal(p.c.owes(key), 0); assert.ok(p.c.trust(key) > was); assert.ok(!p.c.repay(key), 'only once'); assert.equal(p.eco.s.bank, had);
+  const poor = phoneOf('komang', { bank: 20000, rp: 0 }); poor.c.s.owe[key] = [90000, 0, 0]; assert.ok(!poor.c.repay(key)); assert.equal(poor.eco.s.bank, 20000); assert.equal(poor.c.owes(key), 90000); assert.match(poor.told[0], /You need Rp 90\.000/);
+});
+
+test('the phone: a friend may ask as well; what one lends leaves the account and comes back', () => {
+  const p = phoneOf('lea'), key = p.c.all()[1].key, had = p.eco.s.bank; p.c.get(key, 'asks you for', 'ask', 60000); assert.equal(p.c.open(key), 60000);
+  p.c.write(key, 'yes'); assert.equal(p.eco.s.bank, had - 60000); assert.equal(p.c.lent(key), 60000); assert.equal(p.c.open(key), 0); assert.ok(!p.c.settle(key, true), 'once'); p.go(1000); assert.equal(p.eco.s.bank, had, 'it has come back'); assert.equal(p.c.lent(key), 0);
+  p.c.get(key, 'asks you for', 'ask', 60000); const t = p.c.trust(key); p.c.settle(key, false); assert.equal(p.eco.s.bank, had); assert.ok(p.c.trust(key) < t && p.c.trust(key) > t - 5, 'a no is not the end of a friendship');
+});
+
+test('the phone: a call is answered, talked through and hung up; a missed one becomes a message', () => {
+  const p = phoneOf('komang', {}, () => 0.9), key = p.c.all()[0].key; p.c.ring(key); assert.equal(p.c.call.state, 'rings'); assert.equal(p.c.ring(key), null, 'one call at a time'); p.go(6); assert.equal(p.c.call.state, 'talks'); assert.equal(p.c.call.lines.length, 1);
+  p.c.tell('how', 'How are you?'); p.go(3); assert.equal(p.c.call.lines.length, 3); const had = p.eco.s.bank; p.c.tell('money', 'Could you lend me 50?', 50000); p.go(3); assert.ok(p.eco.s.bank > had); p.c.tell('bye', 'Bye'); p.go(6); assert.equal(p.c.call, null); assert.deepEqual(p.c.s.calls.map(c => c[1]), ['out']);
+  p.c.incoming(key, 'Are you eating?'); p.go(16); assert.equal(p.c.call, null); assert.equal(p.c.s.calls.at(-1)[1], 'miss'); assert.equal(p.last(key)[1], 'Are you eating?'); p.c.incoming(key, 'Again'); p.c.accept(); assert.equal(p.c.call.state, 'talks'); p.c.hang(); assert.equal(p.c.call, null);
+});
+
+test('the phone: people write first, never in a fight nor when one does not want to be disturbed, and never the same thing twice in a row', () => {
+  const p = phoneOf('jake'); p.go(5); assert.equal(Object.keys(p.c.s.log).length, 2, 'two messages were waiting'); assert.equal(p.c.unread, 2); p.go(1200); assert.equal(p.c.unread, 2, 'do not disturb'); p.c.s.quiet = false; p.story.scuffle = { now: {} }; p.go(600); assert.equal(p.c.unread, 2, 'in a fight'); p.story.scuffle = null;
+  p.go(3000); assert.ok(p.c.unread >= 6, `${p.c.unread}`); assert.ok(Object.values(p.c.s.log).every(l => l.length <= THREAD)); const said = p.c.s.said; assert.equal(new Set(said).size, said.length);
+  p.c.read(p.c.threads()[0].key); const left = p.c.unread; p.c.read(null); assert.ok(left < 6 + 20 && !p.c.s.fresh[p.c.threads()[0].key]);
+});
+
+test('the phone: what is kept of it is checked, and a life from before it starts with an empty one', async () => {
+  const p = phoneOf('rafi'); p.c.take('canggu.ayu', { name: 'Ayu', job: 'flower seller', local: true, town: 'Canggu' }); assert.ok(!p.c.take('canggu.ayu', { name: 'Ayu' })); const key = p.c.all()[0].key; p.c.write(key, 'lend me 20k'); p.go(10); p.c.show(key, 'p1');
+  assert.deepEqual(lineOf(JSON.parse(JSON.stringify(p.c.s))), p.c.s); assert.deepEqual(lineOf(null), lineOf({})); assert.equal(lineOf().begun.length, 0);
+  const odd = lineOf({ t: { 'kg.ibu': 9999, nope: 3, 'a.b': 'x' }, folk: { 'canggu.x': { name: '' }, '__proto__': 4 }, log: { 'kg.ibu': [[0, 'hi', 1], [1, 'x', 1, 'in', -5], 'z', [0, 'y', 2, 'hack', 1]] }, owe: { 'kg.ibu': [-4, 0, 0], 'kg.surya': [1e12, 1, 99] }, calls: [['kg.ibu', 'out', 1], 7], said: [4, 'a'] });
+  assert.deepEqual(odd.t, { 'kg.ibu': 100 }); assert.deepEqual(odd.log['kg.ibu'], [[0, 'hi', 1]]); assert.deepEqual(odd.owe, { 'kg.surya': [5000000, 1, NAGS] }); assert.equal(odd.calls.length, 1); assert.deepEqual(odd.said, ['a']); assert.deepEqual(odd.folk, {});
+  const { cityLife } = await import('../web/island/js/city.js'); assert.ok(!('phone' in cityLife({}))); assert.deepEqual(cityLife({ phone: p.c.s }).phone, p.c.s);
+});
+
+test('the phone: money sent or paid in never makes any, and the account never goes under', () => {
+  const eco = new Economy(purse({ rp: 70000, bank: 100000 })); assert.ok(!eco.draw(200000, 'Surya')); assert.ok(eco.draw(40000, 'Surya', 'send', 'Sent')); assert.equal(eco.s.bank, 60000); assert.equal(eco.deposit(50000), 50000); assert.equal(eco.s.bank, 110000); assert.equal(eco.s.rp, 20000); assert.ok(!eco.deposit(90000) || eco.s.rp === 0); assert.ok(eco.s.rp >= 0 && eco.s.bank + eco.s.rp === 130000); for (const k of ['loan', 'repay', 'send', 'bank']) assert.ok(PAYMENTS.includes(k), k);
+});
+
+test('the phone: the Balinese calendar says the right day, and every application has a drawing of its own', async () => {
+  const { APPS, DOCK, GRID, PAPERS, icon, paper, pawukon, timeOf } = await import('../web/island/js/handset-art.js'), on = (y, m, d) => pawukon(new Date(y, m - 1, d, 12));
+  for (const [y, m, d, feast] of [[2026, 6, 17, 'Galungan'], [2026, 6, 27, 'Kuningan'], [2027, 1, 13, 'Galungan'], [2026, 4, 4, 'Saraswati']]) { const p = on(y, m, d); assert.equal(p.next[0], 0, `${feast} ${y}-${m}-${d}: ${p.next}`); assert.match(p.next[1], new RegExp(feast)); }
+  const drawn = new Set(); for (const id of [...DOCK, ...GRID]) { assert.ok(APPS[id], id); const s = icon(id).replace(/id="[^"]*"|url\([^)]*\)/g, ''); assert.ok(s.length > 120 && !drawn.has(s), id); drawn.add(s); }
+  for (const id of Object.keys(PAPERS)) for (const hour of ['dawn', 'day', 'golden', 'evening']) assert.ok(paper(id, hour, '#c9532f').length > 200); for (const hour of ['dawn', 'day', 'golden', 'evening']) assert.match(timeOf(hour, 4000), /^\d{1,2}:\d\d$/);
+});

@@ -1083,6 +1083,7 @@ export class Story {
   /// The errand is done: the gauges move, then the giver (a message, if they are far) asks one last question.
   complete(q) {
     this.bonds.touch(q.giver, 'quest', this.npc(q.giver).name);
+    { const who = this.folk.person(this.npc(q.giver)), given = this.city.handset.thanks(q.giver, this.npc(q.giver).name, who.soul.job, who.soul.local !== false); if (given) setTimeout(() => this.toast(`${this.npc(q.giver)?.name || 'They'} left you a phone number`, 3200), 6800); }
     const gains = this.gain(q.harmony), giver = this.npc(q.giver), wage = this.bazaar.wage(q.pay, giver.name);
     if (wage) gains.push('+' + rp(wage));
     this.s.done.push(q.id);
@@ -1203,7 +1204,7 @@ export class Story {
     }
     if (done) this.thanked.add(done.id);
     const text = done ? done.after : q && q.giver === npc.id && this.s.step > 0 ? q.hint : this.folk.kindness(npc, c)?.text || (c.known || c.heard ? this.folk.hello(c) : npc.talk.text);
-    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), this.folk.way(npc)] };
+    return { text: this.bazaar.greeting(npc) + text, choices: [...npc.talk.choices, ...this.bazaar.choices(npc), ...this.folk.number(npc, c, () => this.dialogue(npc).choices), this.folk.way(npc)] };
   }
 
   /// Someone one can talk with at length: not a machine, a message or a whole procession.
@@ -1342,7 +1343,7 @@ export class Story {
     if (errand) this.drawMarker(ctx, view, errand, SAFFRON);
     if (cab) this.drawMarker(ctx, view, cab, SAFFRON);
     this.overlay?.paint(ctx, view);
-    if (this.taking) { this.taking = false; this.develop(layer); }
+    if (this.taking) { this.taking = false; const snap = this.snap; this.snap = null; if (snap) snap(layer, a => this.headOf(view, a)); else this.develop(layer); }
     if (this.flashUntil > this.now) { ctx.fillStyle = `rgba(255, 250, 235, ${((this.flashUntil - this.now) / 420 * 0.85).toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
     if (this.now - this.mapAt > 50) { this.mapAt = this.now; this.small.draw(target); }
   }
@@ -1412,7 +1413,8 @@ export class Story {
     if (this.acting && (this.now > this.acting.until || this.speed > 0.5 || this.drive?.riding)) this.acting = null;
     if (mine !== 'walk' && mine !== 'run') {
       if (this.acting) { const { state, hold, at, low, bag, gives } = this.acting; Object.assign(you, { state, clip: 'idle', phase: (this.now - this.acting.since) / 1000, hold, at, low, bag, gives }); }
-      else if (this.atlas?.open || this.city?.drawer.page?.id === 'phone') Object.assign(you, { state: 'phone', clip: 'idle', hold: 'hold_phone' });
+      else if (this.city?.handset.open) Object.assign(you, this.city.handset.stance());
+      else if (this.atlas?.open) Object.assign(you, { state: 'phone', clip: 'idle', hold: 'hold_phone' });
       else if (mine === 'wave') you.phase = 1.4 - (this.waveUntil - this.now) / 1000;
       const to = this.talking?.x !== undefined ? this.talking : this.near; if (to && to.x !== undefined && !to.till) you.gaze = to;
     }
@@ -1533,12 +1535,18 @@ export class Story {
     out.push({ animal: a, x: foot.x, y: foot.y, u, q: foot.q, dir: ahead.x >= foot.x ? 1 : -1, moving: a.kind === 'bird' || a.kind === 'dragonfly' || a.kind === 'fish' || a.fled > 0 || (!!a.goal && a.wait <= 0) });
   }
 
+  /// The head of somebody at { x, z, tall }, as a circle on the page, or null when it is not on the screen.
+  headOf(view, a) {
+    const g = this.w.ground(a.x, a.z), t = a.tall || 1, p = this.project(view, a.x, g + 1.6 * t, a.z), q = this.project(view, a.x, g + 1.4 * t, a.z), box = this.w.canvas.getBoundingClientRect(), r = Math.abs(q.y - p.y) * 0.95;
+    return p.q > 0.3 && r > 12 && p.x > r * 0.6 && p.x < view.w - r * 0.6 && p.y > r * 0.5 && p.y < view.h - r ? { x: box.left + p.x, y: box.top + p.y, r } : null;
+  }
+
   /// The screen areas the HUD covers (hidden parts have no box), with a little room around them.
   hudRects() {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-more', 'story-gift', 'story-stop', 'story-moves', 'story-song', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-more', 'story-gift', 'story-stop', 'story-moves', 'story-song', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym', 'story-handset', 'story-banner'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;

@@ -130,7 +130,7 @@ export function haggle(base, attempts = TRIES, { patience = 100, floor = 0.72 } 
 
 // ------------------------------------------------------------------------------------------------ the wallet
 
-export const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care', 'meal', 'clothes', 'ride', 'delivery', 'vehicle', 'work', 'fuel', 'reward', 'gym'];
+export const KINDS = ['pay', 'receive', 'tip', 'gift', 'atm', 'fee', 'fine', 'care', 'meal', 'clothes', 'ride', 'delivery', 'vehicle', 'work', 'fuel', 'reward', 'gym', 'loan', 'repay', 'send', 'bank'];
 /// A movement read back: [kind, amount, who], and for the later ones what it was for and when (seconds of play).
 const entry = l => (Array.isArray(l) && KINDS.includes(l[0]) && Number.isSafeInteger(l[1]) && typeof l[2] === 'string'
   ? [l[0], l[1], l[2], ...(typeof l[3] === 'string' && Number.isFinite(l[4]) ? [l[3].slice(0, 60), l[4]] : [])] : null);
@@ -181,7 +181,11 @@ export class Economy {
   tender(amount) { return [...NOTES].reverse().find(v => v >= amount && v <= this.s.rp) || amount; }
 
   /// Paid into the account rather than into the hand. Returns how much of it was kept.
-  transfer(amount, source, what = '') { if (!whole(amount)) return 0; const kept = Math.min(amount, CEILING - this.s.bank); if (kept) { this.s.bank += kept; this.write('work', kept, source, what + ', on the account'); } return kept; }
+  transfer(amount, source, what = '', kind = 'work') { if (!whole(amount)) return 0; const kept = Math.min(amount, CEILING - this.s.bank); if (kept) { this.s.bank += kept; this.write(kind, kept, source, what + ', on the account'); } return kept; }
+  /// Paid out of the account: all of it or nothing.
+  draw(amount, who, kind = 'send', what = '') { if (!whole(amount) || amount > this.s.bank) return false; this.s.bank -= amount; this.write(kind, -amount, who, what + ', on the account'); return true; }
+  /// What is in the pocket, paid into the account. Returns how much was taken.
+  deposit(amount) { if (!whole(amount) || amount > this.s.rp) return 0; const kept = Math.min(amount, CEILING - this.s.bank); if (kept) { this.s.rp -= kept; this.s.bank += kept; this.write('bank', kept, 'Travel account', 'Paid in'); } return kept; }
 
   tip(amount, who) { return this.pay(amount, who, 'tip'); }
   haggle(base, attempts, how) { return haggle(base, attempts, how); }
