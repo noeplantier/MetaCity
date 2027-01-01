@@ -2795,6 +2795,11 @@ test('every errand asks for something hands know how to do, with a thing they kn
   for (const [name, w] of Object.entries(FINDS)) { assert.ok({ ...QUEST_PROPS, ...TOWN_PROPS, ...SEA_PROPS, ...HELD_PROPS }[name] || name === 'canang' || name === 'offering' || name === 'jukung' || BOAT_PROPS[name], `${name} has no shape`); assert.ok(w.up > 0 && w.gap > 0.3, name); }
 });
 
+test('one is found again where one left off, in a yard too, as long as its wall can be climbed', () => {
+  const yard = (top, climb = true) => { const me = { s: { x: 0, z: 0 }, obstacles: { pass: false, hit: (x, z, room, from, over) => { const d = Math.max(Math.abs(x), Math.abs(z)); return d > 5.5 && d < 6.5 && top > over ? { y: 0, top, climb } : null; } }, w: { ground: () => 0 }, girth: 0.3, roomy: () => true, open(x, z) { return !this.obstacles.hit(x, z, 0.3, null, -Infinity); } }; me.roam = Object.assign(Object.create(Roam.prototype), { story: me, may: () => true }); Object.defineProperty(me.roam, 'feet', { value: 0 }); for (const f of ['stays', 'roams', 'reaches']) me[f] = Story.prototype[f]; return me; };
+  assert.ok(!yard(1.6).roams(0, 0), 'no gate in it'); assert.ok(yard(1.6).stays(0, 0), 'a garden wall'); assert.ok(!yard(3).stays(0, 0), 'too high to get over'); assert.ok(!yard(1.6, false).stays(0, 0), 'nothing one may climb'); assert.ok(!yard(1.6).stays(6, 0), 'inside the wall itself'); assert.ok(yard(0.2).stays(0, 0)); const me = yard(1.6); me.stays(0, 0); assert.equal(me.obstacles.pass, false, 'the gates are shut again');
+});
+
 test('one may always step away from somebody, never into them; walled in, one is let out', () => {
   const n = { x: 0, z: 0 }, story = { s: { x: 0.8, z: 0 }, crowd: [n], open: () => true, roam: AFOOT }, free = (x, z) => Story.prototype.free.call(story, x, z);
   assert.ok(free(0.75, 0), 'near, as one passes in a street'); story.s.x = 0.4; assert.ok(free(0.43, 0) && free(0.4, 0.05), 'away, and round'); assert.ok(!free(0.36, 0)); story.s.x = 2; assert.ok(free(1.9, 0) && !free(CORE - 0.02, 0));

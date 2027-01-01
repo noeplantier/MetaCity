@@ -862,13 +862,15 @@ export class Story {
   roams(x, z, step = 0.5, enough = 3200) {
     this.obstacles.pass = true; try { return this.reaches(x, z, step, enough); } finally { this.obstacles.pass = false; }          // a gate can be opened
   }
-  reaches(x, z, step, enough) {
+  /// Whether one may be left at (x, z), where one stood the last time: a body fits there, and one gets away on foot, over the garden walls if need be.
+  stays(x, z) { this.obstacles.pass = true; try { return this.roam.passes(x, z) && this.reaches(x, z, 0.5, 3200, (a, b) => this.roam.crosses(a, b)); } finally { this.obstacles.pass = false; } }
+  reaches(x, z, step, enough, may = (a, b) => this.open(a, b)) {
     const seen = new Set(['0:0']), queue = [[0, 0]];
     while (queue.length && seen.size < enough) {
       const [i, j] = queue.pop();
       for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
         const key = a + ':' + b;
-        if (!seen.has(key) && this.open(x + a * step, z + b * step)) { seen.add(key); queue.push([a, b]); }
+        if (!seen.has(key) && may(x + a * step, z + b * step)) { seen.add(key); queue.push([a, b]); }
       }
     }
     return seen.size >= enough;
@@ -1387,7 +1389,7 @@ export class Story {
       this.stage = this.places(this.Stage, was?.ready ? null : this.obstacles);
       if (was) for (const kept of ['company', 'walkers', 'extras']) this.stage[kept] = was[kept];
       await this.stage.load();
-      if (!was?.ready && !this.drive?.riding) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
+      if (!was?.ready && !this.drive?.riding && !this.stays(this.s.x, this.s.z)) [this.s.x, this.s.z] = this.wayOut(this.s.x, this.s.z);      // a save from before the gates were shut
       this.w.redraw();
     } catch (error) { this.stageError = String(error); }
   }
