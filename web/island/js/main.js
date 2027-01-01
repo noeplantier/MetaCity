@@ -85,7 +85,7 @@ const making = new Making();   // the worker that finishes a ground (making.js)
 hire();                        // and those that dress people (tailor.js)
 setTimeout(tuneIn, 60);        // the sound is opened behind the loading screen: a browser may stand still for seconds while it does
 const listed = fetchChecked('data/index.json').then(r => r.json()), told = path => fetchChecked(path).then(r => r.json()).catch(() => null);
-const clearances = told('data/clearances.json'), boats = told('data/boats.json'), clubsOf = Promise.all([told('data/clubs.json'), told('data/parkings.json'), told('data/monuments.json')]).then(([a, b, m]) => ({ ...a, monuments: m?.monuments || [], lots: (b?.lots || []).map(l => ({ ...l, full: fullness(l.busy, new Date().getHours()) })) }));       // without the first no real brand, without the second no boat sails
+const clearances = told('data/clearances.json'), boats = told('data/boats.json'), showcase = told('data/showcase.json'), clubsOf = Promise.all([told('data/clubs.json'), told('data/parkings.json'), told('data/monuments.json')]).then(([a, b, m]) => ({ ...a, monuments: m?.monuments || [], lots: (b?.lots || []).map(l => ({ ...l, full: fullness(l.busy, new Date().getHours()) })) }));       // without the first no real brand, without the second no boat sails
 listed.catch(() => {});
 const things = import('./models.js'); things.catch(() => {});
 const been = new Set();        // the files of the places one went to: the service worker keeps them too (sw.js)
@@ -450,7 +450,7 @@ async function start(asked) {
   const fade = $('story-fade');
   try {
     const { Story } = await asked;
-    Object.assign(storyWorld, { clearances: await clearances, boats: await boats });
+    Object.assign(storyWorld, { clearances: await clearances, boats: await boats, showcase: await showcase });
     story = new Story(storyWorld, town);
     journey = new Journey(page, story);
     dirty = true;
@@ -631,8 +631,8 @@ if ('serviceWorker' in navigator && canCache) {
 const SEEN = 'mc-island-played', seen = () => { try { return sessionStorage.getItem(SEEN) === '1'; } catch { return false; } };
 window.addEventListener('island:quest', () => track('first-quest')); window.addEventListener('island:photo', () => track('photo-export'));
 const greeted = told('config.json').catch(() => ({})).then(async read => {
-  const config = read || {}; configure(config);
-  if (wanted(PARAMS, { app: inApp(), played: seen() })) { await landing({ config, saved: !!store.get(SAVE_KEY), track }); try { sessionStorage.setItem(SEEN, '1'); } catch { /* it is shown again */ } }
+  const config = read || {}, show = await showcase; configure(config);
+  if (show && wanted(PARAMS, { app: inApp(), played: seen() })) { await landing({ config, show, saved: !!store.get(SAVE_KEY), track }); try { sessionStorage.setItem(SEEN, '1'); } catch { /* it is shown again */ } }
 }).catch(error => console.warn('landing', error));
 
 (async () => {

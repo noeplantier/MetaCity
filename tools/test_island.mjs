@@ -4726,7 +4726,7 @@ test('what is counted: six things, in the browser only, and nothing of whoever p
 });
 
 test('the trailer: three shots in eighteen seconds, a camera that glides from the first point to the last and never leaves the numbers', async () => {
-  const { SHOTS, along, Studio } = await import('../web/island/js/studio.js'); assert.equal(SHOTS.length, 3); assert.ok(SHOTS.reduce((a, s) => a + s.secs, 0) <= 20);
+  const { along, Studio } = await import('../web/island/js/studio.js'), show = JSON.parse(fs.readFileSync(inWeb('data', 'showcase.json'), 'utf8')), SHOTS = show.trailer.shots; assert.ok([show.demo, show.trailer.town, ...show.more].every(t => IDS.includes(t))); for (const [src] of [show.hero, ...show.pictures]) assert.ok(fs.existsSync(inWeb(src)), src); assert.equal(SHOTS.length, 3); assert.ok(SHOTS.reduce((a, s) => a + s.secs, 0) <= 20);
   for (const s of SHOTS) for (const points of [s.path, s.look]) { assert.deepEqual(along(points, 0), points[0]); assert.deepEqual(along(points, 1), points.at(-1)); let was = points[0]; for (let i = 1; i <= 60; i++) { const p = along(points, i / 60); assert.ok(p.every(Number.isFinite) && Math.hypot(p[0] - was[0], p[1] - was[1]) < 3, s.name); was = p; } }
   const st = { s: { x: 0, z: 0 }, w: { ground: () => 2 }, intent: () => ({ dx: 1, dz: 0, mag: 1, run: true }) }, d = new Studio(st); d.on = true; for (let i = 0; i < 600; i++) d.step(1 / 30); assert.ok(Math.abs(d.eye[0] - 40) < 0.01 && d.eye[1] >= 2.3, 'it stays near whoever holds it'); d.zoom(0.01); assert.equal(Math.round(d.pose().fov * 180 / Math.PI), 20);
 });

@@ -1,4 +1,4 @@
-// Photo and trailer studio: a free camera, soft focus, framing, PNG export, and a short Canggu trailer.
+// Photo and trailer studio: a free camera, soft focus, framing, PNG export, and a short trailer, whose shots are data/showcase.json's.
 import { inApp, hands } from './shell.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -14,24 +14,6 @@ const WALK_SPEED = 3;
 const RUN_SPEED = 9;
 const WATERMARK = 'MetaCity : Island Story';
 const BAR_RATIO = 2.39;
-
-export const SHOTS = [
-  {
-    name: 'beach', town: 'Canggu', mood: 'golden', secs: 6, stand: [-985, 770],
-    path: [[-950, 812, 3], [-985, 772, 2.2], [-1020, 735, 2.6]],
-    look: [[-1000, 745, 1.4], [-1030, 715, 1.4], [-1070, 680, 1.5]],
-  },
-  {
-    name: 'rice fields', town: 'Canggu', mood: 'golden', secs: 6, stand: [-380, -110],
-    path: [[-374, -104, 3.4], [-382, -112, 2.6], [-390, -119, 3.8]],
-    look: [[-388, -118, 0.8], [-400, -130, 0.8], [-414, -144, 1]],
-  },
-  {
-    name: 'street by night', town: 'Canggu', mood: 'evening', secs: 6, stand: [-871, 324],
-    path: [[-868, 319, 2.5], [-874, 329, 2], [-880, 339, 2.4]],
-    look: [[-876, 332, 1.4], [-883, 343, 1.5], [-889, 354, 1.7]],
-  },
-];
 
 /// Smooth Catmull-Rom interpolation through [x, z, h] points, eased at both ends.
 export const along = (points, t) => {
@@ -188,8 +170,11 @@ export class Studio {
     return Number.isFinite(g) ? g : 0;
   }
 
+  /// { town, shots }: where it is filmed, and how the camera goes.
+  get trailer() { return this.story.w?.showcase?.trailer || null; }
+
   canRecord() {
-    if (inApp() || !globalThis.MediaRecorder) return false;
+    if (inApp() || !globalThis.MediaRecorder || !this.trailer) return false;
     const canvas = this.story.w?.canvas;
     if (canvas) return typeof canvas.captureStream === 'function';
     return typeof globalThis.HTMLCanvasElement !== 'undefined'
@@ -441,8 +426,9 @@ export class Studio {
   async startTrailer() {
     if (this.rolling || !this.canRecord()) return;
     const s = this.story;
-    if (s.town?.id !== 'Canggu') {
-      s.toast('The trailer is filmed in Canggu', 2800);
+    const { town, shots: SHOTS } = this.trailer;
+    if (s.town?.id !== town) {
+      s.toast(`The trailer is filmed in ${town}`, 2800);
       return;
     }
     const from = s.w?.canvas;

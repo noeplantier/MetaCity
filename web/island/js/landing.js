@@ -12,15 +12,6 @@ const REASONS = [
   ['Errands with a pulse', 'Races, leaps from the rocks, a rooster to catch.'],
 ];
 
-const SHOTS = [
-  ['assets/landing/race.jpg', 'Two runners between red flags at the start of a race on the beach', 1200, 800],
-  ['assets/landing/street.jpg', 'A street of Canggu by night, a food cart at the kerb and a scooter coming', 1200, 800],
-  ['assets/landing/leap.jpg', 'A dive from a rock into the sea, under the cliffs', 1200, 800],
-  ['assets/landing/rice.jpg', 'Flooded rice fields at sunset, palms and tiled roofs behind', 1200, 800],
-];
-
-const TOWNS = ['Kuta', 'Sanur', 'Seminyak', 'Uluwatu'];
-
 function hasParam(params, key) {
   if (!params) return false;
   if (typeof params.has === 'function') return params.has(key);
@@ -94,9 +85,9 @@ export function wanted(params, { app = false, played = false } = {}) {
   return true;
 }
 
-export async function landing({ config = {}, saved = false, track = () => {} } = {}) {
+export async function landing({ config = {}, show, saved = false, track = () => {} } = {}) {
   const fire = typeof track === 'function' ? track : () => {};
-  const playLabel = saved ? 'Continue your story' : 'Play the Canggu demo';
+  const playLabel = saved ? 'Continue your story' : `Play the ${show.demo} demo`;
   const buyUrl = safeHttps(config?.buyUrl);
   const contactEmail = safeEmail(config?.contactEmail);
 
@@ -142,7 +133,7 @@ export async function landing({ config = {}, saved = false, track = () => {} } =
 
     // 1. Hero
     const hero = el('header', 'ld-hero');
-    const heroImg = makeImage('assets/landing/beach.jpg', 'Sunset over the beach of Canggu, Bali', 1600, 1000, false);
+    const heroImg = makeImage(...show.hero, false);
     heroImg.className = 'ld-hero-bg';
     heroImg.fetchPriority = 'high';
     const shade = el('div', 'ld-hero-shade');
@@ -176,9 +167,9 @@ export async function landing({ config = {}, saved = false, track = () => {} } =
 
     // 3. Pictures
     const gallerySec = el('section', 'ld-section ld-gallery-sec');
-    gallerySec.setAttribute('aria-label', 'Scenes from Canggu');
+    gallerySec.setAttribute('aria-label', 'Scenes from the game');
     const gallery = el('div', 'ld-gallery ld-wrap');
-    for (const [src, alt, w, h] of SHOTS) {
+    for (const [src, alt, w, h] of show.pictures) {
       const fig = el('figure', 'ld-shot');
       fig.append(makeImage(src, alt, w, h, true));
       gallery.append(fig);
@@ -192,8 +183,8 @@ export async function landing({ config = {}, saved = false, track = () => {} } =
 
     const freeCard = el('article', 'ld-card');
     freeCard.append(
-      el('h2', '', 'Canggu, free'),
-      el('p', 'ld-card-copy', 'Play the Canggu demo in your browser, with nothing to install.'),
+      el('h2', '', `${show.demo}, free`),
+      el('p', 'ld-card-copy', `Play the ${show.demo} demo in your browser, with nothing to install.`),
     );
     const freeBtn = el('button', 'ld-btn ld-btn-cream', playLabel);
     freeBtn.type = 'button';
@@ -206,7 +197,7 @@ export async function landing({ config = {}, saved = false, track = () => {} } =
     );
     const townList = el('ul', 'ld-towns');
     townList.setAttribute('aria-label', 'Included towns');
-    for (const name of TOWNS) {
+    for (const name of show.more) {
       townList.append(el('li', '', name));
     }
     fullCard.append(townList);
