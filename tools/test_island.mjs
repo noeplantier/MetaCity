@@ -4321,6 +4321,7 @@ test('the sculptures: whole skins, a light one of each for afar, nothing heavy t
     assert.ok(counts[1] < counts[0] * 0.25, `${f}: ${counts}`);
   }
   assert.ok(heaviest < 800e3 && sum < 6e6, `${heaviest}, ${sum}`);
+  assert.ok(!Object.keys(filesOf(WEB).kept).some(name => name.startsWith('assets/monuments/')), 'fetched where one meets them, not on the first visit');
 });
 
 test('the monuments on their ground: on their island of the crossroads, no house in them, one shape near and one from afar', async () => {

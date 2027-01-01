@@ -11,8 +11,8 @@ export const LIST = 'files.json';
 const NOT = new Set([LIST, 'sw.js', 'data/cities/README.md']);
 // the first people of the story and what they wore: every body now comes from MakeHuman's (tailor.js), so these are not loaded
 export const RETIRED = ['man', 'man_far', 'man_shorts', 'man_shorts_far', 'woman', 'woman_far', 'udeng', 'hat', 'cap', 'flower'];
-/// What is kept only once somebody went there: the towns' ground and the tiles of the island. All the rest is kept from the first visit on.
-const asked = name => /^data\/(bali\/t\/|story\/|[^/]+\.bin$)/.test(name) || /^data\/[A-Z]\w+\.json$/.test(name) || RETIRED.some(m => name === `assets/models/${m}.glb`);
+/// What is kept only once somebody went there: the towns' ground, the tiles of the island, its sculptures. All the rest is kept from the first visit on.
+const asked = name => /^data\/(bali\/t\/|story\/|[^/]+\.bin$)/.test(name) || name.startsWith('assets/monuments/') || /^data\/[A-Z]\w+\.json$/.test(name) || RETIRED.some(m => name === `assets/models/${m}.glb`);
 
 export const printOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 12);
 const all = (dir, at = '') => fs.readdirSync(path.join(dir, at), { withFileTypes: true }).flatMap(e => (e.name.startsWith('.') ? [] : e.isDirectory() ? all(dir, at + e.name + '/') : [at + e.name])).sort();
