@@ -50,7 +50,7 @@ enum DistrictRealityScene {
         case residentialDusk     // Kemang
         case parkDaylight        // Taman Suropati / Menteng
         case coastalPark         // Ancol
-        case beachResort         // Bali (Seminyak, Kuta, Canggu)
+        case beachResort         // a tropical shore
         case sacredSite          // Yogyakarta (Malioboro, Kraton)
         case highlandMorning     // Bandung (Dago, Braga) — 700m highland, cool mist, morning light
         case parisianCore        // Paris (Le Marais, Saint-Germain, Montmartre) — overcast soft grey sky, limestone cream

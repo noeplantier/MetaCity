@@ -45,25 +45,6 @@ struct WebCity: Sendable {
         path(for: districtId).flatMap { URL(string: "\(Self.scheme)://app/index.html#\($0)") }
     }
 
-    /// The district the story is told in. The page opens it by itself when asked for the story.
-    static let storyDistrictId = "Canggu"
-
-    /// The folder of the Island Story, a game of its own inside `web/` that shares no file with the viewer.
-    private static let storyFolder = "/island/"
-
-    /// The page that opens the Island Story, or nil when the app does not carry the game.
-    var storyURL: URL? {
-        guard let url = URL(string: "\(Self.scheme)://app\(Self.storyFolder)index.html?town=\(Self.storyDistrictId)"),
-              let file = file(for: url), FileManager.default.fileExists(atPath: file.path) else { return nil }
-        return url
-    }
-
-    /// Whether an address is one of the game's. One leaves the game by going back to the viewer, in the
-    /// folder above, which is how the app knows it has been quit.
-    static func isStory(_ url: URL) -> Bool {
-        url.scheme == scheme && url.path.hasPrefix(storyFolder)
-    }
-
     /// The file an address of the viewer points at, or nil for anything outside its folder.
     func file(for url: URL) -> URL? {
         guard url.scheme == Self.scheme, let root = root?.standardizedFileURL else { return nil }

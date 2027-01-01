@@ -13,7 +13,7 @@ export const BARE = FAR.filter(([, , , own]) => !own).map(([, id]) => id);
 export const IDS = [...JSON.parse(text('data/index.json')).cities[0].districts.map(d => d.id), ...Object.keys(QUARTERS)];
 /// Where the ground of a town is under web/island/ (.bin and .json), and the map it was made from.
 export const groundOf = id => (id in QUARTERS ? 'data/story/' : 'data/') + id;
-export const mapOf = id => new URL(id in QUARTERS ? `./story_grounds/${id}.json` : `../MetaCity/Resources/Districts/${id}.json`, import.meta.url);
+export const mapOf = id => new URL(`./story_grounds/${id}.json`, import.meta.url);
 /// The five files of a town, as they are written, and its streets where it has a plan of them.
 export const partsOf = id => {
   const parts = Object.fromEntries(PARTS.map(part => [part, JSON.parse(text(`${folder(id)}${part}.json`))]));

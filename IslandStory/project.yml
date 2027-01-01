@@ -1,0 +1,80 @@
+# MetaCity: Island Story, an app of its own. It carries the game (web/island) and nothing else: no account, no network, no package.
+#   cd IslandStory && xcodegen && open IslandStory.xcodeproj
+name: IslandStory
+options:
+  bundleIdPrefix: com.metacity
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  IslandStory:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      # The game, bundled as it is: the files of the public site.
+      - path: ../web/island
+        type: folder
+        buildPhase: resources
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Island Story
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.adventure-games
+        UILaunchScreen:
+          UIColorName: Night
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIStatusBarHidden: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # The share sheet offers to keep a picture taken in the game.
+        NSPhotoLibraryAddUsageDescription: "So that you can keep the pictures you take on the island."
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.metacity.islandstory
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY: "Apple Development"
+        DEVELOPMENT_TEAM: CX3S4W8M46
+
+  IslandStoryTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.metacity.islandstory.tests
+    dependencies:
+      - target: IslandStory
+
+schemes:
+  IslandStory:
+    build:
+      targets:
+        IslandStory: all
+        IslandStoryTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - IslandStoryTests
+    archive:
+      config: Release

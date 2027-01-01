@@ -152,7 +152,7 @@ final class ProfileViewModel: ObservableObject {
 
 enum VoyageurPersonality {
     case newExplorer        // 0 districts visited
-    case tropicalNomad      // beach/Bali dominant
+    case tropicalNomad      // the tropics dominant
     case urbanFuturist      // glass towers / Shibuya / NYC dominant
     case europeanFlaneur    // Paris / Bordeaux / Rennes dominant
     case mediterraneanVoyager // Madrid / Rome / London dominant
@@ -174,7 +174,7 @@ enum VoyageurPersonality {
     var subtitle: String {
         switch self {
         case .newExplorer:         return "TOURISME 3D & RA · PRÊT À EXPLORER"
-        case .tropicalNomad:       return "BALI · NATURE · ARCHITECTURE VERNACULAIRE"
+        case .tropicalNomad:       return "TROPIQUES · NATURE · ARCHITECTURE VERNACULAIRE"
         case .urbanFuturist:       return "VERRE · ACIER · SKYLINES DU FUTUR"
         case .europeanFlaneur:     return "HAUSSMANN · PARIS · PATRIMOINE URBAIN"
         case .mediterraneanVoyager:return "SIENNA · OCRE · LUMIÈRE DU SUD"

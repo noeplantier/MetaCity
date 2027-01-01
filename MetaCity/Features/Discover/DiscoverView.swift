@@ -27,9 +27,6 @@ struct DiscoverView: View {
                 .animation(.easeOut(duration: 0.18), value: transitionFlash)
             overlayLayer
         }
-        .fullScreenCover(isPresented: $viewModel.isStoryOpen) {
-            WebStoryView { viewModel.isStoryOpen = false }
-        }
         // Get the web viewer ready while the visitor looks at a city it draws.
         .task(id: viewModel.focusedCity?.id) {
             guard let district = viewModel.focusedCity?.districts.first(where: { WebCity.shared.covers($0.id) })
@@ -536,17 +533,6 @@ struct DiscoverView: View {
                             .transition(.opacity)
                     }
 
-                    // The Island Story is told in Canggu only.
-                    if drawnByWeb && !hasCard && district.id == WebCity.storyDistrictId && WebCity.shared.storyURL != nil {
-                        HStack {
-                            storyEntry
-                            Spacer()
-                        }
-                        .padding(.leading, Spacing.lg)
-                        .padding(.bottom, WebDistrictView.modeBarHeight + Spacing.sm)
-                        .transition(.opacity)
-                    }
-
                     // Floating mini-map — hidden when a venue card is open
                     if !hasCard && !drawnByWeb {
                         HStack {
@@ -575,26 +561,6 @@ struct DiscoverView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: viewModel.activeViewPreset)
-    }
-
-    /// Opens the Island Story: a short walk through Canggu with its villagers.
-    private var storyEntry: some View {
-        Button { viewModel.isStoryOpen = true } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "figure.walk")
-                    .font(.system(size: 13, weight: .bold))
-                Text("Island Story")
-                    .font(.system(size: 13, weight: .semibold))
-            }
-            .foregroundStyle(Color.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .hudGlass(in: Capsule(), tint: 0.60)
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Island Story, a walk through Canggu")
-        .accessibilityIdentifier("island-story-button")
     }
 
     /// Segmented view-preset control (OVERVIEW / POI / DRONE / HUMAN) floating over the 3D scene.
@@ -1649,7 +1615,7 @@ private struct CityCalloutCard: View {
                 HStack {
                     Image(systemName: "clock")
                         .foregroundStyle(Color.metacityTextTertiary)
-                    Text("3D disponible pour Jakarta, Bandung, Yogyakarta et Bali.")
+                    Text("3D disponible pour Jakarta, Bandung et Yogyakarta.")
                         .font(.metacityCaption)
                         .foregroundStyle(Color.metacityTextSecondary)
                 }
@@ -2607,7 +2573,7 @@ private struct DistrictMiniMapView: View {
         case "laSunset":           return "LA"
         case "vancouverCoastal":   return "PACIFIC"
         case "sfMorning":          return "SF"
-        case "beachResort":        return "BALI"
+        case "beachResort":        return "TROPIQUES"
         case "sacredSite":         return "TEMPLE"
         case "skyscraperCorridor": return "SKYLINE"
         case "colonialSquare":     return "COLONIAL"

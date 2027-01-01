@@ -31,6 +31,11 @@ targets:
       - path: web
         type: folder
         buildPhase: resources
+    postBuildScripts:
+      # MetaCity: Island Story is an app of its own (IslandStory/project.yml): this one does not carry its game.
+      - name: Leave the Island Story out
+        script: rm -rf "${TARGET_BUILD_DIR:?}/${UNLOCALIZED_RESOURCES_FOLDER_PATH:?}/web/island"
+        basedOnDependencyAnalysis: false
     info:
       path: MetaCity/Resources/Info.plist
       properties:

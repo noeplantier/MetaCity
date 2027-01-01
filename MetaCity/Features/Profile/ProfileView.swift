@@ -561,12 +561,12 @@ struct ProfileView: View {
             let suggestedIds: [String] = {
                 switch personality {
                 case .europeanFlaneur:      return ["VieuxBordeaux", "Montmartre", "CentroStorico"]
-                case .tropicalNomad:        return ["Uluwatu", "Canggu", "Kraton"]
+                case .tropicalNomad:        return ["Ancol", "Malioboro", "Kraton"]
                 case .urbanFuturist:        return ["Shibuya", "MidtownManhattan", "VancouverDowntown"]
                 case .mediterraneanVoyager: return ["Salamanca", "CentroStorico", "Westminster"]
                 case .heritageSeekerl:      return ["KotaTua", "Kraton", "Braga"]
                 case .eclecticExplorer, .newExplorer:
-                                            return ["LeMarais", "Shibuya", "Canggu"]
+                                            return ["LeMarais", "Shibuya", "MidtownManhattan"]
                 }
             }()
             let suggestions: [(city: CityEntry, district: DistrictEntry)] = suggestedIds.compactMap { did in

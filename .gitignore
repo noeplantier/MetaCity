@@ -1,8 +1,8 @@
 # Xcode
 build/
 DerivedData/
-*.xcodeproj/*
-!*.xcodeproj/project.pbxproj
+**/*.xcodeproj/*
+!**/*.xcodeproj/project.pbxproj
 *.xcuserstate
 xcuserdata/
 .swiftpm/

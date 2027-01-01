@@ -82,7 +82,7 @@ final class ContentIntegrityTests: XCTestCase {
     }
 
     func test_activityFilesDecode() {
-        assertAllDecode(CityActivities.self, prefix: "activities_", atLeast: 15)
+        assertAllDecode(CityActivities.self, prefix: "activities_", atLeast: 12)
     }
 
     func test_placeFilesDecode() {

@@ -240,7 +240,7 @@ body.story {
 @media (hover: hover) and (pointer: fine) { #story-tools kbd { display: block; } }
 #story-tools [aria-pressed="true"] { background: var(--sand); color: #0d2f3d; } #story-tools [aria-pressed="true"] kbd { color: inherit; }
 #story-mood[data-mood="golden"] svg { color: #ffc46b; } #story-mood[data-mood="evening"] svg { color: #b9b2ff; }
-#story-panel footer { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 7px; }
+#story-panel footer { display: grid; gap: 7px; margin-top: 7px; }
 #story-panel footer button { min-height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 650; color: var(--dim); background: none; border: 1px solid var(--hair); }
 #story-panel footer svg { width: 17px; height: 17px; }
 #story-reset.sure { background: var(--coral); border-color: var(--coral); color: #2b1108; }

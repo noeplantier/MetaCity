@@ -3,7 +3,7 @@
 
     python3 tools/story_streets.py canggu
 
-Reads the street names and classes that the district's own data keeps (MetaCity/Resources/Districts/<Town>.json, from
+Reads the street names and classes that the district's own data keeps (tools/story_grounds/<Town>.json, from
 OpenStreetMap) and what the town's city.json says of them (`streets.plan`: which names have which rank), and writes
 web/island/data/cities/<town>/streets.json: the lines of each rank, rounded to the metre. Nothing is fetched, nothing is made up:
 a street without a rank keeps the class it has on the map.
@@ -42,7 +42,7 @@ def simplified(points, within):
 def main(town):
     folder = ROOT / 'web' / 'island' / 'data' / 'cities' / town.lower()
     city = json.loads((folder / 'city.json').read_text())
-    district = json.loads((ROOT / 'MetaCity' / 'Resources' / 'Districts' / f"{city['id']}.json").read_text())
+    district = json.loads((ROOT / 'tools' / 'story_grounds' / f"{city['id']}.json").read_text())
     area, plan = city['area'], city['streets']['plan']
     ranked = {name: rank for rank, spec in plan.items() for name in spec.get('names', [])}
     lines = [(r, [(p['x'], p['z']) for p in r['points']]) for r in district['roads']]

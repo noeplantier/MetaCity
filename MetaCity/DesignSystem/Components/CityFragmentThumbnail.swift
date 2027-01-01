@@ -61,11 +61,6 @@ struct CityFragmentThumbnail: View {
                 Color(red: 0.18, green: 0.10, blue: 0.04),
                 Color(red: 0.72, green: 0.40, blue: 0.10)
             ]
-        case "denpasar":
-            return [
-                Color(red: 0.05, green: 0.22, blue: 0.12),
-                Color(red: 0.22, green: 0.58, blue: 0.28)
-            ]
         case "london":
             return [
                 Color(red: 0.12, green: 0.14, blue: 0.20),
@@ -99,7 +94,6 @@ struct CityFragmentThumbnail: View {
         case "busan": return "PUS"
         case "vancouver": return "YVR"
         case "jakarta": return "CGK"
-        case "denpasar": return "DPS"
         case "london": return "LHR"
         case "madrid": return "MAD"
         case "rome": return "FCO"
