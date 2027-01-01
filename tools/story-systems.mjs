@@ -35,8 +35,15 @@ async function states(t, { R, J, press, say }) {
   say('there is shade not far', !!spot && await t.until('__story.states.shaded', 4000), JSON.stringify(spot)); const before = await J('__story.states.s.sun'); await R(`(() => { const e = __story.bazaar.eco; e.put('air', 3); __story.bazaar.taste('air'); })()`); await t.sleep(500); say('shade and water bring one round', await J('__story.states.s.sun') < before - 20);
 
   const scene = async (kind, sky) => { await R(`(() => { const s = __story, m = s.city.moments; s.close(); m.reset(); s.mood = '${sky}'; s.paintSky(); s.s.x = -102; s.s.z = 532; s.heading = s.cam.yaw = 0.8; s.states.s.sun = 0; s.w.redraw(); m.wait = 1e9; })()`);
-    for (let i = 0; i < 3 && !await J(`__story.city.moments.now?.mode === 'on'`); i++) { await R('__story.city.moments.reset()'); await t.until(`(__story.city.moments.wait = 1e9, !!__story.city.moments.now || __story.city.moments.start('${kind}'))`, 8000); await t.until(`__story.city.moments.now?.mode === 'on'`, 30000); }       // the street may be too full at first: the game tries again too
-    await R(`(() => { const s = __story, a = s.city.moments.parts[0].at; for (let r = 1.3; r < 2.4; r += 0.3) for (let k = 0; k < 24; k++) { const q = a.heading + k * 0.262, x = a.x + Math.sin(q) * r, z = a.z - Math.cos(q) * r; if (s.open(x, z)) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = Math.atan2(a.x - x, -(a.z - z)); s.w.redraw(); return; } } })()`); await t.sleep(500); await t.until('/Help them|Give them a hand/.test(document.getElementById("story-act").textContent)', 15000); return R('document.getElementById("story-act").textContent'); };      // somebody walking by may be nearer for a moment
+    const act = () => R('document.getElementById("story-act").textContent');
+    for (let i = 0; i < 4; i++) {        // both of them have to be there before one steps up: a slow computer takes a while to walk them in, and by then a friend may have called for help
+      await R('(() => { const s = __story; s.city.moments.reset(); s.rescue.reset(); s.s.x = -102; s.s.z = 532; s.heading = s.cam.yaw = 0.8; s.w.redraw(); })()');
+      await t.until(`(__story.city.moments.wait = 1e9, !!__story.city.moments.now || __story.city.moments.start('${kind}'))`, 8000);
+      if (!await t.until(`(n => !n || n.mode === 'on')(__story.city.moments.now)`, 90000) || !await J('!!__story.city.moments.now')) continue;
+      await R(`(() => { const s = __story, a = s.city.moments.parts[0].at; for (let r = 1.3; r < 2.4; r += 0.3) for (let k = 0; k < 24; k++) { const q = a.heading + k * 0.262, x = a.x + Math.sin(q) * r, z = a.z - Math.cos(q) * r; if (s.open(x, z)) { s.s.x = x; s.s.z = z; s.heading = s.cam.yaw = Math.atan2(a.x - x, -(a.z - z)); s.w.redraw(); return; } } })()`);
+      if (await t.until('/Help them|Give them a hand/.test(document.getElementById("story-act").textContent)', 4000)) break;
+    }
+    return act(); };
   let label = await scene('struck', 'day'); say('somebody has had too much sun, and one can help', /Help them/.test(label) && await J(`__story.city.moments.parts[0].more.feel?.faint > 0`), label);
   await press('KeyE'); say('with water', await pick('/drink, slowly/') && await J(`__story.city.moments.now?.out === 'helped' && __story.bazaar.eco.hold('air') === 1`)); await R('__story.close()');
   label = await scene('wired', 'evening'); say('somebody has taken something, and a friend is worried', /Give them a hand/.test(label) && await J(`__story.city.moments.parts[0].more.feel?.high > 0 && !__story.city.moments.parts[0].who.tone.glasses`), label);
