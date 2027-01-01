@@ -200,7 +200,7 @@
 "js/handover.js": "0ecf12a72262",
 "js/hands.js": "80d6e74c0e64",
 "js/handset-art.js": "43a8ef317739",
-"js/handset.js": "40779ec7c999",
+"js/handset.js": "002bc9504f7d",
 "js/haptics.js": "7f60b933fe50",
 "js/haunts.js": "45695910bd62",
 "js/headwear.js": "0ba5506b8249",
@@ -326,7 +326,7 @@
 "js/wild.js": "97b6f0af9f1b",
 "js/worker.js": "a43e82eb25e8",
 "manifest.webmanifest": "731d2b1c378a",
-"phone.css": "58eda0767305"
+"phone.css": "a1ae02771624"
 },
 "asked": {
 "assets/models/cap.glb": "524e0e69fee7",

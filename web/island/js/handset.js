@@ -299,6 +299,7 @@ export class Handset {
   /// How the one played holds themself while the phone is out (story.js, actors).
   stance() {
     const st = this.story; if (this.app === 'camera' && this.selfie) { const a = st.heading + 0.16; return { state: 'idle', clip: 'idle', hold: null, smile: 0.5, gaze: { x: st.s.x + Math.sin(a) * 0.98, z: st.s.z - Math.cos(a) * 0.98, eye: st.w.ground(st.s.x, st.s.z) + 1.66 } }; }
+    if (this.app === 'camera') return { state: 'idle', clip: 'idle', hold: null };      // one looks through it: neither it nor the hand under it is in the picture
     return { state: this.contacts.call?.state === 'talks' || this.contacts.call?.ours ? 'call' : 'phone', clip: 'idle', hold: 'hold_phone' };
   }
   on_camera() {
