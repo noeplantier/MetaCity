@@ -489,6 +489,13 @@ export class Atlas {
     return [...small.filter(s => !big.some(b => Math.hypot(s.x - b.x, s.y - b.y) < 18)), ...big.reverse()];
   }
 
+  /// Where the buttons lie over the map, in its own pixels: measured again when it changes size.
+  controls() {
+    const c = $('atlas-canvas'), key = c.clientWidth + '/' + c.clientHeight; if (this.over?.key === key) return this.over.list;
+    const o = c.getBoundingClientRect(), list = ['atlas-zoom'].map(id => $(id)?.getBoundingClientRect()).filter(r => r?.width).map(r => [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]);
+    this.over = { key, list }; return list;
+  }
+
   drawMarks(ctx, w, h) {
     const st = this.story, way = st.city?.way(), v = this.view, taken = [], words = [], seen = s => s.x > -30 && s.y > -30 && s.x < w + 30 && s.y < h + 30;
     this.spots = this.layout();
@@ -506,8 +513,10 @@ export class Atlas {
       const wide = ctx.measureText(m.title).width / 2 + (strong ? 9 : 3), box = [s.x - wide, s.y + 15, s.x + wide, s.y + (strong ? 35 : 30)];
       const over = t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1];
       if (strong && over([px - 13, py - 13, px + 13, py + 13])) { box[1] = s.y - 38; box[3] = s.y - 18; }      // never under the player
+      for (const c of strong ? this.controls() : []) if (over(c)) { const by = c[0] > w / 2 ? c[0] - 8 - box[2] : 0; box[0] += by; box[2] += by; }      // nor under a button
+      if (strong && box[0] < 8) { box[2] += 8 - box[0]; box[0] = 8; }
       if (!strong && taken.some(over)) continue;
-      taken.push(box); words.push([m, s.x, box, strong]);
+      taken.push(box); words.push([m, (box[0] + box[2]) / 2, box, strong]);
     }
     if (v.scale > AFAR[0] || !this.isle) this.chart.write(ctx, (x, z) => this.toScreen(x, z), v.scale, w, h, taken);
     if (v.scale < 1.4) this.isle?.write(ctx, u => this.toScreen(...st.w.frame.to(u)), v.scale, w, h, taken);
