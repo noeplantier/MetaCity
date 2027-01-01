@@ -16,17 +16,18 @@ const store = {
 };
 const plain = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const number = n => n.toLocaleString('fr-FR');
-const CACHE = 'metacity-web-61';                      // the same name as in sw.js
+const CACHE = 'metacity-web-62';                      // the same name as in sw.js
 const canCache = 'caches' in window && window.isSecureContext;
 const districtFiles = ({ id }) => [`data/${id}.bin`, `data/${id}.json`];
 const PARAMS = new URLSearchParams(location.search);
 const DEBUG = PARAMS.get('debug') === '1';
 const GOLDEN_PARAM = PARAMS.get('golden') === '1';
 const EMBED = PARAMS.get('embed') === '1';
-// the Island Story lives in a folder of its own: an old link to it goes there, and this page does not start
-const LEAVING = PARAMS.get('story') === '1' && !EMBED;
-if (LEAVING) location.replace('island/' + (PARAMS.get('town') ? '?town=' + encodeURIComponent(PARAMS.get('town')) : ''));
-const STORY_TOWNS = ['Canggu', 'Seminyak', 'Kuta', 'Uluwatu', 'Sanur'];     // the districts one may play the Island Story in (island/)
+// Bali is a game of its own, MetaCity: Island Story (island/). An address that asked for it here, a district of Bali's or ?story=1, goes
+// there, and this page does not start.
+const BALI = PARAMS.get('story') === '1' ? [PARAMS.get('town')] : /^#?denpasar(?:\/(\w+))?$/.exec(location.hash)?.slice(1);
+const LEAVING = !!BALI && !EMBED;
+if (LEAVING) location.replace('island/' + (BALI[0] ? '?town=' + encodeURIComponent(BALI[0]) : ''));
 
 const SHARP = 2;                // beyond two pixels per CSS pixel the gain is hard to see on a phone
 
@@ -246,7 +247,6 @@ async function open(city, district) {
     history.replaceState(null, '', '#' + city.id + '/' + district.id);
     $('city-name').textContent = city.name;
     $('district-name').textContent = district.name;
-    offerStory(city, district);
     showPartner(district.id);
     updateMeta(city, district);
     track('preview_open', { city: city.id, district: district.id, embed: EMBED, referrer: document.referrer });
@@ -554,15 +554,6 @@ function arrive() {
   const goal = overviewGoal();
   Object.assign(orbit, goal, { dist: goal.dist * 2.1, elevation: 1.05, azimuth: goal.azimuth - 0.7 });
   flyTo(goal, 2.6);
-}
-
-/// The button that opens the Island Story, shown only on a Bali district that has one (not inside the iOS app, which has its own).
-function offerStory(city, district) {
-  const town = city.id === 'denpasar' && !EMBED && STORY_TOWNS.includes(district.id) ? district.id : null;
-  $('story-go').hidden = !town;
-  if (!town) return;
-  $('story-go').href = 'island/?town=' + town;
-  $('story-go').querySelector('span').textContent = 'Jouer à ' + town;
 }
 
 function setMode(next, silent) {

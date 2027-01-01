@@ -12,6 +12,7 @@ import { totals, LABELS } from './wallet.js';
 import { lasting } from './streets.js';
 import { esc } from './drawer.js';
 import { giftsOf } from './talents.js';
+import { hands } from './shell.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 /// The pictures one has taken, and the faces of those one has met, kept beside the save: small ones, and not too many.
@@ -298,6 +299,7 @@ export class Handset {
   /// How the one played holds themself while the phone is out (story.js, actors).
   stance() {
     const st = this.story; if (this.app === 'camera' && this.selfie) { const a = st.heading + 0.16; return { state: 'idle', clip: 'idle', hold: null, smile: 0.5, gaze: { x: st.s.x + Math.sin(a) * 0.98, z: st.s.z - Math.cos(a) * 0.98, eye: st.w.ground(st.s.x, st.s.z) + 1.66 } }; }
+    if (this.app === 'camera') return { state: 'idle', clip: 'idle', hold: null };      // one looks through it: neither it nor the hand under it is in the picture
     return { state: this.contacts.call?.state === 'talks' || this.contacts.call?.ours ? 'call' : 'phone', clip: 'idle', hold: 'hold_phone' };
   }
   on_camera() {
@@ -314,7 +316,7 @@ export class Handset {
     const p = this.roll.find(x => x.id === this.arg); if (!p) return this.on_photos();
     return { dark: true, nav: this.head('', { mid: `<b>${esc(p.town)}<small>${esc(cap(p.hour))}</small></b>` }), body: `<div class="ph-full">${this.picture(p.id)}</div>`, tray: `<div class="ph-four">${act('who', 'pic', `${sign('send')}<small>Send</small>`)}${act('save', '', `${sign('share')}<small>Save</small>`)}${act('bin', '', `${sign('bin')}<small>Delete</small>`)}</div>` };
   }
-  export() { const p = this.roll.find(x => x.id === this.arg); if (!p) return; const a = document.createElement('a'); a.href = p.src; a.download = `island-story-${p.town.toLowerCase().replace(/[^a-z]+/g, '-')}.jpg`; a.click(); this.story.toast('Photo saved', 1800); }
+  export() { const p = this.roll.find(x => x.id === this.arg); if (!p || hands(p.src)) return; const a = document.createElement('a'); a.href = p.src; a.download = `island-story-${p.town.toLowerCase().replace(/[^a-z]+/g, '-')}.jpg`; a.click(); this.story.toast('Photo saved', 1800); }
   /// The face of somebody who has just given their number, cut out of what is on the screen.
   remember(key, at) {
     const st = this.story; if (!at || this.faces[key]) return;
