@@ -1,8 +1,10 @@
 // Island Story: the panel where one picks who to play and what they wear. The game stays behind it; the camera turns
-// to face the one played, so every choice is seen on them at once. Each of the five has their own clothes, the temple's
+// to face the one played, so every choice is seen on them at once. Each of the five is the best at something (talents.js),
+// and the panel says at what before one plays them. Each has their own clothes, the temple's
 // sarong is lent, the rest is bought at the kiosk (stores.js) and kept. Kept between visits and towns.
 import { HEROES, STYLES, CAST_KEY, CLOSET_KEY, OUTFIT_PRICE, PIECES, chosen, closet, mayWear, outfit } from './cast.js';
 import { rp } from './economy.js';
+import { TRAITS, giftsOf } from './talents.js';
 
 const $ = id => document.getElementById(id);
 
@@ -37,7 +39,8 @@ export class Wardrobe {
     $('cast-heroes').replaceChildren(...HEROES.map(h => {
       const b = document.createElement('button');
       b.className = 'cast-hero'; b.dataset.who = h.id; b.setAttribute('role', 'radio');
-      b.innerHTML = `${face(h)}<b>${h.name}</b><small>${h.from}</small>`;
+      b.style.setProperty('--tint', giftsOf(h.id).tint);
+      b.innerHTML = `${face(h)}<b>${h.name}</b><small>${giftsOf(h.id).title}</small>`; b.title = h.from;
       b.addEventListener('click', () => h.id !== this.choice.who && this.pick({ who: h.id, style: h.style }));
       return b;
     }));
@@ -93,9 +96,20 @@ export class Wardrobe {
     for (const b of document.querySelectorAll('.cast-style[data-piece]')) b.setAttribute('aria-pressed', String(Object.values(this.choice).includes(b.dataset.piece)));
     const h = HEROES.find(x => x.id === this.choice.who), s = STYLES.find(x => x.id === this.choice.style);
     const name = $('cast-now');
-    if (name) name.textContent = `${h.name} · ${s.name}`;
+    if (name) name.textContent = `${h.name} · ${h.from}`;
+    this.talent(h);
     const note = $('cast-note');
-    if (note) note.textContent = s.note;
+    if (note) note.textContent = `${s.name}. ${s.note}`;
+  }
+
+  /// What the one picked is best at: what they can do all day, out of five in each thing, and the move that is theirs alone.
+  talent(h) {
+    const el = $('cast-talent'), t = giftsOf(h.id), q = s => el.querySelector(s); if (!el) return;
+    $('story-cast').style.setProperty('--tint', t.tint);
+    q('path').setAttribute('d', t.icon); q('h4').textContent = t.title; q('header p').textContent = t.line;
+    q('dl').innerHTML = TRAITS.map((name, i) => `<div><dt>${name}</dt><dd aria-label="${t.traits[i]} out of 5">${Array.from({ length: 5 }, (_, k) => `<i${k < t.traits[i] ? ' class="on"' : ''}></i>`).join('')}</dd></div>`).join('');
+    q('ul').innerHTML = t.gifts.map(g => `<li>${g}</li>`).join('');
+    q('.move b').textContent = t.move.name; q('.move span').textContent = t.move.hint;
   }
 
   show(on) {

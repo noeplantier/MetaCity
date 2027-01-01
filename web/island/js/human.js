@@ -131,7 +131,7 @@ export function dressHuman(h, d, { FLAT }) {
   const fingers = jointed(P, ns, bone, index), own = i => (weight[i] ? other[i] : i < ns && fingers ? fingers.slot[i] : 0);      // hands that close (fingers.js): a point tied to one bone says there which finger it is of
   const meta = { ...h.meta, hand: fingers?.joints || null, ...mold(P, n, isHead, h.meta, measuresOf(d.look || {}), h.kin), ear: earOf(P, ns, isHead) };      // someone's own face
   // lashes grow from the lid: short on a man, longer on a woman (as they come they are long enough to look painted on)
-  const roots = lidOf(h); for (let i = ns, long = d.look?.body === 'woman' ? 0.62 : 0.34; i < n; i++) for (let k = 0, r = roots[i - ns]; k < 3; k++) P[i * 3 + k] = P[r * 3 + k] + (P[i * 3 + k] - P[r * 3 + k]) * long;
+  const roots = lidOf(h); for (let i = ns, long = (d.look?.body === 'woman' ? 0.62 : 0.34) * (d.lash || 1); i < n; i++) for (let k = 0, r = roots[i - ns]; k < 3; k++) P[i * 3 + k] = P[r * 3 + k] + (P[i * 3 + k] - P[r * 3 + k]) * long;
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.
@@ -199,7 +199,7 @@ export function dressHuman(h, d, { FLAT }) {
       if (!wear.top.fitted) for (let k = start; k >= 0; k--) for (let a = 0; a < A; a++) wide[k * A + a] = Math.max(wide[k * A + a], wide[(k + 1) * A + a] * 0.9965);      // straight down from there: cloth does not follow a waist
       for (const i of list) {
         const [d, a, k] = spot(i), k0 = Math.min(H - 2, Math.floor(k)), a0 = Math.floor(a) % A, fk = k - k0, fa = a - Math.floor(a), W = (q, b) => wide[q * A + b % A];
-        const to = (W(k0, a0) * (1 - fa) + W(k0, a0 + 1) * fa) * (1 - fk) + (W(k0 + 1, a0) * (1 - fa) + W(k0 + 1, a0 + 1) * fa) * fk, f = Math.max(1, 1 + (to / Math.max(d, 1e-4) - 1) * (wear.top.fitted ? 0.5 + 0.45 * ease(0.03, -0.05, S[i * 3 + 2] - cz) : 0.85) * ease(y0 + H * 0.0125, 1.12, S[i * 3 + 1]));
+        const to = (W(k0, a0) * (1 - fa) + W(k0, a0 + 1) * fa) * (1 - fk) + (W(k0 + 1, a0) * (1 - fa) + W(k0 + 1, a0 + 1) * fa) * fk, f = Math.max(1, 1 + (to / Math.max(d, 1e-4) - 1) * (wear.top.fitted ? (wear.top.armless ? 0.2 : 0.5) + 0.45 * ease(0.03, -0.05, S[i * 3 + 2] - cz) : 0.85) * ease(y0 + H * 0.0125, 1.12, S[i * 3 + 1]));
         const kept = tucked ? 1 - ease(1.085, 1.02, S[i * 3 + 1]) * 0.94 : 1, g = 1 + (f - 1) * kept;       // tucked into a sash, it comes in and spills a little over it
         S[i * 3] = cx + (S[i * 3] - cx) * g; S[i * 3 + 2] = cz + (S[i * 3 + 2] - cz) * g;
       }
@@ -217,12 +217,12 @@ export function dressHuman(h, d, { FLAT }) {
       }, list = [];
       for (let i = 0; i < ns; i++) if (has(i) && LEGS.has(bone[i]) && P[i * 3 + 1] < 0.93) { list.push(i); const o = spot(i), R = r[o.side < 0 ? 1 : 0], at = Math.round(o.y) * A + Math.round(o.a) % A; if (P[i * 3 + 1] < 0.86) R[at] = Math.max(R[at], o.d); }
       for (const R of r) {                          // straight down from the thigh: each height as wide as the one above, or nearly
-        for (let k = B - 2; k >= 0; k--) for (let a = 0; a < A; a++) R[k * A + a] = Math.max(R[k * A + a], R[(k + 1) * A + a] * (short ? 0.998 : wear.pants.denim ? 0.97 : 0.986));
+        for (let k = B - 2; k >= 0; k--) for (let a = 0; a < A; a++) R[k * A + a] = Math.max(R[k * A + a], R[(k + 1) * A + a] * (wear.pants.close ? 0.975 : short ? 0.998 : wear.pants.denim ? 0.97 : 0.986));
         for (let pass = 0; pass < 18; pass++) { const was = R.slice(); for (let k = 1; k < B - 1; k++) for (let a = 0; a < A; a++) { const q = [was[k * A + (a + 1) % A], was[k * A + (a + A - 1) % A], was[(k + 1) * A + a] || was[k * A + a], was[(k - 1) * A + a]]; R[k * A + a] = (was[k * A + a] * 2 + q[0] + q[1] + q[2] + q[3]) / 6; } }
       }
       for (const i of list) {
         const o = spot(i), R = r[o.side < 0 ? 1 : 0], a0 = Math.floor(o.a) % A, fa = o.a - Math.floor(o.a), W = k => R[k * A + a0] * (1 - fa) + R[k * A + (a0 + 1) % A] * fa;
-        const to = W(o.k) * (1 - o.f) + W(o.k + 1) * o.f, f = Math.max(0.96, 1 + ((to + 0.007) / Math.max(o.d, 1e-4) - 1) * ease(0.9, 0.8, P[i * 3 + 1]));
+        const to = W(o.k) * (1 - o.f) + W(o.k + 1) * o.f, f = Math.max(0.96, 1 + ((to + (wear.pants.close ? 0.003 : 0.007)) / Math.max(o.d, 1e-4) - 1) * ease(0.9, 0.8, P[i * 3 + 1]));
         const inner = Math.max(0, -o.x / Math.max(o.d, 1e-4)), meet = 1 - ease(0.58, 0.74, P[i * 3 + 1]) * ease(0.9, 0.84, P[i * 3 + 1]) * inner * inner;      // the two legs touch under the seat: no daylight there
         S[i * 3] = o.side * Math.max(0.003, (o.cx + o.x * f) * meet); S[i * 3 + 2] = o.cz + o.z * f;
       }

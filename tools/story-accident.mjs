@@ -5,10 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { session } from './story-lib.mjs';
 
 const READY = '!!window.__story?.stage?.ready && __story.settled && !!__story.w.traffic?.sense';
-/// Beside a vehicle of the traffic that comes at speed, then one step into its way: what happened, or null. `gap`: metres before it.
+/// Beside a vehicle of the traffic that comes at speed with nobody else on that piece of road, then one step into its way: what
+/// happened, or null. `gap`: metres before it.
 const STEP_OUT = (gap, most) => `(async () => {
   const st = __story, T = st.w.traffic, frame = () => new Promise(r => requestAnimationFrame(r)), c = st.town.start; let i = null;
-  for (let k = 0; k < 400 && !i; k++) { await frame(); i = T.items.filter(o => o.cruise && o.kind < 7 && o.box && o.speed > 4 && !o.gone && o.path.kind > 2 && Math.hypot(o.px - c.x, o.pz - c.z) < 380).sort((a, b) => Math.hypot(a.px - c.x, a.pz - c.z) - Math.hypot(b.px - c.x, b.pz - c.z)).find(o => [6, 12, 18].every(d => st.open(o.px + o.hx * d, o.pz + o.hz * d))) || null; if (!i) { const far = T.items.filter(o => o.cruise && o.kind < 7 && o.speed > 4 && o.px !== undefined).sort((a, b) => Math.hypot(a.px - st.s.x, a.pz - st.s.z) - Math.hypot(b.px - st.s.x, b.pz - st.s.z))[k % 9]; if (far && k % 40 === 39) Object.assign(st.s, { x: far.px + far.hx * 40 - far.hz * 6, z: far.pz + far.hz * 40 + far.hx * 6 }); } }
+  for (let k = 0; k < 400 && !i; k++) { await frame(); i = T.items.filter(o => o.cruise && o.kind < 7 && o.box && o.speed > 4 && !o.gone && o.path.kind > 2 && Math.hypot(o.px - c.x, o.pz - c.z) < 380).sort((a, b) => Math.hypot(a.px - c.x, a.pz - c.z) - Math.hypot(b.px - c.x, b.pz - c.z)).find(o => [6, 12, 18].every(d => st.open(o.px + o.hx * d, o.pz + o.hz * d)) && !T.items.some(n => n !== o && n.px !== undefined && [10, 18].some(d => Math.hypot(n.px - o.px - o.hx * d, n.pz - o.pz - o.hz * d) < 9))) || null; if (!i) { const far = T.items.filter(o => o.cruise && o.kind < 7 && o.speed > 4 && o.px !== undefined).sort((a, b) => Math.hypot(a.px - st.s.x, a.pz - st.s.z) - Math.hypot(b.px - st.s.x, b.pz - st.s.z))[k % 9]; if (far && k % 40 === 39) Object.assign(st.s, { x: far.px + far.hx * 40 - far.hz * 6, z: far.pz + far.hz * 40 + far.hx * 6 }); } }
   if (!i) return null;
   const at = (d, a) => { st.s.x = i.px + i.hx * (i.half[0] + d) - i.hz * a; st.s.z = i.pz + i.hz * (i.half[0] + d) + i.hx * a; };
   for (let k = 0; k < 240; k++) { at(14, -5); st.accident.safe = st.now + 100; await frame(); if (i.speed > 4.5 && k > 20) break; }

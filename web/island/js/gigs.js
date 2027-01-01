@@ -107,7 +107,8 @@ export class Gigs {
 
   meet() {
     const c = this.client; if (this.site) { this.shut(); this.story.toast(`One client at a time: ${c.name} is waiting for theirs.`, 2800); return KEEP; }
-    this.tell(c.name, 'On their laptop', `I’m ${c.name}. ${c.me} ${c.wants} What could you make me?`, [...SCOPES.map(s => [s.say, () => this.price(s)]), ['Nothing right now, sorry', () => null]]); return KEEP;
+    const good = this.story.talents?.of('fee') ?? 1;
+    this.tell(c.name, 'On their laptop', `I’m ${c.name}. ${c.me} ${c.wants} What could you make me?`, [...SCOPES.map(s => [s.say, () => this.price(good > 1 ? { ...s, list: round(s.list * good) } : s)]), ['Nothing right now, sorry', () => null]]); return KEEP;
   }
   price(scope, trust = 0, shown = false, text = '') {
     const c = this.client, low = round(scope.list * 0.75), high = round(scope.list * 1.25), done = this.s.site;

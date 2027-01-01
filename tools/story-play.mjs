@@ -15,9 +15,10 @@ import { towns } from './story-towns.mjs';
 import { sanur } from './story-sanur.mjs';
 import { biaung } from './story-biaung.mjs';
 import { systems } from './story-systems.mjs';
+import { talents } from './story-talents.mjs';
 const root = path.resolve(process.argv[2] || 'web/island');   // the web/ folder to play: run from the worktree
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'story-play-'));   // captures go there, never into the repository
-const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the eleven other suites one by one
+const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the twelve other suites one by one
 process.chdir(out);
 fs.mkdirSync('story-shots');
 console.log('captures in', out);
@@ -37,6 +38,7 @@ const bathing = alone ? idle : living.then(() => sanur(root, check)).catch(error
 const sipping = alone ? idle : bathing.then(() => biaung(root, check)).catch(error => check('the black beach was visited to the end', false, String(error)));
 const gathering = alone ? idle : sipping.then(() => together(root, check)).catch(error => check('the gestures were played to the end', false, String(error)));
 const minding = alone ? idle : gathering.then(() => systems(root, check)).catch(error => check('thieves, states and work were played to the end', false, String(error)));
+const shining = alone ? idle : minding.then(() => talents(root, check)).catch(error => check('what each of the five does best was played to the end', false, String(error)));
 const S = expr => t.run(`(() => { const s = __story; return JSON.stringify(${expr}); })()`).then(JSON.parse);
 const tp = (x, z, yaw = 0) => t.run(`(() => { const s = __story; s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`);
 const near = async id => { const n = await S(`s.npc('${id}') && { x: s.npc('${id}').x, z: s.npc('${id}').z }`); await tp(n.x, n.z + 2.6, 0); await t.sleep(500); };
@@ -51,7 +53,7 @@ try {
   await t.sleep(2500);
   check('the game opens in Canggu', up && await t.run('metacity.state.district') === 'Canggu', 'district ' + await t.run('metacity.state.district'));
   check('body has class story', await t.run('document.body.classList.contains("story")'));
-  check('nothing of the viewer is in the page', await t.run('!["bottom", "labels", "sheet", "about", "partner", "stick-right"].some(id => document.getElementById(id)) && !document.querySelector("header")'));
+  check('nothing of the viewer is in the page', await t.run('!["bottom", "labels", "sheet", "about", "partner", "stick-right"].some(id => document.getElementById(id)) && !document.querySelector("body > header")'));
   check('eight NPCs in the data', (await S('s.crowd.map(n => n.id)')).join() === 'wayan,ayu,made,ketut,putu,nengah,gede,luh');
 
   // ---- walls: run into every nearby building face and check the body never ends inside one
@@ -209,6 +211,6 @@ try {
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);
   check('no console output in story mode', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
   check('no page errors', t.errors.length === 0, t.errors.slice(0, 3).join(' | '));
-} finally { await t.close(); await Promise.all([driving, trading, drinking, doing, peopled, settling, living, touring, bathing, sipping, gathering, minding]); }      // its own browser first: with STORY_BROWSERS=1 the others wait for that place
+} finally { await t.close(); await Promise.all([driving, trading, drinking, doing, peopled, settling, living, touring, bathing, sipping, gathering, minding, shining]); }      // its own browser first: with STORY_BROWSERS=1 the others wait for that place
 fs.writeFileSync('story-play.json', JSON.stringify(results, null, 1));
 console.log(results.filter(r => !r[1]).length ? 'FAILED: ' + results.filter(r => !r[1]).map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');

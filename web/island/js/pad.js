@@ -1,8 +1,8 @@
 // Island Story: a gamepad, for whoever plays on a computer. The left stick walks and steers, the right one looks round, and
 // the buttons are the game's own keys, so that whatever a key does the pad does: A the main button, B back, Y held for the
-// wheel of actions and let go on a word, X stop, the shoulders the bag and the phone, the triggers run and go, Start the map.
+// wheel of actions and let go on a word, X stop, the shoulders the bag and the phone, the cross to the right one’s own move, the triggers run and go, Start the map.
 const DEAD = 0.18, LOOK = 2.6, REPEAT = 0.28;                 // how far a stick rests from its middle; radians a second; seconds between two steps through a list
-const KEYS = { 0: 'KeyE', 1: 'Escape', 2: 'KeyX', 4: 'KeyI', 5: 'KeyG', 8: 'KeyM', 9: 'KeyC', 10: 'KeyV', 11: 'KeyH' };     // the standard layout of a pad
+const KEYS = { 0: 'KeyE', 1: 'Escape', 2: 'KeyX', 4: 'KeyI', 5: 'KeyG', 8: 'KeyM', 9: 'KeyC', 10: 'KeyV', 11: 'KeyH', 15: 'KeyR' };     // the standard layout of a pad
 
 /// A stick without its rest: 0 in the middle, 1 at the edge, along the way it is pushed.
 export function pushed(x = 0, y = 0) { const l = Math.hypot(x, y); if (l < DEAD) return [0, 0]; const k = Math.min(1, (l - DEAD) / (0.96 - DEAD)) / l; return [x * k, y * k]; }

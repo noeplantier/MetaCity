@@ -54,7 +54,7 @@ export class Wellbeing {
     if (this.night) return this.sleeping();
     const seated = this.pause ? 1 : st.city.table.now || ride || st.play.now?.id === 'sit' ? 1 : gym.resting, lying = seated === 2;
     const fast = this.pause && this.pause.f >= 1 ? HASTE : 1, how = { speed: st.moving && !ride ? st.speed : 0, running: !ride && st.moving && st.speed > 3, effort: gym.effort || (st.moving && !ride ? labour(st.hill || 0, st.speed) : 0), rest: lying ? 2 : seated ? 1 : 0, sky: st.hour || st.sky, shade: this.shade, drunk: st.drunk.b };
-    live(s, f, dt * fast, how);
+    how.breath = st.talents?.of('breath') ?? 1; live(s, f, dt * fast, how);
     if (fast > 1) s.slept += dt * (fast - 1);
     if (this.pause) this.sitting(dt);
     // the breath follows what one does, and what one has done

@@ -76,7 +76,7 @@ export class Stores {
   get eco() { return this.story.bazaar.eco; }
   get wardrobe() { return this.story.wardrobe; }
   /// What `base` costs here today: a little less for someone the town likes.
-  ask(id, base) { return asked(base, { dear: this.list[id].dear, sky: 'day', gauge: this.story.s.gauges[1] }); }
+  ask(id, base) { return asked(base, { dear: this.list[id].dear * (this.story.talents?.of('price') ?? 1), sky: 'day', gauge: this.story.s.gauges[1] }); }
   keeper(id) { return this.city.person(this.list[id].keeper); }
   /// The keeper's name, whether they are about or not.
   who(id) { return named(this.story.town, this.list[id].keeper); }

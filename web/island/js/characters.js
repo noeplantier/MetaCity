@@ -12,7 +12,7 @@ import { EYE, buildBodyLater, lids } from './body.js';
 import { HANDS, tailored } from './tailor.js';
 import { TRAINING, train } from './training.js';
 import { PILLION, bars, halting, seated } from './riding.js';
-import { paintOf } from './features.js';
+import { faceOf, paintOf } from './features.js';
 import { humanSkin } from './skin.js';
 import { Heart, read } from './feelings.js';
 import { FINGERS_GLSL, packed } from './fingers.js';
@@ -926,24 +926,29 @@ export function painted(look, body) {
   return body;
 }
 
+/// What is worn wrapped round the hips, and how far down it comes (metres from the ground).
+const HEMS = { sarong: 0.125, skirt: 0.545 };
+
 /// What body.js is asked to sculpt for a neighbour: their build, skin and clothes.
 export function npcBody(look, mobile, fine = false) {
   const woman = look.body === 'woman', top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const wear = {}, knit = look.topKind === 'sweat';
   if (look.topKind !== 'bare') wear.top = {
-    from: look.bottomKind === 'sarong' ? 0.95 : knit ? 0.92 : 0.9, sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : knit ? 0.888 : 0.9, rib: knit, armless: look.topKind === 'singlet', open: look.topKind === 'tee' || knit ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print === true ? BATIK : CLOTH, colour: top,
+    from: look.crop || (look.bottomKind === 'skirt' ? 0.92 : look.bottomKind === 'sarong' ? 0.95 : knit ? 0.92 : 0.9), sleeve: look.topKind === 'tee' ? 1.25 : look.sleeve === 'short' ? 1.17 : knit ? 0.888 : 0.9, rib: knit, armless: look.topKind === 'singlet', open: look.topKind === 'tee' || knit ? (look.neck === 'open' ? 1.38 : 0) : look.topKind === 'kebaya' ? 1.35 : look.neck === 'open' ? 1.305 : 1.37, collar: look.topKind === 'shirt', fitted: look.topKind === 'kebaya' || look.topKind === 'singlet' && woman || !!look.fitted, mat: look.topKind === 'kebaya' ? LACE : look.print === true ? BATIK : CLOTH, colour: top,
     width: woman ? [0.15, 0.13, 0.13, 0.145, 0.15, 0.15, 0.135, 0.095, 0.058] : undefined,
   };
-  if (look.bottomKind === 'shorts') wear.pants = { y0: 0.62, y1: 1.03, mat: CLOTH, colour: bottom };
+  if (look.bottomKind === 'shorts') wear.pants = { y0: look.brief ? 0.715 : 0.62, y1: 1.03, mat: CLOTH, colour: bottom, close: !!look.brief };
   else if (look.bottomKind === 'trousers') wear.pants = { y0: 0.09, y1: 1.03, mat: CLOTH, colour: bottom, denim: !!look.denim };
-  if (look.bottomKind === 'sarong') {
-    wear.wraps = [{ y0: 0.125, y1: 1.005, rx: woman ? 0.14 : 0.146, rz: 0.106, more: 0, mat: look.pattern ?? CLOTH, colour: bottom }];
+  const hem = HEMS[look.bottomKind];
+  if (hem) {
+    const dress = look.bottomKind === 'skirt';         // cut close, and no sash: top and skirt are one
+    wear.wraps = [{ y0: hem, y1: dress ? 1.045 : 1.005, falls: dress ? 0.9 : undefined, rx: dress ? 0.118 : woman ? 0.14 : 0.146, rz: dress ? 0.088 : 0.106, more: 0, mat: look.pattern ?? CLOTH, colour: bottom }];
     if (look.saput) wear.wraps.push({ y0: 0.7, y1: 1.0, rx: 0.15, rz: 0.11, more: 0.006, mat: POLENG, colour: [1, 1, 1] });
-    wear.wraps.push({ y0: look.belt ? 0.99 : 0.975, y1: look.belt ? 1.018 : 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
+    if (!dress) wear.wraps.push({ y0: look.belt ? 0.99 : 0.975, y1: look.belt ? 1.018 : 1.035, rx: woman ? 0.14 : 0.146, rz: 0.104, more: 0.01, mat: CLOTH, colour: accent });
   }
   wear.shoes = !!look.shoes;
   const skin = humanSkin(rgb(look.skinHex || SKINS[look.skin] || SKINS.medium));
-  return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape, traits: look.traits, visitor: look.visitor, roots: look.roots }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear,
+  return { look: { body: look.body, slim: look.slim, who: look.who, shape: look.shape, traits: look.traits, visitor: look.visitor, roots: look.roots }, cell: fine ? (mobile ? 0.007 : 0.005) : mobile ? 0.011 : 0.008, coarse: fine ? 3 : 2, skinMat: SKIN, skin, wear, lash: faceOf(look.who, woman, look.traits).lash,
     ...(fine ? sculptedFace(skin, woman, look.beard, rgb(look.hairColor || '#1e1511')) : {}) };       // the one played is sculpted finer, face and all
 }
 
@@ -1014,7 +1019,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   const skin = humanSkin(rgb(look.skinHex || SKINS[look.skin] || SKINS.medium)), hair = rgb(look.hairColor), top = rgb(look.top), bottom = rgb(look.bottom), accent = rgb(look.accent);
   const bare = look.topKind === 'bare', long = look.topKind === 'shirt' || look.topKind === 'sweat' || look.topKind === 'kebaya';
   const body = bare ? skin : top, bodyMat = bare ? SKIN : look.topKind === 'kebaya' ? LACE : CLOTH;
-  const sarong = look.bottomKind === 'sarong', cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
+  const hem_ = HEMS[look.bottomKind], sarong = !!hem_, cloth = look.pattern ?? CLOTH, sw = (woman ? 0.158 : 0.186) * k;
   const ring = (y, rx, rz, bone, other, w, z = 0) => [0, y, z, rx * k, rz * k, bone, other, w];
   const lat = (a) => Math.max(3, Math.round((hero ? a : (detail ? a * 0.18 : a * 0.14)) * (detail ? 1 : 0.45)));
 
@@ -1066,6 +1071,7 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
   }
 
   // hair, in four cuts, then what is worn on the head
+  if (human) sculpted.meta.low = faceOf(look.who, look.body === 'woman', look.traits).low || 0;
   if (human) growHair(s, look, sculpted.head, sculpted.meta, !mobile, rimOf(look, sculpted.meta), neighbour ? (mobile ? 5 : 8) : undefined);
   else if (played) hairOn(s, look, !mobile);
   else if (one) s.ball([0, 1.616, -0.008], 0.087, 0.112, 0.104, 2, hair, HAIR, 14, 9, (x, y, z) => y > 1.652 || (z < 0.012 && y > 1.57) || (z < -0.05 && y > 1.53));    // over the one body's skull
@@ -1164,16 +1170,16 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
 
   // the sarong follows the thigh of each side, more and more towards the hem, so that a step stretches it
   if (sarong && human) {                           // round the hips and legs of this body, swinging with the thighs
-    const side = px => (px >= 0 ? 7 : 9), give = y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;
-    const g = sculpted.girth, ys = [0.125, 0.22, 0.32, 0.4, 0.47, 0.54, 0.62, 0.7, 0.78, 0.86, 0.93, 0.98, 1.015];
+    const side = px => (px >= 0 ? 7 : 9), give = look.bottomKind === 'skirt' ? y => px => Math.min(0.96, Math.max(0, (0.92 - y) / 0.2)) * Math.min(1, Math.abs(px) / 0.075) : y => px => Math.max(0, (0.93 - y) / 0.8) * Math.min(1, Math.abs(px) / 0.14) * 0.8;      // a short one is cut close: it goes with the thighs
+    const g = sculpted.girth, ys = [0.125, 0.22, 0.32, 0.4, 0.47, 0.54, 0.62, 0.7, 0.78, 0.86, 0.93, 0.98, 1.015].filter(y => y >= hem_), dress = look.bottomKind === 'skirt'; if (ys[0] - hem_ > 0.02) ys.unshift(hem_);
     const row = (y, more) => {                      // straight down from the hips, held in at the waist, over the shirt
       const [rx, rz, z] = g(y), hang = Math.max(0, 0.86 - y), [hx, hz, z0] = g(0.86), f = Math.min(1, hang / 0.12);
       return [0, y, z + (z0 * 0.7 - z) * f, (rx + (Math.max(hx * (0.94 - hang * 0.12), rx) - rx) * f) + 0.009 + more, (rz + (Math.max(hz * (0.98 - hang * 0.1), rz) - rz) * f) + 0.009 + more, 0, side, give(y)];
     };
     const n1 = mobile ? 26 : 40;
-    s.tube(ys.map(y => row(y, 0)), n1, bottom, cloth);
+    s.tube(ys.map(y => row(y, dress ? -0.0035 - 0.005 * Math.max(0, y - 0.93) / 0.085 : 0)), n1, bottom, cloth);      // a dress has no waist of its own: it goes up under the top
     if (look.saput) s.tube([0.66, 0.75, 0.85, 0.93, 1.0].map(y => row(y, 0.006)), n1, [1, 1, 1], POLENG);
-    if (!woman) {                                   // what is left of the cloth falls in front in pleats, to a point between the feet: the kancut
+    if (!woman && hem_ < 0.3) {                     // what is left of the cloth falls in front in pleats, to a point between the feet: the kancut
       const top_ = look.saput ? 0.7 : 0.965, hem = look.saput ? 0.655 : 0.965, n = mobile ? 9 : 13, wide = y => (0.036 + 0.012 * Math.sin((0.97 - y) * 2.6)) * Math.min(1, (y - 0.062) / 0.2) + 0.0006;
       const rows_ = [top_, 0.64, 0.56, 0.46, 0.36, 0.26, 0.18, 0.12, 0.085, 0.064].filter((y, i) => !i || y < top_).map(y => {
         const [, , z, , rz] = row(Math.max(y, 0.125), 0), w = wide(y), free = Math.max(0, Math.min(1, (hem - y) / 0.1)), off_ = 0.001 + 0.0125 * free, cx = 0.016 + 0.01 * (0.97 - y), k_ = give(Math.max(y, 0.125));
@@ -1182,8 +1188,8 @@ export function personShape(look, near = true, detail = near, mobile = false, sc
       });
       s.loft(rows_, bottom, cloth, 0);
     }
-    s.tube((look.belt ? [[0.986, 0.003], [0.988, 0.009], [1.0, 0.0105], [1.012, 0.009], [1.014, 0.001]] : [[0.966, 0.004], [0.97, 0.0095], [0.985, 0.0125], [0.997, 0.0105], [1.012, 0.0125], [1.026, 0.0095], [1.03, 0.001]]).map(([y, more]) => row(y, more)), n1, accent, CLOTH);
-    if (!look.belt) {
+    if (!dress) s.tube((look.belt ? [[0.986, 0.003], [0.988, 0.009], [1.0, 0.0105], [1.012, 0.009], [1.014, 0.001]] : [[0.966, 0.004], [0.97, 0.0095], [0.985, 0.0125], [0.997, 0.0105], [1.012, 0.0125], [1.026, 0.0095], [1.03, 0.001]]).map(([y, more]) => row(y, more)), n1, accent, CLOTH);
+    if (!look.belt && hem_ < 0.3) {
     // the sash is knotted on one side, its two ends hanging
     const [kx, kz, kc] = g(1.0), q = 0.42, at = (y, o) => { const [rx, rz, z] = row(y, 0).slice(3, 5).concat(row(y, 0)[2]); return [Math.sin(q) * (rx + o), z + Math.cos(q) * (rz + o)]; }, knot = at(1.0, 0.012);
     s.ball([knot[0], 0.999, knot[1]], 0.021, 0.017, 0.012, 0, accent, CLOTH, 12, 7);
@@ -1514,7 +1520,7 @@ vec4 dressed(mat4 m, vec3 pos) {
 }
 `;
 const CREW_VS = SKINNED + `
-uniform vec4 uPaint[10]; // the head of the one played (features.js, paintOf)
+uniform vec4 uPaint[11]; // the head of the one played (features.js, paintOf)
 uniform vec4 uCrown;    // where their hair springs from; w: -1 when it is gathered there
 out vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 out vec2 vUv;
@@ -1579,6 +1585,7 @@ void main() {
     pos.z += sin(aPos.y * 14.0 - uMove.y * 2.0 + aPos.x * 16.0) * 0.008 * hang * uMove.x;
   }
   mat4 m4 = cloth();
+  if (m == 16 && aPos.y < 1.5) { float rest = smoothstep(1.5, 1.4, aPos.y); m4 = m4 * (1.0 - rest) + uBones[1] * rest; }      // long hair turns with the head above, and lies on the back below
   vec4 world = dressed(m4, pos);
   vAlong = vec3(0.0); vLift = aData.w;
   if (m == 0 || (m >= 3 && m <= 5)) {                                   // how far the elbow or the knee under this cloth is bent, and the hip
@@ -1602,7 +1609,7 @@ void main() {
 const HEAD_GLSL = `
 float hairline(vec3 p) {                                              // metres inside the hair; hair.js has the same line
   float az = atan(abs(p.x), p.z - uPaint[5].z), t = (az - 0.52) / 0.2;
-  float line = 0.064 + 0.006 * exp(-t * t) - 0.074 * smoothstep(0.72, 1.22, az) - 0.066 * smoothstep(1.86, 2.5, az);
+  float line = 0.064 + 0.006 * exp(-t * t) - 0.074 * smoothstep(0.72, 1.22, az) - 0.066 * smoothstep(1.86, 2.5, az) - uPaint[10].w * (1.0 - smoothstep(0.7, 1.15, az));
   float h = p.y - uPaint[7].w - line;
   vec2 ear = (p.yz - uPaint[8].xy) / vec2(0.031, 0.019);
   return min(h, abs(p.x) > 0.055 ? (length(ear) - 1.0) * 0.02 : 1.0);
@@ -1687,13 +1694,25 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   // brows: short hairs, upright by the nose and lying down towards the temple
   float t = (q.x - uPaint[1].x) / uPaint[2].x;
   if (t > -0.12 && t < 1.12 && ahead > 0.0) {
-    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - 0.6 * pow((s - 0.64) / 0.64, 2.0) : 1.0 - 0.78 * pow((s - 0.64) / 0.36, 2.0);
+    float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - mix(0.8, 0.62, step(0.9, uPaint[9].y)) * pow((s - 0.64) / 0.64, 2.0) : 1.0 - mix(0.55, 0.36, step(0.9, uPaint[9].y)) * pow((s - 0.64) / 0.36, 2.0);      // a woman's ends higher than it starts
     float d = (q.y - uPaint[1].y - uPaint[1].z * (rise - 0.6)) / (uPaint[1].w * (0.62 + 0.38 * smoothstep(0.0, 0.3, s)) * (1.0 - 0.72 * smoothstep(0.5, 1.0, s)));
     float turn = mix(1.15, 0.12, smoothstep(0.0, 0.55, s)) - d * 0.25;
     vec2 lie = vec2(cos(turn), sin(turn)), r = vec2(dot(q, vec2(-lie.y, lie.x)) / 0.00062, dot(q, lie) / 0.0046);
     float body = smoothstep(1.25, 0.2, abs(d)) * smoothstep(-0.1, 0.16, t) * smoothstep(1.1, 0.82, t);
     float strand = mix(smoothstep(0.62, 0.3, noise(r) - body * 0.32 + 0.12), 0.6, smoothstep(0.0005, 0.0016, px));
     c = mix(c, hair * 0.5, clamp(body * (0.35 + 0.75 * strand), 0.0, 1.0) * uPaint[0].w * ahead);
+  }
+  // what a face is made up with: a line along the upper lid, drawn out past its corner, and a shade over it; a little colour high on the cheek
+  if (uPaint[10].x > 0.0 && ahead > 0.0) {
+    float R = uPaint[9].z / 0.0118; vec2 e = (q - vec2(ex, 0.0)) / R;
+    float edge = 0.0079 - 62.0 * (e.x - 0.001) * (e.x - 0.001) + 0.10 * e.x, off = e.y - edge, past = smoothstep(0.0115, 0.0185, e.x);
+    float wing = exp(-pow((e.y - 0.0016 - 0.42 * (e.x - 0.0125)) / 0.00085, 2.0)) * smoothstep(0.0118, 0.0135, e.x) * smoothstep(0.0198, 0.0165, e.x);
+    float line = exp(-pow((off - 0.0006) / (0.0007 + 0.0005 * smoothstep(-0.006, 0.011, e.x)), 2.0)) * smoothstep(-0.0125, -0.007, e.x) * smoothstep(0.0150, 0.0125, e.x);
+    c = mix(c, vec3(0.045, 0.03, 0.028), clamp(max(line, wing), 0.0, 1.0) * uPaint[10].x * ahead * smoothstep(0.0024, 0.0008, px));
+    float shade = smoothstep(-0.0004, 0.0012, off) * smoothstep(0.0098, 0.0015, off) * smoothstep(-0.015, -0.002, e.x) * smoothstep(0.022, 0.012, e.x);
+    c = mix(c, c * vec3(0.72, 0.55, 0.50), shade * uPaint[10].y * ahead * (1.0 - past * 0.4));
+    vec2 high = (q - vec2(0.050, -0.024 )) / vec2(0.019, 0.010); high = vec2(high.x + high.y * 0.5, high.y - high.x * 0.35);
+    c = mix(c, c * vec3(1.06, 0.82, 0.79), exp(-dot(high, high)) * uPaint[10].z * ahead);
   }
   // lips: a bow above, fuller below, creased across, soft at the edge
   float u = q.x / (0.0255 * uPaint[9].x), my = p.y - uPaint[4].x - uPaint[9].w * min(u * u, 1.2);
@@ -1711,8 +1730,8 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     vec2 g = vec2(p.x + p.z * 0.8, p.y) / 0.00115, id = floor(g);
     float dots = smoothstep(0.42, 0.2, length(fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0))));
     dots = mix(dots, 0.36, smoothstep(0.0004, 0.0013, px));
-    float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0);
-    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * mix(0.6, 0.3, dense), mix(dots, 1.25, dense) * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
+    float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), rough = smoothstep(0.4, 0.6, uPaint[2].y);
+    c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * mix(0.6, 0.3, max(dense, rough)), mix(dots, 1.25, dense) * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
   }
   return c;
 }
@@ -1840,7 +1859,7 @@ in vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 in vec2 vUv;
 in float vMat, vLift;
 uniform highp sampler2DArray uHeroTex;
-uniform vec4 uPaint[10], uCrown;
+uniform vec4 uPaint[11], uCrown;
 uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
 uniform float uBorn;      // 0 to 1: how far somebody whose body has just been made has come into view, point by point
 uniform vec4 uFace;
@@ -2028,7 +2047,7 @@ void main() {
   if (human && (m == 0 || m == 3 || m == 4 || m == 5)) {
     float h = (vUv.y < -0.5 ? folds(vLocal, vAlong) : drape(vLocal)) * smoothstep(1.505, 1.485, vLocal.y);      // fading out, not cut: a slope needs its neighbours' height
     N = bump(N, vWorld, h);
-    albedo *= 0.74 + 0.26 * smoothstep(-0.0004, 0.0034, h);              // less light at the foot of a fold
+    albedo *= 0.84 + 0.16 * smoothstep(-0.0004, 0.0034, h);              // less light at the foot of a fold
     if (uPaint[8].w > 1.5 && m == 0 && vLocal.z > 0.0 && abs(vLocal.y - 1.29) < 0.07) albedo = lager(albedo, vLocal.xy);
     else if (uPaint[8].w > 0.5 && uPaint[8].w < 1.5 && m == 0 && vLocal.z > 0.0 && vLocal.y > 0.9 && vLocal.y < 1.47) albedo = buttons(albedo, vLocal);
   } else if ((m == 0 || m == 3 || m == 4) && hero) {
@@ -2272,7 +2291,7 @@ const held = (id, dress, tone) => ({ ...lookOf(dress, tone), own: id === 'you' ?
 /// A body cut and sewn elsewhere (tailor.js); without the human meshes, the older sculpt of body.js takes its place.
 const sewn = (look, mobile, you, away) => (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, you)));
 /// The name of a body: whose it is, and all that would make it another one.
-const keyOf = (id, look, mobile) => id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots])].join();
+const keyOf = (id, look, mobile) => id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.crop, look.brief, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots])].join();
 const early = new Map();
 /// Orders the body of someone who is about to be met (welcome.js); the crew takes it when it wants one just like it.
 export function beforehand(id, dress, tone, mobile, away = 0) { const look = held(id, dress, tone), key = keyOf(dress, look, mobile); if (early.has(key)) return; early.set(key, sewn(look, mobile, id === 'you', away)); setTimeout(() => early.delete(key), 90000); }       // two or three megabytes each: not kept for somebody who never comes

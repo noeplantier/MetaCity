@@ -33,7 +33,7 @@ try {
     await t.run(`void __pose('${who}', ${bare})`); await t.sleep(250);
     await t.until('(() => { __story.w.redraw(); const p = __crew.list.find(p => p.person); return !!(p && p.body && p.near && p.body.crown && !__crew.sewing); })()', 20000); await t.sleep(1100);
     const png = path.join(box, `${who}${bare ? '-bare' : ''}.png`); await t.shot(png);
-    const wide = Math.round(SIDE * 3 * 0.47), x = Math.round((SIDE * 3 - wide) / 2), y = Math.round((SIDE * 3 - wide) / 2 - SIDE * 3 * 0.045);
+    const wide = Math.round(SIDE * 3 * 0.405), x = Math.round((SIDE * 3 - wide) / 2), y = Math.round((SIDE * 3 - wide) / 2 - SIDE * 3 * 0.04);
     execFileSync('cwebp', ['-quiet', '-q', '84', '-m', '6', '-crop', x, y, wide, wide, '-resize', KEEP, KEEP, png, '-o', path.join(out, path.basename(png, '.png') + '.webp')].map(String));
   }
   fs.rmSync(box, { recursive: true });
