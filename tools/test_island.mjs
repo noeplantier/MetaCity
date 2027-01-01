@@ -3352,6 +3352,14 @@ test('the islands across the water have open sand for a landing where the boats 
   const { land } = await theIsland(); for (const [id, h] of Object.entries(SAILING.harbours)) { const u = land.at(...h.at); if (h.town) { assert.ok(TOWNS[h.town].port.id === id); continue; } assert.ok(land.dry(u) || land.dry(land.shore(u)), id); const near = [0, 1, 2, 3, 4, 5, 6, 7].some(k => !land.dry([u[0] + Math.sin(k * Math.PI / 4) * 700, u[1] + Math.cos(k * Math.PI / 4) * 700])); assert.ok(near, `${id} is by the sea`); }
 });
 
+test('nothing grows where somebody of the story stands, in any of the towns', async () => {
+  const { build } = await theIsland(), { reserved } = await import('../web/island/js/disorder.js'), { getLookProfile } = await import('../web/island/js/look.js');
+  for (const id of ['Canggu', 'Seminyak', 'Kuta', 'Sanur', 'Uluwatu']) {
+    const town = TOWNS[id], geo = build(await buffered(groundOf(id) + '.bin'), 'denpasar', JSON.parse(read(groundOf(id) + '.json')).pois, getLookProfile('denpasar', id), { plan: town.plan, keep: reserved(town), fronts: [], area: town.area, land: town.land, levels: town.scene.levels, lawns: town.scene.lawns, clubs: [] }); assert.ok(geo.trees.length > 7 * 500, id);
+    for (const n of town.npcs) for (let i = 0; i < geo.trees.length; i += 7) assert.ok(Math.hypot(geo.trees[i] - n.x, geo.trees[i + 2] - n.z) >= 2, `${id}: a plant on ${n.id}`);
+  }
+});
+
 test('a town has the houses, the fields and the woods of today’s map, none across a street, none on a place of the story', async () => {
   const { land, parse } = await theIsland(), { reserved } = await import('../web/island/js/disorder.js'), inRing = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
   const middle = r => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length], size = r => Math.abs(r.reduce((s, p, i) => { const o = r[(i + r.length - 1) % r.length]; return s + o[0] * p[1] - p[0] * o[1]; }, 0) / 2), CELL = 40, cell = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL), found = {};
