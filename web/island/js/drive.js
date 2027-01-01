@@ -72,9 +72,12 @@ export function advance(m, dt, input, env) {
     m.t += STEP;
     m.stun = Math.max(0, m.stun - STEP);
     m.hit = 0;
-    (TYPES[m.type].boat ? sail : roll)(m, TYPES[m.type], m.b ? tipsy(m, input, STEP) : input, env);
+    (TYPES[m.type].boat ? sail : roll)(m, skilled(TYPES[m.type], env.gift), m.b ? tipsy(m, input, STEP) : input, env);
   }
 }
+
+/// The same vehicle under better hands (talents.js): { pull, top, grip, burn }, or nothing for everybody else.
+const skilled = (k, g) => (g ? { ...k, acc: k.acc * g.pull, top: k.top * g.top, hold: g.grip, burn: k.burn / g.burn } : k);
 
 /// Throttle after the tank and a knock have had their say. An empty tank leaves enough to push the vehicle along.
 function drive(m, k, go) {
@@ -86,7 +89,7 @@ function drive(m, k, go) {
 const dry = (m, k) => k.tank > 0 && m.fuel <= 0;
 
 function roll(m, k, input, env) {
-  const go = drive(m, k, clamp(input.go, -1, 1)), mu = env.grip(m.x, m.z) * (m.skid ? 0.5 : 1), hold = mu * G, over = 1 + EXTRA * (m.b || 0) / 100;       // m.b: how drunk the driver is (js/drunk.js)
+  const go = drive(m, k, clamp(input.go, -1, 1)), mu = env.grip(m.x, m.z) * (m.skid ? 0.5 : 1), hold = mu * G * (k.hold || 1), over = 1 + EXTRA * (m.b || 0) / 100;       // m.b: how drunk the driver is (js/drunk.js)
   const top = dry(m, k) ? 1.2 : k.top, still = 0.3, drag = (k.acc - still) / (top * top);
   let push = 0;
   if (go > 0) push = m.v < -0.05 ? Math.min(k.brake * go, hold) : Math.min(k.acc * go, hold * 0.7);
@@ -588,7 +591,7 @@ export class Drive {
     const was = v.m.v, x0 = v.m.x, z0 = v.m.z, bent = limps(v.hurt); if (input.go > 0) input.go *= bent.fast; if (bent.pull && Math.abs(was) > 1) input.turn = clamp(input.turn + bent.pull * Math.min(1, Math.abs(was) / 7), -1, 1);
     this.refused = null; this.others = TYPES[v.m.type].boat ? undefined : this.wheels.others(v.m.x, v.m.z);
     this.room = TYPES[v.m.type].boat ? Infinity : this.sight(v.m); this.from = [v.m.x, v.m.z];
-    v.m.b = s.drunk.b;
+    v.m.b = s.drunk.b; this.env.gift = s.talents?.wheels(v.m.type) || null;
     advance(v.m, dt, input, this.env);
     if (v.m.fell) { this.tumble(); return true; }
     if (!TYPES[v.m.type].boat) this.jolt(v, dt);

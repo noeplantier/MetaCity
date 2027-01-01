@@ -172,7 +172,7 @@ export function headwear(s, look, meta, hi, accent, { CLOTH, BATIK, GLOSS }, bod
   }
   if (look.chain) {                                  // round the neck, down to the breastbone, lying on whatever is there
     const gold = hex(look.chain), n = hi ? 26 : 16, drop = look.bodice || 0.112;
-    cord2(s, Array.from({ length: n + 1 }, (_, k) => { const a = (k / n - 0.5) * Math.PI, x = 0.071 * Math.sin(a), y = 1.482 - drop * Math.max(0, Math.cos(a)) ** 1.25; return [x, y, surface(2, (px, py, pz, mat) => mat < 14 && Math.abs(px - x) < 0.012 && Math.abs(py - y) < 0.013) + 0.0032]; }), 0.0024, gold, GLOSS, false, 1);
+    cord2(s, Array.from({ length: n + 1 }, (_, k) => { const a = (k / n - 0.5) * Math.PI, x = 0.071 * Math.sin(a), y = 1.482 - drop * Math.max(0, Math.cos(a)) ** 1.25; return [x, y, surface(2, (px, py, pz, mat) => mat < 14 && Math.abs(px - x) < 0.012 && Math.abs(py - y) < 0.013) + 0.0028]; }), 0.0016, gold, GLOSS, false, 1);
   }
 }
 

@@ -133,6 +133,7 @@
   <link rel="modulepreload" href="js/parley.js">
   <link rel="modulepreload" href="js/talkbox.js">
   <link rel="modulepreload" href="js/gait.js">
+  <link rel="modulepreload" href="js/talents.js">
   <link rel="modulepreload" href="js/engage.js">
   <link rel="modulepreload" href="js/pickup.js">
   <link rel="modulepreload" href="js/bodies.js">
@@ -320,6 +321,7 @@
     <section id="story-gym" aria-label="Exercise" hidden></section>
     <button id="story-act" hidden><kbd>E</kbd><span></span></button>
     <button id="story-more" hidden aria-expanded="false" aria-controls="story-moves" aria-label="What to do: wave, eat, drink, pay, dance, fight… (F)"><svg class="gestures" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.500" r="2"/><path d="M13 8.500 11 14l3.500 3v4.500M11 14l-3 3.500-3.500.500M12.500 9.500 8 8.500 5.500 5M13 9l4 2.500 3-2.500"/></svg><svg class="shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5.500c0 4.500 3 7.500 7 9.500 4-2 7-5 7-9.500V6z"/></svg></button>
+    <button id="story-gift" hidden><svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="25.500" pathLength="1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg><kbd>R</kbd></button>
     <button id="story-stop" hidden aria-label="Stop (X)" title="Stop (X)">Stop</button>
     <div id="story-moves" role="menu" aria-label="What to do" hidden></div>
     <div id="story-cue" aria-label="Billiards" hidden><b></b><p aria-live="polite"></p><u><i></i></u></div>
@@ -334,6 +336,12 @@
     <div id="cast-scroll">
       <h3>Who are you playing?</h3>
       <div id="cast-heroes" role="radiogroup" aria-label="Character"></div>
+      <section id="cast-talent" aria-live="polite">
+        <header><svg viewBox="0 0 24 24" aria-hidden="true"><path d=""/></svg><div><h4></h4><p></p></div></header>
+        <dl></dl>
+        <ul></ul>
+        <div class="move"><kbd>R</kbd><p><b></b><span></span></p></div>
+      </section>
       <h3>Locals’ outfit</h3>
       <div id="cast-local" class="cast-styles" role="radiogroup" aria-label="Locals’ outfits"></div>
       <h3>Visitors’ outfit</h3>

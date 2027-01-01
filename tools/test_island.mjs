@@ -1470,7 +1470,7 @@ test('five people to play, each with a skin, a build and a first outfit that exi
 
 test('any choice is worn: a damaged one falls back, temple dress is offered to all, a woman is never bare-chested', () => {
   assert.deepEqual(chosen('nonsense'), { who: 'komang', style: 'adat' });
-  assert.deepEqual(chosen(JSON.stringify({ who: 'lea', style: 'nope' })), { who: 'lea', style: 'nomade' });
+  assert.deepEqual(chosen(JSON.stringify({ who: 'lea', style: 'nope' })), { who: 'lea', style: HEROES.find(h => h.id === 'lea').style });
   assert.ok(classic(chosen(null)) && outfit(chosen(null)).role === 'player', 'all five wear the one human body');
   for (const h of HEROES) for (const s of STYLES) {
     const look = outfit({ who: h.id, style: s.id });
@@ -1563,7 +1563,7 @@ test('five people, five heads: each has a face, a hairline and clothes of their 
     for (const hero of cast.HEROES) for (const style of ['adat', 'nomade', 'ojek', 'harian']) {
       const look = Crew.prototype.lookOf('you', cast.outfit({ who: hero.id, style })), name = hero.id + ' ' + style;
       const body = painted(look, dressHuman(await loadHuman(buildOf(look)), npcBody(look, false, true), { FLAT: 6 })), { vertices: v, indices } = personShape(look, true, true, false, body);
-      assert.ok(body.paint.length === 40 && body.paint.every(Number.isFinite) && body.crown.every(Number.isFinite), name + ' can be painted');
+      assert.ok(body.paint.length === 44 && body.paint.every(Number.isFinite) && body.crown.every(Number.isFinite), name + ' can be painted');
       const used = new Set(indices);
       let shells = 0, low = 1, bare = 0, out = 0;
       const [C, R] = body.meta.skullFit;
@@ -1579,7 +1579,7 @@ test('five people, five heads: each has a face, a hairline and clothes of their 
   } finally { globalThis.fetch = kept; }
   // the shader draws the hairline that hair.js grows it from
   const numbers = text => text.match(/\d+\.\d+/g).join(), js = readFileSync(new URL('../web/island/js/hair.js', import.meta.url), 'utf8').match(/const line = (0\.064.*);/)[1], gl = readFileSync(new URL('../web/island/js/characters.js', import.meta.url), 'utf8').match(/float az = atan\(abs.*\n\s*float line = (0\.064.*);/);
-  assert.equal(numbers(js).replace('0.52,0.2,', ''), numbers(gl[1]), 'one hairline, written twice');
+  assert.equal(numbers(js).replace('0.52,0.2,', ''), numbers(gl[1].replace('(1.0 - ', '(1 - ')), 'one hairline, written twice'); assert.ok(/meta\.low/.test(js) && /uPaint\[10\]\.w/.test(gl[1]), 'and as low in front in both');
 });
 
 test('the human bodies dressed: every person in every outfit is whole, light enough, and their lips are where the mouth is', async () => {
@@ -3056,6 +3056,53 @@ test('a fight has blows both ways, an end, and nobody is struck on the ground', 
   const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.5); assert.equal(w.T.verb(), 'Punch'); w.T.press('KeyF'); w.run(4); assert.equal(w.story.body.lost, 0, 'behind one’s arms nothing lands'); w.T.press('KeyF', false); w.T.enough(); w.run(3); assert.equal(w.T.scuffle.now, null, 'one may always stop');
 });
 
+// ---------------------------------------------------------------------------- what each of the five does best (talents.js)
+
+const { TALENTS, TRAITS, Talents, giftsOf, tips, worth } = await import('../web/island/js/talents.js');
+/// One of the five on open ground, with an account and people about.
+function gifted(who, more = {}) {
+  const told = [], paid = [], at = { x: 0, z: -1, key: 'p1' };
+  const story = { now: 1000, s: { x: 0, z: 0 }, heading: 0, sky: 'day', wardrobe: { choice: { who } }, body: { time: 0, s: { energy: 20 } }, near: null, other: at, open: () => true, toast: t => told.push(t), act() {}, sound: { play() {} }, gain() {},
+    folk: { person: () => ({ id: 'p1', soul: { name: null, what: 'the young man' }, live: null }), around: () => [] }, lives: { people: [], stir() {} }, together: { scuffle: { on: false, acts: [], act(k) { this.acts.push(k); } }, song: {}, enough() {} },
+    drive: { riding: null, temple: () => 99, fleet: new Map(), add(id, v) { this.fleet.set(id, v); } }, city: { hail: { kerb: () => ({ x: 0, z: 0 }) }, streets: { near: () => [{ x: 1, z: 0 }] }, pin() {} },
+    bazaar: { eco: { transfer: (v, by) => paid.push([v, by]), receive: (v, by) => paid.push([v, by]) } }, ...more };
+  return { story, told, paid, T: story.talents = new Talents(story, () => 0.5) };
+}
+
+test('each of the five is the best at something, nobody at everything, and the panel says so in a few words', () => {
+  assert.deepEqual(Object.keys(TALENTS).sort(), HEROES.map(h => h.id).sort()); const list = Object.values(TALENTS);
+  for (const key of ['title', 'tint', 'icon']) assert.equal(new Set(list.map(t => t[key])).size, 5, key); assert.equal(new Set(list.map(t => t.move.id)).size, 5);
+  for (const t of list) { assert.ok(t.traits.length === TRAITS.length && t.traits.every(v => v >= 1 && v <= 5)); const sum = t.traits.reduce((a, b) => a + b); assert.ok(sum >= 17 && sum <= 20, `${t.title}: ${sum}`); assert.ok(t.gifts.length === 3 && t.gifts.every(g => g.length < 44) && t.line.length < 150 && t.move.hint.length < 150, t.title); assert.ok(t.move.wait >= 8 && /^#[0-9a-f]{6}$/.test(t.tint)); }
+  for (let i = 0; i < 5; i++) assert.ok(new Set(list.map(t => t.traits[i])).size > 1, TRAITS[i]); assert.equal(list.filter(t => t.traits.filter(v => v === 5).length > 2).length, 0);
+  assert.equal(giftsOf('nobody'), TALENTS.komang); const { T } = gifted('lea'); assert.equal(T.of('blow'), 1); assert.equal(T.of('parry', 0), 0); assert.equal(T.of('price'), 0.875);
+});
+
+test('a silat form makes the next minute count twice, and is not for a temple', () => {
+  const { T, story } = gifted('komang'); assert.equal(T.why(), ''); T.use(); assert.ok(T.doing('form')); assert.equal(T.body(false).state, 'form'); assert.equal(T.body(true), null, 'walking on, one walks');
+  for (let k = 0; k < 180; k++) T.step(1 / 30); assert.ok(!T.on && T.ready > 55); assert.ok(Math.abs(T.blow() - 3.4) < 1e-9); assert.match(T.why(), /moment/); for (let k = 0; k < 62 * 30; k++) T.step(1 / 30); assert.equal(T.blow(), 1.7);
+  story.drive.temple = () => 2; assert.match(T.why(), /sacred/); story.drive.temple = () => 99; story.together.scuffle.on = true; T.use(); assert.deepEqual(story.together.scuffle.acts, ['sweep'], 'in a fight it is a sweep');
+});
+
+test('a sweep goes to them, under their blow, and ends the fight; a good arm is there before the punch', () => {
+  const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.5); const f = w.T.scuffle; assert.ok(f.on); w.story.s.z += 1.4; f.act('sweep'); w.run(1.2); assert.equal(f.now?.mode, 'lies');
+  const took = parry => { let sum = 0; for (let i = 1; i <= 10; i++) { const w = two(0.05, { seed: i * 77 }); w.story.talents = { of: (g, none = 1) => (g === 'parry' ? parry : g === 'bruise' ? (parry ? 0.5 : 1) : none), blow: () => 1 }; w.T.go(w.n, 'strike'); w.run(9); sum += w.story.body.lost; } return sum; };
+  const plain = took(0), silat = took(0.34); assert.ok(silat < plain * 0.5 && silat > 0, `${silat} against ${plain}`);
+});
+
+test('a dance is worth what the people who stayed give; a portrait is paid once a day, and better in good light', () => {
+  assert.equal(tips(5, 4), 0); assert.ok(tips(6, 20) > tips(3, 20) && tips(3, 24) > tips(3, 10)); assert.ok(tips(20, 99) < 250000, 'nobody gets rich in one street'); assert.equal(tips(3, 20) % 500, 0);
+  const k = gifted('kadek'); k.T.use(); assert.equal(k.T.body(false).dance, 'legong'); k.story.folk.around = () => [{ key: 'a' }, { key: 'b' }]; for (let i = 0; i < 300; i++) k.T.step(1 / 30); k.T.use(); assert.equal(k.paid.length, 1); assert.ok(k.T.back > 30);
+  assert.ok(worth('p1') === worth('p1') && worth('p1') >= 18000 && worth('p1') <= 34000); const l = gifted('lea'); l.T.use(); assert.deepEqual(l.paid, [[worth('p1'), 'The magazine']]); assert.match(l.told[0], /^The young man/); l.T.back = 0; assert.match(l.T.why(), /^The young man has posed enough/);
+  l.story.body.time = 1e7; assert.equal(l.T.why(), '', 'tomorrow is another day'); l.story.sky = 'golden'; l.T.use(); assert.ok(l.paid[1][0] > l.paid[0][0] * 1.5); l.story.other = null; l.T.back = 0; assert.match(l.T.why(), /Walk up/);
+});
+
+test('two wheels for Rafi, water for Jake: faster for a few seconds, then it has to come back', () => {
+  const r = gifted('rafi'); r.T.use(); const v = r.story.drive.fleet.get('cousin:scooter'); assert.ok(v && Math.hypot(v.m.x, v.m.z) > 1.6, 'not on one’s own feet'); assert.equal(r.T.wheels('car'), null); const plain = r.T.wheels('scooter').pull;
+  r.T.back = 0; r.story.drive.riding = { m: { type: 'scooter' } }; r.T.use(); assert.ok(r.T.wheels('scooter').pull > plain * 1.5); for (let i = 0; i < 160; i++) r.T.step(1 / 30); assert.equal(r.T.wheels('scooter').pull, plain);
+  const j = gifted('jake', { roam: { swims: true } }); assert.equal(j.T.stride, 1.6); j.T.use(); assert.ok(j.T.stride > 2.4 && j.story.body.s.energy >= 60); for (let i = 0; i < 130; i++) j.T.step(1 / 30); assert.equal(j.T.stride, 1.6); assert.equal(gifted('kadek').T.stride, 1);
+  const p = k => { const q = posture('dance', {}, k / 10, beat('legong', k / 10), 1, { dance: 'legong' }); return Object.entries(q).filter(([, v]) => typeof v === 'number'); }; for (let k = 0; k < 90; k++) for (const [n, x] of p(k)) assert.ok(Number.isFinite(x) && Math.abs(x) < 3.3, `legong.${n} = ${x}`);
+});
+
 test('five kulkul bring two pecalang who part people, and only then is one fined', () => {
   const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.2); w.story.watch.raise(5, 'fight');
   assert.ok(w.T.scuffle.guards, 'they are on their way'); assert.ok(!w.told.some(t => /pull you apart/.test(t))); assert.equal(w.T.cast([[]]).length, 2);
@@ -4485,7 +4532,7 @@ test('the opening shows Bali: the split gate as the mark, the scene, tips in Eng
 test('everyone one may play has a portrait, with and without what they wear on their head, and it is small', async () => {
   const { Wardrobe } = await import('../web/island/js/wardrobe.js'), named = choice => Object.getOwnPropertyDescriptor(Wardrobe.prototype, 'portrait').get.call({ choice });
   for (const h of HEROES) for (const end of ['', '-bare']) { const f = fs.readFileSync(new URL(`../web/island/assets/portraits/${h.id}${end}.webp`, import.meta.url)); assert.equal(f.toString('latin1', 8, 12), 'WEBP'); assert.ok(f.length > 1500 && f.length < 14000, `${h.id}${end}: ${f.length}`); }
-  assert.equal(named({ who: 'komang', style: 'adat' }), 'komang'); assert.equal(named({ who: 'komang', style: 'harian' }), 'komang-bare', 'the headcloth is off'); assert.equal(named({ who: 'rafi', style: 'ojek' }), 'rafi'); assert.equal(named({ who: 'rafi', style: 'surf' }), 'rafi-bare');
+  assert.equal(named({ who: 'komang', style: 'adat' }), 'komang'); assert.equal(named({ who: 'komang', style: 'harian' }), 'komang-bare', 'the headcloth is off'); assert.equal(named({ who: 'rafi', style: 'rider' }), 'rafi'); assert.equal(named({ who: 'kadek', style: 'adat' }), 'kadek');
   assert.match(fs.readFileSync(new URL('../web/island/assets/LICENSES.txt', import.meta.url), 'utf8'), /portraits\/\*\.webp/);
 });
 

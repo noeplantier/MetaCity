@@ -305,7 +305,7 @@ export class Bazaar {
     return out;
   }
 
-  asks(n, id) { const { dear, zone } = this.shops[n.id]; return price(id, { dear, zone, sky: this.story.hour || this.story.sky || 'day', gauge: this.gaugeOf(n) }); }
+  asks(n, id) { const { dear, zone } = this.shops[n.id], ask = price(id, { dear, zone, sky: this.story.hour || this.story.sky || 'day', gauge: this.gaugeOf(n) }), { talents } = this.story; return talents && ask ? round(ask * talents.of('price')) : ask; }
 
   shop(n) {
     const shop = this.shops[n.id];

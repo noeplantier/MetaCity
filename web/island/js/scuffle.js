@@ -86,6 +86,7 @@ export class Scuffle {
   land(kind) {
     const st = this.story, n = this.now, p = n?.p; if (!p) return;
     const dx = p.x - st.s.x, dz = p.z - st.s.z, d = Math.hypot(dx, dz) || 1, ahead = Math.cos(Math.atan2(dx, -dz) - st.heading);
+    if (kind === 'sweep' && d < REACH * 1.5 && n.mode !== 'lies') { this.swept(n, p, [dx / d, dz / d]); return; }      // all round one, and low: there is no stepping out of it
     if (d > REACH || ahead < 0.5 || n.mode === 'lies') return;                                    // into the air; and never on someone who is down
     const shove = kind === 'shove', at = [dx / d, dz / d], fought = n.mode === 'fight';
     if (fought && !shove && n.blow === null && this.dice() < 0.14 + 0.24 * n.nerve) { n.guarded = 0.3; n.next = Math.min(n.next, 0.2); p.push(at, 0.12); st.sound?.play('thud', 0, 0.5); return; }
@@ -96,10 +97,16 @@ export class Scuffle {
     st.bonds?.touch(p.id, shove ? 'shove' : 'strike', p.soul.name);
     st.uproar?.raise({ x: p.x, z: p.z, level: shove ? 1 : 3, why: 'strike', but: p.id });
     if (!shove) { st.watch?.raise(fought ? 0.45 : 1.25, fought ? 'fight' : 'attack'); st.lives?.stir('fight', p.x, p.z); }
-    if (fought) { n.wind -= shove ? 0.5 : kind === 'cross' ? 1.3 : 1; if (n.wind <= 0) this.fell(); return; }
+    if (fought) { n.wind -= (shove ? 0.5 : kind === 'cross' ? 1.3 : 1) * (st.talents?.blow() ?? 1); if (n.wind <= 0) this.fell(); return; }
     if (n.mode === 'yield' || n.mode === 'flee') return;
     const next = answer({ nerve: n.nerve, anger: n.anger, struck: !shove });
     n.after = next; this.to('reel'); p.say(pick(shove ? (n.anger > 1 ? SAYS.again : SAYS.shoved) : next === 'fight' ? SAYS.fight : SAYS.struck, this.dice));
+  }
+
+  /// The legs go from under them: whoever it is, they are down.
+  swept(n, p, at) {
+    const st = this.story; p.push(at, 0.35); st.sound?.play('thud', 0, 1); st.hand?.({ on: 'knock' }); n.anger += 2; this.sore.set(p.id, [n.anger, st.now]);
+    st.bonds?.touch(p.id, 'strike', p.soul.name); st.uproar?.raise({ x: p.x, z: p.z, level: 3, why: 'strike', but: p.id }); st.watch?.raise(0.45, 'fight'); st.lives?.stir('fight', p.x, p.z); this.fell();
   }
 
   fell() { const n = this.now; this.to('lies'); n.reel = 0; n.p.say(''); }
@@ -107,21 +114,27 @@ export class Scuffle {
   /// Theirs.
   hits(kind) {
     const st = this.story, n = this.now, p = n.p, dx = st.s.x - p.x, dz = st.s.z - p.z, d = Math.hypot(dx, dz) || 1;
-    if (d > REACH) return;
+    if (d > REACH || this.mine?.kind === 'sweep') return;                                        // it goes over whoever is low
     if (this.shield) { this.jar = 0.3; st.shoved?.(dx / d * 0.1, dz / d * 0.1); st.sound?.play('thud', 0, 0.45); return; }
+    const own = st.talents?.of('parry', 0) ?? 0, soft = st.talents?.of('bruise') ?? 1, took = Math.round((kind === 'cross' ? 9 : 6) * soft);
+    if (own && !this.mine && this.dice() < own) { this.parried = 0.45; this.jar = 0.3; st.sound?.play('thud', 0, 0.45); st.sound?.play('cloth', 0, 1); n.next = Math.max(n.next, 1.1); return; }      // the arm is there before one has thought of it
     this.reel = 0.5; this.mine = null; st.shoved?.(dx / d * 0.3, dz / d * 0.3); st.sound?.play('thud', 0, 1); st.hand?.({ on: 'knock' });
-    if (st.body?.hurt) st.body.hurt(kind === 'cross' ? 9 : 6);
-    if (this.taken !== undefined) this.taken += kind === 'cross' ? 9 : 6; else this.taken = kind === 'cross' ? 9 : 6;
+    if (st.body?.hurt) st.body.hurt(took);
+    this.taken = (this.taken || 0) + took;
     if (this.taken >= 45) { this.taken = 0; st.drunk?.fall('fall', 1); p.say(pick(SAYS.won, this.dice)); this.to('leave'); }      // one's turn to sit down: they stop there
   }
 
   /// Each frame; true while something moves.
   step(dt) {
     const st = this.story, n = this.now, m = this.mine;
-    this.reel = Math.max(0, (this.reel || 0) - dt); this.jar = Math.max(0, (this.jar || 0) - dt); this.pleads = Math.max(0, (this.pleads || 0) - dt);
+    this.reel = Math.max(0, (this.reel || 0) - dt); this.jar = Math.max(0, (this.jar || 0) - dt); this.pleads = Math.max(0, (this.pleads || 0) - dt); this.parried = Math.max(0, (this.parried || 0) - dt);
     if (m && n && !m.done && n.mode !== 'lies') {                                                 // a step towards them, with the blow
       const x = n.p.x - st.s.x, z = n.p.z - st.s.z, far = Math.hypot(x, z) || 1, by = Math.min(far - CLOSE, dt * 4.5);
       if (far < 2.8 && by > 0) st.shoved?.(x / far * by, z / far * by);
+    }
+    if (m?.kind === 'sweep' && !m.done && n?.p) {      // the sweep goes to them
+      const dx = n.p.x - st.s.x, dz = n.p.z - st.s.z, d = Math.hypot(dx, dz), far = Math.min(d - 0.95, dt * 6); st.heading = Math.atan2(dx, -dz);
+      if (far > 0 && d < 4.5 && st.open(st.s.x + dx / d * far, st.s.z + dz / d * far)) { st.s.x += dx / d * far; st.s.z += dz / d * far; }
     }
     if (m) { m.t += dt; if (!m.done && m.t >= m.hit) { m.done = true; this.land(m.kind); } if (m.t >= m.long) this.mine = null; }
     if (this.guards) this.part(dt);
@@ -209,7 +222,7 @@ export class Scuffle {
   body(still) {
     if (this.reel > 0) return { state: 'reel', phase: 1 - this.reel / 0.5 };
     if (this.mine) return { state: this.mine.kind, phase: this.mine.t / this.mine.long };
-    if (this.shield) return { state: 'shield', phase: 0 };
+    if (this.shield || this.parried > 0) return { state: 'shield', phase: 0 };
     if (this.pleads > 0 && still) return { state: 'plead', phase: 0 };
     return this.on && still ? { state: 'guard', phase: 0 } : null;
   }
