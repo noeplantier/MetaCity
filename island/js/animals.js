@@ -68,6 +68,7 @@ export class Fauna {
     const s = this.story, t = now / 1000;
     let busy = false;
     for (const a of this.list) {
+      if (a.led) { a.phase += dt * 11; busy = true; continue; }          // an errand has it run (dares.js)
       const near = Math.hypot(a.x - s.s.x, a.z - s.s.z);
       if (near > 160 && a.kind !== 'bird') continue;                       // far away: asleep
       a.phase += dt * (a.kind === 'bird' ? 9 : a.kind === 'dragonfly' ? 40 : 5);

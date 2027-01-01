@@ -68,6 +68,73 @@
     }
   },
   {
+    "id": "jago",
+    "title": "The rooster with a plan",
+    "giver": "ayu",
+    "hint": "He is loose in the lanes round the warung. Run him in circles: he is fast, but he has no breath.",
+    "pay": 60000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "ayu",
+        "text": "Talk to Ayu, at the warung.",
+        "offer": {
+          "ask": "My rooster has understood what Saturday’s soup is. He went over the wall this morning. He’s fast, he’s proud and he pecks. You look quick. Are you?",
+          "yes": {
+            "label": "Watch me.",
+            "reply": "Run him in circles! A rooster is all sprint and no stamina. When he stops with his beak open, grab him."
+          },
+          "no": {
+            "label": "I don’t run before noon.",
+            "reply": "Neither do I. That’s why I’m asking you."
+          }
+        }
+      },
+      {
+        "type": "chase",
+        "at": {
+          "x": -670,
+          "z": 170,
+          "r": 14
+        },
+        "coat": "#8a3a1c",
+        "text": "Catch Ayu’s rooster.",
+        "found": "Got him! Under your arm, he pretends it was his idea."
+      },
+      {
+        "type": "return",
+        "target": "ayu",
+        "text": "Go back to Ayu."
+      }
+    ],
+    "thanks": "Look at him, not a feather out of place. And look at you! Sit down, eat. No soup on Saturday: he has earned his retirement.",
+    "after": "He sleeps on the roof now, like a landlord.",
+    "reward": "A lunch on the house",
+    "harmony": {
+      "pawongan": 8,
+      "palemahan": 8
+    },
+    "choice": {
+      "ask": "What do I do with a rooster this clever?",
+      "options": [
+        {
+          "label": "Let him run the yard",
+          "reply": "Then he is the boss. The hens will be told.",
+          "harmony": {
+            "palemahan": 6
+          }
+        },
+        {
+          "label": "Give him to the school",
+          "reply": "The children will spoil him. Good.",
+          "harmony": {
+            "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
     "id": "warung",
     "title": "The warung of Canggu",
     "giver": "ayu",
@@ -132,6 +199,122 @@
         {
           "label": "The small temple’s offering",
           "reply": "Then I’ll prepare it right now, with a flower.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "es",
+    "title": "Forty kilos of ice",
+    "giver": "nengah",
+    "hint": "On two wheels, from the flag near the market to the rice fields. Slow down before the corners: the ice slides.",
+    "pay": 120000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "nengah",
+        "text": "Talk to Nengah, at the market.",
+        "offer": {
+          "ask": "Forty kilos of ice for the harvest lunch, and it’s thirty-two degrees. My cousin Bagus says nobody beats him to the fields. His scooter has stickers. STICKERS! Find anything with two wheels and shut him up for me.",
+          "yes": {
+            "label": "Load it up.",
+            "reply": "Ha! The first flag is on the road. Stop there, and go on the third drum. Lean, don’t brake."
+          },
+          "no": {
+            "label": "I like my knees.",
+            "reply": "So does Bagus. He talks about them all day."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "ride",
+        "course": [
+          [
+            -712.9,
+            186.6
+          ],
+          [
+            -739.3,
+            208.3
+          ],
+          [
+            -795.2,
+            245.2
+          ],
+          [
+            -821.9,
+            281.4
+          ],
+          [
+            -871.1,
+            324.3
+          ],
+          [
+            -913.2,
+            394.1
+          ],
+          [
+            -950.6,
+            441.9
+          ],
+          [
+            -975.8,
+            484.4
+          ],
+          [
+            -1019.9,
+            512.3
+          ]
+        ],
+        "time": 57,
+        "gold": 43,
+        "rival": "Bagus",
+        "text": "On two wheels: get the ice to the fields before Bagus.",
+        "won": "Impossible. I have STICKERS.",
+        "lost": "Nice soup you’re carrying!",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "shirt",
+          "top": "#e8e2d2",
+          "bottomKind": "shorts",
+          "bottom": "#2b2f38",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "nengah",
+        "text": "Go back to Nengah."
+      }
+    ],
+    "thanks": "Still frozen! He has gone home to wash his scooter, that’s how he cries. This is for you.",
+    "after": "Bagus took the stickers off. Then he put them back on.",
+    "reward": "The right to mention it forever",
+    "harmony": {
+      "pawongan": 10,
+      "palemahan": 4
+    },
+    "choice": {
+      "ask": "He wants to know how you did it. Do I tell him?",
+      "options": [
+        {
+          "label": "Tell him I took the corners slowly",
+          "reply": "The truth! That will hurt him most.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Tell him the ice was blessed",
+          "reply": "He’ll be at the temple by five.",
           "harmony": {
             "parahyangan": 6
           }
@@ -206,6 +389,114 @@
         {
           "label": "An offering before dawn",
           "reply": "Then I’ll get up earlier. A thank-you only costs a morning.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "pantai",
+    "title": "Faster than my brother",
+    "giver": "made",
+    "hint": "On foot, along the sand, flag after flag. Hold the run: the last stretch is where he slows down.",
+    "pay": 80000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "made",
+        "text": "Talk to Made, at the shaping workshop.",
+        "offer": {
+          "ask": "My brother Rai runs this beach every morning before the first wave, then he tells everybody. Nobody has beaten him since the rains. I shape boards: I have the lungs of a board. But you…",
+          "yes": {
+            "label": "Where’s the line?",
+            "reply": "At the first flag. Stand still and wait for the drums. He goes off like a rocket and pays for it later."
+          },
+          "no": {
+            "label": "I only run from dogs.",
+            "reply": "Then start with dogs, and come back."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "foot",
+        "course": [
+          [
+            -958,
+            804
+          ],
+          [
+            -967,
+            788.4
+          ],
+          [
+            -989.2,
+            766.2
+          ],
+          [
+            -1011.4,
+            744
+          ],
+          [
+            -1033.6,
+            721.8
+          ],
+          [
+            -1054.6,
+            698.4
+          ],
+          [
+            -1067.2,
+            676.8
+          ]
+        ],
+        "time": 51,
+        "gold": 40,
+        "rival": "Rai",
+        "text": "On foot: race Rai along the beach.",
+        "won": "Again. Tomorrow. And nobody hears about this.",
+        "lost": "Good warm-up! When do we start?",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "bare",
+          "top": "#9a6a48",
+          "bottomKind": "shorts",
+          "bottom": "#d5532f",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "made",
+        "text": "Go back to Made."
+      }
+    ],
+    "thanks": "I saw it from here. I have waited eleven years to see his face like that. Thank you, truly.",
+    "after": "Rai runs at four in the morning now. So nobody watches.",
+    "reward": "A name on the workshop wall",
+    "harmony": {
+      "pawongan": 10,
+      "palemahan": 4
+    },
+    "choice": {
+      "ask": "He wants a rematch in front of the whole village. What do I say?",
+      "options": [
+        {
+          "label": "Yes, and the village eats after",
+          "reply": "Then my mother cooks. Nobody loses.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "At dawn, just us and the sea",
+          "reply": "You’re right. The sea has seen worse runners.",
           "harmony": {
             "parahyangan": 6
           }

@@ -67,6 +67,126 @@
     }
   },
   {
+    "id": "panas",
+    "title": "Porridge waits for nobody",
+    "giver": "sari",
+    "hint": "On two wheels, from Sari’s street, flag after flag. The porridge is on your handlebar: no heroics in the corners.",
+    "pay": 110000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "sari",
+        "text": "Talk to Sari, at her porridge stall.",
+        "offer": {
+          "ask": "Twelve bowls for the wedding at the far end, and porridge dies in four minutes. The caterer has sent his own rider. With a THERMOS. I don’t own a thermos. I own pride. Take two wheels and go!",
+          "yes": {
+            "label": "Hold my helmet. No: give it to me.",
+            "reply": "Good answer. The flag is on the street. On the third drum, you fly."
+          },
+          "no": {
+            "label": "Is there cold porridge?",
+            "reply": "There is no such thing in this house."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "ride",
+        "course": [
+          [
+            14.8,
+            -1336.9
+          ],
+          [
+            78.6,
+            -1353.6
+          ],
+          [
+            104.3,
+            -1405
+          ],
+          [
+            60.5,
+            -1466.5
+          ],
+          [
+            15.6,
+            -1520.4
+          ],
+          [
+            -15.1,
+            -1553.8
+          ],
+          [
+            -73.5,
+            -1508
+          ],
+          [
+            -131.1,
+            -1458.9
+          ],
+          [
+            -187.9,
+            -1410.2
+          ],
+          [
+            -211,
+            -1388.9
+          ]
+        ],
+        "time": 71,
+        "gold": 54,
+        "rival": "The thermos",
+        "text": "On two wheels: bring the porridge while it’s hot.",
+        "won": "They’ve eaten. They don’t want my thermos. Nobody wants my thermos.",
+        "lost": "Mine is still at seventy degrees. Feel it. Feel it!",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "shirt",
+          "top": "#f2efe6",
+          "bottomKind": "trousers",
+          "bottom": "#33383f",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "sari",
+        "text": "Go back to Sari."
+      }
+    ],
+    "thanks": "The bride burnt her tongue! It’s the best news of the year. Here, your part, and your bowl.",
+    "after": "They want me for the next wedding. Same rider, they said.",
+    "reward": "Hot porridge for life, or at least till Friday",
+    "harmony": {
+      "pawongan": 10,
+      "parahyangan": 4
+    },
+    "choice": {
+      "ask": "There are two bowls left. Who gets them?",
+      "options": [
+        {
+          "label": "The old couple by the sea wall",
+          "reply": "They’ll say it lacks salt. They always do. Go.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "The shrine, and then the two of us",
+          "reply": "The gods first, then the riders.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
     "id": "aube",
     "title": "Dawn in Sanur",
     "giver": "agung",
@@ -134,6 +254,114 @@
           "reply": "Thank you. A tidy net makes for an easier day.",
           "harmony": {
             "pawongan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "lari",
+    "title": "Auntie Mawar, 63",
+    "giver": "bagus",
+    "hint": "On foot, along the promenade. She doesn’t sprint; she simply never slows down.",
+    "pay": 80000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "bagus",
+        "text": "Talk to Bagus, by the boats.",
+        "offer": {
+          "ask": "Do you see the lady stretching over there? Auntie Mawar. Sixty-three, four grandchildren. Every athlete who comes to Sanur races her once. Once. I have money on you. Don’t ask which way.",
+          "yes": {
+            "label": "With all due respect, she’s going down.",
+            "reply": "They all say that, with all due respect. First flag, stand still, third drum."
+          },
+          "no": {
+            "label": "I respect my elders.",
+            "reply": "Very wise. She smells fear."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "foot",
+        "course": [
+          [
+            72,
+            -1287
+          ],
+          [
+            97,
+            -1307
+          ],
+          [
+            122,
+            -1327
+          ],
+          [
+            147,
+            -1347
+          ],
+          [
+            172,
+            -1367
+          ],
+          [
+            196.9,
+            -1387
+          ],
+          [
+            214.5,
+            -1394.5
+          ]
+        ],
+        "time": 54,
+        "gold": 43,
+        "rival": "Auntie Mawar",
+        "text": "On foot: race Auntie Mawar along the sea.",
+        "won": "Good! Somebody I can train with. Same time tomorrow, dear.",
+        "lost": "You did very well, dear. Drink some water.",
+        "tone": {
+          "body": "woman",
+          "skin": "medium",
+          "hair": "low",
+          "hairColor": "#8d8780",
+          "topKind": "shirt",
+          "top": "#e0457b",
+          "bottomKind": "trousers",
+          "bottom": "#23324a",
+          "accent": "#ffd23f",
+          "tall": 0.95
+        }
+      },
+      {
+        "type": "return",
+        "target": "bagus",
+        "text": "Go back to Bagus."
+      }
+    ],
+    "thanks": "You BEAT her? Sit down. No, stand up, I want to remember this. She’s already telling everybody you’re her student.",
+    "after": "She has added a kilometre. Because of you. The whole promenade knows.",
+    "reward": "Auntie Mawar’s ginger drink",
+    "harmony": {
+      "pawongan": 12,
+      "palemahan": 2
+    },
+    "choice": {
+      "ask": "She’s inviting you to her group. What do I tell her?",
+      "options": [
+        {
+          "label": "I’ll run with them on Sunday",
+          "reply": "Twelve grandmothers. Sleep well before.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "I’ll run behind and pick up the litter",
+          "reply": "She’ll make the others do it too. You’ll see.",
+          "harmony": {
+            "palemahan": 6
           }
         }
       ]
@@ -267,6 +495,98 @@
         {
           "label": "Take an hour’s watch",
           "reply": "It will do the nest good, and you too: at night the beach belongs to nobody.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "telur",
+    "title": "Eggs that aren’t theirs",
+    "giver": "dayu",
+    "hint": "Two men keep watch on the beach, near the nest. Wait till their eyes go the other way, walk, and never run near them.",
+    "pay": 100000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "dayu",
+        "text": "Talk to Dayu, who looks after the reef.",
+        "offer": {
+          "ask": "Somebody has dug up a turtle nest! Forty eggs in a bucket, on the sand, two men keeping watch and a buyer on the way. If I go they’ll know me from the posters. You, nobody knows. Could you take back a bucket without a sound?",
+          "yes": {
+            "label": "Consider it stolen back.",
+            "reply": "Carry it like soup, and don’t turn it over! And if they see you, walk away. An egg is worth a lot, but not you."
+          },
+          "no": {
+            "label": "I’ll keep out of this one.",
+            "reply": "I understand. I’ll look for somebody else. Quickly."
+          }
+        }
+      },
+      {
+        "type": "sneak",
+        "from": {
+          "x": 312,
+          "z": -1515.5
+        },
+        "target": {
+          "x": 349.1,
+          "z": -1520.6,
+          "r": 2
+        },
+        "watch": [
+          {
+            "x": 326.7,
+            "z": -1522.5,
+            "yaw": -1.8,
+            "reach": 9,
+            "swing": 1.2,
+            "pace": 0.7,
+            "since": 3.1
+          },
+          {
+            "x": 338.7,
+            "z": -1519.1,
+            "yaw": -1.3,
+            "reach": 10,
+            "swing": 1.5,
+            "pace": 0.5,
+            "since": 2.2
+          }
+        ],
+        "thing": "bucket",
+        "text": "Take the bucket of turtle eggs back without being seen.",
+        "found": "The bucket is heavy, and warm. Forty small hearts, and nobody saw you.",
+        "caught": "Hey! Hands off the bucket!"
+      },
+      {
+        "type": "return",
+        "target": "dayu",
+        "text": "Go back to Dayu."
+      }
+    ],
+    "thanks": "Forty! All of them! We’ll bury them tonight behind the fence, same side up. You have just had forty children, you know.",
+    "after": "Fifty days, more or less. Then you’ll have to come and see them off.",
+    "reward": "Your name on a nest",
+    "harmony": {
+      "palemahan": 14,
+      "pawongan": 4
+    },
+    "choice": {
+      "ask": "What do I do about the two men?",
+      "options": [
+        {
+          "label": "Offer them work guarding the nests",
+          "reply": "They know the beach better than anybody. It has worked before.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Put a light and a fence round the nests",
+          "reply": "A red one, so the turtles don’t mind. Yes.",
           "harmony": {
             "palemahan": 6
           }

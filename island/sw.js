@@ -2,7 +2,7 @@
 // whichever version of the game it came with, and never again until its print changes; nothing older than the list is ever
 // played, and nothing that is not what the list says is kept. The list itself is asked for each time the game is opened.
 // With no network the last version that was kept whole is played.
-const VERSION = 'island-87';   // the same name as CACHE in js/main.js
+const VERSION = 'island-88';   // the same name as CACHE in js/main.js
 const KEPT = 'story-files', LIST = 'files.json', NOW = LIST + '?now', WHOLE = LIST + '?whole';
 const PATIENCE = 2500;         // milliseconds to wait for the list when an older one is at hand
 const SCOPE = new URL('./', self.location).href;
