@@ -70,23 +70,6 @@ function housesOf(t, { ox, oy, kx, kz }, within, put, stone) {
   }
 }
 
-/// The houses the map has today in the area of a town whose own file has only some of them. `fill`: { ox, oy, kx, kz, tiles, as
-/// for `country`; area; keep: the places the story needs clear, [x, z, radius] }.
-function missing(town, { tiles, area: [x0, z0, x1, z1], keep, ...frame }) {
-  const out = [], mine = new Grid(40), streets = new Grid(40), within = (x, z) => x > x0 && x < x1 && z > z0 && z < z1, size = r => { const xs = r.map(p => p[0]), zs = r.map(p => p[1]); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]; };
-  for (const b of town.buildings) if (b.rings[0]?.length > 2) mine.add(b.rings[0], ...size(b.rings[0]));
-  for (const r of town.roads) if (r.kind) for (let i = 1; i < r.points.length; i++) { const a = r.points[i - 1], b = r.points[i], half = ROAD_WIDTH[r.kind] / 2 + 0.2; streets.add([a, b, half], Math.min(a[0], b[0]) - half, Math.min(a[1], b[1]) - half, Math.max(a[0], b[0]) + half, Math.max(a[1], b[1]) + half); }
-  const put = b => {
-    const r = b.rings[0], c = centroid(r), at = r.concat([c], r.map((p, i) => { const q = r[(i + 1) % r.length]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; })), box = size(r);
-    if (b.landmark || at.some(([x, z]) => mine.at(x, z).some(o => inRing(x, z, o)) || streets.at(x, z).some(([p, q, half]) => segmentDistance(x, z, p, q) < half))) return;
-    if (town.buildings.some(o => o.rings[0]?.length > 2 && o.rings[0][0][0] > box[0] - 60 && o.rings[0][0][0] < box[2] + 60 && o.rings[0][0][1] > box[1] - 60 && o.rings[0][0][1] < box[3] + 60 && inRing(...centroid(o.rings[0]), r))) return;
-    if (keep.some(([x, z, room]) => x > box[0] - room && x < box[2] + room && z > box[1] - room && z < box[3] + room && (inRing(x, z, r) || r.some((p, i) => segmentDistance(x, z, p, r[(i + 1) % r.length]) < room)))) return;
-    b.index = town.buildings.length + out.length; out.push(b);
-  };
-  for (const t of tiles) housesOf({ ...readTile(t.buffer), i: t.i, j: t.j }, frame, within, put, null);
-  return out;
-}
-
 /// What a town has already of the country round it, for that country to leave out: its houses, its streets, its sea.
 function takenBy(land) {
   const { town, area } = land, sheet = land.sheet = [Infinity, Infinity, -Infinity, -Infinity];      // all it draws houses on

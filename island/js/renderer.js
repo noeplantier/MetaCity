@@ -1294,6 +1294,25 @@ void main() {
     albedo *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.03 + wuv.y, abs(y - 0.27))) * lodMid;      // the joint above the floor's edge
     albedo = mix(albedo, stone * 1.1, smoothstep(1.13 - wuv.y, 1.13 + wuv.y, y) * (kind > 1.5 ? 0.0 : 1.0));
     ao = 0.95;
+  } else if (vMat == 31) {                            // what was sculpted (monuments.js): u tells how much of the sky it sees, v how high on it one is, the flags what it is made of
+    float sky_ = clamp(vUV.x / 50.0, 0.0, 1.0), hollow = 1.0 - smoothstep(0.3, 0.9, sky_), made = vInfo.w, top_ = smoothstep(0.35, 0.9, N.y);
+    vec2 plan_ = abs(N.y) > 0.72 ? vWorld.xz : abs(N.x) > abs(N.z) ? vWorld.zy : vWorld.xy;                 // seen along the axis it faces most: nothing swirls on a round shape
+    float patch_ = 0.5, fine_ = 0.5;
+    if (uPaint > 0.5) { patch_ = clamp(0.5 + (texture(uSurf, vec3(plan_ / 2.3, 4.0)).r - 0.5) * 1.9, 0.0, 1.0); if (lodNear > 0.01) fine_ = mix(0.5, texture(uSurf, vec3(plan_ / 0.31, 4.0)).r, lodNear); }
+    else { patch_ = noise(plan_ * 1.3); fine_ = mix(0.5, noise(plan_ * 9.0), lodNear); }
+    float run_ = noise(vec2((vWorld.x + vWorld.z) * 3.1 + patch_ * 1.3, vWorld.y * 0.42)) * (0.62 + 0.55 * patch_);
+    albedo = vColour.rgb; ao = mix(0.38, 1.0, sky_);
+    if (made < 0.5) {                               // stone: coarse, paler where it is worn, lichen on what faces the sky, dark where the rain runs
+      albedo *= 0.84 + 0.30 * fine_ * (0.5 + 0.5 * patch_) + 0.10 * sky_;
+      albedo = mix(albedo, vec3(0.34, 0.36, 0.26), smoothstep(0.50, 0.78, patch_) * (0.18 + 0.38 * top_ + 0.22 * hollow));
+      albedo *= 1.0 - 0.34 * hollow - 0.20 * smoothstep(0.55, 0.85, run_) * (1.0 - top_);
+    } else if (made < 1.5) {                        // painted, and some years ago
+      albedo *= 0.95 + 0.06 * fine_; albedo = mix(albedo, albedo * vec3(0.62, 0.62, 0.55), smoothstep(0.55, 0.9, run_) * 0.22 * (1.0 - top_) + hollow * 0.42 + top_ * smoothstep(0.5, 0.8, patch_) * 0.3); gloss = 0.10; mirror = 0.05;
+    } else if (made < 2.5) {                        // bronze: bright where it is touched, green where the water stays
+      albedo = mix(albedo * (0.80 + 0.55 * sky_ * sky_), vec3(0.25, 0.37, 0.31), clamp(hollow * 0.55 + smoothstep(0.55, 0.85, run_) * 0.35 * (1.0 - top_), 0.0, 0.8)); gloss = 0.55 * sky_; mirror = 0.16;
+    } else if (made < 3.5) {                        // copper that has turned
+      albedo = mix(albedo * (0.90 + 0.18 * patch_), albedo * vec3(0.62, 0.64, 0.62), hollow * 0.6 + smoothstep(0.52, 0.86, run_) * 0.3 * (1.0 - top_)); gloss = 0.18 * sky_; mirror = 0.07;
+    } else { albedo *= 0.80 + 0.30 * sky_; gloss = 0.5 * sky_; mirror = 0.10; }            // gold leaf
   }
 
   if (tinted && reference > 0.0) {                  // keep the material's grain, take the surveyed colour
@@ -1527,7 +1546,7 @@ void main() {
   float far = clamp(max(wp.x, wp.y) * 0.9, 0.0, 1.0), fine = far < 1.0 ? mix(noise(p * 0.9), 0.5, far) : 0.5, broad = noise(p * 0.045);
   vec4 info = texture(uInfo, (p - uBox.xy) * uBox.zw);
   laid = vKind;
-  bool paddy = false, own = uCoverBox.z <= 0.0;       // a field of the country: rice; and where a town says itself what lies there
+  float wooded = 0.0; bool paddy = false, own = uCoverBox.z <= 0.0;       // a field of the country: rice; and where a town says itself what lies there
   if (uCoverBox.z > 0.0 && vKind == 19) {
     vec2 c_ = (p + (vec2(noise(p * 0.31), noise(p * 0.31 + 19.0)) - 0.5) * 5.0 + (vec2(noise(p * 1.7), noise(p * 1.7 + 7.0)) - 0.5) * 1.6 - uCoverBox.xy) * uCoverBox.zw;       // no outline of a wood is a ruled line
     if (all(equal(c_, clamp(c_, 0.001, 0.999)))) laid = int(textureLod(uCover, c_, 0.0).r * 255.0 + 0.5);
@@ -1535,6 +1554,7 @@ void main() {
     if (laid == 0 || laid > 250) laid = 19;
     if (laid == 5 && uFields != 2) { laid = 19; paddy = true; }
   }
+  if (uFields == 2 && uStyle > 0.5 && laid >= 2 && laid <= 4) { wooded = laid == 2 ? 1.0 : laid == 3 ? 0.55 : 0.3; laid = 19; }       // on limestone a wood stands on the same dry ground, under its own dead leaves
   info.g = wetAt(uInfo, uBox, p);
   float out_ = -20.0;                                  // the story: metres off the beach, and an edge that the swell moves
   if (uStyle > 0.5) {
@@ -1644,6 +1664,7 @@ void main() {
         albedo = mix(mix(vec3(0.700, 0.640, 0.485), vec3(0.625, 0.570, 0.415), smoothstep(0.3, 0.7, 1.0 - n1 * 0.6 - n2 * 0.4)), vec3(0.450, 0.440, 0.290), mix(low_, 0.35, far) * 0.72);
         albedo = mix(albedo, vec3(0.735, 0.700, 0.605) * (0.86 + 0.22 * fine), mix(bare, 0.16, far) * 0.85);
         albedo *= 0.90 + 0.18 * small_;
+        if (wooded > 0.0) albedo = mix(albedo, mix(vec3(0.475, 0.395, 0.265), vec3(0.375, 0.400, 0.225), smoothstep(0.36, 0.62, n1 * 0.6 + small_ * 0.4)) * (0.84 + 0.30 * fine), wooded * 0.8);
       } else {
         float bush = smoothstep(0.52, 0.66, noise(p * 0.11) * 0.6 + noise(p * 0.37) * 0.4);
         albedo = mix(vec3(0.74, 0.66, 0.46), vec3(0.34, 0.44, 0.20), mix(bush, 0.42, far));
@@ -2545,6 +2566,8 @@ export function frustum(m) {
 }
 
 /// How far a point is from a tile's box.
+/// A thing with two shapes is drawn as the one or the other: each has the distances it is meant for.
+const within = (d, far) => far < d.reach && far >= d.from;
 function away({ min, max }, p) {
   const x = Math.max(min[0] - p[0], 0, p[0] - max[0]), y = Math.max(min[1] - p[1], 0, p[1] - max[1]), z = Math.max(min[2] - p[2], 0, p[2] - max[2]);
   return Math.sqrt(x * x + y * y + z * z);
@@ -3236,7 +3259,7 @@ export class Renderer {
       });
       const wide = chunk.indices instanceof Uint32Array;
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
-               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, flat: !!chunk.flat,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, from: chunk.from || 0, flat: !!chunk.flat, solid: !!chunk.solid,
                origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
@@ -3855,7 +3878,7 @@ export class Renderer {
     gl.useProgram(this.programs.shadow.program);
     gl.uniformMatrix4fv(this.programs.shadow.at('uLight'), false, light);
     const planes = frustum(light);                             // what falls outside the map is not drawn
-    const nearby = around ? scene.details.filter(d => !d.flat && away(d, around) < d.reach) : [];
+    const nearby = around ? scene.details.filter(d => !d.flat && (d.solid ? d.from && away(d, around) < d.reach : within(d, away(d, around)))) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
       decode(gl, this.programs.shadow, chunk);
@@ -4170,9 +4193,10 @@ export class Renderer {
     if (this.field) this.field.draw(this, { ...frame, planes });
     if (!this.stylized) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }        // on foot in the story one looks up under the eaves
     const buildingProgram = this.use('building', frame);
-    const nearby = scene.details.filter(d => away(d, frame.eye) < d.reach);
+    const nearby = scene.details.filter(d => within(d, away(d, frame.eye)));
+    let culling = false; const closed = on => { if (!this.stylized || on === culling) return; culling = on; if (on) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE); };      // a sculpture is closed: its back is never seen
     for (const chunk of [...scene.chunks, ...nearby]) {
-      if (!visible(planes, chunk.min, chunk.max)) continue;
+      if (!visible(planes, chunk.min, chunk.max)) continue; closed(chunk.solid);
       decode(gl, buildingProgram, chunk);
       gl.bindVertexArray(chunk.vao);
       drawEls(chunk.count, 0, chunk.type);

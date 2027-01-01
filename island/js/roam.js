@@ -87,6 +87,9 @@ export class Roam {
     return this.may(x, z) && !st.obstacles.hit(x, z, st.girth, from, feet + STEP) && st.roomy(x, z);
   }
 
+  /// Whether one may get across (x, z) from the ground there: nothing stands on it, or only what one steps on or climbs over.
+  crosses(x, z) { const st = this.story, foot = st.w.ground(x, z), o = st.obstacles.hit(x, z, st.girth, null, foot + STEP); return this.may(x, z) && st.roomy(x, z) && (!o || !!o.climb && o.y + o.top - foot <= CLIMB); }
+
   /// Whether what stops one at (x, z) is slim enough to walk round.
   narrow(x, z) { const st = this.story, o = st.obstacles.hit(x, z, st.girth, st.s, this.feet + STEP); return !!o && (o.r || Math.max(o.hw, o.hd)) < 0.65; }
 
