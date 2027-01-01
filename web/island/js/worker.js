@@ -2381,7 +2381,7 @@ function roomy(buildings, free) {
 }
 
 /// `dry`: on limestone, where the coconuts are few: thorn trees, frangipani and bushes instead.
-function plant(city, buildings, roads, greens, free, ground, land = null, dry = false, rim = []) {
+function plant(city, buildings, roads, greens, free, ground, land = null, dry = false, rim = [], kept = null) {
   const trees = [];
   const rnd = dice(911);
   const bali = city === BALI;
@@ -2389,7 +2389,7 @@ function plant(city, buildings, roads, greens, free, ground, land = null, dry = 
   const venerable = (x, z, size) => { old.push([x, z, (5.4 * size) ** 2]); trees.push(x, ground ? ground(x, z) : 0, z, size, speck(Math.round(x * 4), Math.round(z * 4)) * 6.28, 11, speck(Math.round(z * 4), Math.round(x * 4))); };
   if (room) banyans(buildings, free, room, ground, land ? land.close || land.box : null, venerable);
   const put = (x, z, type, size) => {
-    const turn = rnd() * Math.PI * 2, tint = rnd(), at = room ? room(x, z, type, size) : [x, z, type, size]; if (!at || old.some(b => (b[0] - at[0]) ** 2 + (b[1] - at[1]) ** 2 < b[2])) return;
+    const turn = rnd() * Math.PI * 2, tint = rnd(), at = room ? room(x, z, type, size) : [x, z, type, size]; if (!at || old.some(b => (b[0] - at[0]) ** 2 + (b[1] - at[1]) ** 2 < b[2]) || kept && !kept(at[0], at[1], 0)) return;       // nor where somebody of the story stands
     trees.push(at[0], ground ? ground(at[0], at[1]) : 0, at[1], at[3], turn, at[2], tint);
   };
   const add = !dry ? put : (x, z, type, size) => {
@@ -3119,7 +3119,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   const clear = city === BALI
     ? baliPools({ tiles, tileAt, buildings: land ? standing.filter(b => !b.far) : standing, free: own, ground, props, posts, pools }) : free;
   const sheer = over;                                                                       // nothing is planted on the edge of a cliff but what holds on there (rockOf)
-  const trees = plant(city, standing, district.roads, district.greens, sheer ? Object.assign((x, z, m) => !sheer(x, z) && clear(x, z, m), { edge: clear }) : clear, ground, district.land, walk && (land ? land.dry : walk.land === 'scrub'), rock?.rim);
+  const trees = plant(city, standing, district.roads, district.greens, sheer ? Object.assign((x, z, m) => !sheer(x, z) && clear(x, z, m), { edge: clear }) : clear, ground, district.land, walk && (land ? land.dry : walk.land === 'scrub'), rock?.rim, walk?.keep?.length ? keeping(() => true, walk.keep, []) : null);
   const own_ = [], lots = [], skins = []; for (const c of clubs) { const made = (c.lot ? parkYard : c.works ? monument : clubHouse)(c, { mesh: tiles[tileAt(c.x, c.z)], fine: shopPart(c.x, c.z), stock, hung, pools, trees: own_, posts, ground, works: (land || walk).works }); if (made.skins) skins.push(...made.skins); if (made.lot) { lots.push(made.lot); continue; } rooms.push(...made.rooms); ramps.push(...made.ramps); }
   const grove = own_.length ? new Float32Array([...trees, ...own_]) : trees;
   furnishKit(kit, lines, free, ground, look);
