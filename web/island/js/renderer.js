@@ -1294,6 +1294,23 @@ void main() {
     albedo *= 1.0 - 0.32 * (1.0 - smoothstep(0.0, 0.03 + wuv.y, abs(y - 0.27))) * lodMid;      // the joint above the floor's edge
     albedo = mix(albedo, stone * 1.1, smoothstep(1.13 - wuv.y, 1.13 + wuv.y, y) * (kind > 1.5 ? 0.0 : 1.0));
     ao = 0.95;
+  } else if (vMat == 31) {                            // what was sculpted (monuments.js): u tells how much of the sky it sees, v how high on it one is, the flags what it is made of
+    float sky_ = clamp(vUV.x / 50.0, 0.0, 1.0), hollow = 1.0 - smoothstep(0.3, 0.9, sky_), made = vInfo.w, top_ = smoothstep(0.35, 0.9, N.y);
+    vec3 side_ = N * N; side_ *= side_; side_ /= side_.x + side_.y + side_.z;                 // seen along each axis, by how much it faces that way: nothing swirls on a round shape
+    float patch_ = dot(side_, vec3(noise(vWorld.zy * 1.3), noise(vWorld.xz * 1.3), noise(vWorld.xy * 1.3))) * 0.6 + dot(side_, vec3(noise(vWorld.zy * 4.1 + 9.0), noise(vWorld.xz * 4.1 + 9.0), noise(vWorld.xy * 4.1 + 9.0))) * 0.4;
+    float fine_ = lodNear < 0.01 ? 0.5 : mix(0.5, dot(side_, vec3(noise(vWorld.zy * 46.0), noise(vWorld.xz * 46.0), noise(vWorld.xy * 46.0))), lodNear), run_ = mix(noise(vec2(vWorld.x * 3.7 + patch_ * 1.6, vWorld.y * 0.42)), noise(vec2(vWorld.z * 3.7 + patch_ * 1.6, vWorld.y * 0.42)), side_.x / max(side_.x + side_.z, 1e-3)) * (0.62 + 0.55 * patch_);
+    albedo = vColour.rgb; ao = mix(0.38, 1.0, sky_);
+    if (made < 0.5) {                               // stone: coarse, paler where it is worn, lichen on what faces the sky, dark where the rain runs
+      albedo *= 0.84 + 0.30 * fine_ * (0.5 + 0.5 * patch_) + 0.10 * sky_;
+      albedo = mix(albedo, vec3(0.34, 0.36, 0.26), smoothstep(0.50, 0.78, patch_) * (0.18 + 0.38 * top_ + 0.22 * hollow));
+      albedo *= 1.0 - 0.34 * hollow - 0.20 * smoothstep(0.55, 0.85, run_) * (1.0 - top_);
+    } else if (made < 1.5) {                        // painted, and some years ago
+      albedo *= 0.95 + 0.06 * fine_; albedo = mix(albedo, albedo * vec3(0.62, 0.62, 0.55), smoothstep(0.55, 0.9, run_) * 0.22 * (1.0 - top_) + hollow * 0.42 + top_ * smoothstep(0.5, 0.8, patch_) * 0.3); gloss = 0.10; mirror = 0.05;
+    } else if (made < 2.5) {                        // bronze: bright where it is touched, green where the water stays
+      albedo = mix(albedo * (0.80 + 0.55 * sky_ * sky_), vec3(0.25, 0.37, 0.31), clamp(hollow * 0.55 + smoothstep(0.55, 0.85, run_) * 0.35 * (1.0 - top_), 0.0, 0.8)); gloss = 0.55 * sky_; mirror = 0.16;
+    } else if (made < 3.5) {                        // copper that has turned
+      albedo = mix(albedo * (0.90 + 0.18 * patch_), albedo * vec3(0.62, 0.64, 0.62), hollow * 0.6 + smoothstep(0.52, 0.86, run_) * 0.3 * (1.0 - top_)); gloss = 0.18 * sky_; mirror = 0.07;
+    } else { albedo *= 0.80 + 0.30 * sky_; gloss = 0.5 * sky_; mirror = 0.10; }            // gold leaf
   }
 
   if (tinted && reference > 0.0) {                  // keep the material's grain, take the surveyed colour
@@ -2547,6 +2564,8 @@ export function frustum(m) {
 }
 
 /// How far a point is from a tile's box.
+/// A thing with two shapes is drawn as the one or the other: each has the distances it is meant for.
+const within = (d, far) => far < d.reach && far >= d.from;
 function away({ min, max }, p) {
   const x = Math.max(min[0] - p[0], 0, p[0] - max[0]), y = Math.max(min[1] - p[1], 0, p[1] - max[1]), z = Math.max(min[2] - p[2], 0, p[2] - max[2]);
   return Math.sqrt(x * x + y * y + z * z);
@@ -3238,7 +3257,7 @@ export class Renderer {
       });
       const wide = chunk.indices instanceof Uint32Array;
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
-               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, flat: !!chunk.flat,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, from: chunk.from || 0, flat: !!chunk.flat,
                origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
@@ -3857,7 +3876,7 @@ export class Renderer {
     gl.useProgram(this.programs.shadow.program);
     gl.uniformMatrix4fv(this.programs.shadow.at('uLight'), false, light);
     const planes = frustum(light);                             // what falls outside the map is not drawn
-    const nearby = around ? scene.details.filter(d => !d.flat && away(d, around) < d.reach) : [];
+    const nearby = around ? scene.details.filter(d => !d.flat && within(d, away(d, around))) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
       decode(gl, this.programs.shadow, chunk);
@@ -4172,7 +4191,7 @@ export class Renderer {
     if (this.field) this.field.draw(this, { ...frame, planes });
     if (!this.stylized) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }        // on foot in the story one looks up under the eaves
     const buildingProgram = this.use('building', frame);
-    const nearby = scene.details.filter(d => away(d, frame.eye) < d.reach);
+    const nearby = scene.details.filter(d => within(d, away(d, frame.eye)));
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (!visible(planes, chunk.min, chunk.max)) continue;
       decode(gl, buildingProgram, chunk);

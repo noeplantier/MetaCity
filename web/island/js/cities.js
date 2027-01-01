@@ -39,7 +39,7 @@ export const INTERACTIONS = [...PLAYS, 'visit', 'store', 'table', 'motors', 'gym
 /// Where a place is told of: by people one asks, among the destinations of the phone, on the map.
 export const SHOWN = ['talk', 'phone', 'map'];
 /// What a place is, for everyone who speaks of it (parley.js knows the words) and for its mark on the map.
-export const PLACE_KINDS = ['warung', 'marche', 'temple', 'plage', 'riziere', 'surf', 'argent', 'sport', 'boutique', 'chambre', 'jeu', 'banjar', 'falaise', 'rue', 'port', 'parkir'];
+export const PLACE_KINDS = ['warung', 'marche', 'temple', 'plage', 'riziere', 'surf', 'argent', 'sport', 'boutique', 'chambre', 'jeu', 'banjar', 'falaise', 'rue', 'port', 'parkir', 'patung'];
 /// What grows where nothing is built: the numbers the shaders know (renderer.js, field.js). 0: plain grass.
 export const LANDS = { grass: 0, rice: 1, scrub: 2 };
 export const SKIES = ['day', 'golden', 'evening'];

@@ -2,7 +2,7 @@
 // main thread: terrain, extruded buildings with their roofs and 3D parts, landmark shapes, river
 // walls and bridges, ground layers, street furniture and trees.
 'use strict';
-importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'clubhouse.js', 'parkyard.js', 'korea.js');
+importScripts('country.js', 'cliffs.js', 'furniture.js', 'bali.js', 'hotels.js', 'shops.js', 'clubhouse.js', 'monuments.js', 'parkyard.js', 'korea.js');
 
 // f32 position x3, i8 normal x3 + material, i16 uv x2, u8 seed/style/cols/flags,
 // u8 r/g/b + 255 when the colour is used, f32 height of the ground under the building
@@ -13,7 +13,7 @@ const M = {
   WALL: 0, FLAT: 1, TILE: 2, ZINC: 3, EQUIPMENT: 4, WOOD: 5, GLASS: 6, GHERKIN: 7, WHITE: 8,
   VERMILION: 9, TEMPLE_ROOF: 10, LANTERN: 11, CLOCK: 12, LEAD: 13, STEEL: 14, STONE: 15,
   THATCH: 16, BEACON: 17, SIGN: 18, BRACED: 19, GOTHIC: 20, METAL: 21, QUAY: 22, SCREEN: 23, DECK: 24, TRACK: 25,
-  BAROQUE: 26, POOL: 27, KERB: 28, ROOMS: 29, PARAPET: 30,
+  BAROQUE: 26, POOL: 27, KERB: 28, ROOMS: 29, PARAPET: 30, WORK: 31,
 };
 
 const STYLE = {
@@ -3120,7 +3120,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
     ? baliPools({ tiles, tileAt, buildings: land ? standing.filter(b => !b.far) : standing, free: own, ground, props, posts, pools }) : free;
   const sheer = over;                                                                       // nothing is planted on the edge of a cliff but what holds on there (rockOf)
   const trees = plant(city, standing, district.roads, district.greens, sheer ? Object.assign((x, z, m) => !sheer(x, z) && clear(x, z, m), { edge: clear }) : clear, ground, district.land, walk && (land ? land.dry : walk.land === 'scrub'), rock?.rim);
-  const own_ = [], lots = []; for (const c of clubs) { const made = (c.lot ? parkYard : clubHouse)(c, { mesh: tiles[tileAt(c.x, c.z)], fine: shopPart(c.x, c.z), stock, hung, pools, trees: own_, posts, ground }); if (made.lot) { lots.push(made.lot); continue; } rooms.push(...made.rooms); ramps.push(...made.ramps); }
+  const own_ = [], lots = [], skins = []; for (const c of clubs) { const made = (c.lot ? parkYard : c.works ? monument : clubHouse)(c, { mesh: tiles[tileAt(c.x, c.z)], fine: shopPart(c.x, c.z), stock, hung, pools, trees: own_, posts, ground, works: (land || walk).works }); if (made.skins) skins.push(...made.skins); if (made.lot) { lots.push(made.lot); continue; } rooms.push(...made.rooms); ramps.push(...made.ramps); }
   const grove = own_.length ? new Float32Array([...trees, ...own_]) : trees;
   furnishKit(kit, lines, free, ground, look);
   furnish(details, detailAt, lines, junctions, free, ground, city, { tube, painted, M, ROAD_WIDTH, random, props, posts });
@@ -3202,7 +3202,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   };
   return {
     chunks: chunks.map(packed),
-    details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true }))],
+    details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true })), ...skins.flatMap(s => [{ ...packed(s.near), reach: s.reach }, { ...packed(s.far), from: s.reach, reach: s.seen }])],
     ...(clubs.length && { lots, ledges: clubLedges(clubs), rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
     ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw, tops }) => [x, z, ux, uz, hl, hw, ...(tops || [])]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),
