@@ -55,7 +55,6 @@ export const VIEWS = [
   { id: 'filet-s1-goto', label: 'Filet — jukung', story: { x: -1072.0, z: 715.5, heading: 0.000, pitch: 0.22, dist: 7.0 } },
   { id: 'filet-s2-return-gede', label: 'Filet — retour Gede', story: { x: -1065.2, z: 714.0, heading: 1.572, pitch: 0.18, dist: 4.5 } },
   { id: 'manhattan', label: 'Rue de Manhattan', district: 'newyork/MidtownManhattan', mode: 'street' },
-  { id: 'aerial', label: 'Vue aérienne', district: 'denpasar/Canggu', mode: 'overview' },
 ];
 
 const { values: options, positionals } = parseArgs({
