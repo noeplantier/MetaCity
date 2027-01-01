@@ -3202,7 +3202,7 @@ function build(buffer, city, pois = [], profile = null, walk = false, land = nul
   };
   return {
     chunks: chunks.map(packed),
-    details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true })), ...skins.flatMap(s => [{ ...packed(s.near), reach: s.reach }, { ...packed(s.far), from: s.reach, reach: s.seen }])],
+    details: [...details.filter(m => m.n > 0).map(packed), ...[...shopParts.values()].filter(m => m.n > 0).map(m => ({ ...packed(m), reach: 110, flat: true })), ...skins.flatMap(s => [{ ...packed(s.near), reach: s.reach, solid: true }, { ...packed(s.far), from: s.reach, reach: s.seen, solid: true }])],
     ...(clubs.length && { lots, ledges: clubLedges(clubs), rooms, ramps, stock: stock.pack(), boards: hung.pack() }),
     ...(town && { yards: yards.map(({ x, z, ux, uz, hl, hw, tops }) => [x, z, ux, uz, hl, hw, ...(tops || [])]), rooms, stock: stock.pack(), boards: hung.pack(), urban: builtUpStrips(district.roads) }),
     kerbs: [...kerbMeshes.values()].filter(m => m.n > 0).map(packed),

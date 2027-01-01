@@ -1296,9 +1296,9 @@ void main() {
     ao = 0.95;
   } else if (vMat == 31) {                            // what was sculpted (monuments.js): u tells how much of the sky it sees, v how high on it one is, the flags what it is made of
     float sky_ = clamp(vUV.x / 50.0, 0.0, 1.0), hollow = 1.0 - smoothstep(0.3, 0.9, sky_), made = vInfo.w, top_ = smoothstep(0.35, 0.9, N.y);
-    vec3 side_ = N * N; side_ *= side_; side_ /= side_.x + side_.y + side_.z;                 // seen along each axis, by how much it faces that way: nothing swirls on a round shape
-    float patch_ = dot(side_, vec3(noise(vWorld.zy * 1.3), noise(vWorld.xz * 1.3), noise(vWorld.xy * 1.3))) * 0.6 + dot(side_, vec3(noise(vWorld.zy * 4.1 + 9.0), noise(vWorld.xz * 4.1 + 9.0), noise(vWorld.xy * 4.1 + 9.0))) * 0.4;
-    float fine_ = lodNear < 0.01 ? 0.5 : mix(0.5, dot(side_, vec3(noise(vWorld.zy * 46.0), noise(vWorld.xz * 46.0), noise(vWorld.xy * 46.0))), lodNear), run_ = mix(noise(vec2(vWorld.x * 3.7 + patch_ * 1.6, vWorld.y * 0.42)), noise(vec2(vWorld.z * 3.7 + patch_ * 1.6, vWorld.y * 0.42)), side_.x / max(side_.x + side_.z, 1e-3)) * (0.62 + 0.55 * patch_);
+    vec2 plan_ = abs(N.y) > 0.72 ? vWorld.xz : abs(N.x) > abs(N.z) ? vWorld.zy : vWorld.xy;                 // seen along the axis it faces most: nothing swirls on a round shape
+    vec2 stain_ = texture(uSurf, vec3(plan_ / 2.3, 4.0)).rg;
+    float patch_ = clamp(0.5 + (stain_.r - 0.5) * 1.9, 0.0, 1.0), fine_ = lodNear < 0.01 ? 0.5 : mix(0.5, texture(uSurf, vec3(plan_ / 0.31, 4.0)).r, lodNear), run_ = noise(vec2((vWorld.x + vWorld.z) * 3.1 + patch_ * 1.3, vWorld.y * 0.42)) * (0.62 + 0.55 * patch_);
     albedo = vColour.rgb; ao = mix(0.38, 1.0, sky_);
     if (made < 0.5) {                               // stone: coarse, paler where it is worn, lichen on what faces the sky, dark where the rain runs
       albedo *= 0.84 + 0.30 * fine_ * (0.5 + 0.5 * patch_) + 0.10 * sky_;
@@ -3257,7 +3257,7 @@ export class Renderer {
       });
       const wide = chunk.indices instanceof Uint32Array;
       return { vao, indices, count: chunk.indices.length, min: chunk.min, max: chunk.max,
-               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, from: chunk.from || 0, flat: !!chunk.flat,
+               type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, bytes: wide ? 4 : 2, reach: chunk.reach || DETAIL_RANGE, from: chunk.from || 0, flat: !!chunk.flat, solid: !!chunk.solid,
                origin: new Float32Array(chunk.origin), scale: new Float32Array(chunk.scale) };
     };
     scene.chunks = district.chunks.map(upload);
@@ -3876,7 +3876,7 @@ export class Renderer {
     gl.useProgram(this.programs.shadow.program);
     gl.uniformMatrix4fv(this.programs.shadow.at('uLight'), false, light);
     const planes = frustum(light);                             // what falls outside the map is not drawn
-    const nearby = around ? scene.details.filter(d => !d.flat && within(d, away(d, around))) : [];
+    const nearby = around ? scene.details.filter(d => !d.flat && (d.solid ? d.from && away(d, around) < d.reach : within(d, away(d, around)))) : [];
     for (const chunk of [...scene.chunks, ...nearby]) {
       if (planes && !visible(planes, chunk.min, chunk.max)) continue;
       decode(gl, this.programs.shadow, chunk);
@@ -4192,8 +4192,9 @@ export class Renderer {
     if (!this.stylized) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }        // on foot in the story one looks up under the eaves
     const buildingProgram = this.use('building', frame);
     const nearby = scene.details.filter(d => within(d, away(d, frame.eye)));
+    let culling = false; const closed = on => { if (!this.stylized || on === culling) return; culling = on; if (on) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE); };      // a sculpture is closed: its back is never seen
     for (const chunk of [...scene.chunks, ...nearby]) {
-      if (!visible(planes, chunk.min, chunk.max)) continue;
+      if (!visible(planes, chunk.min, chunk.max)) continue; closed(chunk.solid);
       decode(gl, buildingProgram, chunk);
       gl.bindVertexArray(chunk.vao);
       drawEls(chunk.count, 0, chunk.type);
