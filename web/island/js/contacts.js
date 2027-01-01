@@ -325,6 +325,7 @@ export class Contacts {
 
   /// Somebody writes first, or rings when they are close and have nothing to ask for.
   nudge() {
+    const again = this.dice() < 0.3 && this.story.dares?.rematch?.(this.dice); if (again) { this.get(again[0], again[1]); this.get(again[0], 'Here', 'pin', again[2]); return { key: again[0], text: again[1] }; }
     const t = this.thought(); if (!t) return null; const c = this.card(t.key), text = this.fill(t.text, c, t.sum || 0);
     if (t.sum) { this.get(t.key, text); this.get(t.key, 'asks you for', 'ask', t.sum); } else if (c.kin && this.trust(t.key) > 70 && this.dice() < 0.22) this.incoming(t.key, text); else this.get(t.key, text);
     return t;

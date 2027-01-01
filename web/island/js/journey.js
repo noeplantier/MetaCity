@@ -35,6 +35,7 @@ export class Journey {
   step(now, ground) {
     if (now - this.lookAt < LOOK) return;
     const { s, idle } = this.story, { x, z } = s, dt = (now - this.lookAt) / 1000, was = this.from;
+    if (!Number.isFinite(x + z)) { this.from = null; return; }        // nowhere: no ground can be made round that
     this.lookAt = now; this.from = { x, z, ground };
     if (!was || was.ground !== ground || dt > 2) return;
     const vx = (x - was.x) / dt, vz = (z - was.z) / dt;

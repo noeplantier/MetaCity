@@ -253,6 +253,45 @@ function shrine() {
   });
 }
 
+/// A stack the sea has cut off from the cliff: limestone, eaten away at the tide line, flat and a little green on top, where its
+/// origin is. So far out it is flat, so far out it is rock, so high it stands over the water (brink.js has one stand on it). The
+/// rope of those who climb it hangs along +x, from a stake with a cloth round it.
+export const STACK = [2.6, 4.7, 5.4];
+const SIDE = [[-6.6, 3.3], [-5.9, 2.95], [-5.3, 2.45], [-4.7, 2.42], [-4.1, 2.85], [-3.5, 3.4], [-2.7, 3.62], [-1.9, 3.5], [-1.5, 3.62], [-0.9, 3.42], [-0.45, 3.3], [-0.14, 3.02], [0, 2.66], [0.03, 1.5], [0.035, 0.03]];
+function stack(round, rows, fine) {
+  const dye = new Dye(), [pale, warm, grey, dark, wet, weed, moss, grass, straw, soil] = ['#cdc2a8', '#b99f74', '#a39a88', '#6c6658', '#5b5546', '#44502f', '#7d8450', '#7f8a46', '#a9a35f', '#a08a62'].map(h => dye.of(h)), line = dye.of('#d8c38a'), wood = dye.of('#6e5334'), cloth = dye.of('#e8b83c');
+  const n = SIDE.length - 1, soft = (v, a, b) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const side = v => { const t = v * n, i = Math.min(n - 1, Math.floor(t)), k = t - i, e = k * k * (3 - 2 * k), [a, b] = [SIDE[i], SIDE[i + 1]]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * e]; };
+  const at = (u, v) => {
+    const a = -u * TAU, [y, r] = side(v), wall = soft(-y, 0, 0.55), turn = y * 0.5;      // the top stays level, and as wide as one may walk
+    const out = r * (1 + wall * (0.085 * Math.sin(a * 2 + 1 + turn) + 0.055 * Math.sin(a * 3 - 2 - turn * 1.7) + 0.035 * Math.sin(a * 5 + 1 + y * 1.9) + 0.022 * Math.sin(a * 9 - y * 2.7) + 0.011 * Math.sin(a * 19 + y * 6))) + wall * (0.07 * Math.sin(y * 5.3 + Math.sin(a * 2) * 1.4) + 0.03 * Math.sin(y * 13 + a * 3));
+    return [Math.cos(a) * out, y + (1 - wall) * 0.025 * (Math.sin(a * 3 + r * 2) + Math.sin(a * 5 - r)) * r / 2.6, Math.sin(a) * out];
+  };
+  // no seams in a rock: its colours run into each other, over the whole of it
+  const tint = (x, y, z) => {
+    const a = Math.atan2(z, x), r = Math.hypot(x, z), c = [...dye.list[pale]], to = (part, k) => dye.list[part].forEach((v, i) => { c[i] += (v - c[i]) * Math.min(1, Math.max(0, k)); });
+    const cloud = (p, q) => 0.5 + 0.25 * Math.sin(p * 2.1 + Math.sin(q * 1.7) * 1.3) + 0.25 * Math.sin(q * 2.6 - Math.sin(p * 1.3 + 2) * 1.6), on = soft(y, -0.16, -0.02);
+    to(warm, 0.75 * soft(cloud(a * 1.6 + 4, y * 1.5), 0.45, 0.95)); to(grey, 0.7 * soft(cloud(a * 2.3, y * 0.7 + 9), 0.5, 0.95));
+    to(dark, 0.55 * soft(Math.sin(a * 13 + Math.sin(y * 0.9) * 0.9) + 0.6 * Math.sin(a * 29 + 1), 0.75, 1.5) * soft(y, -4.4, -0.6));                                // what the rain has run down
+    to(dark, 0.3 * soft(Math.sin(y * 5.3 + Math.sin(a * 2) * 1.4), 0.1, -0.9)); to(moss, 0.8 * soft(y, -1.1 - 0.9 * cloud(a * 3, 2), -0.1) * (1 - on)); to(wet, soft(y, -4.1 + 0.35 * Math.sin(a * 3 + 1), -4.9)); to(weed, 0.9 * soft(y, -4.95 + 0.15 * Math.sin(a * 5), -5.35));
+    if (on > 0) { const k = cloud(x * 1.3, z * 1.3), g = cloud(x * 2.4 + 5, z * 2.1); to(soil, on); to(grass, on * soft(k, 0.22, 0.55) * (1 - 0.6 * soft(r, 2, 2.7))); to(straw, on * 0.8 * soft(g, 0.5, 0.95)); }
+    return c;
+  };
+  let rock = 0;
+  const m = made(dye, o => {
+    sheet(o, at, round, rows, () => pale); rock = o.length / 7;
+    const x = 2.35; rod(o, [[x, -0.05, 0, 0.05], [x + 0.03, 0.78, 0, 0.042]], wood, fine ? 7 : 4);
+    const out = y => { let r = 0; for (let k = 0; k <= 40; k++) { const p = at(1, k / 40); if (Math.abs(p[1] - y) < 0.35) r = Math.max(r, p[0]); } return r + 0.06; }, hang = [-0.4, -1.1, -1.9, -2.7, -3.5, -4.3, -5.1, -5.7], far = Math.max(...hang.map(out));      // over the rim, along the rock, then straight down
+    const rope = hang.map((y, k) => [y > -2.2 ? out(y) : far, y, 0.05 * Math.sin(k * 1.7), 0.022]); rod(o, [[x + 0.05, 0.3, 0, 0.022], [2.75, 0.1, 0, 0.022], ...rope], line, fine ? 6 : 3);
+    if (!fine) return;
+    for (const [p, y, q] of rope.slice(1)) lump(o, p, y + 0.2, q, 0.045, 0.05, 0.045, line, 4, 7);
+    turned(o, x + 0.02, 0, [[0.06, 0.48], [0.085, 0.5], [0.085, 0.6], [0.06, 0.62]], cloth, 9);
+    for (let k = 0; k < 24; k++) { const a = k * 2.4 + 0.9, r = 0.4 + 2.05 * Math.sqrt(chance(k + 3)), h = 0.08 + 0.13 * chance(k * 5); if (Math.cos(a) * r > 1.6 && Math.abs(Math.sin(a) * r) < 0.6) continue; for (let j = 0; j < 8; j++) { const b = j * 0.8 + k, [p, q] = [Math.cos(a) * r, Math.sin(a) * r]; rod(o, [[p + Math.cos(b) * 0.03, 0.01, q + Math.sin(b) * 0.03, 0.011], [p + Math.cos(b) * 0.07, h, q + Math.sin(b) * 0.07, 0.008], [p + Math.cos(b) * 0.15, h * 1.5, q + Math.sin(b) * 0.15, 0.002]], [grass, straw, moss][(k + j) % 3], 3); } }
+  });
+  for (let i = 0; i < rock; i++) m.color.set(tint(m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2]), i * 4);
+  return m;
+}
+
 /// The bucket of those who clean the beach: two bottles, a hank of rope, a scrap of net.
 function pail() {
   const dye = new Dye(), blue = dye.of('#2e6db0'), rim = dye.of('#24568c'), wire = dye.of('#a9b0b2'), glass = [dye.of('#9fc7b0'), dye.of('#c9dde2')], cap = dye.of('#c9402f'), rope = dye.of('#d9a63a'), mesh = dye.of('#4a7a58');
@@ -265,4 +304,4 @@ function pail() {
   });
 }
 
-export const SEA_PROPS = { bucket: pail, groyne: () => groyne(5, 10, 8), groyne_far: () => groyne(3, 6), kayak: () => kayak(true), kayak_bare: () => kayak(false), bench_sea: bench, lamp_path: lamp, traps, net, bike_hire: hire, warung_pantai: kitchen, sarong_line: sarongs, tikar: mat, paint_tins: tins, turtle_nest: nest, pelinggih: shrine };
+export const SEA_PROPS = { bucket: pail, groyne: () => groyne(5, 10, 8), groyne_far: () => groyne(3, 6), kayak: () => kayak(true), kayak_bare: () => kayak(false), bench_sea: bench, lamp_path: lamp, traps, net, bike_hire: hire, warung_pantai: kitchen, sarong_line: sarongs, tikar: mat, paint_tins: tins, turtle_nest: nest, pelinggih: shrine, karang: () => stack(76, 50, true), karang_far: () => stack(24, 25, false) };

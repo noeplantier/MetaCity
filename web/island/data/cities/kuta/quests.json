@@ -67,6 +67,193 @@
     }
   },
   {
+    "id": "pelampung",
+    "title": "Past the white water",
+    "giver": "putu",
+    "hint": "Walk into the sea at the flag and swim. Keep running held to crawl; the way back is easier than the way out.",
+    "pay": 100000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "putu",
+        "text": "Talk to Putu, the lifeguard.",
+        "offer": {
+          "ask": "It’s test day for the lifeguards: out through the waves, round the flags, back in. Agus holds the record and mentions it at breakfast. We need somebody to make him nervous. Can you swim? I mean really swim?",
+          "yes": {
+            "label": "Like a fish.",
+            "reply": "We’ll see what kind of fish. Flag at the water’s edge. Breathe out under water, and look up once in three strokes."
+          },
+          "no": {
+            "label": "Like a stone.",
+            "reply": "An honest answer. Stay between the flags, then."
+          }
+        }
+      },
+      {
+        "type": "race",
+        "by": "swim",
+        "course": [
+          [
+            -34,
+            -62
+          ],
+          [
+            -68,
+            -76
+          ],
+          [
+            -82,
+            -108
+          ],
+          [
+            -54,
+            -138
+          ]
+        ],
+        "time": 78,
+        "gold": 60,
+        "rival": "Agus",
+        "text": "Swimming: round the flags before Agus.",
+        "won": "The current was with you. Was it? …It was against you.",
+        "lost": "Need a board to float on?",
+        "tone": {
+          "skin": "medium",
+          "hair": "short",
+          "hairColor": "#15100d",
+          "topKind": "bare",
+          "top": "#9a6a48",
+          "bottomKind": "shorts",
+          "bottom": "#c8342b",
+          "sandals": "bare",
+          "accent": "#ffd23f",
+          "tall": 1.02
+        }
+      },
+      {
+        "type": "return",
+        "target": "putu",
+        "text": "Go back to Putu."
+      }
+    ],
+    "thanks": "I timed it twice, I didn’t believe my watch. Agus is very quiet. It’s beautiful, this quiet.",
+    "after": "If you ever want the red shorts, ask me.",
+    "reward": "A lifeguard’s whistle",
+    "harmony": {
+      "pawongan": 8,
+      "palemahan": 8
+    },
+    "choice": {
+      "ask": "We have an hour before the crowd. What do we do with it?",
+      "options": [
+        {
+          "label": "Teach two beginners to float",
+          "reply": "The best hour of the day, then.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "Pick up what the tide left",
+          "reply": "Good. The sea gives back everything we throw.",
+          "harmony": {
+            "palemahan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "papan",
+    "title": "The board as evidence",
+    "giver": "wayan",
+    "hint": "Two guards look from side to side. Keep out of what they see, go behind things, and never run near them.",
+    "pay": 90000,
+    "steps": [
+      {
+        "type": "talk",
+        "target": "wayan",
+        "text": "Talk to Wayan, on the beach.",
+        "offer": {
+          "ask": "I left my best board in a yard, one afternoon, two minutes! The guards found it. Now it’s “evidence”. Of what? They don’t know either. They write reports all day. Go and get it back, and don’t let them see you, or there will be a report on you too.",
+          "yes": {
+            "label": "I was never there.",
+            "reply": "That’s the spirit. Walk, don’t run: they’re half asleep, but they have ears."
+          },
+          "no": {
+            "label": "Ask them nicely.",
+            "reply": "I did. There’s a form. The form is at lunch."
+          }
+        }
+      },
+      {
+        "type": "sneak",
+        "from": {
+          "x": 93.7,
+          "z": -6.7
+        },
+        "target": {
+          "x": 133.4,
+          "z": 4.8,
+          "r": 2
+        },
+        "watch": [
+          {
+            "x": 108.6,
+            "z": -4.6,
+            "yaw": -2,
+            "reach": 9,
+            "swing": 1.1,
+            "pace": 0.5,
+            "since": 3.7
+          },
+          {
+            "x": 122.5,
+            "z": -0.8,
+            "yaw": -2.1,
+            "reach": 10,
+            "swing": 1.5,
+            "pace": 0.6,
+            "since": 5.4
+          }
+        ],
+        "thing": "surfboard",
+        "text": "Get Wayan’s board without being seen.",
+        "found": "Your fingers close on the board. Nobody saw a thing.",
+        "caught": "Hey! You there! Do you have a form for that?"
+      },
+      {
+        "type": "return",
+        "target": "wayan",
+        "text": "Go back to Wayan."
+      }
+    ],
+    "thanks": "My board! Not a scratch. And you don’t look like somebody in a report. Masterful.",
+    "after": "They’re investigating the disappearance of the evidence.",
+    "reward": "A morning on Wayan’s best board",
+    "harmony": {
+      "pawongan": 12
+    },
+    "choice": {
+      "ask": "I feel a little bad for them. What do we leave at their post?",
+      "options": [
+        {
+          "label": "Two coffees and no note",
+          "reply": "They’ll open an investigation into the coffee.",
+          "harmony": {
+            "pawongan": 6
+          }
+        },
+        {
+          "label": "A little offering for quiet nights",
+          "reply": "For theirs, and for ours.",
+          "harmony": {
+            "parahyangan": 6
+          }
+        }
+      ]
+    }
+  },
+  {
     "id": "sauveteur",
     "title": "The lifeguard",
     "giver": "putu",

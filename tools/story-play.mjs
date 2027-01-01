@@ -17,9 +17,10 @@ import { biaung } from './story-biaung.mjs';
 import { systems } from './story-systems.mjs';
 import { talents } from './story-talents.mjs';
 import { phone } from './story-phone.mjs';
+import { dares } from './story-dares.mjs';
 const root = path.resolve(process.argv[2] || 'web/island');   // the web/ folder to play: run from the worktree
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'story-play-'));   // captures go there, never into the repository
-const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the thirteen other suites one by one
+const alone = process.argv.includes('--alone');       // on a busy machine: only what is played here; run the fourteen other suites one by one
 process.chdir(out);
 fs.mkdirSync('story-shots');
 console.log('captures in', out);
@@ -41,6 +42,7 @@ const gathering = alone ? idle : sipping.then(() => together(root, check)).catch
 const minding = alone ? idle : gathering.then(() => systems(root, check)).catch(error => check('thieves, states and work were played to the end', false, String(error)));
 const shining = alone ? idle : minding.then(() => talents(root, check)).catch(error => check('what each of the five does best was played to the end', false, String(error)));
 const ringing = alone ? idle : shining.then(() => phone(root, check)).catch(error => check('the phone was used to the end', false, String(error)));
+const daring = alone ? idle : ringing.then(() => dares(root, check)).catch(error => check('the daring errands were played to the end', false, String(error)));
 const S = expr => t.run(`(() => { const s = __story; return JSON.stringify(${expr}); })()`).then(JSON.parse);
 const tp = (x, z, yaw = 0) => t.run(`(() => { const s = __story; s.s.x = ${x}; s.s.z = ${z}; s.heading = s.cam.yaw = ${yaw}; s.w.redraw(); })()`);
 const near = async id => { const n = await S(`s.npc('${id}') && { x: s.npc('${id}').x, z: s.npc('${id}').z }`); await tp(n.x, n.z + 2.6, 0); await t.sleep(500); };
@@ -129,6 +131,9 @@ try {
   await press('Digit1');                                                 // the offering at the source: Parahyangan +6
   check('the choice moves one gauge (Parahyangan +6)', JSON.stringify((await state()).gauges) === JSON.stringify([60, 54, 64]), JSON.stringify((await state()).gauges));
 
+  const stood = await state(); await t.run('(() => { __story.s.x = undefined; __story.s.z = NaN; __story.w.redraw(); })()'); await t.sleep(900); const back = await state();
+  check('whatever led nowhere, one is back where one stood', back.x === stood.x && back.z === stood.z, JSON.stringify([stood.x, stood.z, back.x, back.z]));
+
   // ---- quest 2: Ayu, Putu, back to Ayu
   await near('ayu'); await press('KeyE'); await press('Digit1');
   check('Ayu accepts: step 1 (talk to Putu)', (await state()).step === 1);
@@ -213,6 +218,6 @@ try {
   check('a damaged save starts again without error', (await state()).quest === 'subak' && t.errors.length === 0, 'errors ' + t.errors.length);
   check('no console output in story mode', t.logs.length === 0, t.logs.slice(0, 3).join(' | '));
   check('no page errors', t.errors.length === 0, t.errors.slice(0, 3).join(' | '));
-} finally { await t.close(); await Promise.all([driving, trading, drinking, doing, peopled, settling, living, touring, bathing, sipping, gathering, minding, shining, ringing]); }      // its own browser first: with STORY_BROWSERS=1 the others wait for that place
+} finally { await t.close(); await Promise.all([driving, trading, drinking, doing, peopled, settling, living, touring, bathing, sipping, gathering, minding, shining, ringing, daring]); }      // its own browser first: with STORY_BROWSERS=1 the others wait for that place
 fs.writeFileSync('story-play.json', JSON.stringify(results, null, 1));
 console.log(results.filter(r => !r[1]).length ? 'FAILED: ' + results.filter(r => !r[1]).map(r => r[0]).join('; ') : 'ALL PASS (' + results.length + ')');
