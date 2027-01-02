@@ -16,7 +16,7 @@ export class Hud {
   }
 
   bind() {
-    const st = this.story, panel = $('story-panel'), go = { map: () => st.atlas.show(true), bag: () => st.bazaar.show(true), phone: () => st.city.phone(), body: () => st.body.toggle() };
+    const st = this.story, panel = $('story-panel'), go = { map: () => st.atlas.show(true), bag: () => st.bazaar.show(true), phone: () => st.city.phone(), body: () => st.body.toggle(), studio: () => st.studio.open() };
     $('story-menu').onclick = () => this.show(!this.open);
     $('story-panel-close').onclick = () => this.show(false);
     $('story-told').onclick = () => { this.unfold(!$('story-told').classList.contains('full')); };
