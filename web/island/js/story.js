@@ -38,6 +38,7 @@ import { Mingle } from './mingle.js';
 import { Uproar } from './uproar.js';
 import { Feelings } from './feelings.js';
 import { Haunts } from './haunts.js';
+import { Tunes } from './tunes.js';
 import { Handover, aside, faced } from './handover.js';
 import { Doors } from './doors.js';
 import { Brush } from './brush.js';
@@ -219,7 +220,7 @@ export class Story {
     this.playerTone = this.attire(this.wardrobe.choice);
     this.makeStage();                                     // the town's 3D places
     this.sound = new Soundscape(this.town.ambiance.sound);
-    this.sound.muted = this.w.store.get(MUTE_KEY) === '1';
+    this.sound.muted = this.w.store.get(MUTE_KEY) === '1'; this.tunes = new Tunes(this);
     this.haptics = new Haptics(() => this.drunk.calm); this.hand = what => this.haptics.feel(what);       // what the palm feels
     this.pad = new Pad(this);
     this.box = new TalkBox(this, { say: text => this.tell(text), leave: () => this.close() });
@@ -709,7 +710,7 @@ export class Story {
     const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.thieves.step(dt) | this.rescue.step(dt) | this.together.step(dt) | this.talents.step(dt); this.manners.step(dt);
     const spent = this.body.step(dt) | this.states.step(dt);
     this.bonds.pass(dt);
-    this.sound.step(now);
+    this.sound.step(now); this.tunes.step(now);
     this.bazaar.step(dt);
     this.watch.step(dt);
     this.atlas.step();

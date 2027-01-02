@@ -1,10 +1,11 @@
 // Island Story: the panel where one picks who to play and what they wear. The game stays behind it; the camera turns
-// to face the one played, so every choice is seen on them at once. Each of the five is the best at something (talents.js),
+// to face the one played, so every choice is seen on them at once. Each of the four is the best at something (talents.js),
 // and the panel says at what before one plays them. Each has their own clothes, the temple's
 // sarong is lent, the rest is bought at the kiosk (stores.js) and kept. Kept between visits and towns.
 import { HEROES, STYLES, CAST_KEY, CLOSET_KEY, OUTFIT_PRICE, PIECES, chosen, closet, mayWear, outfit } from './cast.js';
 import { rp } from './economy.js';
 import { TRAITS, giftsOf } from './talents.js';
+import { renamed } from './vitals.js';
 
 const $ = id => document.getElementById(id);
 
@@ -22,7 +23,7 @@ export class Wardrobe {
   }
 
   /// The name of the portrait that looks like the one played as they are now dressed: with what they came with on their head, or with nothing.
-  get portrait() { const c = this.choice, h = HEROES.find(h => h.id === c.who) || HEROES[0]; return h.id + (outfit(c).gear === outfit({ who: h.id, style: h.style }).gear ? '' : '-bare'); }
+  get portrait() { const c = this.choice, h = HEROES.find(h => h.id === renamed(c.who)) || HEROES[0]; return h.id + (outfit(c).gear === outfit({ who: h.id, style: h.style }).gear ? '' : '-bare'); }
   keep() { this.story.w.store.set(CLOSET_KEY, JSON.stringify([...this.owned])); }
   own(id) { this.owned.add(id); this.keep(); if ($('cast-pieces')) this.pieces(); }
   /// The choice as it would be with `id` on: a whole outfit takes the place of the pieces, a piece goes over the outfit.
@@ -94,7 +95,7 @@ export class Wardrobe {
       b.querySelector('small').textContent = mine ? '' : rp(OUTFIT_PRICE[id]);
     }
     for (const b of document.querySelectorAll('.cast-style[data-piece]')) b.setAttribute('aria-pressed', String(Object.values(this.choice).includes(b.dataset.piece)));
-    const h = HEROES.find(x => x.id === this.choice.who), s = STYLES.find(x => x.id === this.choice.style);
+    const h = HEROES.find(x => x.id === renamed(this.choice.who)) || HEROES[0], s = STYLES.find(x => x.id === this.choice.style);
     const name = $('cast-now');
     if (name) name.textContent = `${h.name} · ${h.from}`;
     this.talent(h);
@@ -109,7 +110,8 @@ export class Wardrobe {
     q('path').setAttribute('d', t.icon); q('h4').textContent = t.title; q('header p').textContent = t.line;
     q('dl').innerHTML = TRAITS.map((name, i) => `<div><dt>${name}</dt><dd aria-label="${t.traits[i]} out of 5">${Array.from({ length: 5 }, (_, k) => `<i${k < t.traits[i] ? ' class="on"' : ''}></i>`).join('')}</dd></div>`).join('');
     q('ul').innerHTML = t.gifts.map(g => `<li>${g}</li>`).join('');
-    q('.move b').textContent = t.move.name; q('.move span').textContent = t.move.hint;
+    q('.move b').textContent = t.ride ? `${t.move.name} · ${t.ride.name}` : t.move.name;
+    q('.move span').textContent = t.ride ? `${t.move.hint} ${t.ride.hint}` : t.move.hint;
   }
 
   show(on) {

@@ -7,13 +7,14 @@ import { CHIPS, KIN, NUMBER, TOWNSFOLK, TOWN_NEEDS, VOICES } from './phone-words
 import { LOCAL, plain } from './parley.js';
 import { HEROES } from './cast.js';
 import { rp } from './economy.js';
+import { renamed } from './vitals.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), finite = (v, or = 0) => (Number.isFinite(v) ? v : or), object = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 /// How much of a conversation, and how many calls, are kept; the steps money is lent by; the most one may ask for at once.
 export const THREAD = 26, CALLS = 24, STEP = 10000, TOP = 5000000, FOLK = 60;
 /// Seconds of play: before a loan is mentioned, between two reminders, and how many there are; between two people writing first.
 export const LATE = 900, NAG = 420, NAGS = 3, LULL = [230, 430], FIRST = 150;
-const KEY = /^[a-z]{1,16}\.[a-z0-9]{1,16}$/, KINDS = ['', 'in', 'out', 'ask', 'sent', 'past', 'pic', 'pin', 'call'];
+const KEY = /^[a-z]{1,16}\.[a-z0-9]{1,16}$/, DEAD = /^rf\./, KINDS = ['', 'in', 'out', 'ask', 'sent', 'past', 'pic', 'pin', 'call'];
 /// Everybody anybody has on their phone, by key.
 const KINFOLK = Object.fromEntries(Object.values(KIN).flat().map(k => [k.id, k])), words = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 const hash = (s, salt = 7) => { let h = salt; for (const c of String(s)) h = (h * 33 + c.charCodeAt(0)) % 1000003; return h; };
@@ -26,7 +27,7 @@ const entry = e => {
   const more = kind === 'pin' ? (Array.isArray(e[4]) && e[4].slice(0, 2).every(Number.isFinite) ? [e[4][0], e[4][1], words(e[4][2], 48)] : null) : kind === 'pic' ? words(e[4], 24) : kind === 'call' ? finite(e[4]) : Number.isSafeInteger(e[4]) && e[4] > 0 && e[4] <= TOP ? e[4] : null;
   return more === null ? null : [...out, kind, more];
 };
-const pairs = (raw, read, most = 120) => Object.fromEntries(Object.entries(object(raw)).filter(([k]) => KEY.test(k)).slice(0, most).map(([k, v]) => [k, read(v)]).filter(([, v]) => v !== null && v !== undefined));
+const pairs = (raw, read, most = 120) => Object.fromEntries(Object.entries(object(raw)).filter(([k]) => KEY.test(k) && !DEAD.test(k)).slice(0, most).map(([k, v]) => [k, read(v)]).filter(([, v]) => v !== null && v !== undefined));
 
 /// What is kept of the phone, checked: whatever is odd in it is dropped, the rest stays.
 export function lineOf(raw) {
@@ -38,9 +39,9 @@ export function lineOf(raw) {
     fresh: pairs(r.fresh, v => (Number.isSafeInteger(v) && v > 0 ? Math.min(v, 99) : null)),
     owe: pairs(r.owe, v => (Array.isArray(v) && Number.isSafeInteger(v[0]) && v[0] > 0 ? [Math.min(v[0], TOP), finite(v[1]), clamp(Math.trunc(finite(v[2])), 0, NAGS)] : null)),
     lent: pairs(r.lent, v => (Array.isArray(v) && Number.isSafeInteger(v[0]) && v[0] > 0 ? [Math.min(v[0], TOP), finite(v[1])] : null)),
-    calls: Array.isArray(r.calls) ? r.calls.filter(c => Array.isArray(c) && KEY.test(c[0]) && ['out', 'in', 'miss'].includes(c[1])).slice(-CALLS).map(c => [c[0], c[1], finite(c[2])]) : [],
-    said: Array.isArray(r.said) ? r.said.filter(x => typeof x === 'string' && x.length < 40).slice(-60) : [],
-    next: finite(r.next), paper: words(r.paper, 12), quiet: r.quiet === true, begun: Array.isArray(r.begun) ? r.begun.filter(x => typeof x === 'string' && x.length < 12).slice(0, 8) : [],
+    calls: Array.isArray(r.calls) ? r.calls.filter(c => Array.isArray(c) && KEY.test(c[0]) && !DEAD.test(c[0]) && ['out', 'in', 'miss'].includes(c[1])).slice(-CALLS).map(c => [c[0], c[1], finite(c[2])]) : [],
+    said: Array.isArray(r.said) ? r.said.filter(x => typeof x === 'string' && x.length < 40 && !DEAD.test(x)).slice(-60) : [],
+    next: finite(r.next), paper: words(r.paper, 12), quiet: r.quiet === true, begun: Array.isArray(r.begun) ? [...new Set(r.begun.filter(x => typeof x === 'string' && x.length < 12).map(renamed))].slice(0, 8) : [],
   };
 }
 
@@ -86,7 +87,7 @@ export class Contacts {
   constructor(story, dice = Math.random) { Object.assign(this, { story, dice, due: [], asked: new Map(), last: new Map(), talk: new Map(), call: null, changed: null, arrived: null, rings: null, ease: 0, tick: 0 }); }
 
   get s() { const c = this.story.city.s; return (c.phone ||= lineOf()); }
-  get me() { return this.story.wardrobe?.choice?.who || 'komang'; }
+  get me() { return renamed(this.story.wardrobe?.choice?.who || 'komang'); }
   get eco() { return this.story.bazaar.eco; }
   get clock() { return this.eco.s.clock || 0; }
   get now() { return (this.story.now || 0) / 1000; }

@@ -170,7 +170,7 @@ export const VOICES = {
 /// What a voice must know how to say: checked, so that nobody is ever left without an answer.
 export const KEYS = Object.keys(VOICES.mother);
 
-/// Who each of the five has on their phone from the start. `trust`: how they stand; `purse`: what they could lend at the very most;
+/// Who each of the four has on their phone from the start. `trust`: how they stand; `purse`: what they could lend at the very most;
 /// `doing`: what they answer when asked; `tip`: what only they would advise; `joke`; `nudges`: what they write first, and when
 /// (an hour, `broke`, `hurt`, `hungry`, `proud` after a story is finished, or `any`); `needs`: what they ask one for.
 export const KIN = {
@@ -184,25 +184,15 @@ export const KIN = {
     { id: 'kg.desta', name: 'Desta', role: 'Best friend, worst ideas', voice: 'friend', tint: ['#e3a33a', '#c04a2b'], trust: 80, purse: 120000, doing: ['Trying to sell my helmet to buy a helmet.'], tip: ['That wall by the big villa? You can see the whole coast from it. I’m not saying climb it. I’m saying it’s climbable.'], joke: ['I raced a duck this morning. I don’t want to talk about it.'],
       nudges: [['golden', 'If you’re not on a roof right now, what are you even doing?'], ['any', 'Dare of the day: dance in the middle of the street. Two minutes. I want witnesses.'], ['day', 'Race you to the beach. You take the road, I take the one that isn’t a road.'], ['evening', 'Tonight I’m going to do something I’ll regret. You free?']], needs: [[30000, 'So. My scooter drank all its petrol. I’m sitting on it, in the sun, like a statue. {sum}?'], [50000, 'I lost a bet about a chicken. Don’t ask. {sum}?']] },
   ],
-  kadek: [
+  dian: [
     { id: 'kd.meme', name: 'Meme', role: 'Your mother', voice: 'mother', tint: ['#c2477f', '#5b2a4e'], trust: 90, purse: 380000, doing: ['Sewing gold thread on your costume. You’ve torn it. AGAIN.'], tip: ['Dance for the gods, smile for the people, and eat before both.'], joke: ['Your father carved a demon that looks like the tax man. It sold in an hour.'],
       nudges: [['dawn', 'I put a flower for you. The gods asked where you were. I covered for you.'], ['hungry', 'A dancer with an empty stomach is a coat hanger. Eat.'], ['hurt', 'Your ankle? Is it your ankle? Tell me it isn’t your ankle.'], ['broke', 'Do they pay you for the dancing, or only clap?'], ['proud', 'The whole banjar is talking about you. For once, nicely.']], needs: [[70000, 'The thread for the costumes went up again. {sum}? You’ll be wearing it, so really it’s for you.']] },
     { id: 'kd.candra', name: 'Bu Candra', role: 'Your dance teacher', voice: 'elder', tint: ['#b8862f', '#6a2f1a'], trust: 68, purse: 160000, doing: ['Correcting thirty left hands.'], tip: ['The eyes move first. Then the fingers. The rest of you is only furniture.', 'If they look at your feet, you have lost them.'], joke: ['One of my pupils sneezed in the middle of the bow. The public thought it was the demon.'],
-      nudges: [['dawn', 'Your fingers are asleep. Wake them.'], ['golden', 'Good light for a dance. Somewhere people pass. Go.'], ['proud', 'I heard applause from here. Do not let it reach your chin.']], needs: [[50000, 'The gong needs a new rope. It fell on the same drummer twice. {sum}, if you can.']] },
+      nudges: [['dawn', 'Your fingers are asleep. Wake them.'], ['golden', 'Good light for a dance. Somewhere people pass. Go.'], ['evening', 'I heard an exhaust on the road above Ubud at two. Keep the wrists steady and the tyres on the tarmac.'], ['proud', 'I heard applause from here. Do not let it reach your chin.']], needs: [[50000, 'The gong needs a new rope. It fell on the same drummer twice. {sum}, if you can.']] },
     { id: 'kd.mirah', name: 'Mirah', role: 'Best friend, knows everything', voice: 'friend', tint: ['#e0637a', '#7a2f78'], trust: 84, purse: 130000, doing: ['Pretending to work so I can listen to the next table.'], tip: ['Walk in like you own the place. Everybody’s too polite to check.'], joke: ['He said he was “into spirituality”. He asked the priest for the wifi.'],
-      nudges: [['any', 'I have gossip. It’s the GOOD kind. Call me.'], ['evening', 'Put the dress on. Not that one. THE dress.'], ['golden', 'Everybody beautiful on this island is at the beach right now. Why aren’t you?'], ['day', 'I told somebody you’d teach them legong. They’re very tall. You’re welcome.']], needs: [[40000, 'Emergency. Shoes. They’re the last pair. {sum} and I’ll love you forever.']] },
+      nudges: [['any', 'I have gossip. It’s the GOOD kind. Call me.'], ['evening', 'Put the dress on. Not that one. THE dress.'], ['evening', 'Denpasar ring road tonight, or are you pretending to sleep?'], ['golden', 'Everybody beautiful on this island is at the beach right now. Why aren’t you?'], ['day', 'I told somebody you’d teach them legong. They’re very tall. You’re welcome.']], needs: [[40000, 'Emergency. Shoes. They’re the last pair. {sum} and I’ll love you forever.']] },
     { id: 'kd.bapa', name: 'Bapa', role: 'Your father, mask carver', voice: 'elder', tint: ['#6f8f4a', '#274031'], trust: 86, purse: 220000, doing: ['Waiting for this piece of wood to tell me who it is.'], tip: ['Every face has two sides. Carve both, and talk to the kinder one.'], joke: ['Your mother says the new mask looks like her. I have said nothing. I want to live.'],
       nudges: [['evening', 'There is a light on the porch. There is always a light on the porch.'], ['broke', 'If you need something, ask. I would rather be asked than guess.']], needs: [[60000, 'A new chisel. The old one became a screwdriver, thanks to your cousin. {sum}?']] },
-  ],
-  rafi: [
-    { id: 'rf.mama', name: 'Mama', role: 'Your mother, in Surabaya', voice: 'mother', tint: ['#d98032', '#8a2f3a'], trust: 90, purse: 250000, doing: ['Frying tempe. I’m telling you so that you suffer.'], tip: ['Helmet. Jacket. Prayer. In that order.'], joke: ['Your uncle bought an electric scooter. He misses the noise, so he makes it with his mouth.'],
-      nudges: [['dawn', 'Did you sleep? Did you ride last night? Don’t answer that.'], ['hungry', 'Rice. With something. Coffee is not “something”.'], ['hurt', 'You FELL. I felt it in Surabaya. Sit down and tell me everything.'], ['broke', 'Don’t send money home this month if it’s hard. We have rice.'], ['proud', 'I told the neighbour. She has a son in an office. Ha!']], needs: [[80000, 'Your sister’s school books. {sum}, if you can, my son. If not, we’ll manage.']] },
-    { id: 'rf.anton', name: 'Cak Anton', role: 'Cousin. All the scooters.', voice: 'friend', tint: ['#3f6fb0', '#1c2748'], trust: 82, purse: 150000, doing: ['Lying under a motorbike. It’s the only place I think.'], tip: ['Brake BEFORE the corner. In it, you only pray.', 'Tank half full is lighter. Tank empty is lighter still, but there’s a catch.'], joke: ['Somebody brought me a scooter that “makes a noise”. It was a frog.'],
-      nudges: [['day', 'The long road by the sea is empty. I’m just saying. EMPTY.'], ['any', 'I’ve left one near you, key under the seat. Whistle and it’s yours.'], ['evening', 'Night ride? Slowly. My slowly.']], needs: [[50000, 'Spark plugs. Customer coming in an hour. I’ve told them it’s ready. {sum}?'], [30000, 'I owe the coffee lady. She has stopped smiling at me. {sum}, please.']] },
-    { id: 'rf.nabila', name: 'Nabila', role: 'Your sister, at university', voice: 'sibling', tint: ['#4a9d8f', '#1d4a5a'], trust: 78, purse: 60000, doing: ['Revising. The pages are winning.'], tip: ['Statistically you crash at the corner where you show off.'], joke: ['My professor asked for an example of inertia. I said: my brother, before noon.'],
-      nudges: [['any', 'I got the highest mark. I’m not bragging. I’m reporting.'], ['hurt', 'Mama’s calling everybody. Text her before she takes a bus to Bali.'], ['golden', 'Send me the sunset. I’ve got a wall and an exam.']], needs: [[40000, 'The photocopier eats coins and dreams. {sum}? It’s for science.']] },
-    { id: 'rf.yoga', name: 'Mas Yoga', role: 'Dispatcher, never sleeps', voice: 'boss', tint: ['#e8a21f', '#5b2a4e'], trust: 62, purse: 200000, doing: ['Looking at nineteen dots on a map. One of them is asleep. Is it you?'], tip: ['Work is in the phone, next to my name. Early pays, late pays more.'], joke: ['A customer ordered soup, by scooter, on the worst road on the island. Five stars. He said it was “well mixed”.'],
-      nudges: [['day', 'Parcels are piling up. My desk is a parcel. Open Work and take one.'], ['broke', 'I see your account from here, more or less. Open Work.'], ['evening', 'Dinner hour. Everybody’s hungry and nobody can cook. Good money tonight.']], needs: [[50000, 'Embarrassing: I paid a driver twice and the office is closed. {sum} until tomorrow?']] },
   ],
   lea: [
     { id: 'le.maman', name: 'Maman', role: 'Your mother, in Lyon', voice: 'mother', tint: ['#7d9fc4', '#3b3f7a'], trust: 86, purse: 500000, doing: ['Explaining to the neighbours what a “nomad” is. They think you live in a tent.'], tip: ['Sunscreen. And write to your grandmother, she prints your e-mails.'], joke: ['Your father says “namaste” to the baker now. In LYON.'],
@@ -236,17 +226,17 @@ export const TOWN_NEEDS = {
   visitor: [[50000, 'So embarrassing: card swallowed by the machine. Could you lend me {sum} for two days?']],
 };
 
-/// What one may say oneself, as buttons under a conversation: [what it is about, the words]. Each of the five has a way of putting it.
+/// What one may say oneself, as buttons under a conversation: [what it is about, the words]. Each of the four has a way of putting it.
 export const CHIPS = {
-  hello: { komang: 'It’s me. All good?', kadek: 'Hi hi! It’s me 🌺', rafi: 'Oi, it’s me', lea: 'Coucou! It’s me', jake: 'Oi oi!' },
-  how: { komang: 'How are you?', kadek: 'How are you, for real?', rafi: 'How’s life?', lea: 'How are you doing?', jake: 'How ya going?' },
-  doing: { komang: 'What are you doing?', kadek: 'What are you up to?', rafi: 'What are you up to?', lea: 'What are you up to?', jake: 'What’re you up to?' },
-  advice: { komang: 'Any advice?', kadek: 'Tell me something wise', rafi: 'Got a tip for me?', lea: 'I need advice', jake: 'Got any wisdom?' },
-  joke: { komang: 'Make me laugh', kadek: 'Any news? Funny ones only', rafi: 'Tell me something funny', lea: 'Cheer me up!', jake: 'Give us a laugh' },
-  money: { komang: 'Could you lend me some money?', kadek: 'I hate to ask… could you lend me a little?', rafi: 'I’m short this week. Can you lend me something?', lea: 'Could you help me out with a little cash?', jake: 'Any chance you could spot me some cash?' },
-  come: { komang: 'Come and join me', kadek: 'Come and meet me?', rafi: 'Meet me?', lea: 'Meet me here?', jake: 'Come down here, will ya' },
-  love: { komang: 'I miss you', kadek: 'I miss you ♥', rafi: 'Miss you, you know', lea: 'I miss you ♥', jake: 'Miss ya' },
-  bye: { komang: 'I have to go. Later!', kadek: 'Got to run, kisses', rafi: 'Got to ride. Later!', lea: 'I have to run, bisous', jake: 'Gotta go. Catch ya!' },
+  hello: { komang: 'It’s me. Who needs help?', dian: 'Helmet on. Talk.', lea: 'Still alive. You?', jake: 'Oi. Still breathing?' },
+  how: { komang: 'How are things. Be honest.', dian: 'Holding together?', lea: 'Still standing?', jake: 'Holding up out there?' },
+  doing: { komang: 'What keeps the hands busy?', dian: 'Where, and how fast?', lea: 'Anything worth a frame?', jake: 'In the water or stuck on land?' },
+  advice: { komang: 'One line. What’s the move?', dian: 'Fast line or smart line?', lea: 'Tell me what not to do.', jake: 'Which way is the tide running?' },
+  joke: { komang: 'Say something funny. Short.', dian: 'Give me a reason to take the helmet off.', lea: 'Tell me a bad story. Good ones bore me.', jake: 'Got a yarn worth drying off for?' },
+  money: { komang: 'Short this week. Can you spot a bit?', dian: 'Tank’s dry. Spare a little until payday?', lea: 'Editors pay late. Can you bridge a little?', jake: 'Bit light after the last board. Spare some?' },
+  come: { komang: 'Come here. Safer than text.', dian: 'Meet me. Bringing the spare helmet.', lea: 'Come over. Bringing the camera.', jake: 'Come down here. Tide’s right.' },
+  love: { komang: 'Miss having you in my corner.', dian: 'Miss you. Not saying it twice.', lea: 'I miss you. Don’t tell anyone.', jake: 'Miss ya. Don’t make it weird.' },
+  bye: { komang: 'Out. Keep your guard up.', dian: 'Engine’s warm. Later.', lea: 'Light’s going. Later.', jake: 'Flags are up. Gotta go.' },
 };
 
 /// Someone one has met gives their number, or would rather wait.
