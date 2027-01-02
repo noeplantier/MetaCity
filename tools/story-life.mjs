@@ -75,7 +75,7 @@ const gym = check => async ({ t, R, J, click, at, E, text, body }) => {
 
 const days = check => async ({ t, R, J, click, at, E, text, body }) => {
   // running takes the breath, and an empty chest walks
-  await at(-742, 226, 3.14); await R('(() => { Object.assign(__story.s.body, { energy: 3 }); return 1; })()');
+  await at(-742, 226, 3.14); await R('(() => { Object.assign(__story.s.body, { energy: 1.5 }); return 1; })()');
   await R('__story.keys.add("ArrowUp"), __story.keys.add("ShiftLeft"), 1'); const spent = await t.until('__story.s.body.winded', 6000); await t.sleep(700);
   check('life: out of breath, one walks', spent && await R('!__story.body.gait().run && __story.speed < 3'), String(await R('__story.speed'))); await R('__story.keys.clear(), 1');
   check('life: and the chest heaves', await R('__story.body.breath.deep') > 0.4);
@@ -100,7 +100,8 @@ const days = check => async ({ t, R, J, click, at, E, text, body }) => {
   check('life: a night’s sleep, and it is morning', slept && night.tired < 10 && night.slept > 700 && await R('__story.sky') === 'day' && await R('__story.open(__story.s.x, __story.s.z)'));
 
   // nothing left: looked after, and the save keeps the body
-  await R('(() => { Object.assign(__story.s.body, { health: 0, water: 0 }); return 1; })()'); await t.until('__story.s.body.health > 30 && !__story.drunk.down', 9000);
+  await R('(() => { Object.assign(__story.s.body, { health: 0, water: 0 }); return 1; })()');
+  check('life: one is warned before one drops', await t.until('__story.body.dizzy > 0 && /swimming/.test(document.getElementById("story-toast").textContent)', 4000) && !await R('!!__story.drunk.down')); await R('__story.body.dizzy = 44.5, 1'); await t.until('__story.s.body.health > 30 && !__story.drunk.down', 9000);
   check('life: one who collapses is looked after', (await body()).health > 30 && /Easy now/.test(await text('#story-talk'))); await R('__story.close(), __story.save(), 1');
   const kept = await body(); await t.goto(t.base + '?town=Canggu'); await t.until('!!window.__story?.city?.gym && !!window.__story.stage?.ready', 60000); const back = await body();
   check('life: the body is in the save', Math.abs(back.who.komang.muscle - kept.who.komang.muscle) < 0.2 && Math.abs(back.slept - kept.slept) < 1 && await R('__story.playerTone.shape.muscle') > 0.5);
