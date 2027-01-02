@@ -19,6 +19,8 @@ import { CATS } from './cats.js';
 import { Atlas } from './atlas.js';
 import { Chart } from './chart.js';
 import { MiniMap } from './minimap.js';
+import { Notices, lasts } from './notices.js';
+import { Vision } from './vision.js';
 import { Hud } from './hud.js';
 import { Watch } from './kulkul.js';
 import { Wardrobe } from './wardrobe.js';
@@ -215,6 +217,7 @@ export class Story {
     this.guard = new Watchdog(() => this.unhold());       // should something never let go
     this.thanked = new Set();                             // errands already thanked for
     this.saidUntil = this.speakUntil = this.leaving = 0;  // whose turn it is to speak, and when the panel closes by itself
+    this.notices = new Notices(this); this.vision = new Vision(this);      // what one is told, on the phone; what the body feels, in one's eyes
     this.body = new Wellbeing(this);                      // hunger, thirst, breath, sleep, and what training does
     this.talents = new Talents(this);                     // what the one played does better than anybody
     this.playerTone = this.attire(this.wardrobe.choice);
@@ -528,7 +531,7 @@ export class Story {
     this.drive?.reset();
     this.bazaar.reset();
     this.drunk.reset();
-    this.body.reset();
+    this.body.reset(); this.vision.reset(); this.notices.clear();
     this.play.reset();
     this.watch.reset(); this.together.reset(); this.manners.reset(); this.feelings.reset(); this.uproar.reset(); this.thieves.reset(); this.dares.reset(); this.rescue.reset(); this.states.reset(); this.mingle.reset(); this.accident.reset(); this.bodies.reset();
     this.social(); this.minds(); this.inner.reset(); this.talents.reset();
@@ -710,7 +713,7 @@ export class Story {
     const busy = (this.lives ? this.lives.step(dt, now, this.kept) : this.moveCrowd(dt)) | this.fauna.step(dt, now) | this.thieves.step(dt) | this.rescue.step(dt) | this.together.step(dt) | this.talents.step(dt); this.manners.step(dt);
     const spent = this.body.step(dt) | this.states.step(dt);
     this.bonds.pass(dt);
-    this.sound.step(now); this.tunes.step(now);
+    this.sound.step(now); this.tunes.step(now); if (this.vision.step(dt, !!this.body?.night)) this.w.redraw();
     this.bazaar.step(dt);
     this.watch.step(dt);
     this.atlas.step();
@@ -1302,7 +1305,8 @@ export class Story {
     el.textContent = text;
     el.hidden = false;
     clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+    this.toastTimer = setTimeout(() => { el.hidden = true; }, lasts(text, ms));
+    this.notices.add(text); const phone = this.city?.handset; if (phone?.open) { el.hidden = true; phone.say_(text); }      // with the phone in hand, it is the phone that says it
   }
 
   ui() {
@@ -1568,7 +1572,7 @@ export class Story {
     if (this.now - this.hudAt < 250) return this.hud;
     this.hudAt = this.now;
     const origin = $('story-world').getBoundingClientRect();
-    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-act', 'story-more', 'story-gift', 'story-stop', 'story-moves', 'story-song', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym', 'story-handset', 'story-banner'].map(id => $(id).getBoundingClientRect())
+    this.hud = ['story-card', 'story-state', 'story-map', 'story-buttons', 'story-panel', 'story-restore', 'story-dock', 'story-song', 'story-dash', 'story-talk', 'story-toast', 'story-wheel', 'story-town', 'story-gym', 'story-handset', 'story-banner'].map(id => $(id).getBoundingClientRect())
       .filter(r => r.width > 0 && r.height > 0)
       .map(r => ({ l: r.left - origin.left - 6, t: r.top - origin.top - 6, r: r.right - origin.left + 6, b: r.bottom - origin.top + 6 }));
     return this.hud;

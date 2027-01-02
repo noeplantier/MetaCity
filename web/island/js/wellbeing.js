@@ -24,6 +24,10 @@ const PORTRAIT = 'assets/portraits/';
 const value = (s, id) => (id === 'rest' ? 100 - s.tired : s[id]);
 const tone = v => (v < 12 ? 'bad' : v < LOW ? 'low' : '');
 
+/// Nobody hears that they are weak in the place of hearing that they are about to drop.
+const stands = s => s.health > 4;
+const TOLD = new Set(['health', 'water', 'food', 'tired']);      // the sun, drink and the breath have words of their own
+
 export class Wellbeing {
   constructor(story) {
     this.story = story;
@@ -109,8 +113,10 @@ export class Wellbeing {
     const el = $('story-need'), top = list[0];
     const text = top ? top.text : '';
     if (el.textContent !== text) { el.textContent = text; el.hidden = !text; el.dataset.level = top?.level || 0; }
-    // that line stays on screen; while the interface is away it is told once, and only when it matters
-    if (st.immersive && top?.level > 1 && !this.said[top.id] && !st.talking) { this.said[top.id] = 1; st.toast(top.text, 3200); }
+    // told once each time it gets worse; from then on it is on the phone, and in what one sees
+    this.wants = list; const badge = top?.level || 0; if (badge !== this.badged) { this.badged = badge; $('story-phone')?.setAttribute('data-level', badge); }
+    if (top && TOLD.has(top.id) && (this.told ||= {})[top.id] !== top.level && !st.talking && !st.city.held && !this.dizzy && stands(this.s)) { this.told[top.id] = top.level; st.toast(top.text, 3200); }
+    for (const id of Object.keys(this.told || {})) if (!list.some(n => n.id === id)) delete this.told[id];
     for (const id of Object.keys(this.said)) if (!list.some(n => n.id === id)) delete this.said[id];
   }
 

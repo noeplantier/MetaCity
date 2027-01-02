@@ -26,7 +26,7 @@ export class MiniMap {
 
   fit() {
     const c = $('story-map'), size = Math.round(c.clientWidth * Math.min(2, window.devicePixelRatio || 1)) || 200;
-    if (c.width !== size) c.width = c.height = size;
+    if (c.width !== size || c.height !== size) c.width = c.height = size;      // both: a canvas nobody has sized is 300 by 150, and 300 is just what a large map on a fine screen asks for
   }
 
   /// Where a point of the world falls, from the middle, in pixels.
@@ -70,7 +70,7 @@ export class MiniMap {
   where() {
     const st = this.story; if (st.now - (this.askedAt ?? -1e9) < 1000) return; this.askedAt = st.now;
     const street = streetAt(st.atlas.chart.names || [], st.s.x, st.s.z), town = st.town.name || '', key = street + '|' + town, el = $('story-where'); if (key === this.told || !el) return;
-    this.told = key; el.hidden = !town && !street; el.firstElementChild.textContent = street || town; el.lastElementChild.textContent = street ? town : 'Bali'; el.title = street ? `${street}, ${town}` : town;
+    this.told = key; el.classList.remove('quiet'); clearTimeout(this.hush); this.hush = setTimeout(() => el.classList.add('quiet'), 5000); el.hidden = !town && !street; el.firstElementChild.textContent = street || town; el.lastElementChild.textContent = street ? town : 'Bali'; el.title = street ? `${street}, ${town}` : town;
   }
 
   marks(ctx) {
