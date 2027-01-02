@@ -1612,6 +1612,17 @@ export class Jukebox {
     this._loadingId = null;
     this._pickIdx = 0;
     this._gen = 0;
+    this._ready = new Map(); // the pieces that cannot be waited for: a fight, a race
+  }
+
+  /// Makes the urgent pieces ahead, one at a time, once something is playing: rendering one takes seconds in the middle of a game.
+  async prepare() {
+    if (this._preparing) return;
+    this._preparing = true;
+    for (const moment of ['fight', 'race']) {
+      const id = MOMENTS[moment][0];
+      try { const buf = await render(TRACK_BY_ID[id], 32000); if (buf) this._ready.set(id, buf); } catch { /* made when it is asked for */ }
+    }
   }
 
   get now() {
@@ -1655,6 +1666,8 @@ export class Jukebox {
   _pickTrack(ids) {
     if (!ids.length) return null;
     if (ids.length === 1) return TRACK_BY_ID[ids[0]] || null;
+    const made = ids.find(id => this._ready.has(id) && id !== this.now?.id);
+    if (made) return TRACK_BY_ID[made];
     const avoid = this.now?.id || this._lastId;
     const pool = ids.filter(id => id !== avoid);
     const chosen = pool[this._pickIdx % pool.length];
@@ -1713,6 +1726,7 @@ export class Jukebox {
     this._active = { src, gain, track };
     this._lastId = track.id;
     this._startedAt = tMs;
+    setTimeout(() => this.prepare(), 4000);
   }
 
   _switchTo(ctx, moment, fade, tMs, forceRotate = false) {
@@ -1730,7 +1744,7 @@ export class Jukebox {
     const track = this._pickTrack(ids);
     if (!track) return;
     const gen = ++this._gen;
-    const cached = this._touchCache(track.id);
+    const cached = this._ready.get(track.id) || this._touchCache(track.id);
     if (cached) {
       this._startBuffer(ctx, track, cached, fade, tMs);
       return;
