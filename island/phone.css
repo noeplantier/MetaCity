@@ -153,3 +153,10 @@ body.story:has(#story-handset:not([hidden])) :is(#story-hud, #sticks, #story-act
 }
 @media (max-height: 560px) { #story-handset { --h: calc(100dvh - 10px); } .ph-widgets { display: none; } .ph-glass[data-app="home"] .ph-body { padding-top: 4.200em; } .ph-poster { padding-top: 3.600em; } .ph-poster .ph-face.big { width: 4.500em; height: 4.500em; } .ph-time strong { font-size: 4em; } }
 @media (prefers-reduced-motion: reduce) { .ph-case, .ph-page, .ph-up, .ph-banner, #story-banner, .ph-lock, #story-handset .ph-pill, .bub.dots i { transition: none !important; animation: none !important; } }
+
+/* alerts and actions */
+.ph-alerts li[data-level="0"] u.on { background: #2f9fd6; } .ph-alerts li[data-level="1"] u.on { background: #e8a42e; } .ph-list .none { min-height: 0; }
+.ph-alerts p b, .ph-told p b { white-space: normal; } .ph-told p b { font-weight: 550; }
+.ph-deeds { display: grid; grid-template-columns: 1fr 1fr; gap: 0.550em; } #story-handset .ph-deeds button { display: flex; align-items: center; gap: 0.650em; min-height: 3.700em; padding: 0.550em 0.700em; border-radius: 1.200em; text-align: left; background: var(--card); }
+.ph-deeds button:only-child { grid-column: 1 / -1; } .ph-deeds p { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; } .ph-deeds b { font-weight: 660; line-height: 1.2; } .ph-deeds span { font-size: 0.820em; line-height: 1.25; color: var(--soft); }
+#story-handset .ph-deeds svg { flex: none; width: 2.300em; height: 2.300em; padding: 0.380em; border-radius: 0.700em; fill: none; stroke: #fff; stroke-width: 1.900; stroke-linecap: round; stroke-linejoin: round; background: var(--tint); } .ph-deeds .dim { opacity: 0.62; }

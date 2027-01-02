@@ -1,11 +1,9 @@
-// Island Story: the wheel of what one can do here. It opens round the button under the thumb, a quarter of a ring that
-// leaves the middle of the picture free: wave, eat, drink and pay close by, the rest one ring further. A tap picks; so does
-// sliding from the button to a word and letting go, a digit, or the stick of a pad. What cannot be done now stays in its
-// place and says why when it is asked for.
+// Island Story: what one can do here, in one small window that opens over its button and folds back into it: each thing with
+// its whole name, what it is for told at the head. A tap picks; so does sliding from the button to a word and letting go, a
+// digit, or the stick of a pad. What cannot be done now stays in its place and says why when it is asked for.
 import { GOODS, rp } from './economy.js';
 
 const $ = id => (typeof document === 'undefined' ? null : document.getElementById(id));
-const RINGS = [{ far: 112, size: 56 }, { far: 192, size: 56 }], QUARTER = Math.PI / 2, LOW = { screen: 440, by: 0.84, size: 48 };      // pixels from the button to the middle of what one touches, and how wide that is; closer together on a phone held sideways
 
 /// Lines of 24 by 24.
 const ICONS = {
@@ -19,6 +17,9 @@ const ICONS = {
 /// What each belongs to, as its colour tells: what one takes in, what one pays, the body in movement, the heart.
 const TONES = { eat: 'food', drink: 'water', pay: 'money', dance: 'move', sing: 'move', club: 'move', joged: 'move', groove: 'move', flirt: 'heart', court: 'heart', invite: 'heart' };
 const PICTURE = { invite: 'dance', court: 'flirt', strike: 'fight', groove: 'dance', club: 'dance', joged: 'dance' };
+
+/// The drawing of one of them.
+export const picture = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[PICTURE[id] || id] || ICONS.wave}"/></svg>`;
 
 /// The first thing in the bag that is eaten, or drunk; what holds no alcohol first.
 export const held = (eco, kind) => Object.keys(GOODS).filter(id => (GOODS[id].kind === kind || kind === 'drink' && GOODS[id].alcohol) && eco.hold(id)).sort((a, b) => !!GOODS[a].alcohol - !!GOODS[b].alcohol)[0] || null;
@@ -49,21 +50,13 @@ export function ring(list, wants) {
   return out;
 }
 
-/// Where each of `list` goes: the first four on the near ring, the others on the far one; from straight up to straight left.
-export function places(list, low = false) {
-  const by = low ? LOW.by : 1;
-  return [list.slice(0, 4), list.slice(4)].flatMap((all, k) => all.map((o, i) => { const a = all.length > 1 ? i / (all.length - 1) * QUARTER : QUARTER / 2, far = RINGS[k].far * by; return { ...o, x: -Math.sin(a) * far, y: -Math.cos(a) * far, size: low ? LOW.size : RINGS[k].size, ring: k }; }));
-}
+/// Which of the boxes ({ x, y, w, h }, from the middle of the button) a finger at (x, y) is on: none while it is still on the button.
+export function meant(spots, x, y) { return Math.hypot(x, y) < 30 ? -1 : spots.findIndex(p => Math.abs(p.x - x) <= p.w / 2 + 4 && Math.abs(p.y - y) <= p.h / 2 + 4); }
 
-/// Which of the places a finger at (x, y) from the button means: the nearest one, or none while it is still on the button.
-export function meant(spots, x, y) {
-  if (Math.hypot(x, y) < 44) return -1; let best = -1, least = 48; spots.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d < least) { least = d; best = i; } }); return best;
-}
-
-/// The one a stick pushed to (x, y) means: its direction, the far ring when it is pushed all the way.
-export function towards(spots, x, y) {
-  const l = Math.hypot(x, y); if (l < 0.35) return -1; const outer = l > 0.93 && spots.some(p => p.ring), a = Math.atan2(-x, -y); let best = -1, least = 0.5;
-  spots.forEach((p, i) => { if (!!p.ring !== outer) return; const d = Math.abs(Math.atan2(-p.x, -p.y) - a); if (d < least) { least = d; best = i; } }); return best;
+/// Which one a push of the stick goes to, from `at`, in rows of `cols`: it stops at the edges. Nothing chosen yet: the last, next to the thumb.
+export function stepped(count, cols, at, x, y) {
+  if (!count) return -1; if (at < 0) return count - 1; if (Math.abs(x) >= Math.abs(y)) { const to = at + Math.sign(x); return to < 0 || to >= count || Math.floor(to / cols) !== Math.floor(at / cols) ? at : to; }
+  const to = at + Math.sign(y) * cols; return to < 0 ? at : to >= count ? (Math.floor(at / cols) < Math.floor((count - 1) / cols) ? count - 1 : at) : to;
 }
 
 export class Wheel {
@@ -83,17 +76,22 @@ export class Wheel {
   aim(i) {
     if (i === this.at) return; this.at = i; const box = $('story-moves'); if (!box) return;
     [...box.querySelectorAll('button')].forEach((b, k) => b.classList.toggle('aimed', k === i)); if (i >= 0) this.story.hand?.({ on: 'touch', hard: 0.5 });
-    box.querySelector('p').textContent = i >= 0 ? this.words(this.spots[i]) : '';
+    this.say(i);
   }
   words(o) { return o.note ? (o.go ? `${o.label} · ${o.note}` : o.note) : o.label; }
 
-  draw(list) {
-    const low = innerHeight < LOW.screen; this.spots = places(list, low); this.at = -1; const box = $('story-moves'), said = document.createElement('p'); said.setAttribute('aria-live', 'polite'); box.classList.toggle('low', low);
-    box.replaceChildren(said, ...this.spots.map((o, i) => {
-      const b = document.createElement('button'), dead = !o.go && !o.sub; b.dataset.move = o.id; b.style.cssText = `--x:${o.x.toFixed(1)}px;--y:${o.y.toFixed(1)}px`; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', this.words(o));
+  /// What stands at the head of the window: its name, or the whole of what is pointed at.
+  say(i = -1) { const p = $('story-say'), o = this.list?.[i]; if (p) p.textContent = o ? this.words(o) : this.title || 'Actions'; }
+
+  draw(list, title = 'Actions') {
+    this.at = -1; this.list = list; this.title = title; const box = $('story-moves'), more = $('story-more').getBoundingClientRect();
+    box.replaceChildren(...list.map((o, i) => {
+      const b = document.createElement('button'), dead = !o.go && !o.sub; b.dataset.move = o.id; b.setAttribute('role', 'menuitem'); b.setAttribute('aria-label', this.words(o));
       if (o.hard) b.dataset.hard = ''; if (TONES[o.id]) b.dataset.tone = TONES[o.id]; if (dead) b.setAttribute('aria-disabled', 'true');
-      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[PICTURE[o.id] || o.id] || ICONS.wave}"/></svg><span></span>${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}`; b.querySelector('span').textContent = o.word || o.label;
-      b.onclick = () => this.pick(i); b.onpointerenter = b.onfocus = () => { said.textContent = this.words(o); }; return b;
+      b.innerHTML = `${picture(o.id)}<span></span>${i < 10 ? `<kbd>${(i + 1) % 10}</kbd>` : ''}`; b.querySelector('span').textContent = o.label + (o.sub ? '…' : '');
+      b.onclick = () => this.pick(i); b.onpointerenter = b.onfocus = () => this.say(i); return b;
     }));
+    const boxes = [...box.children].map(b => b.getBoundingClientRect()); this.cols = boxes.filter(r => Math.abs(r.top - boxes[0].top) < 4).length || 1;
+    this.spots = boxes.map(r => ({ x: r.left + r.width / 2 - more.left - more.width / 2, y: r.top + r.height / 2 - more.top - more.height / 2, w: r.width, h: r.height })); this.say();
   }
 }

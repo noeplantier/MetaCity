@@ -35,7 +35,7 @@
   "light": "golden",
   "golden": "dawn",
   "tint": [255, 205, 190, 0.02],
-  "sound": ["surf", "birds", "music"]
+  "sound": ["surf", "birds"]
  },
  "horizon": [
   [74, 0],

@@ -188,7 +188,6 @@ export function drawAnimal(ctx, a, x, y, u, dir, moving) {
 
 // ------------------------------------------------------------------------------------------------ the sound
 
-const NOTES = [293.7, 329.6, 392, 440, 523.3, 587.3];                 // a slendro-like scale
 
 /// The browser's sound, opened ahead of the first touch: it stays silent until then, and to open it may hold everything up for a second or three.
 let opened = null;
@@ -219,8 +218,8 @@ export class Soundscape {
 
   /// The sounds that go on by themselves.
   begin() {
-    if (this.layers.includes('surf')) this.hum(500, 0.09, 0.11, 0.2);
-    if (this.layers.includes('wind')) this.hum(900, 0.07, 0.06, 0.35, 0.7);
+    if (this.layers.includes('surf')) this.hum(420, 0.022, 0.03, 0.2);      // under the music (tunes.js), not over it
+    if (this.layers.includes('wind')) this.hum(700, 0.016, 0.018, 0.35, 0.7);
     if (this.layers.includes('crickets')) this.crickets();
   }
 
@@ -341,10 +340,8 @@ export class Soundscape {
   step(now) {
     if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const fire = (name, from, to, fn) => { if (this.layers.includes(name) && !(this.next[name] > now)) { this.next[name] = now + rand(from, to) * 1000; fn(); } };
-    fire('birds', 3, 9, () => { const f = rand(2200, 3600); this.tone(f, 0.12, 0.03, 'sine', 1.3); setTimeout(() => this.ctx && this.tone(f * 1.15, 0.1, 0.025, 'sine', 1.2), 150); });
-    fire('scooters', 9, 24, () => { const f = rand(70, 110); this.tone(f, 2.4, 0.03, 'sawtooth', 0.75); });
-    fire('music', 1.3, 3.2, () => this.tone(pick(NOTES), 2.2, 0.035, 'triangle'));
-    fire('bells', 18, 40, () => { for (const k of [1, 2.76, 5.4]) this.tone(392 * k, 5, 0.03 / k, 'sine'); });
+    fire('birds', 14, 40, () => { const f = rand(2200, 3600); this.tone(f, 0.12, 0.012, 'sine', 1.3); setTimeout(() => this.ctx && this.tone(f * 1.15, 0.1, 0.010, 'sine', 1.2), 150); });
+    fire('bells', 50, 120, () => { for (const k of [1, 2.76, 5.4]) this.tone(392 * k, 5, 0.03 / k, 'sine'); });
     fire('frogs', 4, 11, () => this.tone(rand(500, 700), 0.09, 0.025, 'square'));
   }
 }

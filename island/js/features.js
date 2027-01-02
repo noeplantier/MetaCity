@@ -1,4 +1,4 @@
-// What makes each person their own, the five one plays and the neighbours, over the MakeHuman builds they share (human.js): the shape of a face,
+// What makes each person their own, the four one plays and the neighbours, over the MakeHuman builds they share (human.js): the shape of a face,
 // what the light does in its hollows, and the paint of a skin (brows, lips, a beard, freckles), worked out a pixel at a
 // time in the shader from the few numbers given here. The faces are made up; none is taken from a real person.
 
@@ -6,16 +6,15 @@ import { USUAL } from './mold.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-/// Each face, and its paint. The five one plays are written in the measures of mold.js, in millimetres; the neighbours in
+/// Each face, and its paint. The four one plays are written in the measures of mold.js, in millimetres; the neighbours in
 /// older words, how much of each trait they have (0: what is usual; WORDS says what each does): jaw, cheek, chin, nose (wings), bridge, tip, brow (its ridge), lips, eyes, round (a full face), long.
 /// arch, thick, dark: the brows. blush, freckles: 0 to 1. lip: a colour laid on the skin and how strongly.
 /// makeup: a line along the upper lids, a shade over them, colour high on the cheeks (0 to 1 each); lash: how long the lashes are (1: as on anyone).
 /// age: 0 young, 1 old: lines, hollow cheeks, looser skin. Neighbours' names start with a tilde.
 export const FACES = {
-  komang: { ipd: 65, eye: 1.1, tilt: 3, lid: -0.03, noseAt: 39.5, mouthAt: 65.5, chinAt: 111, out: 13, bridge: 0.85, wings: 1.02, wide: 1.07, upper: 0.3, lower: 0.6, corner: 1.5, cheekWide: 145, jawWide: 131, bone: 0.85, full: -0.4, brow: 0.5, point: 0.55, square: 0.9, from: [0.45, 0.6, 0.35, 0.7, 0.6, 0.6], arch: 0.0036, thick: 0.0056, dark: 1, blush: 0.25, freckles: 0, lip: [0.5, 0.27, 0.24, 0.36], low: 0.006 },
-  kadek: { ipd: 62.5, eye: 1.13, tilt: 6, lid: -0.05, noseAt: 36, mouthAt: 60.5, chinAt: 99.5, out: 11, bridge: 0.7, wings: 0.8, up: 0.5, wide: 1.02, upper: 0.55, lower: 0.7, corner: 2.1, cheekWide: 139, jawWide: 104, bone: 0.95, full: 0.1, brow: -0.5, point: 0.15, square: -0.6, from: [0.45, 0.6, 0.35, 0.5, 0.45, 0.5], arch: 0.0066, thick: 0.0036, dark: 0.95, blush: 0.5, freckles: 0, lip: [0.64, 0.19, 0.22, 0.66], makeup: [0.9, 0.45, 0.5], lash: 1.25, low: 0.008 },
-  rafi: { ipd: 60.5, eye: 1.09, tilt: 2, lid: -0.03, noseAt: 44, mouthAt: 71, chinAt: 119, out: 15, bridge: 0.95, hump: 0.15, wings: 0.94, wide: 1.07, upper: 0.2, lower: 0.5, corner: 1.5, cheekWide: 134, jawWide: 114, bone: 0.95, full: -0.8, brow: 0.5, point: 0.6, square: 0.35, from: [0.75, 0.9, 0.5, 0.75, 0.7, 0.7], arch: 0.0042, thick: 0.0052, dark: 1, blush: 0.2, freckles: 0, lip: [0.52, 0.28, 0.25, 0.36], low: 0.005 },
-  lea: { ipd: 62, eye: 1.14, tilt: 4.5, lid: -0.03, noseAt: 40.5, mouthAt: 64.5, chinAt: 107, out: 14.5, bridge: 0.2, wings: 0.84, up: 0.8, wide: 1.06, upper: 0.55, lower: 0.75, corner: 2.1, cheekWide: 136, jawWide: 106, bone: 0.8, full: 0.15, brow: -0.4, point: 0.15, square: -0.45, from: [0, 0, 0.2, 0, 0, 0], arch: 0.0062, thick: 0.0038, dark: 1, blush: 0.5, freckles: 0.55, lip: [0.72, 0.28, 0.29, 0.6], makeup: [0.8, 0.35, 0.45], lash: 1.25, low: 0.011 },
+  komang: { ipd: 65, eye: 1.1, tilt: 3, lid: -0.05, noseAt: 39.5, mouthAt: 65.5, chinAt: 111, out: 13, bridge: 0.85, wings: 1.02, wide: 0.99, upper: 0.45, lower: 0.75, corner: 0.5, cheekWide: 145, jawWide: 131, bone: 0.85, full: -0.4, brow: 0.5, point: 0.55, square: 0.9, from: [0.45, 0.6, 0.35, 0.7, 0.6, 0.6], arch: 0.0036, thick: 0.0062, dark: 1, blush: 0.25, freckles: 0, lip: [0.5, 0.27, 0.24, 0.36], low: 0.006 },
+  dian: { ipd: 62.5, eye: 1.13, tilt: 6, lid: -0.05, noseAt: 36, mouthAt: 60.5, chinAt: 99.5, out: 11, bridge: 0.7, wings: 0.8, up: 0.5, wide: 0.95, upper: 0.75, lower: 0.95, corner: 0.75, cheekWide: 139, jawWide: 104, bone: 0.95, full: 0.1, brow: -0.5, point: 0.15, square: -0.6, from: [0.45, 0.6, 0.35, 0.5, 0.45, 0.5], arch: 0.0066, thick: 0.0042, dark: 0.95, blush: 0.5, freckles: 0, lip: [0.64, 0.19, 0.22, 0.66], makeup: [0.7, 0.4, 0.4], lash: 1.0, low: 0.008 },
+  lea: { ipd: 62, eye: 1.14, tilt: 4.5, lid: -0.03, noseAt: 40.5, mouthAt: 64.5, chinAt: 107, out: 14.5, bridge: 0.2, wings: 0.84, up: 0.8, wide: 0.97, upper: 0.7, lower: 0.9, corner: 0.6, cheekWide: 136, jawWide: 106, bone: 0.8, full: 0.15, brow: -0.4, point: 0.15, square: -0.45, from: [0, 0, 0.2, 0, 0, 0], arch: 0.0062, thick: 0.0044, dark: 1, blush: 0.5, freckles: 0.5, lip: [0.72, 0.28, 0.29, 0.6], makeup: [0.4, 0.25, 0.25], lash: 0.95, low: 0.011 },
   '~wayan': { jaw: 0.1, cheek: 0.9, chin: 0.3, nose: 0.55, bridge: 0.5, tip: 0.1, brow: 0.9, lips: -0.35, eyes: -0.04, round: -0.95, long: 0.5, arch: 0.0036, thick: 0.0052, dark: 0.6, blush: 0.3, freckles: 0.15, lip: [0.42, 0.24, 0.21, 0.35], age: 1 },
   '~ayu': { jaw: -0.45, cheek: 0.6, chin: -0.1, nose: -0.2, bridge: 0.1, tip: -0.2, brow: -0.5, lips: 0.7, eyes: 0.06, round: 0.85, long: -0.3, arch: 0.0054, thick: 0.0036, dark: 0.85, blush: 0.6, freckles: 0, lip: [0.66, 0.24, 0.27, 0.6], age: 0.25 },
   '~made': { jaw: 0.55, cheek: 0.3, chin: 0.35, nose: 0.15, bridge: 0.6, tip: 0.15, brow: 0.5, lips: 0.25, eyes: 0.02, round: -0.3, long: 0.35, arch: 0.004, thick: 0.0047, dark: 0.9, blush: 0.45, freckles: 0.25, lip: [0.5, 0.27, 0.24, 0.4], age: 0.2 },
@@ -24,7 +23,7 @@ export const FACES = {
   '~nengah': { jaw: 0, cheek: 0.75, chin: 0, nose: 0.25, bridge: 0, tip: 0, brow: -0.1, lips: -0.1, eyes: -0.02, round: 0.45, long: -0.1, arch: 0.0046, thick: 0.0034, dark: 0.6, blush: 0.5, freckles: 0.2, lip: [0.56, 0.24, 0.25, 0.5], age: 0.85 },
   '~gede': { jaw: 0.75, cheek: 0.55, chin: 0.55, nose: 0.4, bridge: 0.4, tip: 0.05, brow: 0.95, lips: 0.15, eyes: -0.05, round: -0.25, long: 0.1, arch: 0.003, thick: 0.0056, dark: 0.95, blush: 0.4, freckles: 0.1, lip: [0.43, 0.24, 0.21, 0.38], age: 0.55 },
   '~luh': { jaw: -0.6, cheek: 0.55, chin: -0.05, nose: -0.55, bridge: 0.5, tip: 0.1, brow: -0.55, lips: 0.4, eyes: 0.07, round: -0.15, long: 0.45, arch: 0.0062, thick: 0.0031, dark: 0.85, blush: 0.55, freckles: 0, lip: [0.72, 0.2, 0.26, 0.68], age: 0.15 },
-  jake: { ipd: 64, eye: 1.1, tilt: 1.5, lid: -0.05, noseAt: 45, mouthAt: 70.5, chinAt: 121.5, out: 16, bridge: 0.55, hump: 0.1, wings: 0.95, wide: 1.1, upper: 0.1, lower: 0.45, corner: 1.6, cheekWide: 144, jawWide: 133, bone: 0.9, full: -0.5, brow: 0.6, point: 0.75, square: 0.95, arch: 0.0032, thick: 0.0056, dark: 1, blush: 0.35, freckles: 0.15, lip: [0.62, 0.35, 0.32, 0.36], low: 0.012 },
+  jake: { ipd: 64, eye: 1.1, tilt: 1.5, lid: -0.05, noseAt: 45, mouthAt: 70.5, chinAt: 121.5, out: 16, bridge: 0.55, hump: 0.1, wings: 0.95, wide: 1.0, upper: 0.35, lower: 0.65, corner: 0.45, cheekWide: 144, jawWide: 133, bone: 0.9, full: -0.5, brow: 0.6, point: 0.75, square: 0.95, arch: 0.0032, thick: 0.006, dark: 1, blush: 0.35, freckles: 0.15, lip: [0.62, 0.35, 0.32, 0.36], low: 0.012 },
 };
 const PLAIN = { arch: 0.004, thick: 0.004, dark: 0.85, blush: 0.4, freckles: 0, lip: [0.55, 0.28, 0.26, 0.45] };
 /// Someone's face; a neighbour nobody described has one drawn from their name, always the same.
@@ -54,7 +53,7 @@ const ROOTS = {
 const SPREAD = { ipd: 2, eye: 0.035, tilt: 2, lid: 0.12, noseAt: 2.2, mouthAt: 2, chinAt: 3.6, out: 1.8, bridge: 0.4, wings: 0.09, up: 0.45, wide: 0.055, upper: 0.32, lower: 0.32, corner: 0.35, cheekWide: 4.2, jawWide: 5.5, bone: 0.4, full: 0.45, brow: 0.35, point: 0.4, square: 0.45, skull: 0.012, neck: 0.03, temple: 0.4, forehead: 0.4, ears: 0.5 };
 
 /// The measures of someone's face (mold.js): what is usual where they come from, how far they are from it (always the same for
-/// the same name), what words their town's file has for it, and for the five what was chosen one by one.
+/// the same name), what words their town's file has for it, and for the four what was chosen one by one.
 export function measuresOf(look) {
   const woman = look.body === 'woman', usual = USUAL[(woman ? 'woman-' : 'man-') + (look.visitor ? 'caucasian' : 'asian')], face = faceOf(look.who, woman, look.traits), m = { ...usual, ...ROOTS[look.roots], sex: usual.sex.slice(), age: face.age || 0 };
   m.from = m.from.slice();

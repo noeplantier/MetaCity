@@ -32,9 +32,10 @@ export const FEELS = {
   awe: { raise: 0.5, inner: 0.25, lids: 0.45, open: 0.28, smile: 0.25, pupil: 0.3, nod: -0.06, up: 2, off: 0.5 },
   doubt: { furrow: 0.42, press: 0.35, lids: -0.28, down: 0.12, cock: 0.08, up: 4, off: 1 },
   effort: { furrow: 0.75, lids: -0.5, press: 0.9, flush: 0.5, sweat: 0.75, puff: 0.6, up: 3, off: 0.4 },
-  heat: { lids: -0.3, furrow: 0.15, flush: 0.45, sweat: 1, open: 0.08, nod: 0.05, up: 0.4, off: 0.12 },
+  heat: { lids: -0.3, furrow: 0.18, flush: 0.3, sweat: 0.8, nod: 0.03, up: 0.4, off: 0.12 },
   drunk: { lids: -0.5, inner: 0.25, smile: 0.25, flush: 0.6, wet: 0.2, nod: 0.05, up: 0.6, off: 0.3 },
   calm: { lids: -0.3, smile: 0.12, puff: 0, up: 1.5, off: 0.8 },
+  steel: { furrow: 0.34, lids: -0.52, press: 0.06, smile: 0.06, nod: -0.05, up: 1.5, off: 0.8 },       // the four one plays, when nothing in particular is going on: they have seen worse
   yawn: { open: 1, lids: -1.1, raise: 0.35, wet: 0.2, nod: -0.05, puff: 0.9, up: 4, off: 3 },
   sigh: { open: 0.22, inner: 0.4, lids: -0.5, down: 0.3, puff: 1, up: 5, off: 2 },
   prayer: { lids: -1.6, nod: 0.04, up: 2, off: 2.5 },
@@ -66,7 +67,9 @@ export const MOODS = { cross: { anger: 0.7 }, upset: { anger: 0.3, doubt: 0.5 },
 export function blend(into, more, by = 1) { if (more && by > 0) for (const k in more) { const v = more[k] * by; if (v > (into[k] || 0)) into[k] = v; } return into; }
 
 /// Somebody's face at rest: some look amused, some stern, some a little sad.
+export const STEEL = { komang: { steel: 0.95 }, dian: { steel: 0.7, joy: 0.14 }, lea: { steel: 0.6, doubt: 0.12 }, jake: { steel: 0.6, joy: 0.16 } };      // the four one plays
 export function rest(id) {
+  if (STEEL[id]) return STEEL[id];
   const a = own(id, 41), b = own(id, 42);
   return a < 0.34 ? { joy: 0.1 + 0.16 * b } : a < 0.52 ? { calm: 0.4 + 0.3 * b } : a < 0.66 ? { doubt: 0.12 + 0.2 * b } : a < 0.78 ? { sad: 0.06 + 0.1 * b } : a < 0.88 ? { tired: 0.12 + 0.2 * b } : { joy: 0.05 };
 }

@@ -13,6 +13,7 @@ import { lasting } from './streets.js';
 import { esc } from './drawer.js';
 import { giftsOf } from './talents.js';
 import { hands } from './shell.js';
+import { needs, picture } from './actions.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 /// The pictures one has taken, and the faces of those one has met, kept beside the save: small ones, and not too many.
@@ -135,7 +136,7 @@ export class Handset {
       pin: () => { const [x, z, title] = JSON.parse(v); city.pin(x, z, title); st.toast(`${title}: on your map`, 2400); }, find: () => this.find(v), cash: () => { const t = st.bazaar.till; if (t) { city.pin(t.x, t.z, 'The cash machine'); city.drawer.hide(); st.toast('The cash machine is on your map', 2200); } else st.toast('No cash machine around here', 2200); }, payin: () => { const got = this.eco.deposit(this.eco.s.rp); if (got) { this.sound('coin'); st.bazaar.after?.(); this.draw(); } },
       shoot: () => this.shoot(), flip: () => { this.selfie = !this.selfie; this.lens(true); this.draw(); }, photo: () => this.go('photo', v), bin: () => { this.roll = this.roll.filter(p => p.id !== this.arg); this.keep(); this.back(); }, save: () => this.export(), album: () => this.go('photos'),
       paper: () => { c.s.paper = v; this.drawn.paper = null; this.draw(); st.save?.(); }, hush: () => { c.s.quiet = !c.s.quiet; this.draw(); st.save?.(); }, mute: () => { st.sound.mute(!st.sound.muted); st.w.store.set('mc-story-mute', st.sound.muted ? '1' : '0'); this.draw(); }, mood: () => { st.cycleMood(); this.drawn.paper = null; this.draw(); }, calm: () => { st.drunk.setCalm(!st.drunk.calm); this.draw(); },
-      body: () => { city.drawer.hide(); st.body.toggle(); }, goal: () => { const t = st.target?.(); if (t) { city.pin(t.x, t.z, st.quest().title); city.drawer.hide(); } },
+      see: () => this.see(+v), deed: () => this.deed(+v), clear: () => st.notices.clear(), body: () => { city.drawer.hide(); st.body.toggle(); }, goal: () => { const t = st.target?.(); if (t) { city.pin(t.x, t.z, st.quest().title); city.drawer.hide(); } },
     }[what];
     if (does) { does(); if (this.open && !['app', 'home', 'back'].includes(what)) this.draw(); } else city.tap(this.page, what, v);
   }
@@ -177,7 +178,7 @@ export class Handset {
   screen() { const f = this['on_' + this.app]; return f ? f.call(this) : this.on_home(); }
 
   on_home() {
-    const c = this.contacts, st = this.story, q = st.quest?.(), day = new Date(), p = pawukon(day), [n, feast, what] = p.next, sky = SKY[this.hour], count = { messages: c.unread, phone: c.s.calls.at(-1)?.[1] === 'miss' && c.s.calls.length !== this.callsSeen ? 1 : 0 };
+    const c = this.contacts, st = this.story, q = st.quest?.(), day = new Date(), p = pawukon(day), [n, feast, what] = p.next, sky = SKY[this.hour], count = { alerts: st.notices.live.filter(n => n.level > 0).length, messages: c.unread, phone: c.s.calls.at(-1)?.[1] === 'miss' && c.s.calls.length !== this.callsSeen ? 1 : 0 };
     const app = id => act('app', id, `<span>${icon(id)}${count[id] ? `<em>${count[id]}</em>` : ''}</span><small>${APPS[id][0]}</small>`, 'ph-app');
     return { body: `<div class="ph-widgets"><button class="ph-widget cal" data-do="app" data-v="weather"><small>${day.toLocaleDateString('en-GB', { weekday: 'long' })}</small><strong>${day.getDate()}</strong><span>${p.day}<br>${p.wuku}</span><em>${n ? `${feast} in ${n} day${n > 1 ? 's' : ''}` : `${feast}: ${what}`}</em></button>
       <button class="ph-widget next" data-do="app" data-v="${q ? 'errands' : 'weather'}"><small>${q ? 'Your story' : esc(st.town.name)}</small><b>${esc(q ? q.title : sky[0])}</b><span>${esc(q ? q.steps[st.s.step]?.text || '' : sky[2])}</span></button></div>
@@ -339,6 +340,31 @@ export class Handset {
     const [say, deg, tip] = SKY[this.hour], p = pawukon(), [n, feast, what] = p.next, hot = Math.round((this.story.body?.heat || 0) * 100);
     return { dark: true, nav: this.head('Sky'), body: `<div class="ph-sky ${this.hour}"><small>${esc(this.story.town.name)}</small><strong>${deg}°</strong><b>${say}</b><span>${tip}</span></div><div class="ph-two cards2"><div class="ph-box">${sign('drop')}<small>On your skin</small><b>${hot > 60 ? 'Very hot' : hot > 30 ? 'Warm' : 'Pleasant'}</b></div><div class="ph-box">${sign('wind')}<small>Breeze</small><b>${this.story.town.coast ? 'From the sea' : 'From the hills'}</b></div></div><div class="ph-box"><small>The island’s calendar</small><h3>${p.day}</h3><p>The week of ${p.wuku}.</p><p>${n ? `${feast} in ${n} day${n > 1 ? 's' : ''}: ${what}.` : `Today is ${feast}: ${what}.`}</p></div>` };
   }
+  // ---- what one is told, and what one can do: all of it in one place
+
+  on_alerts() {
+    const { notices } = this.story, live = notices.live, said = notices.list; notices.read();
+    const row = (n, i) => `<li data-level="${n.level}">${act('see', i, `<u class="on"></u><p><b>${esc(n.text)}</b>${n.go || n.app ? `<span>${n.app ? 'Open it' : n.go === 'eat' ? 'Eat something' : 'Drink something'}</span>` : ''}</p>${n.go || n.app ? sign('next') : ''}`)}</li>`;
+    return { nav: this.head('Alerts', { right: said.length ? act('clear', '', 'Clear', 'word') : '' }), body: `<h2>Alerts</h2><h3>Now</h3><ul class="ph-list ph-alerts">${live.map(row).join('') || '<li class="none">You are fine. Nothing needs you.</li>'}</ul><h3>Earlier</h3><ul class="ph-list flat ph-told">${said.map(n => `<li><p><b>${esc(n.text)}</b></p><time>${agoOf(this.story.now - n.at)}</time></li>`).join('') || '<li class="none">Nothing yet.</li>'}</ul>` };
+  }
+  see(i) {
+    const n = this.story.notices.live[i]; if (!n) return; if (n.app) { this.go(this.city.hail.trip ? (this.city.hail.trip.goods ? 'eat' : 'go') : 'work'); return; }
+    const o = n.go && needs(this.story).find(x => x.id === n.go); if (!o) { if (['water', 'sun', 'low', 'health'].includes(n.id)) this.go('health'); return; } if (o.go) { this.city.drawer.hide(); o.go(); } else this.say_(o.note);
+  }
+  /// Everything one may do here, by what it is for: what the button offers first, then people, the body, dances.
+  deeds() {
+    const st = this.story, t = st.together, main = $('story-act'), all = [...t.menu(), ...needs(st)], who = t.whom(), groups = [];
+    if (main && !main.hidden) groups.push(['Right here', [{ id: 'main', label: main.querySelector('span').textContent, go: () => st.interact() }]]);
+    const body = ['eat', 'drink', 'pay', 'sing'], of = (name, list) => { if (list.length) groups.push([name, list]); };
+    of(who ? 'With ' + t.named(who) : 'People', all.filter(o => !o.sway && !body.includes(o.id))); of('Your body', all.filter(o => body.includes(o.id))); of('Dance', all.filter(o => o.sway)); return groups;
+  }
+  on_actions() {
+    const busy = this.story.drive?.riding || this.story.talking; let i = 0; const groups = busy ? [] : this.deeds();
+    return { nav: this.head('Actions'), body: `<h2>Actions</h2>${groups.map(([name, list]) => `<h3>${esc(name)}</h3><div class="ph-deeds">${list.map(o => act('deed', i++, `${picture(o.id)}<p><b>${esc(o.label)}</b>${o.note ? `<span>${esc(o.note)}</span>` : ''}</p>`, o.go ? '' : 'dim')).join('')}</div>`).join('') || '<p class="ph-empty">Get off, or end your talk, and there will be plenty to do.</p>'}` };
+  }
+  deed(i) { const o = this.deeds().flatMap(g => g[1])[i]; if (!o) return; if (!o.go) { this.say_(o.note); return; } this.city.drawer.hide(); o.go(); }
+  say_(text) { this.glimpse = { key: '', html: `<p><b>${esc(text)}</b></p>`, until: this.story.now + 2600 }; this.beat(); }
+
   on_settings() {
     const st = this.story, c = this.contacts, row = (what, label, on) => `<li>${act(what, '', `<p><b>${label}</b></p><i class="ph-switch ${on ? 'on' : ''}"></i>`, '', `aria-pressed="${on}"`)}</li>`;
     return { nav: this.head('Settings'), body: `<h2>Settings</h2><ul class="ph-list">${row('hush', 'Do not disturb', c.s.quiet)}${row('mute', 'Sound', !st.sound.muted)}${row('calm', 'Reduce motion effects', !!st.drunk?.calm)}<li>${act('mood', '', `<p><b>Time of day</b></p><em>${esc(cap(String(st.moods?.[st.sky] || this.hour)))}</em>`)}</li></ul><h3>Wallpaper</h3><div class="ph-papers">${Object.entries(PAPERS).map(([id, name]) => act('paper', id, `${paper(id, this.hour, this.tint).replaceAll('pp-', `pp-${id}-`)}<small>${name}</small>`, (c.s.paper || 'volcano') === id ? 'on' : '')).join('')}</div>` };
@@ -391,7 +417,7 @@ export class Handset {
     if (this.page && !this.open) this.page = null;
     if (!this.open) return busy;
     if (this.locked && now > this.wakes) this.unlock();
-    if (now - (this.beatAt || 0) > 400) { this.beatAt = now; if (this.locked || call) this.draw(); else this.beat(); }
+    if (now - (this.beatAt || 0) > 400) { this.beatAt = now; if (this.locked || call || this.app === 'alerts' || this.app === 'actions') this.draw(); else this.beat(); }
     return busy || this.app === 'camera';
   }
 
@@ -411,6 +437,8 @@ export class Handset {
   reset() { this.contacts.due = []; this.contacts.call = null; this.contacts.talk.clear(); this.contacts.asked.clear(); this.app = 'home'; this.trail = []; this.seenAt = -1e9; this.glimpse = this.cash = null; this.hush(); this.badge(); }
 }
 
+/// How long ago something was said, in a word.
+const agoOf = ms => (ms < 45000 ? 'now' : ms < 3600000 ? `${Math.max(1, Math.round(ms / 60000))} min` : `${Math.round(ms / 3600000)} h`);
 /// How long a call has lasted.
 const minutes = s => `${Math.floor(s / 60)}:${String(Math.floor(Math.max(0, s)) % 60).padStart(2, '0')}`;
 /// A piece of the picture on screen, as a small JPEG: `box` in points of the page.

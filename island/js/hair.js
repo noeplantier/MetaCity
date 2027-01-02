@@ -13,9 +13,8 @@ const unit = v => { const l = Math.hypot(...v) || 1; return v.map(c => c / l); }
 /// uneven it is; `pole` is where it all springs from (a crown at the back, a parting) or, `gathered`, where it goes.
 export const CUTS = {
   komang: { top: 0.04, side: 0.0042, nape: 0.0034, stand: 0.66, messy: 0.5, pole: [0.3, 0.5, 0.81] },       // swept up and back from the forehead, close at the sides
-  rafi: { top: 0.042, side: 0.0032, nape: 0.0026, stand: 0.42, messy: 0.4, pole: [0.56, 0.72, -0.4] },
   jake: { top: 0.05, side: 0.018, nape: 0.016, stand: 0.56, messy: 0.6, pole: [0.34, 0.3, 0.89], fall: { end: 1.487, front: 1.5, wave: 0.0105, turns: 64, full: 0.006, open: 2.02 } },       // a surfer's, down to the collar
-  kadek: { top: 0.018, side: 0.011, nape: 0.01, stand: 0.42, messy: 0.08, pole: [0.03, 0.4, 0.92], fall: { end: 1.235, front: 1.375, wave: 0.005, turns: 28, full: 0.006, open: 1.04 } },       // straight and heavy, half-way down the back
+  dian: { top: 0.018, side: 0.011, nape: 0.01, stand: 0.42, messy: 0.08, pole: [0.03, 0.4, 0.92], fall: { end: 1.235, front: 1.375, wave: 0.005, turns: 28, full: 0.006, open: 1.04 } },       // straight and heavy, half-way down the back
   lea: { top: 0.027, side: 0.013, nape: 0.01, stand: 0.5, messy: 0.25, pole: [0.3, 0.34, 0.89], fall: { end: 1.27, front: 1.385, wave: 0.0125, turns: 44, full: 0.013, open: 0.98 } },       // loose waves the sea has been through
 };
 const PLAIN = { top: 0.026, side: 0.007, nape: 0.005, stand: 0.72, messy: 0.45, pole: [0.12, 0.82, -0.56] }, KNOT = { top: 0.024, side: 0.014, nape: 0.008, stand: 0.62, messy: 0.12, pole: [0, 0.62, -0.78], gathered: true };

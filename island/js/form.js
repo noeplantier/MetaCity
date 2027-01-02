@@ -87,6 +87,6 @@ export class Shape {
       const n = [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
       for (const k of [a, b, c]) for (let j = 0; j < 3; j++) v[k * 13 + 3 + j] += n[j];
     }
-    return { vertices: new Float32Array(v), indices: new Uint16Array(this.i), uvs: new Float32Array(this.uv) };
+    return { vertices: new Float32Array(v), indices: new Uint16Array(this.i), uvs: new Float32Array(this.uv), ...(this.skin && { skin: this.skin }) };
   }
 }

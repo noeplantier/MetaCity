@@ -7,7 +7,7 @@ import { Scuffle, spared } from './scuffle.js';
 import { Singing } from './song.js';
 import { drink } from './hearts.js';
 import { KEEP_OPEN as KEEP } from './activities.js';
-import { Wheel, needs, ring, towards } from './actions.js';
+import { Wheel, needs, ring, stepped } from './actions.js';
 
 const $ = id => (typeof document === 'undefined' ? null : document.getElementById(id)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = (list, dice) => list[Math.floor(dice() * list.length)];
 const YES = ['Come on!', 'With pleasure!', 'Oh yes, I love this beat.', 'Ayo, let’s dance!'], NO = ['Not now, thanks.', 'I dance like a lamp post. Another time!', 'No thanks, I’ve got things to do.'], DONE = ['Thanks for the dance!', 'Phew! That was good.', 'Suksma! Let’s do it again.'];
@@ -60,13 +60,15 @@ export class Together {
 
   show(on, sub = null) {
     this.open = !!on && !this.story.talking; this.sub = this.open ? sub : null; const box = $('story-moves'); if (!box) return;
-    box.hidden = !this.open; $('story-more').setAttribute('aria-expanded', String(this.open)); this.drawn = '';
+    box.hidden = !this.open; $('story-dock').classList.toggle('open', this.open); $('story-say').hidden = !this.open; $('story-more').setAttribute('aria-expanded', String(this.open)); this.drawn = '';
     if (this.open) this.fill();
   }
 
   fill() {
-    const list = this.sub || this.round(), key = list.map(o => `${o.id}${o.go ? '' : '-'}${o.note || ''}`).join(); this.list = list; if (key === this.drawn) return; this.drawn = key; this.wheel?.draw(list);       // the words may be the same while it is somebody else one stands before
+    const list = this.sub || this.round(), key = list.map(o => `${o.id}${o.go ? '' : '-'}${o.note || ''}`).join(); this.list = list; if (key === this.drawn) return; this.drawn = key; this.wheel?.draw(list, this.sub ? 'Dance' : this.whom() ? 'With ' + this.named(this.whom()) : 'Actions');       // the words may be the same while it is somebody else one stands before
   }
+
+  named(o) { return o.name || this.story.folk.person(o)?.name || 'them'; }
 
   /// One of the wheel's words: done, opened, or why not.
   choose(i) {
@@ -75,7 +77,10 @@ export class Together {
   }
 
   /// With a pad: the stick shows one, letting go of the button takes it.
-  point(x, y) { if (this.open && this.wheel) this.wheel.aim(towards(this.wheel.spots, x, y)); }
+  point(x, y) {
+    if (!this.open || !this.wheel) return; const now = this.story.now, w = this.wheel; if (Math.hypot(x, y) < 0.5) { this.pushed = 0; return; } if (now < (this.pushed || 0)) return;
+    this.pushed = now + 230; w.aim(stepped(w.spots.length, w.cols, w.at, x, y));
+  }
   let() { if (!this.open) return; const at = this.wheel?.at ?? -1; if (at >= 0) this.choose(at); else this.show(false); }
 
   /// The keys that are this menu's; true when one of them was pressed.

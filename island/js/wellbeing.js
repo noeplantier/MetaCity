@@ -9,6 +9,7 @@ import { placed, stance } from './training.js';
 import { button, esc } from './drawer.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = v => v * v * (3 - 2 * v);
+const FAINTS = 45;                                            // seconds between the first dizziness and the ground, on one's feet
 const HASTE = 5;                                              // how much faster the hours go while one sits and does nothing else
 const NIGHT = 8;                                              // hours of sleep
 /// The rings: what is left of each, and the drawing in the middle.
@@ -22,6 +23,10 @@ const RINGS = [
 const PORTRAIT = 'assets/portraits/';
 const value = (s, id) => (id === 'rest' ? 100 - s.tired : s[id]);
 const tone = v => (v < 12 ? 'bad' : v < LOW ? 'low' : '');
+
+/// Nobody hears that they are weak in the place of hearing that they are about to drop.
+const stands = s => s.health > 4;
+const TOLD = new Set(['health', 'water', 'food', 'tired']);      // the sun, drink and the breath have words of their own
 
 export class Wellbeing {
   constructor(story) {
@@ -64,7 +69,12 @@ export class Wellbeing {
     if (this.breath.deep > 0.5 && Math.floor(this.breath.at / (Math.PI * 2)) !== this.puff) { this.puff = Math.floor(this.breath.at / (Math.PI * 2)); st.sound.play?.('breath', this.breath.deep); }
     this.heat += (heatOf(st.hour || st.sky, this.shade) - this.heat) * Math.min(1, dt * 0.6);
     if (st.now - (this.uiAt || 0) > 350) { this.uiAt = st.now; this.ui(); this.tell(); this.veil(); this.figure(); }
-    if (s.health <= 1 && !st.drunk.down && !ride && !st.talking) this.collapse();
+    // nobody drops without a warning: the head swims first, and there is time to sit, to drink or to eat; a bad crash is another matter
+    if (s.health > 4) this.dizzy = 0;
+    else if (s.health <= 1 && !st.drunk.down && !ride && !st.talking) {
+      if (st.accident?.fresh) this.collapse();
+      else { if (!this.dizzy) { st.toast?.('Your head is swimming. Sit down, drink, eat something', 5200); st.hand?.({ on: 'knock' }); } this.dizzy = (this.dizzy || 0) + (how.rest ? dt * 0.2 : dt); if (this.dizzy > FAINTS) { this.dizzy = 0; this.collapse(); } }
+    }
     return this.held || this.breath.deep > 0.12;
   }
 
@@ -103,8 +113,10 @@ export class Wellbeing {
     const el = $('story-need'), top = list[0];
     const text = top ? top.text : '';
     if (el.textContent !== text) { el.textContent = text; el.hidden = !text; el.dataset.level = top?.level || 0; }
-    // that line stays on screen; while the interface is away it is told once, and only when it matters
-    if (st.immersive && top?.level > 1 && !this.said[top.id] && !st.talking) { this.said[top.id] = 1; st.toast(top.text, 3200); }
+    // told once each time it gets worse; from then on it is on the phone, and in what one sees
+    this.wants = list; const badge = top?.level || 0; if (badge !== this.badged) { this.badged = badge; $('story-phone')?.setAttribute('data-level', badge); }
+    if (top && TOLD.has(top.id) && (this.told ||= {})[top.id] !== top.level && !st.talking && !st.city.held && !this.dizzy && stands(this.s)) { this.told[top.id] = top.level; st.toast(top.text, 3200); }
+    for (const id of Object.keys(this.told || {})) if (!list.some(n => n.id === id)) delete this.told[id];
     for (const id of Object.keys(this.said)) if (!list.some(n => n.id === id)) delete this.said[id];
   }
 

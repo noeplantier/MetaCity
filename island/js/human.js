@@ -28,7 +28,7 @@ export const buildOf = look => (look.body === 'woman' ? 'woman-' : 'man-') + (lo
 /// The mesh of one build: shared topology and bones, its own positions, and where its eyes, mouth and brows are.
 export async function loadHuman(build) {
   if (!shared) shared = (async () => {
-    const [buf, info] = await Promise.all([bytes('human.bin'), bytes('human.json').then(b => JSON.parse(new TextDecoder().decode(b)))]);
+    const [buf, seats, info] = await Promise.all([bytes('human.bin'), bytes('skin.bin'), bytes('human.json').then(b => JSON.parse(new TextDecoder().decode(b)))]);
     const [n, skin, tris, lashes] = new Uint32Array(buf, 0, 4);
     let at = 16;
     const bone = new Uint8Array(buf, at, n); at += n;
@@ -36,7 +36,7 @@ export async function loadHuman(build) {
     const weight = new Uint8Array(buf, at, n); at += n + (n % 2);
     const index = new Uint16Array(buf, at, tris * 3); at += tris * 6;
     const lash = new Uint16Array(buf, at, lashes * 3);
-    return { n, skin, bone, other, weight, index, lash, info };
+    return { n, skin, bone, other, weight, index, lash, info, seats: new Uint16Array(seats) };
   })();
   const s = await shared;
   const points = b => { if (!heads.has(b)) heads.set(b, bytes(b + '.bin').then(v => new Int16Array(v))); return heads.get(b); };
@@ -121,7 +121,7 @@ function beside(index, ns) {
 /// The body dressed: `d` as characters.js npcBody() describes someone (skin, lip, beard, wear: top, pants, wraps), plus
 /// the materials. Returns { vertices, indices, girth(y) → [rx, rz, the middle's z] round hips and legs (for a sarong), meta }.
 export function dressHuman(h, d, { FLAT }) {
-  const { n, skin: ns, bone, other, weight, index, lash, pos } = h, k = d.look?.slim || 1, isHead = i => bone[i] === 2;
+  const { n, skin: ns, bone, other, weight, index, lash, pos, seats } = h, k = d.look?.slim || 1, isHead = i => bone[i] === 2;
   const P = new Float32Array(n * 3), N = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {                   // slimmer or broader below the neck
     const f = isHead(i) ? 1 : k;
@@ -132,6 +132,7 @@ export function dressHuman(h, d, { FLAT }) {
   const meta = { ...h.meta, hand: fingers?.joints || null, ...mold(P, n, isHead, h.meta, measuresOf(d.look || {}), h.kin), ear: earOf(P, ns, isHead) };      // someone's own face
   // lashes grow from the lid: short on a man, longer on a woman (as they come they are long enough to look painted on)
   const roots = lidOf(h); for (let i = ns, long = (d.look?.body === 'woman' ? 0.62 : 0.34) * (d.lash || 1); i < n; i++) for (let k = 0, r = roots[i - ns]; k < 3; k++) P[i * 3 + k] = P[r * 3 + k] + (P[i * 3 + k] - P[r * 3 + k]) * long;
+  let lashLong = 1e-4; for (let i = ns; i < n; i++) { const r = roots[i - ns]; lashLong = Math.max(lashLong, Math.hypot(P[i * 3] - P[r * 3], P[i * 3 + 1] - P[r * 3 + 1], P[i * 3 + 2] - P[r * 3 + 2])); }
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.
@@ -155,10 +156,12 @@ export function dressHuman(h, d, { FLAT }) {
   const wraps = wear.wraps || [], under = wraps.length ? [Math.min(...wraps.map(w => w.y0)) + 0.03, Math.max(...wraps.map(w => w.y1)) - 0.025] : null;
   const hidden = (i, y) => under && y > under[0] && y < under[1] && (LEGS.has(bone[i]) || bone[i] === 1) && !ARMS.has(bone[i]) || wear.shoes && y < 0.074 && (bone[i] > 10 || LEGS.has(bone[i]));   // inside the sarong, whose hem goes with the shins; or inside a shoe
 
-  const out = [], tris = [], uvs = [];
+  const out = [], tris = [], uvs = [], from = [];
   const put = (i, c, mat, push) => {
     out.push(P[i * 3] + N[i * 3] * push, P[i * 3 + 1] + N[i * 3 + 1] * push, P[i * 3 + 2] + N[i * 3 + 2] * push, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], c[0], c[1], c[2], mat, bone[i], own(i), weight[i] / 255);
-    uvs.push(i < ns ? light[i] : 1, -1);              // -1: the first number is light, not a place on a cloth
+    if (i < ns) from.push(out.length / 13 - 1, i);
+    if (i < ns) uvs.push(light[i], -1);               // -1: the first number is light, not a place on a cloth
+    else { const r = roots[i - ns]; uvs.push(1, -2 - Math.min(1, Math.hypot(P[i * 3] - P[r * 3], P[i * 3 + 1] - P[r * 3 + 1], P[i * 3 + 2] - P[r * 3 + 2]) / lashLong)); }      // a lash: how far out from the lid
     return out.length / 13 - 1;
   };
   // A sleeve is a tube round the arm, as wide below as it was at the shoulder, or nearly; a long one closes at the wrist.
@@ -394,5 +397,7 @@ export function dressHuman(h, d, { FLAT }) {
   });
   const headTris = [];
   for (let t = 0; t < index.length; t += 3) if (isHead(index[t]) && isHead(index[t + 1]) && isHead(index[t + 2])) headTris.push(index[t], index[t + 1], index[t + 2]);
-  return { vertices: new Float32Array(out), indices: new Uint32Array(tris), uvs: new Float32Array(uvs), head: { P, N, index: headTris, ear: meta.ear }, feet, meta, girth: y => { const at = clamp(y / 0.05, 0, 23.99), k = Math.floor(at), f = at - k; return [0, 1, 2].map(j => girth[k][j] * (1 - f) + girth[k + 1][j] * f); } };
+  const skin = new Uint16Array(out.length / 13 * 4), woman = d.look?.body === 'woman' ? 65535 : 0;      // where each point of the skin lies on the map of skins (tools/make_skin.py), and on which of the two
+  for (let k = 0; k < from.length; k += 2) { const o = from[k] * 4, i = from[k + 1] * 3; skin[o] = seats[i]; skin[o + 1] = seats[i + 1]; skin[o + 2] = seats[i + 2]; skin[o + 3] = woman; }
+  return { vertices: new Float32Array(out), indices: new Uint32Array(tris), uvs: new Float32Array(uvs), skin, head: { P, N, index: headTris, ear: meta.ear }, feet, meta, girth: y => { const at = clamp(y / 0.05, 0, 23.99), k = Math.floor(at), f = at - k; return [0, 1, 2].map(j => girth[k][j] * (1 - f) + girth[k + 1][j] * f); } };
 }
