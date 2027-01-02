@@ -4771,3 +4771,11 @@ test('the trailer: three shots in eighteen seconds, a camera that glides from th
   for (const s of SHOTS) for (const points of [s.path, s.look]) { assert.deepEqual(along(points, 0), points[0]); assert.deepEqual(along(points, 1), points.at(-1)); let was = points[0]; for (let i = 1; i <= 60; i++) { const p = along(points, i / 60); assert.ok(p.every(Number.isFinite) && Math.hypot(p[0] - was[0], p[1] - was[1]) < 3, s.name); was = p; } }
   const st = { s: { x: 0, z: 0 }, w: { ground: () => 2 }, intent: () => ({ dx: 1, dz: 0, mag: 1, run: true }) }, d = new Studio(st); d.on = true; for (let i = 0; i < 600; i++) d.step(1 / 30); assert.ok(Math.abs(d.eye[0] - 40) < 0.01 && d.eye[1] >= 2.3, 'it stays near whoever holds it'); d.zoom(0.01); assert.equal(Math.round(d.pose().fov * 180 / Math.PI), 20);
 });
+
+test('the map of skins: a place for every point of the body, nothing believed where it is cut, and the two maps alike in size', () => {
+  const at = f => fs.readFileSync(new URL('../web/island/assets/human/' + f, import.meta.url)), body = at('human.bin'), n = body.readUInt32LE(4), b = at('skin.bin'), seats = new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  assert.equal(seats.length, n * 3);
+  let cut = 0, whole = 0; for (let i = 0; i < n; i++) { const w = seats[i * 3 + 2]; if (!w) cut++; else if (w === 65535) whole++; }
+  assert.ok(whole > n * 0.7 && cut > 200 && cut < n * 0.12, `${whole} whole, ${cut} cut of ${n}`);
+  for (const who of ['man', 'woman']) { const w = at(`skin-${who}.webp`); assert.equal(w.toString('latin1', 8, 12), 'WEBP'); assert.equal(w.readUInt16LE(26) & 0x3fff, 1408); assert.ok(w.length < 160000); }
+});

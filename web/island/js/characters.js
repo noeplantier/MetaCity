@@ -20,6 +20,7 @@ import { Hands } from './hands.js';
 import { cutOf, growHair } from './hair.js';
 import { headwear } from './headwear.js';
 import { Wake } from './wake.js';
+import { surely } from './steady.js';
 import { grade, leaning } from './slopes.js';
 
 const TAU = Math.PI * 2;
@@ -915,6 +916,7 @@ function addBody(s, body) {                       // the one body (body.js): ski
     for (let i = 0; i < body.vertices.length; i++) s.v.push(body.vertices[i]);
     for (let i = 0; i < body.indices.length; i++) s.i.push(body.indices[i] + base);
     for (let i = 0; i < body.vertices.length / 13; i++) s.uv.push(body.uvs ? body.uvs[i * 2] : 0, body.uvs ? body.uvs[i * 2 + 1] : 0);
+    if (body.skin) { s.skin = new Uint16Array((base + body.skin.length / 4) * 4); s.skin.set(body.skin, base * 4); }
   }
 }
 
@@ -1438,6 +1440,7 @@ layout(location = 1) in vec3 aNormal;
 layout(location = 2) in vec3 aColor;
 layout(location = 3) in vec4 aData;
 layout(location = 4) in vec2 aUv;
+layout(location = 5) in vec4 aSkin;      // where this point of a skin lies on the map of skins, how far to believe it, and which of the two maps
 uniform mat4 uViewProj, uBones[13];
 uniform vec4 uExpr;     // talk, smile, surprise, blink
 uniform vec4 uFeel;     // what the brows and the lids do (feelings.js): furrow, inner ends up, raised, lids (-1 shut, 1 wide)
@@ -1524,6 +1527,7 @@ uniform vec4 uPaint[11]; // the head of the one played (features.js, paintOf)
 uniform vec4 uCrown;    // where their hair springs from; w: -1 when it is gathered there
 out vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 out vec2 vUv;
+out vec4 vSkin;
 out float vMat, vLift;
 void main() {
   vec3 pos = aPos;
@@ -1602,7 +1606,7 @@ void main() {
     vAlong = mat3(m4) * (d * dot(d, uCrown.xyz) - uCrown.xyz) * uCrown.w;
   } else if (m == 15) vAlong = mat3(m4) * vec3(0.0, -1.0, 0.15);
   else if (m == 16) vAlong = mat3(m4) * aColor;
-  vWorld = world.xyz; vNormal = mat3(m4) * handed(fingered(aNormal, false), false); vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vMat = aData.x;
+  vWorld = world.xyz; vNormal = mat3(m4) * handed(fingered(aNormal, false), false); vColor = aColor; vLocal = aPos; vLocalN = aNormal; vUv = aUv; vSkin = aSkin; vMat = aData.x;
   gl_Position = uViewProj * world;
 }`;
 // The head of the one played, painted a pixel at a time from the numbers of paintOf(): hairline, brows, lips, beard,
@@ -1630,7 +1634,8 @@ float beardAt(vec3 p) {                                               // 0 to 1:
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
-float swell = 0.0, crease = 0.0, damp = 0.0, grainy = 0.0, pit = 0.0, sunk = 1.0;       // folds; wet; the fine relief, in metres; how deep in a pore; the light that reaches the hollows of a face
+vec3 photo = vec3(1.0);
+float corner_ = 0.0, swell = 0.0, crease = 0.0, damp = 0.0, grainy = 0.0, pit = 0.0, sunk = 1.0;       // folds; wet; the fine relief, in metres; how deep in a pore; the light that reaches the hollows of a face
 float solid(vec3 p) { float k = floor(p.z), f = fract(p.z); f = f * f * (3.0 - 2.0 * f); return mix(noise(p.xy + k * 37.7), noise(p.xy + (k + 1.0) * 37.7), f); }      // the same whichever way a surface runs: no streaks on a shoulder
 /// Pores: one to a cell of a grid, never in its middle, wider on the nose and the cheeks; and the net of fine lines between them.
 float pores(vec2 g, float wide) {
@@ -1648,15 +1653,16 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   vec2 q = vec2(abs(p.x), p.y - ey);
   lip = 0.0;
   // no skin is one colour: a slow drift between redder and yellower, and a finer grain
-  float slow = solid(p * 34.0), grain = noise(p.xy * 640.0 + p.z * 510.0), blot = solid(p * 118.0), patch_ = solid(p * 58.0 + 5.0), sharp_ = smoothstep(0.0013, 0.0004, px);
+  float slow = solid(p * 34.0), grain = solid(p * 760.0), blot = solid(p * 118.0), patch_ = solid(p * 58.0 + 5.0), sharp_ = smoothstep(0.0013, 0.0004, px);
   float body_ = p.y < uPaint[4].x - 0.075 ? 0.3 : 1.0; slow = mix(0.5, slow, body_); c *= mix(vec3(1.0), vec3(1.03, 0.90, 0.87), smoothstep(0.52, 0.86, blot) * 0.6 * body_) * mix(vec3(1.0), vec3(0.93, 0.91, 0.90), smoothstep(0.55, 0.9, patch_) * 0.7);
   c *= mix(vec3(1.05, 0.955, 0.925), vec3(0.965, 1.0, 0.975), slow) * (1.0 + (grain - 0.5) * 0.09 * sharp_);
-  vec2 flat_ = vec2(p.x + sign(p.x) * p.z * -0.85, p.y); float cheek_ = exp(-dot((q - vec2(0.030, -0.030)) / vec2(0.026, 0.024), (q - vec2(0.030, -0.030)) / vec2(0.026, 0.024)));
+  bool laid_ = vSkin.z > 0.02; vec2 flat_ = laid_ ? vSkin.yx * 0.72 : vec2(p.x + sign(p.x) * p.z * -0.85, p.y); float cheek_ = exp(-dot((q - vec2(0.030, -0.030)) / vec2(0.026, 0.024), (q - vec2(0.030, -0.030)) / vec2(0.026, 0.024)));
   flat_ += (vec2(solid(p * 260.0), solid(p * 260.0 + 31.0)) - 0.5) * 0.0032 + (vec2(solid(p * 610.0 + 9.0), solid(p * 610.0 + 57.0)) - 0.5) * 0.0011;
   pit = max(pores(flat_ / 0.00115, 0.9 + 0.5 * cheek_), 0.7 * pores(flat_ / 0.00083 + 17.0, 0.9)) * sharp_ * smoothstep(0.00055, 0.00028, px);
   float net = abs(noise(vec2(flat_.x * 1500.0 + flat_.y * 700.0, flat_.y * 1900.0)) * 2.0 - 1.0);
   grainy = (solid(p * 190.0) - 0.5) * 0.00016 + (solid(p * 430.0) - 0.5) * 0.00007 * smoothstep(0.0011, 0.0005, px) - pit * 0.000075 - (1.0 - net) * 0.000022 * smoothstep(0.0005, 0.00022, px);
   c *= 1.0 - vec3(0.13, 0.19, 0.21) * pit;
+  vec2 open_ = (q - vec2(ex + 0.0012, -0.0012)) / vec2(0.0178, 0.0048); corner_ = smoothstep(1.0, 0.82, length(open_)) * smoothstep(uPaint[4].w - 0.088, uPaint[4].w - 0.058, p.z); c = mix(c, vec3(0.47, 0.335, 0.315), corner_);      // within the lids, where the ball leaves room: wet and pink, in the dark
   if (p.y < uPaint[4].x - 0.075) return c;
   float ahead = smoothstep(uPaint[4].w - 0.088, uPaint[4].w - 0.058, p.z);
   // blood nearer the surface on cheeks, nose and ears; thinner, cooler skin under the eyes
@@ -1774,7 +1780,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   // a beard: its shadow in the skin, and the cut ends of the hairs
   if (uPaint[2].y != 0.0) {
     float grown = beardAt(p) * (1.0 - lip);
-    vec2 g = flat_ / 0.00088 + 0.9 * vec2(noise(flat_ * 420.0), noise(flat_ * 420.0 + 50.0)), id = floor(g), to_ = fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0));
+    vec2 g = flat_ / (laid_ ? 0.00066 : 0.00088) + 0.9 * vec2(noise(flat_ * 420.0), noise(flat_ * 420.0 + 50.0)), id = floor(g), to_ = fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0));
     float lean_ = 0.9 * (hash21(id + 8.0) - 0.5), dots = smoothstep(0.25, 0.08, length(vec2(to_.x + to_.y * lean_, to_.y * 0.7))) * step(0.3, hash21(id + 2.0)) * (0.55 + 0.45 * hash21(id + 6.0));
     dots = mix(dots, 0.30, smoothstep(0.00026, 0.0006, px));
     float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), rough = smoothstep(0.4, 0.6, uPaint[2].y);
@@ -1903,7 +1909,8 @@ void growth(int m, vec3 N, vec3 V) {
   if (m == 15) lock = 0.5;
   N = normalize(N + B * f * 1.1 * near + B * (lock - 0.5) * 0.9 + T * 0.18);
   float deep = m == 16 ? mix(0.5, 1.0, lift) * (0.82 + 0.3 * smoothstep(0.0, 0.5, vUv.y)) : mix(0.38, 1.08, smoothstep(0.0, 0.85, lift));
-  vec3 tone = (hair + 0.035) * (0.8 + 0.34 * r1 + 0.24 * (lock - 0.5)) * (1.0 + 0.16 * lift);
+  float real_ = 1.0; if (m != 15 && uPaint[5].w < 1.5) { vec2 h_ = abs(fract(vec2(across / 0.052, along / 0.16) * 0.5 + 0.13 * lift) * 2.0 - 1.0); real_ = texture(uSkinMap, vec3((vec2(808.0, 872.0) + h_ * 512.0) / 1408.0, 0.0)).g * 2.0; N = normalize(N + B * (real_ - 1.0) * 0.5); }      // a lock of hair that was photographed
+  vec3 tone = (hair + 0.035) * (0.86 + 0.20 * r1 + 0.20 * (lock - 0.5)) * mix(0.55, 1.4, clamp(real_ * 0.5, 0.0, 1.0)) * (1.0 + 0.16 * lift);
   if (m == 15) tone = (hair + 0.03) * (0.72 + 0.32 * r1) * (1.0 + 0.16 * lift);
   if (m == 15) tone = mix(mix(tone, tone * vec3(1.0, 0.92, 0.86), 0.7), vec3(dot(tone, vec3(0.17))) + tone * vec3(0.24, 0.17, 0.13), clamp(uPaint[2].y - 1.0, 0.0, 1.0));      // a dense one is darker than the hair
   vec3 L = normalize(uSunDir), H = normalize(L + V);
@@ -1925,8 +1932,10 @@ void growth(int m, vec3 N, vec3 V) {
 const CREW_FS = COMMON + `
 in vec3 vWorld, vNormal, vColor, vLocal, vLocalN, vAlong;
 in vec2 vUv;
+in vec4 vSkin;
 in float vMat, vLift;
 uniform highp sampler2DArray uHeroTex;
+uniform mediump sampler2DArray uSkinMap;      // how the skin differs from one place to the next, 0.5 where it does not (tools/make_skin.py)
 uniform vec4 uPaint[11], uCrown;
 uniform float uSoft;      // 1 when the edges of hair may fade by samples, 0 when they are cut
 uniform float uBorn;      // 0 to 1: how far somebody whose body has just been made has come into view, point by point
@@ -2087,6 +2096,7 @@ void main() {
     vec4 sk = texture(uHeroTex, vec3(suv, 0.0));
     N = perturb(N, vWorld, suv, sk.rg * 2.0 - 1.0, human ? 0.07 * smoothstep(0.0011, 0.0003, length(fwidth(vLocal))) : 0.13);
     albedo *= human ? 1.0 : 0.95 + 0.08 * sk.a;
+    photo = mix(vec3(1.0), texture(uSkinMap, vec3(vSkin.xy, floor(vSkin.w + 0.5))).rgb * 2.0, smoothstep(0.5, 1.0, vSkin.z)); albedo *= photo;
     vec3 fp = vLocal - vec3(0.0, uFace.yz);
     float nose = smoothstep(0.025, 0.0, abs(fp.x)) * smoothstep(0.078, 0.106, fp.z) * smoothstep(1.56, 1.59, fp.y) * smoothstep(1.64, 1.61, fp.y);
     float brow = smoothstep(0.055, 0.0, abs(fp.x)) * smoothstep(0.06, 0.09, fp.z) * smoothstep(1.62, 1.645, fp.y) * smoothstep(1.67, 1.65, fp.y);
@@ -2096,8 +2106,8 @@ void main() {
     if (human && m == 1) {
       float lip = 0.0;
       albedo = face(albedo, vLocal, lip);
-      hollow *= sunk;
-      N = bump(N, vWorld, grainy - crease * 0.0011);                            // for every point: a slope asks its neighbours for their height
+      hollow *= sunk * (1.0 - 0.45 * corner_);
+      N = bump(N, vWorld, grainy + (dot(photo, vec3(0.3, 0.5, 0.2)) - 1.0) * 0.0006 - crease * 0.0011);                            // for every point: a slope asks its neighbours for their height
       rough = mix(rough, 0.42, lip) - 0.13 * uSkin.z; specStr = mix(specStr + 0.04 * uSkin.z, 0.07, lip) * smoothstep(0.3, 0.7, hollow) * (1.0 - 0.75 * pit);
       if (damp > 0.02) { rough = mix(rough, 0.14, damp); specStr = mix(specStr, 0.30, damp); albedo *= 1.0 - 0.10 * damp; }
       if (vLocal.y < 1.51) {                                          // below the neck: blood nearer the surface at the joints, the sun on the shoulders and forearms, small marks
@@ -2332,8 +2342,23 @@ function buildHeroTextures(gl, mobile) {
   return tex;
 }
 
+/// The two maps of skins (a man's, a woman's): plain until they have come.
+function skinMap(gl, mobile) {
+  const tex = gl.createTexture(), S = mobile ? 1024 : 1408, set = f => { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); f(); gl.activeTexture(gl.TEXTURE0); };
+  set(() => { gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, 1, 1, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(8).fill(128)); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); });
+  Promise.all(['man', 'woman'].map(w => surely(new URL(`../assets/human/skin-${w}.webp`, import.meta.url)).then(r => r.blob()).then(b => createImageBitmap(b, { resizeWidth: S, resizeHeight: S, resizeQuality: 'high', colorSpaceConversion: 'none' })))).then(maps => {
+    if (gl.isContextLost() || !gl.isTexture(tex)) return;
+    set(() => {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, S, S, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      maps.forEach((m, i) => { gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, S, S, 1, gl.RGBA, gl.UNSIGNED_BYTE, m); m.close(); });
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    });
+  }).catch(() => {});      // without them the skin is the one the shader paints
+  return tex;
+}
 /// `few`: how many of the last indices are the same shape again, in fewer triangles.
-function upload(gl, { vertices, indices, uvs, few = 0 }) {
+function upload(gl, { vertices, indices, uvs, skin, few = 0 }) {
   const vao = gl.createVertexArray(), made = [], buffer = () => { const b = gl.createBuffer(); made.push(b); return b; };
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
@@ -2346,6 +2371,11 @@ function upload(gl, { vertices, indices, uvs, few = 0 }) {
   } else {
     gl.disableVertexAttribArray(4); gl.vertexAttrib2f(4, 0, 0);
   }
+  if (skin) {
+    const all = new Uint16Array(vertices.length / 13 * 4); all.set(skin.subarray(0, all.length));      // hair and what is worn come after the skin, and lie nowhere on the map
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer()); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_SHORT, true, 8, 0);
+  } else { gl.disableVertexAttribArray(5); gl.vertexAttrib4f(5, 0, 0, 0, 0); }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
@@ -2578,7 +2608,7 @@ export class Crew {
       renderer.programs.crewShade = renderer.program(SHADE_VS, SHADE_FS);
       renderer.night.crew = [CREW_VS, CREW_FS];
       this.meshes = new Map();
-      this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile');
+      this.heroTex = buildHeroTextures(gl, renderer.tier?.name === 'mobile'); this.skinTex = skinMap(gl, renderer.tier?.name === 'mobile');
     }
     const planes = frame.planes || frustum(frame.viewProj);                                     // people behind one's back are not drawn, nor the shade at their feet
     const shown = this.list.filter(p => !p.person || planes.every(q => q[0] * p.data[12] + q[1] * (p.data[13] + 0.9) + q[2] * p.data[14] + q[3] > -2.6 * Math.hypot(q[0], q[1], q[2])));
@@ -2599,11 +2629,13 @@ export class Crew {
     gl.disable(gl.CULL_FACE);
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.heroTex);
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.skinTex);
     gl.activeTexture(gl.TEXTURE0);
     const dark = renderer.evening ? 0.22 : 0.34;
     const each = (program, closeOnly, meshes) => {
       const uTex = program.at('uHeroTex'), uExpr = program.at('uExpr'), uFeel = program.at('uFeel'), uMove = program.at('uMove'), uToes = program.at('uToes'), uWrist = program.at('uWrist'), uGrip = program.at('uGrip[0]'), uHand = program.at('uHand[0]'), uFloor = program.at('uFloor'), uFace = program.at('uFace'), uBorn = program.at('uBorn'), uPaint = program.at('uPaint[0]') || program.at('uPaint');
       if (uTex) gl.uniform1i(uTex, 5);
+      if (program.at('uSkinMap')) gl.uniform1i(program.at('uSkinMap'), 7);
       shown.forEach((p, i) => {
         if (closeOnly && !p.near && !p.shade) return;                        // far shadows are not worth a draw call
         gl.uniformMatrix4fv(program.at('uBones'), false, p.data);

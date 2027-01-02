@@ -57,7 +57,7 @@ export async function measure(look, mobile) {
   const body = painted(look, dressHuman(await loadHuman(buildOf(look)), npcBody(look, mobile, true), { FLAT }));
   const shape = personShape(look, true, true, mobile, body), few = coarse(shape), indices = new Uint16Array(shape.indices.length + few.length);
   indices.set(shape.indices); indices.set(few, shape.indices.length);
-  return { vertices: shape.vertices, uvs: shape.uvs, indices, few: few.length, far: distant(shape), paint: body.paint, crown: body.crown, meta: body.meta, whole: true };
+  return { vertices: shape.vertices, uvs: shape.uvs, skin: shape.skin, indices, few: few.length, far: distant(shape), paint: body.paint, crown: body.crown, meta: body.meta, whole: true };
 }
 
 /// How many sew at once: two where the machine has the cores for it.
@@ -96,6 +96,6 @@ export function tailored(look, mobile, away = 0) {
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
   for (const build of ['man-asian', 'woman-asian']) loadHuman(build).catch(() => {});       // its cloth, before the first order
   self.onmessage = async ({ data }) => {                           // takes the place of body.js's own, loaded along with it
-    try { const out = await measure(data.look, data.mobile); self.postMessage(out, [out, out.far].flatMap(o => [o.vertices.buffer, o.indices.buffer, o.uvs.buffer])); } catch (error) { self.postMessage({ failed: String(error) }); }
+    try { const out = await measure(data.look, data.mobile); self.postMessage(out, [out, out.far].flatMap(o => [o.vertices.buffer, o.indices.buffer, o.uvs.buffer, ...(o.skin ? [o.skin.buffer] : [])])); } catch (error) { self.postMessage({ failed: String(error) }); }
   };
 }
