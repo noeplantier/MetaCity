@@ -1630,12 +1630,17 @@ float beardAt(vec3 p) {                                               // 0 to 1:
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
-float crease = 0.0, damp = 0.0, grainy = 0.0, pit = 0.0, sunk = 1.0;       // folds; wet; the fine relief, in metres; how deep in a pore; the light that reaches the hollows of a face
+float swell = 0.0, crease = 0.0, damp = 0.0, grainy = 0.0, pit = 0.0, sunk = 1.0;       // folds; wet; the fine relief, in metres; how deep in a pore; the light that reaches the hollows of a face
 float solid(vec3 p) { float k = floor(p.z), f = fract(p.z); f = f * f * (3.0 - 2.0 * f); return mix(noise(p.xy + k * 37.7), noise(p.xy + (k + 1.0) * 37.7), f); }      // the same whichever way a surface runs: no streaks on a shoulder
 /// Pores: one to a cell of a grid, never in its middle, wider on the nose and the cheeks; and the net of fine lines between them.
 float pores(vec2 g, float wide) {
   vec2 id = floor(g), at = fract(g) - 0.28 - 0.44 * vec2(hash21(id + 1.7), hash21(id + 6.1)); float r = (0.17 + 0.13 * hash21(id + 9.3)) * wide;
   return smoothstep(r, r * 0.25, length(at * vec2(1.0, 0.8))) * (0.35 + 0.65 * hash21(id + 4.9));
+}
+/// Veins: a few long branches that wander, p in the measure of one of them; 1 in the middle of one, 0 a little way off.
+float vein(vec2 p, float thin) {
+  p += (vec2(noise(p * 1.7), noise(p * 1.7 + 23.0)) - 0.5) * 0.9; float a = abs(noise(p) - 0.5), b = abs(noise(p * 1.9 + 11.0) - 0.5);
+  return max(smoothstep(thin, 0.0, a), 0.6 * smoothstep(thin * 1.1, 0.0, b)) * smoothstep(0.25, 0.6, noise(p * 0.6 + 41.0));
 }
 vec3 face(vec3 skin, vec3 p, out float lip) {
   vec3 c = skin, hair = uPaint[0].rgb;
@@ -1647,6 +1652,7 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   float body_ = p.y < uPaint[4].x - 0.075 ? 0.3 : 1.0; slow = mix(0.5, slow, body_); c *= mix(vec3(1.0), vec3(1.03, 0.90, 0.87), smoothstep(0.52, 0.86, blot) * 0.6 * body_) * mix(vec3(1.0), vec3(0.93, 0.91, 0.90), smoothstep(0.55, 0.9, patch_) * 0.7);
   c *= mix(vec3(1.05, 0.955, 0.925), vec3(0.965, 1.0, 0.975), slow) * (1.0 + (grain - 0.5) * 0.09 * sharp_);
   vec2 flat_ = vec2(p.x + sign(p.x) * p.z * -0.85, p.y); float cheek_ = exp(-dot((q - vec2(0.030, -0.030)) / vec2(0.026, 0.024), (q - vec2(0.030, -0.030)) / vec2(0.026, 0.024)));
+  flat_ += (vec2(solid(p * 260.0), solid(p * 260.0 + 31.0)) - 0.5) * 0.0032 + (vec2(solid(p * 610.0 + 9.0), solid(p * 610.0 + 57.0)) - 0.5) * 0.0011;
   pit = max(pores(flat_ / 0.00115, 0.9 + 0.5 * cheek_), 0.7 * pores(flat_ / 0.00083 + 17.0, 0.9)) * sharp_ * smoothstep(0.00055, 0.00028, px);
   float net = abs(noise(vec2(flat_.x * 1500.0 + flat_.y * 700.0, flat_.y * 1900.0)) * 2.0 - 1.0);
   grainy = (solid(p * 190.0) - 0.5) * 0.00016 + (solid(p * 430.0) - 0.5) * 0.00007 * smoothstep(0.0011, 0.0005, px) - pit * 0.000075 - (1.0 - net) * 0.000022 * smoothstep(0.0005, 0.00022, px);
@@ -1668,6 +1674,19 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   if (ahead > 0.0) {
     vec2 so2 = (q - vec2(ex - 0.003, 0.0125)) / vec2(0.019, 0.0068), root = (q - vec2(0.0125, 0.004)) / vec2(0.0062, 0.013), nn = vec2(p.x / 0.017, (p.y - uPaint[7].x + 0.0125) / 0.0052), ll = vec2(p.x / 0.019, (p.y - uPaint[4].x + uPaint[4].z + 0.0062) / 0.0046), low_ = (q - vec2(ex, -0.0165)) / vec2(0.016, 0.0042);
     sunk = 1.0 - ahead * (0.34 * exp(-dot(so2, so2)) + 0.24 * exp(-dot(root, root)) + 0.34 * exp(-dot(nn, nn)) + 0.26 * exp(-dot(ll, ll)) + 0.10 * exp(-dot(low_, low_)));
+  }
+  if (ahead > 0.0) {
+    float tipY = uPaint[7].x, under_ = smoothstep(-0.05, -0.55, normalize(vLocalN).y), wing = 0.0168;
+    vec2 hole = (vec2(q.x, p.y - tipY) - vec2(0.0072, -0.0088)) / vec2(0.0043, 0.0030); hole = vec2(hole.x + hole.y * 0.35, hole.y); float dark = smoothstep(1.3, 0.25, length(hole)) * under_ * smoothstep(uPaint[7].y - 0.030, uPaint[7].y - 0.020, p.z);
+    c *= mix(vec3(1.0), vec3(0.42, 0.20, 0.17), dark); sunk *= 1.0 - 0.62 * dark;
+    vec2 al = vec2(q.x - 0.0082, (p.y - tipY + 0.0035) * 1.12); float rim_ = exp(-pow((length(al) - 0.0098) / 0.0011, 2.0)) * smoothstep(0.1, 0.7, al.x / max(length(al), 1e-4)) * smoothstep(-0.95, -0.4, al.y / max(length(al), 1e-4)) * (1.0 - smoothstep(0.55, 0.95, al.y / max(length(al), 1e-4)));
+    sunk *= 1.0 - 0.34 * rim_; c *= mix(vec3(1.0), vec3(0.90, 0.74, 0.70), rim_ * 0.8);
+    float between = smoothstep(tipY - 0.0105, tipY - 0.0135, p.y) * smoothstep(uPaint[4].x + uPaint[4].y - 0.0005, uPaint[4].x + uPaint[4].y + 0.003, p.y), groove = exp(-pow(p.x / 0.0032, 2.0)), ridge_ = exp(-pow((q.x - 0.0056) / 0.0017, 2.0));
+    sunk *= 1.0 - between * (0.16 * groove - 0.05 * ridge_); c *= 1.0 + between * 0.035 * ridge_;
+    // small vessels: at the wings of the nose, and a bluer, wider one at the temple and under the eye
+    float fine_ = vein(p.xy * 260.0, 0.035) * exp(-dot(ns, ns) * 0.8) * smoothstep(0.0007, 0.0003, px); c *= 1.0 - vec3(0.02, 0.15, 0.14) * fine_;
+    vec2 tm = (q - vec2(0.062, 0.022)) / vec2(0.014, 0.024); float blue = vein(vec2(p.y * 42.0, p.z * 46.0 + p.x * 20.0), 0.06) * exp(-dot(tm, tm)) + 0.7 * vein(q * vec2(95.0, 150.0), 0.07) * exp(-dot(ue, ue) * 0.45);
+    c *= 1.0 - vec3(0.15, 0.065, 0.035) * blue * 0.85;
   }
   // freckles over the nose and the cheeks
   if (uPaint[2].w > 0.0 && ahead > 0.0) {
@@ -1747,13 +1766,16 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     float split = noise(vec2(p.x * 1150.0 + sin(p.y * 900.0) * 0.4, p.y * 130.0)), furrow = smoothstep(0.55, 0.95, split) * smoothstep(0.0009, 0.0004, px);
     tint *= 1.0 - 0.22 * furrow; grainy = mix(grainy, -furrow * 0.00016, lip); pit *= 1.0 - lip;
     c = mix(c, tint, lip * clamp(uPaint[3].w * 0.86 + (my > 0.0 ? 0.12 : 0.0), 0.0, 1.0));
-    c *= 1.0 - 0.72 * smoothstep(0.0024, 0.0002, abs(my + 0.0006 * u)) * smoothstep(1.05, 0.9, u);
+    float edge_ = exp(-pow((d + 0.0009) / 0.0009, 2.0)) * smoothstep(1.0, 0.75, u); c *= 1.0 + 0.10 * edge_ * (my > 0.0 ? 1.0 : 0.55);      // the skin that borders a lip catches the light
+    c *= mix(vec3(1.0), vec3(0.90, 0.66, 0.66), lip * smoothstep(0.0048, 0.0008, abs(my)));                     // wetter and redder towards the inside
+    float seam_ = smoothstep(0.0019, 0.0003, abs(my + 0.0006 * u)) * smoothstep(1.08, 0.9, u); c *= 1.0 - vec3(0.72, 0.80, 0.80) * seam_; sunk *= 1.0 - 0.82 * seam_;
+    sunk *= 1.0 - 0.22 * exp(-pow((u - 1.02) / 0.10, 2.0)) * smoothstep(0.004, 0.0, abs(my));                    // the corners
   }
   // a beard: its shadow in the skin, and the cut ends of the hairs
   if (uPaint[2].y != 0.0) {
     float grown = beardAt(p) * (1.0 - lip);
-    vec2 g = flat_ / 0.00088 + 1.9 * vec2(noise(flat_ * 420.0), noise(flat_ * 420.0 + 50.0)), id = floor(g), to_ = fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0));
-    float lean_ = 0.9 * (hash21(id + 8.0) - 0.5), dots = smoothstep(0.30, 0.12, length(vec2(to_.x + to_.y * lean_, to_.y * 0.42))) * step(0.22, hash21(id + 2.0));
+    vec2 g = flat_ / 0.00088 + 0.9 * vec2(noise(flat_ * 420.0), noise(flat_ * 420.0 + 50.0)), id = floor(g), to_ = fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0));
+    float lean_ = 0.9 * (hash21(id + 8.0) - 0.5), dots = smoothstep(0.25, 0.08, length(vec2(to_.x + to_.y * lean_, to_.y * 0.7))) * step(0.3, hash21(id + 2.0)) * (0.55 + 0.45 * hash21(id + 6.0));
     dots = mix(dots, 0.30, smoothstep(0.00026, 0.0006, px));
     float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), rough = smoothstep(0.4, 0.6, uPaint[2].y);
     c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * mix(0.6, 0.3, max(dense, rough)), mix(dots, 1.25, dense) * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
@@ -1982,6 +2004,7 @@ void main() {
     return;
   }
 
+  if (m == 11 && human && vLocal.y < uPaint[4].x - 0.0085 - uExpr.x * 0.012 - max(0.0, uExpr.z) * 0.012) discard;      // nothing of a mouth's inside through a chin
   if (m == 6 && human && vUv.y < -1.5) {                              // lashes: single hairs, fanning out from a dark rim, none as long as the next
     float out_ = -2.0 - vUv.y, s_ = (abs(vLocal.x) - uPaint[7].z) / (1.0 + 0.3 * out_) / 0.00062, id_ = floor(s_), blur_ = fwidth(s_), h_ = hash21(vec2(id_, 5.0));
     float hair_ = smoothstep(0.5 * (1.0 - 0.8 * out_) + blur_ * 0.5, 0.5 * (1.0 - 0.8 * out_) - blur_ * 0.5, abs(fract(s_) - 0.35 - 0.3 * hash21(vec2(id_, 9.0))) * 1.25) * step(out_, 0.55 + 0.45 * h_);
@@ -2062,8 +2085,8 @@ void main() {
   } else if ((m == 1 || m == 12 || m == 13) && hero) {                           // skin: pore normal map + T-zone slight gloss + SSS
     vec2 suv = human ? vec2(vLocal.y > 1.5 ? atan(vLocal.x, vLocal.z) * 0.085 : vLocal.x + vLocal.z, vLocal.y) / 0.03 : vec2(atan(vLocal.x, vLocal.z) * 0.55 + 0.5, vLocal.y * 2.2) * 6.0;
     vec4 sk = texture(uHeroTex, vec3(suv, 0.0));
-    N = perturb(N, vWorld, suv, sk.rg * 2.0 - 1.0, human ? 0.3 * smoothstep(0.0011, 0.0003, length(fwidth(vLocal))) : 0.13);
-    albedo *= 0.95 + 0.08 * sk.a;
+    N = perturb(N, vWorld, suv, sk.rg * 2.0 - 1.0, human ? 0.07 * smoothstep(0.0011, 0.0003, length(fwidth(vLocal))) : 0.13);
+    albedo *= human ? 1.0 : 0.95 + 0.08 * sk.a;
     vec3 fp = vLocal - vec3(0.0, uFace.yz);
     float nose = smoothstep(0.025, 0.0, abs(fp.x)) * smoothstep(0.078, 0.106, fp.z) * smoothstep(1.56, 1.59, fp.y) * smoothstep(1.64, 1.61, fp.y);
     float brow = smoothstep(0.055, 0.0, abs(fp.x)) * smoothstep(0.06, 0.09, fp.z) * smoothstep(1.62, 1.645, fp.y) * smoothstep(1.67, 1.65, fp.y);
@@ -2082,11 +2105,16 @@ void main() {
         float mottled = noise(at * 34.0) * 0.6 + noise(at * 90.0) * 0.4, sun = max(smoothstep(1.3, 1.44, vLocal.y) * clamp(vLocalN.y + 0.35, 0.0, 1.0), smoothstep(0.17, 0.23, abs(vLocal.x)) * 0.7);
         albedo *= mix(vec3(1.03, 1.025, 1.02), vec3(0.98, 0.96, 0.95), mottled);
         albedo *= mix(vec3(1.0), vec3(0.93, 0.88, 0.85), sun);
+        float arm_ = smoothstep(0.165, 0.185, abs(vLocal.x)) * smoothstep(1.27, 1.12, vLocal.y), neck_ = smoothstep(1.43, 1.47, vLocal.y) * smoothstep(0.02, 0.045, abs(vLocal.x)) * smoothstep(0.085, 0.06, abs(vLocal.x)), run_ = atan(vLocal.z, abs(vLocal.x) - 0.212);
+        float v_ = vein(vec2(run_ * 1.35 + sign(vLocal.x) * 3.0, vLocal.y * 15.0), 0.045) * arm_ + 0.6 * vein(vec2(vLocal.x * 42.0, vLocal.y * 17.0), 0.05) * neck_; v_ *= smoothstep(0.004, 0.0012, length(fwidth(vLocal)));
+        albedo *= 1.0 - vec3(0.17, 0.075, 0.04) * v_ * 0.8; swell = v_ * (uPaint[9].y > 0.9 ? 0.00016 : 0.00045);
         vec2 mark = at / 0.021, id = floor(mark);
         albedo *= 1.0 - 0.3 * step(0.94, hash21(id + 7.0)) * smoothstep(0.075, 0.03, length(fract(mark) - 0.25 - 0.5 * vec2(hash21(id), hash21(id + 4.0))));
         if (uSkin.w > 0.5) { float k_ = ink(vLocal, int(uSkin.w + 0.5)); albedo = mix(albedo, albedo * vec3(0.20, 0.245, 0.29) + vec3(0.012, 0.018, 0.024), k_ * 0.86); }
         albedo = mix(plain, albedo, smoothstep(1.51, 1.4, vLocal.y)); rough += 0.06 * (mottled - 0.5);
+        hollow *= 1.0 - 0.10 * smoothstep(0.0, 0.0002, swell);
       }
+      N = bump(N, vWorld, swell);
     }
   } else if (m == 17) {                                               // lacquer: a helmet
     rough = 0.2; specStr = 0.16;
@@ -2094,7 +2122,8 @@ void main() {
     float u = vLocal.x / (0.0255 * uPaint[9].x), tooth = smoothstep(-0.0006, 0.0, vLocal.y - uPaint[4].x - uPaint[9].w * min(u * u, 1.2)) * smoothstep(0.0195, 0.0155, abs(vLocal.x));
     float parted = clamp(uExpr.x * 1.6 + uExpr.z * 1.6 + max(0.0, uExpr.y - 0.45) * 2.2 + uMood.z * 1.5, 0.0, 1.0); tooth *= parted;      // lips at rest meet: a dark line, no teeth
     albedo = mix(mix(uPaint[3].rgb * 0.42, vec3(0.3, 0.1, 0.09), parted), vec3(0.8, 0.76, 0.68) * (1.0 - 0.3 * smoothstep(0.4, 0.5, abs(fract(vLocal.x / 0.0078) - 0.5))), tooth);
-    hollow = mix(0.12, 0.6, tooth); rough = 0.5;
+    float end_ = smoothstep(0.55, 0.85, abs(u)) * (1.0 - parted); albedo = mix(albedo, uPaint[3].rgb * 0.62, end_);      // at the corners the lips touch: no dark there
+    hollow = mix(mix(0.12, 0.42, end_), 0.6, tooth); rough = 0.5;
   } else if (m == 11 && hero) {                                       // hydrated lips
     rough = 0.28; specStr = 0.14;
   }
@@ -2153,7 +2182,7 @@ void main() {
   if (hero) {
     // Soft GGX specular (skin T-zone, lips, hair) + velvety cloth edge sheen; on skin two layers, the oil over it and the skin itself, both stronger at the edge
     float fres_ = human && isSkin ? 0.75 + 5.0 * pow(1.0 - max(dot(V, H), 0.0), 5.0) : 1.0, glint = ggx(max(dot(N, H), 0.0), rough);
-    if (human && isSkin) glint = 0.62 * glint + 0.5 * ggx(max(dot(N, H), 0.0), rough * 0.6) * (0.55 + 0.9 * noise(vLocal.xy * 900.0 + vLocal.z * 700.0));
+    if (human && isSkin) glint = 0.62 * glint + 0.5 * ggx(max(dot(N, H), 0.0), rough * 0.6) * (0.5 + solid(vLocal * 820.0));
     col += uSunColor * glint * fres_ * specStr * shade * max(ndl, 0.0);
     if (sheenStr > 0.0) col += mix(uHorizon, uSunColor, 0.3) * pow(1.0 - ndv, 3.0) * sheenStr * (0.35 + 0.65 * max(ndl, 0.0)) * (1.0 - 0.55 * uNight);
     if (m == 2) {
