@@ -226,7 +226,8 @@ export class Drunk {
   /// Tells the renderer how blurred the picture is; null leaves its last pass out.
   look() {
     const r = this.story.w.renderer?.();
-    if (r) r.haze = this.view ? [this.view, this.time] : null;
+    const k = Math.max(this.view, this.story.vision?.blur || 0);      // a blow, thirst, a head that turns: the same blur, without the sway
+    if (r) r.haze = k > 0.02 ? [k, this.time] : null;
   }
 
   hears(text, clear) { return clear || this.calm ? text : slur(text, this.b); }

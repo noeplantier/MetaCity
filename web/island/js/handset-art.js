@@ -5,6 +5,8 @@ const svg = (art, box = 24, kind = '') => `<svg viewBox="0 0 ${box} ${box}" clas
 
 /// Each application: its name, its two colours from top to bottom, and its drawing, on a square of 60.
 export const APPS = {
+  actions: ['Actions', '#ff9c7a', '#c9482d', '<g fill="#fff"><rect x="12" y="13" width="16" height="15" rx="4.500"/><rect x="32" y="13" width="16" height="15" rx="4.500" fill-opacity="0.720"/><rect x="12" y="32" width="16" height="15" rx="4.500" fill-opacity="0.720"/><rect x="32" y="32" width="16" height="15" rx="4.500"/></g>'],
+  alerts: ['Alerts', '#f7cf5f', '#c98a1e', '<path fill="#fff" d="M30 12.500c7 0 11.500 5 11.500 12 0 8 2 11 5 14.500h-33c3-3.500 5-6.500 5-14.500 0-7 4.500-12 11.500-12z"/><path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" d="M26 43.500c1 2.600 7 2.600 8 0"/>'],
   phone: ['Phone', '#57c98a', '#1f8f63', '<path fill="#fff" d="M21.500 15.500c-2.300 1-4.500 3.300-4.300 6.300.8 10.700 10.300 20.300 21 21.200 3 .2 5.400-1.900 6.400-4.200.7-1.600 0-3.300-1.400-4.200l-4.300-2.700c-1.400-.9-3.100-.6-4.200.6l-1.300 1.500c-3.300-1.600-5.900-4.300-7.400-7.500l1.500-1.300c1.200-1.100 1.500-2.800.6-4.200l-2.700-4.200c-.9-1.300-2.500-2-3.900-1.300z"/>'],
   messages: ['Messages', '#6fd3c0', '#17858c', '<path fill="#fff" d="M30 14c10.500 0 18.500 6.500 18.500 15S40.500 44 30 44c-2 0-4-.2-5.800-.7-2 1.700-5 3.100-8.700 3.300 1.700-1.900 2.700-4 3-6.200-4.400-2.700-7-6.700-7-11.400C11.500 20.500 19.500 14 30 14z"/><g fill="#17858c"><ellipse cx="22.500" cy="29" rx="1.700" ry="3"/><ellipse cx="30" cy="29" rx="1.700" ry="3"/><ellipse cx="37.500" cy="29" rx="1.700" ry="3"/></g>'],
   camera: ['Camera', '#4a4f5c', '#1c2029', '<path fill="none" stroke="#fff" stroke-width="2.600" stroke-linejoin="round" d="M12 21.500a3 3 0 0 1 3-3h6l3-4.500h12l3 4.500h6a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z"/><circle cx="30" cy="31" r="8.200" fill="none" stroke="#fff" stroke-width="2.600"/><circle cx="30" cy="31" r="3.400" fill="#f3bd4e"/>'],
@@ -22,7 +24,7 @@ export const APPS = {
   settings: ['Settings', '#aab4bf', '#5f6b78', '<g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M14 20h32M14 30h32M14 40h32"/></g><g fill="#fff" stroke="#5f6b78" stroke-width="2.400"><circle cx="23" cy="20" r="4.400"/><circle cx="38" cy="30" r="4.400"/><circle cx="26" cy="40" r="4.400"/></g>'],
 };
 export const DOCK = ['phone', 'messages', 'camera', 'go'];
-export const GRID = ['contacts', 'photos', 'bank', 'map', 'eat', 'work', 'moto', 'errands', 'health', 'weather', 'settings'];
+export const GRID = ['actions', 'alerts', 'contacts', 'photos', 'bank', 'map', 'eat', 'work', 'moto', 'errands', 'health', 'weather', 'settings'];
 /// An application's square. `n`: the gradients need a name of their own wherever one is drawn.
 export const icon = (id, n = '') => { const [, a, b, art] = APPS[id]; return `<svg viewBox="0 0 60 60" class="icon" aria-hidden="true"><defs><linearGradient id="ic-${id}${n}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="60" height="60" fill="url(#ic-${id}${n})"/>${art}</svg>`; };
 

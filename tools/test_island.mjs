@@ -94,7 +94,7 @@ import { Pickup } from '../web/island/js/pickup.js';
 import { HANDWORK, checkQuests } from '../web/island/js/story-quests.js';
 import { Course, DARES, WAYS, checkDare, eased, flight, height, medal, purse as daringPurse, records, rival, seen } from '../web/island/js/daring.js';
 import { Dares } from '../web/island/js/dares.js';
-import { held as inBag, meant, needs, places, ring, towards as pointed } from '../web/island/js/actions.js';
+import { held as inBag, meant, needs, ring, stepped } from '../web/island/js/actions.js';
 import { Pad, pushed } from '../web/island/js/pad.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3155,11 +3155,12 @@ test('eat, drink and pay: what is in the bag or on the table, whoever sells or h
   table.now.act = {}; const full = hungry({}, { table }); assert.ok(!full.by.eat.go && !full.by.drink.go, 'one mouthful at a time');
 });
 
-test('the wheel: four words close by, the rest one ring further, all of them apart, and a finger or a stick finds each', () => {
+test('what one can do: everybody’s words in one window, and a finger or a stick finds each', () => {
   for (const o of [{}, { old: true }]) {
     const w = two(0.5, o), wants = hungry().st, list = ring(w.T.menu(), needs(wants)); assert.deepEqual(list.slice(0, 4).map(x => x.id), ['wave', 'eat', 'drink', 'pay']); assert.ok(list.length <= 10 && list.filter(x => x.id === 'dance')[0].sub.length >= 3, list.map(x => x.id).join());
     const all = new Set(list.flatMap(x => (x.sub || [x]).map(k => k.id))); for (const m of w.T.menu()) assert.ok(all.has(m.id), m.id + ' can be reached');
-    for (const low of [false, true]) { const at = places(list, low); at.forEach((p, i) => { assert.ok(p.size >= 48 && p.x <= 1 && p.y <= 1, 'up and to the left'); at.forEach((q, k) => { if (k > i) assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= p.size * 0.98, `${p.id} and ${q.id}: ${Math.hypot(p.x - q.x, p.y - q.y).toFixed(1)}`); }); assert.equal(meant(at, p.x, p.y), i); const l = Math.hypot(p.x, p.y), hard = p.ring ? 1 : 0.7; assert.equal(pointed(at, p.x / l * hard, p.y / l * hard), i, p.id); }); assert.equal(meant(at, 5, 5), -1); assert.equal(pointed(at, 0.1, 0), -1); }
+    const at = list.map((_, i) => ({ x: -190 + (i % 2) * 150, y: -60 - Math.floor(i / 2) * 55, w: 140, h: 48 })); at.forEach((b, i) => { assert.equal(meant(at, b.x, b.y), i); assert.equal(meant(at, b.x + 60, b.y + 20), i, 'anywhere on it'); }); assert.equal(meant(at, 5, -8), -1, 'still on the button'); assert.equal(meant(at, -190, 90), -1);
+    const seen = new Set(); for (let k = 0, i = -1; k < 12; k++) { i = stepped(list.length, 2, i, k % 2 ? 0 : -1, k % 2 ? -1 : 0); seen.add(i); assert.ok(i >= 0 && i < list.length); } assert.ok(seen.size >= 4); assert.equal(stepped(7, 2, -1, 1, 0), 6, 'next to the thumb'); assert.equal(stepped(7, 2, 5, 0, 1), 6); assert.equal(stepped(7, 2, 1, 1, 0), 1, 'it stops at the edge'); assert.equal(stepped(0, 2, -1, 1, 0), -1);
   }
   const w = two(0.5); w.story.uproar = { loud: true }; assert.equal(ring(w.T.menu(), needs(hungry().st))[0].id, 'sorry');
   assert.deepEqual(two(0.5).T.menu().filter(m => m.sway).map(m => m.id), ['invite', 'groove', 'club', 'joged']);
@@ -4778,4 +4779,29 @@ test('the map of skins: a place for every point of the body, nothing believed wh
   let cut = 0, whole = 0; for (let i = 0; i < n; i++) { const w = seats[i * 3 + 2]; if (!w) cut++; else if (w === 65535) whole++; }
   assert.ok(whole > n * 0.7 && cut > 200 && cut < n * 0.12, `${whole} whole, ${cut} cut of ${n}`);
   for (const who of ['man', 'woman']) { const w = at(`skin-${who}.webp`); assert.equal(w.toString('latin1', 8, 12), 'WEBP'); assert.equal(w.readUInt16LE(26) & 0x3fff, 1408); assert.ok(w.length < 160000); }
+});
+
+test('the small map is round: both sides of its canvas follow the screen', async () => {
+  const src = fs.readFileSync(new URL('../web/island/js/minimap.js', import.meta.url), 'utf8'), { MiniMap } = await import('../web/island/js/minimap.js'), fit = Object.getOwnPropertyNames(MiniMap.prototype).find(n => /c\.height = size/.test(MiniMap.prototype[n].toString())); assert.ok(fit);
+  assert.match(src, /c\.width !== size \|\| c\.height !== size/, 'a canvas nobody has sized is 300 by 150, and a map of 150 on a fine screen is 300 wide');
+});
+
+test('what happens to the body is seen: blood after a blow, a narrow and blurred picture when thirsty or about to drop, heavy lids when tired', async () => {
+  const { Vision, lidsAt, sight } = await import('../web/island/js/vision.js'), well = { health: 100, water: 90, food: 90, tired: 10, winded: false }, eyes = (o, m) => sight({ ...well, ...o }, m);
+  assert.deepEqual(eyes({}), { blood: 0, tunnel: 0, blur: 0, lids: 0, pale: 0, wet: 0 }, 'well, one sees well');
+  for (const [o, more, ...ids] of [[{}, { hit: 1, blood: 0.8 }, 'blood', 'blur', 'tunnel'], [{ health: 10 }, {}, 'blood', 'tunnel', 'blur', 'pale'], [{ water: 4 }, {}, 'tunnel', 'blur'], [{ tired: 98 }, {}, 'lids', 'tunnel', 'blur'], [{ food: 2 }, {}, 'pale'], [{}, { dizzy: 1 }, 'tunnel', 'blur', 'lids', 'pale'], [{}, { wet: 1 }, 'wet'], [{ winded: true }, {}, 'tunnel']]) { const e = eyes(o, more); for (const id of Object.keys(e)) assert.equal(e[id] > 0.1, ids.includes(id), `${JSON.stringify(o)} ${JSON.stringify(more)} ${id} ${e[id]}`); for (const v of Object.values(e)) assert.ok(v >= 0 && v <= 1); }
+  for (let w = 24; w > 3; w -= 3) assert.ok(eyes({ water: w - 3 }).tunnel >= eyes({ water: w }).tunnel, 'worse and worse');
+  // the lids: never shut, never quick
+  let fast = 0; for (let t = 0; t < 30; t += 1 / 60) { const a = lidsAt(1, t), b = lidsAt(1, t + 1 / 60); assert.ok(a >= 0 && a < 0.9); fast = Math.max(fast, Math.abs(a - b) * 60); } assert.ok(fast < 1.6, 'no flashing: ' + fast); assert.equal(lidsAt(1, 3, true), lidsAt(1, 8.9, true), 'still, for whoever wants it still');
+  // a blow is seen and passes; what hunger takes little by little is no blow
+  const st = { s: { body: { ...well } }, drunk: { calm: false }, roam: {}, body: { dizzy: 0 } }, V = new Vision(st); V.step(0.016); for (let i = 0; i < 300; i++) { st.s.body.health -= 0.01; V.step(0.016); } assert.equal(V.blood, 0); st.s.body.health -= 18; assert.ok(V.step(0.016)); assert.ok(V.blood > 0.5 && V.blur > 0.2); st.drunk.calm = true; assert.equal(V.blur, 0, 'fewer effects: nothing swims'); st.drunk.calm = false;
+  for (let i = 0; i < 20 * 30; i++) V.step(1 / 30); assert.ok(V.blood === 0 && V.blur === 0 && !V.step(1 / 30), 'got over'); st.roam.swims = true; V.step(0.03); st.roam.swims = false; V.step(0.03); assert.ok(V.now.wet > 0.9, 'out of the water'); V.reset(); assert.equal(V.wet, 0);
+});
+
+test('what one is told stays on the phone, not on the screen', async () => {
+  const { Notices, lasts } = await import('../web/island/js/notices.js'), st = { now: 0, body: { wants: [] } }, N = new Notices(st); let drawn = 0; N.changed = () => drawn++;
+  assert.equal(lasts('Saved', 1200), 1200); for (const text of ['Ok', 'The sun is beating down on you: find some shade, or a drink, and sit for a while', 'x'.repeat(400)]) assert.ok(lasts(text, 60000) >= 1400 && lasts(text, 60000) <= 3200, 'read, and gone');
+  N.add('one'); N.add('one'); N.add('two'); N.add(''); assert.deepEqual(N.list.map(n => n.text), ['two', 'one']); assert.equal(N.fresh, 2); for (let i = 0; i < 90; i++) N.add('n' + i); assert.equal(N.list.length, 40); assert.equal(N.list[0].text, 'n89'); N.read(); assert.equal(N.fresh, 0); N.clear(); assert.equal(N.list.length, 0); assert.ok(drawn > 90);
+  st.body.wants = [{ id: 'food', level: 1, text: 'You’re hungry' }, { id: 'water', level: 2, text: 'Dehydrated' }]; assert.deepEqual(N.live.map(n => [n.id, n.go]), [['water', 'drink'], ['food', 'eat']]); assert.equal(N.level, 2);
+  const { GRID } = await import('../web/island/js/handset-art.js'); assert.ok(GRID.includes('alerts') && GRID.includes('actions'));
 });

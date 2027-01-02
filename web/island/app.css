@@ -155,6 +155,8 @@ body.story {
 @media (max-height: 500px) { #story-vitals { min-height: 44px; } #story-vitals [data-v="health"] { width: 40px; height: 40px; } #story-vitals img { left: -3px; top: -2.5px; width: 46px; height: 46px; clip-path: circle(15.8px at 23px 22.5px); } #story-vitals span:not([data-v="health"]) { width: 25px; height: 25px; } }
 #story-need, #story-tipsy { padding: 6px 12px; border-radius: 14px; font-size: 12px; font-weight: 650; line-height: 1.3; color: #ffe08a; }
 #story-need[data-level="2"] { color: #ffb3a0; }
+#story-state :is(#story-need, #story-tipsy, #story-trip) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }      /* told on the phone (notices.js); still read out */
+#story-phone[data-level="1"] { box-shadow: 0 0 0 2.5px var(--sun); } #story-phone[data-level="2"] { box-shadow: 0 0 0 2.5px #ff6d4d; }
 /* A race, a chase, a watch to get past: the clock, in the middle, over the street. */
 #story-dare { position: absolute; left: 50%; top: max(14px, calc(env(safe-area-inset-top) + 8px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; min-width: 190px; max-width: min(74vw, 340px); padding: 8px 18px 10px; border-radius: 20px; background: rgba(7, 32, 40, 0.86); color: #fff8ea; text-align: center; pointer-events: none; }
 #story-dare[hidden] { display: none; }
@@ -198,6 +200,7 @@ body.story {
 #story-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #story-here { display: flex; flex-direction: column; align-items: center; gap: 5px; max-width: 168px; }
 #story-where { max-width: 100%; padding: 4px 11px 5px; border-radius: 13px; text-align: center; line-height: 1.2; background: var(--ink); border: 1px solid var(--hair); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
+#story-where { transition: opacity 0.5s ease; } #story-where.quiet { opacity: 0; } #story-here:hover #story-where, #story-map:focus-visible + #story-where { opacity: 1; }      /* where one is: said on coming there */
 #story-where b, #story-where span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #story-where b { font-size: 11.5px; font-weight: 750; color: #fff; } #story-where span { font-size: 10.5px; font-weight: 650; color: #ffc9a8; }
 @media (max-width: 640px) { #story-here { max-width: 118px; } #story-where { padding: 4px 9px 5px; } }
@@ -511,24 +514,32 @@ body.story #stick-left { transition: opacity 0.3s ease; }
 body.story.immersive #stick-left { opacity: 0.5; }
 
 #story-act {
-  position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 84px);
-  display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 9px 18px 9px 11px; border-radius: 25px; pointer-events: auto;
-  font-size: 15px; font-weight: 700; color: #fff;
+  display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 50px; padding: 9px 18px 9px 11px; border-radius: 25px; pointer-events: auto;
+  font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left; color: #fff;
 }
 #story-act kbd { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font: 800 14px/1 inherit; background: var(--coral); color: #2b1108; }
-@media (pointer: coarse) { #story-act kbd { display: none; } #story-act { padding: 9px 20px; background: rgba(255, 138, 107, 0.94); border-color: rgba(255, 255, 255, 0.3); color: #2b1108; max-width: calc(100vw - 160px); text-align: center; line-height: 1.25; } }      /* two lines rather than over the stick */
+@media (pointer: coarse) { #story-act kbd { display: none; } #story-act { padding: 9px 20px; background: rgba(255, 138, 107, 0.94); border-color: rgba(255, 255, 255, 0.3); color: #2b1108; text-align: center; } }      /* two lines rather than over the stick */
 
-/* what one does besides talking (together.js): beside the main button, the menu above it */
-#story-more, #story-stop, #story-moves { position: absolute; right: max(16px, env(safe-area-inset-right)); pointer-events: auto; color: #fff; background: rgba(8, 30, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
-#story-more { bottom: calc(var(--bottom) + 146px); width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; touch-action: none; }
+/* what one can do here (actions.js): one small window, folded into its button, its foot the main thing to do */
+#story-dock { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--bottom) + 84px); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-width: min(340px, calc(100vw - 148px)); pointer-events: none; }
+#story-dock > *, #story-dock .row > * { pointer-events: auto; }
+#story-dock .row { display: flex; align-items: center; justify-content: flex-end; gap: 10px; max-width: 100%; pointer-events: none; }
+#story-dock.open { width: min(340px, calc(100vw - 148px)); z-index: 4; }
+#story-dock.open::before { content: ''; position: absolute; inset: -12px; border-radius: 26px; background: rgba(8, 30, 42, 0.86); border: 1px solid var(--hair); box-shadow: var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); pointer-events: auto; animation: story-rise 0.16s ease-out; }
+@media (max-width: 560px) { #story-dock.open { width: calc(100vw - 56px); max-width: none; } }      /* a telephone held upright: two columns, over the stick while one chooses */
+#story-dock > * { position: relative; }
+#story-dock.open .row { align-self: stretch; } #story-dock.open #story-act { align-self: stretch; justify-content: center; }
+#story-say { flex: 1; min-width: 0; margin: 0 0 0 4px; font-size: 13.5px; font-weight: 700; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
+#story-more, #story-stop { color: #fff; background: rgba(8, 30, 42, 0.78); border: 1px solid rgba(255, 255, 255, 0.16); }
+#story-more { flex: none; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; touch-action: none; }
 #story-more svg { grid-area: 1 / 1; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #story-more .shield, #story-more[data-mode="shield"] .gestures { display: none; }
 #story-more[data-mode="shield"] .shield { display: block; }
 #story-more[data-mode="shield"] { width: 58px; height: 58px; border-radius: 29px; background: rgba(20, 84, 92, 0.9); }
 #story-more[data-mode="shield"]:active { background: var(--coral); color: #2b1108; }
-#story-more[aria-expanded="true"] { background: var(--coral); color: #2b1108; z-index: 4; }
+#story-more[aria-expanded="true"] { background: var(--fill); color: var(--sand); } #story-more .fold { display: none; } #story-more[aria-expanded="true"] .fold { display: block; } #story-more[aria-expanded="true"] .gestures { display: none; }
 /* the one move that is only theirs (talents.js): a disc of their colour over the wheel's button, whose ring fills as it comes back */
-#story-gift { --left: 0; position: absolute; right: max(12px, calc(env(safe-area-inset-right) - 4px)); bottom: calc(var(--bottom) + 206px); width: 56px; height: 56px; border-radius: 28px; display: grid; place-items: center; pointer-events: auto; touch-action: manipulation; color: #fff; background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--tint) 74%, #fff), var(--tint) 46%, color-mix(in srgb, var(--tint) 72%, #06202b)); border: 0; box-shadow: 0 5px 16px rgba(0, 14, 24, 0.36); transition: scale 0.12s ease; }
+#story-gift { --left: 0; position: relative; flex: none; width: 56px; height: 56px; border-radius: 28px; display: grid; place-items: center; pointer-events: auto; touch-action: manipulation; color: #fff; background: radial-gradient(circle at 34% 26%, color-mix(in srgb, var(--tint) 74%, #fff), var(--tint) 46%, color-mix(in srgb, var(--tint) 72%, #06202b)); border: 0; box-shadow: 0 5px 16px rgba(0, 14, 24, 0.36); transition: scale 0.12s ease; }
 #story-gift[hidden] { display: none; }
 #story-gift svg { grid-area: 1 / 1; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #story-gift .ring { width: 56px; height: 56px; rotate: -90deg; }
@@ -538,33 +549,19 @@ body.story.immersive #stick-left { opacity: 0.5; }
 #story-gift:active { scale: 0.94; } #story-gift:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
 #story-gift kbd { position: absolute; top: -3px; left: -3px; min-width: 19px; height: 19px; display: grid; place-items: center; border-radius: 10px; font: 750 11px/1 inherit; background: #fff8ea; color: #10323c; }
 @media (pointer: coarse) { #story-gift kbd { display: none; } } body.padded #story-gift kbd { display: none; }
-body.story:has(#story-more[data-mode="shield"]) #story-gift { bottom: calc(var(--bottom) + 216px); }
-body.story:has(#story-moves:not([hidden])) #story-gift { visibility: hidden; }
-#story-stop { bottom: calc(var(--bottom) + 154px); right: calc(max(16px, env(safe-area-inset-right)) + 70px); min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 700; }
+body.story:has(#story-moves:not([hidden])) #story-gift { display: none; }
+#story-stop { flex: none; min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 700; }
 /* the wheel of actions (actions.js): a quarter of a ring round the button, whose middle is the box's own corner */
-#story-moves { right: calc(max(16px, env(safe-area-inset-right)) + 24px); bottom: calc(var(--bottom) + 170px); width: 0; height: 0; border: 0; background: none; z-index: 3; }
-#story-moves p { position: absolute; right: -24px; bottom: 226px; margin: 0; width: max-content; max-width: min(300px, calc(100vw - 32px)); padding: 6px 12px; border-radius: 14px; font-size: 13.5px; font-weight: 650; line-height: 1.25; text-align: right; background: rgba(8, 30, 42, 0.86); }
-#story-moves.low p { right: 206px; bottom: 0; }
-#story-moves p:empty { display: none; }
-@media (max-height: 500px) { body.story:has(#story-moves:not([hidden])) #story-side { visibility: hidden; } }      /* on its side a telephone has no room for both: the map gives way while one chooses */
-/* each a disc of cream one can read in full sun, its ring in the colour of what it is for; what cannot be done now is a small shadow of itself */
-#story-moves button {
-  --k: #17a3a8; position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; width: 56px; height: 56px; padding: 0; border-radius: 28px;
-  display: grid; justify-items: center; align-content: center; gap: 1px; color: #10323c; background: #fff8ea; border: 2.5px solid var(--k); box-shadow: 0 6px 18px rgba(0, 14, 24, 0.38); touch-action: manipulation; animation: wheel-in 0.14s ease-out both;
-}
-#story-moves.low button { width: 48px; height: 48px; }
-#story-moves svg { width: 23px; height: 23px; fill: none; stroke: color-mix(in srgb, var(--k) 72%, #10323c); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-#story-moves button span { font-size: 10.5px; font-weight: 800; line-height: 1; white-space: nowrap; }
+#story-moves { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 7px; max-height: min(330px, 46vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+@media (max-height: 500px) { #story-moves { max-height: calc(100vh - 210px); } body.story:has(#story-moves:not([hidden])) #story-side { visibility: hidden; } }      /* on its side a telephone has no room for both: the map gives way while one chooses */
+#story-moves button { --k: #17a3a8; position: relative; min-width: 0; min-height: 48px; padding: 7px 10px 7px 8px; border-radius: 15px; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--sand); background: var(--fill); border: 1px solid transparent; touch-action: manipulation; }
+#story-moves svg { flex: none; width: 30px; height: 30px; padding: 5px; border-radius: 10px; fill: none; stroke: #fff; background: var(--k); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#story-moves button span { min-width: 0; font-size: 13px; font-weight: 650; line-height: 1.2; overflow-wrap: break-word; }
 #story-moves [data-tone="food"] { --k: #e8922e; } #story-moves [data-tone="water"] { --k: #2f9fd6; } #story-moves [data-tone="money"] { --k: #3f9f5f; } #story-moves [data-tone="move"] { --k: #8b62c9; } #story-moves [data-tone="heart"] { --k: #e0567f; }
 #story-moves button[data-hard] { --k: #dd4f33; }
-#story-moves button[aria-disabled] { width: 48px; height: 48px; color: rgba(255, 250, 238, 0.86); background: rgba(8, 30, 42, 0.62); border: 1.5px solid rgba(255, 255, 255, 0.26); box-shadow: none; }
-#story-moves button[aria-disabled] svg { width: 19px; height: 19px; stroke: currentColor; } #story-moves button[aria-disabled] span { font-size: 9.5px; font-weight: 700; }
-#story-moves button:hover, #story-moves button:focus-visible, #story-moves button.aimed { background: var(--coral); border-color: #fff; color: #2b1108; outline: none; }
-#story-moves button:is(:hover, :focus-visible, .aimed) svg { stroke: currentColor; }
-#story-moves button.aimed { scale: 1.12; }
-#story-moves kbd { position: absolute; top: -5px; left: -3px; min-width: 17px; height: 17px; display: grid; place-items: center; border-radius: 9px; font-family: inherit; font-size: 10.5px; font-weight: 750; line-height: 1; background: #17b3b8; color: #04222a; }
-@keyframes wheel-in { from { opacity: 0; transform: translate(calc(var(--x) * -0.35), calc(var(--y) * -0.35)); } }
-@media (prefers-reduced-motion: reduce) { #story-moves button { animation: none; } }
+#story-moves button[aria-disabled] { color: var(--dim); } #story-moves button[aria-disabled] svg { background: rgba(255, 255, 255, 0.16); }
+#story-moves button:hover, #story-moves button:focus-visible, #story-moves button.aimed { background: var(--sand); color: #10323c; outline: none; } #story-moves button:is(:hover, :focus-visible, .aimed) svg { background: var(--k); }
+#story-moves kbd { position: absolute; top: 3px; right: 5px; font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1; background: none; color: inherit; opacity: 0.55; }
 #story-more[hidden], #story-stop[hidden], #story-moves[hidden] { display: none; }
 @media (pointer: coarse) { #story-moves kbd { display: none; } }
 body.padded :is(#story-moves, #story-act) kbd { display: none; }
@@ -634,6 +631,13 @@ body.padded :is(#story-moves, #story-act) kbd { display: none; }
 #story-veil i { position: absolute; inset: 0; transition: opacity 1.4s ease; }
 #story-veil .high { --turn: 0deg; background: radial-gradient(110% 80% at 18% 30%, hsla(calc(300deg + var(--turn)), 80%, 62%, 0.32), transparent 58%), radial-gradient(110% 80% at 84% 74%, hsla(calc(190deg + var(--turn)), 80%, 58%, 0.3), transparent 58%); opacity: var(--high, 0); }
 #story-veil .glare { background: radial-gradient(90% 70% at 62% 0%, rgba(255, 246, 220, 0.72), rgba(255, 238, 200, 0.16) 55%, transparent 78%); opacity: var(--glare, 0); }
+/* what the body does to one's eyes (vision.js) */
+#story-veil :is(.blood, .wet, .tunnel, .pale, .lids) { transition: none; } #story-veil i[hidden] { display: none; }
+#story-veil .blood { background-size: 100% 100%; opacity: var(--blood, 0); } #story-veil .blood::after { content: ''; position: absolute; inset: 0; background: radial-gradient(96% 92% at 50% 50%, transparent 58%, rgba(88, 4, 8, 0.66)); }
+#story-veil .wet { background-size: 100% 100%; opacity: var(--wet, 0); transform: translateY(calc((1 - var(--wet, 0)) * 26px)); }
+#story-veil .tunnel { --r: calc(62% - var(--tunnel, 0) * 42%); background: radial-gradient(ellipse 74% 74% at 50% 50%, transparent var(--r), rgba(9, 6, 9, 0.93) calc(var(--r) + 52%)); opacity: calc(var(--tunnel, 0) * 1.5); }
+#story-veil .pale { background: #8b8b8b; mix-blend-mode: saturation; opacity: var(--pale, 0); }
+#story-veil .lids { background: radial-gradient(ellipse 120% calc(118% - var(--lids, 0) * 78%) at 50% 52%, transparent 52%, rgba(14, 8, 8, 0.97) 78%); }
 
 /* an exercise: what, how heavy, how many, and how much breath is left */
 #story-gym {
