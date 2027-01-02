@@ -4,6 +4,11 @@
 //
 // Everything is out of a hundred. `food` and `water` are what is left (hunger and thirst are what is missing), `energy` the
 // breath one has for running or lifting, `tired` what only rest takes away. Figures are the game's, not medical advice.
+//
+// The orders of size are those of a healthy adult, on the island's clock (a day is forty minutes): about three days without
+// water before one is in danger, weeks without food, two nights without sleep; 2.5 to 3 litres of water a day at rest in
+// the heat, and up to a litre or so more for each hour of hard running. Nobody in good health drops for having missed a
+// meal or stood in the sun for a quarter of an hour: it takes neglect, and one is warned long before (wellbeing.js).
 
 export const DAY = 2400;                                      // seconds of play in a day of the island
 export const LOW = 25, EMPTY = 8;
@@ -11,12 +16,17 @@ export const SPENT = 0, FRESH = 24;                           // out of breath a
 const clamp = (v, a = 0, b = 100) => Math.min(b, Math.max(a, v));
 const HOT = { day: 1, golden: 0.62, dawn: 0.34, evening: 0.3 };
 
-/// The five as they arrive: fitness, muscle and fat, each from 0 to 100.
+/// The four as they arrive, adults in good health: fitness, muscle and fat, each from 0 to 100.
 export const FRAMES = {
-  komang: { fit: 40, muscle: 42, fat: 34 }, kadek: { fit: 42, muscle: 36, fat: 36 }, rafi: { fit: 34, muscle: 34, fat: 30 },
-  lea: { fit: 34, muscle: 32, fat: 36 }, jake: { fit: 54, muscle: 54, fat: 28 },
+  komang: { fit: 62, muscle: 60, fat: 24 }, dian: { fit: 64, muscle: 46, fat: 27 }, lea: { fit: 58, muscle: 42, fat: 28 }, jake: { fit: 66, muscle: 64, fat: 22 },
 };
-const WOMEN = new Set(['kadek', 'lea']), TALL = { komang: 1.74, kadek: 1.64, rafi: 1.72, lea: 1.7, jake: 1.81 };
+/// What a healthy adult spends, in points a second of play. Water: a hundred points are a tenth of the body's weight, gone in some
+/// two days and a half at rest. Food: what is stored for use at once. `run`, `walk`, `work`: how many times more than at rest.
+export const SPENDS = { water: { rest: 1 / 60, walk: 0.45, run: 1.5, work: 1.5 }, food: { rest: 1 / 74, walk: 0.2, run: 0.9, work: 1 }, tired: { rest: 1 / 56, walk: 0.1, run: 0.9, work: 0.8 } };
+/// What neglect costs in health, in points a second: nothing to drink (a day of the island and a bit from the last drop), nothing to
+/// eat (days), no sleep, far too much alcohol; and what comes back to whoever eats, drinks and sleeps.
+export const HARMS = { water: 1 / 27, food: 1 / 160, tired: 1 / 200, drunk: 1 / 60 }, HEALS = 1 / 9;
+const WOMEN = new Set(['dian', 'lea']), TALL = { komang: 1.77, dian: 1.66, lea: 1.71, jake: 1.84 };
 
 /// What a mouthful brings: food, water, energy at once, and protein, which muscle is made of.
 export const FOOD = {
@@ -35,7 +45,10 @@ const DRUNK = { food: 2, water: -7, energy: -6, protein: 0 };
 const number = (v, or, a = 0, b = 100) => (Number.isFinite(v) ? clamp(v, a, b) : or);
 const object = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
-/// One of the five as they are now: `lift` and `run` are the training the body has not answered yet.
+/// Who somebody is called now, from an older save: one of them took another name, and one is no longer played.
+export const renamed = id => ({ kadek: 'dian', rafi: 'komang' }[id] || id);
+
+/// One of the four as they are now: `lift` and `run` are the training the body has not answered yet.
 export function frame(raw, who) {
   const r = object(raw), base = FRAMES[who] || FRAMES.komang;
   return { fit: number(r.fit, base.fit), muscle: number(r.muscle, base.muscle), fat: number(r.fat, base.fat), lift: number(r.lift, 0, 0, 3), run: number(r.run, 0, 0, 3) };
@@ -54,7 +67,8 @@ export function vitals(raw) {
   return {
     health: number(r.health, 100), food: number(r.food, 82), water: number(r.water, 84), energy: number(r.energy, 100), tired: number(r.tired, 12), protein: number(r.protein, 40),
     slept: number(r.slept, 0, 0, 1e9),                                                       // seconds that went by asleep: they count as time, not as play
-    who: Object.fromEntries(Object.entries(object(r.who)).filter(([id]) => FRAMES[id]).map(([id, f]) => [id, frame(f, id)])),
+    adult: 1,                                                                                // a save from before they were all in good health: nobody is left weaker than they now arrive
+    who: Object.fromEntries(Object.entries(object(r.who)).map(([id, f]) => [renamed(id), f]).filter(([id]) => FRAMES[id]).map(([id, f]) => { const now = frame(f, id), base = FRAMES[id]; if (!r.adult) { now.fit = Math.max(now.fit, base.fit); now.muscle = Math.max(now.muscle, base.muscle); now.fat = Math.min(now.fat, Math.max(base.fat, now.fat - 8)); } return [id, now]; })),
     pass: number(r.pass, 0, 0, 1e9),                                                         // the moment the gym's membership ends
     book: Array.isArray(r.book) ? r.book.map(line).filter(Boolean).slice(-BOOK) : [],
     best: Object.fromEntries(Object.entries(object(r.best)).filter(([ex, v]) => /^[a-z]{2,12}$/.test(ex) && Number.isFinite(v) && v > 0).map(([ex, v]) => [ex, Math.min(v, 1e5)])),
@@ -74,18 +88,19 @@ export const ceiling = s => clamp(100 - s.tired * 0.42 - Math.max(0, LOW - s.foo
 export function live(s, f, dt, how = {}) {
   const run = how.running ? 1 : 0, walk = !run && how.speed > 0.4 ? 1 : 0, effort = clamp(how.effort || 0, 0, 1), rest = how.rest || 0, heat = heatOf(how.sky, how.shade), k = dt;
   const burn = (rest ? 0.75 : 1) + 0.35 * walk + 1.7 * run + 1.9 * effort;
-  s.food = clamp(s.food - burn * k / 27);
-  s.water = clamp(s.water - ((rest ? 0.8 : 1) + 0.3 * walk + 2 * run + 2 * effort) * (0.7 + 0.75 * heat) * k / 28);
-  s.protein = clamp(s.protein - k / 24);
+  const spend = (what, still) => { const q = SPENDS[what]; return q.rest * ((rest ? still : 1) + q.walk * walk + q.run * run + q.work * effort) * k; };
+  s.food = clamp(s.food - spend('food', 0.8));
+  s.water = clamp(s.water - spend('water', 0.85) * (0.75 + 0.4 * heat));
+  s.protein = clamp(s.protein - k / 60);
   const top = ceiling(s), fuel = s.food > EMPTY && s.water > EMPTY ? 1 : 0.5;
-  if (run) s.energy = clamp(s.energy - k / (0.62 + f.fit * 0.0135) * (1 + 0.3 * heat + 0.8 * effort) * (how.breath ?? 1));            // uphill one is out of breath sooner; `breath`: how much of it the one played spends
+  if (run) s.energy = clamp(s.energy - k / (1.1 + f.fit * 0.026) * (1 + 0.12 * heat + 0.7 * effort) * (how.breath ?? 1));            // uphill one is out of breath sooner; `breath`: how much of it the one played spends
   else if (!effort && s.energy < top) s.energy = Math.min(top, s.energy + k / 0.62 * (0.6 + f.fit / 125) * fuel * [walk ? 0.45 : 1, 1.7, 2.2][rest]);
   else if (s.energy > top) s.energy = Math.max(top, s.energy - k / 0.9);
-  s.tired = clamp(s.tired + (rest ? [0, -13, -22][rest] : 1 + 0.2 * walk + 2.4 * run + 1.6 * effort) * k / 54);
+  s.tired = clamp(s.tired + (rest ? [0, -13, -22][rest] * k / 54 : spend('tired', 1)));
   s.winded = s.energy <= SPENT + 0.5 ? true : s.energy > FRESH ? false : !!s.winded;
   // health goes when nothing is left, and comes back with food, water and rest
-  const hurts = (s.water <= 0 ? 1.7 : 0) + (s.food <= 0 ? 1 : 0) + (s.tired >= 100 ? 0.6 : 0) + ((how.drunk || 0) > 90 ? 0.8 : 0);
-  s.health = clamp(s.health + (hurts ? -hurts : s.food > LOW && s.water > LOW && s.tired < 88 ? 1 + rest : 0) * k / 15);
+  const hurts = (s.water <= 0 ? HARMS.water : 0) + (s.food <= 0 ? HARMS.food : 0) + (s.tired >= 100 ? HARMS.tired : 0) + ((how.drunk || 0) > 90 ? HARMS.drunk : 0);
+  s.health = clamp(s.health + (hurts ? -hurts : s.food > EMPTY && s.water > EMPTY && s.tired < 92 ? (1 + rest) * HEALS : 0) * k);
   // the body answers to what it was given: a little at a time, better fed and rested than not
   settle(s, f, dt * (rest ? 1 + 0.5 * rest : 1));
   const day = dt / DAY;
@@ -131,8 +146,8 @@ export const wound = (s, points) => { s.health = clamp(s.health - points, 1); };
 
 /// How one gets about in this state: whether one may run, how slow the walk is, how fast one is at best.
 export function gaitOf(s, f) {
-  const weak = s.food < EMPTY || s.water < EMPTY || s.health < 30 || s.tired > 93;
-  return { run: !s.winded && s.health > 18, pace: weak ? 0.84 : 1, top: 0.948 + f.fit * 0.0013 };
+  const weak = s.food <= 0 || s.water < EMPTY || s.health < 22 || s.tired > 96;
+  return { run: !s.winded && s.health > 10, pace: weak ? 0.84 : 1, top: 0.948 + f.fit * 0.0013 };
 }
 
 /// The body in figures: height in metres, weight, muscle in kilos, fat as a share of the weight.

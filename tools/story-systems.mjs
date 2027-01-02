@@ -27,7 +27,7 @@ async function thieves(t, { R, J, press, say }) {
 async function states(t, { R, J, press, say }) {
   await t.goto(t.base + '?town=Canggu&skip=1'); await t.until('!!window.__story?.stage?.ready && __story.settled && !!__story.lives', 60000);
   const pick = async words => { const ok = await R(`(() => { const b = [...document.querySelectorAll('#story-talk-choices button')].find(b => ${words}.test(b.textContent)); b?.click(); return !!b; })()`); await t.sleep(250); return ok; };
-  await R(`(() => { const s = __story; s.close(); s.mood = 'day'; s.paintSky(); s.drunk.setCalm(false); s.city.moments.wait = 1e9; s.s.x = -522; s.s.z = 40; s.states.s.sun = 99.8; s.w.redraw(); })()`);
+  await R(`(() => { const s = __story; s.close(); s.mood = 'day'; s.paintSky(); s.drunk.setCalm(false); s.city.moments.wait = 1e9; s.s.x = -522; s.s.z = 40; s.s.body.water = 9; s.states.s.sun = 99.8; s.w.redraw(); })()`);
   say('one stands in the open, in the sun', await t.until('!__story.states.shaded && __story.states.s.stroke', 6000)); await t.sleep(700);
   say('sunstroke is said, seen, and slows one down', await J(`[/Sunstroke/.test(document.getElementById('story-need').textContent), +getComputedStyle(document.getElementById('story-veil')).getPropertyValue('--glare') > 0.5, !__story.states.gait().run, !!__story.w.renderer().haze]`).then(v => v.every(Boolean)));
   await R('__story.drunk.setCalm(true)'); await t.sleep(700); say('“Reduce motion effects”: the picture is still, and one is no better for it', await J(`[!__story.w.renderer().haze, __story.states.s.stroke, +getComputedStyle(document.getElementById('story-veil')).getPropertyValue('--glare') < 0.4]`).then(v => v.every(Boolean))); await R('__story.drunk.setCalm(false)');

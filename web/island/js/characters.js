@@ -1555,13 +1555,14 @@ void main() {
         float R = uPaint[9].z / 0.0118, ax = abs(aPos.x), way = sign(aPos.x), narrow = max(0.0, -uFeel.w) + max(0.0, -uSight.y) * 1.3, wide = max(0.0, uFeel.w) + max(0.0, uSight.y) * 1.6; vec2 q = vec2(ax - 0.0305 - uFace.x, aPos.y - 1.607 - uFace.y), e = q / R;
         // the brows: the skin over them goes where the muscle under it pulls
         float brow = smoothstep(0.007, 0.017, q.y) * smoothstep(0.052, 0.030, q.y) * smoothstep(0.066, 0.046, ax), inner = smoothstep(0.034, 0.007, ax);
+        pos.y += brow * uFeel.x * max(0.0, way) * 0.0016;                // one brow a little higher
         pos.y += brow * (uFeel.z * 0.0062 + uFeel.y * mix(-0.0016, 0.0068, inner) - uFeel.x * mix(0.0022, 0.0060, inner));
         pos.x -= way * brow * inner * uFeel.x * min(0.0030, ax * 0.5);
         pos.z += brow * inner * uFeel.x * 0.0012;
         // a smile goes out and up, and lifts the cheeks; sorrow and anger pull the corners down; lips are pressed together
         float lips = exp(-pow((my - 1.546) / 0.0070, 2.0)) * smoothstep(0.034, 0.018, ax), cheek = exp(-dot(vec2((ax - 0.040) / 0.017, (q.y + 0.036) / 0.016), vec2((ax - 0.040) / 0.017, (q.y + 0.036) / 0.016)));
         float bow = ax / 0.026, arc = min(1.0, bow * bow) * smoothstep(0.056, 0.030, ax), about = smoothstep(0.026, 0.004, abs(my - 1.546));      // a mouth bends as a whole: its ends most, its middle a little the other way
-        pos.y += about * (smile * (0.0066 * arc - 0.0010 * smoothstep(0.016, 0.0, ax)) - uMood.x * (0.0056 * arc - 0.0009 * smoothstep(0.016, 0.0, ax))) + cheek * uMood.w * 0.0030;
+        pos.y += about * ((smile * (1.0 + 0.45 * way) + 0.16 * uFeel.x * max(0.0, way)) * (0.0066 * arc - 0.0010 * smoothstep(0.016, 0.0, ax)) - uMood.x * (0.0056 * arc - 0.0009 * smoothstep(0.016, 0.0, ax))) + cheek * uMood.w * 0.0030;
         pos.x += way * about * arc * smile * 0.0036; pos.z += cheek * uMood.w * 0.0014 - about * arc * smile * 0.0016;
         pos.y += (1.546 - my) * lips * uMood.y * 0.30; pos.z -= lips * uMood.y * 0.0016;
         float upper = smoothstep(1.5466, 1.5480, my - aNormal.y * 0.0022) * smoothstep(1.580, 1.560, my) * smoothstep(0.034, 0.016, ax);
@@ -1629,15 +1630,27 @@ float beardAt(vec3 p) {                                               // 0 to 1:
   float mouth = smoothstep(0.75, 1.15, length(vec2(p.x / 0.027, dy / (dy > 0.0 ? uPaint[4].y + 0.0035 : uPaint[4].z + 0.004))));      // bare round the lips
   return in_ * mix(1.0, mouth, step(uPaint[4].w - 0.05, p.z));
 }
-float crease = 0.0, damp = 0.0;
+float crease = 0.0, damp = 0.0, grainy = 0.0, pit = 0.0, sunk = 1.0;       // folds; wet; the fine relief, in metres; how deep in a pore; the light that reaches the hollows of a face
+float solid(vec3 p) { float k = floor(p.z), f = fract(p.z); f = f * f * (3.0 - 2.0 * f); return mix(noise(p.xy + k * 37.7), noise(p.xy + (k + 1.0) * 37.7), f); }      // the same whichever way a surface runs: no streaks on a shoulder
+/// Pores: one to a cell of a grid, never in its middle, wider on the nose and the cheeks; and the net of fine lines between them.
+float pores(vec2 g, float wide) {
+  vec2 id = floor(g), at = fract(g) - 0.28 - 0.44 * vec2(hash21(id + 1.7), hash21(id + 6.1)); float r = (0.17 + 0.13 * hash21(id + 9.3)) * wide;
+  return smoothstep(r, r * 0.25, length(at * vec2(1.0, 0.8))) * (0.35 + 0.65 * hash21(id + 4.9));
+}
 vec3 face(vec3 skin, vec3 p, out float lip) {
   vec3 c = skin, hair = uPaint[0].rgb;
   float ey = uPaint[7].w, ex = uPaint[7].z, px = length(fwidth(p));
   vec2 q = vec2(abs(p.x), p.y - ey);
   lip = 0.0;
   // no skin is one colour: a slow drift between redder and yellower, and a finer grain
-  float slow = noise(p.xy * 34.0 + p.z * 21.0), grain = noise(p.xy * 640.0 + p.z * 510.0);
-  c *= mix(vec3(1.035, 0.975, 0.955), vec3(0.985, 1.01, 0.985), slow) * (1.0 + (grain - 0.5) * 0.05 * smoothstep(0.0012, 0.0004, px));
+  float slow = solid(p * 34.0), grain = noise(p.xy * 640.0 + p.z * 510.0), blot = solid(p * 118.0), patch_ = solid(p * 58.0 + 5.0), sharp_ = smoothstep(0.0013, 0.0004, px);
+  float body_ = p.y < uPaint[4].x - 0.075 ? 0.3 : 1.0; slow = mix(0.5, slow, body_); c *= mix(vec3(1.0), vec3(1.03, 0.90, 0.87), smoothstep(0.52, 0.86, blot) * 0.6 * body_) * mix(vec3(1.0), vec3(0.93, 0.91, 0.90), smoothstep(0.55, 0.9, patch_) * 0.7);
+  c *= mix(vec3(1.05, 0.955, 0.925), vec3(0.965, 1.0, 0.975), slow) * (1.0 + (grain - 0.5) * 0.09 * sharp_);
+  vec2 flat_ = vec2(p.x + sign(p.x) * p.z * -0.85, p.y); float cheek_ = exp(-dot((q - vec2(0.030, -0.030)) / vec2(0.026, 0.024), (q - vec2(0.030, -0.030)) / vec2(0.026, 0.024)));
+  pit = max(pores(flat_ / 0.00115, 0.9 + 0.5 * cheek_), 0.7 * pores(flat_ / 0.00083 + 17.0, 0.9)) * sharp_ * smoothstep(0.00055, 0.00028, px);
+  float net = abs(noise(vec2(flat_.x * 1500.0 + flat_.y * 700.0, flat_.y * 1900.0)) * 2.0 - 1.0);
+  grainy = (solid(p * 190.0) - 0.5) * 0.00016 + (solid(p * 430.0) - 0.5) * 0.00007 * smoothstep(0.0011, 0.0005, px) - pit * 0.000075 - (1.0 - net) * 0.000022 * smoothstep(0.0005, 0.00022, px);
+  c *= 1.0 - vec3(0.13, 0.19, 0.21) * pit;
   if (p.y < uPaint[4].x - 0.075) return c;
   float ahead = smoothstep(uPaint[4].w - 0.088, uPaint[4].w - 0.058, p.z);
   // blood nearer the surface on cheeks, nose and ears; thinner, cooler skin under the eyes
@@ -1651,12 +1664,17 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   vec2 ue = (q - vec2(ex - 0.002, -0.0135)) / vec2(0.013, 0.0045), so = (q - vec2(ex, 0.0105)) / vec2(0.017, 0.005);
   c *= mix(vec3(1.0), vec3(0.88, 0.83, 0.86), exp(-dot(ue, ue)) * 0.4 * ahead);
   c *= mix(vec3(1.0), vec3(0.9, 0.82, 0.79), exp(-dot(so, so)) * 0.5 * ahead);
+  // where little light comes: between the brow and the lid, beside the root of the nose, under its tip, under the lower lip
+  if (ahead > 0.0) {
+    vec2 so2 = (q - vec2(ex - 0.003, 0.0125)) / vec2(0.019, 0.0068), root = (q - vec2(0.0125, 0.004)) / vec2(0.0062, 0.013), nn = vec2(p.x / 0.017, (p.y - uPaint[7].x + 0.0125) / 0.0052), ll = vec2(p.x / 0.019, (p.y - uPaint[4].x + uPaint[4].z + 0.0062) / 0.0046), low_ = (q - vec2(ex, -0.0165)) / vec2(0.016, 0.0042);
+    sunk = 1.0 - ahead * (0.34 * exp(-dot(so2, so2)) + 0.24 * exp(-dot(root, root)) + 0.34 * exp(-dot(nn, nn)) + 0.26 * exp(-dot(ll, ll)) + 0.10 * exp(-dot(low_, low_)));
+  }
   // freckles over the nose and the cheeks
   if (uPaint[2].w > 0.0 && ahead > 0.0) {
     vec2 g = p.xy / 0.0031 + vec2(noise(p.xy * 160.0), noise(p.yx * 170.0)) * 1.4, id = floor(g), at = vec2(hash21(id + 3.1), hash21(id + 8.7)) * 0.6 + 0.2;
     float size = 0.05 + 0.2 * hash21(id + 5.3), spot = smoothstep(size + 0.2, size, length(fract(g) - at)) * step(0.5, hash21(id + 1.9)) * (0.4 + 0.6 * hash21(id + 7.7));
     vec2 where = (q - vec2(0.022, -0.03)) / vec2(0.034, 0.02);
-    c *= mix(vec3(1.0), vec3(0.8, 0.66, 0.56), spot * exp(-dot(where, where)) * uPaint[2].w * ahead);
+    c *= mix(vec3(1.0), vec3(0.84, 0.72, 0.63), spot * exp(-dot(where, where)) * uPaint[2].w * ahead * 0.8);
   }
   // where skin folds: from the nose round the mouth on anyone, then across the forehead, out from the eyes and down
   // the neck as the years go. crease is their depth, for the relief.
@@ -1696,18 +1714,23 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
   if (t > -0.12 && t < 1.12 && ahead > 0.0) {
     float s = clamp(t, 0.0, 1.0), rise = s < 0.64 ? 1.0 - mix(0.8, 0.62, step(0.9, uPaint[9].y)) * pow((s - 0.64) / 0.64, 2.0) : 1.0 - mix(0.55, 0.36, step(0.9, uPaint[9].y)) * pow((s - 0.64) / 0.36, 2.0);      // a woman's ends higher than it starts
     float d = (q.y - uPaint[1].y - uPaint[1].z * (rise - 0.6)) / (uPaint[1].w * (0.62 + 0.38 * smoothstep(0.0, 0.3, s)) * (1.0 - 0.72 * smoothstep(0.5, 1.0, s)));
-    float turn = mix(1.15, 0.12, smoothstep(0.0, 0.55, s)) - d * 0.25;
-    vec2 lie = vec2(cos(turn), sin(turn)), r = vec2(dot(q, vec2(-lie.y, lie.x)) / 0.00062, dot(q, lie) / 0.0046);
-    float body = smoothstep(1.25, 0.2, abs(d)) * smoothstep(-0.1, 0.16, t) * smoothstep(1.1, 0.82, t);
-    float strand = mix(smoothstep(0.62, 0.3, noise(r) - body * 0.32 + 0.12), 0.6, smoothstep(0.0005, 0.0016, px));
-    c = mix(c, hair * 0.5, clamp(body * (0.35 + 0.75 * strand), 0.0, 1.0) * uPaint[0].w * ahead);
+    float body = smoothstep(1.3, 0.35, abs(d)) * smoothstep(-0.12, 0.2, t) * smoothstep(1.12, 0.8, t), strand = 0.0, slant = mix(0.35, 2.6, smoothstep(0.0, 0.7, s)), tall_ = uPaint[1].w * 0.9;
+    for (int k_ = 0; k_ < 3; k_++) {                                     // three layers of single hairs: each its own root, lean, length and thickness
+      float o_ = float(k_), run_ = (q.x - d * tall_ * (slant + 0.5 * (o_ - 1.0)) - d * d * tall_ * 0.35) / (0.00062 + 0.00011 * o_) + o_ * 3.37, id_ = floor(run_), h1 = hash21(vec2(id_, 31.0 + o_)), h2 = hash21(vec2(id_, 47.0 + o_)), h3 = hash21(vec2(id_, 61.0 + o_));
+      float from_ = -1.25 + 1.3 * h1, long_ = 0.7 + 0.9 * h2, w_ = clamp((d - from_) / long_, 0.0, 1.0), thin_ = (0.26 + 0.1 * h3) * (1.0 - 0.75 * w_) * step(from_, d) * step(d, from_ + long_);
+      float soft_ = max(0.10, px / 0.00062); strand = max(strand, smoothstep(thin_ + soft_ * 0.5, max(0.0, thin_ - soft_ * 0.5), abs(fract(run_) - 0.3 - 0.4 * h3)) * step(0.02, thin_) * (0.6 + 0.4 * h1));
+    }
+    strand = mix(strand, 0.3, smoothstep(0.0005, 0.0013, px));
+    if (uSkin.w > 0.5 && uSkin.w < 1.5 && p.x > 0.0) { float cut_ = 1.0 - smoothstep(0.0007, 0.0013, abs(q.x - uPaint[1].x - uPaint[2].x * 0.66 + (q.y - uPaint[1].y) * 0.45)); body *= 1.0 - cut_; c = mix(c, skin * vec3(1.12, 1.02, 0.98), cut_ * 0.5 * smoothstep(1.9, 1.3, abs(d))); }
+    c = mix(c, c * mix(vec3(1.0), hair * 1.4 + 0.25, 0.8), body * 0.5 * uPaint[0].w * ahead);      // what the hairs leave of light to the skin under them
+    c = mix(c, hair * 0.42, clamp(smoothstep(0.0, 0.35, body) * strand * 1.05, 0.0, 1.0) * min(1.0, uPaint[0].w) * ahead);
   }
   // what a face is made up with: a line along the upper lid, drawn out past its corner, and a shade over it; a little colour high on the cheek
   if (uPaint[10].x > 0.0 && ahead > 0.0) {
     float R = uPaint[9].z / 0.0118; vec2 e = (q - vec2(ex, 0.0)) / R;
     float edge = 0.0079 - 62.0 * (e.x - 0.001) * (e.x - 0.001) + 0.10 * e.x, off = e.y - edge, past = smoothstep(0.0115, 0.0185, e.x);
-    float wing = exp(-pow((e.y - 0.0016 - 0.42 * (e.x - 0.0125)) / 0.00085, 2.0)) * smoothstep(0.0118, 0.0135, e.x) * smoothstep(0.0198, 0.0165, e.x);
-    float line = exp(-pow((off - 0.0006) / (0.0007 + 0.0005 * smoothstep(-0.006, 0.011, e.x)), 2.0)) * smoothstep(-0.0125, -0.007, e.x) * smoothstep(0.0150, 0.0125, e.x);
+    float wing = 0.6 * exp(-pow((e.y - 0.0016 - 0.42 * (e.x - 0.0125)) / 0.0006, 2.0)) * smoothstep(0.0118, 0.0135, e.x) * smoothstep(0.0198, 0.0165, e.x);
+    float line = exp(-pow((off - 0.0006) / (0.00045 + 0.0003 * smoothstep(-0.006, 0.011, e.x)), 2.0)) * smoothstep(-0.0125, -0.007, e.x) * smoothstep(0.0150, 0.0125, e.x);
     c = mix(c, vec3(0.045, 0.03, 0.028), clamp(max(line, wing), 0.0, 1.0) * uPaint[10].x * ahead * smoothstep(0.0024, 0.0008, px));
     float shade = smoothstep(-0.0004, 0.0012, off) * smoothstep(0.0098, 0.0015, off) * smoothstep(-0.015, -0.002, e.x) * smoothstep(0.022, 0.012, e.x);
     c = mix(c, c * vec3(0.72, 0.55, 0.50), shade * uPaint[10].y * ahead * (1.0 - past * 0.4));
@@ -1721,21 +1744,43 @@ vec3 face(vec3 skin, vec3 p, out float lip) {
     float d = my > 0.0 ? uPaint[4].y * bow - my : uPaint[4].z * pow(open, 0.8) + my;
     lip = smoothstep(-0.0012, 0.0016, d + (noise(p.xy * 700.0) - 0.5) * 0.0008) * smoothstep(1.02, 0.86, u) * smoothstep(uPaint[4].w - 0.034, uPaint[4].w - 0.022, p.z);
     vec3 tint = mix(uPaint[3].rgb, c * vec3(1.0, 0.72, 0.7), 0.35) * (0.9 + 0.2 * noise(vec2(p.x * 1500.0, p.y * 90.0)));
-    c = mix(c, tint, lip * clamp(uPaint[3].w + (my > 0.0 ? 0.12 : 0.0), 0.0, 1.0));
+    float split = noise(vec2(p.x * 1150.0 + sin(p.y * 900.0) * 0.4, p.y * 130.0)), furrow = smoothstep(0.55, 0.95, split) * smoothstep(0.0009, 0.0004, px);
+    tint *= 1.0 - 0.22 * furrow; grainy = mix(grainy, -furrow * 0.00016, lip); pit *= 1.0 - lip;
+    c = mix(c, tint, lip * clamp(uPaint[3].w * 0.86 + (my > 0.0 ? 0.12 : 0.0), 0.0, 1.0));
     c *= 1.0 - 0.72 * smoothstep(0.0024, 0.0002, abs(my + 0.0006 * u)) * smoothstep(1.05, 0.9, u);
   }
   // a beard: its shadow in the skin, and the cut ends of the hairs
   if (uPaint[2].y != 0.0) {
     float grown = beardAt(p) * (1.0 - lip);
-    vec2 g = vec2(p.x + p.z * 0.8, p.y) / 0.00115, id = floor(g);
-    float dots = smoothstep(0.42, 0.2, length(fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0))));
-    dots = mix(dots, 0.36, smoothstep(0.0004, 0.0013, px));
+    vec2 g = flat_ / 0.00088 + 1.9 * vec2(noise(flat_ * 420.0), noise(flat_ * 420.0 + 50.0)), id = floor(g), to_ = fract(g) - 0.3 - 0.4 * vec2(hash21(id), hash21(id + 4.0));
+    float lean_ = 0.9 * (hash21(id + 8.0) - 0.5), dots = smoothstep(0.30, 0.12, length(vec2(to_.x + to_.y * lean_, to_.y * 0.42))) * step(0.22, hash21(id + 2.0));
+    dots = mix(dots, 0.30, smoothstep(0.00026, 0.0006, px));
     float dense = clamp(uPaint[2].y - 1.0, 0.0, 1.0), rough = smoothstep(0.4, 0.6, uPaint[2].y);
     c = mix(c, mix(c * vec3(0.82, 0.84, 0.88), hair * mix(0.6, 0.3, max(dense, rough)), mix(dots, 1.25, dense) * 0.75), grown * min(1.0, abs(uPaint[2].y) * 1.35));
   }
   return c;
 }
 
+/// Drawings under the skin, made up for the four: 1 bands and teeth down one arm, 2 swell after swell, 3 a stem and its leaves round a forearm, 4 a few plain lines.
+float ink(vec3 p, int kind) {
+  float side = kind == 3 || kind == 4 ? -1.0 : 1.0, x = p.x * side; if (x < mix(0.194, 0.16, smoothstep(1.3, 1.38, p.y))) return 0.0;      // the arm, not the flank beside it
+  float round_ = atan(p.z, x - 0.212) * 0.045, y = p.y, top = kind < 3 ? 1.43 : kind == 3 ? 1.40 : 1.13, low = kind < 3 ? 1.03 : kind == 3 ? 1.06 : 0.955, w = max(0.0004, length(fwidth(p)) * 0.8), d = 1.0;
+  if (y > top || y < low) return 0.0;
+  if (kind == 1) {
+    float r = (top - y) / 0.036, n = floor(r), f = fract(r) * 0.036, t = abs(fract(round_ / 0.0157 + 0.5 * mod(n, 2.0)) - 0.5) * 2.0, k = mod(n, 4.0);
+    d = min(abs(f - 0.0015) - 0.0013, abs(f - 0.0345) - 0.0013);
+    if (k < 0.5) d = min(d, max(abs(f - 0.018) - 0.0115, (t - (f - 0.0065) / 0.023) * 0.0078));
+    else if (k < 1.5) d = min(d, abs(f - 0.018) - 0.0085);
+    else if (k < 2.5) d = min(d, abs(abs(f - 0.018) + t * 0.008 - 0.0095) - 0.0017);
+    else d = min(d, min(length(vec2((t - 0.5) * 0.0078, f - 0.018)) - 0.0028, abs(f - 0.018 + 0.0095 * (t - 0.5)) - 0.0010));
+  } else if (kind == 2) {
+    float row = (top - y) / 0.021, n = floor(row); for (int i = 0; i < 2; i++) { float m_ = n + float(i); vec2 c_ = vec2((fract(round_ / 0.0471 + 0.5 * mod(m_, 2.0)) - 0.5) * 0.0471, top - (m_ + 1.0) * 0.021 - y); float l = length(c_); if (c_.y < 0.0 && l < 0.0235 && i == 0 || i == 1 && d > 0.9) d = min(abs(mod(l, 0.0078) - 0.0039) - 0.0011 - 0.0006 * hash21(vec2(m_, 2.0)), 0.9); }
+  } else if (kind == 3) {
+    float s_ = sin(y * 62.0) * 0.011, u = round_ - s_, leaf = (top - y) / 0.019, n = floor(leaf), way = mod(n, 2.0) * 2.0 - 1.0; vec2 c_ = vec2(u * way - 0.0085, (fract(leaf) - 0.5) * 0.019); c_ = mat2(0.82, -0.57, 0.57, 0.82) * c_;
+    d = min(abs(u) - 0.0014, (length(vec2(c_.x / 0.0082, c_.y / 0.0040)) - 0.85) * 0.0036); d = max(d, -max(abs(c_.y) - 0.00035, abs(c_.x) - 0.0055));
+  } else { float f = y - 1.02; d = min(min(abs(f) - 0.0022, abs(f - 0.009) - 0.0007), min(abs(f + 0.009) - 0.0007, max(length(vec2(round_, f - 0.032)) - 0.0075, -(length(vec2(round_ - 0.003, f - 0.034)) - 0.0062)))); }
+  return smoothstep(w, -w, d) * smoothstep(top, top - 0.004, y) * smoothstep(low, low + 0.004, y) * (0.86 + 0.14 * noise(p.xy * 300.0));
+}
 vec3 bump(vec3 N, vec3 p, float h) {                                  // a relief given as a height in metres
   vec3 dx = dFdx(p), dy = dFdy(p), r1 = cross(dy, N), r2 = cross(N, dx);
   float det = dot(dx, r1);
@@ -1804,10 +1849,11 @@ void growth(int m, vec3 N, vec3 V) {
     there = beardAt(root) * 0.9;
     across = root.x * 0.8 + root.z * 0.7; along = root.y; far = length(fwidth(root));
   } else { across = vUv.x; along = vUv.y * 0.3; far = fwidth(across); lift = vLift; }
-  float w = m == 15 ? 0.00085 : 0.00095, bend = (noise(vec2(across * 130.0, along * 42.0)) - 0.5) * 2.6 + (noise(vec2(across * 420.0, along * 130.0)) - 0.5) * 0.9;
-  float x = across / w + bend, id = floor(x), f = fract(x) - 0.5, r1 = hash21(vec2(id, 3.0)), r2 = hash21(vec2(id, 11.0));
+  float w = m == 15 ? 0.00052 : 0.00046, bend = (noise(vec2(across * 130.0, along * 42.0)) - 0.5) * 0.0025 + (noise(vec2(across * 420.0, along * 130.0)) - 0.5) * 0.0011;
+  if (m == 15) bend = (solid(root * 300.0) - 0.5) * 0.0042;
+  float x = (across + bend) / w, id = floor(x), f = fract(x) - 0.5, r1 = hash21(vec2(id, 3.0)), r2 = hash21(vec2(id, 11.0));
   if (m == 15) {                                                      // short hairs, each with its own root
-    float row = along / 0.0042 + r1 * 7.0; r1 = hash21(vec2(id, floor(row))); r2 = hash21(vec2(floor(row), id + 5.0));
+    float row = along / 0.0026 + r1 * 7.0; r1 = hash21(vec2(id, floor(row))); r2 = hash21(vec2(floor(row), id + 5.0));
   }
   if (m == 14 && uPaint[5].w > 1.5) {                                 // tight curls: each its own small spring, not strands lying side by side
     w = 0.0036; vec2 c = vec2(across, along) / w + 0.35 * vec2(noise(root.yz * 300.0), noise(root.xy * 300.0)), cell = floor(c);
@@ -1823,7 +1869,7 @@ void growth(int m, vec3 N, vec3 V) {
     keep = step(t, end) * step(start, t) * edge * step(gap, mix(0.6, r2 * 0.65 + (0.5 - abs(f)) * 0.9, near) + lock * 0.25);
   } else {
     float grown = r1 * 0.55 + 0.25 + lock * 0.42, thin = 1.0 - lift / max(grown, 0.05);
-    float some = mix(uSoft > 0.5 ? 0.04 : hash21(gl_FragCoord.xy), r2, each), few = mix(some, hash21(floor(root.xy * 1900.0) + floor(root.z * 1900.0)), each);      // hairs too fine to be told apart thin out all the same
+    float some = mix(uSoft > 0.5 ? 0.04 : hash21(gl_FragCoord.xy), r2, each), few = mix(some, hash21(vec2(id, floor(along / 0.0035 + r1 * 5.0))), each);      // hairs too fine to be told apart thin out all the same
     keep = lift < 0.02 ? step(few * 0.9 + 0.02, there) : step(0.0, thin) * step(some * 0.92 + 0.03, there);
     float in_ = 0.35 + thin * 1.2 - abs(f) * 2.0 * near, blur = clamp(far / w, 0.05, 1.0);
     if (lift >= 0.02) soft = mix(step(0.0, in_), smoothstep(-blur, blur, in_), uSoft);
@@ -1865,7 +1911,7 @@ uniform float uBorn;      // 0 to 1: how far somebody whose body has just been m
 uniform vec4 uFace;
 uniform vec4 uMove;     // moveSpeed, stridePhase, time, isHero
 uniform vec4 uExpr, uFeel, uMood, uSight;      // as above
-uniform vec4 uSkin;     // the blood in it (-1 pale, 1 red), tears, sweat
+uniform vec4 uSkin;     // the blood in it (-1 pale, 1 red), tears, sweat; which drawings are under it (INK, in cast.js: 1 to 4)
 out vec4 outColor;
 
 // Screen-space cotangent normal perturbation (zero extra vertex tangent attribute needed).
@@ -1936,16 +1982,24 @@ void main() {
     return;
   }
 
+  if (m == 6 && human && vUv.y < -1.5) {                              // lashes: single hairs, fanning out from a dark rim, none as long as the next
+    float out_ = -2.0 - vUv.y, s_ = (abs(vLocal.x) - uPaint[7].z) / (1.0 + 0.3 * out_) / 0.00062, id_ = floor(s_), blur_ = fwidth(s_), h_ = hash21(vec2(id_, 5.0));
+    float hair_ = smoothstep(0.5 * (1.0 - 0.8 * out_) + blur_ * 0.5, 0.5 * (1.0 - 0.8 * out_) - blur_ * 0.5, abs(fract(s_) - 0.35 - 0.3 * hash21(vec2(id_, 9.0))) * 1.25) * step(out_, 0.55 + 0.45 * h_);
+    if (mix(hair_, step(out_, 0.42), smoothstep(0.55, 1.1, blur_)) < 0.5 && out_ > 0.10) discard;
+  }
   if (m == 10 && hero) {                                              // glossy cornea, striated iris, pupil & sky reflection
     vec3 rel = normalize(normalize(vLocalN) + vec3(0.0, human ? 0.1 : 0.0, 0.0));                                    // a ball: its normal points from its centre
     vec2 seen = rel.xy - uSight.xy + vec2(sign(vLocal.x) * uSight.w, 0.0);             // the iris goes where one looks
-    float irisR = length(seen), pupil = 0.165 * (1.0 + 0.32 * uSight.z + 0.28 * uNight);
-    vec3 scl = vec3(0.78, 0.74, 0.70) * (1.0 - 0.5 * smoothstep(0.0, 0.45, rel.y)) * (1.0 - 0.3 * smoothstep(0.55, 0.9, abs(rel.x)));  // not white, and shaded by the upper lid and in the corners
+    float irisR = length(seen), pupil = (human ? 0.19 : 0.165) * (1.0 + 0.32 * uSight.z + 0.28 * uNight);
+    vec3 scl = vec3(0.70, 0.655, 0.62) * (1.0 - 0.62 * smoothstep(-0.05, 0.42, rel.y)) * (1.0 - 0.42 * smoothstep(0.45, 0.88, abs(rel.x)));
+    if (human) { float vein = smoothstep(0.80, 0.97, 1.0 - abs(noise(rel.xy * vec2(9.0, 15.0) + 4.0) * 2.0 - 1.0)) * smoothstep(0.42, 0.85, length(rel.xy)); scl *= 1.0 - vec3(0.04, 0.22, 0.20) * vein; }  // not white, and shaded by the upper lid and in the corners
     scl = mix(scl, vec3(0.86, 0.66, 0.64), smoothstep(0.62, 0.98, length(rel.xy)) * 0.45);     // warm corner tint
     scl *= mix(vec3(1.0), vec3(1.02, 0.80, 0.78), clamp(uSkin.y, 0.0, 1.0) * 0.8);     // eyes that have wept, or drunk
     float ang = atan(seen.y, seen.x);
     float fiber = 0.82 + 0.34 * sin(ang * 28.0 + sin(ang * 11.0) * 1.4);
-    vec3 irisCol = mix(vColor * 0.55, min(vColor * 1.25 + 0.03, vec3(1.0)), fiber * smoothstep(0.50, 0.18, irisR));   // each one's own colour
+    if (human) fiber = 0.35 + 0.55 * noise(vec2(ang * 13.0, irisR * 6.0)) + 0.35 * noise(vec2(ang * 31.0 + 7.0, irisR * 11.0)) + 0.3 * smoothstep(0.06, 0.0, abs(irisR - pupil - 0.075 - 0.03 * noise(vec2(ang * 9.0, 2.0))));      // fibres, and the ragged collar round the pupil
+    vec3 tinted = human ? mix(vec3(dot(vColor, vec3(0.3, 0.5, 0.2))), vColor, 0.72) : vColor, irisCol = mix(tinted * 0.38, min(tinted * (human ? 1.05 : 1.25) + 0.02, vec3(1.0)), fiber * smoothstep(0.50, 0.18, irisR));
+    if (human) irisCol *= 1.0 - 0.45 * smoothstep(-0.1, 0.35, rel.y);      // the lid's shadow falls on it too   // each one's own colour
     irisCol *= 1.0 - 0.55 * smoothstep(0.40, 0.52, irisR);                            // limbal ring
     float inIris = (1.0 - smoothstep(0.47, 0.52, irisR)) * step(0.0, rel.z);
     float inPupil = (1.0 - smoothstep(pupil - 0.017, pupil + 0.017, irisR)) * step(0.0, rel.z);
@@ -2019,8 +2073,9 @@ void main() {
     if (human && m == 1) {
       float lip = 0.0;
       albedo = face(albedo, vLocal, lip);
-      N = bump(N, vWorld, -crease * 0.0011);                            // for every point: a slope asks its neighbours for their height
-      rough = mix(rough, 0.42, lip) - 0.13 * uSkin.z; specStr = mix(specStr + 0.04 * uSkin.z, 0.07, lip) * smoothstep(0.3, 0.7, hollow);
+      hollow *= sunk;
+      N = bump(N, vWorld, grainy - crease * 0.0011);                            // for every point: a slope asks its neighbours for their height
+      rough = mix(rough, 0.42, lip) - 0.13 * uSkin.z; specStr = mix(specStr + 0.04 * uSkin.z, 0.07, lip) * smoothstep(0.3, 0.7, hollow) * (1.0 - 0.75 * pit);
       if (damp > 0.02) { rough = mix(rough, 0.14, damp); specStr = mix(specStr, 0.30, damp); albedo *= 1.0 - 0.10 * damp; }
       if (vLocal.y < 1.51) {                                          // below the neck: blood nearer the surface at the joints, the sun on the shoulders and forearms, small marks
         vec2 at = vec2(atan(vLocal.x, vLocal.z) * 0.3, vLocal.y); vec3 plain = albedo;
@@ -2029,6 +2084,7 @@ void main() {
         albedo *= mix(vec3(1.0), vec3(0.93, 0.88, 0.85), sun);
         vec2 mark = at / 0.021, id = floor(mark);
         albedo *= 1.0 - 0.3 * step(0.94, hash21(id + 7.0)) * smoothstep(0.075, 0.03, length(fract(mark) - 0.25 - 0.5 * vec2(hash21(id), hash21(id + 4.0))));
+        if (uSkin.w > 0.5) { float k_ = ink(vLocal, int(uSkin.w + 0.5)); albedo = mix(albedo, albedo * vec3(0.20, 0.245, 0.29) + vec3(0.012, 0.018, 0.024), k_ * 0.86); }
         albedo = mix(plain, albedo, smoothstep(1.51, 1.4, vLocal.y)); rough += 0.06 * (mottled - 0.5);
       }
     }
@@ -2073,11 +2129,13 @@ void main() {
   vec3 col = lin(albedo) * (uSunColor * diffuse * shade * sunGain + ambient * (hero ? 0.88 : 0.95) * ao);
   if (human && isSkin) {                                              // light goes further into skin the redder it is, and hollows keep some of it warm
     vec3 round_ = normalize(vNormal); round_ *= sign(dot(round_, N) + 1e-4);      // red light comes out further on than it went in: it does not see the pores, and hardly a wrinkle
-    vec3 deep = vec3(0.34, 0.22, 0.17), lit = clamp((mix(vec3(ndl), vec3(dot(round_, L)), vec3(0.85, 0.5, 0.3)) + deep) / (1.0 + deep), 0.0, 1.0), kept = pow(vec3(hollow), vec3(0.95, 1.04, 1.08));
+    vec3 deep = vec3(0.27, 0.13, 0.085), lit = clamp((mix(vec3(ndl), vec3(dot(round_, L)), vec3(0.85, 0.5, 0.3)) + deep) / (1.0 + deep), 0.0, 1.0), kept = pow(vec3(hollow), vec3(0.95, 1.04, 1.08));
     float reach = mix(shade, 1.0, 0.08);
     vec3 soft = mix(lit, lit * lit * (3.0 - 2.0 * lit), 0.45), warm = lin(albedo * vec3(1.0, 0.985, 0.98));             // a high sun leaves no face in the dark: chest, ground and sky light it from below
     col = warm * (uSunColor * soft * mix(vec3(1.0), kept, 0.6) * reach * sunGain * 0.9 + (mix(vec3(dot(ambient, vec3(0.33))), ambient, 0.35) * 0.95 * ao + uSunColor * 0.075 * shade * smoothstep(0.5, -0.6, N.y)) * mix(vec3(hollow), kept, 0.5));
-    col /= 1.0 + 0.45 * max(max(col.r, col.g) - 0.42, 0.0);             // full sun does not bleach it
+    col /= 1.0 + 0.6 * max(max(col.r, col.g) - 0.36, 0.0);              // full sun does not bleach it
+    col = mix(vec3(dot(col, vec3(0.30, 0.52, 0.18))), col, 0.86);         // skin is less orange than one remembers it
+    if (m == 11) { outColor = vec4(finish(col * 0.8, vWorld), 1.0); return; }      // no sky lies behind the lips
     col += lin(albedo) * vec3(0.4, 0.09, 0.04) * pow(clamp(dot(-L, V), 0.0, 1.0), 3.0) * (1.0 - ndv) * 0.35 * (1.0 - uNight * 0.7);
     vec3 back_ = reflect(-V, N);                                      // skin is never quite dry: the sky lies on it, more and more towards the edge
     col += mix(uBounce, mix(uHorizon, uZenith, clamp(back_.y, 0.0, 1.0)), smoothstep(-0.35, 0.3, back_.y)) * (0.03 + 0.30 * pow(1.0 - ndv, 4.0) * (1.0 - rough) * smoothstep(-0.5, 0.3, N.y)) * hollow * ao;
@@ -2093,8 +2151,10 @@ void main() {
     col += lin(albedo) * vec3(0.46, 0.11, 0.04) * (sss * (hero ? 0.85 : 1.0) + back) * (1.0 - uNight * 0.7);
   }
   if (hero) {
-    // Soft GGX specular (skin T-zone, lips, hair) + velvety cloth edge sheen
-    col += uSunColor * ggx(max(dot(N, H), 0.0), rough) * specStr * shade * max(ndl, 0.0);
+    // Soft GGX specular (skin T-zone, lips, hair) + velvety cloth edge sheen; on skin two layers, the oil over it and the skin itself, both stronger at the edge
+    float fres_ = human && isSkin ? 0.75 + 5.0 * pow(1.0 - max(dot(V, H), 0.0), 5.0) : 1.0, glint = ggx(max(dot(N, H), 0.0), rough);
+    if (human && isSkin) glint = 0.62 * glint + 0.5 * ggx(max(dot(N, H), 0.0), rough * 0.6) * (0.55 + 0.9 * noise(vLocal.xy * 900.0 + vLocal.z * 700.0));
+    col += uSunColor * glint * fres_ * specStr * shade * max(ndl, 0.0);
     if (sheenStr > 0.0) col += mix(uHorizon, uSunColor, 0.3) * pow(1.0 - ndv, 3.0) * sheenStr * (0.35 + 0.65 * max(ndl, 0.0)) * (1.0 - 0.55 * uNight);
     if (m == 2) {
       vec3 Ts = normalize(cross(N, vec3(1.0, 0.0, 0.0)) + vec3(0.0, 0.001, 0.0));
@@ -2291,7 +2351,7 @@ const held = (id, dress, tone) => ({ ...lookOf(dress, tone), own: id === 'you' ?
 /// A body cut and sewn elsewhere (tailor.js); without the human meshes, the older sculpt of body.js takes its place.
 const sewn = (look, mobile, you, away) => (look.role === 'hero' ? Promise.reject(new Error('sculpted')) : tailored(look, mobile, away)).catch(() => buildBodyLater(npcBody(look, mobile, you)));
 /// The name of a body: whose it is, and all that would make it another one.
-const keyOf = (id, look, mobile) => id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.crop, look.brief, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots])].join();
+const keyOf = (id, look, mobile) => id + (mobile ? 'm' : 'd') + [look.role, look.skinHex, look.slim, look.skin, look.body, look.top, look.topKind, look.bottom, look.bottomKind, look.crop, look.brief, look.pattern, look.accent, look.saput, look.beard, look.hair, look.hairColor, look.visitor, look.gear, look.flower, look.sandals, look.shoes, look.who, look.shape?.muscle || 0, look.shape?.fat || 0, JSON.stringify([look.glasses, look.frame, look.chain, look.hat, look.print, look.fitted, look.eyes, look.traits, look.sleeve, look.belt, look.earrings, look.brim, look.neck, look.denim, look.watch, look.roots, look.ink])].join();
 const early = new Map();
 /// Orders the body of someone who is about to be met (welcome.js); the crew takes it when it wants one just like it.
 export function beforehand(id, dress, tone, mobile, away = 0) { const look = held(id, dress, tone), key = keyOf(dress, look, mobile); if (early.has(key)) return; early.set(key, sewn(look, mobile, id === 'you', away)); setTimeout(() => early.delete(key), 90000); }       // two or three megabytes each: not kept for somebody who never comes
@@ -2401,7 +2461,7 @@ export class Crew {
       if (a.dip) want.nod += 0.24 * a.dip;
       if (kind === 'walk' && near && !a.seat && !a.sits && !a.y) { const g = leaning(grade(this.world.ground, a.x, a.z, a.heading)); m.hill = (m.hill || 0) + (g - (m.hill || 0)) * Math.min(1, dt * 5); want.lean += m.hill; want.nod -= m.hill * 0.45; }        // into the slope, looking where it goes
       this.gaze(m, a, want, you, dt);
-      const heart = near ? (m.heart ||= new Heart(id)) : null;
+      const heart = near ? (m.heart ||= new Heart(a.npc ? id : m.look.who || id)) : null;
       if (heart) {                                                   // what they feel holds the body too: a lowered head, bent arms, a short breath
         heart.step(read(a, {}), dt, a.t || 0); const k = (a.fall || a.tilt?.y ? 0 : a.seat || a.sits ? 0.6 : 1) * (hero ? 0.7 : 1), arms = UPRIGHT.has(kind) && (kind === 'idle' || kind === 'talk' || kind === 'walk') && !a.hold && !a.load ? k : 0;
         want.lean += heart.get('lean') * k; want.nod += heart.get('nod') * k; want.cock = heart.get('cock') * k * (heart.seed < 0.5 ? -1 : 1);
@@ -2467,7 +2527,7 @@ export class Crew {
         if (a.npc) { const e = [0, 1, 2].map(i => H[12 + i] + H[4 + i] * eyes[1] + H[8 + i] * eyes[2]); a.npc.face = [0, 1, 2].map(i => root[12 + i] + root[i] * e[0] + root[4 + i] * e[1] + root[8 + i] * e[2]); }      // for the camera of a talk
         const [gx, gy] = heart.sight.step(aim, a.t || 0, dt, { talk: a.state === 'talk', shy: heart.of('shy'), loose: heart.of('drunk'), lids: g('lids') });
         const happy = Math.min(1, a.state === 'laugh' || a.state === 'cheer' ? 1 : g('smile')), asleep = a.state === 'rest' && !a.eyes ? 1 : 0;
-        feel = { feel: [g('furrow'), g('inner'), g('raise'), asleep ? -1.7 : g('lids')], mood: [g('down'), g('press') * (1 - talk), g('sneer'), Math.max(0, happy - 0.25) * 1.3], skin: [g('flush'), g('wet'), g('sweat'), 0], sight: [gx, gy, g('pupil'), aim && !heart.sight.aside ? Math.min(0.10, 0.032 / Math.max(0.3, heart.sight.far)) : 0], smile: happy, open: g('open') };
+        feel = { feel: [g('furrow'), g('inner'), g('raise'), asleep ? -1.7 : g('lids')], mood: [g('down'), g('press') * (1 - talk), g('sneer'), Math.max(0, happy - 0.25) * 1.3], skin: [g('flush'), g('wet'), g('sweat'), a.npc ? 0 : m.look.ink || 0], sight: [gx, gy, g('pupil'), aim && !heart.sight.aside ? Math.min(0.10, 0.032 / Math.max(0.3, heart.sight.far)) : 0], smile: happy, open: g('open') };
       }
       this.list.push({
         id: dress, person: true, hero, feel, mobile, data, ground, near, shade, light: away > (a.npc?.stranger ? (mobile ? 3 : 6.5) : mobile ? 7 : 10),

@@ -1462,18 +1462,18 @@ test('the crawl: in at the width of the shoulder, under the body, out by the hip
 
 // ---------------------------------------------------------------------------------- who is played, and everyone else
 
-test('five people to play, each with a skin, a build and a first outfit that exists', () => {
-  assert.equal(HEROES.length, 5);
-  assert.equal(new Set(HEROES.map(h => h.id)).size, 5);
+test('four people to play, each with a skin, a build and a first outfit that exists', () => {
+  assert.equal(HEROES.length, 4);
+  assert.equal(new Set(HEROES.map(h => h.id)).size, 4);
   for (const h of HEROES) assert.ok(HERO_SKINS[h.skin] && ['man', 'woman'].includes(h.body) && STYLES.some(s => s.id === h.style), h.id);
   assert.ok(STYLES.filter(s => s.group === 'local').length >= 4 && STYLES.filter(s => s.group === 'visitor').length >= 4);
   for (const s of STYLES) assert.ok(s.name && s.note && s.tone.topKind && s.tone.bottomKind && s.tone.top && s.tone.bottom, s.id);
 });
 
 test('any choice is worn: a damaged one falls back, temple dress is offered to all, a woman is never bare-chested', () => {
-  assert.deepEqual(chosen('nonsense'), { who: 'komang', style: 'adat' });
+  assert.deepEqual(chosen('nonsense'), { who: 'komang', style: 'silat' });
   assert.deepEqual(chosen(JSON.stringify({ who: 'lea', style: 'nope' })), { who: 'lea', style: HEROES.find(h => h.id === 'lea').style });
-  assert.ok(classic(chosen(null)) && outfit(chosen(null)).role === 'player', 'all five wear the one human body');
+  assert.ok(classic({ who: 'komang', style: 'adat' }) && !classic(chosen(null)) && outfit(chosen(null)).role === 'player', 'all four wear the one human body');
   for (const h of HEROES) for (const s of STYLES) {
     const look = outfit({ who: h.id, style: s.id });
     assert.equal(look.body, h.body);
@@ -1520,7 +1520,7 @@ test('the human bodies: every vertex tied to a bone of the skeleton, standing on
   assert.match(readFileSync(new URL('../web/island/assets/LICENSES.txt', import.meta.url), 'utf8'), /human\/man-asian\.bin .*CC0 1\.0/);
 });
 
-test('faces have the measures of real ones, nobody has the face of another, and the five are the furthest apart', async () => {
+test('faces have the measures of real ones, nobody has the face of another, and the four are the furthest apart', async () => {
   const { readFileSync } = await import('node:fs'), { loadHuman, buildOf } = await import('../web/island/js/human.js'), { mold } = await import('../web/island/js/mold.js'), { measuresOf } = await import('../web/island/js/features.js');
   const cast = await import('../web/island/js/cast.js'), { someone, KIN } = await import('../web/island/js/looks.js'), kept = globalThis.fetch, read = async url => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
   globalThis.fetch = read;
@@ -1546,16 +1546,16 @@ test('faces have the measures of real ones, nobody has the face of another, and 
     }
     // the same points, compared over the front of the face, their eyes brought together: millimetres apart on average
     const gap = (a, b) => { let sum = 0, c = 0; const [, ya, za] = a.m.eyes[0], [, yb, zb] = b.m.eyes[0]; for (let i = 0; i < a.h.skin; i++) if (a.h.bone[i] === 2 && a.P[i * 3 + 2] > za - 0.03 && a.P[i * 3 + 1] < ya + 0.03 && a.P[i * 3 + 1] > ya - 0.13) { sum += Math.hypot(a.P[i * 3] - b.P[i * 3], a.P[i * 3 + 1] - ya - b.P[i * 3 + 1] + yb, a.P[i * 3 + 2] - za - b.P[i * 3 + 2] + zb); c++; } return sum / c * 1000; };
-    let least = 99, five = 99; for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const d = gap(all[i], all[j]); least = Math.min(least, d); if (i < 5) five = Math.min(five, d); }
-    assert.ok(least > 1.1, `two people have nearly the same face: ${least.toFixed(2)} mm`); assert.ok(five > 3, `two of the five are alike: ${five.toFixed(2)} mm`);
+    let least = 99, four = 99; for (let i = 0; i < all.length; i++) for (let j = 0; j < i; j++) { const d = gap(all[i], all[j]); least = Math.min(least, d); if (i < 4) four = Math.min(four, d); }
+    assert.ok(least > 1.1, `two people have nearly the same face: ${least.toFixed(2)} mm`); assert.ok(four > 3, `two of the four are alike: ${four.toFixed(2)} mm`);
     // a face is the same each time, and without the other heads it still has its measures
     const lone = await loadHuman('man-asian'), Q = Float32Array.from(lone.pos, v => v / 1e4), m = mold(Q, lone.n, i => lone.bone[i] === 2, lone.meta, measuresOf(looks[0]), null), again = await shaped(looks[0]);
     assert.ok(Math.abs(m.eyes[0][0] - again.m.eyes[0][0]) < 1e-9 && Math.abs(m.mouth[1] - again.m.mouth[1]) < 0.003 && Q.every(Number.isFinite)); assert.deepEqual([...again.P], [...all[0].P]);
-    assert.equal(new Set(cast.HEROES.map(h => [h.tall, h.shape.muscle, h.shape.fat].join())).size, 5, 'no two of the five have the same build'); assert.equal(new Set(cast.HEROES.map(h => h.skin)).size, 5);
+    assert.equal(new Set(cast.HEROES.map(h => [h.tall, h.shape.muscle, h.shape.fat].join())).size, 4, 'no two of the four have the same build'); assert.equal(new Set(cast.HEROES.map(h => h.skin)).size, 4);
   } finally { globalThis.fetch = kept; }
 });
 
-test('five people, five heads: each has a face, a hairline and clothes of their own, and no skin comes through a shirt', async () => {
+test('four people, four heads: each has a face, a hairline and clothes of their own, and no skin comes through a shirt', async () => {
   const { readFileSync } = await import('node:fs');
   const { loadHuman, dressHuman, buildOf } = await import('../web/island/js/human.js'), { Crew, npcBody, personShape, painted } = await import('../web/island/js/characters.js'), cast = await import('../web/island/js/cast.js');
   const { hairline, SHELL } = await import('../web/island/js/hair.js');
@@ -3059,10 +3059,10 @@ test('a fight has blows both ways, an end, and nobody is struck on the ground', 
   const w = two(0.05); w.T.go(w.n, 'strike'); w.run(1.5); assert.equal(w.T.verb(), 'Punch'); w.T.press('KeyF'); w.run(4); assert.equal(w.story.body.lost, 0, 'behind one’s arms nothing lands'); w.T.press('KeyF', false); w.T.enough(); w.run(3); assert.equal(w.T.scuffle.now, null, 'one may always stop');
 });
 
-// ---------------------------------------------------------------------------- what each of the five does best (talents.js)
+// ---------------------------------------------------------------------------- what each of the four does best (talents.js)
 
 const { TALENTS, TRAITS, Talents, giftsOf, tips, worth } = await import('../web/island/js/talents.js');
-/// One of the five on open ground, with an account and people about.
+/// One of the four on open ground, with an account and people about.
 function gifted(who, more = {}) {
   const told = [], paid = [], at = { x: 0, z: -1, key: 'p1' };
   const story = { now: 1000, s: { x: 0, z: 0 }, heading: 0, sky: 'day', wardrobe: { choice: { who } }, body: { time: 0, s: { energy: 20 } }, near: null, other: at, open: () => true, toast: t => told.push(t), act() {}, sound: { play() {} }, gain() {},
@@ -3072,10 +3072,11 @@ function gifted(who, more = {}) {
   return { story, told, paid, T: story.talents = new Talents(story, () => 0.5) };
 }
 
-test('each of the five is the best at something, nobody at everything, and the panel says so in a few words', () => {
+test('each of the four is the best at something, nobody at everything, and the panel says so in a few words', () => {
   assert.deepEqual(Object.keys(TALENTS).sort(), HEROES.map(h => h.id).sort()); const list = Object.values(TALENTS);
-  for (const key of ['title', 'tint', 'icon']) assert.equal(new Set(list.map(t => t[key])).size, 5, key); assert.equal(new Set(list.map(t => t.move.id)).size, 5);
-  for (const t of list) { assert.ok(t.traits.length === TRAITS.length && t.traits.every(v => v >= 1 && v <= 5)); const sum = t.traits.reduce((a, b) => a + b); assert.ok(sum >= 17 && sum <= 20, `${t.title}: ${sum}`); assert.ok(t.gifts.length === 3 && t.gifts.every(g => g.length < 44) && t.line.length < 150 && t.move.hint.length < 150, t.title); assert.ok(t.move.wait >= 8 && /^#[0-9a-f]{6}$/.test(t.tint)); }
+  for (const key of ['title', 'tint', 'icon']) assert.equal(new Set(list.map(t => t[key])).size, 4, key); assert.equal(new Set(list.map(t => t.move.id)).size, 4);
+  for (const t of list) { assert.ok(t.traits.length === TRAITS.length && t.traits.every(v => v >= 1 && v <= 5)); const sum = t.traits.reduce((a, b) => a + b); assert.ok(sum >= 17 && sum <= 20, `${t.title}: ${sum}`); assert.ok(t.gifts.length === 3 && t.gifts.every(g => g.length < 44) && t.line.length < 150 && t.move.hint.length < 150, t.title); assert.ok(t.move.wait >= 8 && /^#[0-9a-f]{6}$/.test(t.tint)); if (t.ride) assert.ok(t.ride.wait >= 8 && t.ride.hint.length < 150); }
+  assert.equal(TALENTS.dian.ride.id, 'boost');
   for (let i = 0; i < 5; i++) assert.ok(new Set(list.map(t => t.traits[i])).size > 1, TRAITS[i]); assert.equal(list.filter(t => t.traits.filter(v => v === 5).length > 2).length, 0);
   assert.equal(giftsOf('nobody'), TALENTS.komang); const { T } = gifted('lea'); assert.equal(T.of('blow'), 1); assert.equal(T.of('parry', 0), 0); assert.equal(T.of('price'), 0.875);
 });
@@ -3094,15 +3095,16 @@ test('a sweep goes to them, under their blow, and ends the fight; a good arm is 
 
 test('a dance is worth what the people who stayed give; a portrait is paid once a day, and better in good light', () => {
   assert.equal(tips(5, 4), 0); assert.ok(tips(6, 20) > tips(3, 20) && tips(3, 24) > tips(3, 10)); assert.ok(tips(20, 99) < 250000, 'nobody gets rich in one street'); assert.equal(tips(3, 20) % 500, 0);
-  const k = gifted('kadek'); k.T.use(); assert.equal(k.T.body(false).dance, 'legong'); k.story.folk.around = () => [{ key: 'a' }, { key: 'b' }]; for (let i = 0; i < 300; i++) k.T.step(1 / 30); k.T.use(); assert.equal(k.paid.length, 1); assert.ok(k.T.back > 30);
+  const k = gifted('dian'); k.T.use(); assert.equal(k.T.body(false).dance, 'legong'); k.story.folk.around = () => [{ key: 'a' }, { key: 'b' }]; for (let i = 0; i < 300; i++) k.T.step(1 / 30); k.T.use(); assert.equal(k.paid.length, 1); assert.ok(k.T.back > 30);
   assert.ok(worth('p1') === worth('p1') && worth('p1') >= 18000 && worth('p1') <= 34000); const l = gifted('lea'); l.T.use(); assert.deepEqual(l.paid, [[worth('p1'), 'The magazine']]); assert.match(l.told[0], /^The young man/); l.T.back = 0; assert.match(l.T.why(), /^The young man has posed enough/);
   l.story.body.time = 1e7; assert.equal(l.T.why(), '', 'tomorrow is another day'); l.story.sky = 'golden'; l.T.use(); assert.ok(l.paid[1][0] > l.paid[0][0] * 1.5); l.story.other = null; l.T.back = 0; assert.match(l.T.why(), /Walk up/);
 });
 
-test('two wheels for Rafi, water for Jake: faster for a few seconds, then it has to come back', () => {
-  const r = gifted('rafi'); r.T.use(); const v = r.story.drive.fleet.get('cousin:scooter'); assert.ok(v && Math.hypot(v.m.x, v.m.z) > 1.6, 'not on one’s own feet'); assert.equal(r.T.wheels('car'), null); const plain = r.T.wheels('scooter').pull;
-  r.T.back = 0; r.story.drive.riding = { m: { type: 'scooter' } }; r.T.use(); assert.ok(r.T.wheels('scooter').pull > plain * 1.5); for (let i = 0; i < 160; i++) r.T.step(1 / 30); assert.equal(r.T.wheels('scooter').pull, plain);
-  const j = gifted('jake', { roam: { swims: true } }); assert.equal(j.T.stride, 1.6); j.T.use(); assert.ok(j.T.stride > 2.4 && j.story.body.s.energy >= 60); for (let i = 0; i < 130; i++) j.T.step(1 / 30); assert.equal(j.T.stride, 1.6); assert.equal(gifted('kadek').T.stride, 1);
+test('two wheels for Dian, water for Jake: faster for a few seconds, then it has to come back', () => {
+  const d = gifted('dian'); assert.equal(d.T.moved.id, 'legong'); assert.equal(d.T.wheels('car'), null); const plain = d.T.wheels('scooter').pull;
+  d.story.drive.riding = { m: { type: 'scooter' } }; assert.equal(d.T.moved.id, 'boost'); d.T.use(); assert.ok(d.T.wheels('scooter').pull > plain * 1.5); for (let i = 0; i < 160; i++) d.T.step(1 / 30); assert.equal(d.T.wheels('scooter').pull, plain);
+  d.story.drive.riding = { m: { type: 'car' } }; assert.equal(d.T.moved.id, 'legong'); d.story.drive.riding = null;
+  const j = gifted('jake', { roam: { swims: true } }); assert.equal(j.T.stride, 1.6); j.T.use(); assert.ok(j.T.stride > 2.4 && j.story.body.s.energy >= 60); for (let i = 0; i < 130; i++) j.T.step(1 / 30); assert.equal(j.T.stride, 1.6); assert.equal(gifted('dian').T.stride, 1);
   const p = k => { const q = posture('dance', {}, k / 10, beat('legong', k / 10), 1, { dance: 'legong' }); return Object.entries(q).filter(([, v]) => typeof v === 'number'); }; for (let k = 0; k < 90; k++) for (const [n, x] of p(k)) assert.ok(Number.isFinite(x) && Math.abs(x) < 3.3, `legong.${n} = ${x}`);
 });
 
@@ -4084,10 +4086,28 @@ test('water for whoever is parched, a hand with what they are working on; and th
   Object.assign(p.mind.nature, { warm: 0.9 }); story.body = { s: { water: 10, food: 60, tired: 10 } }; const k = inner.kindness(c()); assert.equal(k.need, 'water'); assert.ok(story.body.s.water > 40); story.body.s.water = 5; assert.equal(inner.kindness(c()), null); inner.hosted = 0; story.bonds.touch(p.id, 'strike'); assert.equal(inner.kindness(c()), null);
 });
 
+test('hunger and thirst keep the pace of a healthy adult: nobody faints for having walked about', () => {
+  const until = how => { const s = V.vitals(), f = V.frameOf(s, 'komang'); let t = 0, dry = 0; while (t < 20000 && s.health > 1) { V.live(s, f, 1, how); t++; if (!dry && s.water <= V.EMPTY) dry = t; } return { dry, t }; }, DAY = 2400;
+  const walk = until({ speed: 1.4 }), run = until({ running: true, speed: 4 }), rest = until({});
+  assert.ok(walk.dry > DAY, `${walk.dry} s on foot before one is parched`); assert.ok(walk.t > DAY * 2, `${walk.t} s without a crumb or a drop before one drops`); assert.ok(run.t > DAY && run.t < walk.t && rest.t > walk.t, 'running costs more, resting less');
+  const s = V.vitals({ health: 40, food: 70, water: 70, tired: 20 }), f = V.frameOf(s, 'dian'); for (let t = 0; t < 300; t++) V.live(s, f, 1, { speed: 1.4 }); assert.ok(s.health > 65, 'fed and watered, one mends in minutes');
+});
+
+test('each moment has its music: made of notes only, the same each time, and none of it inside a temple', async () => {
+  const { TRACKS, MOMENTS, score, lengthOf } = await import('../web/island/js/music.js'), { momentOf } = await import('../web/island/js/tunes.js'), ids = new Set(TRACKS.map(t => t.id));
+  for (const style of ['dangdut', 'breakbeat', 'electro', 'rock']) assert.ok(TRACKS.filter(t => t.style === style).length >= 2, style);
+  for (const t of TRACKS) { const a = score(t), long = lengthOf(t); assert.ok(long > 20 && long < 40 && a.length > 300, t.id); assert.deepEqual(a, score(t), t.id); assert.ok(a.every(e => e.at >= 0 && e.at < long && e.level > 0 && e.level <= 1 && Math.abs(e.pan) <= 1), t.id); }
+  for (const [m, list] of Object.entries(MOMENTS)) assert.ok(list.every(i => ids.has(i)) && (list.length || m === 'temple'), m);
+  const style = m => TRACKS.find(t => t.id === MOMENTS[m][0]).style; assert.deepEqual(['fight', 'race', 'beach', 'market'].map(style), ['rock', 'breakbeat', 'electro', 'dangdut']);
+  const st = o => ({ s: { x: 0, z: 0 }, sky: 'day', town: { places: { places: [{ kind: 'marche', x: 300, z: 0 }] } }, drive: { riding: null, temple: () => 90 }, ...o });
+  assert.equal(momentOf(st()), 'town'); assert.equal(momentOf(st({ sky: 'evening' })), 'night'); assert.equal(momentOf(st({ drive: { riding: null, temple: () => -2 } })), 'temple'); assert.equal(momentOf(st({ drive: { riding: { m: { v: 9 } }, temple: () => 90 } })), 'ride');
+  assert.equal(momentOf(st({ together: { scuffle: { on: true } }, drive: { riding: null, temple: () => 90 } })), 'fight'); assert.equal(momentOf(st({ s: { x: 290, z: 0 } })), 'market'); assert.equal(momentOf(st({ roam: { swims: true } })), 'swim'); assert.equal(momentOf(st({ dares: { run: { phase: 'on' }, step_: { type: 'race' } } })), 'race');
+});
+
 test('the sun adds up in the open and goes in the shade; past a point only shade and water help', async () => {
   const { States, states, exposed, trip, TRIP, WARM, STROKE, OVER } = await import('../web/island/js/states.js'), run = (s, seconds, how) => { for (let t = 0; t < seconds; t += 0.5) exposed(s, 0.5, { sky: 'day', water: 80, ...how }); return s.sun; }, time = how => { const s = states(); let t = 0; while (s.sun < STROKE && t < 5000) { exposed(s, 1, { sky: 'day', water: 80, ...how }); t++; } return t; };
-  assert.ok(time({}) >= 300 && time({}) <= 480, `${time({})} s of midday sun before a stroke`); assert.ok(time({ water: 10 }) < time({}) * 0.7, 'sooner when thirsty'); assert.ok(time({ hat: true, glasses: true }) > time({}) * 1.6, 'a hat helps'); assert.equal(time({ sky: 'evening' }), 5000, 'the moon burns nobody'); assert.equal(time({ shade: true }), 5000);
-  const s = states(); run(s, 420, {}); assert.ok(s.stroke); run(s, 20, { shade: true }); assert.ok(s.stroke, 'it does not go at once'); run(s, 60, { shade: true }); assert.ok(!s.stroke && s.sun < OVER);
+  assert.equal(time({}), 5000, 'a healthy adult who drinks sweats it off, all day long'); assert.ok(time({ water: 10 }) > 900 && time({ water: 10 }) < 1500, `${time({ water: 10 })} s of midday sun before a stroke, parched`); assert.ok(time({ water: 10, hat: true, glasses: true }) > time({ water: 10 }) * 1.6, 'a hat helps'); assert.equal(time({ sky: 'evening', water: 10 }), 5000, 'the moon burns nobody'); assert.equal(time({ shade: true }), 5000);
+  const s = states(); run(s, 1400, { water: 10 }); assert.ok(s.stroke); run(s, 20, { shade: true }); assert.ok(s.stroke, 'it does not go at once'); run(s, 60, { shade: true }); assert.ok(!s.stroke && s.sun < OVER);
   const creamed = states(); creamed.cream = 900; assert.ok(run(creamed, 200, {}) < WARM * 0.5, 'cream'); assert.ok(run({ ...states(), sun: 90 }, 20, { swims: true }) < 45, 'the sea cools');
   // the other thing: it comes, it stays, and it is paid for
   assert.deepEqual(trip(0), { up: 0, down: 0 }); assert.ok(trip(TRIP[0] + 20).up > 0.95 && trip(TRIP[0] + 20).down === 0); const after = trip(TRIP[0] + TRIP[1] + 45); assert.ok(after.up < 0.05 && after.down > 0.9, 'the price comes when the rest has gone'); assert.ok(trip(TRIP[0] + TRIP[1] + TRIP[2]).down < 0.01);
@@ -4098,7 +4118,7 @@ test('the sun adds up in the open and goes in the shade; past a point only shade
   const S = new States(st); assert.ok(!S.shade(0, 0)); assert.ok(S.shade(25, 0), 'a wall'); assert.ok(S.shade(-30, 0), 'a tree'); assert.ok(S.shade(40.5, 40), 'a parasol');
   assert.equal(S.fondness('canggu.ayu'), 0, 'fond of somebody is not in love'); for (let i = 0; i < 3; i++) S.fall('canggu.ayu'); S.step(0.6); const face = S.mine({}); assert.ok(face.love > 0.6, JSON.stringify(face)); assert.equal(told.filter(t => /heart goes/.test(t)).length, 1); S.fall('canggu.ayu', false); assert.equal(S.fondness('canggu.ayu'), 0, 'a no is a no');
   // sunstroke slows one down, and is said; fewer effects: nothing moves, and it is no less serious
-  S.s.sun = 99.9; for (let i = 0; i < 4; i++) S.step(0.5); assert.ok(S.s.stroke && !S.gait().run && S.gait().pace < 0.8 && S.needs()[0].id === 'sun' && S.swim > 0); st.drunk.calm = true; assert.equal(S.swim, 0); assert.equal(S.needs()[0].level, 2); st.drunk.calm = false;
+  if (st.body?.s) st.body.s.water = 10; S.s.sun = 99.9; for (let i = 0; i < 4; i++) S.step(0.5); assert.ok(S.s.stroke && !S.gait().run && S.gait().pace < 0.8 && S.needs()[0].id === 'sun' && S.swim > 0); st.drunk.calm = true; assert.equal(S.swim, 0); assert.equal(S.needs()[0].level, 2); st.drunk.calm = false;
   // held out in the street: every way but one is a no, and what it risks is said before the yes
   const words = []; let d = S.offered({}, how => words.push(how)); assert.equal(d.choices.length, 3); d.choices[2].go(); d = d.choices[1].go(); assert.equal(d.choices.length, 2); d = d.choices[1].go(); assert.match(d.text, /law is merciless/); assert.equal(S.s.high, 0); d.choices[1].go(); assert.ok(S.s.high > 0); assert.deepEqual(words, ['no', 'yes']);
   S.s.bad = false; st.s.x = 25; const health = st.body.s.health; for (let i = 0; i < 700; i++) S.step(0.5); assert.equal(S.s.high, 0, 'it ends'); assert.ok(st.body.s.health < health - 5 && st.body.s.tired > 25, 'and is paid for'); S.take(() => 0); assert.ok(S.s.bad); for (let i = 0; i < 300; i++) S.step(0.5); assert.ok(told.includes('faint zat'), 'or ends on the ground');
@@ -4509,7 +4529,7 @@ test('worn cloth: folds stand out from the body, never into it, leave the hems a
   const { crease, ownSeed, onTrunk, onSleeve, onLeg } = await import('../web/island/js/drapery.js'), P = [], M = [], n = 60 * 40;
   for (let j = 0; j < 40; j++) for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; P.push(0.17 * Math.sin(a), 1.0 + j * 0.011, 0.12 * Math.cos(a)); M.push(Math.sin(a), 0, Math.cos(a)); }
   const all = [...Array(n).keys()], worn = (who, more = {}) => crease(Float64Array.from(P), M, all, { seed: ownSeed(who), part: () => 'trunk', inside: i => (P[i * 3 + 1] - 1.0), ...more }), out = S => all.map(i => (S[i * 3] - P[i * 3]) * M[i * 3] + (S[i * 3 + 2] - P[i * 3 + 2]) * M[i * 3 + 2]);
-  const a = out(worn('komang')), b = out(worn('kadek')); assert.ok(a.every(v => v >= -1e-9 && v < 0.026), 'out, and by no more than 26 mm'); assert.ok(Math.max(...a) > 0.006, 'and it shows'); assert.ok(all.slice(0, 60).every(i => a[i] === 0), 'the hem stays where it is');
+  const a = out(worn('komang')), b = out(worn('dian')); assert.ok(a.every(v => v >= -1e-9 && v < 0.026), 'out, and by no more than 26 mm'); assert.ok(Math.max(...a) > 0.006, 'and it shows'); assert.ok(all.slice(0, 60).every(i => a[i] === 0), 'the hem stays where it is');
   assert.ok(all.some(i => Math.abs(a[i] - b[i]) > 0.004)); assert.deepEqual(out(worn('komang')), a, 'the same every time'); assert.ok(Math.max(...out(worn('komang', { loose: 0.45 }))) < Math.max(...a) * 0.6, 'a fitted one hardly creases');
   for (let k = 0; k < 4000; k++) { const x = Math.sin(k) * 0.3, y = 0.1 + (k % 140) / 100, z = Math.cos(k * 1.7) * 0.15; for (const v of [onTrunk(x, y, z, 3, true), onTrunk(x, y, z, 3, false), onSleeve(x, y, z, 3, 0.9), onLeg(x, y, z, 3, 0.1)]) assert.ok(v >= 0 && v < 1.35, String(v)); }
 });
@@ -4536,8 +4556,29 @@ test('the opening shows Bali: the split gate as the mark, the scene, tips in Eng
 test('everyone one may play has a portrait, with and without what they wear on their head, and it is small', async () => {
   const { Wardrobe } = await import('../web/island/js/wardrobe.js'), named = choice => Object.getOwnPropertyDescriptor(Wardrobe.prototype, 'portrait').get.call({ choice });
   for (const h of HEROES) for (const end of ['', '-bare']) { const f = fs.readFileSync(new URL(`../web/island/assets/portraits/${h.id}${end}.webp`, import.meta.url)); assert.equal(f.toString('latin1', 8, 12), 'WEBP'); assert.ok(f.length > 1500 && f.length < 14000, `${h.id}${end}: ${f.length}`); }
-  assert.equal(named({ who: 'komang', style: 'adat' }), 'komang'); assert.equal(named({ who: 'komang', style: 'harian' }), 'komang-bare', 'the headcloth is off'); assert.equal(named({ who: 'rafi', style: 'rider' }), 'rafi'); assert.equal(named({ who: 'kadek', style: 'adat' }), 'kadek');
+  assert.equal(named({ who: 'komang', style: 'silat' }), 'komang'); assert.equal(named({ who: 'komang', style: 'ojek' }), 'komang-bare', 'another thing on the head'); assert.equal(named({ who: 'dian', style: 'adat' }), 'dian');
   assert.match(fs.readFileSync(new URL('../web/island/assets/LICENSES.txt', import.meta.url), 'utf8'), /portraits\/\*\.webp/);
+});
+
+test('an old save with kadek becomes dian, rafi becomes komang, and rf.* phone threads are dropped quietly', async () => {
+  const { closet } = await import('../web/island/js/cast.js');
+  const fromKadek = chosen(JSON.stringify({ who: 'kadek', style: 'pesta' })), fromRafi = chosen(JSON.stringify({ who: 'rafi', style: 'rider' }));
+  assert.deepEqual(fromKadek, { who: 'dian', style: 'pesta' });
+  assert.deepEqual(fromRafi, { who: 'komang', style: 'rider' });
+  assert.deepEqual([...closet(null, fromKadek)], ['pesta']);
+  assert.deepEqual([...closet('["adat","rider"]', fromRafi)], ['adat', 'rider']);
+  assert.equal(giftsOf('kadek'), TALENTS.dian);
+  assert.equal(giftsOf('rafi'), TALENTS.komang);
+  const kept = lineOf({ begun: ['kadek', 'rafi'], t: { 'rf.mama': 90, 'kd.mirah': 80 }, log: { 'rf.mama': [[0, 'hi', 1]], 'kd.mirah': [[0, 'hey', 2]] }, fresh: { 'rf.mama': 1, 'kd.mirah': 2 }, owe: { 'rf.anton': [50000, 1, 0] }, lent: { 'rf.nabila': [40000, 9] }, calls: [['rf.yoga', 'out', 1], ['kd.mirah', 'in', 2]], said: ['rf.mama0', 'kd.mirah0'] });
+  assert.deepEqual(kept.begun, ['dian', 'komang']);
+  assert.deepEqual(Object.keys(kept.t), ['kd.mirah']); assert.deepEqual(Object.keys(kept.log), ['kd.mirah']); assert.deepEqual(Object.keys(kept.fresh), ['kd.mirah']);
+  assert.deepEqual(kept.owe, {}); assert.deepEqual(kept.lent, {}); assert.deepEqual(kept.calls, [['kd.mirah', 'in', 2]]); assert.deepEqual(kept.said, ['kd.mirah0']);
+  const p = phoneOf('kadek'); p.c.s.log['rf.mama'] = [[0, 'old', 1]]; assert.equal(p.c.me, 'dian'); assert.ok(p.c.all().every(c => !c.key.startsWith('rf.'))); assert.ok(p.c.threads().every(c => !c.key.startsWith('rf.')));
+  for (const file of fs.readdirSync(inWeb('js')).filter(f => f.endsWith('.js'))) {
+    const code = bare(file);
+    if (file === 'vitals.js') assert.equal((code.match(/\brafi\b/g) || []).length, 1, 'vitals.js only names rafi in renamed()');
+    else assert.ok(!/\brafi\b/.test(code), `${file} still has the id rafi`);
+  }
 });
 
 test('the small map names the street one is in, and nothing when one is in none', async () => {
@@ -4610,7 +4651,7 @@ test('the phone: people write first, never in a fight nor when one does not want
 });
 
 test('the phone: what is kept of it is checked, and a life from before it starts with an empty one', async () => {
-  const p = phoneOf('rafi'); p.c.take('canggu.ayu', { name: 'Ayu', job: 'flower seller', local: true, town: 'Canggu' }); assert.ok(!p.c.take('canggu.ayu', { name: 'Ayu' })); const key = p.c.all()[0].key; p.c.write(key, 'lend me 20k'); p.go(10); p.c.show(key, 'p1');
+  const p = phoneOf('dian'); p.c.take('canggu.ayu', { name: 'Ayu', job: 'flower seller', local: true, town: 'Canggu' }); assert.ok(!p.c.take('canggu.ayu', { name: 'Ayu' })); const key = p.c.all()[0].key; p.c.write(key, 'lend me 20k'); p.go(10); p.c.show(key, 'p1');
   assert.deepEqual(lineOf(JSON.parse(JSON.stringify(p.c.s))), p.c.s); assert.deepEqual(lineOf(null), lineOf({})); assert.equal(lineOf().begun.length, 0);
   const odd = lineOf({ t: { 'kg.ibu': 9999, nope: 3, 'a.b': 'x' }, folk: { 'canggu.x': { name: '' }, '__proto__': 4 }, log: { 'kg.ibu': [[0, 'hi', 1], [1, 'x', 1, 'in', -5], 'z', [0, 'y', 2, 'hack', 1]] }, owe: { 'kg.ibu': [-4, 0, 0], 'kg.surya': [1e12, 1, 99] }, calls: [['kg.ibu', 'out', 1], 7], said: [4, 'a'] });
   assert.deepEqual(odd.t, { 'kg.ibu': 100 }); assert.deepEqual(odd.log['kg.ibu'], [[0, 'hi', 1]]); assert.deepEqual(odd.owe, { 'kg.surya': [5000000, 1, NAGS] }); assert.equal(odd.calls.length, 1); assert.deepEqual(odd.said, ['a']); assert.deepEqual(odd.folk, {});

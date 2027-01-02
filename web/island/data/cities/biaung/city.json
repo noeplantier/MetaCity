@@ -7,7 +7,7 @@
   "coast": { "faces": "southeast", "tone": "#4b4845", "surf": 8, "sand": 60, "sea": [400, 100], "breaks": 32, "river": 10 },
   "beach": { "none": ["boards", "surfer", "rider", "jukung", "shade", "loungers"], "shade": 0 },
   "land": "grass",
-  "ambiance": { "light": "golden", "golden": "dawn", "tint": [255, 205, 190, 0.02], "sound": ["surf", "birds", "music"] },
+  "ambiance": { "light": "golden", "golden": "dawn", "tint": [255, 205, 190, 0.02], "sound": ["surf", "birds"] },
   "horizon": [[97, 0], [98, 0.15], [100.1, 0.2], [101.4, 0.18], [102, 0.26], [103.3, 0.38], [105.3, 0.6], [107.4, 0.79], [109, 0.85], [113.3, 0.77], [119, 0.6], [123.3, 0.48], [126.9, 0.37], [128, 0], [186, 0]],
   "fauna": [
     { "kind": "dog", "at": [111.52, -117.73], "n": 1, "r": 4, "coat": "#eae2d2" },

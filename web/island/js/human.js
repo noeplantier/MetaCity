@@ -132,6 +132,7 @@ export function dressHuman(h, d, { FLAT }) {
   const meta = { ...h.meta, hand: fingers?.joints || null, ...mold(P, n, isHead, h.meta, measuresOf(d.look || {}), h.kin), ear: earOf(P, ns, isHead) };      // someone's own face
   // lashes grow from the lid: short on a man, longer on a woman (as they come they are long enough to look painted on)
   const roots = lidOf(h); for (let i = ns, long = (d.look?.body === 'woman' ? 0.62 : 0.34) * (d.lash || 1); i < n; i++) for (let k = 0, r = roots[i - ns]; k < 3; k++) P[i * 3 + k] = P[r * 3 + k] + (P[i * 3 + k] - P[r * 3 + k]) * long;
+  let lashLong = 1e-4; for (let i = ns; i < n; i++) { const r = roots[i - ns]; lashLong = Math.max(lashLong, Math.hypot(P[i * 3] - P[r * 3], P[i * 3 + 1] - P[r * 3 + 1], P[i * 3 + 2] - P[r * 3 + 2])); }
   N.set(normals(P, index, lash));
 
   // the skin's colour, and in the uv how much light its hollows get; brows, lips and beard are painted by the shader.
@@ -158,7 +159,8 @@ export function dressHuman(h, d, { FLAT }) {
   const out = [], tris = [], uvs = [];
   const put = (i, c, mat, push) => {
     out.push(P[i * 3] + N[i * 3] * push, P[i * 3 + 1] + N[i * 3 + 1] * push, P[i * 3 + 2] + N[i * 3 + 2] * push, N[i * 3], N[i * 3 + 1], N[i * 3 + 2], c[0], c[1], c[2], mat, bone[i], own(i), weight[i] / 255);
-    uvs.push(i < ns ? light[i] : 1, -1);              // -1: the first number is light, not a place on a cloth
+    if (i < ns) uvs.push(light[i], -1);               // -1: the first number is light, not a place on a cloth
+    else { const r = roots[i - ns]; uvs.push(1, -2 - Math.min(1, Math.hypot(P[i * 3] - P[r * 3], P[i * 3 + 1] - P[r * 3 + 1], P[i * 3 + 2] - P[r * 3 + 2]) / lashLong)); }      // a lash: how far out from the lid
     return out.length / 13 - 1;
   };
   // A sleeve is a tube round the arm, as wide below as it was at the shoulder, or nearly; a long one closes at the wrist.

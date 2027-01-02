@@ -5,7 +5,7 @@
   "start": { "x": 45, "z": -80, "yaw": -1.2 },
   "coast": { "faces": "west", "surf": 8, "sand": 55, "sea": [-300, 0] },
   "land": "grass",
-  "ambiance": { "light": "day", "tint": [255, 214, 120, 0], "sound": ["surf", "birds", "scooters"] },
+  "ambiance": { "light": "day", "tint": [255, 214, 120, 0], "sound": ["surf", "birds"] },
   "fauna": [{ "kind": "dog", "at": [40, -100], "n": 3, "r": 40 }, { "kind": "chicken", "at": [116, -55], "n": 2, "r": 8 }, { "kind": "bird", "at": [0, -100], "n": 6, "r": 90 }, { "kind": "fish", "at": [-23, -100], "n": 5, "r": 60 }],
   "streets": {
     "traffic": { "vehicles": 1.15, "parked": 1.2, "people": 1.3 },

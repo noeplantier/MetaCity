@@ -9,6 +9,7 @@ import { placed, stance } from './training.js';
 import { button, esc } from './drawer.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = v => v * v * (3 - 2 * v);
+const FAINTS = 45;                                            // seconds between the first dizziness and the ground, on one's feet
 const HASTE = 5;                                              // how much faster the hours go while one sits and does nothing else
 const NIGHT = 8;                                              // hours of sleep
 /// The rings: what is left of each, and the drawing in the middle.
@@ -64,7 +65,12 @@ export class Wellbeing {
     if (this.breath.deep > 0.5 && Math.floor(this.breath.at / (Math.PI * 2)) !== this.puff) { this.puff = Math.floor(this.breath.at / (Math.PI * 2)); st.sound.play?.('breath', this.breath.deep); }
     this.heat += (heatOf(st.hour || st.sky, this.shade) - this.heat) * Math.min(1, dt * 0.6);
     if (st.now - (this.uiAt || 0) > 350) { this.uiAt = st.now; this.ui(); this.tell(); this.veil(); this.figure(); }
-    if (s.health <= 1 && !st.drunk.down && !ride && !st.talking) this.collapse();
+    // nobody drops without a warning: the head swims first, and there is time to sit, to drink or to eat; a bad crash is another matter
+    if (s.health > 4) this.dizzy = 0;
+    else if (s.health <= 1 && !st.drunk.down && !ride && !st.talking) {
+      if (st.accident?.fresh) this.collapse();
+      else { if (!this.dizzy) { st.toast?.('Your head is swimming. Sit down, drink, eat something', 5200); st.hand?.({ on: 'knock' }); } this.dizzy = (this.dizzy || 0) + (how.rest ? dt * 0.2 : dt); if (this.dizzy > FAINTS) { this.dizzy = 0; this.collapse(); } }
+    }
     return this.held || this.breath.deep > 0.12;
   }
 

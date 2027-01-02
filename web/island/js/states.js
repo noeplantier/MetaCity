@@ -2,7 +2,8 @@
 // hunger and thirst are vitals.js; here are the other three, the visitor's, and what shows of them on their face.
 //
 // The sun: it adds up on whoever stands in it, sooner when thirsty, slower under a hat, behind dark glasses or with cream
-// on; shade, the sea and water take it away again. Past a point it is sunstroke, and only shade and water help.
+// on; shade, the sea and water take it away again. A healthy adult who drinks sweats it off: one gets hot and red, no more.
+// Sunstroke is for whoever has stood in it for half an hour with nothing to drink, and then only shade and water help.
 // The heart: near somebody one is fond of, and who is fond of one, the pupils open, the cheeks colour, one smiles.
 // The other thing: nobody in this game says what it is, because nobody knows. It is a bad idea from beginning to end.
 //
@@ -12,8 +13,8 @@ import { CROWNS } from './wild.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (a, b, v) => { const x = clamp((v - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 /// How fierce the sun is, by the hour; how long one stands in the whole of it before it is too much, seconds; and out of it.
-const FIERCE = { dawn: 0.25, day: 1, golden: 0.35, evening: 0 }, BURNS = 380, COOLS = 75;
-export const WARM = 55, HOT = 78, STROKE = 100, OVER = 45, CREAM = 900;
+const FIERCE = { dawn: 0.25, day: 1, golden: 0.35, evening: 0 }, BURNS = 1700, COOLS = 75, SWEATS = 90, DRY = 30;
+export const WARM = 55, HOT = 78, STROKE = 100, OVER = 45, CREAM = 900, ILL = 0.06;
 /// The three parts of the other thing: it comes, it is there, one pays for it. Seconds.
 export const TRIP = [22, 95, 150];
 
@@ -24,7 +25,7 @@ export function states(raw) { const r = raw && typeof raw === 'object' && !Array
 export function exposed(s, dt, how) {
   const sun = how.shade ? 0 : FIERCE[how.sky] ?? 1; s.cream = Math.max(0, s.cream - dt);
   if (how.swims) s.sun = Math.max(0, s.sun - dt * 100 / 40); else if (sun < 0.05 || how.shade) s.sun = Math.max(0, s.sun - dt * 100 / COOLS * (how.water < 20 ? 0.45 : 1));
-  else s.sun = Math.min(100, s.sun + dt * 100 / BURNS * sun * (how.water < 35 ? 1.6 : 1) * (how.hat ? 0.55 : 1) * (how.glasses ? 0.9 : 1) * (s.cream > 0 ? 0.35 : 1) * (how.rides ? 0.7 : 1));
+  else s.sun = Math.max(Math.min(s.sun, 100), Math.min(how.water < DRY ? 100 : SWEATS, s.sun + dt * 100 / BURNS * sun * (how.water < 35 ? 1.6 : 1) * (how.hat ? 0.55 : 1) * (how.glasses ? 0.9 : 1) * (s.cream > 0 ? 0.35 : 1) * (how.rides ? 0.7 : 1)));
   if (s.sun >= STROKE) s.stroke = true; else if (s.sun < OVER) s.stroke = false; return s.sun;
 }
 /// How much of the other thing there is now, 0 to 1, and how much of its price, from the seconds since.
@@ -58,7 +59,7 @@ export class States {
     if ((this.look -= dt) <= 0) { this.look = 0.5; this.shaded = !!b.roof || !!st.city?.haunts?.now || this.shade(x, z); this.near(); }
     const tone = st.playerTone || {}, was = s.sun; exposed(s, dt, { sky: st.hour || st.sky, shade: this.shaded, water: b.s.water, hat: !!tone.hat || !!tone.brim, glasses: !!st.wears?.('glasses'), swims: !!st.roam?.swims, rides: !!st.drive?.riding });
     if (s.stroke) {                                                    // it does not go by itself
-      if (!this.shaded) b.s.health = Math.max(0, b.s.health - dt * 0.42); b.s.water = Math.max(0, b.s.water - dt * 0.25); b.s.energy = Math.min(b.s.energy, 45);
+      if (!this.shaded) b.s.health = Math.max(0, b.s.health - dt * ILL); b.s.water = Math.max(0, b.s.water - dt * 0.03); b.s.energy = Math.min(b.s.energy, 60);
     }
     if (was < WARM && s.sun >= WARM && this.said !== 'warm') { this.said = 'warm'; st.toast?.('The sun is beating down on you: find some shade, or a drink', 3600); }
     if (was < STROKE && s.stroke && this.said !== 'stroke') { this.said = 'stroke'; st.toast?.('Sunstroke: your head is pounding. Shade first, then water, in small sips', 5200); st.hand?.({ on: 'knock' }); }

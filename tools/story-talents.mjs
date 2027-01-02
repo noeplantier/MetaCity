@@ -1,5 +1,5 @@
-// What each of the five does better than anybody else in the Island Story, in headless Chrome with real keys and clicks: the
-// panel that says so, and the five moves: a sweep and a silat form, a dance people stop for, full gas and a cousin's scooter, a
+// What each of the four does better than anybody else in the Island Story, in headless Chrome with real keys and clicks: the
+// panel that says so, and the moves: a sweep and a silat form, a dance people stop for and full gas on two wheels, a
 // portrait that is paid, a surge in the water. Alone: node tools/story-talents.mjs web/island
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,11 +31,11 @@ export async function talents(root, check) {
 
     // ---- the panel: who is the best at what, before one plays them
     await t.run('document.getElementById("story-who").click()'); await t.sleep(300);
-    const told = []; for (const who of ['komang', 'kadek', 'rafi', 'lea', 'jake']) {
+    const told = []; for (const who of ['komang', 'dian', 'lea', 'jake']) {
       await t.run(`document.querySelector('.cast-hero[data-who="${who}"]').click()`); await t.sleep(120);
       told.push(await t.run(`(() => { const e = document.getElementById('cast-talent'), q = s => e.querySelector(s); return [q('h4').textContent, q('header p').textContent, e.querySelectorAll('dd').length, e.querySelectorAll('li').length, q('.move b').textContent, q('.move span').textContent, e.querySelectorAll('dd i.on').length].join('|'); })()`).then(s => s.split('|')));
     }
-    check('each of the five has a trade of their own, said in the panel', new Set(told.map(x => x[0])).size === 5 && new Set(told.map(x => x[4])).size === 5 && told.every(x => x[1].length > 40 && x[2] === '5' && x[3] === '3' && x[5].length > 40), told.map(x => x[0] + ': ' + x[4]).join(', '));
+    check('each of the four has a trade of their own, said in the panel', new Set(told.map(x => x[0])).size === 4 && new Set(told.map(x => x[4])).size === 4 && told.every(x => x[1].length > 40 && x[2] === '5' && x[3] === '3' && x[5].length > 40), told.map(x => x[0] + ': ' + x[4]).join(', '));
     check('nobody is the best at everything', told.every(x => +x[6] >= 17 && +x[6] <= 20), told.map(x => x[6]).join());
     await t.run('document.getElementById("cast-done").click()'); await t.sleep(300);
     check('their move has its button, whole and in the picture', await seen('story-gift'), await t.run('document.getElementById("story-gift").getAttribute("aria-label")'));
@@ -51,19 +51,18 @@ export async function talents(root, check) {
     await press('KeyR', 1700); check('in a fight the sweep puts them on the ground', at[0] && ['lies', 'yield', 'flee', undefined].includes(await S('F.now?.mode')), at.join() + ' → ' + await S('F.now?.mode'));
     await press('KeyR', 200); check('and it has to come back before it is used again', await S('T.back > 4'), await S('T.back'));
 
-    // ---- Kadek: they stop, they watch, they tip
-    await be('kadek'); await meet(); let rp = await S('s.bazaar.eco.balance'); await press('KeyR', 900);
-    check('Kadek dances a legong', await S('T.doing("legong") && T.body(false).dance === "legong"'), await S('T.why()'));
+    // ---- Dian: legong on foot, then full gas on a scooter
+    await be('dian'); await meet(); let rp = await S('s.bazaar.eco.balance'); await press('KeyR', 900);
+    check('Dian dances a legong on foot', await S('T.doing("legong") && T.body(false).dance === "legong"'), await S('T.why()'));
     await t.sleep(9000); const stood = await S('T.on?.seen.size || 0'); await press('KeyR', 300); check('whoever passes stops, and leaves something', stood > 0 && await S('s.bazaar.eco.balance') > rp, `${stood} watched, ${rp} → ${await S('s.bazaar.eco.balance')}`);
     await S('(T.back = 0, 1)'); check('never at a temple', (await S('(() => { const was = s.drive.temple; s.drive.temple = () => 2; const w = T.why(); s.drive.temple = was; return w; })()')).includes('sacred'));
-
-    // ---- Rafi: a whistle, a scooter, full gas
-    await be('rafi'); await press('KeyR', 900); const lent = await S('(() => { const v = s.drive.fleet.get("cousin:scooter"); return v ? { x: v.m.x, z: v.m.z, far: Math.hypot(v.m.x - s.s.x, v.m.z - s.s.z) } : null; })()');
-    check('a cousin leaves a scooter by the road', !!lent && lent.far < 60, lent ? lent.far.toFixed(1) + ' m away' : await S('T.why()'));
-    if (lent) {
-      await S('(s.s.x = s.drive.fleet.get("cousin:scooter").m.x + 0.9, s.s.z = s.drive.fleet.get("cousin:scooter").m.z, s.w.redraw(), 1)'); await t.sleep(700); await press('KeyE', 1500);
-      check('and one rides it', await S('!!s.drive.riding'), await t.run('document.getElementById("story-act").textContent')); await S('(T.back = 0, 1)');
-      const pull = await S('[T.wheels("scooter").pull, T.wheels("car")]'); await press('KeyR', 200); check('full gas: it pulls nearly twice as hard, on two wheels only', await S('T.doing("boost")') && await S('T.wheels("scooter").pull') > pull[0] * 1.8 && pull[1] === null, JSON.stringify(pull));
+    const bike = await S('(() => { const v = [...s.drive.fleet.values()].find(q => q.m.type === "scooter"); if (!v) return null; s.s.x = v.m.x + 0.9; s.s.z = v.m.z; s.w.redraw(); return { x: v.m.x, z: v.m.z }; })()');
+    check('a scooter is at hand for Dian', !!bike, bike ? `${bike.x.toFixed(1)}, ${bike.z.toFixed(1)}` : '');
+    if (bike) {
+      await t.sleep(700); await press('KeyE', 1500);
+      check('and Dian rides it', await S('!!s.drive.riding'), await t.run('document.getElementById("story-act").textContent')); await S('(T.back = 0, 1)');
+      const pull = await S('[T.wheels("scooter").pull, T.wheels("car")]'); check('on two wheels the move is full gas', await S('T.moved.id === "boost"'), await S('T.moved.id'));
+      await press('KeyR', 200); check('full gas: it pulls nearly twice as hard, on two wheels only', await S('T.doing("boost")') && await S('T.wheels("scooter").pull') > pull[0] * 1.8 && pull[1] === null, JSON.stringify(pull));
       await t.key('keyDown', 'KeyW'); await t.sleep(1500); await t.key('keyUp', 'KeyW'); check('it is gone after five seconds', await t.until('!__story.talents.on', 6000)); await S('(s.drive.riding && (s.drive.riding.m.v = 0), 1)'); await t.sleep(300); await press('KeyE', 1200);
       if (await S('!!s.drive.riding')) await S('(s.drive.off?.(), 1)');
     }
