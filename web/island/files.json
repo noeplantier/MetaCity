@@ -1,7 +1,7 @@
 {
 "version": "island-92",
 "kept": {
-"app.css": "923b7aaf3389",
+"app.css": "9df8fbca999e",
 "assets/LICENSES.txt": "100d506431a2",
 "assets/human/human.bin": "3e5152e20794",
 "assets/human/human.json": "a2d5b92d110b",
@@ -334,7 +334,7 @@
 "js/wardrobe.js": "cb9bf5761072",
 "js/water.js": "73641e102dae",
 "js/welcome.js": "cb21081602a3",
-"js/wellbeing.js": "38802b1fa6ab",
+"js/wellbeing.js": "96ce1a2a4e81",
 "js/wheels.js": "9b5e7aeaaefa",
 "js/wild.js": "97b6f0af9f1b",
 "js/worker.js": "a43e82eb25e8",

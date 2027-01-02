@@ -517,7 +517,7 @@ body.story.immersive #stick-left { opacity: 0.5; }
   display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 50px; padding: 9px 18px 9px 11px; border-radius: 25px; pointer-events: auto;
   font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left; color: #fff;
 }
-#story-act kbd { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font: 800 14px/1 inherit; background: var(--coral); color: #2b1108; }
+#story-act kbd { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font: 800 14px/1 inherit; background: var(--coral); color: #2b1108; }
 @media (pointer: coarse) { #story-act kbd { display: none; } #story-act { padding: 9px 20px; background: rgba(255, 138, 107, 0.94); border-color: rgba(255, 255, 255, 0.3); color: #2b1108; text-align: center; } }      /* two lines rather than over the stick */
 
 /* what one can do here (actions.js): one small window, folded into its button, its foot the main thing to do */
@@ -553,7 +553,7 @@ body.story:has(#story-moves:not([hidden])) #story-gift { display: none; }
 #story-stop { flex: none; min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 700; }
 /* the wheel of actions (actions.js): a quarter of a ring round the button, whose middle is the box's own corner */
 #story-moves { align-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 7px; max-height: min(330px, 46vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
-@media (max-height: 500px) { #story-moves { max-height: calc(100vh - 210px); } body.story:has(#story-moves:not([hidden])) #story-side { visibility: hidden; } }      /* on its side a telephone has no room for both: the map gives way while one chooses */
+@media (max-height: 500px) { #story-dock.open { bottom: 22px; width: min(440px, calc(100vw - 300px)); max-width: none; } #story-moves { max-height: calc(100vh - 176px); } #story-moves button { min-height: 48px; } body.story:has(#story-moves:not([hidden])) #story-side { visibility: hidden; } }      /* on its side a telephone has no room for both: the map gives way while one chooses */
 #story-moves button { --k: #17a3a8; position: relative; min-width: 0; min-height: 48px; padding: 7px 10px 7px 8px; border-radius: 15px; display: flex; align-items: center; gap: 8px; text-align: left; color: var(--sand); background: var(--fill); border: 1px solid transparent; touch-action: manipulation; }
 #story-moves svg { flex: none; width: 30px; height: 30px; padding: 5px; border-radius: 10px; fill: none; stroke: #fff; background: var(--k); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 #story-moves button span { min-width: 0; font-size: 13px; font-weight: 650; line-height: 1.2; overflow-wrap: break-word; }
